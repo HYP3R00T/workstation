@@ -3,20 +3,20 @@ default_install_hook_types = ["pre-commit", "commit-msg"]
 [[repos]]
 repo = "builtin"
 hooks = [
-  { id = "check-added-large-files" },
-  { id = "check-case-conflict" },
-  { id = "check-executables-have-shebangs" },
-  { id = "check-illegal-windows-names" },
-  { id = "check-merge-conflict" },
-  { id = "check-shebang-scripts-are-executable" },
-  { id = "destroyed-symlinks" },
-  { id = "detect-private-key" },
-  { id = "mixed-line-ending", args = ["--fix=lf"] },
-  { id = "trailing-whitespace", args = ["--markdown-linebreak-ext=md"] },
-  { id = "end-of-file-fixer" },
-  { id = "check-json" },
-  { id = "check-toml" },
-  { id = "check-yaml" },
+  { id = "check-added-large-files", stages = ["pre-commit"] },
+  { id = "check-case-conflict", stages = ["pre-commit"] },
+  { id = "check-executables-have-shebangs", stages = ["pre-commit"] },
+  { id = "check-illegal-windows-names", stages = ["pre-commit"] },
+  { id = "check-merge-conflict", stages = ["pre-commit"] },
+  { id = "check-shebang-scripts-are-executable", stages = ["pre-commit"] },
+  { id = "destroyed-symlinks", stages = ["pre-commit"] },
+  { id = "detect-private-key", stages = ["pre-commit"] },
+  { id = "mixed-line-ending", args = ["--fix=lf"], stages = ["pre-commit"] },
+  { id = "trailing-whitespace", args = ["--markdown-linebreak-ext=md"], stages = ["pre-commit"] },
+  { id = "end-of-file-fixer", stages = ["pre-commit"] },
+  { id = "check-json", stages = ["pre-commit"] },
+  { id = "check-toml", stages = ["pre-commit"] },
+  { id = "check-yaml", stages = ["pre-commit"] },
 ]
 
 [[repos]]
