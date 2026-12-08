@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-Security fixes are provided for the latest released version of this project. Before the project has a release, the current default branch is the supported development version. Older versions may not receive security updates.
+Security fixes are provided for the latest released version of Workstation. Before Workstation has a release, the current default branch is the supported development version. Older versions may not receive security updates.
 
 ## Report a vulnerability
 
@@ -31,4 +31,4 @@ Please keep vulnerability details confidential until a fix, mitigation, or coord
 
 Reporters may be credited in the advisory or release notes unless they request anonymity. Reporting a vulnerability does not create an entitlement to payment or a bug bounty.
 
-Thank you for helping keep this project and its users safe.
+Thank you for helping keep Workstation and its users safe.

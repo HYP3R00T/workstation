@@ -6,14 +6,14 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thank you for helping improve the project. Search existing issues first, then provide the shortest reproduction you can.
+        Thank you for helping improve Workstation. Search existing issues first, then provide the shortest reproduction you can.
 
         Do not report security vulnerabilities here. Follow the repository's Security Policy instead.
 
   - type: input
     id: version
     attributes:
-      label: Project version or commit
+      label: Workstation version or commit
       description: Identify the affected release, tag, or commit.
       placeholder: "v1.2.3 or commit abc1234"
     validations:
@@ -98,5 +98,5 @@ body:
           required: true
         - label: I have removed secrets, credentials, and private information from this report.
           required: true
-        - label: I agree to follow this project's Code of Conduct.
+        - label: I agree to follow the Workstation Code of Conduct.
           required: true

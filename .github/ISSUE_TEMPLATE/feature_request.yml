@@ -14,7 +14,7 @@ body:
     id: problem
     attributes:
       label: Problem or opportunity
-      description: What limitation, need, or opportunity should the project address? Who is affected?
+      description: What limitation, need, or opportunity should Workstation address? Who is affected?
       placeholder: "When ..., users cannot ..., which causes ..."
     validations:
       required: true
@@ -56,5 +56,5 @@ body:
           required: true
         - label: I will wait for maintainer approval before beginning substantial implementation work.
           required: true
-        - label: I agree to follow this project's Code of Conduct.
+        - label: I agree to follow the Workstation Code of Conduct.
           required: true
