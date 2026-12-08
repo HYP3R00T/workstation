@@ -4,8 +4,6 @@ Run commands from the repository root with mise activated. Mise resolves the too
 
 ## Setup
 
-### Local development
-
 1. Install Git and [mise](https://mise.jdx.dev/).
 
 2. Activate mise with `eval "$(mise activate bash)"` in Bash or `eval "$(mise activate zsh)"` in Zsh.
@@ -19,11 +17,6 @@ Run commands from the repository root with mise activated. Mise resolves the too
     ```
 
 The Bash shell-entry hook also registers missing Git hooks when mise is activated.
-
-### Dev Container
-
-1. Install Docker, VS Code, and the Dev Containers extension.
-2. Open the checkout and select **Dev Containers: Reopen in Container**. The post-create script trusts the mise configuration, installs the tools, and registers the Git hooks.
 
 ## Checks by file type
 

@@ -51,10 +51,6 @@
 *.cmd      text eol=lf
 *.ps1      text eol=lf
 
-# Container definitions
-Dockerfile    text eol=lf
-Containerfile text eol=lf
-
 # Serialization
 *.json     text
 *.toml     text
