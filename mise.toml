@@ -1,0 +1,19 @@
+[tools]
+biome = "latest"
+prek = "latest"
+rumdl = "latest"
+shellcheck = "latest"
+tombi = "latest"
+
+[settings]
+experimental = true
+lockfile = true
+
+[settings.github]
+use_git_credentials = true
+
+[hooks]
+enter = { run = "bash ./scripts/enter_project.sh" }
+
+[env]
+_.file = ".env"  # Local environment overrides.
