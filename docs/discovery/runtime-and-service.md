@@ -33,7 +33,7 @@ The reason for this order: starting at login means overnight and proactive work 
 
 ## A design to revisit
 
-The [first design](../designs/desktop-foundation.md) proposes a runtime that the window starts and stops, and asks for exactly this decision: must work survive closing the app? It now must, so that design needs updating. It already describes the user service alternative and what it adds.
+An earlier design proposed a runtime that the window starts and stops, and asked for exactly this decision: must work survive closing the app? It now must, so a new design should use the user service alternative.
 
 ## Suggested
 
