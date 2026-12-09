@@ -31,10 +31,6 @@ Also decided by the owner (2026-12-08):
 
 The reason for this order: starting at login means overnight and proactive work does not depend on having opened the app, for example after a reboot. Starting from the app is the fallback.
 
-## A design to revisit
-
-An earlier design proposed a runtime that the window starts and stops, and asked for exactly this decision: must work survive closing the app? It now must, so a new design should use the user service alternative.
-
 ## Suggested
 
 Build a thin service from the start. Moving from a window-tied runtime to a service later is a large change, while making a service behave as if it were tied to the window is easy.
