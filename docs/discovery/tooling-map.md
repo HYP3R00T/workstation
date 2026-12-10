@@ -25,7 +25,7 @@ No, not on day one. The JavaScript side is about four packages (`core`, `cli`, `
 | TypeScript config sharing             | One `tsconfig.base.json`, no project references   | Day one                              |
 | Type-checking                         | `tsc --noEmit` per package, `cargo check`         | Day one                              |
 | Unit and integration tests            | Vitest, `cargo test`                              | Day one                              |
-| Durable recovery tests                | Vitest plus a small kill-and-restart helper       | Add when core runs a real agent      |
+| Durable recovery tests                | Vitest plus a small kill-and-restart helper       | Added 2026-12-10 with `node --test`  |
 | Desktop end-to-end tests              | WebdriverIO `@wdio/tauri-service`                 | Add when the first user flow works   |
 | Git hooks                             | prek (existing), plus Rust and typecheck hooks    | Day one                              |
 | Commit rules                          | commitizen (existing)                             | Already in place                     |
@@ -136,6 +136,8 @@ No, not on day one. The JavaScript side is about four packages (`core`, `cli`, `
 **Flags:** Durable allows one writer process per storage, so confirm the lock is released when a process is killed. Durable is labelled experimental and has had breaking changes, so these tests are also how we notice upgrades that break recovery.
 
 **Verdict:** Add when core runs a real agent through Durable. Write the first one with the first run.
+
+**Update 2026-12-10:** the first slice added it as `apps/core/src/recovery.test.ts`, with Node's test runner rather than Vitest, which was not needed yet. The lock is released on `SIGKILL`: see [First slice](first-slice-protocol.md).
 
 ## End-to-end tests of the desktop app
 

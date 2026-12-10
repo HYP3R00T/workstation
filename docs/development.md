@@ -24,11 +24,15 @@ The Bash shell-entry hook also registers missing Git hooks when mise is activate
 Mise tasks are the front door. Run `mise tasks` to list them.
 
 - `mise run install` installs the pnpm workspace dependencies.
-- `mise run server` starts Core and the web UI together, with each line labelled `[core]` or `[web]`. Ctrl+C stops both.
-- `mise run server:core` starts Core alone and restarts it when a file changes.
-- `mise run server:web` starts the web UI dev server alone, at http://localhost:5173.
+- `mise run server` starts Core and the web UI together, with each line labelled `[core]` or `[web]`. Ctrl+C stops both. Core prints a one-time login link: open it to sign in.
+- `mise run server:core` starts Core alone, at <http://127.0.0.1:7431>, and restarts it when a file changes.
+- `mise run server:web` starts the web UI dev server alone, at <http://127.0.0.1:5173>. It passes `/api` and `/login` to Core.
+- `mise run start` builds the web UI, then runs Core serving it at <http://127.0.0.1:7431>.
+- `mise run login` prints a fresh login link for the running Core.
 - `mise run check` runs every prek hook, type-checks, tests and builds.
 - `mise run typecheck`, `mise run test`, `mise run lint` and `mise run build` run one step each.
+
+Core keeps its data in `~/.workstation`. Set `WORKSTATION_HOME` to use another folder, and `WORKSTATION_CORE_PORT` and `WORKSTATION_WEB_PORT` to use other ports, for example to run a second copy beside the first. Only one Core runs per data folder. How Core, its protocol and the chat page work is in [First slice](discovery/first-slice-protocol.md).
 
 ## Workspace
 
