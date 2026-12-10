@@ -305,7 +305,7 @@ function ShellInner({
       <div className="flex min-h-0 w-full flex-col">
         <div className="flex min-h-0 flex-1">
           {primary}
-          <div className="flex min-w-0 flex-1 pt-1.5 pr-1.5 max-md:pl-1.5">
+          <div className="flex min-w-0 flex-1 px-1.5 pt-1.5">
             {narrow ? (
               <div className="min-w-0 flex-1">{mainArea}</div>
             ) : (

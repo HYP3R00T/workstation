@@ -11,6 +11,7 @@ import {
 import { ControlButton } from "@/components/ControlButton.tsx";
 import { SidebarHeader } from "@/components/SidebarHeader.tsx";
 import { STATUS, StatusDot } from "@/components/StatusDot.tsx";
+import { Button } from "@/components/ui/button.tsx";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -49,7 +50,7 @@ export function MachinesPanel({
               }
               className="group flex items-center gap-2.5 rounded-lg px-2 py-2 aria-current:bg-sidebar-accent aria-current:text-sidebar-accent-foreground"
             >
-              <span className="relative grid size-8 shrink-0 place-items-center rounded-md border bg-background">
+              <span className="relative grid size-8 shrink-0 place-items-center rounded-md bg-muted">
                 <LaptopIcon className="size-4" />
                 <StatusDot
                   status={status}
@@ -67,10 +68,11 @@ export function MachinesPanel({
               <DropdownMenu>
                 <DropdownMenuTrigger
                   render={
-                    <button
-                      type="button"
+                    <Button
+                      variant="ghost"
+                      size="icon-xs"
                       aria-label={`${machine.name} actions`}
-                      className="grid size-6 place-items-center rounded-md text-muted-foreground opacity-0 group-hover:opacity-100 hover:bg-background focus-visible:opacity-100 aria-expanded:opacity-100"
+                      className="text-muted-foreground opacity-0 group-hover:opacity-100 hover:bg-background focus-visible:opacity-100 aria-expanded:opacity-100"
                     />
                   }
                 >

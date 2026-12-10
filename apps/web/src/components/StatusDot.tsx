@@ -1,4 +1,4 @@
-// The connection state as a coloured dot, and the words for each state.
+// The connection state as a dot in the theme's own colours (connected is the primary colour), and the words for each state.
 import { cn } from "cn";
 import type { Status } from "@/features/chat/use-conversation.ts";
 
@@ -9,22 +9,22 @@ export const STATUS: Record<
   live: {
     label: "Connected to Core",
     short: "Connected",
-    dot: "bg-emerald-500",
+    dot: "bg-primary",
   },
   connecting: {
     label: "Connecting to Core…",
     short: "Connecting",
-    dot: "bg-amber-400 animate-pulse",
+    dot: "bg-muted-foreground animate-pulse",
   },
   offline: {
     label: "Core is not reachable, retrying…",
     short: "Offline",
-    dot: "bg-red-500 animate-pulse",
+    dot: "bg-destructive animate-pulse",
   },
   "signed-out": {
     label: "Signed out",
     short: "Signed out",
-    dot: "bg-zinc-400",
+    dot: "bg-muted-foreground/50",
   },
 };
 

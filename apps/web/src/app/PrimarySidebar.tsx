@@ -77,9 +77,10 @@ export function PrimarySidebar({
       id="sidebar-primary"
       collapsible="icon"
       aria-label="Machine, its sections, and preferences"
-      className="border-r border-sidebar-border"
+      // A box like the main area's, flush with the window's left edge: no lines inside or beside it.
+      className="pt-1.5 group-data-[side=left]:border-r-0 *:data-[slot=sidebar-inner]:rounded-r-xl *:data-[slot=sidebar-inner]:border *:data-[slot=sidebar-inner]:border-l-0 *:data-[slot=sidebar-inner]:bg-background *:data-[slot=sidebar-inner]:shadow-xs"
     >
-      <SidebarHeader className="border-b border-sidebar-border">
+      <SidebarHeader>
         <MachineSwitcher
           machine={LOCAL_MACHINE}
           status={status}
@@ -94,7 +95,7 @@ export function PrimarySidebar({
       <SidebarContent>
         <SidebarGroup>
           <SidebarGroupLabel>On this machine</SidebarGroupLabel>
-          <SidebarMenu>
+          <SidebarMenu className="gap-1">
             {item(
               "conversations",
               "Conversations",
@@ -108,8 +109,8 @@ export function PrimarySidebar({
           </SidebarMenu>
         </SidebarGroup>
       </SidebarContent>
-      <SidebarFooter className="border-t border-sidebar-border">
-        <SidebarMenu>
+      <SidebarFooter>
+        <SidebarMenu className="gap-1">
           {item("preferences", "Preferences", <SettingsIcon />)}
         </SidebarMenu>
       </SidebarFooter>

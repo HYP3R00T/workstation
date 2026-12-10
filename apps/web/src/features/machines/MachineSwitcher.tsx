@@ -55,11 +55,12 @@ export function MachineSwitcher({
               />
             }
           >
-            <span className="relative grid size-8 shrink-0 place-items-center rounded-md border bg-background text-foreground">
+            <span className="relative grid size-8 shrink-0 place-items-center rounded-md bg-muted text-foreground">
               <LaptopIcon className="size-4" />
               <StatusDot
                 status={status}
-                className="absolute -right-0.5 -bottom-0.5 ring-2 ring-sidebar"
+                // Inside the icon's corner, so the icon rail, which clips what sticks out, shows it whole.
+                className="absolute right-0.5 bottom-0.5 ring-2 ring-background"
               />
             </span>
             <span className="grid min-w-0 flex-1 text-left leading-tight">

@@ -12,6 +12,7 @@ import {
 import { useState } from "react";
 import { ControlButton } from "@/components/ControlButton.tsx";
 import { SidebarHeader } from "@/components/SidebarHeader.tsx";
+import { Button } from "@/components/ui/button.tsx";
 import {
   Collapsible,
   CollapsibleContent,
@@ -93,7 +94,14 @@ function Project({
   const [open, setOpen] = useState(true);
   return (
     <Collapsible open={open} onOpenChange={setOpen}>
-      <CollapsibleTrigger className="group flex w-full items-center gap-1.5 rounded-md px-1.5 py-1.5 text-left text-sm text-sidebar-foreground/90 outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring">
+      <CollapsibleTrigger
+        render={
+          <Button
+            variant="ghost"
+            className="group w-full justify-start gap-1.5 px-1.5 text-sidebar-foreground/90 hover:bg-sidebar-accent"
+          />
+        }
+      >
         <ChevronRightIcon className="size-3.5 shrink-0 text-muted-foreground transition-transform group-data-panel-open:rotate-90" />
         <FolderIcon className="size-4 shrink-0 text-muted-foreground" />
         <span className="truncate font-medium">{project.name}</span>
@@ -102,14 +110,14 @@ function Project({
         </span>
       </CollapsibleTrigger>
       <CollapsibleContent>
-        <ul className="ml-[15px] border-l border-sidebar-border py-0.5 pl-1.5">
+        <ul className="py-0.5 pl-5">
           {project.conversations.map((conversation) => (
             <li key={conversation.id}>
-              <button
-                type="button"
+              <Button
+                variant="ghost"
                 aria-current={selected ? "page" : undefined}
                 onClick={onSelect}
-                className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring aria-[current=page]:bg-sidebar-accent aria-[current=page]:font-medium aria-[current=page]:text-sidebar-accent-foreground"
+                className="w-full justify-start gap-2 px-2 font-normal hover:bg-sidebar-accent aria-[current=page]:bg-sidebar-accent aria-[current=page]:font-medium aria-[current=page]:text-sidebar-accent-foreground"
               >
                 {conversation.busy ? (
                   <LoaderCircleIcon
@@ -120,7 +128,7 @@ function Project({
                   <MessageSquareIcon className="size-4 shrink-0 text-muted-foreground" />
                 )}
                 <span className="truncate">{conversation.title}</span>
-              </button>
+              </Button>
             </li>
           ))}
         </ul>

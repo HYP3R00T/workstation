@@ -89,7 +89,7 @@ export function PrimaryResizeHandle() {
         drag.current = undefined;
       }}
       onKeyDown={onKeyDown}
-      className="absolute inset-y-0 -right-2 z-20 hidden w-4 cursor-col-resize touch-none outline-none after:absolute after:inset-y-0 after:left-1/2 after:w-0.5 after:-translate-x-1/2 hover:after:bg-sidebar-border focus-visible:after:bg-ring md:block"
+      className="absolute inset-y-0 -right-2 z-20 hidden w-4 cursor-col-resize touch-none outline-none after:absolute after:inset-y-0 after:left-1/2 after:w-0.5 after:-translate-x-1/2 focus-visible:after:bg-ring md:block"
     />
   );
 }

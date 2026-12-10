@@ -23,7 +23,7 @@ export function RightSidebar() {
         </ControlButton>
       </SidebarHeader>
       <div className="flex flex-1 flex-col items-center justify-center gap-2 px-6 pb-12 text-center">
-        <span className="grid size-10 place-items-center rounded-lg border bg-background text-muted-foreground">
+        <span className="grid size-10 place-items-center rounded-lg bg-muted text-muted-foreground">
           <PanelRightIcon className="size-5" />
         </span>
         <p className="text-sm font-medium">Nothing to inspect yet</p>
