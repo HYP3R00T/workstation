@@ -2,6 +2,7 @@
 import type { Session, SessionList } from "@workstation/protocol";
 import { LogOutIcon } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import { Badge } from "@/components/ui/badge.tsx";
 import { Button } from "@/components/ui/button.tsx";
 import { Skeleton } from "@/components/ui/skeleton.tsx";
 import { ago, shortClient } from "./format.ts";
@@ -57,19 +58,17 @@ export function AccountPanel() {
             <Skeleton className="h-12 w-full" />
           </div>
         ) : null}
-        <ul className="divide-y overflow-hidden rounded-lg border bg-background">
+        <ul className="flex flex-col gap-0.5">
           {sessions?.map((session) => (
             <li
               key={session.id}
-              className="flex items-center justify-between gap-3 px-3 py-2"
+              className="flex items-center justify-between gap-3 rounded-lg px-3 py-2 hover:bg-muted/50"
             >
               <div className="min-w-0">
                 <p className="truncate font-medium" title={session.client}>
                   {shortClient(session.client)}
                   {session.current ? (
-                    <span className="ml-2 rounded bg-emerald-100 px-1.5 py-0.5 text-[11px] text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200">
-                      This browser
-                    </span>
+                    <Badge className="ml-2">This browser</Badge>
                   ) : null}
                 </p>
                 <p className="text-xs text-muted-foreground">
@@ -77,13 +76,14 @@ export function AccountPanel() {
                   {ago(session.lastSeenAt, now)}
                 </p>
               </div>
-              <button
-                type="button"
+              <Button
+                variant="ghost"
+                size="xs"
                 onClick={() => void revoke(session)}
-                className="shrink-0 rounded-md px-2 py-1 text-xs text-destructive hover:bg-destructive/10"
+                className="text-destructive hover:bg-destructive/10 hover:text-destructive"
               >
                 {session.current ? "Sign out" : "Revoke"}
-              </button>
+              </Button>
             </li>
           ))}
         </ul>

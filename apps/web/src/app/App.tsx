@@ -143,6 +143,10 @@ function Secondary({
             shell.openPreferences(next);
             closeDrawer();
           }}
+          onClose={() => {
+            shell.closePreferences();
+            closeDrawer();
+          }}
         />
       );
   }
@@ -162,6 +166,7 @@ function Preferences({
       onTab={shell.openPreferences}
       onClose={shell.closePreferences}
       providers={conversation.providers}
+      status={conversation.status}
     />
   );
 }

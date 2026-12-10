@@ -4,6 +4,13 @@ import type {
   SettingKey,
 } from "@workstation/protocol/settings";
 import { Button } from "@/components/ui/button.tsx";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select.tsx";
 import { Switch } from "@/components/ui/switch.tsx";
 import { usePreferences } from "./use-preferences.tsx";
 
@@ -13,7 +20,7 @@ export function SettingRow({ setting }: { setting: SettingDefinition }) {
   const value = preferences.value(key);
   const id = `setting-${setting.key}`;
   return (
-    <div className="flex items-start justify-between gap-6 border-b py-4 last:border-b-0">
+    <div className="flex items-start justify-between gap-6 py-3">
       <div className="min-w-0">
         <label htmlFor={id} className="text-sm font-medium">
           {setting.title}
@@ -41,18 +48,24 @@ export function SettingRow({ setting }: { setting: SettingDefinition }) {
           />
         ) : null}
         {setting.type === "enum" ? (
-          <select
-            id={id}
+          <Select
+            items={setting.options}
             value={String(value)}
-            onChange={(event) => void preferences.set(key, event.target.value)}
-            className="h-8 rounded-md border bg-background px-2 text-sm"
+            onValueChange={(next) => {
+              if (next !== null) void preferences.set(key, next);
+            }}
           >
-            {setting.options.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
+            <SelectTrigger id={id} className="min-w-32">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {setting.options.map((option) => (
+                <SelectItem key={option.value} value={option.value}>
+                  {option.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         ) : null}
       </div>
     </div>

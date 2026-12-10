@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button.tsx";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group.tsx";
 import { usePreferences } from "@/features/preferences/use-preferences.tsx";
 import {
   type AppearanceMode,
@@ -152,25 +153,33 @@ export function AppearanceTab() {
     <div className="flex flex-col gap-6 py-2">
       <section className="flex flex-col gap-2">
         <h4 className="text-sm font-medium">Light or dark</h4>
-        <fieldset className="inline-flex w-fit gap-1 rounded-lg bg-muted p-1">
-          <legend className="sr-only">Light or dark</legend>
+        <ToggleGroup
+          aria-label="Light or dark"
+          value={[appearance.mode]}
+          onValueChange={(next) => {
+            const mode = next[0];
+            if (mode !== undefined)
+              void preferences.set("appearance.theme", mode);
+          }}
+          size="sm"
+          spacing={0.5}
+          className="rounded-lg bg-muted p-0.5"
+        >
           {MODES.map(({ id, label, icon: Icon }) => (
-            <button
+            <ToggleGroupItem
               key={id}
-              type="button"
-              aria-pressed={appearance.mode === id}
-              onClick={() => void preferences.set("appearance.theme", id)}
-              className="flex h-7 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-pressed:bg-background aria-pressed:text-foreground aria-pressed:shadow-xs"
+              value={id}
+              className="text-muted-foreground hover:bg-transparent aria-pressed:bg-background aria-pressed:text-foreground aria-pressed:shadow-xs"
             >
-              <Icon className="size-3.5" />
+              <Icon />
               {label}
-            </button>
+            </ToggleGroupItem>
           ))}
-        </fieldset>
+        </ToggleGroup>
       </section>
       {section("light")}
       {section("dark")}
-      <section className="flex flex-col gap-2 border-t pt-5">
+      <section className="flex flex-col gap-2 pt-3">
         <h4 className="text-sm font-medium">Your themes</h4>
         <p className="text-xs text-muted-foreground">
           Make one by copying any theme above, or import a theme file. Themes
@@ -228,14 +237,17 @@ function IconAction({
   children: React.ReactNode;
 }) {
   return (
-    <button
-      type="button"
+    <Button
+      variant="ghost"
+      size="icon-xs"
       aria-label={label}
       title={label}
       onClick={onClick}
-      className={`grid size-6 place-items-center rounded [&_svg]:size-3.5 ${destructive ? "bg-destructive text-white" : "hover:bg-muted"}`}
+      className={
+        destructive ? "text-destructive hover:bg-destructive/10" : undefined
+      }
     >
       {children}
-    </button>
+    </Button>
   );
 }

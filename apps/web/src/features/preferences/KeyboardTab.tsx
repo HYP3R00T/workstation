@@ -15,6 +15,14 @@ import {
 import { Button } from "@/components/ui/button.tsx";
 import { Input } from "@/components/ui/input.tsx";
 import { Kbd } from "@/components/ui/kbd.tsx";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table.tsx";
 import { usePreferences } from "./use-preferences.tsx";
 
 const SOURCE: Record<ActiveRule["layer"], string> = {
@@ -82,17 +90,25 @@ export function KeyboardTab() {
           {preferences.error}
         </p>
       ) : null}
-      <table className="w-full text-sm">
-        <thead className="text-left text-xs text-muted-foreground">
-          <tr className="border-b">
-            <th className="py-2 font-medium">Command</th>
-            <th className="py-2 font-medium">Keys</th>
-            <th className="py-2 font-medium">When</th>
-            <th className="py-2 font-medium">Source</th>
-            <th className="py-2" />
-          </tr>
-        </thead>
-        <tbody>
+      <Table>
+        <TableHeader className="[&_tr]:border-0">
+          <TableRow className="hover:bg-transparent">
+            <TableHead className="h-8 text-xs text-muted-foreground">
+              Command
+            </TableHead>
+            <TableHead className="h-8 text-xs text-muted-foreground">
+              Keys
+            </TableHead>
+            <TableHead className="h-8 text-xs text-muted-foreground">
+              When
+            </TableHead>
+            <TableHead className="h-8 text-xs text-muted-foreground">
+              Source
+            </TableHead>
+            <TableHead className="h-8" />
+          </TableRow>
+        </TableHeader>
+        <TableBody>
           {commands.flatMap((command) => {
             const bindings = rules.filter(
               (rule) => rule.command === command.id,
@@ -155,8 +171,8 @@ export function KeyboardTab() {
               />
             ));
           })}
-        </tbody>
-      </table>
+        </TableBody>
+      </Table>
       <p className="text-xs text-muted-foreground">
         Your key rules are saved in Core, so they apply in every browser you
         sign in from. Keys you add win over the defaults.
@@ -197,8 +213,8 @@ function Row({
   onReset: () => void;
 }) {
   return (
-    <tr className="border-b align-top last:border-b-0">
-      <td className="py-2 pr-3">
+    <TableRow className="border-0 align-top">
+      <TableCell className="whitespace-normal py-2 pr-3">
         {first ? (
           <>
             <span className="text-muted-foreground">{command.category}: </span>
@@ -209,11 +225,11 @@ function Row({
             </div>
           </>
         ) : null}
-      </td>
-      <td className="py-2 pr-3">
+      </TableCell>
+      <TableCell className="whitespace-normal py-2 pr-3">
         {recording ? (
           <div>
-            <input
+            <Input
               readOnly
               aria-label="Press the new keys"
               ref={(element) => element?.focus()}
@@ -222,10 +238,10 @@ function Row({
                 pressed === undefined ? "" : displayChord(pressed, platform)
               }
               placeholder="Press the keys, Esc to cancel"
-              className="w-full rounded-md border border-ring bg-transparent px-2 py-1 font-mono text-xs outline-none"
+              className="h-7 font-mono text-xs md:text-xs"
             />
             {conflicts.length > 0 ? (
-              <p className="mt-1 text-xs text-amber-600 dark:text-amber-400">
+              <p className="mt-1 text-xs text-destructive">
                 Also used here by {conflicts.join(", ")}. Yours will win.
               </p>
             ) : null}
@@ -235,14 +251,14 @@ function Row({
         ) : (
           <span className="text-muted-foreground">—</span>
         )}
-      </td>
-      <td className="py-2 pr-3 font-mono text-xs text-muted-foreground">
+      </TableCell>
+      <TableCell className="whitespace-normal py-2 pr-3 font-mono text-xs text-muted-foreground">
         {binding?.when ?? ""}
-      </td>
-      <td className="py-2 pr-3 text-xs text-muted-foreground">
+      </TableCell>
+      <TableCell className="whitespace-normal py-2 pr-3 text-xs text-muted-foreground">
         {binding === undefined ? "" : SOURCE[binding.layer]}
-      </td>
-      <td className="py-2">
+      </TableCell>
+      <TableCell className="whitespace-normal py-2">
         <div className="flex justify-end gap-1">
           {recording ? (
             <>
@@ -275,7 +291,7 @@ function Row({
             </>
           )}
         </div>
-      </td>
-    </tr>
+      </TableCell>
+    </TableRow>
   );
 }

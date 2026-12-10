@@ -65,7 +65,7 @@ export function SignedOut() {
         {failure !== undefined ? (
           <p
             role="alert"
-            className="mb-4 flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-amber-800 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200"
+            className="mb-4 flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-destructive"
           >
             <AlertTriangleIcon className="mt-0.5 size-4 shrink-0" />
             {FAILURES[failure]}

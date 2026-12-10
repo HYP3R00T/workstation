@@ -18,6 +18,15 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog.tsx";
 import { Input } from "@/components/ui/input.tsx";
+import { Label } from "@/components/ui/label.tsx";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select.tsx";
+import { Slider } from "@/components/ui/slider.tsx";
 import { previewTheme } from "@/lib/theme.ts";
 import { ThemePreview } from "./ThemeCard.tsx";
 import { exportTheme } from "./themes.ts";
@@ -67,9 +76,9 @@ export function ThemeEditor({
         <div className="grid gap-3 text-sm">
           <div className="grid grid-cols-[1fr_auto] gap-2">
             <div className="grid gap-1">
-              <label htmlFor="theme-name" className="text-xs font-medium">
+              <Label htmlFor="theme-name" className="text-xs">
                 Name
-              </label>
+              </Label>
               <Input
                 id="theme-name"
                 value={draft.name}
@@ -79,22 +88,32 @@ export function ThemeEditor({
                 }
               />
             </div>
-            <label className="grid gap-1">
-              <span className="text-xs font-medium">Kind</span>
-              <select
+            <div className="grid gap-1">
+              <Label htmlFor="theme-kind" className="text-xs">
+                Kind
+              </Label>
+              <Select
+                items={[
+                  { value: "light", label: "Light" },
+                  { value: "dark", label: "Dark" },
+                ]}
                 value={draft.mode}
-                onChange={(event) =>
+                onValueChange={(next) =>
                   setDraft({
                     ...draft,
-                    mode: event.target.value === "light" ? "light" : "dark",
+                    mode: next === "light" ? "light" : "dark",
                   })
                 }
-                className="h-8 rounded-lg border bg-background px-2 text-sm"
               >
-                <option value="light">Light</option>
-                <option value="dark">Dark</option>
-              </select>
-            </label>
+                <SelectTrigger id="theme-kind" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="light">Light</SelectItem>
+                  <SelectItem value="dark">Dark</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
           </div>
           <fieldset className="grid grid-cols-2 gap-x-3 gap-y-2">
             <legend className="mb-1 text-xs font-medium">Colours</legend>
@@ -109,56 +128,71 @@ export function ThemeEditor({
                   }
                   onChange={(event) => setColor(key, event.target.value)}
                   aria-label={PALETTE_LABELS[key]}
-                  className="size-7 shrink-0 cursor-pointer rounded-md border bg-transparent p-0.5"
+                  // No colour well in shadcn/ui: the browser's, framed in the theme's own colours.
+                  className="size-7 shrink-0 cursor-pointer rounded-md bg-muted p-0.5"
                 />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-xs">
                     {PALETTE_LABELS[key]}
                   </span>
-                  <input
+                  <Input
                     value={draft.palette[key]}
                     onChange={(event) => setColor(key, event.target.value)}
                     aria-label={`${PALETTE_LABELS[key]} as hex`}
                     aria-invalid={!HEX.test(draft.palette[key])}
                     spellCheck={false}
-                    className="w-full bg-transparent font-mono text-[11px] text-muted-foreground outline-none aria-invalid:text-destructive"
+                    className="h-6 px-1.5 font-mono text-[11px] md:text-[11px]"
                   />
                 </span>
               </label>
             ))}
           </fieldset>
           <div className="grid grid-cols-2 gap-3">
-            <label className="grid gap-1">
-              <span className="text-xs font-medium">
+            <div className="grid gap-1">
+              <Label htmlFor="theme-radius" className="text-xs">
                 Corners ({(draft.radius ?? 0.625).toFixed(2)} rem)
-              </span>
-              <input
-                type="range"
+              </Label>
+              <Slider
+                id="theme-radius"
+                className="py-2"
                 min={0}
                 max={1.25}
                 step={0.125}
                 value={draft.radius ?? 0.625}
-                onChange={(event) =>
-                  setDraft({ ...draft, radius: Number(event.target.value) })
-                }
-              />
-            </label>
-            <label className="grid gap-1">
-              <span className="text-xs font-medium">Font</span>
-              <select
-                value={draft.font ?? "geist"}
-                onChange={(event) =>
+                onValueChange={(next) =>
                   setDraft({
                     ...draft,
-                    font: event.target.value === "system" ? "system" : "geist",
+                    radius: Array.isArray(next) ? (next[0] ?? 0) : next,
                   })
                 }
-                className="h-8 rounded-lg border bg-background px-2 text-sm"
+              />
+            </div>
+            <div className="grid gap-1">
+              <Label htmlFor="theme-font" className="text-xs">
+                Font
+              </Label>
+              <Select
+                items={[
+                  { value: "geist", label: "Geist" },
+                  { value: "system", label: "The system's" },
+                ]}
+                value={draft.font ?? "geist"}
+                onValueChange={(next) =>
+                  setDraft({
+                    ...draft,
+                    font: next === "system" ? "system" : "geist",
+                  })
+                }
               >
-                <option value="geist">Geist</option>
-                <option value="system">The system's</option>
-              </select>
-            </label>
+                <SelectTrigger id="theme-font" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="geist">Geist</SelectItem>
+                  <SelectItem value="system">The system's</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
           </div>
         </div>
         <DialogFooter className="sm:justify-between">
