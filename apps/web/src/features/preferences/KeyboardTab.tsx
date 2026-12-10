@@ -1,0 +1,281 @@
+// The Keyboard tab: every command with its keys, where each key applies, and where the binding comes from.
+// Change records the next key pressed; a key that another command already uses where this one applies is named.
+import type { KeyRule } from "@workstation/protocol";
+import { type KeyboardEvent, useState } from "react";
+import { type ActiveRule, conflictsOf } from "@/commands/bindings.ts";
+import { useCommands, useContextKey } from "@/commands/CommandProvider.tsx";
+import { chordFromEvent, displayChord } from "@/commands/keys.ts";
+import type { Command } from "@/commands/registry.ts";
+import {
+  isCustomized,
+  rebind,
+  removeBinding,
+  resetCommand,
+} from "@/commands/user-rules.ts";
+import { Button } from "@/components/ui/button.tsx";
+import { Input } from "@/components/ui/input.tsx";
+import { Kbd } from "@/components/ui/kbd.tsx";
+import { usePreferences } from "./use-preferences.tsx";
+
+const SOURCE: Record<ActiveRule["layer"], string> = {
+  default: "Default",
+  studio: "Studio",
+  user: "You",
+};
+
+type Recording = { command: string; replacing: ActiveRule | undefined };
+
+export function KeyboardTab() {
+  const { registry, rules, platform } = useCommands();
+  const preferences = usePreferences();
+  const [filter, setFilter] = useState("");
+  const [recording, setRecording] = useState<Recording>();
+  const [pressed, setPressed] = useState<string>();
+  useContextKey("recordingKeys", recording !== undefined);
+
+  const save = (change: (rules: readonly KeyRule[]) => KeyRule[]) =>
+    void preferences.updateKeybindings(change);
+
+  const words = filter.trim().toLowerCase();
+  const commands = registry
+    .all()
+    .filter((command) => {
+      if (words === "") return true;
+      const keys = rules
+        .filter((rule) => rule.command === command.id)
+        .map((rule) => displayChord(rule.key, platform).toLowerCase());
+      return (
+        command.title.toLowerCase().includes(words) ||
+        command.category.toLowerCase().includes(words) ||
+        command.id.toLowerCase().includes(words) ||
+        keys.some((key) => key.includes(words))
+      );
+    })
+    .sort(
+      (a, b) =>
+        a.category.localeCompare(b.category) || a.title.localeCompare(b.title),
+    );
+
+  const onRecordKey = (event: KeyboardEvent<HTMLInputElement>) => {
+    event.preventDefault();
+    event.stopPropagation();
+    if (event.key === "Escape") {
+      setRecording(undefined);
+      setPressed(undefined);
+      return;
+    }
+    const chord = chordFromEvent(event.nativeEvent, platform);
+    if (chord !== undefined) setPressed(chord);
+  };
+
+  const userRules = preferences.preferences?.keybindings ?? [];
+  return (
+    <div className="flex flex-col gap-3">
+      <Input
+        value={filter}
+        onChange={(event) => setFilter(event.target.value)}
+        placeholder="Search commands or keys"
+        aria-label="Search commands or keys"
+      />
+      {preferences.error !== undefined ? (
+        <p role="alert" className="text-xs text-destructive">
+          {preferences.error}
+        </p>
+      ) : null}
+      <table className="w-full text-sm">
+        <thead className="text-left text-xs text-muted-foreground">
+          <tr className="border-b">
+            <th className="py-2 font-medium">Command</th>
+            <th className="py-2 font-medium">Keys</th>
+            <th className="py-2 font-medium">When</th>
+            <th className="py-2 font-medium">Source</th>
+            <th className="py-2" />
+          </tr>
+        </thead>
+        <tbody>
+          {commands.flatMap((command) => {
+            const bindings = rules.filter(
+              (rule) => rule.command === command.id,
+            );
+            const rows: (ActiveRule | undefined)[] =
+              bindings.length === 0 ? [undefined] : bindings;
+            return rows.map((binding, index) => (
+              <Row
+                key={`${command.id}:${binding?.key ?? "none"}:${binding?.when ?? ""}`}
+                command={command}
+                binding={binding}
+                first={index === 0}
+                customized={isCustomized(userRules, command.id)}
+                recording={
+                  recording?.command === command.id &&
+                  recording.replacing === binding
+                }
+                pressed={pressed}
+                conflicts={
+                  pressed === undefined
+                    ? []
+                    : conflictsOf(
+                        {
+                          key: pressed,
+                          command: command.id,
+                          ...(binding?.when === undefined
+                            ? {}
+                            : { when: binding.when }),
+                        },
+                        rules,
+                      ).map(
+                        (rule) =>
+                          registry.get(rule.command)?.title ?? rule.command,
+                      )
+                }
+                platform={platform}
+                onRecordKey={onRecordKey}
+                onChange={() => {
+                  setPressed(undefined);
+                  setRecording({ command: command.id, replacing: binding });
+                }}
+                onCancel={() => {
+                  setRecording(undefined);
+                  setPressed(undefined);
+                }}
+                onSave={() => {
+                  if (pressed === undefined) return;
+                  const key = pressed;
+                  save((current) => rebind(current, command.id, binding, key));
+                  setRecording(undefined);
+                  setPressed(undefined);
+                }}
+                onRemove={() => {
+                  if (binding !== undefined)
+                    save((current) => removeBinding(current, binding));
+                }}
+                onReset={() =>
+                  save((current) => resetCommand(current, command.id))
+                }
+              />
+            ));
+          })}
+        </tbody>
+      </table>
+      <p className="text-xs text-muted-foreground">
+        Your key rules are saved in Core, so they apply in every browser you
+        sign in from. Keys you add win over the defaults.
+      </p>
+    </div>
+  );
+}
+
+function Row({
+  command,
+  binding,
+  first,
+  customized,
+  recording,
+  pressed,
+  conflicts,
+  platform,
+  onRecordKey,
+  onChange,
+  onCancel,
+  onSave,
+  onRemove,
+  onReset,
+}: {
+  command: Command;
+  binding: ActiveRule | undefined;
+  first: boolean;
+  customized: boolean;
+  recording: boolean;
+  pressed: string | undefined;
+  conflicts: string[];
+  platform: "mac" | "other";
+  onRecordKey: (event: KeyboardEvent<HTMLInputElement>) => void;
+  onChange: () => void;
+  onCancel: () => void;
+  onSave: () => void;
+  onRemove: () => void;
+  onReset: () => void;
+}) {
+  return (
+    <tr className="border-b align-top last:border-b-0">
+      <td className="py-2 pr-3">
+        {first ? (
+          <>
+            <span className="text-muted-foreground">{command.category}: </span>
+            {command.title}
+            <div className="font-mono text-[11px] text-muted-foreground/70">
+              {command.id}
+              {command.slash?.length ? `  ${command.slash.join(" ")}` : ""}
+            </div>
+          </>
+        ) : null}
+      </td>
+      <td className="py-2 pr-3">
+        {recording ? (
+          <div>
+            <input
+              readOnly
+              aria-label="Press the new keys"
+              ref={(element) => element?.focus()}
+              onKeyDown={onRecordKey}
+              value={
+                pressed === undefined ? "" : displayChord(pressed, platform)
+              }
+              placeholder="Press the keys, Esc to cancel"
+              className="w-full rounded-md border border-ring bg-transparent px-2 py-1 font-mono text-xs outline-none"
+            />
+            {conflicts.length > 0 ? (
+              <p className="mt-1 text-xs text-amber-600 dark:text-amber-400">
+                Also used here by {conflicts.join(", ")}. Yours will win.
+              </p>
+            ) : null}
+          </div>
+        ) : binding !== undefined ? (
+          <Kbd>{displayChord(binding.key, platform)}</Kbd>
+        ) : (
+          <span className="text-muted-foreground">—</span>
+        )}
+      </td>
+      <td className="py-2 pr-3 font-mono text-xs text-muted-foreground">
+        {binding?.when ?? ""}
+      </td>
+      <td className="py-2 pr-3 text-xs text-muted-foreground">
+        {binding === undefined ? "" : SOURCE[binding.layer]}
+      </td>
+      <td className="py-2">
+        <div className="flex justify-end gap-1">
+          {recording ? (
+            <>
+              <Button
+                size="xs"
+                disabled={pressed === undefined}
+                onClick={onSave}
+              >
+                Save
+              </Button>
+              <Button size="xs" variant="ghost" onClick={onCancel}>
+                Cancel
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button size="xs" variant="outline" onClick={onChange}>
+                {binding === undefined ? "Add" : "Change"}
+              </Button>
+              {binding !== undefined ? (
+                <Button size="xs" variant="ghost" onClick={onRemove}>
+                  Remove
+                </Button>
+              ) : null}
+              {first && customized ? (
+                <Button size="xs" variant="ghost" onClick={onReset}>
+                  Reset
+                </Button>
+              ) : null}
+            </>
+          )}
+        </div>
+      </td>
+    </tr>
+  );
+}
