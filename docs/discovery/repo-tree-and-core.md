@@ -2,6 +2,8 @@
 
 A proposal the owner agreed to in discussion (2026-12-10). It is not a final design. Anything under **Open** is not agreed.
 
+The JavaScript part of the tree was created on 2026-12-10: `apps/core` and `apps/web`, each a minimal placeholder. `apps/desktop`, `packages/` and `studios/` do not exist yet. A terminal client is not planned for now.
+
 ## Naming
 
 - The background service that runs Pi Durable is called **Core**. The owner approved it from Daemon, Core, Host, Engine and Hub. If that turns out to be ambiguous, treat Core as the working name.
@@ -17,12 +19,11 @@ apps/
   core/        the background service
     adapters/
     ask-human/
+    protocol/  message shapes, as Zod schemas (in src/protocol)
     studios/   the studio loader
     supervisor/
-  desktop/     Tauri app, a pure client
-  cli/         terminal client
-packages/
-  protocol/    message shapes shared by core and clients
+  web/         web UI, a static Vite and React app that Core serves
+  desktop/     Tauri app, a pure client (not created yet)
 studios/
   <name>/
     studio.json
@@ -32,7 +33,8 @@ studios/
 ```
 
 - The folders inside `apps/core` are plain folders, not packages.
-- `packages/protocol` is the only shared package.
+- The protocol lives in Core, in `apps/core/src/protocol`. It becomes `packages/protocol` only when a second program, such as `apps/web`, needs to import it.
+- A workspace package can ship TypeScript source with no build step. Node strips types only outside `node_modules`, but pnpm links workspace packages by symlink, so Node resolves the import to the package's real folder and strips it there. This was tested on 2026-12-10.
 - The owner's first studio is built inside this repo, under `studios/`, and moves out later.
 
 ## Rules

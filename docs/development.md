@@ -14,11 +14,31 @@ Run commands from the repository root with mise activated. Mise resolves the too
     mise trust mise.toml
     mise install
     prek install
+    mise run install
     ```
 
 The Bash shell-entry hook also registers missing Git hooks when mise is activated.
 
+## Tasks
+
+Mise tasks are the front door. Run `mise tasks` to list them.
+
+- `mise run install` installs the pnpm workspace dependencies.
+- `mise run server` starts Core and the web UI together, with each line labelled `[core]` or `[web]`. Ctrl+C stops both.
+- `mise run server:core` starts Core alone and restarts it when a file changes.
+- `mise run server:web` starts the web UI dev server alone, at http://localhost:5173.
+- `mise run check` runs every prek hook, type-checks, tests and builds.
+- `mise run typecheck`, `mise run test`, `mise run lint` and `mise run build` run one step each.
+
+## Workspace
+
+A single pnpm workspace holds `apps/*`, `packages/*` and `studios/*`. Mise pins Node and pnpm. Versions shared by more than one package go in the `catalog` of [`pnpm-workspace.yaml`](../pnpm-workspace.yaml). Node packages extend [`tsconfig.base.json`](../tsconfig.base.json) and run their TypeScript directly with Node's type stripping.
+
 ## Checks by file type
+
+### JavaScript and TypeScript
+
+Run `biome check <paths>` for lint and formatting, and `mise run typecheck` for types.
 
 ### Markdown
 
@@ -42,9 +62,9 @@ Run `shellcheck scripts/*.sh` to lint the Bash scripts.
 
 ## Hooks and CI
 
-- [`prek.toml`](../prek.toml) defines the hook suite, including file hygiene, private-key detection, and syntax checks. Prek manages Commitizen in an isolated environment to enforce Conventional Commits.
+- [`prek.toml`](../prek.toml) defines the hook suite, including file hygiene, private-key detection, secret scanning with gitleaks, and syntax checks. Type-checking and tests are not git hooks: run them with `mise run check`. Prek manages Commitizen in an isolated environment to enforce Conventional Commits.
 - Run `prek run --all-files` to check tracked files. Use `prek run --files <paths>` to include untracked files. Some hooks fix whitespace or line endings. Review any edits and rerun the checks.
-- GitHub Actions runs the same all-files check on pull requests and pushes to `main`.
+- GitHub Actions runs the same all-files check with the official prek action on pull requests and pushes to `main`.
 
 ## Documentation
 
