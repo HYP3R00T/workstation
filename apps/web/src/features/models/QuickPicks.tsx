@@ -1,5 +1,5 @@
 // "Select model" and "Set thinking level" from the palette or /model and /thinking: a searchable list, as the
-// theme picker is. The model list is the model picker's: favorites, then the models turned on, then the stub.
+// theme picker is. The model list is the model picker's: the owner's list in order, then the stub.
 import type { ProviderState } from "@workstation/protocol";
 import { CheckIcon } from "lucide-react";
 import {
@@ -40,11 +40,10 @@ export function QuickPicks({
     for (const choice of pickerChoices(
       state,
       (preferences.value("models.enabled") as string[]) ?? [],
-      (preferences.value("models.favorites") as string[]) ?? [],
     )) {
       items.push({
         id: `${choice.provider}/${choice.modelId}`,
-        label: `${choice.favorite ? "★ " : ""}${choice.label}`,
+        label: choice.label,
         current:
           choice.provider === state.model.provider &&
           choice.modelId === state.model.modelId,

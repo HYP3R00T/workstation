@@ -80,7 +80,8 @@ describe("Preferences", () => {
     for (const set of [
       { "no.such": 1 },
       { "logging.level": "loud" },
-      { "models.favorites": [""] },
+      { "models.enabled": [""] },
+      { "models.favorites": ["a/b"] },
     ]) {
       assert.equal((await call("PATCH", { revision, set })).status, 400);
     }
@@ -133,12 +134,19 @@ describe("Preferences", () => {
     await writeFile(
       path,
       JSON.stringify({
-        values: { "logging.level": "loud", "models.favorites": ["a/b"] },
+        values: {
+          "logging.level": "loud",
+          "models.favorites": ["c/d", "a/b"],
+          "models.enabled": ["a/b", "e/f"],
+        },
         keybindings: "broken",
       }),
     );
     const store = await PreferencesStore.open(path);
-    assert.deepEqual(store.get().values, { "models.favorites": ["a/b"] });
+    // Favorites lead the ordered list they became part of.
+    assert.deepEqual(store.get().values, {
+      "models.enabled": ["c/d", "a/b", "e/f"],
+    });
     assert.equal(store.get().earlierClient, undefined);
     assert.equal(store.value("logging.level"), "info");
   });

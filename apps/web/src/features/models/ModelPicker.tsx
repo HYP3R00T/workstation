@@ -1,5 +1,5 @@
-// The header's model picker. It offers only the models the owner turned on or starred (favorites first), plus the
-// built-in stub, as Console does: connecting a provider adds none of its models here.
+// The model picker under the message box. It offers only the models the owner added under Agents & Providers, in
+// their order, plus the built-in stub, as Console does: connecting a provider adds none of its models here.
 import type { ProviderState } from "@workstation/protocol";
 import { BotIcon, ChevronsUpDownIcon } from "lucide-react";
 import { Button } from "@/components/ui/button.tsx";
@@ -20,19 +20,17 @@ type Choice = {
   provider: string;
   modelId: string;
   label: string;
-  favorite: boolean;
 };
 
-/** The picker's models: favorites, then enabled ones, from connected providers; the built-in ones always. */
+/** The picker's models: the owner's list, in its order, from connected providers; the built-in ones always. */
 export function pickerChoices(
   state: ProviderState,
   enabled: readonly string[],
-  favorites: readonly string[],
 ): Choice[] {
   const byId = new Map(
     state.providers.map((provider) => [provider.id, provider]),
   );
-  const refs = [...new Set([...favorites, ...enabled])];
+  const refs = [...new Set(enabled)];
   const choices: Choice[] = [];
   for (const ref of refs) {
     const slash = ref.indexOf("/");
@@ -43,10 +41,8 @@ export function pickerChoices(
       provider: provider.id,
       modelId: ref.slice(slash + 1),
       label: `${provider.name} · ${ref.slice(slash + 1)}`,
-      favorite: favorites.includes(ref),
     });
   }
-  choices.sort((a, b) => Number(b.favorite) - Number(a.favorite));
   // The model in use stays listed even when it is not turned on, so the picker always shows what answers.
   const inUse = `${state.model.provider}/${state.model.modelId}`;
   const listed = (ref: string) =>
@@ -59,14 +55,12 @@ export function pickerChoices(
     choices.push({
       ...state.model,
       label: `${provider?.name ?? state.model.provider} · ${state.model.modelId}`,
-      favorite: false,
     });
   }
   const builtin = byId.get(state.defaultModel.provider);
   choices.push({
     ...state.defaultModel,
     label: builtin?.name ?? state.defaultModel.provider,
-    favorite: false,
   });
   return choices;
 }
@@ -104,7 +98,6 @@ export function ModelPicker({
   const choices = pickerChoices(
     state,
     (preferences.value("models.enabled") as string[]) ?? [],
-    (preferences.value("models.favorites") as string[]) ?? [],
   );
   return (
     <DropdownMenu>
@@ -137,7 +130,6 @@ export function ModelPicker({
                   })
                 }
               >
-                {choice.favorite ? "★ " : ""}
                 {choice.label}
                 {current ? (
                   <span className="ml-auto text-xs text-muted-foreground">

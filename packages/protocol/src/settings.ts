@@ -114,17 +114,7 @@ export const SETTINGS = [
     tab: "providers",
     title: "Models in the model picker",
     description:
-      "The models the model picker offers, as provider/model. Connecting a provider adds none of them.",
-    place: "machine",
-    type: "stringList",
-    default: [],
-    custom: true,
-  },
-  {
-    key: "models.favorites",
-    tab: "providers",
-    title: "Favorite models",
-    description: "Listed first in the model picker.",
+      "The models the model picker offers, as provider/model, in the order it lists them. Connecting a provider adds none of them.",
     place: "machine",
     type: "stringList",
     default: [],

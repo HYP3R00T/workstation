@@ -69,6 +69,23 @@ function validIn(
   return out;
 }
 
+/** An older file's `models.favorites`, put first in `models.enabled`, which is now the picker's order. */
+function foldFavorites(values: unknown): unknown {
+  if (typeof values !== "object" || values === null) return values;
+  const { "models.favorites": favorites, ...rest } = values as Record<
+    string,
+    unknown
+  >;
+  if (!Array.isArray(favorites)) return rest;
+  const enabled = Array.isArray(rest["models.enabled"])
+    ? (rest["models.enabled"] as unknown[])
+    : [];
+  return {
+    ...rest,
+    "models.enabled": [...new Set([...favorites, ...enabled])],
+  };
+}
+
 export class PreferencesStore {
   readonly #path: string;
   #stored: Stored;
@@ -92,8 +109,10 @@ export class PreferencesStore {
         keybindings?: unknown;
         earlierClient?: { values?: unknown; keybindings?: unknown };
       };
+      // Favorite models (until 2026-12-10) became the head of the ordered model list.
+      const values = foldFavorites(parsed.values);
       // Keep only settings that still exist and still validate, so an old file never breaks Core.
-      stored.values = validIn("machine", parsed.values);
+      stored.values = validIn("machine", values);
       // Client settings from before they moved to the clients: from an older file's own lists, or kept earlier.
       const earlier = {
         values: {
