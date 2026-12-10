@@ -1,5 +1,7 @@
 [tools]
 biome = "latest"
+node = "lts"
+pnpm = "latest"
 prek = "latest"
 rumdl = "latest"
 shellcheck = "latest"
