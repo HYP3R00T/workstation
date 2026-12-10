@@ -14,14 +14,11 @@ hooks = [
   { id = "mixed-line-ending", args = ["--fix=lf"], stages = ["pre-commit"] },
   { id = "trailing-whitespace", args = ["--markdown-linebreak-ext=md"], stages = ["pre-commit"] },
   { id = "end-of-file-fixer", stages = ["pre-commit"] },
-  { id = "check-json", stages = ["pre-commit"] },
-  { id = "check-toml", stages = ["pre-commit"] },
-  { id = "check-yaml", stages = ["pre-commit"] },
 ]
 
 [[repos]]
 repo = "https://github.com/tombi-toml/tombi-pre-commit"
-rev = "v1.11.3"
+rev = "v1.12.0"
 hooks = [
   { id = "tombi-format" },
   { id = "tombi-lint" },
@@ -29,7 +26,7 @@ hooks = [
 
 [[repos]]
 repo = "https://github.com/biomejs/pre-commit"
-rev = "v2.6.9"
+rev = "v2.6.10"
 hooks = [{ id = "biome-check" }]
 
 [[repos]]
@@ -41,6 +38,11 @@ hooks = [{ id = "rumdl" }]
 repo = "https://github.com/shellcheck-py/shellcheck-py"
 rev = "v0.11.0.1-1"
 hooks = [{ id = "shellcheck" }]
+
+[[repos]]
+repo = "https://github.com/gitleaks/gitleaks"
+rev = "v8.30.1"
+hooks = [{ id = "gitleaks" }]
 
 [[repos]]
 repo = "https://github.com/commitizen-tools/commitizen"
