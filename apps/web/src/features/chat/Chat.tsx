@@ -4,9 +4,9 @@ import type { Item, Live, Text } from "@workstation/protocol";
 import {
   AlertTriangleIcon,
   ArrowDownIcon,
+  BrainIcon,
   ChevronRightIcon,
   CircleAlertIcon,
-  LoaderCircleIcon,
   SparklesIcon,
   WrenchIcon,
 } from "lucide-react";
@@ -18,13 +18,26 @@ import {
   useState,
 } from "react";
 import { STATUS } from "@/components/StatusDot.tsx";
+import { Bubble, BubbleContent } from "@/components/ui/bubble.tsx";
 import { Button } from "@/components/ui/button.tsx";
+import { CodeBlock, CodeBlockContent } from "@/components/ui/code-block.tsx";
 import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from "@/components/ui/collapsible.tsx";
+  Message,
+  MessageContent,
+  MessageFooter,
+} from "@/components/ui/message.tsx";
 import { Skeleton } from "@/components/ui/skeleton.tsx";
+import { Spinner } from "@/components/ui/spinner.tsx";
+import {
+  Trace,
+  TraceCollapsible,
+  TraceCollapsibleContent,
+  TraceCollapsibleTrigger,
+  TraceDescription,
+  TraceIcon,
+  TraceLine,
+  TraceTitle,
+} from "@/components/ui/trace.tsx";
 import { Composer } from "./Composer.tsx";
 import { Markdown } from "./Markdown.tsx";
 import type { Outgoing, useConversation } from "./use-conversation.ts";
@@ -110,7 +123,7 @@ export function Chat({
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <header className="flex h-11 shrink-0 items-center gap-2 border-b px-4">
+      <header className="flex h-11 shrink-0 items-center gap-2 px-4">
         <span className="truncate text-sm text-muted-foreground">General</span>
         <ChevronRightIcon className="size-3.5 shrink-0 text-muted-foreground/60" />
         <h1 className="truncate text-sm font-medium">Main conversation</h1>
@@ -118,7 +131,7 @@ export function Chat({
       {status === "offline" ? (
         <div
           role="alert"
-          className="flex items-center gap-2 border-b bg-destructive/10 px-4 py-2 text-xs text-destructive"
+          className="flex items-center gap-2 bg-destructive/10 px-4 py-2 text-xs text-destructive"
         >
           <AlertTriangleIcon className="size-3.5" />
           {STATUS.offline.label} Messages you write wait and are sent when it is
@@ -139,7 +152,7 @@ export function Chat({
               {before !== undefined ? (
                 loadingOlder ? (
                   <span className="inline-flex items-center gap-1.5">
-                    <LoaderCircleIcon className="size-3.5 animate-spin" />
+                    <Spinner className="size-3.5" />
                     Loading older messages
                   </span>
                 ) : (
@@ -206,7 +219,7 @@ function LoadingTranscript() {
 function EmptyConversation() {
   return (
     <div className="flex flex-col items-center gap-3 py-20 text-center">
-      <span className="grid size-11 place-items-center rounded-xl border bg-muted/50">
+      <span className="grid size-11 place-items-center rounded-xl bg-muted">
         <SparklesIcon className="size-5 text-muted-foreground" />
       </span>
       <div>
@@ -290,19 +303,23 @@ function ItemView({
 }
 
 function AgentMessage({ children }: { children: ReactNode }) {
-  return <div className="flex flex-col gap-3">{children}</div>;
+  return (
+    <Message>
+      <MessageContent className="gap-3 text-[15px]">{children}</MessageContent>
+    </Message>
+  );
 }
 
 function UserMessage({ text, note }: { text: string; note?: string }) {
   return (
-    <div className="flex flex-col items-end gap-1">
-      <p className="max-w-[85%] rounded-2xl rounded-br-md bg-secondary px-4 py-2.5 text-[15px] leading-relaxed whitespace-pre-wrap text-secondary-foreground">
-        {text}
-      </p>
-      {note !== undefined ? (
-        <span className="text-xs text-muted-foreground">{note}</span>
-      ) : null}
-    </div>
+    <Message align="end" className="flex-col items-end gap-1">
+      <Bubble variant="secondary" align="end" className="max-w-[85%]">
+        <BubbleContent className="rounded-2xl px-4 py-2.5 text-[15px] whitespace-pre-wrap">
+          {text}
+        </BubbleContent>
+      </Bubble>
+      {note !== undefined ? <MessageFooter>{note}</MessageFooter> : null}
+    </Message>
   );
 }
 
@@ -315,22 +332,32 @@ function Pending({ message }: { message: Outgoing }) {
   );
 }
 
+/** The trace's content, without its guide line: grouping comes from the indent alone. */
+const TRACE_BODY = "border-l-0 pl-6 ml-0";
+
 function Thinking({ text }: { text: string }) {
   return (
-    <Collapsible>
-      <CollapsibleTrigger className="group flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground">
-        <ChevronRightIcon className="size-3.5 transition-transform group-data-panel-open:rotate-90" />
-        Thought
-      </CollapsibleTrigger>
-      <CollapsibleContent>
-        <p className="mt-1.5 border-l-2 pl-3 text-sm whitespace-pre-wrap text-muted-foreground italic">
+    <Trace>
+      <TraceCollapsible>
+        <TraceCollapsibleTrigger>
+          <TraceLine>
+            <TraceIcon>
+              <BrainIcon />
+            </TraceIcon>
+            <TraceTitle>Thought</TraceTitle>
+          </TraceLine>
+        </TraceCollapsibleTrigger>
+        <TraceCollapsibleContent
+          className={`${TRACE_BODY} text-sm whitespace-pre-wrap`}
+        >
           {text}
-        </p>
-      </CollapsibleContent>
-    </Collapsible>
+        </TraceCollapsibleContent>
+      </TraceCollapsible>
+    </Trace>
   );
 }
 
+/** A tool call as a line in the agent's trace: what ran and how it went, opening to its arguments or output. */
 function ToolCard({
   title,
   state,
@@ -346,31 +373,39 @@ function ToolCard({
   running?: boolean;
   more?: ReactNode;
 }) {
+  const line = (
+    <TraceLine
+      status={running ? "running" : failed ? "error" : undefined}
+      className="text-xs"
+    >
+      <TraceIcon>
+        {running ? (
+          <Spinner className="size-3.5" />
+        ) : failed ? (
+          <CircleAlertIcon className="size-3.5" />
+        ) : (
+          <WrenchIcon className="size-3.5" />
+        )}
+      </TraceIcon>
+      <TraceTitle className="font-mono font-medium">{title}</TraceTitle>
+      <TraceDescription>{state}</TraceDescription>
+    </TraceLine>
+  );
+  if (body === undefined || body === "") return <Trace>{line}</Trace>;
   return (
-    <Collapsible defaultOpen={running || failed}>
-      <div className="overflow-hidden rounded-lg border bg-muted/30 text-xs">
-        <CollapsibleTrigger className="group flex w-full items-center gap-2 px-3 py-2 text-left hover:bg-muted/60">
-          {running ? (
-            <LoaderCircleIcon className="size-3.5 animate-spin text-muted-foreground" />
-          ) : failed ? (
-            <CircleAlertIcon className="size-3.5 text-destructive" />
-          ) : (
-            <WrenchIcon className="size-3.5 text-muted-foreground" />
-          )}
-          <span className="font-mono font-medium">{title}</span>
-          <span className="text-muted-foreground">{state}</span>
-          <ChevronRightIcon className="ml-auto size-3.5 text-muted-foreground transition-transform group-data-panel-open:rotate-90" />
-        </CollapsibleTrigger>
-        {body !== undefined && body !== "" ? (
-          <CollapsibleContent>
-            <pre className="max-h-80 overflow-auto border-t px-3 py-2 font-mono leading-relaxed whitespace-pre-wrap text-muted-foreground">
+    <Trace>
+      <TraceCollapsible defaultOpen={running || failed}>
+        <TraceCollapsibleTrigger>{line}</TraceCollapsibleTrigger>
+        <TraceCollapsibleContent className={TRACE_BODY}>
+          <CodeBlock size="sm" variant={failed ? "destructive" : "default"}>
+            <CodeBlockContent wrap className="max-h-80 text-xs">
               {body}
-            </pre>
-            {more}
-          </CollapsibleContent>
-        ) : null}
-      </div>
-    </Collapsible>
+            </CodeBlockContent>
+          </CodeBlock>
+          {more}
+        </TraceCollapsibleContent>
+      </TraceCollapsible>
+    </Trace>
   );
 }
 
@@ -386,7 +421,7 @@ function Notice({
       className={
         tone === "error"
           ? "flex items-start gap-1.5 rounded-md bg-destructive/10 px-3 py-2 text-xs text-destructive"
-          : "flex items-start gap-1.5 text-xs text-amber-700 dark:text-amber-400"
+          : "flex items-start gap-1.5 text-xs text-muted-foreground"
       }
     >
       <AlertTriangleIcon className="mt-px size-3.5 shrink-0" />
@@ -398,30 +433,16 @@ function Notice({
 function More({ text, onMore }: { text: Text; onMore: () => void }) {
   if (!text.truncated) return null;
   return (
-    <button
-      type="button"
-      onClick={onMore}
-      className="w-full border-t px-3 py-1.5 text-left text-xs font-medium text-primary hover:underline"
-    >
+    <Button variant="link" size="xs" onClick={onMore} className="mx-1 mb-1">
       Show all {text.length.toLocaleString()} characters
-    </button>
+    </Button>
   );
 }
 
 function TypingDots() {
   return (
-    <span
-      role="status"
-      aria-label="The agent is thinking"
-      className="flex h-6 items-center gap-1"
-    >
-      {[0, 150, 300].map((delay) => (
-        <span
-          key={delay}
-          className="size-1.5 animate-bounce rounded-full bg-muted-foreground/70"
-          style={{ animationDelay: `${delay}ms` }}
-        />
-      ))}
+    <span role="status" className="shimmer text-sm text-muted-foreground">
+      Thinking…
     </span>
   );
 }

@@ -1,5 +1,6 @@
 // The message box: grows with the text, sends with Enter (or Ctrl+Enter, by preference), and turns a leading "/"
 // into a list of commands to pick with the arrow keys. While the agent answers, Stop ends the answer.
+
 import { ArrowUpIcon, SlashIcon, SquareIcon } from "lucide-react";
 import {
   type KeyboardEvent,
@@ -9,7 +10,12 @@ import {
   useState,
 } from "react";
 import { useCommands } from "@/commands/CommandProvider.tsx";
-import { Button } from "@/components/ui/button.tsx";
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupTextarea,
+} from "@/components/ui/input-group.tsx";
 import { Kbd } from "@/components/ui/kbd.tsx";
 import { usePreferences } from "@/features/preferences/use-preferences.tsx";
 
@@ -148,8 +154,8 @@ export function Composer({
             ))}
           </div>
         ) : null}
-        <div className="rounded-2xl border bg-background shadow-sm transition-colors focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/20">
-          <textarea
+        <InputGroup className="rounded-2xl bg-background shadow-sm dark:bg-background">
+          <InputGroupTextarea
             ref={box}
             data-focus="chatInput"
             value={draft}
@@ -161,9 +167,12 @@ export function Composer({
             rows={1}
             placeholder="Message the agent"
             aria-label="Message"
-            className="block max-h-60 w-full resize-none bg-transparent px-4 pt-3 pb-1 text-[15px] leading-relaxed outline-none placeholder:text-muted-foreground"
+            className="max-h-60 min-h-0 px-4 pt-3 pb-1 text-[15px] leading-relaxed md:text-[15px]"
           />
-          <div className="flex items-center gap-1 px-2.5 pb-2.5">
+          <InputGroupAddon
+            align="block-end"
+            className="cursor-default gap-1 px-2.5 pb-2.5 font-normal"
+          >
             {controls}
             <div className="flex-1" />
             <span className="hidden items-center gap-1.5 pr-1 text-xs text-muted-foreground lg:flex">
@@ -188,28 +197,28 @@ export function Composer({
               </span>
             ) : null}
             {busy ? (
-              <Button
-                type="button"
+              <InputGroupButton
                 variant="secondary"
                 size="sm"
                 onClick={() => void stop()}
-                className="rounded-full"
+                className="h-7 rounded-full px-2.5"
               >
                 <SquareIcon className="fill-current" />
                 Stop
-              </Button>
+              </InputGroupButton>
             ) : null}
-            <Button
+            <InputGroupButton
               type="submit"
-              size="icon-sm"
+              variant="default"
+              size="icon-xs"
               aria-label="Send"
               disabled={draft.trim() === ""}
-              className="rounded-full"
+              className="size-7 rounded-full"
             >
               <ArrowUpIcon />
-            </Button>
-          </div>
-        </div>
+            </InputGroupButton>
+          </InputGroupAddon>
+        </InputGroup>
       </form>
     </div>
   );
