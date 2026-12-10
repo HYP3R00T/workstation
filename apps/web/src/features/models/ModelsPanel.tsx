@@ -1,14 +1,40 @@
-// Model providers: connect one the way Pi offers it (a sign-in page, a device code or an API key), pick a model,
-// disconnect. Core runs every sign-in and keeps the credentials; this page only shows what Core asks and sends back
-// the answers. A secret answer is typed into a password field and never shown again.
+// Agents & Providers, in three columns that each scroll on their own: the providers; the chosen provider, with its
+// sign-in actions and its models to add to the model picker; and the model picker's list, in the owner's order, which
+// a grip drags (or arrow keys move) up and down. On a narrow page one column shows at a time. Core runs every sign-in
+// and keeps the credentials; this page only shows what Core asks and sends back the answers. A secret answer is typed
+// into a password field and never shown again.
 import type {
   LoginState,
   ModelInfo,
   ProviderInfo,
   ProviderState,
 } from "@workstation/protocol";
-import { type FormEvent, useEffect, useMemo, useState } from "react";
-import { Switch } from "@/components/ui/switch.tsx";
+import {
+  ArrowLeftIcon,
+  CheckIcon,
+  ExternalLinkIcon,
+  GripVerticalIcon,
+  PlusIcon,
+  XIcon,
+} from "lucide-react";
+import {
+  type FormEvent,
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
+import { Button } from "@/components/ui/button.tsx";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog.tsx";
+import { Input } from "@/components/ui/input.tsx";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs.tsx";
 import { usePreferences } from "@/features/preferences/use-preferences.tsx";
 import { call } from "../../lib/api.ts";
 
@@ -21,208 +47,221 @@ export function modelLabel(state: ProviderState | undefined): string {
     : `${provider?.name ?? state.model.provider} · ${state.model.modelId}`;
 }
 
-const BUTTON =
-  "inline-flex h-7 items-center rounded-md border bg-background px-2.5 text-xs font-medium shadow-xs transition-colors hover:bg-muted disabled:pointer-events-none disabled:opacity-50";
+const SELECTED_KEY = "workstation.providers.selected";
 
-export function ModelsPanel({
-  state,
-  onClose,
-}: {
-  state: ProviderState | undefined;
-  /** Left out when the panel is shown inside Preferences. */
-  onClose?: () => void;
-}) {
-  const [filter, setFilter] = useState("");
-  const [open, setOpen] = useState<string | undefined>();
+type Run = (method: string, path: string, body?: unknown) => Promise<boolean>;
+
+function splitRef(ref: string): { provider: string; modelId: string } {
+  const slash = ref.indexOf("/");
+  return { provider: ref.slice(0, slash), modelId: ref.slice(slash + 1) };
+}
+
+/** The picker's list, in order, and the way to change it. */
+function usePickerList(): [string[], (next: string[]) => void] {
+  const preferences = usePreferences();
+  const list =
+    (preferences.value("models.enabled") as string[] | undefined) ?? [];
+  return [list, (next) => void preferences.set("models.enabled", next)];
+}
+
+/** Which column a narrow page shows. */
+type View = "providers" | "models" | "picker";
+
+/** "200K context", "1M context". */
+function contextLabel(tokens: number): string {
+  return tokens >= 1_000_000
+    ? `${Number((tokens / 1_000_000).toFixed(1))}M context`
+    : `${Math.round(tokens / 1000)}K context`;
+}
+
+/** What a provider's connection means for the person, in a sentence. */
+function connectionText(provider: ProviderInfo): string {
+  if (provider.builtin) {
+    return "Built into Workstation for trying things out. Its model is always in your picker.";
+  }
+  if (provider.connected === "oauth") return "Signed in with your account.";
+  if (provider.connected === "api_key") return "Connected with your API key.";
+  return "Not connected. Connect it to answer with its models; you can add them to your picker first.";
+}
+
+export function ModelsPanel({ state }: { state: ProviderState | undefined }) {
   const [error, setError] = useState<string | undefined>();
+  const [selectedId, setSelectedId] = useState<string | undefined>(
+    () => localStorage.getItem(SELECTED_KEY) ?? undefined,
+  );
+  const [view, setView] = useState<View>("providers");
+  const [list] = usePickerList();
 
-  const run = async (method: string, path: string, body?: unknown) => {
+  const run: Run = async (method, path, body) => {
     setError(undefined);
     const problem = await call(method, path, body);
     if (problem !== undefined) setError(problem);
     return problem === undefined;
   };
 
-  const shown = useMemo(() => {
-    const words = filter.trim().toLowerCase();
-    return (state?.providers ?? []).filter(
-      (provider) =>
-        words === "" ||
-        provider.name.toLowerCase().includes(words) ||
-        provider.id.includes(words),
-    );
-  }, [state, filter]);
+  const providers = state?.providers ?? [];
+  const selected =
+    providers.find((provider) => provider.id === selectedId) ??
+    providers.find((provider) => provider.id === state?.model.provider) ??
+    providers[0];
+  const select = (id: string) => {
+    setSelectedId(id);
+    localStorage.setItem(SELECTED_KEY, id);
+    setView("models");
+  };
+  // On a narrow page only the column in view shows; from 48rem all three do.
+  const shownOn = (column: View) =>
+    view === column ? "" : "@max-3xl/page:hidden";
+  const onProviders = view !== "picker";
 
   return (
-    <section aria-label="Models" className="h-full">
-      <div className="flex flex-col gap-3 px-3 pt-1 pb-4 text-sm">
-        <div className="flex items-center justify-between">
-          <div>
-            <h2 className="sr-only">Models</h2>
-            <p className="text-xs text-muted-foreground">
-              Answering with {modelLabel(state)}.
-            </p>
-          </div>
-          {onClose !== undefined ? (
-            <button
-              type="button"
-              onClick={onClose}
-              className="rounded-md px-2 py-1 text-xs text-muted-foreground hover:bg-muted"
-            >
-              Close
-            </button>
-          ) : null}
-        </div>
-        {state === undefined ? (
-          <p className="text-xs text-muted-foreground">Loading…</p>
-        ) : null}
-        {state?.login !== undefined ? (
-          <LoginCard
-            login={state.login}
-            provider={state.providers.find(
-              (p) => p.id === state.login?.provider,
-            )}
-            run={run}
-          />
-        ) : null}
-        {error !== undefined ? (
-          <p role="alert" className="text-xs text-destructive">
-            {error}
-          </p>
-        ) : null}
-        <input
-          value={filter}
-          onChange={(event) => setFilter(event.target.value)}
-          placeholder="Find a provider"
-          aria-label="Find a provider"
-          className="h-8 rounded-lg border bg-background px-3 text-sm outline-none placeholder:text-muted-foreground focus:border-ring focus:ring-3 focus:ring-ring/20"
-        />
-        <ul className="divide-y overflow-hidden rounded-lg border bg-background">
-          {shown.map((provider) => (
-            <ProviderRow
-              key={provider.id}
-              provider={provider}
-              state={state as ProviderState}
-              expanded={open === provider.id}
-              onToggle={() =>
-                setOpen((id) => (id === provider.id ? undefined : provider.id))
-              }
-              run={run}
-            />
-          ))}
-        </ul>
-        <p className="text-xs text-muted-foreground">
-          Core keeps keys and sign-ins in its own owner-only file and never
-          shows them here. It does not read keys from your shell or other tools'
-          login files.
+    <section
+      aria-label="Agents and providers"
+      className="@container/page flex h-full min-h-0 flex-col gap-4 text-sm"
+    >
+      <p className="max-w-prose text-muted-foreground">
+        Connect the AI services you use, then choose which of their models
+        appear in your model picker.
+      </p>
+      <LoginDialog
+        login={state?.login}
+        provider={providers.find((p) => p.id === state?.login?.provider)}
+        run={run}
+      />
+      {error !== undefined ? (
+        <p role="alert" className="text-xs text-destructive">
+          {error}
         </p>
-      </div>
+      ) : null}
+      <Tabs
+        value={onProviders ? "providers" : "picker"}
+        onValueChange={(next) => setView(next as View)}
+        className="shrink-0 @3xl/page:hidden"
+      >
+        <TabsList aria-label="Show">
+          <TabsTrigger value="providers" className="px-2.5">
+            Providers
+          </TabsTrigger>
+          <TabsTrigger value="picker" className="px-2.5">
+            Your model picker ({list.length})
+          </TabsTrigger>
+        </TabsList>
+      </Tabs>
+      {state === undefined ? (
+        <p className="text-xs text-muted-foreground">Loading…</p>
+      ) : (
+        <div className="grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] gap-6 @3xl/page:grid-cols-[minmax(11rem,0.75fr)_minmax(0,2fr)_minmax(14rem,0.9fr)]">
+          <ProviderColumn
+            state={state}
+            selected={selected}
+            onSelect={select}
+            className={shownOn("providers")}
+          />
+          {selected !== undefined ? (
+            <ModelColumn
+              key={selected.id}
+              provider={selected}
+              state={state}
+              run={run}
+              onBack={() => setView("providers")}
+              className={shownOn("models")}
+            />
+          ) : null}
+          <PickerColumn state={state} className={shownOn("picker")} />
+        </div>
+      )}
     </section>
   );
 }
 
-type Run = (method: string, path: string, body?: unknown) => Promise<boolean>;
-
-function ProviderRow({
-  provider,
+function ProviderColumn({
   state,
-  expanded,
-  onToggle,
-  run,
+  selected,
+  onSelect,
+  className,
 }: {
-  provider: ProviderInfo;
   state: ProviderState;
-  expanded: boolean;
-  onToggle: () => void;
-  run: Run;
+  selected: ProviderInfo | undefined;
+  onSelect: (id: string) => void;
+  className: string;
 }) {
-  const usable = provider.builtin || provider.connected !== undefined;
-  const inUse = state.model.provider === provider.id;
-  const signingIn =
-    state.login?.status === "running" && state.login.provider === provider.id;
-  return (
-    <li className="px-3 py-2.5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="min-w-0">
-          <p className="truncate font-medium">
-            {provider.name}
-            {inUse ? (
-              <span className="ml-2 rounded bg-emerald-100 px-1.5 py-0.5 text-[11px] text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200">
-                In use
-              </span>
-            ) : null}
-            {provider.connected !== undefined ? (
-              <span className="ml-2 rounded bg-muted px-1.5 py-0.5 text-[11px] text-foreground">
-                {provider.connected === "oauth" ? "Signed in" : "API key"}
-              </span>
-            ) : null}
-          </p>
-          <p className="text-xs text-muted-foreground">
-            {provider.builtin
-              ? "Built in, for trying Workstation without a provider"
-              : `${provider.models} models`}
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {usable ? (
-            <button type="button" onClick={onToggle} className={BUTTON}>
-              {expanded ? "Hide models" : "Choose model"}
-            </button>
-          ) : null}
-          {provider.connected !== undefined ? (
-            <button
-              type="button"
-              onClick={() =>
-                void run("DELETE", `/api/providers/${provider.id}/credential`)
-              }
-              className="rounded-md px-2 py-1 text-xs text-destructive hover:bg-destructive/10"
-            >
-              Disconnect
-            </button>
-          ) : (
-            provider.methods.map((method) => (
-              <button
-                key={method.type}
-                type="button"
-                disabled={signingIn}
-                onClick={() =>
-                  void run("POST", `/api/providers/${provider.id}/login`, {
-                    method: method.type,
-                  })
-                }
-                className={BUTTON}
-                title={
-                  method.subscription
-                    ? "Uses your subscription"
-                    : method.type === "api_key"
-                      ? "Paste an API key"
-                      : undefined
-                }
-              >
-                {method.type === "api_key" ? "Add API key" : method.label}
-              </button>
-            ))
+  const [filter, setFilter] = useState("");
+  const words = filter.trim().toLowerCase();
+  const matches = (provider: ProviderInfo) =>
+    words === "" ||
+    provider.name.toLowerCase().includes(words) ||
+    provider.id.includes(words);
+  const connected = state.providers.filter(
+    (p) => (p.builtin || p.connected !== undefined) && matches(p),
+  );
+  const available = state.providers.filter(
+    (p) => !p.builtin && p.connected === undefined && matches(p),
+  );
+  const row = (provider: ProviderInfo) => {
+    const isSelected = provider.id === selected?.id;
+    return (
+      <li key={provider.id}>
+        <Button
+          variant="ghost"
+          aria-current={isSelected ? "true" : undefined}
+          onClick={() => onSelect(provider.id)}
+          className="w-full justify-start gap-2 px-2 font-normal aria-[current=true]:bg-muted aria-[current=true]:font-medium"
+        >
+          <span className="min-w-0 flex-1 truncate">{provider.name}</span>
+          {provider.builtin ? null : (
+            <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+              {provider.models}
+            </span>
           )}
-        </div>
+        </Button>
+      </li>
+    );
+  };
+  const group = (title: string, items: ProviderInfo[]) =>
+    items.length === 0 ? null : (
+      <div className="flex flex-col gap-0.5">
+        <h4 className="px-2 pt-3 pb-1 text-xs font-medium text-muted-foreground">
+          {title}
+        </h4>
+        <ul className="flex flex-col gap-0.5">{items.map(row)}</ul>
       </div>
-      {expanded && usable ? (
-        <ModelList provider={provider} state={state} run={run} />
-      ) : null}
-    </li>
+    );
+  return (
+    <div className={`flex min-h-0 min-w-0 flex-col gap-2 ${className}`}>
+      <h3 className="text-base font-semibold">Providers</h3>
+      <Input
+        value={filter}
+        onChange={(event) => setFilter(event.target.value)}
+        placeholder="Find a provider"
+        aria-label="Find a provider"
+      />
+      <nav
+        aria-label="Providers"
+        className="relative -mx-2 min-h-0 flex-1 overflow-y-auto px-2"
+      >
+        {group("Connected", connected)}
+        {group("Available", available)}
+      </nav>
+    </div>
   );
 }
 
-function ModelList({
+function ModelColumn({
   provider,
   state,
   run,
+  onBack,
+  className,
 }: {
   provider: ProviderInfo;
   state: ProviderState;
   run: Run;
+  onBack: () => void;
+  className: string;
 }) {
   const [models, setModels] = useState<ModelInfo[] | undefined>();
   const [filter, setFilter] = useState("");
+  const [list, setList] = usePickerList();
   useEffect(() => {
     let live = true;
     void fetch(`/api/providers/${provider.id}/models`)
@@ -237,16 +276,6 @@ function ModelList({
       live = false;
     };
   }, [provider.id]);
-  const preferences = usePreferences();
-  const listOf = (key: "models.enabled" | "models.favorites") =>
-    (preferences.value(key) as string[] | undefined) ?? [];
-  const toggle = (key: "models.enabled" | "models.favorites", ref: string) => {
-    const list = listOf(key);
-    void preferences.set(
-      key,
-      list.includes(ref) ? list.filter((item) => item !== ref) : [...list, ref],
-    );
-  };
   const words = filter.trim().toLowerCase();
   const shown = (models ?? []).filter(
     (model) =>
@@ -254,93 +283,275 @@ function ModelList({
       model.id.toLowerCase().includes(words) ||
       model.name.toLowerCase().includes(words),
   );
+  const signingIn = state.login?.status === "running";
   return (
-    <div className="mt-2 flex flex-col gap-2">
-      {(models?.length ?? 0) > 8 ? (
-        <input
-          value={filter}
-          onChange={(event) => setFilter(event.target.value)}
-          placeholder="Find a model"
-          aria-label="Find a model"
-          className="rounded-md border border-border bg-transparent px-2 py-1 text-xs outline-none focus:border-ring"
-        />
-      ) : null}
-      {models === undefined ? (
-        <p className="text-xs text-muted-foreground">Loading…</p>
-      ) : null}
-      <ul className="max-h-64 overflow-y-auto rounded-md border border-border">
-        {shown.map((model) => {
-          const current =
-            state.model.provider === provider.id &&
-            state.model.modelId === model.id;
-          const ref = `${provider.id}/${model.id}`;
-          const enabled =
-            provider.builtin || listOf("models.enabled").includes(ref);
-          const favorite = listOf("models.favorites").includes(ref);
-          return (
-            <li key={model.id}>
-              <div
-                className={`flex items-center gap-2 px-3 py-1.5 text-xs ${current ? "bg-emerald-50 dark:bg-emerald-950" : ""}`}
+    <div
+      className={`@container/models flex min-h-0 min-w-0 flex-col gap-3 ${className}`}
+    >
+      <div className="flex flex-wrap items-start gap-x-4 gap-y-2">
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label="Back to the providers"
+          className="-ml-2 @3xl/page:hidden"
+          onClick={onBack}
+        >
+          <ArrowLeftIcon />
+        </Button>
+        <div className="min-w-0 flex-1 basis-60">
+          <h3 className="text-base font-semibold">{provider.name}</h3>
+          <p className="text-muted-foreground">{connectionText(provider)}</p>
+        </div>
+        {provider.builtin ? null : provider.connected !== undefined ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="text-muted-foreground hover:text-destructive"
+            onClick={() =>
+              void run("DELETE", `/api/providers/${provider.id}/credential`)
+            }
+          >
+            Disconnect
+          </Button>
+        ) : (
+          <div className="flex gap-2">
+            {provider.methods.map((method) => (
+              <Button
+                key={method.type}
+                variant={method.type === "api_key" ? "secondary" : "default"}
+                size="sm"
+                disabled={signingIn}
+                title={
+                  method.subscription ? "Uses your subscription" : undefined
+                }
+                onClick={() =>
+                  void run("POST", `/api/providers/${provider.id}/login`, {
+                    method: method.type,
+                  })
+                }
               >
-                <button
-                  type="button"
-                  aria-label={
-                    favorite ? "Remove from favorites" : "Add to favorites"
-                  }
-                  aria-pressed={favorite}
-                  title={favorite ? "Favorite" : "Add to favorites"}
-                  onClick={() => toggle("models.favorites", ref)}
-                  className={
-                    favorite
-                      ? "text-amber-500"
-                      : "text-muted-foreground hover:text-foreground"
-                  }
-                >
-                  {favorite ? "★" : "☆"}
-                </button>
-                <span className="min-w-0 flex-1 truncate">
-                  {model.name}
-                  <span className="ml-2 font-mono text-muted-foreground">
-                    {model.id}
-                  </span>
+                {method.type === "api_key" ? "Add an API key" : method.label}
+              </Button>
+            ))}
+          </div>
+        )}
+      </div>
+      <div className="flex items-center gap-3 pt-2">
+        <h4 className="font-medium">
+          Models
+          <span className="ml-1.5 font-normal text-muted-foreground tabular-nums">
+            {models?.length ?? ""}
+          </span>
+        </h4>
+        {(models?.length ?? 0) > 6 ? (
+          <Input
+            value={filter}
+            onChange={(event) => setFilter(event.target.value)}
+            placeholder="Find a model"
+            aria-label="Find a model"
+            className="ml-auto h-7 max-w-56"
+          />
+        ) : null}
+      </div>
+      {models === undefined ? (
+        <p className="text-muted-foreground">Loading…</p>
+      ) : null}
+      {models !== undefined && shown.length === 0 ? (
+        <p className="text-muted-foreground">
+          {words === ""
+            ? "This provider lists no models."
+            : "No model matches."}
+        </p>
+      ) : null}
+      <ul
+        aria-label={`${provider.name} models`}
+        className="relative -mx-2 flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-2"
+      >
+        {shown.map((model) => {
+          const ref = `${provider.id}/${model.id}`;
+          const added = provider.builtin || list.includes(ref);
+          return (
+            <li
+              key={model.id}
+              title={model.id}
+              className="flex min-h-9 items-center gap-3 rounded-md px-2 hover:bg-muted/60"
+            >
+              <span className="min-w-0 flex-1 truncate">{model.name}</span>
+              <span className="hidden shrink-0 gap-1 @lg/models:flex">
+                {model.reasoning ? <Trait>Thinks</Trait> : null}
+                {model.images ? <Trait>Images</Trait> : null}
+                {model.contextWindow === undefined ? null : (
+                  <Trait>{contextLabel(model.contextWindow)}</Trait>
+                )}
+              </span>
+              {provider.builtin ? (
+                <span className="w-28 shrink-0 text-right text-xs text-muted-foreground">
+                  Always in your picker
                 </span>
-                <span className="shrink-0 text-muted-foreground">
-                  {[
-                    model.reasoning ? "thinks" : undefined,
-                    model.images ? "images" : undefined,
-                    model.contextWindow === undefined
-                      ? undefined
-                      : `${Math.round(model.contextWindow / 1000)}k`,
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")}
-                </span>
-                <Switch
-                  size="sm"
-                  aria-label="Show in the model picker"
-                  title="Show in the model picker"
-                  checked={enabled}
-                  onCheckedChange={() => toggle("models.enabled", ref)}
-                />
-                <button
-                  type="button"
-                  disabled={current}
+              ) : (
+                <Button
+                  variant={added ? "secondary" : "ghost"}
+                  size="xs"
+                  aria-pressed={added}
+                  className={`w-28 shrink-0 justify-start ${added ? "" : "text-muted-foreground"}`}
                   onClick={() =>
-                    void run("PUT", "/api/model", {
-                      provider: provider.id,
-                      modelId: model.id,
-                    })
+                    setList(
+                      added
+                        ? list.filter((item) => item !== ref)
+                        : [...list, ref],
+                    )
                   }
-                  className="rounded px-1.5 py-0.5 text-muted-foreground hover:bg-muted disabled:text-emerald-700 dark:disabled:text-emerald-300"
                 >
-                  {current ? "In use" : "Use"}
-                </button>
-              </div>
+                  {added ? <CheckIcon /> : <PlusIcon />}
+                  {added ? "In your picker" : "Add to picker"}
+                </Button>
+              )}
             </li>
           );
         })}
       </ul>
     </div>
+  );
+}
+
+function Trait({ children }: { children: ReactNode }) {
+  return (
+    <span className="rounded bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">
+      {children}
+    </span>
+  );
+}
+
+/** The models the picker offers, in order, across providers: drag a grip, or press its arrow keys, to move one. */
+function PickerColumn({
+  state,
+  className,
+}: {
+  state: ProviderState;
+  className: string;
+}) {
+  const [list, setList] = usePickerList();
+  /** The row being dragged by its grip, and where it would land. Pointer events, so touch works too. */
+  const [drag, setDrag] = useState<{ from: number; to: number }>();
+  const listRef = useRef<HTMLOListElement>(null);
+  const byId = new Map(state.providers.map((p) => [p.id, p]));
+  const stub = byId.get(state.defaultModel.provider);
+  const move = (from: number, to: number) => {
+    if (to < 0 || to >= list.length || from === to) return;
+    const next = [...list];
+    const [item] = next.splice(from, 1);
+    next.splice(to, 0, item as string);
+    setList(next);
+  };
+  /** The row under a height on the screen, or the nearest end. */
+  const rowAt = (y: number): number | undefined => {
+    const rows = listRef.current?.querySelectorAll("[data-picker-row]");
+    if (rows === undefined || rows.length === 0) return undefined;
+    let index = 0;
+    for (const [at, row] of [...rows].entries()) {
+      if (y >= row.getBoundingClientRect().top) index = at;
+    }
+    return index;
+  };
+  return (
+    <aside
+      aria-label="Your model picker"
+      className={`flex min-h-0 min-w-0 flex-col gap-1 rounded-xl bg-muted/50 p-4 ${className}`}
+    >
+      <h3 className="text-base font-semibold">Your model picker</h3>
+      <p className="pb-2 text-muted-foreground">
+        {list.length === 0
+          ? "Choose a provider and add its models. They appear here and under the message box."
+          : "Shown under the message box in this order. Drag to reorder."}
+      </p>
+      <ol
+        ref={listRef}
+        aria-label="Model picker order"
+        className="relative -mx-2 flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-2"
+      >
+        {list.map((ref, index) => {
+          const { provider: providerId, modelId } = splitRef(ref);
+          const provider = byId.get(providerId);
+          const usable = provider?.connected !== undefined;
+          const current =
+            state.model.provider === providerId &&
+            state.model.modelId === modelId;
+          return (
+            <li
+              key={ref}
+              data-picker-row={index}
+              className={`group flex items-center gap-2 rounded-lg py-1.5 pr-1 pl-1 ${
+                drag?.from === index
+                  ? "opacity-40"
+                  : drag !== undefined && drag.to === index
+                    ? "bg-background"
+                    : "hover:bg-background/70"
+              }`}
+            >
+              <Button
+                variant="ghost"
+                size="icon-xs"
+                aria-label={`Move ${modelId}: drag, or press the up and down arrows`}
+                title="Drag to reorder"
+                className="cursor-grab touch-none text-muted-foreground/50 group-hover:text-muted-foreground hover:bg-transparent active:translate-y-0 active:cursor-grabbing"
+                onKeyDown={(event) => {
+                  if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+                    event.preventDefault();
+                    move(index, index + (event.key === "ArrowUp" ? -1 : 1));
+                  }
+                }}
+                onPointerDown={(event) => {
+                  event.currentTarget.setPointerCapture(event.pointerId);
+                  setDrag({ from: index, to: index });
+                }}
+                onPointerMove={(event) => {
+                  if (drag === undefined) return;
+                  const to = rowAt(event.clientY);
+                  if (to !== undefined && to !== drag.to) {
+                    setDrag({ ...drag, to });
+                  }
+                }}
+                onPointerUp={() => {
+                  if (drag !== undefined) move(drag.from, drag.to);
+                  setDrag(undefined);
+                }}
+                onPointerCancel={() => setDrag(undefined)}
+              >
+                <GripVerticalIcon aria-hidden="true" className="size-3.5" />
+              </Button>
+              <span className="min-w-0 flex-1 leading-snug" title={ref}>
+                <span className="block truncate">{modelId}</span>
+                <span className="block truncate text-xs text-muted-foreground">
+                  {provider?.name ?? providerId}
+                  {usable ? "" : ", not connected yet"}
+                </span>
+              </span>
+              {current ? (
+                <span className="shrink-0 text-xs text-primary">In use</span>
+              ) : null}
+              <Button
+                variant="ghost"
+                size="icon-xs"
+                aria-label={`Remove ${modelId} from your model picker`}
+                title="Remove"
+                className="text-muted-foreground opacity-0 group-hover:opacity-100 focus-visible:opacity-100 max-[900px]:opacity-100"
+                onClick={() => setList(list.filter((item) => item !== ref))}
+              >
+                <XIcon />
+              </Button>
+            </li>
+          );
+        })}
+        <li className="flex items-center gap-2 py-1.5 pr-1 pl-9 text-muted-foreground">
+          <span className="min-w-0 flex-1 leading-snug">
+            <span className="block truncate">{stub?.name ?? "Stub model"}</span>
+            <span className="block truncate text-xs">
+              Always last, built in
+            </span>
+          </span>
+        </li>
+      </ol>
+    </aside>
   );
 }
 
@@ -351,99 +562,122 @@ const STATUS_TEXT: Record<LoginState["status"], string> = {
   cancelled: "Sign-in cancelled",
 };
 
-function LoginCard({
+/** The sign-in in progress, or how the last one ended, as a dialog over the page until it is dismissed. */
+function LoginDialog({
   login,
   provider,
   run,
 }: {
-  login: LoginState;
+  login: LoginState | undefined;
   provider: ProviderInfo | undefined;
   run: Run;
 }) {
-  const running = login.status === "running";
+  const running = login?.status === "running";
+  const close = () => {
+    if (login === undefined) return;
+    // Cancelling also clears it: there is nothing left to read about a sign-in the owner stopped.
+    void (async () => {
+      if (running && !(await run("POST", `/api/logins/${login.id}/cancel`))) {
+        return;
+      }
+      await run("DELETE", `/api/logins/${login.id}`);
+    })();
+  };
   return (
-    <div
-      role="status"
-      className="flex flex-col gap-2 rounded-md border border-border bg-white px-3 py-3"
+    <Dialog
+      open={login !== undefined}
+      onOpenChange={(open) => {
+        if (!open) close();
+      }}
     >
-      <div className="flex items-center justify-between gap-2">
-        <p className="font-medium">
-          {STATUS_TEXT[login.status]}: {provider?.name ?? login.provider}
-        </p>
-        <button
-          type="button"
-          onClick={() =>
-            void (running
-              ? run("POST", `/api/logins/${login.id}/cancel`)
-              : run("DELETE", `/api/logins/${login.id}`))
-          }
-          className={BUTTON}
-        >
-          {running ? "Cancel" : "Dismiss"}
-        </button>
-      </div>
-      {running && login.authUrl !== undefined ? (
-        <div className="flex flex-col gap-1 text-xs">
-          <a
-            href={login.authUrl.url}
-            target="_blank"
-            rel="noreferrer noopener"
-            className="w-fit rounded-md bg-primary px-3 py-1.5 font-medium text-primary-foreground"
-          >
-            Open the sign-in page
-          </a>
-          {login.authUrl.instructions !== undefined ? (
-            <p className="text-muted-foreground">
-              {login.authUrl.instructions}
-            </p>
-          ) : null}
-        </div>
+      {login !== undefined ? (
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>
+              {STATUS_TEXT[login.status]}: {provider?.name ?? login.provider}
+            </DialogTitle>
+            <DialogDescription>
+              {login.status === "done"
+                ? "Add its models to the model picker from the list beside it."
+                : login.status === "running"
+                  ? "Core runs the sign-in and keeps the credential; it is never shown back here."
+                  : "Nothing was saved."}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-col gap-3 text-sm">
+            {running && login.authUrl !== undefined ? (
+              <div className="flex flex-col gap-1.5">
+                <Button
+                  className="w-fit"
+                  nativeButton={false}
+                  render={
+                    <a
+                      href={login.authUrl.url}
+                      target="_blank"
+                      rel="noreferrer noopener"
+                    />
+                  }
+                >
+                  Open the sign-in page
+                  <ExternalLinkIcon />
+                </Button>
+                {login.authUrl.instructions !== undefined ? (
+                  <p className="text-xs text-muted-foreground">
+                    {login.authUrl.instructions}
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
+            {running && login.deviceCode !== undefined ? (
+              <div className="flex flex-col gap-1.5">
+                <p className="text-xs">
+                  Open{" "}
+                  <a
+                    href={login.deviceCode.verificationUri}
+                    target="_blank"
+                    rel="noreferrer noopener"
+                    className="text-primary underline underline-offset-2"
+                  >
+                    {login.deviceCode.verificationUri}
+                  </a>{" "}
+                  and enter this code:
+                </p>
+                <p className="w-fit rounded-md bg-muted px-3 py-1.5 font-mono text-base tracking-widest select-all">
+                  {login.deviceCode.userCode}
+                </p>
+              </div>
+            ) : null}
+            {login.message !== undefined && running ? (
+              <p className="text-xs text-muted-foreground">{login.message}</p>
+            ) : null}
+            {login.links?.map((link) => (
+              <a
+                key={link.url}
+                href={link.url}
+                target="_blank"
+                rel="noreferrer noopener"
+                className="w-fit text-xs text-primary underline underline-offset-2"
+              >
+                {link.label ?? link.url}
+              </a>
+            ))}
+            {running && login.prompt !== undefined ? (
+              <PromptForm key={login.prompt.id} login={login} run={run} />
+            ) : null}
+            {login.status === "failed" && login.error !== undefined ? (
+              <p role="alert" className="text-xs text-destructive">
+                {login.error}
+              </p>
+            ) : null}
+          </div>
+          <DialogFooter>
+            <Button variant={running ? "outline" : "default"} onClick={close}>
+              {running ? "Cancel sign-in" : "Done"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
       ) : null}
-      {running && login.deviceCode !== undefined ? (
-        <div className="flex flex-col gap-1 text-xs">
-          <p>
-            Open{" "}
-            <a
-              href={login.deviceCode.verificationUri}
-              target="_blank"
-              rel="noreferrer noopener"
-              className="underline"
-            >
-              {login.deviceCode.verificationUri}
-            </a>{" "}
-            and enter this code:
-          </p>
-          <p className="w-fit rounded-md bg-muted px-3 py-1.5 font-mono text-base tracking-widest select-all">
-            {login.deviceCode.userCode}
-          </p>
-        </div>
-      ) : null}
-      {login.message !== undefined && running ? (
-        <p className="text-xs text-muted-foreground">{login.message}</p>
-      ) : null}
-      {login.links?.map((link) => (
-        <a
-          key={link.url}
-          href={link.url}
-          target="_blank"
-          rel="noreferrer noopener"
-          className="w-fit text-xs underline"
-        >
-          {link.label ?? link.url}
-        </a>
-      ))}
-      {running && login.prompt !== undefined ? (
-        <PromptForm key={login.prompt.id} login={login} run={run} />
-      ) : null}
-      {login.status === "failed" && login.error !== undefined ? (
-        <p className="text-xs text-destructive">{login.error}</p>
-      ) : null}
-      {login.status === "done" ? (
-        <p className="text-xs text-muted-foreground">
-          Choose one of its models below to answer with it.
-        </p>
-      ) : null}
-    </div>
+    </Dialog>
   );
 }
 
@@ -462,15 +696,15 @@ function PromptForm({ login, run }: { login: LoginState; run: Run }) {
         <p>{prompt.message}</p>
         <div className="flex flex-wrap gap-2">
           {prompt.options?.map((option) => (
-            <button
+            <Button
               key={option.id}
-              type="button"
+              variant="outline"
+              size="sm"
               title={option.description}
               onClick={() => void answer(option.id)}
-              className={BUTTON}
             >
               {option.label}
-            </button>
+            </Button>
           ))}
         </div>
       </div>
@@ -487,7 +721,7 @@ function PromptForm({ login, run }: { login: LoginState; run: Run }) {
     <form onSubmit={submit} className="flex flex-col gap-1 text-xs">
       <label htmlFor={`prompt-${prompt.id}`}>{prompt.message}</label>
       <div className="flex gap-2">
-        <input
+        <Input
           id={`prompt-${prompt.id}`}
           type={prompt.kind === "secret" ? "password" : "text"}
           value={value}
@@ -495,11 +729,10 @@ function PromptForm({ login, run }: { login: LoginState; run: Run }) {
           placeholder={prompt.placeholder}
           autoComplete="off"
           spellCheck={false}
-          className="min-w-0 flex-1 rounded-md border border-border bg-transparent px-2 py-1 font-mono outline-none focus:border-ring"
+          autoFocus
+          className="min-w-0 flex-1 font-mono"
         />
-        <button type="submit" className={BUTTON}>
-          Send
-        </button>
+        <Button type="submit">Send</Button>
       </div>
     </form>
   );
