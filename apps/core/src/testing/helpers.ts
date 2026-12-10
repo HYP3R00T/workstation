@@ -1,0 +1,189 @@
+// Helpers for Core's tests, as a client sees Core: signing in, reading the SSE stream, sending, and waiting.
+import { readFile } from "node:fs/promises";
+import type {
+  Item,
+  Page,
+  SendResult,
+  ServerEvent,
+} from "@workstation/protocol";
+
+export async function signIn(url: string, tokenPath: string): Promise<string> {
+  const token = (await readFile(tokenPath, "utf8")).trim();
+  const link = await fetch(`${url}/api/login-links`, {
+    method: "POST",
+    headers: { authorization: `Bearer ${token}` },
+  });
+  const { url: loginUrl } = (await link.json()) as { url: string };
+  const response = await fetch(loginUrl, { redirect: "manual" });
+  const cookie = response.headers.get("set-cookie");
+  if (response.status !== 303 || cookie === null) {
+    throw new Error(`sign-in failed: ${response.status}`);
+  }
+  return cookie.split(";")[0] ?? "";
+}
+
+export async function send(
+  url: string,
+  cookie: string,
+  clientId: string,
+  text: string,
+): Promise<SendResult> {
+  const response = await fetch(`${url}/api/messages`, {
+    method: "POST",
+    headers: { cookie, "content-type": "application/json" },
+    body: JSON.stringify({ clientId, text }),
+  });
+  if (!response.ok) throw new Error(`send failed: ${response.status}`);
+  return (await response.json()) as SendResult;
+}
+
+export async function page(
+  url: string,
+  cookie: string,
+  query = "",
+): Promise<Page> {
+  const response = await fetch(`${url}/api/messages${query}`, {
+    headers: { cookie },
+  });
+  if (!response.ok) throw new Error(`page failed: ${response.status}`);
+  return (await response.json()) as Page;
+}
+
+/** Every item of the conversation, oldest first, read page by page. */
+export async function allItems(
+  url: string,
+  cookie: string,
+  limit = 10,
+): Promise<Item[]> {
+  const items: Item[] = [];
+  let before: number | undefined;
+  do {
+    const query = `?limit=${limit}${before === undefined ? "" : `&before=${before}`}`;
+    const next = await page(url, cookie, query);
+    items.unshift(...next.items);
+    before = next.before;
+  } while (before !== undefined);
+  return items;
+}
+
+export async function until<T>(
+  check: () => Promise<T | undefined> | T | undefined,
+  timeoutMs = 20_000,
+  what = "condition",
+): Promise<T> {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    const value = await check();
+    if (value !== undefined && value !== false) return value;
+    if (Date.now() > deadline) throw new Error(`timed out waiting for ${what}`);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+}
+
+/** One SSE connection: collects events and lets a test wait for one. */
+export class EventStream {
+  readonly events: ServerEvent[] = [];
+  readonly #controller = new AbortController();
+  readonly #done: Promise<void>;
+
+  private constructor(body: ReadableStream<Uint8Array>) {
+    this.#done = this.#read(body);
+  }
+
+  static async open(url: string, cookie: string): Promise<EventStream> {
+    const controller = new AbortController();
+    const response = await fetch(`${url}/api/events`, {
+      headers: { cookie },
+      signal: controller.signal,
+    });
+    if (!response.ok || response.body === null) {
+      throw new Error(`events failed: ${response.status}`);
+    }
+    const stream = new EventStream(response.body);
+    stream.#controller.signal.addEventListener("abort", () =>
+      controller.abort(),
+    );
+    return stream;
+  }
+
+  async #read(body: ReadableStream<Uint8Array>): Promise<void> {
+    const decoder = new TextDecoder();
+    let buffer = "";
+    try {
+      for await (const chunk of body) {
+        buffer += decoder.decode(chunk, { stream: true });
+        let end = buffer.indexOf("\n\n");
+        while (end !== -1) {
+          const block = buffer.slice(0, end);
+          buffer = buffer.slice(end + 2);
+          const data = block
+            .split("\n")
+            .filter((line) => line.startsWith("data: "))
+            .map((line) => line.slice("data: ".length))
+            .join("\n");
+          if (data !== "") this.events.push(JSON.parse(data) as ServerEvent);
+          end = buffer.indexOf("\n\n");
+        }
+      }
+    } catch {
+      // Closed by the test, or the server went away.
+    }
+  }
+
+  /** Waits for the first event, from index `from`, that `match` accepts. */
+  async next<T extends ServerEvent["type"]>(
+    type: T,
+    match: (event: Extract<ServerEvent, { type: T }>) => boolean = () => true,
+    timeoutMs = 20_000,
+    from = 0,
+  ): Promise<Extract<ServerEvent, { type: T }>> {
+    return until(
+      () =>
+        this.events
+          .slice(from)
+          .find(
+            (event): event is Extract<ServerEvent, { type: T }> =>
+              event.type === type &&
+              match(event as Extract<ServerEvent, { type: T }>),
+          ),
+      timeoutMs,
+      `a ${type} event`,
+    );
+  }
+
+  /** The partial answer as a client builds it from `text` events. */
+  answerText(): string {
+    let text = "";
+    let generation = "";
+    for (const event of this.events) {
+      const live =
+        event.type === "snapshot"
+          ? event.text
+          : event.type === "text"
+            ? event.text
+            : undefined;
+      if (live === undefined) continue;
+      if (live.offset === 0 || live.generation !== generation) text = live.text;
+      else text += live.text;
+      generation = live.generation;
+    }
+    return text;
+  }
+
+  /** Resolves once the server ends the stream. */
+  async closed(): Promise<void> {
+    await this.#done;
+  }
+
+  async close(): Promise<void> {
+    this.#controller.abort();
+    await this.#done;
+  }
+}
+
+export function assistantText(item: Item | undefined): string {
+  if (item?.kind !== "assistant") return "";
+  return item.blocks
+    .map((block) => (block.type === "text" ? block.text.text : ""))
+    .join("");
+}

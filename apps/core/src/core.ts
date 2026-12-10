@@ -1,0 +1,200 @@
+// Starting and stopping Core: the lock, the conversation, the web address and the discovery file.
+import { existsSync } from "node:fs";
+import { createServer, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
+import type { Provider } from "@earendil-works/pi-ai";
+import { Auth } from "./auth/auth.ts";
+import { ConversationHost } from "./conversation/host.ts";
+import { createHandler } from "./http/handler.ts";
+import {
+  createLogger,
+  type Logger,
+  type LogLevel,
+  silentLogger,
+} from "./logging/logger.ts";
+import { PreferencesStore } from "./preferences/store.ts";
+import { ProviderHost } from "./providers/host.ts";
+import { createStubProvider } from "./providers/stub.ts";
+import {
+  type Home,
+  prepareHome,
+  removeFile,
+  resolveHome,
+  writePrivateFile,
+} from "./storage/home.ts";
+import { acquireLock } from "./storage/lock.ts";
+
+export const DEFAULT_PORT = 7431;
+/** Core listens on loopback only. */
+export const HOST = "127.0.0.1";
+
+export type CoreOptions = {
+  /** `~/.workstation` unless given (or `WORKSTATION_HOME`). */
+  home?: string;
+  /** 0 picks a free port. */
+  port?: number;
+  /** The built web app to serve; leave out when the web dev server serves it. */
+  webDist?: string;
+  /** The web dev server's origin, which proxies to Core, such as `http://127.0.0.1:5173`. */
+  webOrigin?: string;
+  stubTokensPerSecond?: number;
+  stubToolLineDelayMs?: number;
+  /** More model providers, for tests. */
+  extraProviders?: readonly Provider[];
+  /** Where Core logs; by default ~/.workstation/logs/core.log and the terminal. */
+  log?: Logger;
+  /** With the default log, also print to the terminal. Default true. */
+  logToConsole?: boolean;
+};
+
+export type Discovery = {
+  pid: number;
+  url: string;
+  startedAt: string;
+  protocol: number;
+};
+
+export type RunningCore = {
+  readonly url: string;
+  readonly home: Home;
+  /** A fresh one-time login link. */
+  loginLink(): string;
+  close(): Promise<void>;
+};
+
+export async function startCore(
+  options: CoreOptions = {},
+): Promise<RunningCore> {
+  const home = resolveHome(options.home);
+  // Everything Core creates, Durable's storage included, is owner-only.
+  process.umask(0o077);
+  await prepareHome(home);
+  const lock = acquireLock(home.lock);
+  let conversation: ConversationHost | undefined;
+  let providers: ProviderHost | undefined;
+  let server: Server | undefined;
+  let log: Logger = silentLogger;
+  let unsubscribeLevel = () => {};
+  try {
+    const auth = await Auth.open({
+      tokenPath: home.token,
+      sessionsPath: home.sessions,
+    });
+    const preferences = await PreferencesStore.open(home.preferences);
+    log =
+      options.log ??
+      createLogger({
+        dir: home.logs,
+        level: preferences.value("logging.level") as LogLevel,
+        console: options.logToConsole !== false,
+      });
+    const logger = log;
+    unsubscribeLevel = preferences.subscribe(() =>
+      logger.setLevel(preferences.value("logging.level") as LogLevel),
+    );
+    logger.info("starting", { home: home.root });
+    providers = await ProviderHost.open({
+      credentialsPath: home.credentials,
+      deviceIdPath: home.deviceId,
+      builtin: [
+        createStubProvider({
+          tokensPerSecond: options.stubTokensPerSecond ?? 60,
+        }),
+      ],
+      ...(options.extraProviders === undefined
+        ? {}
+        : { extra: options.extraProviders }),
+      log,
+    });
+    conversation = await ConversationHost.open({
+      storagePath: home.durable,
+      models: providers.models,
+      defaultModel: providers.defaultModel,
+      stubToolLineDelayMs: options.stubToolLineDelayMs ?? 15,
+      log,
+    });
+    const opened = conversation;
+    providers.attach({
+      get: () => opened.model(),
+      set: (model) => opened.setModel(model),
+      thinking: () => opened.thinkingLevel(),
+      setThinking: (level) => opened.setThinkingLevel(level),
+    });
+    let url = "";
+    const webDist =
+      options.webDist !== undefined && existsSync(options.webDist)
+        ? options.webDist
+        : undefined;
+    if (options.webDist !== undefined && webDist === undefined) {
+      log.warn(
+        `no web build at ${options.webDist}; run \`mise run build\` to serve the web app`,
+      );
+    }
+    const origins = () => {
+      const port = new URL(url).port;
+      const own = [`http://${HOST}:${port}`, `http://localhost:${port}`];
+      return options.webOrigin === undefined
+        ? own
+        : [...own, options.webOrigin];
+    };
+    const publicUrl = () => options.webOrigin ?? url;
+    const handler = createHandler({
+      auth,
+      conversation,
+      providers,
+      preferences,
+      webDist,
+      origins,
+      publicUrl,
+      log,
+    });
+    const http = createServer((req, res) => void handler(req, res));
+    server = http;
+    await new Promise<void>((resolve, reject) => {
+      http.once("error", reject);
+      http.listen(options.port ?? DEFAULT_PORT, HOST, () => resolve());
+    });
+    url = `http://${HOST}:${(http.address() as AddressInfo).port}`;
+    const discovery: Discovery = {
+      pid: process.pid,
+      url,
+      startedAt: new Date().toISOString(),
+      protocol: 1,
+    };
+    await writePrivateFile(
+      home.discovery,
+      `${JSON.stringify(discovery, null, 2)}\n`,
+    );
+    const providerHost = providers;
+    let closing: Promise<void> | undefined;
+    return {
+      url,
+      home,
+      loginLink: () => `${publicUrl()}/login?code=${auth.issueCode().code}`,
+      close: () => {
+        closing ??= (async () => {
+          http.closeAllConnections();
+          await new Promise<void>((resolve) => http.close(() => resolve()));
+          providerHost.close();
+          await opened.close();
+          await auth.flush();
+          await removeFile(home.discovery);
+          lock.release();
+          unsubscribeLevel();
+          logger.info("stopped");
+          if (options.log === undefined) logger.close();
+        })();
+        return closing;
+      },
+    };
+  } catch (error) {
+    server?.close();
+    providers?.close();
+    await conversation?.close().catch(() => {});
+    lock.release();
+    unsubscribeLevel();
+    log.error("failed to start", { error });
+    if (options.log === undefined) log.close();
+    throw error;
+  }
+}

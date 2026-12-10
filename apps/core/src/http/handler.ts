@@ -1,0 +1,475 @@
+// Core's web address: plain HTTP for reads and sends, one SSE stream per client for live events, the login link, and
+// the built web app. Every request must name a loopback host (against DNS rebinding), every API call needs a session,
+// and a browser's POST must come from one of Core's own origins (against cross-site requests).
+import { randomBytes } from "node:crypto";
+import { readFile, stat } from "node:fs/promises";
+import type { IncomingMessage, ServerResponse } from "node:http";
+import { extname, join, normalize, sep } from "node:path";
+import {
+  type ErrorBody,
+  LoginAnswer,
+  type LoginLink,
+  ModelRef,
+  PageQuery,
+  PreferencesPatch,
+  SendMessage,
+  type ServerEvent,
+  type Session,
+  type SessionList,
+  StartLogin,
+  ThinkingChoice,
+} from "@workstation/protocol";
+import type { z } from "zod";
+import {
+  type Auth,
+  readCookie,
+  SESSION_COOKIE,
+  type SessionInfo,
+} from "../auth/auth.ts";
+import type { ConversationHost } from "../conversation/host.ts";
+import type { Logger } from "../logging/logger.ts";
+import {
+  PreferencesError,
+  type PreferencesStore,
+} from "../preferences/store.ts";
+import { ProviderError, type ProviderHost } from "../providers/host.ts";
+
+export type HttpOptions = {
+  auth: Auth;
+  conversation: ConversationHost;
+  providers: ProviderHost;
+  preferences: PreferencesStore;
+  /** The folder of the built web app, or undefined when another server (Vite) serves it. */
+  webDist: string | undefined;
+  /** Origins allowed to call Core: its own, and the web dev server's in development. */
+  origins: () => readonly string[];
+  /** Where login links point: Core itself, or the web dev server that proxies to it. */
+  publicUrl: () => string;
+  log: Logger;
+};
+
+const MAX_BODY_BYTES = 1024 * 1024;
+const HEARTBEAT_MS = 10_000;
+/** A client this far behind is cut off; it reconnects and gets a fresh snapshot. */
+const MAX_BUFFERED_BYTES = 4 * 1024 * 1024;
+
+const TYPES: Record<string, string> = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".ico": "image/x-icon",
+  ".json": "application/json",
+  ".woff2": "font/woff2",
+};
+
+class HttpError extends Error {
+  readonly status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+
+function sendJson(res: ServerResponse, status: number, body: unknown): void {
+  const text = JSON.stringify(body);
+  res.writeHead(status, {
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": "no-store",
+    "content-length": Buffer.byteLength(text),
+  });
+  res.end(text);
+}
+
+function sendError(res: ServerResponse, status: number, message: string): void {
+  sendJson(res, status, { error: message } satisfies ErrorBody);
+}
+
+async function readJson(req: IncomingMessage): Promise<unknown> {
+  if (!(req.headers["content-type"] ?? "").startsWith("application/json")) {
+    throw new HttpError(415, "Send JSON with content-type application/json.");
+  }
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const chunk of req) {
+    size += (chunk as Buffer).length;
+    if (size > MAX_BODY_BYTES)
+      throw new HttpError(413, "The request body is too large.");
+    chunks.push(chunk as Buffer);
+  }
+  try {
+    return JSON.parse(Buffer.concat(chunks).toString("utf8"));
+  } catch {
+    throw new HttpError(400, "The request body is not valid JSON.");
+  }
+}
+
+function parse<T extends z.ZodType>(schema: T, value: unknown): z.infer<T> {
+  const result = schema.safeParse(value);
+  if (!result.success)
+    throw new HttpError(
+      400,
+      result.error.issues.map((issue) => issue.message).join("; "),
+    );
+  return result.data;
+}
+
+function pathOf(req: IncomingMessage): string {
+  return (req.url ?? "/").split("?")[0] ?? "/";
+}
+
+export function createHandler(options: HttpOptions) {
+  const { auth, conversation, providers, preferences, log } = options;
+
+  const hostAllowed = (host: string | undefined): boolean =>
+    host !== undefined &&
+    options.origins().some((origin) => new URL(origin).host === host);
+
+  /** Open event streams per session ID, so revoking a session also cuts its streams. */
+  const streams = new Map<string, Set<ServerResponse>>();
+  const closeStreams = (sessionId: string) => {
+    for (const res of streams.get(sessionId) ?? []) res.destroy();
+    streams.delete(sessionId);
+  };
+
+  const sessionOf = (req: IncomingMessage): SessionInfo | undefined =>
+    auth.session(readCookie(req.headers.cookie, SESSION_COOKIE));
+
+  const clearCookie = `${SESSION_COOKIE}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0`;
+
+  async function login(
+    req: IncomingMessage,
+    res: ServerResponse,
+    url: URL,
+  ): Promise<void> {
+    // The page shows why a sign-in failed; the reason goes in the address, never the code.
+    const back = (reason: string) => {
+      res.writeHead(303, {
+        location: `/?login=${reason}`,
+        "cache-control": "no-store",
+      });
+      res.end();
+    };
+    if (!auth.signIn.take()) return back("rate_limited");
+    const code = url.searchParams.get("code") ?? "";
+    const result = await auth.redeem(
+      code,
+      req.headers["user-agent"] ?? "unknown browser",
+    );
+    if (!result.ok) return back(result.reason);
+    const maxAge = Math.floor((result.expiresAt - Date.now()) / 1000);
+    res.writeHead(303, {
+      location: "/",
+      "cache-control": "no-store",
+      "set-cookie": `${SESSION_COOKIE}=${result.session}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${maxAge}`,
+    });
+    res.end();
+    log.info(`signed in browser session ${result.id}`);
+  }
+
+  function loginLink(req: IncomingMessage, res: ServerResponse): void {
+    const header = req.headers.authorization ?? "";
+    const token = header.startsWith("Bearer ")
+      ? header.slice("Bearer ".length)
+      : undefined;
+    if (!auth.isOwnerToken(token)) {
+      if (auth.signIn.take()) {
+        sendError(res, 401, "The owner token is missing or wrong.");
+      } else {
+        sendError(res, 429, "Too many sign-in attempts.");
+      }
+      return;
+    }
+    const { code, expiresAt } = auth.issueCode();
+    sendJson(res, 200, {
+      url: `${options.publicUrl()}/login?code=${code}`,
+      expiresAt,
+    } satisfies LoginLink);
+  }
+
+  async function events(
+    req: IncomingMessage,
+    res: ServerResponse,
+    session: SessionInfo,
+  ): Promise<void> {
+    res.writeHead(200, {
+      "content-type": "text/event-stream; charset=utf-8",
+      "cache-control": "no-store",
+      connection: "keep-alive",
+      "x-accel-buffering": "no",
+    });
+    res.write("retry: 1000\n\n");
+    const send = (event: ServerEvent) => {
+      if (res.destroyed) return;
+      if (res.writableLength > MAX_BUFFERED_BYTES) {
+        res.destroy();
+        return;
+      }
+      res.write(`event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`);
+    };
+    const own = streams.get(session.id) ?? new Set<ServerResponse>();
+    streams.set(session.id, own);
+    own.add(res);
+    const heartbeat = setInterval(() => send({ type: "ping" }), HEARTBEAT_MS);
+    const unsubscribes: (() => void)[] = [];
+    let closed = false;
+    req.on("close", () => {
+      closed = true;
+      clearInterval(heartbeat);
+      own.delete(res);
+      for (const unsubscribe of unsubscribes) unsubscribe();
+    });
+    unsubscribes.push(await conversation.subscribe(send));
+    unsubscribes.push(
+      await providers.subscribe((state) => send({ type: "providers", state })),
+    );
+    send({ type: "preferences", preferences: preferences.get() });
+    unsubscribes.push(
+      preferences.subscribe((current) =>
+        send({ type: "preferences", preferences: current }),
+      ),
+    );
+    if (closed || res.destroyed) {
+      for (const unsubscribe of unsubscribes) unsubscribe();
+    }
+  }
+
+  const describe = (session: SessionInfo, current: SessionInfo): Session => ({
+    id: session.id,
+    client: session.client,
+    createdAt: session.createdAt,
+    lastSeenAt: session.lastSeenAt,
+    expiresAt: session.expiresAt,
+    current: session.id === current.id,
+  });
+
+  async function api(
+    req: IncomingMessage,
+    res: ServerResponse,
+    url: URL,
+  ): Promise<void> {
+    const route = `${req.method} ${url.pathname}`;
+    if (route === "POST /api/login-links") return loginLink(req, res);
+    const session = sessionOf(req);
+    if (session === undefined) {
+      return sendError(res, 401, "Sign in with a login link first.");
+    }
+    if (route === "GET /api/session") {
+      return sendJson(res, 200, describe(session, session));
+    }
+    if (route === "GET /api/sessions") {
+      const sessions = auth.list().map((other) => describe(other, session));
+      return sendJson(res, 200, { sessions } satisfies SessionList);
+    }
+    if (route === "POST /api/logout") {
+      await auth.revoke(session.id);
+      closeStreams(session.id);
+      res.setHeader("set-cookie", clearCookie);
+      log.info(`signed out browser session ${session.id}`);
+      return sendJson(res, 200, { ok: true });
+    }
+    const revoke = /^DELETE \/api\/sessions\/([0-9a-f]+)$/.exec(route);
+    if (revoke !== null) {
+      const id = revoke[1] ?? "";
+      if (!(await auth.revoke(id))) {
+        return sendError(res, 404, "No such session.");
+      }
+      closeStreams(id);
+      if (id === session.id) res.setHeader("set-cookie", clearCookie);
+      log.info(`revoked browser session ${id}`);
+      return sendJson(res, 200, { ok: true });
+    }
+    if (route === "GET /api/events") return events(req, res, session);
+    if (route === "GET /api/messages") {
+      const query = parse(PageQuery, Object.fromEntries(url.searchParams));
+      return sendJson(
+        res,
+        200,
+        await conversation.page(query.before, query.limit),
+      );
+    }
+    if (route === "POST /api/messages") {
+      const message = parse(SendMessage, await readJson(req));
+      return sendJson(res, 200, await conversation.send(message));
+    }
+    if (route === "POST /api/stop") {
+      await conversation.stop();
+      log.info("stopped the answer");
+      return sendJson(res, 200, { ok: true });
+    }
+    if (route === "GET /api/preferences") {
+      return sendJson(res, 200, preferences.get());
+    }
+    if (route === "PATCH /api/preferences") {
+      const patch = parse(PreferencesPatch, await readJson(req));
+      return sendJson(res, 200, await preferences.patch(patch));
+    }
+    if (route === "GET /api/providers") {
+      return sendJson(res, 200, await providers.state());
+    }
+    if (route === "PUT /api/thinking") {
+      const { level } = parse(ThinkingChoice, await readJson(req));
+      await providers.chooseThinking(level);
+      return sendJson(res, 200, await providers.state());
+    }
+    if (route === "PUT /api/model") {
+      await providers.chooseModel(parse(ModelRef, await readJson(req)));
+      return sendJson(res, 200, await providers.state());
+    }
+    const provider =
+      /^(GET|POST|DELETE) \/api\/providers\/([a-z0-9-]+)\/(models|login|credential)$/.exec(
+        route,
+      );
+    if (provider !== null) {
+      const [, method, id = "", action] = provider;
+      if (method === "GET" && action === "models") {
+        return sendJson(res, 200, { models: providers.modelsOf(id) });
+      }
+      if (method === "POST" && action === "login") {
+        const start = parse(StartLogin, await readJson(req));
+        return sendJson(res, 200, await providers.startLogin(id, start.method));
+      }
+      if (method === "DELETE" && action === "credential") {
+        await providers.disconnect(id);
+        return sendJson(res, 200, await providers.state());
+      }
+    }
+    const login =
+      /^(POST|DELETE) \/api\/logins\/([0-9a-f-]{36})(\/answer|\/cancel)?$/.exec(
+        route,
+      );
+    if (login !== null) {
+      const [, method, id = "", action] = login;
+      if (method === "POST" && action === "/answer") {
+        const answer = parse(LoginAnswer, await readJson(req));
+        providers.answer(id, answer.promptId, answer.value);
+        return sendJson(res, 200, { ok: true });
+      }
+      if (method === "POST" && action === "/cancel") {
+        providers.cancel(id);
+        return sendJson(res, 200, { ok: true });
+      }
+      if (method === "DELETE" && action === undefined) {
+        providers.dismiss(id);
+        return sendJson(res, 200, { ok: true });
+      }
+    }
+    const one = /^GET \/api\/messages\/(\d+)$/.exec(route);
+    if (one !== null) {
+      const item = await conversation.item(Number(one[1]));
+      return item === undefined
+        ? sendError(res, 404, "No such message.")
+        : sendJson(res, 200, item);
+    }
+    sendError(res, 404, "No such endpoint.");
+  }
+
+  async function staticFile(
+    req: IncomingMessage,
+    res: ServerResponse,
+    url: URL,
+  ): Promise<void> {
+    const dist = options.webDist;
+    if (dist === undefined || (req.method !== "GET" && req.method !== "HEAD")) {
+      res.writeHead(404, { "content-type": "text/plain; charset=utf-8" });
+      res.end(
+        dist === undefined
+          ? "Core serves only the API here. Open the web dev server.\n"
+          : "Not found.\n",
+      );
+      return;
+    }
+    const relative = normalize(decodeURIComponent(url.pathname)).replace(
+      /^([/\\])+/,
+      "",
+    );
+    let path = join(dist, relative);
+    if (path !== dist && !path.startsWith(dist + sep))
+      path = join(dist, "index.html");
+    const found = await stat(path).catch(() => undefined);
+    // An unknown path is a page of the app: serve the app and let it decide.
+    if (found === undefined || !found.isFile()) path = join(dist, "index.html");
+    const body = await readFile(path).catch(() => undefined);
+    if (body === undefined) {
+      res.writeHead(503, { "content-type": "text/plain; charset=utf-8" });
+      res.end("The web app is not built. Run `mise run build`.\n");
+      return;
+    }
+    const immutable = path.includes(`${sep}assets${sep}`);
+    res.writeHead(200, {
+      "content-type": TYPES[extname(path)] ?? "application/octet-stream",
+      "cache-control": immutable
+        ? "public, max-age=31536000, immutable"
+        : "no-cache",
+      "content-length": body.length,
+    });
+    res.end(req.method === "HEAD" ? undefined : body);
+  }
+
+  return async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
+    // Only the path is logged: query strings can carry one-time login codes.
+    const started = performance.now();
+    res.once("finish", () =>
+      log.debug(`${req.method} ${pathOf(req)} ${res.statusCode}`, {
+        ms: Math.round(performance.now() - started),
+      }),
+    );
+    res.setHeader("x-content-type-options", "nosniff");
+    res.setHeader("referrer-policy", "no-referrer");
+    res.setHeader("x-frame-options", "DENY");
+    res.setHeader(
+      "content-security-policy",
+      "default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'",
+    );
+    try {
+      if (!hostAllowed(req.headers.host))
+        return sendError(
+          res,
+          421,
+          "Core answers only on its loopback address.",
+        );
+      const origin = req.headers.origin;
+      if (
+        req.method !== "GET" &&
+        req.method !== "HEAD" &&
+        origin !== undefined &&
+        !options.origins().includes(origin)
+      ) {
+        return sendError(res, 403, "Requests from other sites are refused.");
+      }
+      const url = new URL(req.url ?? "/", "http://core.invalid");
+      if (url.pathname === "/login" && req.method === "GET")
+        return await login(req, res, url);
+      if (url.pathname === "/api" || url.pathname.startsWith("/api/"))
+        return await api(req, res, url);
+      return await staticFile(req, res, url);
+    } catch (error) {
+      if (error instanceof PreferencesError && error.current !== undefined) {
+        return sendJson(res, error.status, {
+          error: error.message,
+          current: error.current,
+        });
+      }
+      if (
+        error instanceof HttpError ||
+        error instanceof ProviderError ||
+        error instanceof PreferencesError
+      )
+        return sendError(res, error.status, error.message);
+      // The browser gets a safe message with an ID; the details, secrets removed, go to the log under that ID.
+      const errorId = randomBytes(4).toString("hex");
+      log.error(`request failed: ${req.method} ${pathOf(req)}`, {
+        errorId,
+        error,
+      });
+      if (!res.headersSent)
+        sendError(
+          res,
+          500,
+          `Core failed to answer this request (error ${errorId}). The details are in Core's log.`,
+        );
+      else res.destroy();
+    }
+  };
+}
