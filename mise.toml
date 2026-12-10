@@ -46,7 +46,7 @@ description = "Lint, type-check, test and build"
 depends = ["lint", "typecheck", "test", "build"]
 
 [tasks."server:core"]
-description = "Run Core, restarting on file changes"
+description = "Run Core for development, restarting on file changes"
 run = "pnpm --filter @workstation/core dev"
 
 [tasks."server:web"]
@@ -56,3 +56,12 @@ run = "pnpm --filter @workstation/web dev"
 [tasks.server]
 description = "Run Core and the web UI together"
 depends = ["server:core", "server:web"]
+
+[tasks.start]
+description = "Build the web UI, then run Core serving it"
+depends = ["build"]
+run = "pnpm --filter @workstation/core start"
+
+[tasks.login]
+description = "Print a one-time login link for the running Core"
+run = "pnpm --silent --filter @workstation/core run login-link"
