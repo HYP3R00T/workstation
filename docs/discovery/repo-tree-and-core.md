@@ -39,7 +39,7 @@ apps/
         appearance/      themes: the Appearance tab, the theme editor, the theme picker, import and export
         chat/            the transcript, Markdown and code blocks, the message box, the event stream hook
         conversations/   the selected machine's projects and conversations
-        machines/        the machine dropdown and the machines list: the Cores this browser can reach
+        machines/        the machine dropdown, the machines list and Preferences' machine tabs: the Cores this browser can reach
         models/          providers, sign-ins to them, the model picker, the thinking level
         studios/         the selected machine's studios (an empty state until studios exist)
         palette/         the command palette

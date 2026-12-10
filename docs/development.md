@@ -38,6 +38,16 @@ Core keeps its data in `~/.workstation`. Set `WORKSTATION_HOME` to use another f
 
 A single pnpm workspace holds `apps/*`, `packages/*` and `studios/*`. Mise pins Node and pnpm. Versions shared by more than one package go in the `catalog` of [`pnpm-workspace.yaml`](../pnpm-workspace.yaml). Node packages extend [`tsconfig.base.json`](../tsconfig.base.json) and run their TypeScript directly with Node's type stripping.
 
+## Web UI
+
+Build every control in `apps/web` from the shadcn/ui components in `apps/web/src/components/ui`. When a control is missing there, add it with the official CLI from `apps/web`, for example `pnpm dlx shadcn@latest add select`, before reaching for a native element or a hand-made one. A native element stays only where shadcn/ui has nothing like it, such as the colour well and the hidden file input in the theme editor.
+
+For the chat, follow shadcn/ui's [AI Elements](https://ui.shadcn.com/docs/ai-elements) patterns, which are built from the same components (Message, Bubble, Trace, Code Block, Input Group). They have no package of their own: add the components each pattern's page names with the same CLI.
+
+When no component fits, as with a panel or a card, style it only with the theme's Tailwind variables (`bg-background`, `bg-muted`, `text-muted-foreground`, `bg-primary`, `text-destructive`, the `sidebar-*` set and the like). Do not use a fixed colour such as `bg-white` or `text-emerald-500`, because only the variables follow the user's theme.
+
+Borders belong only to the two big boxes, the primary sidebar and the main area. Inside them, group things with spacing, soft fills and the hover and selected fills. Give every area a heading and a plain sentence that says what it is for.
+
 ## Checks by file type
 
 ### JavaScript and TypeScript
