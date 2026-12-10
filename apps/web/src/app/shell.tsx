@@ -1,0 +1,415 @@
+// The window's shell, after VS Code, Zed and Console: no top bar, a status bar along the bottom, and three
+// sidebars around the main area.
+//
+// - The primary sidebar (left, shadcn's Sidebar) is the app's spine, like VS Code's activity bar: Machines,
+//   Conversations, Studios, and Preferences at the bottom. It never hides: it toggles between expanded (icons and
+//   labels) and a slim icon rail. On a phone-sized window it opens as a drawer instead.
+// - The secondary sidebar (next to it) shows the selected item: the machines, the selected machine's projects
+//   and conversations, its studios, or Preferences' categories. Choosing the selected item again hides it.
+// - The right sidebar holds details: models and signed-in browsers now, an inspector later.
+//
+// Sizes and which sidebars are open are remembered per device (localStorage). On a narrow window the secondary
+// and right sidebars open as drawers over the main area, one at a time.
+import type { PreferenceTab } from "@workstation/protocol/settings";
+import {
+  type CSSProperties,
+  createContext,
+  type ReactNode,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
+import { useDefaultLayout, usePanelRef } from "react-resizable-panels";
+import {
+  ResizableHandle,
+  ResizablePanel,
+  ResizablePanelGroup,
+} from "@/components/ui/resizable.tsx";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet.tsx";
+import { SidebarProvider, useSidebar } from "@/components/ui/sidebar.tsx";
+
+const LAYOUT_ID = "workstation.shell.v2";
+const PRIMARY_KEY = "workstation.shell.primary";
+const SECONDARY_KEY = "workstation.shell.secondary";
+const PRIMARY_WIDTH_KEY = "workstation.shell.primaryWidth";
+/** The primary sidebar's width when expanded, in px: it can be dragged between these. */
+export const PRIMARY_WIDTH = { min: 160, max: 360, initial: 208 };
+const NARROW = "(max-width: 900px)";
+
+export type SidebarId = "primary" | "secondary" | "right";
+
+/** The primary sidebar's items, like VS Code's activity bar: each shows its content in the secondary sidebar. */
+export type Activity = "machines" | "conversations" | "studios" | "preferences";
+const ACTIVITY_KEY = "workstation.shell.activity";
+
+function storedActivity(): Exclude<Activity, "preferences"> {
+  const value = localStorage.getItem(ACTIVITY_KEY);
+  return value === "machines" || value === "studios" ? value : "conversations";
+}
+
+export type Shell = {
+  /** The secondary and right sidebars become drawers over the main area. */
+  narrow: boolean;
+  /** For the primary sidebar: expanded rather than a rail (or, on a phone, its drawer is open). */
+  isOpen(sidebar: SidebarId): boolean;
+  /** The secondary sidebar has something to show for the main area's view. */
+  hasSecondary: boolean;
+  toggle(sidebar: SidebarId): void;
+  close(sidebar: SidebarId): void;
+  /** The primary sidebar's selected item. */
+  activity: Activity;
+  /**
+   * Choose an item, as clicking it does: a new one is selected and the secondary sidebar shows it; the selected
+   * one shows or hides the secondary sidebar.
+   */
+  selectActivity(activity: Activity): void;
+  /** The primary sidebar's width when expanded, in px. */
+  primaryWidth: number;
+  /** Set it while dragging; `done` saves it for this device. */
+  resizePrimary(width: number, done: boolean): void;
+  /** The Preferences category shown in the main area, or undefined when the main area shows the conversation. */
+  preferencesTab: PreferenceTab | undefined;
+  openPreferences(tab?: PreferenceTab): void;
+  closePreferences(): void;
+};
+
+const ShellContext = createContext<Shell | undefined>(undefined);
+
+export function useShell(): Shell {
+  const shell = useContext(ShellContext);
+  if (shell === undefined) {
+    throw new Error("useShell needs a <ShellLayout> around it.");
+  }
+  return shell;
+}
+
+function useNarrow(): boolean {
+  const [narrow, setNarrow] = useState(() => window.matchMedia(NARROW).matches);
+  useEffect(() => {
+    const media = window.matchMedia(NARROW);
+    const update = () => setNarrow(media.matches);
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
+  return narrow;
+}
+
+function stored(key: string, fallback: boolean): boolean {
+  const value = localStorage.getItem(key);
+  return value === null ? fallback : value === "true";
+}
+
+const TITLES: Record<
+  "secondary" | "right",
+  { title: string; description: string }
+> = {
+  secondary: {
+    title: "Sections",
+    description: "The sections of what the main area shows.",
+  },
+  right: { title: "Inspector", description: "Details beside the main area." },
+};
+
+type Props = {
+  /** The primary sidebar: a shadcn <Sidebar collapsible="icon">. */
+  primary: ReactNode;
+  /** The secondary sidebar for the selected item, or undefined when it has none. */
+  secondary: (activity: Activity, preferencesTab: PreferenceTab) => ReactNode;
+  main: (preferencesTab: PreferenceTab | undefined) => ReactNode;
+  right: ReactNode;
+  statusBar: ReactNode;
+};
+
+function storedWidth(): number {
+  const value = Number(localStorage.getItem(PRIMARY_WIDTH_KEY));
+  return Number.isFinite(value) && value >= PRIMARY_WIDTH.min
+    ? Math.min(value, PRIMARY_WIDTH.max)
+    : PRIMARY_WIDTH.initial;
+}
+
+export function ShellLayout(props: Props) {
+  const [expanded, setExpanded] = useState(() => stored(PRIMARY_KEY, true));
+  const [width, setWidth] = useState(storedWidth);
+  const [resizing, setResizing] = useState(false);
+  const resizePrimary = useCallback((next: number, done: boolean) => {
+    const clamped = Math.round(
+      Math.min(PRIMARY_WIDTH.max, Math.max(PRIMARY_WIDTH.min, next)),
+    );
+    setWidth(clamped);
+    setResizing(!done);
+    if (done) localStorage.setItem(PRIMARY_WIDTH_KEY, String(clamped));
+  }, []);
+  return (
+    <div className="flex h-svh flex-col bg-sidebar text-foreground">
+      <SidebarProvider
+        open={expanded}
+        onOpenChange={(open) => {
+          setExpanded(open);
+          localStorage.setItem(PRIMARY_KEY, String(open));
+        }}
+        // No width animation while dragging, so the sidebar follows the pointer.
+        className={`min-h-0 flex-1 ${resizing ? "**:data-[slot=sidebar-container]:transition-none **:data-[slot=sidebar-gap]:transition-none" : ""}`}
+        style={{ "--sidebar-width": `${width}px` } as CSSProperties}
+      >
+        <ShellInner
+          {...props}
+          primaryWidth={width}
+          resizePrimary={resizePrimary}
+        />
+      </SidebarProvider>
+    </div>
+  );
+}
+
+function ShellInner({
+  primary,
+  secondary,
+  main,
+  right,
+  statusBar,
+  primaryWidth,
+  resizePrimary,
+}: Props & Pick<Shell, "primaryWidth" | "resizePrimary">) {
+  const sidebar = useSidebar();
+  const narrow = useNarrow();
+  const secondaryPanel = usePanelRef();
+  const rightPanel = usePanelRef();
+  /** Whether the owner wants the secondary sidebar when there is something to show in it. */
+  const [wantSecondary, setWantSecondary] = useState(() =>
+    stored(SECONDARY_KEY, true),
+  );
+  const [rightOpen, setRightOpen] = useState(false);
+  /** On a narrow window, the one sidebar shown as a drawer. */
+  const [drawer, setDrawer] = useState<"secondary" | "right">();
+  const [activity, setActivity] = useState<Activity>(storedActivity);
+  /** The Preferences category last shown, kept while another item is selected. */
+  const [preferencesCategory, setPreferencesCategory] =
+    useState<PreferenceTab>("appearance");
+  const preferencesTab =
+    activity === "preferences" ? preferencesCategory : undefined;
+  const { defaultLayout, onLayoutChanged } = useDefaultLayout({
+    id: LAYOUT_ID,
+    storage: localStorage,
+  });
+
+  const secondaryContent = secondary(activity, preferencesCategory);
+  const hasSecondary =
+    secondaryContent !== undefined && secondaryContent !== null;
+
+  // The secondary panel follows the view: shown when the view has something for it and the owner wants it.
+  useEffect(() => {
+    if (narrow) return;
+    const handle = secondaryPanel.current;
+    if (handle === null) return;
+    const visible = hasSecondary && wantSecondary;
+    if (visible && handle.isCollapsed()) handle.expand();
+    if (!visible && !handle.isCollapsed()) handle.collapse();
+  }, [narrow, hasSecondary, wantSecondary, secondaryPanel]);
+  useEffect(() => {
+    if (!hasSecondary && drawer === "secondary") setDrawer(undefined);
+  }, [hasSecondary, drawer]);
+
+  const shell = useMemo<Shell>(() => {
+    const isOpen = (id: SidebarId) => {
+      if (id === "primary") {
+        return sidebar.isMobile ? sidebar.openMobile : sidebar.open;
+      }
+      if (narrow) return drawer === id;
+      return id === "secondary" ? hasSecondary && wantSecondary : rightOpen;
+    };
+    const show = (id: SidebarId, visible: boolean) => {
+      if (id === "primary") {
+        if (sidebar.isMobile) sidebar.setOpenMobile(visible);
+        else sidebar.setOpen(visible);
+        return;
+      }
+      if (id === "secondary" && !hasSecondary) return;
+      if (narrow) {
+        setDrawer((current) =>
+          visible ? id : current === id ? undefined : current,
+        );
+        return;
+      }
+      if (id === "secondary") {
+        setWantSecondary(visible);
+        localStorage.setItem(SECONDARY_KEY, String(visible));
+        return;
+      }
+      const handle = rightPanel.current;
+      if (handle === null) return;
+      if (visible && handle.isCollapsed()) handle.expand();
+      if (!visible && !handle.isCollapsed()) handle.collapse();
+    };
+    const choose = (next: Activity) => {
+      setActivity(next);
+      if (next !== "preferences") localStorage.setItem(ACTIVITY_KEY, next);
+    };
+    return {
+      narrow,
+      isOpen,
+      hasSecondary,
+      activity,
+      selectActivity: (next) => {
+        if (next === activity) {
+          show("secondary", !isOpen("secondary"));
+          return;
+        }
+        choose(next);
+        show("secondary", true);
+      },
+      toggle: (id) => show(id, !isOpen(id)),
+      close: (id) => show(id, false),
+      primaryWidth,
+      resizePrimary,
+      preferencesTab,
+      openPreferences: (tab) => {
+        if (tab !== undefined) setPreferencesCategory(tab);
+        choose("preferences");
+        // Show the categories beside it, except as a drawer over a narrow window.
+        if (!narrow) show("secondary", true);
+      },
+      closePreferences: () => {
+        if (activity === "preferences") choose(storedActivity());
+      },
+    };
+  }, [
+    sidebar,
+    narrow,
+    drawer,
+    hasSecondary,
+    wantSecondary,
+    rightOpen,
+    primaryWidth,
+    resizePrimary,
+    preferencesTab,
+    activity,
+    rightPanel,
+  ]);
+
+  const mainArea = (
+    <main className="flex h-full min-w-0 flex-col overflow-hidden rounded-xl border bg-background shadow-xs">
+      {main(preferencesTab)}
+    </main>
+  );
+
+  return (
+    <ShellContext.Provider value={shell}>
+      <div className="flex min-h-0 w-full flex-col">
+        <div className="flex min-h-0 flex-1">
+          {primary}
+          <div className="flex min-w-0 flex-1 pt-1.5 pr-1.5 max-md:pl-1.5">
+            {narrow ? (
+              <div className="min-w-0 flex-1">{mainArea}</div>
+            ) : (
+              <ResizablePanelGroup
+                orientation="horizontal"
+                className="min-h-0 flex-1"
+                defaultLayout={
+                  defaultLayout ?? { secondary: 18, main: 82, right: 0 }
+                }
+                onLayoutChanged={onLayoutChanged}
+              >
+                <ResizablePanel
+                  id="secondary"
+                  panelRef={secondaryPanel}
+                  collapsible
+                  collapsedSize={0}
+                  minSize="200px"
+                  maxSize="30%"
+                  onResize={(size) => {
+                    // Dragging it shut is the same as hiding it.
+                    if (size.asPercentage === 0 && hasSecondary) {
+                      setWantSecondary(false);
+                      localStorage.setItem(SECONDARY_KEY, "false");
+                    }
+                  }}
+                >
+                  <SidebarSurface id="secondary">
+                    {secondaryContent}
+                  </SidebarSurface>
+                </ResizablePanel>
+                {/* With the section list hidden, this edge belongs to the primary sidebar's own handle. */}
+                <ResizableHandle
+                  disabled={!(hasSecondary && wantSecondary)}
+                  className="w-1.5 bg-transparent aria-disabled:pointer-events-none"
+                />
+                <ResizablePanel id="main" minSize="360px">
+                  {mainArea}
+                </ResizablePanel>
+                <ResizableHandle className="w-1.5 bg-transparent" />
+                <ResizablePanel
+                  id="right"
+                  panelRef={rightPanel}
+                  collapsible
+                  collapsedSize={0}
+                  minSize="280px"
+                  maxSize="45%"
+                  onResize={(size) => setRightOpen(size.asPercentage > 0)}
+                >
+                  <SidebarSurface id="right">
+                    {rightOpen ? right : null}
+                  </SidebarSurface>
+                </ResizablePanel>
+              </ResizablePanelGroup>
+            )}
+          </div>
+        </div>
+        {statusBar}
+      </div>
+      {narrow ? (
+        <Sheet
+          open={drawer !== undefined}
+          onOpenChange={(next) => {
+            if (!next) setDrawer(undefined);
+          }}
+        >
+          <SheetContent
+            side={drawer === "right" ? "right" : "left"}
+            showCloseButton={false}
+            className="w-[min(88vw,360px)] gap-0 bg-sidebar p-0"
+          >
+            <SheetHeader className="sr-only">
+              <SheetTitle>{drawer ? TITLES[drawer].title : ""}</SheetTitle>
+              <SheetDescription>
+                {drawer ? TITLES[drawer].description : ""}
+              </SheetDescription>
+            </SheetHeader>
+            <div className="min-h-0 flex-1">
+              {drawer === "right"
+                ? right
+                : drawer === "secondary"
+                  ? secondaryContent
+                  : null}
+            </div>
+          </SheetContent>
+        </Sheet>
+      ) : null}
+    </ShellContext.Provider>
+  );
+}
+
+function SidebarSurface({
+  id,
+  children,
+}: {
+  id: "secondary" | "right";
+  children: ReactNode;
+}) {
+  return (
+    <aside
+      id={`sidebar-${id}`}
+      aria-label={TITLES[id].title}
+      className="flex h-full min-w-0 flex-col overflow-hidden text-sidebar-foreground"
+    >
+      {children}
+    </aside>
+  );
+}
