@@ -19,3 +19,40 @@ enter = { run = "bash ./scripts/enter_project.sh" }
 
 [env]
 _.file = ".env"  # Local environment overrides.
+
+# Tasks are the front door: `mise run <task>`.
+[tasks.install]
+description = "Install workspace dependencies"
+run = "pnpm install"
+
+[tasks.lint]
+description = "Run every prek hook on all files"
+run = "prek run --all-files"
+
+[tasks.typecheck]
+description = "Type-check every package"
+run = "pnpm -r typecheck"
+
+[tasks.test]
+description = "Run every package's tests"
+run = "pnpm -r test"
+
+[tasks.build]
+description = "Build the web UI"
+run = "pnpm --filter @workstation/web build"
+
+[tasks.check]
+description = "Lint, type-check, test and build"
+depends = ["lint", "typecheck", "test", "build"]
+
+[tasks."server:core"]
+description = "Run Core, restarting on file changes"
+run = "pnpm --filter @workstation/core dev"
+
+[tasks."server:web"]
+description = "Run the web UI dev server"
+run = "pnpm --filter @workstation/web dev"
+
+[tasks.server]
+description = "Run Core and the web UI together"
+depends = ["server:core", "server:web"]
