@@ -1,0 +1,15 @@
+{
+  "name": "workstation",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Workstation monorepo",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=26"
+  },
+  "scripts": {
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test"
+  }
+}
