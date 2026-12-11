@@ -1,8 +1,13 @@
 // The app: the sign-in page when signed out, otherwise the shell with its sidebars, the conversation or
 // Preferences in the middle, and the status bar.
 import type { PreferenceTab } from "@workstation/protocol/settings";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { CommandProvider } from "@/commands/CommandProvider.tsx";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  CommandProvider,
+  useRegisterCommands,
+} from "@/commands/CommandProvider.tsx";
+import type { Command } from "@/commands/registry.ts";
+import { ErrorBoundary } from "@/components/ErrorBoundary.tsx";
 import { SignedOut } from "@/features/account/SignedOut.tsx";
 import { ThemePicker } from "@/features/appearance/ThemePicker.tsx";
 import { Chat } from "@/features/chat/Chat.tsx";
@@ -10,6 +15,7 @@ import { useConversation } from "@/features/chat/use-conversation.ts";
 import { ConversationsPanel } from "@/features/conversations/ConversationsPanel.tsx";
 import { ProjectIcon } from "@/features/conversations/ProjectIcon.tsx";
 import {
+  placeOf,
   storedSelection,
   storeSelection,
 } from "@/features/conversations/workspace.ts";
@@ -20,17 +26,27 @@ import { ModelControl } from "@/features/models/ModelControl.tsx";
 import { type QuickPick, QuickPicks } from "@/features/models/QuickPicks.tsx";
 import { settingOf } from "@/features/models/ThinkingPicker.tsx";
 import { CommandPalette } from "@/features/palette/CommandPalette.tsx";
+import { WorkPanel } from "@/features/panel/WorkPanel.tsx";
 import { PreferencesNav } from "@/features/preferences/PreferencesNav.tsx";
 import { PreferencesPage } from "@/features/preferences/PreferencesPage.tsx";
+import { revealSetting, searchEntries } from "@/features/preferences/search.ts";
 import {
   PreferencesProvider,
   usePreferences,
 } from "@/features/preferences/use-preferences.tsx";
+import {
+  closeProjectSettings,
+  openProjectSettings,
+  useProjectSettingsTarget,
+} from "@/features/projects/open.ts";
+import { ProjectSettings } from "@/features/projects/ProjectSettings.tsx";
+import { SetupPanel, type SetupTarget } from "@/features/setup/SetupPanel.tsx";
 import { StudiosPanel } from "@/features/studios/StudiosPanel.tsx";
 import { appearanceFrom, setAppearance } from "@/lib/theme.ts";
 import { AppCommands } from "./commands.ts";
 import { PrimarySidebar } from "./PrimarySidebar.tsx";
 import { RightSidebar } from "./RightSidebar.tsx";
+import { SplitMain } from "./SplitMain.tsx";
 import { StatusBar } from "./StatusBar.tsx";
 import { type Activity, ShellLayout, useShell } from "./shell.tsx";
 
@@ -137,45 +153,74 @@ function Workbench({ conversation }: { conversation: Conversation }) {
           />
         }
         secondary={(activity, tab) => (
-          <Secondary
-            activity={activity}
-            tab={tab}
-            conversation={conversation}
-          />
-        )}
-        main={(tab) =>
-          tab === undefined ? (
-            <Chat
+          <ErrorBoundary where="list" key={activity}>
+            <Secondary
+              activity={activity}
+              tab={tab}
               conversation={conversation}
-              composerControls={
-                <ComposerControls
-                  conversation={conversation}
-                  id={conversation.conversationId}
-                />
-              }
-              {...(conversation.conversationId === undefined &&
-              conversation.status !== "connecting"
-                ? {
-                    draft: {
-                      title: <DraftTitle conversation={conversation} />,
-                      start: async (text: string) => {
-                        const result = await conversation.start(
-                          conversation.draftSection,
-                          text,
-                        );
-                        if ("error" in result) return result.error;
-                        conversation.selectStarted(result.id);
-                        return undefined;
-                      },
-                    },
-                  }
-                : {})}
             />
-          ) : (
-            <Preferences tab={tab} conversation={conversation} />
-          )
+          </ErrorBoundary>
+        )}
+        main={(tab) => (
+          <ErrorBoundary where="main" key={tab ?? "conversation"}>
+            {tab === undefined ? (
+              <SplitMain
+                panel={
+                  <ErrorBoundary where="panel">
+                    <WorkPanel
+                      conversationId={conversation.conversationId}
+                      workspace={workspace}
+                      items={conversation.items}
+                      usage={conversation.live.usage}
+                    />
+                  </ErrorBoundary>
+                }
+              >
+                <Chat
+                  conversation={conversation}
+                  onOpen={conversation.selectStarted}
+                  composerControls={
+                    <ComposerControls
+                      conversation={conversation}
+                      id={conversation.conversationId}
+                    />
+                  }
+                  {...(conversation.conversationId === undefined &&
+                  conversation.status !== "connecting"
+                    ? {
+                        draft: {
+                          title: <DraftTitle conversation={conversation} />,
+                          start: async (text, images) => {
+                            const result = await conversation.start(
+                              conversation.draftSection,
+                              text,
+                              images,
+                            );
+                            if ("error" in result) return result.error;
+                            conversation.selectStarted(result.id);
+                            return undefined;
+                          },
+                        },
+                      }
+                    : {})}
+                />
+              </SplitMain>
+            ) : (
+              <Preferences tab={tab} conversation={conversation} />
+            )}
+          </ErrorBoundary>
+        )}
+        right={
+          <RightSidebar>
+            <ErrorBoundary where="sidebar">
+              <SetupPanel
+                target={setupTarget(conversation)}
+                workspace={workspace}
+                usage={conversation.live.usage}
+              />
+            </ErrorBoundary>
+          </RightSidebar>
         }
-        right={<RightSidebar />}
         statusBar={
           <>
             <AppCommands
@@ -207,12 +252,14 @@ function Workbench({ conversation }: { conversation: Conversation }) {
               onClose={() => setQuickPick(undefined)}
               conversation={conversation}
             />
+            <ProjectSettingsHost conversation={conversation} />
             <CommandPalette />
             <ThemePicker open={themePicker} onOpenChange={setThemePicker} />
             <StatusBar
               status={conversation.status}
               busy={conversation.live.busy}
               coordinator={coordinator}
+              workspace={workspace}
             />
           </>
         }
@@ -268,8 +315,14 @@ function Secondary({
         <PreferencesNav
           coordinator={conversation.workspace?.profile}
           tab={tab}
+          projects={conversation.workspace?.projects ?? []}
           onTab={(next) => {
+            closeProjectSettings();
             shell.openPreferences(next);
+            closeDrawer();
+          }}
+          onProject={(id) => {
+            openProjectSettings(id);
             closeDrawer();
           }}
           onClose={() => {
@@ -289,10 +342,22 @@ function Preferences({
   conversation: Conversation;
 }) {
   const shell = useShell();
+  const projectId = useProjectSettingsTarget();
+  if (projectId !== undefined)
+    return (
+      <ProjectSettings
+        projectId={projectId}
+        workspace={conversation.workspace}
+        providers={conversation.providers}
+      />
+    );
   return (
     <PreferencesPage
       tab={tab}
-      onTab={shell.openPreferences}
+      onTab={(next) => {
+        closeProjectSettings();
+        shell.openPreferences(next);
+      }}
       onClose={shell.closePreferences}
       providers={conversation.providers}
       status={conversation.status}
@@ -323,6 +388,26 @@ function DraftTitle({ conversation }: { conversation: Conversation }) {
   );
 }
 
+/** What the setup sidebar shows: the open conversation, or the tools a new one will start with. */
+function setupTarget(conversation: Conversation): SetupTarget {
+  const workspace = conversation.workspace;
+  const id = conversation.conversationId;
+  if (id !== undefined)
+    return {
+      kind: "conversation",
+      id,
+      busy:
+        workspace?.conversations.find((item) => item.id === id)?.busy ?? false,
+    };
+  const section = workspace?.sections.find(
+    (item) => item.id === conversation.draftSection,
+  );
+  return {
+    kind: "draft",
+    project: workspace?.projects.find((item) => item.id === section?.projectId),
+  };
+}
+
 /** The model control for one conversation, or for the defaults of a new one when `id` is undefined. */
 function ComposerControls({
   conversation,
@@ -340,6 +425,62 @@ function ComposerControls({
       conversation={info?.id}
     />
   );
+}
+
+/** Opens Preferences when a project's settings page is asked for, and a command for the current project's. */
+function ProjectSettingsHost({ conversation }: { conversation: Conversation }) {
+  const shell = useShell();
+  const shellRef = useRef(shell);
+  shellRef.current = shell;
+  const projectId = useProjectSettingsTarget();
+  const inPreferences = shell.preferencesTab !== undefined;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only a newly asked-for project opens Preferences
+  useEffect(() => {
+    if (projectId !== undefined && !inPreferences) shell.openPreferences();
+  }, [projectId]);
+  // Leaving Preferences closes the project's page too.
+  useEffect(() => {
+    if (!inPreferences) closeProjectSettings();
+  }, [inPreferences]);
+  const current = placeOf(
+    conversation.workspace,
+    conversation.conversationId,
+  ).project;
+  const projects = conversation.workspace?.projects;
+  const commands = useMemo<Command[]>(
+    () => [
+      ...(current === undefined
+        ? []
+        : [
+            {
+              id: "project.settings",
+              title: `${current.name} settings`,
+              category: "Project",
+              slash: ["/project"],
+              run: () => openProjectSettings(current.id),
+            },
+          ]),
+      // Every setting and page by name, from the palette too.
+      ...searchEntries(projects ?? []).map(
+        (entry): Command => ({
+          id: `find.${entry.id}`,
+          title: entry.title,
+          category: entry.project === undefined ? "Preferences" : "Project",
+          keywords: `${entry.where} ${entry.words}`,
+          run: () => {
+            if (entry.project !== undefined)
+              return openProjectSettings(entry.project);
+            closeProjectSettings();
+            shellRef.current?.openPreferences(entry.tab);
+            if (entry.setting !== undefined) revealSetting(entry.setting);
+          },
+        }),
+      ),
+    ],
+    [current, projects],
+  );
+  useRegisterCommands(commands);
+  return null;
 }
 
 function ModelQuickPicks({

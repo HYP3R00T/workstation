@@ -7,6 +7,8 @@ export type Command = {
   /** Dotted and unique, such as `view.toggleSidebar`. A studio's commands start with the studio's ID. */
   id: string;
   title: string;
+  /** Other words the palette finds it by, such as synonyms. */
+  keywords?: string;
   /** Shown before the title in the palette, such as "View". */
   category: string;
   /** Where the command applies; when false it is hidden from the palette and its keys do nothing. */

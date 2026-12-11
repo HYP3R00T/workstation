@@ -6,12 +6,16 @@
 // the page already has. A message is kept in local storage until Core has admitted it, and is sent again after a
 // reconnect with the same client ID, which Core never runs twice.
 import type {
+  AskAnswer,
+  ConversationInfo,
+  ImageAttachment,
   Item,
   Live,
   LiveText,
   Page,
   Preferences,
   ProviderState,
+  SendMode,
   SendResult,
   ServerEvent,
   Workspace,
@@ -26,6 +30,9 @@ export type Outgoing = {
   clientId: string;
   text: string;
   state: "sending" | "sent";
+  /** A steer joins the work under way; a follow-up (the default) waits for the answer. */
+  mode?: SendMode;
+  images?: readonly ImageAttachment[];
 };
 
 type State = {
@@ -197,6 +204,14 @@ function reducer(state: State, action: Action): State {
   }
 }
 
+/** The address of one of Durable's controls on the conversation streamed now. */
+function actionPath(
+  state: { current: { conversationId: number | undefined } },
+  action: string,
+): string {
+  return `/api/conversations/${state.current.conversationId}/${action}`;
+}
+
 /**
  * Streams conversation `requested`; with none, only the workspace, providers and preferences. Each user of the hook
  * keeps its unsent messages under its own `outboxKey`.
@@ -235,6 +250,8 @@ export function useConversation(
         body: JSON.stringify({
           clientId: message.clientId,
           text: message.text,
+          ...(message.mode === undefined ? {} : { mode: message.mode }),
+          ...(message.images === undefined ? {} : { images: message.images }),
         }),
       },
     ).catch(() => undefined);
@@ -395,7 +412,7 @@ export function useConversation(
   }, [post, requested]);
 
   const send = useCallback(
-    (text: string) => {
+    (text: string, mode?: SendMode, images?: readonly ImageAttachment[]) => {
       const conversationId = stateRef.current.conversationId;
       if (conversationId === undefined) return;
       const message: Outgoing = {
@@ -403,6 +420,8 @@ export function useConversation(
         clientId: crypto.randomUUID(),
         text,
         state: "sending",
+        ...(mode === undefined ? {} : { mode }),
+        ...(images === undefined || images.length === 0 ? {} : { images }),
       };
       dispatch({
         type: "outbox",
@@ -421,6 +440,7 @@ export function useConversation(
     async (
       sectionId: string | undefined,
       text: string,
+      images?: readonly ImageAttachment[],
     ): Promise<{ id: number } | { error: string }> => {
       const clientId = crypto.randomUUID();
       const response = await fetch("/api/conversations", {
@@ -428,7 +448,11 @@ export function useConversation(
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
           ...(sectionId === undefined ? {} : { sectionId }),
-          message: { clientId, text },
+          message: {
+            clientId,
+            text,
+            ...(images === undefined ? {} : { images }),
+          },
         }),
       }).catch(() => undefined);
       if (response === undefined) return { error: "Core is not answering." };
@@ -495,6 +519,88 @@ export function useConversation(
     [],
   );
 
+  // Durable's other controls. Each resolves to a problem to show, or undefined.
+  /** Take back a queued message before the agent gets it. */
+  const withdraw = useCallback(
+    (submissionId: number) =>
+      call("DELETE", actionPath(stateRef, `queued/${submissionId}`)),
+    [],
+  );
+  /** Reply to a question the agent is waiting on (`ask_human`). */
+  const answer = useCallback(
+    (callId: string, reply: AskAnswer) =>
+      call("POST", actionPath(stateRef, "answer"), { callId, answer: reply }),
+    [],
+  );
+  /** Answer again from where a stopped or failed answer left off. */
+  const continueAnswer = useCallback(
+    () => call("POST", actionPath(stateRef, "continue")),
+    [],
+  );
+  /** Summarize older messages now, so the model reads a summary instead of them. */
+  const compact = useCallback(
+    async (instructions?: string): Promise<string | undefined> => {
+      const response = await fetch(actionPath(stateRef, "compact"), {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(
+          instructions === undefined ? {} : { instructions },
+        ),
+      }).catch(() => undefined);
+      if (response === undefined) return "Core did not answer. Is it running?";
+      const body = (await response.json().catch(() => ({}))) as {
+        compacted?: boolean;
+        error?: string;
+      };
+      if (!response.ok)
+        return body.error ?? `Core answered ${response.status}.`;
+      return body.compacted === false
+        ? "There is too little to summarize yet."
+        : undefined;
+    },
+    [],
+  );
+  /** Start a new context, from nothing or from a handoff note. The messages stay in the transcript. */
+  const reset = useCallback(
+    (handoff?: string) =>
+      call(
+        "POST",
+        actionPath(stateRef, "reset"),
+        handoff === undefined ? {} : { handoff },
+      ),
+    [],
+  );
+  /**
+   * A new conversation with this one's messages up to item `at`; with `text`, user message `at` is replaced by it.
+   * Resolves to the new conversation's ID, or a problem to show.
+   */
+  const fork = useCallback(
+    async (
+      at: number,
+      text?: string,
+    ): Promise<{ id: number } | { error: string }> => {
+      const response = await fetch(actionPath(stateRef, "fork"), {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          at,
+          ...(text === undefined
+            ? {}
+            : { message: { clientId: crypto.randomUUID(), text } }),
+        }),
+      }).catch(() => undefined);
+      if (response === undefined)
+        return { error: "Core did not answer. Is it running?" };
+      const body = (await response.json().catch(() => ({}))) as Partial<
+        ConversationInfo & { error: string }
+      >;
+      if (!response.ok || body.id === undefined)
+        return { error: body.error ?? `Core answered ${response.status}.` };
+      return { id: body.id };
+    },
+    [],
+  );
+
   // Only this conversation's unsent messages show in it, also while it connects.
   const showing = state.conversationId ?? requested;
   const outbox = useMemo(
@@ -502,5 +608,20 @@ export function useConversation(
     [state.outbox, showing],
   );
 
-  return { ...state, outbox, items, send, start, loadOlder, loadFull, stop };
+  return {
+    ...state,
+    outbox,
+    items,
+    send,
+    start,
+    loadOlder,
+    loadFull,
+    stop,
+    withdraw,
+    answer,
+    continueAnswer,
+    compact,
+    reset,
+    fork,
+  };
 }

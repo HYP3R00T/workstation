@@ -1,25 +1,52 @@
 // The conversation: a title row, the transcript with lazy older pages, the answer being written, and the message
 // box. The view stays at the newest message while you are there, and offers a jump back when you scroll away.
-import type { Item, Live, Text, Workspace } from "@workstation/protocol";
+// Durable's controls sit where they apply: Edit on your messages, Copy and Branch under the agent's answers, waiting
+// messages with Withdraw just above the message box, Stop, Steer, Queue and Continue as the box's main button, /compact,
+// /reset and /continue in the box, and a card for each question the agent waits on.
+import type {
+  AskAnswer,
+  ImageAttachment,
+  Item,
+  Live,
+  Text,
+  UsageSummary,
+  Workspace,
+} from "@workstation/protocol";
 import {
   AlertTriangleIcon,
   ArrowDownIcon,
   BrainIcon,
+  CheckIcon,
   ChevronRightIcon,
-  CircleAlertIcon,
-  WrenchIcon,
+  CoinsIcon,
+  CopyIcon,
+  CornerDownRightIcon,
+  GitBranchIcon,
+  ListPlusIcon,
+  PencilIcon,
+  ScrollTextIcon,
+  XIcon,
 } from "lucide-react";
 import {
   type ReactNode,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
+import { useRegisterCommands } from "@/commands/CommandProvider.tsx";
+import type { Command } from "@/commands/registry.ts";
+import { ControlButton } from "@/components/ControlButton.tsx";
 import { STATUS } from "@/components/StatusDot.tsx";
 import { Bubble, BubbleContent } from "@/components/ui/bubble.tsx";
 import { Button } from "@/components/ui/button.tsx";
-import { CodeBlock, CodeBlockContent } from "@/components/ui/code-block.tsx";
+import {
+  CodeBlock,
+  CodeBlockActions,
+  CodeBlockContent,
+  CodeBlockCopyButton,
+} from "@/components/ui/code-block.tsx";
 import {
   Message,
   MessageContent,
@@ -27,19 +54,27 @@ import {
 } from "@/components/ui/message.tsx";
 import { Skeleton } from "@/components/ui/skeleton.tsx";
 import { Spinner } from "@/components/ui/spinner.tsx";
+import { Textarea } from "@/components/ui/textarea.tsx";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip.tsx";
 import {
   Trace,
   TraceCollapsible,
   TraceCollapsibleContent,
   TraceCollapsibleTrigger,
-  TraceDescription,
   TraceIcon,
   TraceLine,
   TraceTitle,
 } from "@/components/ui/trace.tsx";
 import { placeOf } from "@/features/conversations/workspace.ts";
+import { useSkillCommands } from "@/features/setup/use-skill-commands.ts";
+import { AskCard } from "./AskCard.tsx";
 import { Composer } from "./Composer.tsx";
 import { Markdown } from "./Markdown.tsx";
+import { type ToolStep, ToolSteps } from "./ToolSteps.tsx";
 import type { Outgoing, useConversation } from "./use-conversation.ts";
 
 type Conversation = ReturnType<typeof useConversation>;
@@ -58,6 +93,7 @@ export function Chat({
   draft,
   empty: emptyView,
   placeholder,
+  onOpen,
 }: {
   conversation: Conversation;
   /** The model, thinking level and so on, shown under the message box. */
@@ -67,12 +103,20 @@ export function Chat({
   /** A conversation not started yet: where it will go, and what sending its first message does. */
   draft?: {
     title: ReactNode;
-    start: (text: string) => Promise<string | undefined>;
+    start: (
+      text: string,
+      images?: readonly ImageAttachment[],
+    ) => Promise<string | undefined>;
   };
   /** Shown while the conversation has no messages. */
   empty?: ReactNode;
   /** The message box's prompt. */
   placeholder?: string;
+  /**
+   * Opens another conversation, such as a fork or an edit made here. Given only to the main conversation view, which
+   * also owns the /compact, /reset and /continue commands.
+   */
+  onOpen?: (id: number) => void;
 }) {
   const {
     status,
@@ -87,6 +131,74 @@ export function Chat({
     send,
     stop,
   } = conversation;
+  const [problem, setProblem] = useState<string>();
+  const report = (outcome: Promise<string | undefined>) => {
+    setProblem(undefined);
+    void outcome.then(setProblem);
+  };
+  const branch = (at: number, edited?: string) => {
+    if (onOpen === undefined) return;
+    setProblem(undefined);
+    void conversation.fork(at, edited).then((result) => {
+      if ("error" in result) setProblem(result.error);
+      else onOpen(result.id);
+    });
+  };
+  const controlsRef = useRef(conversation);
+  controlsRef.current = conversation;
+  const commands = useMemo<Command[]>(
+    () =>
+      onOpen === undefined
+        ? []
+        : [
+            {
+              id: "conversation.compact",
+              title: "Summarize older messages (compact the context)",
+              category: "Conversation",
+              slash: ["/compact"],
+              run: () => {
+                setProblem(undefined);
+                void controlsRef.current.compact().then(setProblem);
+              },
+            },
+            {
+              id: "conversation.reset",
+              title: "Start a new context; the messages stay",
+              category: "Conversation",
+              slash: ["/reset", "/clear-context"],
+              run: () => {
+                setProblem(undefined);
+                void controlsRef.current.reset().then(setProblem);
+              },
+            },
+            {
+              id: "conversation.stop",
+              title: "Stop the agent",
+              category: "Conversation",
+              slash: ["/stop"],
+              run: () => {
+                setProblem(undefined);
+                void controlsRef.current.stop().then(setProblem);
+              },
+            },
+            {
+              id: "conversation.continue",
+              title: "Continue the stopped or failed answer",
+              category: "Conversation",
+              slash: ["/continue"],
+              run: () => {
+                setProblem(undefined);
+                void controlsRef.current.continueAnswer().then(setProblem);
+              },
+            },
+          ],
+    [onOpen],
+  );
+  useRegisterCommands(commands);
+  useSkillCommands(
+    onOpen === undefined ? undefined : send,
+    placeOf(conversation.workspace, conversation.conversationId).project?.id,
+  );
   const scroller = useRef<HTMLDivElement>(null);
   const top = useRef<HTMLDivElement>(null);
   const pinned = useRef(true);
@@ -95,7 +207,6 @@ export function Chat({
   const oldestId = items[0]?.id;
   const place = placeOf(conversation.workspace, conversation.conversationId);
   const [starting, setStarting] = useState<string>();
-  const [problem, setProblem] = useState<string>();
   const loading =
     draft === undefined && status === "connecting" && items.length === 0;
   const empty =
@@ -197,9 +308,9 @@ export function Chat({
         <div
           ref={scroller}
           onScroll={onScroll}
-          className="h-full overflow-y-auto"
+          className="h-full overflow-x-hidden overflow-y-auto"
         >
-          <div className="mx-auto flex max-w-3xl flex-col gap-6 px-5 pt-6 pb-10">
+          <div className="mx-auto flex max-w-3xl min-w-0 flex-col gap-6 px-5 pt-6 pb-10">
             <div
               ref={top}
               className="text-center text-xs text-muted-foreground"
@@ -220,10 +331,32 @@ export function Chat({
             </div>
             {loading ? <LoadingTranscript /> : null}
             {empty ? (emptyView ?? <EmptyConversation />) : null}
-            {items.map((item) => (
-              <ItemView key={item.id} item={item} loadFull={loadFull} />
-            ))}
-            <LiveView live={live} text={text} />
+            {turns(items).map((turn) =>
+              turn.kind === "agent" ? (
+                <AgentTurn
+                  key={turn.items[0]?.id}
+                  items={turn.items}
+                  loadFull={loadFull}
+                  {...(onOpen === undefined || live.busy
+                    ? {}
+                    : { onBranch: branch })}
+                />
+              ) : (
+                <ItemView
+                  key={turn.item.id}
+                  item={turn.item}
+                  conversationId={conversation.conversationId}
+                  loadFull={loadFull}
+                  {...(onOpen === undefined || live.busy
+                    ? {}
+                    : { onBranch: branch })}
+                />
+              ),
+            )}
+            <LiveView live={live} text={text} onAnswer={conversation.answer} />
+            {live.usage === undefined || live.busy ? null : (
+              <UsageChip usage={live.usage} />
+            )}
             {outbox.map((message) => (
               <Pending key={message.clientId} message={message} />
             ))}
@@ -245,25 +378,35 @@ export function Chat({
           </div>
         </div>
         {awayFromEnd ? (
-          <Button
+          <ControlButton
+            label="Jump to the latest"
             variant="secondary"
-            size="sm"
             onClick={() => toEnd(true)}
-            className="absolute bottom-4 left-1/2 z-10 h-8 -translate-x-1/2 gap-1.5 rounded-full bg-secondary px-3.5 text-secondary-foreground shadow-[0_4px_16px_rgb(0_0_0/0.35)] ring-1 ring-foreground/15 hover:bg-accent hover:text-accent-foreground"
+            className="absolute bottom-4 left-1/2 z-10 size-9 -translate-x-1/2 rounded-full bg-secondary text-secondary-foreground shadow-[0_4px_16px_rgb(0_0_0/0.35)] ring-1 ring-foreground/15 hover:bg-accent hover:text-accent-foreground"
           >
             <ArrowDownIcon />
-            Latest
-          </Button>
+          </ControlButton>
         ) : null}
       </div>
+      <QueuedMessages
+        queued={live.queued}
+        onWithdraw={(id) => report(conversation.withdraw(id))}
+      />
       <Composer
         busy={live.busy}
-        onSend={(message) => {
+        {...(live.failure !== undefined &&
+        !live.busy &&
+        live.failure.reason !== "reset"
+          ? { onContinue: () => report(conversation.continueAnswer()) }
+          : {})}
+        images
+        onSend={(message, mode, images) => {
           pinned.current = true;
-          if (draft === undefined) return send(message);
+          setProblem(undefined);
+          if (draft === undefined) return send(message, mode, images);
           setStarting(message);
           setProblem(undefined);
-          void draft.start(message).then((failed) => {
+          void draft.start(message, images).then((failed) => {
             setStarting(undefined);
             setProblem(failed);
           });
@@ -303,63 +446,75 @@ function EmptyConversation() {
 
 function ItemView({
   item,
+  conversationId,
   loadFull,
+  onBranch,
 }: {
   item: Item;
+  /** For the images a message carries. */
+  conversationId?: number | undefined;
   loadFull: (id: number) => Promise<void>;
+  /** Fork at this item; with text, edit this user message in a fork. Absent while the agent works. */
+  onBranch?: (at: number, edited?: string) => void;
 }) {
   switch (item.kind) {
     case "user":
-      return <UserMessage text={item.text.text} />;
-    case "assistant":
-      return (
-        <AgentMessage>
-          {item.blocks.map((block, index) => {
-            const key = `${item.id}-${index}`;
-            if (block.type === "text")
-              return (
-                <div key={key}>
-                  <Markdown text={block.text.text} />
-                  <More text={block.text} onMore={() => loadFull(item.id)} />
-                </div>
-              );
-            // Some models send an empty thinking block even when they did not reason: show nothing for it.
-            if (block.type === "thinking")
-              return block.text.text.trim() === "" ? null : (
-                <Thinking key={key} text={block.text.text} />
-              );
-            return (
-              <ToolCard
-                key={key}
-                title={block.name}
-                state="Called"
-                body={block.arguments.text}
-              />
-            );
-          })}
-          {item.stopReason === "aborted" ? (
-            <Notice tone="warning">This answer was stopped.</Notice>
-          ) : null}
-          {item.error !== undefined ? (
-            <Notice tone="error">{item.error}</Notice>
-          ) : null}
-        </AgentMessage>
+      if (item.images !== undefined && conversationId !== undefined)
+        return (
+          <div className="flex flex-col items-end gap-1">
+            <MessageImages
+              urls={Array.from(
+                { length: item.images },
+                (_, n) =>
+                  `/api/conversations/${conversationId}/messages/${item.id}/images/${n}`,
+              )}
+            />
+            {item.text.text === "" ? null : (
+              <UserMessage text={item.text.text} />
+            )}
+          </div>
+        );
+      return onBranch === undefined || item.text.truncated ? (
+        <UserMessage text={item.text.text} />
+      ) : (
+        <EditableUserMessage
+          text={item.text.text}
+          onEdit={(edited) => onBranch(item.id, edited)}
+        />
       );
+    case "assistant":
     case "toolResult":
       return (
-        <AgentMessage>
-          <ToolCard
-            title={item.name}
-            state={item.isError ? "Failed" : "Output"}
-            failed={item.isError}
-            body={item.output.text}
-            more={<More text={item.output} onMore={() => loadFull(item.id)} />}
-          />
-        </AgentMessage>
+        <AgentTurn
+          items={[item]}
+          loadFull={loadFull}
+          {...(onBranch === undefined ? {} : { onBranch })}
+        />
       );
     case "note":
-      return (
+      return item.detail === undefined ? (
         <p className="text-center text-xs text-muted-foreground">{item.text}</p>
+      ) : (
+        <Trace>
+          <TraceCollapsible>
+            <TraceCollapsibleTrigger>
+              <TraceLine className="justify-center text-xs">
+                <TraceIcon>
+                  <ScrollTextIcon className="size-3.5" />
+                </TraceIcon>
+                <TraceTitle className="font-normal text-muted-foreground">
+                  {item.text}
+                </TraceTitle>
+              </TraceLine>
+            </TraceCollapsibleTrigger>
+            <TraceCollapsibleContent
+              className={`${TRACE_BODY} text-sm whitespace-pre-wrap`}
+            >
+              {item.detail.text}
+              <More text={item.detail} onMore={() => loadFull(item.id)} />
+            </TraceCollapsibleContent>
+          </TraceCollapsible>
+        </Trace>
       );
   }
 }
@@ -372,30 +527,403 @@ function AgentMessage({ children }: { children: ReactNode }) {
   );
 }
 
-function UserMessage({ text, note }: { text: string; note?: string }) {
+type Turn = { kind: "agent"; items: Item[] } | { kind: "item"; item: Item };
+
+/** The transcript in turns: everything the agent did between two of your messages is one turn. */
+function turns(items: readonly Item[]): Turn[] {
+  const out: Turn[] = [];
+  for (const item of items) {
+    const last = out.at(-1);
+    if (item.kind === "assistant" || item.kind === "toolResult") {
+      if (last?.kind === "agent") last.items.push(item);
+      else out.push({ kind: "agent", items: [item] });
+    } else out.push({ kind: "item", item });
+  }
+  return out;
+}
+
+/**
+ * One turn of the agent's: its words and thoughts in order, each run of tool calls (paired with their results) folded
+ * into one line, and under it the turn's actions.
+ */
+function AgentTurn({
+  items,
+  loadFull,
+  onBranch,
+}: {
+  items: Item[];
+  loadFull: (id: number) => Promise<void>;
+  onBranch?: (at: number, edited?: string) => void;
+}) {
+  const results = new Map<string, Extract<Item, { kind: "toolResult" }>>();
+  for (const item of items)
+    if (item.kind === "toolResult") results.set(item.callId, item);
+  const called = new Set<string>();
+  const parts: ReactNode[] = [];
+  let steps: ToolStep[] = [];
+  const flush = () => {
+    if (steps.length === 0) return;
+    parts.push(<ToolSteps key={`steps-${steps[0]?.callId}`} steps={steps} />);
+    steps = [];
+  };
+  const stepOf = (
+    callId: string,
+    name: string,
+    args: Text | undefined,
+  ): ToolStep => {
+    const result = results.get(callId);
+    return {
+      callId,
+      name,
+      ...(args === undefined ? {} : { arguments: args }),
+      ...(result === undefined
+        ? {}
+        : {
+            result,
+            more: (
+              <More text={result.output} onMore={() => loadFull(result.id)} />
+            ),
+          }),
+    };
+  };
+  for (const item of items) {
+    if (item.kind === "toolResult") {
+      // A result whose call is on an older page.
+      if (!called.has(item.callId))
+        steps.push(stepOf(item.callId, item.name, undefined));
+      continue;
+    }
+    if (item.kind !== "assistant") continue;
+    item.blocks.forEach((block, index) => {
+      const key = `${item.id}-${index}`;
+      if (block.type === "toolCall") {
+        called.add(block.callId);
+        steps.push(stepOf(block.callId, block.name, block.arguments));
+        return;
+      }
+      if (block.type === "text") {
+        if (block.text.text.trim() === "") return;
+        flush();
+        parts.push(
+          <div key={key}>
+            <Markdown text={block.text.text} />
+            <More text={block.text} onMore={() => loadFull(item.id)} />
+          </div>,
+        );
+        return;
+      }
+      // Some models send an empty thinking block even when they did not reason: show nothing for it.
+      if (block.text.text.trim() === "") return;
+      flush();
+      parts.push(<Thinking key={key} text={block.text.text} />);
+    });
+    if (item.stopReason === "aborted") {
+      flush();
+      parts.push(
+        <Notice key={`${item.id}-stopped`} tone="warning">
+          This answer was stopped.
+        </Notice>,
+      );
+    }
+    if (item.error !== undefined) {
+      flush();
+      parts.push(<ErrorBlock key={`${item.id}-error`} text={item.error} />);
+    }
+  }
+  flush();
+  // Actions go under a turn that ended in an answer, not under one still calling tools.
+  const answer = items.findLast(
+    (item) => item.kind === "assistant" && item.stopReason !== "toolUse",
+  );
+  const words = items
+    .flatMap((item) =>
+      item.kind === "assistant"
+        ? item.blocks.flatMap((block) =>
+            block.type === "text" ? [block.text.text] : [],
+          )
+        : [],
+    )
+    .join("\n\n")
+    .trim();
   return (
-    <Message align="end" className="flex-col items-end gap-1">
-      <Bubble
-        variant="secondary"
-        align="end"
-        // A soft tint of the accent, mixed into the background, as your own messages' colour.
-        className="max-w-[85%] *:data-[slot=bubble-content]:bg-[color-mix(in_oklab,var(--primary)_18%,var(--background))] *:data-[slot=bubble-content]:text-foreground"
+    <Message className="group/turn flex-col">
+      <MessageContent className="gap-3 text-[15px]">{parts}</MessageContent>
+      {answer === undefined ? null : (
+        <MessageFooter className="-mt-1 -ml-1.5 gap-0.5 px-0">
+          {words === "" ? null : <CopyAction text={words} />}
+          {onBranch === undefined ? null : (
+            <IconAction
+              label="Branch in a new conversation"
+              onClick={() => onBranch(answer.id)}
+            >
+              <GitBranchIcon />
+            </IconAction>
+          )}
+        </MessageFooter>
+      )}
+    </Message>
+  );
+}
+
+function CopyAction({ text }: { text: string }) {
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(false), 1500);
+    return () => clearTimeout(timer);
+  }, [copied]);
+  return (
+    <IconAction
+      label={copied ? "Copied" : "Copy"}
+      onClick={() =>
+        void navigator.clipboard
+          .writeText(text)
+          .then(() => setCopied(true))
+          .catch(() => undefined)
+      }
+    >
+      {copied ? <CheckIcon /> : <CopyIcon />}
+    </IconAction>
+  );
+}
+
+function EditableUserMessage({
+  text,
+  onEdit,
+}: {
+  text: string;
+  onEdit: (text: string) => void;
+}) {
+  const [editing, setEditing] = useState<string>();
+  if (editing === undefined)
+    return (
+      <UserMessage
+        text={text}
+        action={
+          <IconAction
+            label="Edit (opens a new branch)"
+            onClick={() => setEditing(text)}
+          >
+            <PencilIcon />
+          </IconAction>
+        }
+      />
+    );
+  const save = () => {
+    const edited = editing.trim();
+    if (edited === "" || edited === text.trim()) return setEditing(undefined);
+    setEditing(undefined);
+    onEdit(edited);
+  };
+  return (
+    <div className="ml-auto flex w-[85%] flex-col items-end gap-2">
+      <Textarea
+        value={editing}
+        autoFocus
+        aria-label="Edit message"
+        onChange={(event) => setEditing(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Escape") setEditing(undefined);
+          if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
+            event.preventDefault();
+            save();
+          }
+        }}
+        className="min-h-20 text-[15px]"
+      />
+      <div className="flex items-center gap-2">
+        <Button variant="ghost" size="sm" onClick={() => setEditing(undefined)}>
+          Cancel
+        </Button>
+        <Button size="sm" onClick={save}>
+          Send edit
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * A small icon button on a message, muted until its message is hovered so a long transcript stays calm. Its tooltip
+ * names it.
+ */
+function IconAction({
+  label,
+  onClick,
+  children,
+}: {
+  label: string;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            aria-label={label}
+            onClick={onClick}
+            className="text-muted-foreground transition-colors hover:text-foreground"
+          />
+        }
       >
-        <BubbleContent className="rounded-2xl px-4 py-2.5 text-[15px] whitespace-pre-wrap">
-          {text}
-        </BubbleContent>
-      </Bubble>
+        {children}
+      </TooltipTrigger>
+      <TooltipContent side="top">{label}</TooltipContent>
+    </Tooltip>
+  );
+}
+
+/** 1234 as "1.2k", 1234567 as "1.2M". */
+function shortCount(count: number): string {
+  if (count < 1000) return String(count);
+  if (count < 1_000_000) return `${(count / 1000).toFixed(1)}k`;
+  return `${(count / 1_000_000).toFixed(1)}M`;
+}
+
+function money(cost: number): string {
+  return `$${cost.toFixed(cost < 1 ? 4 : 2)}`;
+}
+
+/** What this conversation has spent, as a chip; its tooltip breaks it down by kind of token and by model. */
+function UsageChip({ usage }: { usage: UsageSummary }) {
+  const { total } = usage;
+  const rows: [string, number][] = [
+    ["Input", total.input],
+    ["Output", total.output],
+    ["Cache read", total.cacheRead],
+    ["Cache write", total.cacheWrite],
+  ];
+  return (
+    <div className="flex justify-center">
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <button
+              type="button"
+              aria-label="Usage of this conversation"
+              className="inline-flex items-center gap-1.5 rounded-full bg-muted/60 px-2.5 py-0.5 text-[11px] text-muted-foreground tabular-nums hover:bg-muted hover:text-foreground"
+            />
+          }
+        >
+          <CoinsIcon className="size-3" />
+          {shortCount(total.totalTokens)}
+          {total.cost > 0 ? ` · ${money(total.cost)}` : ""}
+        </TooltipTrigger>
+        <TooltipContent side="top" className="block text-xs">
+          <table className="tabular-nums">
+            <tbody>
+              {rows.map(([name, count]) => (
+                <tr key={name}>
+                  <td className="pr-4">{name}</td>
+                  <td className="text-right">{count.toLocaleString()}</td>
+                </tr>
+              ))}
+              <tr className="font-medium">
+                <td className="pr-4">Total</td>
+                <td className="text-right">
+                  {total.totalTokens.toLocaleString()}
+                </td>
+              </tr>
+              {total.cost > 0 ? (
+                <tr>
+                  <td className="pr-4">Cost</td>
+                  <td className="text-right">{money(total.cost)}</td>
+                </tr>
+              ) : null}
+              {Object.entries(usage.models).map(([model, spent]) => (
+                <tr key={model} className="opacity-80">
+                  <td className="pt-1 pr-4">{model}</td>
+                  <td className="pt-1 text-right">
+                    {shortCount(spent.totalTokens)}
+                    {spent.cost > 0 ? ` · ${money(spent.cost)}` : ""}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </TooltipContent>
+      </Tooltip>
+    </div>
+  );
+}
+
+function UserMessage({
+  text,
+  note,
+  action,
+}: {
+  text: string;
+  note?: string;
+  /** An icon button just left of the bubble, such as Edit. */
+  action?: ReactNode;
+}) {
+  const bubble = (
+    <Bubble
+      variant="secondary"
+      align="end"
+      // A soft tint of the accent, mixed into the background, as your own messages' colour.
+      className={`${action === undefined ? "max-w-[85%]" : "max-w-[calc(100%-2rem)]"} *:data-[slot=bubble-content]:bg-[color-mix(in_oklab,var(--primary)_18%,var(--background))] *:data-[slot=bubble-content]:text-foreground`}
+    >
+      <BubbleContent className="rounded-2xl px-4 py-2.5 text-[15px] whitespace-pre-wrap">
+        {text}
+      </BubbleContent>
+    </Bubble>
+  );
+  return (
+    <Message align="end" className="group flex-col items-end gap-1">
+      {action === undefined ? (
+        bubble
+      ) : (
+        <div className="flex w-[85%] items-center justify-end gap-1">
+          {action}
+          {bubble}
+        </div>
+      )}
       {note !== undefined ? <MessageFooter>{note}</MessageFooter> : null}
     </Message>
   );
 }
 
 function Pending({ message }: { message: Outgoing }) {
+  const note = message.state === "sending" ? "Sending…" : "Sent";
+  if (message.images === undefined)
+    return <UserMessage text={message.text} note={note} />;
   return (
-    <UserMessage
-      text={message.text}
-      note={message.state === "sending" ? "Sending…" : "Sent"}
-    />
+    <div className="flex flex-col items-end gap-1">
+      <MessageImages
+        urls={message.images.map(
+          (image) => `data:${image.mimeType};base64,${image.data}`,
+        )}
+      />
+      <UserMessage text={message.text || " "} note={note} />
+    </div>
+  );
+}
+
+/** Images sent with a message, beside each other at the right; each opens whole in a new tab. */
+function MessageImages({ urls }: { urls: readonly string[] }) {
+  return (
+    <div className="flex max-w-[85%] flex-wrap justify-end gap-2">
+      {urls.map((url, n) => (
+        <a
+          key={url}
+          href={url}
+          target="_blank"
+          rel="noreferrer"
+          className="overflow-hidden rounded-xl"
+        >
+          <img
+            src={url}
+            alt={`Attachment ${n + 1}`}
+            loading="lazy"
+            className="max-h-48 max-w-64 object-cover"
+          />
+        </a>
+      ))}
+    </div>
   );
 }
 
@@ -424,55 +952,23 @@ function Thinking({ text }: { text: string }) {
   );
 }
 
-/** A tool call as a line in the agent's trace: what ran and how it went, opening to its arguments or output. */
-function ToolCard({
-  title,
-  state,
-  body,
-  failed = false,
-  running = false,
-  more,
-}: {
-  title: string;
-  state: string;
-  body: string | undefined;
-  failed?: boolean;
-  running?: boolean;
-  more?: ReactNode;
-}) {
-  const line = (
-    <TraceLine
-      status={running ? "running" : failed ? "error" : undefined}
-      className="text-xs"
-    >
-      <TraceIcon>
-        {running ? (
-          <Spinner className="size-3.5" />
-        ) : failed ? (
-          <CircleAlertIcon className="size-3.5" />
-        ) : (
-          <WrenchIcon className="size-3.5" />
-        )}
-      </TraceIcon>
-      <TraceTitle className="font-mono font-medium">{title}</TraceTitle>
-      <TraceDescription>{state}</TraceDescription>
-    </TraceLine>
-  );
-  if (body === undefined || body === "") return <Trace>{line}</Trace>;
+/**
+ * An error, such as a provider's: often one long line of JSON, so it wraps inside its own box and scrolls there when
+ * tall, and never widens the conversation.
+ */
+function ErrorBlock({ text }: { text: string }) {
   return (
-    <Trace>
-      <TraceCollapsible defaultOpen={running || failed}>
-        <TraceCollapsibleTrigger>{line}</TraceCollapsibleTrigger>
-        <TraceCollapsibleContent className={TRACE_BODY}>
-          <CodeBlock size="sm" variant={failed ? "destructive" : "default"}>
-            <CodeBlockContent wrap className="max-h-80 text-xs">
-              {body}
-            </CodeBlockContent>
-          </CodeBlock>
-          {more}
-        </TraceCollapsibleContent>
-      </TraceCollapsible>
-    </Trace>
+    <CodeBlock size="sm" variant="destructive" role="alert">
+      <CodeBlockActions>
+        <CodeBlockCopyButton value={text} />
+      </CodeBlockActions>
+      <CodeBlockContent wrap className="max-h-40 pr-9 text-xs">
+        <span className="flex items-start gap-1.5">
+          <AlertTriangleIcon className="mt-0.5 size-3.5 shrink-0" />
+          <span className="min-w-0">{text}</span>
+        </span>
+      </CodeBlockContent>
+    </CodeBlock>
   );
 }
 
@@ -492,7 +988,7 @@ function Notice({
       }
     >
       <AlertTriangleIcon className="mt-px size-3.5 shrink-0" />
-      <span>{children}</span>
+      <span className="min-w-0 break-words">{children}</span>
     </p>
   );
 }
@@ -514,13 +1010,75 @@ function TypingDots() {
   );
 }
 
+/** Messages waiting to go in, just above the box: steering ones join the work, queued ones wait for the answer. */
+function QueuedMessages({
+  queued,
+  onWithdraw,
+}: {
+  queued: Live["queued"];
+  onWithdraw: (submissionId: number) => void;
+}) {
+  if (queued.length === 0) return null;
+  return (
+    <ul
+      aria-label="Waiting to be sent"
+      className="mx-auto mb-1.5 flex w-full max-w-3xl flex-col gap-1 px-4"
+    >
+      {queued.map((item) => (
+        <li
+          key={item.submissionId}
+          className="flex h-9 items-center gap-2.5 rounded-xl bg-muted/60 pr-1 pl-3 text-sm"
+        >
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <span
+                  role="img"
+                  aria-label={
+                    item.mode === "steer"
+                      ? "Steering: joins after the current step"
+                      : "Queued: sent after the answer"
+                  }
+                  className="flex shrink-0 text-foreground/70 [&_svg]:size-4"
+                />
+              }
+            >
+              {item.mode === "steer" ? (
+                <CornerDownRightIcon />
+              ) : (
+                <ListPlusIcon />
+              )}
+            </TooltipTrigger>
+            <TooltipContent side="top">
+              {item.mode === "steer"
+                ? "Steering: joins after the current step"
+                : "Queued: sent after the answer"}
+            </TooltipContent>
+          </Tooltip>
+          <span className="min-w-0 flex-1 truncate">{item.text}</span>
+          <ControlButton
+            label="Withdraw"
+            onClick={() => onWithdraw(item.submissionId)}
+          >
+            <XIcon />
+          </ControlButton>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function LiveView({
   live,
   text,
+  onAnswer,
 }: {
   live: Live;
   text: { generation: string; text: string } | undefined;
+  onAnswer: (callId: string, answer: AskAnswer) => Promise<string | undefined>;
 }) {
+  const asked = new Set((live.asks ?? []).map((ask) => ask.callId));
+  const tools = live.tools.filter((tool) => !asked.has(tool.callId));
   const [now, setNow] = useState(Date.now());
   const retryAt = live.generation?.retryAt;
   useEffect(() => {
@@ -531,21 +1089,33 @@ function LiveView({
 
   return (
     <>
-      {live.tools.length > 0 ? (
+      {(live.asks ?? []).map((ask) => (
+        <AskCard
+          key={ask.callId}
+          question={ask.question}
+          onAnswer={(answer) => onAnswer(ask.callId, answer)}
+        />
+      ))}
+      {tools.length > 0 ? (
         <AgentMessage>
-          {live.tools.map((tool) => (
-            <ToolCard
-              key={tool.callId}
-              title={tool.name}
-              state={tool.status}
-              running={tool.status === "running"}
-              body={
-                tool.output === undefined
-                  ? undefined
-                  : `${tool.output.truncated ? "…" : ""}${tool.output.text}`
-              }
-            />
-          ))}
+          <ToolSteps
+            steps={tools.map((tool) => ({
+              callId: tool.callId,
+              name: tool.name,
+              running: tool.status === "running",
+              ...(tool.output === undefined
+                ? {}
+                : {
+                    result: {
+                      isError: false,
+                      output: {
+                        ...tool.output,
+                        text: `${tool.output.truncated ? "…" : ""}${tool.output.text}`,
+                      },
+                    },
+                  }),
+            }))}
+          />
         </AgentMessage>
       ) : null}
       {live.generation !== undefined ? (
@@ -565,22 +1135,55 @@ function LiveView({
           ) : null}
         </AgentMessage>
       ) : null}
-      {live.queued.map((queued) => (
-        <UserMessage
-          key={queued.submissionId}
-          text={queued.text}
-          note="Queued"
-        />
+      {(live.compactions ?? []).map((compaction) => (
+        <p
+          key={`${compaction.trigger}-${compaction.attempt}`}
+          role="status"
+          className="flex items-center justify-center gap-1.5 text-xs text-muted-foreground"
+        >
+          <Spinner className="size-3.5" />
+          {compaction.trigger === "manual"
+            ? "Summarizing older messages"
+            : "The context is filling up: summarizing older messages"}
+          {compaction.blocking ? " before the next answer" : ""}
+          {compaction.retryError === undefined
+            ? "…"
+            : ` (retrying after: ${compaction.retryError})`}
+        </p>
       ))}
-      {live.failure !== undefined &&
-      live.failure.reason !== "aborted" &&
-      !live.busy ? (
-        <Notice tone="error">
-          The last answer failed ({live.failure.reason}
-          {live.failure.detail !== undefined ? `: ${live.failure.detail}` : ""}
-          ).
+      {live.compactionFailure === undefined ? null : (
+        <Notice tone="warning">
+          Summarizing older messages failed: {live.compactionFailure.error}
         </Notice>
+      )}
+      {/* A stopped answer already says so under it; Continue is the message box's main button. */}
+      {live.failure !== undefined &&
+      !live.busy &&
+      live.failure.reason !== "aborted" ? (
+        <ErrorBlock
+          text={`The last answer failed (${failureText(live.failure.reason)}${live.failure.detail !== undefined ? `: ${live.failure.detail}` : ""}).`}
+        />
       ) : null}
     </>
   );
+}
+
+/** Durable's reasons a run ended without an answer, in words. */
+function failureText(reason: string): string {
+  switch (reason) {
+    case "model_error":
+      return "the model returned an error";
+    case "no_model":
+      return "no model is set";
+    case "interrupted":
+      return "Core stopped while the model answered";
+    case "restart_limit":
+      return "it kept crashing";
+    case "turn_limit":
+      return "it reached its tool step limit";
+    case "nothing_to_answer":
+      return "there was nothing to answer";
+    default:
+      return reason;
+  }
 }

@@ -1,8 +1,9 @@
 // The coordinator's own Preferences page: its name (it answers to it, and the app shows it everywhere), its avatar and
 // colour, the owner's instructions for it, and clearing its conversation.
 import type { CoordinatorProfile, ProjectColor } from "@workstation/protocol";
-import { EraserIcon } from "lucide-react";
+import { EraserIcon, Undo2Icon } from "lucide-react";
 import { type FormEvent, useState } from "react";
+import { ControlButton } from "@/components/ControlButton.tsx";
 import { Button } from "@/components/ui/button.tsx";
 import { Input } from "@/components/ui/input.tsx";
 import { Label } from "@/components/ui/label.tsx";
@@ -122,15 +123,15 @@ function ProfileForm({ profile }: { profile: CoordinatorProfile }) {
           Save
         </Button>
         {changed ? (
-          <Button
+          <ControlButton
+            label="Undo changes"
             type="button"
-            variant="ghost"
             onClick={() =>
               setDraft({ ...profile, instructions: profile.instructions ?? "" })
             }
           >
-            Undo
-          </Button>
+            <Undo2Icon />
+          </ControlButton>
         ) : null}
         {problem !== undefined ? (
           <span role="alert" className="text-sm text-destructive">

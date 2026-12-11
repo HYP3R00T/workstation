@@ -2,7 +2,9 @@
 // what is happening now in between: the machine and its connection, whether the agent is answering. Launchers
 // live in the primary sidebar, and the model under the message box, not here; the coordinator, wanted from anywhere,
 // opens from both.
+import type { Workspace } from "@workstation/protocol";
 import {
+  Columns2Icon,
   LoaderCircleIcon,
   PanelLeftDashedIcon,
   PanelLeftIcon,
@@ -23,6 +25,8 @@ import type { Status } from "@/features/chat/use-conversation.ts";
 import { Avatar } from "@/features/coordinator/Avatar.tsx";
 import type { CoordinatorControl } from "@/features/coordinator/CoordinatorWindow.tsx";
 import { LOCAL_MACHINE } from "@/features/machines/machines.ts";
+import { ReportsButton } from "@/features/tasks/ReportsButton.tsx";
+import { TasksButton } from "@/features/tasks/TasksButton.tsx";
 import { cn } from "@/lib/utils.ts";
 import { useShell } from "./shell.tsx";
 
@@ -30,16 +34,20 @@ export function StatusBar({
   status,
   busy,
   coordinator,
+  workspace,
 }: {
   status: Status;
   busy: boolean;
   coordinator: CoordinatorControl;
+  /** For the task panel. */
+  workspace?: Workspace | undefined;
 }) {
   const shell = useShell();
   const keys = {
     primary: useShortcut("view.togglePrimarySidebar"),
     secondary: useShortcut("view.toggleSecondarySidebar"),
     right: useShortcut("view.toggleRightPanel"),
+    panel: useShortcut("view.togglePanel"),
     coordinator: useShortcut("coordinator.toggle"),
   };
   const phone = useSidebar().isMobile;
@@ -99,6 +107,14 @@ export function StatusBar({
           Answering
         </span>
       ) : null}
+      <TasksButton
+        tasks={workspace?.tasks ?? []}
+        conversations={workspace?.conversations ?? []}
+      />
+      <ReportsButton
+        reports={workspace?.reports ?? []}
+        conversations={workspace?.conversations ?? []}
+      />
       <div className="flex-1" />
       {coordinator.profile === undefined ? null : (
         <Tooltip>
@@ -130,7 +146,17 @@ export function StatusBar({
         </Tooltip>
       )}
       <ControlButton
-        label={`${rightOpen ? "Hide" : "Show"} the inspector`}
+        label={`${shell.panelOpen ? "Hide" : "Show"} the panel`}
+        shortcut={keys.panel}
+        aria-expanded={shell.panelOpen}
+        aria-controls="work-panel"
+        className={shell.panelOpen ? "text-foreground" : undefined}
+        onClick={() => shell.togglePanel()}
+      >
+        <Columns2Icon />
+      </ControlButton>
+      <ControlButton
+        label={`${rightOpen ? "Hide" : "Show"} the setup`}
         shortcut={keys.right}
         aria-expanded={rightOpen}
         aria-controls="sidebar-right"

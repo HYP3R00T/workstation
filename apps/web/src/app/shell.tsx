@@ -6,7 +6,7 @@
 //   labels) and a slim icon rail. On a phone-sized window it opens as a drawer instead.
 // - The secondary sidebar (next to it) shows the selected item: the machines, the selected machine's projects
 //   and conversations, its studios, or Preferences' categories. Choosing the selected item again hides it.
-// - The right sidebar holds details: models and signed-in browsers now, an inspector later.
+// - The right sidebar shows the open conversation's setup: its context, tools and instructions.
 //
 // Sizes and which sidebars are open are remembered per device (localStorage). On a narrow window the secondary
 // and right sidebars open as drawers over the main area, one at a time.
@@ -40,6 +40,7 @@ const LAYOUT_ID = "workstation.shell.v2";
 const PRIMARY_KEY = "workstation.shell.primary";
 const SECONDARY_KEY = "workstation.shell.secondary";
 const PRIMARY_WIDTH_KEY = "workstation.shell.primaryWidth";
+const PANEL_KEY = "workstation.shell.panel";
 /** The primary sidebar's width when expanded, in px: it can be dragged between these. */
 export const PRIMARY_WIDTH = { min: 160, max: 360, initial: 208 };
 const NARROW = "(max-width: 900px)";
@@ -79,6 +80,9 @@ export type Shell = {
   preferencesTab: PreferenceTab | undefined;
   openPreferences(tab?: PreferenceTab): void;
   closePreferences(): void;
+  /** The panel beside the conversation (agents, outputs, context): split into the main area, off by default. */
+  panelOpen: boolean;
+  togglePanel(open?: boolean): void;
 };
 
 const ShellContext = createContext<Shell | undefined>(undefined);
@@ -115,7 +119,10 @@ const TITLES: Record<
     title: "Sections",
     description: "The sections of what the main area shows.",
   },
-  right: { title: "Inspector", description: "Details beside the main area." },
+  right: {
+    title: "Setup",
+    description: "The open conversation's tools and context.",
+  },
 };
 
 type Props = {
@@ -187,6 +194,14 @@ function ShellInner({
     stored(SECONDARY_KEY, true),
   );
   const [rightOpen, setRightOpen] = useState(false);
+  const [panelOpen, setPanelOpen] = useState(() => stored(PANEL_KEY, false));
+  const togglePanel = useCallback((open?: boolean) => {
+    setPanelOpen((current) => {
+      const next = open ?? !current;
+      localStorage.setItem(PANEL_KEY, String(next));
+      return next;
+    });
+  }, []);
   /** On a narrow window, the one sidebar shown as a drawer. */
   const [drawer, setDrawer] = useState<"secondary" | "right">();
   const [activity, setActivity] = useState<Activity>(storedActivity);
@@ -279,6 +294,8 @@ function ShellInner({
       closePreferences: () => {
         if (activity === "preferences") choose(storedActivity());
       },
+      panelOpen,
+      togglePanel,
     };
   }, [
     sidebar,
@@ -292,6 +309,8 @@ function ShellInner({
     preferencesTab,
     activity,
     rightPanel,
+    panelOpen,
+    togglePanel,
   ]);
 
   const mainArea = (

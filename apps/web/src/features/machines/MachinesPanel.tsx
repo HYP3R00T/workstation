@@ -97,11 +97,6 @@ export function MachinesPanel({
           </li>
         ))}
       </ul>
-      <p className="mt-auto px-3 pb-3 text-xs leading-relaxed text-muted-foreground">
-        Each machine runs its own Core, with its own providers and
-        conversations. Cores on other machines will be listed here once a
-        browser can connect to more than one.
-      </p>
     </div>
   );
 }

@@ -1,4 +1,5 @@
-// An icon button with a tooltip naming what it does and its key, for the status bar and panel headers.
+// An icon button with a tooltip naming what it does and its key: the app's one icon-only button (ui-conventions.md).
+// 28px square with a 16px icon by default.
 import type { ComponentProps, ReactNode } from "react";
 import { Button } from "@/components/ui/button.tsx";
 import { Kbd } from "@/components/ui/kbd.tsx";
@@ -27,7 +28,7 @@ export function ControlButton({
         render={
           <Button
             variant="ghost"
-            size="icon-xs"
+            size="icon-sm"
             aria-label={label}
             {...props}
           />

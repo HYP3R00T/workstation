@@ -1,0 +1,72 @@
+// The main area split in two when the panel is open: the conversation on the left, the panel on the right, with a
+// handle between them to resize. Each device remembers the sizes. On a narrow window the panel opens as a drawer.
+import type { ReactNode } from "react";
+import { useDefaultLayout } from "react-resizable-panels";
+import {
+  ResizableHandle,
+  ResizablePanel,
+  ResizablePanelGroup,
+} from "@/components/ui/resizable.tsx";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet.tsx";
+import { useShell } from "./shell.tsx";
+
+export function SplitMain({
+  children,
+  panel,
+}: {
+  children: ReactNode;
+  panel: ReactNode;
+}) {
+  const shell = useShell();
+  const { defaultLayout, onLayoutChanged } = useDefaultLayout({
+    id: "workstation.split.v1",
+    storage: localStorage,
+  });
+  if (shell.narrow)
+    return (
+      <>
+        {children}
+        <Sheet
+          open={shell.panelOpen}
+          onOpenChange={(open) => shell.togglePanel(open)}
+        >
+          <SheetContent
+            side="right"
+            showCloseButton={false}
+            className="w-[min(92vw,420px)] gap-0 p-0"
+          >
+            <SheetHeader className="sr-only">
+              <SheetTitle>Panel</SheetTitle>
+              <SheetDescription>
+                The conversation's agents, outputs and context.
+              </SheetDescription>
+            </SheetHeader>
+            {panel}
+          </SheetContent>
+        </Sheet>
+      </>
+    );
+  if (!shell.panelOpen) return children;
+  return (
+    <ResizablePanelGroup
+      orientation="horizontal"
+      className="min-h-0 flex-1"
+      defaultLayout={defaultLayout ?? { conversation: 62, panel: 38 }}
+      onLayoutChanged={onLayoutChanged}
+    >
+      <ResizablePanel id="conversation" minSize="320px">
+        <div className="flex h-full min-w-0 flex-col">{children}</div>
+      </ResizablePanel>
+      <ResizableHandle className="w-1.5 bg-transparent" />
+      <ResizablePanel id="panel" minSize="280px" maxSize="60%">
+        <div className="h-full bg-muted/40">{panel}</div>
+      </ResizablePanel>
+    </ResizablePanelGroup>
+  );
+}

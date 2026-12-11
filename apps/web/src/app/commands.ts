@@ -43,6 +43,7 @@ export function AppCommands({
   useContextKey("secondaryOpen", shell.isOpen("secondary"));
   useContextKey("activity", shell.activity);
   useContextKey("rightPaneOpen", shell.isOpen("right"));
+  useContextKey("panelOpen", shell.panelOpen);
   useContextKey("settingsOpen", shell.preferencesTab !== undefined);
   useContextKey("narrow", shell.narrow);
 
@@ -113,6 +114,14 @@ export function AppCommands({
         keys: [{ key: "Mod+Alt+B" }],
         worksWhileTyping: true,
         run: () => shellRef.current?.toggle("right"),
+      },
+      {
+        id: "view.togglePanel",
+        title: "Show or hide the panel",
+        category: "View",
+        keys: [{ key: "Mod+Alt+J" }],
+        worksWhileTyping: true,
+        run: () => shellRef.current?.togglePanel(),
       },
       {
         id: "models.select",

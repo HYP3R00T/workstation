@@ -26,6 +26,7 @@ import {
 import {
   ContextMenu,
   ContextMenuContent,
+  ContextMenuGroup,
   ContextMenuItem,
   ContextMenuLabel,
   ContextMenuSeparator,
@@ -37,6 +38,7 @@ import {
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
@@ -45,6 +47,7 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu.tsx";
+import { openProjectSettings } from "@/features/projects/open.ts";
 import { cn } from "@/lib/utils.ts";
 import { ProjectDialog } from "./ProjectDialog.tsx";
 import { ProjectIcon } from "./ProjectIcon.tsx";
@@ -83,7 +86,6 @@ type Entry =
     };
 
 export function ConversationsPanel({
-  machineName,
   workspace,
   selectedId,
   showing,
@@ -140,14 +142,11 @@ export function ConversationsPanel({
           <SquarePenIcon />
         </ControlButton>
       </SidebarHeader>
-      <p className="-mt-1.5 truncate px-3 pb-2 text-xs text-muted-foreground">
-        On {machineName}
-      </p>
       <nav
         aria-label="Projects and conversations"
         className="min-h-0 flex-1 overflow-y-auto px-1.5 pb-2"
       >
-        <h2 className="px-2 pt-1 pb-1 text-xs font-medium text-muted-foreground">
+        <h2 className="px-2 pt-1 pb-1 text-xs font-semibold text-foreground/80">
           Projects
         </h2>
         {workspace === undefined || workspace.projects.length > 0 ? null : (
@@ -169,7 +168,7 @@ export function ConversationsPanel({
         ))}
         {workspace === undefined ? null : (
           <>
-            <h2 className="px-2 pt-3 pb-1 text-xs font-medium text-muted-foreground">
+            <h2 className="px-2 pt-3 pb-1 text-xs font-semibold text-foreground/80">
               Conversations
             </h2>
             <ConversationList
@@ -226,8 +225,8 @@ function projectMenu(
     { kind: "separator" },
     {
       kind: "item",
-      label: "Edit project",
-      run: () => actions.editProject(project),
+      label: "Project settings",
+      run: () => openProjectSettings(project.id),
     },
     {
       kind: "item",
@@ -500,6 +499,36 @@ function conversationMenu(
             })),
           },
         ]),
+    {
+      kind: "submenu",
+      label: "Tool steps per answer",
+      items: [null, 0, 10, 25, 50, 100, 250].map((turns) => ({
+        key: String(turns),
+        label: `${(conversation.maxTurns ?? null) === turns ? "✓ " : ""}${
+          turns === null
+            ? "As in Preferences"
+            : turns === 0
+              ? "No limit"
+              : turns
+        }`,
+        run: () =>
+          void workspaceApi.setRun(conversation.id, { maxTurns: turns }),
+      })),
+    },
+    {
+      kind: "submenu",
+      label: "Summarize when full",
+      items: [null, true, false].map((choice) => ({
+        key: String(choice),
+        label: `${(conversation.autoCompaction ?? null) === choice ? "✓ " : ""}${
+          choice === null ? "As in Preferences" : choice ? "On" : "Off"
+        }`,
+        run: () =>
+          void workspaceApi.setRun(conversation.id, {
+            autoCompaction: choice,
+          }),
+      })),
+    },
     { kind: "separator" },
     {
       kind: "item",
@@ -642,7 +671,12 @@ function DropdownEntries({ entries }: { entries: Entry[] }) {
     const key = `${entry.kind}-${index}`;
     switch (entry.kind) {
       case "label":
-        return <DropdownMenuLabel key={key}>{entry.label}</DropdownMenuLabel>;
+        // Base UI needs a group around a group label, or opening the menu throws.
+        return (
+          <DropdownMenuGroup key={key}>
+            <DropdownMenuLabel>{entry.label}</DropdownMenuLabel>
+          </DropdownMenuGroup>
+        );
       case "separator":
         return <DropdownMenuSeparator key={key} />;
       case "item":
@@ -677,7 +711,11 @@ function ContextEntries({ entries }: { entries: Entry[] }) {
     const key = `${entry.kind}-${index}`;
     switch (entry.kind) {
       case "label":
-        return <ContextMenuLabel key={key}>{entry.label}</ContextMenuLabel>;
+        return (
+          <ContextMenuGroup key={key}>
+            <ContextMenuLabel>{entry.label}</ContextMenuLabel>
+          </ContextMenuGroup>
+        );
       case "separator":
         return <ContextMenuSeparator key={key} />;
       case "item":

@@ -12,6 +12,7 @@ import {
 } from "@workstation/protocol/themes";
 import {
   CopyIcon,
+  CopyPlusIcon,
   MonitorIcon,
   MoonIcon,
   PencilIcon,
@@ -20,6 +21,7 @@ import {
   UploadIcon,
 } from "lucide-react";
 import { useRef, useState } from "react";
+import { ControlButton } from "@/components/ControlButton.tsx";
 import { Button } from "@/components/ui/button.tsx";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group.tsx";
 import { usePreferences } from "@/features/preferences/use-preferences.tsx";
@@ -190,22 +192,20 @@ export function AppearanceTab() {
       <section className="flex flex-col gap-2 pt-3">
         <h4 className="text-sm font-medium">Your themes</h4>
         <div className="flex flex-wrap gap-2">
-          <Button
+          <ControlButton
+            label="Copy the current theme"
             variant="outline"
-            size="sm"
             onClick={() => makeCopy(activeTheme())}
           >
-            <CopyIcon />
-            Copy the current theme
-          </Button>
-          <Button
+            <CopyPlusIcon />
+          </ControlButton>
+          <ControlButton
+            label="Import a theme"
             variant="outline"
-            size="sm"
             onClick={() => file.current?.click()}
           >
             <UploadIcon />
-            Import
-          </Button>
+          </ControlButton>
           <input
             ref={file}
             type="file"

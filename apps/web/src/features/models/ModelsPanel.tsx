@@ -15,6 +15,7 @@ import {
   ExternalLinkIcon,
   GripVerticalIcon,
   PlusIcon,
+  UnplugIcon,
   XIcon,
 } from "lucide-react";
 import {
@@ -24,6 +25,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { ControlButton } from "@/components/ControlButton.tsx";
 import { Button } from "@/components/ui/button.tsx";
 import {
   Dialog,
@@ -217,7 +219,7 @@ function ProviderColumn({
   const group = (title: string, items: ProviderInfo[]) =>
     items.length === 0 ? null : (
       <div className="flex flex-col gap-0.5">
-        <h4 className="px-2 pt-3 pb-1 text-xs font-medium text-muted-foreground">
+        <h4 className="px-2 pt-3 pb-1 text-xs font-semibold text-foreground/80">
           {title}
         </h4>
         <ul className="flex flex-col gap-0.5">{items.map(row)}</ul>
@@ -300,16 +302,15 @@ function ModelColumn({
           <p className="text-muted-foreground">{connectionText(provider)}</p>
         </div>
         {provider.builtin ? null : provider.connected !== undefined ? (
-          <Button
-            variant="ghost"
-            size="sm"
+          <ControlButton
+            label="Disconnect"
             className="text-muted-foreground hover:text-destructive"
             onClick={() =>
               void run("DELETE", `/api/providers/${provider.id}/credential`)
             }
           >
-            Disconnect
-          </Button>
+            <UnplugIcon />
+          </ControlButton>
         ) : (
           <div className="flex gap-2">
             {provider.methods.map((method) => (

@@ -2,6 +2,7 @@
 import type { Session, SessionList } from "@workstation/protocol";
 import { LogOutIcon } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import { ControlButton } from "@/components/ControlButton.tsx";
 import { Badge } from "@/components/ui/badge.tsx";
 import { Button } from "@/components/ui/button.tsx";
 import { Skeleton } from "@/components/ui/skeleton.tsx";
@@ -84,15 +85,14 @@ export function AccountPanel() {
             </li>
           ))}
         </ul>
-        <Button
+        <ControlButton
+          label="Sign out of this browser"
           variant="outline"
-          size="sm"
           className="self-start"
           onClick={() => void signOut()}
         >
           <LogOutIcon />
-          Sign out of this browser
-        </Button>
+        </ControlButton>
       </div>
     </section>
   );

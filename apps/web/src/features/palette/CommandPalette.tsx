@@ -54,7 +54,7 @@ export function CommandPalette() {
               return (
                 <CommandItem
                   key={command.id}
-                  value={`${command.category}: ${command.title} ${command.id}`}
+                  value={`${command.category}: ${command.title} ${command.id} ${command.keywords ?? ""}`}
                   onSelect={() => {
                     setPaletteOpen(false);
                     // Let the dialog close and give focus back before the command moves it.

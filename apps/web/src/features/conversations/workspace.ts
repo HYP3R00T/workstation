@@ -64,6 +64,11 @@ export const workspaceApi = {
   ) => call("PATCH", `/api/conversations/${id}`, patch),
   deleteConversation: (id: number) =>
     call("DELETE", `/api/conversations/${id}`),
+  /** Its own turn limit (0: none) and automatic summaries; `null` follows Preferences again. */
+  setRun: (
+    id: number,
+    run: { maxTurns?: number | null; autoCompaction?: boolean | null },
+  ) => call("PUT", `/api/conversations/${id}/run`, run),
 };
 
 /** Makes a conversation in a section, or on its own; resolves to its ID, or a problem to show. */

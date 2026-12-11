@@ -1,37 +1,12 @@
-// The right sidebar: the inspector, for details beside the main area. Nothing feeds it yet; later it shows a
-// conversation's details, a tool call's full output, and a studio's own panels. Settings and accounts live in
-// Preferences, not here.
-import { PanelRightIcon, XIcon } from "lucide-react";
-import { useShortcut } from "@/commands/CommandProvider.tsx";
-import { ControlButton } from "@/components/ControlButton.tsx";
-import { SidebarHeader } from "@/components/SidebarHeader.tsx";
-import { useShell } from "./shell.tsx";
+// The right sidebar: the setup of the conversation in the main area, beside it. It has no title row: the status bar's
+// button and its shortcut show and hide it. Later it also shows a tool call's full output and a studio's own panels.
+import type { ReactNode } from "react";
+import { ScrollArea } from "@/components/ui/scroll-area.tsx";
 
-export function RightSidebar() {
-  const shell = useShell();
-  const shortcut = useShortcut("view.toggleRightPanel");
+export function RightSidebar({ children }: { children: ReactNode }) {
   return (
-    <div className="flex h-full flex-col">
-      <SidebarHeader title="Inspector">
-        <ControlButton
-          label="Hide the inspector"
-          shortcut={shortcut}
-          side="bottom"
-          onClick={() => shell.close("right")}
-        >
-          <XIcon />
-        </ControlButton>
-      </SidebarHeader>
-      <div className="flex flex-1 flex-col items-center justify-center gap-2 px-6 pb-12 text-center">
-        <span className="grid size-10 place-items-center rounded-lg bg-muted text-muted-foreground">
-          <PanelRightIcon className="size-5" />
-        </span>
-        <p className="text-sm font-medium">Nothing to inspect yet</p>
-        <p className="text-xs leading-relaxed text-muted-foreground">
-          Details of a conversation, a tool call's full output, and a studio's
-          own panels will show here.
-        </p>
-      </div>
+    <div className="flex h-full min-h-0 flex-col">
+      <ScrollArea className="min-h-0 flex-1">{children}</ScrollArea>
     </div>
   );
 }

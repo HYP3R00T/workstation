@@ -9,6 +9,7 @@ import {
 } from "@workstation/protocol/themes";
 import { DownloadIcon } from "lucide-react";
 import { useEffect, useState } from "react";
+import { ControlButton } from "@/components/ControlButton.tsx";
 import { Button } from "@/components/ui/button.tsx";
 import {
   Dialog,
@@ -207,10 +208,12 @@ export function ThemeEditor({
           </div>
         </div>
         <DialogFooter className="sm:justify-between">
-          <Button variant="ghost" onClick={() => exportTheme(draft)}>
+          <ControlButton
+            label="Export the theme"
+            onClick={() => exportTheme(draft)}
+          >
             <DownloadIcon />
-            Export
-          </Button>
+          </ControlButton>
           <div className="flex gap-2">
             <Button variant="outline" onClick={onClose}>
               Cancel

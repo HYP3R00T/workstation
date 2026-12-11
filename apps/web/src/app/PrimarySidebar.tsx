@@ -16,7 +16,6 @@ import {
   SidebarContent,
   SidebarFooter,
   SidebarGroup,
-  SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
   SidebarMenuBadge,
@@ -63,7 +62,7 @@ export function PrimarySidebar({
           tooltip={key ? `${label} (${key})` : label}
           isActive={selected}
           aria-pressed={selected}
-          className="data-active:[&_svg]:text-sidebar-primary"
+          className="[&>svg]:size-[18px] data-active:[&_svg]:text-sidebar-primary"
           aria-controls="sidebar-secondary"
           onClick={() => {
             if (sidebar.isMobile) sidebar.setOpenMobile(false);
@@ -101,7 +100,6 @@ export function PrimarySidebar({
       </SidebarHeader>
       <SidebarContent>
         <SidebarGroup>
-          <SidebarGroupLabel>On this machine</SidebarGroupLabel>
           <SidebarMenu className="gap-1">
             {item(
               "conversations",
