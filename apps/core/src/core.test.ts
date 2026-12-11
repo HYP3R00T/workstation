@@ -13,6 +13,7 @@ import { CoreAlreadyRunning } from "./storage/lock.ts";
 import {
   allItems,
   assistantText,
+  conversationUrl,
   EventStream,
   page,
   send,
@@ -63,11 +64,11 @@ describe("Core", () => {
   });
 
   test("refuses callers without a session, other hosts and other sites", async () => {
-    assert.equal((await fetch(`${core.url}/api/messages`)).status, 401);
+    assert.equal((await fetch(`${core.url}/api/workspace`)).status, 401);
     // fetch cannot set Host; a DNS-rebinding page would send its own name.
     const wrongHost = await new Promise<number | undefined>((resolve, reject) =>
       get(
-        `${core.url}/api/messages`,
+        `${core.url}/api/workspace`,
         { headers: { cookie, host: "evil.example" } },
         (res) => {
           res.resume();
@@ -76,7 +77,7 @@ describe("Core", () => {
       ).on("error", reject),
     );
     assert.equal(wrongHost, 421);
-    const otherSite = await fetch(`${core.url}/api/messages`, {
+    const otherSite = await fetch(`${core.url}/api/projects`, {
       method: "POST",
       headers: {
         cookie,
@@ -244,7 +245,8 @@ describe("Core", () => {
     try {
       await send(core.url, cookie, randomUUID(), "write a long answer to stop");
       await events.next("text", (event) => event.text.offset > 50);
-      const stopped = await fetch(`${core.url}/api/stop`, {
+      const base = await conversationUrl(core.url, cookie);
+      const stopped = await fetch(`${base}/stop`, {
         method: "POST",
         headers: { cookie, origin: core.url },
       });
@@ -265,7 +267,8 @@ describe("Core", () => {
     assert.equal(result.kind, "toolResult");
     if (result.kind !== "toolResult") return;
     assert.equal(result.output.truncated, true);
-    const full = await fetch(`${core.url}/api/messages/${result.id}`, {
+    const base = await conversationUrl(core.url, cookie);
+    const full = await fetch(`${base}/messages/${result.id}`, {
       headers: { cookie },
     });
     const whole = (await full.json()) as typeof result;

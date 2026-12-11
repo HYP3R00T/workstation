@@ -4,6 +4,7 @@
 // writes the same answer again:
 // - a message containing "tool" makes it call the `stub_report` tool, which streams a long output slowly, then answer;
 // - a message containing "short" gets a one-line answer;
+// - a message containing "system prompt" gets back the instructions the model was given, so they can be checked;
 // - anything else gets a long answer, streamed at `tokensPerSecond`.
 import type { Message } from "@earendil-works/pi-ai";
 import {
@@ -38,11 +39,26 @@ function textOf(message: Message): string {
     .join("");
 }
 
-/** The message the stub answers: the newest one that is not an assistant message a crash or an error cut off. */
+/** The system prompt as the model sees it: every system message's sections, replayed in order. */
+function systemText(messages: readonly Message[]): string {
+  const sections = new Map<string, string>();
+  for (const message of messages) {
+    if (message.role !== "system" || message.sections === undefined) continue;
+    for (const [key, value] of Object.entries(message.sections)) {
+      if (value === null) sections.delete(key);
+      else sections.set(key, value);
+    }
+  }
+  return sections.size === 0
+    ? "There is no system prompt."
+    : [...sections.values()].join("\n\n");
+}
+
+/** The message the stub answers: the newest one that is not a system message, nor an assistant message a crash or an error cut off. */
 function lastPrompt(messages: readonly Message[]): Message | undefined {
   for (let index = messages.length - 1; index >= 0; index--) {
     const message = messages[index];
-    if (message === undefined) continue;
+    if (message === undefined || message.role === "system") continue;
     if (
       message.role === "assistant" &&
       (message.stopReason === "aborted" || message.stopReason === "error")
@@ -77,6 +93,8 @@ const answer: FauxResponseFactory = (context) => {
       },
     );
   }
+  if (/\bsystem prompt\b/i.test(prompt))
+    return fauxAssistantMessage(systemText(context.messages));
   if (/\bshort\b/i.test(prompt))
     return fauxAssistantMessage(`Short answer to: ${prompt.slice(0, 200)}`);
   return fauxAssistantMessage(longAnswer(prompt));

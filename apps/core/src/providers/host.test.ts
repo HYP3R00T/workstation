@@ -5,9 +5,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
 import type {
+  ConversationInfo,
   LoginState,
   ModelInfo,
   ProviderState,
+  Workspace,
 } from "@workstation/protocol";
 import { type RunningCore, startCore } from "../core.ts";
 import { silentLogger } from "../logging/logger.ts";
@@ -159,16 +161,32 @@ describe("Model providers", () => {
         provider: FAKE_PROVIDER,
         modelId: FAKE_MODEL,
       });
-      await send(core.url, cookie, randomUUID(), "hello fake");
+      // A new conversation starts with the chosen model; the coordinator keeps its own.
+      const created = (
+        await call("POST", "/api/conversations", {
+          message: { clientId: randomUUID(), text: "hello fake" },
+        })
+      ).body as ConversationInfo;
+      assert.deepEqual(created.model, {
+        provider: FAKE_PROVIDER,
+        modelId: FAKE_MODEL,
+      });
       const answered = await until(
         async () =>
-          (await allItems(core.url, cookie)).find((item) =>
+          (await allItems(core.url, cookie, 10, created.id)).find((item) =>
             assistantText(item).startsWith("Fake answer to: hello fake"),
           ),
         20_000,
         "the fake model's answer",
       );
       assert.ok(answered);
+      const workspace = (await call("GET", "/api/workspace")).body as Workspace;
+      assert.equal(
+        workspace.conversations.find(
+          (item) => item.id === workspace.coordinator,
+        )?.model.provider,
+        "stub",
+      );
     } finally {
       await events.close();
     }
@@ -207,10 +225,71 @@ describe("Model providers", () => {
     assert.equal(state.thinkingLevel, "off");
   });
 
+  test("each conversation keeps its own model and thinking level", async () => {
+    await call("PUT", "/api/model", {
+      provider: FAKE_PROVIDER,
+      modelId: FAKE_THINKER,
+    });
+    await call("PUT", "/api/thinking", { level: "low" });
+    const make = async () =>
+      ((await call("POST", "/api/conversations", {})).body as ConversationInfo)
+        .id;
+    const first = await make();
+    const second = await make();
+    const info = async (id: number) =>
+      (
+        (await call("GET", "/api/workspace")).body as Workspace
+      ).conversations.find((item) => item.id === id) as ConversationInfo;
+    assert.equal((await info(first)).thinkingLevel, "low");
+    const changed = await call("PUT", `/api/conversations/${first}/thinking`, {
+      level: "high",
+    });
+    assert.equal(changed.status, 200);
+    assert.equal((await info(first)).thinkingLevel, "high");
+    // Neither the other conversation nor the default for new ones moved.
+    assert.equal((await info(second)).thinkingLevel, "low");
+    assert.equal((await providers()).thinkingLevel, "low");
+    // Changing the default leaves existing conversations alone.
+    await call("PUT", "/api/thinking", { level: "medium" });
+    assert.equal((await info(first)).thinkingLevel, "high");
+    assert.equal((await info(second)).thinkingLevel, "low");
+    // A conversation's model is its own too, and its level follows what the model supports.
+    const model = await call("PUT", `/api/conversations/${second}/model`, {
+      provider: FAKE_PROVIDER,
+      modelId: FAKE_MODEL,
+    });
+    assert.equal(model.status, 200);
+    assert.deepEqual((await info(second)).thinkingLevels, ["off"]);
+    assert.equal((await info(second)).thinkingLevel, "off");
+    assert.equal((await info(first)).model.modelId, FAKE_THINKER);
+    assert.equal(
+      (
+        await call("PUT", `/api/conversations/${second}/thinking`, {
+          level: "high",
+        })
+      ).status,
+      400,
+    );
+    assert.equal(
+      (
+        await call("PUT", `/api/conversations/${second}/model`, {
+          provider: FAKE_PROVIDER,
+          modelId: "no-such-model",
+        })
+      ).status,
+      404,
+    );
+  });
+
   test("a secret answer is never shown back, and disconnecting returns to the stub", async () => {
     await call("DELETE", `/api/providers/${FAKE_PROVIDER}/credential`);
     let state = await providers();
     assert.deepEqual(state.model, { provider: "stub", modelId: "stub-1" });
+    // Conversations that used it go back to the stub too.
+    const after = (await call("GET", "/api/workspace")).body as Workspace;
+    assert.ok(
+      after.conversations.every((item) => item.model.provider === "stub"),
+    );
     const login = (
       await call("POST", `/api/providers/${FAKE_PROVIDER}/login`, {
         method: "api_key",

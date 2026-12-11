@@ -5,6 +5,7 @@ import type {
   Page,
   SendResult,
   ServerEvent,
+  Workspace,
 } from "@workstation/protocol";
 
 export async function signIn(url: string, tokenPath: string): Promise<string> {
@@ -22,13 +23,29 @@ export async function signIn(url: string, tokenPath: string): Promise<string> {
   return cookie.split(";")[0] ?? "";
 }
 
+/** A conversation's address; without an ID, the coordinator's. */
+export async function conversationUrl(
+  url: string,
+  cookie: string,
+  conversation?: number,
+): Promise<string> {
+  if (conversation !== undefined)
+    return `${url}/api/conversations/${conversation}`;
+  const response = await fetch(`${url}/api/workspace`, { headers: { cookie } });
+  if (!response.ok) throw new Error(`workspace failed: ${response.status}`);
+  const workspace = (await response.json()) as Workspace;
+  return `${url}/api/conversations/${workspace.coordinator}`;
+}
+
 export async function send(
   url: string,
   cookie: string,
   clientId: string,
   text: string,
+  conversation?: number,
 ): Promise<SendResult> {
-  const response = await fetch(`${url}/api/messages`, {
+  const base = await conversationUrl(url, cookie, conversation);
+  const response = await fetch(`${base}/messages`, {
     method: "POST",
     headers: { cookie, "content-type": "application/json" },
     body: JSON.stringify({ clientId, text }),
@@ -41,8 +58,10 @@ export async function page(
   url: string,
   cookie: string,
   query = "",
+  conversation?: number,
 ): Promise<Page> {
-  const response = await fetch(`${url}/api/messages${query}`, {
+  const base = await conversationUrl(url, cookie, conversation);
+  const response = await fetch(`${base}/messages${query}`, {
     headers: { cookie },
   });
   if (!response.ok) throw new Error(`page failed: ${response.status}`);
@@ -54,12 +73,13 @@ export async function allItems(
   url: string,
   cookie: string,
   limit = 10,
+  conversation?: number,
 ): Promise<Item[]> {
   const items: Item[] = [];
   let before: number | undefined;
   do {
     const query = `?limit=${limit}${before === undefined ? "" : `&before=${before}`}`;
-    const next = await page(url, cookie, query);
+    const next = await page(url, cookie, query, conversation);
     items.unshift(...next.items);
     before = next.before;
   } while (before !== undefined);
@@ -90,9 +110,15 @@ export class EventStream {
     this.#done = this.#read(body);
   }
 
-  static async open(url: string, cookie: string): Promise<EventStream> {
+  static async open(
+    url: string,
+    cookie: string,
+    conversation?: number,
+  ): Promise<EventStream> {
     const controller = new AbortController();
-    const response = await fetch(`${url}/api/events`, {
+    const query =
+      conversation === undefined ? "" : `?conversation=${conversation}`;
+    const response = await fetch(`${url}/api/events${query}`, {
       headers: { cookie },
       signal: controller.signal,
     });

@@ -46,13 +46,14 @@ const SEALED_AUTH_CONTEXT: AuthContext = {
 
 const MAX_ERROR_CHARS = 400;
 
-/** How ProviderHost reads and changes the conversation's model. */
-/** The conversation's model and thinking level, which the conversation keeps. */
+/** The model and thinking level new conversations start with, which the conversations keep. */
 export type ModelSetting = {
   get(): Promise<ModelRef | undefined>;
   set(model: ModelRef): Promise<void>;
   thinking(): Promise<string>;
   setThinking(level: ModelThinkingLevel): Promise<void>;
+  /** A provider was disconnected: conversations using it must stop. */
+  forget(providerId: string): Promise<void>;
 };
 
 export type ProviderHostOptions = {
@@ -247,7 +248,8 @@ export class ProviderHost {
     }));
   }
 
-  async chooseModel(model: ModelRef): Promise<void> {
+  /** Refuses a model that does not exist, or whose provider is not connected. */
+  async checkModel(model: ModelRef): Promise<void> {
     const provider = this.#provider(model.provider);
     if (this.models.getModel(model.provider, model.modelId) === undefined) {
       throw new ProviderError(
@@ -261,6 +263,11 @@ export class ProviderHost {
     ) {
       throw new ProviderError(409, `Connect ${provider.name} first.`);
     }
+  }
+
+  /** Sets the model new conversations start with. */
+  async chooseModel(model: ModelRef): Promise<void> {
+    await this.checkModel(model);
     await this.#requireSetting().set(model);
     // Keep the thinking level one the new model supports.
     const thinking = await this.#thinking(model);
@@ -281,6 +288,7 @@ export class ProviderHost {
     if ((await this.currentModel()).provider === provider.id) {
       await this.#requireSetting().set(this.#default);
     }
+    await this.#requireSetting().forget(provider.id);
     this.#log.info(`disconnected provider ${provider.id}`);
     await this.#changed();
   }

@@ -6,11 +6,17 @@ import { readFile, stat } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { extname, join, normalize, sep } from "node:path";
 import {
+  CreateConversation,
+  CreateProject,
+  CreateSection,
   type ErrorBody,
   LoginAnswer,
   type LoginLink,
   ModelRef,
+  OpenPicker,
   PageQuery,
+  type PickedPaths,
+  type PickerInfo,
   PreferencesPatch,
   SendMessage,
   type ServerEvent,
@@ -18,6 +24,10 @@ import {
   type SessionList,
   StartLogin,
   ThinkingChoice,
+  UpdateConversation,
+  UpdateCoordinator,
+  UpdateProject,
+  UpdateSection,
 } from "@workstation/protocol";
 import type { z } from "zod";
 import {
@@ -27,6 +37,8 @@ import {
   type SessionInfo,
 } from "../auth/auth.ts";
 import type { ConversationHost } from "../conversation/host.ts";
+import { listFolders, WorkspaceError } from "../conversation/workspace.ts";
+import type { NativePicker } from "../files/native-picker.ts";
 import type { Logger } from "../logging/logger.ts";
 import {
   PreferencesError,
@@ -46,6 +58,8 @@ export type HttpOptions = {
   /** Where login links point: Core itself, or the web dev server that proxies to it. */
   publicUrl: () => string;
   log: Logger;
+  /** This computer's own file picker, when Core runs on a desktop. */
+  picker: NativePicker | undefined;
 };
 
 const MAX_BODY_BYTES = 1024 * 1024;
@@ -121,6 +135,8 @@ function pathOf(req: IncomingMessage): string {
 
 export function createHandler(options: HttpOptions) {
   const { auth, conversation, providers, preferences, log } = options;
+  /** One system file picker at a time. */
+  let picking = false;
 
   const hostAllowed = (host: string | undefined): boolean =>
     host !== undefined &&
@@ -191,8 +207,18 @@ export function createHandler(options: HttpOptions) {
   async function events(
     req: IncomingMessage,
     res: ServerResponse,
+    url: URL,
     session: SessionInfo,
   ): Promise<void> {
+    // No `conversation`: the coordinator. "none", or one that does not exist: no conversation, only the rest.
+    const named = url.searchParams.get("conversation");
+    const asked = Number(named ?? "");
+    const id =
+      named === null
+        ? conversation.resolve(undefined)
+        : Number.isInteger(asked) && asked > 0
+          ? conversation.resolve(asked)
+          : undefined;
     res.writeHead(200, {
       "content-type": "text/event-stream; charset=utf-8",
       "cache-control": "no-store",
@@ -200,8 +226,10 @@ export function createHandler(options: HttpOptions) {
       "x-accel-buffering": "no",
     });
     res.write("retry: 1000\n\n");
+    // A stream that breaks is cleaned up on close; its error must not stop Core.
+    res.on("error", () => {});
     const send = (event: ServerEvent) => {
-      if (res.destroyed) return;
+      if (res.destroyed || res.writableEnded) return;
       if (res.writableLength > MAX_BUFFERED_BYTES) {
         res.destroy();
         return;
@@ -220,7 +248,16 @@ export function createHandler(options: HttpOptions) {
       own.delete(res);
       for (const unsubscribe of unsubscribes) unsubscribe();
     });
-    unsubscribes.push(await conversation.subscribe(send));
+    // A deleted conversation ends the stream; reconnecting to it gives no conversation.
+    if (id !== undefined)
+      unsubscribes.push(
+        await conversation.subscribe(id, send, () => res.end()),
+      );
+    unsubscribes.push(
+      conversation.subscribeWorkspace((workspace) =>
+        send({ type: "workspace", workspace }),
+      ),
+    );
     unsubscribes.push(
       await providers.subscribe((state) => send({ type: "providers", state })),
     );
@@ -280,23 +317,156 @@ export function createHandler(options: HttpOptions) {
       log.info(`revoked browser session ${id}`);
       return sendJson(res, 200, { ok: true });
     }
-    if (route === "GET /api/events") return events(req, res, session);
-    if (route === "GET /api/messages") {
-      const query = parse(PageQuery, Object.fromEntries(url.searchParams));
+    if (route === "GET /api/events") return events(req, res, url, session);
+    if (route === "GET /api/workspace") {
+      return sendJson(res, 200, conversation.workspace());
+    }
+    if (route === "PATCH /api/coordinator") {
+      const patch = parse(UpdateCoordinator, await readJson(req));
+      return sendJson(res, 200, await conversation.updateCoordinator(patch));
+    }
+    if (route === "POST /api/coordinator/clear") {
+      return sendJson(res, 200, await conversation.clearCoordinator());
+    }
+    if (route === "GET /api/folders") {
+      const path = url.searchParams.get("path") ?? undefined;
+      const files = url.searchParams.get("files") === "1";
+      const hidden = url.searchParams.get("hidden") === "1";
+      return sendJson(res, 200, await listFolders(path, files, hidden));
+    }
+    if (route === "GET /api/picker") {
+      const info: PickerInfo = { available: options.picker !== undefined };
+      return sendJson(res, 200, info);
+    }
+    if (route === "POST /api/picker") {
+      const input = parse(OpenPicker, await readJson(req));
+      if (options.picker === undefined)
+        throw new HttpError(
+          501,
+          "This computer has no file picker Core can open.",
+        );
+      if (picking) throw new HttpError(409, "The file picker is already open.");
+      picking = true;
+      try {
+        const paths = await options.picker.pick({
+          kind: input.kind,
+          title: input.kind === "folder" ? "Choose a folder" : "Add files",
+          start: input.start,
+        });
+        const body: PickedPaths = { paths };
+        return sendJson(res, 200, body);
+      } catch (error) {
+        log.warn("file picker failed", { error: String(error) });
+        throw new HttpError(500, "The file picker could not be opened.");
+      } finally {
+        picking = false;
+      }
+    }
+    if (route === "POST /api/projects") {
+      const input = parse(CreateProject, await readJson(req));
+      return sendJson(res, 201, await conversation.createProject(input));
+    }
+    const project = /^(PATCH|DELETE) \/api\/projects\/([0-9a-f-]{36})$/.exec(
+      route,
+    );
+    if (project !== null) {
+      const [, method, id = ""] = project;
+      if (method === "DELETE") {
+        await conversation.deleteProject(id);
+        return sendJson(res, 200, { ok: true });
+      }
+      const patch = parse(UpdateProject, await readJson(req));
+      return sendJson(res, 200, await conversation.updateProject(id, patch));
+    }
+    const newSection = /^POST \/api\/projects\/([0-9a-f-]{36})\/sections$/.exec(
+      route,
+    );
+    if (newSection !== null) {
+      const input = parse(CreateSection, await readJson(req));
       return sendJson(
         res,
-        200,
-        await conversation.page(query.before, query.limit),
+        201,
+        await conversation.createSection(newSection[1] ?? "", input),
       );
     }
-    if (route === "POST /api/messages") {
-      const message = parse(SendMessage, await readJson(req));
-      return sendJson(res, 200, await conversation.send(message));
+    const section = /^(PATCH|DELETE) \/api\/sections\/([0-9a-f-]{36})$/.exec(
+      route,
+    );
+    if (section !== null) {
+      const [, method, id = ""] = section;
+      if (method === "DELETE") {
+        await conversation.deleteSection(id);
+        return sendJson(res, 200, { ok: true });
+      }
+      const patch = parse(UpdateSection, await readJson(req));
+      return sendJson(res, 200, await conversation.updateSection(id, patch));
     }
-    if (route === "POST /api/stop") {
-      await conversation.stop();
-      log.info("stopped the answer");
-      return sendJson(res, 200, { ok: true });
+    if (route === "POST /api/conversations") {
+      const input = parse(CreateConversation, await readJson(req));
+      return sendJson(res, 201, await conversation.createConversation(input));
+    }
+    const one =
+      /^(GET|POST|PUT|PATCH|DELETE) \/api\/conversations\/(\d+)(\/messages|\/messages\/\d+|\/stop|\/model|\/thinking)?$/.exec(
+        route,
+      );
+    if (one !== null) {
+      const [, method, raw = "", action = ""] = one;
+      const id = Number(raw);
+      if (method === "PATCH" && action === "") {
+        const patch = parse(UpdateConversation, await readJson(req));
+        return sendJson(
+          res,
+          200,
+          await conversation.updateConversation(id, patch),
+        );
+      }
+      if (method === "PUT" && action === "/model") {
+        const model = parse(ModelRef, await readJson(req));
+        await providers.checkModel(model);
+        return sendJson(
+          res,
+          200,
+          await conversation.setConversationModel(id, model),
+        );
+      }
+      if (method === "PUT" && action === "/thinking") {
+        const { level } = parse(ThinkingChoice, await readJson(req));
+        return sendJson(
+          res,
+          200,
+          await conversation.setConversationThinking(id, level),
+        );
+      }
+      if (method === "DELETE" && action === "") {
+        await conversation.deleteConversation(id);
+        return sendJson(res, 200, { ok: true });
+      }
+      if (method === "GET" && action === "/messages") {
+        const query = parse(PageQuery, Object.fromEntries(url.searchParams));
+        return sendJson(
+          res,
+          200,
+          await conversation.page(id, query.before, query.limit),
+        );
+      }
+      if (method === "POST" && action === "/messages") {
+        const message = parse(SendMessage, await readJson(req));
+        return sendJson(res, 200, await conversation.send(id, message));
+      }
+      if (method === "POST" && action === "/stop") {
+        await conversation.stop(id);
+        log.info(`stopped the answer in conversation ${id}`);
+        return sendJson(res, 200, { ok: true });
+      }
+      if (method === "GET" && action.startsWith("/messages/")) {
+        const item = await conversation.item(
+          id,
+          Number(action.slice("/messages/".length)),
+        );
+        return item === undefined
+          ? sendError(res, 404, "No such message.")
+          : sendJson(res, 200, item);
+      }
     }
     if (route === "GET /api/preferences") {
       return sendJson(res, 200, preferences.get());
@@ -354,13 +524,6 @@ export function createHandler(options: HttpOptions) {
         providers.dismiss(id);
         return sendJson(res, 200, { ok: true });
       }
-    }
-    const one = /^GET \/api\/messages\/(\d+)$/.exec(route);
-    if (one !== null) {
-      const item = await conversation.item(Number(one[1]));
-      return item === undefined
-        ? sendError(res, 404, "No such message.")
-        : sendJson(res, 200, item);
     }
     sendError(res, 404, "No such endpoint.");
   }
@@ -453,6 +616,7 @@ export function createHandler(options: HttpOptions) {
       }
       if (
         error instanceof HttpError ||
+        error instanceof WorkspaceError ||
         error instanceof ProviderError ||
         error instanceof PreferencesError
       )

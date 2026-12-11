@@ -5,6 +5,7 @@ import type { AddressInfo } from "node:net";
 import type { Provider } from "@earendil-works/pi-ai";
 import { Auth } from "./auth/auth.ts";
 import { ConversationHost } from "./conversation/host.ts";
+import { findNativePicker, type NativePicker } from "./files/native-picker.ts";
 import { createHandler } from "./http/handler.ts";
 import {
   createLogger,
@@ -45,6 +46,8 @@ export type CoreOptions = {
   log?: Logger;
   /** With the default log, also print to the terminal. Default true. */
   logToConsole?: boolean;
+  /** This computer's file picker; found on the machine unless given. `null` turns it off (tests). */
+  picker?: NativePicker | null;
 };
 
 export type Discovery = {
@@ -111,6 +114,7 @@ export async function startCore(
       models: providers.models,
       defaultModel: providers.defaultModel,
       stubToolLineDelayMs: options.stubToolLineDelayMs ?? 15,
+      titleModel: () => preferences.value("chat.titleModel") as string,
       log,
     });
     const opened = conversation;
@@ -119,6 +123,7 @@ export async function startCore(
       set: (model) => opened.setModel(model),
       thinking: () => opened.thinkingLevel(),
       setThinking: (level) => opened.setThinkingLevel(level),
+      forget: (providerId) => opened.forgetProvider(providerId),
     });
     let url = "";
     const webDist =
@@ -147,6 +152,10 @@ export async function startCore(
       origins,
       publicUrl,
       log,
+      picker:
+        options.picker === undefined
+          ? await findNativePicker()
+          : (options.picker ?? undefined),
     });
     const http = createServer((req, res) => void handler(req, res));
     server = http;
