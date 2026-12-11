@@ -1,0 +1,360 @@
+// Finds skills on the machine: folders with a `SKILL.md`, in the Agent Skills format Claude Code, Codex and Pi share.
+// Roots are read in precedence order, nearest first: the project's `.agents/skills` and `.claude/skills` from its folder
+// up to the repository's root, then the owner's own folders, then vendor folders the owner added. The same folder
+// reached twice (by links) counts once; a later skill with a name already taken is listed as shadowed. Only
+// `SKILL.md` files are read. The design note is docs/discovery/advanced-controls-skills-workflows.md, section 4.
+import { readdir, readFile, realpath, stat } from "node:fs/promises";
+import { basename, dirname, extname, isAbsolute, join, sep } from "node:path";
+import type {
+  SkillFileContent,
+  SkillInfo,
+  SkillRoot,
+  SkillScope,
+} from "@workstation/protocol";
+import { parseFrontmatter, truthy } from "./frontmatter.ts";
+
+/** A root to look in. */
+export type RootSpec = {
+  path: string;
+  scope: SkillScope;
+  label: string;
+  /** Scanned for skills; an inactive root is only counted. */
+  active: boolean;
+  /** Folder names directly inside it to leave out, such as another root nested in it. */
+  skip?: readonly string[];
+};
+
+/** A found skill, with the folder it lives in. */
+export type FoundSkill = SkillInfo & { dir: string };
+
+export type SkillScan = { skills: FoundSkill[]; roots: SkillRoot[] };
+
+/** How deep below a root skills are looked for: `root/group/skill/SKILL.md` at most. */
+const MAX_DEPTH = 2;
+/** A `SKILL.md` larger than this is not loaded. */
+export const MAX_SKILL_BYTES = 256 * 1024;
+const NAME = /^[a-z0-9][a-z0-9._-]{0,63}$/i;
+
+const tokens = (chars: number) => Math.ceil(chars / 4);
+
+/** One skill's line in the skills list, as `skillsSection` writes it. */
+export function listingLine(
+  skill: Pick<SkillInfo, "name" | "description" | "path">,
+  description = skill.description,
+): string {
+  return `- ${skill.name}: ${description.replace(/\s+/g, " ").trim()} (${skill.path})`;
+}
+
+/** The folders a project folder's skills come from: the folder and each parent up to the repository's root. */
+export async function projectDirs(
+  folder: string,
+  userHome: string,
+): Promise<string[]> {
+  const dirs: string[] = [];
+  let current = folder;
+  for (;;) {
+    if (current === userHome) break;
+    dirs.push(current);
+    if (await exists(join(current, ".git"))) return dirs;
+    const parent = dirname(current);
+    if (parent === current) break;
+    current = parent;
+  }
+  // Outside a repository only the folder itself counts.
+  return dirs.slice(0, 1);
+}
+
+/** The owner's choices about roots: vendor roots switched on, roots hidden, and folders added by path. */
+export type RootChoices = {
+  added: readonly string[];
+  hidden?: readonly string[] | undefined;
+  custom?: readonly string[] | undefined;
+};
+
+/** Every root, nearest first. `added` are the vendor roots the owner switched on; `hidden` roots are only counted. */
+export async function skillRoots(
+  options: {
+    folder?: string | undefined;
+    userHome: string;
+    workstationHome: string;
+  } & RootChoices,
+): Promise<RootSpec[]> {
+  const { userHome } = options;
+  const roots: RootSpec[] = [];
+  if (options.folder !== undefined)
+    for (const dir of await projectDirs(options.folder, userHome)) {
+      roots.push({
+        path: join(dir, ".agents", "skills"),
+        scope: "project",
+        label: "Project .agents",
+        active: true,
+      });
+      roots.push({
+        path: join(dir, ".claude", "skills"),
+        scope: "project",
+        label: "Project .claude",
+        active: true,
+      });
+    }
+  roots.push(
+    {
+      path: join(options.workstationHome, "skills"),
+      scope: "user",
+      label: "Workstation",
+      active: true,
+    },
+    {
+      path: join(userHome, ".agents", "skills"),
+      scope: "user",
+      label: "Agents",
+      active: true,
+    },
+    {
+      path: join(userHome, ".claude", "skills"),
+      scope: "user",
+      label: "Claude Code",
+      active: true,
+      skip: ["synced"],
+    },
+    {
+      path: join(userHome, ".pi", "agent", "skills"),
+      scope: "user",
+      label: "Pi",
+      active: true,
+    },
+  );
+  for (const path of options.custom ?? [])
+    roots.push({ path, scope: "custom", label: basename(path), active: true });
+  const hidden = new Set(options.hidden ?? []);
+  for (const root of roots) if (hidden.has(root.path)) root.active = false;
+  for (const [path, label] of [
+    [join(userHome, ".codex", "skills"), "Codex"],
+    [join(userHome, ".hermes", "skills"), "Hermes"],
+    [join(userHome, ".claude", "skills", "synced"), "Claude synced"],
+  ] as const)
+    roots.push({
+      path,
+      scope: "other",
+      label,
+      active: options.added.includes(path),
+    });
+  return roots;
+}
+
+/** The roots a vendor root may be added from: only these are accepted by `PUT /api/skills/roots`. */
+export function isOtherRoot(roots: readonly RootSpec[], path: string): boolean {
+  return roots.some((root) => root.scope === "other" && root.path === path);
+}
+
+/** A text file larger than this is not shown. */
+const MAX_VIEW_BYTES = 512 * 1024;
+/** An image larger than this is not shown. */
+const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
+const IMAGES: Record<string, string> = {
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".gif": "image/gif",
+  ".webp": "image/webp",
+  ".svg": "image/svg+xml",
+};
+
+/**
+ * The real path of `file` inside a skill's folder, or undefined when it is not a plain relative path to a file that
+ * stays inside the folder once links are followed.
+ */
+export async function fileInSkill(
+  dir: string,
+  file: string,
+): Promise<string | undefined> {
+  if (file === "" || isAbsolute(file) || file.split(/[\\/]/).includes(".."))
+    return undefined;
+  const base = await realpath(dir).catch(() => undefined);
+  const real = await realpath(join(dir, file)).catch(() => undefined);
+  if (base === undefined || real === undefined) return undefined;
+  if (real !== base && !real.startsWith(base + sep)) return undefined;
+  const info = await stat(real).catch(() => undefined);
+  return info?.isFile() === true ? real : undefined;
+}
+
+/** One file of a skill, for the read-only viewer: text, an image, or why it is not shown. */
+export async function viewFile(
+  dir: string,
+  file: string,
+): Promise<SkillFileContent | undefined> {
+  const real = await fileInSkill(dir, file);
+  if (real === undefined) return undefined;
+  const { size } = await stat(real);
+  const type = IMAGES[extname(real).toLowerCase()];
+  if (type !== undefined) {
+    if (size > MAX_IMAGE_BYTES) return { file, bytes: size, kind: "large" };
+    const data = await readFile(real);
+    return {
+      file,
+      bytes: size,
+      kind: "image",
+      dataUrl: `data:${type};base64,${data.toString("base64")}`,
+    };
+  }
+  if (size > MAX_VIEW_BYTES) return { file, bytes: size, kind: "large" };
+  const data = await readFile(real);
+  if (data.includes(0)) return { file, bytes: size, kind: "binary" };
+  return { file, bytes: size, kind: "text", text: data.toString("utf8") };
+}
+
+async function exists(path: string): Promise<boolean> {
+  return (await stat(path).catch(() => undefined)) !== undefined;
+}
+
+/** The skill folders under one root: a folder with `SKILL.md` is a skill and is not looked into further. */
+async function skillDirs(root: RootSpec): Promise<string[]> {
+  const found: string[] = [];
+  const seen = new Set<string>();
+  const walk = async (dir: string, depth: number) => {
+    const real = await realpath(dir).catch(() => undefined);
+    if (real === undefined || seen.has(real)) return;
+    seen.add(real);
+    const entries = await readdir(dir).catch(() => [] as string[]);
+    entries.sort((a, b) => a.localeCompare(b));
+    for (const name of entries) {
+      if (name.startsWith(".") || name === "node_modules") continue;
+      if (depth === 0 && root.skip?.includes(name)) continue;
+      const path = join(dir, name);
+      // `stat` follows links, so a linked skill counts.
+      const info = await stat(path).catch(() => undefined);
+      if (info?.isDirectory() !== true) continue;
+      if (await exists(join(path, "SKILL.md"))) found.push(path);
+      else if (depth < MAX_DEPTH) await walk(path, depth + 1);
+    }
+  };
+  await walk(root.path, 0);
+  return found;
+}
+
+/** Reads one skill's `SKILL.md`; a skill that cannot be used comes back with a problem. */
+async function readSkill(dir: string, root: RootSpec): Promise<FoundSkill> {
+  const path = join(dir, "SKILL.md");
+  const base: FoundSkill = {
+    name: basename(dir),
+    description: "",
+    path,
+    dir,
+    root: root.path,
+    scope: root.scope,
+    bytes: 0,
+    listingTokens: 0,
+    modelInvocable: true,
+    status: "ok",
+  };
+  const info = await stat(path).catch(() => undefined);
+  if (info === undefined || !info.isFile())
+    return { ...base, status: "problem", problem: "SKILL.md is not a file." };
+  if (info.size > MAX_SKILL_BYTES)
+    return {
+      ...base,
+      bytes: info.size,
+      status: "problem",
+      problem: "SKILL.md is larger than 256 KB.",
+    };
+  const text = await readFile(path, "utf8").catch(() => undefined);
+  if (text === undefined)
+    return {
+      ...base,
+      bytes: info.size,
+      status: "problem",
+      problem: "SKILL.md cannot be read.",
+    };
+  const parsed = parseFrontmatter(text);
+  const skill = { ...base, bytes: info.size };
+  if (parsed === undefined)
+    return { ...skill, status: "problem", problem: "No frontmatter." };
+  const name = parsed.fields.name?.trim() || skill.name;
+  const description = parsed.fields.description?.trim() ?? "";
+  const named = {
+    ...skill,
+    name,
+    description,
+    modelInvocable: !truthy(parsed.fields["disable-model-invocation"]),
+  };
+  if (!NAME.test(name))
+    return {
+      ...named,
+      status: "problem",
+      problem: `"${name}" is not a valid name.`,
+    };
+  if (description === "")
+    return { ...named, status: "problem", problem: "No description." };
+  return { ...named, listingTokens: tokens(listingLine(named).length + 1) };
+}
+
+/** Scans every root in order. Inactive roots are counted but their skills are left out. */
+export async function scanSkills(
+  roots: readonly RootSpec[],
+): Promise<SkillScan> {
+  const skills: FoundSkill[] = [];
+  const byReal = new Map<string, FoundSkill>();
+  const byName = new Map<string, FoundSkill>();
+  const rootInfo: SkillRoot[] = [];
+  const seenRoots = new Set<string>();
+  for (const root of roots) {
+    const rootExists = await exists(root.path);
+    const real = rootExists
+      ? await realpath(root.path).catch(() => root.path)
+      : root.path;
+    // A root reached twice, such as a project folder that is also the home folder, is read once.
+    const repeat = seenRoots.has(real);
+    seenRoots.add(real);
+    const dirs = rootExists && !repeat ? await skillDirs(root) : [];
+    rootInfo.push({
+      path: root.path,
+      scope: root.scope,
+      label: root.label,
+      active: root.active,
+      exists: rootExists,
+      count: dirs.length,
+    });
+    if (!root.active) continue;
+    for (const dir of dirs) {
+      const realDir = await realpath(dir).catch(() => dir);
+      const same = byReal.get(realDir);
+      if (same !== undefined) {
+        same.alsoAt = [...(same.alsoAt ?? []), join(dir, "SKILL.md")];
+        continue;
+      }
+      const skill = await readSkill(dir, root);
+      byReal.set(realDir, skill);
+      if (skill.status === "ok") {
+        const winner = byName.get(skill.name);
+        if (winner !== undefined) {
+          skill.status = "shadowed";
+          skill.shadowedBy = winner.path;
+        } else byName.set(skill.name, skill);
+      }
+      skills.push(skill);
+    }
+  }
+  return { skills, roots: rootInfo };
+}
+
+/** The files in a skill's folder, relative to it, for `load_skill` and the Skills page. */
+export async function skillFiles(dir: string, limit = 200): Promise<string[]> {
+  const files: string[] = [];
+  const walk = async (path: string, prefix: string, depth: number) => {
+    const entries = await readdir(path, { withFileTypes: true }).catch(
+      () => [],
+    );
+    entries.sort((a, b) => a.name.localeCompare(b.name));
+    for (const entry of entries) {
+      if (files.length >= limit) return;
+      if (entry.name.startsWith(".") || entry.name === "node_modules") continue;
+      const relative = prefix === "" ? entry.name : `${prefix}/${entry.name}`;
+      const full = join(path, entry.name);
+      const info = await stat(full).catch(() => undefined);
+      if (info?.isDirectory() === true) {
+        if (depth < 4) await walk(full, relative, depth + 1);
+      } else if (info?.isFile() === true) files.push(relative);
+    }
+  };
+  await walk(dir, "", 0);
+  return files;
+}

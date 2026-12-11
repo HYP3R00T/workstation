@@ -1,0 +1,134 @@
+// Skills as Core serves them: scans for a folder, kept for a moment so one request's prompt sections and the sidebar
+// share them, and the read-only view of a found skill's file.
+
+import { readFile } from "node:fs/promises";
+import { homedir } from "node:os";
+import type {
+  FolderFile,
+  SkillFile,
+  SkillFileContent,
+} from "@workstation/protocol";
+import { folderFiles } from "./folder-files.ts";
+import {
+  type FoundSkill,
+  MAX_SKILL_BYTES,
+  type RootChoices,
+  type SkillScan,
+  scanSkills,
+  skillFiles,
+  skillRoots,
+  viewFile,
+} from "./scan.ts";
+
+/** How long a scan is reused: long enough for one request, short enough that a new skill shows up at once. */
+const FRESH_MS = 2_000;
+
+export type SkillServiceOptions = {
+  /** The owner's home folder, where `~/.agents` and the rest live. */
+  userHome?: string;
+  /** Workstation's data folder; its `skills` folder is a root. */
+  workstationHome: string;
+};
+
+export class SkillService {
+  readonly userHome: string;
+  readonly workstationHome: string;
+  readonly #scans = new Map<string, { at: number; scan: Promise<SkillScan> }>();
+  readonly #files = new Map<
+    string,
+    { at: number; files: Promise<FolderFile[]> }
+  >();
+
+  constructor(options: SkillServiceOptions) {
+    this.userHome = options.userHome ?? homedir();
+    this.workstationHome = options.workstationHome;
+  }
+
+  /** The skills for a folder (or none), with the owner's choices about roots. */
+  scan(folder: string | undefined, choices: RootChoices): Promise<SkillScan> {
+    const list = (paths: readonly string[] | undefined) =>
+      [...(paths ?? [])].sort().join("\t");
+    const key = [
+      folder ?? "",
+      list(choices.added),
+      list(choices.hidden),
+      list(choices.custom),
+    ].join("\n");
+    const now = Date.now();
+    const cached = this.#scans.get(key);
+    if (cached !== undefined && now - cached.at < FRESH_MS) return cached.scan;
+    const scan = skillRoots({
+      folder,
+      userHome: this.userHome,
+      workstationHome: this.workstationHome,
+      ...choices,
+    }).then(scanSkills);
+    this.#scans.set(key, { at: now, scan });
+    if (this.#scans.size > 50) this.#prune(now);
+    return scan;
+  }
+
+  /** The instruction files for a folder. */
+  folderFiles(folder: string | undefined): Promise<FolderFile[]> {
+    if (folder === undefined) return Promise.resolve([]);
+    const now = Date.now();
+    const cached = this.#files.get(folder);
+    if (cached !== undefined && now - cached.at < FRESH_MS) return cached.files;
+    const files = folderFiles(folder, this.userHome);
+    this.#files.set(folder, { at: now, files });
+    if (this.#files.size > 50) this.#prune(now);
+    return files;
+  }
+
+  /** Forgets every scan, for the Skills page's refresh. */
+  refresh(): void {
+    this.#scans.clear();
+    this.#files.clear();
+  }
+
+  #prune(now: number): void {
+    for (const [key, value] of this.#scans)
+      if (now - value.at >= FRESH_MS) this.#scans.delete(key);
+    for (const [key, value] of this.#files)
+      if (now - value.at >= FRESH_MS) this.#files.delete(key);
+  }
+
+  /** The found skill whose `SKILL.md` is at `path`; only a path some scan in `scans` found counts. */
+  static found(
+    path: string,
+    scans: readonly SkillScan[],
+  ): FoundSkill | undefined {
+    return scans
+      .flatMap((scan) => scan.skills)
+      .find((item) => item.path === path || item.alsoAt?.includes(path));
+  }
+
+  /** A found skill's `SKILL.md` and files; only a path some scan in `scans` found is read. */
+  async file(
+    path: string,
+    scans: readonly SkillScan[],
+  ): Promise<SkillFile | undefined> {
+    const skill = SkillService.found(path, scans);
+    if (skill === undefined || skill.bytes > MAX_SKILL_BYTES) return undefined;
+    const text = await readFile(skill.path, "utf8").catch(() => undefined);
+    if (text === undefined) return undefined;
+    return {
+      name: skill.name,
+      description: skill.description,
+      path: skill.path,
+      dir: skill.dir,
+      text,
+      files: await skillFiles(skill.dir),
+    };
+  }
+
+  /** One file of a found skill, read-only. */
+  async view(
+    path: string,
+    file: string,
+    scans: readonly SkillScan[],
+  ): Promise<SkillFileContent | undefined> {
+    const skill = SkillService.found(path, scans);
+    return skill === undefined ? undefined : viewFile(skill.dir, file);
+  }
+}
