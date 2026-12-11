@@ -46,21 +46,38 @@ Durable allows one writer per storage and does no locking across processes. `cor
 
 All but the first two need the session cookie.
 
-| Method and path            | What it does                                                                         |
-| -------------------------- | ------------------------------------------------------------------------------------ |
-| `POST /api/login-links`    | With the owner token: a new login link                                               |
-| `GET /login?code=`         | Spends a login code, sets the session cookie, redirects to `/`                       |
-| `GET /api/session`         | 200 when signed in, else 401; the page uses it to tell "signed out" from "Core down" |
-| `GET /api/sessions`        | All signed-in sessions, newest first, with `current` on this browser's own           |
-| `DELETE /api/sessions/:id` | Revokes a session and closes its event streams                                       |
-| `POST /api/logout`         | Revokes this browser's session and clears its cookie                                 |
-| `GET /api/events`          | The one SSE stream per client, described below                                       |
-| `GET /api/messages`        | A page of the transcript: `?before=<entry number>&limit=<1..100, default 30>`        |
-| `GET /api/messages/:id`    | One item with its long texts whole                                                   |
-| `POST /api/messages`       | Sends `{ clientId, text }`; answers `{ submissionId, status }`                       |
-| `POST /api/stop`           | Stops the answer being written and drops queued messages (Durable's `abort`)         |
-| `PUT /api/thinking`        | Sets the conversation's thinking level, one the model in use supports                |
-| anything else              | The built web app, when Core serves it (`mise run start`)                            |
+| Method and path                             | What it does                                                                                                                                                                                          |
+| ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /api/login-links`                     | With the owner token: a new login link                                                                                                                                                                |
+| `GET /login?code=`                          | Spends a login code, sets the session cookie, redirects to `/`                                                                                                                                        |
+| `GET /api/session`                          | 200 when signed in, else 401; the page uses it to tell "signed out" from "Core down"                                                                                                                  |
+| `GET /api/sessions`                         | All signed-in sessions, newest first, with `current` on this browser's own                                                                                                                            |
+| `DELETE /api/sessions/:id`                  | Revokes a session and closes its event streams                                                                                                                                                        |
+| `POST /api/logout`                          | Revokes this browser's session and clears its cookie                                                                                                                                                  |
+| `GET /api/events`                           | The one SSE stream per client, described below; `?conversation=<id>` picks the conversation, `none` (or a gone one) none, the coordinator without it                                                  |
+| `GET /api/workspace`                        | Projects, sections and conversations; also sent as the `workspace` event whenever they change                                                                                                         |
+| `PATCH /api/coordinator`                    | Changes the coordinator's `{ name?, icon?, color?, tone?, instructions? }`; its title follows the name                                                                                                |
+| `POST /api/coordinator/clear`               | Starts the coordinator over: a new empty conversation takes its place                                                                                                                                 |
+| `GET /api/folders`                          | The folders inside `?path=` (default: home) on Core's computer, for the folder picker; `files=1` adds its files, `hidden=1` the hidden ones                                                           |
+| `GET /api/picker`                           | `{ available }`: whether Core can open the computer's own file picker (it needs a desktop: zenity or kdialog on Linux, AppleScript on macOS)                                                          |
+| `POST /api/picker`                          | `{ kind: "folder" \| "files", start? }`: opens that picker on Core's computer and answers `{ paths }`, empty on Cancel; 501 without a desktop, 409 while one is open                                  |
+| `POST /api/projects`                        | Makes a project `{ name, folders, icon?, color? }` with a "General" section; every folder must exist                                                                                                  |
+| `PATCH /api/projects/:id`                   | Changes its name, folders, icon, colour or instructions                                                                                                                                               |
+| `DELETE /api/projects/:id`                  | Removes it with its sections and conversations; the folders are left alone                                                                                                                            |
+| `POST /api/projects/:id/sections`           | Adds a section `{ name }`                                                                                                                                                                             |
+| `PATCH /api/sections/:id`                   | Renames it, or changes its instructions                                                                                                                                                               |
+| `DELETE /api/sections/:id`                  | Removes it with its conversations; a project keeps at least one                                                                                                                                       |
+| `POST /api/conversations`                   | Makes a conversation `{ sectionId?, title?, message? }`, outside every project without a section, sending `message` first; untitled ones take their first message's words, or the title model's title |
+| `PATCH /api/conversations/:id`              | Renames it, or moves it to another section (`sectionId: null` takes it out of every project)                                                                                                          |
+| `DELETE /api/conversations/:id`             | Stops and removes it; streams watching it end after the `workspace` event                                                                                                                             |
+| `GET /api/conversations/:id/messages`       | A page of the transcript: `?before=<entry number>&limit=<1..100, default 30>`                                                                                                                         |
+| `GET /api/conversations/:id/messages/:item` | One item with its long texts whole                                                                                                                                                                    |
+| `POST /api/conversations/:id/messages`      | Sends `{ clientId, text }`; answers `{ submissionId, status }`                                                                                                                                        |
+| `POST /api/conversations/:id/stop`          | Stops the answer being written and drops queued messages (Durable's `abort`)                                                                                                                          |
+| `PUT /api/thinking`                         | Sets the thinking level new conversations start with, one the default model supports                                                                                                                  |
+| `PUT /api/conversations/:id/model`          | Sets one conversation's own model, `{ provider, modelId }`, keeping its thinking level one the model supports; no other conversation changes                                                          |
+| `PUT /api/conversations/:id/thinking`       | Sets one conversation's own thinking level, one of its `thinkingLevels`                                                                                                                               |
+| anything else                               | The built web app, when Core serves it (`mise run start`)                                                                                                                                             |
 
 The message shapes are Zod schemas in `packages/protocol` (`@workstation/protocol`). Core validates what it receives with them. The web app imports only their types, so Zod is not in its bundle. The protocol moved there from `apps/core/src/protocol` because the web app is the second program that needs it, as the [repo tree](repo-tree-and-core.md) rule says.
 
@@ -69,7 +86,7 @@ The message shapes are Zod schemas in `packages/protocol` (`@workstation/protoco
 Each Durable entry maps to one item, numbered by its entry ID, which only grows. System prompt entries are left out. An item is a user message, an assistant answer (text, thinking and tool calls), a tool result, or a note (a reset or a compaction).
 
 - A page holds up to `limit` items, oldest first, and `before`, the cursor for the next older page. `before` is absent at the start of the conversation. The page opens with the newest 30 items and loads older ones as the user scrolls up.
-- Long texts come cut: a tool output keeps its first 2,000 characters, an answer its first 20,000, with `truncated` and the full `length`. `GET /api/messages/:id` returns the whole item.
+- Long texts come cut: a tool output keeps its first 2,000 characters, an answer its first 20,000, with `truncated` and the full `length`. `GET /api/conversations/:id/messages/:item` returns the whole item.
 - A message sent from the page is placed as a `workstation.user` entry whose data keeps the client ID, so the page can match its pending copy.
 
 ## Live events
@@ -101,22 +118,22 @@ Core builds on Pi's own provider layer: `builtinModels()` from `@earendil-works/
 - Model choice. The model is the conversation's own setting in Durable (`configure({ model })`), so it survives restarts. Only a connected provider's models (or the stub) can be chosen. Disconnecting the provider in use goes back to the stub.
 - Nothing is sent to a provider until its sign-in is started, or its model is chosen and a message sent.
 
-| Method and path                        | What it does                                            |
-| -------------------------------------- | ------------------------------------------------------- |
-| `GET /api/providers`                   | Providers, the model in use and the sign-in in progress |
-| `GET /api/providers/:id/models`        | A provider's models                                     |
-| `POST /api/providers/:id/login`        | Starts a sign-in: `{ method: "oauth" \| "api_key" }`    |
-| `DELETE /api/providers/:id/credential` | Disconnects a provider (forgets its credential)         |
-| `PUT /api/model`                       | Chooses the model: `{ provider, modelId }`              |
-| `POST /api/logins/:id/answer`          | Answers the sign-in's question: `{ promptId, value }`   |
-| `POST /api/logins/:id/cancel`          | Cancels the sign-in                                     |
-| `DELETE /api/logins/:id`               | Clears a finished sign-in from the state                |
+| Method and path                        | What it does                                                            |
+| -------------------------------------- | ----------------------------------------------------------------------- |
+| `GET /api/providers`                   | Providers, the model in use and the sign-in in progress                 |
+| `GET /api/providers/:id/models`        | A provider's models                                                     |
+| `POST /api/providers/:id/login`        | Starts a sign-in: `{ method: "oauth" \| "api_key" }`                    |
+| `DELETE /api/providers/:id/credential` | Disconnects a provider (forgets its credential)                         |
+| `PUT /api/model`                       | Chooses the model new conversations start with: `{ provider, modelId }` |
+| `POST /api/logins/:id/answer`          | Answers the sign-in's question: `{ promptId, value }`                   |
+| `POST /api/logins/:id/cancel`          | Cancels the sign-in                                                     |
+| `DELETE /api/logins/:id`               | Clears a finished sign-in from the state                                |
 
 The tests use a fake provider (`createFakeProvider` in `apps/core/src/testing/fake-provider.ts`) that signs in like a real one, all inside the process.
 
 ## The stub model
 
-A scripted model in `apps/core/src/providers/stub.ts` built on pi-ai's faux provider, so everything runs with no login. It answers the same way every time from the last user message: "tool" makes it call `stub_report`, a tool that prints 400 numbered lines slowly; "short" gets one line; anything else gets a long answer of 12 paragraphs, streamed at 60 tokens a second by default.
+A scripted model in `apps/core/src/providers/stub.ts` built on pi-ai's faux provider, so everything runs with no login. It answers the same way every time from the last user message: "tool" makes it call `stub_report`, a tool that prints 400 numbered lines slowly; "short" gets one line; "system prompt" gets back the instructions the model was given, so they can be checked; anything else gets a long answer of 12 paragraphs, streamed at 60 tokens a second by default.
 
 ## Tests
 
