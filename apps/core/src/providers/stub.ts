@@ -2,10 +2,25 @@
 //
 // It answers from what the conversation's last user message says, the same way every time, so a retry after a crash
 // writes the same answer again:
+// - "read the file <path>" makes it call the `read` tool, then answer with what the tool returned;
+// - "ask me text", "ask me single", "ask me multi" or "ask me confirm" makes it ask that kind of question with `ask_human`;
+// - "write the file <path>", or a failed check's "Fix what broke", makes it call the `write` tool;
+// - "remind me in <n> seconds to <text>" schedules a reminder with `schedule_reminder`;
+// - "remind me every <m> minutes, first in <n> seconds, to <text>" schedules a repeating one;
+// - "delegate <task>" hands "<task>" to a subagent with the `subagent` tool;
+// - "run with <agent>: <task>" hands "<task>" to an installed coding agent with the `delegate` tool;
+// - "in the background <task>", "wait for agent <id>", "stop agent <id>" and "list agents" use `background_agent`;
+// - "load the skill <name>" calls `load_skill`;
 // - a message containing "tool" makes it call the `stub_report` tool, which streams a long output slowly, then answer;
+// - "ask me twice" asks one yes-or-no question again after it is answered; "ask me then fail" fails once with a 429
+//   after the answer;
+// - "fail with an error" ends the answer with a long one-line provider error, for checking how errors show;
+// - "list your tools" answers with each tool offered and its description, as the model is told it;
+// - a message with images gets "I see <n> images." and its text back;
 // - a message containing "short" gets a one-line answer;
 // - a message containing "system prompt" gets back the instructions the model was given, so they can be checked;
 // - anything else gets a long answer, streamed at `tokensPerSecond`.
+
 import type { Message } from "@earendil-works/pi-ai";
 import {
   type FauxResponseFactory,
@@ -16,6 +31,7 @@ import {
 } from "@earendil-works/pi-ai/providers/faux";
 import { defineExtension, defineTool } from "@earendil-works/pi-durable";
 import { num, obj } from "@earendil-works/pi-schema";
+import type { ToolGroupEntry } from "../tools/catalog.ts";
 
 export const STUB_PROVIDER = "stub";
 export const STUB_MODEL = "stub-1";
@@ -54,6 +70,20 @@ function systemText(messages: readonly Message[]): string {
     : [...sections.values()].join("\n\n");
 }
 
+/** The tools the model is offered now: every system message's added and removed tools, replayed in order. */
+function toolsOffered(
+  messages: readonly Message[],
+): Map<string, { name: string; description: string }> {
+  const tools = new Map<string, { name: string; description: string }>();
+  for (const message of messages) {
+    if (message.role !== "system") continue;
+    for (const removed of message.toolsRemoved ?? [])
+      tools.delete(removed.name);
+    for (const added of message.toolsAdded ?? []) tools.set(added.name, added);
+  }
+  return tools;
+}
+
 /** The message the stub answers: the newest one that is not a system message, nor an assistant message a crash or an error cut off. */
 function lastPrompt(messages: readonly Message[]): Message | undefined {
   for (let index = messages.length - 1; index >= 0; index--) {
@@ -69,8 +99,62 @@ function lastPrompt(messages: readonly Message[]): Message | undefined {
   return undefined;
 }
 
+const SAME_CONFIRM = {
+  title: "Confirm timing for 30s sleep",
+  kind: "confirm",
+};
+/** Tool results the "ask me then fail" route already failed after, so the retry goes on. */
+const failedOnce = new Set<string>();
+
+function lastUserText(messages: readonly Message[]): string {
+  for (let index = messages.length - 1; index >= 0; index--) {
+    const message = messages[index];
+    if (message?.role === "user") return textOf(message);
+  }
+  return "";
+}
+
+/** The ask_human results since the last user message. */
+function askResults(messages: readonly Message[]): number {
+  let count = 0;
+  for (let index = messages.length - 1; index >= 0; index--) {
+    const message = messages[index];
+    if (message?.role === "user") break;
+    if (message?.role === "toolResult" && message.toolName === "ask_human")
+      count++;
+  }
+  return count;
+}
+
 const answer: FauxResponseFactory = (context) => {
   const last = lastPrompt(context.messages);
+  // "ask me twice": the same yes-or-no question again after the answer, as a weak model does; "ask me then fail":
+  // after the answer, the provider fails once with a rate limit, then the run is retried.
+  const askedText = lastUserText(context.messages);
+  if (last?.role === "toolResult" && last.toolName === "ask_human") {
+    if (/\bask me twice\b/i.test(askedText) && askResults(context.messages) < 2)
+      return fauxAssistantMessage(
+        [
+          fauxText("Confirmed, asking again."),
+          fauxToolCall("ask_human", SAME_CONFIRM),
+        ],
+        { stopReason: "toolUse" },
+      );
+    if (
+      /\bask me then fail\b/i.test(askedText) &&
+      !failedOnce.has(last.toolCallId)
+    ) {
+      failedOnce.add(last.toolCallId);
+      return fauxAssistantMessage("", {
+        stopReason: "error",
+        errorMessage: "429 Too Many Requests: rate limited upstream",
+      });
+    }
+  }
+  if (last?.role === "toolResult" && last.toolName !== "stub_report")
+    return fauxAssistantMessage(
+      `The ${last.toolName} tool returned: ${textOf(last).slice(0, 500)}`,
+    );
   if (last?.role === "toolResult") {
     const lines = textOf(last).split("\n").filter(Boolean).length;
     return fauxAssistantMessage(
@@ -82,6 +166,145 @@ const answer: FauxResponseFactory = (context) => {
       "There is nothing for the stub model to answer.",
     );
   const prompt = textOf(last);
+  const pictures = Array.isArray(last.content)
+    ? last.content.filter((block) => block.type === "image").length
+    : 0;
+  if (pictures > 0)
+    return fauxAssistantMessage(
+      `I see ${pictures} image${pictures === 1 ? "" : "s"}. ${prompt}`,
+    );
+  const read = /\bread the file (\S+)/i.exec(prompt);
+  if (read !== null)
+    return fauxAssistantMessage(
+      [
+        fauxText("Reading the file."),
+        fauxToolCall("read", { path: read[1] ?? "" }),
+      ],
+      { stopReason: "toolUse" },
+    );
+  const write = /\bwrite the file (\S+)/i.exec(prompt);
+  if (write !== null || /\bFix what broke\b/.test(prompt))
+    return fauxAssistantMessage(
+      [
+        fauxText("Writing the file."),
+        fauxToolCall("write", {
+          path: write?.[1] ?? "fix.txt",
+          content: "written by the stub model\n",
+        }),
+      ],
+      { stopReason: "toolUse" },
+    );
+  const every =
+    /\bremind me every (\d+) minutes?, first in (\d+) seconds?, to (.+)/i.exec(
+      prompt,
+    );
+  if (every !== null)
+    return fauxAssistantMessage(
+      [
+        fauxText("Setting a repeating reminder."),
+        fauxToolCall("schedule_reminder", {
+          text: every[3] ?? "",
+          every_minutes: Number(every[1]),
+          delay_seconds: Number(every[2]),
+        }),
+      ],
+      { stopReason: "toolUse" },
+    );
+  const remind = /\bremind me in (\d+) seconds? to (.+)/i.exec(prompt);
+  if (remind !== null)
+    return fauxAssistantMessage(
+      [
+        fauxText("Setting a reminder."),
+        fauxToolCall("schedule_reminder", {
+          text: remind[2] ?? "",
+          delay_seconds: Number(remind[1]),
+        }),
+      ],
+      { stopReason: "toolUse" },
+    );
+  const skill = /\bload the skill (\S+)/i.exec(prompt);
+  if (skill !== null)
+    return fauxAssistantMessage(
+      [
+        fauxText("Loading the skill."),
+        fauxToolCall("load_skill", { name: skill[1] ?? "" }),
+      ],
+      { stopReason: "toolUse" },
+    );
+  const background =
+    /\bin the background (.+)|\b(wait for|stop) agent (\d+)|\blist agents\b/i.exec(
+      prompt,
+    );
+  if (background !== null)
+    return fauxAssistantMessage(
+      [
+        fauxText("Using a background agent."),
+        fauxToolCall(
+          "background_agent",
+          background[1] !== undefined
+            ? { action: "spawn", task: background[1] }
+            : background[2] !== undefined
+              ? {
+                  action:
+                    background[2].toLowerCase() === "stop" ? "stop" : "wait",
+                  id: Number(background[3]),
+                }
+              : { action: "list" },
+        ),
+      ],
+      { stopReason: "toolUse" },
+    );
+  const external = /\brun with ([\w-]+): (.+)/i.exec(prompt);
+  if (external !== null)
+    return fauxAssistantMessage(
+      [
+        fauxText("Handing that to another agent."),
+        fauxToolCall("delegate", {
+          agent: external[1] ?? "",
+          task: external[2] ?? "",
+        }),
+      ],
+      { stopReason: "toolUse" },
+    );
+  const delegate = /\bdelegate (.+)/i.exec(prompt);
+  if (delegate !== null)
+    return fauxAssistantMessage(
+      [
+        fauxText("Handing that to a subagent."),
+        fauxToolCall("subagent", { task: delegate[1] ?? "" }),
+      ],
+      { stopReason: "toolUse" },
+    );
+  if (/\bask me (twice|then fail)\b/i.test(prompt))
+    return fauxAssistantMessage(
+      [fauxText("Checking first."), fauxToolCall("ask_human", SAME_CONFIRM)],
+      { stopReason: "toolUse" },
+    );
+  const ask = /\bask me (text|single|multi|confirm)\b/i.exec(prompt);
+  if (ask !== null) {
+    const kind = (ask[1] ?? "text").toLowerCase();
+    return fauxAssistantMessage(
+      [
+        fauxText("I need your answer first."),
+        fauxToolCall("ask_human", {
+          title: "Which colour should the button be?",
+          message: "The stub model asks a sample question.",
+          kind,
+          ...(kind === "single" || kind === "multi"
+            ? {
+                options: [
+                  { id: "blue", label: "Blue", reason: "Matches the links." },
+                  { id: "green", label: "Green", reason: "Reads as go." },
+                  { id: "grey", label: "Grey" },
+                ],
+                allowOther: true,
+              }
+            : {}),
+        }),
+      ],
+      { stopReason: "toolUse" },
+    );
+  }
   if (/\btool\b/i.test(prompt)) {
     return fauxAssistantMessage(
       [
@@ -93,8 +316,19 @@ const answer: FauxResponseFactory = (context) => {
       },
     );
   }
+  if (/\blist your tools\b/i.test(prompt))
+    return fauxAssistantMessage(
+      [...toolsOffered(context.messages).values()]
+        .map((tool) => `${tool.name}: ${tool.description}`)
+        .join("\n") || "No tools.",
+    );
   if (/\bsystem prompt\b/i.test(prompt))
     return fauxAssistantMessage(systemText(context.messages));
+  if (/\bfail with an error\b/i.test(prompt))
+    return fauxAssistantMessage("", {
+      stopReason: "error",
+      errorMessage: `400: ${JSON.stringify({ message: "Provider returned error", code: 400, metadata: { raw: "stub/long-error-".repeat(12), provider_name: "Stub", help: "https://example.invalid/docs/features/provider-routing/a-very-long-path-without-any-spaces-in-it" } })}`,
+    });
   if (/\bshort\b/i.test(prompt))
     return fauxAssistantMessage(`Short answer to: ${prompt.slice(0, 200)}`);
   return fauxAssistantMessage(longAnswer(prompt));
@@ -139,4 +373,27 @@ export function createStubTools(options: { lineDelayMs: number }) {
     },
   });
   return defineExtension({ name: "workstation-stub", tools: [report] });
+}
+
+/** The stub tool as a tool group, on by default: it is harmless, and the stub model's tests call it. */
+export function createStubToolGroup(options: {
+  lineDelayMs: number;
+}): ToolGroupEntry {
+  const extension = createStubTools(options);
+  const registrations = extension.tools ?? [];
+  return {
+    id: "stub",
+    name: "Test tools",
+    description: "A slow report, for trying tool output without a real model.",
+    kind: "builtin",
+    needsFolder: false,
+    tools: registrations.map((tool) => ({
+      name: tool.name,
+      label: "Report",
+      description: tool.description,
+      enabledByDefault: true,
+    })),
+    extension,
+    registrations,
+  };
 }

@@ -6,22 +6,36 @@ import { readFile, stat } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { extname, join, normalize, sep } from "node:path";
 import {
+  AnswerAsk,
+  ClientError,
+  CompactRequest,
   CreateConversation,
   CreateProject,
   CreateSection,
   type ErrorBody,
+  ForkConversation,
   LoginAnswer,
   type LoginLink,
   ModelRef,
   OpenPicker,
+  OpenSkillPath,
   PageQuery,
   type PickedPaths,
   type PickerInfo,
   PreferencesPatch,
+  ResetRequest,
+  RunOverrides,
   SendMessage,
   type ServerEvent,
   type Session,
   type SessionList,
+  SetInstructions,
+  SetPrompts,
+  SetSkillRoots,
+  SetSkills,
+  SetToolDescriptions,
+  SetToolRules,
+  SetTools,
   StartLogin,
   ThinkingChoice,
   UpdateConversation,
@@ -38,7 +52,11 @@ import {
 } from "../auth/auth.ts";
 import type { ConversationHost } from "../conversation/host.ts";
 import { listFolders, WorkspaceError } from "../conversation/workspace.ts";
+import { detectAgents } from "../delegate/discover.ts";
+import { launchOf, runByCall, runById, runsOf } from "../delegate/runs.ts";
+import { canOpenTerminal, openTerminal } from "../delegate/terminal.ts";
 import type { NativePicker } from "../files/native-picker.ts";
+import type { PathOpener } from "../files/open-path.ts";
 import type { Logger } from "../logging/logger.ts";
 import {
   PreferencesError,
@@ -60,9 +78,12 @@ export type HttpOptions = {
   log: Logger;
   /** This computer's own file picker, when Core runs on a desktop. */
   picker: NativePicker | undefined;
+  /** Opens checked paths in this computer's file manager, when Core runs on a desktop. */
+  opener?: PathOpener | undefined;
 };
 
 const MAX_BODY_BYTES = 1024 * 1024;
+const MAX_MESSAGE_BYTES = 64 * 1024 * 1024;
 const HEARTBEAT_MS = 10_000;
 /** A client this far behind is cut off; it reconnects and gets a fresh snapshot. */
 const MAX_BUFFERED_BYTES = 4 * 1024 * 1024;
@@ -100,7 +121,10 @@ function sendError(res: ServerResponse, status: number, message: string): void {
   sendJson(res, status, { error: message } satisfies ErrorBody);
 }
 
-async function readJson(req: IncomingMessage): Promise<unknown> {
+async function readJson(
+  req: IncomingMessage,
+  maxBytes = MAX_BODY_BYTES,
+): Promise<unknown> {
   if (!(req.headers["content-type"] ?? "").startsWith("application/json")) {
     throw new HttpError(415, "Send JSON with content-type application/json.");
   }
@@ -108,7 +132,7 @@ async function readJson(req: IncomingMessage): Promise<unknown> {
   let size = 0;
   for await (const chunk of req) {
     size += (chunk as Buffer).length;
-    if (size > MAX_BODY_BYTES)
+    if (size > maxBytes)
       throw new HttpError(413, "The request body is too large.");
     chunks.push(chunk as Buffer);
   }
@@ -306,6 +330,14 @@ export function createHandler(options: HttpOptions) {
       log.info(`signed out browser session ${session.id}`);
       return sendJson(res, 200, { ok: true });
     }
+    if (route === "POST /api/client-errors") {
+      const error = parse(ClientError, await readJson(req));
+      log.warn(`the web app failed to draw ${error.where}`, {
+        message: error.message,
+        ...(error.stack === undefined ? {} : { stack: error.stack }),
+      });
+      return sendJson(res, 200, { ok: true });
+    }
     const revoke = /^DELETE \/api\/sessions\/([0-9a-f]+)$/.exec(route);
     if (revoke !== null) {
       const id = revoke[1] ?? "";
@@ -362,6 +394,119 @@ export function createHandler(options: HttpOptions) {
         picking = false;
       }
     }
+    if (route === "PUT /api/instructions") {
+      const { instructions } = parse(SetInstructions, await readJson(req));
+      await conversation.setInstructions(instructions);
+      return sendJson(res, 200, { ok: true });
+    }
+    if (route === "GET /api/prompts") {
+      return sendJson(res, 200, conversation.promptList());
+    }
+    if (route === "PUT /api/prompts") {
+      const change = parse(SetPrompts, await readJson(req));
+      return sendJson(res, 200, await conversation.setPrompts(change));
+    }
+    const finalPrompt = /^GET \/api\/conversations\/(\d+)\/prompt$/.exec(route);
+    if (finalPrompt !== null) {
+      return sendJson(
+        res,
+        200,
+        await conversation.finalPrompt(Number(finalPrompt[1])),
+      );
+    }
+    if (route === "GET /api/skills") {
+      const project = url.searchParams.get("project") ?? undefined;
+      return sendJson(res, 200, await conversation.skillCatalog(project));
+    }
+    if (route === "PUT /api/skills") {
+      const change = parse(SetSkills, await readJson(req));
+      return sendJson(res, 200, await conversation.setDefaultSkills(change));
+    }
+    if (route === "POST /api/skills/refresh") {
+      conversation.refreshSkills();
+      return sendJson(res, 200, await conversation.skillCatalog());
+    }
+    if (route === "PUT /api/skills/roots") {
+      const change = parse(SetSkillRoots, await readJson(req));
+      return sendJson(res, 200, await conversation.setSkillRoots(change));
+    }
+    if (route === "GET /api/skills/file") {
+      const path = url.searchParams.get("path") ?? "";
+      const file = url.searchParams.get("file");
+      return sendJson(
+        res,
+        200,
+        file === null
+          ? await conversation.skillFile(path)
+          : await conversation.skillFileContent(path, file),
+      );
+    }
+    if (route === "POST /api/skills/open") {
+      const input = parse(OpenSkillPath, await readJson(req));
+      if (options.opener === undefined)
+        throw new HttpError(
+          501,
+          "This computer has no file manager Core can open.",
+        );
+      const target = await conversation.skillPathToOpen(input.path, input.file);
+      try {
+        await options.opener.open(target);
+      } catch (error) {
+        log.warn("file manager failed", { error: String(error) });
+        throw new HttpError(500, "The file manager could not be opened.");
+      }
+      return sendJson(res, 200, { opened: target });
+    }
+    const projectSkills = /^PUT \/api\/projects\/([0-9a-f-]{36})\/skills$/.exec(
+      route,
+    );
+    if (projectSkills !== null) {
+      const change = parse(SetSkills, await readJson(req));
+      return sendJson(
+        res,
+        200,
+        await conversation.setProjectSkills(projectSkills[1] ?? "", change),
+      );
+    }
+    const conversationSkills = /^PUT \/api\/conversations\/(\d+)\/skills$/.exec(
+      route,
+    );
+    if (conversationSkills !== null) {
+      const id = Number(conversationSkills[1]);
+      const change = parse(SetSkills, await readJson(req));
+      await conversation.setConversationSkills(id, change);
+      return sendJson(res, 200, await conversation.setup(id));
+    }
+    if (route === "PUT /api/tools/rules") {
+      const change = parse(SetToolRules, await readJson(req));
+      return sendJson(res, 200, await conversation.setToolRules(change));
+    }
+    if (route === "PUT /api/tools/descriptions") {
+      const change = parse(SetToolDescriptions, await readJson(req));
+      return sendJson(res, 200, await conversation.setToolDescriptions(change));
+    }
+    if (route === "GET /api/tools/source") {
+      const name = url.searchParams.get("name") ?? "";
+      return sendJson(res, 200, await conversation.toolSource(name));
+    }
+    if (route === "GET /api/tools") {
+      return sendJson(res, 200, conversation.toolCatalog());
+    }
+    if (route === "PUT /api/tools") {
+      const change = parse(SetTools, await readJson(req));
+      return sendJson(res, 200, await conversation.setDefaultTools(change));
+    }
+    const projectTools = /^PUT \/api\/projects\/([0-9a-f-]{36})\/tools$/.exec(
+      route,
+    );
+    if (projectTools !== null) {
+      const change = parse(SetTools, await readJson(req));
+      return sendJson(
+        res,
+        200,
+        await conversation.setProjectTools(projectTools[1] ?? "", change),
+      );
+    }
     if (route === "POST /api/projects") {
       const input = parse(CreateProject, await readJson(req));
       return sendJson(res, 201, await conversation.createProject(input));
@@ -402,11 +547,145 @@ export function createHandler(options: HttpOptions) {
       return sendJson(res, 200, await conversation.updateSection(id, patch));
     }
     if (route === "POST /api/conversations") {
-      const input = parse(CreateConversation, await readJson(req));
+      // Its first message may carry images.
+      const input = parse(
+        CreateConversation,
+        await readJson(req, MAX_MESSAGE_BYTES),
+      );
       return sendJson(res, 201, await conversation.createConversation(input));
     }
+    const image =
+      /^GET \/api\/conversations\/(\d+)\/messages\/(\d+)\/images\/(\d+)$/.exec(
+        route,
+      );
+    if (image !== null) {
+      const found = await conversation.image(
+        Number(image[1]),
+        Number(image[2]),
+        Number(image[3]),
+      );
+      if (found === undefined) return sendError(res, 404, "No such image.");
+      res.writeHead(200, {
+        "content-type": found.mimeType,
+        "content-length": found.bytes.length,
+        "cache-control": "private, max-age=31536000, immutable",
+      });
+      res.end(found.bytes);
+      return;
+    }
+    if (route === "DELETE /api/reports") {
+      conversation.clearReports();
+      return sendJson(res, 200, { ok: true });
+    }
+    const stopTask = /^POST \/api\/tasks\/(\d+)\/stop$/.exec(route);
+    if (stopTask !== null) {
+      await conversation.stopTask(Number(stopTask[1]));
+      return sendJson(res, 200, { ok: true });
+    }
+    if (route === "GET /api/usage") {
+      return sendJson(res, 200, await conversation.usage());
+    }
+    // Delegated runs: the coding agents found on the machine, and a conversation's runs (delegate/tool.ts).
+    const delegates = /^GET \/api\/conversations\/(\d+)\/delegates$/.exec(
+      route,
+    );
+    if (delegates !== null)
+      return sendJson(res, 200, {
+        agents: await detectAgents(),
+        runs: runsOf(Number(delegates[1])),
+        terminal: canOpenTerminal(),
+      });
+    const delegateCall = /^GET \/api\/delegates\/calls\/([^/]+)$/.exec(route);
+    if (delegateCall !== null)
+      return sendJson(res, 200, {
+        run: runByCall(decodeURIComponent(delegateCall[1] ?? "")),
+        terminal: canOpenTerminal(),
+      });
+    // Opens a run's session in a terminal window. Core runs only the command it built for that run.
+    const delegateTerminal = /^POST \/api\/delegates\/([\w-]+)\/terminal$/.exec(
+      route,
+    );
+    if (delegateTerminal !== null) {
+      const id = delegateTerminal[1] ?? "";
+      const run = runById(id);
+      const launch = launchOf(id);
+      if (run === undefined || launch === undefined)
+        return sendError(res, 404, "No such run, or it has no session yet.");
+      if (run.status === "running")
+        return sendError(
+          res,
+          409,
+          "It is still running: an agent's session opens in a terminal once its run has ended.",
+        );
+      if (!canOpenTerminal())
+        return sendError(res, 409, "Core cannot open a terminal here.");
+      openTerminal(launch);
+      return sendJson(res, 200, { ok: true });
+    }
+    // Subagents: the children a conversation's calls own, and their transcripts, read-only.
+    const agents = /^GET \/api\/conversations\/(\d+)\/agents$/.exec(route);
+    if (agents !== null)
+      return sendJson(res, 200, await conversation.agents(Number(agents[1])));
+    const agentPage = /^GET \/api\/agents\/(\d+)\/messages$/.exec(route);
+    if (agentPage !== null) {
+      const query = parse(PageQuery, Object.fromEntries(url.searchParams));
+      return sendJson(
+        res,
+        200,
+        await conversation.agentPage(
+          Number(agentPage[1]),
+          query.before,
+          query.limit,
+        ),
+      );
+    }
+    // Durable's other controls on one conversation (docs/discovery/durable-coverage.md).
+    const control =
+      /^(POST|PUT|DELETE) \/api\/conversations\/(\d+)\/(continue|compact|reset|fork|run|answer|queued\/\d+)$/.exec(
+        route,
+      );
+    if (control !== null) {
+      const [, method, raw = "", action = ""] = control;
+      const id = Number(raw);
+      if (method === "POST" && action === "continue") {
+        await conversation.continue(id);
+        return sendJson(res, 200, { ok: true });
+      }
+      if (method === "POST" && action === "compact") {
+        const compacted = await conversation.compact(
+          id,
+          parse(CompactRequest, await readJson(req)),
+        );
+        return sendJson(res, 200, { compacted });
+      }
+      if (method === "POST" && action === "reset") {
+        await conversation.reset(id, parse(ResetRequest, await readJson(req)));
+        return sendJson(res, 200, { ok: true });
+      }
+      if (method === "POST" && action === "answer") {
+        await conversation.answer(id, parse(AnswerAsk, await readJson(req)));
+        return sendJson(res, 200, { ok: true });
+      }
+      if (method === "PUT" && action === "run") {
+        const overrides = parse(RunOverrides, await readJson(req));
+        return sendJson(res, 200, await conversation.setRun(id, overrides));
+      }
+      if (method === "POST" && action === "fork") {
+        const input = parse(ForkConversation, await readJson(req));
+        return sendJson(res, 201, await conversation.fork(id, input));
+      }
+      if (method === "DELETE" && action.startsWith("queued/")) {
+        const withdrawn = await conversation.withdraw(
+          id,
+          Number(action.slice("queued/".length)),
+        );
+        return withdrawn
+          ? sendJson(res, 200, { ok: true })
+          : sendError(res, 409, "That message was already sent to the agent.");
+      }
+    }
     const one =
-      /^(GET|POST|PUT|PATCH|DELETE) \/api\/conversations\/(\d+)(\/messages|\/messages\/\d+|\/stop|\/model|\/thinking)?$/.exec(
+      /^(GET|POST|PUT|PATCH|DELETE) \/api\/conversations\/(\d+)(\/messages|\/messages\/\d+|\/stop|\/model|\/thinking|\/tools|\/setup)?$/.exec(
         route,
       );
     if (one !== null) {
@@ -437,6 +716,14 @@ export function createHandler(options: HttpOptions) {
           await conversation.setConversationThinking(id, level),
         );
       }
+      if (method === "PUT" && action === "/tools") {
+        const change = parse(SetTools, await readJson(req));
+        await conversation.setConversationTools(id, change);
+        return sendJson(res, 200, await conversation.setup(id));
+      }
+      if (method === "GET" && action === "/setup") {
+        return sendJson(res, 200, await conversation.setup(id));
+      }
       if (method === "DELETE" && action === "") {
         await conversation.deleteConversation(id);
         return sendJson(res, 200, { ok: true });
@@ -450,7 +737,11 @@ export function createHandler(options: HttpOptions) {
         );
       }
       if (method === "POST" && action === "/messages") {
-        const message = parse(SendMessage, await readJson(req));
+        // Messages may carry images.
+        const message = parse(
+          SendMessage,
+          await readJson(req, MAX_MESSAGE_BYTES),
+        );
         return sendJson(res, 200, await conversation.send(id, message));
       }
       if (method === "POST" && action === "/stop") {
@@ -583,7 +874,7 @@ export function createHandler(options: HttpOptions) {
     res.setHeader("x-frame-options", "DENY");
     res.setHeader(
       "content-security-policy",
-      "default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'",
+      "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; frame-ancestors 'none'",
     );
     try {
       if (!hostAllowed(req.headers.host))

@@ -1,4 +1,6 @@
+import { stat } from "node:fs/promises";
 import { createRequire } from "node:module";
+import { dirname, isAbsolute, resolve } from "node:path";
 // Durable's conversations, the workspace that files them into projects and sections, and the clients watching them.
 //
 // Durable replays nothing to a client that joins late: a watch gives the current view, then changes. So Core holds one
@@ -11,11 +13,16 @@ import {
 import {
   clampThinkingLevel,
   getSupportedThinkingLevels,
+  type ImageContent,
   type Models,
   type ModelThinkingLevel,
+  type TextContent,
 } from "@earendil-works/pi-ai";
+import { CodemodeSandbox } from "@earendil-works/pi-codemode";
 import {
+  type CompactionSettings,
   type Conversation,
+  ConversationBusy,
   type ConversationId,
   type ConversationView,
   type Cursor,
@@ -28,22 +35,56 @@ import {
   type Report,
   type TaskGraph,
   type TaskGraphWatch,
+  type TaskId,
+  type UsageState,
   type WatchHandle,
 } from "@earendil-works/pi-durable";
+import { NodeExecutionEnv } from "@earendil-works/pi-durable/env/node";
+import { fitImage } from "@earendil-works/pi-durable/images/fit";
+import { createNodePiImages } from "@earendil-works/pi-durable/images/pi-images/node";
 import { openNodeSqliteStorage } from "@earendil-works/pi-durable/storage/sqlite/node";
+import {
+  type ImageProcessor,
+  imageLimits,
+} from "@earendil-works/pi-durable/tools";
 import type {
+  AnswerAsk,
+  AskQuestion,
+  CompactRequest,
   ConversationInfo,
+  ConversationSetup,
   CoordinatorProfile,
   CreateConversation,
   CreateProject,
   CreateSection,
+  FinalPrompt,
+  ForkConversation,
   ModelRef,
   Project,
+  PromptList,
+  ResetRequest,
+  RunOverrides,
   Section,
+  SetPrompts,
+  SetSkillRoots,
+  SetSkills,
+  SetToolDescriptions,
+  SetToolRules,
+  SetTools,
+  SkillCatalog,
+  SkillFile,
+  SkillFileContent,
+  SubagentInfo,
+  SubagentList,
+  TaskInfo,
+  ToolCatalog as ToolCatalogInfo,
+  ToolRule,
+  ToolSourceFile,
   UpdateConversation,
   UpdateCoordinator,
   UpdateProject,
   UpdateSection,
+  UsageSummary,
   Workspace,
 } from "@workstation/protocol";
 import {
@@ -57,24 +98,63 @@ import {
   type ServerEvent,
 } from "@workstation/protocol";
 import type { Logger } from "../logging/logger.ts";
-import { createStubTools } from "../providers/stub.ts";
+import {
+  hashText,
+  type PromptId,
+  promptInfos,
+  prompts,
+} from "../prompts/registry.ts";
+import { createStubToolGroup } from "../providers/stub.ts";
+import { folderFilesSection } from "../skills/folder-files.ts";
+import { fileInSkill, type SkillScan } from "../skills/scan.ts";
+import { SkillService } from "../skills/service.ts";
+import {
+  type ConversationSkills,
+  expandSkillCommand,
+  LOAD_SKILL_TOOL,
+  resolveSkills,
+  type SkillLevels,
+  skillsGroup,
+  skillsList,
+} from "../skills/skills.ts";
+import {
+  ASK_TOOL,
+  AskSignal,
+  checkAnswer,
+  parseQuestion,
+} from "../tools/ask.ts";
+import {
+  applySwitches,
+  createToolCatalog,
+  rulesOf,
+  type ToolCatalog,
+  type ToolLevels,
+} from "../tools/catalog.ts";
+import { readOrigin, toolOrigin } from "../tools/origins.ts";
+import type { ExtraSettings } from "./harness-settings.ts";
 import {
   liveText,
   toItem,
   toLive,
+  toUsage,
   USER_ENTRY,
   type UserEntryData,
 } from "./mapping.ts";
+import { Reports } from "./reports.ts";
 import {
   checkFolders,
+  compactionFor,
   folderFor,
   fromStored,
   GENERAL,
+  instructionLayers,
   instructionsFor,
   newId,
+  projectOf,
   type StoredConversation,
   titleFrom,
   toStored,
+  WORKSTATION,
   WorkspaceDoc,
   WorkspaceError,
   type WorkspaceState,
@@ -100,7 +180,42 @@ export class StorageTooNew extends Error {
   }
 }
 
+/** Run settings every conversation follows unless it sets its own: the machine's Preferences, read at each use. */
+export type RunDefaults = {
+  autoCompaction: boolean;
+  /** Tool steps one answer may take; 0 is no limit. */
+  maxTurns: number;
+  /** Retries of a failed model request. */
+  retries: number;
+  /** Durable's compaction thresholds, in tokens; absent keeps Durable's own. */
+  compaction?: {
+    reserveTokens: number;
+    keepRecentTokens: number;
+    backgroundTokens: number;
+  };
+  /** Whether the check-after-edits hook runs; default on. */
+  checksAfterEdits?: boolean;
+  /** Whether the owner's tool descriptions replace the tools' own; default on. */
+  toolDescriptions?: boolean;
+  /** Whether a final answer is sent back once for review before it stands; default off. */
+  review?: boolean;
+};
+
+const DEFAULT_RUN: RunDefaults = {
+  autoCompaction: true,
+  maxTurns: 0,
+  retries: 3,
+};
+
 export type ConversationOptions = {
+  /** The run settings conversations follow by default; read at every use. */
+  runDefaults?: () => RunDefaults;
+  /** Durable's stream, retry, queue and recovery settings beyond `runDefaults`; read at every use. */
+  harness?: () => ExtraSettings;
+  /** Send pi's attribution headers to providers; read once when Core starts. Default on, as in Durable. */
+  attribution?: boolean;
+  /** Code mode's limits per script, read once when Core starts. Default 256 MB and Durable's 5 minutes. */
+  codemode?: { memoryLimitBytes?: number; timeoutMs?: number };
   /** The SQLite file Durable keeps everything in. */
   storagePath: string;
   /** Every provider and its auth; see providers.ts. */
@@ -112,18 +227,38 @@ export type ConversationOptions = {
   /** The model that names conversations, as provider/model; empty to name them after their first message. */
   titleModel?: () => string;
   log: Logger;
+  /** Workstation's data folder, whose `skills` folder holds the owner's Workstation skills. */
+  workstationHome?: string;
+  /** The owner's home folder, where skills are looked for; the real one unless given (tests). */
+  userHome?: string;
 };
-
-/** What the title model is asked, with the first message after it. */
-const TITLE_PROMPT =
-  "Name this conversation from its first message. Answer with only the title: at most 8 words, no quotes, " +
-  "no full stop, in the message's language.";
 
 /** How much of the first message the title model reads: enough to know the subject, and cheap. */
 const TITLE_INPUT_CHARS = 1500;
 
 type Client = (event: ServerEvent) => void;
 type WorkspaceClient = (workspace: Workspace) => void;
+
+/** A rough token estimate: four characters a token. */
+const tokens = (chars: number) => Math.ceil(chars / 4);
+
+/** The owner's choices about skill folders, as the scanner takes them. */
+const rootChoices = (state: WorkspaceState) => ({
+  added: state.skillRoots ?? [],
+  hidden: state.hiddenSkillRoots,
+  custom: state.customSkillRoots,
+});
+
+/** Whether two tool lists hold the same tools in the same order. */
+function sameNames(
+  have: readonly { name: string }[],
+  want: readonly { name: string }[],
+): boolean {
+  return (
+    have.length === want.length &&
+    have.every((tool, index) => tool.name === want[index]?.name)
+  );
+}
 
 /** How long a conversation nobody watches keeps its watch, in case someone comes back to it. */
 const IDLE_CHANNEL_MS = 60_000;
@@ -138,6 +273,10 @@ class Channel {
   #live: Live = { busy: false, tools: [], queued: [] };
   #liveJson = "";
   #text: { generation: string; text: string } | undefined;
+  /** `ask_human` questions by call ID, read from the assistant entries that made them; the newest few. */
+  readonly #questions = new Map<string, AskQuestion>();
+  /** Tool tasks by call ID in the current round, for delivering answers. */
+  #toolTasks = new Map<string, TaskId>();
   /** Clients told when the conversation is deleted. */
   readonly #gone = new Set<() => void>();
   idleTimer: ReturnType<typeof setTimeout> | undefined;
@@ -163,6 +302,7 @@ class Channel {
     this.#watch = watch;
     const value = watch.value;
     this.#lastEntryId = value.entries.at(-1)?.id ?? value.before ?? 0;
+    this.#noteQuestions(value.entries);
     this.#updateLive(value, false);
     watch.start(async (call) => {
       if (call.kind === "value") await this.#onView(call.value);
@@ -182,6 +322,7 @@ class Channel {
           ? await this.#entriesAfter(this.#lastEntryId, newest)
           : view.entries.filter((entry) => entry.id > this.#lastEntryId);
       this.#lastEntryId = newest;
+      this.#noteQuestions(fresh);
       const items = fresh
         .map((entry) => toItem(entry))
         .filter((item) => item !== undefined);
@@ -190,12 +331,55 @@ class Channel {
     this.#updateLive(view, true);
   }
 
+  #noteQuestions(entries: readonly EntryRecord[]): void {
+    for (const entry of entries) {
+      const message = entry.model?.[0];
+      if (entry.kind !== "pi.assistant" || message?.role !== "assistant")
+        continue;
+      for (const block of message.content) {
+        if (block.type !== "toolCall" || block.name !== ASK_TOOL) continue;
+        const question = parseQuestion(block.arguments);
+        if (typeof question === "string") continue;
+        this.#questions.set(block.id, question);
+        if (this.#questions.size > 20)
+          this.#questions.delete(this.#questions.keys().next().value ?? "");
+      }
+    }
+  }
+
+  /** The question a parked `ask_human` call is waiting on, with its task. */
+  waitingAsk(
+    callId: string,
+  ): { question: AskQuestion; taskId: TaskId } | undefined {
+    const parked = this.#live.asks?.some((ask) => ask.callId === callId);
+    const question = this.#questions.get(callId);
+    const taskId = this.#toolTasks.get(callId);
+    return parked && question !== undefined && taskId !== undefined
+      ? { question, taskId }
+      : undefined;
+  }
+
   #updateLive(view: ConversationView, broadcast: boolean): void {
     const liveDoc = view.docs["pi.live"] as LiveState | undefined;
+    this.#toolTasks = new Map(
+      (liveDoc?.tools ?? []).flatMap((tool) =>
+        tool.taskId === undefined ? [] : [[tool.callId, tool.taskId]],
+      ),
+    );
     const live = toLive(
       liveDoc,
       view.docs["pi.inbox"] as InboxState | undefined,
+      view.docs["pi.usage"] as UsageState | undefined,
     );
+    const asks = live.tools.flatMap((tool) => {
+      const question = this.#questions.get(tool.callId);
+      return tool.name === ASK_TOOL &&
+        tool.status === "sleeping" &&
+        question !== undefined
+        ? [{ callId: tool.callId, question }]
+        : [];
+    });
+    if (asks.length > 0) live.asks = asks;
     const json = JSON.stringify(live);
     if (json !== this.#liveJson) {
       this.#live = live;
@@ -343,6 +527,65 @@ class Channel {
     return older.items.length > 0 ? { items, before: lowest } : { items };
   }
 
+  /**
+   * What its context holds, read oldest first: the system prompt as the model sees it (its system messages' sections
+   * replayed), the characters of everything else, and the token count of the newest answer that reports usage.
+   */
+  async contextScan(): Promise<{
+    systemChars: number;
+    messageChars: number;
+    used: number | undefined;
+    /** The system prompt's sections as last sent, in order, and the tools offered then. */
+    sections: [string, string][];
+    tools: string[];
+  }> {
+    const sections = new Map<string, string>();
+    const tools = new Set<string>();
+    let messageChars = 0;
+    let used: number | undefined;
+    let cursor: Cursor | undefined;
+    let scanned = 0;
+    do {
+      const page = await this.#conversation.entries(
+        { order: "ascending" },
+        200,
+        cursor,
+        context,
+      );
+      for (const entry of page.items)
+        for (const message of entry.model ?? []) {
+          if (message.role === "system") {
+            for (const [key, value] of Object.entries(message.sections ?? {}))
+              if (value === null) sections.delete(key);
+              else sections.set(key, value);
+            for (const removed of message.toolsRemoved ?? [])
+              tools.delete(removed.name);
+            for (const added of message.toolsAdded ?? []) tools.add(added.name);
+            continue;
+          }
+          messageChars += JSON.stringify(message.content).length;
+          if (message.role === "assistant") {
+            const usage = message.usage;
+            const total =
+              usage.totalTokens ||
+              usage.input + usage.output + usage.cacheRead + usage.cacheWrite;
+            if (total > 0) used = total;
+          }
+        }
+      scanned += page.items.length;
+      cursor = page.next;
+    } while (cursor !== undefined && scanned < 5_000);
+    let systemChars = 0;
+    for (const value of sections.values()) systemChars += value.length;
+    return {
+      systemChars,
+      messageChars,
+      used,
+      sections: [...sections.entries()],
+      tools: [...tools],
+    };
+  }
+
   /** One item with its texts whole, for "show full output". */
   async item(id: number): Promise<Item | undefined> {
     const page = await this.#conversation.entries(
@@ -355,23 +598,90 @@ class Channel {
     return entry === undefined ? undefined : toItem(entry, true);
   }
 
-  /** Sends a user message. The client ID is Durable's request ID, so a retried send finds the first one. */
-  async send(message: SendMessage): Promise<SendResult> {
+  /**
+   * Sends a user message. The client ID is Durable's request ID, so a retried send finds the first one. Images are
+   * fitted to the model's limits first, with notes for the model on what changed or was left out.
+   */
+  async send(
+    message: SendMessage,
+    images?: ImageProcessor,
+    /** What the model gets instead of the text, such as a skill put in by `/skill:name`; the owner still sees the text. */
+    modelText?: string,
+  ): Promise<SendResult> {
     const data: UserEntryData = {
       text: message.text,
       clientId: message.clientId,
     };
+    let content: string | (TextContent | ImageContent)[] =
+      modelText ?? message.text;
+    if ((message.images?.length ?? 0) > 0) {
+      const blocks: ImageContent[] = [];
+      const notes: string[] = [];
+      for (const image of message.images ?? []) {
+        const bytes = Buffer.from(image.data, "base64");
+        if (images === undefined) {
+          blocks.push({
+            type: "image",
+            data: image.data,
+            mimeType: image.mimeType,
+          });
+          continue;
+        }
+        const fitted = await fitImage(
+          bytes,
+          image.mimeType,
+          imageLimits(undefined),
+          images,
+        );
+        if (fitted.kind === "fitted") {
+          blocks.push(fitted.image);
+          notes.push(...fitted.notes);
+        } else notes.push(fitted.note);
+      }
+      const text = [
+        modelText ?? message.text,
+        ...notes.map((note) => `(${note})`),
+      ]
+        .filter((part) => part !== "")
+        .join("\n\n");
+      content = [
+        ...(text === "" ? [] : [{ type: "text" as const, text }]),
+        ...blocks,
+      ];
+    }
     const submission = await this.#conversation.submit(
       {
         type: "input",
-        content: message.text,
+        content,
         requestId: message.clientId,
         entry: { kind: USER_ENTRY, data },
+        whenBusy: message.mode === "steer" ? "steer" : "followUp",
       },
       context,
     );
     const record = await submission.status(context);
     return { submissionId: submission.id, status: record.status };
+  }
+
+  /** Image `n` of user message `entryId`, or undefined. */
+  async image(
+    entryId: number,
+    n: number,
+  ): Promise<{ mimeType: string; bytes: Buffer } | undefined> {
+    const page = await this.#conversation.entries(
+      { minEntryId: entryId as EntryId, maxEntryId: entryId as EntryId },
+      1,
+      undefined,
+      context,
+    );
+    const content = page.items[0]?.model?.[0]?.content;
+    if (!Array.isArray(content)) return undefined;
+    const image = content.filter(
+      (block): block is ImageContent => block.type === "image",
+    )[n];
+    return image === undefined
+      ? undefined
+      : { mimeType: image.mimeType, bytes: Buffer.from(image.data, "base64") };
   }
 
   /** Stops the answer being written and withdraws queued messages; resolves once the conversation is idle. */
@@ -390,16 +700,48 @@ class Channel {
  * Durable's one store: the coordinator, every project's conversations, and the workspace document that files them.
  * Workspace changes run one at a time, so each reads what the last one wrote.
  */
+function toTaskInfo(node: TaskGraph["tasks"][string]): TaskInfo {
+  const { state } = node;
+  return {
+    id: Number(node.id),
+    kind: node.kind,
+    status: state.status,
+    ...("phase" in state ? { phase: state.phase } : {}),
+    conversationId: Number(node.conversationId),
+    ...(node.owner === undefined ? {} : { owner: Number(node.owner) }),
+    background: node.background,
+    stopping: node.abortRequested,
+    conversations: node.conversations.map(Number),
+    ...(state.status === "sleeping" && state.until !== undefined
+      ? { until: state.until }
+      : {}),
+    ...(state.status === "sleeping" && (state.signals?.length ?? 0) > 0
+      ? { signals: (state.signals ?? []).map((signal) => signal.signal) }
+      : {}),
+  };
+}
+
 export class ConversationHost {
   readonly #harness: Harness;
   readonly #log: Logger;
   readonly #defaultModel: ModelRef;
   readonly #models: Models;
   readonly #titleModel: () => string;
+  readonly #runDefaults: () => RunDefaults;
+  readonly #tools: ToolCatalog;
+  readonly #skills: SkillService;
   #state: WorkspaceState;
   readonly #channels = new Map<number, Promise<Channel>>();
   readonly #workspaceClients = new Set<WorkspaceClient>();
   #busy = new Set<number>();
+  #reports = new Reports();
+  /** Fits images sent in messages to the model. */
+  #images: ImageProcessor | undefined;
+  /** The task graph as clients see it, and its JSON, to publish only changes. */
+  #tasks: TaskInfo[] = [];
+  /** When this process first saw each live task, for how long it has run. */
+  readonly #taskSeen = new Map<number, number>();
+  #tasksJson = "[]";
   #graph: TaskGraphWatch | undefined;
   #queue: Promise<unknown> = Promise.resolve();
   /** Run once the change being made is stored and published, such as disconnecting a deleted conversation's viewers. */
@@ -409,33 +751,99 @@ export class ConversationHost {
     harness: Harness,
     state: WorkspaceState,
     options: ConversationOptions,
+    tools: ToolCatalog,
   ) {
     this.#harness = harness;
+    this.#tools = tools;
     this.#state = state;
+    tools.descriptions = state.toolDescriptions ?? {};
+    tools.rules = state.toolRules ?? {};
+    prompts.overrides = state.prompts ?? {};
+    this.#skills = new SkillService({
+      ...(options.userHome === undefined ? {} : { userHome: options.userHome }),
+      workstationHome:
+        options.workstationHome ?? dirname(dirname(options.storagePath)),
+    });
     this.#log = options.log;
     this.#defaultModel = options.defaultModel;
     this.#models = options.models;
     this.#titleModel = options.titleModel ?? (() => "");
+    this.#runDefaults = options.runDefaults ?? (() => DEFAULT_RUN);
   }
 
   static async open(options: ConversationOptions): Promise<ConversationHost> {
     const { models } = options;
     const registry = createRegistry();
-    registry.install(
-      createStubTools({ lineDelayMs: options.stubToolLineDelayMs }),
+    // Images are prepared in a worker thread that starts on first use; code mode's sandbox loads QuickJS on first use.
+    const codemode = new CodemodeSandbox({
+      memoryLimitBytes: options.codemode?.memoryLimitBytes ?? 256 * 1024 * 1024,
+      ...(options.codemode?.timeoutMs === undefined
+        ? {}
+        : { timeoutMs: options.codemode.timeoutMs }),
+    });
+    const run = () => options.runDefaults?.() ?? DEFAULT_RUN;
+    let created: ConversationHost | undefined;
+    const images = await createNodePiImages();
+    const tools = createToolCatalog(
+      [
+        skillsGroup(async (id) => created?.conversationSkills(id) ?? undefined),
+        createStubToolGroup({ lineDelayMs: options.stubToolLineDelayMs }),
+      ],
+      {
+        images,
+        codemode,
+        // Read when a run ends, so a changed command applies from the next answer.
+        checks: (id) =>
+          run().checksAfterEdits === false ? undefined : created?.checkFor(id),
+        review: (id) =>
+          created?.reviewFor(id, run().review === true) ??
+          run().review === true,
+      },
     );
-    const onReport = (report: Report) =>
+    tools.descriptionsOn = () => run().toolDescriptions !== false;
+    tools.install(registry);
+    const reports = new Reports();
+    const onReport = (report: Report) => {
       options.log.error(`durable reported ${report.kind}`, {
         error: report.error,
       });
+      reports.add(report);
+      created?.publishReports();
+    };
     const storage = await openNodeSqliteStorage(options.storagePath);
     let harness: Harness | undefined;
     try {
       harness = await Harness.open(
         storage,
-        { models, registry, onReport },
+        {
+          models,
+          registry,
+          onReport,
+          // Read at every use, so a change in Preferences applies from the next request.
+          settings: () => {
+            const { autoCompaction, compaction, retries } = run();
+            const extra = options.harness?.() ?? {};
+            return {
+              ...extra,
+              compaction: { enabled: autoCompaction, ...compaction },
+              retry: {
+                ...extra.retry,
+                enabled: retries > 0,
+                maxRetries: retries,
+              },
+            };
+          },
+          ...(options.attribution === false
+            ? { identity: { attribution: null } }
+            : {}),
+          // Folder tools run in the conversation's folder; a conversation without one gets none (see #agentFor).
+          env: ({ cwd }) =>
+            cwd === undefined ? undefined : new NodeExecutionEnv({ cwd }),
+        },
         context,
       );
+      // Scripts still running when Core stops resume in the next process's sandbox.
+      void harness.closed.then(() => codemode.close());
       // The root conversation is the coordinator. Before projects it was the one conversation, so its history stays.
       const root = await harness.root(context, {
         agent: { model: options.defaultModel },
@@ -484,7 +892,10 @@ export class ConversationHost {
           thinkingLevel: conversation.thinkingLevel ?? thinkingLevel,
         })),
       };
-      const host = new ConversationHost(harness, state, options);
+      const host = new ConversationHost(harness, state, options, tools);
+      created = host;
+      host.#reports = reports;
+      host.#images = images;
       await host.#watchBusy();
       // Continue whatever the last process left unfinished, such as an answer a crash cut off.
       harness.resume();
@@ -514,7 +925,28 @@ export class ConversationHost {
       conversations: state.conversations.map((conversation) =>
         this.#info(state, conversation),
       ),
+      ...(this.#tasks.length === 0 ? {} : { tasks: this.#tasks }),
+      ...(this.#reports.items.length === 0
+        ? {}
+        : { reports: [...this.#reports.items] }),
     };
+  }
+
+  /** Tells clients about a new report from Durable. */
+  publishReports(): void {
+    this.#publish();
+  }
+
+  clearReports(): void {
+    this.#reports.clear();
+    this.#publish();
+  }
+
+  /** Stops one live task and the work it owns, such as a subagent and its child. */
+  async stopTask(id: number): Promise<void> {
+    if (!this.#tasks.some((task) => task.id === id))
+      throw new WorkspaceError(404, "No such task is running.");
+    await this.#harness.abortTask(id as TaskId, context);
   }
 
   /** Sends the workspace now and after every change, until the returned function is called. */
@@ -537,11 +969,26 @@ export class ConversationHost {
       const busy = new Set<number>();
       for (const task of Object.values(graph.tasks))
         if (!task.background) busy.add(task.conversationId);
+      const now = Date.now();
+      const tasks = Object.values(graph.tasks)
+        .map(toTaskInfo)
+        .sort((a, b) => a.id - b.id)
+        .map((task) => {
+          const since = this.#taskSeen.get(task.id) ?? now;
+          this.#taskSeen.set(task.id, since);
+          return { ...task, since };
+        });
+      const live = new Set(tasks.map((task) => task.id));
+      for (const id of this.#taskSeen.keys())
+        if (!live.has(id)) this.#taskSeen.delete(id);
+      const tasksJson = JSON.stringify(tasks);
       const same =
         busy.size === this.#busy.size &&
         [...busy].every((id) => this.#busy.has(id));
-      if (same) return;
+      if (same && tasksJson === this.#tasksJson) return;
       this.#busy = busy;
+      this.#tasks = tasks;
+      this.#tasksJson = tasksJson;
       this.#publish();
     };
     update(watch.value);
@@ -564,6 +1011,9 @@ export class ConversationHost {
           Object.assign(await tx.doc(WorkspaceDoc), toStored(state));
         }, context);
         this.#state = state;
+        this.#tools.descriptions = state.toolDescriptions ?? {};
+        this.#tools.rules = state.toolRules ?? {};
+        prompts.overrides = state.prompts ?? {};
         this.#publish();
       }
       // Viewers learn the new workspace first, then a deleted conversation's streams end.
@@ -637,6 +1087,33 @@ export class ConversationHost {
       if (patch.instructions !== undefined) {
         if (patch.instructions.trim() === "") delete project.instructions;
         else project.instructions = patch.instructions;
+      }
+      if (patch.checkCommand !== undefined) {
+        if (patch.checkCommand.trim() === "") delete project.checkCommand;
+        else project.checkCommand = patch.checkCommand.trim();
+      }
+      // The project's own run choices: `null` goes back to the machine's.
+      for (const key of [
+        "model",
+        "thinkingLevel",
+        "autoCompaction",
+        "review",
+      ] as const) {
+        const value = patch[key];
+        if (value === null) delete project[key];
+        else if (value !== undefined)
+          (project as Record<string, unknown>)[key] = value;
+      }
+      if (patch.compaction !== undefined) {
+        const thresholds: Record<string, number | undefined> = {
+          ...project.compaction,
+        };
+        for (const [key, value] of Object.entries(patch.compaction)) {
+          if (value === null) delete thresholds[key];
+          else if (value !== undefined) thresholds[key] = value;
+        }
+        if (Object.keys(thresholds).length === 0) delete project.compaction;
+        else project.compaction = thresholds;
       }
       return {
         state: {
@@ -771,6 +1248,7 @@ export class ConversationHost {
         createdAt: now,
         updatedAt: now,
         ...this.#defaults(state),
+        ...this.#projectDefaults(state, input.sectionId),
       };
       const conversation = await this.#harness.createConversation(
         {
@@ -798,6 +1276,10 @@ export class ConversationHost {
       if (patch.title !== undefined) {
         conversation.title = patch.title;
         conversation.titled = true;
+      }
+      if (patch.instructions !== undefined) {
+        if (patch.instructions.trim() === "") delete conversation.instructions;
+        else conversation.instructions = patch.instructions;
       }
       if (patch.sectionId !== undefined) {
         if (id === this.coordinatorId)
@@ -963,6 +1445,22 @@ export class ConversationHost {
     };
   }
 
+  /** What a new conversation in a section's project starts with, where the project sets its own. */
+  #projectDefaults(
+    state: WorkspaceState,
+    sectionId: string | undefined,
+  ): { model?: ModelRef; thinkingLevel?: string } {
+    const { project } = projectOf(state, {
+      sectionId,
+    } as StoredConversation);
+    return {
+      ...(project?.model === undefined ? {} : { model: project.model }),
+      ...(project?.thinkingLevel === undefined
+        ? {}
+        : { thinkingLevel: project.thinkingLevel }),
+    };
+  }
+
   /** A model's thinking levels, and `level` clamped to them. */
   #thinking(
     ref: ModelRef,
@@ -982,6 +1480,9 @@ export class ConversationHost {
       titled: _titled,
       model: own,
       thinkingLevel: _level,
+      tools: _tools,
+      skills: _skills,
+      instructions: _instructions,
       ...rest
     } = stored;
     const defaults = this.#defaults(state);
@@ -1084,7 +1585,541 @@ export class ConversationHost {
       ).level,
       cwd: folderFor(state, conversation) ?? null,
       instructions: instructionsFor(state, conversation),
+      tools: this.#tools.enabled(
+        this.#toolLevels(state, conversation),
+        folderFor(state, conversation) !== undefined,
+      ),
+      ...this.#runFor(state, conversation),
     };
+  }
+
+  /**
+   * Its turn limit and compaction choice: its own, else its project's, else the defaults (compaction then follows the
+   * harness's).
+   */
+  #runFor(
+    state: WorkspaceState,
+    conversation: StoredConversation,
+  ): {
+    maxTurns: number | null;
+    compaction: CompactionSettings | null;
+  } {
+    const turns = conversation.maxTurns ?? this.#runDefaults().maxTurns;
+    const compaction = compactionFor(
+      projectOf(state, conversation).project,
+      conversation,
+    );
+    return {
+      maxTurns: turns > 0 ? turns : null,
+      compaction: Object.keys(compaction).length === 0 ? null : compaction,
+    };
+  }
+
+  // ---- Tools: switched on or off by the defaults, a project, or one conversation
+
+  #toolLevels(
+    state: WorkspaceState,
+    conversation: StoredConversation | undefined,
+  ): ToolLevels {
+    return {
+      defaults: state.tools,
+      project: projectOf(state, conversation).project?.tools,
+      conversation: conversation?.tools,
+    };
+  }
+
+  #checkTools(change: SetTools): void {
+    for (const name of Object.keys(change.tools))
+      if (!this.#tools.has(name))
+        throw new WorkspaceError(404, `No tool is called ${name}.`);
+  }
+
+  /** Every tool group, with the switches for conversations outside projects. */
+  toolCatalog(): ToolCatalogInfo {
+    return {
+      groups: this.#tools.groups.map(
+        ({ extension: _extension, registrations, ...group }) => ({
+          ...group,
+          tools: group.tools.map((tool) => {
+            const own = this.#tools.originalDescription(tool.name);
+            const registration = registrations.find(
+              (item) => item.name === tool.name,
+            );
+            return {
+              ...tool,
+              ...(own === undefined ? {} : { modelDescription: own }),
+              ...(registration?.parameters === undefined
+                ? {}
+                : { parameters: registration.parameters }),
+              origin: toolOrigin(group.id, tool.name),
+              ...(registration === undefined
+                ? {}
+                : { rules: rulesOf(registration) }),
+            };
+          }),
+        }),
+      ),
+      defaults: this.#state.tools ?? {},
+      descriptions: this.#state.toolDescriptions ?? {},
+      rules: this.#state.toolRules ?? {},
+    };
+  }
+
+  /** Sets tools' rules for the whole machine; `null` goes back to a tool's own. Applies from the next call. */
+  async setToolRules(change: SetToolRules): Promise<ToolCatalogInfo> {
+    for (const name of Object.keys(change.rules))
+      if (!this.#tools.has(name))
+        throw new WorkspaceError(404, `No tool is called ${name}.`);
+    await this.#change(async (state) => {
+      const next: Record<string, ToolRule> = { ...state.toolRules };
+      for (const [name, rule] of Object.entries(change.rules))
+        if (rule === null || Object.keys(rule).length === 0) delete next[name];
+        else next[name] = rule;
+      return {
+        state: {
+          ...state,
+          toolRules: Object.keys(next).length === 0 ? undefined : next,
+        },
+        result: undefined,
+      };
+    });
+    return this.toolCatalog();
+  }
+
+  /** The file a tool's code is in, read-only, for Preferences. */
+  async toolSource(name: string): Promise<ToolSourceFile> {
+    const group = this.#tools.groups.find((item) =>
+      item.tools.some((tool) => tool.name === name),
+    );
+    if (group === undefined)
+      throw new WorkspaceError(404, `No tool is called ${name}.`);
+    const file = await readOrigin(toolOrigin(group.id, name));
+    if (file === undefined)
+      throw new WorkspaceError(404, `Core cannot show ${name}'s code.`);
+    return file;
+  }
+
+  /** Replaces tool descriptions the model gets with the owner's own, or, with `null`, goes back to the tool's. */
+  async setToolDescriptions(
+    change: SetToolDescriptions,
+  ): Promise<ToolCatalogInfo> {
+    for (const name of Object.keys(change.descriptions))
+      if (!this.#tools.has(name))
+        throw new WorkspaceError(404, `No tool is called ${name}.`);
+    await this.#change(async (state) => {
+      const next: Record<string, string> = { ...state.toolDescriptions };
+      for (const [name, text] of Object.entries(change.descriptions))
+        if (text === null) delete next[name];
+        else next[name] = text;
+      return {
+        state: {
+          ...state,
+          toolDescriptions: Object.keys(next).length === 0 ? undefined : next,
+        },
+        result: undefined,
+      };
+    });
+    return this.toolCatalog();
+  }
+
+  setDefaultTools(change: SetTools): Promise<ToolCatalogInfo> {
+    this.#checkTools(change);
+    return this.#change(async (state) => {
+      const next = {
+        ...state,
+        tools: applySwitches(state.tools, change.tools),
+      };
+      return { state: next, result: undefined };
+    }).then(() => this.toolCatalog());
+  }
+
+  setProjectTools(id: string, change: SetTools): Promise<Project> {
+    this.#checkTools(change);
+    return this.#change(async (state) => {
+      const { tools: current, ...rest } = this.#project(state, id);
+      const tools = applySwitches(current, change.tools);
+      const project: Project = tools === undefined ? rest : { ...rest, tools };
+      return {
+        state: {
+          ...state,
+          projects: state.projects.map((item) =>
+            item.id === id ? project : item,
+          ),
+        },
+        result: project,
+      };
+    });
+  }
+
+  setConversationTools(id: number, change: SetTools): Promise<void> {
+    this.#checkTools(change);
+    return this.#change(async (state) => {
+      const { tools: current, ...rest } = this.#stored(state, id);
+      const tools = applySwitches(current, change.tools);
+      const conversation: StoredConversation =
+        tools === undefined ? rest : { ...rest, tools };
+      return {
+        state: {
+          ...state,
+          conversations: state.conversations.map((item) =>
+            item.id === id ? conversation : item,
+          ),
+        },
+        result: undefined,
+      };
+    });
+  }
+
+  // ---- Skills: found on the machine, switched on or off like tools
+
+  #skillLevels(
+    state: WorkspaceState,
+    conversation: StoredConversation | undefined,
+  ): SkillLevels {
+    return {
+      defaults: state.skills,
+      project: projectOf(state, conversation).project?.skills,
+      conversation: conversation?.skills,
+    };
+  }
+
+  /** A conversation's skills, its folder's instruction files and its model's window: for its prompt and `load_skill`. */
+  async conversationSkills(
+    id: number,
+  ): Promise<ConversationSkills | undefined> {
+    const state = this.#state;
+    const stored = state.conversations.find((item) => item.id === id);
+    if (stored === undefined) return undefined;
+    const folder = folderFor(state, stored);
+    const [scan, folderFiles] = await Promise.all([
+      this.#skills.scan(folder, rootChoices(state)),
+      this.#skills.folderFiles(folder),
+    ]);
+    const model = stored.model ?? this.#defaults(state).model;
+    return {
+      skills: resolveSkills(scan.skills, this.#skillLevels(state, stored)),
+      folderFiles,
+      window: this.#models.getModel(model.provider, model.modelId)
+        ?.contextWindow,
+    };
+  }
+
+  /** `/skill:name [text]`: what the model gets instead of the text, or undefined for any other text. */
+  async #expandSkill(id: number, text: string): Promise<string | undefined> {
+    if (!text.trimStart().startsWith("/skill:")) return undefined;
+    const found = await this.conversationSkills(id);
+    const expanded = await expandSkillCommand(text, found?.skills ?? []);
+    if (expanded === undefined) return undefined;
+    if ("missing" in expanded)
+      throw new WorkspaceError(404, `No skill is called ${expanded.missing}.`);
+    return expanded.text;
+  }
+
+  /** Every skill found, with the switches for new conversations; with a project, its folders' skills and switches too. */
+  async skillCatalog(projectId?: string): Promise<SkillCatalog> {
+    const state = this.#state;
+    const project =
+      projectId === undefined ? undefined : this.#project(state, projectId);
+    const scan = await this.#skills.scan(
+      project?.folders[0],
+      rootChoices(state),
+    );
+    return {
+      skills: resolveSkills(scan.skills, {
+        defaults: state.skills,
+        project: project?.skills,
+      }).map(({ dir: _dir, ...skill }) => skill),
+      roots: scan.roots,
+      defaults: state.skills ?? {},
+    };
+  }
+
+  /** Forgets cached scans, so the next read looks at the disk again. */
+  refreshSkills(): void {
+    this.#skills.refresh();
+  }
+
+  #checkSkills(change: SetSkills): void {
+    for (const name of Object.keys(change.skills))
+      if (!/^[A-Za-z0-9._-]{1,64}$/.test(name))
+        throw new WorkspaceError(400, `"${name}" is not a skill name.`);
+  }
+
+  setDefaultSkills(change: SetSkills): Promise<SkillCatalog> {
+    this.#checkSkills(change);
+    return this.#change(async (state) => ({
+      state: { ...state, skills: applySwitches(state.skills, change.skills) },
+      result: undefined,
+    })).then(() => this.skillCatalog());
+  }
+
+  setProjectSkills(id: string, change: SetSkills): Promise<Project> {
+    this.#checkSkills(change);
+    return this.#change(async (state) => {
+      const { skills: current, ...rest } = this.#project(state, id);
+      const skills = applySwitches(current, change.skills);
+      const project: Project =
+        skills === undefined ? rest : { ...rest, skills };
+      return {
+        state: {
+          ...state,
+          projects: state.projects.map((item) =>
+            item.id === id ? project : item,
+          ),
+        },
+        result: project,
+      };
+    });
+  }
+
+  setConversationSkills(id: number, change: SetSkills): Promise<void> {
+    this.#checkSkills(change);
+    return this.#change(async (state) => {
+      const { skills: current, ...rest } = this.#stored(state, id);
+      const skills = applySwitches(current, change.skills);
+      const conversation: StoredConversation =
+        skills === undefined ? rest : { ...rest, skills };
+      return {
+        state: {
+          ...state,
+          conversations: state.conversations.map((item) =>
+            item.id === id ? conversation : item,
+          ),
+        },
+        result: undefined,
+      };
+    });
+  }
+
+  /** Every scan Core knows of: the machine's and each project folder's. Only skills these found are shown or opened. */
+  #allScans(): Promise<SkillScan[]> {
+    const state = this.#state;
+    const folders = [
+      undefined,
+      ...new Set(state.projects.flatMap((project) => project.folders)),
+    ];
+    return Promise.all(
+      folders.map((folder) => this.#skills.scan(folder, rootChoices(state))),
+    );
+  }
+
+  /**
+   * Switches skill folders on or off, adds a folder by path, or forgets an added one. Only folders Core lists for the
+   * machine or a project are accepted; an added folder must exist.
+   */
+  async setSkillRoots(change: SetSkillRoots): Promise<SkillCatalog> {
+    const state = this.#state;
+    const listed = (await this.#allScans()).flatMap((scan) => scan.roots);
+    const known = (path: string) => listed.find((root) => root.path === path);
+    for (const path of Object.keys(change.roots ?? {}))
+      if (known(path) === undefined)
+        throw new WorkspaceError(
+          404,
+          `${path} is not a skill folder Core lists.`,
+        );
+    let added: string | undefined;
+    if (change.add !== undefined) {
+      added = resolve(change.add.replace(/^~(?=$|\/)/, this.#skills.userHome));
+      if (!isAbsolute(change.add) && !change.add.startsWith("~"))
+        throw new WorkspaceError(400, "Give the folder's full path.");
+      const info = await stat(added).catch(() => undefined);
+      if (info?.isDirectory() !== true)
+        throw new WorkspaceError(400, `${added} is not a folder.`);
+      if (known(added) !== undefined)
+        throw new WorkspaceError(409, `${added} is already a skill folder.`);
+    }
+    if (
+      change.remove !== undefined &&
+      !(state.customSkillRoots ?? []).includes(change.remove)
+    )
+      throw new WorkspaceError(404, `${change.remove} was not added by path.`);
+    await this.#change(async (current) => {
+      const vendors = new Set(current.skillRoots ?? []);
+      const hidden = new Set(current.hiddenSkillRoots ?? []);
+      const custom = new Set(current.customSkillRoots ?? []);
+      for (const [path, on] of Object.entries(change.roots ?? {})) {
+        if (known(path)?.scope === "other") {
+          if (on) vendors.add(path);
+          else vendors.delete(path);
+        } else if (on) hidden.delete(path);
+        else hidden.add(path);
+      }
+      if (added !== undefined) custom.add(added);
+      if (change.remove !== undefined) {
+        custom.delete(change.remove);
+        hidden.delete(change.remove);
+      }
+      const list = (set: Set<string>) =>
+        set.size === 0 ? undefined : [...set].sort();
+      return {
+        state: {
+          ...current,
+          skillRoots: list(vendors),
+          hiddenSkillRoots: list(hidden),
+          customSkillRoots: custom.size === 0 ? undefined : [...custom],
+        },
+        result: undefined,
+      };
+    });
+    return this.skillCatalog();
+  }
+
+  /** A found skill's `SKILL.md` and files, read-only; a path no scan found is refused. */
+  async skillFile(path: string): Promise<SkillFile> {
+    const file = await this.#skills.file(path, await this.#allScans());
+    if (file === undefined)
+      throw new WorkspaceError(404, "No skill Core found has that file.");
+    return file;
+  }
+
+  /** One file of a found skill, read-only; a file outside the skill's folder is refused. */
+  async skillFileContent(
+    path: string,
+    file: string,
+  ): Promise<SkillFileContent> {
+    const content = await this.#skills.view(path, file, await this.#allScans());
+    if (content === undefined)
+      throw new WorkspaceError(404, "That skill has no such file.");
+    return content;
+  }
+
+  /** The folder of a found skill, or one file in it, to show in the file manager; anything else is refused. */
+  async skillPathToOpen(path: string, file?: string): Promise<string> {
+    const skill = SkillService.found(path, await this.#allScans());
+    if (skill === undefined)
+      throw new WorkspaceError(404, "No skill Core found has that file.");
+    if (file === undefined) return skill.dir;
+    const real = await fileInSkill(skill.dir, file);
+    if (real === undefined)
+      throw new WorkspaceError(404, "That skill has no such file.");
+    return real;
+  }
+
+  // ---- Named texts: the owner's replacements of Workstation's own prompts
+
+  promptList(): PromptList {
+    return {
+      prompts: promptInfos(this.#state.prompts ?? {}),
+      workstation: WORKSTATION,
+      everyone: this.#state.instructions ?? "",
+    };
+  }
+
+  async setPrompts(change: SetPrompts): Promise<PromptList> {
+    for (const id of Object.keys(change.prompts))
+      if (!prompts.isPrompt(id))
+        throw new WorkspaceError(404, `No text is called ${id}.`);
+    await this.#change(async (state) => {
+      const next = { ...state.prompts };
+      for (const [id, text] of Object.entries(change.prompts))
+        if (text === null) delete next[id];
+        else
+          next[id] = {
+            text,
+            base: hashText(prompts.defaultOf(id as PromptId)),
+          };
+      return {
+        state: {
+          ...state,
+          prompts: Object.keys(next).length === 0 ? undefined : next,
+        },
+        result: undefined,
+      };
+    });
+    return this.promptList();
+  }
+
+  /** The system prompt a conversation was last sent, section by section, and its tools then. */
+  async finalPrompt(id: number): Promise<FinalPrompt> {
+    const scan = await (await this.#channel(id)).contextScan();
+    return {
+      sections: scan.sections.map(([key, text]) => ({ key, text })),
+      tools: scan.tools,
+    };
+  }
+
+  /** What a conversation runs with: its tools, its folder, how full its context is, and its instructions. */
+  async setup(id: number): Promise<ConversationSetup> {
+    const state = this.#state;
+    const stored = this.#stored(state, id);
+    const folder = folderFor(state, stored);
+    const agent = this.#agentFor(state, stored);
+    const limit = this.#models.getModel(
+      agent.model.provider,
+      agent.model.modelId,
+    )?.contextWindow;
+    const scan = await (await this.#channel(id)).contextScan();
+    const used = scan.used;
+    const found = await this.conversationSkills(id);
+    const listing = skillsList(found?.skills ?? [], limit);
+    const skillsShown = agent.tools.some(
+      (tool) => tool.name === LOAD_SKILL_TOOL,
+    );
+    const skillTokens = skillsShown ? tokens(listing.text?.length ?? 0) : 0;
+    const folderTokens = tokens(
+      folderFilesSection(found?.folderFiles ?? [])?.length ?? 0,
+    );
+    const instructionTokens = tokens(instructionsFor(state, stored).length);
+    // The prompt it was last sent, or, before its first answer, the parts it will get.
+    const systemTotal = scan.systemChars
+      ? tokens(scan.systemChars)
+      : instructionTokens + skillTokens + folderTokens;
+    const system = Math.max(
+      0,
+      systemTotal - instructionTokens - skillTokens - folderTokens,
+    );
+    const tools = tokens(
+      agent.tools.reduce(
+        (sum, tool) =>
+          sum +
+          tool.name.length +
+          (tool.description?.length ?? 0) +
+          JSON.stringify(tool.parameters ?? {}).length,
+        0,
+      ),
+    );
+    const messages =
+      used === undefined
+        ? tokens(scan.messageChars)
+        : Math.max(0, used - systemTotal - tools);
+    return {
+      groups: this.#tools.resolve(
+        this.#toolLevels(state, stored),
+        folder !== undefined,
+      ),
+      ...(folder === undefined ? {} : { folder }),
+      context: {
+        ...(used === undefined ? {} : { used }),
+        ...(limit === undefined || limit <= 0 ? {} : { limit }),
+        parts: {
+          system,
+          tools,
+          messages,
+          skills: skillTokens,
+          instructions: instructionTokens,
+          folderFiles: folderTokens,
+        },
+      },
+      skills: (found?.skills ?? []).map(({ dir: _dir, ...skill }) =>
+        listing.dropped.includes(skill.name)
+          ? { ...skill, dropped: true }
+          : skill,
+      ),
+      folderFiles: found?.folderFiles ?? [],
+      instructions: instructionsFor(state, stored),
+      layers: instructionLayers(state, stored),
+    };
+  }
+
+  /** Sets the owner's instructions for every conversation; empty removes them. */
+  setInstructions(text: string): Promise<void> {
+    return this.#change(async (state) => ({
+      state: {
+        ...state,
+        instructions: text.trim() === "" ? undefined : text,
+      },
+      result: undefined,
+    }));
   }
 
   /** Brings a conversation's stored agent in line with the workspace before it answers. */
@@ -1099,7 +2134,11 @@ export class ConversationHost {
       have.model?.modelId === want.model.modelId &&
       have.thinkingLevel === want.thinkingLevel &&
       (have.cwd ?? null) === want.cwd &&
-      (have.instructions ?? null) === want.instructions;
+      (have.instructions ?? null) === want.instructions &&
+      (have.maxTurns ?? null) === want.maxTurns &&
+      JSON.stringify(have.compaction ?? null) ===
+        JSON.stringify(want.compaction ?? null) &&
+      sameNames(have.tools, want.tools);
     if (!same) await conversation.configure(want, context);
   }
 
@@ -1174,15 +2213,104 @@ export class ConversationHost {
     return (await this.#channel(id)).item(itemId);
   }
 
+  /** An image sent in a message, as stored after fitting. */
+  async image(
+    id: number,
+    itemId: number,
+    n: number,
+  ): Promise<{ mimeType: string; bytes: Buffer } | undefined> {
+    return (await this.#channel(id)).image(itemId, n);
+  }
+
+  // ---- Subagents: child conversations owned by a tool call, read-only and never in the conversation list
+
+  /** The child conversations `id`'s tool calls own, newest first. */
+  async agents(id: number): Promise<SubagentList> {
+    this.#stored(this.#state, id);
+    const records = await this.#harness.commit(
+      async (tx) =>
+        (
+          await tx.scanConversations(
+            { ownerConversationId: id as ConversationId, order: "descending" },
+            100,
+          )
+        ).items,
+      context,
+    );
+    const live = new Map(this.#tasks.map((task) => [task.id, task]));
+    const agents: SubagentInfo[] = [];
+    for (const record of records) {
+      if (record.owner === undefined) continue;
+      const handle = await this.#harness.conversation(record.id, context);
+      const first = (
+        await handle?.entries({ order: "ascending" }, 1, undefined, context)
+      )?.items[0];
+      const content = first?.model?.[0]?.content;
+      const text = Array.isArray(content)
+        ? content
+            .map((block) => (block.type === "text" ? block.text : ""))
+            .join("")
+        : typeof content === "string"
+          ? content
+          : "";
+      const task = live.get(record.owner.taskId);
+      agents.push({
+        id: record.id,
+        taskId: record.owner.taskId,
+        task: text.slice(0, 300),
+        running: task !== undefined,
+        background: task?.background ?? false,
+      });
+    }
+    return { agents };
+  }
+
+  /** A page of a child conversation's transcript. Only conversations a task owns are served here. */
+  async agentPage(
+    id: number,
+    before: number | undefined,
+    limit: number,
+  ): Promise<Page> {
+    return (await this.#childChannel(id)).page(before, limit);
+  }
+
+  async #childChannel(id: number): Promise<Channel> {
+    const record = await this.#harness.commit(
+      (tx) => tx.conversation(id as ConversationId),
+      context,
+    );
+    if (record?.owner === undefined)
+      throw new WorkspaceError(404, "No such subagent.");
+    const open = this.#channels.get(id);
+    if (open !== undefined) return open;
+    const channel = (async () => {
+      const conversation = await this.#harness.conversation(
+        id as ConversationId,
+        context,
+      );
+      if (conversation === undefined)
+        throw new WorkspaceError(404, "No such subagent.");
+      const opened = new Channel(conversation, this.#log);
+      await opened.open();
+      return opened;
+    })();
+    this.#channels.set(id, channel);
+    channel.catch(() => this.#channels.delete(id));
+    return channel;
+  }
+
   /** Sends a message. The first one titles a conversation that has no title yet. */
   async send(id: number, message: SendMessage): Promise<SendResult> {
     const channel = await this.#channel(id);
+    const modelText = await this.#expandSkill(id, message.text);
     await this.#prepare(channel.conversation);
-    const result = await channel.send(message);
+    const result = await channel.send(message, this.#images, modelText);
     const named = await this.#change(async (state) => {
       const stored = state.conversations.find((item) => item.id === id);
       if (stored === undefined) return { state, result: undefined };
-      const title = stored.titled ? undefined : titleFrom(message.text);
+      const title = stored.titled
+        ? undefined
+        : titleFrom(message.text === "" ? "Image" : message.text);
       const next: StoredConversation = {
         ...stored,
         updatedAt: Date.now(),
@@ -1222,7 +2350,7 @@ export class ConversationHost {
       const answer = await this.#models.completeSimple(
         model,
         {
-          systemPrompt: TITLE_PROMPT,
+          systemPrompt: prompts.text("title.prompt"),
           messages: [
             {
               role: "user",
@@ -1277,6 +2405,246 @@ export class ConversationHost {
 
   async stop(id: number): Promise<void> {
     await (await this.#channel(id)).stop();
+  }
+
+  // ---- More of Durable's controls: withdraw, continue, compact, reset, fork and edit, usage (durable-coverage.md)
+
+  /** Whether a conversation's answers are reviewed: its project's choice, else `fallback` (the machine's). */
+  reviewFor(id: number, fallback: boolean): boolean {
+    const conversation = this.#state.conversations.find(
+      (item) => item.id === id,
+    );
+    return projectOf(this.#state, conversation).project?.review ?? fallback;
+  }
+
+  /** The check command a conversation's project runs after edits, with the folder it runs in. */
+  checkFor(id: number): { command: string; cwd: string } | undefined {
+    const conversation = this.#state.conversations.find(
+      (item) => item.id === id,
+    );
+    const command = projectOf(this.#state, conversation).project?.checkCommand;
+    const cwd = folderFor(this.#state, conversation);
+    return command === undefined || cwd === undefined
+      ? undefined
+      : { command, cwd };
+  }
+
+  /** Delivers the owner's reply to a question the agent is waiting on; the call wakes and the answer goes on. */
+  async answer(id: number, request: AnswerAsk): Promise<void> {
+    const channel = await this.#channel(id);
+    const waiting = channel.waitingAsk(request.callId);
+    if (waiting === undefined)
+      throw new WorkspaceError(404, "No question is waiting for that answer.");
+    const problem = checkAnswer(waiting.question, request.answer);
+    if (problem !== undefined) throw new WorkspaceError(400, problem);
+    const { outcome, value, note } = request.answer;
+    const result = await this.#harness.signal(
+      waiting.taskId,
+      AskSignal,
+      "answer",
+      {
+        outcome,
+        ...(value === undefined ? {} : { value }),
+        ...(note === undefined || note.trim() === "" ? {} : { note }),
+      },
+      context,
+    );
+    if (result === "duplicate" || result === "closed")
+      throw new WorkspaceError(
+        409,
+        "That question was already answered or stopped.",
+      );
+    if (result !== "delivered")
+      throw new WorkspaceError(400, `The answer was not taken (${result}).`);
+    this.#log.info(
+      `answered question ${request.callId} in conversation ${id}: ${outcome}`,
+    );
+  }
+
+  /** Takes a queued message back before it is placed. False when it was placed or settled meanwhile. */
+  async withdraw(id: number, submissionId: number): Promise<boolean> {
+    this.#stored(this.#state, id);
+    const result = await this.#harness.abortSubmission(
+      submissionId as Parameters<Harness["abortSubmission"]>[0],
+      context,
+      id as ConversationId,
+    );
+    if (result === "not_found")
+      throw new WorkspaceError(404, "No such queued message.");
+    return result === "aborted";
+  }
+
+  /** Answers again from the context as it is, after a run that ended without an answer. */
+  async continue(id: number): Promise<void> {
+    const channel = await this.#channel(id);
+    await this.#prepare(channel.conversation);
+    try {
+      await channel.conversation.submit({ type: "continue" }, context);
+    } catch (error) {
+      if (error instanceof ConversationBusy)
+        throw new WorkspaceError(
+          409,
+          "The agent is still working. Wait for it, or stop it first.",
+        );
+      throw error;
+    }
+  }
+
+  /**
+   * Summarizes older messages now, and resolves once the summary is written: true if it was, false if there was too
+   * little to summarize. The conversation keeps working meanwhile; the summary is placed at its next boundary.
+   */
+  async compact(id: number, request: CompactRequest): Promise<boolean> {
+    const channel = await this.#channel(id);
+    await this.#prepare(channel.conversation);
+    // The owner's words, else the machine's summary instructions (Preferences › Advanced › Instructions).
+    const instructions =
+      request.instructions?.trim() ||
+      prompts.text("compaction.instructions").trim();
+    const task = await channel.conversation.compact(
+      instructions === "" ? undefined : instructions,
+      context,
+    );
+    const { outcome } = (await this.#harness.waitForTask(task, context)).state;
+    if (outcome.status === "completed")
+      return (
+        outcome.result.entryId !== undefined ||
+        outcome.result.submissionId !== undefined
+      );
+    if (outcome.status === "aborted")
+      throw new WorkspaceError(409, "The summary was stopped.");
+    throw new WorkspaceError(
+      502,
+      `The summary failed: ${outcome.status === "orphaned" ? outcome.reason : outcome.error.message}`,
+    );
+  }
+
+  /** Starts a new context, from nothing or from a handoff note. Older messages stay in the transcript. */
+  async reset(id: number, request: ResetRequest): Promise<void> {
+    const channel = await this.#channel(id);
+    const handoff =
+      request.handoff?.trim() || prompts.text("reset.handoff").trim();
+    await channel.conversation.reset(
+      handoff === "" ? undefined : handoff,
+      context,
+    );
+  }
+
+  /**
+   * A new conversation beside this one with its messages up to item `at`. With a message, it edits user message `at`:
+   * the fork stops just before it, and the new text is sent there instead.
+   */
+  async fork(id: number, input: ForkConversation): Promise<ConversationInfo> {
+    const channel = await this.#channel(id);
+    const source = channel.conversation;
+    const found = await source.entries(
+      { minEntryId: input.at as EntryId, maxEntryId: input.at as EntryId },
+      1,
+      undefined,
+      context,
+    );
+    const entry = found.items[0];
+    if (entry === undefined)
+      throw new WorkspaceError(404, "No such message in this conversation.");
+    let at: EntryId | undefined = entry.id;
+    if (input.message !== undefined) {
+      if (entry.kind !== USER_ENTRY && entry.kind !== "pi.user")
+        throw new WorkspaceError(400, "Only your own messages can be edited.");
+      const earlier = await source.entries(
+        { maxEntryId: (entry.id - 1) as EntryId, order: "descending" },
+        1,
+        undefined,
+        context,
+      );
+      at = earlier.items[0]?.id;
+    }
+    const created = await this.#change(async (state) => {
+      const parent = this.#stored(state, id);
+      const conversation =
+        at === undefined
+          ? await this.#harness.createConversation(
+              {
+                ownership: { kind: "ownerless" },
+                agent: this.#agentFor(state, parent),
+              },
+              context,
+            )
+          : await source.fork(
+              at,
+              { ownership: { kind: "ownerless" } },
+              context,
+            );
+      const now = Date.now();
+      const stored: StoredConversation = {
+        ...parent,
+        id: conversation.id,
+        title: `${parent.title} (${input.message === undefined ? "fork" : "edit"})`,
+        titled: true,
+        createdAt: now,
+        updatedAt: now,
+      };
+      this.#log.info(
+        `forked conversation ${id} at entry ${at ?? "start"} into ${conversation.id}`,
+      );
+      const next = {
+        ...state,
+        conversations: [...state.conversations, stored],
+      };
+      return { state: next, result: this.#info(next, stored) };
+    });
+    if (input.message === undefined) return created;
+    await this.send(created.id, input.message);
+    return this.#info(this.#state, this.#stored(this.#state, created.id));
+  }
+
+  /** Sets this conversation's own turn limit and compaction choice; `null` follows the defaults again. */
+  setRun(id: number, overrides: RunOverrides): Promise<ConversationInfo> {
+    return this.#change(async (state) => {
+      const conversation = { ...this.#stored(state, id) };
+      if (overrides.maxTurns === null) delete conversation.maxTurns;
+      else if (overrides.maxTurns !== undefined)
+        conversation.maxTurns = overrides.maxTurns;
+      if (overrides.autoCompaction === null) delete conversation.autoCompaction;
+      else if (overrides.autoCompaction !== undefined)
+        conversation.autoCompaction = overrides.autoCompaction;
+      if (overrides.compaction !== undefined) {
+        const thresholds: Record<string, number | undefined> = {
+          ...conversation.compaction,
+        };
+        for (const [key, value] of Object.entries(overrides.compaction)) {
+          if (value === null || value === undefined) delete thresholds[key];
+          else if (value !== undefined) thresholds[key] = value;
+        }
+        if (Object.keys(thresholds).length === 0)
+          delete conversation.compaction;
+        else conversation.compaction = thresholds;
+      }
+      const next = {
+        ...state,
+        conversations: state.conversations.map((item) =>
+          item.id === id ? conversation : item,
+        ),
+      };
+      return { state: next, result: this.#info(next, conversation) };
+    });
+  }
+
+  /** What every conversation in the store has spent, deleted ones included. */
+  async usage(): Promise<UsageSummary> {
+    return (
+      toUsage(await this.#harness.usage(context)) ?? {
+        total: {
+          input: 0,
+          output: 0,
+          cacheRead: 0,
+          cacheWrite: 0,
+          totalTokens: 0,
+          cost: 0,
+        },
+        models: {},
+        tools: {},
+      }
+    );
   }
 
   async close(): Promise<void> {

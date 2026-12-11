@@ -4,8 +4,10 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import type { Provider } from "@earendil-works/pi-ai";
 import { Auth } from "./auth/auth.ts";
+import { harnessSettingsFrom } from "./conversation/harness-settings.ts";
 import { ConversationHost } from "./conversation/host.ts";
 import { findNativePicker, type NativePicker } from "./files/native-picker.ts";
+import { findPathOpener, type PathOpener } from "./files/open-path.ts";
 import { createHandler } from "./http/handler.ts";
 import {
   createLogger,
@@ -48,6 +50,10 @@ export type CoreOptions = {
   logToConsole?: boolean;
   /** This computer's file picker; found on the machine unless given. `null` turns it off (tests). */
   picker?: NativePicker | null;
+  /** Opens paths in the file manager; found on the machine unless given. `null` turns it off (tests). */
+  opener?: PathOpener | null;
+  /** The home folder skills are looked for in; the owner's own unless given (tests). */
+  userHome?: string;
 };
 
 export type Discovery = {
@@ -115,7 +121,36 @@ export async function startCore(
       defaultModel: providers.defaultModel,
       stubToolLineDelayMs: options.stubToolLineDelayMs ?? 15,
       titleModel: () => preferences.value("chat.titleModel") as string,
+      runDefaults: () => ({
+        autoCompaction: preferences.value("agent.autoCompaction") !== false,
+        maxTurns: Number(preferences.value("agent.maxTurns")) || 0,
+        retries: Number(preferences.value("agent.retries") ?? 3),
+        compaction: {
+          reserveTokens: Number(preferences.value("agent.compactionReserve")),
+          keepRecentTokens: Number(
+            preferences.value("agent.compactionKeepRecent"),
+          ),
+          backgroundTokens: Number(
+            preferences.value("agent.compactionBackground"),
+          ),
+        },
+        checksAfterEdits: preferences.value("hooks.checksAfterEdits") !== false,
+        toolDescriptions: preferences.value("hooks.toolDescriptions") !== false,
+        review: preferences.value("hooks.review") === true,
+      }),
+      harness: () => harnessSettingsFrom((key) => preferences.value(key)),
+      attribution: preferences.value("identity.attribution") !== false,
+      codemode: {
+        memoryLimitBytes:
+          Number(preferences.value("codemode.memoryLimit")) * 1024 * 1024,
+        // 0 is no limit.
+        timeoutMs:
+          Number(preferences.value("codemode.timeout")) * 1000 ||
+          Number.POSITIVE_INFINITY,
+      },
       log,
+      workstationHome: home.root,
+      ...(options.userHome === undefined ? {} : { userHome: options.userHome }),
     });
     const opened = conversation;
     providers.attach({
@@ -156,6 +191,10 @@ export async function startCore(
         options.picker === undefined
           ? await findNativePicker()
           : (options.picker ?? undefined),
+      opener:
+        options.opener === undefined
+          ? findPathOpener()
+          : (options.opener ?? undefined),
     });
     const http = createServer((req, res) => void handler(req, res));
     server = http;

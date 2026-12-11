@@ -5,15 +5,22 @@ import { randomUUID } from "node:crypto";
 import { readdir, stat } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, isAbsolute, join, resolve } from "node:path";
-import { defineDoc, type JsonObject } from "@earendil-works/pi-durable";
+import {
+  type CompactionSettings,
+  defineDoc,
+  type JsonObject,
+} from "@earendil-works/pi-durable";
 import {
   type ConversationInfo,
   CoordinatorProfile,
   type FolderListing,
+  type InstructionLayer,
   type ModelRef,
   type Project,
   type Section,
+  type ToolRule,
 } from "@workstation/protocol";
+import type { PromptOverride } from "../prompts/registry.ts";
 
 /** A conversation as stored: the protocol's, less what Core works out live. */
 export type StoredConversation = Omit<
@@ -25,6 +32,12 @@ export type StoredConversation = Omit<
   /** Its own model and thinking level, copied from the default for new conversations when it was created. */
   model?: ModelRef;
   thinkingLevel?: string;
+  /** Tools switched on or off for this conversation alone, over its project's and the defaults. */
+  tools?: Record<string, boolean>;
+  /** Skills switched on or off for this conversation alone, over its project's and the defaults. */
+  skills?: Record<string, boolean>;
+  /** Its own instructions, after its project's and section's. */
+  instructions?: string;
 };
 
 export type WorkspaceState = {
@@ -37,6 +50,24 @@ export type WorkspaceState = {
   model: ModelRef | undefined;
   thinkingLevel: string | undefined;
   profile: CoordinatorProfile;
+  /** Tools switched on or off for every conversation, over each tool's own default. */
+  tools: Record<string, boolean> | undefined;
+  /** The owner's instructions for every conversation, the coordinator's too. */
+  instructions: string | undefined;
+  /** The owner's own tool descriptions, by tool name. */
+  toolDescriptions: Record<string, string> | undefined;
+  /** The owner's rules over each tool's own, for the whole machine. */
+  toolRules: Record<string, ToolRule> | undefined;
+  /** Skills switched on or off for every conversation, over each skill's own default. */
+  skills: Record<string, boolean> | undefined;
+  /** Vendor skill folders the owner added, such as `~/.codex/skills`. */
+  skillRoots: string[] | undefined;
+  /** Skill folders the owner hid: listed and counted, not scanned. */
+  hiddenSkillRoots: string[] | undefined;
+  /** Skill folders the owner added by path. */
+  customSkillRoots: string[] | undefined;
+  /** The owner's replacements of Workstation's named texts, by ID (prompts/registry.ts). */
+  prompts: Record<string, PromptOverride> | undefined;
 };
 
 export const DEFAULT_PROFILE: CoordinatorProfile = {
@@ -67,6 +98,16 @@ type StoredState = {
   thinkingLevel: string | null;
   /** Absent in documents stored before 2026-12-10's change. */
   profile?: CoordinatorProfile;
+  /** Absent in documents stored before 2026-12-11's change, and while no default was switched. */
+  tools?: Record<string, boolean>;
+  instructions?: string;
+  toolDescriptions?: Record<string, string>;
+  toolRules?: Record<string, ToolRule>;
+  skills?: Record<string, boolean>;
+  skillRoots?: string[];
+  hiddenSkillRoots?: string[];
+  customSkillRoots?: string[];
+  prompts?: Record<string, PromptOverride>;
 };
 
 // Durable stores plain JSON; the shape above is checked by Core alone, which is its only writer.
@@ -115,6 +156,15 @@ export function fromStored(json: Readonly<JsonObject>): WorkspaceState {
     model: stored.model ?? undefined,
     thinkingLevel: stored.thinkingLevel ?? undefined,
     profile: profileFrom(stored.profile),
+    tools: stored.tools,
+    instructions: stored.instructions,
+    toolDescriptions: stored.toolDescriptions,
+    toolRules: stored.toolRules,
+    skills: stored.skills,
+    skillRoots: stored.skillRoots,
+    hiddenSkillRoots: stored.hiddenSkillRoots,
+    customSkillRoots: stored.customSkillRoots,
+    prompts: stored.prompts,
   };
 }
 
@@ -129,6 +179,25 @@ export function toStored(state: WorkspaceState): JsonObject {
       model: state.model ?? null,
       thinkingLevel: state.thinkingLevel ?? null,
       profile: state.profile,
+      ...(state.tools === undefined ? {} : { tools: state.tools }),
+      ...(state.instructions === undefined
+        ? {}
+        : { instructions: state.instructions }),
+      ...(state.toolDescriptions === undefined
+        ? {}
+        : { toolDescriptions: state.toolDescriptions }),
+      ...(state.toolRules === undefined ? {} : { toolRules: state.toolRules }),
+      ...(state.skills === undefined ? {} : { skills: state.skills }),
+      ...(state.skillRoots === undefined
+        ? {}
+        : { skillRoots: state.skillRoots }),
+      ...(state.hiddenSkillRoots === undefined
+        ? {}
+        : { hiddenSkillRoots: state.hiddenSkillRoots }),
+      ...(state.customSkillRoots === undefined
+        ? {}
+        : { customSkillRoots: state.customSkillRoots }),
+      ...(state.prompts === undefined ? {} : { prompts: state.prompts }),
     } satisfies StoredState),
   ) as JsonObject;
 }
@@ -173,7 +242,7 @@ export function titleFrom(text: string): string {
   return line.length <= 60 ? line : `${line.slice(0, 59).trimEnd()}…`;
 }
 
-function projectOf(
+export function projectOf(
   state: WorkspaceState,
   conversation: StoredConversation | undefined,
 ): { project: Project | undefined; section: Section | undefined } {
@@ -184,34 +253,69 @@ function projectOf(
   return { project, section };
 }
 
+/**
+ * A conversation's compaction choices over the machine's: its project's, then its own, field by field. Empty means
+ * the machine's settings stand.
+ */
+export function compactionFor(
+  project: Pick<Project, "autoCompaction" | "compaction"> | undefined,
+  conversation: Pick<StoredConversation, "autoCompaction" | "compaction">,
+): CompactionSettings {
+  const defined = (values: object | undefined) =>
+    Object.fromEntries(
+      Object.entries(values ?? {}).filter((entry) => entry[1] !== undefined),
+    );
+  return {
+    ...(project?.autoCompaction === undefined
+      ? {}
+      : { enabled: project.autoCompaction }),
+    ...defined(project?.compaction),
+    ...(conversation.autoCompaction === undefined
+      ? {}
+      : { enabled: conversation.autoCompaction }),
+    ...defined(conversation.compaction),
+  };
+}
+
 /** What every conversation is told about where it runs. */
-const WORKSTATION =
+export const WORKSTATION =
   "You run inside Workstation, an app on the owner's own computer where they work with AI agents across their projects.";
 
-/**
- * The coordinator's instructions: who it is, then the owner's own. The name comes first and is said twice, so it wins
- * over whatever name the model behind it was trained to give.
- */
-export function coordinatorInstructions(profile: CoordinatorProfile): string {
+/** The coordinator's fixed part: who it is. The name comes first and is said twice, so it wins over whatever name the model behind it was trained to give. */
+function coordinatorIdentity(profile: CoordinatorProfile): string {
   return [
     `You are ${profile.name}, the owner's coordinator. ${WORKSTATION} You sit above all their projects and help them decide what to work on and where.`,
     `Your name is ${profile.name}. Always call yourself ${profile.name}, never by another name or by the name of the model or company behind you.`,
-    profile.instructions?.trim(),
-  ]
-    .filter((part): part is string => part !== undefined && part.length > 0)
-    .join("\n\n");
+  ].join("\n\n");
+}
+
+/** The coordinator's instructions without the ones every conversation gets: who it is, then the owner's own for it. */
+export function coordinatorInstructions(profile: CoordinatorProfile): string {
+  return joinLayers([
+    { level: "workstation", text: coordinatorIdentity(profile) },
+    { level: "coordinator", text: profile.instructions ?? "" },
+  ]);
 }
 
 /**
- * The instructions a conversation runs with: where it runs and which project and section it belongs to, its project's
- * folders, then the project's and section's own.
+ * The parts of a conversation's instructions, broadest first: Workstation's own (where it runs, its project and
+ * folders), the owner's for every conversation, then the coordinator's, or the project's, section's and conversation's.
+ * Every level the conversation has is listed, empty or not, so each can be edited.
  */
-export function instructionsFor(
+export function instructionLayers(
   state: WorkspaceState,
   conversation: StoredConversation | undefined,
-): string {
+): InstructionLayer[] {
+  const everyone: InstructionLayer = {
+    level: "everyone",
+    text: state.instructions ?? "",
+  };
   if (conversation !== undefined && conversation.id === state.coordinator)
-    return coordinatorInstructions(state.profile);
+    return [
+      { level: "workstation", text: coordinatorIdentity(state.profile) },
+      everyone,
+      { level: "coordinator", text: state.profile.instructions ?? "" },
+    ];
   const { project, section } = projectOf(state, conversation);
   const place =
     project === undefined
@@ -223,15 +327,49 @@ export function instructionsFor(
       : project.folders.length === 1
         ? `You work in the project's folder: ${project.folders[0]}`
         : `This project's folders:\n${project.folders.map((folder, index) => `- ${folder}${index === 0 ? " (you start here)" : ""}`).join("\n")}`;
-  return [
-    `${WORKSTATION} ${place}`,
-    folders,
-    project?.instructions,
-    section?.instructions,
-  ]
-    .map((part) => part?.trim())
-    .filter((part): part is string => part !== undefined && part.length > 0)
+  const layers: InstructionLayer[] = [
+    {
+      level: "workstation",
+      text: [`${WORKSTATION} ${place}`, folders].filter(Boolean).join("\n\n"),
+    },
+    everyone,
+  ];
+  if (project !== undefined)
+    layers.push({
+      level: "project",
+      id: project.id,
+      name: project.name,
+      text: project.instructions ?? "",
+    });
+  if (section !== undefined)
+    layers.push({
+      level: "section",
+      id: section.id,
+      name: section.name,
+      text: section.instructions ?? "",
+    });
+  if (conversation !== undefined)
+    layers.push({
+      level: "conversation",
+      id: String(conversation.id),
+      text: conversation.instructions ?? "",
+    });
+  return layers;
+}
+
+function joinLayers(layers: readonly InstructionLayer[]): string {
+  return layers
+    .map((layer) => layer.text.trim())
+    .filter((text) => text.length > 0)
     .join("\n\n");
+}
+
+/** The instructions a conversation runs with: its layers, joined. */
+export function instructionsFor(
+  state: WorkspaceState,
+  conversation: StoredConversation | undefined,
+): string {
+  return joinLayers(instructionLayers(state, conversation));
 }
 
 /** The folder a conversation starts in: its project's first. */
