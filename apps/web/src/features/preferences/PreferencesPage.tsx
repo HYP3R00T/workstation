@@ -9,6 +9,7 @@ import {
 } from "@workstation/protocol/settings";
 import { ArrowLeftIcon } from "lucide-react";
 import type { ReactNode } from "react";
+import { ScopeChip } from "@/components/ScopeChip.tsx";
 import { Button } from "@/components/ui/button.tsx";
 import { ScrollArea } from "@/components/ui/scroll-area.tsx";
 import {
@@ -26,9 +27,13 @@ import { CoordinatorPreferences } from "@/features/coordinator/CoordinatorPrefer
 import { MachineTabs } from "@/features/machines/MachineTabs.tsx";
 import { usePreferenceMachine } from "@/features/machines/preference-machine.ts";
 import { ModelsPanel } from "@/features/models/ModelsPanel.tsx";
+import { CodeModePage, ContextPage, HooksPage } from "./AdvancedPages.tsx";
+import { InstructionsPage } from "./InstructionsPage.tsx";
 import { KeyboardTab } from "./KeyboardTab.tsx";
 import { TAB_ICONS } from "./PreferencesNav.tsx";
 import { SettingRow } from "./SettingRow.tsx";
+import { SkillsPage } from "./SkillsPage.tsx";
+import { ToolsPage } from "./ToolsPage.tsx";
 import { usePreferences } from "./use-preferences.tsx";
 
 export function PreferencesPage({
@@ -64,6 +69,12 @@ export function PreferencesPage({
       <SettingRow key={setting.key} setting={setting} />
     ));
   }
+  if (tab === "tools") body = <ToolsPage />;
+  else if (tab === "skills") body = <SkillsPage />;
+  else if (tab === "instructions") body = <InstructionsPage onTab={onTab} />;
+  else if (tab === "context") body = <ContextPage onTab={onTab} />;
+  else if (tab === "hooks") body = <HooksPage />;
+  else if (tab === "codemode") body = <CodeModePage />;
   const current = PREFERENCE_TABS.find((item) => item.id === tab);
   const Icon = TAB_ICONS[tab];
   return (
@@ -95,6 +106,7 @@ export function PreferencesPage({
             : current?.title}
         </h1>
         <div className="ml-auto flex shrink-0 items-center gap-2">
+          {current?.place === "client" ? <ScopeChip scope="client" /> : null}
           {current?.place === "machine" ? (
             <MachineTabs
               machine={machine}

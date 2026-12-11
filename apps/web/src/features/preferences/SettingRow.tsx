@@ -3,7 +3,8 @@ import type {
   SettingDefinition,
   SettingKey,
 } from "@workstation/protocol/settings";
-import { Button } from "@/components/ui/button.tsx";
+import { RotateCcwIcon } from "lucide-react";
+import { ControlButton } from "@/components/ControlButton.tsx";
 import {
   Select,
   SelectContent,
@@ -12,6 +13,7 @@ import {
   SelectValue,
 } from "@/components/ui/select.tsx";
 import { Switch } from "@/components/ui/switch.tsx";
+import { ScopeBadges } from "./ScopeBadges.tsx";
 import { usePreferences } from "./use-preferences.tsx";
 
 export function SettingRow({ setting }: { setting: SettingDefinition }) {
@@ -20,24 +22,34 @@ export function SettingRow({ setting }: { setting: SettingDefinition }) {
   const value = preferences.value(key);
   const id = `setting-${setting.key}`;
   return (
-    <div className="flex items-start justify-between gap-6 py-3">
+    <div
+      data-setting={setting.key}
+      className="-mx-2 flex items-start justify-between gap-6 px-2 py-3 transition-colors"
+    >
       <div className="min-w-0">
-        <label htmlFor={id} className="text-sm font-medium">
-          {setting.title}
-        </label>
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <label htmlFor={id} className="text-sm font-medium">
+            {setting.title}
+          </label>
+          <ScopeBadges scopes={setting.scopes} applies={setting.applies} />
+        </div>
         {setting.description === "" ? null : (
-          <p className="text-xs text-muted-foreground">{setting.description}</p>
+          <p
+            className="truncate text-xs text-muted-foreground"
+            title={setting.description}
+          >
+            {setting.description}
+          </p>
         )}
       </div>
       <div className="flex shrink-0 items-center gap-2">
         {preferences.isSet(key) ? (
-          <Button
-            variant="ghost"
-            size="xs"
+          <ControlButton
+            label="Reset to default"
             onClick={() => void preferences.set(key, null)}
           >
-            Reset
-          </Button>
+            <RotateCcwIcon />
+          </ControlButton>
         ) : null}
         {setting.type === "boolean" ? (
           <Switch

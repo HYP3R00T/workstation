@@ -1,6 +1,7 @@
 // The Keyboard tab: every command with its keys, where each key applies, and where the binding comes from.
 // Change records the next key pressed; a key that another command already uses where this one applies is named.
 import type { KeyRule } from "@workstation/protocol";
+import { RotateCcwIcon, Trash2Icon } from "lucide-react";
 import { type KeyboardEvent, useState } from "react";
 import { type ActiveRule, conflictsOf } from "@/commands/bindings.ts";
 import { useCommands, useContextKey } from "@/commands/CommandProvider.tsx";
@@ -12,6 +13,7 @@ import {
   removeBinding,
   resetCommand,
 } from "@/commands/user-rules.ts";
+import { ControlButton } from "@/components/ControlButton.tsx";
 import { Button } from "@/components/ui/button.tsx";
 import { Input } from "@/components/ui/input.tsx";
 import { Kbd } from "@/components/ui/kbd.tsx";
@@ -275,14 +277,14 @@ function Row({
                 {binding === undefined ? "Add" : "Change"}
               </Button>
               {binding !== undefined ? (
-                <Button size="xs" variant="ghost" onClick={onRemove}>
-                  Remove
-                </Button>
+                <ControlButton label="Remove" onClick={onRemove}>
+                  <Trash2Icon />
+                </ControlButton>
               ) : null}
               {first && customized ? (
-                <Button size="xs" variant="ghost" onClick={onReset}>
-                  Reset
-                </Button>
+                <ControlButton label="Reset to default" onClick={onReset}>
+                  <RotateCcwIcon />
+                </ControlButton>
               ) : null}
             </>
           )}
