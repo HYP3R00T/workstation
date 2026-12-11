@@ -1,0 +1,86 @@
+// Reading the workspace (projects, sections, conversations) and changing it through Core.
+import type {
+  ConversationInfo,
+  CreateProject,
+  Project,
+  Section,
+  UpdateCoordinator,
+  UpdateProject,
+  Workspace,
+} from "@workstation/protocol";
+import { call } from "@/lib/api.ts";
+
+const SELECTED_KEY = "workstation.conversation";
+
+/** The conversation this browser last opened. */
+export function storedSelection(): number | undefined {
+  const value = Number(localStorage.getItem(SELECTED_KEY) ?? "");
+  return Number.isInteger(value) && value > 0 ? value : undefined;
+}
+
+export function storeSelection(id: number | undefined): void {
+  if (id === undefined) localStorage.removeItem(SELECTED_KEY);
+  else localStorage.setItem(SELECTED_KEY, String(id));
+}
+
+/** Where a conversation is filed. */
+export function placeOf(
+  workspace: Workspace | undefined,
+  id: number | undefined,
+): {
+  conversation: ConversationInfo | undefined;
+  section: Section | undefined;
+  project: Project | undefined;
+} {
+  const conversation = workspace?.conversations.find((item) => item.id === id);
+  const section = workspace?.sections.find(
+    (item) => item.id === conversation?.sectionId,
+  );
+  const project = workspace?.projects.find(
+    (item) => item.id === section?.projectId,
+  );
+  return { conversation, section, project };
+}
+
+/** Every call resolves to a problem to show, or undefined when it worked. */
+export const workspaceApi = {
+  createProject: (input: CreateProject) => call("POST", "/api/projects", input),
+  updateProject: (id: string, patch: UpdateProject) =>
+    call("PATCH", `/api/projects/${id}`, patch),
+  clearCoordinator: () => call("POST", "/api/coordinator/clear"),
+  updateCoordinator: (patch: UpdateCoordinator) =>
+    call("PATCH", "/api/coordinator", patch),
+  deleteProject: (id: string) => call("DELETE", `/api/projects/${id}`),
+  createSection: (projectId: string, name: string) =>
+    call("POST", `/api/projects/${projectId}/sections`, { name }),
+  updateSection: (
+    id: string,
+    patch: { name?: string; instructions?: string },
+  ) => call("PATCH", `/api/sections/${id}`, patch),
+  deleteSection: (id: string) => call("DELETE", `/api/sections/${id}`),
+  updateConversation: (
+    id: number,
+    patch: { title?: string; sectionId?: string | null },
+  ) => call("PATCH", `/api/conversations/${id}`, patch),
+  deleteConversation: (id: number) =>
+    call("DELETE", `/api/conversations/${id}`),
+};
+
+/** Makes a conversation in a section, or on its own; resolves to its ID, or a problem to show. */
+export async function createConversation(
+  sectionId: string | undefined,
+): Promise<{ id: number } | { error: string }> {
+  const response = await fetch("/api/conversations", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(sectionId === undefined ? {} : { sectionId }),
+  }).catch(() => undefined);
+  if (response === undefined)
+    return { error: "Core did not answer. Is it running?" };
+  const body = (await response.json().catch(() => ({}))) as {
+    id?: number;
+    error?: string;
+  };
+  if (response.ok && body.id !== undefined) return { id: body.id };
+  return { error: body.error ?? `Core answered ${response.status}.` };
+}

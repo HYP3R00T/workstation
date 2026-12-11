@@ -11,9 +11,8 @@ import {
   CommandList,
 } from "@/components/ui/command.tsx";
 import { usePreferences } from "@/features/preferences/use-preferences.tsx";
-import { call } from "@/lib/api.ts";
 import { pickerChoices } from "./ModelPicker.tsx";
-import { chooseThinking } from "./ThinkingPicker.tsx";
+import { chooseModel, chooseThinking } from "./ThinkingPicker.tsx";
 import { thinkingLabel } from "./thinking.ts";
 
 export type QuickPick = "model" | "thinking";
@@ -22,12 +21,14 @@ export function QuickPicks({
   open,
   onClose,
   state,
-  onManage,
+  conversation,
 }: {
   open: QuickPick | undefined;
   onClose: () => void;
+  /** The model and levels to show: the conversation's own, or the defaults for a new one. */
   state: ProviderState | undefined;
-  onManage: () => void;
+  /** The conversation to change; none changes the defaults for new conversations. */
+  conversation?: number | undefined;
 }) {
   const preferences = usePreferences();
   const items: {
@@ -48,18 +49,12 @@ export function QuickPicks({
           choice.provider === state.model.provider &&
           choice.modelId === state.model.modelId,
         pick: () =>
-          void call("PUT", "/api/model", {
-            provider: choice.provider,
-            modelId: choice.modelId,
-          }),
+          void chooseModel(
+            { provider: choice.provider, modelId: choice.modelId },
+            conversation,
+          ),
       });
     }
-    items.push({
-      id: "manage",
-      label: "Connect providers and choose models…",
-      current: false,
-      pick: onManage,
-    });
   }
   if (state !== undefined && open === "thinking") {
     for (const level of state.thinkingLevels) {
@@ -67,7 +62,7 @@ export function QuickPicks({
         id: level,
         label: thinkingLabel(level),
         current: level === state.thinkingLevel,
-        pick: () => void chooseThinking(level),
+        pick: () => void chooseThinking(level, conversation),
       });
     }
   }

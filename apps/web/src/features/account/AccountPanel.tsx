@@ -42,9 +42,6 @@ export function AccountPanel() {
   return (
     <section aria-label="Account" className="h-full">
       <div className="flex flex-col gap-3 px-3 pt-1 pb-4 text-sm">
-        <p className="text-xs text-muted-foreground">
-          The browsers signed in to this Core. Revoking one signs it out there.
-        </p>
         {error !== undefined ? (
           <p className="text-xs text-destructive">{error}</p>
         ) : null}

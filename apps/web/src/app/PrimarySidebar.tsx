@@ -1,7 +1,8 @@
 // The primary sidebar, the app's spine. At the top, the selected machine, which scopes everything below it; then
 // that machine's sections, Conversations and Studios, like VS Code's activity bar; Preferences at the bottom.
 // Choosing a section shows its list in the secondary sidebar; choosing the selected one again hides that list. The
-// sidebar toggles between icons with labels and a slim icon rail (Mod+B), and its edge resizes it; it never hides.
+// coordinator opens from just above Preferences. The sidebar toggles between icons with labels and a slim icon rail
+// (Mod+B), and its edge resizes it; it never hides.
 import {
   LayoutGridIcon,
   LoaderCircleIcon,
@@ -24,6 +25,8 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar.tsx";
 import type { Status } from "@/features/chat/use-conversation.ts";
+import { Avatar } from "@/features/coordinator/Avatar.tsx";
+import type { CoordinatorControl } from "@/features/coordinator/CoordinatorWindow.tsx";
 import { MachineSwitcher } from "@/features/machines/MachineSwitcher.tsx";
 import { LOCAL_MACHINE } from "@/features/machines/machines.ts";
 import { PrimaryResizeHandle } from "./PrimaryResizeHandle.tsx";
@@ -32,10 +35,13 @@ import { type Activity, useShell } from "./shell.tsx";
 export function PrimarySidebar({
   status,
   busy,
+  coordinator,
 }: {
   status: Status;
   busy: boolean;
+  coordinator: CoordinatorControl;
 }) {
+  const coordinatorKey = useShortcut("coordinator.toggle");
   const shell = useShell();
   const sidebar = useSidebar();
   const keys: Partial<Record<Activity, string | undefined>> = {
@@ -57,6 +63,7 @@ export function PrimarySidebar({
           tooltip={key ? `${label} (${key})` : label}
           isActive={selected}
           aria-pressed={selected}
+          className="data-active:[&_svg]:text-sidebar-primary"
           aria-controls="sidebar-secondary"
           onClick={() => {
             if (sidebar.isMobile) sidebar.setOpenMobile(false);
@@ -111,6 +118,30 @@ export function PrimarySidebar({
       </SidebarContent>
       <SidebarFooter>
         <SidebarMenu className="gap-1">
+          {coordinator.profile === undefined ? null : (
+            <SidebarMenuItem>
+              <SidebarMenuButton
+                tooltip={
+                  coordinatorKey
+                    ? `${coordinator.profile.name} (${coordinatorKey})`
+                    : coordinator.profile.name
+                }
+                isActive={coordinator.open}
+                aria-pressed={coordinator.open}
+                onClick={() => {
+                  if (sidebar.isMobile) sidebar.setOpenMobile(false);
+                  coordinator.toggle();
+                }}
+              >
+                <Avatar
+                  avatar={coordinator.profile.avatar}
+                  color={coordinator.profile.color}
+                  className="size-5"
+                />
+                <span>{coordinator.profile.name}</span>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          )}
           {item("preferences", "Preferences", <SettingsIcon />)}
         </SidebarMenu>
       </SidebarFooter>

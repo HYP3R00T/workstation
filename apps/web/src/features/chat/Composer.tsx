@@ -1,7 +1,13 @@
 // The message box: grows with the text, sends with Enter (or Ctrl+Enter, by preference), and turns a leading "/"
-// into a list of commands to pick with the arrow keys. While the agent answers, Stop ends the answer.
-
-import { ArrowUpIcon, SlashIcon, SquareIcon } from "lucide-react";
+// into a list of commands to pick with the arrow keys. Under it, "+" adds files, folders and commands on the left; the
+// model on the right, beside Send. While the agent answers, Send turns into Stop until something is typed.
+import {
+  ArrowUpIcon,
+  PaperclipIcon,
+  PlusIcon,
+  SlashIcon,
+  SquareIcon,
+} from "lucide-react";
 import {
   type KeyboardEvent,
   type ReactNode,
@@ -11,12 +17,25 @@ import {
 } from "react";
 import { useCommands } from "@/commands/CommandProvider.tsx";
 import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu.tsx";
+import {
   InputGroup,
   InputGroupAddon,
   InputGroupButton,
   InputGroupTextarea,
 } from "@/components/ui/input-group.tsx";
-import { Kbd } from "@/components/ui/kbd.tsx";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip.tsx";
+import { FolderPicker } from "@/features/conversations/FolderPicker.tsx";
 import { usePreferences } from "@/features/preferences/use-preferences.tsx";
 
 /** The slash command a draft names, such as "/model", when the draft is only that. */
@@ -32,20 +51,31 @@ export function Composer({
   onSend,
   onStop,
   controls,
+  placeholder = "Message the agent",
 }: {
   busy: boolean;
-  /** Choices for the next message, under the box: the model, the thinking level, later attachments and modes. */
+  /** Choices for the next message, at the right under the box: the model and its thinking level. */
   controls?: ReactNode;
+  placeholder?: string;
   onSend: (text: string) => void;
   onStop: () => Promise<string | undefined>;
 }) {
   const [draft, setDraft] = useState("");
   const [highlight, setHighlight] = useState(0);
   const [problem, setProblem] = useState<string>();
+  const [picking, setPicking] = useState(false);
+  /** Adds text at the end of the draft, on its own, and puts the cursor after it. */
+  const insert = (text: string) => {
+    setDraft((current) =>
+      current === "" || /\s$/.test(current)
+        ? `${current}${text} `
+        : `${current} ${text} `,
+    );
+    setTimeout(() => box.current?.focus(), 0);
+  };
   const box = useRef<HTMLTextAreaElement>(null);
-  const { registry, run, applies, platform } = useCommands();
+  const { registry, run, applies } = useCommands();
   const sendOnEnter = usePreferences().value("chat.sendOnEnter") !== false;
-  const mod = platform === "mac" ? "⌘" : "Ctrl";
 
   const typed = slashName(draft);
   const suggestions =
@@ -165,7 +195,7 @@ export function Composer({
             }}
             onKeyDown={onKeyDown}
             rows={1}
-            placeholder="Message the agent"
+            placeholder={placeholder}
             aria-label="Message"
             className="max-h-60 min-h-0 px-4 pt-3 pb-1 text-[15px] leading-relaxed md:text-[15px]"
           />
@@ -173,53 +203,95 @@ export function Composer({
             align="block-end"
             className="cursor-default gap-1 px-2.5 pb-2.5 font-normal"
           >
-            {controls}
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={
+                  <InputGroupButton
+                    variant="ghost"
+                    size="icon-xs"
+                    aria-label="Add"
+                    className="size-7 rounded-full"
+                  />
+                }
+              >
+                <PlusIcon />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent
+                side="top"
+                align="start"
+                className="min-w-52"
+              >
+                <DropdownMenuGroup>
+                  <DropdownMenuLabel>Add</DropdownMenuLabel>
+                  <DropdownMenuItem onClick={() => setPicking(true)}>
+                    <PaperclipIcon />
+                    Files and folders
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onClick={() => {
+                      setDraft("/");
+                      setHighlight(0);
+                      setTimeout(() => box.current?.focus(), 0);
+                    }}
+                  >
+                    <SlashIcon />
+                    Commands
+                  </DropdownMenuItem>
+                </DropdownMenuGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
             <div className="flex-1" />
-            <span className="hidden items-center gap-1.5 pr-1 text-xs text-muted-foreground lg:flex">
-              <SlashIcon className="size-3" />
-              for commands
-              <span className="hidden sm:inline">
-                {" · "}
-                {sendOnEnter ? (
-                  <>
-                    <Kbd>Enter</Kbd> to send, <Kbd>Shift+Enter</Kbd> for a line
-                  </>
-                ) : (
-                  <>
-                    <Kbd>{mod}+Enter</Kbd> to send
-                  </>
-                )}
-              </span>
-            </span>
             {problem !== undefined ? (
               <span role="alert" className="text-xs text-destructive">
                 {problem}
               </span>
             ) : null}
-            {busy ? (
+            {controls}
+            {busy && draft.trim() === "" ? (
+              <Tooltip>
+                <TooltipTrigger
+                  render={
+                    <InputGroupButton
+                      variant="default"
+                      size="icon-xs"
+                      aria-label="Stop"
+                      onClick={() => void stop()}
+                      className="size-7 rounded-full"
+                    />
+                  }
+                >
+                  <SquareIcon className="size-3 fill-current" />
+                </TooltipTrigger>
+                <TooltipContent side="top">Stop answering</TooltipContent>
+              </Tooltip>
+            ) : (
               <InputGroupButton
-                variant="secondary"
-                size="sm"
-                onClick={() => void stop()}
-                className="h-7 rounded-full px-2.5"
+                type="submit"
+                variant="default"
+                size="icon-xs"
+                aria-label="Send"
+                disabled={draft.trim() === ""}
+                className="size-7 rounded-full"
               >
-                <SquareIcon className="fill-current" />
-                Stop
+                <ArrowUpIcon />
               </InputGroupButton>
-            ) : null}
-            <InputGroupButton
-              type="submit"
-              variant="default"
-              size="icon-xs"
-              aria-label="Send"
-              disabled={draft.trim() === ""}
-              className="size-7 rounded-full"
-            >
-              <ArrowUpIcon />
-            </InputGroupButton>
+            )}
           </InputGroupAddon>
         </InputGroup>
       </form>
+      <FolderPicker
+        open={picking}
+        files
+        onClose={() => setPicking(false)}
+        onChoose={(paths) => {
+          setPicking(false);
+          insert(
+            paths
+              .map((path) => (/\s/.test(path) ? `"${path}"` : path))
+              .join(" "),
+          );
+        }}
+      />
     </div>
   );
 }

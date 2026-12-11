@@ -1,4 +1,6 @@
-// The client side of Core's protocol: one SSE stream for live events, HTTP for pages and sends.
+// The client side of Core's protocol: one SSE stream for the chosen conversation's live events and the workspace,
+// HTTP for pages and sends. Choosing another conversation opens a new stream. With no conversation chosen (a new one
+// not yet started) the stream carries only the workspace, providers and preferences.
 //
 // Core replays nothing: every (re)connect starts with a snapshot, which replaces what is live and merges into the items
 // the page already has. A message is kept in local storage until Core has admitted it, and is sent again after a
@@ -12,12 +14,15 @@ import type {
   ProviderState,
   SendResult,
   ServerEvent,
+  Workspace,
 } from "@workstation/protocol";
 import { useCallback, useEffect, useMemo, useReducer, useRef } from "react";
 import { call } from "@/lib/api.ts";
 
 export type Status = "connecting" | "live" | "offline" | "signed-out";
 export type Outgoing = {
+  /** The conversation it was written in. */
+  conversationId: number;
   clientId: string;
   text: string;
   state: "sending" | "sent";
@@ -25,6 +30,10 @@ export type Outgoing = {
 
 type State = {
   status: Status;
+  /** The conversation streamed, as Core's last snapshot named it. */
+  conversationId: number | undefined;
+  /** Projects, sections and every conversation. */
+  workspace: Workspace | undefined;
   items: Map<number, Item>;
   /** Cursor for the next older page; undefined at the start of the conversation. */
   before: number | undefined;
@@ -40,7 +49,15 @@ type State = {
 
 type Action =
   | { type: "status"; status: Status }
-  | { type: "snapshot"; page: Page; live: Live; text: LiveText | undefined }
+  | {
+      type: "snapshot";
+      conversationId: number;
+      page: Page;
+      live: Live;
+      text: LiveText | undefined;
+    }
+  | { type: "switch" }
+  | { type: "workspace"; workspace: Workspace }
   | { type: "items"; items: Item[] }
   | { type: "live"; live: Live }
   | { type: "text"; text: { generation: string; text: string } }
@@ -54,20 +71,21 @@ type Action =
 const OUTBOX_KEY = "workstation.outbox";
 const EMPTY_LIVE: Live = { busy: false, tools: [], queued: [] };
 
-function loadOutbox(): Outgoing[] {
+function loadOutbox(key: string): Outgoing[] {
   try {
-    const stored = JSON.parse(
-      localStorage.getItem(OUTBOX_KEY) ?? "[]",
-    ) as Outgoing[];
-    return stored.map((message) => ({ ...message, state: "sending" }));
+    const stored = JSON.parse(localStorage.getItem(key) ?? "[]") as Outgoing[];
+    // Messages kept before conversations had IDs cannot be placed; they are dropped.
+    return stored
+      .filter((message) => typeof message.conversationId === "number")
+      .map((message) => ({ ...message, state: "sending" }));
   } catch {
     return [];
   }
 }
 
-function saveOutbox(outbox: Outgoing[]): void {
+function saveOutbox(key: string, outbox: Outgoing[]): void {
   localStorage.setItem(
-    OUTBOX_KEY,
+    key,
     JSON.stringify(outbox.filter((message) => message.state === "sending")),
   );
 }
@@ -104,10 +122,24 @@ function reducer(state: State, action: Action): State {
       return { ...state, providers: action.state };
     case "preferences":
       return { ...state, preferences: action.preferences };
+    case "workspace":
+      return { ...state, workspace: action.workspace };
+    case "switch":
+      return {
+        ...state,
+        status: "connecting",
+        conversationId: undefined,
+        items: new Map(),
+        before: undefined,
+        loadingOlder: false,
+        live: EMPTY_LIVE,
+        text: undefined,
+      };
     case "snapshot": {
       // Keep the pages already loaded when they join up with the snapshot; otherwise start again from it.
       const newestKnown = Math.max(0, ...state.items.keys());
       const joins =
+        state.conversationId === action.conversationId &&
         state.items.size > 0 &&
         action.page.before !== undefined &&
         newestKnown >= action.page.before;
@@ -121,6 +153,7 @@ function reducer(state: State, action: Action): State {
       return {
         ...state,
         status: "live",
+        conversationId: action.conversationId,
         items,
         before: joins ? state.before : action.page.before,
         live: action.live,
@@ -164,30 +197,58 @@ function reducer(state: State, action: Action): State {
   }
 }
 
-export function useConversation() {
+/**
+ * Streams conversation `requested`; with none, only the workspace, providers and preferences. Each user of the hook
+ * keeps its unsent messages under its own `outboxKey`.
+ */
+export function useConversation(
+  requested: number | undefined,
+  outboxKey = OUTBOX_KEY,
+) {
   const [state, dispatch] = useReducer(reducer, undefined, () => ({
     status: "connecting" as Status,
+    conversationId: undefined,
+    workspace: undefined,
     items: new Map<number, Item>(),
     before: undefined,
     loadingOlder: false,
     live: EMPTY_LIVE,
     text: undefined,
-    outbox: loadOutbox(),
+    outbox: loadOutbox(outboxKey),
     providers: undefined,
     preferences: undefined,
   }));
   const stateRef = useRef(state);
   stateRef.current = state;
 
-  useEffect(() => saveOutbox(state.outbox), [state.outbox]);
+  useEffect(
+    () => saveOutbox(outboxKey, state.outbox),
+    [outboxKey, state.outbox],
+  );
 
   const post = useCallback(async (message: Outgoing): Promise<void> => {
-    const response = await fetch("/api/messages", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ clientId: message.clientId, text: message.text }),
-    }).catch(() => undefined);
-    if (response?.ok !== true) return; // Sent again after the next reconnect.
+    const response = await fetch(
+      `/api/conversations/${message.conversationId}/messages`,
+      {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          clientId: message.clientId,
+          text: message.text,
+        }),
+      },
+    ).catch(() => undefined);
+    if (response === undefined || response.status >= 500) return; // Sent again after the next reconnect.
+    if (!response.ok) {
+      // The conversation is gone, or Core refused the message: sending again would not help.
+      dispatch({
+        type: "outbox",
+        outbox: stateRef.current.outbox.filter(
+          (queued) => queued.clientId !== message.clientId,
+        ),
+      });
+      return;
+    }
     (await response.json()) as SendResult;
     const outbox = stateRef.current.outbox.map((queued) =>
       queued.clientId === message.clientId
@@ -230,7 +291,9 @@ export function useConversation() {
 
     const connect = () => {
       dispatch({ type: "status", status: "connecting" });
-      const events = new EventSource("/api/events");
+      const events = new EventSource(
+        `/api/events?conversation=${requested ?? "none"}`,
+      );
       source = events;
       // Core pings every 10 seconds. A stream silent for longer is dead even if the browser has not noticed.
       const lost = () => {
@@ -259,6 +322,15 @@ export function useConversation() {
           event.type === "preferences" &&
           dispatch({ type: "preferences", preferences: event.preferences }),
       );
+      on("workspace", (event) => {
+        if (event.type !== "workspace") return;
+        dispatch({ type: "workspace", workspace: event.workspace });
+        // Without a conversation, the workspace is all there is to wait for.
+        if (requested === undefined) {
+          attempt = 0;
+          dispatch({ type: "status", status: "live" });
+        }
+      });
       on(
         "providers",
         (event) =>
@@ -270,6 +342,7 @@ export function useConversation() {
         attempt = 0;
         dispatch({
           type: "snapshot",
+          conversationId: event.conversationId,
           page: event.page,
           live: event.live,
           text: event.text,
@@ -311,6 +384,7 @@ export function useConversation() {
       events.onerror = lost;
     };
 
+    dispatch({ type: "switch" });
     connect();
     return () => {
       stopped = true;
@@ -318,11 +392,14 @@ export function useConversation() {
       clearTimeout(timer);
       clearTimeout(watchdog);
     };
-  }, [post]);
+  }, [post, requested]);
 
   const send = useCallback(
     (text: string) => {
+      const conversationId = stateRef.current.conversationId;
+      if (conversationId === undefined) return;
       const message: Outgoing = {
+        conversationId,
         clientId: crypto.randomUUID(),
         text,
         state: "sending",
@@ -336,21 +413,70 @@ export function useConversation() {
     [post],
   );
 
+  /**
+   * Starts a conversation with its first message, in a section or on its own. Core keeps a conversation only once
+   * something is said in it. Resolves to its ID, or a problem to show.
+   */
+  const start = useCallback(
+    async (
+      sectionId: string | undefined,
+      text: string,
+    ): Promise<{ id: number } | { error: string }> => {
+      const clientId = crypto.randomUUID();
+      const response = await fetch("/api/conversations", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          ...(sectionId === undefined ? {} : { sectionId }),
+          message: { clientId, text },
+        }),
+      }).catch(() => undefined);
+      if (response === undefined) return { error: "Core is not answering." };
+      const body = (await response.json().catch(() => ({}))) as {
+        id?: number;
+        error?: string;
+      };
+      if (!response.ok || body.id === undefined)
+        return { error: body.error ?? `Core answered ${response.status}.` };
+      // Shown as sent until the new conversation's snapshot has it.
+      dispatch({
+        type: "outbox",
+        outbox: [
+          ...stateRef.current.outbox,
+          { conversationId: body.id, clientId, text, state: "sent" },
+        ],
+      });
+      return { id: body.id };
+    },
+    [],
+  );
+
   const loadOlder = useCallback(async () => {
-    const { before, loadingOlder } = stateRef.current;
-    if (before === undefined || loadingOlder) return;
+    const { before, loadingOlder, conversationId } = stateRef.current;
+    if (before === undefined || loadingOlder || conversationId === undefined)
+      return;
     dispatch({ type: "loadingOlder", loading: true });
     const response = await fetch(
-      `/api/messages?before=${before}&limit=30`,
+      `/api/conversations/${conversationId}/messages?before=${before}&limit=30`,
     ).catch(() => undefined);
-    if (response?.ok !== true)
+    if (
+      response?.ok !== true ||
+      stateRef.current.conversationId !== conversationId
+    )
       return dispatch({ type: "loadingOlder", loading: false });
     dispatch({ type: "older", page: (await response.json()) as Page });
   }, []);
 
   const loadFull = useCallback(async (id: number) => {
-    const response = await fetch(`/api/messages/${id}`).catch(() => undefined);
-    if (response?.ok === true)
+    const conversationId = stateRef.current.conversationId;
+    if (conversationId === undefined) return;
+    const response = await fetch(
+      `/api/conversations/${conversationId}/messages/${id}`,
+    ).catch(() => undefined);
+    if (
+      response?.ok === true &&
+      stateRef.current.conversationId === conversationId
+    )
       dispatch({ type: "replace", item: (await response.json()) as Item });
   }, []);
 
@@ -360,7 +486,21 @@ export function useConversation() {
   );
 
   /** Stop the answer being written. Resolves to a problem to show, or undefined. */
-  const stop = useCallback(() => call("POST", "/api/stop"), []);
+  const stop = useCallback(
+    () =>
+      call(
+        "POST",
+        `/api/conversations/${stateRef.current.conversationId}/stop`,
+      ),
+    [],
+  );
 
-  return { ...state, items, send, loadOlder, loadFull, stop };
+  // Only this conversation's unsent messages show in it, also while it connects.
+  const showing = state.conversationId ?? requested;
+  const outbox = useMemo(
+    () => state.outbox.filter((message) => message.conversationId === showing),
+    [state.outbox, showing],
+  );
+
+  return { ...state, outbox, items, send, start, loadOlder, loadFull, stop };
 }

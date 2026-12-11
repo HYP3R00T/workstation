@@ -1,6 +1,8 @@
 // Preferences' categories, shown in the secondary sidebar, in two groups as in Console: Client, kept in this
 // browser only, and Machine, kept by the Core of the machine chosen at the top of a machine page. Each group folds
 // away and remembers it. The button at the bottom leaves Preferences, beside the gear that opened it.
+
+import type { CoordinatorProfile } from "@workstation/protocol";
 import {
   PREFERENCE_TABS,
   type PreferenceTab,
@@ -8,14 +10,12 @@ import {
 import {
   ArrowLeftIcon,
   BotIcon,
-  BoxesIcon,
   ChevronRightIcon,
-  DatabaseIcon,
   KeyboardIcon,
   MessageSquareTextIcon,
   MonitorSmartphoneIcon,
   PaletteIcon,
-  SlidersHorizontalIcon,
+  SparklesIcon,
   WrenchIcon,
 } from "lucide-react";
 import { type ReactNode, useState } from "react";
@@ -26,16 +26,15 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible.tsx";
+import { Avatar } from "@/features/coordinator/Avatar.tsx";
 
 export const TAB_ICONS: Record<PreferenceTab, typeof PaletteIcon> = {
   appearance: PaletteIcon,
   keyboard: KeyboardIcon,
   chat: MessageSquareTextIcon,
-  general: SlidersHorizontalIcon,
+  coordinator: SparklesIcon,
   providers: BotIcon,
   account: MonitorSmartphoneIcon,
-  studios: BoxesIcon,
-  data: DatabaseIcon,
   advanced: WrenchIcon,
 };
 
@@ -65,7 +64,7 @@ function Group({
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(() => storedGroups()[place] ?? true);
-  const { title, hint } = PLACE_TITLES[place];
+  const { title } = PLACE_TITLES[place];
   return (
     <Collapsible
       open={open}
@@ -79,10 +78,7 @@ function Group({
       render={<section aria-label={`${title} preferences`} />}
     >
       <h3>
-        <CollapsibleTrigger
-          title={hint}
-          className="flex h-8 w-full items-center gap-1.5 rounded-md px-2 text-left text-sm font-semibold outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring"
-        >
+        <CollapsibleTrigger className="flex h-8 w-full items-center gap-1.5 rounded-md px-2 text-left text-sm font-semibold outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring">
           <ChevronRightIcon
             aria-hidden="true"
             className={`size-3.5 shrink-0 text-muted-foreground transition-transform ${open ? "rotate-90" : ""}`}
@@ -91,7 +87,6 @@ function Group({
         </CollapsibleTrigger>
       </h3>
       <CollapsibleContent>
-        <p className="pt-0.5 pb-1 pl-7 text-xs text-muted-foreground">{hint}</p>
         <ul className="flex flex-col gap-0.5 pl-3">{children}</ul>
       </CollapsibleContent>
     </Collapsible>
@@ -102,10 +97,13 @@ export function PreferencesNav({
   tab,
   onTab,
   onClose,
+  coordinator,
 }: {
   tab: PreferenceTab;
   onTab: (tab: PreferenceTab) => void;
   onClose: () => void;
+  /** The coordinator's look, for its own category. */
+  coordinator: CoordinatorProfile | undefined;
 }) {
   const items = (place: "client" | "machine") =>
     PREFERENCE_TABS.filter((item) => item.place === place).map((item) => {
@@ -118,8 +116,22 @@ export function PreferencesNav({
             onClick={() => onTab(item.id)}
             className="w-full justify-start gap-2 px-2 font-normal hover:bg-sidebar-accent aria-[current=page]:bg-sidebar-accent aria-[current=page]:font-medium aria-[current=page]:text-sidebar-accent-foreground"
           >
-            <Icon className="text-muted-foreground" />
-            {item.title}
+            {item.id === "coordinator" && coordinator !== undefined ? (
+              <Avatar
+                avatar={coordinator.avatar}
+                color={coordinator.color}
+                className="size-5"
+              />
+            ) : (
+              <Icon
+                className={
+                  tab === item.id ? "text-primary" : "text-muted-foreground"
+                }
+              />
+            )}
+            {item.id === "coordinator"
+              ? (coordinator?.name ?? item.title)
+              : item.title}
           </Button>
         </li>
       );

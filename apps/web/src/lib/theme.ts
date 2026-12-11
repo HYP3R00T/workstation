@@ -1,11 +1,17 @@
 // Applies the theme: its tokens become CSS custom properties on <html>, and a dark theme adds the `dark` class
 // that shadcn/ui switches on. "Same as the system" follows the system's light or dark setting live. A preview (from
 // the theme picker or the editor) shows a theme for a moment without saving it.
-import type { Theme, ThemeMode } from "@workstation/protocol/themes";
+import type {
+  AccentChoice,
+  Theme,
+  ThemeMode,
+} from "@workstation/protocol/themes";
 import {
   DEFAULT_THEMES,
   findTheme,
   themeTokens,
+  validAccent,
+  withAccent,
 } from "@workstation/protocol/themes";
 
 export type AppearanceMode = "system" | ThemeMode;
@@ -15,6 +21,7 @@ export type Appearance = {
   light: string;
   dark: string;
   custom: readonly Theme[];
+  accent: AccentChoice;
 };
 
 /** The appearance settings from stored preference values, with defaults. */
@@ -31,6 +38,9 @@ export function appearanceFrom(
       (values?.["appearance.darkTheme"] as string | undefined) ??
       DEFAULT_THEMES.dark,
     custom: (values?.["appearance.customThemes"] as Theme[] | undefined) ?? [],
+    accent: validAccent(values?.["appearance.accent"])
+      ? (values?.["appearance.accent"] as AccentChoice)
+      : "theme",
   };
 }
 
@@ -39,19 +49,27 @@ let appearance: Appearance = {
   mode: "system",
   ...DEFAULT_THEMES,
   custom: [],
+  accent: "theme",
 };
-let preview: Theme | undefined;
+let preview: { theme: Theme; ownAccent: boolean } | undefined;
 const listeners = new Set<() => void>();
 
 export function systemMode(): ThemeMode {
   return query().matches ? "dark" : "light";
 }
 
-/** The theme on screen now: the preview, or the one the appearance settings pick. */
+/** The theme on screen now, with the chosen accent: the preview, or the one the appearance settings pick. */
 export function activeTheme(): Theme {
-  if (preview !== undefined) return preview;
+  if (preview !== undefined) {
+    return preview.ownAccent
+      ? preview.theme
+      : withAccent(preview.theme, appearance.accent);
+  }
   const mode = appearance.mode === "system" ? systemMode() : appearance.mode;
-  return findTheme(appearance[mode], mode, appearance.custom);
+  return withAccent(
+    findTheme(appearance[mode], mode, appearance.custom),
+    appearance.accent,
+  );
 }
 
 function apply(): void {
@@ -77,9 +95,15 @@ export function setAppearance(next: Appearance): void {
   apply();
 }
 
-/** Show a theme until the preview is cleared with undefined. */
-export function previewTheme(theme: Theme | undefined): void {
-  preview = theme;
+/**
+ * Show a theme until the preview is cleared with undefined. The chosen accent applies to it too, unless
+ * `ownAccent` keeps the theme's own, as the theme editor does to show the accent being edited.
+ */
+export function previewTheme(
+  theme: Theme | undefined,
+  { ownAccent = false }: { ownAccent?: boolean } = {},
+): void {
+  preview = theme === undefined ? undefined : { theme, ownAccent };
   apply();
 }
 

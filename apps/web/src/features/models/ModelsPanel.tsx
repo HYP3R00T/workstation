@@ -34,19 +34,20 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog.tsx";
 import { Input } from "@/components/ui/input.tsx";
+import { Label } from "@/components/ui/label.tsx";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select.tsx";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs.tsx";
 import { usePreferences } from "@/features/preferences/use-preferences.tsx";
 import { call } from "../../lib/api.ts";
+import { pickerChoices } from "./ModelPicker.tsx";
 
 /** "Stub model" or "OpenAI · gpt-5.6-sol", for the header. */
-export function modelLabel(state: ProviderState | undefined): string {
-  if (state === undefined) return "Model";
-  const provider = state.providers.find((p) => p.id === state.model.provider);
-  return provider?.builtin === true
-    ? provider.name
-    : `${provider?.name ?? state.model.provider} · ${state.model.modelId}`;
-}
-
 const SELECTED_KEY = "workstation.providers.selected";
 
 type Run = (method: string, path: string, body?: unknown) => Promise<boolean>;
@@ -77,11 +78,11 @@ function contextLabel(tokens: number): string {
 /** What a provider's connection means for the person, in a sentence. */
 function connectionText(provider: ProviderInfo): string {
   if (provider.builtin) {
-    return "Built into Workstation for trying things out. Its model is always in your picker.";
+    return "Built in, for trying things out.";
   }
   if (provider.connected === "oauth") return "Signed in with your account.";
   if (provider.connected === "api_key") return "Connected with your API key.";
-  return "Not connected. Connect it to answer with its models; you can add them to your picker first.";
+  return "Not connected.";
 }
 
 export function ModelsPanel({ state }: { state: ProviderState | undefined }) {
@@ -119,10 +120,6 @@ export function ModelsPanel({ state }: { state: ProviderState | undefined }) {
       aria-label="Agents and providers"
       className="@container/page flex h-full min-h-0 flex-col gap-4 text-sm"
     >
-      <p className="max-w-prose text-muted-foreground">
-        Connect the AI services you use, then choose which of their models
-        appear in your model picker.
-      </p>
       <LoginDialog
         login={state?.login}
         provider={providers.find((p) => p.id === state?.login?.provider)}
@@ -459,11 +456,11 @@ function PickerColumn({
       className={`flex min-h-0 min-w-0 flex-col gap-1 rounded-xl bg-muted/50 p-4 ${className}`}
     >
       <h3 className="text-base font-semibold">Your model picker</h3>
-      <p className="pb-2 text-muted-foreground">
-        {list.length === 0
-          ? "Choose a provider and add its models. They appear here and under the message box."
-          : "Shown under the message box in this order. Drag to reorder."}
-      </p>
+      {list.length === 0 ? (
+        <p className="pb-2 text-muted-foreground">
+          Add models from a provider.
+        </p>
+      ) : null}
       <ol
         ref={listRef}
         aria-label="Model picker order"
@@ -551,7 +548,55 @@ function PickerColumn({
           </span>
         </li>
       </ol>
+      <TitleModel state={state} />
     </aside>
+  );
+}
+
+/** "" stands for no title model: titles are the first message's start. A Select item needs a non-empty value. */
+const FIRST_WORDS = "first-words";
+
+/** Which model names new conversations, from the picker's models; or none, to use the first message's start. */
+function TitleModel({ state }: { state: ProviderState }) {
+  const preferences = usePreferences();
+  const value = (preferences.value("chat.titleModel") as string) || FIRST_WORDS;
+  const items = [
+    { value: FIRST_WORDS, label: "First words, no model" },
+    ...pickerChoices(
+      state,
+      (preferences.value("models.enabled") as string[]) ?? [],
+    ).map((choice) => ({
+      value: `${choice.provider}/${choice.modelId}`,
+      label: choice.label,
+    })),
+  ];
+  if (!items.some((item) => item.value === value))
+    items.push({ value, label: value });
+  return (
+    <div className="grid gap-1.5 pt-4">
+      <Label htmlFor="title-model">Conversation titles</Label>
+      <Select
+        items={items}
+        value={value}
+        onValueChange={(next) =>
+          void preferences.set(
+            "chat.titleModel",
+            next === FIRST_WORDS || next === null ? null : next,
+          )
+        }
+      >
+        <SelectTrigger id="title-model" className="w-full">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {items.map((item) => (
+            <SelectItem key={item.value} value={item.value}>
+              {item.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
   );
 }
 

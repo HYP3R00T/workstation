@@ -27,9 +27,14 @@ const preferencesRef: {
 export function AppCommands({
   onSelectTheme,
   onQuickPick,
+  onToggleCoordinator,
+  coordinatorName = "the coordinator",
 }: {
   onSelectTheme: () => void;
   onQuickPick: (pick: QuickPick) => void;
+  onToggleCoordinator: () => void;
+  /** The coordinator's own name, for its command. */
+  coordinatorName?: string;
 }) {
   const shell = useShell();
   preferencesRef.current = usePreferences();
@@ -51,6 +56,15 @@ export function AppCommands({
         keys: [{ key: "Mod+K" }, { key: "Mod+Shift+P" }],
         worksWhileTyping: true,
         run: () => setPaletteOpen(true),
+      },
+      {
+        id: "coordinator.toggle",
+        title: `Show or hide ${coordinatorName}`,
+        category: "General",
+        slash: ["/coordinator"],
+        keys: [{ key: "Mod+I" }],
+        worksWhileTyping: true,
+        run: onToggleCoordinator,
       },
       {
         id: "view.togglePrimarySidebar",
@@ -201,7 +215,13 @@ export function AppCommands({
         },
       },
     ],
-    [setPaletteOpen, onSelectTheme, onQuickPick],
+    [
+      setPaletteOpen,
+      onSelectTheme,
+      onQuickPick,
+      onToggleCoordinator,
+      coordinatorName,
+    ],
   );
   shellRef.current = shell;
   useRegisterCommands(commands);

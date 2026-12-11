@@ -1,74 +1,41 @@
-// The composer's thinking level: how hard the model thinks before answering. It lists only the levels Pi says the
-// model in use supports; a model that does not think shows that and offers nothing.
-import type { ProviderState } from "@workstation/protocol";
-import { BrainIcon, CheckIcon } from "lucide-react";
-import { Button } from "@/components/ui/button.tsx";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu.tsx";
+// Choosing a model and a thinking level: for one conversation, or (with no conversation, as in a new one not yet
+// started) the defaults new conversations start with.
+import type { ConversationInfo, ProviderState } from "@workstation/protocol";
 import { call } from "@/lib/api.ts";
-import { thinkingLabel } from "./thinking.ts";
 
-export function chooseThinking(level: string) {
-  return call("PUT", "/api/thinking", { level });
+export function chooseThinking(level: string, conversation?: number) {
+  return call(
+    "PUT",
+    conversation === undefined
+      ? "/api/thinking"
+      : `/api/conversations/${conversation}/thinking`,
+    { level },
+  );
 }
 
-export function ThinkingPicker({
-  state,
-}: {
-  state: ProviderState | undefined;
-}) {
-  const levels = state?.thinkingLevels ?? [];
-  const thinks = levels.some((level) => level !== "off");
-  const trigger = (
-    <Button
-      variant="ghost"
-      size="xs"
-      title={
-        thinks
-          ? "How hard the model thinks before answering"
-          : "This model does not think before answering"
-      }
-      disabled={!thinks}
-      className="font-normal text-muted-foreground hover:text-foreground"
-    />
+export function chooseModel(
+  model: { provider: string; modelId: string },
+  conversation?: number,
+) {
+  return call(
+    "PUT",
+    conversation === undefined
+      ? "/api/model"
+      : `/api/conversations/${conversation}/model`,
+    model,
   );
-  const label = thinkingLabel(state?.thinkingLevel ?? "off");
-  if (!thinks) {
-    return (
-      <Button {...trigger.props}>
-        <BrainIcon />
-        <span className="hidden sm:inline">{label}</span>
-      </Button>
-    );
-  }
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger render={trigger}>
-        <BrainIcon />
-        <span className="hidden sm:inline">{label}</span>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent side="top" align="start" className="min-w-48">
-        <DropdownMenuGroup>
-          <DropdownMenuLabel>Thinking</DropdownMenuLabel>
-          {levels.map((level) => (
-            <DropdownMenuItem
-              key={level}
-              onClick={() => void chooseThinking(level)}
-            >
-              {thinkingLabel(level)}
-              {level === state?.thinkingLevel ? (
-                <CheckIcon className="ml-auto" />
-              ) : null}
-            </DropdownMenuItem>
-          ))}
-        </DropdownMenuGroup>
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
+}
+
+/** The providers' state with one conversation's own model and thinking level in place of the defaults. */
+export function settingOf(
+  state: ProviderState | undefined,
+  conversation: ConversationInfo | undefined,
+): ProviderState | undefined {
+  if (state === undefined || conversation === undefined) return state;
+  return {
+    ...state,
+    model: conversation.model,
+    thinkingLevel: conversation.thinkingLevel,
+    thinkingLevels: conversation.thinkingLevels,
+  };
 }

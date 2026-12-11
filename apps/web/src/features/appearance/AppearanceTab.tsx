@@ -1,10 +1,14 @@
 // The Appearance tab: light, dark or the same as the system; which theme each uses; and your own themes, which
 // you can make from any theme, edit, import, export and delete.
 import {
+  ACCENTS,
+  type AccentChoice,
   allThemes,
   BUILTIN_THEMES,
+  findTheme,
   type Theme,
   type ThemeMode,
+  withAccent,
 } from "@workstation/protocol/themes";
 import {
   CopyIcon,
@@ -102,7 +106,7 @@ export function AppearanceTab() {
             return (
               <ThemeCard
                 key={theme.id}
-                theme={theme}
+                theme={withAccent(theme, appearance.accent)}
                 custom={mine}
                 selected={appearance[mode] === theme.id}
                 onSelect={() => void preferences.set(themeKey(mode), theme.id)}
@@ -177,14 +181,14 @@ export function AppearanceTab() {
           ))}
         </ToggleGroup>
       </section>
+      <AccentSection
+        accent={appearance.accent}
+        onAccent={(accent) => void preferences.set("appearance.accent", accent)}
+      />
       {section("light")}
       {section("dark")}
       <section className="flex flex-col gap-2 pt-3">
         <h4 className="text-sm font-medium">Your themes</h4>
-        <p className="text-xs text-muted-foreground">
-          Make one by copying any theme above, or import a theme file. Themes
-          are kept in this browser only: export one to use it in another.
-        </p>
         <div className="flex flex-wrap gap-2">
           <Button
             variant="outline"
@@ -249,5 +253,97 @@ function IconAction({
     >
       {children}
     </Button>
+  );
+}
+
+/** The accent picker: the theme's own colour, a set that sits on every theme, or one of your own. */
+function AccentSection({
+  accent,
+  onAccent,
+}: {
+  accent: AccentChoice;
+  onAccent: (accent: AccentChoice) => void;
+}) {
+  const mode = activeTheme().mode;
+  const appearance = appearanceFrom(usePreferences().preferences?.values);
+  // The theme on screen before any accent, so each swatch shows the shade it would take on it.
+  const base = findTheme(appearance[mode], mode, appearance.custom);
+  const shade = (choice: AccentChoice) =>
+    withAccent(base, choice).palette.accent;
+  const custom = accent.startsWith("#");
+  // The last custom colour stays on offer after picking another accent.
+  const [customColor, setCustomColor] = useState(custom ? accent : "#8b5cf6");
+  const choices: { id: AccentChoice; name: string; color: string }[] = [
+    { id: "theme", name: "The theme's own", color: shade("theme") },
+    ...ACCENTS.map((item) => ({
+      id: item.id,
+      name: item.name,
+      color: shade(item.id),
+    })),
+  ];
+  return (
+    <section className="flex flex-col gap-2">
+      <div>
+        <h4 className="text-sm font-medium">Accent colour</h4>
+      </div>
+      <div className="flex flex-wrap items-center gap-3">
+        <ToggleGroup
+          aria-label="Accent colour"
+          value={[custom ? "custom" : accent]}
+          onValueChange={(next) => {
+            const choice = next[0];
+            if (choice === undefined) return;
+            onAccent(choice === "custom" ? customColor : choice);
+          }}
+          spacing={1}
+          className="flex-wrap"
+        >
+          {choices.map((choice) => (
+            <ToggleGroupItem
+              key={choice.id}
+              value={choice.id}
+              aria-label={choice.name}
+              title={choice.name}
+              className="size-8 min-w-8 rounded-full p-0 hover:bg-muted aria-pressed:bg-muted"
+            >
+              <Swatch color={choice.color} chosen={accent === choice.id} />
+            </ToggleGroupItem>
+          ))}
+          <ToggleGroupItem
+            value="custom"
+            aria-label="Your own colour"
+            title="Your own colour"
+            className="size-8 min-w-8 rounded-full p-0 hover:bg-muted aria-pressed:bg-muted"
+          >
+            <Swatch color={shade(customColor)} chosen={custom} />
+          </ToggleGroupItem>
+        </ToggleGroup>
+        {custom ? (
+          <label className="flex items-center gap-2 text-xs text-muted-foreground">
+            {/* No colour well in shadcn/ui: the browser's, framed in the theme's own colours. */}
+            <input
+              type="color"
+              value={customColor}
+              onChange={(event) => {
+                setCustomColor(event.target.value);
+                onAccent(event.target.value);
+              }}
+              className="size-7 cursor-pointer rounded-md bg-muted p-0.5"
+            />
+            Choose your colour
+          </label>
+        ) : null}
+      </div>
+    </section>
+  );
+}
+
+function Swatch({ color, chosen }: { color: string; chosen: boolean }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={`size-5 rounded-full ${chosen ? "ring-2 ring-foreground ring-offset-2 ring-offset-background" : ""}`}
+      style={{ backgroundColor: color }}
+    />
   );
 }

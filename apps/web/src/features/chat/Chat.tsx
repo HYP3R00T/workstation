@@ -1,13 +1,12 @@
 // The conversation: a title row, the transcript with lazy older pages, the answer being written, and the message
 // box. The view stays at the newest message while you are there, and offers a jump back when you scroll away.
-import type { Item, Live, Text } from "@workstation/protocol";
+import type { Item, Live, Text, Workspace } from "@workstation/protocol";
 import {
   AlertTriangleIcon,
   ArrowDownIcon,
   BrainIcon,
   ChevronRightIcon,
   CircleAlertIcon,
-  SparklesIcon,
   WrenchIcon,
 } from "lucide-react";
 import {
@@ -38,19 +37,42 @@ import {
   TraceLine,
   TraceTitle,
 } from "@/components/ui/trace.tsx";
+import { placeOf } from "@/features/conversations/workspace.ts";
 import { Composer } from "./Composer.tsx";
 import { Markdown } from "./Markdown.tsx";
 import type { Outgoing, useConversation } from "./use-conversation.ts";
 
 type Conversation = ReturnType<typeof useConversation>;
 
+function sectionCount(workspace: Workspace | undefined, projectId: string) {
+  return (
+    workspace?.sections.filter((section) => section.projectId === projectId)
+      .length ?? 0
+  );
+}
+
 export function Chat({
   conversation,
   composerControls,
+  header = true,
+  draft,
+  empty: emptyView,
+  placeholder,
 }: {
   conversation: Conversation;
   /** The model, thinking level and so on, shown under the message box. */
   composerControls?: ReactNode;
+  /** The title row; a window that has its own leaves it out. */
+  header?: boolean;
+  /** A conversation not started yet: where it will go, and what sending its first message does. */
+  draft?: {
+    title: ReactNode;
+    start: (text: string) => Promise<string | undefined>;
+  };
+  /** Shown while the conversation has no messages. */
+  empty?: ReactNode;
+  /** The message box's prompt. */
+  placeholder?: string;
 }) {
   const {
     status,
@@ -71,9 +93,17 @@ export function Chat({
   const [awayFromEnd, setAwayFromEnd] = useState(false);
   const heightBeforeOlder = useRef<number | undefined>(undefined);
   const oldestId = items[0]?.id;
-  const loading = status === "connecting" && items.length === 0;
+  const place = placeOf(conversation.workspace, conversation.conversationId);
+  const [starting, setStarting] = useState<string>();
+  const [problem, setProblem] = useState<string>();
+  const loading =
+    draft === undefined && status === "connecting" && items.length === 0;
   const empty =
-    !loading && items.length === 0 && outbox.length === 0 && !live.busy;
+    !loading &&
+    items.length === 0 &&
+    outbox.length === 0 &&
+    !live.busy &&
+    starting === undefined;
 
   const toEnd = (smooth: boolean) => {
     const element = scroller.current;
@@ -123,11 +153,36 @@ export function Chat({
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <header className="flex h-11 shrink-0 items-center gap-2 px-4">
-        <span className="truncate text-sm text-muted-foreground">General</span>
-        <ChevronRightIcon className="size-3.5 shrink-0 text-muted-foreground/60" />
-        <h1 className="truncate text-sm font-medium">Main conversation</h1>
-      </header>
+      {!header ? null : draft !== undefined ? (
+        <header className="flex h-11 shrink-0 items-center gap-2 px-4">
+          <h1 className="truncate text-sm font-medium">{draft.title}</h1>
+        </header>
+      ) : (
+        <header className="flex h-11 shrink-0 items-center gap-2 px-4">
+          {place.project === undefined ? null : (
+            <>
+              <span className="truncate text-sm text-muted-foreground">
+                {place.project.name}
+              </span>
+              <ChevronRightIcon className="size-3.5 shrink-0 text-muted-foreground/60" />
+            </>
+          )}
+          {place.section === undefined ||
+          (place.project !== undefined &&
+            sectionCount(conversation.workspace, place.project.id) <
+              2) ? null : (
+            <>
+              <span className="truncate text-sm text-muted-foreground">
+                {place.section.name}
+              </span>
+              <ChevronRightIcon className="size-3.5 shrink-0 text-muted-foreground/60" />
+            </>
+          )}
+          <h1 className="truncate text-sm font-medium">
+            {place.conversation?.title ?? "Conversation"}
+          </h1>
+        </header>
+      )}
       {status === "offline" ? (
         <div
           role="alert"
@@ -164,7 +219,7 @@ export function Chat({
                 : null}
             </div>
             {loading ? <LoadingTranscript /> : null}
-            {empty ? <EmptyConversation /> : null}
+            {empty ? (emptyView ?? <EmptyConversation />) : null}
             {items.map((item) => (
               <ItemView key={item.id} item={item} loadFull={loadFull} />
             ))}
@@ -172,14 +227,29 @@ export function Chat({
             {outbox.map((message) => (
               <Pending key={message.clientId} message={message} />
             ))}
+            {starting === undefined || outbox.length > 0 ? null : (
+              <Pending
+                message={{
+                  conversationId: 0,
+                  clientId: "starting",
+                  text: starting,
+                  state: "sending",
+                }}
+              />
+            )}
+            {problem === undefined ? null : (
+              <p role="alert" className="text-sm text-destructive">
+                {problem}
+              </p>
+            )}
           </div>
         </div>
         {awayFromEnd ? (
           <Button
-            variant="outline"
+            variant="secondary"
             size="sm"
             onClick={() => toEnd(true)}
-            className="absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-background shadow-md"
+            className="absolute bottom-4 left-1/2 z-10 h-8 -translate-x-1/2 gap-1.5 rounded-full bg-secondary px-3.5 text-secondary-foreground shadow-[0_4px_16px_rgb(0_0_0/0.35)] ring-1 ring-foreground/15 hover:bg-accent hover:text-accent-foreground"
           >
             <ArrowDownIcon />
             Latest
@@ -190,10 +260,17 @@ export function Chat({
         busy={live.busy}
         onSend={(message) => {
           pinned.current = true;
-          send(message);
+          if (draft === undefined) return send(message);
+          setStarting(message);
+          setProblem(undefined);
+          void draft.start(message).then((failed) => {
+            setStarting(undefined);
+            setProblem(failed);
+          });
         }}
         onStop={stop}
         controls={composerControls}
+        {...(placeholder === undefined ? {} : { placeholder })}
       />
     </div>
   );
@@ -218,26 +295,9 @@ function LoadingTranscript() {
 
 function EmptyConversation() {
   return (
-    <div className="flex flex-col items-center gap-3 py-20 text-center">
-      <span className="grid size-11 place-items-center rounded-xl bg-muted">
-        <SparklesIcon className="size-5 text-muted-foreground" />
-      </span>
-      <div>
-        <h2 className="text-base font-medium">Start the conversation</h2>
-        <p className="mt-1 max-w-sm text-sm text-muted-foreground">
-          Write a message below. Type <Code>/</Code> for commands, such as{" "}
-          <Code>/model</Code> to choose who answers.
-        </p>
-      </div>
+    <div className="flex flex-col items-center gap-3 py-24 text-center">
+      <h2 className="text-xl font-medium">What shall we work on?</h2>
     </div>
-  );
-}
-
-function Code({ children }: { children: ReactNode }) {
-  return (
-    <code className="rounded bg-muted px-1 py-0.5 font-mono text-[0.9em]">
-      {children}
-    </code>
   );
 }
 
@@ -263,9 +323,11 @@ function ItemView({
                   <More text={block.text} onMore={() => loadFull(item.id)} />
                 </div>
               );
-            if (block.type === "thinking") {
-              return <Thinking key={key} text={block.text.text} />;
-            }
+            // Some models send an empty thinking block even when they did not reason: show nothing for it.
+            if (block.type === "thinking")
+              return block.text.text.trim() === "" ? null : (
+                <Thinking key={key} text={block.text.text} />
+              );
             return (
               <ToolCard
                 key={key}
@@ -313,7 +375,12 @@ function AgentMessage({ children }: { children: ReactNode }) {
 function UserMessage({ text, note }: { text: string; note?: string }) {
   return (
     <Message align="end" className="flex-col items-end gap-1">
-      <Bubble variant="secondary" align="end" className="max-w-[85%]">
+      <Bubble
+        variant="secondary"
+        align="end"
+        // A soft tint of the accent, mixed into the background, as your own messages' colour.
+        className="max-w-[85%] *:data-[slot=bubble-content]:bg-[color-mix(in_oklab,var(--primary)_18%,var(--background))] *:data-[slot=bubble-content]:text-foreground"
+      >
         <BubbleContent className="rounded-2xl px-4 py-2.5 text-[15px] whitespace-pre-wrap">
           {text}
         </BubbleContent>
@@ -421,7 +488,7 @@ function Notice({
       className={
         tone === "error"
           ? "flex items-start gap-1.5 rounded-md bg-destructive/10 px-3 py-2 text-xs text-destructive"
-          : "flex items-start gap-1.5 text-xs text-muted-foreground"
+          : "flex items-start gap-1.5 text-xs text-warning"
       }
     >
       <AlertTriangleIcon className="mt-px size-3.5 shrink-0" />

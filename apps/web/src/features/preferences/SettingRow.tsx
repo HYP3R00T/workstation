@@ -25,10 +25,9 @@ export function SettingRow({ setting }: { setting: SettingDefinition }) {
         <label htmlFor={id} className="text-sm font-medium">
           {setting.title}
         </label>
-        <p className="text-xs text-muted-foreground">{setting.description}</p>
-        <p className="mt-1 font-mono text-[11px] text-muted-foreground/70">
-          {setting.key}
-        </p>
+        {setting.description === "" ? null : (
+          <p className="text-xs text-muted-foreground">{setting.description}</p>
+        )}
       </div>
       <div className="flex shrink-0 items-center gap-2">
         {preferences.isSet(key) ? (

@@ -1,6 +1,6 @@
 // The Preferences page, shown in the main area; its categories are in the secondary sidebar (PreferencesNav). Each tab lists the settings declared for it; Keyboard and
 // Agents & Providers have their own views. Tabs with nothing yet say what will live there.
-import type { ProviderState } from "@workstation/protocol";
+import type { CoordinatorProfile, ProviderState } from "@workstation/protocol";
 import {
   PREFERENCE_TABS,
   type PreferenceTab,
@@ -21,21 +21,15 @@ import {
 import { AccountPanel } from "@/features/account/AccountPanel.tsx";
 import { AppearanceTab } from "@/features/appearance/AppearanceTab.tsx";
 import type { Status } from "@/features/chat/use-conversation.ts";
+import { Avatar } from "@/features/coordinator/Avatar.tsx";
+import { CoordinatorPreferences } from "@/features/coordinator/CoordinatorPreferences.tsx";
 import { MachineTabs } from "@/features/machines/MachineTabs.tsx";
 import { usePreferenceMachine } from "@/features/machines/preference-machine.ts";
 import { ModelsPanel } from "@/features/models/ModelsPanel.tsx";
 import { KeyboardTab } from "./KeyboardTab.tsx";
-import { PLACE_TITLES, TAB_ICONS } from "./PreferencesNav.tsx";
+import { TAB_ICONS } from "./PreferencesNav.tsx";
 import { SettingRow } from "./SettingRow.tsx";
 import { usePreferences } from "./use-preferences.tsx";
-
-const COMING: Partial<Record<PreferenceTab, string>> = {
-  general:
-    "Startup, language and notifications will live here. Nothing to set yet.",
-  studios:
-    "Each studio's own settings, and which studios are installed, will live here once studios exist.",
-  data: "Memory, conversation history, export and clearing data will live here.",
-};
 
 export function PreferencesPage({
   tab,
@@ -43,12 +37,14 @@ export function PreferencesPage({
   onClose,
   providers,
   status,
+  coordinator,
 }: {
   tab: PreferenceTab;
   onTab: (tab: PreferenceTab) => void;
   onClose: () => void;
   providers: ProviderState | undefined;
   status: Status;
+  coordinator: CoordinatorProfile | undefined;
 }) {
   const preferences = usePreferences();
   const [machine, setMachine] = usePreferenceMachine();
@@ -59,19 +55,14 @@ export function PreferencesPage({
   if (tab === "keyboard") body = <KeyboardTab />;
   else if (tab === "appearance") body = <AppearanceTab />;
   else if (tab === "account") body = <AccountPanel />;
+  else if (tab === "coordinator")
+    body = <CoordinatorPreferences profile={coordinator} />;
   else if (tab === "providers") {
     body = <ModelsPanel state={providers} />;
   } else {
-    body = (
-      <>
-        {settings.map((setting) => (
-          <SettingRow key={setting.key} setting={setting} />
-        ))}
-        {COMING[tab] !== undefined ? (
-          <p className="py-4 text-sm text-muted-foreground">{COMING[tab]}</p>
-        ) : null}
-      </>
-    );
+    body = settings.map((setting) => (
+      <SettingRow key={setting.key} setting={setting} />
+    ));
   }
   const current = PREFERENCE_TABS.find((item) => item.id === tab);
   const Icon = TAB_ICONS[tab];
@@ -89,15 +80,20 @@ export function PreferencesPage({
           <ArrowLeftIcon />
         </Button>
         {/* On a narrow window the category menu on the right names the page. */}
-        <Icon className="size-4 shrink-0 text-muted-foreground max-[900px]:hidden" />
-        <h1 className="truncate text-sm font-medium max-[900px]:sr-only">
-          {current?.title}
-        </h1>
-        {current?.place === "machine" ? null : (
-          <span className="truncate text-xs text-muted-foreground max-[900px]:hidden">
-            {PLACE_TITLES.client.hint}
-          </span>
+        {tab === "coordinator" && coordinator !== undefined ? (
+          <Avatar
+            avatar={coordinator.avatar}
+            color={coordinator.color}
+            className="size-5 max-[900px]:hidden"
+          />
+        ) : (
+          <Icon className="size-4 shrink-0 text-muted-foreground max-[900px]:hidden" />
         )}
+        <h1 className="truncate text-sm font-medium max-[900px]:sr-only">
+          {tab === "coordinator"
+            ? (coordinator?.name ?? current?.title)
+            : current?.title}
+        </h1>
         <div className="ml-auto flex shrink-0 items-center gap-2">
           {current?.place === "machine" ? (
             <MachineTabs
@@ -109,7 +105,10 @@ export function PreferencesPage({
           <Select
             items={PREFERENCE_TABS.map((item) => ({
               value: item.id,
-              label: item.title,
+              label:
+                item.id === "coordinator"
+                  ? (coordinator?.name ?? item.title)
+                  : item.title,
             }))}
             value={tab}
             onValueChange={(next) => {
@@ -126,7 +125,9 @@ export function PreferencesPage({
             <SelectContent align="end">
               {PREFERENCE_TABS.map((item) => (
                 <SelectItem key={item.id} value={item.id}>
-                  {item.title}
+                  {item.id === "coordinator"
+                    ? (coordinator?.name ?? item.title)
+                    : item.title}
                 </SelectItem>
               ))}
             </SelectContent>

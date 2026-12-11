@@ -173,10 +173,6 @@ export function KeyboardTab() {
           })}
         </TableBody>
       </Table>
-      <p className="text-xs text-muted-foreground">
-        Your key rules are saved in Core, so they apply in every browser you
-        sign in from. Keys you add win over the defaults.
-      </p>
     </div>
   );
 }

@@ -3,6 +3,7 @@
 import {
   PALETTE_KEYS,
   PALETTE_LABELS,
+  STATUS_DEFAULTS,
   type Theme,
   type ThemePalette,
 } from "@workstation/protocol/themes";
@@ -33,6 +34,16 @@ import { exportTheme } from "./themes.ts";
 
 const HEX = /^#[0-9a-f]{6}$/i;
 
+/** A theme saved before status colours existed gets its mode's defaults, so every colour can be edited. */
+function withStatus(theme: Theme | undefined): Theme | undefined {
+  return theme === undefined
+    ? undefined
+    : {
+        ...theme,
+        palette: { ...STATUS_DEFAULTS[theme.mode], ...theme.palette },
+      };
+}
+
 export function ThemeEditor({
   theme,
   onSave,
@@ -43,11 +54,11 @@ export function ThemeEditor({
   onSave: (theme: Theme) => void;
   onClose: () => void;
 }) {
-  const [draft, setDraft] = useState(theme);
-  useEffect(() => setDraft(theme), [theme]);
+  const [draft, setDraft] = useState(() => withStatus(theme));
+  useEffect(() => setDraft(withStatus(theme)), [theme]);
   // Show the draft on the whole window while editing.
   useEffect(() => {
-    previewTheme(draft);
+    previewTheme(draft, { ownAccent: true });
     return () => previewTheme(undefined);
   }, [draft]);
   if (draft === undefined) return null;
