@@ -65,3 +65,83 @@ test("a list of custom themes must be valid and not repeat", async () => {
     false,
   );
 });
+
+test("an accent takes a shade that suits each theme, readable on its background", async () => {
+  const { ACCENTS, validAccent, withAccent, BUILTIN_THEMES, themeTokens } =
+    await import("./themes.ts");
+  const byId = (id: string) => {
+    const found = BUILTIN_THEMES.find((theme) => theme.id === id);
+    assert.ok(found !== undefined);
+    return found;
+  };
+  const nord = byId("nord");
+  assert.equal(withAccent(nord, "theme"), nord);
+  // A theme with a grey accent takes the accent's own shade for its mode.
+  const blue = ACCENTS.find((accent) => accent.id === "blue");
+  assert.equal(
+    withAccent(byId("workstation-light"), "blue").palette.accent,
+    blue?.light,
+  );
+  // Elsewhere the shade follows the theme, so the same choice differs per theme.
+  const shades = new Set(
+    BUILTIN_THEMES.map((theme) => withAccent(theme, "blue").palette.accent),
+  );
+  assert.ok(shades.size >= BUILTIN_THEMES.length - 1);
+  for (const theme of BUILTIN_THEMES) {
+    for (const choice of ["blue", "amber", "#ff00aa", "#111111"]) {
+      const tokens = themeTokens(withAccent(theme, choice));
+      assert.ok(
+        contrastOf(tokens.primary as string, theme.palette.base) >= 3,
+        `${choice} on ${theme.id}`,
+      );
+      assert.ok(
+        contrastOf(
+          tokens.primary as string,
+          tokens["primary-foreground"] as string,
+        ) >= 4.5,
+        `text on ${choice} on ${theme.id}`,
+      );
+    }
+  }
+  for (const good of ["theme", "teal", "#12abef"]) {
+    assert.equal(validAccent(good), true);
+  }
+  for (const bad of ["", "purple", "#fff", "red; x", 3, null]) {
+    assert.equal(validAccent(bad), false);
+  }
+});
+
+test("every theme has status colours, and an older custom theme gets them", () => {
+  for (const theme of BUILTIN_THEMES) {
+    assert.match(theme.palette.success, /^#[0-9a-f]{6}$/);
+    assert.match(theme.palette.warning, /^#[0-9a-f]{6}$/);
+  }
+  const {
+    success: _s,
+    warning: _w,
+    ...older
+  } = BUILTIN_THEMES[0]?.palette ?? {};
+  const checked = checkTheme({
+    id: "custom-old",
+    name: "Old",
+    mode: "dark",
+    palette: older,
+  });
+  assert.equal(typeof checked, "object");
+  assert.equal(
+    (checked as { palette: { success: string } }).palette.success,
+    "#4ade80",
+  );
+});
+
+function contrastOf(a: string, b: string): number {
+  const lum = (color: string) => {
+    const [r, g, b2] = [1, 3, 5].map((at) => {
+      const v = Number.parseInt(color.slice(at, at + 2), 16) / 255;
+      return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+    }) as [number, number, number];
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b2;
+  };
+  const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x) as [number, number];
+  return (hi + 0.05) / (lo + 0.05);
+}

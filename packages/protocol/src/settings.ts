@@ -1,7 +1,7 @@
 // Every preference, declared once. Core validates writes against these declarations and the web app draws the
 // Preferences page from them. This file has no dependencies beyond ./themes.ts, so the web app can import it
 // without Zod.
-import { checkTheme } from "./themes.ts";
+import { checkTheme, validAccent } from "./themes.ts";
 
 /**
  * The Preferences categories, in order. `client` ones are about this client (a browser, later the desktop app)
@@ -11,11 +11,10 @@ export const PREFERENCE_TABS = [
   { id: "appearance", title: "Appearance", place: "client" },
   { id: "keyboard", title: "Keyboard", place: "client" },
   { id: "chat", title: "Chat", place: "client" },
-  { id: "general", title: "General", place: "client" },
+  /** Shown under the coordinator's own name. */
+  { id: "coordinator", title: "Coordinator", place: "machine" },
   { id: "providers", title: "Agents & Providers", place: "machine" },
   { id: "account", title: "Signed-in browsers", place: "machine" },
-  { id: "studios", title: "Studios", place: "machine" },
-  { id: "data", title: "Memory & Data", place: "machine" },
   { id: "advanced", title: "Advanced", place: "machine" },
 ] as const;
 export type PreferenceTab = (typeof PREFERENCE_TABS)[number]["id"];
@@ -47,6 +46,8 @@ export type SettingDefinition =
     })
   | (Base & { type: "stringList"; default: readonly string[] })
   | (Base & { type: "string"; default: string; maxLength: number })
+  /** "theme", an accent from ACCENTS or "#rrggbb"; checked with validAccent from ./themes.ts. */
+  | (Base & { type: "accent"; default: "theme" })
   /** Custom themes; checked with checkTheme from ./themes.ts. */
   | (Base & { type: "themes"; default: readonly [] });
 
@@ -90,6 +91,17 @@ export const SETTINGS = [
     custom: true,
   },
   {
+    key: "appearance.accent",
+    tab: "appearance",
+    title: "Accent colour",
+    description:
+      "The colour of buttons, selections and focus rings, on every theme.",
+    place: "client",
+    type: "accent",
+    default: "theme",
+    custom: true,
+  },
+  {
     key: "appearance.customThemes",
     tab: "appearance",
     title: "Your themes",
@@ -103,11 +115,22 @@ export const SETTINGS = [
     key: "chat.sendOnEnter",
     tab: "chat",
     title: "Send with Enter",
-    description:
-      "On: Enter sends and Shift+Enter adds a line. Off: Enter adds a line and Mod+Enter sends.",
+    description: "Shift+Enter adds a line. Off: Mod+Enter sends.",
     place: "client",
     type: "boolean",
     default: true,
+  },
+  {
+    key: "chat.titleModel",
+    tab: "providers",
+    title: "Conversation titles",
+    description:
+      "Empty: a conversation is named after the start of its first message. Otherwise a provider/model, asked once, after the first message, for a short title.",
+    place: "machine",
+    type: "string",
+    default: "",
+    maxLength: 300,
+    custom: true,
   },
   {
     key: "models.enabled",
@@ -124,8 +147,7 @@ export const SETTINGS = [
     key: "logging.level",
     tab: "advanced",
     title: "Log level",
-    description:
-      "How much Core writes to its log in ~/.workstation/logs. Debug is the most, Error the least.",
+    description: "Core's log, in ~/.workstation/logs.",
     place: "machine",
     type: "enum",
     default: "info",
@@ -186,6 +208,8 @@ export function validSettingValue(
         value.length > 0 &&
         value.length <= setting.maxLength
       );
+    case "accent":
+      return validAccent(value);
     case "themes": {
       if (!Array.isArray(value) || value.length > 100) return false;
       const ids = new Set<string>();

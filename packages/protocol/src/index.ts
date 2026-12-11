@@ -204,19 +204,22 @@ export type LoginState = z.infer<typeof LoginState>;
 /** `GET /api/providers`, and the `providers` event whenever it changes. */
 export const ProviderState = z.object({
   providers: z.array(ProviderInfo),
-  /** The model the conversation answers with. */
+  /** The model new conversations start with. Each conversation then keeps its own (`ConversationInfo.model`). */
   model: ModelRef,
   /** The built-in model, which needs no connection and is always in the model picker. */
   defaultModel: ModelRef,
-  /** How hard the conversation's model thinks before answering, as Pi names it ("off", "low", "high", …). */
+  /** How hard new conversations' model thinks before answering, as Pi names it ("off", "low", "high", …). */
   thinkingLevel: z.string(),
-  /** The thinking levels the model in use supports, least first; just "off" for a model that does not think. */
+  /** The thinking levels that model supports, least first; just "off" for a model that does not think. */
   thinkingLevels: z.array(z.string()),
   login: LoginState.optional(),
 });
 export type ProviderState = z.infer<typeof ProviderState>;
 
-/** `PUT /api/thinking`: the conversation's thinking level, one of `ProviderState.thinkingLevels`. */
+/**
+ * `PUT /api/thinking`: the thinking level for new conversations, one of `ProviderState.thinkingLevels`; and
+ * `PUT /api/conversations/:id/thinking`: one conversation's, one of its `thinkingLevels`.
+ */
 export const ThinkingChoice = z.object({ level: z.string().min(1).max(20) });
 export type ThinkingChoice = z.infer<typeof ThinkingChoice>;
 
@@ -267,7 +270,237 @@ export const PreferencesPatch = z.object({
 });
 export type PreferencesPatch = z.infer<typeof PreferencesPatch>;
 
-/** Events on the one SSE stream, `GET /api/events`. The SSE event name is the `type`. */
+/** Durable's conversation IDs: positive integers. */
+export const ConversationId = z.number().int().positive();
+
+/** The icons a project can wear. The web app draws each with the lucide icon of that name. */
+export const PROJECT_ICONS = [
+  "folder",
+  "code",
+  "terminal",
+  "globe",
+  "smartphone",
+  "server",
+  "database",
+  "cpu",
+  "book",
+  "pen",
+  "palette",
+  "camera",
+  "film",
+  "music",
+  "mic",
+  "briefcase",
+  "chart",
+  "calculator",
+  "flask",
+  "graduation",
+  "heart",
+  "home",
+  "plane",
+  "rocket",
+  "sparkles",
+  "star",
+  "bot",
+  "gamepad",
+] as const;
+export const ProjectIcon = z.enum(PROJECT_ICONS);
+export type ProjectIcon = z.infer<typeof ProjectIcon>;
+
+/** A project's colour: an accent ID from themes.ts, shaded to suit the theme, or "default" for the text colour. */
+export const ProjectColor = z.enum([
+  "default",
+  "blue",
+  "violet",
+  "pink",
+  "red",
+  "orange",
+  "amber",
+  "green",
+  "teal",
+]);
+export type ProjectColor = z.infer<typeof ProjectColor>;
+
+/** A project: a name, an icon and the folders its conversations work in. */
+export const Project = z.object({
+  id: z.string(),
+  name: z.string(),
+  icon: ProjectIcon,
+  color: ProjectColor,
+  /** Absolute paths on Core's machine, at least one. The first is where its agents start. */
+  folders: z.array(z.string()).min(1),
+  /** Added to every conversation's instructions in this project. */
+  instructions: z.string().optional(),
+  createdAt: z.number(),
+});
+export type Project = z.infer<typeof Project>;
+
+/**
+ * A part of a project with its own memory: a conversation remembers its own section by default. Every project has at
+ * least one; the first is "General".
+ */
+export const Section = z.object({
+  id: z.string(),
+  projectId: z.string(),
+  name: z.string(),
+  /** Added after the project's instructions in this section's conversations. */
+  instructions: z.string().optional(),
+  createdAt: z.number(),
+});
+export type Section = z.infer<typeof Section>;
+
+/** A conversation: in a section of a project, or on its own. The coordinator is on its own too. */
+export const ConversationInfo = z.object({
+  id: ConversationId,
+  /** Absent for a conversation outside every project, and for the coordinator. */
+  sectionId: z.string().optional(),
+  title: z.string(),
+  createdAt: z.number(),
+  /** The last time a message was sent in it. */
+  updatedAt: z.number(),
+  /** It is answering now. */
+  busy: z.boolean(),
+  /** The model this conversation answers with: its own, set when it was created from the default for new ones. */
+  model: ModelRef,
+  /** How hard its model thinks, clamped to `thinkingLevels`. */
+  thinkingLevel: z.string(),
+  /** The thinking levels its model supports, least first; just "off" for a model that does not think. */
+  thinkingLevels: z.array(z.string()),
+});
+export type ConversationInfo = z.infer<typeof ConversationInfo>;
+
+/** How the coordinator talks, like ChatGPT's base styles. "default" adds nothing to its instructions. */
+/** The coordinator's avatar: the seed of a DiceBear "gaze" face, which the web app draws. The same seed is always the same face. */
+export const CoordinatorAvatar = z.string().trim().min(1).max(40);
+export type CoordinatorAvatar = z.infer<typeof CoordinatorAvatar>;
+
+/** The coordinator's personality: the name it answers to, how it looks, and the owner's instructions. */
+export const CoordinatorProfile = z.object({
+  name: z.string(),
+  avatar: CoordinatorAvatar,
+  color: ProjectColor,
+  /** Added to its instructions after its name. */
+  instructions: z.string().optional(),
+});
+export type CoordinatorProfile = z.infer<typeof CoordinatorProfile>;
+
+/** `GET /api/workspace`, and the `workspace` event whenever it changes. Lists are oldest first. */
+export const Workspace = z.object({
+  /** The coordinator: one conversation above every project, shown in its own window rather than in the lists. */
+  coordinator: ConversationId,
+  profile: CoordinatorProfile,
+  projects: z.array(Project),
+  sections: z.array(Section),
+  conversations: z.array(ConversationInfo),
+});
+export type Workspace = z.infer<typeof Workspace>;
+
+const Name = z.string().trim().min(1, "Give it a name.").max(120);
+const Instructions = z.string().max(20_000);
+
+const Folders = z
+  .array(z.string().trim().min(1).max(4096))
+  .min(1, "Add a folder.")
+  .max(20);
+
+/** `POST /api/projects`. Folders must exist on Core's machine; `~` means the owner's home. */
+export const CreateProject = z.object({
+  name: Name,
+  folders: Folders,
+  icon: ProjectIcon.optional(),
+  color: ProjectColor.optional(),
+});
+export type CreateProject = z.infer<typeof CreateProject>;
+
+/** `PATCH /api/projects/:id`. */
+export const UpdateProject = z.object({
+  name: Name.optional(),
+  folders: Folders.optional(),
+  icon: ProjectIcon.optional(),
+  color: ProjectColor.optional(),
+  instructions: Instructions.optional(),
+});
+export type UpdateProject = z.infer<typeof UpdateProject>;
+
+/** `POST /api/projects/:id/sections`. */
+export const CreateSection = z.object({ name: Name });
+export type CreateSection = z.infer<typeof CreateSection>;
+
+/** `PATCH /api/sections/:id`. */
+export const UpdateSection = z.object({
+  name: Name.optional(),
+  instructions: Instructions.optional(),
+});
+export type UpdateSection = z.infer<typeof UpdateSection>;
+
+/**
+ * `POST /api/conversations`: a new conversation in a section, or on its own without one. Without a title it takes its
+ * first message's.
+ */
+export const CreateConversation = z.object({
+  sectionId: z.string().min(1).optional(),
+  title: Name.optional(),
+  /** Sent as its first message, so a conversation is only kept once something is said in it. */
+  message: z
+    .object({
+      clientId: z.uuid(),
+      text: z.string().trim().min(1).max(100_000),
+    })
+    .optional(),
+});
+export type CreateConversation = z.infer<typeof CreateConversation>;
+
+/** `PATCH /api/coordinator`: its name, look, tone or instructions. */
+export const UpdateCoordinator = z.object({
+  name: z.string().trim().min(1, "Give it a name.").max(40).optional(),
+  avatar: CoordinatorAvatar.optional(),
+  color: ProjectColor.optional(),
+  instructions: Instructions.optional(),
+});
+export type UpdateCoordinator = z.infer<typeof UpdateCoordinator>;
+
+/** `PATCH /api/conversations/:id`: rename, or move to another section (null: out of every project). */
+export const UpdateConversation = z.object({
+  title: Name.optional(),
+  sectionId: z.string().min(1).nullable().optional(),
+});
+export type UpdateConversation = z.infer<typeof UpdateConversation>;
+
+/**
+ * `GET /api/folders?path=`: the folders inside one folder on Core's machine, for choosing a project's folders. With
+ * `files=1` its files too, and with `hidden=1` the hidden ones (names starting with a dot).
+ */
+export const FolderListing = z.object({
+  /** The folder listed, absolute. Without `path`, the owner's home. */
+  path: z.string(),
+  /** Its parent; absent at the root. */
+  parent: z.string().optional(),
+  /** The owner's home folder, to jump back to. */
+  home: z.string(),
+  folders: z.array(z.object({ name: z.string(), path: z.string() })),
+  /** With `files=1`, the files in it too. */
+  files: z.array(z.object({ name: z.string(), path: z.string() })).optional(),
+});
+export type FolderListing = z.infer<typeof FolderListing>;
+
+/** `GET /api/picker`: whether Core can open this computer's own file picker (it needs a desktop). */
+export const PickerInfo = z.object({ available: z.boolean() });
+export type PickerInfo = z.infer<typeof PickerInfo>;
+
+/** `POST /api/picker`: open the computer's own picker for a folder, or for files. Answers `{ paths }`, empty on Cancel. */
+export const OpenPicker = z.object({
+  kind: z.enum(["folder", "files"]),
+  start: z.string().min(1).max(4096).optional(),
+});
+export type OpenPicker = z.infer<typeof OpenPicker>;
+export const PickedPaths = z.object({ paths: z.array(z.string()) });
+export type PickedPaths = z.infer<typeof PickedPaths>;
+
+/**
+ * Events on the one SSE stream, `GET /api/events?conversation=<id>`: the conversation's snapshot and changes, and the
+ * workspace, providers and preferences. Without `conversation` it streams the coordinator; with "none", or one that no
+ * longer exists, no conversation. The SSE event name is the `type`.
+ */
 export const ServerEvent = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("snapshot"),
@@ -284,10 +517,11 @@ export const ServerEvent = z.discriminatedUnion("type", [
   z.object({ type: z.literal("ping") }),
   z.object({ type: z.literal("providers"), state: ProviderState }),
   z.object({ type: z.literal("preferences"), preferences: Preferences }),
+  z.object({ type: z.literal("workspace"), workspace: Workspace }),
 ]);
 export type ServerEvent = z.infer<typeof ServerEvent>;
 
-/** `POST /api/messages`. `clientId` makes the send idempotent: the same ID never runs twice. */
+/** `POST /api/conversations/:id/messages`. `clientId` makes the send idempotent: the same ID never runs twice. */
 export const SendMessage = z.object({
   clientId: z.uuid(),
   text: z.string().trim().min(1).max(100_000),
@@ -301,7 +535,7 @@ export const SendResult = z.object({
 });
 export type SendResult = z.infer<typeof SendResult>;
 
-/** `GET /api/messages?before=&limit=`. */
+/** `GET /api/conversations/:id/messages?before=&limit=`. */
 export const PageQuery = z.object({
   before: z.coerce.number().int().positive().optional(),
   limit: z.coerce.number().int().min(1).max(100).default(30),

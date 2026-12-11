@@ -23,6 +23,10 @@ export type ThemePalette = {
   border: string;
   /** Errors and destructive actions. */
   danger: string;
+  /** Things that went well or are working, such as a live connection. */
+  success: string;
+  /** Things that need attention or are in progress, such as reconnecting. */
+  warning: string;
 };
 
 export const PALETTE_KEYS = [
@@ -35,6 +39,8 @@ export const PALETTE_KEYS = [
   "onAccent",
   "border",
   "danger",
+  "success",
+  "warning",
 ] as const satisfies readonly (keyof ThemePalette)[];
 
 export const PALETTE_LABELS: Record<keyof ThemePalette, string> = {
@@ -47,6 +53,17 @@ export const PALETTE_LABELS: Record<keyof ThemePalette, string> = {
   onAccent: "Text on accent",
   border: "Borders",
   danger: "Danger",
+  success: "Success",
+  warning: "Warning",
+};
+
+/** Status colours for a theme saved before they existed. */
+export const STATUS_DEFAULTS: Record<
+  ThemeMode,
+  Pick<ThemePalette, "success" | "warning">
+> = {
+  light: { success: "#15803d", warning: "#b45309" },
+  dark: { success: "#4ade80", warning: "#fbbf24" },
 };
 
 export type ThemeFont = "geist" | "system";
@@ -84,6 +101,8 @@ export const BUILTIN_THEMES: readonly Theme[] = [
     onAccent: "#ffffff",
     border: "#e0e0e3",
     danger: "#c0283c",
+    success: "#15803d",
+    warning: "#b45309",
   }),
   theme("workstation-dark", "Workstation Dark", "dark", {
     base: "#141416",
@@ -95,6 +114,8 @@ export const BUILTIN_THEMES: readonly Theme[] = [
     onAccent: "#18181b",
     border: "#2e2e32",
     danger: "#ff8598",
+    success: "#4ade80",
+    warning: "#fbbf24",
   }),
   theme("catppuccin-latte", "Catppuccin Latte", "light", {
     base: "#eff1f5",
@@ -106,6 +127,8 @@ export const BUILTIN_THEMES: readonly Theme[] = [
     onAccent: "#ffffff",
     border: "#bcc0cc",
     danger: "#d20f39",
+    success: "#40a02b",
+    warning: "#df8e1d",
   }),
   theme("solarized-light", "Solarized Light", "light", {
     base: "#fdf6e3",
@@ -117,6 +140,8 @@ export const BUILTIN_THEMES: readonly Theme[] = [
     onAccent: "#fdf6e3",
     border: "#c9c3b0",
     danger: "#dc322f",
+    success: "#859900",
+    warning: "#b58900",
   }),
   theme("catppuccin-mocha", "Catppuccin Mocha", "dark", {
     base: "#1e1e2e",
@@ -128,6 +153,8 @@ export const BUILTIN_THEMES: readonly Theme[] = [
     onAccent: "#1e1e2e",
     border: "#45475a",
     danger: "#f38ba8",
+    success: "#a6e3a1",
+    warning: "#f9e2af",
   }),
   theme("tokyo-night", "Tokyo Night", "dark", {
     base: "#1a1b26",
@@ -139,6 +166,8 @@ export const BUILTIN_THEMES: readonly Theme[] = [
     onAccent: "#1a1b26",
     border: "#2f334d",
     danger: "#f7768e",
+    success: "#9ece6a",
+    warning: "#e0af68",
   }),
   theme("nord", "Nord", "dark", {
     base: "#2e3440",
@@ -150,6 +179,8 @@ export const BUILTIN_THEMES: readonly Theme[] = [
     onAccent: "#2e3440",
     border: "#434c5e",
     danger: "#bf616a",
+    success: "#a3be8c",
+    warning: "#ebcb8b",
   }),
   theme("gruvbox-dark", "Gruvbox Dark", "dark", {
     base: "#282828",
@@ -161,6 +192,8 @@ export const BUILTIN_THEMES: readonly Theme[] = [
     onAccent: "#282828",
     border: "#504945",
     danger: "#fb4934",
+    success: "#b8bb26",
+    warning: "#fabd2f",
   }),
   theme("rose-pine", "Rosé Pine", "dark", {
     base: "#191724",
@@ -172,6 +205,8 @@ export const BUILTIN_THEMES: readonly Theme[] = [
     onAccent: "#191724",
     border: "#2f2b45",
     danger: "#eb6f92",
+    success: "#9ccfd8",
+    warning: "#f6c177",
   }),
   theme("dracula", "Dracula", "dark", {
     base: "#282a36",
@@ -183,6 +218,8 @@ export const BUILTIN_THEMES: readonly Theme[] = [
     onAccent: "#282a36",
     border: "#44475a",
     danger: "#ff5555",
+    success: "#50fa7b",
+    warning: "#f1fa8c",
   }),
 ];
 
@@ -210,6 +247,8 @@ export function themeTokens(theme: Theme): Record<string, string> {
     accent: p.raised,
     "accent-foreground": p.text,
     destructive: p.danger,
+    success: p.success ?? STATUS_DEFAULTS[theme.mode].success,
+    warning: p.warning ?? STATUS_DEFAULTS[theme.mode].warning,
     border: p.border,
     input: p.border,
     ring: p.accent,
@@ -230,6 +269,157 @@ export function themeTokens(theme: Theme): Record<string, string> {
 }
 
 const HEX = /^#[0-9a-f]{6}$/i;
+
+/**
+ * Accent colours that sit on any theme: each has a shade for light themes and one for dark themes. "theme" keeps
+ * the theme's own accent, and any "#rrggbb" is a custom accent used as it is in both.
+ */
+export const ACCENTS = [
+  { id: "blue", name: "Blue", light: "#2563eb", dark: "#60a5fa" },
+  { id: "violet", name: "Violet", light: "#7c3aed", dark: "#a78bfa" },
+  { id: "pink", name: "Pink", light: "#db2777", dark: "#f472b6" },
+  { id: "red", name: "Red", light: "#dc2626", dark: "#f87171" },
+  { id: "orange", name: "Orange", light: "#ea580c", dark: "#fb923c" },
+  { id: "amber", name: "Amber", light: "#d97706", dark: "#fbbf24" },
+  { id: "green", name: "Green", light: "#16a34a", dark: "#4ade80" },
+  { id: "teal", name: "Teal", light: "#0d9488", dark: "#2dd4bf" },
+] as const;
+
+export type AccentChoice = "theme" | (typeof ACCENTS)[number]["id"] | string;
+
+/** Whether a stored accent is one this version knows: "theme", a listed accent or "#rrggbb". */
+export function validAccent(value: unknown): value is AccentChoice {
+  return (
+    value === "theme" ||
+    (typeof value === "string" &&
+      (HEX.test(value) || ACCENTS.some((accent) => accent.id === value)))
+  );
+}
+
+/** The accent colour a choice gives on a theme, or undefined to keep the theme's own. */
+export function accentColor(
+  choice: AccentChoice,
+  mode: ThemeMode,
+): string | undefined {
+  if (HEX.test(choice)) return choice.toLowerCase();
+  const accent = ACCENTS.find((item) => item.id === choice);
+  return accent?.[mode];
+}
+
+type Oklch = { l: number; c: number; h: number };
+
+function toLinear(value: number): number {
+  return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+}
+
+function fromLinear(value: number): number {
+  return value <= 0.0031308
+    ? value * 12.92
+    : 1.055 * value ** (1 / 2.4) - 0.055;
+}
+
+function rgbOf(color: string): [number, number, number] {
+  return [1, 3, 5].map(
+    (at) => Number.parseInt(color.slice(at, at + 2), 16) / 255,
+  ) as [number, number, number];
+}
+
+/** A colour's lightness against black and white, as WCAG measures contrast. */
+function luminance(color: string): number {
+  const [r, g, b] = rgbOf(color).map(toLinear) as [number, number, number];
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+function contrast(a: string, b: string): number {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x) as [
+    number,
+    number,
+  ];
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+/** sRGB hex to OKLCH (Björn Ottosson's OKLab). */
+function toOklch(color: string): Oklch {
+  const [r, g, b] = rgbOf(color).map(toLinear) as [number, number, number];
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+  const L = 0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s;
+  const A = 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s;
+  const B = 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s;
+  return { l: L, c: Math.hypot(A, B), h: Math.atan2(B, A) };
+}
+
+/** OKLCH to sRGB hex, lowering the chroma until the colour fits in sRGB. */
+function fromOklch({ l, c, h }: Oklch): string {
+  for (let chroma = c; ; chroma *= 0.95) {
+    const A = chroma * Math.cos(h);
+    const B = chroma * Math.sin(h);
+    const l_ = (l + 0.3963377774 * A + 0.2158037573 * B) ** 3;
+    const m_ = (l - 0.1055613458 * A - 0.0638541728 * B) ** 3;
+    const s_ = (l - 0.0894841775 * A - 1.291485548 * B) ** 3;
+    const rgb = [
+      4.0767416621 * l_ - 3.3077115913 * m_ + 0.2309699292 * s_,
+      -1.2684380046 * l_ + 2.6097574011 * m_ - 0.3413193965 * s_,
+      -0.0041960863 * l_ - 0.7034186147 * m_ + 1.707614701 * s_,
+    ].map(fromLinear);
+    if (rgb.every((v) => v >= -0.001 && v <= 1.001) || chroma < 0.001) {
+      return `#${rgb
+        .map((v) =>
+          Math.round(Math.min(1, Math.max(0, v)) * 255)
+            .toString(16)
+            .padStart(2, "0"),
+        )
+        .join("")}`;
+    }
+  }
+}
+
+/** Black or white text, whichever reads better on a colour. */
+function textOn(color: string): string {
+  return contrast(color, "#ffffff") >= contrast(color, "#18181b")
+    ? "#ffffff"
+    : "#18181b";
+}
+
+/**
+ * The accent a choice gives on one theme. The hue comes from the choice; the lightness and how vivid it is come
+ * from the theme's own accent, so blue on Nord is a soft Nord blue and blue on Dracula a bright one. A theme whose
+ * own accent is grey takes the choice's shade as it is. The result keeps at least 3:1 contrast with the
+ * background, as buttons and focus rings need.
+ */
+function adaptAccent(theme: Theme, seed: string): string {
+  const own = toOklch(theme.palette.accent);
+  const pick = toOklch(seed);
+  const colourful = own.c >= 0.05;
+  const color: Oklch = {
+    l: colourful ? own.l : pick.l,
+    c: colourful ? Math.min(pick.c, Math.max(own.c * 1.1, 0.06)) : pick.c,
+    h: pick.h,
+  };
+  const step = theme.mode === "light" ? -0.02 : 0.02;
+  let result = fromOklch(color);
+  for (
+    let tries = 0;
+    tries < 25 && contrast(result, theme.palette.base) < 3;
+    tries++
+  ) {
+    color.l = Math.min(0.98, Math.max(0.05, color.l + step));
+    result = fromOklch(color);
+  }
+  return result;
+}
+
+/** A theme with its accent replaced by a choice, shaded for that theme; the theme itself when the choice is "theme". */
+export function withAccent(theme: Theme, choice: AccentChoice): Theme {
+  const seed = accentColor(choice, theme.mode);
+  if (seed === undefined) return theme;
+  const accent = adaptAccent(theme, seed);
+  return {
+    ...theme,
+    palette: { ...theme.palette, accent, onAccent: textOn(accent) },
+  };
+}
 
 /** Checks a theme from storage or an import. Returns the theme, cleaned, or what is wrong with it. */
 export function checkTheme(value: unknown): Theme | string {
@@ -256,7 +446,11 @@ export function checkTheme(value: unknown): Theme | string {
   const source = v.palette as Record<string, unknown>;
   const palette = {} as ThemePalette;
   for (const key of PALETTE_KEYS) {
-    const color = source[key];
+    const color =
+      source[key] ??
+      (key === "success" || key === "warning"
+        ? STATUS_DEFAULTS[v.mode][key]
+        : undefined);
     if (typeof color !== "string" || !HEX.test(color)) {
       return `The palette's ${key} must be a colour such as #1e1e2e.`;
     }
