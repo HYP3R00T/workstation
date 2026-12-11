@@ -228,9 +228,74 @@ export const DEFAULT_THEMES: Record<ThemeMode, string> = {
   dark: "workstation-dark",
 };
 
-/** The CSS custom properties a theme sets, as the web app's components (shadcn/ui) read them. */
+/** Text needs 4.5:1 against what it sits on, icons and other UI parts 3:1 (WCAG AA). */
+export const TEXT_CONTRAST = 4.5;
+export const UI_CONTRAST = 3;
+
+/**
+ * `color`, made lighter or darker in OKLCH (hue kept) until it reaches `ratio` against every background, as WCAG AA
+ * asks; unchanged when it already does.
+ */
+export function readable(
+  color: string,
+  backgrounds: readonly string[],
+  ratio: number,
+  mode: ThemeMode,
+): string {
+  const passes = (value: string) =>
+    backgrounds.every((background) => contrast(value, background) >= ratio);
+  if (passes(color)) return color;
+  const shade = toOklch(color);
+  const step = mode === "light" ? -0.01 : 0.01;
+  let result = color;
+  for (let tries = 0; tries < 100 && !passes(result); tries++) {
+    shade.l = Math.min(1, Math.max(0, shade.l + step));
+    result = fromOklch(shade);
+  }
+  return result;
+}
+
+/**
+ * The CSS custom properties a theme sets, as the web app's components (shadcn/ui) read them. Text colours are
+ * raised to 4.5:1 and the accent and status colours to 3:1 against the surfaces they sit on, so every theme, custom
+ * ones included, meets WCAG AA.
+ */
 export function themeTokens(theme: Theme): Record<string, string> {
-  const p = theme.palette;
+  const palette = theme.palette;
+  const surfaces = [palette.base, palette.surface, palette.raised];
+  const around = [palette.base, palette.surface];
+  let accent = readable(palette.accent, around, UI_CONTRAST, theme.mode);
+  const onAccent =
+    contrast(palette.onAccent, accent) >= TEXT_CONTRAST
+      ? palette.onAccent
+      : textOn(accent);
+  // When neither black nor white text reads on it, the accent moves away from its text.
+  accent = readable(
+    accent,
+    [onAccent],
+    TEXT_CONTRAST,
+    luminance(onAccent) > 0.5 ? "light" : "dark",
+  );
+  const p = {
+    ...palette,
+    text: readable(palette.text, surfaces, TEXT_CONTRAST, theme.mode),
+    muted: readable(palette.muted, surfaces, TEXT_CONTRAST, theme.mode),
+    accent,
+    onAccent,
+    danger: readable(palette.danger, around, TEXT_CONTRAST, theme.mode),
+    success: readable(
+      palette.success ?? STATUS_DEFAULTS[theme.mode].success,
+      around,
+      UI_CONTRAST,
+      theme.mode,
+    ),
+    warning: readable(
+      palette.warning ?? STATUS_DEFAULTS[theme.mode].warning,
+      around,
+      TEXT_CONTRAST,
+      theme.mode,
+    ),
+  };
   return {
     background: p.base,
     foreground: p.text,
@@ -247,8 +312,8 @@ export function themeTokens(theme: Theme): Record<string, string> {
     accent: p.raised,
     "accent-foreground": p.text,
     destructive: p.danger,
-    success: p.success ?? STATUS_DEFAULTS[theme.mode].success,
-    warning: p.warning ?? STATUS_DEFAULTS[theme.mode].warning,
+    success: p.success,
+    warning: p.warning,
     border: p.border,
     input: p.border,
     ring: p.accent,
@@ -330,7 +395,7 @@ function luminance(color: string): number {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
-function contrast(a: string, b: string): number {
+export function contrast(a: string, b: string): number {
   const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x) as [
     number,
     number,

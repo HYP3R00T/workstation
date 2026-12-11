@@ -1,0 +1,22 @@
+// Subagents: the child conversations a conversation's tool calls own. They never appear in the conversation list; the
+// panel's Agents tab lists them and reads their transcripts, read-only. The design note is
+// docs/discovery/scopes-and-settings.md, section 6.
+import { z } from "zod";
+
+export const SubagentInfo = z.object({
+  /** The child conversation. */
+  id: z.number().int(),
+  /** The tool call's task that owns it. */
+  taskId: z.number().int(),
+  /** The start of the task it was given. */
+  task: z.string(),
+  /** Its owning call is still live. */
+  running: z.boolean(),
+  /** Background: it outlives the answer that started it. */
+  background: z.boolean(),
+});
+export type SubagentInfo = z.infer<typeof SubagentInfo>;
+
+/** `GET /api/conversations/:id/agents`: newest first. */
+export const SubagentList = z.object({ agents: z.array(SubagentInfo) });
+export type SubagentList = z.infer<typeof SubagentList>;

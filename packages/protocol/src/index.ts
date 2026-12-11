@@ -1,6 +1,12 @@
 // Messages between Core and its clients. Core validates what it receives with these schemas; the web app imports the
 // types only. The design note is docs/discovery/first-slice-protocol.md.
 import { z } from "zod";
+import { FolderFile, SkillState } from "./skills.ts";
+
+export * from "./agents.ts";
+export * from "./delegate.ts";
+export * from "./prompts.ts";
+export * from "./skills.ts";
 
 /** Protocol version, sent in every snapshot. A client that sees another major version reloads. */
 export const PROTOCOL_VERSION = 1;
@@ -36,6 +42,8 @@ export const Item = z.discriminatedUnion("kind", [
     text: Text,
     /** The client ID the message was sent with, so a client can match its pending copy. */
     clientId: z.string().optional(),
+    /** How many images it carries: `GET /api/conversations/:id/messages/:itemId/images/:n` serves each. */
+    images: z.number().int().positive().optional(),
   }),
   z.object({
     kind: z.literal("assistant"),
@@ -52,6 +60,18 @@ export const Item = z.discriminatedUnion("kind", [
     name: z.string(),
     isError: z.boolean(),
     output: Text,
+    /** Durable's remarks about the call, such as a cut output or a crash, apart from the output. */
+    diagnostics: z
+      .array(
+        z.object({
+          severity: z.enum(["info", "warn", "error"]),
+          message: z.string(),
+          code: z.string().optional(),
+        }),
+      )
+      .optional(),
+    /** How long it ran. */
+    durationMs: z.number().nonnegative().optional(),
   }),
   z.object({
     kind: z.literal("note"),
@@ -59,9 +79,51 @@ export const Item = z.discriminatedUnion("kind", [
     /** The Durable entry kind, such as `pi.reset` or `pi.compaction`. */
     entryKind: z.string(),
     text: z.string(),
+    /** What the model sees from here on: a compaction's summary, or a reset's handoff note. */
+    detail: Text.optional(),
   }),
 ]);
 export type Item = z.infer<typeof Item>;
+
+/** One choice in a question, with the agent's argument for it. */
+export const AskOption = z.object({
+  id: z.string(),
+  label: z.string(),
+  reason: z.string().optional(),
+});
+export type AskOption = z.infer<typeof AskOption>;
+
+/** A question the agent asks the owner with the `ask_human` tool. */
+export const AskQuestion = z.object({
+  title: z.string(),
+  message: z.string().optional(),
+  /** `text` a written answer, `single` one option, `multi` any number, `confirm` yes or no. */
+  kind: z.enum(["text", "single", "multi", "confirm"]),
+  options: z.array(AskOption).optional(),
+  /** The owner may write an answer of their own instead of picking. */
+  allowOther: z.boolean().optional(),
+});
+export type AskQuestion = z.infer<typeof AskQuestion>;
+
+/**
+ * The owner's reply: an answer (text, an option id, option ids, or yes or no), a decline, or "let's discuss it first".
+ * Sent to `POST /api/conversations/:id/answer` with the call's ID.
+ */
+export const AskAnswer = z.object({
+  outcome: z.enum(["answered", "declined", "discuss"]),
+  value: z
+    .union([
+      z.string().max(20_000),
+      z.array(z.string().max(2000)).max(100),
+      z.boolean(),
+    ])
+    .optional(),
+  note: z.string().max(20_000).optional(),
+});
+export type AskAnswer = z.infer<typeof AskAnswer>;
+
+export const AnswerAsk = z.object({ callId: z.string(), answer: AskAnswer });
+export type AnswerAsk = z.infer<typeof AnswerAsk>;
 
 export const LiveTool = z.object({
   callId: z.string(),
@@ -72,12 +134,39 @@ export const LiveTool = z.object({
 });
 export type LiveTool = z.infer<typeof LiveTool>;
 
+/**
+ * How a message sent while the agent works is placed: `followUp` (the default) waits for the answer and starts the next
+ * one; `steer` joins the work after the current tool round. Either one starts an answer when the agent is idle.
+ */
+export const SendMode = z.enum(["followUp", "steer"]);
+export type SendMode = z.infer<typeof SendMode>;
+
 export const QueuedMessage = z.object({
   submissionId: z.number().int().positive(),
   text: z.string(),
   clientId: z.string().optional(),
+  mode: SendMode.optional(),
 });
 export type QueuedMessage = z.infer<typeof QueuedMessage>;
+
+/** Tokens and cost, as the providers report them. Cost is in US dollars, from the model catalogue's prices. */
+export const Usage = z.object({
+  input: z.number(),
+  output: z.number(),
+  cacheRead: z.number(),
+  cacheWrite: z.number(),
+  totalTokens: z.number(),
+  cost: z.number(),
+});
+export type Usage = z.infer<typeof Usage>;
+
+/** Spend in total and per `provider/model` (models) or tool name (tools). `GET /api/usage` gives the whole store's. */
+export const UsageSummary = z.object({
+  total: Usage,
+  models: z.record(z.string(), Usage),
+  tools: z.record(z.string(), Usage),
+});
+export type UsageSummary = z.infer<typeof UsageSummary>;
 
 /** What is happening now. The answer being written comes separately, in `text` events. */
 export const Live = z.object({
@@ -98,6 +187,32 @@ export const Live = z.object({
   /** Why the last run ended without an answer, until the next run starts. */
   failure: z
     .object({ reason: z.string(), detail: z.string().optional() })
+    .optional(),
+  /** Tool rounds the current answer has taken. */
+  turns: z.number().int().nonnegative().optional(),
+  /** Summaries of older messages being written; the conversation keeps working meanwhile. */
+  compactions: z
+    .array(
+      z.object({
+        /** `manual`, `threshold` (the context is filling up) or `overflow` (the provider refused a long context). */
+        trigger: z.string(),
+        /** The next request waits for it. */
+        blocking: z.boolean(),
+        attempt: z.number().int(),
+        retryAt: z.number().optional(),
+        retryError: z.string().optional(),
+      }),
+    )
+    .optional(),
+  /** The newest summary that failed, until one succeeds. */
+  compactionFailure: z
+    .object({ trigger: z.string(), error: z.string() })
+    .optional(),
+  /** What this conversation has spent so far, failed and stopped attempts included. */
+  usage: UsageSummary.optional(),
+  /** Questions waiting for the owner's answer; the answer waits with them. */
+  asks: z
+    .array(z.object({ callId: z.string(), question: AskQuestion }))
     .optional(),
 });
 export type Live = z.infer<typeof Live>;
@@ -331,6 +446,27 @@ export const Project = z.object({
   folders: z.array(z.string()).min(1),
   /** Added to every conversation's instructions in this project. */
   instructions: z.string().optional(),
+  /** Tools switched on or off for this project's conversations, by tool name, over the defaults. */
+  tools: z.record(z.string(), z.boolean()).optional(),
+  /** Skills switched on or off for this project's conversations, by skill name, over the defaults. */
+  skills: z.record(z.string(), z.boolean()).optional(),
+  /** A shell command run in the first folder after an answer that changed files, such as `pnpm test`. */
+  checkCommand: z.string().optional(),
+  /** The model and thinking level its new conversations start with, over the machine's. */
+  model: ModelRef.optional(),
+  thinkingLevel: z.string().optional(),
+  /** Summarizing older messages when the context fills, over the machine's; a conversation's own choice wins. */
+  autoCompaction: z.boolean().optional(),
+  /** Compaction thresholds in tokens, each over the machine's; a conversation's own win. */
+  compaction: z
+    .object({
+      reserveTokens: z.number().int().positive().optional(),
+      keepRecentTokens: z.number().int().positive().optional(),
+      backgroundTokens: z.number().int().nonnegative().optional(),
+    })
+    .optional(),
+  /** Whether answers are sent back once for review before they stand, over the machine's hook setting. */
+  review: z.boolean().optional(),
   createdAt: z.number(),
 });
 export type Project = z.infer<typeof Project>;
@@ -366,6 +502,18 @@ export const ConversationInfo = z.object({
   thinkingLevel: z.string(),
   /** The thinking levels its model supports, least first; just "off" for a model that does not think. */
   thinkingLevels: z.array(z.string()),
+  /** Its own limit on tool steps per answer, over the default; 0 is no limit. */
+  maxTurns: z.number().int().nonnegative().optional(),
+  /** Its own choice to summarize older messages when the context fills up, over the default. */
+  autoCompaction: z.boolean().optional(),
+  /** Its own compaction thresholds in tokens, each over the machine's (Advanced › Context). */
+  compaction: z
+    .object({
+      reserveTokens: z.number().int().positive().optional(),
+      keepRecentTokens: z.number().int().positive().optional(),
+      backgroundTokens: z.number().int().nonnegative().optional(),
+    })
+    .optional(),
 });
 export type ConversationInfo = z.infer<typeof ConversationInfo>;
 
@@ -385,6 +533,47 @@ export const CoordinatorProfile = z.object({
 export type CoordinatorProfile = z.infer<typeof CoordinatorProfile>;
 
 /** `GET /api/workspace`, and the `workspace` event whenever it changes. Lists are oldest first. */
+/**
+ * One live Durable task: an answer (`pi.run`), a model request, a tool call, a summary, or work of our own. Children
+ * name their `owner`; a task that owns conversations, such as a subagent call, lists them.
+ */
+export const TaskInfo = z.object({
+  id: z.number().int(),
+  kind: z.string(),
+  status: z.enum(["pending", "running", "waiting", "sleeping", "completing"]),
+  phase: z.string().optional(),
+  conversationId: ConversationId,
+  owner: z.number().int().optional(),
+  background: z.boolean(),
+  /** Stop was asked for and is under way. */
+  stopping: z.boolean(),
+  conversations: z.array(ConversationId),
+  /** When it sleeps: the time it wakes, in milliseconds since the epoch. */
+  until: z.number().optional(),
+  /** When it sleeps: the signals that wake it, such as `workstation.ask-answer` (a question for the owner). */
+  signals: z.array(z.string()).optional(),
+  /** When Core first saw it running, in milliseconds since the epoch (since Core started, for older tasks). */
+  since: z.number().optional(),
+});
+export type TaskInfo = z.infer<typeof TaskInfo>;
+
+/**
+ * A failure Durable handled without failing a call, from its `onReport`: a hook that threw, a task crashes ended, a
+ * task whose code is gone. `kind` is Durable's, such as `task_faulted` or `extension_error`.
+ */
+export const CoreReport = z.object({
+  id: z.number().int(),
+  at: z.number(),
+  kind: z.string(),
+  message: z.string(),
+  conversationId: ConversationId.optional(),
+  /** The task's kind, such as `pi.tool`. */
+  task: z.string().optional(),
+  extension: z.string().optional(),
+  reason: z.string().optional(),
+});
+export type CoreReport = z.infer<typeof CoreReport>;
+
 export const Workspace = z.object({
   /** The coordinator: one conversation above every project, shown in its own window rather than in the lists. */
   coordinator: ConversationId,
@@ -392,6 +581,10 @@ export const Workspace = z.object({
   projects: z.array(Project),
   sections: z.array(Section),
   conversations: z.array(ConversationInfo),
+  /** Every live task, for the task panel. `POST /api/tasks/:id/stop` stops one and the work it owns. */
+  tasks: z.array(TaskInfo).optional(),
+  /** Durable's newest reports, newest first, until `DELETE /api/reports` clears them. */
+  reports: z.array(CoreReport).optional(),
 });
 export type Workspace = z.infer<typeof Workspace>;
 
@@ -419,6 +612,20 @@ export const UpdateProject = z.object({
   icon: ProjectIcon.optional(),
   color: ProjectColor.optional(),
   instructions: Instructions.optional(),
+  /** Empty removes it. */
+  checkCommand: z.string().max(2000).optional(),
+  /** `null` goes back to the machine's for each of these. */
+  model: ModelRef.nullable().optional(),
+  thinkingLevel: z.string().min(1).nullable().optional(),
+  autoCompaction: z.boolean().nullable().optional(),
+  compaction: z
+    .object({
+      reserveTokens: z.number().int().positive().nullable().optional(),
+      keepRecentTokens: z.number().int().positive().nullable().optional(),
+      backgroundTokens: z.number().int().nonnegative().nullable().optional(),
+    })
+    .optional(),
+  review: z.boolean().nullable().optional(),
 });
 export type UpdateProject = z.infer<typeof UpdateProject>;
 
@@ -437,15 +644,33 @@ export type UpdateSection = z.infer<typeof UpdateSection>;
  * `POST /api/conversations`: a new conversation in a section, or on its own without one. Without a title it takes its
  * first message's.
  */
+/** An image sent with a message: base64, at most about 15 MB of it. Core fits it to the model before storing it. */
+export const ImageAttachment = z.object({
+  mimeType: z.enum([
+    "image/png",
+    "image/jpeg",
+    "image/gif",
+    "image/webp",
+    "image/bmp",
+  ]),
+  data: z.base64().max(20_000_000),
+});
+export type ImageAttachment = z.infer<typeof ImageAttachment>;
+
 export const CreateConversation = z.object({
   sectionId: z.string().min(1).optional(),
   title: Name.optional(),
-  /** Sent as its first message, so a conversation is only kept once something is said in it. */
+  /** Sent as its first message, so a conversation is only kept once something is said in it. It may carry images. */
   message: z
     .object({
       clientId: z.uuid(),
-      text: z.string().trim().min(1).max(100_000),
+      text: z.string().trim().max(100_000),
+      images: z.array(ImageAttachment).max(8).optional(),
     })
+    .refine(
+      (message) => message.text !== "" || (message.images?.length ?? 0) > 0,
+      { message: "Write a message.", path: ["text"] },
+    )
     .optional(),
 });
 export type CreateConversation = z.infer<typeof CreateConversation>;
@@ -462,6 +687,8 @@ export type UpdateCoordinator = z.infer<typeof UpdateCoordinator>;
 /** `PATCH /api/conversations/:id`: rename, or move to another section (null: out of every project). */
 export const UpdateConversation = z.object({
   title: Name.optional(),
+  /** Its own instructions, after its project's and section's; empty removes them. */
+  instructions: Instructions.optional(),
   sectionId: z.string().min(1).nullable().optional(),
 });
 export type UpdateConversation = z.infer<typeof UpdateConversation>;
@@ -521,12 +748,81 @@ export const ServerEvent = z.discriminatedUnion("type", [
 ]);
 export type ServerEvent = z.infer<typeof ServerEvent>;
 
-/** `POST /api/conversations/:id/messages`. `clientId` makes the send idempotent: the same ID never runs twice. */
-export const SendMessage = z.object({
-  clientId: z.uuid(),
-  text: z.string().trim().min(1).max(100_000),
+/** `POST /api/client-errors`: a screen of the web app failed to draw; Core writes it to its log. */
+export const ClientError = z.object({
+  /** Which part of the screen: app, main, sidebar or panel. */
+  where: z.string().trim().min(1).max(40),
+  message: z.string().max(2000),
+  stack: z.string().max(8000).optional(),
 });
+export type ClientError = z.infer<typeof ClientError>;
+
+/** `POST /api/conversations/:id/messages`. `clientId` makes the send idempotent: the same ID never runs twice. */
+export const SendMessage = z
+  .object({
+    clientId: z.uuid(),
+    text: z.string().trim().max(100_000),
+    mode: SendMode.optional(),
+    images: z.array(ImageAttachment).max(8).optional(),
+  })
+  .refine(
+    (message) => message.text !== "" || (message.images?.length ?? 0) > 0,
+    {
+      message: "Write a message.",
+      path: ["text"],
+    },
+  );
 export type SendMessage = z.infer<typeof SendMessage>;
+
+/** `POST /api/conversations/:id/compact`: summarize older messages now, with optional instructions for the summary. */
+export const CompactRequest = z.object({
+  instructions: z.string().trim().max(20_000).optional(),
+});
+export type CompactRequest = z.infer<typeof CompactRequest>;
+
+/**
+ * `POST /api/conversations/:id/reset`: start a new context. The model no longer sees older messages, which stay in the
+ * transcript. With a handoff, the new context starts from that note.
+ */
+export const ResetRequest = z.object({
+  handoff: z.string().trim().max(100_000).optional(),
+});
+export type ResetRequest = z.infer<typeof ResetRequest>;
+
+/**
+ * `POST /api/conversations/:id/fork`: a new conversation, in the same section, that has this one's messages up to and
+ * including item `at` and goes on alone. With `message`, the fork starts before item `at`, a user message, and sends
+ * this text in its place: editing a sent message. Answers the new conversation's `ConversationInfo`.
+ */
+export const ForkConversation = z.object({
+  at: EntryNumber,
+  message: z
+    .object({
+      clientId: z.uuid(),
+      text: z.string().trim().min(1).max(100_000),
+    })
+    .optional(),
+});
+export type ForkConversation = z.infer<typeof ForkConversation>;
+
+/**
+ * `PUT /api/conversations/:id/run`: this conversation's own run settings. `null` follows the defaults in Preferences
+ * again. `maxTurns` 0 is no limit.
+ */
+export const RunOverrides = z.object({
+  maxTurns: z.number().int().min(0).max(10_000).nullable().optional(),
+  autoCompaction: z.boolean().nullable().optional(),
+  /** Its own compaction thresholds; `null` on one follows the machine's again. */
+  compaction: z
+    .object({
+      reserveTokens: z.number().int().min(1024).max(1_000_000).nullable(),
+      keepRecentTokens: z.number().int().min(1024).max(1_000_000).nullable(),
+      backgroundTokens: z.number().int().min(0).max(1_000_000).nullable(),
+    })
+    .partial()
+    .optional(),
+});
+export type RunOverrides = z.infer<typeof RunOverrides>;
 
 export const SendResult = z.object({
   submissionId: z.number().int().positive(),
@@ -573,3 +869,195 @@ export type LoginFailure = z.infer<typeof LoginFailure>;
 
 export const ErrorBody = z.object({ error: z.string() });
 export type ErrorBody = z.infer<typeof ErrorBody>;
+
+// ---- Tools and a conversation's setup. The design note is docs/discovery/tools-and-configuration.md.
+
+/**
+ * Where a tool comes from. "builtin" tools run inside Core. "agent" is kept for later: another agent installed on the
+ * machine, such as Codex or Claude Code, offered as one tool that hands it a task.
+ */
+export const ToolKind = z.enum(["builtin", "agent"]);
+export type ToolKind = z.infer<typeof ToolKind>;
+
+/** Where a tool's switch was last set: the tool's own default, the defaults for new conversations, the project, or the conversation. */
+export const ToolSource = z.enum([
+  "tool",
+  "defaults",
+  "project",
+  "conversation",
+]);
+export type ToolSource = z.infer<typeof ToolSource>;
+
+/**
+ * How Durable runs a tool, beside what it does: replay after a crash, whether its round runs one call at a time, how
+ * much of its output is kept, and whether it waits behind `tool_search`. The tool's own (`ToolInfo.rules`), or the
+ * owner's over it for the whole machine (`ToolCatalog.rules`, `PUT /api/tools/rules`).
+ */
+export const ToolRule = z.object({
+  replay: z.enum(["safe", "unsafe"]).optional(),
+  executionMode: z.enum(["parallel", "sequential"]).optional(),
+  maxBytes: z
+    .number()
+    .int()
+    .min(1024)
+    .max(64 * 1024 * 1024)
+    .optional(),
+  maxLines: z.number().int().min(10).max(1_000_000).optional(),
+  retain: z.enum(["head", "tail"]).optional(),
+  deferred: z.boolean().optional(),
+});
+export type ToolRule = z.infer<typeof ToolRule>;
+
+export const ToolInfo = z.object({
+  /** The name the model calls it by. */
+  name: z.string(),
+  label: z.string(),
+  description: z.string(),
+  /** On unless switched off, for the tool's own default. */
+  enabledByDefault: z.boolean(),
+  /** What the model is told the tool does, as its code says it; the owner can replace it (see `ToolCatalog`). */
+  modelDescription: z.string().optional(),
+  /** The JSON schema of its arguments, as the model is offered it. Only in `GET /api/tools`. */
+  parameters: z.unknown().optional(),
+  /** Where its code is: a package and its version, or a file of Core's. Only in `GET /api/tools`. */
+  origin: z
+    .object({
+      /** Such as "@earendil-works/pi-durable@1.8.0", or "Core". */
+      source: z.string(),
+      /** The file, when Core can show it with `GET /api/tools/source?name=`. */
+      file: z.string().optional(),
+    })
+    .optional(),
+  /** Its own rules, as its code sets them. Only in `GET /api/tools`. */
+  rules: ToolRule.optional(),
+});
+export type ToolInfo = z.infer<typeof ToolInfo>;
+
+/** `GET /api/tools/source?name=`: the file a tool's code is in, read-only. */
+export const ToolSourceFile = z.object({
+  path: z.string(),
+  text: z.string(),
+});
+export type ToolSourceFile = z.infer<typeof ToolSourceFile>;
+
+/** Tools that belong together and are switched on and off together, or one by one. */
+export const ToolGroup = z.object({
+  id: z.string(),
+  name: z.string(),
+  description: z.string(),
+  kind: ToolKind,
+  /** Its tools work in a folder, so a conversation outside every project cannot use them. */
+  needsFolder: z.boolean(),
+  tools: z.array(ToolInfo),
+});
+export type ToolGroup = z.infer<typeof ToolGroup>;
+
+/** Every tool Core has: `GET /api/tools`, with the switches for new conversations outside projects. */
+export const ToolCatalog = z.object({
+  groups: z.array(ToolGroup),
+  defaults: z.record(z.string(), z.boolean()),
+  /** The owner's own descriptions the model gets instead of `modelDescription`, by tool name. */
+  descriptions: z.record(z.string(), z.string()),
+  /** The owner's rules over each tool's own, for the whole machine, by tool name. */
+  rules: z.record(z.string(), ToolRule).optional(),
+});
+export type ToolCatalog = z.infer<typeof ToolCatalog>;
+
+/** `PUT /api/tools/rules`: a tool's rules for the whole machine; `null` goes back to its own. */
+export const SetToolRules = z.object({
+  rules: z.record(z.string(), ToolRule.nullable()),
+});
+export type SetToolRules = z.infer<typeof SetToolRules>;
+
+/**
+ * Switches tools on or off: `true` or `false` by tool name, `null` to follow the level below again. Sent to
+ * `PUT /api/tools` (defaults), `PUT /api/projects/:id/tools` and `PUT /api/conversations/:id/tools`.
+ */
+export const SetTools = z.object({
+  tools: z.record(z.string(), z.boolean().nullable()),
+});
+export type SetTools = z.infer<typeof SetTools>;
+
+/** `PUT /api/tools/descriptions`: the owner's descriptions by tool name; `null` goes back to the tool's own. */
+export const SetToolDescriptions = z.object({
+  descriptions: z.record(
+    z.string(),
+    z.string().trim().min(1).max(20_000).nullable(),
+  ),
+});
+export type SetToolDescriptions = z.infer<typeof SetToolDescriptions>;
+
+/** One tool as a conversation sees it. */
+export const ToolState = ToolInfo.extend({
+  enabled: z.boolean(),
+  /** Switched on but cannot run here, such as a folder tool in a conversation without a folder. */
+  unavailable: z.string().optional(),
+  source: ToolSource,
+});
+export type ToolState = z.infer<typeof ToolState>;
+
+/**
+ * One part of a conversation's instructions. "workstation" is fixed; the rest are the owner's own, changed with
+ * `PUT /api/instructions` (everyone), `PATCH /api/coordinator`, `PATCH /api/projects/:id`, `PATCH /api/sections/:id`
+ * or `PATCH /api/conversations/:id`, each with `{ instructions }`.
+ */
+export const InstructionLayer = z.object({
+  level: z.enum([
+    "workstation",
+    "everyone",
+    "coordinator",
+    "project",
+    "section",
+    "conversation",
+  ]),
+  /** The project's, section's or conversation's ID, for the levels that have one. */
+  id: z.string().optional(),
+  /** The project's or section's name. */
+  name: z.string().optional(),
+  text: z.string(),
+});
+export type InstructionLayer = z.infer<typeof InstructionLayer>;
+
+/** `PUT /api/instructions`: instructions every conversation gets, the coordinator's too; empty removes them. */
+export const SetInstructions = z.object({ instructions: Instructions });
+export type SetInstructions = z.infer<typeof SetInstructions>;
+
+/** What one conversation runs with: `GET /api/conversations/:id/setup`. */
+export const ConversationSetup = z.object({
+  groups: z.array(
+    ToolGroup.omit({ tools: true }).extend({ tools: z.array(ToolState) }),
+  ),
+  /** The folder its tools work in, when it is in a project. */
+  folder: z.string().optional(),
+  context: z.object({
+    /** Tokens of its last request, as the provider counted them; absent before its first answer. */
+    used: z.number().int().nonnegative().optional(),
+    /** The model's context window. */
+    limit: z.number().int().positive().optional(),
+    /**
+     * Where the tokens go, estimated at four characters a token: the system prompt, the tools offered, and the
+     * conversation (what is left of `used`, or an estimate before the first answer).
+     */
+    parts: z.object({
+      /** Workstation's and the tools' own sections, less the parts below. */
+      system: z.number().int().nonnegative(),
+      tools: z.number().int().nonnegative(),
+      messages: z.number().int().nonnegative(),
+      /** The skills list. */
+      skills: z.number().int().nonnegative().optional(),
+      /** The owner's instruction layers. */
+      instructions: z.number().int().nonnegative().optional(),
+      /** `AGENTS.md` and `CLAUDE.md` files from the folder up. */
+      folderFiles: z.number().int().nonnegative().optional(),
+    }),
+  }),
+  /** Every skill found for its folder, with its switch here. */
+  skills: z.array(SkillState).optional(),
+  /** Instruction files from its folder up to the repository's root, read fresh for every request. */
+  folderFiles: z.array(FolderFile).optional(),
+  /** Workstation's instructions for it, whole, as the model gets them after the tools' own. */
+  instructions: z.string(),
+  /** The parts its instructions are made of, broadest first; each editable part says where to change it. */
+  layers: z.array(InstructionLayer),
+});
+export type ConversationSetup = z.infer<typeof ConversationSetup>;

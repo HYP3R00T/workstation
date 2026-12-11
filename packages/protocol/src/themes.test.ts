@@ -1,11 +1,16 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  ACCENTS,
   BUILTIN_THEMES,
   checkTheme,
+  contrast,
   findTheme,
   PALETTE_KEYS,
+  TEXT_CONTRAST,
   themeTokens,
+  UI_CONTRAST,
+  withAccent,
 } from "./themes.ts";
 
 test("every built-in theme is complete and would pass as a custom one", () => {
@@ -145,3 +150,34 @@ function contrastOf(a: string, b: string): number {
   const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x) as [number, number];
   return (hi + 0.05) / (lo + 0.05);
 }
+
+test("every built-in theme meets WCAG AA, with every accent", () => {
+  // Text 4.5:1 on what it sits on; the accent and status colours 3:1 (warnings and errors are text, so 4.5:1).
+  const pairs: [string, string, number][] = [
+    ["foreground", "background", TEXT_CONTRAST],
+    ["foreground", "sidebar", TEXT_CONTRAST],
+    ["foreground", "muted", TEXT_CONTRAST],
+    ["muted-foreground", "background", TEXT_CONTRAST],
+    ["muted-foreground", "sidebar", TEXT_CONTRAST],
+    ["muted-foreground", "muted", TEXT_CONTRAST],
+    ["primary-foreground", "primary", TEXT_CONTRAST],
+    ["destructive", "background", TEXT_CONTRAST],
+    ["warning", "background", TEXT_CONTRAST],
+    ["primary", "background", UI_CONTRAST],
+    ["ring", "background", UI_CONTRAST],
+    ["success", "background", UI_CONTRAST],
+  ];
+  const failures: string[] = [];
+  for (const base of BUILTIN_THEMES)
+    for (const choice of ["theme", ...ACCENTS.map((accent) => accent.id)]) {
+      const tokens = themeTokens(withAccent(base, choice));
+      for (const [fg, bg, ratio] of pairs) {
+        const value = contrast(tokens[fg] ?? "", tokens[bg] ?? "");
+        if (value < ratio)
+          failures.push(
+            `${base.id}/${choice}: ${fg} on ${bg} ${value.toFixed(2)} < ${ratio}`,
+          );
+      }
+    }
+  assert.deepEqual(failures, []);
+});
