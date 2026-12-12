@@ -8,6 +8,11 @@ import {
 } from "@workstation/protocol";
 import { FolderIcon, FolderPlusIcon, XIcon } from "lucide-react";
 import { type FormEvent, useState } from "react";
+import {
+  ColorChoice,
+  GlyphChoice,
+  PickerGroup,
+} from "@/components/pickers.tsx";
 import { Button } from "@/components/ui/button.tsx";
 import {
   Dialog,
@@ -24,7 +29,6 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover.tsx";
 import { Textarea } from "@/components/ui/textarea.tsx";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group.tsx";
 import { FolderPicker } from "./FolderPicker.tsx";
 import { COLORS, ProjectIcon, useProjectColor } from "./ProjectIcon.tsx";
 import { workspaceApi } from "./workspace.ts";
@@ -249,57 +253,58 @@ export function IconPicker({
       >
         <ProjectIcon icon={icon} color={color} />
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-auto gap-3">
-        <ToggleGroup
-          aria-label="Colour"
-          value={[color]}
-          onValueChange={(value) => {
-            const next = value[0] as ProjectColor | undefined;
-            if (next !== undefined) onChange({ color: next });
-          }}
-          className="flex-wrap gap-1"
+      <PopoverContent align="start" className="w-auto gap-3 p-3">
+        <PickerGroup
+          label="Colour"
+          grid
+          value={color}
+          onChange={(next) => onChange({ color: next as ProjectColor })}
         >
           {COLORS.map((item) => (
-            <ColorSwatch key={item} color={item} />
+            <ProjectColorChoice
+              key={item}
+              color={item}
+              chosen={item === color}
+            />
           ))}
-        </ToggleGroup>
-        <ToggleGroup
-          aria-label="Icon"
-          value={[icon]}
-          onValueChange={(value) => {
-            const next = value[0] as IconId | undefined;
-            if (next !== undefined) onChange({ icon: next });
-          }}
-          className="grid grid-cols-7 gap-1"
+        </PickerGroup>
+        <PickerGroup
+          label="Icon"
+          grid
+          value={icon}
+          onChange={(next) => onChange({ icon: next as IconId })}
         >
           {PROJECT_ICONS.map((item) => (
-            <ToggleGroupItem
+            <GlyphChoice
               key={item}
               value={item}
-              aria-label={item}
-              className="size-8 data-pressed:bg-accent"
+              name={item}
+              chosen={item === icon}
             >
               <ProjectIcon icon={item} color={color} />
-            </ToggleGroupItem>
+            </GlyphChoice>
           ))}
-        </ToggleGroup>
+        </PickerGroup>
       </PopoverContent>
     </Popover>
   );
 }
 
-export function ColorSwatch({ color }: { color: ProjectColor }) {
+/** A project colour on the theme on screen; "default" is the text colour. */
+function ProjectColorChoice({
+  color,
+  chosen,
+}: {
+  color: ProjectColor;
+  chosen: boolean;
+}) {
   const shade = useProjectColor(color);
   return (
-    <ToggleGroupItem
+    <ColorChoice
       value={color}
-      aria-label={color === "default" ? "No colour" : color}
-      className="size-7 rounded-full p-0 data-pressed:ring-2 data-pressed:ring-foreground data-pressed:ring-offset-2 data-pressed:ring-offset-background"
-    >
-      <span
-        className="size-5 rounded-full bg-muted-foreground"
-        style={shade === undefined ? undefined : { backgroundColor: shade }}
-      />
-    </ToggleGroupItem>
+      name={color === "default" ? "No colour" : color}
+      color={shade ?? "var(--muted-foreground)"}
+      chosen={chosen}
+    />
   );
 }

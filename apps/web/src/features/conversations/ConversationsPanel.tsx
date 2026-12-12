@@ -8,11 +8,13 @@ import type {
   Workspace,
 } from "@workstation/protocol";
 import {
+  CheckIcon,
   ChevronRightIcon,
   EllipsisIcon,
   FolderPlusIcon,
   LoaderCircleIcon,
   MessageSquareIcon,
+  NetworkIcon,
   SquarePenIcon,
 } from "lucide-react";
 import { type ReactNode, useState } from "react";
@@ -21,7 +23,6 @@ import { SidebarHeader } from "@/components/SidebarHeader.tsx";
 import {
   Collapsible,
   CollapsibleContent,
-  CollapsibleTrigger,
 } from "@/components/ui/collapsible.tsx";
 import {
   ContextMenu,
@@ -61,6 +62,8 @@ import { placeOf, workspaceApi } from "./workspace.ts";
 
 type Actions = {
   open: (id: number) => void;
+  /** Opens a project's coordinator conversation, making it the first time. */
+  openCoordinator: (project: Project) => void;
   /** In a section, or outside every project when undefined. */
   newConversation: (section: Section | undefined) => void;
   /** Opens the project dialog: a new project when undefined. */
@@ -110,6 +113,10 @@ export function ConversationsPanel({
 
   const actions: Actions = {
     open: onSelect,
+    openCoordinator: (project) =>
+      void workspaceApi.openProjectCoordinator(project.id).then((result) => {
+        if ("id" in result) onSelect(result.id);
+      }),
     newConversation: (section) => onNew(section?.id),
     editProject: (project) => setProjectDialog({ project }),
     form: setForm,
@@ -124,7 +131,9 @@ export function ConversationsPanel({
     workspace?.conversations
       .filter(
         (item) =>
-          item.sectionId === undefined && item.id !== workspace.coordinator,
+          item.sectionId === undefined &&
+          item.id !== workspace.coordinator &&
+          item.workerOf === undefined,
       )
       .sort((a, b) => b.updatedAt - a.updatedAt) ?? [];
 
@@ -176,7 +185,14 @@ export function ConversationsPanel({
               workspace={workspace}
               selectedId={showing ? selectedId : undefined}
               actions={actions}
-              onNew={() => actions.newConversation(undefined)}
+            />
+            <WorkerGroup
+              workers={workspace.conversations
+                .filter((item) => item.workerOf === workspace.coordinator)
+                .sort((a, b) => b.createdAt - a.createdAt)}
+              workspace={workspace}
+              selectedId={showing ? selectedId : undefined}
+              actions={actions}
             />
           </>
         )}
@@ -223,6 +239,23 @@ function projectMenu(
         }),
     },
     { kind: "separator" },
+    ...(project.coordinator === undefined
+      ? []
+      : [
+          {
+            kind: "item" as const,
+            label: "Clear coordinator",
+            destructive: true,
+            run: () =>
+              actions.confirm({
+                title: `Clear the ${project.name} coordinator?`,
+                description:
+                  "It starts again with nothing, and its workers leave the list.",
+                confirm: "Clear",
+                run: () => workspaceApi.clearProjectCoordinator(project.id),
+              }),
+          },
+        ]),
     {
       kind: "item",
       label: "Project settings",
@@ -260,34 +293,72 @@ function ProjectTree({
   );
   const inSection = (section: Section) =>
     workspace.conversations
-      .filter((item) => item.sectionId === section.id)
+      // The project's coordinator is the project row itself, never a row of the list.
+      .filter(
+        (item) =>
+          item.sectionId === section.id &&
+          item.coordinatorOf === undefined &&
+          item.workerOf === undefined,
+      )
       .sort((a, b) => b.updatedAt - a.updatedAt);
   const count = sections.reduce(
     (total, section) => total + inSection(section).length,
     0,
   );
   const first = sections[0];
+  const workers = workspace.conversations
+    .filter(
+      (item) =>
+        project.coordinator !== undefined &&
+        item.workerOf === project.coordinator,
+    )
+    .sort((a, b) => b.createdAt - a.createdAt);
   return (
     <Collapsible open={open} onOpenChange={setOpen}>
       <Row
-        icon={
-          <>
-            <ChevronRightIcon
-              className={cn(
-                "size-3.5! text-muted-foreground transition-transform",
-                open && "rotate-90",
-              )}
-            />
-            <ProjectIcon icon={project.icon} color={project.color} />
-          </>
+        leading={
+          count === 0 && workers.length === 0 && sections.length <= 1 ? (
+            <span className="ml-1 size-6 shrink-0" />
+          ) : (
+            <button
+              type="button"
+              aria-label={
+                open ? `Collapse ${project.name}` : `Expand ${project.name}`
+              }
+              aria-expanded={open}
+              title={open ? "Collapse" : "Expand"}
+              onClick={() => setOpen(!open)}
+              className="ml-1 grid size-6 shrink-0 place-items-center rounded-md text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+            >
+              <ChevronRightIcon
+                className={cn(
+                  "size-3.5 transition-transform",
+                  open && "rotate-90",
+                )}
+              />
+            </button>
+          )
         }
+        icon={<ProjectIcon icon={project.icon} color={project.color} />}
         label={project.name}
-        title={project.folders.join("\n")}
+        title={`${project.name}: open its coordinator\n${project.folders.join("\n")}`}
         strong
+        selected={
+          project.coordinator !== undefined &&
+          project.coordinator === selectedId
+        }
+        onOpen={() => actions.openCoordinator(project)}
         trailing={count === 0 ? undefined : count}
+        {...(first === undefined
+          ? {}
+          : {
+              add: {
+                label: "New conversation",
+                run: () => actions.newConversation(first),
+              },
+            })}
         menuLabel={`${project.name} options`}
         menu={projectMenu(project, sections, count, actions)}
-        render={(props) => <CollapsibleTrigger {...props} />}
       />
       <CollapsibleContent>
         <div className="pb-1 pl-4">
@@ -297,7 +368,6 @@ function ProjectTree({
               workspace={workspace}
               selectedId={selectedId}
               actions={actions}
-              onNew={() => actions.newConversation(first)}
             />
           ) : (
             sections.map((section) => (
@@ -311,6 +381,12 @@ function ProjectTree({
               />
             ))
           )}
+          <WorkerGroup
+            workers={workers}
+            workspace={workspace}
+            selectedId={selectedId}
+            actions={actions}
+          />
         </div>
       </CollapsibleContent>
     </Collapsible>
@@ -388,9 +464,69 @@ function SectionTree({
         workspace={workspace}
         selectedId={selectedId}
         actions={actions}
-        onNew={() => actions.newConversation(section)}
       />
     </div>
+  );
+}
+
+const WORKERS_SHOWN = 4;
+
+/**
+ * What a coordinator delegated, under it: newest first, the latest few and the rest behind "more". Each shows a
+ * spinner while it works and a check when it has answered. Clearing the coordinator removes them.
+ */
+function WorkerGroup({
+  workers,
+  workspace,
+  selectedId,
+  actions,
+}: {
+  workers: ConversationInfo[];
+  workspace: Workspace;
+  selectedId: number | undefined;
+  actions: Actions;
+}) {
+  const [all, setAll] = useState(false);
+  if (workers.length === 0) return null;
+  const shown = all ? workers : workers.slice(0, WORKERS_SHOWN);
+  const hidden = workers.length - shown.length;
+  return (
+    <section aria-label="Delegated work" className="pt-1">
+      <div className="flex h-6 items-center gap-1.5 px-2 text-xs text-muted-foreground">
+        <NetworkIcon className="size-3" />
+        <span>Delegated</span>
+      </div>
+      <ul>
+        {shown.map((worker) => (
+          <li key={worker.id}>
+            <Row
+              icon={
+                worker.busy ? (
+                  <LoaderCircleIcon
+                    aria-label="Working"
+                    className="animate-spin text-primary"
+                  />
+                ) : (
+                  <CheckIcon aria-label="Done" />
+                )
+              }
+              label={worker.title}
+              selected={worker.id === selectedId}
+              onOpen={() => actions.open(worker.id)}
+              menuLabel={`${worker.title} options`}
+              menu={conversationMenu(worker, workspace, actions)}
+            />
+          </li>
+        ))}
+      </ul>
+      {workers.length <= WORKERS_SHOWN ? null : (
+        <Row
+          label={all ? "Show fewer" : `${hidden} more`}
+          muted
+          onOpen={() => setAll(!all)}
+        />
+      )}
+    </section>
   );
 }
 
@@ -399,23 +535,13 @@ function ConversationList({
   workspace,
   selectedId,
   actions,
-  onNew,
 }: {
   conversations: ConversationInfo[];
   workspace: Workspace;
   selectedId: number | undefined;
   actions: Actions;
-  onNew: () => void;
 }) {
-  if (conversations.length === 0)
-    return (
-      <Row
-        icon={<SquarePenIcon />}
-        label="New conversation"
-        muted
-        onOpen={onNew}
-      />
-    );
+  if (conversations.length === 0) return null;
   return (
     <ul>
       {conversations.map((conversation) => (
@@ -558,6 +684,7 @@ type TriggerProps = {
  * menu is open, and always on touch screens. Right-click opens the same menu.
  */
 function Row({
+  leading,
   icon,
   label,
   title,
@@ -567,10 +694,13 @@ function Row({
   muted = false,
   trailing,
   onOpen,
+  add,
   menu,
   menuLabel,
   render,
 }: {
+  /** A control drawn before the row's main button, such as a project's expand arrow. */
+  leading?: ReactNode;
   icon?: ReactNode;
   label: string;
   title?: string;
@@ -583,6 +713,8 @@ function Row({
   muted?: boolean;
   trailing?: ReactNode;
   onOpen?: () => void;
+  /** A small button shown on hover, before the menu: what it does and its action. */
+  add?: { label: string; run: () => void };
   menu?: Entry[];
   menuLabel?: string;
   /** Draws the row's main control itself, such as a collapsible's trigger. */
@@ -592,7 +724,7 @@ function Row({
   const inner: TriggerProps = {
     className: cn(
       "flex min-w-0 flex-1 items-center gap-2 self-stretch rounded-md pl-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
-      menu === undefined ? "pr-2" : "pr-8",
+      menu === undefined ? "pr-2" : add === undefined ? "pr-8" : "pr-14",
       heading
         ? "cursor-default text-xs font-medium text-muted-foreground"
         : "text-sm",
@@ -633,12 +765,24 @@ function Row({
         selected && "font-medium text-sidebar-accent-foreground",
       )}
     >
+      {leading}
       {render !== undefined ? (
         render(inner)
       ) : heading ? (
         <span className={inner.className}>{inner.children}</span>
       ) : (
         <button type="button" {...inner} />
+      )}
+      {add === undefined ? null : (
+        <button
+          type="button"
+          aria-label={add.label}
+          title={add.label}
+          onClick={add.run}
+          className="absolute inset-y-0 right-8 grid w-6 place-items-center rounded-md text-muted-foreground opacity-0 outline-none group-hover/row:opacity-100 hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-sidebar-ring pointer-coarse:opacity-100"
+        >
+          <SquarePenIcon className="size-4" />
+        </button>
       )}
       {menu === undefined ? null : (
         <DropdownMenu onOpenChange={setMenuOpen}>

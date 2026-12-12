@@ -47,6 +47,25 @@ export const workspaceApi = {
   createProject: (input: CreateProject) => call("POST", "/api/projects", input),
   updateProject: (id: string, patch: UpdateProject) =>
     call("PATCH", `/api/projects/${id}`, patch),
+  /** The project's coordinator conversation (made the first time): its ID, or the problem to show. */
+  openProjectCoordinator: async (
+    projectId: string,
+  ): Promise<{ id: number } | { problem: string }> => {
+    const response = await fetch(`/api/projects/${projectId}/coordinator`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: "{}",
+    }).catch(() => undefined);
+    if (response === undefined)
+      return { problem: "Core did not answer. Is it running?" };
+    const body = (await response.json().catch(() => undefined)) as
+      | { id?: number; error?: string }
+      | undefined;
+    if (response.ok && body?.id !== undefined) return { id: body.id };
+    return { problem: body?.error ?? `Core answered ${response.status}.` };
+  },
+  clearProjectCoordinator: (projectId: string) =>
+    call("POST", `/api/projects/${projectId}/coordinator/clear`, {}),
   clearCoordinator: () => call("POST", "/api/coordinator/clear"),
   updateCoordinator: (patch: UpdateCoordinator) =>
     call("PATCH", "/api/coordinator", patch),

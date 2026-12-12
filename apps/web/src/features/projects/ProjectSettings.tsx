@@ -7,27 +7,32 @@ import type {
   UpdateProject,
   Workspace,
 } from "@workstation/protocol";
-import { PencilIcon, RotateCcwIcon } from "lucide-react";
+import { FolderIcon, FolderPlusIcon, Trash2Icon, XIcon } from "lucide-react";
 import { type ReactNode, useEffect, useId, useState } from "react";
 import { ControlButton } from "@/components/ControlButton.tsx";
 import { ScopeChip } from "@/components/ScopeChip.tsx";
 import { Input } from "@/components/ui/input.tsx";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select.tsx";
 import { Textarea } from "@/components/ui/textarea.tsx";
-import { ProjectDialog } from "@/features/conversations/ProjectDialog.tsx";
+import { FolderPicker } from "@/features/conversations/FolderPicker.tsx";
+import { IconPicker } from "@/features/conversations/ProjectDialog.tsx";
 import { ProjectIcon } from "@/features/conversations/ProjectIcon.tsx";
+import {
+  ConfirmDialog,
+  type ConfirmSpec,
+} from "@/features/conversations/WorkspaceDialogs.tsx";
 import { workspaceApi } from "@/features/conversations/workspace.ts";
 import { pickerChoices } from "@/features/models/ModelPicker.tsx";
 import { THINKING_LABELS } from "@/features/models/thinking.ts";
+import {
+  NARROW,
+  SettingSelect,
+  SettingsRow,
+} from "@/features/preferences/layout.tsx";
 import { usePreferences } from "@/features/preferences/use-preferences.tsx";
-import { SetupPanel } from "@/features/setup/SetupPanel.tsx";
+import { closeProjectSettings } from "@/features/projects/open.ts";
 import { ThresholdRows } from "@/features/setup/ThresholdRows.tsx";
+import { ProjectCoordinator } from "./ProjectCoordinator.tsx";
+import { ProjectToolsSkills } from "./ProjectToolsSkills.tsx";
 
 const MACHINE = "machine";
 
@@ -41,7 +46,8 @@ export function ProjectSettings({
   providers: ProviderState | undefined;
 }) {
   const project = workspace?.projects.find((item) => item.id === projectId);
-  const [editing, setEditing] = useState(false);
+  const [picking, setPicking] = useState(false);
+  const [confirm, setConfirm] = useState<ConfirmSpec>();
   const [error, setError] = useState<string>();
   const preferences = usePreferences();
   const patch = (change: UpdateProject) => {
@@ -63,40 +69,111 @@ export function ProjectSettings({
   );
   const machineSummarize = preferences.value("agent.autoCompaction") !== false;
   const machineReview = preferences.value("hooks.review") === true;
+  const conversations =
+    workspace?.conversations.filter((item) =>
+      workspace.sections.some(
+        (section) =>
+          section.projectId === project?.id && section.id === item.sectionId,
+      ),
+    ).length ?? 0;
   if (project === undefined) return null;
   return (
     <section
       aria-label={`${project.name} settings`}
       className="flex h-full min-h-0 flex-col"
     >
-      <>
-        <div className="flex h-11 shrink-0 items-center gap-2 pr-2 pl-4">
-          <ProjectIcon
-            icon={project.icon}
-            color={project.color}
-            className="size-4"
-          />
-          <h1
-            className="min-w-0 truncate text-sm font-medium"
-            title={project.folders.join("\n")}
-          >
-            {project.name}
-          </h1>
-          <ControlButton
-            label="Name, icon and folders"
-            onClick={() => setEditing(true)}
-          >
-            <PencilIcon />
-          </ControlButton>
-          <ScopeChip scope="project" className="ml-auto" />
-        </div>
-        <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-6 py-4">
+      <div className="flex h-11 shrink-0 items-center gap-2 pr-2 pl-4">
+        <ProjectIcon
+          icon={project.icon}
+          color={project.color}
+          className="size-4"
+        />
+        <h1
+          className="min-w-0 truncate text-sm font-medium"
+          title={project.folders.join("\n")}
+        >
+          {project.name}
+        </h1>
+        <ScopeChip scope="project" className="ml-auto" />
+        <ControlButton
+          label="Delete project"
+          className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+          onClick={() =>
+            setConfirm({
+              title: `Delete ${project.name}?`,
+              description: `${conversations === 1 ? "Its conversation goes" : `Its ${conversations} conversations go`} too. Files stay.`,
+              confirm: "Delete",
+              run: async () => {
+                const failed = await workspaceApi.deleteProject(project.id);
+                if (failed === undefined) closeProjectSettings();
+                return failed;
+              },
+            })
+          }
+        >
+          <Trash2Icon />
+        </ControlButton>
+      </div>
+      <div className="min-h-0 flex-1 overflow-y-auto px-6 py-4">
+        <div className={`${NARROW} flex flex-col gap-6`}>
+          <Group title="Project">
+            <div className="flex items-center gap-2 pb-1">
+              <IconPicker
+                icon={project.icon}
+                color={project.color}
+                onChange={(change) => patch(change)}
+              />
+              <NameField
+                key={project.name}
+                value={project.name}
+                onSave={(name) => patch({ name })}
+              />
+            </div>
+            <ul className="grid gap-1">
+              {project.folders.map((folder, index) => (
+                <li
+                  key={folder}
+                  className="flex items-center gap-2 rounded-lg bg-muted/50 py-1 pr-1 pl-2.5"
+                >
+                  <FolderIcon className="size-4 shrink-0 text-muted-foreground" />
+                  <span
+                    className="min-w-0 flex-1 truncate font-mono text-xs"
+                    title={folder}
+                  >
+                    {folder}
+                  </span>
+                  {index === 0 && project.folders.length > 1 ? (
+                    <span className="text-xs text-muted-foreground">Main</span>
+                  ) : null}
+                  <ControlButton
+                    label={`Remove ${folder}`}
+                    size="icon-xs"
+                    disabled={project.folders.length < 2}
+                    onClick={() =>
+                      patch({
+                        folders: project.folders.filter(
+                          (item) => item !== folder,
+                        ),
+                      })
+                    }
+                  >
+                    <XIcon />
+                  </ControlButton>
+                </li>
+              ))}
+            </ul>
+            <div>
+              <ControlButton
+                label="Add folder"
+                onClick={() => setPicking(true)}
+              >
+                <FolderPlusIcon />
+              </ControlButton>
+            </div>
+          </Group>
+
           <Group title="New conversations">
-            <Row
-              label="Model"
-              own={project.model !== undefined}
-              onReset={() => patch({ model: null })}
-            >
+            <SettingsRow label="Model">
               <Choice
                 label="Model"
                 value={
@@ -124,12 +201,8 @@ export function ProjectSettings({
                   });
                 }}
               />
-            </Row>
-            <Row
-              label="Thinking"
-              own={project.thinkingLevel !== undefined}
-              onReset={() => patch({ thinkingLevel: null })}
-            >
+            </SettingsRow>
+            <SettingsRow label="Thinking">
               <Choice
                 label="Thinking"
                 value={project.thinkingLevel}
@@ -139,15 +212,11 @@ export function ProjectSettings({
                 )}
                 onChange={(value) => patch({ thinkingLevel: value })}
               />
-            </Row>
+            </SettingsRow>
           </Group>
 
           <Group title="Context">
-            <Row
-              label="Summarize when full"
-              own={project.autoCompaction !== undefined}
-              onReset={() => patch({ autoCompaction: null })}
-            >
+            <SettingsRow label="Summarize when full">
               <Choice
                 label="Summarize when full"
                 value={
@@ -166,21 +235,16 @@ export function ProjectSettings({
                   })
                 }
               />
-            </Row>
-            <div className="-mx-1">
-              <ThresholdRows
-                compaction={project.compaction}
-                onChange={(change) => patch({ compaction: change })}
-              />
-            </div>
+            </SettingsRow>
+            <ThresholdRows
+              page
+              compaction={project.compaction}
+              onChange={(change) => patch({ compaction: change })}
+            />
           </Group>
 
           <Group title="Hooks">
-            <Row
-              label="Review answers once"
-              own={project.review !== undefined}
-              onReset={() => patch({ review: null })}
-            >
+            <SettingsRow label="Review answers once">
               <Choice
                 label="Review answers once"
                 value={
@@ -199,7 +263,7 @@ export function ProjectSettings({
                   })
                 }
               />
-            </Row>
+            </SettingsRow>
             <TextSetting
               label="Check after edits"
               placeholder="pnpm test"
@@ -218,15 +282,9 @@ export function ProjectSettings({
             />
           </Group>
 
-          <Group title="Tools and skills">
-            <div className="-mx-3">
-              <SetupPanel
-                target={{ kind: "draft", project }}
-                workspace={workspace}
-                embedded
-              />
-            </div>
-          </Group>
+          <ProjectToolsSkills project={project} />
+
+          <ProjectCoordinator project={project} />
 
           {error === undefined ? null : (
             <p role="alert" className="text-sm text-destructive">
@@ -234,12 +292,19 @@ export function ProjectSettings({
             </p>
           )}
         </div>
-        <ProjectDialog
-          open={editing}
-          project={project}
-          onClose={() => setEditing(false)}
-        />
-      </>
+      </div>
+      <FolderPicker
+        open={picking}
+        start={project.folders.at(-1)}
+        onClose={() => setPicking(false)}
+        onChoose={(paths) => {
+          setPicking(false);
+          const added = paths.filter((path) => !project.folders.includes(path));
+          if (added.length > 0)
+            patch({ folders: [...project.folders, ...added] });
+        }}
+      />
+      <ConfirmDialog spec={confirm} onClose={() => setConfirm(undefined)} />
     </section>
   );
 }
@@ -250,38 +315,6 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
       <h3 className="text-sm font-semibold">{title}</h3>
       {children}
     </section>
-  );
-}
-
-/**
- * One setting: its name, its control and a reset to the machine's. The control's "Machine (…)" choice shows that it
- * follows the machine; the reset shows only when the project sets its own.
- */
-function Row({
-  label,
-  own,
-  onReset,
-  children,
-}: {
-  label: string;
-  own: boolean;
-  onReset: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <div className="flex min-h-9 items-center gap-3">
-      <span className="min-w-0 flex-1 truncate text-sm">{label}</span>
-      {children}
-      <ControlButton
-        label="Back to the machine's"
-        side="left"
-        disabled={!own}
-        className={own ? "" : "invisible"}
-        onClick={onReset}
-      >
-        <RotateCcwIcon />
-      </ControlButton>
-    </div>
   );
 }
 
@@ -299,30 +332,16 @@ function Choice({
   options: { value: string; label: string }[];
   onChange: (value: string | null) => void;
 }) {
-  const items = [
-    { value: MACHINE, label: `Machine (${machine ?? "default"})` },
-    ...options,
-  ];
   return (
-    <Select
-      items={items}
+    <SettingSelect
+      label={label}
       value={value ?? MACHINE}
-      onValueChange={(next) => {
-        if (next === null) return;
-        onChange(next === MACHINE ? null : next);
-      }}
-    >
-      <SelectTrigger size="sm" aria-label={label} className="w-56">
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent align="end">
-        {items.map((item) => (
-          <SelectItem key={item.value} value={item.value}>
-            {item.label}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
+      items={[
+        { value: MACHINE, label: `Machine (${machine ?? "default"})` },
+        ...options,
+      ]}
+      onChange={(next) => onChange(next === MACHINE ? null : next)}
+    />
   );
 }
 
@@ -373,5 +392,34 @@ function TextSetting({
         />
       )}
     </div>
+  );
+}
+
+/** The project's name, saved when the field loses focus; an empty name goes back to the saved one. */
+function NameField({
+  value,
+  onSave,
+}: {
+  value: string;
+  onSave: (name: string) => void;
+}) {
+  const [draft, setDraft] = useState(value);
+  const save = () => {
+    const next = draft.trim();
+    if (next === "") setDraft(value);
+    else if (next !== value) onSave(next);
+  };
+  return (
+    <Input
+      aria-label="Project name"
+      value={draft}
+      maxLength={80}
+      className="h-9 flex-1 text-base font-medium"
+      onChange={(event) => setDraft(event.target.value)}
+      onBlur={save}
+      onKeyDown={(event) => {
+        if (event.key === "Enter") event.currentTarget.blur();
+      }}
+    />
   );
 }
