@@ -27,12 +27,15 @@ export type SearchEntry = {
 const PAGE_WORDS: Partial<Record<PreferenceTab, string>> = {
   appearance: "theme colour color accent dark light font look",
   keyboard: "keys shortcuts hotkeys bindings",
-  chat: "enter send message box",
   coordinator: "assistant profile avatar memory",
   providers: "models provider api key sign in login openai anthropic",
   account: "sessions browsers sign out devices security",
   advanced: "logging log level turns limit general",
   tools: "tool switch rules deferred callers description",
+  agentdefs:
+    "sub-agents subagents personas workers reviewers explorer egm .claude agents definitions",
+  personas:
+    "persona personality voice tone avatar athena character coordinator",
   skills: "skill folders paths roots SKILL.md",
   instructions: "prompt system named texts agents.md claude.md",
   context: "compaction summary summarize thresholds window tokens",
@@ -102,13 +105,13 @@ const EXTRAS: readonly Omit<SearchEntry, "where">[] = [
 
 const titleOf = (tab: PreferenceTab) =>
   tab === "advanced"
-    ? "Advanced"
+    ? "General"
     : (PREFERENCE_TABS.find((item) => item.id === tab)?.title ?? tab);
 
 export function searchEntries(projects: readonly Project[]): SearchEntry[] {
   const pages: SearchEntry[] = PREFERENCE_TABS.map((page) => ({
     id: `page.${page.id}`,
-    title: page.id === "advanced" ? "Advanced: General" : page.title,
+    title: page.id === "advanced" ? "General" : page.title,
     tab: page.id,
     where: page.place === "client" ? "This browser" : "Machine",
     words: PAGE_WORDS[page.id] ?? "",

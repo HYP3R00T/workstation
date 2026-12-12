@@ -4,6 +4,7 @@
 
 import type { CoordinatorProfile, Project } from "@workstation/protocol";
 import {
+  PREFERENCE_GROUPS,
   PREFERENCE_TABS,
   type PreferenceTab,
 } from "@workstation/protocol/settings";
@@ -12,11 +13,11 @@ import {
   BotIcon,
   BracesIcon,
   ChevronRightIcon,
+  DramaIcon,
   FolderIcon,
   GaugeIcon,
   HammerIcon,
   KeyboardIcon,
-  MessageSquareTextIcon,
   MonitorSmartphoneIcon,
   PaletteIcon,
   PlugZapIcon,
@@ -24,12 +25,12 @@ import {
   ScrollTextIcon,
   SearchIcon,
   SparklesIcon,
+  UsersIcon,
   WandSparklesIcon,
   WrenchIcon,
 } from "lucide-react";
 import { type ReactNode, useMemo, useState } from "react";
 import { ControlButton } from "@/components/ControlButton.tsx";
-import { SidebarHeader } from "@/components/SidebarHeader.tsx";
 import { Button } from "@/components/ui/button.tsx";
 import {
   Collapsible,
@@ -54,12 +55,13 @@ import {
 export const TAB_ICONS: Record<PreferenceTab, typeof PaletteIcon> = {
   appearance: PaletteIcon,
   keyboard: KeyboardIcon,
-  chat: MessageSquareTextIcon,
   coordinator: SparklesIcon,
   providers: BotIcon,
   account: MonitorSmartphoneIcon,
   advanced: WrenchIcon,
   tools: HammerIcon,
+  agentdefs: UsersIcon,
+  personas: DramaIcon,
   skills: WandSparklesIcon,
   instructions: ScrollTextIcon,
   context: GaugeIcon,
@@ -67,18 +69,6 @@ export const TAB_ICONS: Record<PreferenceTab, typeof PaletteIcon> = {
   codemode: BracesIcon,
   connection: RadioTowerIcon,
 };
-
-/** The pages folded under Advanced, its own General page first. */
-const ADVANCED_PAGES: readonly PreferenceTab[] = PREFERENCE_TABS.filter(
-  (item) =>
-    item.id === "advanced" || ("parent" in item && item.parent === "advanced"),
-).map((item) => item.id);
-
-/** The area an Advanced page is listed under (docs/discovery/scopes-and-settings.md, section 5). */
-function areaOf(id: PreferenceTab | undefined): string | undefined {
-  const page = PREFERENCE_TABS.find((item) => item.id === id);
-  return page !== undefined && "area" in page ? page.area : undefined;
-}
 
 export const PLACE_TITLES = {
   client: { title: "Client", hint: "Kept in this browser only" },
@@ -101,13 +91,16 @@ function storedGroups(): Record<string, boolean> {
 
 function Group({
   place,
+  title = place in PLACE_TITLES
+    ? PLACE_TITLES[place as keyof typeof PLACE_TITLES].title
+    : place,
   children,
 }: {
-  place: keyof typeof PLACE_TITLES;
+  place: string;
+  title?: string;
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(() => storedGroups()[place] ?? true);
-  const { title } = PLACE_TITLES[place];
   return (
     <Collapsible
       open={open}
@@ -129,41 +122,6 @@ function Group({
           {title}
         </CollapsibleTrigger>
       </h3>
-      <CollapsibleContent>
-        <ul className="flex flex-col gap-0.5 pl-3">{children}</ul>
-      </CollapsibleContent>
-    </Collapsible>
-  );
-}
-
-/** Advanced's pages, folding away like the groups and remembering it; open whenever one of its pages is shown. */
-function AdvancedGroup({
-  open: showing,
-  children,
-}: {
-  open: boolean;
-  children: ReactNode;
-}) {
-  const [open, setOpen] = useState(() => storedGroups().advanced ?? false);
-  return (
-    <Collapsible
-      open={open || showing}
-      onOpenChange={(next) => {
-        setOpen(next);
-        localStorage.setItem(
-          OPEN_KEY,
-          JSON.stringify({ ...storedGroups(), advanced: next }),
-        );
-      }}
-    >
-      <CollapsibleTrigger className="flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-sm outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring">
-        <WrenchIcon className="size-4 text-muted-foreground" />
-        <span className="flex-1">Advanced</span>
-        <ChevronRightIcon
-          aria-hidden="true"
-          className={`size-3.5 shrink-0 text-muted-foreground transition-transform ${open || showing ? "rotate-90" : ""}`}
-        />
-      </CollapsibleTrigger>
       <CollapsibleContent>
         <ul className="flex flex-col gap-0.5 pl-3">{children}</ul>
       </CollapsibleContent>
@@ -213,7 +171,7 @@ export function PreferencesNav({
           <Avatar
             avatar={coordinator.avatar}
             color={coordinator.color}
-            className="size-5"
+            className="size-4"
           />
         ) : (
           <Icon
@@ -224,54 +182,31 @@ export function PreferencesNav({
       </Button>
     );
   };
-  const items = (place: "client" | "machine") =>
-    PREFERENCE_TABS.filter(
-      (item) => item.place === place && !("parent" in item),
-    ).map((item) =>
-      item.id === "advanced" ? (
-        <li key={item.id}>
-          <AdvancedGroup
-            open={tab !== undefined && ADVANCED_PAGES.includes(tab)}
-          >
-            {ADVANCED_PAGES.map((id, index) => {
-              const area = areaOf(id);
-              const before =
-                index > 0 ? areaOf(ADVANCED_PAGES[index - 1]) : undefined;
-              return (
-                <li key={id}>
-                  {area !== undefined && area !== before ? (
-                    <p className="px-2 pt-2 pb-0.5 text-[11px] text-muted-foreground">
-                      {area}
-                    </p>
-                  ) : null}
-                  {button(
-                    id,
-                    id === "advanced"
-                      ? "General"
-                      : (PREFERENCE_TABS.find((page) => page.id === id)
-                          ?.title ?? id),
-                  )}
-                </li>
-              );
-            })}
-          </AdvancedGroup>
-        </li>
-      ) : (
-        <li key={item.id}>
-          {button(
-            item.id,
-            item.id === "coordinator"
-              ? (coordinator?.name ?? item.title)
-              : item.title,
-          )}
-        </li>
-      ),
-    );
+  const items = (group: string) =>
+    PREFERENCE_TABS.filter((item) => item.group === group).map((item) => (
+      <li key={item.id}>
+        {button(
+          item.id,
+          item.id === "coordinator"
+            ? (coordinator?.name ?? item.title)
+            : item.title,
+        )}
+      </li>
+    ));
   return (
     <div className="flex h-full flex-col">
-      <SidebarHeader title="Preferences" />
-      <div className="px-1.5 pb-2">
-        <InputGroup className="h-8">
+      {/* One row level with the page header: the way out, then the search. */}
+      <div className="flex h-11 shrink-0 items-center gap-1 px-1.5">
+        <h2 className="sr-only">Preferences</h2>
+        <ControlButton
+          label="Close Preferences"
+          side="bottom"
+          size="icon-sm"
+          onClick={onClose}
+        >
+          <ArrowLeftIcon />
+        </ControlButton>
+        <InputGroup className="h-8 min-w-0 flex-1">
           <InputGroupAddon>
             <SearchIcon />
           </InputGroupAddon>
@@ -326,8 +261,11 @@ export function PreferencesNav({
           aria-label="Preference categories"
           className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-1.5 pb-3"
         >
-          <Group place="client">{items("client")}</Group>
-          <Group place="machine">{items("machine")}</Group>
+          {PREFERENCE_GROUPS.map((group) => (
+            <Group key={group.id} place={group.id} title={group.title}>
+              {items(group.id)}
+            </Group>
+          ))}
           {projects.length === 0 ? null : (
             <Group place="projects">
               {projects.map((project) => (
@@ -353,16 +291,6 @@ export function PreferencesNav({
           )}
         </nav>
       )}
-      <div className="shrink-0 p-1.5">
-        <ControlButton
-          label="Close Preferences"
-          side="right"
-          size="icon-sm"
-          onClick={onClose}
-        >
-          <ArrowLeftIcon />
-        </ControlButton>
-      </div>
     </div>
   );
 }

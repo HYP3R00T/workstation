@@ -2,13 +2,7 @@
 // and whether it waits behind tool_search. Each choice is over the tool's own; "Its own" goes back to it. Applies from
 // the next call. Projects and conversations cannot change these: Durable keeps one registration per tool.
 import type { ToolInfo, ToolRule } from "@workstation/protocol";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select.tsx";
+import { SettingSelect, SettingsRow } from "./layout.tsx";
 import { ScopeBadges } from "./ScopeBadges.tsx";
 
 type Field = keyof ToolRule;
@@ -112,13 +106,12 @@ export function ToolRules({
         ];
         const value = rule?.[field];
         return (
-          <div key={field} className="flex items-center gap-2 text-xs">
-            <span className="w-32 shrink-0">{label}</span>
-            <Select
-              items={items}
+          <SettingsRow key={field} label={label}>
+            <SettingSelect
+              label={`${tool.label}: ${label}`}
               value={value === undefined ? "own" : String(value)}
-              onValueChange={(next) => {
-                if (next === null) return;
+              items={items}
+              onChange={(next) => {
                 const updated: Record<string, unknown> = { ...rule };
                 if (next === "own") delete updated[field];
                 else updated[field] = parse(field, next);
@@ -128,19 +121,8 @@ export function ToolRules({
                     : (updated as ToolRule),
                 );
               }}
-            >
-              <SelectTrigger size="sm" aria-label={`${tool.label}: ${label}`}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {items.map((item) => (
-                  <SelectItem key={item.value} value={item.value}>
-                    {item.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+            />
+          </SettingsRow>
         );
       })}
       {rule?.deferred === true ? (

@@ -1,4 +1,4 @@
-// Preferences › Advanced › Context, Hooks and Code mode: the settings declared for each tab, drawn as rows, with what
+// Preferences › Context, Hooks and Code mode: the settings declared for each tab, drawn as rows, with what
 // Durable fixes and cannot be changed said beside them. Only what Durable 1.8.0 lets a host set is offered.
 import type { ToolCatalog, ToolInfo } from "@workstation/protocol";
 import {
@@ -6,10 +6,11 @@ import {
   SETTINGS,
   type SettingDefinition,
 } from "@workstation/protocol/settings";
-import { PencilIcon, RotateCcwIcon } from "lucide-react";
+import { PencilIcon } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { ControlButton } from "@/components/ControlButton.tsx";
 import { Switch } from "@/components/ui/switch.tsx";
+import { CONTROL_WIDTH, SettingsRow } from "./layout.tsx";
 import { SettingRow } from "./SettingRow.tsx";
 
 function Rows({ tab }: { tab: PreferenceTab }) {
@@ -18,7 +19,7 @@ function Rows({ tab }: { tab: PreferenceTab }) {
     .map((setting) => <SettingRow key={setting.key} setting={setting} />);
 }
 
-/** A row that is not a setting: a fixed fact, or a control kept elsewhere. */
+/** A row that is not a setting: a fixed fact, or a control kept elsewhere. Its action sits in the control column. */
 function Fact({
   title,
   children,
@@ -29,18 +30,15 @@ function Fact({
   action?: ReactNode;
 }) {
   return (
-    <div className="flex items-start justify-between gap-6 py-3">
-      <div className="min-w-0">
-        <p className="text-sm font-medium">{title}</p>
-        <p
-          className="truncate text-xs text-muted-foreground"
-          title={typeof children === "string" ? children : undefined}
-        >
-          {children}
-        </p>
+    <div className="flex min-h-11 items-center gap-3 py-1.5">
+      <div className="min-w-0 flex-1">
+        <p className="text-sm">{title}</p>
+        <p className="text-xs text-muted-foreground">{children}</p>
       </div>
       {action === undefined ? null : (
-        <div className="flex shrink-0 items-center gap-2">{action}</div>
+        <div className={`flex shrink-0 justify-end ${CONTROL_WIDTH}`}>
+          {action}
+        </div>
       )}
     </div>
   );
@@ -128,28 +126,13 @@ export function CodeModePage() {
         <p className="pb-2 text-sm text-destructive">{error}</p>
       )}
       {tool === undefined ? null : (
-        <Fact
-          title="On in new conversations"
-          action={
-            <>
-              {own === undefined ? null : (
-                <ControlButton
-                  label="Reset to default"
-                  onClick={() => void set(null)}
-                >
-                  <RotateCcwIcon />
-                </ControlButton>
-              )}
-              <Switch
-                aria-label="Code mode in new conversations"
-                checked={own ?? tool.enabledByDefault}
-                onCheckedChange={(checked) => void set(checked)}
-              />
-            </>
-          }
-        >
-          In new conversations.
-        </Fact>
+        <SettingsRow label="On in new conversations">
+          <Switch
+            aria-label="Code mode in new conversations"
+            checked={own ?? tool.enabledByDefault}
+            onCheckedChange={(checked) => void set(checked)}
+          />
+        </SettingsRow>
       )}
       <Rows tab="codemode" />
     </div>

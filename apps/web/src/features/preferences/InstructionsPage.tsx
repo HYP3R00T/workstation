@@ -1,4 +1,4 @@
-// Preferences › Advanced › Instructions: every place text reaches a model, in the order the model sees it, then the
+// Preferences › Instructions: every place text reaches a model, in the order the model sees it, then the
 // texts Workstation sends at other moments. Workstation's own texts can be replaced for the whole machine; Reset goes
 // back to the default, and a note says when a newer Workstation changed the default the owner's text replaced.
 import type { PromptInfo, PromptList } from "@workstation/protocol";

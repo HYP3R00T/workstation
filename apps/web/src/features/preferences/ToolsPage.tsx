@@ -1,6 +1,7 @@
-// Preferences › Advanced › Tools: every tool Core offers, by group. Each has its switch for new conversations (the
-// defaults; a project or a conversation can still change it), the description the model gets (the owner's own
-// replaces it everywhere), the JSON schema of its arguments, and where its code is, which can be read but not edited.
+// Preferences › Tools: every tool Core offers, by group, each with a switch for whether it is on for the whole machine.
+// That is the default every project and conversation inherits until it sets its own; the description the model gets
+// (the owner's own replaces it everywhere), the JSON schema of its arguments, and where its code are on the row, which
+// opens to show them. The code can be read but not edited.
 import type {
   ToolCatalog,
   ToolGroup,
@@ -8,9 +9,8 @@ import type {
   ToolRule,
   ToolSourceFile,
 } from "@workstation/protocol";
-import { ChevronRightIcon, RotateCcwIcon } from "lucide-react";
+import { ChevronRightIcon } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { ControlButton } from "@/components/ControlButton.tsx";
 import { Button } from "@/components/ui/button.tsx";
 import {
   Collapsible,
@@ -61,40 +61,66 @@ export function ToolsPage() {
           {error}
         </p>
       )}
-      {catalog?.groups.map((group) => (
-        <section
-          key={group.id}
-          aria-label={group.name}
-          className="flex flex-col pt-3"
-        >
-          <h2 className="text-sm font-medium">{group.name}</h2>
-          <p className="pb-1 text-xs text-muted-foreground">
-            {group.description}
-            {group.needsFolder ? " Needs a project folder." : ""}
-          </p>
-          {group.tools.map((tool) => (
-            <ToolRow
-              key={tool.name}
-              group={group}
-              tool={tool}
-              setDefault={catalog.defaults[tool.name]}
-              own={catalog.descriptions[tool.name]}
-              onDefault={(value) =>
-                put("/api/tools", { tools: { [tool.name]: value } })
-              }
-              onDescription={(text) =>
-                put("/api/tools/descriptions", {
-                  descriptions: { [tool.name]: text },
-                })
-              }
-              rule={catalog.rules?.[tool.name]}
-              onRule={(rule) =>
-                put("/api/tools/rules", { rules: { [tool.name]: rule } })
-              }
-            />
-          ))}
-        </section>
-      ))}
+      {catalog?.groups
+        .filter((group) => group.scope === undefined)
+        .map((group) => (
+          <section
+            key={group.id}
+            aria-label={group.name}
+            className="flex flex-col pt-3"
+          >
+            <div className="flex items-center gap-2 pr-1.5 pl-1.5">
+              <div className="min-w-0 flex-1">
+                <h2 className="flex items-center gap-2 text-sm font-medium">
+                  {group.name}
+                </h2>
+                <p className="pb-1 text-xs text-muted-foreground">
+                  {group.description}
+                  {group.needsFolder ? " Needs a project folder." : ""}
+                </p>
+              </div>
+              {group.scope === undefined ? (
+                <Switch
+                  size="sm"
+                  aria-label={`All ${group.name} tools on the machine`}
+                  checked={group.tools.every(
+                    (tool) =>
+                      (catalog.defaults[tool.name] ?? tool.enabledByDefault) ===
+                      true,
+                  )}
+                  onCheckedChange={(checked) =>
+                    void put("/api/tools", {
+                      tools: Object.fromEntries(
+                        group.tools.map((tool) => [tool.name, checked]),
+                      ),
+                    })
+                  }
+                />
+              ) : null}
+            </div>
+            {group.tools.map((tool) => (
+              <ToolRow
+                key={tool.name}
+                group={group}
+                tool={tool}
+                setDefault={catalog.defaults[tool.name]}
+                onSwitch={(on) =>
+                  put("/api/tools", { tools: { [tool.name]: on } })
+                }
+                own={catalog.descriptions[tool.name]}
+                onDescription={(text) =>
+                  put("/api/tools/descriptions", {
+                    descriptions: { [tool.name]: text },
+                  })
+                }
+                rule={catalog.rules?.[tool.name]}
+                onRule={(rule) =>
+                  put("/api/tools/rules", { rules: { [tool.name]: rule } })
+                }
+              />
+            ))}
+          </section>
+        ))}
     </div>
   );
 }
@@ -103,18 +129,18 @@ function ToolRow({
   group,
   tool,
   setDefault,
+  onSwitch,
   own,
-  onDefault,
   onDescription,
   rule,
   onRule,
 }: {
   group: ToolGroup;
   tool: ToolInfo;
-  /** The defaults' switch, when one is set. */
+  /** What the defaults say, when they say anything. */
   setDefault: boolean | undefined;
+  onSwitch: (on: boolean) => Promise<void>;
   own: string | undefined;
-  onDefault: (value: boolean | null) => Promise<void>;
   onDescription: (text: string | null) => Promise<void>;
   rule: ToolRule | undefined;
   onRule: (rule: ToolRule | null) => Promise<void>;
@@ -146,20 +172,14 @@ function ToolRow({
             </span>
           </span>
         </CollapsibleTrigger>
-        {setDefault === undefined ? null : (
-          <ControlButton
-            label="Reset to default"
-            onClick={() => void onDefault(null)}
-          >
-            <RotateCcwIcon />
-          </ControlButton>
-        )}
-        <Switch
-          size="sm"
-          aria-label={`${tool.label} in new conversations`}
-          checked={on}
-          onCheckedChange={(checked) => void onDefault(checked)}
-        />
+        {group.scope === undefined ? (
+          <Switch
+            size="sm"
+            aria-label={`${tool.label} on the machine`}
+            checked={on}
+            onCheckedChange={(checked) => void onSwitch(checked)}
+          />
+        ) : null}
       </div>
       <CollapsibleContent>
         <div className="flex flex-col gap-3 pr-1.5 pb-3 pl-7">

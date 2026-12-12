@@ -1,5 +1,5 @@
 // A conversation's own compaction thresholds, folded under "Summarize when full": each one over the machine's
-// (Preferences › Advanced › Context), with Default following it again.
+// (Preferences › Context), with Default following it again.
 import type { ConversationInfo } from "@workstation/protocol";
 import {
   type SettingKey,
@@ -18,6 +18,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select.tsx";
+import { SettingSelect, SettingsRow } from "@/features/preferences/layout.tsx";
 import { usePreferences } from "@/features/preferences/use-preferences.tsx";
 
 type Thresholds = NonNullable<ConversationInfo["compaction"]>;
@@ -44,19 +45,26 @@ const FIELDS: { field: Field; key: SettingKey; label: string }[] = [
 export function ThresholdRows({
   compaction,
   onChange,
+  page = false,
 }: {
   compaction: Thresholds | undefined;
   onChange: (change: Partial<Record<Field, number | null>>) => void;
+  /** On a settings page: the rows share the page's control column instead of the sidebar's compact ones. */
+  page?: boolean;
 }) {
   const preferences = usePreferences();
   const own = Object.keys(compaction ?? {}).length;
   return (
-    <Collapsible className="px-1 pt-1 text-xs">
-      <CollapsibleTrigger className="group flex w-full items-center gap-1 text-muted-foreground hover:text-foreground">
+    <Collapsible className={page ? "text-sm" : "px-1 pt-1 text-xs"}>
+      <CollapsibleTrigger
+        className={`group flex w-full items-center gap-1 text-muted-foreground hover:text-foreground ${page ? "h-8" : ""}`}
+      >
         <ChevronRightIcon className="size-3 transition-transform group-data-panel-open:rotate-90" />
         Thresholds{own > 0 ? ` · ${own} own` : ""}
       </CollapsibleTrigger>
-      <CollapsibleContent className="flex flex-col gap-1 pt-1 pl-4">
+      <CollapsibleContent
+        className={page ? "flex flex-col" : "flex flex-col gap-1 pt-1 pl-4"}
+      >
         {FIELDS.map(({ field, key, label }) => {
           const definition = settingDefinition(key);
           if (definition?.type !== "enum") return null;
@@ -69,6 +77,21 @@ export function ThresholdRows({
             ...definition.options,
           ];
           const value = compaction?.[field];
+          if (page)
+            return (
+              <SettingsRow key={field} label={label} indent>
+                <SettingSelect
+                  label={label}
+                  value={value === undefined ? "default" : String(value)}
+                  items={items}
+                  onChange={(next) =>
+                    onChange({
+                      [field]: next === "default" ? null : Number(next),
+                    })
+                  }
+                />
+              </SettingsRow>
+            );
           return (
             <div key={field} className="flex items-center gap-2">
               <span className="flex-1">{label}</span>

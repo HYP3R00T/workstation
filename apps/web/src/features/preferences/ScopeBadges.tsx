@@ -1,14 +1,20 @@
-// The levels a setting can be set at, and when a change takes effect, as small badges beside its title.
+// The levels a setting can be set at, and when a change takes effect, as one small info icon beside its title: the
+// detail is a tooltip, not a row of chips on every line.
 import {
   SCOPE_TITLES,
   type SettingApplies,
   type SettingScope,
 } from "@workstation/protocol/settings";
-import { Badge } from "@/components/ui/badge.tsx";
+import { InfoIcon } from "lucide-react";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip.tsx";
 
 const APPLIES: Partial<Record<SettingApplies, string>> = {
-  restart: "When Core starts",
-  creation: "New conversations",
+  restart: "Takes effect when Core starts",
+  creation: "Applies to new conversations",
 };
 
 export function ScopeBadges({
@@ -19,27 +25,33 @@ export function ScopeBadges({
   applies?: SettingApplies | undefined;
 }) {
   const note = applies === undefined ? undefined : APPLIES[applies];
-  if ((scopes === undefined || scopes.length === 0) && note === undefined)
-    return null;
+  const lines = [
+    ...(scopes === undefined || scopes.length === 0
+      ? []
+      : [
+          `Can be set for: ${scopes.map((scope) => SCOPE_TITLES[scope]).join(", ")}`,
+        ]),
+    ...(note === undefined ? [] : [note]),
+  ];
+  if (lines.length === 0) return null;
   return (
-    <span className="inline-flex flex-wrap gap-1 align-middle">
-      {scopes?.map((scope) => (
-        <Badge
-          key={scope}
-          variant="outline"
-          className="h-4 px-1.5 text-[10px] font-normal"
-        >
-          {SCOPE_TITLES[scope]}
-        </Badge>
-      ))}
-      {note === undefined ? null : (
-        <Badge
-          variant="secondary"
-          className="h-4 px-1.5 text-[10px] font-normal"
-        >
-          {note}
-        </Badge>
-      )}
-    </span>
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <span
+            role="img"
+            aria-label={lines.join(". ")}
+            className="inline-flex text-muted-foreground"
+          />
+        }
+      >
+        <InfoIcon className="size-3.5" />
+      </TooltipTrigger>
+      <TooltipContent>
+        {lines.map((line) => (
+          <p key={line}>{line}</p>
+        ))}
+      </TooltipContent>
+    </Tooltip>
   );
 }

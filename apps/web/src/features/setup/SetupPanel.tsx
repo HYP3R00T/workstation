@@ -26,6 +26,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useShell } from "@/app/shell.tsx";
 import { ControlButton } from "@/components/ControlButton.tsx";
 import { type Scope, ScopeChip } from "@/components/ScopeChip.tsx";
+import { SWITCH_ROW, SwitchGroup } from "@/components/SwitchGroup.tsx";
 import { Button } from "@/components/ui/button.tsx";
 import {
   Collapsible,
@@ -34,6 +35,7 @@ import {
 } from "@/components/ui/collapsible.tsx";
 import { Switch } from "@/components/ui/switch.tsx";
 import { Textarea } from "@/components/ui/textarea.tsx";
+import { UsageChip } from "@/features/chat/UsageChip.tsx";
 import { showPanelTab } from "@/features/panel/WorkPanel.tsx";
 import { openProjectSettings } from "@/features/projects/open.ts";
 import { call } from "@/lib/api.ts";
@@ -50,22 +52,13 @@ export type SetupTarget =
 
 type Group = ConversationSetup["groups"][number];
 
-const money = new Intl.NumberFormat(undefined, {
-  style: "currency",
-  currency: "USD",
-  maximumFractionDigits: 2,
-});
-
 export function SetupPanel({
   target,
   workspace,
   usage,
-  embedded = false,
 }: {
   target: SetupTarget;
   workspace: Workspace | undefined;
-  /** Inside the project settings: only the tool and skill switches. */
-  embedded?: boolean;
   /** What the conversation has spent, for the header. */
   usage?: UsageSummary | undefined;
 }) {
@@ -180,28 +173,26 @@ export function SetupPanel({
   const folder = setup?.folder ?? project?.folders[0];
 
   return (
-    <div className="flex flex-col gap-3 px-3 pt-3 pb-6 text-sm">
-      {embedded ? null : (
-        <StatusHeader
-          scope={
-            target.kind !== "draft"
-              ? "conversation"
-              : target.project === undefined
-                ? "machine"
-                : "project"
-          }
-          model={stored?.model.modelId}
-          thinking={
-            stored === undefined || stored.thinkingLevels.length <= 1
-              ? undefined
-              : stored.thinkingLevel
-          }
-          folder={folder}
-          project={project}
-          context={setup?.context}
-          cost={usage?.total.cost}
-        />
-      )}
+    <div className="flex flex-col gap-5 px-3 pt-3 pb-6 text-sm">
+      <StatusHeader
+        scope={
+          target.kind !== "draft"
+            ? "conversation"
+            : target.project === undefined
+              ? "machine"
+              : "project"
+        }
+        model={stored?.model.modelId}
+        thinking={
+          stored === undefined || stored.thinkingLevels.length <= 1
+            ? undefined
+            : stored.thinkingLevel
+        }
+        folder={folder}
+        project={project}
+        context={setup?.context}
+        usage={usage}
+      />
 
       {setup === undefined || id === undefined ? null : (
         <ContextSection
@@ -258,7 +249,12 @@ export function SetupPanel({
         }
       >
         {groups?.map((group) => (
-          <ToolGroupRow key={group.id} group={group} onChange={change} />
+          <ToolGroupRow
+            key={group.id}
+            group={group}
+            ownLevel={ownLevel}
+            onChange={change}
+          />
         ))}
       </SetupSection>
 
@@ -283,7 +279,7 @@ export function SetupPanel({
         />
       )}
 
-      {project?.checkCommand === undefined || embedded ? null : (
+      {project?.checkCommand === undefined ? null : (
         <SetupSection
           id="hooks"
           title="Hooks"
@@ -308,7 +304,7 @@ function StatusHeader({
   folder,
   project,
   context,
-  cost,
+  usage,
 }: {
   /** What the switches below change: this conversation, or a draft's project or machine defaults. */
   scope: Scope;
@@ -317,7 +313,7 @@ function StatusHeader({
   folder: string | undefined;
   project: Project | undefined;
   context: ConversationSetup["context"] | undefined;
-  cost: number | undefined;
+  usage: UsageSummary | undefined;
 }) {
   const percent =
     context?.used === undefined || context.limit === undefined
@@ -326,13 +322,13 @@ function StatusHeader({
   const facts = [
     folder === undefined ? "No folder" : basename(folder),
     percent === undefined ? undefined : `${percent}% context`,
-    cost === undefined || cost === 0 ? undefined : money.format(cost),
   ].filter((fact): fact is string => fact !== undefined);
   return (
     <header className="flex flex-col gap-0.5 px-1 pb-1">
       <div className="flex h-7 items-center gap-2">
         <ScopeChip scope={scope} />
         <span className="flex-1" />
+        {usage === undefined ? null : <UsageChip usage={usage} />}
         {project === undefined ? null : (
           <ControlButton
             label={`${project.name} settings`}
@@ -375,33 +371,39 @@ function draftGroups(
   catalog: ToolCatalog,
   project: Project | undefined,
 ): Group[] {
-  return catalog.groups.map((group) => ({
-    ...group,
-    tools: group.tools.map((tool): ToolState => {
-      const own = project?.tools?.[tool.name];
-      const fallback = catalog.defaults[tool.name];
-      return {
-        ...tool,
-        enabled: own ?? fallback ?? tool.enabledByDefault,
-        source:
-          own !== undefined
-            ? "project"
-            : fallback !== undefined
-              ? "defaults"
-              : "tool",
-        ...(group.needsFolder && project === undefined
-          ? { unavailable: "Needs a project folder" }
-          : {}),
-      };
-    }),
-  }));
+  // The admin tools are a conversation's own switch, off by default, so a draft has none.
+  return catalog.groups
+    .filter((group) => group.scope === undefined)
+    .map((group) => ({
+      ...group,
+      tools: group.tools.map((tool): ToolState => {
+        const own = project?.tools?.[tool.name];
+        const fallback = catalog.defaults[tool.name];
+        return {
+          ...tool,
+          enabled: own ?? fallback ?? tool.enabledByDefault,
+          source:
+            own !== undefined
+              ? "project"
+              : fallback !== undefined
+                ? "defaults"
+                : "tool",
+          ...(group.needsFolder && project === undefined
+            ? { unavailable: "Needs a project folder" }
+            : {}),
+        };
+      }),
+    }));
 }
 
 function ToolGroupRow({
   group,
+  ownLevel,
   onChange,
 }: {
   group: Group;
+  /** The level this sidebar sets: tools switched here are marked as its own. */
+  ownLevel: string;
   onChange: (tools: SetTools["tools"]) => Promise<void>;
 }) {
   const on = group.tools.filter((tool) => tool.enabled).length;
@@ -415,61 +417,42 @@ function ToolGroupRow({
   const Icon = toolGroupIcon(group.id);
   const reason = group.tools[0]?.unavailable;
   return (
-    <Collapsible className="rounded-md has-data-[panel-open]:bg-muted/30">
-      <div
-        className={cn(
-          "flex h-8 items-center gap-2 rounded-md px-1 hover:bg-muted/40",
-          unavailable && "text-muted-foreground",
-        )}
-        title={unavailable ? reason : group.description}
-      >
-        <CollapsibleTrigger
-          className="group/trigger flex min-w-0 flex-1 items-center gap-2 text-left"
-          aria-label={`${group.name} tools`}
+    <SwitchGroup
+      id={`tools:${group.id}`}
+      title={group.name}
+      icon={<Icon className="size-4 shrink-0 text-muted-foreground" />}
+      on={on}
+      of={group.tools.length}
+      label={`${group.name} tools`}
+      switchLabel={`All ${group.name} tools`}
+      hint={unavailable ? reason : group.description}
+      muted={unavailable}
+      onToggle={(checked) => set(group.tools, checked)}
+    >
+      {group.tools.map((tool) => (
+        <li
+          key={tool.name}
+          className={cn(
+            SWITCH_ROW,
+            tool.unavailable !== undefined && "text-muted-foreground",
+          )}
+          title={
+            tool.unavailable === undefined
+              ? tool.description
+              : `${tool.description}\n\n${tool.unavailable}`
+          }
         >
-          <ChevronRightIcon className="size-3.5 shrink-0 text-muted-foreground transition-transform group-data-[panel-open]/trigger:rotate-90" />
-          <Icon className="size-4 shrink-0 text-foreground/70" />
-          <span className="min-w-0 flex-1 truncate font-medium">
-            {group.name}
-          </span>
-          <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-            {on}/{group.tools.length}
-          </span>
-        </CollapsibleTrigger>
-        <Switch
-          size="sm"
-          aria-label={`All ${group.name} tools`}
-          checked={on === group.tools.length}
-          onCheckedChange={(checked) => set(group.tools, checked)}
-        />
-      </div>
-      <CollapsibleContent>
-        <ul className="flex flex-col pb-1 pl-[2.375rem]">
-          {group.tools.map((tool) => (
-            <li
-              key={tool.name}
-              className={cn(
-                "flex h-7 items-center gap-2 pr-1",
-                tool.unavailable !== undefined && "text-muted-foreground",
-              )}
-              title={
-                tool.unavailable === undefined
-                  ? tool.description
-                  : `${tool.description}\n\n${tool.unavailable}`
-              }
-            >
-              <span className="min-w-0 flex-1 truncate">{tool.label}</span>
-              <Switch
-                size="sm"
-                aria-label={tool.label}
-                checked={tool.enabled}
-                onCheckedChange={(checked) => set([tool], checked)}
-              />
-            </li>
-          ))}
-        </ul>
-      </CollapsibleContent>
-    </Collapsible>
+          <span className="min-w-0 flex-1 truncate">{tool.label}</span>
+          {tool.source === ownLevel ? <OverrideMark level={ownLevel} /> : null}
+          <Switch
+            size="sm"
+            aria-label={tool.label}
+            checked={tool.enabled}
+            onCheckedChange={(checked) => set([tool], checked)}
+          />
+        </li>
+      ))}
+    </SwitchGroup>
   );
 }
 
@@ -686,5 +669,17 @@ function InstructionRow({
         </div>
       </CollapsibleContent>
     </Collapsible>
+  );
+}
+
+/** A small dot where an item is switched here rather than inherited. */
+export function OverrideMark({ level }: { level: string }) {
+  return (
+    <span
+      role="img"
+      aria-label={`Set for this ${level}`}
+      title={`Set for this ${level}; the rest follows the level above`}
+      className="size-1.5 shrink-0 rounded-full bg-primary"
+    />
   );
 }

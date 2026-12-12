@@ -1,7 +1,7 @@
 // The Keyboard tab: every command with its keys, where each key applies, and where the binding comes from.
 // Change records the next key pressed; a key that another command already uses where this one applies is named.
 import type { KeyRule } from "@workstation/protocol";
-import { RotateCcwIcon, Trash2Icon } from "lucide-react";
+import { PencilIcon, PlusIcon, RotateCcwIcon, Trash2Icon } from "lucide-react";
 import { type KeyboardEvent, useState } from "react";
 import { type ActiveRule, conflictsOf } from "@/commands/bindings.ts";
 import { useCommands, useContextKey } from "@/commands/CommandProvider.tsx";
@@ -211,7 +211,7 @@ function Row({
   onReset: () => void;
 }) {
   return (
-    <TableRow className="border-0 align-top">
+    <TableRow className="group/row border-0 align-top">
       <TableCell className="whitespace-normal py-2 pr-3">
         {first ? (
           <>
@@ -257,7 +257,13 @@ function Row({
         {binding === undefined ? "" : SOURCE[binding.layer]}
       </TableCell>
       <TableCell className="whitespace-normal py-2">
-        <div className="flex justify-end gap-1">
+        <div
+          className={
+            recording
+              ? "flex justify-end gap-1"
+              : "flex justify-end gap-0.5 opacity-0 transition-opacity group-hover/row:opacity-100 group-focus-within/row:opacity-100 [@media(hover:none)]:opacity-100"
+          }
+        >
           {recording ? (
             <>
               <Button
@@ -273,9 +279,12 @@ function Row({
             </>
           ) : (
             <>
-              <Button size="xs" variant="outline" onClick={onChange}>
-                {binding === undefined ? "Add" : "Change"}
-              </Button>
+              <ControlButton
+                label={binding === undefined ? "Add a key" : "Change the key"}
+                onClick={onChange}
+              >
+                {binding === undefined ? <PlusIcon /> : <PencilIcon />}
+              </ControlButton>
               {binding !== undefined ? (
                 <ControlButton label="Remove" onClick={onRemove}>
                   <Trash2Icon />

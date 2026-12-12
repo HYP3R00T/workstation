@@ -1,4 +1,4 @@
-// Preferences › Advanced › Skills: the folders Core looks in and the skills found there, for every new conversation.
+// Preferences › Skills: the folders Core looks in and the skills found there, for every new conversation.
 // Each folder can be hidden or shown; a folder added by path can be removed. A skill's row opens its files, read-only:
 // the tree on the left, the chosen file on the right. Project switches live on the project's settings page.
 import type {
@@ -18,12 +18,12 @@ import {
   FolderPlusIcon,
   FolderXIcon,
   RefreshCwIcon,
-  RotateCcwIcon,
   SquareArrowOutUpRightIcon,
   Trash2Icon,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ControlButton } from "@/components/ControlButton.tsx";
+import { SwitchGroup } from "@/components/SwitchGroup.tsx";
 import { Badge } from "@/components/ui/badge.tsx";
 import {
   Collapsible,
@@ -38,14 +38,8 @@ import {
 } from "@/components/ui/tooltip.tsx";
 import { Markdown, MarkdownCode } from "@/features/chat/Markdown.tsx";
 import { FolderPicker } from "@/features/conversations/FolderPicker.tsx";
+import { groupSkills, switchable, tally } from "@/features/skills/groups.ts";
 import { call } from "@/lib/api.ts";
-
-const SCOPES: Record<SkillState["scope"], string> = {
-  project: "Project",
-  user: "Yours",
-  custom: "Added",
-  other: "Other agent",
-};
 
 export function SkillsPage() {
   const [catalog, setCatalog] = useState<SkillCatalog>();
@@ -121,19 +115,43 @@ export function SkillsPage() {
         {catalog !== undefined && skills.length === 0 ? (
           <p className="text-xs text-muted-foreground">No skills found.</p>
         ) : null}
-        {skills.map((skill) => (
-          <SkillRow
-            key={skill.path}
-            skill={skill}
-            own={catalog?.defaults[skill.name] !== undefined}
-            onToggle={(value) =>
-              void run("PUT", "/api/skills", {
-                skills: { [skill.name]: value },
-              })
-            }
-            onError={setError}
-          />
-        ))}
+        {groupSkills(skills).map((group) => {
+          const { on, of } = tally(group.skills);
+          return (
+            <SwitchGroup
+              key={group.id}
+              id={`skills:${group.id}`}
+              title={group.title}
+              on={on}
+              of={of}
+              label={`${group.title} skills`}
+              switchLabel={`All ${group.title} skills`}
+              onToggle={(value) =>
+                void run("PUT", "/api/skills", {
+                  skills: Object.fromEntries(
+                    group.skills
+                      .filter(switchable)
+                      .map((skill) => [skill.name, value]),
+                  ),
+                })
+              }
+            >
+              {group.skills.map((skill) => (
+                <li key={skill.path} className="-ml-[2.375rem]">
+                  <SkillRow
+                    skill={skill}
+                    onToggle={(value) =>
+                      void run("PUT", "/api/skills", {
+                        skills: { [skill.name]: value },
+                      })
+                    }
+                    onError={setError}
+                  />
+                </li>
+              ))}
+            </SwitchGroup>
+          );
+        })}
       </section>
       <FolderPicker
         open={picking}
@@ -201,12 +219,10 @@ function RootRow({
 
 function SkillRow({
   skill,
-  own,
   onToggle,
   onError,
 }: {
   skill: SkillState;
-  own: boolean;
   onToggle: (value: boolean | null) => void;
   onError: (error: string) => void;
 }) {
@@ -218,7 +234,7 @@ function SkillRow({
       : skill.status === "shadowed"
         ? `Shadowed by ${skill.shadowedBy}`
         : !skill.modelInvocable
-          ? `Only with /skill:${skill.name}`
+          ? `Only with $${skill.name}`
           : undefined;
   return (
     <Collapsible
@@ -241,7 +257,6 @@ function SkillRow({
           >
             {skill.name}
           </span>
-          <Badge variant="secondary">{SCOPES[skill.scope]}</Badge>
           {why === undefined ? null : (
             <Badge
               variant={skill.status === "problem" ? "destructive" : "outline"}
@@ -255,14 +270,6 @@ function SkillRow({
             </Badge>
           )}
         </CollapsibleTrigger>
-        {own ? (
-          <ControlButton
-            label="Reset to default"
-            onClick={() => onToggle(null)}
-          >
-            <RotateCcwIcon />
-          </ControlButton>
-        ) : null}
         <Switch
           size="sm"
           aria-label={`${skill.name} in new conversations`}

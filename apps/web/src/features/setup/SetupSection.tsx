@@ -59,11 +59,11 @@ export function SetupSection({
       }}
       render={<section aria-label={title} />}
     >
-      <div className="flex h-7 items-center gap-1">
-        <CollapsibleTrigger className="group/trigger flex min-w-0 flex-1 items-center gap-1.5 rounded-md px-1 text-left text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring">
+      <div className="flex h-8 items-center gap-1">
+        <CollapsibleTrigger className="group/trigger flex min-w-0 flex-1 items-center gap-1.5 rounded-md px-1 text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring">
           <ChevronRightIcon className="size-3.5 shrink-0 text-muted-foreground transition-transform group-data-[panel-open]/trigger:rotate-90" />
-          <h3 className="font-semibold text-foreground/80">{title}</h3>
-          <span className="ml-auto truncate text-muted-foreground tabular-nums">
+          <h3 className="font-semibold text-foreground">{title}</h3>
+          <span className="ml-auto truncate text-xs text-muted-foreground tabular-nums">
             {summary}
           </span>
         </CollapsibleTrigger>

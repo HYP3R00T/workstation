@@ -4,8 +4,11 @@ import type { SetSkills, SkillState } from "@workstation/protocol";
 import { cn } from "cn";
 import { RotateCcwIcon } from "lucide-react";
 import { ControlButton } from "@/components/ControlButton.tsx";
+import { SWITCH_ROW, SwitchGroup } from "@/components/SwitchGroup.tsx";
 import { Switch } from "@/components/ui/switch.tsx";
+import { groupSkills, switchable, tally } from "@/features/skills/groups.ts";
 import { compact } from "./ContextSection.tsx";
+import { OverrideMark } from "./SetupPanel.tsx";
 import { SetupSection } from "./SetupSection.tsx";
 
 export function SkillsSection({
@@ -48,38 +51,68 @@ export function SkillsSection({
       {usable.length === 0 ? (
         <p className="px-1 text-xs text-muted-foreground">None found.</p>
       ) : (
-        <ul className="flex flex-col">
-          {usable.map((skill) => (
-            <li
-              key={skill.path}
-              className={cn(
-                "flex h-8 items-center gap-2 rounded-md px-1 hover:bg-muted/40",
-                (skill.dropped === true || !skill.modelInvocable) &&
-                  "text-muted-foreground",
-              )}
-              title={[
-                skill.description,
-                !skill.modelInvocable
-                  ? `Only with /skill:${skill.name}`
-                  : skill.dropped === true
-                    ? "Left out: the list is over its budget"
-                    : `~${compact.format(skill.listingTokens)} tokens listed`,
-                skill.path,
-              ].join("\n\n")}
-            >
-              <span className="min-w-0 flex-1 truncate">{skill.name}</span>
-              <Switch
-                size="sm"
-                aria-label={skill.name}
-                disabled={!skill.modelInvocable}
-                checked={skill.enabled && skill.modelInvocable}
-                onCheckedChange={(checked) =>
-                  onChange({ [skill.name]: checked })
+        <div className="flex flex-col">
+          {groupSkills(usable).map((group) => {
+            const { on, of } = tally(group.skills);
+            return (
+              <SwitchGroup
+                key={group.id}
+                id={`skills:${group.id}`}
+                title={group.title}
+                on={on}
+                of={of}
+                label={`${group.title} skills`}
+                switchLabel={`All ${group.title} skills`}
+                onToggle={(value) =>
+                  onChange(
+                    Object.fromEntries(
+                      group.skills
+                        .filter(switchable)
+                        .map((skill) => [skill.name, value]),
+                    ),
+                  )
                 }
-              />
-            </li>
-          ))}
-        </ul>
+              >
+                {group.skills.map((skill) => (
+                  <li
+                    key={skill.path}
+                    className={cn(
+                      SWITCH_ROW,
+                      (skill.dropped === true || !skill.modelInvocable) &&
+                        "text-muted-foreground",
+                    )}
+                    title={[
+                      skill.description,
+                      !skill.modelInvocable
+                        ? `Only with $${skill.name}`
+                        : skill.dropped === true
+                          ? "Left out: the list is over its budget"
+                          : `~${compact.format(skill.listingTokens)} tokens listed`,
+                      skill.path,
+                    ].join("\n\n")}
+                  >
+                    <span className="min-w-0 flex-1 truncate">
+                      {skill.name}
+                    </span>
+                    {skill.source === "conversation" ||
+                    skill.source === "project" ? (
+                      <OverrideMark level={skill.source} />
+                    ) : null}
+                    <Switch
+                      size="sm"
+                      aria-label={skill.name}
+                      disabled={!skill.modelInvocable}
+                      checked={skill.enabled && skill.modelInvocable}
+                      onCheckedChange={(checked) =>
+                        onChange({ [skill.name]: checked })
+                      }
+                    />
+                  </li>
+                ))}
+              </SwitchGroup>
+            );
+          })}
+        </div>
       )}
     </SetupSection>
   );

@@ -7,8 +7,9 @@ import {
   SETTINGS,
   type SettingDefinition,
 } from "@workstation/protocol/settings";
-import { ArrowLeftIcon } from "lucide-react";
-import type { ReactNode } from "react";
+import { ArrowLeftIcon, RotateCcwIcon } from "lucide-react";
+import { type ReactNode, useState } from "react";
+import { ControlButton } from "@/components/ControlButton.tsx";
 import { ScopeChip } from "@/components/ScopeChip.tsx";
 import { Button } from "@/components/ui/button.tsx";
 import { ScrollArea } from "@/components/ui/scroll-area.tsx";
@@ -22,14 +23,21 @@ import {
 import { AccountPanel } from "@/features/account/AccountPanel.tsx";
 import { AppearanceTab } from "@/features/appearance/AppearanceTab.tsx";
 import type { Status } from "@/features/chat/use-conversation.ts";
+import {
+  ConfirmDialog,
+  type ConfirmSpec,
+} from "@/features/conversations/WorkspaceDialogs.tsx";
 import { Avatar } from "@/features/coordinator/Avatar.tsx";
 import { CoordinatorPreferences } from "@/features/coordinator/CoordinatorPreferences.tsx";
 import { MachineTabs } from "@/features/machines/MachineTabs.tsx";
 import { usePreferenceMachine } from "@/features/machines/preference-machine.ts";
 import { ModelsPanel } from "@/features/models/ModelsPanel.tsx";
 import { CodeModePage, ContextPage, HooksPage } from "./AdvancedPages.tsx";
+import { AgentsPage } from "./AgentsPage.tsx";
 import { InstructionsPage } from "./InstructionsPage.tsx";
 import { KeyboardTab } from "./KeyboardTab.tsx";
+import { PAGE_WIDTH, PageWidth } from "./layout.tsx";
+import { PersonasPage } from "./PersonasPage.tsx";
 import { TAB_ICONS } from "./PreferencesNav.tsx";
 import { SettingRow } from "./SettingRow.tsx";
 import { SkillsPage } from "./SkillsPage.tsx";
@@ -52,6 +60,7 @@ export function PreferencesPage({
   coordinator: CoordinatorProfile | undefined;
 }) {
   const preferences = usePreferences();
+  const [confirm, setConfirm] = useState<ConfirmSpec>();
   const [machine, setMachine] = usePreferenceMachine();
   const settings = (SETTINGS as readonly SettingDefinition[]).filter(
     (setting) => setting.tab === tab && setting.custom !== true,
@@ -71,6 +80,8 @@ export function PreferencesPage({
   }
   if (tab === "tools") body = <ToolsPage />;
   else if (tab === "skills") body = <SkillsPage />;
+  else if (tab === "agentdefs") body = <AgentsPage />;
+  else if (tab === "personas") body = <PersonasPage />;
   else if (tab === "instructions") body = <InstructionsPage onTab={onTab} />;
   else if (tab === "context") body = <ContextPage onTab={onTab} />;
   else if (tab === "hooks") body = <HooksPage />;
@@ -106,6 +117,29 @@ export function PreferencesPage({
             : current?.title}
         </h1>
         <div className="ml-auto flex shrink-0 items-center gap-2">
+          {settings.some((setting) =>
+            preferences.isSet(setting.key as never),
+          ) ? (
+            <ControlButton
+              label="Reset this page to defaults"
+              onClick={() =>
+                setConfirm({
+                  title: `Reset ${current?.title ?? "this page"} to defaults?`,
+                  description:
+                    "Every setting on this page goes back to its default.",
+                  confirm: "Reset",
+                  run: async () => {
+                    for (const setting of settings)
+                      if (preferences.isSet(setting.key as never))
+                        await preferences.set(setting.key as never, null);
+                    return undefined;
+                  },
+                })
+              }
+            >
+              <RotateCcwIcon />
+            </ControlButton>
+          ) : null}
           {current?.place === "client" ? <ScopeChip scope="client" /> : null}
           {current?.place === "machine" ? (
             <MachineTabs
@@ -158,9 +192,12 @@ export function PreferencesPage({
         </div>
       ) : (
         <ScrollArea className="min-h-0 flex-1">
-          <div className="px-6 py-4 max-[900px]:px-4">{body}</div>
+          <div className="px-6 py-4 max-[900px]:px-4">
+            <PageWidth width={PAGE_WIDTH[tab]}>{body}</PageWidth>
+          </div>
         </ScrollArea>
       )}
+      <ConfirmDialog spec={confirm} onClose={() => setConfirm(undefined)} />
     </section>
   );
 }
