@@ -256,6 +256,66 @@ export function readable(
 }
 
 /**
+ * The theme's colours for the parts of a chart, such as the context bar: the accent, the three status colours, and
+ * two more turned from the accent's hue (from blue when the accent is grey). Each is moved until it shows 3:1 against
+ * the surfaces, so a bar reads on any theme, and they stay apart from each other.
+ */
+function chartColors(
+  p: { accent: string; success: string; warning: string; danger: string },
+  mode: ThemeMode,
+  surfaces: readonly string[],
+): string[] {
+  const accent = toOklch(p.accent);
+  const hue = accent.c >= 0.05 ? accent.h : (250 * Math.PI) / 180;
+  // A grey accent has no lightness worth keeping: the turned colours take a middling one for the mode.
+  const l = accent.c >= 0.05 ? accent.l : mode === "dark" ? 0.78 : 0.52;
+  const turn = (by: number) =>
+    fromOklch({
+      l,
+      c: Math.max(accent.c, 0.13),
+      h: hue + (by * Math.PI) / 180,
+    });
+  const out: string[] = [];
+  for (const wanted of [
+    p.accent,
+    p.success,
+    p.warning,
+    p.danger,
+    turn(120),
+    turn(240),
+  ]) {
+    // A colour too near one already taken (an accent that is green, say) turns until it stands apart.
+    const shade = toOklch(wanted);
+    let color = readable(wanted, surfaces, UI_CONTRAST, mode);
+    for (
+      let step = 1;
+      step <= 6 && out.some((taken) => near(color, taken));
+      step++
+    )
+      color = readable(
+        fromOklch({
+          l: shade.l,
+          c: Math.max(shade.c, 0.13),
+          h: shade.h + (step * 55 * Math.PI) / 180,
+        }),
+        surfaces,
+        UI_CONTRAST,
+        mode,
+      );
+    out.push(color);
+  }
+  return out;
+}
+
+/** Whether two colours are too alike to tell apart in a bar. */
+function near(a: string, b: string): boolean {
+  const [x, y] = [toOklch(a), toOklch(b)];
+  const [ax, ay] = [x.c * Math.cos(x.h), x.c * Math.sin(x.h)];
+  const [bx, by] = [y.c * Math.cos(y.h), y.c * Math.sin(y.h)];
+  return Math.hypot(x.l - y.l, ax - bx, ay - by) < 0.11;
+}
+
+/**
  * The CSS custom properties a theme sets, as the web app's components (shadcn/ui) read them. Text colours are
  * raised to 4.5:1 and the accent and status colours to 3:1 against the surfaces they sit on, so every theme, custom
  * ones included, meets WCAG AA.
@@ -296,7 +356,14 @@ export function themeTokens(theme: Theme): Record<string, string> {
       theme.mode,
     ),
   };
+  const charts = chartColors(p, theme.mode, surfaces);
   return {
+    "chart-1": charts[0] ?? p.accent,
+    "chart-2": charts[1] ?? p.accent,
+    "chart-3": charts[2] ?? p.accent,
+    "chart-4": charts[3] ?? p.accent,
+    "chart-5": charts[4] ?? p.accent,
+    "chart-6": charts[5] ?? p.accent,
     background: p.base,
     foreground: p.text,
     card: p.base,

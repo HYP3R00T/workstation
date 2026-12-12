@@ -181,3 +181,23 @@ test("every built-in theme meets WCAG AA, with every accent", () => {
     }
   assert.deepEqual(failures, []);
 });
+
+test("every theme has six chart colours that show on its surfaces and differ from each other", () => {
+  for (const theme of BUILTIN_THEMES) {
+    const tokens = themeTokens(theme);
+    const colors = [1, 2, 3, 4, 5, 6].map(
+      (n) => tokens[`chart-${n}`] as string,
+    );
+    assert.equal(new Set(colors).size, 6, theme.id);
+    for (const color of colors)
+      for (const surface of [
+        theme.palette.base,
+        theme.palette.surface,
+        theme.palette.raised,
+      ])
+        assert.ok(
+          contrastOf(color, surface) >= 3,
+          `${color} on ${surface} in ${theme.id}`,
+        );
+  }
+});

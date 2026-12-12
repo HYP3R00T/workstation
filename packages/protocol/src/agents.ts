@@ -14,6 +14,8 @@ export const SubagentInfo = z.object({
   running: z.boolean(),
   /** Background: it outlives the answer that started it. */
   background: z.boolean(),
+  /** When it started, in milliseconds since the epoch, when that is known. */
+  startedAt: z.number().optional(),
 });
 export type SubagentInfo = z.infer<typeof SubagentInfo>;
 

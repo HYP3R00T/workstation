@@ -1,6 +1,7 @@
 // Messages between Core and its clients. Core validates what it receives with these schemas; the web app imports the
 // types only. The design note is docs/discovery/first-slice-protocol.md.
 import { z } from "zod";
+import { AgentState } from "./agent-defs.ts";
 import { FolderFile, SkillState } from "./skills.ts";
 
 export * from "./agent-defs.ts";
@@ -73,6 +74,8 @@ export const Item = z.discriminatedUnion("kind", [
       .optional(),
     /** How long it ran. */
     durationMs: z.number().nonnegative().optional(),
+    /** The child conversation a subagent call ran in, when it recorded one. */
+    conversationId: z.number().int().optional(),
   }),
   z.object({
     kind: z.literal("note"),
@@ -428,7 +431,15 @@ export const PROJECT_ICONS = [
   "zap",
   "lightbulb",
 ] as const;
-export const ProjectIcon = z.enum(PROJECT_ICONS);
+export const ProjectIconName = z.enum(PROJECT_ICONS);
+export type ProjectIconName = z.infer<typeof ProjectIconName>;
+/** A project's icon: one of those, or an emoji written `emoji:🚀`. */
+export const ProjectIcon = z.union([
+  ProjectIconName,
+  z.custom<`emoji:${string}`>(
+    (value) => typeof value === "string" && /^emoji:.{1,16}$/u.test(value),
+  ),
+]);
 export type ProjectIcon = z.infer<typeof ProjectIcon>;
 
 /** A project's colour: an accent ID from themes.ts, shaded to suit the theme, or "default" for the text colour. */
@@ -459,6 +470,8 @@ export const Project = z.object({
   tools: z.record(z.string(), z.boolean()).optional(),
   /** Skills switched on or off for this project's conversations, by skill name, over the defaults. */
   skills: z.record(z.string(), z.boolean()).optional(),
+  /** Agents switched on or off for this project's conversations, by agent name, over the defaults. */
+  agents: z.record(z.string(), z.boolean()).optional(),
   /** A shell command run in the first folder after an answer that changed files, such as `pnpm test`. */
   checkCommand: z.string().optional(),
   /** The model and thinking level its new conversations start with, over the machine's. */
@@ -505,6 +518,8 @@ export const ConversationInfo = z.object({
   coordinatorOf: z.string().optional(),
   /** The coordinator conversation that delegated this one: a worker, listed under it, not among ordinary conversations. */
   workerOf: z.number().int().optional(),
+  /** Pinned by the owner: listed under Pinned above the projects. */
+  pinned: z.boolean().optional(),
   title: z.string(),
   createdAt: z.number(),
   /** The last time a message was sent in it. */
@@ -517,6 +532,8 @@ export const ConversationInfo = z.object({
   thinkingLevel: z.string(),
   /** The thinking levels its model supports, least first; just "off" for a model that does not think. */
   thinkingLevels: z.array(z.string()),
+  /** The agent it became with `#name`, by name; `GET /api/conversations/:id/agent` says how it looks. */
+  agent: z.string().optional(),
   /** Its own limit on tool steps per answer, over the default; 0 is no limit. */
   maxTurns: z.number().int().nonnegative().optional(),
   /** Its own choice to summarize older messages when the context fills up, over the default. */
@@ -716,6 +733,7 @@ export const UpdateConversation = z.object({
   /** Its own instructions, after its project's and section's; empty removes them. */
   instructions: Instructions.optional(),
   sectionId: z.string().min(1).nullable().optional(),
+  pinned: z.boolean().optional(),
 });
 export type UpdateConversation = z.infer<typeof UpdateConversation>;
 
@@ -1088,6 +1106,8 @@ export const ConversationSetup = z.object({
   }),
   /** Every skill found for its folder, with its switch here. */
   skills: z.array(SkillState).optional(),
+  /** Every agent found for its folder, with its switch here. */
+  agents: z.array(AgentState).optional(),
   /** Instruction files from its folder up to the repository's root, read fresh for every request. */
   folderFiles: z.array(FolderFile).optional(),
   /** Workstation's instructions for it, whole, as the model gets them after the tools' own. */

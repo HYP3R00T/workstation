@@ -1,5 +1,6 @@
-// Agent definitions: the named sub-agents Core found on the machine, in the Markdown-with-frontmatter format Claude Code
-// and plugins such as egm use. Skills and the `subagent` tool name them. The design note is
+// Agent definitions: the named agents Core found on the machine, in the Markdown-with-frontmatter format Claude Code
+// and plugins such as egm use. The owner types `#name` to become one (Be); skills and the `subagent` tool start one as a
+// child (Ask). The design notes are docs/discovery/agents-registry-and-modes.md and
 // docs/discovery/agents-personas-and-project-coordinator.md.
 import { z } from "zod";
 
@@ -10,6 +11,10 @@ export type AgentDefScope = z.infer<typeof AgentDefScope>;
 /** The kinds of agent: a worker does a task and answers; a coordinator only starts and merges workers. */
 export const AgentDefRole = z.enum(["worker", "coordinator"]);
 export type AgentDefRole = z.infer<typeof AgentDefRole>;
+
+/** How an agent runs when the owner types `#name`: `be` becomes the conversation, `ask` runs as a child that reports back. */
+export const AgentMode = z.enum(["be", "ask"]);
+export type AgentMode = z.infer<typeof AgentMode>;
 
 /** One definition file. */
 export const AgentDef = z.object({
@@ -32,8 +37,14 @@ export const AgentDef = z.object({
   model: z.string().optional(),
   /** Skills it preloads. */
   skills: z.array(z.string()).optional(),
-  /** The persona it speaks as, by name. */
-  persona: z.string().optional(),
+  /** `be` (the default for `#name`) or `ask`; absent follows the trigger: `#name` is Be, delegation is Ask. */
+  mode: AgentMode.optional(),
+  /** How it speaks: `concise`, `friendly`, `formal`, or free text used as written. */
+  tone: z.string().optional(),
+  /** A face seed, as the coordinator's avatar. */
+  avatar: z.string().optional(),
+  /** A colour name from the project colours; shown in the header. */
+  color: z.string().optional(),
   /** Backends in the order to try them, from `backends:`. */
   backends: z.array(z.string()).optional(),
   maxTurns: z.number().int().positive().optional(),
@@ -50,11 +61,29 @@ export const AgentDef = z.object({
 });
 export type AgentDef = z.infer<typeof AgentDef>;
 
+/** Where an agent's switch was last set, as for skills. */
+export const AgentSource = z.enum([
+  "agent",
+  "defaults",
+  "project",
+  "conversation",
+]);
+export type AgentSource = z.infer<typeof AgentSource>;
+
+/** An agent as one conversation sees it. */
+export const AgentState = AgentDef.extend({
+  enabled: z.boolean(),
+  source: AgentSource,
+});
+export type AgentState = z.infer<typeof AgentState>;
+
 /** One folder agents are looked for in. */
 export const AgentDefRoot = z.object({
   path: z.string(),
   scope: AgentDefScope,
   label: z.string(),
+  /** A read-only extra (`.claude/agents`, a plugin's agents) that Advanced can switch off. */
+  extra: z.boolean(),
   exists: z.boolean(),
   count: z.number().int().nonnegative(),
 });
@@ -62,12 +91,23 @@ export type AgentDefRoot = z.infer<typeof AgentDefRoot>;
 
 /** `GET /api/agent-defs` (optionally `?project=id` for that project's folders too). */
 export const AgentDefCatalog = z.object({
-  agents: z.array(AgentDef),
+  agents: z.array(AgentState),
   roots: z.array(AgentDefRoot),
+  /** Switches for new conversations, by agent name. */
+  defaults: z.record(z.string(), z.boolean()),
 });
 export type AgentDefCatalog = z.infer<typeof AgentDefCatalog>;
 
-/** `PUT /api/agent-defs`: writes `<Workstation home>/agents/<name>.md`; its frontmatter must carry the same name. */
+/**
+ * Switches agents on or off by name; `null` follows the level below again. Sent to `PUT /api/agent-defs/switches`
+ * (defaults), `PUT /api/projects/:id/agents` and `PUT /api/conversations/:id/agents`.
+ */
+export const SetAgents = z.object({
+  agents: z.record(z.string(), z.boolean().nullable()),
+});
+export type SetAgents = z.infer<typeof SetAgents>;
+
+/** `PUT /api/agent-defs`: writes `~/.agents/agents/<name>.md`; its frontmatter must carry the same name. */
 export const SaveAgentDef = z.object({
   name: z
     .string()
@@ -76,40 +116,42 @@ export const SaveAgentDef = z.object({
 });
 export type SaveAgentDef = z.infer<typeof SaveAgentDef>;
 
+/** A tool an agent lists that its conversation cannot use: switched off here, or not a tool Workstation has. */
+export const AgentToolProblem = z.object({
+  name: z.string(),
+  problem: z.enum(["off", "unknown"]),
+});
+export type AgentToolProblem = z.infer<typeof AgentToolProblem>;
+
 /**
- * A persona: who an agent speaks as and how. A file `<name>.md` in a `personas` folder; the body is its voice
- * instructions. Agents name one with `persona:`, and a persona can be applied to the global coordinator.
+ * The agent a conversation is, from `#name`: what the header shows. `GET /api/conversations/:id/agent`. `missing` is
+ * set when the agent is no longer found or switched on; the conversation then runs as itself.
  */
-export const PersonaDef = z.object({
+export const ActiveAgent = z.object({
   name: z.string(),
   description: z.string(),
-  /** A face seed, as the coordinator's avatar. */
+  mode: AgentMode,
   avatar: z.string().optional(),
   color: z.string().optional(),
-  /** `concise`, `friendly` or `formal`, as for the coordinator. */
   tone: z.string().optional(),
-  /** What the persona says about itself and its voice: the file's text after its frontmatter. */
-  instructions: z.string(),
-  path: z.string(),
-  scope: z.enum(["project", "user"]),
-  editable: z.boolean(),
-  status: z.enum(["ok", "shadowed", "problem"]),
-  problem: z.string().optional(),
-  shadowedBy: z.string().optional(),
+  /** Skills its file lists, loaded with it. */
+  skills: z.array(z.string()).optional(),
+  /** Its `model` and whether the conversation can use it: not available shows as missing. */
+  model: z.string().optional(),
+  modelMissing: z.boolean().optional(),
+  /** Tools it lists that this conversation cannot give it. */
+  toolProblems: z.array(AgentToolProblem),
+  missing: z.boolean().optional(),
 });
-export type PersonaDef = z.infer<typeof PersonaDef>;
+export type ActiveAgent = z.infer<typeof ActiveAgent>;
 
-/** `GET /api/personas` (optionally `?project=id`). */
-export const PersonaCatalog = z.object({ personas: z.array(PersonaDef) });
-export type PersonaCatalog = z.infer<typeof PersonaCatalog>;
-
-/** `PUT /api/personas`, like `SaveAgentDef`, into `<Workstation home>/personas/`. */
-export const SavePersona = SaveAgentDef;
-export type SavePersona = SaveAgentDef;
+/** `PUT /api/conversations/:id/agent`: becomes the named agent, or with `null` drops it (`#` alone). */
+export const SetActiveAgent = z.object({ agent: z.string().nullable() });
+export type SetActiveAgent = z.infer<typeof SetActiveAgent>;
 
 /** `POST /api/projects/:id/coordinator`: opens (making it the first time) the project's coordinator conversation. */
 export const OpenCoordinator = z.object({
-  /** A persona to give it when it is made. */
+  /** An agent whose voice it takes when it is made, by name. */
   persona: z.string().optional(),
 });
 export type OpenCoordinator = z.infer<typeof OpenCoordinator>;
