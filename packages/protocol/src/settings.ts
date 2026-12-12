@@ -8,64 +8,54 @@ import { checkTheme, validAccent } from "./themes.ts";
  * and stay in it; `machine` ones are about one machine's Core and are stored there, so each machine has its own.
  */
 export const PREFERENCE_TABS = [
-  { id: "appearance", title: "Appearance", place: "client" },
-  { id: "keyboard", title: "Keyboard", place: "client" },
-  { id: "chat", title: "Chat", place: "client" },
+  { id: "appearance", title: "Appearance", place: "client", group: "client" },
+  { id: "keyboard", title: "Keyboard", place: "client", group: "client" },
   /** Shown under the coordinator's own name. */
-  { id: "coordinator", title: "Coordinator", place: "machine" },
-  { id: "providers", title: "Agents & Providers", place: "machine" },
-  { id: "account", title: "Signed-in browsers", place: "machine" },
-  /** Advanced is a folding group: "advanced" itself is its General page. Its pages are listed by `area`. */
-  { id: "advanced", title: "Advanced", place: "machine" },
+  {
+    id: "coordinator",
+    title: "Coordinator",
+    place: "machine",
+    group: "agents",
+  },
+  {
+    id: "providers",
+    title: "Agents & Providers",
+    place: "machine",
+    group: "agents",
+  },
   {
     id: "instructions",
     title: "Instructions",
     place: "machine",
-    parent: "advanced",
-    area: "Prompt",
+    group: "agents",
   },
+  { id: "agentdefs", title: "Sub-agents", place: "machine", group: "agents" },
+  { id: "personas", title: "Personas", place: "machine", group: "agents" },
+  { id: "skills", title: "Skills", place: "machine", group: "agents" },
+  { id: "tools", title: "Tools", place: "machine", group: "agents" },
+  { id: "hooks", title: "Hooks", place: "machine", group: "agents" },
+  { id: "codemode", title: "Code mode", place: "machine", group: "agents" },
+  { id: "context", title: "Context", place: "machine", group: "agents" },
+  /** "advanced" is the General page of the machine. */
+  { id: "advanced", title: "General", place: "machine", group: "machine" },
   {
-    id: "skills",
-    title: "Skills",
+    id: "account",
+    title: "Signed-in browsers",
     place: "machine",
-    parent: "advanced",
-    area: "Prompt",
-  },
-  {
-    id: "tools",
-    title: "Tools",
-    place: "machine",
-    parent: "advanced",
-    area: "Tools",
-  },
-  {
-    id: "hooks",
-    title: "Hooks",
-    place: "machine",
-    parent: "advanced",
-    area: "Tools",
-  },
-  {
-    id: "codemode",
-    title: "Code mode",
-    place: "machine",
-    parent: "advanced",
-    area: "Tools",
-  },
-  {
-    id: "context",
-    title: "Context",
-    place: "machine",
-    parent: "advanced",
-    area: "Running",
+    group: "machine",
   },
   {
     id: "connection",
-    title: "Connection and reliability",
+    title: "Reliability",
     place: "machine",
-    parent: "advanced",
-    area: "Running",
+    group: "machine",
   },
+] as const;
+/** The nav's groups, by what the person is doing: this browser, shaping the agents, or running this machine. */
+export const PREFERENCE_GROUPS = [
+  { id: "client", title: "Client" },
+  { id: "agents", title: "Agents" },
+  { id: "machine", title: "Machine" },
 ] as const;
 export type PreferenceTab = (typeof PREFERENCE_TABS)[number]["id"];
 
@@ -189,15 +179,6 @@ export const SETTINGS = [
     type: "themes",
     default: [],
     custom: true,
-  },
-  {
-    key: "chat.sendOnEnter",
-    tab: "chat",
-    title: "Send with Enter",
-    description: "Shift+Enter adds a line. Off: Mod+Enter sends.",
-    place: "client",
-    type: "boolean",
-    default: true,
   },
   {
     key: "chat.titleModel",

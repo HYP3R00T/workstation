@@ -3,6 +3,7 @@
 import { z } from "zod";
 import { FolderFile, SkillState } from "./skills.ts";
 
+export * from "./agent-defs.ts";
 export * from "./agents.ts";
 export * from "./delegate.ts";
 export * from "./prompts.ts";
@@ -418,6 +419,14 @@ export const PROJECT_ICONS = [
   "star",
   "bot",
   "gamepad",
+  "cloud",
+  "shield",
+  "wrench",
+  "package",
+  "layers",
+  "bug",
+  "zap",
+  "lightbulb",
 ] as const;
 export const ProjectIcon = z.enum(PROJECT_ICONS);
 export type ProjectIcon = z.infer<typeof ProjectIcon>;
@@ -467,6 +476,8 @@ export const Project = z.object({
     .optional(),
   /** Whether answers are sent back once for review before they stand, over the machine's hook setting. */
   review: z.boolean().optional(),
+  /** Its coordinator conversation, made the first time it is opened. It only delegates. */
+  coordinator: z.number().int().optional(),
   createdAt: z.number(),
 });
 export type Project = z.infer<typeof Project>;
@@ -490,6 +501,10 @@ export const ConversationInfo = z.object({
   id: ConversationId,
   /** Absent for a conversation outside every project, and for the coordinator. */
   sectionId: z.string().optional(),
+  /** The project this conversation coordinates: it only delegates to workers. */
+  coordinatorOf: z.string().optional(),
+  /** The coordinator conversation that delegated this one: a worker, listed under it, not among ordinary conversations. */
+  workerOf: z.number().int().optional(),
   title: z.string(),
   createdAt: z.number(),
   /** The last time a message was sent in it. */
@@ -517,16 +532,26 @@ export const ConversationInfo = z.object({
 });
 export type ConversationInfo = z.infer<typeof ConversationInfo>;
 
-/** How the coordinator talks, like ChatGPT's base styles. "default" adds nothing to its instructions. */
 /** The coordinator's avatar: the seed of a DiceBear "gaze" face, which the web app draws. The same seed is always the same face. */
 export const CoordinatorAvatar = z.string().trim().min(1).max(40);
 export type CoordinatorAvatar = z.infer<typeof CoordinatorAvatar>;
+
+/** How the coordinator talks, like ChatGPT's base styles. "default" adds nothing to its instructions. */
+export const CoordinatorTone = z.enum([
+  "default",
+  "concise",
+  "friendly",
+  "formal",
+]);
+export type CoordinatorTone = z.infer<typeof CoordinatorTone>;
 
 /** The coordinator's personality: the name it answers to, how it looks, and the owner's instructions. */
 export const CoordinatorProfile = z.object({
   name: z.string(),
   avatar: CoordinatorAvatar,
   color: ProjectColor,
+  /** How it talks; absent is "default". */
+  tone: CoordinatorTone.optional(),
   /** Added to its instructions after its name. */
   instructions: z.string().optional(),
 });
@@ -680,6 +705,7 @@ export const UpdateCoordinator = z.object({
   name: z.string().trim().min(1, "Give it a name.").max(40).optional(),
   avatar: CoordinatorAvatar.optional(),
   color: ProjectColor.optional(),
+  tone: CoordinatorTone.optional(),
   instructions: Instructions.optional(),
 });
 export type UpdateCoordinator = z.infer<typeof UpdateCoordinator>;
@@ -722,6 +748,13 @@ export const OpenPicker = z.object({
 export type OpenPicker = z.infer<typeof OpenPicker>;
 export const PickedPaths = z.object({ paths: z.array(z.string()) });
 export type PickedPaths = z.infer<typeof PickedPaths>;
+
+/** `GET /api/paths?conversation=<id>|project=<id>&query=`: what "@" in the message box offers, relative to the project's folder. */
+export type ProjectPaths = {
+  /** The project's folder name; undefined when the conversation has no folder, so nothing can be offered. */
+  root: string | undefined;
+  entries: { path: string; dir: boolean }[];
+};
 
 /**
  * Events on the one SSE stream, `GET /api/events?conversation=<id>`: the conversation's snapshot and changes, and the
@@ -948,6 +981,8 @@ export const ToolGroup = z.object({
   kind: ToolKind,
   /** Its tools work in a folder, so a conversation outside every project cannot use them. */
   needsFolder: z.boolean(),
+  /** Who may use it: everyone (absent), or only coordinators: the global one on everything, a project's on its project. */
+  scope: z.enum(["coordinators"]).optional(),
   tools: z.array(ToolInfo),
 });
 export type ToolGroup = z.infer<typeof ToolGroup>;

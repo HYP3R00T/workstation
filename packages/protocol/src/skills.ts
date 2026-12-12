@@ -9,10 +9,39 @@ import { z } from "zod";
 export const SkillScope = z.enum(["project", "user", "custom", "other"]);
 export type SkillScope = z.infer<typeof SkillScope>;
 
+/**
+ * Who a skill belongs to, which is how the lists group them: the project's own, ones any agent can use (Workstation's
+ * folder and `.agents`), one agent's own folders, or a folder the owner added.
+ */
+export const SkillGroup = z.enum([
+  "project",
+  "agnostic",
+  "claude",
+  "codex",
+  "gemini",
+  "pi",
+  "hermes",
+  "custom",
+]);
+export type SkillGroup = z.infer<typeof SkillGroup>;
+
+/** The groups in the order they are listed, with their names. */
+export const SKILL_GROUPS: readonly { id: SkillGroup; title: string }[] = [
+  { id: "project", title: "This project" },
+  { id: "agnostic", title: "Any agent (.agents)" },
+  { id: "claude", title: "Claude Code" },
+  { id: "codex", title: "Codex" },
+  { id: "gemini", title: "Gemini" },
+  { id: "pi", title: "Pi" },
+  { id: "hermes", title: "Hermes" },
+  { id: "custom", title: "Added folders" },
+];
+
 /** One folder skills are looked for in. */
 export const SkillRoot = z.object({
   path: z.string(),
   scope: SkillScope,
+  group: SkillGroup,
   /** Who keeps it, such as "Agents", "Claude Code", "Codex". */
   label: z.string(),
   /** Scanned for skills. Project, user and custom roots are unless the owner hid them; other roots once switched on. */
@@ -33,6 +62,7 @@ export const SkillInfo = z.object({
   /** The root it was found in. */
   root: z.string(),
   scope: SkillScope,
+  group: SkillGroup,
   /** Size of `SKILL.md` in bytes. */
   bytes: z.number().int().nonnegative(),
   /** Tokens its line in the skills list costs, estimated at four characters a token. */
@@ -42,6 +72,14 @@ export const SkillInfo = z.object({
   /** "shadowed": a nearer skill has its name; "problem": it cannot be used, see `problem`. */
   status: z.enum(["ok", "shadowed", "problem"]),
   problem: z.string().optional(),
+  /** `context: fork` in its frontmatter: it runs as a subagent's task. `agent` names which agent plays it. */
+  fork: z.boolean().optional(),
+  agent: z.string().optional(),
+  /**
+   * `delegate` in its frontmatter: the coding agent it is written for (`claude-code`, `codex`, `antigravity`). Only a
+   * skill that says so is handed to another agent; any other is followed by the agent that loaded it.
+   */
+  delegate: z.string().optional(),
   /** The `SKILL.md` of the skill that wins its name. */
   shadowedBy: z.string().optional(),
   /** Other paths that lead to the same folder, such as links in other roots. */
