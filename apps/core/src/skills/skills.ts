@@ -114,6 +114,25 @@ export async function skillText(skill: FoundSkill): Promise<string> {
   return [
     `<skill name="${skill.name}" location="${skill.path}">`,
     `References are relative to ${skill.dir}.`,
+    ...(skill.fork === true
+      ? [
+          "",
+          `This skill runs in a subagent: do not follow it yourself. Call the subagent tool${skill.agent === undefined ? "" : ` with agent "${skill.agent}"`} and give it the skill's instructions below, with the person's request, as the task, then use its answer.`,
+        ]
+      : []),
+    ...(skill.delegate !== undefined
+      ? [
+          "",
+          `This skill is written for ${skill.delegate}: call the delegate tool with agent "${skill.delegate}" and give it the skill's instructions below, with the person's request, as the task. Tell the person you handed it over.`,
+        ]
+      : skill.group === "claude" ||
+          skill.group === "codex" ||
+          skill.group === "gemini"
+        ? [
+            "",
+            `This skill comes from ${skill.group}'s own folder and may name tools only that agent has. Follow it yourself with the tools you have. Do not hand it to another coding agent with the delegate tool unless the person asks you to; if you cannot do it here, say what is missing and let the person decide.`,
+          ]
+        : []),
     "",
     body.trim(),
     "</skill>",
@@ -147,6 +166,31 @@ export async function expandSkillCommand(
       "\n",
     ),
   };
+}
+
+/**
+ * `$name` anywhere in the owner's text names a skill: each one found gets its instructions put before the text, which
+ * stays as typed. A `$` that names no skill (a price, a shell variable) is left alone; with none found, undefined.
+ */
+export async function expandSkillMentions(
+  text: string,
+  skills: readonly FoundSkill[],
+): Promise<{ text: string } | undefined> {
+  const names = [
+    ...new Set(
+      [...text.matchAll(/(?<![\w$])\$([A-Za-z0-9][A-Za-z0-9._-]*)/g)].map(
+        (match) => (match[1] ?? "").replace(/[.-]+$/, ""),
+      ),
+    ),
+  ];
+  const used = names
+    .map((name) =>
+      skills.find((item) => item.name === name && item.status === "ok"),
+    )
+    .filter((skill): skill is FoundSkill => skill !== undefined);
+  if (used.length === 0) return undefined;
+  const loaded = await Promise.all(used.map((skill) => skillText(skill)));
+  return { text: [...loaded, "", text.trim()].join("\n") };
 }
 
 /**

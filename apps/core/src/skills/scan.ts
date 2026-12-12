@@ -7,6 +7,7 @@ import { readdir, readFile, realpath, stat } from "node:fs/promises";
 import { basename, dirname, extname, isAbsolute, join, sep } from "node:path";
 import type {
   SkillFileContent,
+  SkillGroup,
   SkillInfo,
   SkillRoot,
   SkillScope,
@@ -23,6 +24,22 @@ export type RootSpec = {
   /** Folder names directly inside it to leave out, such as another root nested in it. */
   skip?: readonly string[];
 };
+
+/** Which group a root's skills are listed under. */
+export function groupOf(root: Pick<RootSpec, "label" | "scope">): SkillGroup {
+  if (root.scope === "project") return "project";
+  if (root.scope === "custom") return "custom";
+  if (root.label.startsWith("Claude")) return "claude";
+  const byLabel: Record<string, SkillGroup> = {
+    Workstation: "agnostic",
+    Agents: "agnostic",
+    Codex: "codex",
+    Gemini: "gemini",
+    Pi: "pi",
+    Hermes: "hermes",
+  };
+  return byLabel[root.label] ?? "custom";
+}
 
 /** A found skill, with the folder it lives in. */
 export type FoundSkill = SkillInfo & { dir: string };
@@ -129,6 +146,7 @@ export async function skillRoots(
   for (const root of roots) if (hidden.has(root.path)) root.active = false;
   for (const [path, label] of [
     [join(userHome, ".codex", "skills"), "Codex"],
+    [join(userHome, ".gemini", "skills"), "Gemini"],
     [join(userHome, ".hermes", "skills"), "Hermes"],
     [join(userHome, ".claude", "skills", "synced"), "Claude synced"],
   ] as const)
@@ -241,6 +259,7 @@ async function readSkill(dir: string, root: RootSpec): Promise<FoundSkill> {
     dir,
     root: root.path,
     scope: root.scope,
+    group: groupOf(root),
     bytes: 0,
     listingTokens: 0,
     modelInvocable: true,
@@ -275,6 +294,13 @@ async function readSkill(dir: string, root: RootSpec): Promise<FoundSkill> {
     name,
     description,
     modelInvocable: !truthy(parsed.fields["disable-model-invocation"]),
+    ...(parsed.fields.context?.trim() === "fork" ? { fork: true } : {}),
+    ...(parsed.fields.agent?.trim()
+      ? { agent: parsed.fields.agent.trim() }
+      : {}),
+    ...(parsed.fields.delegate?.trim()
+      ? { delegate: parsed.fields.delegate.trim() }
+      : {}),
   };
   if (!NAME.test(name))
     return {
@@ -308,6 +334,7 @@ export async function scanSkills(
     rootInfo.push({
       path: root.path,
       scope: root.scope,
+      group: groupOf(root),
       label: root.label,
       active: root.active,
       exists: rootExists,

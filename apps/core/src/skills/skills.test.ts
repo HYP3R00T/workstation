@@ -348,6 +348,27 @@ describe("skills in a conversation", () => {
     assert.equal(missing.status, 404);
   });
 
+  test("$name anywhere in the message puts the skill in; a $ that names no skill is left alone", async () => {
+    const said = await ask(
+      conversation.id,
+      "short please, with $humanizer thanks",
+      /Short answer/,
+    );
+    assert.match(said, /<skill name="humanizer"/);
+    const items = await allItems(core.url, cookie, 50, conversation.id);
+    const mine = items.filter((item) => item.kind === "user").at(-1);
+    assert.equal(
+      mine?.kind === "user" ? mine.text.text : "",
+      "short please, with $humanizer thanks",
+    );
+    const price = await request(
+      "POST",
+      `/api/conversations/${conversation.id}/messages`,
+      { clientId: randomUUID(), text: "it costs $5 and $nothing" },
+    );
+    assert.equal(price.status, 200);
+  });
+
   test("the catalog, defaults, vendor folders and the read-only file view", async () => {
     const catalog = (await request<SkillCatalog>("GET", "/api/skills")).body;
     assert.ok(catalog.skills.some((item) => item.name === "humanizer"));
@@ -494,4 +515,18 @@ describe("skills in a conversation", () => {
     assert.ok(!removed.roots.some((item) => item.path === extra));
     assert.ok(removed.skills.some((item) => item.name === "humanizer"));
   });
+});
+
+test("a root's skills are grouped by who keeps it", async () => {
+  const { groupOf } = await import("./scan.ts");
+  assert.equal(
+    groupOf({ label: "Project .claude", scope: "project" }),
+    "project",
+  );
+  assert.equal(groupOf({ label: "Workstation", scope: "user" }), "agnostic");
+  assert.equal(groupOf({ label: "Agents", scope: "user" }), "agnostic");
+  assert.equal(groupOf({ label: "Claude Code", scope: "user" }), "claude");
+  assert.equal(groupOf({ label: "Claude synced", scope: "other" }), "claude");
+  assert.equal(groupOf({ label: "Gemini", scope: "other" }), "gemini");
+  assert.equal(groupOf({ label: "x", scope: "custom" }), "custom");
 });
