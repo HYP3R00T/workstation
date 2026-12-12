@@ -107,7 +107,6 @@ describe("Preferences", () => {
           "gone.setting": 1,
           "appearance.theme": "dark",
           "appearance.lightTheme": "",
-          "chat.sendOnEnter": false,
           "logging.level": "warn",
         },
         keybindings: [{ key: "Mod+J", command: "chat.focusInput" }],
@@ -116,7 +115,7 @@ describe("Preferences", () => {
     const store = await PreferencesStore.open(path);
     assert.deepEqual(store.get().values, { "logging.level": "warn" });
     assert.deepEqual(store.get().earlierClient, {
-      values: { "appearance.theme": "dark", "chat.sendOnEnter": false },
+      values: { "appearance.theme": "dark" },
       keybindings: [{ key: "Mod+J", command: "chat.focusInput" }],
     });
     // A write keeps them, so every client can still take them later.

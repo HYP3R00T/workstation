@@ -8,13 +8,16 @@
 // - "remind me in <n> seconds to <text>" schedules a reminder with `schedule_reminder`;
 // - "remind me every <m> minutes, first in <n> seconds, to <text>" schedules a repeating one;
 // - "delegate <task>" hands "<task>" to a subagent with the `subagent` tool;
+// - "delegate to <name>: <task>" hands it to the named agent definition with the `subagent` tool;
 // - "run with <agent>: <task>" hands "<task>" to an installed coding agent with the `delegate` tool;
 // - "in the background <task>", "wait for agent <id>", "stop agent <id>" and "list agents" use `background_agent`;
+// - "admin <tool> <json>" calls that admin tool with those arguments;
 // - "load the skill <name>" calls `load_skill`;
 // - a message containing "tool" makes it call the `stub_report` tool, which streams a long output slowly, then answer;
 // - "ask me twice" asks one yes-or-no question again after it is answered; "ask me then fail" fails once with a 429
 //   after the answer;
 // - "fail with an error" ends the answer with a long one-line provider error, for checking how errors show;
+// - "fail with a rate limit" ends the answer with a provider's 429, which a retry meets again;
 // - "list your tools" answers with each tool offered and its description, as the model is told it;
 // - a message with images gets "I see <n> images." and its text back;
 // - a message containing "short" gets a one-line answer;
@@ -266,6 +269,30 @@ const answer: FauxResponseFactory = (context) => {
       ],
       { stopReason: "toolUse" },
     );
+  const adminCall = /\badmin (admin_\w+) (\{.*\})/i.exec(prompt);
+  if (adminCall !== null)
+    return fauxAssistantMessage(
+      [
+        fauxText("Changing the instance."),
+        fauxToolCall(
+          adminCall[1] ?? "",
+          JSON.parse(adminCall[2] ?? "{}") as Record<string, string>,
+        ),
+      ],
+      { stopReason: "toolUse" },
+    );
+  const toAgent = /\bdelegate to ([\w.-]+): (.+)/i.exec(prompt);
+  if (toAgent !== null)
+    return fauxAssistantMessage(
+      [
+        fauxText("Handing that to a named agent."),
+        fauxToolCall("subagent", {
+          agent: toAgent[1] ?? "",
+          task: toAgent[2] ?? "",
+        }),
+      ],
+      { stopReason: "toolUse" },
+    );
   const delegate = /\bdelegate (.+)/i.exec(prompt);
   if (delegate !== null)
     return fauxAssistantMessage(
@@ -324,6 +351,11 @@ const answer: FauxResponseFactory = (context) => {
     );
   if (/\bsystem prompt\b/i.test(prompt))
     return fauxAssistantMessage(systemText(context.messages));
+  if (/\bfail with a rate limit\b/i.test(prompt))
+    return fauxAssistantMessage("", {
+      stopReason: "error",
+      errorMessage: `429: ${JSON.stringify({ error: { code: 429, message: "Resource has been exhausted (e.g. check quota).", status: "RESOURCE_EXHAUSTED", request_id: `req_${Math.random().toString(16).slice(2, 12)}` } })}`,
+    });
   if (/\bfail with an error\b/i.test(prompt))
     return fauxAssistantMessage("", {
       stopReason: "error",

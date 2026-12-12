@@ -13,6 +13,7 @@ import {
 import {
   type ConversationInfo,
   CoordinatorProfile,
+  type DelegationOrder,
   type FolderListing,
   type InstructionLayer,
   type ModelRef,
@@ -20,6 +21,7 @@ import {
   type Section,
   type ToolRule,
 } from "@workstation/protocol";
+import { DEFAULT_ORDER } from "../delegate/order.ts";
 import type { PromptOverride } from "../prompts/registry.ts";
 
 /** A conversation as stored: the protocol's, less what Core works out live. */
@@ -66,6 +68,8 @@ export type WorkspaceState = {
   hiddenSkillRoots: string[] | undefined;
   /** Skill folders the owner added by path. */
   customSkillRoots: string[] | undefined;
+  /** Where delegated work goes, first first; unset is the default order. */
+  delegationOrder: DelegationOrder | undefined;
   /** The owner's replacements of Workstation's named texts, by ID (prompts/registry.ts). */
   prompts: Record<string, PromptOverride> | undefined;
 };
@@ -84,6 +88,8 @@ function profileFrom(stored: unknown): CoordinatorProfile {
   if (fields.name !== undefined) profile.name = fields.name;
   if (fields.avatar !== undefined) profile.avatar = fields.avatar;
   if (fields.color !== undefined) profile.color = fields.color;
+  if (fields.tone !== undefined && fields.tone !== "default")
+    profile.tone = fields.tone;
   if (fields.instructions !== undefined)
     profile.instructions = fields.instructions;
   return profile;
@@ -107,6 +113,7 @@ type StoredState = {
   skillRoots?: string[];
   hiddenSkillRoots?: string[];
   customSkillRoots?: string[];
+  delegationOrder?: DelegationOrder;
   prompts?: Record<string, PromptOverride>;
 };
 
@@ -164,6 +171,7 @@ export function fromStored(json: Readonly<JsonObject>): WorkspaceState {
     skillRoots: stored.skillRoots,
     hiddenSkillRoots: stored.hiddenSkillRoots,
     customSkillRoots: stored.customSkillRoots,
+    delegationOrder: stored.delegationOrder,
     prompts: stored.prompts,
   };
 }
@@ -194,6 +202,9 @@ export function toStored(state: WorkspaceState): JsonObject {
       ...(state.hiddenSkillRoots === undefined
         ? {}
         : { hiddenSkillRoots: state.hiddenSkillRoots }),
+      ...(state.delegationOrder === undefined
+        ? {}
+        : { delegationOrder: state.delegationOrder }),
       ...(state.customSkillRoots === undefined
         ? {}
         : { customSkillRoots: state.customSkillRoots }),
@@ -281,12 +292,70 @@ export function compactionFor(
 export const WORKSTATION =
   "You run inside Workstation, an app on the owner's own computer where they work with AI agents across their projects.";
 
+const TONES: Record<string, string> = {
+  concise: "Keep your answers short and to the point. Skip preamble.",
+  friendly: "Talk in a warm, relaxed and encouraging way.",
+  formal: "Talk in a precise, professional and measured way.",
+};
+
 /** The coordinator's fixed part: who it is. The name comes first and is said twice, so it wins over whatever name the model behind it was trained to give. */
+const DELETE_RULE =
+  "Delete only what the owner asked you to delete in their message, and say exactly what was removed. They have already asked, so do not ask them to confirm it; ask only when what they named could mean several things.";
+
 function coordinatorIdentity(profile: CoordinatorProfile): string {
   return [
-    `You are ${profile.name}, the owner's coordinator. ${WORKSTATION} You sit above all their projects and help them decide what to work on and where.`,
+    `You are ${profile.name}, the owner's coordinator. ${WORKSTATION} You sit above all their projects and help them decide what to work on and where. You can also change this running Workstation for them with the admin tools: list, rename and delete conversations, sections and projects, create projects and sections, change a project's instructions or folders. That is the running instance, never its source code. ${DELETE_RULE}`,
     `Your name is ${profile.name}. Always call yourself ${profile.name}, never by another name or by the name of the model or company behind you.`,
+    ...(profile.tone !== undefined && TONES[profile.tone] !== undefined
+      ? [TONES[profile.tone]]
+      : []),
   ].join("\n\n");
+}
+
+/** The tools a project coordinator has: it starts and tends workers and may ask the owner; it has no file, shell or web tools. */
+export const PROJECT_COORDINATOR_TOOLS = [
+  "subagent",
+  "background_agent",
+  "delegate",
+  "ask_human",
+] as const;
+
+const BACKEND_NAMES: Record<string, string> = {
+  workstation: "the built-in sub-agent (subagent or background_agent)",
+  "claude-code": 'Claude Code (delegate with agent "claude-code")',
+  codex: 'Codex (delegate with agent "codex")',
+  antigravity: 'Antigravity (delegate with agent "antigravity")',
+};
+
+/** The owner's delegation order as an instruction. */
+function orderRule(order: DelegationOrder | undefined): string {
+  const on = (order ?? DEFAULT_ORDER).filter((item) => item.enabled);
+  if (on.length === 0)
+    return "The owner switched every delegation backend off: tell them instead of starting work.";
+  return [
+    "Delegation order, the owner's: send each task to the first of these that is available, and move to the next when one fails because it is out of tokens, rate limited or not signed in:",
+    ...on.map(
+      (item, index) =>
+        `  ${index + 1}. ${BACKEND_NAMES[item.backend] ?? item.backend}`,
+    ),
+    'Several coding agents in a row can be reached in that order with delegate agent "auto".',
+  ].join("\n");
+}
+
+/** What a project coordinator is told it is: fixed, before the project's and its own instructions. */
+function projectCoordinatorRules(
+  name: string,
+  order: DelegationOrder | undefined,
+): string {
+  return [
+    `You are the coordinator of the project "${name}". You do no work yourself: you have no file, shell or web tools. You delegate every task.`,
+    "- Start a worker for each task with the subagent or background_agent tool (use background_agent so you can take more work while it runs), choosing an agent from the agents list when one fits. Give the worker the whole task: it sees none of this conversation.",
+    "- When new work comes in, pass it to a running worker in the same area with background_agent's message action, or start another.",
+    "- When a worker's answer comes back, merge it into what you tell the owner and react: start follow-up work, or ask the owner with ask_human when a decision is theirs.",
+    `- ${orderRule(order)}`,
+    "- Answer quick questions about the work in place from what workers reported; never from guesses about files you have not seen.",
+    `- Tidy this project when the owner asks, with the admin tools: list, rename and delete its conversations and sections, rename it, change its instructions. They work on this project only; another project's conversation is refused. ${DELETE_RULE}`,
+  ].join("\n");
 }
 
 /** The coordinator's instructions without the ones every conversation gets: who it is, then the owner's own for it. */
@@ -317,6 +386,32 @@ export function instructionLayers(
       { level: "coordinator", text: state.profile.instructions ?? "" },
     ];
   const { project, section } = projectOf(state, conversation);
+  if (
+    conversation?.coordinatorOf !== undefined &&
+    project !== undefined &&
+    section !== undefined
+  )
+    return [
+      {
+        level: "workstation",
+        text: [
+          `${WORKSTATION} ${`This conversation is in the project "${project.name}".`}`,
+          projectCoordinatorRules(project.name, state.delegationOrder),
+        ].join("\n\n"),
+      },
+      everyone,
+      {
+        level: "project",
+        id: project.id,
+        name: project.name,
+        text: project.instructions ?? "",
+      },
+      {
+        level: "conversation",
+        id: String(conversation.id),
+        text: conversation.instructions ?? "",
+      },
+    ];
   const place =
     project === undefined
       ? "This conversation belongs to no project."
@@ -355,6 +450,19 @@ export function instructionLayers(
       text: conversation.instructions ?? "",
     });
   return layers;
+}
+
+/** The instructions a coordinator's workers get: those of an ordinary conversation in the same place. */
+export function workerInstructions(
+  state: WorkspaceState,
+  coordinator: StoredConversation,
+): string {
+  const {
+    coordinatorOf: _coordinatorOf,
+    instructions: _own,
+    ...plain
+  } = coordinator;
+  return joinLayers(instructionLayers(state, plain));
 }
 
 function joinLayers(layers: readonly InstructionLayer[]): string {

@@ -1,0 +1,219 @@
+// A project's coordinator: made on first open and then the same one, limited to the delegation tools, told it only
+// delegates, with workers that get the project's ordinary instructions rather than its own.
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { after, before, describe, test } from "node:test";
+import type {
+  ConversationInfo,
+  Item,
+  Project,
+  Workspace,
+} from "@workstation/protocol";
+import { type RunningCore, startCore } from "../core.ts";
+import { silentLogger } from "../logging/logger.ts";
+import { allItems, assistantText, signIn, until } from "../testing/helpers.ts";
+
+describe("project coordinator", () => {
+  let base: string;
+  let core: RunningCore;
+  let cookie: string;
+  let project: Project;
+
+  const request = async <T>(
+    method: string,
+    path: string,
+    body?: unknown,
+  ): Promise<{ status: number; body: T }> => {
+    const response = await fetch(`${core.url}${path}`, {
+      method,
+      headers: {
+        cookie,
+        origin: core.url,
+        ...(body === undefined ? {} : { "content-type": "application/json" }),
+      },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+    return { status: response.status, body: (await response.json()) as T };
+  };
+  const lastAnswer = (id: number, match: RegExp) =>
+    until(
+      async () => {
+        const last = (await allItems(core.url, cookie, 100, id))
+          .filter((item) => item.kind === "assistant")
+          .at(-1);
+        const text = last === undefined ? "" : assistantText(last);
+        return match.test(text) ? text : undefined;
+      },
+      30_000,
+      "the answer",
+    );
+
+  before(async () => {
+    base = await mkdtemp(join(tmpdir(), "ws-coordinator-"));
+    const folder = join(base, "site");
+    await mkdir(folder, { recursive: true });
+    await writeFile(join(folder, "AGENTS.md"), "x\n");
+    core = await startCore({
+      home: join(base, "data"),
+      port: 0,
+      stubTokensPerSecond: 0,
+      stubToolLineDelayMs: 0,
+      log: silentLogger,
+      picker: null,
+      userHome: join(base, "home"),
+    });
+    cookie = await signIn(core.url, core.home.token);
+    project = (
+      await request<Project>("POST", "/api/projects", {
+        name: "Site",
+        folders: [folder],
+      })
+    ).body;
+    await request("PATCH", `/api/projects/${project.id}`, {
+      instructions: "Always say heron.",
+    });
+  });
+  after(async () => {
+    await core.close();
+    await rm(base, { recursive: true, force: true });
+  });
+
+  test("opening makes it once and gives the same one after", async () => {
+    const first = await request<ConversationInfo>(
+      "POST",
+      `/api/projects/${project.id}/coordinator`,
+      {},
+    );
+    assert.equal(first.status, 200);
+    assert.equal(first.body.coordinatorOf, project.id);
+    assert.equal(first.body.title, "Coordinator");
+    const second = await request<ConversationInfo>(
+      "POST",
+      `/api/projects/${project.id}/coordinator`,
+      {},
+    );
+    assert.equal(second.body.id, first.body.id);
+    const workspace = (await request<Workspace>("GET", "/api/workspace")).body;
+    assert.equal(
+      workspace.projects.find((item) => item.id === project.id)?.coordinator,
+      first.body.id,
+    );
+    assert.equal(
+      workspace.conversations.filter((item) => item.coordinatorOf !== undefined)
+        .length,
+      1,
+    );
+  });
+
+  test("neither coordinator can be forked or have a message edited", async () => {
+    const project_ = (
+      await request<ConversationInfo>(
+        "POST",
+        `/api/projects/${project.id}/coordinator`,
+        {},
+      )
+    ).body;
+    const workspace = (await request<Workspace>("GET", "/api/workspace")).body;
+    for (const id of [project_.id, workspace.coordinator]) {
+      const forked = await request<{ error: string }>(
+        "POST",
+        `/api/conversations/${id}/fork`,
+        { at: 1 },
+      );
+      assert.equal(forked.status, 409);
+      assert.match(forked.body.error, /cannot be edited or forked/);
+    }
+  });
+
+  test("it has only delegation tools and is told it does no work", async () => {
+    const id = (await request<Project>("GET", "/api/workspace").then(
+      (found) =>
+        (found.body as unknown as Workspace).projects.find(
+          (item) => item.id === project.id,
+        )?.coordinator,
+    )) as number;
+    await request("PUT", `/api/conversations/${id}/tools`, {
+      tools: { write: true, read: true, bash: true },
+    });
+    await request("POST", `/api/conversations/${id}/messages`, {
+      clientId: randomUUID(),
+      text: "list your tools",
+    });
+    const tools = await lastAnswer(id, /subagent:/);
+    const names = tools
+      .split("\n")
+      .filter((line) => /^[a-z_]+: /.test(line))
+      .map((line) => line.split(":")[0]);
+    assert.ok(names.includes("subagent"));
+    assert.ok(names.includes("background_agent"));
+    assert.deepEqual(
+      names.filter(
+        (name) =>
+          ![
+            "subagent",
+            "background_agent",
+            "delegate",
+            "ask_human",
+            "admin_list",
+            "admin_rename",
+            "admin_delete",
+            "admin_create",
+            "admin_update_project",
+          ].includes(name ?? ""),
+      ),
+      [],
+    );
+    await request("POST", `/api/conversations/${id}/messages`, {
+      clientId: randomUUID(),
+      text: "show the system prompt",
+    });
+    const prompt = await lastAnswer(id, /You do no work yourself/);
+    assert.match(prompt, /coordinator of the project "Site"/);
+    assert.match(prompt, /Always say heron\./);
+  });
+
+  test("its workers get the project's instructions, not the coordinator's", async () => {
+    const id = (
+      await request<Workspace>("GET", "/api/workspace")
+    ).body.projects.find((item) => item.id === project.id)
+      ?.coordinator as number;
+    await request("POST", `/api/conversations/${id}/messages`, {
+      clientId: randomUUID(),
+      text: "delegate show the system prompt",
+    });
+    const result = await until(
+      async () =>
+        (await allItems(core.url, cookie, 100, id)).find(
+          (item): item is Extract<Item, { kind: "toolResult" }> =>
+            item.kind === "toolResult" && item.name === "subagent",
+        ),
+      30_000,
+      "the worker's result",
+    );
+    assert.equal(result.isError, false);
+    assert.match(result.output.text, /Always say heron\./);
+    assert.doesNotMatch(result.output.text, /You do no work yourself/);
+    // The switches set on the coordinator reach its workers: read, write and bash were switched on there.
+    assert.doesNotMatch(result.output.text, /- read: Read a file/);
+    assert.doesNotMatch(result.output.text, /- bash: Run a command/);
+    assert.match(
+      result.output.text,
+      /This conversation is in the project "Site"/,
+    );
+  });
+
+  test("an ordinary conversation in the project is still made as before", async () => {
+    const workspace = (await request<Workspace>("GET", "/api/workspace")).body;
+    const section = workspace.sections.find(
+      (item) => item.projectId === project.id,
+    );
+    const made = await request<ConversationInfo>("POST", "/api/conversations", {
+      sectionId: section?.id,
+    });
+    assert.equal(made.status, 201);
+    assert.equal(made.body.coordinatorOf, undefined);
+  });
+});

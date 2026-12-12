@@ -337,6 +337,7 @@ describe("projects, sections and conversations", () => {
       name: "Athena",
       avatar: "prism",
       color: "teal",
+      tone: "concise",
       instructions: "Prefer bullet points.",
     });
     assert.equal(changed.status, 200);
@@ -350,6 +351,7 @@ describe("projects, sections and conversations", () => {
     const instructions = coordinatorInstructions(after.profile);
     assert.match(instructions, /You are Athena/);
     assert.match(instructions, /Prefer bullet points/);
+    assert.match(instructions, /short and to the point/);
     const blank = await request<{ error: string }>(
       "PATCH",
       "/api/coordinator",
