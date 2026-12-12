@@ -20,8 +20,12 @@ import {
   TraceLine,
   TraceTitle,
 } from "@/components/ui/trace.tsx";
+import { kindOf } from "@/features/files/kinds.ts";
+import { FileCard } from "@/features/files/viewer.tsx";
 import { DelegateCallActions } from "@/features/panel/DelegateSession.tsx";
 import { cn } from "@/lib/utils.ts";
+import { ADMIN_STEPS, AdminCard } from "./AdminCard.tsx";
+import { DelegateCard } from "./DelegateCard.tsx";
 
 /** One tool call with what came back, when it has. */
 export type ToolStep = {
@@ -45,10 +49,68 @@ export type ToolStep = {
   more?: ReactNode;
 };
 
+/** The tools that hand a task to another agent. */
+const HANDOFFS = new Set(["delegate", "subagent", ...ADMIN_STEPS]);
+
 const BODY = "ml-0 border-l-0 pl-6";
 
-/** One step as one line, or several as one folded line. */
+/** The files a run of steps wrote that the viewer can show, as cards under them. */
+function writtenFiles(steps: readonly ToolStep[]): string[] {
+  const paths: string[] = [];
+  for (const step of steps) {
+    if (step.name !== "write" || step.result?.isError === true) continue;
+    try {
+      const path = (
+        JSON.parse(step.arguments?.text ?? "{}") as { path?: unknown }
+      ).path;
+      if (typeof path === "string" && kindOf(path) !== undefined)
+        if (!paths.includes(path)) paths.push(path);
+    } catch {}
+  }
+  return paths;
+}
+
+/** One step as one line, or several as one folded line; a file written along the way gets a card under it. */
 export function ToolSteps({ steps }: { steps: ToolStep[] }) {
+  const files = writtenFiles(steps);
+  if (files.length === 0) return <ToolStepsLines steps={steps} />;
+  return (
+    <div className="flex flex-col gap-1.5">
+      <ToolStepsLines steps={steps} />
+      {files.map((path) => (
+        <FileCard key={path} path={path} />
+      ))}
+    </div>
+  );
+}
+
+function ToolStepsLines({ steps }: { steps: ToolStep[] }) {
+  // A task handed to another agent is a card of its own, never folded into "N steps".
+  if (steps.some((step) => HANDOFFS.has(step.name))) {
+    const parts: ReactNode[] = [];
+    let run: ToolStep[] = [];
+    const flush = () => {
+      if (run.length > 0)
+        parts.push(<ToolStepsLines key={`r-${run[0]?.callId}`} steps={run} />);
+      run = [];
+    };
+    for (const step of steps) {
+      if (!HANDOFFS.has(step.name)) {
+        run.push(step);
+        continue;
+      }
+      flush();
+      parts.push(
+        ADMIN_STEPS.has(step.name) ? (
+          <AdminCard key={step.callId} step={step} />
+        ) : (
+          <DelegateCard key={step.callId} step={step} />
+        ),
+      );
+    }
+    flush();
+    return <div className="flex flex-col gap-1.5">{parts}</div>;
+  }
   if (steps.length === 1 && steps[0] !== undefined)
     return <ToolStepLine step={steps[0]} />;
   const failed = steps.filter((step) => step.result?.isError).length;

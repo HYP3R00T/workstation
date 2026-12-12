@@ -1,19 +1,25 @@
 // The message box: grows with the text, sends with Enter (or Ctrl+Enter, by preference), and turns a leading "/"
-// into a list of commands to pick with the arrow keys. Under it, "+" adds files, folders and commands on the left; the
+// into a list of commands, "$" into a list of skills and "@" into a list of the project's files and folders, to pick
+// with the arrow keys (the list has a fixed height and scrolls). `$skill` and `@path` are drawn as marked words under
+// the text; a path is always relative to the project's folder. Under it, "+" adds files, folders and commands on the left; the
 // model on the right, beside the main button. The box stays typeable while the agent works. The main button follows
 // `composerAction`: Send; Stop while the agent works and the box is empty; Steer (the default) or Queue once something
 // is typed, with Stop kept beside it and Alt+Enter doing the other; Continue after a stopped or failed answer. Images
 // come in from "+", a paste or a drop, and show above the text until sent.
-import type { ImageAttachment } from "@workstation/protocol";
+import type { ImageAttachment, ProjectPaths } from "@workstation/protocol";
+import { SKILL_GROUPS } from "@workstation/protocol";
 import {
   ArrowUpIcon,
   CornerDownRightIcon,
+  FileIcon,
+  FolderIcon,
   ImageIcon,
   ListPlusIcon,
   PaperclipIcon,
   PlayIcon,
   PlusIcon,
   SlashIcon,
+  SparklesIcon,
   SquareIcon,
   XIcon,
 } from "lucide-react";
@@ -46,15 +52,56 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip.tsx";
 import { FolderPicker } from "@/features/conversations/FolderPicker.tsx";
-import { usePreferences } from "@/features/preferences/use-preferences.tsx";
+import { groupTitle } from "@/features/skills/groups.ts";
 import { cn } from "@/lib/utils.ts";
 import { composerAction, type WhenBusy } from "./composer-state.ts";
+import { findMentions, MarkedText, type SkillRef } from "./mentions.tsx";
 
 /** The slash command a draft names, such as "/model", when the draft is only that. */
 function slashName(draft: string): string | undefined {
   const text = draft.trim();
   return /^\/[\w:.-]*$/.test(text) ? text : undefined;
 }
+
+/** What the caret is in the middle of typing, when it is a `$skill` or an `@path`. */
+type Trigger = { kind: "skill" | "path"; start: number; query: string };
+
+function triggerAt(draft: string, caret: number): Trigger | undefined {
+  const before = draft.slice(0, caret);
+  const skill = /(?<![\w$])\$([\w.-]*)$/.exec(before);
+  if (skill !== null)
+    return { kind: "skill", start: skill.index, query: skill[1] ?? "" };
+  const quoted = /(?<![\w@])@"([^"\n]*)$/.exec(before);
+  if (quoted !== null)
+    return { kind: "path", start: quoted.index, query: quoted[1] ?? "" };
+  const path = /(?<![\w@])@([^\s"@]*)$/.exec(before);
+  if (path !== null)
+    return { kind: "path", start: path.index, query: path[1] ?? "" };
+  return undefined;
+}
+
+/** A path as it is written in a message: quoted when it has spaces. */
+function writePath(path: string): string {
+  return /\s/.test(path) ? `@"${path}"` : `@${path}`;
+}
+
+/** One row of the list above the box. */
+type Option = {
+  key: string;
+  label: string;
+  hint: string;
+  /** Where it comes from, kept at the end of its row. */
+  tag?: string;
+  icon: "command" | "skill" | "file" | "folder";
+  choose: () => void;
+};
+
+const MENU_ICONS = {
+  command: SlashIcon,
+  skill: SparklesIcon,
+  file: FileIcon,
+  folder: FolderIcon,
+} as const;
 
 const MAX_HEIGHT = 240;
 const IMAGE_TYPES = new Set<string>([
@@ -93,7 +140,13 @@ export function Composer({
   controls,
   placeholder = "Message the agent",
   images: allowImages = false,
+  skills = [],
+  pathScope,
 }: {
+  /** Skills `$` offers, and `$name` marks. */
+  skills?: readonly SkillRef[];
+  /** Where `@` looks for files: `conversation=<id>` or `project=<id>`; none, no paths. */
+  pathScope?: string | undefined;
   busy: boolean;
   /** Images can be attached: from "+", a paste or a drop. */
   images?: boolean;
@@ -116,7 +169,12 @@ export function Composer({
   const [problem, setProblem] = useState<string>();
   const [picking, setPicking] = useState(false);
   const [attached, setAttached] = useState<Attached[]>([]);
+  const [caret, setCaret] = useState(0);
+  const [dismissed, setDismissed] = useState<number>();
+  const [paths, setPaths] = useState<ProjectPaths>();
   const imageInput = useRef<HTMLInputElement>(null);
+  const list = useRef<HTMLDivElement>(null);
+  const marks = useRef<HTMLDivElement>(null);
   /** Adds the image files among `files`; says why when one cannot be added. */
   const attach = async (files: Iterable<File>) => {
     const chosen = [...files].filter((file) => IMAGE_TYPES.has(file.type));
@@ -143,7 +201,6 @@ export function Composer({
   };
   const box = useRef<HTMLTextAreaElement>(null);
   const { registry, run, applies } = useCommands();
-  const sendOnEnter = usePreferences().value("chat.sendOnEnter") !== false;
 
   const typed = slashName(draft);
   const suggestions =
@@ -160,6 +217,115 @@ export function Composer({
           .sort((a, b) => a.name.localeCompare(b.name));
   const chosen = suggestions[Math.min(highlight, suggestions.length - 1)];
 
+  const skillNames = new Set(skills.map((skill) => skill.name));
+  const marked = findMentions(draft, skillNames).length > 0;
+  const trigger =
+    typed !== undefined || dismissed !== undefined
+      ? undefined
+      : triggerAt(draft, caret);
+  const pathQuery = trigger?.kind === "path" ? trigger.query : undefined;
+  // Read the project's paths as the query changes, a moment after the last key.
+  useEffect(() => {
+    if (pathQuery === undefined || pathScope === undefined) return;
+    let current = true;
+    const timer = setTimeout(
+      () => {
+        void fetch(
+          `/api/paths?${pathScope}&query=${encodeURIComponent(pathQuery)}`,
+        )
+          .then((response) => (response.ok ? response.json() : undefined))
+          .then((body: ProjectPaths | undefined) => {
+            if (current && body !== undefined) setPaths(body);
+          })
+          .catch(() => undefined);
+      },
+      pathQuery === "" ? 0 : 90,
+    );
+    return () => {
+      current = false;
+      clearTimeout(timer);
+    };
+  }, [pathQuery, pathScope]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new scope is a new folder
+  useEffect(() => setPaths(undefined), [pathScope]);
+
+  /** Puts `text` where the `$` or `@` being typed began, with the caret after it. */
+  const replaceToken = (start: number, text: string) => {
+    const end = box.current?.selectionStart ?? caret;
+    setDraft(`${draft.slice(0, start)}${text}${draft.slice(end)}`);
+    const at = start + text.length;
+    setCaret(at);
+    setHighlight(0);
+    setTimeout(() => {
+      box.current?.focus();
+      box.current?.setSelectionRange(at, at);
+    }, 0);
+  };
+  const options: Option[] =
+    typed !== undefined
+      ? suggestions.map(({ name, command }) => ({
+          key: name,
+          label: name,
+          hint: command.title,
+          icon: "command" as const,
+          choose: () => runSlash(name),
+        }))
+      : trigger?.kind === "skill"
+        ? skills
+            .filter((skill) =>
+              skill.name.toLowerCase().includes(trigger.query.toLowerCase()),
+            )
+            .sort(
+              (a, b) =>
+                Number(
+                  b.name.toLowerCase().startsWith(trigger.query.toLowerCase()),
+                ) -
+                  Number(
+                    a.name
+                      .toLowerCase()
+                      .startsWith(trigger.query.toLowerCase()),
+                  ) ||
+                SKILL_GROUPS.findIndex((group) => group.id === a.group) -
+                  SKILL_GROUPS.findIndex((group) => group.id === b.group) ||
+                a.name.localeCompare(b.name),
+            )
+            .map((skill) => ({
+              key: skill.name,
+              label: `$${skill.name}`,
+              hint: skill.description,
+              tag: skill.group === undefined ? "" : groupTitle(skill.group),
+              icon: "skill" as const,
+              choose: () => replaceToken(trigger.start, `$${skill.name} `),
+            }))
+        : trigger?.kind === "path" && paths !== undefined
+          ? paths.entries.map((entry) => ({
+              key: entry.path,
+              label: entry.path,
+              hint: "",
+              icon: entry.dir ? ("folder" as const) : ("file" as const),
+              // A folder keeps the list open to go further in; a file ends the mention.
+              choose: () =>
+                replaceToken(
+                  trigger.start,
+                  entry.dir
+                    ? `${writePath(entry.path).replace(/"$/, "")}`
+                    : `${writePath(entry.path)} `,
+                ),
+            }))
+          : [];
+  const noFolder =
+    trigger?.kind === "path" &&
+    (pathScope === undefined || paths?.root === undefined) &&
+    (pathScope === undefined || paths !== undefined);
+  const menuOpen = options.length > 0 || noFolder;
+  const selected = Math.min(highlight, Math.max(options.length - 1, 0));
+  // Keep the highlighted row in view while the arrow keys walk a long list.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: scroll when the row or the list changes
+  useEffect(() => {
+    list.current
+      ?.querySelector('[aria-selected="true"]')
+      ?.scrollIntoView({ block: "nearest" });
+  }, [selected, options.length]);
   // Grow with the text up to a limit, then scroll.
   // biome-ignore lint/correctness/useExhaustiveDependencies: measure again whenever the text changes.
   useEffect(() => {
@@ -169,6 +335,15 @@ export function Composer({
     element.style.height = `${Math.min(element.scrollHeight, MAX_HEIGHT)}px`;
   }, [draft]);
 
+  /** Types a `$` or `@` at the end of the draft, which opens its list. */
+  const startToken = (mark: "$" | "@") => {
+    const next = /(^|\s)$/.test(draft) ? `${draft}${mark}` : `${draft} ${mark}`;
+    setDraft(next);
+    setCaret(next.length);
+    setDismissed(undefined);
+    setHighlight(0);
+    setTimeout(() => box.current?.focus(), 0);
+  };
   const runSlash = (name: string) => {
     const command = registry.bySlash(name);
     if (command === undefined) return false;
@@ -201,26 +376,42 @@ export function Composer({
     setProblem(await onStop());
   };
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (suggestions.length > 0) {
+    if (options.length > 0) {
       if (event.key === "ArrowDown" || event.key === "ArrowUp") {
         event.preventDefault();
         const step = event.key === "ArrowDown" ? 1 : -1;
         setHighlight(
-          (current) =>
-            (current + step + suggestions.length) % suggestions.length,
+          (current) => (current + step + options.length) % options.length,
         );
         return;
       }
-      if (event.key === "Tab" && chosen !== undefined) {
+      if (typed === undefined) {
+        // A skill or a path: Enter and Tab both take the highlighted row.
+        const row = options[selected];
+        if (
+          row !== undefined &&
+          (event.key === "Tab" || (event.key === "Enter" && !event.shiftKey)) &&
+          !event.nativeEvent.isComposing
+        ) {
+          event.preventDefault();
+          row.choose();
+          return;
+        }
+      } else if (event.key === "Tab" && chosen !== undefined) {
         event.preventDefault();
         setDraft(chosen.name);
         return;
       }
       if (event.key === "Escape") {
         event.preventDefault();
-        setDraft("");
+        if (typed !== undefined) setDraft("");
+        else setDismissed(trigger?.start ?? 0);
         return;
       }
+    } else if (noFolder && event.key === "Escape") {
+      event.preventDefault();
+      setDismissed(trigger?.start ?? 0);
+      return;
     }
     if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
     if (event.altKey && action.alternate !== "none") {
@@ -229,7 +420,7 @@ export function Composer({
       return;
     }
     const modifier = event.metaKey || event.ctrlKey;
-    if (sendOnEnter ? !event.shiftKey && !modifier : modifier) {
+    if (!event.shiftKey && !modifier) {
       event.preventDefault();
       if (action.enter !== "none") submit(action.enter);
     }
@@ -253,28 +444,74 @@ export function Composer({
           void attach(event.dataTransfer.files);
         }}
       >
-        {suggestions.length > 0 ? (
+        {menuOpen ? (
           <div
             role="listbox"
-            aria-label="Slash commands"
-            className="absolute inset-x-0 bottom-full mb-2 overflow-hidden rounded-xl border bg-popover p-1 text-sm text-popover-foreground shadow-lg"
+            aria-label={
+              typed !== undefined
+                ? "Slash commands"
+                : trigger?.kind === "skill"
+                  ? "Skills"
+                  : "Files and folders"
+            }
+            className="absolute inset-x-0 bottom-full mb-2 flex max-h-72 flex-col overflow-hidden rounded-xl border bg-popover text-sm text-popover-foreground shadow-lg"
           >
-            {suggestions.map(({ name, command }, index) => (
-              <button
-                key={name}
-                type="button"
-                role="option"
-                aria-selected={chosen?.name === name}
-                onMouseEnter={() => setHighlight(index)}
-                onClick={() => runSlash(name)}
-                className="flex w-full items-center gap-3 rounded-lg px-2.5 py-1.5 text-left aria-selected:bg-accent aria-selected:text-accent-foreground"
+            {trigger?.kind === "path" && paths?.root !== undefined ? (
+              <p className="shrink-0 truncate px-3.5 pt-2 pb-1 text-xs text-muted-foreground">
+                In {paths.root}, paths relative to it
+              </p>
+            ) : null}
+            {noFolder ? (
+              <p className="px-3.5 py-2.5 text-muted-foreground">
+                This conversation has no project folder, so there are no paths
+                to mention.
+              </p>
+            ) : (
+              <div
+                ref={list}
+                className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-1"
               >
-                <span className="font-mono text-[13px]">{name}</span>
-                <span className="truncate text-muted-foreground">
-                  {command.title}
-                </span>
-              </button>
-            ))}
+                {options.map((option, index) => {
+                  const Icon = MENU_ICONS[option.icon];
+                  return (
+                    <button
+                      key={option.key}
+                      type="button"
+                      role="option"
+                      aria-selected={selected === index}
+                      onMouseEnter={() => setHighlight(index)}
+                      onMouseDown={(event) => event.preventDefault()}
+                      onClick={() => option.choose()}
+                      className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left aria-selected:bg-accent aria-selected:text-accent-foreground"
+                    >
+                      {option.icon === "command" ? null : (
+                        <Icon className="size-4 shrink-0 text-muted-foreground" />
+                      )}
+                      <span
+                        className={cn(
+                          "font-mono text-[13px]",
+                          option.icon === "file" || option.icon === "folder"
+                            ? "min-w-0 truncate"
+                            : "shrink-0",
+                        )}
+                      >
+                        {option.label}
+                      </span>
+                      {option.hint === "" ? null : (
+                        <span className="min-w-0 truncate text-muted-foreground">
+                          {option.hint}
+                        </span>
+                      )}
+                      {option.tag === undefined || option.tag === "" ? null : (
+                        <span className="ml-auto shrink-0 pl-3 text-xs text-muted-foreground">
+                          {option.tag}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
         ) : null}
         <InputGroup className="rounded-2xl bg-background shadow-sm dark:bg-background">
@@ -306,29 +543,53 @@ export function Composer({
               ))}
             </InputGroupAddon>
           ) : null}
-          <InputGroupTextarea
-            ref={box}
-            data-focus="chatInput"
-            value={draft}
-            onChange={(event) => {
-              setDraft(event.target.value);
-              setHighlight(0);
-            }}
-            onKeyDown={onKeyDown}
-            onPaste={(event) => {
-              if (!allowImages || event.clipboardData.files.length === 0)
-                return;
-              const files = [...event.clipboardData.files];
-              if (files.some((file) => IMAGE_TYPES.has(file.type))) {
-                event.preventDefault();
-                void attach(files);
-              }
-            }}
-            rows={1}
-            placeholder={placeholder}
-            aria-label="Message"
-            className="max-h-60 min-h-0 px-4 pt-3 pb-1 text-[15px] leading-relaxed md:text-[15px]"
-          />
+          <div className="relative w-full">
+            {marked ? (
+              <div
+                ref={marks}
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 overflow-hidden px-4 pt-3 pb-1 text-[15px] leading-relaxed break-words whitespace-pre-wrap text-foreground"
+              >
+                <MarkedText text={draft} skills={skillNames} />
+                {draft.endsWith("\n") ? "\n" : null}
+              </div>
+            ) : null}
+            <InputGroupTextarea
+              ref={box}
+              data-focus="chatInput"
+              value={draft}
+              onChange={(event) => {
+                setDraft(event.target.value);
+                setCaret(event.target.selectionStart);
+                setHighlight(0);
+                setDismissed(undefined);
+              }}
+              onSelect={(event) => setCaret(event.currentTarget.selectionStart)}
+              onScroll={(event) => {
+                if (marks.current)
+                  marks.current.scrollTop = event.currentTarget.scrollTop;
+              }}
+              onKeyDown={onKeyDown}
+              onPaste={(event) => {
+                if (!allowImages || event.clipboardData.files.length === 0)
+                  return;
+                const files = [...event.clipboardData.files];
+                if (files.some((file) => IMAGE_TYPES.has(file.type))) {
+                  event.preventDefault();
+                  void attach(files);
+                }
+              }}
+              rows={1}
+              placeholder={placeholder}
+              aria-label="Message"
+              aria-autocomplete="list"
+              className={cn(
+                "relative max-h-60 min-h-0 px-4 pt-3 pb-1 text-[15px] leading-relaxed md:text-[15px]",
+                marked &&
+                  "text-transparent caret-foreground selection:bg-primary/30 selection:text-transparent",
+              )}
+            />
+          </div>
           <InputGroupAddon
             align="block-end"
             className="cursor-default gap-1 px-2.5 pb-2.5 font-normal"
@@ -375,6 +636,16 @@ export function Composer({
                     <SlashIcon />
                     Commands
                   </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => startToken("$")}>
+                    <SparklesIcon />
+                    Skills
+                  </DropdownMenuItem>
+                  {pathScope === undefined ? null : (
+                    <DropdownMenuItem onClick={() => startToken("@")}>
+                      <FileIcon />
+                      Mention a path
+                    </DropdownMenuItem>
+                  )}
                 </DropdownMenuGroup>
               </DropdownMenuContent>
             </DropdownMenu>

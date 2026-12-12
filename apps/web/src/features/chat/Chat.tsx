@@ -9,7 +9,6 @@ import type {
   Item,
   Live,
   Text,
-  UsageSummary,
   Workspace,
 } from "@workstation/protocol";
 import {
@@ -18,7 +17,6 @@ import {
   BrainIcon,
   CheckIcon,
   ChevronRightIcon,
-  CoinsIcon,
   CopyIcon,
   CornerDownRightIcon,
   GitBranchIcon,
@@ -70,10 +68,14 @@ import {
   TraceTitle,
 } from "@/components/ui/trace.tsx";
 import { placeOf } from "@/features/conversations/workspace.ts";
-import { useSkillCommands } from "@/features/setup/use-skill-commands.ts";
+import { FilesContext } from "@/features/files/viewer.tsx";
+import { useSkills } from "@/features/setup/use-skills.ts";
 import { AskCard } from "./AskCard.tsx";
 import { Composer } from "./Composer.tsx";
+import { ErrorGroupRow } from "./ErrorGroupRow.tsx";
+import { answeredAfter, type ErrorEntry, groupErrors } from "./error-groups.ts";
 import { Markdown } from "./Markdown.tsx";
+import { MarkedText, SkillNamesProvider, useSkillNames } from "./mentions.tsx";
 import { type ToolStep, ToolSteps } from "./ToolSteps.tsx";
 import type { Outgoing, useConversation } from "./use-conversation.ts";
 
@@ -103,6 +105,10 @@ export function Chat({
   /** A conversation not started yet: where it will go, and what sending its first message does. */
   draft?: {
     title: ReactNode;
+    /** The project it will go in, whose skills and folder `$` and `@` use. */
+    projectId?: string | undefined;
+    /** Shown above the message box: where the conversation will go. */
+    context?: ReactNode;
     start: (
       text: string,
       images?: readonly ImageAttachment[],
@@ -136,8 +142,13 @@ export function Chat({
     setProblem(undefined);
     void outcome.then(setProblem);
   };
+  // A coordinator's messages are neither edited nor forked: a fork would have nowhere sensible to open.
+  const canBranch =
+    onOpen !== undefined &&
+    placeOf(conversation.workspace, conversation.conversationId).conversation
+      ?.coordinatorOf === undefined;
   const branch = (at: number, edited?: string) => {
-    if (onOpen === undefined) return;
+    if (onOpen === undefined || !canBranch) return;
     setProblem(undefined);
     void conversation.fork(at, edited).then((result) => {
       if ("error" in result) setProblem(result.error);
@@ -195,10 +206,23 @@ export function Chat({
     [onOpen],
   );
   useRegisterCommands(commands);
-  useSkillCommands(
-    onOpen === undefined ? undefined : send,
-    placeOf(conversation.workspace, conversation.conversationId).project?.id,
+  // The skills `$` offers and marks, and the folder `@` looks in: the conversation's, or a new one's project.
+  const projectId = placeOf(conversation.workspace, conversation.conversationId)
+    .project?.id;
+  const skills = useSkills(
+    onOpen !== undefined || draft !== undefined,
+    draft === undefined ? projectId : draft.projectId,
   );
+  const pathScope =
+    onOpen === undefined && draft === undefined
+      ? undefined
+      : draft !== undefined
+        ? draft.projectId === undefined
+          ? undefined
+          : `project=${draft.projectId}`
+        : conversation.conversationId === undefined
+          ? undefined
+          : `conversation=${conversation.conversationId}`;
   const scroller = useRef<HTMLDivElement>(null);
   const top = useRef<HTMLDivElement>(null);
   const pinned = useRef(true);
@@ -208,7 +232,7 @@ export function Chat({
   const place = placeOf(conversation.workspace, conversation.conversationId);
   const [starting, setStarting] = useState<string>();
   const loading =
-    draft === undefined && status === "connecting" && items.length === 0;
+    draft === undefined && conversation.loading && items.length === 0;
   const empty =
     !loading &&
     items.length === 0 &&
@@ -262,160 +286,184 @@ export function Chat({
     return () => observer.disconnect();
   }, [before, oldestId, loadOlder]);
 
+  const allTurns = turns(items);
+  const lastTurn = allTurns.at(-1);
+
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      {!header ? null : draft !== undefined ? (
-        <header className="flex h-11 shrink-0 items-center gap-2 px-4">
-          <h1 className="truncate text-sm font-medium">{draft.title}</h1>
-        </header>
-      ) : (
-        <header className="flex h-11 shrink-0 items-center gap-2 px-4">
-          {place.project === undefined ? null : (
-            <>
-              <span className="truncate text-sm text-muted-foreground">
-                {place.project.name}
-              </span>
-              <ChevronRightIcon className="size-3.5 shrink-0 text-muted-foreground/60" />
-            </>
-          )}
-          {place.section === undefined ||
-          (place.project !== undefined &&
-            sectionCount(conversation.workspace, place.project.id) <
-              2) ? null : (
-            <>
-              <span className="truncate text-sm text-muted-foreground">
-                {place.section.name}
-              </span>
-              <ChevronRightIcon className="size-3.5 shrink-0 text-muted-foreground/60" />
-            </>
-          )}
-          <h1 className="truncate text-sm font-medium">
-            {place.conversation?.title ?? "Conversation"}
-          </h1>
-        </header>
-      )}
-      {status === "offline" ? (
-        <div
-          role="alert"
-          className="flex items-center gap-2 bg-destructive/10 px-4 py-2 text-xs text-destructive"
-        >
-          <AlertTriangleIcon className="size-3.5" />
-          {STATUS.offline.label} Messages you write wait and are sent when it is
-          back.
-        </div>
-      ) : null}
-      <div className="relative min-h-0 flex-1">
-        <div
-          ref={scroller}
-          onScroll={onScroll}
-          className="h-full overflow-x-hidden overflow-y-auto"
-        >
-          <div className="mx-auto flex max-w-3xl min-w-0 flex-col gap-6 px-5 pt-6 pb-10">
-            <div
-              ref={top}
-              className="text-center text-xs text-muted-foreground"
-            >
-              {before !== undefined ? (
-                loadingOlder ? (
-                  <span className="inline-flex items-center gap-1.5">
-                    <Spinner className="size-3.5" />
-                    Loading older messages
+    <FilesContext.Provider value={conversation.conversationId}>
+      <SkillNamesProvider skills={skills}>
+        <div className="flex h-full min-h-0 flex-col">
+          {!header ? null : draft !== undefined ? (
+            <header className="flex h-11 shrink-0 items-center gap-2 px-4">
+              <h1 className="truncate text-sm font-medium">{draft.title}</h1>
+            </header>
+          ) : (
+            <header className="flex h-11 shrink-0 items-center gap-2 px-4">
+              {place.project === undefined ? null : (
+                <>
+                  <span className="truncate text-sm text-muted-foreground">
+                    {place.project.name}
                   </span>
-                ) : (
-                  "Scroll up for older messages"
-                )
-              ) : null}
-              {before === undefined && items.length > 0
-                ? "Start of the conversation"
-                : null}
+                  <ChevronRightIcon className="size-3.5 shrink-0 text-muted-foreground/60" />
+                </>
+              )}
+              {place.section === undefined ||
+              (place.project !== undefined &&
+                sectionCount(conversation.workspace, place.project.id) <
+                  2) ? null : (
+                <>
+                  <span className="truncate text-sm text-muted-foreground">
+                    {place.section.name}
+                  </span>
+                  <ChevronRightIcon className="size-3.5 shrink-0 text-muted-foreground/60" />
+                </>
+              )}
+              <h1 className="truncate text-sm font-medium">
+                {place.conversation?.title ?? "Conversation"}
+              </h1>
+            </header>
+          )}
+          {status === "offline" ? (
+            <div
+              role="alert"
+              className="flex items-center gap-2 bg-destructive/10 px-4 py-2 text-xs text-destructive"
+            >
+              <AlertTriangleIcon className="size-3.5" />
+              {STATUS.offline.label} Messages you write wait and are sent when
+              it is back.
             </div>
-            {loading ? <LoadingTranscript /> : null}
-            {empty ? (emptyView ?? <EmptyConversation />) : null}
-            {turns(items).map((turn) =>
-              turn.kind === "agent" ? (
-                <AgentTurn
-                  key={turn.items[0]?.id}
-                  items={turn.items}
-                  loadFull={loadFull}
-                  {...(onOpen === undefined || live.busy
-                    ? {}
-                    : { onBranch: branch })}
+          ) : null}
+          <div className="relative min-h-0 flex-1">
+            <div
+              ref={scroller}
+              onScroll={onScroll}
+              className="h-full overflow-x-hidden overflow-y-auto"
+            >
+              <div className="mx-auto flex max-w-3xl min-w-0 flex-col gap-6 px-5 pt-6 pb-10">
+                <div
+                  ref={top}
+                  className="text-center text-xs text-muted-foreground"
+                >
+                  {before !== undefined ? (
+                    loadingOlder ? (
+                      <span className="inline-flex items-center gap-1.5">
+                        <Spinner className="size-3.5" />
+                        Loading older messages
+                      </span>
+                    ) : (
+                      "Scroll up for older messages"
+                    )
+                  ) : null}
+                  {before === undefined && items.length > 0
+                    ? "Start of the conversation"
+                    : null}
+                </div>
+                {loading ? <LoadingTranscript /> : null}
+                {empty ? (emptyView ?? <EmptyConversation />) : null}
+                {allTurns.map((turn) =>
+                  turn.kind === "agent" ? (
+                    <AgentTurn
+                      key={turn.items[0]?.id}
+                      items={turn.items}
+                      liveTools={live.tools}
+                      {...(turn === lastTurn &&
+                      live.failure !== undefined &&
+                      !live.busy &&
+                      live.failure.reason !== "reset"
+                        ? {
+                            onRetry: () =>
+                              report(conversation.continueAnswer()),
+                          }
+                        : {})}
+                      loadFull={loadFull}
+                      {...(!canBranch || live.busy ? {} : { onBranch: branch })}
+                    />
+                  ) : (
+                    <ItemView
+                      key={turn.item.id}
+                      item={turn.item}
+                      conversationId={conversation.conversationId}
+                      loadFull={loadFull}
+                      {...(!canBranch || live.busy ? {} : { onBranch: branch })}
+                    />
+                  ),
+                )}
+                <LiveView
+                  shown={shownCalls(items)}
+                  errorShown={
+                    items.findLast((item) => item.kind === "assistant")
+                      ?.error !== undefined
+                  }
+                  live={live}
+                  text={text}
+                  onAnswer={conversation.answer}
                 />
-              ) : (
-                <ItemView
-                  key={turn.item.id}
-                  item={turn.item}
-                  conversationId={conversation.conversationId}
-                  loadFull={loadFull}
-                  {...(onOpen === undefined || live.busy
-                    ? {}
-                    : { onBranch: branch })}
-                />
-              ),
-            )}
-            <LiveView live={live} text={text} onAnswer={conversation.answer} />
-            {live.usage === undefined || live.busy ? null : (
-              <UsageChip usage={live.usage} />
-            )}
-            {outbox.map((message) => (
-              <Pending key={message.clientId} message={message} />
-            ))}
-            {starting === undefined || outbox.length > 0 ? null : (
-              <Pending
-                message={{
-                  conversationId: 0,
-                  clientId: "starting",
-                  text: starting,
-                  state: "sending",
-                }}
-              />
-            )}
-            {problem === undefined ? null : (
-              <p role="alert" className="text-sm text-destructive">
-                {problem}
-              </p>
-            )}
+                {outbox.map((message) => (
+                  <Pending key={message.clientId} message={message} />
+                ))}
+                {starting === undefined || outbox.length > 0 ? null : (
+                  <Pending
+                    message={{
+                      conversationId: 0,
+                      clientId: "starting",
+                      text: starting,
+                      state: "sending",
+                    }}
+                  />
+                )}
+                {problem === undefined ? null : (
+                  <p role="alert" className="text-sm text-destructive">
+                    {problem}
+                  </p>
+                )}
+              </div>
+            </div>
+            {awayFromEnd ? (
+              <ControlButton
+                label="Jump to the latest"
+                variant="secondary"
+                onClick={() => toEnd(true)}
+                className="absolute bottom-4 left-1/2 z-10 size-9 -translate-x-1/2 rounded-full bg-secondary text-secondary-foreground shadow-[0_4px_16px_rgb(0_0_0/0.35)] ring-1 ring-foreground/15 hover:bg-accent hover:text-accent-foreground"
+              >
+                <ArrowDownIcon />
+              </ControlButton>
+            ) : null}
           </div>
+          <QueuedMessages
+            queued={live.queued}
+            onWithdraw={(id) => report(conversation.withdraw(id))}
+          />
+          {draft?.context === undefined ? null : (
+            <div className="mx-auto w-full max-w-3xl px-5">{draft.context}</div>
+          )}
+          <Composer
+            busy={live.busy}
+            {...(live.failure !== undefined &&
+            !live.busy &&
+            live.failure.reason !== "reset"
+              ? { onContinue: () => report(conversation.continueAnswer()) }
+              : {})}
+            images
+            skills={skills}
+            pathScope={pathScope}
+            onSend={(message, mode, images) => {
+              pinned.current = true;
+              setProblem(undefined);
+              if (draft === undefined) return send(message, mode, images);
+              setStarting(message);
+              setProblem(undefined);
+              void draft.start(message, images).then((failed) => {
+                setStarting(undefined);
+                setProblem(failed);
+              });
+            }}
+            onStop={stop}
+            controls={composerControls}
+            {...(placeholder === undefined ? {} : { placeholder })}
+          />
         </div>
-        {awayFromEnd ? (
-          <ControlButton
-            label="Jump to the latest"
-            variant="secondary"
-            onClick={() => toEnd(true)}
-            className="absolute bottom-4 left-1/2 z-10 size-9 -translate-x-1/2 rounded-full bg-secondary text-secondary-foreground shadow-[0_4px_16px_rgb(0_0_0/0.35)] ring-1 ring-foreground/15 hover:bg-accent hover:text-accent-foreground"
-          >
-            <ArrowDownIcon />
-          </ControlButton>
-        ) : null}
-      </div>
-      <QueuedMessages
-        queued={live.queued}
-        onWithdraw={(id) => report(conversation.withdraw(id))}
-      />
-      <Composer
-        busy={live.busy}
-        {...(live.failure !== undefined &&
-        !live.busy &&
-        live.failure.reason !== "reset"
-          ? { onContinue: () => report(conversation.continueAnswer()) }
-          : {})}
-        images
-        onSend={(message, mode, images) => {
-          pinned.current = true;
-          setProblem(undefined);
-          if (draft === undefined) return send(message, mode, images);
-          setStarting(message);
-          setProblem(undefined);
-          void draft.start(message, images).then((failed) => {
-            setStarting(undefined);
-            setProblem(failed);
-          });
-        }}
-        onStop={stop}
-        controls={composerControls}
-        {...(placeholder === undefined ? {} : { placeholder })}
-      />
-    </div>
+      </SkillNamesProvider>
+    </FilesContext.Provider>
   );
 }
 
@@ -438,8 +486,8 @@ function LoadingTranscript() {
 
 function EmptyConversation() {
   return (
-    <div className="flex flex-col items-center gap-3 py-24 text-center">
-      <h2 className="text-xl font-medium">What shall we work on?</h2>
+    <div className="flex flex-col items-center gap-3 py-[18vh] text-center">
+      <h2 className="text-2xl font-medium">What shall we work on?</h2>
     </div>
   );
 }
@@ -548,10 +596,16 @@ function turns(items: readonly Item[]): Turn[] {
  */
 function AgentTurn({
   items,
+  liveTools = [],
   loadFull,
   onBranch,
+  onRetry,
 }: {
   items: Item[];
+  /** Tries the last answer again; given to the newest turn when the conversation is idle and failed. */
+  onRetry?: () => void;
+  /** Calls under way now: a call already in the transcript shows its progress from here. */
+  liveTools?: Live["tools"];
   loadFull: (id: number) => Promise<void>;
   onBranch?: (at: number, edited?: string) => void;
 }) {
@@ -561,10 +615,47 @@ function AgentTurn({
   const called = new Set<string>();
   const parts: ReactNode[] = [];
   let steps: ToolStep[] = [];
+  // Runs of the same error become one row, put in place when something else comes after them.
+  let failures: ErrorEntry[] = [];
+  const history = items.flatMap((item) =>
+    item.kind === "assistant"
+      ? [
+          {
+            id: item.id,
+            error: item.error,
+            hasText: item.blocks.some(
+              (block) => block.type === "text" && block.text.text.trim() !== "",
+            ),
+          },
+        ]
+      : [],
+  );
+  const flushErrors = () => {
+    const groups = groupErrors(failures);
+    groups.forEach((group, index) => {
+      const quiet = answeredAfter(group, history);
+      const newest = index === groups.length - 1 && failures.length > 0;
+      parts.push(
+        <ErrorGroupRow
+          key={group.key}
+          group={group}
+          quiet={quiet}
+          onRetry={
+            group.retryable && newest && !quiet && onRetry !== undefined
+              ? onRetry
+              : undefined
+          }
+        />,
+      );
+    });
+    failures = [];
+  };
   const flush = () => {
-    if (steps.length === 0) return;
-    parts.push(<ToolSteps key={`steps-${steps[0]?.callId}`} steps={steps} />);
-    steps = [];
+    if (steps.length > 0) {
+      parts.push(<ToolSteps key={`steps-${steps[0]?.callId}`} steps={steps} />);
+      steps = [];
+    }
+    flushErrors();
   };
   const stepOf = (
     callId: string,
@@ -572,9 +663,29 @@ function AgentTurn({
     args: Text | undefined,
   ): ToolStep => {
     const result = results.get(callId);
+    const underway =
+      result === undefined
+        ? liveTools.find((tool) => tool.callId === callId)
+        : undefined;
     return {
       callId,
       name,
+      ...(underway === undefined
+        ? {}
+        : {
+            running: underway.status === "running",
+            ...(underway.output === undefined
+              ? {}
+              : {
+                  result: {
+                    isError: false,
+                    output: {
+                      ...underway.output,
+                      text: `${underway.output.truncated ? "…" : ""}${underway.output.text}`,
+                    },
+                  },
+                }),
+          }),
       ...(args === undefined ? {} : { arguments: args }),
       ...(result === undefined
         ? {}
@@ -597,6 +708,7 @@ function AgentTurn({
     item.blocks.forEach((block, index) => {
       const key = `${item.id}-${index}`;
       if (block.type === "toolCall") {
+        flushErrors();
         called.add(block.callId);
         steps.push(stepOf(block.callId, block.name, block.arguments));
         return;
@@ -626,8 +738,8 @@ function AgentTurn({
       );
     }
     if (item.error !== undefined) {
-      flush();
-      parts.push(<ErrorBlock key={`${item.id}-error`} text={item.error} />);
+      if (steps.length > 0) flush();
+      failures.push({ id: item.id, error: item.error });
     }
   }
   flush();
@@ -776,80 +888,6 @@ function IconAction({
   );
 }
 
-/** 1234 as "1.2k", 1234567 as "1.2M". */
-function shortCount(count: number): string {
-  if (count < 1000) return String(count);
-  if (count < 1_000_000) return `${(count / 1000).toFixed(1)}k`;
-  return `${(count / 1_000_000).toFixed(1)}M`;
-}
-
-function money(cost: number): string {
-  return `$${cost.toFixed(cost < 1 ? 4 : 2)}`;
-}
-
-/** What this conversation has spent, as a chip; its tooltip breaks it down by kind of token and by model. */
-function UsageChip({ usage }: { usage: UsageSummary }) {
-  const { total } = usage;
-  const rows: [string, number][] = [
-    ["Input", total.input],
-    ["Output", total.output],
-    ["Cache read", total.cacheRead],
-    ["Cache write", total.cacheWrite],
-  ];
-  return (
-    <div className="flex justify-center">
-      <Tooltip>
-        <TooltipTrigger
-          render={
-            <button
-              type="button"
-              aria-label="Usage of this conversation"
-              className="inline-flex items-center gap-1.5 rounded-full bg-muted/60 px-2.5 py-0.5 text-[11px] text-muted-foreground tabular-nums hover:bg-muted hover:text-foreground"
-            />
-          }
-        >
-          <CoinsIcon className="size-3" />
-          {shortCount(total.totalTokens)}
-          {total.cost > 0 ? ` · ${money(total.cost)}` : ""}
-        </TooltipTrigger>
-        <TooltipContent side="top" className="block text-xs">
-          <table className="tabular-nums">
-            <tbody>
-              {rows.map(([name, count]) => (
-                <tr key={name}>
-                  <td className="pr-4">{name}</td>
-                  <td className="text-right">{count.toLocaleString()}</td>
-                </tr>
-              ))}
-              <tr className="font-medium">
-                <td className="pr-4">Total</td>
-                <td className="text-right">
-                  {total.totalTokens.toLocaleString()}
-                </td>
-              </tr>
-              {total.cost > 0 ? (
-                <tr>
-                  <td className="pr-4">Cost</td>
-                  <td className="text-right">{money(total.cost)}</td>
-                </tr>
-              ) : null}
-              {Object.entries(usage.models).map(([model, spent]) => (
-                <tr key={model} className="opacity-80">
-                  <td className="pt-1 pr-4">{model}</td>
-                  <td className="pt-1 text-right">
-                    {shortCount(spent.totalTokens)}
-                    {spent.cost > 0 ? ` · ${money(spent.cost)}` : ""}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </TooltipContent>
-      </Tooltip>
-    </div>
-  );
-}
-
 function UserMessage({
   text,
   note,
@@ -860,6 +898,7 @@ function UserMessage({
   /** An icon button just left of the bubble, such as Edit. */
   action?: ReactNode;
 }) {
+  const skillNames = useSkillNames();
   const bubble = (
     <Bubble
       variant="secondary"
@@ -868,7 +907,7 @@ function UserMessage({
       className={`${action === undefined ? "max-w-[85%]" : "max-w-[calc(100%-2rem)]"} *:data-[slot=bubble-content]:bg-[color-mix(in_oklab,var(--primary)_18%,var(--background))] *:data-[slot=bubble-content]:text-foreground`}
     >
       <BubbleContent className="rounded-2xl px-4 py-2.5 text-[15px] whitespace-pre-wrap">
-        {text}
+        <MarkedText text={text} skills={skillNames} />
       </BubbleContent>
     </Bubble>
   );
@@ -1068,17 +1107,34 @@ function QueuedMessages({
   );
 }
 
+/** The tool calls the transcript shows already. */
+function shownCalls(items: readonly Item[]): Set<string> {
+  const ids = new Set<string>();
+  for (const item of items)
+    if (item.kind === "assistant")
+      for (const block of item.blocks)
+        if (block.type === "toolCall") ids.add(block.callId);
+  return ids;
+}
+
 function LiveView({
+  shown,
+  errorShown,
   live,
   text,
   onAnswer,
 }: {
+  shown: ReadonlySet<string>;
+  /** The transcript's last answer already shows its error as a row. */
+  errorShown: boolean;
   live: Live;
   text: { generation: string; text: string } | undefined;
   onAnswer: (callId: string, answer: AskAnswer) => Promise<string | undefined>;
 }) {
   const asked = new Set((live.asks ?? []).map((ask) => ask.callId));
-  const tools = live.tools.filter((tool) => !asked.has(tool.callId));
+  const tools = live.tools.filter(
+    (tool) => !asked.has(tool.callId) && !shown.has(tool.callId),
+  );
   const [now, setNow] = useState(Date.now());
   const retryAt = live.generation?.retryAt;
   useEffect(() => {
@@ -1159,7 +1215,8 @@ function LiveView({
       {/* A stopped answer already says so under it; Continue is the message box's main button. */}
       {live.failure !== undefined &&
       !live.busy &&
-      live.failure.reason !== "aborted" ? (
+      live.failure.reason !== "aborted" &&
+      !(errorShown && live.failure.reason === "model_error") ? (
         <ErrorBlock
           text={`The last answer failed (${failureText(live.failure.reason)}${live.failure.detail !== undefined ? `: ${live.failure.detail}` : ""}).`}
         />

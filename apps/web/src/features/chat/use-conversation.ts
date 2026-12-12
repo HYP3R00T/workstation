@@ -52,7 +52,11 @@ type State = {
   providers: ProviderState | undefined;
   /** The owner's preferences, as Core last sent them. */
   preferences: Preferences | undefined;
+  /** What each conversation last showed, so going back to one is instant while its own snapshot is on the way. */
+  cache: Map<number, Shown>;
 };
+
+type Shown = Pick<State, "items" | "before" | "live" | "text">;
 
 type Action =
   | { type: "status"; status: Status }
@@ -63,7 +67,7 @@ type Action =
       live: Live;
       text: LiveText | undefined;
     }
-  | { type: "switch" }
+  | { type: "switch"; requested: number | undefined; keepStatus: boolean }
   | { type: "workspace"; workspace: Workspace }
   | { type: "items"; items: Item[] }
   | { type: "live"; live: Live }
@@ -131,17 +135,36 @@ function reducer(state: State, action: Action): State {
       return { ...state, preferences: action.preferences };
     case "workspace":
       return { ...state, workspace: action.workspace };
-    case "switch":
+    case "switch": {
+      // Keep what the conversation we leave showed, and show what the one we enter last showed, if anything.
+      const cache = new Map(state.cache);
+      if (state.conversationId !== undefined)
+        cache.set(state.conversationId, {
+          items: state.items,
+          before: state.before,
+          live: state.live,
+          text: state.text,
+        });
+      for (const id of cache.keys()) {
+        if (cache.size <= 12) break;
+        if (id !== action.requested) cache.delete(id);
+      }
+      const known =
+        action.requested === undefined
+          ? undefined
+          : cache.get(action.requested);
       return {
         ...state,
-        status: "connecting",
-        conversationId: undefined,
-        items: new Map(),
-        before: undefined,
+        ...(action.keepStatus ? {} : { status: "connecting" as Status }),
+        conversationId: known === undefined ? undefined : action.requested,
+        items: known?.items ?? new Map(),
+        before: known?.before,
         loadingOlder: false,
-        live: EMPTY_LIVE,
-        text: undefined,
+        live: known?.live ?? EMPTY_LIVE,
+        text: known?.text,
+        cache,
       };
+    }
     case "snapshot": {
       // Keep the pages already loaded when they join up with the snapshot; otherwise start again from it.
       const newestKnown = Math.max(0, ...state.items.keys());
@@ -219,6 +242,7 @@ function actionPath(
 export function useConversation(
   requested: number | undefined,
   outboxKey = OUTBOX_KEY,
+  split = false,
 ) {
   const [state, dispatch] = useReducer(reducer, undefined, () => ({
     status: "connecting" as Status,
@@ -232,6 +256,7 @@ export function useConversation(
     outbox: loadOutbox(outboxKey),
     providers: undefined,
     preferences: undefined,
+    cache: new Map<number, Shown>(),
   }));
   const stateRef = useRef(state);
   stateRef.current = state;
@@ -282,134 +307,185 @@ export function useConversation(
     });
   }, []);
 
-  useEffect(() => {
-    let source: EventSource | undefined;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    let attempt = 0;
-    let watchdog: ReturnType<typeof setTimeout> | undefined;
-    let stopped = false;
+  const openStream = useCallback(
+    ({
+      url,
+      app,
+      conversation,
+      first,
+      requested,
+    }: {
+      url: string;
+      app: boolean;
+      conversation: boolean;
+      first?: () => void;
+      requested: number | undefined;
+    }) => {
+      let source: EventSource | undefined;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      let attempt = 0;
+      let watchdog: ReturnType<typeof setTimeout> | undefined;
+      let stopped = false;
 
-    const retry = () => {
-      if (stopped) return;
-      const delay = Math.min(5000, 250 * 2 ** attempt);
-      attempt += 1;
-      timer = setTimeout(probe, delay);
-    };
+      const retry = () => {
+        if (stopped) return;
+        const delay = Math.min(5000, 250 * 2 ** attempt);
+        attempt += 1;
+        timer = setTimeout(probe, delay);
+      };
 
-    // Before reconnecting, tell "Core is down" from "this browser is signed out".
-    const probe = async () => {
-      const response = await fetch("/api/session").catch(() => undefined);
-      if (stopped) return;
-      if (response?.status === 401)
-        return dispatch({ type: "status", status: "signed-out" });
-      if (response?.ok === true) return connect();
-      retry();
-    };
-
-    const connect = () => {
-      dispatch({ type: "status", status: "connecting" });
-      const events = new EventSource(
-        `/api/events?conversation=${requested ?? "none"}`,
-      );
-      source = events;
-      // Core pings every 10 seconds. A stream silent for longer is dead even if the browser has not noticed.
-      const lost = () => {
-        clearTimeout(watchdog);
-        events.close();
-        dispatch({ type: "status", status: "offline" });
+      // Before reconnecting, tell "Core is down" from "this browser is signed out".
+      const probe = async () => {
+        const response = await fetch("/api/session").catch(() => undefined);
+        if (stopped) return;
+        if (response?.status === 401)
+          return app && dispatch({ type: "status", status: "signed-out" });
+        if (response?.ok === true) return connect();
         retry();
       };
-      const alive = () => {
-        clearTimeout(watchdog);
-        watchdog = setTimeout(lost, 25_000);
-      };
-      alive();
-      const on = (
-        type: ServerEvent["type"],
-        handle: (event: ServerEvent) => void,
-      ) =>
-        events.addEventListener(type, (message) => {
-          alive();
-          handle(JSON.parse((message as MessageEvent<string>).data));
-        });
-      on("ping", () => {});
-      on(
-        "preferences",
-        (event) =>
-          event.type === "preferences" &&
-          dispatch({ type: "preferences", preferences: event.preferences }),
-      );
-      on("workspace", (event) => {
-        if (event.type !== "workspace") return;
-        dispatch({ type: "workspace", workspace: event.workspace });
-        // Without a conversation, the workspace is all there is to wait for.
-        if (requested === undefined) {
-          attempt = 0;
-          dispatch({ type: "status", status: "live" });
-        }
-      });
-      on(
-        "providers",
-        (event) =>
-          event.type === "providers" &&
-          dispatch({ type: "providers", state: event.state }),
-      );
-      on("snapshot", (event) => {
-        if (event.type !== "snapshot") return;
-        attempt = 0;
-        dispatch({
-          type: "snapshot",
-          conversationId: event.conversationId,
-          page: event.page,
-          live: event.live,
-          text: event.text,
-        });
-        for (const message of stateRef.current.outbox)
-          if (message.state === "sending") void post(message);
-      });
-      on(
-        "items",
-        (event) =>
-          event.type === "items" &&
-          dispatch({ type: "items", items: event.items }),
-      );
-      on(
-        "live",
-        (event) =>
-          event.type === "live" && dispatch({ type: "live", live: event.live }),
-      );
-      on("text", (event) => {
-        if (event.type !== "text") return;
-        const { generation, offset, text } = event.text;
-        const current = stateRef.current.text;
-        if (offset === 0)
-          return dispatch({ type: "text", text: { generation, text } });
-        if (
-          current?.generation === generation &&
-          current.text.length === offset
-        ) {
-          return dispatch({
-            type: "text",
-            text: { generation, text: current.text + text },
+
+      const connect = () => {
+        if (app) dispatch({ type: "status", status: "connecting" });
+        const events = new EventSource(url);
+        source = events;
+        // Core pings every 10 seconds. A stream silent for longer is dead even if the browser has not noticed.
+        const lost = () => {
+          clearTimeout(watchdog);
+          events.close();
+          if (app) dispatch({ type: "status", status: "offline" });
+          retry();
+        };
+        const alive = () => {
+          clearTimeout(watchdog);
+          watchdog = setTimeout(lost, 25_000);
+        };
+        alive();
+        const on = (
+          type: ServerEvent["type"],
+          handle: (event: ServerEvent) => void,
+        ) =>
+          events.addEventListener(type, (message) => {
+            alive();
+            handle(JSON.parse((message as MessageEvent<string>).data));
           });
-        }
-        // Out of step: reconnect for a fresh snapshot.
-        clearTimeout(watchdog);
-        events.close();
-        retry();
-      });
-      events.onerror = lost;
-    };
+        on("ping", () => {});
+        on(
+          "preferences",
+          (event) =>
+            app &&
+            event.type === "preferences" &&
+            dispatch({ type: "preferences", preferences: event.preferences }),
+        );
+        on("workspace", (event) => {
+          if (!app || event.type !== "workspace") return;
+          dispatch({ type: "workspace", workspace: event.workspace });
+          // Without a conversation, the workspace is all there is to wait for.
+          if (requested === undefined || !conversation) {
+            attempt = 0;
+            dispatch({ type: "status", status: "live" });
+          }
+        });
+        on(
+          "providers",
+          (event) =>
+            app &&
+            event.type === "providers" &&
+            dispatch({ type: "providers", state: event.state }),
+        );
+        on("snapshot", (event) => {
+          if (!conversation || event.type !== "snapshot") return;
+          attempt = 0;
+          dispatch({
+            type: "snapshot",
+            conversationId: event.conversationId,
+            page: event.page,
+            live: event.live,
+            text: event.text,
+          });
+          for (const message of stateRef.current.outbox)
+            if (message.state === "sending") void post(message);
+        });
+        on(
+          "items",
+          (event) =>
+            conversation &&
+            event.type === "items" &&
+            dispatch({ type: "items", items: event.items }),
+        );
+        on(
+          "live",
+          (event) =>
+            conversation &&
+            event.type === "live" &&
+            dispatch({ type: "live", live: event.live }),
+        );
+        on("text", (event) => {
+          if (!conversation || event.type !== "text") return;
+          const { generation, offset, text } = event.text;
+          const current = stateRef.current.text;
+          if (offset === 0)
+            return dispatch({ type: "text", text: { generation, text } });
+          if (
+            current?.generation === generation &&
+            current.text.length === offset
+          ) {
+            return dispatch({
+              type: "text",
+              text: { generation, text: current.text + text },
+            });
+          }
+          // Out of step: reconnect for a fresh snapshot.
+          clearTimeout(watchdog);
+          events.close();
+          retry();
+        });
+        events.onerror = lost;
+      };
 
-    dispatch({ type: "switch" });
-    connect();
-    return () => {
-      stopped = true;
-      source?.close();
-      clearTimeout(timer);
-      clearTimeout(watchdog);
-    };
-  }, [post, requested]);
+      first?.();
+      connect();
+      return () => {
+        stopped = true;
+        source?.close();
+        clearTimeout(timer);
+        clearTimeout(watchdog);
+      };
+    },
+    [post],
+  );
+  // One stream for the app (workspace, providers, preferences, and the connection state) that stays open while the
+  // conversation changes, and one for the conversation shown. The coordinator's window has only its own conversation
+  // and keeps both on one stream (`split` false).
+  useEffect(() => {
+    if (split) return;
+    return openStream({
+      url: `/api/events?conversation=${requested ?? "none"}`,
+      app: true,
+      conversation: true,
+      first: () => dispatch({ type: "switch", requested, keepStatus: false }),
+      requested,
+    });
+  }, [split, requested, openStream]);
+  useEffect(() => {
+    if (!split) return;
+    return openStream({
+      url: "/api/events?conversation=none",
+      app: true,
+      conversation: false,
+      requested: undefined,
+    });
+  }, [split, openStream]);
+  useEffect(() => {
+    if (!split) return;
+    dispatch({ type: "switch", requested, keepStatus: true });
+    if (requested === undefined) return;
+    return openStream({
+      url: `/api/events?conversation=${requested}`,
+      app: false,
+      conversation: true,
+      requested,
+    });
+  }, [split, requested, openStream]);
 
   const send = useCallback(
     (text: string, mode?: SendMode, images?: readonly ImageAttachment[]) => {
@@ -608,8 +684,11 @@ export function useConversation(
     [state.outbox, showing],
   );
 
+  // The conversation asked for has not shown yet; with a connection that is up, only it is loading.
+  const loading = requested !== undefined && state.conversationId !== requested;
   return {
     ...state,
+    loading,
     outbox,
     items,
     send,
