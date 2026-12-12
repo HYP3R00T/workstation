@@ -48,6 +48,7 @@ import {
   imageLimits,
 } from "@earendil-works/pi-durable/tools";
 import type {
+  ActiveAgent,
   AgentDefCatalog,
   AnswerAsk,
   AskQuestion,
@@ -63,7 +64,6 @@ import type {
   ForkConversation,
   ModelRef,
   OpenCoordinator,
-  PersonaCatalog,
   Project,
   ProjectPaths,
   PromptList,
@@ -71,6 +71,7 @@ import type {
   RunOverrides,
   SaveAgentDef,
   Section,
+  SetAgents,
   SetDelegationOrder,
   SetPrompts,
   SetSkillRoots,
@@ -104,9 +105,23 @@ import {
   type SendResult,
   type ServerEvent,
 } from "@workstation/protocol";
-import { personaText } from "../agents/personas.ts";
+import {
+  askMessage,
+  beInstructions,
+  type HashCommand,
+  matchModel,
+  parseHash,
+} from "../agents/be.ts";
+import type { AgentSources } from "../agents/scan.ts";
 import { AgentService } from "../agents/service.ts";
-import { agentDefs, workers } from "../agents/use.ts";
+import {
+  type AgentLevels,
+  resolveAgents,
+  switchedOn,
+} from "../agents/switches.ts";
+import { narrowTools } from "../agents/tools.ts";
+import { agentDefs, findAgent, workers } from "../agents/use.ts";
+import { voiceText } from "../agents/voice.ts";
 import { adapterFor, findProgram } from "../delegate/discover.ts";
 import {
   clearExhausted,
@@ -136,6 +151,7 @@ import {
   type SkillLevels,
   skillsGroup,
   skillsList,
+  skillText,
 } from "../skills/skills.ts";
 import { ADMIN_TOOLS, admin, isAdminTool } from "../tools/admin.ts";
 import {
@@ -144,6 +160,7 @@ import {
   checkAnswer,
   parseQuestion,
 } from "../tools/ask.ts";
+import { projectFolders } from "../tools/browse.ts";
 import {
   applySwitches,
   createToolCatalog,
@@ -233,6 +250,8 @@ const DEFAULT_RUN: RunDefaults = {
 export type ConversationOptions = {
   /** The run settings conversations follow by default; read at every use. */
   runDefaults?: () => RunDefaults;
+  /** Which read-only agent folders are scanned (Advanced); read at every use. */
+  agentSources?: () => AgentSources;
   /** Durable's stream, retry, queue and recovery settings beyond `runDefaults`; read at every use. */
   harness?: () => ExtraSettings;
   /** Send pi's attribution headers to providers; read once when Core starts. Default on, as in Durable. */
@@ -790,8 +809,9 @@ export class ConversationHost {
     });
     this.#agents = new AgentService({
       ...(options.userHome === undefined ? {} : { userHome: options.userHome }),
-      workstationHome:
-        options.workstationHome ?? dirname(dirname(options.storagePath)),
+      ...(options.agentSources === undefined
+        ? {}
+        : { sources: options.agentSources }),
     });
     this.#log = options.log;
     admin.ops = {
@@ -838,16 +858,19 @@ export class ConversationHost {
         instructions: workerInstructions(this.#state, stored),
       };
     };
-    agentDefs.personas = async (id) => {
+    projectFolders.lookup = (id) => {
       const stored = this.#state.conversations.find((item) => item.id === id);
-      if (stored === undefined) return [];
-      return (await this.#agents.personas(folderFor(this.#state, stored)))
-        .personas;
+      return stored === undefined
+        ? []
+        : (projectOf(this.#state, stored).project?.folders ?? []);
     };
     agentDefs.lookup = async (id) => {
       const stored = this.#state.conversations.find((item) => item.id === id);
       if (stored === undefined) return [];
-      return (await this.#agents.scan(folderFor(this.#state, stored))).agents;
+      const scan = await this.#agents.scan(folderFor(this.#state, stored));
+      return switchedOn(
+        resolveAgents(scan.agents, this.#agentLevels(this.#state, stored)),
+      );
     };
     this.#defaultModel = options.defaultModel;
     this.#models = options.models;
@@ -1461,14 +1484,11 @@ export class ConversationHost {
       const persona =
         input.persona === undefined
           ? undefined
-          : (await this.#agents.personas(project.folders[0])).personas.find(
+          : (await this.#agents.scan(project.folders[0])).agents.find(
               (item) => item.name === input.persona && item.status === "ok",
             );
       if (input.persona !== undefined && persona === undefined)
-        throw new WorkspaceError(
-          404,
-          `No persona is called "${input.persona}".`,
-        );
+        throw new WorkspaceError(404, `No agent is called "${input.persona}".`);
       const now = Date.now();
       const draft: StoredConversation = {
         id: 0,
@@ -1478,9 +1498,7 @@ export class ConversationHost {
         titled: true,
         createdAt: now,
         updatedAt: now,
-        ...(persona === undefined
-          ? {}
-          : { instructions: personaText(persona) }),
+        ...(persona === undefined ? {} : { instructions: voiceText(persona) }),
         ...this.#defaults(state),
         ...this.#projectDefaults(state, section.id),
       };
@@ -1517,6 +1535,10 @@ export class ConversationHost {
       if (patch.instructions !== undefined) {
         if (patch.instructions.trim() === "") delete conversation.instructions;
         else conversation.instructions = patch.instructions;
+      }
+      if (patch.pinned !== undefined) {
+        if (patch.pinned) conversation.pinned = true;
+        else delete conversation.pinned;
       }
       if (patch.sectionId !== undefined) {
         if (id === this.coordinatorId)
@@ -1732,6 +1754,7 @@ export class ConversationHost {
       thinkingLevel: _level,
       tools: _tools,
       skills: _skills,
+      agents: _agents,
       instructions: _instructions,
       ...rest
     } = stored;
@@ -2143,7 +2166,10 @@ export class ConversationHost {
   }
 
   /** `/skill:name [text]`, or `$name` anywhere in the text: what the model gets instead of it, or undefined for any other text. */
-  async #expandSkill(id: number, text: string): Promise<string | undefined> {
+  async #expandSkill(
+    id: number,
+    text: string,
+  ): Promise<{ text: string; enable?: string[] } | undefined> {
     if (!text.trimStart().startsWith("/skill:") && !text.includes("$"))
       return undefined;
     const found = await this.conversationSkills(id);
@@ -2153,7 +2179,205 @@ export class ConversationHost {
     if (expanded === undefined) return undefined;
     if ("missing" in expanded)
       throw new WorkspaceError(404, `No skill is called ${expanded.missing}.`);
-    return expanded.text;
+    return expanded;
+  }
+
+  // ---- Agents: found on the machine, switched on or off like skills; `#name` makes a conversation one
+
+  #agentLevels(
+    state: WorkspaceState,
+    conversation: StoredConversation | undefined,
+  ): AgentLevels {
+    return {
+      defaults: state.agents,
+      project: projectOf(state, conversation).project?.agents,
+      conversation: conversation?.agents,
+    };
+  }
+
+  /** `#name text`, or a lone `#`: stores the agent the conversation becomes, and says what the model gets instead of the text. */
+  async #hashCommand(
+    id: number,
+    message: SendMessage,
+  ): Promise<{ text: string; changed: boolean; ask?: string }> {
+    const command: HashCommand | undefined = parseHash(message.text);
+    if (command === undefined) return { text: message.text, changed: false };
+    const withImages = (message.images?.length ?? 0) > 0;
+    if (command.kind === "clear") {
+      if (!withImages)
+        throw new WorkspaceError(
+          400,
+          "Nothing to send: a lone # only drops the agent.",
+        );
+      await this.setActiveAgent(id, { agent: null });
+      return { text: "", changed: true };
+    }
+    const found = findAgent(await agentDefs.lookup(id), command.name);
+    if ("error" in found)
+      throw new WorkspaceError(404, `No agent is called ${command.name}.`);
+    if (found.agent.mode === "ask") {
+      const state = this.#state;
+      const stored = this.#stored(state, id);
+      if (
+        !this.#toolsFor(state, stored).some((tool) => tool.name === "subagent")
+      )
+        throw new WorkspaceError(
+          409,
+          `${command.name} runs as a subagent, and subagents are switched off here.`,
+        );
+      if (command.rest === "" && !withImages)
+        throw new WorkspaceError(
+          400,
+          `Say what ${command.name} should do after #${command.name}.`,
+        );
+      return { text: command.rest, changed: true, ask: command.name };
+    }
+    if (command.rest === "" && !withImages)
+      throw new WorkspaceError(
+        400,
+        `Write your message after #${command.name}; to switch without one, use the agent control.`,
+      );
+    await this.setActiveAgent(id, { agent: command.name });
+    return { text: command.rest, changed: true };
+  }
+
+  /**
+   * What the conversation's active agent is here: the agent if it is found and switched on, the model its file names
+   * when the owner can use it, and the tools it lists that this conversation cannot give it.
+   */
+  async #activeFor(stored: StoredConversation): Promise<
+    | {
+        def: ReturnType<typeof resolveAgents>[number];
+        model: ModelRef | undefined;
+        modelMissing: boolean;
+        tools: ReturnType<typeof narrowTools<{ name: string }>>;
+      }
+    | undefined
+  > {
+    if (stored.agent === undefined) return undefined;
+    const state = this.#state;
+    const scan = await this.#agents.scan(folderFor(state, stored));
+    const def = switchedOn(
+      resolveAgents(scan.agents, this.#agentLevels(state, stored)),
+    ).find((agent) => agent.name === stored.agent);
+    if (def === undefined) return undefined;
+    let model: ModelRef | undefined;
+    const named = def.model?.trim();
+    const wants = named !== undefined && named !== "" && named !== "inherit";
+    if (wants) {
+      const available = await this.#models.getAvailable().catch(() => []);
+      const found = matchModel(named, available);
+      if (found !== undefined)
+        model = { provider: found.provider, modelId: found.id };
+    }
+    return {
+      def,
+      model,
+      modelMissing: wants && model === undefined,
+      tools: narrowTools(def.tools, this.#toolsFor(state, stored), (name) =>
+        this.#tools.has(name),
+      ),
+    };
+  }
+
+  /** `base` (what a conversation runs with) with its active agent merged in: instructions added, model replaced, tools narrowed. */
+  async #withActiveAgent<
+    T extends {
+      model: ModelRef;
+      thinkingLevel: string;
+      instructions: string;
+      tools: { name: string }[];
+    },
+  >(stored: StoredConversation, base: T): Promise<T> {
+    const active = await this.#activeFor(stored);
+    if (active === undefined) return base;
+    const found = await this.conversationSkills(stored.id);
+    const skills = await Promise.all(
+      (active.def.skills ?? [])
+        .map((name) =>
+          found?.skills.find(
+            (skill) =>
+              skill.name === name && skill.enabled && skill.status === "ok",
+          ),
+        )
+        .filter((skill) => skill !== undefined)
+        .map((skill) => skillText(skill)),
+    );
+    const model = active.model ?? base.model;
+    return {
+      ...base,
+      instructions: beInstructions(base.instructions, active.def, skills),
+      tools: active.tools.tools as T["tools"],
+      ...(active.model === undefined
+        ? {}
+        : {
+            model,
+            thinkingLevel: this.#thinking(
+              model,
+              stored.thinkingLevel ?? this.#defaults(this.#state).thinkingLevel,
+            ).level,
+          }),
+    };
+  }
+
+  /** The agent a conversation is, as the header shows it; undefined when it is itself. */
+  async activeAgent(id: number): Promise<ActiveAgent | undefined> {
+    const stored = this.#stored(this.#state, id);
+    if (stored.agent === undefined) return undefined;
+    const active = await this.#activeFor(stored);
+    if (active === undefined)
+      return {
+        name: stored.agent,
+        description: "",
+        mode: "be",
+        toolProblems: [],
+        missing: true,
+      };
+    const { def } = active;
+    return {
+      name: def.name,
+      description: def.description,
+      mode: def.mode ?? "be",
+      ...(def.avatar === undefined ? {} : { avatar: def.avatar }),
+      ...(def.color === undefined ? {} : { color: def.color }),
+      ...(def.tone === undefined ? {} : { tone: def.tone }),
+      ...(def.skills === undefined ? {} : { skills: def.skills }),
+      ...(def.model === undefined ? {} : { model: def.model }),
+      ...(active.modelMissing ? { modelMissing: true } : {}),
+      toolProblems: active.tools.problems,
+    };
+  }
+
+  /** Makes a conversation the named agent, or with `null` itself again. */
+  async setActiveAgent(
+    id: number,
+    input: { agent: string | null },
+  ): Promise<ActiveAgent | undefined> {
+    if (input.agent !== null) {
+      const found = findAgent(await agentDefs.lookup(id), input.agent);
+      if ("error" in found)
+        throw new WorkspaceError(404, `No agent is called ${input.agent}.`);
+      if (found.agent.mode === "ask")
+        throw new WorkspaceError(
+          400,
+          `${input.agent} runs as a subagent: write what it should do after #${input.agent}.`,
+        );
+    }
+    await this.#change(async (state) => {
+      const { agent: _agent, ...rest } = this.#stored(state, id);
+      const conversation: StoredConversation =
+        input.agent === null ? rest : { ...rest, agent: input.agent };
+      return {
+        state: {
+          ...state,
+          conversations: state.conversations.map((item) =>
+            item.id === id ? conversation : item,
+          ),
+        },
+        result: undefined,
+      };
+    });
+    return this.activeAgent(id);
   }
 
   /** The files and folders `@` offers: inside a conversation's folder, or a new conversation's project folder. */
@@ -2234,13 +2458,34 @@ export class ConversationHost {
     };
   }
 
-  /** Every agent definition found; with a project, its folders' too. */
-  async agentCatalog(projectId?: string): Promise<AgentDefCatalog> {
-    const project =
-      projectId === undefined
+  /**
+   * Every agent definition found, with the switches for new conversations; with a project, its folders' and switches
+   * too; with a conversation, its own folder's and all three levels of switches.
+   */
+  async agentCatalog(
+    projectId?: string,
+    conversationId?: number,
+  ): Promise<AgentDefCatalog> {
+    const state = this.#state;
+    const stored =
+      conversationId === undefined
         ? undefined
-        : this.#project(this.#state, projectId);
-    return this.#agents.scan(project?.folders[0]);
+        : this.#stored(state, conversationId);
+    const project =
+      projectId === undefined ? undefined : this.#project(state, projectId);
+    const scan = await this.#agents.scan(
+      stored === undefined ? project?.folders[0] : folderFor(state, stored),
+    );
+    return {
+      agents: resolveAgents(
+        scan.agents,
+        stored === undefined
+          ? { defaults: state.agents, project: project?.agents }
+          : this.#agentLevels(state, stored),
+      ),
+      roots: scan.roots,
+      defaults: state.agents ?? {},
+    };
   }
 
   /** The delegation order and what Core knows of each backend now. */
@@ -2286,34 +2531,72 @@ export class ConversationHost {
     return this.delegationState();
   }
 
-  /** Every persona found; with a project, its folders' too. */
-  async personaCatalog(projectId?: string): Promise<PersonaCatalog> {
-    const project =
-      projectId === undefined
-        ? undefined
-        : this.#project(this.#state, projectId);
-    return this.#agents.personas(project?.folders[0]);
-  }
-
-  async savePersona(input: SaveAgentDef): Promise<PersonaCatalog> {
-    await this.#agents.save(input, "personas");
-    return this.#agents.personas(undefined);
-  }
-
-  async deletePersona(name: string): Promise<PersonaCatalog> {
-    await this.#agents.remove(name, "personas");
-    return this.#agents.personas(undefined);
-  }
-
   /** Writes one of the owner's own agent definitions. */
   async saveAgentDef(input: SaveAgentDef): Promise<AgentDefCatalog> {
     await this.#agents.save(input);
-    return this.#agents.scan(undefined);
+    return this.agentCatalog();
   }
 
   async deleteAgentDef(name: string): Promise<AgentDefCatalog> {
     await this.#agents.remove(name);
-    return this.#agents.scan(undefined);
+    return this.agentCatalog();
+  }
+
+  /** Forgets every cached agent scan, for the Agents page's refresh. */
+  refreshAgents(): void {
+    this.#agents.refresh();
+  }
+
+  #checkAgents(change: SetAgents): void {
+    for (const name of Object.keys(change.agents))
+      if (!/^[A-Za-z0-9._-]{1,64}$/.test(name))
+        throw new WorkspaceError(400, `"${name}" is not an agent name.`);
+  }
+
+  setDefaultAgents(change: SetAgents): Promise<AgentDefCatalog> {
+    this.#checkAgents(change);
+    return this.#change(async (state) => ({
+      state: { ...state, agents: applySwitches(state.agents, change.agents) },
+      result: undefined,
+    })).then(() => this.agentCatalog());
+  }
+
+  setProjectAgents(id: string, change: SetAgents): Promise<Project> {
+    this.#checkAgents(change);
+    return this.#change(async (state) => {
+      const { agents: current, ...rest } = this.#project(state, id);
+      const agents = applySwitches(current, change.agents);
+      const project: Project =
+        agents === undefined ? rest : { ...rest, agents };
+      return {
+        state: {
+          ...state,
+          projects: state.projects.map((item) =>
+            item.id === id ? project : item,
+          ),
+        },
+        result: project,
+      };
+    });
+  }
+
+  setConversationAgents(id: number, change: SetAgents): Promise<void> {
+    this.#checkAgents(change);
+    return this.#change(async (state) => {
+      const { agents: current, ...rest } = this.#stored(state, id);
+      const agents = applySwitches(current, change.agents);
+      const conversation: StoredConversation =
+        agents === undefined ? rest : { ...rest, agents };
+      return {
+        state: {
+          ...state,
+          conversations: state.conversations.map((item) =>
+            item.id === id ? conversation : item,
+          ),
+        },
+        result: undefined,
+      };
+    });
   }
 
   /** Forgets cached scans, so the next read looks at the disk again. */
@@ -2605,6 +2888,12 @@ export class ConversationHost {
           ? { ...skill, dropped: true }
           : skill,
       ),
+      agents: resolveAgents(
+        (await this.#agents.scan(folder)).agents.filter(
+          (agent) => agent.status === "ok",
+        ),
+        this.#agentLevels(state, stored),
+      ),
       folderFiles: found?.folderFiles ?? [],
       instructions: instructionsFor(state, stored),
       layers: instructionLayers(state, stored),
@@ -2624,9 +2913,10 @@ export class ConversationHost {
 
   /** Brings a conversation's stored agent in line with the workspace before it answers. */
   async #prepare(conversation: Conversation): Promise<void> {
-    const want = this.#agentFor(
-      this.#state,
-      this.#stored(this.#state, conversation.id),
+    const stored = this.#stored(this.#state, conversation.id);
+    const want = await this.#withActiveAgent(
+      stored,
+      this.#agentFor(this.#state, stored),
     );
     const have = await conversation.agent(context);
     const same =
@@ -2754,12 +3044,17 @@ export class ConversationHost {
           ? content
           : "";
       const task = live.get(record.owner.taskId);
+      // A worker is filed in the workspace with its start; any other child is dated only while it runs.
+      const started =
+        this.#state.conversations.find((item) => item.id === record.id)
+          ?.createdAt ?? task?.since;
       agents.push({
         id: record.id,
         taskId: record.owner.taskId,
         task: text.slice(0, 300),
         running: task !== undefined,
         background: task?.background ?? false,
+        ...(started === undefined ? {} : { startedAt: started }),
       });
     }
     return { agents };
@@ -2802,15 +3097,30 @@ export class ConversationHost {
   /** Sends a message. The first one titles a conversation that has no title yet. */
   async send(id: number, message: SendMessage): Promise<SendResult> {
     const channel = await this.#channel(id);
-    const modelText = await this.#expandSkill(id, message.text);
+    // `#name text` becomes that agent (Be) or hands the text to it as a child (Ask); the model never sees the `#name`.
+    const hash = await this.#hashCommand(id, message);
+    const expanded = await this.#expandSkill(id, hash.text);
+    const plain = expanded?.text ?? (hash.changed ? hash.text : undefined);
+    const modelText =
+      hash.ask === undefined ? plain : askMessage(hash.ask, plain ?? hash.text);
+    // A skill that names tool groups it needs switches them on for this conversation.
+    const wanted = this.#tools.groups
+      .filter((group) => expanded?.enable?.includes(group.id))
+      .flatMap((group) => group.tools.map((tool) => tool.name));
+    if (wanted.length > 0)
+      await this.setConversationTools(id, {
+        tools: Object.fromEntries(wanted.map((name) => [name, true])),
+      });
     await this.#prepare(channel.conversation);
     const result = await channel.send(message, this.#images, modelText);
     const named = await this.#change(async (state) => {
       const stored = state.conversations.find((item) => item.id === id);
       if (stored === undefined) return { state, result: undefined };
+      // The title is what was asked, not the `#name` that chose who answers.
+      const asked = hash.changed ? hash.text : message.text;
       const title = stored.titled
         ? undefined
-        : titleFrom(message.text === "" ? "Image" : message.text);
+        : titleFrom(asked === "" ? "Image" : asked);
       const next: StoredConversation = {
         ...stored,
         updatedAt: Date.now(),
@@ -2826,7 +3136,12 @@ export class ConversationHost {
         result: title,
       };
     });
-    if (named !== undefined) void this.#nameWithModel(id, message.text, named);
+    if (named !== undefined)
+      void this.#nameWithModel(
+        id,
+        hash.changed ? hash.text : message.text,
+        named,
+      );
     return result;
   }
 

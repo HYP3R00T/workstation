@@ -128,7 +128,7 @@ describe("project coordinator", () => {
     }
   });
 
-  test("it has only delegation tools and is told it does no work", async () => {
+  test("it has delegation tools and read, never write or bash, and is told it does no work", async () => {
     const id = (await request<Project>("GET", "/api/workspace").then(
       (found) =>
         (found.body as unknown as Workspace).projects.find(
@@ -149,10 +149,16 @@ describe("project coordinator", () => {
       .map((line) => line.split(":")[0]);
     assert.ok(names.includes("subagent"));
     assert.ok(names.includes("background_agent"));
+    assert.ok(names.includes("read"));
+    assert.ok(names.includes("list_files") && names.includes("search_files"));
+    assert.ok(!names.includes("write") && !names.includes("bash"));
     assert.deepEqual(
       names.filter(
         (name) =>
           ![
+            "read",
+            "list_files",
+            "search_files",
             "subagent",
             "background_agent",
             "delegate",
@@ -173,6 +179,7 @@ describe("project coordinator", () => {
     const prompt = await lastAnswer(id, /You do no work yourself/);
     assert.match(prompt, /coordinator of the project "Site"/);
     assert.match(prompt, /Always say heron\./);
+    assert.match(prompt, /read, list and search files in the project folder/);
   });
 
   test("its workers get the project's instructions, not the coordinator's", async () => {

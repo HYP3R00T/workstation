@@ -3,7 +3,6 @@
 // while the child works, so it holds no process and survives a restart. Durable's README, "Abort and Subagents".
 
 import {
-  configure,
   defineExtension,
   defineTool,
   SubmissionSettled,
@@ -12,11 +11,10 @@ import {
 import { obj, opt, str } from "@earendil-works/pi-schema";
 import {
   agentDefs,
+  agentRole,
   agentsList,
-  agentTask,
-  childChange,
+  configureChild,
   findAgent,
-  personaOf,
   workers,
 } from "../agents/use.ts";
 import { prompts } from "../prompts/registry.ts";
@@ -71,7 +69,8 @@ export const subagentTool = defineTool({
   // A rerun after a crash finds the same child and the same submission.
   replay: "safe",
   async execute(args, api, context) {
-    let task = args.task;
+    const task = args.task;
+    let role: string | undefined;
     if (args.agent !== undefined) {
       const found = findAgent(
         await agentDefs.lookup(api.conversationId),
@@ -82,11 +81,7 @@ export const subagentTool = defineTool({
           output: [{ type: "text", text: found.error }],
           isError: true,
         };
-      task = agentTask(
-        found.agent,
-        args.task,
-        personaOf(found.agent, await agentDefs.personas(api.conversationId)),
-      );
+      role = agentRole(found.agent);
     }
     const settled = await api.readSignal(
       SubmissionSettled,
@@ -132,15 +127,12 @@ export const subagentTool = defineTool({
       const created = await tx.createConversation({
         ownership: { kind: "task", taskId: api.taskId },
       });
-      await configure(
+      await configureChild(
         tx,
+        api.conversationId,
         created.id,
-        childChange(api.conversationId, [
-          subagentTool,
-          askTool,
-          backgroundAgentTool,
-          ...adminTools,
-        ]),
+        [subagentTool, askTool, backgroundAgentTool, ...adminTools],
+        role,
       );
       return created.id;
     }, context);

@@ -2,8 +2,12 @@
 //
 // It answers from what the conversation's last user message says, the same way every time, so a retry after a crash
 // writes the same answer again:
+// - "ui showcase" (what `$ui-showcase` sends) walks every kind of thing the conversation draws, one step per turn: see
+//   showcase.ts; it fails twice with a rate limit before its long answer, so grouped errors show;
 // - "read the file <path>" makes it call the `read` tool, then answer with what the tool returned;
 // - "ask me text", "ask me single", "ask me multi" or "ask me confirm" makes it ask that kind of question with `ask_human`;
+// - "investigate quietly <path>" thinks and reads that file twice with no words between, then answers: a run of
+//   thoughts and tool calls, for checking how the chat groups them;
 // - "write the file <path>", or a failed check's "Fix what broke", makes it call the `write` tool;
 // - "remind me in <n> seconds to <text>" schedules a reminder with `schedule_reminder`;
 // - "remind me every <m> minutes, first in <n> seconds, to <text>" schedules a repeating one;
@@ -21,6 +25,7 @@
 // - "list your tools" answers with each tool offered and its description, as the model is told it;
 // - a message with images gets "I see <n> images." and its text back;
 // - a message containing "short" gets a one-line answer;
+// - "show the instructions" gets back only the agent's instructions section of that prompt;
 // - a message containing "system prompt" gets back the instructions the model was given, so they can be checked;
 // - anything else gets a long answer, streamed at `tokensPerSecond`.
 
@@ -30,11 +35,13 @@ import {
   fauxAssistantMessage,
   fauxProvider,
   fauxText,
+  fauxThinking,
   fauxToolCall,
 } from "@earendil-works/pi-ai/providers/faux";
 import { defineExtension, defineTool } from "@earendil-works/pi-durable";
-import { num, obj } from "@earendil-works/pi-schema";
+import { num, obj, str } from "@earendil-works/pi-schema";
 import type { ToolGroupEntry } from "../tools/catalog.ts";
+import { isShowcase, showcaseTurns, turnBlocks } from "./showcase.ts";
 
 export const STUB_PROVIDER = "stub";
 export const STUB_MODEL = "stub-1";
@@ -71,6 +78,18 @@ function systemText(messages: readonly Message[]): string {
   return sections.size === 0
     ? "There is no system prompt."
     : [...sections.values()].join("\n\n");
+}
+
+/** Only the agent's own instructions, the `instructions` section of the system prompt. */
+function instructionsText(messages: readonly Message[]): string {
+  let text = "";
+  for (const message of messages) {
+    if (message.role !== "system" || message.sections === undefined) continue;
+    const value = message.sections.instructions;
+    if (value === null) text = "";
+    else if (value !== undefined) text = value;
+  }
+  return text === "" ? "There are no instructions." : text;
 }
 
 /** The tools the model is offered now: every system message's added and removed tools, replayed in order. */
@@ -129,8 +148,65 @@ function askResults(messages: readonly Message[]): number {
   return count;
 }
 
+/** The tool results since the last user message: how many showcase steps have run. */
+function resultsSinceUser(messages: readonly Message[]): number {
+  let count = 0;
+  for (let index = messages.length - 1; index >= 0; index--) {
+    const message = messages[index];
+    if (message?.role === "user") break;
+    if (message?.role === "toolResult") count++;
+  }
+  return count;
+}
+
+/** How many times the showcase has failed after each tool result, so each fails twice and then goes on. */
+const showcaseFailures = new Map<string, number>();
+
 const answer: FauxResponseFactory = (context) => {
   const last = lastPrompt(context.messages);
+  if (isShowcase(lastUserText(context.messages)) && last !== undefined) {
+    const steps = showcaseTurns(new Set(toolsOffered(context.messages).keys()));
+    const index = resultsSinceUser(context.messages);
+    const step = steps[Math.min(index, steps.length - 1)];
+    if (step !== undefined) {
+      // Two rate limits before the long answer, so grouped errors show; the run is retried after each.
+      const key = `${last.role === "toolResult" ? last.toolCallId : ""}:${last.timestamp}`;
+      const failed = showcaseFailures.get(key) ?? 0;
+      if (step.ids.includes("long") && failed < 2) {
+        showcaseFailures.set(key, failed + 1);
+        return fauxAssistantMessage("", {
+          stopReason: "error",
+          errorMessage: `429: ${JSON.stringify({ error: { code: 429, message: "Resource has been exhausted (e.g. check quota).", status: "RESOURCE_EXHAUSTED", request_id: `req_${failed}showcase` } })}`,
+        });
+      }
+      return fauxAssistantMessage(turnBlocks(step, `showcase-${index}`), {
+        stopReason: step.call === undefined ? "stop" : "toolUse",
+      });
+    }
+  }
+  const quiet = /\binvestigate quietly (\S+)/i.exec(
+    lastUserText(context.messages),
+  );
+  if (quiet !== null && last !== undefined) {
+    const index = resultsSinceUser(context.messages);
+    if (index < 2)
+      return fauxAssistantMessage(
+        [
+          fauxThinking(
+            index === 0
+              ? "I should look at the file first."
+              : "One more look at the file, to be sure.",
+          ),
+          fauxToolCall(
+            "read",
+            { path: quiet[1] ?? "" },
+            { id: `quiet-${index}` },
+          ),
+        ],
+        { stopReason: "toolUse" },
+      );
+    return fauxAssistantMessage("I read the file twice and found nothing odd.");
+  }
   // "ask me twice": the same yes-or-no question again after the answer, as a weak model does; "ask me then fail":
   // after the answer, the provider fails once with a rate limit, then the run is retried.
   const askedText = lastUserText(context.messages);
@@ -349,6 +425,8 @@ const answer: FauxResponseFactory = (context) => {
         .map((tool) => `${tool.name}: ${tool.description}`)
         .join("\n") || "No tools.",
     );
+  if (/\bshow the instructions\b/i.test(prompt))
+    return fauxAssistantMessage(instructionsText(context.messages));
   if (/\bsystem prompt\b/i.test(prompt))
     return fauxAssistantMessage(systemText(context.messages));
   if (/\bfail with a rate limit\b/i.test(prompt))
@@ -404,10 +482,20 @@ export function createStubTools(options: { lineDelayMs: number }) {
       return {};
     },
   });
-  return defineExtension({ name: "workstation-stub", tools: [report] });
+  const fail = defineTool({
+    name: "stub_fail",
+    description:
+      "Always fails with the given reason, for trying a failed tool card.",
+    parameters: obj({ reason: str() }),
+    replay: "safe",
+    execute: async (args) => {
+      throw new Error(args.reason);
+    },
+  });
+  return defineExtension({ name: "workstation-stub", tools: [report, fail] });
 }
 
-/** The stub tool as a tool group, on by default: it is harmless, and the stub model's tests call it. */
+/** The stub tools as a tool group, off by default: they are for trying the interface. `$ui-showcase` switches them on. */
 export function createStubToolGroup(options: {
   lineDelayMs: number;
 }): ToolGroupEntry {
@@ -416,14 +504,15 @@ export function createStubToolGroup(options: {
   return {
     id: "stub",
     name: "Test tools",
-    description: "A slow report, for trying tool output without a real model.",
+    description:
+      "A slow report and a failing call, for trying how tool cards look without a real model.",
     kind: "builtin",
     needsFolder: false,
     tools: registrations.map((tool) => ({
       name: tool.name,
-      label: "Report",
+      label: tool.name === "stub_fail" ? "Failing call" : "Report",
       description: tool.description,
-      enabledByDefault: true,
+      enabledByDefault: false,
     })),
     extension,
     registrations,

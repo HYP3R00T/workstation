@@ -3,6 +3,7 @@
 
 import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
+import { fileURLToPath } from "node:url";
 import type {
   FolderFile,
   SkillFile,
@@ -28,11 +29,19 @@ export type SkillServiceOptions = {
   userHome?: string;
   /** Workstation's data folder; its `skills` folder is a root. */
   workstationHome: string;
+  /** The folder of skills that ship with Workstation; the repository's `skills/builtin` unless given. */
+  builtIn?: string | undefined;
 };
+
+/** The skills that ship with Workstation, found from this file in the repository. */
+const SHIPPED = fileURLToPath(
+  new URL("../../../../skills/builtin", import.meta.url),
+);
 
 export class SkillService {
   readonly userHome: string;
   readonly workstationHome: string;
+  readonly builtIn: string;
   readonly #scans = new Map<string, { at: number; scan: Promise<SkillScan> }>();
   readonly #files = new Map<
     string,
@@ -42,6 +51,7 @@ export class SkillService {
   constructor(options: SkillServiceOptions) {
     this.userHome = options.userHome ?? homedir();
     this.workstationHome = options.workstationHome;
+    this.builtIn = options.builtIn ?? SHIPPED;
   }
 
   /** The skills for a folder (or none), with the owner's choices about roots. */
@@ -61,6 +71,7 @@ export class SkillService {
       folder,
       userHome: this.userHome,
       workstationHome: this.workstationHome,
+      builtIn: this.builtIn,
       ...choices,
     }).then(scanSkills);
     this.#scans.set(key, { at: now, scan });

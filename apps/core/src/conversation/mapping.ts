@@ -136,6 +136,8 @@ export function toItem(entry: EntryRecord, full = false): Item | undefined {
         entry.data as { diagnostics?: ToolDiagnostic[] } | undefined
       )?.diagnostics;
       const durationMs = (message as { durationMs?: number }).durationMs;
+      const child = (message as { details?: { conversationId?: unknown } })
+        .details?.conversationId;
       let text = textOf(message.content as Content);
       // Durable ends the model's copy with the remarks rendered; they are shown apart.
       if (diagnostics !== undefined && diagnostics.length > 0)
@@ -151,6 +153,7 @@ export function toItem(entry: EntryRecord, full = false): Item | undefined {
           ? {}
           : { diagnostics }),
         ...(durationMs === undefined ? {} : { durationMs }),
+        ...(typeof child === "number" ? { conversationId: child } : {}),
       };
     }
   }

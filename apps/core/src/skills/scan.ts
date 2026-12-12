@@ -32,6 +32,7 @@ export function groupOf(root: Pick<RootSpec, "label" | "scope">): SkillGroup {
   if (root.label.startsWith("Claude")) return "claude";
   const byLabel: Record<string, SkillGroup> = {
     Workstation: "agnostic",
+    "Built in": "agnostic",
     Agents: "agnostic",
     Codex: "codex",
     Gemini: "gemini",
@@ -94,6 +95,8 @@ export async function skillRoots(
     folder?: string | undefined;
     userHome: string;
     workstationHome: string;
+    /** The skills that ship with Workstation, the last choice for a name. */
+    builtIn?: string | undefined;
   } & RootChoices,
 ): Promise<RootSpec[]> {
   const { userHome } = options;
@@ -140,6 +143,13 @@ export async function skillRoots(
       active: true,
     },
   );
+  if (options.builtIn !== undefined)
+    roots.push({
+      path: options.builtIn,
+      scope: "user",
+      label: "Built in",
+      active: true,
+    });
   for (const path of options.custom ?? [])
     roots.push({ path, scope: "custom", label: basename(path), active: true });
   const hidden = new Set(options.hidden ?? []);
@@ -300,6 +310,13 @@ async function readSkill(dir: string, root: RootSpec): Promise<FoundSkill> {
       : {}),
     ...(parsed.fields.delegate?.trim()
       ? { delegate: parsed.fields.delegate.trim() }
+      : {}),
+    ...(parsed.fields["enable-tool-groups"]?.trim()
+      ? {
+          enableToolGroups: parsed.fields["enable-tool-groups"]
+            .split(/[\s,]+/)
+            .filter((id) => id !== ""),
+        }
       : {}),
   };
   if (!NAME.test(name))

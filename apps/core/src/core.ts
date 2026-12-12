@@ -138,6 +138,10 @@ export async function startCore(
         toolDescriptions: preferences.value("hooks.toolDescriptions") !== false,
         review: preferences.value("hooks.review") === true,
       }),
+      agentSources: () => ({
+        claude: preferences.value("agents.readClaude") !== false,
+        plugins: preferences.value("agents.readPlugins") !== false,
+      }),
       harness: () => harnessSettingsFrom((key) => preferences.value(key)),
       attribution: preferences.value("identity.attribution") !== false,
       codemode: {

@@ -435,6 +435,28 @@ describe("projects, sections and conversations", () => {
     assert.equal(moved.status, 409);
   });
 
+  test("a conversation can be pinned and unpinned", async () => {
+    const { sections } = await workspace();
+    const made = await request<{ id: number }>("POST", "/api/conversations", {
+      sectionId: sections[0]?.id,
+    });
+    const id = made.body.id;
+    const pinned = (await request("PATCH", `/api/conversations/${id}`, {
+      pinned: true,
+    })) as { body: { pinned?: boolean } };
+    assert.equal(pinned.body.pinned, true);
+    assert.equal(
+      (await workspace()).conversations.find((item) => item.id === id)?.pinned,
+      true,
+    );
+    await request("PATCH", `/api/conversations/${id}`, { pinned: false });
+    assert.equal(
+      (await workspace()).conversations.find((item) => item.id === id)?.pinned,
+      undefined,
+    );
+    await request("DELETE", `/api/conversations/${id}`);
+  });
+
   test("deleting a project removes its sections and conversations, and survives a restart", async () => {
     const project = (await workspace()).projects[0] as Project;
     const section = (await workspace()).sections.find(

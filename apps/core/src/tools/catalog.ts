@@ -30,6 +30,7 @@ import type {
 import { delegateGroup } from "../delegate/tool.ts";
 import { adminGroup } from "./admin.ts";
 import { askGroup } from "./ask.ts";
+import { LIST_TOOL, listTool, SEARCH_TOOL, searchTool } from "./browse.ts";
 import { type CheckLookup, createChecksExtension } from "./checks.ts";
 import { reminderGroup } from "./reminders.ts";
 import { createReviewExtension } from "./review.ts";
@@ -271,6 +272,18 @@ function folderGroups(images: ImageProcessor | undefined): ToolGroupEntry[] {
           enabledByDefault: false,
         },
         {
+          name: LIST_TOOL,
+          label: "List",
+          description: "List a folder's files, read-only.",
+          enabledByDefault: false,
+        },
+        {
+          name: SEARCH_TOOL,
+          label: "Search",
+          description: "Search files' text, read-only.",
+          enabledByDefault: false,
+        },
+        {
           name: write.name,
           label: "Write",
           description: "Create or replace a file.",
@@ -283,8 +296,11 @@ function folderGroups(images: ImageProcessor | undefined): ToolGroupEntry[] {
           enabledByDefault: false,
         },
       ],
-      extension: { name: "workstation-files", tools: [read, write, edit] },
-      registrations: [read, write, edit],
+      extension: {
+        name: "workstation-files",
+        tools: [read, write, edit, listTool, searchTool],
+      },
+      registrations: [read, write, edit, listTool, searchTool],
     },
     {
       id: "commands",

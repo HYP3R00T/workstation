@@ -31,6 +31,8 @@ import {
   type ServerEvent,
   type Session,
   type SessionList,
+  SetActiveAgent,
+  SetAgents,
   SetDelegationOrder,
   SetInstructions,
   SetPrompts,
@@ -470,24 +472,25 @@ export function createHandler(options: HttpOptions) {
       const input = parse(SetDelegationOrder, await readJson(req));
       return sendJson(res, 200, await conversation.setDelegationOrder(input));
     }
-    if (route === "GET /api/personas") {
+    if (route === "GET /api/agent-defs") {
       const project = url.searchParams.get("project") ?? undefined;
-      return sendJson(res, 200, await conversation.personaCatalog(project));
-    }
-    if (route === "PUT /api/personas") {
-      const input = parse(SaveAgentDef, await readJson(req));
-      return sendJson(res, 200, await conversation.savePersona(input));
-    }
-    if (route === "DELETE /api/personas") {
+      const open = url.searchParams.get("conversation");
       return sendJson(
         res,
         200,
-        await conversation.deletePersona(url.searchParams.get("name") ?? ""),
+        await conversation.agentCatalog(
+          project,
+          open === null ? undefined : Number(open),
+        ),
       );
     }
-    if (route === "GET /api/agent-defs") {
-      const project = url.searchParams.get("project") ?? undefined;
-      return sendJson(res, 200, await conversation.agentCatalog(project));
+    if (route === "PUT /api/agent-defs/switches") {
+      const change = parse(SetAgents, await readJson(req));
+      return sendJson(res, 200, await conversation.setDefaultAgents(change));
+    }
+    if (route === "POST /api/agent-defs/refresh") {
+      conversation.refreshAgents();
+      return sendJson(res, 200, await conversation.agentCatalog());
     }
     if (route === "PUT /api/agent-defs") {
       const input = parse(SaveAgentDef, await readJson(req));
@@ -574,6 +577,39 @@ export function createHandler(options: HttpOptions) {
         200,
         await conversation.setProjectSkills(projectSkills[1] ?? "", change),
       );
+    }
+    const projectAgents = /^PUT \/api\/projects\/([0-9a-f-]{36})\/agents$/.exec(
+      route,
+    );
+    if (projectAgents !== null) {
+      const change = parse(SetAgents, await readJson(req));
+      return sendJson(
+        res,
+        200,
+        await conversation.setProjectAgents(projectAgents[1] ?? "", change),
+      );
+    }
+    const conversationAgents = /^PUT \/api\/conversations\/(\d+)\/agents$/.exec(
+      route,
+    );
+    if (conversationAgents !== null) {
+      const id = Number(conversationAgents[1]);
+      const change = parse(SetAgents, await readJson(req));
+      await conversation.setConversationAgents(id, change);
+      return sendJson(res, 200, await conversation.setup(id));
+    }
+    const conversationAgent =
+      /^(GET|PUT) \/api\/conversations\/(\d+)\/agent$/.exec(route);
+    if (conversationAgent !== null) {
+      const id = Number(conversationAgent[2]);
+      if (conversationAgent[1] === "GET")
+        return sendJson(res, 200, {
+          agent: (await conversation.activeAgent(id)) ?? null,
+        });
+      const input = parse(SetActiveAgent, await readJson(req));
+      return sendJson(res, 200, {
+        agent: (await conversation.setActiveAgent(id, input)) ?? null,
+      });
     }
     const conversationSkills = /^PUT \/api\/conversations\/(\d+)\/skills$/.exec(
       route,

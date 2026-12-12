@@ -318,7 +318,10 @@ describe("skills in a conversation", () => {
       "load the skill humanizer",
       /load_skill tool returned/,
     );
-    assert.match(refused, /No skills are switched on/);
+    assert.match(
+      refused,
+      /No skills are switched on|No skill here is called "humanizer"/,
+    );
     const back = await request<ConversationSetup>(
       "PUT",
       `/api/conversations/${conversation.id}/skills`,

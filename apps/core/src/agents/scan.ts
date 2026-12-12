@@ -1,9 +1,9 @@
 // Finds agent definitions on the machine: `*.md` files with `name` and `description` in their frontmatter, as Claude
-// Code reads them. Roots are read nearest first: a project's `.workstation/agents`, `.claude/agents` and
-// `.agents/agents` from its folder up to the repository's root, then the owner's `~/.workstation/agents`,
-// `~/.claude/agents` and `~/.agents/agents`, then the `agents` folders of plugins found under
-// `~/.claude/plugins`. A file without a `name` is documentation, as in Claude Code; a later definition with a name
-// already taken is listed as shadowed. The design note is docs/discovery/agents-personas-and-project-coordinator.md.
+// Code reads them. Roots are read nearest first: a project's `.agents/agents` (from its folder up to the repository's
+// root), then the owner's `~/.agents/agents`, then the read-only extras, each switchable off in Advanced: a project's
+// and the owner's `.claude/agents`, and the `agents` folders of plugins found under `~/.claude/plugins`. A file
+// without a `name` is documentation, as in Claude Code; a later definition with a name already taken is listed as
+// shadowed. The design note is docs/discovery/agents-registry-and-modes.md.
 import { readdir, readFile, realpath, stat } from "node:fs/promises";
 import { basename, join } from "node:path";
 import type {
@@ -20,9 +20,14 @@ export type AgentRoot = {
   scope: AgentDefScope;
   label: string;
   editable: boolean;
+  /** A read-only extra that Advanced can switch off. */
+  extra: boolean;
 };
 
 export type AgentScan = { agents: AgentDef[]; roots: AgentDefRoot[] };
+
+/** Which read-only extras are scanned; both on unless Advanced switches them off. */
+export type AgentSources = { claude?: boolean; plugins?: boolean };
 
 /** A definition larger than this is not loaded. */
 export const MAX_AGENT_BYTES = 128 * 1024;
@@ -67,52 +72,62 @@ async function pluginRoots(userHome: string): Promise<AgentRoot[]> {
       scope: "plugin",
       label: basename(dir),
       editable: false,
+      extra: true,
     });
   return roots;
 }
+
+/** The folder the owner's own agents are written to, and read from first after a project's. */
+export const userAgentsFolder = (userHome: string): string =>
+  join(userHome, ".agents", "agents");
 
 /** Every root, nearest first. */
 export async function agentRoots(options: {
   folder?: string | undefined;
   userHome: string;
-  workstationHome: string;
+  sources?: AgentSources | undefined;
 }): Promise<AgentRoot[]> {
   const { userHome } = options;
+  const claude = options.sources?.claude !== false;
+  const plugins = options.sources?.plugins !== false;
+  const dirs =
+    options.folder === undefined
+      ? []
+      : await projectDirs(options.folder, userHome);
   const roots: AgentRoot[] = [];
-  if (options.folder !== undefined)
-    for (const dir of await projectDirs(options.folder, userHome))
-      for (const [sub, label, editable] of [
-        [join(".workstation", "agents"), "Project Workstation", true],
-        [join(".claude", "agents"), "Project .claude", false],
-        [join(".agents", "agents"), "Project .agents", false],
-      ] as const)
-        roots.push({
-          path: join(dir, sub),
-          scope: "project",
-          label,
-          editable,
-        });
-  roots.push(
-    {
-      path: join(options.workstationHome, "agents"),
-      scope: "user",
-      label: "Workstation",
-      editable: true,
-    },
-    {
+  for (const dir of dirs)
+    roots.push({
+      path: join(dir, ".agents", "agents"),
+      scope: "project",
+      label: "Project .agents",
+      editable: false,
+      extra: false,
+    });
+  roots.push({
+    path: userAgentsFolder(userHome),
+    scope: "user",
+    label: "Your .agents",
+    editable: true,
+    extra: false,
+  });
+  if (claude) {
+    for (const dir of dirs)
+      roots.push({
+        path: join(dir, ".claude", "agents"),
+        scope: "project",
+        label: "Project .claude",
+        editable: false,
+        extra: true,
+      });
+    roots.push({
       path: join(userHome, ".claude", "agents"),
       scope: "user",
       label: "Claude Code",
       editable: false,
-    },
-    {
-      path: join(userHome, ".agents", "agents"),
-      scope: "user",
-      label: "Agents",
-      editable: false,
-    },
-    ...(await pluginRoots(userHome)),
-  );
+      extra: true,
+    });
+  }
+  if (plugins) roots.push(...(await pluginRoots(userHome)));
   return roots;
 }
 
@@ -172,6 +187,12 @@ async function readAgent(
     return undefined;
   const description = parsed.fields.description?.trim() ?? "";
   const maxTurns = Number(parsed.fields.maxTurns);
+  const field = (name: string) => {
+    const value = parsed.fields[name]?.trim();
+    return value === undefined || value === "" ? undefined : value;
+  };
+  const wanted = field("mode")?.toLowerCase();
+  const mode = wanted === "be" || wanted === "ask" ? wanted : undefined;
   const agent: AgentDef = {
     ...base,
     name: fieldName,
@@ -188,9 +209,14 @@ async function readAgent(
     ...(listOf(parsed.fields.skills) === undefined
       ? {}
       : { skills: listOf(parsed.fields.skills) as string[] }),
-    ...(parsed.fields.persona === undefined
+    ...(mode === undefined ? {} : { mode }),
+    ...(field("tone") === undefined ? {} : { tone: field("tone") as string }),
+    ...(field("avatar") === undefined
       ? {}
-      : { persona: parsed.fields.persona.trim() }),
+      : { avatar: field("avatar") as string }),
+    ...(field("color") === undefined
+      ? {}
+      : { color: field("color") as string }),
     ...(listOf(parsed.fields.backends) === undefined
       ? {}
       : { backends: listOf(parsed.fields.backends) as string[] }),
@@ -240,6 +266,7 @@ export async function scanAgents(
       path: root.path,
       scope: root.scope,
       label: root.label,
+      extra: root.extra,
       exists: rootExists,
       count,
     });

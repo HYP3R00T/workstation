@@ -1,17 +1,21 @@
 // Using agent definitions: the lookup Core installs so tools can find a conversation's agents, the prompt's agents
 // list, and how an agent's instructions reach the child that plays it. The design note is
 // docs/discovery/agents-personas-and-project-coordinator.md, section 4.3.
-import type { configure, ToolRegistration } from "@earendil-works/pi-durable";
-import type { AgentDef, PersonaDef } from "@workstation/protocol";
-import { personaText } from "./personas.ts";
+import {
+  AgentDoc,
+  type ConversationId,
+  configure,
+  type ToolRegistration,
+  type Tx,
+} from "@earendil-works/pi-durable";
+import type { AgentDef } from "@workstation/protocol";
+import { agentIntro } from "./be.ts";
 import { agentLine } from "./scan.ts";
 
 /** Core sets this when it starts; the default knows no agents, so tools work without it (tests of other parts). */
 export const agentDefs: {
-  /** The usable agents for a conversation, nearest definition first. */
+  /** The agents switched on for a conversation, nearest definition first. */
   lookup: (conversationId: number) => Promise<AgentDef[]>;
-  /** The usable personas for a conversation. */
-  personas: (conversationId: number) => Promise<PersonaDef[]>;
   /**
    * What a conversation's workers run with, when that differs from a copy of its own agent: a project coordinator's
    * workers get the project's ordinary tools and instructions, not the coordinator's. Undefined means a plain copy.
@@ -21,7 +25,6 @@ export const agentDefs: {
   ) => { tools: ToolRegistration[]; instructions: string } | undefined;
 } = {
   lookup: async () => [],
-  personas: async () => [],
   worker: () => undefined,
 };
 
@@ -41,20 +44,9 @@ export function findAgent(
   };
 }
 
-/** The task as the child gets it: who it is, its instructions, then the task. The child keeps this conversation's tools. */
-export function agentTask(
-  agent: AgentDef,
-  task: string,
-  persona?: PersonaDef,
-): string {
-  return [
-    `You are the ${agent.name} agent: ${agent.description.replace(/\s+/g, " ").trim()}`,
-    ...(persona === undefined ? [] : ["", personaText(persona)]),
-    ...(agent.instructions === "" ? [] : ["", agent.instructions]),
-    "",
-    "Task:",
-    task,
-  ].join("\n");
+/** What the child plays: the agent's instructions, which go in its system prompt, not in its first message. */
+export function agentRole(agent: AgentDef): string {
+  return agentIntro(agent);
 }
 
 /** The agents list for the prompt, within a budget of characters; undefined when there are none. */
@@ -79,16 +71,27 @@ export function agentsList(
   ].join("\n");
 }
 
-/** The persona an agent names, when it is usable. */
-export function personaOf(
-  agent: AgentDef,
-  personas: readonly PersonaDef[],
-): PersonaDef | undefined {
-  return agent.persona === undefined
-    ? undefined
-    : personas.find(
-        (persona) => persona.name === agent.persona && persona.status === "ok",
-      );
+/**
+ * Configures a new child: `childChange`, and when it plays an agent, that agent's instructions after the ones it
+ * would run with anyway, so the first message stays the bare task.
+ */
+export async function configureChild(
+  tx: Tx,
+  parentId: number,
+  childId: ConversationId,
+  remove: readonly ToolRegistration[],
+  role?: string,
+): Promise<void> {
+  const change = childChange(parentId, remove);
+  if (role === undefined || role === "") return configure(tx, childId, change);
+  const inherited =
+    change.instructions ??
+    (await tx.doc(AgentDoc, parentId as ConversationId)).instructions ??
+    "";
+  return configure(tx, childId, {
+    ...change,
+    instructions: [inherited, role].filter((part) => part !== "").join("\n\n"),
+  });
 }
 
 /** How a child differs from a copy of its parent's agent: without the tools that start or ask, and for a coordinator's workers, with the project's ordinary tools and instructions. */

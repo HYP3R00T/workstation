@@ -121,7 +121,7 @@ describe("tools and a conversation's setup", () => {
     assert.equal(current.folder, folder);
     assert.equal(tool(current, "read")?.enabled, false);
     assert.equal(tool(current, "bash")?.enabled, false);
-    assert.equal(tool(current, "stub_report")?.enabled, true);
+    assert.equal(tool(current, "stub_report")?.enabled, false);
     assert.match(current.instructions, /project "Site"/);
     assert.equal(current.context.used, undefined);
     assert.ok((current.context.limit ?? 0) > 0);
@@ -232,6 +232,10 @@ describe("tools and a conversation's setup", () => {
   });
 
   test("the owner's own tool description reaches the model, and null goes back", async () => {
+    // The test tools are off until switched on.
+    await request("PUT", `/api/conversations/${conversation.id}/tools`, {
+      tools: { stub_report: true },
+    });
     const before = (await request<ToolCatalog>("GET", "/api/tools")).body;
     const stub = before.groups
       .flatMap((group) => group.tools)

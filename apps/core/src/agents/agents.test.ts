@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
 import type {
+  ActiveAgent,
   AgentDefCatalog,
   ConversationInfo,
   Item,
@@ -12,7 +13,11 @@ import type {
 import { startCore } from "../core.ts";
 import { silentLogger } from "../logging/logger.ts";
 import { allItems, assistantText, signIn, until } from "../testing/helpers.ts";
+import { askMessage, parseHash } from "./be.ts";
 import { agentRoots, listOf, scanAgents } from "./scan.ts";
+import { resolveAgents } from "./switches.ts";
+import { mapToolName, narrowTools } from "./tools.ts";
+import { toneText, voiceText } from "./voice.ts";
 
 const agent = (name: string, description: string, extra = "") =>
   `---\nname: ${name}\ndescription: ${description}\n${extra}---\n\nYou are ${name}.\n`;
@@ -37,32 +42,38 @@ describe("agent definitions", () => {
 
   test("finds agents in every root, nearest first, and marks shadowed ones", async () => {
     const home = join(dir, "home");
-    const ws = join(dir, "ws");
     const project = join(dir, "project");
     await mkdir(join(project, ".git"), { recursive: true });
     await write(
-      join(project, ".claude", "agents", "reviewer.md"),
+      join(project, ".agents", "agents", "reviewer.md"),
       agent(
         "reviewer",
         "Project reviewer.",
-        "tools: Read, Grep\nmodel: haiku\n",
+        "tools: Read, Grep\nmodel: haiku\nmode: ask\n",
       ),
     );
     await write(
-      join(ws, "agents", "reviewer.md"),
+      join(project, ".claude", "agents", "reviewer.md"),
+      agent("reviewer", "Claude project reviewer."),
+    );
+    await write(
+      join(home, ".agents", "agents", "reviewer.md"),
       agent("reviewer", "Machine reviewer."),
     );
     await write(
-      join(ws, "agents", "athena.md"),
+      join(home, ".agents", "agents", "athena.md"),
       agent(
         "athena",
         "Coordinates.",
-        "role: coordinator\npersona: athena\nbackends: workstation, codex\nmaxTurns: 12\nskills: a, b\n",
+        "role: coordinator\ntone: calm and dry\navatar: Juno\ncolor: teal\nbackends: workstation, codex\nmaxTurns: 12\nskills: a, b\n",
       ),
     );
-    await write(join(ws, "agents", "notes.md"), "Just documentation.\n");
     await write(
-      join(ws, "agents", "bad.md"),
+      join(home, ".agents", "agents", "notes.md"),
+      "Just documentation.\n",
+    );
+    await write(
+      join(home, ".agents", "agents", "bad.md"),
       "---\nname: bad\n---\nNo description.\n",
     );
     await write(
@@ -77,24 +88,36 @@ describe("agent definitions", () => {
       ),
       agent("egm-style", "Copy editor."),
     );
-    const roots = await agentRoots({
-      folder: project,
-      userHome: home,
-      workstationHome: ws,
-    });
+    const roots = await agentRoots({ folder: project, userHome: home });
+    assert.deepEqual(
+      roots.map((root) => [root.label, root.extra]),
+      [
+        ["Project .agents", false],
+        ["Your .agents", false],
+        ["Project .claude", true],
+        ["Claude Code", true],
+        ["egm", true],
+      ],
+    );
     const { agents, roots: info } = await scanAgents(roots);
     const byPath = (name: string) => agents.filter((a) => a.name === name);
-    const [project1, machine] = byPath("reviewer");
+    const [project1, machine, claudeProject] = byPath("reviewer");
     assert.equal(project1?.status, "ok");
     assert.equal(project1?.scope, "project");
     assert.deepEqual(project1?.tools, ["Read", "Grep"]);
     assert.equal(project1?.model, "haiku");
+    assert.equal(project1?.mode, "ask");
     assert.equal(project1?.editable, false);
     assert.equal(machine?.status, "shadowed");
     assert.equal(machine?.shadowedBy, project1?.path);
     assert.equal(machine?.editable, true);
+    assert.equal(claudeProject?.status, "shadowed");
     const athena = byPath("athena")[0];
     assert.equal(athena?.role, "coordinator");
+    assert.equal(athena?.tone, "calm and dry");
+    assert.equal(athena?.avatar, "Juno");
+    assert.equal(athena?.color, "teal");
+    assert.equal(athena?.mode, undefined);
     assert.deepEqual(athena?.backends, ["workstation", "codex"]);
     assert.deepEqual(athena?.skills, ["a", "b"]);
     assert.equal(athena?.maxTurns, 12);
@@ -109,7 +132,121 @@ describe("agent definitions", () => {
     assert.equal(plugin?.label, "egm");
     assert.equal(plugin?.editable, false);
     assert.ok((plugin?.listingTokens ?? 0) > 0);
-    assert.equal(info.find((r) => r.label === "Workstation")?.count, 3);
+    assert.equal(info.find((r) => r.label === "Your .agents")?.count, 3);
+  });
+
+  test("the read-only extras can be switched off", async () => {
+    const home = join(dir, "extras-home");
+    await write(
+      join(home, ".claude", "agents", "claude-one.md"),
+      agent("claude-one", "From .claude."),
+    );
+    await write(
+      join(home, ".claude", "plugins", "marketplaces", "egm", "agents", "p.md"),
+      agent("plugin-one", "From a plugin."),
+    );
+    await write(
+      join(home, ".agents", "agents", "own.md"),
+      agent("own", "Shared."),
+    );
+    const names = async (sources: { claude?: boolean; plugins?: boolean }) =>
+      (await scanAgents(await agentRoots({ userHome: home, sources }))).agents
+        .map((a) => a.name)
+        .sort();
+    assert.deepEqual(await names({}), ["claude-one", "own", "plugin-one"]);
+    assert.deepEqual(await names({ claude: false }), ["own", "plugin-one"]);
+    assert.deepEqual(await names({ plugins: false }), ["claude-one", "own"]);
+    assert.deepEqual(await names({ claude: false, plugins: false }), ["own"]);
+  });
+
+  test("three levels of switches decide which agents are on", () => {
+    const found = [
+      { name: "a", status: "ok" },
+      { name: "b", status: "ok" },
+      { name: "c", status: "shadowed" },
+    ] as unknown as Parameters<typeof resolveAgents>[0];
+    const state = (levels: Parameters<typeof resolveAgents>[1]) =>
+      Object.fromEntries(
+        resolveAgents(found, levels).map((a) => [
+          a.name,
+          `${a.enabled}:${a.source}`,
+        ]),
+      );
+    assert.deepEqual(state({}), {
+      a: "true:agent",
+      b: "true:agent",
+      c: "false:agent",
+    });
+    assert.deepEqual(
+      state({
+        defaults: { a: false, c: true },
+        project: { a: true, b: false },
+        conversation: { b: true },
+      }),
+      { a: "true:project", b: "true:conversation", c: "false:agent" },
+    );
+  });
+
+  test("#name is read only at the start of a message", () => {
+    assert.deepEqual(parseHash("#"), { kind: "clear" });
+    assert.deepEqual(parseHash("  #  "), { kind: "clear" });
+    assert.deepEqual(parseHash("#critic"), {
+      kind: "agent",
+      name: "critic",
+      rest: "",
+    });
+    assert.deepEqual(parseHash("#critic. review this\nplease"), {
+      kind: "agent",
+      name: "critic",
+      rest: "review this\nplease",
+    });
+    // A Markdown heading and a mid-sentence hash are text.
+    assert.equal(parseHash("# Title"), undefined);
+    assert.equal(parseHash("see #critic"), undefined);
+  });
+
+  test("the hand-over names the agent and keeps the whole request", () => {
+    const text = askMessage("reviewer", "Check the notes.\nAll of them.");
+    assert.match(text, /call the subagent tool with agent "reviewer"/);
+    assert.ok(text.endsWith("Check the notes.\nAll of them."));
+  });
+
+  test("a Claude tool name maps to ours and a tool only narrows", () => {
+    const has = (name: string) => ["read", "write", "bash"].includes(name);
+    assert.deepEqual(mapToolName("Read", has), ["read"]);
+    assert.deepEqual(mapToolName("Grep", has), ["read"]);
+    assert.deepEqual(mapToolName("bash", has), ["bash"]);
+    assert.deepEqual(mapToolName("Edit", has), []);
+    assert.deepEqual(mapToolName("Task", has), []);
+    const available = [{ name: "read" }, { name: "subagent" }];
+    assert.deepEqual(narrowTools(undefined, available, has), {
+      tools: available,
+      problems: [],
+    });
+    const narrowed = narrowTools(
+      ["Read", "Bash", "Task", "subagent"],
+      available,
+      (name) => has(name) || name === "subagent",
+    );
+    assert.deepEqual(
+      narrowed.tools.map((tool) => tool.name),
+      ["read", "subagent"],
+    );
+    // A tool that is off is never turned on; an unknown one is reported.
+    assert.deepEqual(narrowed.problems, [
+      { name: "Bash", problem: "off" },
+      { name: "Task", problem: "unknown" },
+    ]);
+  });
+
+  test("a known tone has its wording and any other is used as written", () => {
+    assert.match(toneText("Concise") ?? "", /short and to the point/);
+    assert.equal(toneText("dry, with a rhyme"), "dry, with a rhyme");
+    assert.equal(toneText("  "), undefined);
+    assert.match(
+      voiceText({ name: "ada", tone: "formal", instructions: "Plan." }),
+      /You speak as ada\.[\s\S]*precise[\s\S]*Plan\./,
+    );
   });
 });
 
@@ -169,6 +306,11 @@ describe("agent definitions through Core", () => {
           ["explorer", false],
           ["mine", true],
         ],
+      );
+      // It is written to the shared folder, not to Workstation's own.
+      assert.equal(
+        saved.body.agents.find((a) => a.name === "mine")?.path,
+        join(userHome, ".agents", "agents", "mine.md"),
       );
       const gone = await request<AgentDefCatalog>(
         "DELETE",
@@ -252,10 +394,21 @@ describe("using agents", () => {
       await send("delegate to reviewer: a short note on herons");
       const first = (await results())[0];
       assert.equal(first?.isError, false);
-      assert.match(
-        first?.output.text ?? "",
-        /^Short answer to: You are the reviewer agent: Checks notes\./,
+      assert.match(first?.output.text ?? "", /^Short answer to: a short note/);
+      // The call records which child conversation it ran in, so a card can open it.
+      assert.equal(typeof first?.conversationId, "number");
+      // The agent's instructions are in the child's system instructions, not in its first message (which is the bare
+      // task, as above): the stub answers "show the instructions" with that part of the prompt it was given.
+      await send("delegate to reviewer: show the instructions");
+      const system = await until(
+        async () =>
+          (await results()).find((item) =>
+            /You are the reviewer agent: Checks notes/.test(item.output.text),
+          ),
+        30_000,
+        "the child's instructions",
       );
+      assert.equal(system.isError, false);
       // An unknown name is refused with the names that exist.
       await send("delegate to nobody: a short note");
       const refused = await until(
@@ -294,76 +447,280 @@ describe("using agents", () => {
   });
 });
 
-describe("personas", () => {
-  test("are saved as files, listed, and spoken as by an agent that names one", async () => {
-    const base = await mkdtemp(join(tmpdir(), "ws-personas-"));
-    const userHome = join(base, "home");
-    await write(
-      join(userHome, ".claude", "agents", "scribe.md"),
-      agent("scribe", "Writes notes.", "persona: athena\n"),
-    );
-    const core = await startCore({
-      home: join(base, "data"),
-      port: 0,
-      stubTokensPerSecond: 0,
-      stubToolLineDelayMs: 0,
-      log: silentLogger,
-      picker: null,
-      userHome,
-    });
-    try {
-      const cookie = await signIn(core.url, core.home.token);
-      const request = async <T>(
-        method: string,
-        path: string,
-        body?: unknown,
-      ) => {
-        const response = await fetch(`${core.url}${path}`, {
-          method,
-          headers: {
-            cookie,
-            origin: core.url,
-            ...(body === undefined
-              ? {}
-              : { "content-type": "application/json" }),
-          },
-          ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-        });
-        return { status: response.status, body: (await response.json()) as T };
-      };
-      type Catalog = {
-        personas: {
-          name: string;
-          tone?: string;
-          avatar?: string;
-          instructions: string;
-          status: string;
-        }[];
-      };
-      assert.deepEqual(
-        (await request<Catalog>("GET", "/api/personas")).body.personas,
-        [],
-      );
-      const text =
-        "---\nname: athena\ndescription: The calm coordinator.\navatar: Juno\ntone: concise\n---\n\nPlan first.\n";
-      const saved = await request<Catalog>("PUT", "/api/personas", {
-        name: "athena",
-        text,
+/** A Core on a temporary home with a request helper that signs in once. */
+async function withCore(
+  files: Record<string, string>,
+  body: (tools: {
+    core: Awaited<ReturnType<typeof startCore>>;
+    cookie: string;
+    base: string;
+    request: <T>(
+      method: string,
+      path: string,
+      body?: unknown,
+    ) => Promise<{ status: number; body: T }>;
+  }) => Promise<void>,
+) {
+  const base = await mkdtemp(join(tmpdir(), "ws-agents-be-"));
+  const userHome = join(base, "home");
+  for (const [path, text] of Object.entries(files))
+    await write(join(base, path), text);
+  const core = await startCore({
+    home: join(base, "data"),
+    port: 0,
+    stubTokensPerSecond: 0,
+    stubToolLineDelayMs: 0,
+    log: silentLogger,
+    picker: null,
+    userHome,
+  });
+  try {
+    const cookie = await signIn(core.url, core.home.token);
+    const request = async <T>(method: string, path: string, data?: unknown) => {
+      const response = await fetch(`${core.url}${path}`, {
+        method,
+        headers: {
+          cookie,
+          origin: core.url,
+          ...(data === undefined ? {} : { "content-type": "application/json" }),
+        },
+        ...(data === undefined ? {} : { body: JSON.stringify(data) }),
       });
-      assert.equal(saved.body.personas[0]?.name, "athena");
-      assert.equal(saved.body.personas[0]?.tone, "concise");
-      assert.equal(saved.body.personas[0]?.avatar, "Juno");
-      assert.equal(saved.body.personas[0]?.instructions, "Plan first.");
+      return { status: response.status, body: (await response.json()) as T };
+    };
+    await body({ core, cookie, base, request });
+  } finally {
+    await core.close();
+    await rm(base, { recursive: true, force: true });
+  }
+}
+
+describe("switches through Core", () => {
+  test("agents are on until a level switches them off, and the model's list follows", async () => {
+    await withCore(
+      {
+        "home/.agents/agents/critic.md": agent("critic", "Finds flaws."),
+        "home/.agents/agents/writer.md": agent("writer", "Writes."),
+      },
+      async ({ request }) => {
+        const names = (catalog: AgentDefCatalog) =>
+          catalog.agents.filter((a) => a.enabled).map((a) => a.name);
+        const first = await request<AgentDefCatalog>("GET", "/api/agent-defs");
+        assert.deepEqual(names(first.body), ["critic", "writer"]);
+        const off = await request<AgentDefCatalog>(
+          "PUT",
+          "/api/agent-defs/switches",
+          { agents: { writer: false } },
+        );
+        assert.deepEqual(names(off.body), ["critic"]);
+        assert.deepEqual(off.body.defaults, { writer: false });
+        const id = (
+          await request<ConversationInfo>("POST", "/api/conversations", {})
+        ).body.id;
+        // The conversation's own switch wins over the defaults; null follows them again.
+        await request("PUT", `/api/conversations/${id}/agents`, {
+          agents: { writer: true },
+        });
+        const allowed = await request<{ error: string }>(
+          "POST",
+          `/api/conversations/${id}/messages`,
+          { clientId: randomUUID(), text: "#writer a short note" },
+        );
+        assert.equal(allowed.status, 200);
+        await request("PUT", `/api/conversations/${id}/agents`, {
+          agents: { writer: null },
+        });
+        const refused = await request<{ error: string }>(
+          "POST",
+          `/api/conversations/${id}/messages`,
+          { clientId: randomUUID(), text: "#writer a short note" },
+        );
+        assert.equal(refused.status, 404);
+        assert.match(refused.body.error, /No agent is called writer\./);
+      },
+    );
+  });
+});
+
+describe("#name through Core", () => {
+  const files = {
+    "home/.agents/agents/critic.md": agent(
+      "critic",
+      "Finds flaws in plans.",
+      "tone: dry as a bone\nskills: helper\ntools: subagent, Bash, Task\navatar: Juno\ncolor: teal\nmodel: gpt-nowhere\n",
+    ),
+    "home/.agents/agents/reviewer.md": agent(
+      "reviewer",
+      "Checks notes.",
+      "mode: ask\n",
+    ),
+    "home/.agents/skills/helper/SKILL.md":
+      "---\nname: helper\ndescription: Helps.\n---\n\nHelper steps go here.\n",
+  };
+
+  test("Be: the agent stays until changed, its instructions are added and the text goes without #name", async () => {
+    await withCore(files, async ({ core, cookie, request }) => {
       const id = (
         await request<ConversationInfo>("POST", "/api/conversations", {})
       ).body.id;
       await request("PUT", `/api/conversations/${id}/tools`, {
         tools: { subagent: true },
       });
-      await request("POST", `/api/conversations/${id}/messages`, {
-        clientId: randomUUID(),
-        text: "delegate to scribe: a short note",
+      const last = async () => {
+        const items = await allItems(core.url, cookie, 100, id);
+        return items.filter((item) => item.kind === "assistant").length;
+      };
+      const send = async (text: string) => {
+        const before = await last();
+        const sent = await request(
+          "POST",
+          `/api/conversations/${id}/messages`,
+          {
+            clientId: randomUUID(),
+            text,
+          },
+        );
+        assert.equal(sent.status, 200);
+        return until(
+          async () => {
+            const items = (await allItems(core.url, cookie, 100, id)).filter(
+              (item) => item.kind === "assistant",
+            );
+            return items.length > before && items.at(-1) !== undefined
+              ? assistantText(items.at(-1) as Item)
+              : undefined;
+          },
+          30_000,
+          "the answer",
+        );
+      };
+      // The model gets the text without the #name.
+      assert.equal(
+        await send("#critic a short note on herons"),
+        "Short answer to: a short note on herons",
+      );
+      const active = await request<{ agent: ActiveAgent | null }>(
+        "GET",
+        `/api/conversations/${id}/agent`,
+      );
+      assert.equal(active.body.agent?.name, "critic");
+      assert.equal(active.body.agent?.avatar, "Juno");
+      assert.equal(active.body.agent?.color, "teal");
+      assert.deepEqual(active.body.agent?.skills, ["helper"]);
+      // A model the owner cannot use is shown as missing; the conversation's own is used.
+      assert.equal(active.body.agent?.modelMissing, true);
+      // Bash is off here and Task is not a tool: both are shown, neither turns anything on.
+      assert.deepEqual(active.body.agent?.toolProblems, [
+        { name: "Bash", problem: "off" },
+        { name: "Task", problem: "unknown" },
+      ]);
+      // Its instructions, tone and listed skill are in the prompt of the next message, with no #name needed.
+      const prompt = await send("show the system prompt");
+      assert.match(prompt, /You are the critic agent: Finds flaws in plans\./);
+      assert.match(prompt, /dry as a bone/);
+      assert.match(prompt, /Helper steps go here\./);
+      // Its tools only narrow the conversation's.
+      const tools = await send("list your tools");
+      assert.match(tools, /subagent/);
+      assert.doesNotMatch(tools, /ask_human/);
+      // A lone # drops it.
+      const cleared = await request<{ agent: ActiveAgent | null }>(
+        "PUT",
+        `/api/conversations/${id}/agent`,
+        { agent: null },
+      );
+      assert.equal(cleared.body.agent, null);
+      assert.doesNotMatch(
+        await send("show the system prompt"),
+        /You are the critic agent/,
+      );
+    });
+  });
+
+  test("Be: a second #name replaces the first, a missing one is a 404, and a lone # is not a message", async () => {
+    await withCore(files, async ({ request }) => {
+      const id = (
+        await request<ConversationInfo>("POST", "/api/conversations", {})
+      ).body.id;
+      const post = (text: string) =>
+        request<{ error?: string }>(
+          "POST",
+          `/api/conversations/${id}/messages`,
+          {
+            clientId: randomUUID(),
+            text,
+          },
+        );
+      const missing = await post("#nobody hello");
+      assert.equal(missing.status, 404);
+      assert.match(missing.body.error ?? "", /No agent is called nobody\./);
+      // No message to send after the name, so the agent control is the way.
+      assert.equal((await post("#critic")).status, 400);
+      assert.equal((await post("#")).status, 400);
+      const set = await request<{ agent: ActiveAgent | null }>(
+        "PUT",
+        `/api/conversations/${id}/agent`,
+        { agent: "critic" },
+      );
+      assert.equal(set.body.agent?.name, "critic");
+      const info = (
+        await request<{ conversations: ConversationInfo[] }>(
+          "GET",
+          "/api/workspace",
+        )
+      ).body.conversations.find((item) => item.id === id);
+      assert.equal(info?.agent, "critic");
+      // An Ask agent cannot be switched to; it needs a task.
+      const ask = await request<{ error: string }>(
+        "PUT",
+        `/api/conversations/${id}/agent`,
+        { agent: "reviewer" },
+      );
+      assert.equal(ask.status, 400);
+      const unknown = await request("PUT", `/api/conversations/${id}/agent`, {
+        agent: "nobody",
       });
+      assert.equal(unknown.status, 404);
+      // Switching the agent off leaves the conversation itself, shown as missing.
+      await request("PUT", `/api/conversations/${id}/agents`, {
+        agents: { critic: false },
+      });
+      const gone = await request<{ agent: ActiveAgent | null }>(
+        "GET",
+        `/api/conversations/${id}/agent`,
+      );
+      assert.equal(gone.body.agent?.missing, true);
+      assert.equal(gone.body.agent?.name, "critic");
+    });
+  });
+
+  test("Ask: mode ask hands the text to the agent as a child and the conversation stays itself", async () => {
+    await withCore(files, async ({ core, cookie, request }) => {
+      const id = (
+        await request<ConversationInfo>("POST", "/api/conversations", {})
+      ).body.id;
+      const post = (text: string) =>
+        request<{ error?: string }>(
+          "POST",
+          `/api/conversations/${id}/messages`,
+          {
+            clientId: randomUUID(),
+            text,
+          },
+        );
+      // Subagents are off by default: the hand-over says so instead of failing in the model.
+      const off = await post("#reviewer a short note");
+      assert.equal(off.status, 409);
+      assert.equal((await post("#reviewer")).status, 409);
+      await request("PUT", `/api/conversations/${id}/tools`, {
+        tools: { subagent: true },
+      });
+      assert.equal((await post("#reviewer")).status, 400);
+      // The stub model reads the task in the hand-over and starts the named agent, so the child's answer comes back.
+      assert.equal(
+        (await post("#reviewer delegate to reviewer: a short note")).status,
+        200,
+      );
       const result = await until(
         async () =>
           (await allItems(core.url, cookie, 100, id)).find(
@@ -373,18 +730,13 @@ describe("personas", () => {
         30_000,
         "the subagent's result",
       );
-      assert.match(
-        result.output.text,
-        /You are the scribe agent: Writes notes\.\s+You speak as athena\./,
+      assert.equal(result.isError, false);
+      assert.match(result.output.text, /^Short answer to: a short note/);
+      const active = await request<{ agent: ActiveAgent | null }>(
+        "GET",
+        `/api/conversations/${id}/agent`,
       );
-      const gone = await request<Catalog>(
-        "DELETE",
-        "/api/personas?name=athena",
-      );
-      assert.deepEqual(gone.body.personas, []);
-    } finally {
-      await core.close();
-      await rm(base, { recursive: true, force: true });
-    }
+      assert.equal(active.body.agent, null);
+    });
   });
 });

@@ -38,6 +38,8 @@ export type StoredConversation = Omit<
   tools?: Record<string, boolean>;
   /** Skills switched on or off for this conversation alone, over its project's and the defaults. */
   skills?: Record<string, boolean>;
+  /** Agents switched on or off for this conversation alone, over its project's and the defaults. */
+  agents?: Record<string, boolean>;
   /** Its own instructions, after its project's and section's. */
   instructions?: string;
 };
@@ -62,6 +64,8 @@ export type WorkspaceState = {
   toolRules: Record<string, ToolRule> | undefined;
   /** Skills switched on or off for every conversation, over each skill's own default. */
   skills: Record<string, boolean> | undefined;
+  /** Agents switched on or off for every conversation, over each agent's own default. */
+  agents: Record<string, boolean> | undefined;
   /** Vendor skill folders the owner added, such as `~/.codex/skills`. */
   skillRoots: string[] | undefined;
   /** Skill folders the owner hid: listed and counted, not scanned. */
@@ -110,6 +114,7 @@ type StoredState = {
   toolDescriptions?: Record<string, string>;
   toolRules?: Record<string, ToolRule>;
   skills?: Record<string, boolean>;
+  agents?: Record<string, boolean>;
   skillRoots?: string[];
   hiddenSkillRoots?: string[];
   customSkillRoots?: string[];
@@ -168,6 +173,7 @@ export function fromStored(json: Readonly<JsonObject>): WorkspaceState {
     toolDescriptions: stored.toolDescriptions,
     toolRules: stored.toolRules,
     skills: stored.skills,
+    agents: stored.agents,
     skillRoots: stored.skillRoots,
     hiddenSkillRoots: stored.hiddenSkillRoots,
     customSkillRoots: stored.customSkillRoots,
@@ -196,6 +202,7 @@ export function toStored(state: WorkspaceState): JsonObject {
         : { toolDescriptions: state.toolDescriptions }),
       ...(state.toolRules === undefined ? {} : { toolRules: state.toolRules }),
       ...(state.skills === undefined ? {} : { skills: state.skills }),
+      ...(state.agents === undefined ? {} : { agents: state.agents }),
       ...(state.skillRoots === undefined
         ? {}
         : { skillRoots: state.skillRoots }),
@@ -312,8 +319,14 @@ function coordinatorIdentity(profile: CoordinatorProfile): string {
   ].join("\n\n");
 }
 
-/** The tools a project coordinator has: it starts and tends workers and may ask the owner; it has no file, shell or web tools. */
+/**
+ * The tools a project coordinator has: it starts and tends workers, may ask the owner, and may read a file to look
+ * something up, list folders and search their text. It cannot change files and has no shell or web tools.
+ */
 export const PROJECT_COORDINATOR_TOOLS = [
+  "read",
+  "list_files",
+  "search_files",
   "subagent",
   "background_agent",
   "delegate",
@@ -348,12 +361,12 @@ function projectCoordinatorRules(
   order: DelegationOrder | undefined,
 ): string {
   return [
-    `You are the coordinator of the project "${name}". You do no work yourself: you have no file, shell or web tools. You delegate every task.`,
+    `You are the coordinator of the project "${name}". You do no work yourself: you can read, list and search files in the project folder to look things up, but you have no tool to change files, run commands or reach the web. You delegate every task that changes or builds something, or needs a command.`,
     "- Start a worker for each task with the subagent or background_agent tool (use background_agent so you can take more work while it runs), choosing an agent from the agents list when one fits. Give the worker the whole task: it sees none of this conversation.",
     "- When new work comes in, pass it to a running worker in the same area with background_agent's message action, or start another.",
     "- When a worker's answer comes back, merge it into what you tell the owner and react: start follow-up work, or ask the owner with ask_human when a decision is theirs.",
     `- ${orderRule(order)}`,
-    "- Answer quick questions about the work in place from what workers reported; never from guesses about files you have not seen.",
+    "- Answer quick questions in place: read, list or search files yourself when that settles it, and use what workers reported. Never ask the owner to paste text you can read with the read tool, and never guess about files you have not seen.",
     `- Tidy this project when the owner asks, with the admin tools: list, rename and delete its conversations and sections, rename it, change its instructions. They work on this project only; another project's conversation is refused. ${DELETE_RULE}`,
   ].join("\n");
 }

@@ -9,7 +9,6 @@ import type { Context } from "@earendil-works/chord/context";
 import type { JsonValue } from "@earendil-works/chord/json";
 import {
   type ConversationId,
-  configure,
   defineSignal,
   defineTask,
   defineTool,
@@ -22,10 +21,9 @@ import {
 import { bool, num, obj, oneOf, opt, str } from "@earendil-works/pi-schema";
 import {
   agentDefs,
-  agentTask,
-  childChange,
+  agentRole,
+  configureChild,
   findAgent,
-  personaOf,
   workers,
 } from "../agents/use.ts";
 import { adminTools } from "./admin.ts";
@@ -194,7 +192,11 @@ async function endChild(
 }
 
 /** Owns one background agent's child conversation, from its spawn until it is stopped. */
-export const Anchor = defineTask<{ task: string }, AnchorState, null>({
+export const Anchor = defineTask<
+  { task: string; role?: string },
+  AnchorState,
+  null
+>({
   name: ANCHOR_TASK,
   version: 1,
   initial: () => ({ phase: "start" }),
@@ -207,15 +209,12 @@ export const Anchor = defineTask<{ task: string }, AnchorState, null>({
           ownership: { kind: "task", taskId: runtime.taskId },
         });
         child = Number(created.id);
-        await configure(
+        await configureChild(
           tx,
+          runtime.conversationId,
           created.id,
-          childChange(runtime.conversationId, [
-            subagentTool,
-            askTool,
-            backgroundAgentTool,
-            ...adminTools,
-          ]),
+          [subagentTool, askTool, backgroundAgentTool, ...adminTools],
+          task.input.role,
         );
         await tx.createTask(
           AgentMessage,
@@ -320,25 +319,18 @@ export const backgroundAgentTool = defineTool({
       case "spawn": {
         if (args.task === undefined || args.task.trim() === "")
           return reply("Give the task.", true);
-        let task = args.task;
+        let role: string | undefined;
         if (args.agent !== undefined) {
           const found = findAgent(
             await agentDefs.lookup(api.conversationId),
             args.agent,
           );
           if ("error" in found) return reply(found.error, true);
-          task = agentTask(
-            found.agent,
-            args.task,
-            personaOf(
-              found.agent,
-              await agentDefs.personas(api.conversationId),
-            ),
-          );
+          role = agentRole(found.agent);
         }
         const id = await api.createTask(
           Anchor,
-          { task },
+          { task: args.task, ...(role === undefined ? {} : { role }) },
           {
             ownership: { kind: "conversation" },
             background: true,

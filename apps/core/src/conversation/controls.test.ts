@@ -76,6 +76,16 @@ describe("Durable's conversation controls", () => {
       log: silentLogger,
     });
     cookie = await signIn(core.url, core.home.token);
+    // The test tools are off by default; these tests call them.
+    await fetch(`${core.url}/api/tools`, {
+      method: "PUT",
+      headers: {
+        cookie,
+        origin: core.url,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ tools: { stub_report: true } }),
+    });
   });
 
   after(async () => {
