@@ -44,9 +44,9 @@ export function ContextTab({
   }, [conversationId, busy]);
   if (setup === undefined) return null;
   return (
-    <div className="-mx-3 flex flex-col gap-1 text-sm">
+    <div className="flex flex-col gap-1 text-sm">
       <ContextSection setup={setup} view="breakdown" />
-      <div className="flex flex-col gap-3 px-3 pt-2">
+      <div className="flex flex-col gap-3 px-1 pt-2">
         {usage === undefined ? null : (
           <section>
             <h3 className="text-xs font-semibold text-foreground/80">Spent</h3>

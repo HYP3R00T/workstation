@@ -105,7 +105,7 @@ export function WorkPanel({
               workspace={workspace}
             />
           ) : tab === "outputs" ? (
-            <OutputsTab items={items} />
+            <OutputsTab conversationId={conversationId} items={items} />
           ) : (
             <ContextTab
               conversationId={conversationId}

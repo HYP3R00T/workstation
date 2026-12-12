@@ -113,14 +113,11 @@ export function DelegateSessionActions({
   );
 }
 
-/** The actions for a `delegate` call in the chat, found by its call ID; read again when the call ends. */
-export function DelegateCallActions({
-  callId,
-  running,
-}: {
-  callId: string;
-  running: boolean;
-}) {
+/** The run a `delegate` call started, found by its call ID; read again while it runs and when it ends. */
+export function useDelegateRun(
+  callId: string,
+  running: boolean,
+): DelegateCallRun | undefined {
   const [found, setFound] = useState<DelegateCallRun>();
   // biome-ignore lint/correctness/useExhaustiveDependencies: running is the reason to read again
   useEffect(() => {
@@ -140,6 +137,18 @@ export function DelegateCallActions({
       if (timer !== undefined) clearInterval(timer);
     };
   }, [callId, running]);
+  return found;
+}
+
+/** The actions for a `delegate` call in the chat, found by its call ID; read again when the call ends. */
+export function DelegateCallActions({
+  callId,
+  running,
+}: {
+  callId: string;
+  running: boolean;
+}) {
+  const found = useDelegateRun(callId, running);
   if (found?.run === undefined) return null;
   return (
     <DelegateSessionActions
