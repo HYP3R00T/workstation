@@ -1,8 +1,8 @@
 // The status bar along the bottom of the window, as in VS Code and Zed: the sidebar toggles at its ends, and
-// what is happening now in between: the machine and its connection, whether the agent is answering. Launchers
+// what is happening now in between: whether the agent is answering, the open conversation's context at the right. Launchers
 // live in the primary sidebar, and the model under the message box, not here; the coordinator, wanted from anywhere,
 // opens from both.
-import type { Workspace } from "@workstation/protocol";
+import type { UsageSummary, Workspace } from "@workstation/protocol";
 import {
   Columns2Icon,
   LoaderCircleIcon,
@@ -12,7 +12,6 @@ import {
 } from "lucide-react";
 import { useShortcut } from "@/commands/CommandProvider.tsx";
 import { ControlButton } from "@/components/ControlButton.tsx";
-import { STATUS, StatusDot } from "@/components/StatusDot.tsx";
 import { Button } from "@/components/ui/button.tsx";
 import { Kbd } from "@/components/ui/kbd.tsx";
 import { useSidebar } from "@/components/ui/sidebar.tsx";
@@ -21,26 +20,28 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip.tsx";
-import type { Status } from "@/features/chat/use-conversation.ts";
 import { Avatar } from "@/features/coordinator/Avatar.tsx";
 import type { CoordinatorControl } from "@/features/coordinator/CoordinatorWindow.tsx";
-import { LOCAL_MACHINE } from "@/features/machines/machines.ts";
+import { ContextMeter } from "@/features/setup/ContextMeter.tsx";
 import { ReportsButton } from "@/features/tasks/ReportsButton.tsx";
 import { TasksButton } from "@/features/tasks/TasksButton.tsx";
 import { cn } from "@/lib/utils.ts";
 import { useShell } from "./shell.tsx";
 
 export function StatusBar({
-  status,
   busy,
   coordinator,
   workspace,
+  conversationId,
+  usage,
 }: {
-  status: Status;
   busy: boolean;
   coordinator: CoordinatorControl;
   /** For the task panel. */
   workspace?: Workspace | undefined;
+  /** The open conversation, for the context meter. */
+  conversationId?: number | undefined;
+  usage?: UsageSummary | undefined;
 }) {
   const shell = useShell();
   const keys = {
@@ -84,27 +85,14 @@ export function StatusBar({
       >
         <PanelLeftDashedIcon />
       </ControlButton>
-      <Button
-        variant="ghost"
-        size="xs"
-        title={`${LOCAL_MACHINE.name}: ${STATUS[status].label}. Manage machines`}
-        onClick={() => {
-          if (shell.activity !== "machines" || !secondaryOpen) {
-            shell.selectActivity("machines");
-          }
-        }}
-        className="ml-1 gap-1.5 px-1.5 font-normal text-muted-foreground hover:bg-sidebar-accent"
-      >
-        <StatusDot status={status} />
-        <span role="status">
-          <span className="hidden sm:inline">{LOCAL_MACHINE.name} · </span>
-          {STATUS[status].short}
-        </span>
-      </Button>
       {busy ? (
-        <span className="flex items-center gap-1.5 px-1.5" role="status">
+        <span
+          className="flex items-center px-1.5"
+          role="status"
+          title="Answering"
+        >
           <LoaderCircleIcon className="size-3.5 animate-spin" />
-          Answering
+          <span className="sr-only">Answering</span>
         </span>
       ) : null}
       <TasksButton
@@ -116,17 +104,19 @@ export function StatusBar({
         conversations={workspace?.conversations ?? []}
       />
       <div className="flex-1" />
+      <ContextMeter conversationId={conversationId} busy={busy} usage={usage} />
       {coordinator.profile === undefined ? null : (
         <Tooltip>
           <TooltipTrigger
             render={
               <Button
                 variant="ghost"
-                size="xs"
+                size="icon-xs"
+                aria-label={coordinator.profile.name}
                 aria-pressed={coordinator.open}
                 onClick={coordinator.toggle}
                 className={cn(
-                  "gap-1.5 px-1.5 font-normal text-muted-foreground hover:bg-sidebar-accent",
+                  "text-muted-foreground hover:bg-sidebar-accent",
                   coordinator.open && "bg-sidebar-accent text-foreground",
                 )}
               />
@@ -137,7 +127,6 @@ export function StatusBar({
               color={coordinator.profile.color}
               className="size-4"
             />
-            {coordinator.profile.name}
           </TooltipTrigger>
           <TooltipContent side="top" className="flex items-center gap-2">
             {coordinator.open ? "Hide" : "Show"} {coordinator.profile.name}

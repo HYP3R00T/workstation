@@ -11,6 +11,7 @@ import { ErrorBoundary } from "@/components/ErrorBoundary.tsx";
 import { SignedOut } from "@/features/account/SignedOut.tsx";
 import { ThemePicker } from "@/features/appearance/ThemePicker.tsx";
 import { Chat } from "@/features/chat/Chat.tsx";
+import { StartContext } from "@/features/chat/StartContext.tsx";
 import { useConversation } from "@/features/chat/use-conversation.ts";
 import { ConversationsPanel } from "@/features/conversations/ConversationsPanel.tsx";
 import { ProjectIcon } from "@/features/conversations/ProjectIcon.tsx";
@@ -59,6 +60,8 @@ type Conversation = ReturnType<typeof useConversation> & {
   startDraft: (sectionId: string | undefined) => void;
   /** Where the new conversation open now will go. */
   draftSection: string | undefined;
+  /** The conversation asked for, which is shown once its snapshot is in. */
+  selected: number | undefined;
 };
 
 const COORDINATOR_OPEN_KEY = "workstation.coordinator.open";
@@ -66,7 +69,7 @@ const COORDINATOR_OPEN_KEY = "workstation.coordinator.open";
 export default function App() {
   const [selected, setSelected] = useState<number | undefined>(storedSelection);
   const [draftSection, setDraftSection] = useState<string>();
-  const stream = useConversation(selected);
+  const stream = useConversation(selected, undefined, true);
   const select = useCallback((id: number) => {
     setSelected(id);
     storeSelection(id);
@@ -111,6 +114,7 @@ export default function App() {
     },
     startDraft,
     draftSection,
+    selected,
   };
   return (
     <PreferencesProvider fromCore={conversation.preferences}>
@@ -149,7 +153,6 @@ function Workbench({ conversation }: { conversation: Conversation }) {
           <PrimarySidebar
             status={conversation.status}
             busy={conversation.live.busy}
-            coordinator={coordinator}
           />
         }
         secondary={(activity, tab) => (
@@ -186,10 +189,21 @@ function Workbench({ conversation }: { conversation: Conversation }) {
                     />
                   }
                   {...(conversation.conversationId === undefined &&
+                  !conversation.loading &&
                   conversation.status !== "connecting"
                     ? {
                         draft: {
                           title: <DraftTitle conversation={conversation} />,
+                          context: (
+                            <StartContext
+                              workspace={workspace}
+                              sectionId={conversation.draftSection}
+                              onSection={conversation.startDraft}
+                            />
+                          ),
+                          projectId: workspace?.sections.find(
+                            (item) => item.id === conversation.draftSection,
+                          )?.projectId,
                           start: async (text, images) => {
                             const result = await conversation.start(
                               conversation.draftSection,
@@ -256,10 +270,11 @@ function Workbench({ conversation }: { conversation: Conversation }) {
             <CommandPalette />
             <ThemePicker open={themePicker} onOpenChange={setThemePicker} />
             <StatusBar
-              status={conversation.status}
               busy={conversation.live.busy}
               coordinator={coordinator}
               workspace={workspace}
+              conversationId={conversation.conversationId}
+              usage={conversation.live.usage}
             />
           </>
         }
@@ -294,7 +309,7 @@ function Secondary({
         <ConversationsPanel
           machineName={LOCAL_MACHINE.name}
           workspace={conversation.workspace}
-          selectedId={conversation.conversationId}
+          selectedId={conversation.selected}
           showing={shell.preferencesTab === undefined}
           onSelect={(id) => {
             conversation.select(id);

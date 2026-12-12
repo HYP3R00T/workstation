@@ -4,7 +4,6 @@ import { LogOutIcon } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { ControlButton } from "@/components/ControlButton.tsx";
 import { Badge } from "@/components/ui/badge.tsx";
-import { Button } from "@/components/ui/button.tsx";
 import { Skeleton } from "@/components/ui/skeleton.tsx";
 import { ago, shortClient } from "./format.ts";
 import { signOut } from "./sign-out.ts";
@@ -60,7 +59,7 @@ export function AccountPanel() {
           {sessions?.map((session) => (
             <li
               key={session.id}
-              className="flex items-center justify-between gap-3 rounded-lg px-3 py-2 hover:bg-muted/50"
+              className="group/session flex items-center justify-between gap-3 rounded-lg px-3 py-2 hover:bg-muted/50"
             >
               <div className="min-w-0">
                 <p className="truncate font-medium" title={session.client}>
@@ -74,25 +73,21 @@ export function AccountPanel() {
                   {ago(session.lastSeenAt, now)}
                 </p>
               </div>
-              <Button
-                variant="ghost"
-                size="xs"
-                onClick={() => void revoke(session)}
-                className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+              <ControlButton
+                label={
+                  session.current ? "Sign out of this browser" : "Sign it out"
+                }
+                side="left"
+                onClick={() =>
+                  void (session.current ? signOut() : revoke(session))
+                }
+                className="text-muted-foreground opacity-0 transition-opacity group-hover/session:opacity-100 group-focus-within/session:opacity-100 hover:bg-destructive/10 hover:text-destructive [@media(hover:none)]:opacity-100"
               >
-                {session.current ? "Sign out" : "Revoke"}
-              </Button>
+                <LogOutIcon />
+              </ControlButton>
             </li>
           ))}
         </ul>
-        <ControlButton
-          label="Sign out of this browser"
-          variant="outline"
-          className="self-start"
-          onClick={() => void signOut()}
-        >
-          <LogOutIcon />
-        </ControlButton>
       </div>
     </section>
   );

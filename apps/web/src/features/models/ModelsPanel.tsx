@@ -206,7 +206,9 @@ function ProviderColumn({
           onClick={() => onSelect(provider.id)}
           className="w-full justify-start gap-2 px-2 font-normal aria-[current=true]:bg-muted aria-[current=true]:font-medium"
         >
-          <span className="min-w-0 flex-1 truncate">{provider.name}</span>
+          <span className="min-w-0 flex-1 truncate text-left">
+            {provider.name}
+          </span>
           {provider.builtin ? null : (
             <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
               {provider.models}

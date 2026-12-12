@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { useRef, useState } from "react";
 import { ControlButton } from "@/components/ControlButton.tsx";
+import { ColorChoice, PickerGroup } from "@/components/pickers.tsx";
 import { Button } from "@/components/ui/button.tsx";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group.tsx";
 import { usePreferences } from "@/features/preferences/use-preferences.tsx";
@@ -287,37 +288,29 @@ function AccentSection({
         <h4 className="text-sm font-medium">Accent colour</h4>
       </div>
       <div className="flex flex-wrap items-center gap-3">
-        <ToggleGroup
-          aria-label="Accent colour"
-          value={[custom ? "custom" : accent]}
-          onValueChange={(next) => {
-            const choice = next[0];
-            if (choice === undefined) return;
-            onAccent(choice === "custom" ? customColor : choice);
-          }}
-          spacing={1}
-          className="flex-wrap"
+        <PickerGroup
+          label="Accent colour"
+          value={custom ? "custom" : accent}
+          onChange={(choice) =>
+            onAccent(choice === "custom" ? customColor : choice)
+          }
         >
           {choices.map((choice) => (
-            <ToggleGroupItem
+            <ColorChoice
               key={choice.id}
               value={choice.id}
-              aria-label={choice.name}
-              title={choice.name}
-              className="size-8 min-w-8 rounded-full p-0 hover:bg-muted aria-pressed:bg-muted"
-            >
-              <Swatch color={choice.color} chosen={accent === choice.id} />
-            </ToggleGroupItem>
+              name={choice.name}
+              color={choice.color}
+              chosen={accent === choice.id}
+            />
           ))}
-          <ToggleGroupItem
+          <ColorChoice
             value="custom"
-            aria-label="Your own colour"
-            title="Your own colour"
-            className="size-8 min-w-8 rounded-full p-0 hover:bg-muted aria-pressed:bg-muted"
-          >
-            <Swatch color={shade(customColor)} chosen={custom} />
-          </ToggleGroupItem>
-        </ToggleGroup>
+            name="Your own colour"
+            color={shade(customColor)}
+            chosen={custom}
+          />
+        </PickerGroup>
         {custom ? (
           <label className="flex items-center gap-2 text-xs text-muted-foreground">
             {/* No colour well in shadcn/ui: the browser's, framed in the theme's own colours. */}
@@ -335,15 +328,5 @@ function AccentSection({
         ) : null}
       </div>
     </section>
-  );
-}
-
-function Swatch({ color, chosen }: { color: string; chosen: boolean }) {
-  return (
-    <span
-      aria-hidden="true"
-      className={`size-5 rounded-full ${chosen ? "ring-2 ring-foreground ring-offset-2 ring-offset-background" : ""}`}
-      style={{ backgroundColor: color }}
-    />
   );
 }
