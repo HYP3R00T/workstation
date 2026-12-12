@@ -17,6 +17,7 @@ import {
   LoginAnswer,
   type LoginLink,
   ModelRef,
+  OpenCoordinator,
   OpenPicker,
   OpenSkillPath,
   PageQuery,
@@ -25,10 +26,12 @@ import {
   PreferencesPatch,
   ResetRequest,
   RunOverrides,
+  SaveAgentDef,
   SendMessage,
   type ServerEvent,
   type Session,
   type SessionList,
+  SetDelegationOrder,
   SetInstructions,
   SetPrompts,
   SetSkillRoots,
@@ -414,6 +417,89 @@ export function createHandler(options: HttpOptions) {
         await conversation.finalPrompt(Number(finalPrompt[1])),
       );
     }
+    if (route === "GET /api/paths") {
+      const conversationId = url.searchParams.get("conversation");
+      const project = url.searchParams.get("project");
+      return sendJson(
+        res,
+        200,
+        await conversation.projectPaths(
+          {
+            ...(conversationId === null
+              ? {}
+              : { conversation: Number(conversationId) }),
+            ...(project === null ? {} : { project }),
+          },
+          url.searchParams.get("query") ?? "",
+        ),
+      );
+    }
+    if (route === "GET /api/files" || route === "GET /api/files/raw") {
+      const conversationId = url.searchParams.get("conversation");
+      const project = url.searchParams.get("project");
+      const input = {
+        ...(conversationId === null
+          ? {}
+          : { conversation: Number(conversationId) }),
+        ...(project === null ? {} : { project }),
+      };
+      const path = url.searchParams.get("path") ?? "";
+      if (route === "GET /api/files")
+        return sendJson(res, 200, await conversation.projectFile(input, path));
+      // An HTML file is shown in a frame of the viewer: its own page, with a policy that keeps it apart. Scripts run
+      // only when asked for, and even then it has no origin, no network and no access to the app.
+      const real = await conversation.projectFileRealPath(input, path);
+      if (!/\.html?$/i.test(real))
+        throw new HttpError(415, "Only an HTML file is sent as a page.");
+      const scripts = url.searchParams.get("scripts") === "1";
+      if ((await stat(real)).size > 5 * 1024 * 1024)
+        throw new HttpError(413, "That page is too large to show.");
+      const body = await readFile(real);
+      res.writeHead(200, {
+        "content-type": "text/html; charset=utf-8",
+        "content-length": body.length,
+        "cache-control": "no-store",
+        "x-frame-options": "SAMEORIGIN",
+        "content-security-policy": `${scripts ? "sandbox allow-scripts" : "sandbox"}; default-src 'none'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; frame-ancestors 'self'${scripts ? "; script-src 'unsafe-inline'" : ""}`,
+      });
+      return void res.end(body);
+    }
+    if (route === "GET /api/delegation")
+      return sendJson(res, 200, conversation.delegationState());
+    if (route === "PUT /api/delegation") {
+      const input = parse(SetDelegationOrder, await readJson(req));
+      return sendJson(res, 200, await conversation.setDelegationOrder(input));
+    }
+    if (route === "GET /api/personas") {
+      const project = url.searchParams.get("project") ?? undefined;
+      return sendJson(res, 200, await conversation.personaCatalog(project));
+    }
+    if (route === "PUT /api/personas") {
+      const input = parse(SaveAgentDef, await readJson(req));
+      return sendJson(res, 200, await conversation.savePersona(input));
+    }
+    if (route === "DELETE /api/personas") {
+      return sendJson(
+        res,
+        200,
+        await conversation.deletePersona(url.searchParams.get("name") ?? ""),
+      );
+    }
+    if (route === "GET /api/agent-defs") {
+      const project = url.searchParams.get("project") ?? undefined;
+      return sendJson(res, 200, await conversation.agentCatalog(project));
+    }
+    if (route === "PUT /api/agent-defs") {
+      const input = parse(SaveAgentDef, await readJson(req));
+      return sendJson(res, 200, await conversation.saveAgentDef(input));
+    }
+    if (route === "DELETE /api/agent-defs") {
+      return sendJson(
+        res,
+        200,
+        await conversation.deleteAgentDef(url.searchParams.get("name") ?? ""),
+      );
+    }
     if (route === "GET /api/skills") {
       const project = url.searchParams.get("project") ?? undefined;
       return sendJson(res, 200, await conversation.skillCatalog(project));
@@ -457,6 +543,27 @@ export function createHandler(options: HttpOptions) {
       }
       return sendJson(res, 200, { opened: target });
     }
+    const coordinatorOpen =
+      /^POST \/api\/projects\/([0-9a-f-]{36})\/coordinator$/.exec(route);
+    if (coordinatorOpen !== null) {
+      const input = parse(OpenCoordinator, await readJson(req));
+      return sendJson(
+        res,
+        200,
+        await conversation.openProjectCoordinator(
+          coordinatorOpen[1] ?? "",
+          input,
+        ),
+      );
+    }
+    const coordinatorClear =
+      /^POST \/api\/projects\/([0-9a-f-]{36})\/coordinator\/clear$/.exec(route);
+    if (coordinatorClear !== null)
+      return sendJson(
+        res,
+        200,
+        await conversation.clearProjectCoordinator(coordinatorClear[1] ?? ""),
+      );
     const projectSkills = /^PUT \/api\/projects\/([0-9a-f-]{36})\/skills$/.exec(
       route,
     );

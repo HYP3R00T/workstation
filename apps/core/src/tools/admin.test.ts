@@ -1,0 +1,366 @@
+// Admin tools through Core: the global coordinator changes the running instance; a project coordinator only its own
+// project, whatever it asks for; ordinary conversations are never offered the tools.
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { after, before, describe, test } from "node:test";
+import type {
+  ConversationInfo,
+  Item,
+  Project,
+  Workspace,
+} from "@workstation/protocol";
+import { type RunningCore, startCore } from "../core.ts";
+import { silentLogger } from "../logging/logger.ts";
+import { allItems, signIn, until } from "../testing/helpers.ts";
+
+describe("admin tools", () => {
+  let base: string;
+  let core: RunningCore;
+  let cookie: string;
+  let alpha: Project;
+  let beta: Project;
+  let alphaCoordinator: ConversationInfo;
+  let alphaChat: ConversationInfo;
+  let betaChat: ConversationInfo;
+  let calls = 0;
+
+  const request = async <T>(
+    method: string,
+    path: string,
+    body?: unknown,
+  ): Promise<{ status: number; body: T }> => {
+    const response = await fetch(`${core.url}${path}`, {
+      method,
+      headers: {
+        cookie,
+        origin: core.url,
+        ...(body === undefined ? {} : { "content-type": "application/json" }),
+      },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+    return { status: response.status, body: (await response.json()) as T };
+  };
+  const workspace = async () =>
+    (await request<Workspace>("GET", "/api/workspace")).body;
+  const section = async (project: Project) =>
+    (await workspace()).sections.find((item) => item.projectId === project.id)
+      ?.id;
+  const make = async (project: Project, title: string) =>
+    (
+      await request<ConversationInfo>("POST", "/api/conversations", {
+        sectionId: await section(project),
+        title,
+      })
+    ).body;
+  /** Sends "admin <tool> <json>" and returns that call's result text. */
+  const admin = async (
+    conversation: number,
+    tool: string,
+    args: Record<string, string>,
+  ): Promise<{ text: string; isError: boolean }> => {
+    calls++;
+    const before = calls;
+    await request("POST", `/api/conversations/${conversation}/messages`, {
+      clientId: randomUUID(),
+      text: `admin ${tool} ${JSON.stringify(args)}`,
+    });
+    const result = await until(
+      async () => {
+        const found = (
+          await allItems(core.url, cookie, 100, conversation)
+        ).filter(
+          (item): item is Extract<Item, { kind: "toolResult" }> =>
+            item.kind === "toolResult" && item.name === tool,
+        );
+        return found.length >=
+          (callsFor.get(`${conversation}:${tool}`) ?? 0) + 1
+          ? found.at(-1)
+          : undefined;
+      },
+      30_000,
+      `${tool} result`,
+    );
+    callsFor.set(
+      `${conversation}:${tool}`,
+      (callsFor.get(`${conversation}:${tool}`) ?? 0) + 1,
+    );
+    void before;
+    return {
+      text: JSON.stringify(result.output),
+      isError: result.isError === true,
+    };
+  };
+  const callsFor = new Map<string, number>();
+
+  before(async () => {
+    base = await mkdtemp(join(tmpdir(), "ws-admin-"));
+    for (const name of ["alpha", "beta", "gamma"])
+      await mkdir(join(base, name));
+    core = await startCore({
+      home: join(base, "data"),
+      port: 0,
+      stubTokensPerSecond: 0,
+      stubToolLineDelayMs: 0,
+      log: silentLogger,
+    });
+    cookie = await signIn(core.url, core.home.token);
+    alpha = (
+      await request<Project>("POST", "/api/projects", {
+        name: "Alpha",
+        folders: [join(base, "alpha")],
+      })
+    ).body;
+    beta = (
+      await request<Project>("POST", "/api/projects", {
+        name: "Beta",
+        folders: [join(base, "beta")],
+      })
+    ).body;
+    alphaChat = await make(alpha, "Alpha chat");
+    betaChat = await make(beta, "Beta chat");
+    alphaCoordinator = (
+      await request<ConversationInfo>(
+        "POST",
+        `/api/projects/${alpha.id}/coordinator`,
+        {},
+      )
+    ).body;
+  });
+  after(async () => {
+    await core.close();
+    await rm(base, { recursive: true, force: true });
+  });
+
+  test("the global coordinator renames, creates and deletes across projects", async () => {
+    const global = (await workspace()).coordinator;
+    const renamed = await admin(global, "admin_rename", {
+      kind: "conversation",
+      id: String(betaChat.id),
+      name: "Beta renamed",
+    });
+    assert.equal(renamed.isError, false);
+    assert.equal(
+      (await workspace()).conversations.find((c) => c.id === betaChat.id)
+        ?.title,
+      "Beta renamed",
+    );
+    const created = await admin(global, "admin_create", {
+      kind: "project",
+      name: "Gamma",
+      folder: join(base, "gamma"),
+    });
+    assert.equal(created.isError, false);
+    assert.ok((await workspace()).projects.some((p) => p.name === "Gamma"));
+    const gone = await admin(global, "admin_delete", {
+      kind: "conversation",
+      id: String(betaChat.id),
+    });
+    assert.match(gone.text, /Deleted conversation/);
+    assert.ok(
+      !(await workspace()).conversations.some((c) => c.id === betaChat.id),
+    );
+  });
+
+  test("a project coordinator manages its own project", async () => {
+    const listed = await admin(alphaCoordinator.id, "admin_list", {
+      kind: "conversations",
+    });
+    assert.match(listed.text, /Alpha chat/);
+    assert.doesNotMatch(listed.text, /Beta/);
+    const renamed = await admin(alphaCoordinator.id, "admin_rename", {
+      kind: "conversation",
+      id: String(alphaChat.id),
+      name: "Alpha tidy",
+    });
+    assert.equal(renamed.isError, false);
+    const projects = await admin(alphaCoordinator.id, "admin_list", {
+      kind: "projects",
+    });
+    assert.match(projects.text, /Alpha/);
+    assert.doesNotMatch(projects.text, /Beta|Gamma/);
+  });
+
+  test("a project coordinator cannot reach outside its project", async () => {
+    const other = await make(beta, "Beta safe");
+    const otherSection = await section(beta);
+    const tries: [string, Record<string, string>][] = [
+      [
+        "admin_rename",
+        { kind: "conversation", id: String(other.id), name: "x" },
+      ],
+      ["admin_delete", { kind: "conversation", id: String(other.id) }],
+      ["admin_rename", { kind: "section", id: otherSection ?? "", name: "x" }],
+      ["admin_delete", { kind: "section", id: otherSection ?? "" }],
+      ["admin_rename", { kind: "project", id: beta.id, name: "x" }],
+      ["admin_delete", { kind: "project", id: beta.id }],
+      ["admin_delete", { kind: "project", id: alpha.id }],
+      ["admin_create", { kind: "project", name: "New", folder: base }],
+      ["admin_create", { kind: "section", name: "x", project: beta.id }],
+      ["admin_update_project", { project: beta.id, instructions: "x" }],
+      ["admin_update_project", { addFolder: base }],
+    ];
+    for (const [tool, args] of tries) {
+      const result = await admin(alphaCoordinator.id, tool, args);
+      assert.equal(result.isError, true, `${tool} ${JSON.stringify(args)}`);
+    }
+    const after_ = await workspace();
+    const betaNow = after_.projects.find((p) => p.id === beta.id);
+    assert.equal(betaNow?.name, "Beta");
+    assert.ok(after_.conversations.some((c) => c.id === other.id));
+    assert.equal(
+      after_.conversations.find((c) => c.id === other.id)?.title,
+      "Beta safe",
+    );
+    assert.ok(after_.projects.some((p) => p.id === alpha.id));
+    assert.ok(!after_.projects.some((p) => p.name === "New"));
+    assert.equal(
+      after_.sections.filter((s) => s.projectId === beta.id).length,
+      1,
+    );
+  });
+
+  test("a coordinator cannot delete or rename a coordinator, including itself", async () => {
+    const own = await admin(alphaCoordinator.id, "admin_delete", {
+      kind: "conversation",
+      id: String(alphaCoordinator.id),
+    });
+    assert.equal(own.isError, true);
+    const global = (await workspace()).coordinator;
+    const up = await admin(alphaCoordinator.id, "admin_delete", {
+      kind: "conversation",
+      id: String(global),
+    });
+    assert.equal(up.isError, true);
+  });
+
+  /** What a conversation says it is offered, after "list your tools". */
+  const toolsOf = async (id: number): Promise<string> => {
+    const count = (await allItems(core.url, cookie, 100, id)).filter(
+      (item) => item.kind === "assistant",
+    ).length;
+    await request("POST", `/api/conversations/${id}/messages`, {
+      clientId: randomUUID(),
+      text: "list your tools",
+    });
+    return until(
+      async () => {
+        const found = (await allItems(core.url, cookie, 100, id)).filter(
+          (item) => item.kind === "assistant",
+        );
+        return found.length > count &&
+          JSON.stringify(found.at(-1)).includes("ask_human")
+          ? JSON.stringify(found.at(-1))
+          : undefined;
+      },
+      30_000,
+      "the tool list",
+    );
+  };
+
+  test("an ordinary conversation is not offered the tools, whatever the machine or project switch says", async () => {
+    await request("PUT", "/api/tools", { tools: { admin_delete: true } });
+    await request("PUT", `/api/projects/${alpha.id}/tools`, {
+      tools: { admin_list: true },
+    });
+    assert.doesNotMatch(await toolsOf(alphaChat.id), /admin_/);
+  });
+
+  test("switched on for one conversation in a project, it acts on that project only", async () => {
+    await request("PUT", `/api/conversations/${alphaChat.id}/tools`, {
+      tools: {
+        admin_list: true,
+        admin_rename: true,
+        admin_delete: true,
+        admin_create: true,
+        admin_update_project: true,
+      },
+    });
+    const text = await toolsOf(alphaChat.id);
+    assert.match(text, /admin_rename/);
+    const other = await make(beta, "Beta other");
+    const otherSection = await section(beta);
+    const listed = await admin(alphaChat.id, "admin_list", {
+      kind: "conversations",
+    });
+    assert.doesNotMatch(listed.text, /Beta/);
+    const tries: [string, Record<string, string>][] = [
+      [
+        "admin_rename",
+        { kind: "conversation", id: String(other.id), name: "x" },
+      ],
+      ["admin_delete", { kind: "conversation", id: String(other.id) }],
+      ["admin_delete", { kind: "section", id: otherSection ?? "" }],
+      ["admin_rename", { kind: "project", id: beta.id, name: "x" }],
+      ["admin_delete", { kind: "project", id: beta.id }],
+      ["admin_delete", { kind: "project", id: alpha.id }],
+      ["admin_delete", { kind: "conversation", id: String(alphaChat.id) }],
+      [
+        "admin_delete",
+        { kind: "conversation", id: String(alphaCoordinator.id) },
+      ],
+      ["admin_create", { kind: "project", name: "New", folder: base }],
+      ["admin_update_project", { project: beta.id, instructions: "x" }],
+      ["admin_update_project", { addFolder: base }],
+    ];
+    for (const [tool, args] of tries) {
+      const result = await admin(alphaChat.id, tool, args);
+      assert.equal(result.isError, true, `${tool} ${JSON.stringify(args)}`);
+    }
+    const now = await workspace();
+    assert.ok(now.conversations.some((c) => c.id === other.id));
+    assert.equal(now.projects.find((p) => p.id === beta.id)?.name, "Beta");
+    assert.ok(now.projects.some((p) => p.id === alpha.id));
+    const own = await admin(alphaChat.id, "admin_rename", {
+      kind: "conversation",
+      id: String(other.id),
+      name: "x",
+    });
+    assert.equal(own.isError, true);
+    const sibling = await make(alpha, "Alpha sibling");
+    const renamed = await admin(alphaChat.id, "admin_rename", {
+      kind: "conversation",
+      id: String(sibling.id),
+      name: "Alpha sibling renamed",
+    });
+    assert.equal(renamed.isError, false);
+  });
+
+  test("outside a project it cannot be used, and the setup says so", async () => {
+    const loose = (
+      await request<ConversationInfo>("POST", "/api/conversations", {
+        title: "Loose",
+      })
+    ).body;
+    await request("PUT", `/api/conversations/${loose.id}/tools`, {
+      tools: { admin_list: true, admin_delete: true },
+    });
+    assert.doesNotMatch(await toolsOf(loose.id), /admin_/);
+    const setup = (
+      await request<{
+        groups: { id: string; tools: { unavailable?: string }[] }[];
+      }>("GET", `/api/conversations/${loose.id}/setup`)
+    ).body;
+    assert.equal(
+      setup.groups.find((g) => g.id === "admin")?.tools[0]?.unavailable,
+      "Needs a project",
+    );
+  });
+
+  test("a coordinator's admin tools follow its own switches", async () => {
+    await request("PUT", `/api/projects/${alpha.id}/tools`, {
+      tools: { admin_delete: false },
+    });
+    assert.doesNotMatch(await toolsOf(alphaCoordinator.id), /admin_delete/);
+    assert.match(await toolsOf(alphaCoordinator.id), /admin_rename/);
+    const global = (await workspace()).coordinator;
+    await request("PUT", `/api/conversations/${global}/tools`, {
+      tools: { admin_create: false },
+    });
+    const text = await toolsOf(global);
+    assert.doesNotMatch(text, /admin_create/);
+    assert.match(text, /admin_delete/);
+  });
+});

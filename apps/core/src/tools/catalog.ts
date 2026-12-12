@@ -28,6 +28,7 @@ import type {
   ToolState,
 } from "@workstation/protocol";
 import { delegateGroup } from "../delegate/tool.ts";
+import { adminGroup } from "./admin.ts";
 import { askGroup } from "./ask.ts";
 import { type CheckLookup, createChecksExtension } from "./checks.ts";
 import { reminderGroup } from "./reminders.ts";
@@ -389,6 +390,7 @@ export function createToolCatalog(
       askGroup(),
       subagentGroup(),
       delegateGroup(),
+      adminGroup(),
       reminderGroup(),
       ...durableGroups(options.codemode),
       ...extra,
