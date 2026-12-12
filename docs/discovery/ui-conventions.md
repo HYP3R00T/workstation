@@ -90,3 +90,14 @@ Every theme meets WCAG AA: 4.5:1 for text (including the muted level, errors and
 - **Themes.** Catppuccin Latte, Solarized Light, Nord and Gruvbox Dark had error, warning or success colours below AA; they are raised now.
 
 Not changed yet: dialog Cancel buttons, the scope badges on settings, the status bar's connection text, and the question cards' answers, which stay as text by the rules above.
+
+## The visual regression showcase
+
+`$ui-showcase` is the Hello World of the interface: one call that makes a conversation show every kind of thing it can draw, so a cosmetic change can be judged on one page. The skill ships with Workstation (`skills/builtin/ui-showcase`, listed under "Built in") and works with a real model or the stub model.
+
+The steps, one per heading: thinking and headings; a tool card that succeeds (`stub_report`); one that fails (`stub_fail`); text, lists, a task list, a quotation, a table, links and code blocks in several languages; one question of each kind (text, single, multi, confirm); a web page and a picture written as file cards; a subagent card; two rate-limit errors in a row, which group into one row (the stub does this before its long answer); a long answer that scrolls; and a summary.
+
+- **Switches.** The skill's `enable-tool-groups: stub` line turns the Test tools on for the conversation that calls it, so nothing else has to be set. Those tools are off everywhere else. The file and subagent steps need the Files and Subagents tools (and a project folder, for files); without them the step says which is off and goes on. The skill never switches those on itself: that would be a permission the person did not give.
+- **Stub model.** A message with "ui showcase" in it walks the steps itself, the same way each time (`apps/core/src/providers/showcase.ts`), so screenshots of it can be compared between changes.
+- **Real model.** It follows the numbered steps in the skill; the look is the same, the words differ.
+- **When to run it.** After a change to message, tool-card, question, error, table, code or file styles, in light and dark.

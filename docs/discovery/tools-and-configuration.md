@@ -5,7 +5,7 @@ How Workstation offers tools to its agents, how the owner switches them on and o
 ## What was built
 
 - **A tool catalog in Core** (`apps/core/src/tools/catalog.ts`). Tools come in groups. Each group is one Durable extension, installed once in the registry. A group says whether its tools need a folder.
-- **Built-in groups.** "Files" holds Durable's own `read`, `write` and `edit`. "Commands" holds `bash`. "Test tools" holds the stub model's `stub_report`.
+- **Built-in groups.** "Files" holds Durable's own `read`, `write` and `edit`. "Commands" holds `bash`. "Test tools" holds the stub model's `stub_report` and `stub_fail`; it is off by default, and `$ui-showcase` switches it on for the conversation that calls it (see [UI conventions](ui-conventions.md)).
 - **Switches at three levels.** A switch can be set for every conversation (the defaults), for a project, or for one conversation. The most specific one set wins. Setting a switch to `null` hands the decision back to the level below. A conversation's switches become its agent's `tools` list, which Core sets before each answer.
 - **Folder tools start off.** Nothing asks before a tool runs yet (see [Asking a human with Durable](approvals-durable-mechanism.md)). `read` can also reach any file the owner can, vendor CLI login files included. So the owner switches them on where they want them. A folder tool is unavailable in a conversation outside every project.
 - **The environment.** Tools run through Durable's `NodeExecutionEnv` in the conversation's folder, which is its project's first folder. Nothing sandboxes them yet (see [Sandboxing and permissions](sandboxing-and-permissions.md)).
