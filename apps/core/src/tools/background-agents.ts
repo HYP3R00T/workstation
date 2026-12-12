@@ -20,6 +20,15 @@ import {
   type ToolExecutionResult,
 } from "@earendil-works/pi-durable";
 import { bool, num, obj, oneOf, opt, str } from "@earendil-works/pi-schema";
+import {
+  agentDefs,
+  agentTask,
+  childChange,
+  findAgent,
+  personaOf,
+  workers,
+} from "../agents/use.ts";
+import { adminTools } from "./admin.ts";
 import { askTool } from "./ask.ts";
 import { subagentTool, textOf, withPreface } from "./subagent.ts";
 
@@ -190,15 +199,24 @@ export const Anchor = defineTask<{ task: string }, AnchorState, null>({
   version: 1,
   initial: () => ({ phase: "start" }),
   phases: {
-    start: (task, runtime, context) =>
-      runtime.commit(async (tx) => {
+    start: async (task, runtime, context) => {
+      let child: number | undefined;
+      const outcome = await runtime.commit(async (tx) => {
         // A copy of this conversation's agent without subagents, background agents or questions for the owner.
         const created = await tx.createConversation({
           ownership: { kind: "task", taskId: runtime.taskId },
         });
-        await configure(tx, created.id, {
-          tools: { remove: [subagentTool, askTool, backgroundAgentTool] },
-        });
+        child = Number(created.id);
+        await configure(
+          tx,
+          created.id,
+          childChange(runtime.conversationId, [
+            subagentTool,
+            askTool,
+            backgroundAgentTool,
+            ...adminTools,
+          ]),
+        );
         await tx.createTask(
           AgentMessage,
           {
@@ -214,7 +232,12 @@ export const Anchor = defineTask<{ task: string }, AnchorState, null>({
           checkpoint: { phase: "stop", child: Number(created.id) },
           signals: [AgentStop.key("stop")],
         };
-      }, context),
+      }, context);
+      // A coordinator's agent becomes a worker conversation in the sidebar; anything else's stays internal.
+      if (child !== undefined)
+        await workers.register(runtime.conversationId, child, task.input.task);
+      return outcome;
+    },
     stop: async (task, runtime, context) => {
       await endChild(runtime, task.state.checkpoint.child, context);
       await runtime.commit(
@@ -257,6 +280,12 @@ export const backgroundAgentTool = defineTool({
   parameters: obj({
     action: oneOf(["spawn", "message", "wait", "stop", "list"]),
     task: opt(str({ description: "spawn: the whole task." })),
+    agent: opt(
+      str({
+        description:
+          "spawn: the name of an agent from the agents list, to play its role.",
+      }),
+    ),
     id: opt(num({ description: "message, wait, stop: the agent's ID." })),
     text: opt(str({ description: "message: what to send." })),
     steer: opt(bool({ description: "message: change what it is doing now." })),
@@ -291,9 +320,25 @@ export const backgroundAgentTool = defineTool({
       case "spawn": {
         if (args.task === undefined || args.task.trim() === "")
           return reply("Give the task.", true);
+        let task = args.task;
+        if (args.agent !== undefined) {
+          const found = findAgent(
+            await agentDefs.lookup(api.conversationId),
+            args.agent,
+          );
+          if ("error" in found) return reply(found.error, true);
+          task = agentTask(
+            found.agent,
+            args.task,
+            personaOf(
+              found.agent,
+              await agentDefs.personas(api.conversationId),
+            ),
+          );
+        }
         const id = await api.createTask(
           Anchor,
-          { task: args.task },
+          { task },
           {
             ownership: { kind: "conversation" },
             background: true,

@@ -7,9 +7,20 @@ import {
   defineExtension,
   defineTool,
   SubmissionSettled,
+  section,
 } from "@earendil-works/pi-durable";
-import { obj, str } from "@earendil-works/pi-schema";
+import { obj, opt, str } from "@earendil-works/pi-schema";
+import {
+  agentDefs,
+  agentsList,
+  agentTask,
+  childChange,
+  findAgent,
+  personaOf,
+  workers,
+} from "../agents/use.ts";
 import { prompts } from "../prompts/registry.ts";
+import { adminTools } from "./admin.ts";
 import { askTool } from "./ask.ts";
 import {
   AgentMessage,
@@ -50,10 +61,33 @@ export const subagentTool = defineTool({
     "Hand a self-contained task to a subagent, a fresh agent with your tools and none of this conversation, and get its final answer back. Describe the task completely: the subagent sees only what you write.",
   parameters: obj({
     task: str({ description: "The whole task, with everything needed." }),
+    agent: opt(
+      str({
+        description:
+          "The name of an agent from the agents list, to play its role on this task.",
+      }),
+    ),
   }),
   // A rerun after a crash finds the same child and the same submission.
   replay: "safe",
   async execute(args, api, context) {
+    let task = args.task;
+    if (args.agent !== undefined) {
+      const found = findAgent(
+        await agentDefs.lookup(api.conversationId),
+        args.agent,
+      );
+      if ("error" in found)
+        return {
+          output: [{ type: "text", text: found.error }],
+          isError: true,
+        };
+      task = agentTask(
+        found.agent,
+        args.task,
+        personaOf(found.agent, await agentDefs.personas(api.conversationId)),
+      );
+    }
     const settled = await api.readSignal(
       SubmissionSettled,
       "answered",
@@ -98,11 +132,19 @@ export const subagentTool = defineTool({
       const created = await tx.createConversation({
         ownership: { kind: "task", taskId: api.taskId },
       });
-      await configure(tx, created.id, {
-        tools: { remove: [subagentTool, askTool, backgroundAgentTool] },
-      });
+      await configure(
+        tx,
+        created.id,
+        childChange(api.conversationId, [
+          subagentTool,
+          askTool,
+          backgroundAgentTool,
+          ...adminTools,
+        ]),
+      );
       return created.id;
     }, context);
+    await workers.register(api.conversationId, child, task);
     await api.details({ conversationId: child }, context);
     const handle = await api.conversation(child, context);
     if (handle === undefined)
@@ -113,7 +155,7 @@ export const subagentTool = defineTool({
     await handle.submit(
       {
         type: "input",
-        content: withPreface(args.task),
+        content: withPreface(task),
         requestId: `subagent:${api.taskId}`,
         notify: { taskId: api.taskId, key: "answered" },
       },
@@ -151,6 +193,16 @@ export function subagentGroup(): ToolGroupEntry {
       name: "workstation-subagents",
       tools: [subagentTool, backgroundAgentTool],
       tasks: [Anchor, AgentMessage],
+      sections: [
+        section("agents", async (input) => {
+          const canStart = input.agent.tools.some(
+            (tool) =>
+              tool.name === SUBAGENT_TOOL || tool.name === BACKGROUND_TOOL,
+          );
+          if (!canStart) return undefined;
+          return agentsList(await agentDefs.lookup(input.conversationId));
+        }),
+      ],
     }),
     registrations: [subagentTool, backgroundAgentTool],
   };

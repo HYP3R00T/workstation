@@ -1,0 +1,248 @@
+// Finds agent definitions on the machine: `*.md` files with `name` and `description` in their frontmatter, as Claude
+// Code reads them. Roots are read nearest first: a project's `.workstation/agents`, `.claude/agents` and
+// `.agents/agents` from its folder up to the repository's root, then the owner's `~/.workstation/agents`,
+// `~/.claude/agents` and `~/.agents/agents`, then the `agents` folders of plugins found under
+// `~/.claude/plugins`. A file without a `name` is documentation, as in Claude Code; a later definition with a name
+// already taken is listed as shadowed. The design note is docs/discovery/agents-personas-and-project-coordinator.md.
+import { readdir, readFile, realpath, stat } from "node:fs/promises";
+import { basename, join } from "node:path";
+import type {
+  AgentDef,
+  AgentDefRole,
+  AgentDefRoot,
+  AgentDefScope,
+} from "@workstation/protocol";
+import { parseFrontmatter } from "../skills/frontmatter.ts";
+import { projectDirs } from "../skills/scan.ts";
+
+export type AgentRoot = {
+  path: string;
+  scope: AgentDefScope;
+  label: string;
+  editable: boolean;
+};
+
+export type AgentScan = { agents: AgentDef[]; roots: AgentDefRoot[] };
+
+/** A definition larger than this is not loaded. */
+export const MAX_AGENT_BYTES = 128 * 1024;
+const NAME = /^[a-z0-9][a-z0-9._-]{0,63}$/i;
+const tokens = (chars: number) => Math.ceil(chars / 4);
+
+/** One definition's line in the agents list the model gets. */
+export function agentLine(
+  agent: Pick<AgentDef, "name" | "description">,
+): string {
+  return `- ${agent.name}: ${agent.description.replace(/\s+/g, " ").trim()}`;
+}
+
+/** A list written as `a, b` or as YAML lines `- a`, as the loose frontmatter reader joins them. */
+export function listOf(value: string | undefined): string[] | undefined {
+  if (value === undefined) return undefined;
+  const items = value
+    .replace(/^\[|\]$/g, "")
+    .split(/\s*,\s*|\s+-\s+|^-\s+/)
+    .map((item) => item.trim().replace(/^["']|["']$/g, ""))
+    .filter((item) => item !== "");
+  return items.length === 0 ? undefined : items;
+}
+
+async function exists(path: string): Promise<boolean> {
+  return (await stat(path).catch(() => undefined)) !== undefined;
+}
+
+/** `agents` folders of installed plugins: `plugins/marketplaces/<name>/agents` and `plugins/cache/<m>/<name>/<v>/agents`. */
+async function pluginRoots(userHome: string): Promise<AgentRoot[]> {
+  const base = join(userHome, ".claude", "plugins");
+  const roots: AgentRoot[] = [];
+  const dirs = async (path: string) =>
+    (await readdir(path, { withFileTypes: true }).catch(() => []))
+      .filter((entry) => entry.isDirectory() && !entry.name.startsWith("."))
+      .map((entry) => join(path, entry.name))
+      .sort();
+  // The marketplace checkout is enough: the cache holds the same files by version.
+  for (const dir of await dirs(join(base, "marketplaces")))
+    roots.push({
+      path: join(dir, "agents"),
+      scope: "plugin",
+      label: basename(dir),
+      editable: false,
+    });
+  return roots;
+}
+
+/** Every root, nearest first. */
+export async function agentRoots(options: {
+  folder?: string | undefined;
+  userHome: string;
+  workstationHome: string;
+}): Promise<AgentRoot[]> {
+  const { userHome } = options;
+  const roots: AgentRoot[] = [];
+  if (options.folder !== undefined)
+    for (const dir of await projectDirs(options.folder, userHome))
+      for (const [sub, label, editable] of [
+        [join(".workstation", "agents"), "Project Workstation", true],
+        [join(".claude", "agents"), "Project .claude", false],
+        [join(".agents", "agents"), "Project .agents", false],
+      ] as const)
+        roots.push({
+          path: join(dir, sub),
+          scope: "project",
+          label,
+          editable,
+        });
+  roots.push(
+    {
+      path: join(options.workstationHome, "agents"),
+      scope: "user",
+      label: "Workstation",
+      editable: true,
+    },
+    {
+      path: join(userHome, ".claude", "agents"),
+      scope: "user",
+      label: "Claude Code",
+      editable: false,
+    },
+    {
+      path: join(userHome, ".agents", "agents"),
+      scope: "user",
+      label: "Agents",
+      editable: false,
+    },
+    ...(await pluginRoots(userHome)),
+  );
+  return roots;
+}
+
+/** The `.md` files under a root, one level of subfolders deep (Claude Code reads them recursively; this stops early). */
+async function agentFiles(root: string): Promise<string[]> {
+  const found: string[] = [];
+  const walk = async (dir: string, depth: number) => {
+    const entries = (await readdir(dir, { withFileTypes: true }).catch(
+      () => [],
+    )) as import("node:fs").Dirent[];
+    entries.sort((a, b) => a.name.localeCompare(b.name));
+    for (const entry of entries) {
+      if (entry.name.startsWith(".") || entry.name === "node_modules") continue;
+      const path = join(dir, entry.name);
+      const info = await stat(path).catch(() => undefined);
+      if (info?.isDirectory() && depth < 2) await walk(path, depth + 1);
+      else if (info?.isFile() && entry.name.endsWith(".md")) found.push(path);
+    }
+  };
+  await walk(root, 0);
+  return found;
+}
+
+/** Reads one file; `undefined` for documentation kept beside the agents (no frontmatter or no name). */
+async function readAgent(
+  path: string,
+  root: AgentRoot,
+): Promise<AgentDef | undefined> {
+  const info = await stat(path).catch(() => undefined);
+  if (info === undefined || !info.isFile()) return undefined;
+  const base = {
+    name: basename(path, ".md"),
+    description: "",
+    path,
+    root: root.path,
+    label: root.label,
+    scope: root.scope,
+    editable: root.editable,
+    role: "worker" as AgentDefRole,
+    bytes: info.size,
+    instructions: "",
+    listingTokens: 0,
+    status: "ok" as const,
+  };
+  if (info.size > MAX_AGENT_BYTES)
+    return {
+      ...base,
+      status: "problem",
+      problem: "The file is larger than 128 KB.",
+    };
+  const text = await readFile(path, "utf8").catch(() => undefined);
+  if (text === undefined)
+    return { ...base, status: "problem", problem: "The file cannot be read." };
+  const parsed = parseFrontmatter(text);
+  const fieldName = parsed?.fields.name?.trim();
+  if (parsed === undefined || fieldName === undefined || fieldName === "")
+    return undefined;
+  const description = parsed.fields.description?.trim() ?? "";
+  const maxTurns = Number(parsed.fields.maxTurns);
+  const agent: AgentDef = {
+    ...base,
+    name: fieldName,
+    description,
+    instructions: parsed.body.trim(),
+    role:
+      parsed.fields.role?.trim() === "coordinator" ? "coordinator" : "worker",
+    ...(listOf(parsed.fields.tools) === undefined
+      ? {}
+      : { tools: listOf(parsed.fields.tools) as string[] }),
+    ...(parsed.fields.model === undefined
+      ? {}
+      : { model: parsed.fields.model.trim() }),
+    ...(listOf(parsed.fields.skills) === undefined
+      ? {}
+      : { skills: listOf(parsed.fields.skills) as string[] }),
+    ...(parsed.fields.persona === undefined
+      ? {}
+      : { persona: parsed.fields.persona.trim() }),
+    ...(listOf(parsed.fields.backends) === undefined
+      ? {}
+      : { backends: listOf(parsed.fields.backends) as string[] }),
+    ...(Number.isInteger(maxTurns) && maxTurns > 0 ? { maxTurns } : {}),
+  };
+  if (!NAME.test(fieldName))
+    return {
+      ...agent,
+      status: "problem",
+      problem: `"${fieldName}" is not a valid name.`,
+    };
+  if (description === "")
+    return { ...agent, status: "problem", problem: "No description." };
+  return { ...agent, listingTokens: tokens(agentLine(agent).length + 1) };
+}
+
+/** Scans every root in order. */
+export async function scanAgents(
+  roots: readonly AgentRoot[],
+): Promise<AgentScan> {
+  const agents: AgentDef[] = [];
+  const byName = new Map<string, AgentDef>();
+  const rootInfo: AgentDefRoot[] = [];
+  const seenFiles = new Set<string>();
+  for (const root of roots) {
+    const rootExists = await exists(root.path);
+    const files = rootExists ? await agentFiles(root.path) : [];
+    let count = 0;
+    for (const file of files) {
+      const real = await realpath(file).catch(() => file);
+      // The same file reached twice, by links or nested roots, counts once.
+      if (seenFiles.has(real)) continue;
+      seenFiles.add(real);
+      const agent = await readAgent(file, root);
+      if (agent === undefined) continue;
+      count++;
+      if (agent.status === "ok") {
+        const winner = byName.get(agent.name);
+        if (winner !== undefined) {
+          agent.status = "shadowed";
+          agent.shadowedBy = winner.path;
+        } else byName.set(agent.name, agent);
+      }
+      agents.push(agent);
+    }
+    rootInfo.push({
+      path: root.path,
+      scope: root.scope,
+      label: root.label,
+      exists: rootExists,
+      count,
+    });
+  }
+  return { agents, roots: rootInfo };
+}
