@@ -8,18 +8,16 @@ import type {
   Workspace,
 } from "@workstation/protocol";
 import {
-  CheckIcon,
+  BotIcon,
   ChevronRightIcon,
   EllipsisIcon,
   FolderPlusIcon,
+  ListFilterIcon,
   LoaderCircleIcon,
-  MessageSquareIcon,
-  NetworkIcon,
+  PlusIcon,
   SquarePenIcon,
 } from "lucide-react";
-import { type ReactNode, useState } from "react";
-import { ControlButton } from "@/components/ControlButton.tsx";
-import { SidebarHeader } from "@/components/SidebarHeader.tsx";
+import { type ReactNode, useEffect, useState } from "react";
 import {
   Collapsible,
   CollapsibleContent,
@@ -126,74 +124,194 @@ export function ConversationsPanel({
   const newProject = () => setProjectDialog({ project: undefined });
 
   // "New conversation" goes where you are: the open conversation's section, else outside every project.
-  const here = placeOf(workspace, selectedId).section;
+  // With none open, where the latest conversation was.
+  const latest = workspace?.conversations
+    .filter(
+      (item) => item.sectionId !== undefined && item.workerOf === undefined,
+    )
+    .sort((x, y) => y.updatedAt - x.updatedAt)[0];
+  const here =
+    placeOf(workspace, selectedId).section ??
+    workspace?.sections.find((item) => item.id === latest?.sectionId);
   const loose =
     workspace?.conversations
       .filter(
         (item) =>
           item.sectionId === undefined &&
           item.id !== workspace.coordinator &&
-          item.workerOf === undefined,
+          item.workerOf === undefined &&
+          item.pinned !== true,
       )
       .sort((a, b) => b.updatedAt - a.updatedAt) ?? [];
 
+  const [pinnedOpen, setPinnedOpen] = useState(true);
+  const [projectsOpen, setProjectsOpen] = useState(true);
+  const [recentsOpen, setRecentsOpen] = useState(true);
+  const [collapseAll, setCollapseAll] = useState(0);
+  const [sort, setSort] = useState<"updated" | "manual">(() =>
+    localStorage.getItem(SORT_KEY) === "manual" ? "manual" : "updated",
+  );
+  const chooseSort = (next: "updated" | "manual") => {
+    setSort(next);
+    localStorage.setItem(SORT_KEY, next);
+  };
+  // A project's last activity: its newest conversation.
+  const touched = (project: Project) =>
+    Math.max(
+      0,
+      ...(workspace?.conversations ?? [])
+        .filter(
+          (item) =>
+            workspace?.sections.find((section) => section.id === item.sectionId)
+              ?.projectId === project.id,
+        )
+        .map((item) => item.updatedAt),
+    );
+  // What the owner pinned, newest activity first; the coordinators have their own rows.
+  const pinned =
+    workspace?.conversations
+      .filter(
+        (item) => item.pinned === true && item.coordinatorOf === undefined,
+      )
+      .sort((a, b) => b.updatedAt - a.updatedAt) ?? [];
+  const projects =
+    sort === "manual"
+      ? (workspace?.projects ?? [])
+      : [...(workspace?.projects ?? [])].sort(
+          (a, b) => touched(b) - touched(a),
+        );
+
   return (
     <div className="flex h-full flex-col">
-      <SidebarHeader title="Conversations">
-        <ControlButton label="New project" side="bottom" onClick={newProject}>
-          <FolderPlusIcon />
-        </ControlButton>
-        <ControlButton
-          label="New conversation"
-          side="bottom"
-          onClick={() => actions.newConversation(here)}
-        >
-          <SquarePenIcon />
-        </ControlButton>
-      </SidebarHeader>
+      <h2 className="sr-only">Conversations</h2>
+      <div className="flex shrink-0 flex-col pt-2 pb-1">
+        <Row
+          icon={<SquarePenIcon />}
+          label="New chat"
+          onOpen={() => actions.newConversation(here)}
+        />
+        <Row
+          icon={<FolderPlusIcon />}
+          label="New project"
+          onOpen={newProject}
+        />
+      </div>
       <nav
         aria-label="Projects and conversations"
-        className="min-h-0 flex-1 overflow-y-auto px-1.5 pb-2"
+        className="min-h-0 flex-1 overflow-y-auto pb-2"
       >
-        <h2 className="px-2 pt-1 pb-1 text-xs font-semibold text-foreground/80">
-          Projects
-        </h2>
-        {workspace === undefined || workspace.projects.length > 0 ? null : (
-          <Row
-            icon={<FolderPlusIcon />}
-            label="New project"
-            muted
-            onOpen={newProject}
-          />
+        {workspace === undefined || pinned.length === 0 ? null : (
+          <>
+            <GroupHeading
+              title="Pinned"
+              open={pinnedOpen}
+              onToggle={() => setPinnedOpen(!pinnedOpen)}
+            />
+            {!pinnedOpen ? null : (
+              <ConversationList
+                conversations={pinned}
+                showProject
+                workspace={workspace}
+                selectedId={showing ? selectedId : undefined}
+                actions={actions}
+              />
+            )}
+          </>
         )}
-        {workspace?.projects.map((project) => (
-          <ProjectTree
-            key={project.id}
-            project={project}
-            workspace={workspace}
-            selectedId={showing ? selectedId : undefined}
-            actions={actions}
-          />
-        ))}
+        <GroupHeading
+          className={pinned.length === 0 ? undefined : "mt-3"}
+          title="Projects"
+          open={projectsOpen}
+          onToggle={() => setProjectsOpen(!projectsOpen)}
+          actions={
+            <>
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  aria-label="Sort and collapse projects"
+                  title="Sort and collapse"
+                  className="grid size-6 place-items-center rounded-md text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+                >
+                  <ListFilterIcon className="size-3.5" />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start" className="min-w-44">
+                  <DropdownMenuGroup>
+                    <DropdownMenuLabel>Sort projects</DropdownMenuLabel>
+                  </DropdownMenuGroup>
+                  <DropdownMenuItem onClick={() => chooseSort("updated")}>
+                    {sort === "updated" ? "✓ " : ""}Last updated
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => chooseSort("manual")}>
+                    {sort === "manual" ? "✓ " : ""}Manual order
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    onClick={() => setCollapseAll((count) => count + 1)}
+                  >
+                    Collapse all projects
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+              <button
+                type="button"
+                aria-label="New project"
+                title="New project"
+                onClick={newProject}
+                className="grid size-6 place-items-center rounded-md text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+              >
+                <PlusIcon className="size-3.5" />
+              </button>
+            </>
+          }
+        />
+        {!projectsOpen ? null : (
+          <>
+            {workspace === undefined || workspace.projects.length > 0 ? null : (
+              <Row
+                icon={<FolderPlusIcon />}
+                label="New project"
+                muted
+                onOpen={newProject}
+              />
+            )}
+            {workspace === undefined
+              ? null
+              : projects.map((project) => (
+                  <ProjectTree
+                    key={project.id}
+                    project={project}
+                    workspace={workspace}
+                    selectedId={showing ? selectedId : undefined}
+                    actions={actions}
+                    collapseSignal={collapseAll}
+                  />
+                ))}
+          </>
+        )}
         {workspace === undefined ? null : (
           <>
-            <h2 className="px-2 pt-3 pb-1 text-xs font-semibold text-foreground/80">
-              Conversations
-            </h2>
-            <ConversationList
-              conversations={loose}
-              workspace={workspace}
-              selectedId={showing ? selectedId : undefined}
-              actions={actions}
+            <GroupHeading
+              title="Recents"
+              open={recentsOpen}
+              onToggle={() => setRecentsOpen(!recentsOpen)}
+              className="mt-3"
             />
-            <WorkerGroup
-              workers={workspace.conversations
-                .filter((item) => item.workerOf === workspace.coordinator)
-                .sort((a, b) => b.createdAt - a.createdAt)}
-              workspace={workspace}
-              selectedId={showing ? selectedId : undefined}
-              actions={actions}
-            />
+            {!recentsOpen ? null : (
+              <ConversationList
+                conversations={[
+                  ...loose,
+                  ...workspace.conversations
+                    .filter(
+                      (item) =>
+                        item.workerOf === workspace.coordinator &&
+                        item.pinned !== true,
+                    )
+                    .sort((a, b) => b.createdAt - a.createdAt),
+                ]}
+                workspace={workspace}
+                selectedId={showing ? selectedId : undefined}
+                actions={actions}
+              />
+            )}
           </>
         )}
       </nav>
@@ -204,6 +322,52 @@ export function ConversationsPanel({
       />
       <FormDialog spec={form} onClose={() => setForm(undefined)} />
       <ConfirmDialog spec={confirm} onClose={() => setConfirm(undefined)} />
+    </div>
+  );
+}
+
+const SORT_KEY = "workstation.projects.sort";
+
+/** A group's heading: a collapsible title, with its small actions showing on hover. */
+function GroupHeading({
+  title,
+  open,
+  onToggle,
+  actions,
+  className,
+}: {
+  title: string;
+  open: boolean;
+  onToggle: () => void;
+  actions?: ReactNode;
+  className?: string;
+}) {
+  return (
+    <div
+      className={cn(
+        "group/heading mx-1.5 flex h-7 items-center rounded-lg pr-1 pl-1.5",
+        className,
+      )}
+    >
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={onToggle}
+        className="flex min-w-0 flex-1 items-center gap-1 self-stretch rounded-md pl-1.5 text-left text-xs font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+      >
+        <span>{title}</span>
+        <ChevronRightIcon
+          className={cn(
+            "size-3 shrink-0 opacity-0 transition-[transform,opacity] group-hover/heading:opacity-100 group-focus-within/heading:opacity-100 pointer-coarse:opacity-100",
+            open && "rotate-90",
+          )}
+        />
+      </button>
+      {actions === undefined ? null : (
+        <div className="flex items-center opacity-0 group-hover/heading:opacity-100 group-focus-within/heading:opacity-100 pointer-coarse:opacity-100">
+          {actions}
+        </div>
+      )}
     </div>
   );
 }
@@ -281,13 +445,19 @@ function ProjectTree({
   workspace,
   selectedId,
   actions,
+  collapseSignal,
 }: {
   project: Project;
   workspace: Workspace;
   selectedId: number | undefined;
   actions: Actions;
+  /** Each change closes the project, for "Collapse all projects". */
+  collapseSignal: number;
 }) {
   const [open, setOpen] = useState(true);
+  useEffect(() => {
+    if (collapseSignal > 0) setOpen(false);
+  }, [collapseSignal]);
   const sections = workspace.sections.filter(
     (section) => section.projectId === project.id,
   );
@@ -298,7 +468,8 @@ function ProjectTree({
         (item) =>
           item.sectionId === section.id &&
           item.coordinatorOf === undefined &&
-          item.workerOf === undefined,
+          item.workerOf === undefined &&
+          item.pinned !== true,
       )
       .sort((a, b) => b.updatedAt - a.updatedAt);
   const count = sections.reduce(
@@ -310,64 +481,61 @@ function ProjectTree({
     .filter(
       (item) =>
         project.coordinator !== undefined &&
-        item.workerOf === project.coordinator,
+        item.workerOf === project.coordinator &&
+        item.pinned !== true,
     )
     .sort((a, b) => b.createdAt - a.createdAt);
+  const coordinator = workspace.conversations.find(
+    (item) => item.id === project.coordinator,
+  );
+  const coordinatorSelected =
+    project.coordinator !== undefined && project.coordinator === selectedId;
   return (
     <Collapsible open={open} onOpenChange={setOpen}>
       <Row
-        leading={
-          count === 0 && workers.length === 0 && sections.length <= 1 ? (
-            <span className="ml-1 size-6 shrink-0" />
-          ) : (
-            <button
-              type="button"
-              aria-label={
-                open ? `Collapse ${project.name}` : `Expand ${project.name}`
-              }
-              aria-expanded={open}
-              title={open ? "Collapse" : "Expand"}
-              onClick={() => setOpen(!open)}
-              className="ml-1 grid size-6 shrink-0 place-items-center rounded-md text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring"
-            >
-              <ChevronRightIcon
-                className={cn(
-                  "size-3.5 transition-transform",
-                  open && "rotate-90",
-                )}
-              />
-            </button>
-          )
-        }
+        inset={12}
         icon={<ProjectIcon icon={project.icon} color={project.color} />}
         label={project.name}
-        title={`${project.name}: open its coordinator\n${project.folders.join("\n")}`}
+        title={`${project.name}\n${project.folders.join("\n")}`}
         strong
-        selected={
-          project.coordinator !== undefined &&
-          project.coordinator === selectedId
-        }
-        onOpen={() => actions.openCoordinator(project)}
-        trailing={count === 0 ? undefined : count}
-        {...(first === undefined
-          ? {}
-          : {
-              add: {
-                label: "New conversation",
-                run: () => actions.newConversation(first),
-              },
-            })}
-        menuLabel={`${project.name} options`}
+        expanded={open}
+        onOpen={() => setOpen(!open)}
+        contextOnly
         menu={projectMenu(project, sections, count, actions)}
+        aside={
+          <button
+            type="button"
+            aria-label={`Open the ${project.name} coordinator`}
+            title="Coordinator"
+            aria-current={coordinatorSelected ? "page" : undefined}
+            onClick={() => actions.openCoordinator(project)}
+            className={cn(
+              "grid size-6 place-items-center rounded-md outline-none hover:bg-sidebar-accent-foreground/10 focus-visible:ring-2 focus-visible:ring-sidebar-ring",
+              coordinatorSelected
+                ? "bg-sidebar-accent-foreground/10 text-primary"
+                : "text-muted-foreground hover:text-foreground",
+            )}
+          >
+            {coordinator?.busy ? (
+              <LoaderCircleIcon
+                aria-label="Working"
+                className="size-3.5 animate-spin text-primary"
+              />
+            ) : (
+              <BotIcon className="size-4" />
+            )}
+          </button>
+        }
       />
       <CollapsibleContent>
-        <div className="pb-1 pl-4">
+        <div className="pb-1">
           {sections.length === 1 && first !== undefined ? (
             <ConversationList
               conversations={inSection(first)}
               workspace={workspace}
               selectedId={selectedId}
               actions={actions}
+              inset={NAME_X}
             />
           ) : (
             sections.map((section) => (
@@ -381,11 +549,12 @@ function ProjectTree({
               />
             ))
           )}
-          <WorkerGroup
-            workers={workers}
+          <ConversationList
+            conversations={workers}
             workspace={workspace}
             selectedId={selectedId}
             actions={actions}
+            inset={WORKER_X}
           />
         </div>
       </CollapsibleContent>
@@ -454,6 +623,7 @@ function SectionTree({
   return (
     <div className="pt-1">
       <Row
+        inset={NAME_X}
         label={section.name}
         heading
         menuLabel={`${section.name} options`}
@@ -464,82 +634,36 @@ function SectionTree({
         workspace={workspace}
         selectedId={selectedId}
         actions={actions}
+        inset={NAME_X}
       />
     </div>
   );
 }
 
-const WORKERS_SHOWN = 4;
-
 /**
- * What a coordinator delegated, under it: newest first, the latest few and the rest behind "more". Each shows a
- * spinner while it works and a check when it has answered. Clearing the coordinator removes them.
+ * Where a project's conversations start, in pixels: exactly the project's name, so each one's first letter sits right
+ * under the project's (its icon starts 12 in, is 16 wide and 8 apart from the name). There are only these two tiers, so
+ * the workers a coordinator started sit at the same place.
  */
-function WorkerGroup({
-  workers,
-  workspace,
-  selectedId,
-  actions,
-}: {
-  workers: ConversationInfo[];
-  workspace: Workspace;
-  selectedId: number | undefined;
-  actions: Actions;
-}) {
-  const [all, setAll] = useState(false);
-  if (workers.length === 0) return null;
-  const shown = all ? workers : workers.slice(0, WORKERS_SHOWN);
-  const hidden = workers.length - shown.length;
-  return (
-    <section aria-label="Delegated work" className="pt-1">
-      <div className="flex h-6 items-center gap-1.5 px-2 text-xs text-muted-foreground">
-        <NetworkIcon className="size-3" />
-        <span>Delegated</span>
-      </div>
-      <ul>
-        {shown.map((worker) => (
-          <li key={worker.id}>
-            <Row
-              icon={
-                worker.busy ? (
-                  <LoaderCircleIcon
-                    aria-label="Working"
-                    className="animate-spin text-primary"
-                  />
-                ) : (
-                  <CheckIcon aria-label="Done" />
-                )
-              }
-              label={worker.title}
-              selected={worker.id === selectedId}
-              onOpen={() => actions.open(worker.id)}
-              menuLabel={`${worker.title} options`}
-              menu={conversationMenu(worker, workspace, actions)}
-            />
-          </li>
-        ))}
-      </ul>
-      {workers.length <= WORKERS_SHOWN ? null : (
-        <Row
-          label={all ? "Show fewer" : `${hidden} more`}
-          muted
-          onOpen={() => setAll(!all)}
-        />
-      )}
-    </section>
-  );
-}
+const NAME_X = 36;
+const WORKER_X = NAME_X;
 
 function ConversationList({
   conversations,
   workspace,
   selectedId,
   actions,
+  inset = 12,
+  showProject = false,
 }: {
   conversations: ConversationInfo[];
   workspace: Workspace;
+  /** Name each conversation's project after its title, for a list that mixes projects. */
+  showProject?: boolean;
   selectedId: number | undefined;
   actions: Actions;
+  /** Pixels before each title; a conversation has no icon, so this is where its text starts. */
+  inset?: number;
 }) {
   if (conversations.length === 0) return null;
   return (
@@ -547,17 +671,19 @@ function ConversationList({
       {conversations.map((conversation) => (
         <li key={conversation.id}>
           <Row
-            icon={
+            inset={inset}
+            trailing={
               conversation.busy ? (
                 <LoaderCircleIcon
-                  aria-label="Answering"
-                  className="animate-spin text-primary"
+                  aria-label="Working"
+                  className="size-3.5 animate-spin text-primary"
                 />
-              ) : (
-                <MessageSquareIcon />
-              )
+              ) : undefined
             }
             label={conversation.title}
+            {...(showProject
+              ? { note: projectName(workspace, conversation) }
+              : {})}
             selected={conversation.id === selectedId}
             onOpen={() => actions.open(conversation.id)}
             menuLabel={`${conversation.title} options`}
@@ -567,6 +693,17 @@ function ConversationList({
       ))}
     </ul>
   );
+}
+
+function projectName(
+  workspace: Workspace,
+  conversation: ConversationInfo,
+): string | undefined {
+  const section = workspace.sections.find(
+    (item) => item.id === conversation.sectionId,
+  );
+  return workspace.projects.find((item) => item.id === section?.projectId)
+    ?.name;
 }
 
 function conversationMenu(
@@ -595,6 +732,14 @@ function conversationMenu(
   if (conversation.sectionId !== undefined)
     places.push({ id: null, label: "No project" });
   return [
+    {
+      kind: "item",
+      label: conversation.pinned === true ? "Unpin" : "Pin",
+      run: () =>
+        void workspaceApi.updateConversation(conversation.id, {
+          pinned: conversation.pinned !== true,
+        }),
+    },
     {
       kind: "item",
       label: "Rename",
@@ -673,9 +818,11 @@ function conversationMenu(
 
 type TriggerProps = {
   className: string;
+  style?: { paddingLeft: number };
   onClick?: () => void;
   title?: string;
   "aria-current"?: "page";
+  "aria-expanded"?: boolean;
   children: ReactNode;
 };
 
@@ -685,55 +832,78 @@ type TriggerProps = {
  */
 function Row({
   leading,
+  inset = 12,
   icon,
   label,
   title,
   selected = false,
   strong = false,
+  expanded,
   heading = false,
   muted = false,
   trailing,
+  note,
   onOpen,
   add,
   menu,
   menuLabel,
+  contextOnly = false,
+  aside,
   render,
 }: {
   /** A control drawn before the row's main button, such as a project's expand arrow. */
   leading?: ReactNode;
+  /** Pixels between the row's left edge (or its leading control) and its first icon or text. */
+  inset?: number;
   icon?: ReactNode;
   label: string;
   title?: string;
   selected?: boolean;
   /** A project's row. */
   strong?: boolean;
+  /** Set on a row that opens and closes something: whether it is open. */
+  expanded?: boolean;
   /** A section's heading, smaller and not clickable. */
   heading?: boolean;
   /** An action rather than an item, such as "New conversation". */
   muted?: boolean;
   trailing?: ReactNode;
+  /** Quiet text after the label, such as the project a pinned conversation belongs to. */
+  note?: string;
   onOpen?: () => void;
   /** A small button shown on hover, before the menu: what it does and its action. */
   add?: { label: string; run: () => void };
   menu?: Entry[];
   menuLabel?: string;
+  /** The menu opens by right-click only: no "…" button on the row. */
+  contextOnly?: boolean;
+  /** A control at the row's right end, its own click target apart from the row's. */
+  aside?: ReactNode;
   /** Draws the row's main control itself, such as a collapsible's trigger. */
   render?: (props: TriggerProps) => ReactNode;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const inner: TriggerProps = {
     className: cn(
-      "flex min-w-0 flex-1 items-center gap-2 self-stretch rounded-md pl-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
-      menu === undefined ? "pr-2" : add === undefined ? "pr-8" : "pr-14",
+      "flex min-w-0 flex-1 items-center gap-2 self-stretch text-left outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+      aside !== undefined
+        ? "pr-9"
+        : menu === undefined || contextOnly
+          ? "pr-2"
+          : add === undefined
+            ? "pr-8"
+            : "pr-14",
       heading
         ? "cursor-default text-xs font-medium text-muted-foreground"
         : "text-sm",
       strong && "font-medium",
       muted && "text-muted-foreground",
     ),
+    style: { paddingLeft: inset },
     ...(onOpen === undefined ? {} : { onClick: onOpen }),
     ...(title === undefined ? {} : { title }),
     ...(selected ? { "aria-current": "page" as const } : {}),
+    ...(expanded === undefined ? {} : { "aria-expanded": expanded }),
     children: (
       <>
         {icon === undefined ? null : (
@@ -747,6 +917,11 @@ function Row({
           </span>
         )}
         <span className="min-w-0 flex-1 truncate">{label}</span>
+        {note === undefined ? null : (
+          <span className="max-w-[40%] shrink-0 truncate text-xs font-normal text-muted-foreground/70">
+            {note}
+          </span>
+        )}
         {trailing === undefined ? null : (
           <span className="text-xs font-normal text-muted-foreground tabular-nums group-hover/row:invisible group-has-data-popup-open/row:invisible">
             {trailing}
@@ -758,7 +933,7 @@ function Row({
   const body = (
     <div
       className={cn(
-        "group/row relative flex items-center rounded-md",
+        "group/row relative mx-1.5 my-0.5 flex items-center rounded-lg",
         heading ? "h-7" : "h-8",
         !heading && "hover:bg-sidebar-accent",
         (selected || menuOpen) && !heading && "bg-sidebar-accent",
@@ -769,11 +944,18 @@ function Row({
       {render !== undefined ? (
         render(inner)
       ) : heading ? (
-        <span className={inner.className}>{inner.children}</span>
+        <span className={inner.className} style={inner.style}>
+          {inner.children}
+        </span>
       ) : (
         <button type="button" {...inner} />
       )}
-      {add === undefined ? null : (
+      {aside === undefined ? null : (
+        <span className="absolute inset-y-0 right-1 flex items-center">
+          {aside}
+        </span>
+      )}
+      {add === undefined || contextOnly ? null : (
         <button
           type="button"
           aria-label={add.label}
@@ -784,11 +966,11 @@ function Row({
           <SquarePenIcon className="size-4" />
         </button>
       )}
-      {menu === undefined ? null : (
+      {menu === undefined || contextOnly ? null : (
         <DropdownMenu onOpenChange={setMenuOpen}>
           <DropdownMenuTrigger
             aria-label={menuLabel}
-            className="absolute inset-y-0 right-0 grid w-8 place-items-center rounded-r-md text-muted-foreground opacity-0 outline-none group-hover/row:opacity-100 hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-sidebar-ring data-popup-open:opacity-100 pointer-coarse:opacity-100"
+            className="absolute inset-y-0 right-0 grid w-8 place-items-center rounded-r-lg text-muted-foreground opacity-0 outline-none group-hover/row:opacity-100 hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-sidebar-ring data-popup-open:opacity-100 pointer-coarse:opacity-100"
           >
             <EllipsisIcon className="size-4" />
           </DropdownMenuTrigger>

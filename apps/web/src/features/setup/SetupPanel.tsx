@@ -4,6 +4,7 @@
 // its project's (or, outside projects, every new conversation's). The design note is
 // docs/discovery/advanced-controls-skills-workflows.md, section 2.
 import type {
+  AgentDefCatalog,
   ConversationSetup,
   FolderFile,
   InstructionLayer,
@@ -23,7 +24,6 @@ import {
   Undo2Icon,
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { useShell } from "@/app/shell.tsx";
 import { ControlButton } from "@/components/ControlButton.tsx";
 import { type Scope, ScopeChip } from "@/components/ScopeChip.tsx";
 import { SWITCH_ROW, SwitchGroup } from "@/components/SwitchGroup.tsx";
@@ -36,10 +36,9 @@ import {
 import { Switch } from "@/components/ui/switch.tsx";
 import { Textarea } from "@/components/ui/textarea.tsx";
 import { UsageChip } from "@/features/chat/UsageChip.tsx";
-import { showPanelTab } from "@/features/panel/WorkPanel.tsx";
 import { openProjectSettings } from "@/features/projects/open.ts";
 import { call } from "@/lib/api.ts";
-import { ContextSection } from "./ContextSection.tsx";
+import { AgentsSection } from "./AgentsSection.tsx";
 import { FinalPromptButton } from "./FinalPrompt.tsx";
 import { SetupSection } from "./SetupSection.tsx";
 import { SkillsSection } from "./SkillsSection.tsx";
@@ -62,10 +61,10 @@ export function SetupPanel({
   /** What the conversation has spent, for the header. */
   usage?: UsageSummary | undefined;
 }) {
-  const shell = useShell();
   const [setup, setSetup] = useState<ConversationSetup>();
   const [catalog, setCatalog] = useState<ToolCatalog>();
   const [skillCatalog, setSkillCatalog] = useState<SkillCatalog>();
+  const [agentCatalog, setAgentCatalog] = useState<AgentDefCatalog>();
   const [error, setError] = useState<string>();
   const id = target.kind === "conversation" ? target.id : undefined;
   const busy = target.kind === "conversation" && target.busy;
@@ -94,6 +93,12 @@ export function SetupPanel({
           : `/api/skills?project=${draftProject.id}`,
         setSkillCatalog,
       );
+      read<AgentDefCatalog>(
+        draftProject === undefined
+          ? "/api/agent-defs"
+          : `/api/agent-defs?project=${draftProject.id}`,
+        setAgentCatalog,
+      );
     } else read<ConversationSetup>(`/api/conversations/${id}/setup`, setSetup);
     return () => {
       current = false;
@@ -103,11 +108,11 @@ export function SetupPanel({
   /** Sends a change of switches to the conversation, or, for a new one, to its project or the defaults. */
   const send = useCallback(
     async (
-      kind: "tools" | "skills",
+      kind: "tools" | "skills" | "agents",
       change: Record<string, boolean | null>,
     ) => {
       setError(undefined);
-      const what = kind === "tools" ? "tools" : "skills";
+      const what = kind;
       if (id !== undefined) {
         const response = await fetch(`/api/conversations/${id}/${kind}`, {
           method: "PUT",
@@ -122,12 +127,14 @@ export function SetupPanel({
       const failed = await call(
         "PUT",
         draftProject === undefined
-          ? `/api/${kind}`
+          ? kind === "agents"
+            ? "/api/agent-defs/switches"
+            : `/api/${kind}`
           : `/api/projects/${draftProject.id}/${kind}`,
         { [kind]: change },
       );
       if (failed !== undefined) setError(failed);
-      else if (kind === "skills") reload();
+      else if (kind === "skills" || kind === "agents") reload();
       else if (draftProject === undefined)
         setCatalog((current) =>
           current === undefined
@@ -163,6 +170,7 @@ export function SetupPanel({
     (tool) => tool.enabled && tool.unavailable === undefined,
   ).length;
   const skills = setup?.skills ?? skillCatalog?.skills;
+  const agents = setup?.agents ?? agentCatalog?.agents;
   const stored = workspace?.conversations.find((item) => item.id === id);
   const section = workspace?.sections.find(
     (item) => item.id === stored?.sectionId,
@@ -193,35 +201,6 @@ export function SetupPanel({
         context={setup?.context}
         usage={usage}
       />
-
-      {setup === undefined || id === undefined ? null : (
-        <ContextSection
-          setup={setup}
-          view="settings"
-          onBreakdown={() => {
-            showPanelTab("context");
-            shell.togglePanel(true);
-          }}
-          autoCompaction={stored?.autoCompaction}
-          onAutoCompaction={(value) => {
-            setError(undefined);
-            void call("PUT", `/api/conversations/${id}/run`, {
-              autoCompaction: value,
-            }).then((failed) =>
-              failed === undefined ? reload() : setError(failed),
-            );
-          }}
-          compaction={stored?.compaction}
-          onCompaction={(change) => {
-            setError(undefined);
-            void call("PUT", `/api/conversations/${id}/run`, {
-              compaction: change,
-            }).then((failed) =>
-              failed === undefined ? reload() : setError(failed),
-            );
-          }}
-        />
-      )}
 
       <SetupSection
         id="tools"
@@ -262,6 +241,13 @@ export function SetupPanel({
         <SkillsSection
           skills={skills}
           onChange={(change) => void send("skills", change)}
+        />
+      )}
+
+      {agents === undefined ? null : (
+        <AgentsSection
+          agents={agents}
+          onChange={(change) => void send("agents", change)}
         />
       )}
 

@@ -21,6 +21,7 @@ import {
   CornerDownRightIcon,
   GitBranchIcon,
   ListPlusIcon,
+  ListTreeIcon,
   PencilIcon,
   ScrollTextIcon,
   XIcon,
@@ -67,17 +68,28 @@ import {
   TraceLine,
   TraceTitle,
 } from "@/components/ui/trace.tsx";
+import { AgentChips } from "@/features/agents/AgentChips.tsx";
+import { loadedSkills } from "@/features/agents/loaded-skills.ts";
+import { useActiveAgent, useAgents } from "@/features/agents/use-agents.ts";
 import { placeOf } from "@/features/conversations/workspace.ts";
 import { FilesContext } from "@/features/files/viewer.tsx";
 import { useSkills } from "@/features/setup/use-skills.ts";
+import { call } from "@/lib/api.ts";
 import { AskCard } from "./AskCard.tsx";
 import { Composer } from "./Composer.tsx";
 import { ErrorGroupRow } from "./ErrorGroupRow.tsx";
 import { answeredAfter, type ErrorEntry, groupErrors } from "./error-groups.ts";
 import { Markdown } from "./Markdown.tsx";
-import { MarkedText, SkillNamesProvider, useSkillNames } from "./mentions.tsx";
-import { type ToolStep, ToolSteps } from "./ToolSteps.tsx";
+import {
+  MarkedText,
+  SkillNamesProvider,
+  useAgentNames,
+  useSkillNames,
+} from "./mentions.tsx";
+import { TaskCard } from "./TaskCard.tsx";
+import { HANDOFFS, type ToolStep, ToolSteps } from "./ToolSteps.tsx";
 import type { Outgoing, useConversation } from "./use-conversation.ts";
+import { foldWork } from "./work-groups.ts";
 
 type Conversation = ReturnType<typeof useConversation>;
 
@@ -147,6 +159,10 @@ export function Chat({
     onOpen !== undefined &&
     placeOf(conversation.workspace, conversation.conversationId).conversation
       ?.coordinatorOf === undefined;
+  // A worker's first message is the task its coordinator handed over: a card, not a bubble.
+  const isWorker =
+    placeOf(conversation.workspace, conversation.conversationId).conversation
+      ?.workerOf !== undefined;
   const branch = (at: number, edited?: string) => {
     if (onOpen === undefined || !canBranch) return;
     setProblem(undefined);
@@ -213,6 +229,40 @@ export function Chat({
     onOpen !== undefined || draft !== undefined,
     draft === undefined ? projectId : draft.projectId,
   );
+  // The agents `#` offers, the one this conversation has become and the skills it has loaded, for the header chips.
+  const agentName = placeOf(conversation.workspace, conversation.conversationId)
+    .conversation?.agent;
+  const agents = useAgents(
+    onOpen !== undefined || draft !== undefined,
+    draft !== undefined
+      ? { project: draft.projectId }
+      : { conversation: conversation.conversationId },
+    conversation.workspace,
+  );
+  const activeAgent = useActiveAgent(
+    draft === undefined ? conversation.conversationId : undefined,
+    agentName,
+    conversation.workspace,
+  );
+  const loaded = useMemo(
+    () =>
+      loadedSkills(items, new Set(skills.map((skill) => skill.name))).map(
+        (name) => ({
+          name,
+          description:
+            skills.find((skill) => skill.name === name)?.description ?? "",
+        }),
+      ),
+    [items, skills],
+  );
+  const switchAgent = async (name: string | null) => {
+    if (conversation.conversationId === undefined) return;
+    return call(
+      "PUT",
+      `/api/conversations/${conversation.conversationId}/agent`,
+      { agent: name },
+    );
+  };
   const pathScope =
     onOpen === undefined && draft === undefined
       ? undefined
@@ -291,7 +341,7 @@ export function Chat({
 
   return (
     <FilesContext.Provider value={conversation.conversationId}>
-      <SkillNamesProvider skills={skills}>
+      <SkillNamesProvider skills={skills} agents={agents}>
         <div className="flex h-full min-h-0 flex-col">
           {!header ? null : draft !== undefined ? (
             <header className="flex h-11 shrink-0 items-center gap-2 px-4">
@@ -321,6 +371,11 @@ export function Chat({
               <h1 className="truncate text-sm font-medium">
                 {place.conversation?.title ?? "Conversation"}
               </h1>
+              <AgentChips
+                agent={activeAgent}
+                skills={loaded}
+                onDrop={() => report(switchAgent(null))}
+              />
             </header>
           )}
           {status === "offline" ? (
@@ -342,7 +397,7 @@ export function Chat({
               <div className="mx-auto flex max-w-3xl min-w-0 flex-col gap-6 px-5 pt-6 pb-10">
                 <div
                   ref={top}
-                  className="text-center text-xs text-muted-foreground"
+                  className="text-center text-xs text-muted-foreground empty:-mb-6 empty:h-0"
                 >
                   {before !== undefined ? (
                     loadingOlder ? (
@@ -354,9 +409,6 @@ export function Chat({
                       "Scroll up for older messages"
                     )
                   ) : null}
-                  {before === undefined && items.length > 0
-                    ? "Start of the conversation"
-                    : null}
                 </div>
                 {loading ? <LoadingTranscript /> : null}
                 {empty ? (emptyView ?? <EmptyConversation />) : null}
@@ -384,6 +436,11 @@ export function Chat({
                       item={turn.item}
                       conversationId={conversation.conversationId}
                       loadFull={loadFull}
+                      task={
+                        isWorker &&
+                        before === undefined &&
+                        turn.item.id === items[0]?.id
+                      }
                       {...(!canBranch || live.busy ? {} : { onBranch: branch })}
                     />
                   ),
@@ -445,6 +502,9 @@ export function Chat({
               : {})}
             images
             skills={skills}
+            agents={agents}
+            activeAgent={agentName}
+            {...(draft === undefined ? { onAgent: switchAgent } : {})}
             pathScope={pathScope}
             onSend={(message, mode, images) => {
               pinned.current = true;
@@ -497,8 +557,11 @@ function ItemView({
   conversationId,
   loadFull,
   onBranch,
+  task,
 }: {
   item: Item;
+  /** The first message of a worker: the task, collapsed, as Markdown. */
+  task?: boolean;
   /** For the images a message carries. */
   conversationId?: number | undefined;
   loadFull: (id: number) => Promise<void>;
@@ -507,6 +570,7 @@ function ItemView({
 }) {
   switch (item.kind) {
     case "user":
+      if (task === true) return <TaskCard text={item.text.text} />;
       if (item.images !== undefined && conversationId !== undefined)
         return (
           <div className="flex flex-col items-end gap-1">
@@ -613,7 +677,7 @@ function AgentTurn({
   for (const item of items)
     if (item.kind === "toolResult") results.set(item.callId, item);
   const called = new Set<string>();
-  const parts: ReactNode[] = [];
+  const parts: Part[] = [];
   let steps: ToolStep[] = [];
   // Runs of the same error become one row, put in place when something else comes after them.
   let failures: ErrorEntry[] = [];
@@ -635,24 +699,32 @@ function AgentTurn({
     groups.forEach((group, index) => {
       const quiet = answeredAfter(group, history);
       const newest = index === groups.length - 1 && failures.length > 0;
-      parts.push(
-        <ErrorGroupRow
-          key={group.key}
-          group={group}
-          quiet={quiet}
-          onRetry={
-            group.retryable && newest && !quiet && onRetry !== undefined
-              ? onRetry
-              : undefined
-          }
-        />,
-      );
+      parts.push({
+        key: group.key,
+        render: () => (
+          <ErrorGroupRow
+            group={group}
+            quiet={quiet}
+            onRetry={
+              group.retryable && newest && !quiet && onRetry !== undefined
+                ? onRetry
+                : undefined
+            }
+          />
+        ),
+      });
     });
     failures = [];
   };
   const flush = () => {
     if (steps.length > 0) {
-      parts.push(<ToolSteps key={`steps-${steps[0]?.callId}`} steps={steps} />);
+      const run = steps;
+      parts.push({
+        key: `steps-${run[0]?.callId}`,
+        // A task handed to another agent stays in view as its own card; the rest is work to fold away.
+        ...(run.some((step) => HANDOFFS.has(step.name)) ? {} : { work: run }),
+        render: (flat) => <ToolSteps steps={run} flat={flat} />,
+      });
       steps = [];
     }
     flushErrors();
@@ -716,26 +788,32 @@ function AgentTurn({
       if (block.type === "text") {
         if (block.text.text.trim() === "") return;
         flush();
-        parts.push(
-          <div key={key}>
-            <Markdown text={block.text.text} />
-            <More text={block.text} onMore={() => loadFull(item.id)} />
-          </div>,
-        );
+        parts.push({
+          key,
+          render: () => (
+            <div>
+              <Markdown text={block.text.text} />
+              <More text={block.text} onMore={() => loadFull(item.id)} />
+            </div>
+          ),
+        });
         return;
       }
       // Some models send an empty thinking block even when they did not reason: show nothing for it.
       if (block.text.text.trim() === "") return;
       flush();
-      parts.push(<Thinking key={key} text={block.text.text} />);
+      parts.push({
+        key,
+        work: [],
+        render: () => <Thinking text={block.text.text} />,
+      });
     });
     if (item.stopReason === "aborted") {
       flush();
-      parts.push(
-        <Notice key={`${item.id}-stopped`} tone="warning">
-          This answer was stopped.
-        </Notice>,
-      );
+      parts.push({
+        key: `${item.id}-stopped`,
+        render: () => <Notice tone="warning">This answer was stopped.</Notice>,
+      });
     }
     if (item.error !== undefined) {
       if (steps.length > 0) flush();
@@ -759,7 +837,9 @@ function AgentTurn({
     .trim();
   return (
     <Message className="group/turn flex-col">
-      <MessageContent className="gap-3 text-[15px]">{parts}</MessageContent>
+      <MessageContent className="gap-3 text-[15px]">
+        {folded(parts)}
+      </MessageContent>
       {answer === undefined ? null : (
         <MessageFooter className="-mt-1 -ml-1.5 gap-0.5 px-0">
           {words === "" ? null : <CopyAction text={words} />}
@@ -774,6 +854,71 @@ function AgentTurn({
         </MessageFooter>
       )}
     </Message>
+  );
+}
+
+/** One piece of a turn: what it draws, and, when it is work (a thought or tool calls) rather than words, its steps. */
+type Part = {
+  key: string;
+  work?: ToolStep[];
+  render: (flat: boolean) => ReactNode;
+};
+
+/** The turn's parts, with each run of work between two pieces of words folded into one row. */
+function folded(parts: readonly Part[]): ReactNode[] {
+  return foldWork(parts).map((item) =>
+    item.kind === "group" ? (
+      <WorkGroup key={`work-${item.parts[0]?.key}`} parts={item.parts} />
+    ) : (
+      <div key={item.part.key}>{item.part.render(false)}</div>
+    ),
+  );
+}
+
+/**
+ * Thoughts and tool calls between two pieces of words, as one row: what it took, opening to each step, which opens
+ * to its own detail. It is open while a call runs.
+ */
+function WorkGroup({ parts }: { parts: readonly Part[] }) {
+  const steps = parts.flatMap((part) => part.work ?? []);
+  const running = steps.some((step) => step.running);
+  const failed = steps.filter((step) => step.result?.isError).length;
+  const took = steps.reduce(
+    (total, step) => total + (step.result?.durationMs ?? 0),
+    0,
+  );
+  return (
+    <Trace>
+      <TraceCollapsible defaultOpen={running}>
+        <TraceCollapsibleTrigger>
+          <TraceLine status={running ? "running" : undefined}>
+            <TraceIcon>
+              {running ? (
+                <Spinner className="size-3.5" />
+              ) : (
+                <ListTreeIcon className="size-3.5" />
+              )}
+            </TraceIcon>
+            <TraceTitle>{running ? "Working" : "Worked"}</TraceTitle>
+            {took < 1000 || running ? null : (
+              <span className="text-muted-foreground tabular-nums">
+                {took < 60_000
+                  ? `${Math.round(took / 1000)} s`
+                  : `${Math.floor(took / 60_000)} min ${Math.round((took % 60_000) / 1000)} s`}
+              </span>
+            )}
+            {failed > 0 ? (
+              <span className="text-destructive">{failed} failed</span>
+            ) : null}
+          </TraceLine>
+        </TraceCollapsibleTrigger>
+        <TraceCollapsibleContent className={`${TRACE_BODY} gap-1.5`}>
+          {parts.map((part) => (
+            <div key={part.key}>{part.render(true)}</div>
+          ))}
+        </TraceCollapsibleContent>
+      </TraceCollapsible>
+    </Trace>
   );
 }
 
@@ -899,6 +1044,7 @@ function UserMessage({
   action?: ReactNode;
 }) {
   const skillNames = useSkillNames();
+  const agentNames = useAgentNames();
   const bubble = (
     <Bubble
       variant="secondary"
@@ -907,7 +1053,7 @@ function UserMessage({
       className={`${action === undefined ? "max-w-[85%]" : "max-w-[calc(100%-2rem)]"} *:data-[slot=bubble-content]:bg-[color-mix(in_oklab,var(--primary)_18%,var(--background))] *:data-[slot=bubble-content]:text-foreground`}
     >
       <BubbleContent className="rounded-2xl px-4 py-2.5 text-[15px] whitespace-pre-wrap">
-        <MarkedText text={text} skills={skillNames} />
+        <MarkedText text={text} skills={skillNames} agents={agentNames} />
       </BubbleContent>
     </Bubble>
   );

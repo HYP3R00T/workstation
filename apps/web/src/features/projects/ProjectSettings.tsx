@@ -7,12 +7,13 @@ import type {
   UpdateProject,
   Workspace,
 } from "@workstation/protocol";
-import { FolderIcon, FolderPlusIcon, Trash2Icon, XIcon } from "lucide-react";
+import { Trash2Icon } from "lucide-react";
 import { type ReactNode, useEffect, useId, useState } from "react";
 import { ControlButton } from "@/components/ControlButton.tsx";
 import { ScopeChip } from "@/components/ScopeChip.tsx";
 import { Input } from "@/components/ui/input.tsx";
 import { Textarea } from "@/components/ui/textarea.tsx";
+import { FolderField } from "@/features/conversations/FolderField.tsx";
 import { FolderPicker } from "@/features/conversations/FolderPicker.tsx";
 import { IconPicker } from "@/features/conversations/ProjectDialog.tsx";
 import { ProjectIcon } from "@/features/conversations/ProjectIcon.tsx";
@@ -129,47 +130,12 @@ export function ProjectSettings({
                 onSave={(name) => patch({ name })}
               />
             </div>
-            <ul className="grid gap-1">
-              {project.folders.map((folder, index) => (
-                <li
-                  key={folder}
-                  className="flex items-center gap-2 rounded-lg bg-muted/50 py-1 pr-1 pl-2.5"
-                >
-                  <FolderIcon className="size-4 shrink-0 text-muted-foreground" />
-                  <span
-                    className="min-w-0 flex-1 truncate font-mono text-xs"
-                    title={folder}
-                  >
-                    {folder}
-                  </span>
-                  {index === 0 && project.folders.length > 1 ? (
-                    <span className="text-xs text-muted-foreground">Main</span>
-                  ) : null}
-                  <ControlButton
-                    label={`Remove ${folder}`}
-                    size="icon-xs"
-                    disabled={project.folders.length < 2}
-                    onClick={() =>
-                      patch({
-                        folders: project.folders.filter(
-                          (item) => item !== folder,
-                        ),
-                      })
-                    }
-                  >
-                    <XIcon />
-                  </ControlButton>
-                </li>
-              ))}
-            </ul>
-            <div>
-              <ControlButton
-                label="Add folder"
-                onClick={() => setPicking(true)}
-              >
-                <FolderPlusIcon />
-              </ControlButton>
-            </div>
+            <FolderField
+              folders={project.folders}
+              minimum={1}
+              onChange={(folders) => patch({ folders })}
+              onPick={() => setPicking(true)}
+            />
           </Group>
 
           <Group title="New conversations">

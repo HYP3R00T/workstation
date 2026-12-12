@@ -12,31 +12,19 @@ import {
 } from "lucide-react";
 import { useShortcut } from "@/commands/CommandProvider.tsx";
 import { ControlButton } from "@/components/ControlButton.tsx";
-import { Button } from "@/components/ui/button.tsx";
-import { Kbd } from "@/components/ui/kbd.tsx";
 import { useSidebar } from "@/components/ui/sidebar.tsx";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip.tsx";
-import { Avatar } from "@/features/coordinator/Avatar.tsx";
-import type { CoordinatorControl } from "@/features/coordinator/CoordinatorWindow.tsx";
 import { ContextMeter } from "@/features/setup/ContextMeter.tsx";
 import { ReportsButton } from "@/features/tasks/ReportsButton.tsx";
 import { TasksButton } from "@/features/tasks/TasksButton.tsx";
-import { cn } from "@/lib/utils.ts";
 import { useShell } from "./shell.tsx";
 
 export function StatusBar({
   busy,
-  coordinator,
   workspace,
   conversationId,
   usage,
 }: {
   busy: boolean;
-  coordinator: CoordinatorControl;
   /** For the task panel. */
   workspace?: Workspace | undefined;
   /** The open conversation, for the context meter. */
@@ -105,35 +93,6 @@ export function StatusBar({
       />
       <div className="flex-1" />
       <ContextMeter conversationId={conversationId} busy={busy} usage={usage} />
-      {coordinator.profile === undefined ? null : (
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <Button
-                variant="ghost"
-                size="icon-xs"
-                aria-label={coordinator.profile.name}
-                aria-pressed={coordinator.open}
-                onClick={coordinator.toggle}
-                className={cn(
-                  "text-muted-foreground hover:bg-sidebar-accent",
-                  coordinator.open && "bg-sidebar-accent text-foreground",
-                )}
-              />
-            }
-          >
-            <Avatar
-              avatar={coordinator.profile.avatar}
-              color={coordinator.profile.color}
-              className="size-4"
-            />
-          </TooltipTrigger>
-          <TooltipContent side="top" className="flex items-center gap-2">
-            {coordinator.open ? "Hide" : "Show"} {coordinator.profile.name}
-            {keys.coordinator ? <Kbd>{keys.coordinator}</Kbd> : null}
-          </TooltipContent>
-        </Tooltip>
-      )}
       <ControlButton
         label={`${shell.panelOpen ? "Hide" : "Show"} the panel`}
         shortcut={keys.panel}

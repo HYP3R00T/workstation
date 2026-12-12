@@ -6,7 +6,6 @@ import {
   type Project,
   type ProjectColor,
 } from "@workstation/protocol";
-import { FolderIcon, FolderPlusIcon, XIcon } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import {
   ColorChoice,
@@ -29,6 +28,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover.tsx";
 import { Textarea } from "@/components/ui/textarea.tsx";
+import { FolderField } from "./FolderField.tsx";
 import { FolderPicker } from "./FolderPicker.tsx";
 import { COLORS, ProjectIcon, useProjectColor } from "./ProjectIcon.tsx";
 import { workspaceApi } from "./workspace.ts";
@@ -129,53 +129,11 @@ export function ProjectDialog({
               />
             </div>
           </div>
-          <div className="grid gap-1.5">
-            <Label>Folders</Label>
-            <ul className="grid gap-1">
-              {draft.folders.map((folder, index) => (
-                <li
-                  key={folder}
-                  className="flex items-center gap-2 rounded-lg bg-muted/50 py-1 pr-1 pl-2.5"
-                >
-                  <FolderIcon className="size-4 shrink-0 text-muted-foreground" />
-                  <span
-                    className="min-w-0 flex-1 truncate font-mono text-xs"
-                    title={folder}
-                  >
-                    {folder}
-                  </span>
-                  {index === 0 && draft.folders.length > 1 ? (
-                    <span className="text-xs text-muted-foreground">Main</span>
-                  ) : null}
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-xs"
-                    aria-label={`Remove ${folder}`}
-                    onClick={() =>
-                      set({
-                        folders: draft.folders.filter(
-                          (item) => item !== folder,
-                        ),
-                      })
-                    }
-                  >
-                    <XIcon />
-                  </Button>
-                </li>
-              ))}
-            </ul>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="justify-self-start"
-              onClick={() => setPicking(true)}
-            >
-              <FolderPlusIcon />
-              Add folder
-            </Button>
-          </div>
+          <FolderField
+            folders={draft.folders}
+            onChange={(folders) => set({ folders })}
+            onPick={() => setPicking(true)}
+          />
           {project === undefined ? null : (
             <div className="grid gap-1.5">
               <Label htmlFor="project-instructions">Instructions</Label>
@@ -229,6 +187,61 @@ export function ProjectDialog({
   );
 }
 
+const EMOJI = [
+  "🚀",
+  "💡",
+  "📚",
+  "🧪",
+  "🛠️",
+  "🎨",
+  "🎮",
+  "🎵",
+  "📷",
+  "🎬",
+  "📝",
+  "📊",
+  "🧠",
+  "🤖",
+  "🌍",
+  "🏠",
+  "💼",
+  "🔒",
+  "⚡",
+  "🔥",
+  "🌱",
+  "🍎",
+  "☕",
+  "🐛",
+  "🧩",
+  "📦",
+  "🔧",
+  "🧭",
+  "🎯",
+  "🏆",
+  "💬",
+  "📅",
+  "🧾",
+  "🛰️",
+  "🧰",
+  "🪄",
+  "🦊",
+  "🐙",
+  "🌙",
+  "⭐",
+];
+
+/** The first emoji (grapheme) of what was typed or pasted, or undefined. */
+function firstEmoji(text: string): string | undefined {
+  const first = [
+    ...new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(
+      text.trim(),
+    ),
+  ][0]?.segment;
+  return first !== undefined && /\p{Extended_Pictographic}/u.test(first)
+    ? first
+    : undefined;
+}
+
 export function IconPicker({
   icon,
   color,
@@ -238,6 +251,14 @@ export function IconPicker({
   color: ProjectColor;
   onChange: (change: { icon?: IconId; color?: ProjectColor }) => void;
 }) {
+  const [tab, setTab] = useState<"icons" | "emoji">(
+    icon.startsWith("emoji:") ? "emoji" : "icons",
+  );
+  const [query, setQuery] = useState("");
+  const [typed, setTyped] = useState("");
+  const shown = PROJECT_ICONS.filter((item) =>
+    item.includes(query.trim().toLowerCase()),
+  );
   return (
     <Popover>
       <PopoverTrigger
@@ -253,38 +274,96 @@ export function IconPicker({
       >
         <ProjectIcon icon={icon} color={color} />
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-auto gap-3 p-3">
-        <PickerGroup
-          label="Colour"
-          grid
-          value={color}
-          onChange={(next) => onChange({ color: next as ProjectColor })}
-        >
-          {COLORS.map((item) => (
-            <ProjectColorChoice
-              key={item}
-              color={item}
-              chosen={item === color}
-            />
-          ))}
-        </PickerGroup>
-        <PickerGroup
-          label="Icon"
-          grid
-          value={icon}
-          onChange={(next) => onChange({ icon: next as IconId })}
-        >
-          {PROJECT_ICONS.map((item) => (
-            <GlyphChoice
-              key={item}
-              value={item}
-              name={item}
-              chosen={item === icon}
+      <PopoverContent align="start" className="w-72 gap-3 p-3">
+        <div className="flex gap-1" role="tablist" aria-label="Kind of icon">
+          {(["icons", "emoji"] as const).map((kind) => (
+            <Button
+              key={kind}
+              type="button"
+              role="tab"
+              aria-selected={tab === kind}
+              variant={tab === kind ? "secondary" : "ghost"}
+              size="sm"
+              onClick={() => setTab(kind)}
             >
-              <ProjectIcon icon={item} color={color} />
-            </GlyphChoice>
+              {kind === "icons" ? "Icons" : "Emoji"}
+            </Button>
           ))}
-        </PickerGroup>
+        </div>
+        {tab === "icons" ? (
+          <>
+            <PickerGroup
+              label="Colour"
+              grid
+              value={color}
+              onChange={(next) => onChange({ color: next as ProjectColor })}
+            >
+              {COLORS.map((item) => (
+                <ProjectColorChoice
+                  key={item}
+                  color={item}
+                  chosen={item === color}
+                />
+              ))}
+            </PickerGroup>
+            <Input
+              type="search"
+              value={query}
+              placeholder="Search icons"
+              aria-label="Search icons"
+              onChange={(event) => setQuery(event.target.value)}
+            />
+            {shown.length === 0 ? (
+              <p className="text-xs text-muted-foreground">No icon matches.</p>
+            ) : (
+              <PickerGroup
+                label="Icon"
+                grid
+                value={icon}
+                onChange={(next) => onChange({ icon: next as IconId })}
+              >
+                {shown.map((item) => (
+                  <GlyphChoice
+                    key={item}
+                    value={item}
+                    name={item}
+                    chosen={item === icon}
+                  >
+                    <ProjectIcon icon={item} color={color} />
+                  </GlyphChoice>
+                ))}
+              </PickerGroup>
+            )}
+          </>
+        ) : (
+          <>
+            <Input
+              value={typed}
+              placeholder="Type or paste an emoji"
+              aria-label="Type or paste an emoji"
+              onChange={(event) => {
+                setTyped(event.target.value);
+                const emoji = firstEmoji(event.target.value);
+                if (emoji !== undefined)
+                  onChange({ icon: `emoji:${emoji}` as IconId });
+              }}
+            />
+            <div className="grid grid-cols-8 gap-1">
+              {EMOJI.map((emoji) => (
+                <button
+                  key={emoji}
+                  type="button"
+                  aria-label={emoji}
+                  aria-pressed={icon === `emoji:${emoji}`}
+                  onClick={() => onChange({ icon: `emoji:${emoji}` as IconId })}
+                  className="grid size-7 place-items-center rounded-md text-base hover:bg-muted aria-pressed:bg-muted aria-pressed:ring-1 aria-pressed:ring-ring"
+                >
+                  {emoji}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
       </PopoverContent>
     </Popover>
   );

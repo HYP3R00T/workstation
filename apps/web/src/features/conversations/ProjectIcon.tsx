@@ -3,6 +3,7 @@
 import type {
   ProjectIcon as IconId,
   ProjectColor,
+  ProjectIconName,
 } from "@workstation/protocol";
 import { withAccent } from "@workstation/protocol/themes";
 import {
@@ -48,7 +49,7 @@ import { useSyncExternalStore } from "react";
 import { activeTheme, onThemeChange } from "@/lib/theme.ts";
 import { cn } from "@/lib/utils.ts";
 
-export const ICONS: Record<IconId, LucideIcon> = {
+export const ICONS: Record<ProjectIconName, LucideIcon> = {
   folder: FolderIcon,
   code: CodeIcon,
   terminal: TerminalIcon,
@@ -128,8 +129,20 @@ export function ProjectIcon({
   color: ProjectColor;
   className?: string;
 }) {
-  const Icon = ICONS[icon] ?? FolderIcon;
   const shade = useProjectColor(color);
+  if (icon.startsWith("emoji:"))
+    return (
+      <span
+        aria-hidden
+        className={cn(
+          "grid size-4 shrink-0 place-items-center text-[14px] leading-none",
+          className,
+        )}
+      >
+        {icon.slice("emoji:".length)}
+      </span>
+    );
+  const Icon = ICONS[icon as ProjectIconName] ?? FolderIcon;
   return (
     <Icon
       aria-hidden

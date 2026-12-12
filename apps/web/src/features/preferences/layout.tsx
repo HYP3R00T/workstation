@@ -29,7 +29,6 @@ export const PAGE_WIDTH: Record<PreferenceTab, "narrow" | "wide"> = {
   account: "narrow",
   connection: "narrow",
   agentdefs: "narrow",
-  personas: "narrow",
 };
 
 /** The width of a narrow page; a project's settings page uses it too. */

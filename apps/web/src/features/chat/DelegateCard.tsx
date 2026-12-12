@@ -6,9 +6,12 @@ import {
   CheckIcon,
   ChevronRightIcon,
   CircleAlertIcon,
+  PanelRightOpenIcon,
   SquareTerminalIcon,
 } from "lucide-react";
 import { useState } from "react";
+import { useShell } from "@/app/shell.tsx";
+import { Button } from "@/components/ui/button.tsx";
 import { CodeBlock, CodeBlockContent } from "@/components/ui/code-block.tsx";
 import {
   Collapsible,
@@ -20,6 +23,8 @@ import {
   DelegateSessionActions,
   useDelegateRun,
 } from "@/features/panel/DelegateSession.tsx";
+import { requestAgent } from "@/features/panel/open-agent.ts";
+import { showPanelTab } from "@/features/panel/WorkPanel.tsx";
 import { cn } from "@/lib/utils.ts";
 import { agentInOutput, delegateArgs } from "./delegate-args.ts";
 import type { ToolStep } from "./ToolSteps.tsx";
@@ -54,6 +59,7 @@ function lastLine(output: string | undefined): string | undefined {
 
 export function DelegateCard({ step }: { step: ToolStep }) {
   const external = step.name === "delegate";
+  const shell = useShell();
   const running = step.running === true;
   const failed = step.result?.isError === true;
   const [open, setOpen] = useState(failed);
@@ -91,6 +97,21 @@ export function DelegateCard({ step }: { step: ToolStep }) {
           <span className="text-xs text-muted-foreground tabular-nums">
             {seconds(step.result.durationMs)}
           </span>
+        )}
+        {external ? null : (
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            aria-label="Open in the panel"
+            title="Open in the panel"
+            onClick={() => {
+              requestAgent(asked.task ?? "", step.result?.conversationId);
+              shell.togglePanel(true);
+              showPanelTab("agents");
+            }}
+          >
+            <PanelRightOpenIcon />
+          </Button>
         )}
         {run === undefined || found === undefined ? null : (
           <DelegateSessionActions run={run} terminal={found.terminal} />

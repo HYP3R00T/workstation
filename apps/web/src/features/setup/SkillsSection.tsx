@@ -7,7 +7,7 @@ import { ControlButton } from "@/components/ControlButton.tsx";
 import { SWITCH_ROW, SwitchGroup } from "@/components/SwitchGroup.tsx";
 import { Switch } from "@/components/ui/switch.tsx";
 import { groupSkills, switchable, tally } from "@/features/skills/groups.ts";
-import { compact } from "./ContextSection.tsx";
+import { compact } from "./ContextBreakdown.tsx";
 import { OverrideMark } from "./SetupPanel.tsx";
 import { SetupSection } from "./SetupSection.tsx";
 

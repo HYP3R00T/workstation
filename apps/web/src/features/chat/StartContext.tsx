@@ -17,15 +17,6 @@ import { useState } from "react";
 import { useShell } from "@/app/shell.tsx";
 import { Button } from "@/components/ui/button.tsx";
 import {
-  Command,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-  CommandSeparator,
-} from "@/components/ui/command.tsx";
-import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuGroup,
@@ -70,6 +61,8 @@ export function StartContext({
   const own = sections.filter((item) => item.projectId === project?.id);
   const [picking, setPicking] = useState(false);
   const [creating, setCreating] = useState(false);
+  // Pointer state rather than a CSS hover rule, so the icon swaps the same on every device.
+  const [overChip, setOverChip] = useState(false);
   const pick = (next: Project | undefined) => {
     setPicking(false);
     if (next === undefined) return onSection(undefined);
@@ -80,97 +73,111 @@ export function StartContext({
   return (
     <div className="flex items-center gap-1 px-1 pb-2">
       <MachineChip />
-      <div className="group/project flex items-center">
-        <Popover open={picking} onOpenChange={setPicking}>
-          <PopoverTrigger
-            render={
-              <Button
-                variant="ghost"
-                size="sm"
-                aria-label="Project"
-                className={CHIP}
-              />
-            }
-          >
-            {project === undefined ? (
-              <FolderIcon className="size-3.5" />
-            ) : (
-              <ProjectIcon
-                icon={project.icon}
-                color={project.color}
-                className="size-3.5"
-              />
-            )}
-            <span className={project === undefined ? "" : "text-foreground"}>
-              {project?.name ?? "No project"}
-            </span>
-            <ChevronDownIcon className="size-3 opacity-60" />
-          </PopoverTrigger>
-          <PopoverContent align="start" className="w-64 gap-0 p-0">
-            <Command>
-              <CommandInput placeholder="Find a project" />
-              <CommandList>
-                <CommandEmpty>No project matches.</CommandEmpty>
-                <CommandGroup>
-                  {projects.map((item) => (
-                    <CommandItem
-                      key={item.id}
-                      value={`${item.name} ${item.id}`}
-                      onSelect={() => pick(item)}
-                    >
-                      <ProjectIcon icon={item.icon} color={item.color} />
-                      <span className="truncate">{item.name}</span>
-                      {item.id === project?.id ? (
-                        <CheckIcon className="ml-auto" />
-                      ) : null}
-                    </CommandItem>
-                  ))}
-                </CommandGroup>
-              </CommandList>
-              <CommandSeparator />
-              <CommandGroup>
-                <CommandItem
-                  value="new project"
-                  onSelect={() => {
-                    setPicking(false);
-                    setCreating(true);
-                  }}
-                >
-                  <PlusIcon />
-                  New project
-                </CommandItem>
-                <CommandItem
-                  value="don't work in a project"
-                  onSelect={() => pick(undefined)}
-                >
-                  <XIcon />
-                  Don't work in a project
-                  {project === undefined ? (
-                    <CheckIcon className="ml-auto" />
-                  ) : null}
-                </CommandItem>
-              </CommandGroup>
-            </Command>
-          </PopoverContent>
-        </Popover>
-        {project === undefined ? null : (
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: hover and focus only reveal the project name; the control inside is focusable */}
+      <div
+        onPointerEnter={() => setOverChip(true)}
+        onPointerLeave={() => setOverChip(false)}
+        onFocus={() => setOverChip(true)}
+        onBlur={() => setOverChip(false)}
+        className="flex h-7 items-center rounded-md text-xs hover:bg-muted"
+      >
+        {project === undefined ? (
+          <span className="grid size-7 place-items-center text-muted-foreground">
+            <FolderIcon className="size-3.5" />
+          </span>
+        ) : (
           <Tooltip>
             <TooltipTrigger
               render={
-                <Button
-                  variant="ghost"
-                  size="icon-xs"
+                <button
+                  type="button"
                   aria-label="Don't work in a project"
-                  className="-ml-1 size-5 text-muted-foreground opacity-0 group-focus-within/project:opacity-100 group-hover/project:opacity-100 [@media(hover:none)]:opacity-100"
                   onClick={() => onSection(undefined)}
+                  className="grid size-7 place-items-center rounded-md text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 />
               }
             >
-              <XIcon className="size-3" />
+              {overChip ? (
+                <XIcon className="size-3.5" />
+              ) : (
+                <ProjectIcon
+                  icon={project.icon}
+                  color={project.color}
+                  className="size-3.5"
+                />
+              )}
             </TooltipTrigger>
             <TooltipContent>Don't work in a project</TooltipContent>
           </Tooltip>
         )}
+        <Popover open={picking} onOpenChange={setPicking}>
+          <PopoverTrigger
+            render={
+              <button
+                type="button"
+                aria-label="Project"
+                className="flex h-7 items-center gap-1.5 rounded-md pr-2 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              />
+            }
+          >
+            <span
+              className={
+                project === undefined
+                  ? "text-muted-foreground"
+                  : "text-foreground"
+              }
+            >
+              {project?.name ?? "No project"}
+            </span>
+            <ChevronDownIcon className="size-3 opacity-60" />
+          </PopoverTrigger>
+          <PopoverContent align="start" className="w-64 gap-0 p-1">
+            {/* biome-ignore lint/a11y/noNoninteractiveElementToInteractiveRole: a list of options is the ARIA listbox pattern */}
+            <ul className="max-h-64 overflow-y-auto" role="listbox">
+              {projects.map((item) => (
+                <li key={item.id}>
+                  <button
+                    type="button"
+                    role="option"
+                    aria-selected={item.id === project?.id}
+                    onClick={() => pick(item)}
+                    className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm outline-none hover:bg-muted focus-visible:bg-muted"
+                  >
+                    <ProjectIcon icon={item.icon} color={item.color} />
+                    <span className="min-w-0 flex-1 truncate">{item.name}</span>
+                    {item.id === project?.id ? (
+                      <CheckIcon className="size-4 shrink-0" />
+                    ) : null}
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <div className="mt-1 border-t pt-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setPicking(false);
+                  setCreating(true);
+                }}
+                className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm outline-none hover:bg-muted focus-visible:bg-muted"
+              >
+                <PlusIcon className="size-4" />
+                New project
+              </button>
+              <button
+                type="button"
+                onClick={() => pick(undefined)}
+                className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm outline-none hover:bg-muted focus-visible:bg-muted"
+              >
+                <XIcon className="size-4" />
+                <span className="min-w-0 flex-1">Don't work in a project</span>
+                {project === undefined ? (
+                  <CheckIcon className="size-4 shrink-0" />
+                ) : null}
+              </button>
+            </div>
+          </PopoverContent>
+        </Popover>
       </div>
       <MoreMenu
         project={project}

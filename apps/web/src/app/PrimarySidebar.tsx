@@ -1,9 +1,14 @@
 // The primary sidebar, the app's spine. At the top, the selected machine, which scopes everything below it; then
 // that machine's sections, Conversations and Studios, like VS Code's activity bar; Preferences at the bottom.
 // Choosing a section shows its list in the secondary sidebar; choosing the selected one again hides that list. The
-// coordinator opens from the status bar. The sidebar toggles between icons with labels and a slim icon rail
+// coordinator opens from its entry above Preferences. The sidebar toggles between icons with labels and a slim icon rail
 // (Mod+B), and its edge resizes it; it never hides.
 import {
+  PREFERENCE_TABS,
+  type PreferenceTab,
+} from "@workstation/protocol/settings";
+import {
+  EllipsisIcon,
   LayoutGridIcon,
   LoaderCircleIcon,
   MessagesSquareIcon,
@@ -11,6 +16,12 @@ import {
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { useShortcut } from "@/commands/CommandProvider.tsx";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu.tsx";
 import {
   Sidebar,
   SidebarContent,
@@ -24,20 +35,36 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar.tsx";
 import type { Status } from "@/features/chat/use-conversation.ts";
+import { Avatar } from "@/features/coordinator/Avatar.tsx";
+import type { CoordinatorControl } from "@/features/coordinator/CoordinatorWindow.tsx";
 import { MachineSwitcher } from "@/features/machines/MachineSwitcher.tsx";
 import { LOCAL_MACHINE } from "@/features/machines/machines.ts";
 import { PrimaryResizeHandle } from "./PrimaryResizeHandle.tsx";
 import { type Activity, useShell } from "./shell.tsx";
 
+/** The Preferences pages a quick way in is useful for, beyond Preferences itself. */
+const MORE: readonly PreferenceTab[] = [
+  "agentdefs",
+  "skills",
+  "tools",
+  "instructions",
+  "hooks",
+  "keyboard",
+];
+
 export function PrimarySidebar({
   status,
   busy,
+  coordinator,
 }: {
   status: Status;
   busy: boolean;
+  /** The coordinator's window and who it is; its entry sits above Preferences. */
+  coordinator: CoordinatorControl;
 }) {
   const shell = useShell();
   const sidebar = useSidebar();
+  const coordinatorKey = useShortcut("coordinator.toggle");
   const keys: Partial<Record<Activity, string | undefined>> = {
     conversations: useShortcut("view.showConversations"),
     studios: useShortcut("view.showStudios"),
@@ -111,6 +138,54 @@ export function PrimarySidebar({
       </SidebarContent>
       <SidebarFooter>
         <SidebarMenu className="gap-1">
+          {coordinator.profile === undefined ? null : (
+            <SidebarMenuItem>
+              <SidebarMenuButton
+                tooltip={
+                  coordinatorKey
+                    ? `${coordinator.profile.name} (${coordinatorKey})`
+                    : coordinator.profile.name
+                }
+                isActive={coordinator.open}
+                aria-pressed={coordinator.open}
+                onClick={() => {
+                  if (sidebar.isMobile) sidebar.setOpenMobile(false);
+                  coordinator.toggle();
+                }}
+              >
+                <Avatar
+                  avatar={coordinator.profile.avatar}
+                  color={coordinator.profile.color}
+                  className="size-[18px]"
+                />
+                <span>{coordinator.profile.name}</span>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          )}
+          <SidebarMenuItem>
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={<SidebarMenuButton tooltip="More" />}
+              >
+                <EllipsisIcon />
+                <span>More</span>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent
+                side="right"
+                align="end"
+                className="min-w-44"
+              >
+                {MORE.map((id) => (
+                  <DropdownMenuItem
+                    key={id}
+                    onClick={() => shell.openPreferences(id)}
+                  >
+                    {PREFERENCE_TABS.find((tab) => tab.id === id)?.title ?? id}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </SidebarMenuItem>
           {item("preferences", "Preferences", <SettingsIcon />)}
         </SidebarMenu>
       </SidebarFooter>

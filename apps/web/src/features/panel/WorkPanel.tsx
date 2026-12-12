@@ -1,35 +1,41 @@
-// The panel beside the conversation, split into the main area: its subagents and tasks, the files it wrote, and an
-// overview of its context. Hidden by default; the status bar and "Show or hide the panel" open it. The design note is
-// docs/discovery/scopes-and-settings.md, section 6.
+// The panel beside the conversation, split into the main area: one scrolling space with three sections, the context
+// at the top, then the files the conversation wrote, then its agents and tasks. Hidden by default; the status bar and
+// "Show or hide the panel" open it. A file or a subagent's transcript, when opened, takes the whole panel with a back
+// arrow. The design note is docs/discovery/scopes-and-settings.md, section 6.
 import type { Item, UsageSummary, Workspace } from "@workstation/protocol";
-import { BotIcon, FileOutputIcon, GaugeIcon, XIcon } from "lucide-react";
-import { useEffect, useState } from "react";
+import { XIcon } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { useShell } from "@/app/shell.tsx";
 import { Button } from "@/components/ui/button.tsx";
-import { ScrollArea } from "@/components/ui/scroll-area.tsx";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs.tsx";
 import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip.tsx";
+  closeFile,
+  FileViewer,
+  useViewedFile,
+} from "@/features/files/viewer.tsx";
 import { AgentsTab } from "./AgentsTab.tsx";
 import { ContextTab } from "./ContextTab.tsx";
 import { OutputsTab } from "./OutputsTab.tsx";
+import { SourcesTab } from "./SourcesTab.tsx";
 
-type Tab = "agents" | "outputs" | "context";
-const TAB_KEY = "workstation.panel.tab";
-const TAB_EVENT = "workstation:panel-tab";
-const TABS = [
-  { id: "agents", label: "Agents", Icon: BotIcon },
-  { id: "outputs", label: "Outputs", Icon: FileOutputIcon },
-  { id: "context", label: "Context", Icon: GaugeIcon },
-] as const;
+type Section = "agents" | "outputs" | "sources" | "context";
+const SECTION_EVENT = "workstation:panel-section";
+const OPEN_KEY = "workstation.setup.sections";
 
-/** Switches the panel to `tab`; the caller opens the panel. */
-export function showPanelTab(tab: Tab) {
-  localStorage.setItem(TAB_KEY, tab);
-  window.dispatchEvent(new CustomEvent(TAB_EVENT, { detail: tab }));
+/** Opens the panel's section `section` and scrolls to it; the caller opens the panel. */
+export function showPanelTab(section: Section) {
+  try {
+    const stored = JSON.parse(localStorage.getItem(OPEN_KEY) ?? "{}") as Record<
+      string,
+      boolean
+    >;
+    localStorage.setItem(
+      OPEN_KEY,
+      JSON.stringify({ ...stored, [`panel-${section}`]: true }),
+    );
+  } catch {
+    // The section simply keeps the state it had.
+  }
+  window.dispatchEvent(new CustomEvent(SECTION_EVENT, { detail: section }));
 }
 
 export function WorkPanel({
@@ -44,15 +50,31 @@ export function WorkPanel({
   usage: UsageSummary | undefined;
 }) {
   const shell = useShell();
-  const [tab, setTab] = useState<Tab>(() => {
-    const value = localStorage.getItem(TAB_KEY);
-    return value === "outputs" || value === "context" ? value : "agents";
-  });
+  const viewed = useViewedFile();
+  const body = useRef<HTMLDivElement>(null);
+  // A subagent's transcript is open: it takes the panel.
+  const [focused, setFocused] = useState(false);
   useEffect(() => {
-    const listen = (event: Event) => setTab((event as CustomEvent<Tab>).detail);
-    window.addEventListener(TAB_EVENT, listen);
-    return () => window.removeEventListener(TAB_EVENT, listen);
+    const listen = (event: Event) => {
+      const section = (event as CustomEvent<Section>).detail;
+      // After the sections have drawn their new open state.
+      requestAnimationFrame(() =>
+        body.current
+          ?.querySelector(
+            `[aria-label="${section[0]?.toUpperCase()}${section.slice(1)}"]`,
+          )
+          ?.scrollIntoView({ block: "start", behavior: "smooth" }),
+      );
+    };
+    window.addEventListener(SECTION_EVENT, listen);
+    return () => window.removeEventListener(SECTION_EVENT, listen);
   }, []);
+  const file =
+    viewed !== undefined &&
+    conversationId !== undefined &&
+    viewed.conversationId === conversationId
+      ? viewed
+      : undefined;
   return (
     <section
       id="work-panel"
@@ -60,28 +82,6 @@ export function WorkPanel({
       className="flex h-full min-h-0 flex-col"
     >
       <div className="flex h-11 shrink-0 items-center gap-2 px-2">
-        <Tabs
-          value={tab}
-          onValueChange={(next) => {
-            setTab(next as Tab);
-            localStorage.setItem(TAB_KEY, String(next));
-          }}
-        >
-          <TabsList>
-            {TABS.map(({ id, label, Icon }) => (
-              <Tooltip key={id}>
-                <TooltipTrigger
-                  render={<TabsTrigger value={id} aria-label={label} />}
-                >
-                  <Icon />
-                  {/* Only the open tab names itself; the others say it on hover. */}
-                  {tab === id ? <span>{label}</span> : null}
-                </TooltipTrigger>
-                <TooltipContent side="bottom">{label}</TooltipContent>
-              </Tooltip>
-            ))}
-          </TabsList>
-        </Tabs>
         <Button
           variant="ghost"
           size="icon-sm"
@@ -92,29 +92,39 @@ export function WorkPanel({
           <XIcon />
         </Button>
       </div>
-      <ScrollArea className="min-h-0 flex-1">
-        <div className="px-3 pb-3">
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <div ref={body} className="px-3 pb-3">
           {conversationId === undefined ? (
             <p className="py-2 text-sm text-muted-foreground">
               No conversation open.
             </p>
-          ) : tab === "agents" ? (
-            <AgentsTab
-              key={conversationId}
+          ) : file !== undefined ? (
+            <FileViewer
               conversationId={conversationId}
-              workspace={workspace}
+              path={file.path}
+              onBack={closeFile}
             />
-          ) : tab === "outputs" ? (
-            <OutputsTab conversationId={conversationId} items={items} />
           ) : (
-            <ContextTab
-              conversationId={conversationId}
-              workspace={workspace}
-              usage={usage}
-            />
+            <div className="flex flex-col gap-6">
+              <div className={focused ? "hidden" : "contents"}>
+                <ContextTab
+                  conversationId={conversationId}
+                  workspace={workspace}
+                  usage={usage}
+                />
+                <OutputsTab conversationId={conversationId} items={items} />
+                <SourcesTab conversationId={conversationId} items={items} />
+              </div>
+              <AgentsTab
+                key={conversationId}
+                conversationId={conversationId}
+                workspace={workspace}
+                onFocus={setFocused}
+              />
+            </div>
           )}
         </div>
-      </ScrollArea>
+      </div>
     </section>
   );
 }

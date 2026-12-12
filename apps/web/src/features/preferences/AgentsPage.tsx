@@ -1,9 +1,11 @@
-// Preferences › Sub-agents: the named agents Core found (Workstation's own, Claude Code's, plugins such as egm) that
-// skills and the `subagent` tool can start. Workstation's own files can be written, copied into and removed here; the
-// rest are read-only. The design note is docs/discovery/agents-personas-and-project-coordinator.md.
+// Preferences › Agents: the named agents Core found (`.agents/agents`, and the read-only `.claude` and plugin folders
+// Advanced can switch off) with a switch for each, for every new conversation. Typing `#name` makes a conversation one;
+// skills and the `subagent` tool start one as a child. Files in `~/.agents/agents` can be written, copied into and
+// removed here; the rest are read-only. Project switches live on the project's settings page. The design note is
+// docs/discovery/agents-registry-and-modes.md.
 import type {
-  AgentDef,
   AgentDefCatalog,
+  AgentState,
   DelegationState,
 } from "@workstation/protocol";
 import { cn } from "cn";
@@ -30,16 +32,17 @@ import {
   CollapsibleTrigger,
 } from "@/components/ui/collapsible.tsx";
 import { Switch } from "@/components/ui/switch.tsx";
+import { AgentFace } from "@/features/agents/AgentFace.tsx";
 import { call } from "@/lib/api.ts";
 
-const SCOPES: Record<AgentDef["scope"], string> = {
+const SCOPES: Record<AgentState["scope"], string> = {
   project: "Project",
   user: "Yours",
   plugin: "Plugin",
 };
 
 /** A definition's file as text, rebuilt from its fields. */
-export function agentText(agent: AgentDef): string {
+export function agentText(agent: AgentState): string {
   const lines = [
     "---",
     `name: ${agent.name}`,
@@ -50,7 +53,10 @@ export function agentText(agent: AgentDef): string {
     ...(agent.skills === undefined
       ? []
       : [`skills: ${agent.skills.join(", ")}`]),
-    ...(agent.persona === undefined ? [] : [`persona: ${agent.persona}`]),
+    ...(agent.mode === undefined ? [] : [`mode: ${agent.mode}`]),
+    ...(agent.tone === undefined ? [] : [`tone: ${agent.tone}`]),
+    ...(agent.avatar === undefined ? [] : [`avatar: ${agent.avatar}`]),
+    ...(agent.color === undefined ? [] : [`color: ${agent.color}`]),
     ...(agent.backends === undefined
       ? []
       : [`backends: ${agent.backends.join(", ")}`]),
@@ -67,6 +73,9 @@ const TEMPLATE = `---
 name: new-agent
 description: What it does and when to use it.
 tools: Read, Grep, Glob
+mode: be
+tone: concise
+avatar: Juno
 ---
 
 You are ...
@@ -142,7 +151,10 @@ export function AgentsPage() {
       <section aria-label="Folders" className="flex flex-col gap-1">
         <div className="flex h-8 items-center gap-1">
           <h2 className="flex-1 text-sm font-semibold">Folders</h2>
-          <ControlButton label="Look for agents again" onClick={() => reload()}>
+          <ControlButton
+            label="Look for agents again"
+            onClick={() => void run("POST", "/api/agent-defs/refresh")}
+          >
             <RefreshCwIcon />
           </ControlButton>
         </div>
@@ -172,11 +184,12 @@ export function AgentsPage() {
           </div>
         ))}
       </section>
-      <section aria-label="Sub-agents" className="flex flex-col gap-1">
+      <section aria-label="Agents" className="flex flex-col gap-1">
         <div className="flex h-8 items-center gap-2">
-          <h2 className="text-sm font-semibold">Sub-agents</h2>
+          <h2 className="text-sm font-semibold">Agents</h2>
           <span className="flex-1 text-xs text-muted-foreground tabular-nums">
-            {agents.filter((agent) => agent.status === "ok").length} usable
+            {agents.filter((agent) => agent.enabled).length} of{" "}
+            {agents.filter((agent) => agent.status === "ok").length} on
           </span>
           <ControlButton
             label="New agent"
@@ -198,6 +211,11 @@ export function AgentsPage() {
             onCopy={() =>
               setDraft({ name: agent.name, text: agentText(agent) })
             }
+            onToggle={(value) =>
+              void run("PUT", "/api/agent-defs/switches", {
+                agents: { [agent.name]: value },
+              })
+            }
             onRemove={() =>
               void run(
                 "DELETE",
@@ -216,15 +234,17 @@ function AgentRow({
   onEdit,
   onCopy,
   onRemove,
+  onToggle,
 }: {
-  agent: AgentDef;
+  agent: AgentState;
   onEdit: () => void;
   onCopy: () => void;
   onRemove: () => void;
+  onToggle: (value: boolean) => void;
 }) {
   const [open, setOpen] = useState(false);
   const usable = agent.status === "ok";
-  const ours = agent.editable && agent.scope === "user";
+  const mine = agent.editable && agent.scope === "user";
   return (
     <Collapsible
       open={open}
@@ -238,6 +258,7 @@ function AgentRow({
           title={agent.description}
         >
           <ChevronRightIcon className="size-3.5 shrink-0 text-muted-foreground transition-transform group-data-[panel-open]/trigger:rotate-90" />
+          <AgentFace agent={agent} className="size-5" />
           <span
             className={cn(
               "truncate text-sm",
@@ -248,6 +269,11 @@ function AgentRow({
           </span>
           <Badge variant="secondary">{agent.label}</Badge>
           <Badge variant="outline">{SCOPES[agent.scope]}</Badge>
+          {agent.mode === "ask" ? (
+            <Badge variant="outline" title="Always runs as a subagent">
+              Ask
+            </Badge>
+          ) : null}
           {agent.role === "coordinator" ? (
             <Badge variant="outline">Coordinator</Badge>
           ) : null}
@@ -264,7 +290,7 @@ function AgentRow({
             </Badge>
           )}
         </CollapsibleTrigger>
-        {ours ? (
+        {mine ? (
           <>
             <ControlButton label={`Edit ${agent.name}`} onClick={onEdit}>
               <PencilIcon />
@@ -275,12 +301,19 @@ function AgentRow({
           </>
         ) : (
           <ControlButton
-            label={`Copy ${agent.name} to Workstation`}
+            label={`Copy ${agent.name} to ~/.agents/agents`}
             onClick={onCopy}
           >
             <CopyPlusIcon />
           </ControlButton>
         )}
+        <Switch
+          size="sm"
+          aria-label={`${agent.name} in new conversations`}
+          disabled={!usable}
+          checked={agent.enabled && usable}
+          onCheckedChange={(checked) => onToggle(checked)}
+        />
       </div>
       <CollapsibleContent className="flex flex-col gap-2 px-9 pb-3 text-xs">
         <p className="text-foreground/80">{agent.description}</p>
@@ -293,10 +326,16 @@ function AgentRow({
           <dd>{agent.model ?? "Inherited"}</dd>
           <dt>Tools</dt>
           <dd>{agent.tools?.join(", ") ?? "All the caller has"}</dd>
-          {agent.persona === undefined ? null : (
+          <dt>Mode</dt>
+          <dd>
+            {agent.mode === "ask"
+              ? "Ask: #name runs it as a subagent"
+              : "Be: #name makes the conversation this agent"}
+          </dd>
+          {agent.tone === undefined ? null : (
             <>
-              <dt>Persona</dt>
-              <dd>{agent.persona}</dd>
+              <dt>Tone</dt>
+              <dd>{agent.tone}</dd>
             </>
           )}
           {agent.skills === undefined ? null : (

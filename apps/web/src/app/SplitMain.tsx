@@ -19,9 +19,12 @@ import { useShell } from "./shell.tsx";
 export function SplitMain({
   children,
   panel,
+  hidden = false,
 }: {
   children: ReactNode;
   panel: ReactNode;
+  /** There is nothing for the panel to show yet (a new conversation): it stays shut, whatever the owner chose. */
+  hidden?: boolean;
 }) {
   const shell = useShell();
   const { defaultLayout, onLayoutChanged } = useDefaultLayout({
@@ -33,7 +36,7 @@ export function SplitMain({
       <>
         {children}
         <Sheet
-          open={shell.panelOpen}
+          open={shell.panelOpen && !hidden}
           onOpenChange={(open) => shell.togglePanel(open)}
         >
           <SheetContent
@@ -52,7 +55,7 @@ export function SplitMain({
         </Sheet>
       </>
     );
-  if (!shell.panelOpen) return children;
+  if (!shell.panelOpen || hidden) return children;
   return (
     <ResizablePanelGroup
       orientation="horizontal"

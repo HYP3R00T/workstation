@@ -42,6 +42,8 @@ export type ToolStep = {
       message: string;
     }[];
     durationMs?: number;
+    /** The child conversation a subagent call ran in. */
+    conversationId?: number;
   };
   /** Runs now; its output so far is `result.output`. */
   running?: boolean;
@@ -50,7 +52,7 @@ export type ToolStep = {
 };
 
 /** The tools that hand a task to another agent. */
-const HANDOFFS = new Set(["delegate", "subagent", ...ADMIN_STEPS]);
+export const HANDOFFS = new Set(["delegate", "subagent", ...ADMIN_STEPS]);
 
 const BODY = "ml-0 border-l-0 pl-6";
 
@@ -71,12 +73,19 @@ function writtenFiles(steps: readonly ToolStep[]): string[] {
 }
 
 /** One step as one line, or several as one folded line; a file written along the way gets a card under it. */
-export function ToolSteps({ steps }: { steps: ToolStep[] }) {
+export function ToolSteps({
+  steps,
+  flat = false,
+}: {
+  steps: ToolStep[];
+  /** Inside a folded run of work: every step its own line, not folded again. */
+  flat?: boolean;
+}) {
   const files = writtenFiles(steps);
-  if (files.length === 0) return <ToolStepsLines steps={steps} />;
+  if (files.length === 0) return <ToolStepsLines steps={steps} flat={flat} />;
   return (
     <div className="flex flex-col gap-1.5">
-      <ToolStepsLines steps={steps} />
+      <ToolStepsLines steps={steps} flat={flat} />
       {files.map((path) => (
         <FileCard key={path} path={path} />
       ))}
@@ -84,7 +93,13 @@ export function ToolSteps({ steps }: { steps: ToolStep[] }) {
   );
 }
 
-function ToolStepsLines({ steps }: { steps: ToolStep[] }) {
+function ToolStepsLines({
+  steps,
+  flat = false,
+}: {
+  steps: ToolStep[];
+  flat?: boolean;
+}) {
   // A task handed to another agent is a card of its own, never folded into "N steps".
   if (steps.some((step) => HANDOFFS.has(step.name))) {
     const parts: ReactNode[] = [];
@@ -113,6 +128,14 @@ function ToolStepsLines({ steps }: { steps: ToolStep[] }) {
   }
   if (steps.length === 1 && steps[0] !== undefined)
     return <ToolStepLine step={steps[0]} />;
+  if (flat)
+    return (
+      <div className="flex flex-col gap-1.5">
+        {steps.map((step) => (
+          <ToolStepLine key={step.callId} step={step} />
+        ))}
+      </div>
+    );
   const failed = steps.filter((step) => step.result?.isError).length;
   const running = steps.some((step) => step.running);
   const names = [...new Set(steps.map((step) => step.name))];

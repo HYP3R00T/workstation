@@ -1,7 +1,8 @@
 // The message box: grows with the text, sends with Enter (or Ctrl+Enter, by preference), and turns a leading "/"
-// into a list of commands, "$" into a list of skills and "@" into a list of the project's files and folders, to pick
-// with the arrow keys (the list has a fixed height and scrolls). `$skill` and `@path` are drawn as marked words under
-// the text; a path is always relative to the project's folder. Under it, "+" adds files, folders and commands on the left; the
+// into a list of commands, a leading "#" into a list of agents, "$" into a list of skills and "@" into a list of the
+// project's files and folders, to pick with the arrow keys (the list has a fixed height and scrolls). `#agent`, `$skill`
+// and `@path` are drawn as marked words under the text; a path is always relative to the project's folder. A message
+// that is only `#name` (or `#`) switches the agent without sending anything. Under it, "+" adds files, folders and commands on the left; the
 // model on the right, beside the main button. The box stays typeable while the agent works. The main button follows
 // `composerAction`: Send; Stop while the agent works and the box is empty; Steer (the default) or Queue once something
 // is typed, with Stop kept beside it and Alt+Enter doing the other; Continue after a stopped or failed answer. Images
@@ -21,6 +22,7 @@ import {
   SlashIcon,
   SparklesIcon,
   SquareIcon,
+  UserRoundIcon,
   XIcon,
 } from "lucide-react";
 import {
@@ -51,6 +53,8 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip.tsx";
+import { AgentFace } from "@/features/agents/AgentFace.tsx";
+import type { AgentRef } from "@/features/agents/use-agents.ts";
 import { FolderPicker } from "@/features/conversations/FolderPicker.tsx";
 import { groupTitle } from "@/features/skills/groups.ts";
 import { cn } from "@/lib/utils.ts";
@@ -63,11 +67,27 @@ function slashName(draft: string): string | undefined {
   return /^\/[\w:.-]*$/.test(text) ? text : undefined;
 }
 
-/** What the caret is in the middle of typing, when it is a `$skill` or an `@path`. */
-type Trigger = { kind: "skill" | "path"; start: number; query: string };
+/** What the caret is in the middle of typing, when it is a leading `#agent`, a `$skill` or an `@path`. */
+type Trigger = {
+  kind: "agent" | "skill" | "path";
+  start: number;
+  query: string;
+};
+
+/** A draft that is only `#name` or `#`: it switches the agent and sends nothing. */
+function lonelyAgent(draft: string): string | undefined {
+  return /^#([A-Za-z0-9._-]*)$/.exec(draft.trim())?.[1];
+}
 
 function triggerAt(draft: string, caret: number): Trigger | undefined {
   const before = draft.slice(0, caret);
+  const agent = /^(\s*)#([\w.-]*)$/.exec(before);
+  if (agent !== null)
+    return {
+      kind: "agent",
+      start: (agent[1] ?? "").length,
+      query: agent[2] ?? "",
+    };
   const skill = /(?<![\w$])\$([\w.-]*)$/.exec(before);
   if (skill !== null)
     return { kind: "skill", start: skill.index, query: skill[1] ?? "" };
@@ -92,7 +112,9 @@ type Option = {
   hint: string;
   /** Where it comes from, kept at the end of its row. */
   tag?: string;
-  icon: "command" | "skill" | "file" | "folder";
+  icon: "command" | "skill" | "file" | "folder" | "agent";
+  /** The agent's own face, drawn instead of the icon. */
+  face?: AgentRef;
   choose: () => void;
 };
 
@@ -101,6 +123,7 @@ const MENU_ICONS = {
   skill: SparklesIcon,
   file: FileIcon,
   folder: FolderIcon,
+  agent: UserRoundIcon,
 } as const;
 
 const MAX_HEIGHT = 240;
@@ -141,10 +164,19 @@ export function Composer({
   placeholder = "Message the agent",
   images: allowImages = false,
   skills = [],
+  agents = [],
+  activeAgent,
+  onAgent,
   pathScope,
 }: {
   /** Skills `$` offers, and `$name` marks. */
   skills?: readonly SkillRef[];
+  /** Agents `#` offers at the start of a message, and `#name` marks. */
+  agents?: readonly AgentRef[];
+  /** The agent the conversation is now, so `#` alone can drop it. */
+  activeAgent?: string | undefined;
+  /** Switches the conversation to an agent, or with `null` back to itself; says why when it cannot. */
+  onAgent?: (name: string | null) => Promise<string | undefined>;
   /** Where `@` looks for files: `conversation=<id>` or `project=<id>`; none, no paths. */
   pathScope?: string | undefined;
   busy: boolean;
@@ -218,7 +250,8 @@ export function Composer({
   const chosen = suggestions[Math.min(highlight, suggestions.length - 1)];
 
   const skillNames = new Set(skills.map((skill) => skill.name));
-  const marked = findMentions(draft, skillNames).length > 0;
+  const agentNames = new Set(agents.map((agent) => agent.name));
+  const marked = findMentions(draft, skillNames, agentNames).length > 0;
   const trigger =
     typed !== undefined || dismissed !== undefined
       ? undefined
@@ -261,6 +294,14 @@ export function Composer({
       box.current?.setSelectionRange(at, at);
     }, 0);
   };
+  /** Makes the conversation an agent (or itself again) without sending a message. */
+  const switchAgent = async (name: string | null) => {
+    setDraft("");
+    setCaret(0);
+    setHighlight(0);
+    setProblem(onAgent === undefined ? undefined : await onAgent(name));
+    setTimeout(() => box.current?.focus(), 0);
+  };
   const options: Option[] =
     typed !== undefined
       ? suggestions.map(({ name, command }) => ({
@@ -270,49 +311,92 @@ export function Composer({
           icon: "command" as const,
           choose: () => runSlash(name),
         }))
-      : trigger?.kind === "skill"
-        ? skills
-            .filter((skill) =>
-              skill.name.toLowerCase().includes(trigger.query.toLowerCase()),
-            )
-            .sort(
-              (a, b) =>
-                Number(
-                  b.name.toLowerCase().startsWith(trigger.query.toLowerCase()),
-                ) -
+      : trigger?.kind === "agent"
+        ? [
+            ...(activeAgent !== undefined && trigger.query === ""
+              ? [
+                  {
+                    key: "#",
+                    label: "#",
+                    hint: `Be yourself again, without ${activeAgent}`,
+                    tag: "",
+                    icon: "agent" as const,
+                    choose: () => void switchAgent(null),
+                  },
+                ]
+              : []),
+            ...agents
+              .filter((agent) =>
+                agent.name.toLowerCase().includes(trigger.query.toLowerCase()),
+              )
+              .sort(
+                (a, b) =>
                   Number(
-                    a.name
+                    b.name
                       .toLowerCase()
                       .startsWith(trigger.query.toLowerCase()),
-                  ) ||
-                SKILL_GROUPS.findIndex((group) => group.id === a.group) -
-                  SKILL_GROUPS.findIndex((group) => group.id === b.group) ||
-                a.name.localeCompare(b.name),
-            )
-            .map((skill) => ({
-              key: skill.name,
-              label: `$${skill.name}`,
-              hint: skill.description,
-              tag: skill.group === undefined ? "" : groupTitle(skill.group),
-              icon: "skill" as const,
-              choose: () => replaceToken(trigger.start, `$${skill.name} `),
-            }))
-        : trigger?.kind === "path" && paths !== undefined
-          ? paths.entries.map((entry) => ({
-              key: entry.path,
-              label: entry.path,
-              hint: "",
-              icon: entry.dir ? ("folder" as const) : ("file" as const),
-              // A folder keeps the list open to go further in; a file ends the mention.
-              choose: () =>
-                replaceToken(
-                  trigger.start,
-                  entry.dir
-                    ? `${writePath(entry.path).replace(/"$/, "")}`
-                    : `${writePath(entry.path)} `,
-                ),
-            }))
-          : [];
+                  ) -
+                    Number(
+                      a.name
+                        .toLowerCase()
+                        .startsWith(trigger.query.toLowerCase()),
+                    ) || a.name.localeCompare(b.name),
+              )
+              .map((agent) => ({
+                key: agent.name,
+                label: `#${agent.name}`,
+                hint: agent.description,
+                tag: agent.mode === "ask" ? "Subagent" : "",
+                icon: "agent" as const,
+                face: agent,
+                choose: () => replaceToken(trigger.start, `#${agent.name} `),
+              })),
+          ]
+        : trigger?.kind === "skill"
+          ? skills
+              .filter((skill) =>
+                skill.name.toLowerCase().includes(trigger.query.toLowerCase()),
+              )
+              .sort(
+                (a, b) =>
+                  Number(
+                    b.name
+                      .toLowerCase()
+                      .startsWith(trigger.query.toLowerCase()),
+                  ) -
+                    Number(
+                      a.name
+                        .toLowerCase()
+                        .startsWith(trigger.query.toLowerCase()),
+                    ) ||
+                  SKILL_GROUPS.findIndex((group) => group.id === a.group) -
+                    SKILL_GROUPS.findIndex((group) => group.id === b.group) ||
+                  a.name.localeCompare(b.name),
+              )
+              .map((skill) => ({
+                key: skill.name,
+                label: `$${skill.name}`,
+                hint: skill.description,
+                tag: skill.group === undefined ? "" : groupTitle(skill.group),
+                icon: "skill" as const,
+                choose: () => replaceToken(trigger.start, `$${skill.name} `),
+              }))
+          : trigger?.kind === "path" && paths !== undefined
+            ? paths.entries.map((entry) => ({
+                key: entry.path,
+                label: entry.path,
+                hint: "",
+                icon: entry.dir ? ("folder" as const) : ("file" as const),
+                // A folder keeps the list open to go further in; a file ends the mention.
+                choose: () =>
+                  replaceToken(
+                    trigger.start,
+                    entry.dir
+                      ? `${writePath(entry.path).replace(/"$/, "")}`
+                      : `${writePath(entry.path)} `,
+                  ),
+              }))
+            : [];
   const noFolder =
     trigger?.kind === "path" &&
     (pathScope === undefined || paths?.root === undefined) &&
@@ -362,6 +446,18 @@ export function Composer({
     // A slash name runs its command; anything else is a message.
     if (typed !== undefined && chosen !== undefined) {
       runSlash(typed === chosen.name ? typed : chosen.name);
+      return;
+    }
+    // `#name` or `#` alone switches the agent; a name no agent has is sent, so Core says so.
+    const lonely = lonelyAgent(text);
+    if (
+      lonely !== undefined &&
+      attached.length === 0 &&
+      onAgent !== undefined &&
+      (lonely === "" ||
+        agents.some((agent) => agent.name === lonely && agent.mode === "be"))
+    ) {
+      void switchAgent(lonely === "" ? null : lonely);
       return;
     }
     const images = attached.map(({ mimeType, data }) => ({ mimeType, data }));
@@ -450,9 +546,11 @@ export function Composer({
             aria-label={
               typed !== undefined
                 ? "Slash commands"
-                : trigger?.kind === "skill"
-                  ? "Skills"
-                  : "Files and folders"
+                : trigger?.kind === "agent"
+                  ? "Agents"
+                  : trigger?.kind === "skill"
+                    ? "Skills"
+                    : "Files and folders"
             }
             className="absolute inset-x-0 bottom-full mb-2 flex max-h-72 flex-col overflow-hidden rounded-xl border bg-popover text-sm text-popover-foreground shadow-lg"
           >
@@ -484,7 +582,9 @@ export function Composer({
                       onClick={() => option.choose()}
                       className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left aria-selected:bg-accent aria-selected:text-accent-foreground"
                     >
-                      {option.icon === "command" ? null : (
+                      {option.face !== undefined ? (
+                        <AgentFace agent={option.face} className="size-4" />
+                      ) : option.icon === "command" ? null : (
                         <Icon className="size-4 shrink-0 text-muted-foreground" />
                       )}
                       <span
@@ -550,7 +650,11 @@ export function Composer({
                 aria-hidden="true"
                 className="pointer-events-none absolute inset-0 overflow-hidden px-4 pt-3 pb-1 text-[15px] leading-relaxed break-words whitespace-pre-wrap text-foreground"
               >
-                <MarkedText text={draft} skills={skillNames} />
+                <MarkedText
+                  text={draft}
+                  skills={skillNames}
+                  agents={agentNames}
+                />
                 {draft.endsWith("\n") ? "\n" : null}
               </div>
             ) : null}
@@ -636,6 +740,20 @@ export function Composer({
                     <SlashIcon />
                     Commands
                   </DropdownMenuItem>
+                  {agents.length === 0 ? null : (
+                    <DropdownMenuItem
+                      onClick={() => {
+                        setDraft("#");
+                        setCaret(1);
+                        setDismissed(undefined);
+                        setHighlight(0);
+                        setTimeout(() => box.current?.focus(), 0);
+                      }}
+                    >
+                      <UserRoundIcon />
+                      Agents
+                    </DropdownMenuItem>
+                  )}
                   <DropdownMenuItem onClick={() => startToken("$")}>
                     <SparklesIcon />
                     Skills

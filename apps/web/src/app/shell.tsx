@@ -11,6 +11,7 @@
 // Sizes and which sidebars are open are remembered per device (localStorage). On a narrow window the secondary
 // and right sidebars open as drawers over the main area, one at a time.
 import type { PreferenceTab } from "@workstation/protocol/settings";
+import { cn } from "cn";
 import {
   type CSSProperties,
   createContext,
@@ -19,6 +20,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import { useDefaultLayout, usePanelRef } from "react-resizable-panels";
@@ -132,6 +134,8 @@ type Props = {
   secondary: (activity: Activity, preferencesTab: PreferenceTab) => ReactNode;
   main: (preferencesTab: PreferenceTab | undefined) => ReactNode;
   right: ReactNode;
+  /** The right sidebar has nothing to set yet (a new conversation): it hides itself, and returns after. */
+  hideRight?: boolean;
   statusBar: ReactNode;
 };
 
@@ -141,6 +145,20 @@ function storedWidth(): number {
     ? Math.min(value, PRIMARY_WIDTH.max)
     : PRIMARY_WIDTH.initial;
 }
+
+// On the group, for its own panels only (not a split inside the main area).
+// Where the sidebars' sizes are saved. While the right sidebar is hidden only for a new conversation, nothing is saved,
+// so the owner's own choice survives a reload.
+let layoutLocked = false;
+const layoutStorage = {
+  getItem: (key: string) => localStorage.getItem(key),
+  setItem: (key: string, value: string) => {
+    if (!layoutLocked) localStorage.setItem(key, value);
+  },
+};
+
+const SLIDE =
+  "[&>[data-slot=resizable-panel]]:transition-[flex-grow] [&>[data-slot=resizable-panel]]:duration-(--motion-duration) [&>[data-slot=resizable-panel]]:ease-(--motion-ease)";
 
 export function ShellLayout(props: Props) {
   const [expanded, setExpanded] = useState(() => stored(PRIMARY_KEY, true));
@@ -181,6 +199,7 @@ function ShellInner({
   secondary,
   main,
   right,
+  hideRight = false,
   statusBar,
   primaryWidth,
   resizePrimary,
@@ -194,6 +213,17 @@ function ShellInner({
     stored(SECONDARY_KEY, true),
   );
   const [rightOpen, setRightOpen] = useState(false);
+  // A sidebar shown or hidden by a click or key slides over the shared duration; dragging its edge never does, so it
+  // follows the pointer.
+  const [sliding, setSliding] = useState(false);
+  const slideTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  /** Runs `change` once the transition is switched on, so the panel's new size is animated to, not jumped to. */
+  const slide = useCallback((change: () => void) => {
+    clearTimeout(slideTimer.current);
+    setSliding(true);
+    requestAnimationFrame(() => requestAnimationFrame(change));
+    slideTimer.current = setTimeout(() => setSliding(false), 400);
+  }, []);
   const [panelOpen, setPanelOpen] = useState(() => stored(PANEL_KEY, false));
   const togglePanel = useCallback((open?: boolean) => {
     setPanelOpen((current) => {
@@ -212,9 +242,10 @@ function ShellInner({
     activity === "preferences" ? preferencesCategory : undefined;
   const { defaultLayout, onLayoutChanged } = useDefaultLayout({
     id: LAYOUT_ID,
-    storage: localStorage,
+    storage: layoutStorage,
   });
 
+  const hiddenForNew = useRef(false);
   const secondaryContent = secondary(activity, preferencesCategory);
   const hasSecondary =
     secondaryContent !== undefined && secondaryContent !== null;
@@ -225,9 +256,27 @@ function ShellInner({
     const handle = secondaryPanel.current;
     if (handle === null) return;
     const visible = hasSecondary && wantSecondary;
-    if (visible && handle.isCollapsed()) handle.expand();
-    if (!visible && !handle.isCollapsed()) handle.collapse();
-  }, [narrow, hasSecondary, wantSecondary, secondaryPanel]);
+    if (visible === !handle.isCollapsed()) return;
+    slide(() => (visible ? handle.expand() : handle.collapse()));
+  }, [narrow, hasSecondary, wantSecondary, secondaryPanel, slide]);
+  // A new conversation has no setup or panel to show yet: hide the right sidebar while there is none, and bring it back
+  // after, without touching what the owner chose.
+  useEffect(() => {
+    if (narrow) return;
+    const handle = rightPanel.current;
+    if (handle === null) return;
+    if (hideRight && !handle.isCollapsed()) {
+      hiddenForNew.current = true;
+      layoutLocked = true;
+      slide(() => handle.collapse());
+    } else if (!hideRight && hiddenForNew.current) {
+      hiddenForNew.current = false;
+      slide(() => {
+        handle.expand();
+        layoutLocked = false;
+      });
+    }
+  }, [hideRight, narrow, rightPanel, slide]);
   useEffect(() => {
     if (!hasSecondary && drawer === "secondary") setDrawer(undefined);
   }, [hasSecondary, drawer]);
@@ -260,8 +309,12 @@ function ShellInner({
       }
       const handle = rightPanel.current;
       if (handle === null) return;
-      if (visible && handle.isCollapsed()) handle.expand();
-      if (!visible && !handle.isCollapsed()) handle.collapse();
+      hiddenForNew.current = false;
+      layoutLocked = false;
+      slide(() => {
+        if (visible && handle.isCollapsed()) handle.expand();
+        if (!visible && !handle.isCollapsed()) handle.collapse();
+      });
     };
     const choose = (next: Activity) => {
       setActivity(next);
@@ -309,6 +362,7 @@ function ShellInner({
     preferencesTab,
     activity,
     rightPanel,
+    slide,
     panelOpen,
     togglePanel,
   ]);
@@ -330,7 +384,7 @@ function ShellInner({
             ) : (
               <ResizablePanelGroup
                 orientation="horizontal"
-                className="min-h-0 flex-1"
+                className={cn("min-h-0 flex-1", sliding && SLIDE)}
                 defaultLayout={
                   defaultLayout ?? { secondary: 18, main: 82, right: 0 }
                 }

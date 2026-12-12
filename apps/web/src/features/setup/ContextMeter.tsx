@@ -12,6 +12,12 @@ import {
 } from "@/components/ui/tooltip.tsx";
 import { showPanelTab } from "@/features/panel/WorkPanel.tsx";
 import { cn } from "@/lib/utils.ts";
+import {
+  ContextBar,
+  ContextRows,
+  ExtraRow,
+  partsOf,
+} from "./ContextBreakdown.tsx";
 
 const compact = new Intl.NumberFormat(undefined, {
   notation: "compact",
@@ -28,23 +34,30 @@ export function ContextMeter({
   usage: UsageSummary | undefined;
 }) {
   const shell = useShell();
-  const [context, setContext] = useState<ConversationSetup["context"]>();
+  const [setup, setSetup] = useState<ConversationSetup>();
+  const context = setup?.context;
   // biome-ignore lint/correctness/useExhaustiveDependencies: busy is the reason to read again, when an answer ends
   useEffect(() => {
-    setContext(undefined);
+    setSetup(undefined);
     if (conversationId === undefined) return;
     let current = true;
     void fetch(`/api/conversations/${conversationId}/setup`)
       .then((response) => (response.ok ? response.json() : undefined))
       .then((body: ConversationSetup | undefined) => {
-        if (current && body !== undefined) setContext(body.context);
+        if (current && body !== undefined) setSetup(body);
       })
       .catch(() => undefined);
     return () => {
       current = false;
     };
   }, [conversationId, busy]);
-  if (context?.used === undefined || context.limit === undefined) return null;
+  if (
+    setup === undefined ||
+    context?.used === undefined ||
+    context.limit === undefined
+  )
+    return null;
+  const parts = partsOf(setup);
   const fraction = Math.min(context.used / context.limit, 1);
   const percent = Math.round(fraction * 100);
   const full = fraction > 0.85;
@@ -101,7 +114,35 @@ export function ContextMeter({
         </svg>
         {percent}%
       </TooltipTrigger>
-      <TooltipContent side="top">{label}</TooltipContent>
+      <TooltipContent
+        side="top"
+        arrow={false}
+        className="w-72 flex-col items-stretch gap-2 border bg-popover p-3 text-popover-foreground shadow-md"
+      >
+        <div className="flex items-baseline justify-between">
+          <span className="font-semibold">Context</span>
+          <span className="text-muted-foreground tabular-nums">
+            {percent}% · {compact.format(context.used)} of{" "}
+            {compact.format(context.limit)}
+          </span>
+        </div>
+        <ContextBar parts={parts} scale={context.limit} label={label} />
+        <ContextRows
+          parts={parts}
+          scale={context.limit}
+          limit={context.limit}
+          total={context.used}
+          items={false}
+        >
+          {usage === undefined || usage.total.cost === 0 ? null : (
+            <ExtraRow
+              label="Spent"
+              tokens={usage.total.totalTokens}
+              value={`$${usage.total.cost.toFixed(usage.total.cost < 1 ? 4 : 2)}`}
+            />
+          )}
+        </ContextRows>
+      </TooltipContent>
     </Tooltip>
   );
 }

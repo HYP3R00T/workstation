@@ -1,7 +1,12 @@
-// A project's tools and skills, two sections: each follows the machine's switch ("Machine (On)") until the project sets its own. The
+// A project's tools, skills and agents, three sections: each follows the machine's switch ("Machine (On)") until the project sets its own. The
 // machine's are in Preferences › Tools and Skills; a conversation can still override either for itself in the sidebar.
 
-import type { Project, SkillCatalog, ToolCatalog } from "@workstation/protocol";
+import type {
+  AgentDefCatalog,
+  Project,
+  SkillCatalog,
+  ToolCatalog,
+} from "@workstation/protocol";
 import { useCallback, useEffect, useState } from "react";
 import { SwitchGroup } from "@/components/SwitchGroup.tsx";
 import { SettingSelect, SettingsRow } from "@/features/preferences/layout.tsx";
@@ -39,6 +44,7 @@ function Switches({
 export function ProjectToolsSkills({ project }: { project: Project }) {
   const [tools, setTools] = useState<ToolCatalog>();
   const [skills, setSkills] = useState<SkillCatalog>();
+  const [agents, setAgents] = useState<AgentDefCatalog>();
   const [error, setError] = useState<string>();
   useEffect(() => {
     let current = true;
@@ -52,13 +58,14 @@ export function ProjectToolsSkills({ project }: { project: Project }) {
     read<ToolCatalog>("/api/tools", setTools);
     // The machine's own skills: what a project without its own switches gets.
     read<SkillCatalog>("/api/skills", setSkills);
+    read<AgentDefCatalog>("/api/agent-defs", setAgents);
     return () => {
       current = false;
     };
   }, []);
   const send = useCallback(
     async (
-      kind: "tools" | "skills",
+      kind: "tools" | "skills" | "agents",
       name: string | Record<string, boolean | null>,
       value?: boolean | null,
     ) => {
@@ -84,6 +91,11 @@ export function ProjectToolsSkills({ project }: { project: Project }) {
   const skillList = (skills?.skills ?? []).filter(switchable);
   const skillOn = (skill: (typeof skillList)[number]) =>
     project.skills?.[skill.name] ?? skill.enabled;
+  const agentList = (agents?.agents ?? []).filter(
+    (agent) => agent.status === "ok",
+  );
+  const agentOn = (agent: (typeof agentList)[number]) =>
+    project.agents?.[agent.name] ?? agent.enabled;
   return (
     <>
       {error === undefined ? null : (
@@ -178,6 +190,27 @@ export function ProjectToolsSkills({ project }: { project: Project }) {
                   </li>
                 ))}
               </SwitchGroup>
+            ))}
+          </div>
+        </section>
+      )}
+      {agentList.length === 0 ? null : (
+        <section aria-label="Agents" className="flex flex-col gap-2">
+          <Heading
+            title="Agents"
+            on={agentList.filter(agentOn).length}
+            of={agentList.length}
+          />
+          <div className="flex flex-col">
+            {agentList.map((agent) => (
+              <SettingsRow key={agent.path} label={agent.name} indent>
+                <Switches
+                  label={agent.name}
+                  own={project.agents?.[agent.name]}
+                  machineOn={agent.enabled}
+                  onChange={(value) => void send("agents", agent.name, value)}
+                />
+              </SettingsRow>
             ))}
           </div>
         </section>

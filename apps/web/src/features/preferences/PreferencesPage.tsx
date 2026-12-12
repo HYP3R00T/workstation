@@ -37,7 +37,6 @@ import { AgentsPage } from "./AgentsPage.tsx";
 import { InstructionsPage } from "./InstructionsPage.tsx";
 import { KeyboardTab } from "./KeyboardTab.tsx";
 import { PAGE_WIDTH, PageWidth } from "./layout.tsx";
-import { PersonasPage } from "./PersonasPage.tsx";
 import { TAB_ICONS } from "./PreferencesNav.tsx";
 import { SettingRow } from "./SettingRow.tsx";
 import { SkillsPage } from "./SkillsPage.tsx";
@@ -81,7 +80,6 @@ export function PreferencesPage({
   if (tab === "tools") body = <ToolsPage />;
   else if (tab === "skills") body = <SkillsPage />;
   else if (tab === "agentdefs") body = <AgentsPage />;
-  else if (tab === "personas") body = <PersonasPage />;
   else if (tab === "instructions") body = <InstructionsPage onTab={onTab} />;
   else if (tab === "context") body = <ContextPage onTab={onTab} />;
   else if (tab === "hooks") body = <HooksPage />;

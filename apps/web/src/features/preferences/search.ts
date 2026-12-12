@@ -33,9 +33,7 @@ const PAGE_WORDS: Partial<Record<PreferenceTab, string>> = {
   advanced: "logging log level turns limit general",
   tools: "tool switch rules deferred callers description",
   agentdefs:
-    "sub-agents subagents personas workers reviewers explorer egm .claude agents definitions",
-  personas:
-    "persona personality voice tone avatar athena character coordinator",
+    "agents subagents sub-agents personas persona voice tone avatar workers reviewers explorer egm .claude .agents definitions hash be ask",
   skills: "skill folders paths roots SKILL.md",
   instructions: "prompt system named texts agents.md claude.md",
   context: "compaction summary summarize thresholds window tokens",

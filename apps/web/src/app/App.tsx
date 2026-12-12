@@ -153,6 +153,7 @@ function Workbench({ conversation }: { conversation: Conversation }) {
           <PrimarySidebar
             status={conversation.status}
             busy={conversation.live.busy}
+            coordinator={coordinator}
           />
         }
         secondary={(activity, tab) => (
@@ -168,6 +169,7 @@ function Workbench({ conversation }: { conversation: Conversation }) {
           <ErrorBoundary where="main" key={tab ?? "conversation"}>
             {tab === undefined ? (
               <SplitMain
+                hidden={conversation.conversationId === undefined}
                 panel={
                   <ErrorBoundary where="panel">
                     <WorkPanel
@@ -224,6 +226,7 @@ function Workbench({ conversation }: { conversation: Conversation }) {
             )}
           </ErrorBoundary>
         )}
+        hideRight={conversation.conversationId === undefined}
         right={
           <RightSidebar>
             <ErrorBoundary where="sidebar">
@@ -271,7 +274,6 @@ function Workbench({ conversation }: { conversation: Conversation }) {
             <ThemePicker open={themePicker} onOpenChange={setThemePicker} />
             <StatusBar
               busy={conversation.live.busy}
-              coordinator={coordinator}
               workspace={workspace}
               conversationId={conversation.conversationId}
               usage={conversation.live.usage}
