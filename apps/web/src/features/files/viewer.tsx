@@ -2,6 +2,7 @@
 // frame with scripts off (a button allows them), images zoom, Markdown and code read as in the chat. The file comes
 // from Core, which refuses any path outside the project's folders.
 import type { SkillFileContent } from "@workstation/protocol";
+import { ControlButton, cn } from "@workstation/ui";
 import {
   ArrowLeftIcon,
   FileCodeIcon,
@@ -22,10 +23,8 @@ import {
   useSyncExternalStore,
 } from "react";
 import { useShell } from "@/app/shell.tsx";
-import { ControlButton } from "@/components/ControlButton.tsx";
 import { Markdown, MarkdownCode } from "@/features/chat/Markdown.tsx";
 import { showPanelTab } from "@/features/panel/WorkPanel.tsx";
-import { cn } from "@/lib/utils.ts";
 import { type FileKind, kindOf, languageOf, nameOf } from "./kinds.ts";
 
 /** The conversation whose project folder a path in a reply is relative to. */

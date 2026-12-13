@@ -3,10 +3,10 @@
 // "Show or hide the panel" open it. A file or a subagent's transcript, when opened, takes the whole panel with a back
 // arrow. The design note is docs/discovery/scopes-and-settings.md, section 6.
 import type { Item, UsageSummary, Workspace } from "@workstation/protocol";
+import { Button } from "@workstation/ui";
 import { XIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useShell } from "@/app/shell.tsx";
-import { Button } from "@/components/ui/button.tsx";
 import {
   closeFile,
   FileViewer,

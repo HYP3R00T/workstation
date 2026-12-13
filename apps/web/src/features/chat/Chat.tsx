@@ -12,6 +12,32 @@ import type {
   Workspace,
 } from "@workstation/protocol";
 import {
+  Bubble,
+  BubbleContent,
+  Button,
+  CodeBlock,
+  CodeBlockActions,
+  CodeBlockContent,
+  CodeBlockCopyButton,
+  ControlButton,
+  Message,
+  MessageContent,
+  MessageFooter,
+  Skeleton,
+  Spinner,
+  Textarea,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+  Trace,
+  TraceCollapsible,
+  TraceCollapsibleContent,
+  TraceCollapsibleTrigger,
+  TraceIcon,
+  TraceLine,
+  TraceTitle,
+} from "@workstation/ui";
+import {
   AlertTriangleIcon,
   ArrowDownIcon,
   BrainIcon,
@@ -36,38 +62,7 @@ import {
 } from "react";
 import { useRegisterCommands } from "@/commands/CommandProvider.tsx";
 import type { Command } from "@/commands/registry.ts";
-import { ControlButton } from "@/components/ControlButton.tsx";
-import { STATUS } from "@/components/StatusDot.tsx";
-import { Bubble, BubbleContent } from "@/components/ui/bubble.tsx";
-import { Button } from "@/components/ui/button.tsx";
-import {
-  CodeBlock,
-  CodeBlockActions,
-  CodeBlockContent,
-  CodeBlockCopyButton,
-} from "@/components/ui/code-block.tsx";
-import {
-  Message,
-  MessageContent,
-  MessageFooter,
-} from "@/components/ui/message.tsx";
-import { Skeleton } from "@/components/ui/skeleton.tsx";
-import { Spinner } from "@/components/ui/spinner.tsx";
-import { Textarea } from "@/components/ui/textarea.tsx";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip.tsx";
-import {
-  Trace,
-  TraceCollapsible,
-  TraceCollapsibleContent,
-  TraceCollapsibleTrigger,
-  TraceIcon,
-  TraceLine,
-  TraceTitle,
-} from "@/components/ui/trace.tsx";
+import { STATUS } from "@/components/status.ts";
 import { AgentChips } from "@/features/agents/AgentChips.tsx";
 import { loadedSkills } from "@/features/agents/loaded-skills.ts";
 import { useActiveAgent, useAgents } from "@/features/agents/use-agents.ts";
@@ -494,6 +489,7 @@ export function Chat({
             <div className="mx-auto w-full max-w-3xl px-5">{draft.context}</div>
           )}
           <Composer
+            focusKey={conversation.conversationId}
             busy={live.busy}
             {...(live.failure !== undefined &&
             !live.busy &&

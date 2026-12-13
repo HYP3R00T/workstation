@@ -1,6 +1,17 @@
 // A task handed to another agent, as a card in the conversation: who took it (a Workstation sub-agent, or a coding
 // agent installed here such as Claude Code), the task, whether it is still working and what it is doing, how long it
 // took, and the icons that copy the command or open its session in a terminal. It opens to the agent's output.
+
+import {
+  Button,
+  CodeBlock,
+  CodeBlockContent,
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+  cn,
+  Spinner,
+} from "@workstation/ui";
 import {
   BotIcon,
   CheckIcon,
@@ -11,21 +22,12 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { useShell } from "@/app/shell.tsx";
-import { Button } from "@/components/ui/button.tsx";
-import { CodeBlock, CodeBlockContent } from "@/components/ui/code-block.tsx";
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from "@/components/ui/collapsible.tsx";
-import { Spinner } from "@/components/ui/spinner.tsx";
 import {
   DelegateSessionActions,
   useDelegateRun,
 } from "@/features/panel/DelegateSession.tsx";
 import { requestAgent } from "@/features/panel/open-agent.ts";
 import { showPanelTab } from "@/features/panel/WorkPanel.tsx";
-import { cn } from "@/lib/utils.ts";
 import { agentInOutput, delegateArgs } from "./delegate-args.ts";
 import type { ToolStep } from "./ToolSteps.tsx";
 

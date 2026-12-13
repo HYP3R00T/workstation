@@ -1,8 +1,9 @@
 // The primary sidebar's edge: drag it to resize the sidebar, between a minimum and a maximum; drag it far enough
 // in to shrink the sidebar to its icon rail, or out from the rail to expand it. A click toggles, as shadcn's rail
 // does. With the keyboard: the arrow keys resize, Enter toggles.
+
+import { useSidebar } from "@workstation/ui";
 import { type KeyboardEvent, type PointerEvent, useRef } from "react";
-import { useSidebar } from "@/components/ui/sidebar.tsx";
 import { PRIMARY_WIDTH, useShell } from "./shell.tsx";
 
 const RAIL = 48;

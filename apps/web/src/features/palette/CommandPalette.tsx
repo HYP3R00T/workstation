@@ -1,12 +1,6 @@
 // The command palette (Mod+K): every command that applies here, searchable, with its keys.
 
 import {
-  keysFor,
-  useCommands,
-  useContextValues,
-} from "@/commands/CommandProvider.tsx";
-import { displayChord } from "@/commands/keys.ts";
-import {
   CommandDialog,
   CommandEmpty,
   CommandGroup,
@@ -15,7 +9,13 @@ import {
   CommandList,
   Command as CommandRoot,
   CommandShortcut,
-} from "@/components/ui/command.tsx";
+} from "@workstation/ui";
+import {
+  keysFor,
+  useCommands,
+  useContextValues,
+} from "@/commands/CommandProvider.tsx";
+import { displayChord } from "@/commands/keys.ts";
 
 export function CommandPalette() {
   const {

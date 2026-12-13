@@ -1,9 +1,6 @@
 // The agent's answers as Markdown (GitHub flavour), with code in shadcn/ui's Code Block: a language label, a copy
 // button and highlighting. Each language's grammar loads on first use, so pages without code do not pay for it.
 
-import { type ComponentProps, memo } from "react";
-import ReactMarkdown from "react-markdown";
-import remarkGfm from "remark-gfm";
 import {
   CodeBlock,
   CodeBlockActions,
@@ -12,7 +9,10 @@ import {
   CodeBlockHeader,
   CodeBlockLine,
   CodeBlockTitle,
-} from "@/components/ui/code-block.tsx";
+} from "@workstation/ui";
+import { type ComponentProps, memo } from "react";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 import { looksLikeFile, pathOfLink } from "@/features/files/kinds.ts";
 import { useOpenFile } from "@/features/files/viewer.tsx";
 import { useHighlightedCode } from "@/hooks/use-highlighted-code.ts";

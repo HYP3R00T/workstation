@@ -1,5 +1,5 @@
 // The task a worker was handed, as the first line of its conversation: collapsed to its first line, open to Markdown.
-import { ListChecksIcon } from "lucide-react";
+
 import {
   Trace,
   TraceCollapsible,
@@ -8,7 +8,8 @@ import {
   TraceIcon,
   TraceLine,
   TraceTitle,
-} from "@/components/ui/trace.tsx";
+} from "@workstation/ui";
+import { ListChecksIcon } from "lucide-react";
 import { Markdown } from "./Markdown.tsx";
 
 /** The task a worker was handed: collapsed to its first line, open to Markdown. */

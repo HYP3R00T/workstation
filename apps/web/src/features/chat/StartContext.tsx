@@ -3,6 +3,24 @@
 // section; Core then starts it with that project's model, thinking level, tools and skills.
 import type { Project, Section, Workspace } from "@workstation/protocol";
 import {
+  Button,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@workstation/ui";
+import {
   CheckIcon,
   ChevronDownIcon,
   FolderIcon,
@@ -15,28 +33,6 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { useShell } from "@/app/shell.tsx";
-import { Button } from "@/components/ui/button.tsx";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu.tsx";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover.tsx";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip.tsx";
 import { ProjectDialog } from "@/features/conversations/ProjectDialog.tsx";
 import { ProjectIcon } from "@/features/conversations/ProjectIcon.tsx";
 import { knownMachines, LOCAL_MACHINE } from "@/features/machines/machines.ts";

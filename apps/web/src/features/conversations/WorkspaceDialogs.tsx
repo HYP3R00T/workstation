@@ -1,17 +1,18 @@
 // The dialogs that change the workspace: a form for names, folders and instructions, and a confirmation for deletes.
-import { type FormEvent, useEffect, useState } from "react";
-import { Button } from "@/components/ui/button.tsx";
+
 import {
+  Button,
   Dialog,
   DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog.tsx";
-import { Input } from "@/components/ui/input.tsx";
-import { Label } from "@/components/ui/label.tsx";
-import { Textarea } from "@/components/ui/textarea.tsx";
+  Input,
+  Label,
+  Textarea,
+} from "@workstation/ui";
+import { type FormEvent, useEffect, useState } from "react";
 
 export type Field = {
   id: string;

@@ -1,6 +1,17 @@
+import { cn } from "cn";
 // The Machines list, in the secondary sidebar: the Cores this browser is connected to, with their state; the
 // selected one is the machine whose conversations and studios the other lists show. Only this computer's Core
 // exists now; connecting to a Core on another machine comes later, and the button says so instead of pretending.
+
+import {
+  Button,
+  ControlButton,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@workstation/ui";
 import {
   EllipsisIcon,
   LaptopIcon,
@@ -8,17 +19,7 @@ import {
   MonitorSmartphoneIcon,
   PlusIcon,
 } from "lucide-react";
-import { ControlButton } from "@/components/ControlButton.tsx";
-import { SidebarHeader } from "@/components/SidebarHeader.tsx";
-import { STATUS, StatusDot } from "@/components/StatusDot.tsx";
-import { Button } from "@/components/ui/button.tsx";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu.tsx";
+import { STATUS } from "@/components/status.ts";
 import { signOut } from "@/features/account/sign-out.ts";
 import type { Status } from "@/features/chat/use-conversation.ts";
 import { knownMachines, LOCAL_MACHINE } from "./machines.ts";
@@ -32,7 +33,7 @@ export function MachinesPanel({
 }) {
   return (
     <div className="flex h-full flex-col">
-      <SidebarHeader title="Machines">
+      <div className="flex h-10 shrink-0 items-center justify-end gap-0.5 pr-1.5 pl-3">
         <ControlButton
           label="Connecting to a Core on another machine comes later"
           side="bottom"
@@ -40,7 +41,7 @@ export function MachinesPanel({
         >
           <PlusIcon />
         </ControlButton>
-      </SidebarHeader>
+      </div>
       <ul className="flex flex-col gap-0.5 px-1.5">
         {knownMachines().map((machine) => (
           <li key={machine.id}>
@@ -52,9 +53,13 @@ export function MachinesPanel({
             >
               <span className="relative grid size-8 shrink-0 place-items-center rounded-md bg-muted">
                 <LaptopIcon className="size-4" />
-                <StatusDot
-                  status={status}
-                  className="absolute -right-0.5 -bottom-0.5 ring-2 ring-sidebar-accent"
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    "size-2 shrink-0 rounded-full",
+                    STATUS[status].dot,
+                    "absolute -right-0.5 -bottom-0.5 ring-2 ring-sidebar-accent",
+                  )}
                 />
               </span>
               <span className="min-w-0 flex-1">

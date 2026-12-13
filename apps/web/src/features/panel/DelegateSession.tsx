@@ -2,14 +2,14 @@
 // launch one. Shown in the `delegate` tool call and in the Agents panel. An agent's session resumes once its run has
 // ended; none of them attaches to a run still going, so Open waits for the end and Copy says so.
 import type { DelegateCallRun, DelegateRunInfo } from "@workstation/protocol";
-import { CheckIcon, CopyIcon, TerminalIcon } from "lucide-react";
-import { type ReactNode, useEffect, useState } from "react";
-import { Button } from "@/components/ui/button.tsx";
 import {
+  Button,
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-} from "@/components/ui/tooltip.tsx";
+} from "@workstation/ui";
+import { CheckIcon, CopyIcon, TerminalIcon } from "lucide-react";
+import { type ReactNode, useEffect, useState } from "react";
 import { call } from "@/lib/api.ts";
 
 function Action({

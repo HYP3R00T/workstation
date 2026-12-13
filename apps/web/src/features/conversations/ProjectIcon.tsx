@@ -6,6 +6,7 @@ import type {
   ProjectIconName,
 } from "@workstation/protocol";
 import { withAccent } from "@workstation/protocol/themes";
+import { cn } from "@workstation/ui";
 import {
   BookIcon,
   BotIcon,
@@ -47,7 +48,6 @@ import {
 } from "lucide-react";
 import { useSyncExternalStore } from "react";
 import { activeTheme, onThemeChange } from "@/lib/theme.ts";
-import { cn } from "@/lib/utils.ts";
 
 export const ICONS: Record<ProjectIconName, LucideIcon> = {
   folder: FolderIcon,

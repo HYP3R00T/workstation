@@ -1,19 +1,18 @@
 // The main area split in two when the panel is open: the conversation on the left, the panel on the right, with a
 // handle between them to resize. Each device remembers the sizes. On a narrow window the panel opens as a drawer.
-import type { ReactNode } from "react";
-import { useDefaultLayout } from "react-resizable-panels";
+
 import {
   ResizableHandle,
   ResizablePanel,
   ResizablePanelGroup,
-} from "@/components/ui/resizable.tsx";
-import {
   Sheet,
   SheetContent,
   SheetDescription,
   SheetHeader,
   SheetTitle,
-} from "@/components/ui/sheet.tsx";
+} from "@workstation/ui";
+import type { ReactNode } from "react";
+import { useDefaultLayout } from "react-resizable-panels";
 import { useShell } from "./shell.tsx";
 
 export function SplitMain({

@@ -11,6 +11,18 @@
 // Sizes and which sidebars are open are remembered per device (localStorage). On a narrow window the secondary
 // and right sidebars open as drawers over the main area, one at a time.
 import type { PreferenceTab } from "@workstation/protocol/settings";
+import {
+  ResizableHandle,
+  ResizablePanel,
+  ResizablePanelGroup,
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+  SidebarProvider,
+  useSidebar,
+} from "@workstation/ui";
 import { cn } from "cn";
 import {
   type CSSProperties,
@@ -24,19 +36,6 @@ import {
   useState,
 } from "react";
 import { useDefaultLayout, usePanelRef } from "react-resizable-panels";
-import {
-  ResizableHandle,
-  ResizablePanel,
-  ResizablePanelGroup,
-} from "@/components/ui/resizable.tsx";
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet.tsx";
-import { SidebarProvider, useSidebar } from "@/components/ui/sidebar.tsx";
 
 const LAYOUT_ID = "workstation.shell.v2";
 const PRIMARY_KEY = "workstation.shell.primary";
@@ -50,12 +49,19 @@ const NARROW = "(max-width: 900px)";
 export type SidebarId = "primary" | "secondary" | "right";
 
 /** The primary sidebar's items, like VS Code's activity bar: each shows its content in the secondary sidebar. */
-export type Activity = "machines" | "conversations" | "studios" | "preferences";
+export type Activity =
+  | "machines"
+  | "conversations"
+  | "studios"
+  | "gallery"
+  | "preferences";
 const ACTIVITY_KEY = "workstation.shell.activity";
 
 function storedActivity(): Exclude<Activity, "preferences"> {
   const value = localStorage.getItem(ACTIVITY_KEY);
-  return value === "machines" || value === "studios" ? value : "conversations";
+  return value === "machines" || value === "studios" || value === "gallery"
+    ? value
+    : "conversations";
 }
 
 export type Shell = {
@@ -132,7 +138,10 @@ type Props = {
   primary: ReactNode;
   /** The secondary sidebar for the selected item, or undefined when it has none. */
   secondary: (activity: Activity, preferencesTab: PreferenceTab) => ReactNode;
-  main: (preferencesTab: PreferenceTab | undefined) => ReactNode;
+  main: (
+    preferencesTab: PreferenceTab | undefined,
+    activity: Activity,
+  ) => ReactNode;
   right: ReactNode;
   /** The right sidebar has nothing to set yet (a new conversation): it hides itself, and returns after. */
   hideRight?: boolean;
@@ -369,7 +378,7 @@ function ShellInner({
 
   const mainArea = (
     <main className="flex h-full min-w-0 flex-col overflow-hidden rounded-xl border bg-background shadow-xs">
-      {main(preferencesTab)}
+      {main(preferencesTab, activity)}
     </main>
   );
 

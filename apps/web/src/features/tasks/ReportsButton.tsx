@@ -1,15 +1,15 @@
 // Durable's reports, from the status bar: failures it handled without failing a call, such as a hook that threw or a
 // task that crashed too often. Shown only while there are some; Clear empties the list.
 import type { ConversationInfo, CoreReport } from "@workstation/protocol";
-import { BrushCleaningIcon, TriangleAlertIcon } from "lucide-react";
-import { useState } from "react";
-import { ControlButton } from "@/components/ControlButton.tsx";
-import { Button } from "@/components/ui/button.tsx";
 import {
+  Button,
+  ControlButton,
   Popover,
   PopoverContent,
   PopoverTrigger,
-} from "@/components/ui/popover.tsx";
+} from "@workstation/ui";
+import { BrushCleaningIcon, TriangleAlertIcon } from "lucide-react";
+import { useState } from "react";
 import { call } from "@/lib/api.ts";
 
 const KIND: Record<string, string> = {

@@ -3,8 +3,8 @@
 // relative to the project's folder, written `@src/main.ts` or, when it has spaces, `@"my folder/a file.md"`; a `#` counts
 // only at the start of the message and only when it names an agent that exists.
 import type { SkillGroup } from "@workstation/protocol";
+import { cn } from "@workstation/ui";
 import { createContext, type ReactNode, useContext, useMemo } from "react";
-import { cn } from "@/lib/utils.ts";
 import { findMentions } from "./mention-find.ts";
 
 export { findMentions, type Mention } from "./mention-find.ts";

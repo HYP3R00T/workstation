@@ -1,7 +1,9 @@
+import { cn } from "cn";
 // The machines a machine page of Preferences can edit, as a small switch in the page header, each with its connection.
 // Only the Core that served this page exists for now; others join when the browser can reach more machines.
-import { STATUS, StatusDot } from "@/components/StatusDot.tsx";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs.tsx";
+
+import { Tabs, TabsList, TabsTrigger } from "@workstation/ui";
+import { STATUS } from "@/components/status.ts";
 import type { Status } from "@/features/chat/use-conversation.ts";
 import { knownMachines, type Machine } from "./machines.ts";
 
@@ -34,7 +36,13 @@ export function MachineTabs({
               title={`${item.name}: ${STATUS[itemStatus].label}`}
               className="max-w-40 px-2 text-xs"
             >
-              <StatusDot status={itemStatus} />
+              <span
+                aria-hidden="true"
+                className={cn(
+                  "size-2 shrink-0 rounded-full",
+                  STATUS[itemStatus].dot,
+                )}
+              />
               <span className="truncate">{item.name}</span>
             </TabsTrigger>
           );

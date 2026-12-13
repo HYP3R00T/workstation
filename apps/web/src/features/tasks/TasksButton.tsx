@@ -1,14 +1,14 @@
 // The task panel: Durable's live tasks, from the status bar. Each conversation's work is one tree: its answer, the
 // tool calls in it, and a subagent's own work under the call that started it. Stop ends a task and what it owns.
 import type { ConversationInfo, TaskInfo } from "@workstation/protocol";
-import { ListTreeIcon, SquareIcon } from "lucide-react";
-import { useState } from "react";
-import { Button } from "@/components/ui/button.tsx";
 import {
+  Button,
   Popover,
   PopoverContent,
   PopoverTrigger,
-} from "@/components/ui/popover.tsx";
+} from "@workstation/ui";
+import { ListTreeIcon, SquareIcon } from "lucide-react";
+import { useState } from "react";
 import { call } from "@/lib/api.ts";
 
 const KIND: Record<string, string> = {

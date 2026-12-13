@@ -8,21 +8,8 @@ import type {
   Workspace,
 } from "@workstation/protocol";
 import {
-  BotIcon,
-  ChevronRightIcon,
-  EllipsisIcon,
-  FolderPlusIcon,
-  ListFilterIcon,
-  LoaderCircleIcon,
-  PlusIcon,
-  SquarePenIcon,
-} from "lucide-react";
-import { type ReactNode, useEffect, useState } from "react";
-import {
   Collapsible,
   CollapsibleContent,
-} from "@/components/ui/collapsible.tsx";
-import {
   ContextMenu,
   ContextMenuContent,
   ContextMenuGroup,
@@ -33,8 +20,7 @@ import {
   ContextMenuSubContent,
   ContextMenuSubTrigger,
   ContextMenuTrigger,
-} from "@/components/ui/context-menu.tsx";
-import {
+  cn,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuGroup,
@@ -45,9 +31,18 @@ import {
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu.tsx";
+} from "@workstation/ui";
+import {
+  BotIcon,
+  ChevronRightIcon,
+  EllipsisIcon,
+  FolderPlusIcon,
+  ListFilterIcon,
+  PlusIcon,
+  SquarePenIcon,
+} from "lucide-react";
+import { type ReactNode, useEffect, useState } from "react";
 import { openProjectSettings } from "@/features/projects/open.ts";
-import { cn } from "@/lib/utils.ts";
 import { ProjectDialog } from "./ProjectDialog.tsx";
 import { ProjectIcon } from "./ProjectIcon.tsx";
 import {
@@ -485,9 +480,6 @@ function ProjectTree({
         item.pinned !== true,
     )
     .sort((a, b) => b.createdAt - a.createdAt);
-  const coordinator = workspace.conversations.find(
-    (item) => item.id === project.coordinator,
-  );
   const coordinatorSelected =
     project.coordinator !== undefined && project.coordinator === selectedId;
   return (
@@ -516,14 +508,7 @@ function ProjectTree({
                 : "text-muted-foreground hover:text-foreground",
             )}
           >
-            {coordinator?.busy ? (
-              <LoaderCircleIcon
-                aria-label="Working"
-                className="size-3.5 animate-spin text-primary"
-              />
-            ) : (
-              <BotIcon className="size-4" />
-            )}
+            <BotIcon className="size-4" />
           </button>
         }
       />
@@ -672,14 +657,6 @@ function ConversationList({
         <li key={conversation.id}>
           <Row
             inset={inset}
-            trailing={
-              conversation.busy ? (
-                <LoaderCircleIcon
-                  aria-label="Working"
-                  className="size-3.5 animate-spin text-primary"
-                />
-              ) : undefined
-            }
             label={conversation.title}
             {...(showProject
               ? { note: projectName(workspace, conversation) }

@@ -6,30 +6,26 @@ import {
   type Project,
   type ProjectColor,
 } from "@workstation/protocol";
-import { type FormEvent, useState } from "react";
 import {
+  Button,
   ColorChoice,
-  GlyphChoice,
-  PickerGroup,
-} from "@/components/pickers.tsx";
-import { Button } from "@/components/ui/button.tsx";
-import {
   Dialog,
   DialogContent,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog.tsx";
-import { Input } from "@/components/ui/input.tsx";
-import { Label } from "@/components/ui/label.tsx";
-import {
+  GlyphChoice,
+  Input,
+  Label,
+  PickerGroup,
   Popover,
   PopoverContent,
   PopoverTrigger,
-} from "@/components/ui/popover.tsx";
-import { Textarea } from "@/components/ui/textarea.tsx";
-import { FolderField } from "./FolderField.tsx";
-import { FolderPicker } from "./FolderPicker.tsx";
+  Section,
+  Textarea,
+} from "@workstation/ui";
+import { type FormEvent, useState } from "react";
+import { AppFolders } from "@/components/AppFolders.tsx";
 import { COLORS, ProjectIcon, useProjectColor } from "./ProjectIcon.tsx";
 import { workspaceApi } from "./workspace.ts";
 
@@ -64,7 +60,6 @@ export function ProjectDialog({
   const [draft, setDraft] = useState<Draft>(EMPTY);
   const [problem, setProblem] = useState<string>();
   const [busy, setBusy] = useState(false);
-  const [picking, setPicking] = useState(false);
   // Each opening starts from the project as it is.
   const [shown, setShown] = useState<{ open: boolean; project?: Project }>({
     open: false,
@@ -129,11 +124,19 @@ export function ProjectDialog({
               />
             </div>
           </div>
-          <FolderField
-            folders={draft.folders}
-            onChange={(folders) => set({ folders })}
-            onPick={() => setPicking(true)}
-          />
+          <Section title="Folders">
+            <AppFolders
+              folders={draft.folders.map((path, i) =>
+                i === 0 && draft.folders.length > 1
+                  ? { path, badges: ["Main"] }
+                  : path,
+              )}
+              onAdd={(paths) => set({ folders: [...draft.folders, ...paths] })}
+              onRemove={(path) =>
+                set({ folders: draft.folders.filter((item) => item !== path) })
+              }
+            />
+          </Section>
           {project === undefined ? null : (
             <div className="grid gap-1.5">
               <Label htmlFor="project-instructions">Instructions</Label>
@@ -171,17 +174,6 @@ export function ProjectDialog({
             </Button>
           </DialogFooter>
         </form>
-        <FolderPicker
-          open={picking}
-          start={draft.folders.at(-1)}
-          onClose={() => setPicking(false)}
-          onChoose={(paths) => {
-            setPicking(false);
-            const added = paths.filter((path) => !draft.folders.includes(path));
-            if (added.length > 0)
-              set({ folders: [...draft.folders, ...added] });
-          }}
-        />
       </DialogContent>
     </Dialog>
   );

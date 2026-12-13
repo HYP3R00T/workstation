@@ -1,6 +1,8 @@
 // A change a coordinator made to the running Workstation, as a card in its conversation: what it did (rename, delete,
 // create, update, list), the target it named, and the result Core reported, which says exactly what changed or was
 // removed. A refusal, such as a project coordinator reaching outside its project, shows as a failed card.
+
+import { cn, Spinner } from "@workstation/ui";
 import {
   CircleAlertIcon,
   ListIcon,
@@ -9,8 +11,6 @@ import {
   SettingsIcon,
   Trash2Icon,
 } from "lucide-react";
-import { Spinner } from "@/components/ui/spinner.tsx";
-import { cn } from "@/lib/utils.ts";
 import type { ToolStep } from "./ToolSteps.tsx";
 
 export const ADMIN_STEPS = new Set([

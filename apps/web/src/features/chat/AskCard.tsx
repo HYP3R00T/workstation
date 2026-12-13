@@ -1,11 +1,9 @@
 // A question the agent asked with `ask_human`, waiting for the owner. The agent waits with it; the answer, a decline
 // or "let's discuss" wakes it. Messages typed meanwhile queue behind the question.
 import type { AskAnswer, AskQuestion } from "@workstation/protocol";
+import { Button, Input, Textarea } from "@workstation/ui";
 import { MessageCircleQuestionIcon } from "lucide-react";
 import { useState } from "react";
-import { Button } from "@/components/ui/button.tsx";
-import { Input } from "@/components/ui/input.tsx";
-import { Textarea } from "@/components/ui/textarea.tsx";
 
 export function AskCard({
   question,

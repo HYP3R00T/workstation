@@ -1,6 +1,21 @@
+import { cn } from "cn";
 // The top of the primary sidebar: the selected machine, the scope of everything below it (its conversations,
 // its studios). It shows the machine's connection, and opens a menu to switch machines, add one (later) or
 // manage them. Only this computer's Core exists now; the menu says what comes later instead of pretending.
+
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  useSidebar,
+} from "@workstation/ui";
 import {
   CheckIcon,
   ChevronsUpDownIcon,
@@ -10,22 +25,7 @@ import {
   PlusIcon,
   ServerCogIcon,
 } from "lucide-react";
-import { STATUS, StatusDot } from "@/components/StatusDot.tsx";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu.tsx";
-import {
-  SidebarMenu,
-  SidebarMenuButton,
-  SidebarMenuItem,
-  useSidebar,
-} from "@/components/ui/sidebar.tsx";
+import { STATUS } from "@/components/status.ts";
 import { signOut } from "@/features/account/sign-out.ts";
 import type { Status } from "@/features/chat/use-conversation.ts";
 import { knownMachines, type Machine } from "./machines.ts";
@@ -57,10 +57,13 @@ export function MachineSwitcher({
           >
             <span className="relative grid size-8 shrink-0 place-items-center rounded-md bg-muted text-foreground">
               <LaptopIcon className="size-4" />
-              <StatusDot
-                status={status}
-                // Inside the icon's corner, so the icon rail, which clips what sticks out, shows it whole.
-                className="absolute right-0.5 bottom-0.5 ring-2 ring-background"
+              <span
+                aria-hidden="true"
+                className={cn(
+                  "size-2 shrink-0 rounded-full",
+                  STATUS[status].dot,
+                  "absolute right-0.5 bottom-0.5 ring-2 ring-background",
+                )}
               />
             </span>
             <span className="grid min-w-0 flex-1 text-left leading-tight">

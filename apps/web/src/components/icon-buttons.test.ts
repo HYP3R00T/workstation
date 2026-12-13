@@ -7,13 +7,18 @@ import { join } from "node:path";
 import { test } from "node:test";
 
 const SRC = new URL("..", import.meta.url).pathname;
+/** The app's sources and the shared components'. */
+const ROOTS = [
+  SRC,
+  new URL(".", import.meta.resolve("@workstation/ui")).pathname,
+];
 
 async function sources(dir: string): Promise<string[]> {
   const found: string[] = [];
   for (const entry of await readdir(dir, { withFileTypes: true })) {
     const path = join(dir, entry.name);
     if (entry.isDirectory()) {
-      if (path.endsWith("components/ui")) continue;
+      if (path.endsWith("/ui")) continue;
       found.push(...(await sources(path)));
     } else if (entry.name.endsWith(".tsx")) found.push(path);
   }
@@ -43,11 +48,13 @@ function openingTags(text: string): { tag: string; line: number }[] {
 
 test("every icon-only button has an aria-label", async () => {
   const missing: string[] = [];
-  for (const file of await sources(SRC)) {
+  for (const file of (await Promise.all(ROOTS.map(sources))).flat()) {
     const text = await readFile(file, "utf8");
     for (const { tag, line } of openingTags(text))
       if (/size=["{][^}"]*icon/.test(tag) && !/aria-label/.test(tag))
-        missing.push(`${file.slice(SRC.length)}:${line}`);
+        missing.push(
+          `${file.replace(/^.*\/(apps|packages)\//, "$1/")}:${line}`,
+        );
   }
   assert.deepEqual(missing, []);
 });

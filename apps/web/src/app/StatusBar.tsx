@@ -3,6 +3,7 @@
 // live in the primary sidebar, and the model under the message box, not here; the coordinator, wanted from anywhere,
 // opens from both.
 import type { UsageSummary, Workspace } from "@workstation/protocol";
+import { ControlButton, useSidebar } from "@workstation/ui";
 import {
   Columns2Icon,
   LoaderCircleIcon,
@@ -11,8 +12,6 @@ import {
   PanelRightIcon,
 } from "lucide-react";
 import { useShortcut } from "@/commands/CommandProvider.tsx";
-import { ControlButton } from "@/components/ControlButton.tsx";
-import { useSidebar } from "@/components/ui/sidebar.tsx";
 import { ContextMeter } from "@/features/setup/ContextMeter.tsx";
 import { ReportsButton } from "@/features/tasks/ReportsButton.tsx";
 import { TasksButton } from "@/features/tasks/TasksButton.tsx";

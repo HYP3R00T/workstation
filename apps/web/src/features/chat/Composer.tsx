@@ -10,6 +10,23 @@
 import type { ImageAttachment, ProjectPaths } from "@workstation/protocol";
 import { SKILL_GROUPS } from "@workstation/protocol";
 import {
+  cn,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuTrigger,
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupTextarea,
+  Kbd,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@workstation/ui";
+import {
   ArrowUpIcon,
   CornerDownRightIcon,
   FileIcon,
@@ -33,31 +50,11 @@ import {
   useState,
 } from "react";
 import { useCommands } from "@/commands/CommandProvider.tsx";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu.tsx";
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupButton,
-  InputGroupTextarea,
-} from "@/components/ui/input-group.tsx";
-import { Kbd } from "@/components/ui/kbd.tsx";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip.tsx";
+import { FolderChooser } from "@/components/FolderChooser.tsx";
 import { AgentFace } from "@/features/agents/AgentFace.tsx";
 import type { AgentRef } from "@/features/agents/use-agents.ts";
-import { FolderPicker } from "@/features/conversations/FolderPicker.tsx";
 import { groupTitle } from "@/features/skills/groups.ts";
-import { cn } from "@/lib/utils.ts";
+import { mayFocusComposer, pageSurroundings } from "./composer-focus.ts";
 import { composerAction, type WhenBusy } from "./composer-state.ts";
 import { findMentions, MarkedText, type SkillRef } from "./mentions.tsx";
 
@@ -168,7 +165,10 @@ export function Composer({
   activeAgent,
   onAgent,
   pathScope,
+  focusKey,
 }: {
+  /** Changes when another conversation is shown: the box takes focus then, unless the user is busy elsewhere. */
+  focusKey?: unknown;
   /** Skills `$` offers, and `$name` marks. */
   skills?: readonly SkillRef[];
   /** Agents `#` offers at the start of a message, and `#name` marks. */
@@ -232,6 +232,16 @@ export function Composer({
     setTimeout(() => box.current?.focus(), 0);
   };
   const box = useRef<HTMLTextAreaElement>(null);
+  // Showing a conversation (or the composer mounting) puts the cursor in the box.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `focusKey` is the trigger.
+  useEffect(() => {
+    const frame = setTimeout(() => {
+      const target = box.current;
+      if (target && mayFocusComposer(pageSurroundings(target)))
+        target.focus({ preventScroll: true });
+    }, 0);
+    return () => clearTimeout(frame);
+  }, [focusKey]);
   const { registry, run, applies } = useCommands();
 
   const typed = slashName(draft);
@@ -856,7 +866,7 @@ export function Composer({
           event.target.value = "";
         }}
       />
-      <FolderPicker
+      <FolderChooser
         open={picking}
         files
         onClose={() => setPicking(false)}

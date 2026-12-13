@@ -2,15 +2,10 @@
 // calls in a row folds into one "N steps" line, so tool work takes little room in the transcript.
 import type { Text } from "@workstation/protocol";
 import {
-  CheckIcon,
-  CircleAlertIcon,
-  ListTreeIcon,
-  WrenchIcon,
-} from "lucide-react";
-import type { ReactNode } from "react";
-import { CodeBlock, CodeBlockContent } from "@/components/ui/code-block.tsx";
-import { Spinner } from "@/components/ui/spinner.tsx";
-import {
+  CodeBlock,
+  CodeBlockContent,
+  cn,
+  Spinner,
   Trace,
   TraceCollapsible,
   TraceCollapsibleContent,
@@ -19,11 +14,17 @@ import {
   TraceIcon,
   TraceLine,
   TraceTitle,
-} from "@/components/ui/trace.tsx";
+} from "@workstation/ui";
+import {
+  CheckIcon,
+  CircleAlertIcon,
+  ListTreeIcon,
+  WrenchIcon,
+} from "lucide-react";
+import type { ReactNode } from "react";
 import { kindOf } from "@/features/files/kinds.ts";
 import { FileCard } from "@/features/files/viewer.tsx";
 import { DelegateCallActions } from "@/features/panel/DelegateSession.tsx";
-import { cn } from "@/lib/utils.ts";
 import { ADMIN_STEPS, AdminCard } from "./AdminCard.tsx";
 import { DelegateCard } from "./DelegateCard.tsx";
 

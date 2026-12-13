@@ -1,13 +1,13 @@
 // The app: the sign-in page when signed out, otherwise the shell with its sidebars, the conversation or
 // Preferences in the middle, and the status bar.
 import type { PreferenceTab } from "@workstation/protocol/settings";
+import { ErrorBoundary } from "@workstation/ui";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   CommandProvider,
   useRegisterCommands,
 } from "@/commands/CommandProvider.tsx";
 import type { Command } from "@/commands/registry.ts";
-import { ErrorBoundary } from "@/components/ErrorBoundary.tsx";
 import { SignedOut } from "@/features/account/SignedOut.tsx";
 import { ThemePicker } from "@/features/appearance/ThemePicker.tsx";
 import { Chat } from "@/features/chat/Chat.tsx";
@@ -21,6 +21,8 @@ import {
   storeSelection,
 } from "@/features/conversations/workspace.ts";
 import { CoordinatorWindow } from "@/features/coordinator/CoordinatorWindow.tsx";
+import { GalleryNav } from "@/features/gallery/GalleryNav.tsx";
+import { GalleryPage } from "@/features/gallery/GalleryPage.tsx";
 import { MachinesPanel } from "@/features/machines/MachinesPanel.tsx";
 import { LOCAL_MACHINE } from "@/features/machines/machines.ts";
 import { ModelControl } from "@/features/models/ModelControl.tsx";
@@ -152,7 +154,6 @@ function Workbench({ conversation }: { conversation: Conversation }) {
         primary={
           <PrimarySidebar
             status={conversation.status}
-            busy={conversation.live.busy}
             coordinator={coordinator}
           />
         }
@@ -165,9 +166,14 @@ function Workbench({ conversation }: { conversation: Conversation }) {
             />
           </ErrorBoundary>
         )}
-        main={(tab) => (
-          <ErrorBoundary where="main" key={tab ?? "conversation"}>
-            {tab === undefined ? (
+        main={(tab, activity) => (
+          <ErrorBoundary
+            where="main"
+            key={tab ?? (activity === "gallery" ? "gallery" : "conversation")}
+          >
+            {activity === "gallery" ? (
+              <GalleryPage />
+            ) : tab === undefined ? (
               <SplitMain
                 hidden={conversation.conversationId === undefined}
                 panel={
@@ -327,6 +333,8 @@ function Secondary({
       );
     case "studios":
       return <StudiosPanel machineName={LOCAL_MACHINE.name} />;
+    case "gallery":
+      return <GalleryNav onChoose={closeDrawer} />;
     case "preferences":
       return (
         <PreferencesNav

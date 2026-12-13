@@ -1,10 +1,6 @@
 import type { UsageSummary } from "@workstation/protocol";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@workstation/ui";
 import { CoinsIcon } from "lucide-react";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip.tsx";
 
 /** 1234 as "1.2k", 1234567 as "1.2M". */
 function shortCount(count: number): string {

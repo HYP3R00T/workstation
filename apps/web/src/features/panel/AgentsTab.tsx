@@ -11,6 +11,7 @@ import type {
   TaskInfo,
   Workspace,
 } from "@workstation/protocol";
+import { Button, cn, Spinner } from "@workstation/ui";
 import {
   ArrowLeftIcon,
   BotIcon,
@@ -19,8 +20,6 @@ import {
   SquareTerminalIcon,
 } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Button } from "@/components/ui/button.tsx";
-import { Spinner } from "@/components/ui/spinner.tsx";
 import { Markdown } from "@/features/chat/Markdown.tsx";
 import { TaskCard } from "@/features/chat/TaskCard.tsx";
 import { ToolSteps } from "@/features/chat/ToolSteps.tsx";
@@ -33,7 +32,6 @@ import {
 import { SetupSection } from "@/features/setup/SetupSection.tsx";
 import { label, state } from "@/features/tasks/TasksButton.tsx";
 import { call } from "@/lib/api.ts";
-import { cn } from "@/lib/utils.ts";
 
 function elapsed(since: number | undefined, now: number): string {
   if (since === undefined) return "";

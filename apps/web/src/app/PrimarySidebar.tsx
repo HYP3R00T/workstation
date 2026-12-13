@@ -4,25 +4,6 @@
 // coordinator opens from its entry above Preferences. The sidebar toggles between icons with labels and a slim icon rail
 // (Mod+B), and its edge resizes it; it never hides.
 import {
-  PREFERENCE_TABS,
-  type PreferenceTab,
-} from "@workstation/protocol/settings";
-import {
-  EllipsisIcon,
-  LayoutGridIcon,
-  LoaderCircleIcon,
-  MessagesSquareIcon,
-  SettingsIcon,
-} from "lucide-react";
-import type { ReactNode } from "react";
-import { useShortcut } from "@/commands/CommandProvider.tsx";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu.tsx";
-import {
   Sidebar,
   SidebarContent,
   SidebarFooter,
@@ -33,7 +14,15 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
   useSidebar,
-} from "@/components/ui/sidebar.tsx";
+} from "@workstation/ui";
+import {
+  BlocksIcon,
+  LayoutGridIcon,
+  MessagesSquareIcon,
+  SettingsIcon,
+} from "lucide-react";
+import type { ReactNode } from "react";
+import { useShortcut } from "@/commands/CommandProvider.tsx";
 import type { Status } from "@/features/chat/use-conversation.ts";
 import { Avatar } from "@/features/coordinator/Avatar.tsx";
 import type { CoordinatorControl } from "@/features/coordinator/CoordinatorWindow.tsx";
@@ -42,23 +31,11 @@ import { LOCAL_MACHINE } from "@/features/machines/machines.ts";
 import { PrimaryResizeHandle } from "./PrimaryResizeHandle.tsx";
 import { type Activity, useShell } from "./shell.tsx";
 
-/** The Preferences pages a quick way in is useful for, beyond Preferences itself. */
-const MORE: readonly PreferenceTab[] = [
-  "agentdefs",
-  "skills",
-  "tools",
-  "instructions",
-  "hooks",
-  "keyboard",
-];
-
 export function PrimarySidebar({
   status,
-  busy,
   coordinator,
 }: {
   status: Status;
-  busy: boolean;
   /** The coordinator's window and who it is; its entry sits above Preferences. */
   coordinator: CoordinatorControl;
 }) {
@@ -123,16 +100,9 @@ export function PrimarySidebar({
       <SidebarContent>
         <SidebarGroup>
           <SidebarMenu className="gap-1">
-            {item(
-              "conversations",
-              "Conversations",
-              busy ? (
-                <LoaderCircleIcon className="animate-spin text-sidebar-primary" />
-              ) : (
-                <MessagesSquareIcon />
-              ),
-            )}
+            {item("conversations", "Conversations", <MessagesSquareIcon />)}
             {item("studios", "Studios", <LayoutGridIcon />)}
+            {item("gallery", "Components", <BlocksIcon />)}
           </SidebarMenu>
         </SidebarGroup>
       </SidebarContent>
@@ -162,30 +132,6 @@ export function PrimarySidebar({
               </SidebarMenuButton>
             </SidebarMenuItem>
           )}
-          <SidebarMenuItem>
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                render={<SidebarMenuButton tooltip="More" />}
-              >
-                <EllipsisIcon />
-                <span>More</span>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent
-                side="right"
-                align="end"
-                className="min-w-44"
-              >
-                {MORE.map((id) => (
-                  <DropdownMenuItem
-                    key={id}
-                    onClick={() => shell.openPreferences(id)}
-                  >
-                    {PREFERENCE_TABS.find((tab) => tab.id === id)?.title ?? id}
-                  </DropdownMenuItem>
-                ))}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </SidebarMenuItem>
           {item("preferences", "Preferences", <SettingsIcon />)}
         </SidebarMenu>
       </SidebarFooter>

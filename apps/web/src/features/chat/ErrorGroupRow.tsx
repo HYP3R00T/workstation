@@ -1,6 +1,14 @@
 // One group of errors as one row: an icon for what kind it is, a short summary and a count, then the icons that matter
 // (try again when it may help, copy the raw text) and a chevron that opens the raw text in a box of its own height.
 // One that an answer followed is quiet: a muted line saying how many errors there were.
+
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+  ControlButton,
+  cn,
+} from "@workstation/ui";
 import {
   AlertTriangleIcon,
   CheckIcon,
@@ -12,13 +20,6 @@ import {
   ShieldAlertIcon,
 } from "lucide-react";
 import { useState } from "react";
-import { ControlButton } from "@/components/ControlButton.tsx";
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from "@/components/ui/collapsible.tsx";
-import { cn } from "@/lib/utils.ts";
 import type { ErrorGroup, ErrorKind } from "./error-groups.ts";
 
 const ICONS: Record<ErrorKind, typeof AlertTriangleIcon> = {

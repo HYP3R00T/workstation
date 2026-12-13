@@ -1,9 +1,8 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "./styles/index.css";
+import { ErrorBoundary, TooltipProvider } from "@workstation/ui";
 import App from "@/app/App.tsx";
-import { ErrorBoundary } from "@/components/ErrorBoundary.tsx";
-import { TooltipProvider } from "@/components/ui/tooltip.tsx";
 import { firstPaintPreferences } from "@/features/preferences/use-preferences.tsx";
 import { appearanceFrom, startTheme } from "@/lib/theme.ts";
 
