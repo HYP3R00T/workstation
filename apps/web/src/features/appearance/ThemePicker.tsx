@@ -10,7 +10,6 @@ import {
   CommandList,
   Command as CommandRoot,
 } from "@workstation/ui";
-import { CheckIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { usePreferences } from "@/features/preferences/use-preferences.tsx";
 import { activeTheme, appearanceFrom, previewTheme } from "@/lib/theme.ts";
@@ -66,6 +65,7 @@ export function ThemePicker({
             key={theme.id}
             value={theme.id}
             keywords={[theme.name]}
+            checked={theme.id === current}
             onSelect={() => choose(theme)}
           >
             <span
@@ -82,7 +82,6 @@ export function ThemePicker({
               />
             </span>
             {theme.name}
-            {theme.id === current ? <CheckIcon className="ml-auto" /> : null}
           </CommandItem>
         ))}
     </CommandGroup>

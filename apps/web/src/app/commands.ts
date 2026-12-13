@@ -1,11 +1,11 @@
-// Workstation's own commands: one declaration each, reachable from the palette, slash names and keys.
+// Workstation's own commands: one declaration each, reachable from the palette, keys, and (for a curated few) slash names.
 import { useMemo } from "react";
 import {
   useCommands,
   useContextKey,
   useRegisterCommands,
 } from "@/commands/CommandProvider.tsx";
-import type { Command } from "@/commands/registry.ts";
+import type { Choice, Command } from "@/commands/registry.ts";
 import { signOut } from "@/features/account/sign-out.ts";
 import type { QuickPick } from "@/features/models/QuickPicks.tsx";
 import { usePreferences } from "@/features/preferences/use-preferences.tsx";
@@ -16,6 +16,11 @@ import { type Shell, useShell } from "./shell.tsx";
 export function focusChatInput(): void {
   document.querySelector<HTMLElement>('[data-focus="chatInput"]')?.focus();
 }
+
+/** The model and thinking rows for the conversation in view, set by the app while it renders. */
+export const quickPickChoices: {
+  current: ((kind: QuickPick) => Choice[]) | undefined;
+} = { current: undefined };
 
 /** The latest shell and preferences, for commands declared once. */
 const shellRef: { current: Shell | undefined } = { current: undefined };
@@ -62,7 +67,6 @@ export function AppCommands({
         id: "coordinator.toggle",
         title: `Show or hide ${coordinatorName}`,
         category: "General",
-        slash: ["/coordinator"],
         keys: [{ key: "Mod+I" }],
         worksWhileTyping: true,
         run: onToggleCoordinator,
@@ -128,6 +132,7 @@ export function AppCommands({
         title: "Select model",
         category: "Models",
         slash: ["/model"],
+        choices: () => quickPickChoices.current?.("model") ?? [],
         keys: [{ key: "Mod+Alt+M" }],
         run: () => onQuickPick("model"),
       },
@@ -136,34 +141,32 @@ export function AppCommands({
         title: "Set thinking level",
         category: "Models",
         slash: ["/thinking"],
+        choices: () => quickPickChoices.current?.("thinking") ?? [],
         run: () => onQuickPick("thinking"),
       },
       {
         id: "models.open",
         title: "Connect providers and choose models",
         category: "Models",
-        slash: ["/providers", "/models"],
         run: () => shellRef.current?.openPreferences("providers"),
       },
       {
         id: "account.open",
         title: "Show signed-in browsers",
         category: "Account",
-        slash: ["/account"],
         run: () => shellRef.current?.openPreferences("account"),
       },
       {
         id: "account.signOut",
         title: "Sign out of this browser",
         category: "Account",
-        slash: ["/logout", "/signout"],
         run: () => signOut(),
       },
       {
         id: "preferences.open",
         title: "Open preferences",
         category: "Preferences",
-        slash: ["/settings", "/preferences"],
+        slash: ["/settings"],
         keys: [{ key: "Mod+," }],
         worksWhileTyping: true,
         run: () => shellRef.current?.openPreferences(),
@@ -172,7 +175,6 @@ export function AppCommands({
         id: "preferences.openKeyboard",
         title: "Open keyboard shortcuts",
         category: "Preferences",
-        slash: ["/keys"],
         keys: [{ key: "Mod+Alt+K" }],
         run: () => shellRef.current?.openPreferences("keyboard"),
       },
@@ -193,7 +195,6 @@ export function AppCommands({
         id: "theme.select",
         title: "Select theme",
         category: "Appearance",
-        slash: ["/theme"],
         keys: [{ key: "Mod+Alt+T" }],
         run: onSelectTheme,
       },

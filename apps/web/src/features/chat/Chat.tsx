@@ -187,7 +187,7 @@ export function Chat({
               id: "conversation.reset",
               title: "Start a new context; the messages stay",
               category: "Conversation",
-              slash: ["/reset", "/clear-context"],
+              slash: ["/reset"],
               run: () => {
                 setProblem(undefined);
                 void controlsRef.current.reset().then(setProblem);

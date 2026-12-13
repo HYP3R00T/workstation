@@ -26,7 +26,11 @@ import { GalleryPage } from "@/features/gallery/GalleryPage.tsx";
 import { MachinesPanel } from "@/features/machines/MachinesPanel.tsx";
 import { LOCAL_MACHINE } from "@/features/machines/machines.ts";
 import { ModelControl } from "@/features/models/ModelControl.tsx";
-import { type QuickPick, QuickPicks } from "@/features/models/QuickPicks.tsx";
+import {
+  type QuickPick,
+  QuickPicks,
+  quickPickItems,
+} from "@/features/models/QuickPicks.tsx";
 import { settingOf } from "@/features/models/ThinkingPicker.tsx";
 import { CommandPalette } from "@/features/palette/CommandPalette.tsx";
 import { WorkPanel } from "@/features/panel/WorkPanel.tsx";
@@ -46,7 +50,7 @@ import { ProjectSettings } from "@/features/projects/ProjectSettings.tsx";
 import { SetupPanel, type SetupTarget } from "@/features/setup/SetupPanel.tsx";
 import { StudiosPanel } from "@/features/studios/StudiosPanel.tsx";
 import { appearanceFrom, setAppearance } from "@/lib/theme.ts";
-import { AppCommands } from "./commands.ts";
+import { AppCommands, quickPickChoices } from "./commands.ts";
 import { PrimarySidebar } from "./PrimarySidebar.tsx";
 import { RightSidebar } from "./RightSidebar.tsx";
 import { SplitMain } from "./SplitMain.tsx";
@@ -520,11 +524,20 @@ function ModelQuickPicks({
   const info = conversation.workspace?.conversations.find(
     (item) => item.id === conversation.conversationId,
   );
+  const preferences = usePreferences();
+  const state = settingOf(conversation.providers, info);
+  quickPickChoices.current = (kind) =>
+    quickPickItems(
+      kind,
+      state,
+      (preferences.value("models.enabled") as string[]) ?? [],
+      info?.id,
+    );
   return (
     <QuickPicks
       open={pick}
       onClose={onClose}
-      state={settingOf(conversation.providers, info)}
+      state={state}
       conversation={info?.id}
     />
   );

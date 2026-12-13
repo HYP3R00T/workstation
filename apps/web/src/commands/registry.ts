@@ -3,6 +3,15 @@
 import type { KeyRule } from "./bindings.ts";
 import type { Context } from "./when.ts";
 
+/** One row of a command's own list, shown in the chat box after its slash name, such as `/thinking high`. */
+export type Choice = {
+  id: string;
+  label: string;
+  /** The row is the current value; it gets the tick. */
+  current: boolean;
+  pick: () => void;
+};
+
 export type Command = {
   /** Dotted and unique, such as `view.toggleSidebar`. A studio's commands start with the studio's ID. */
   id: string;
@@ -17,6 +26,8 @@ export type Command = {
   palette?: boolean;
   /** Slash names in the chat box, such as `/model`. */
   slash?: readonly string[];
+  /** Its values, listed in the chat box once its slash name and a space are typed; picking one sets it. */
+  choices?: () => readonly Choice[];
   /** Default key bindings. */
   keys?: readonly Omit<KeyRule, "command">[];
   /** Its keys work even while typing in a text field. */
