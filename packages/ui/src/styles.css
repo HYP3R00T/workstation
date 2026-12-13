@@ -1,0 +1,10 @@
+/*
+ * The styles @workstation/ui needs from a consumer's Tailwind build: the classes its components use must be generated
+ * too. Import it once, after Tailwind itself:
+ *
+ *   @import "tailwindcss";
+ *   @import "@workstation/ui/styles.css";
+ *
+ * The components expect the shadcn/ui theme tokens (--background, --primary, ...) and a `dark` variant from the app.
+ */
+@source ".";

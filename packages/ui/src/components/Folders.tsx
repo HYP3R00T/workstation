@@ -1,0 +1,297 @@
+// The folder component: one structure everywhere folders are kept. Folders in a list on the left (a folder icon that
+// turns into the remove cross under the pointer, name, path, whatever `meta` adds, and a switch), and on the right one
+// dashed drop area with a button to choose. A path can be dropped or pasted onto the area, or picked in the chooser
+// (several at once); paths already listed are ignored. The area has a fixed shape and the list scrolls inside its own
+// height, so neither grows with the number of folders. The area stacks under the list in a narrow container.
+// It has no heading, fold or refresh: the page puts it in a section (FoldSection) and adds what it needs there.
+// A browser gives no path for a folder dragged in from the system, so only a path as text or a file link counts.
+import { cn } from "cn";
+import {
+  ChevronRightIcon,
+  FolderIcon,
+  FolderPlusIcon,
+  FolderXIcon,
+  XIcon,
+} from "lucide-react";
+import { type ReactNode, useState } from "react";
+import { Badge } from "../ui/badge.tsx";
+import { Button } from "../ui/button.tsx";
+import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover.tsx";
+import { Switch } from "../ui/switch.tsx";
+import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip.tsx";
+import { ControlButton } from "./ControlButton.tsx";
+import { pathsFromDrop } from "./drop-paths.ts";
+
+/** Only `path` is needed; everything else is optional. */
+export type FolderItem = {
+  path: string;
+  /** The name shown; the last part of the path by default. */
+  label?: string;
+  /** False when the folder is not on this computer. */
+  exists?: boolean;
+  /** The state of its switch; on by default. */
+  active?: boolean;
+  /** A number the page counts in the folder; `countLabel` says what. */
+  count?: number;
+  /** As many small badges as wanted. */
+  badges?: readonly string[];
+  /** Folders with the same group sit under one heading; with `onSwitchGroup` it carries a switch for them all. */
+  group?: string;
+};
+
+const nameOf = (path: string) => path.split("/").filter(Boolean).pop() ?? path;
+
+export function Folders({
+  folders: entries,
+  onAdd,
+  onRemove,
+  onSwitch,
+  onSwitchGroup,
+  countLabel = "found",
+  minimum = 0,
+  chooser,
+}: {
+  folders: readonly (string | FolderItem)[];
+  /** Gets the full paths to add, none of them listed yet; may answer with an error text, shown under the area. */
+  onAdd: (
+    paths: string[],
+  ) => string | undefined | void | Promise<string | undefined | void>;
+  onRemove: (path: string) => void;
+  /** Gives each folder its switch. Leave out where a folder has no on or off. */
+  onSwitch?: (path: string, on: boolean) => void;
+  /** Gives each group heading a switch for all its folders. */
+  onSwitchGroup?: (group: string, on: boolean) => void;
+  /** What a count counts, as the tooltip finishes "14 ...": "skills found". */
+  countLabel?: string;
+  /** Folders that must stay: remove is off at or below this many. */
+  minimum?: number;
+  /**
+   * Draws the dialog that picks folders, so the component knows nothing about where they come from. Without it the
+   * drop area has no button and only a dropped or pasted path adds a folder.
+   */
+  chooser?: (chooser: {
+    open: boolean;
+    /** The last folder listed, a good place to start. */
+    start: string | undefined;
+    onClose: () => void;
+    onChoose: (paths: string[]) => void;
+  }) => ReactNode;
+}) {
+  const folders = entries.map((entry) =>
+    typeof entry === "string" ? { path: entry } : entry,
+  );
+  const [closed, setClosed] = useState<string[]>([]);
+  const [picking, setPicking] = useState(false);
+  const [dragging, setDragging] = useState(false);
+  const [hint, setHint] = useState<string>();
+  const add = async (paths: string[]) => {
+    const fresh = paths.filter(
+      (path) => !folders.some((folder) => folder.path === path),
+    );
+    setHint(undefined);
+    if (fresh.length === 0) return;
+    const failed = await onAdd(fresh);
+    if (typeof failed === "string") setHint(failed);
+  };
+  const row = (folder: FolderItem, indent: boolean) => {
+    const name = folder.label ?? nameOf(folder.path);
+    return (
+      <li
+        key={folder.path}
+        className={cn(
+          "group/row flex h-9 shrink-0 items-center gap-2 rounded-md pr-2 pl-2 hover:bg-muted/40",
+          indent && "ml-6",
+          folder.active === false && "text-muted-foreground",
+        )}
+      >
+        {folder.exists === false ? (
+          <FolderXIcon className="size-4 shrink-0 text-muted-foreground" />
+        ) : (
+          <FolderIcon className="size-4 shrink-0 text-muted-foreground" />
+        )}
+        <span className="w-28 shrink-0 truncate text-sm">{name}</span>
+        <span
+          className="min-w-0 flex-1 truncate font-mono text-xs text-muted-foreground"
+          title={folder.exists === false ? "Not found" : folder.path}
+        >
+          {folder.path}
+        </span>
+        {folder.badges?.map((badge) => (
+          <Badge key={badge} variant="secondary">
+            {badge}
+          </Badge>
+        ))}
+        {folder.count === undefined || folder.exists === false ? null : (
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <span className="min-w-6 text-right text-xs text-muted-foreground tabular-nums" />
+              }
+            >
+              {folder.count}
+            </TooltipTrigger>
+            <TooltipContent>
+              {folder.count} {countLabel}
+            </TooltipContent>
+          </Tooltip>
+        )}
+        {onSwitch === undefined ? null : (
+          <Switch
+            size="sm"
+            aria-label={`Read ${name}`}
+            checked={folder.active !== false}
+            onCheckedChange={(on) => onSwitch(folder.path, on)}
+          />
+        )}
+        <Popover>
+          <PopoverTrigger
+            disabled={folders.length <= minimum}
+            aria-label={`Remove ${name}`}
+            className="flex size-7 shrink-0 items-center justify-center rounded-md text-destructive opacity-0 outline-none hover:bg-destructive/10 focus-visible:opacity-100 disabled:hidden group-hover/row:opacity-100 data-popup-open:opacity-100 [@media(hover:none)]:opacity-100"
+          >
+            <XIcon className="size-4" />
+          </PopoverTrigger>
+          <PopoverContent
+            side="bottom"
+            align="end"
+            className="w-auto flex-row items-center gap-2"
+          >
+            <span className="max-w-48 truncate text-sm">Remove {name}?</span>
+            <Button
+              size="sm"
+              variant="destructive"
+              onClick={() => onRemove(folder.path)}
+            >
+              Remove
+            </Button>
+          </PopoverContent>
+        </Popover>
+      </li>
+    );
+  };
+  const groups = [
+    ...new Set(folders.flatMap((f) => (f.group ? [f.group] : []))),
+  ];
+  return (
+    <div className="@container">
+      <div className="flex flex-col gap-3 @xl:flex-row">
+        <ul className="flex max-h-80 min-w-0 flex-1 flex-col overflow-x-hidden overflow-y-auto">
+          {folders.filter((f) => !f.group).map((f) => row(f, false))}
+          {groups.map((group) => {
+            const members = folders.filter((f) => f.group === group);
+            const on = members.filter((f) => f.active !== false).length;
+            const shut = closed.includes(group);
+            return (
+              <li key={group} className="flex flex-col">
+                <div className="flex h-9 items-center gap-2 pr-2 pl-2">
+                  <button
+                    type="button"
+                    aria-expanded={!shut}
+                    aria-label={`${shut ? "Expand" : "Collapse"} ${group}`}
+                    onClick={() =>
+                      setClosed((was) =>
+                        shut ? was.filter((g) => g !== group) : [...was, group],
+                      )
+                    }
+                    className="flex min-w-0 flex-1 items-center gap-2 text-left outline-none"
+                  >
+                    <ChevronRightIcon
+                      className={cn(
+                        "size-4 shrink-0 text-muted-foreground transition-transform",
+                        !shut && "rotate-90",
+                      )}
+                    />
+                    <span className="truncate text-sm font-medium">
+                      {group}
+                    </span>
+                  </button>
+                  <span className="text-xs text-muted-foreground tabular-nums">
+                    {on}/{members.length}
+                  </span>
+                  {onSwitchGroup === undefined ? null : (
+                    <Switch
+                      size="sm"
+                      aria-label={`All of ${group}`}
+                      checked={on === members.length}
+                      onCheckedChange={(next) => onSwitchGroup(group, next)}
+                    />
+                  )}
+                  <span className="size-7 shrink-0" />
+                </div>
+                {shut ? null : (
+                  <ul className="flex flex-col">
+                    {members.map((f) => row(f, true))}
+                  </ul>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+        <fieldset
+          aria-label="Drop or paste a path"
+          onPaste={(event) => {
+            const lines = event.clipboardData
+              .getData("text/plain")
+              .split("\n")
+              .map((line) => line.trim())
+              .filter(Boolean);
+            if (lines.length > 0) void add(lines);
+          }}
+          onDragOver={(event) => {
+            event.preventDefault();
+            setDragging(true);
+          }}
+          onDragLeave={() => setDragging(false)}
+          onDrop={(event) => {
+            event.preventDefault();
+            setDragging(false);
+            const paths = pathsFromDrop(event.dataTransfer);
+            if (paths.length === 0) setHint("No path in that.");
+            else void add(paths);
+          }}
+          className={cn(
+            "m-0 flex h-28 min-w-0 items-center justify-center rounded-xl border-2 border-dashed text-muted-foreground transition-colors @xl:aspect-[8/5] @xl:h-auto @xl:w-64 @xl:shrink-0 @xl:self-start",
+            dragging && "border-ring bg-muted/50 text-foreground",
+          )}
+        >
+          {chooser === undefined ? (
+            <FolderPlusIcon className="size-6" />
+          ) : (
+            <ControlButton
+              label="Add folder"
+              size="icon-lg"
+              onClick={() => setPicking(true)}
+            >
+              <FolderPlusIcon className="size-6" />
+            </ControlButton>
+          )}
+        </fieldset>
+      </div>
+      {hint === undefined ? null : (
+        <p role="alert" className="px-2 pt-1 text-xs text-destructive">
+          {hint}
+        </p>
+      )}
+      {chooser?.({
+        open: picking,
+        start: folders.at(-1)?.path,
+        onClose: () => setPicking(false),
+        onChoose: (paths) => {
+          setPicking(false);
+          void add(paths);
+        },
+      })}
+    </div>
+  );
+}
+
+/** For a backend that takes one path at a time: `onAdd={onePerPath(addOne)}`; the last error wins. */
+export function onePerPath(
+  addOne: (path: string) => Promise<string | undefined>,
+): (paths: string[]) => Promise<string | undefined> {
+  return async (paths) => {
+    let failed: string | undefined;
+    for (const path of paths) failed = (await addOne(path)) ?? failed;
+    return failed;
+  };
+}

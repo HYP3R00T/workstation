@@ -15,7 +15,7 @@
   },
   "overrides": [
     {
-      "includes": ["apps/web/src/components/ui/**"],
+      "includes": ["packages/ui/src/ui/**"],
       "linter": {
         "rules": {
           "a11y": {
