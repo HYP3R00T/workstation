@@ -49,3 +49,8 @@ export function findMentions(
   }
   return found.sort((a, b) => a.start - b.start);
 }
+
+/** Whether the mention `@path` (or `@"a path"`) names a folder, which the list writes with a closing slash. */
+export function isFolderMention(text: string): boolean {
+  return /\/"?$/.test(text);
+}

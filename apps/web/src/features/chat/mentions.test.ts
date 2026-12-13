@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { findMentions } from "./mention-find.ts";
+import { findMentions, isFolderMention } from "./mention-find.ts";
 
 const none = new Set<string>();
 
@@ -16,4 +16,11 @@ test("a leading #name that names an agent is marked, nothing else", () => {
   assert.deepEqual(findMentions("#other review", none, agents), []);
   assert.deepEqual(findMentions("# Title", none, agents), []);
   assert.deepEqual(findMentions("#critic", none), []);
+});
+
+test("a path mention ending in a slash names a folder", () => {
+  assert.equal(isFolderMention("@src/"), true);
+  assert.equal(isFolderMention('@"my dir/"'), true);
+  assert.equal(isFolderMention("@src/main.ts"), false);
+  assert.equal(isFolderMention('@"my dir/a b.md"'), false);
 });

@@ -20,7 +20,6 @@ import {
   InputGroup,
   InputGroupAddon,
   InputGroupButton,
-  InputGroupTextarea,
   Kbd,
   Tooltip,
   TooltipContent,
@@ -28,18 +27,16 @@ import {
 } from "@workstation/ui";
 import {
   ArrowUpIcon,
+  CheckIcon,
   CornerDownRightIcon,
   FileIcon,
-  FolderIcon,
   ImageIcon,
   ListPlusIcon,
   PaperclipIcon,
   PlayIcon,
   PlusIcon,
   SlashIcon,
-  SparklesIcon,
   SquareIcon,
-  UserRoundIcon,
   XIcon,
 } from "lucide-react";
 import {
@@ -56,7 +53,9 @@ import type { AgentRef } from "@/features/agents/use-agents.ts";
 import { groupTitle } from "@/features/skills/groups.ts";
 import { mayFocusComposer, pageSurroundings } from "./composer-focus.ts";
 import { composerAction, type WhenBusy } from "./composer-state.ts";
-import { findMentions, MarkedText, type SkillRef } from "./mentions.tsx";
+import type { SkillRef } from "./mentions.tsx";
+import { TokenInput, type TokenInputHandle } from "./TokenInput.tsx";
+import { TOKEN_ICONS } from "./token-icons.tsx";
 
 /** The slash command a draft names, such as "/model", when the draft is only that. */
 function slashName(draft: string): string | undefined {
@@ -112,18 +111,19 @@ type Option = {
   icon: "command" | "skill" | "file" | "folder" | "agent";
   /** The agent's own face, drawn instead of the icon. */
   face?: AgentRef;
+  /** The current value in a command's list: ticked at the right. */
+  checked?: boolean;
   choose: () => void;
 };
 
 const MENU_ICONS = {
   command: SlashIcon,
-  skill: SparklesIcon,
-  file: FileIcon,
-  folder: FolderIcon,
-  agent: UserRoundIcon,
+  skill: TOKEN_ICONS.skill,
+  file: TOKEN_ICONS.file,
+  folder: TOKEN_ICONS.folder,
+  agent: TOKEN_ICONS.agent,
 } as const;
 
-const MAX_HEIGHT = 240;
 const IMAGE_TYPES = new Set<string>([
   "image/png",
   "image/jpeg",
@@ -206,7 +206,6 @@ export function Composer({
   const [paths, setPaths] = useState<ProjectPaths>();
   const imageInput = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLDivElement>(null);
-  const marks = useRef<HTMLDivElement>(null);
   /** Adds the image files among `files`; says why when one cannot be added. */
   const attach = async (files: Iterable<File>) => {
     const chosen = [...files].filter((file) => IMAGE_TYPES.has(file.type));
@@ -231,20 +230,31 @@ export function Composer({
     );
     setTimeout(() => box.current?.focus(), 0);
   };
-  const box = useRef<HTMLTextAreaElement>(null);
+  const box = useRef<TokenInputHandle>(null);
   // Showing a conversation (or the composer mounting) puts the cursor in the box.
   // biome-ignore lint/correctness/useExhaustiveDependencies: `focusKey` is the trigger.
   useEffect(() => {
     const frame = setTimeout(() => {
       const target = box.current;
-      if (target && mayFocusComposer(pageSurroundings(target)))
+      if (target && mayFocusComposer(pageSurroundings(target.element)))
         target.focus({ preventScroll: true });
     }, 0);
     return () => clearTimeout(frame);
   }, [focusKey]);
   const { registry, run, applies } = useCommands();
 
-  const typed = slashName(draft);
+  // `/thinking ` (a command with values, its name and a space) lists those values in place of the command list.
+  const valuesOf = /^\s*(\/[\w:.-]+)\s+([^\n]*)$/.exec(draft);
+  const valued =
+    valuesOf === null
+      ? undefined
+      : (() => {
+          const command = registry.bySlash(valuesOf[1] ?? "");
+          return command?.choices !== undefined && applies(command)
+            ? { command, query: (valuesOf[2] ?? "").trim().toLowerCase() }
+            : undefined;
+        })();
+  const typed = valued === undefined ? slashName(draft) : undefined;
   const suggestions =
     typed === undefined
       ? []
@@ -261,9 +271,8 @@ export function Composer({
 
   const skillNames = new Set(skills.map((skill) => skill.name));
   const agentNames = new Set(agents.map((agent) => agent.name));
-  const marked = findMentions(draft, skillNames, agentNames).length > 0;
   const trigger =
-    typed !== undefined || dismissed !== undefined
+    typed !== undefined || valued !== undefined || dismissed !== undefined
       ? undefined
       : triggerAt(draft, caret);
   const pathQuery = trigger?.kind === "path" ? trigger.query : undefined;
@@ -313,100 +322,122 @@ export function Composer({
     setTimeout(() => box.current?.focus(), 0);
   };
   const options: Option[] =
-    typed !== undefined
-      ? suggestions.map(({ name, command }) => ({
-          key: name,
-          label: name,
-          hint: command.title,
-          icon: "command" as const,
-          choose: () => runSlash(name),
-        }))
-      : trigger?.kind === "agent"
-        ? [
-            ...(activeAgent !== undefined && trigger.query === ""
-              ? [
-                  {
-                    key: "#",
-                    label: "#",
-                    hint: `Be yourself again, without ${activeAgent}`,
-                    tag: "",
-                    icon: "agent" as const,
-                    choose: () => void switchAgent(null),
-                  },
-                ]
-              : []),
-            ...agents
-              .filter((agent) =>
-                agent.name.toLowerCase().includes(trigger.query.toLowerCase()),
-              )
-              .sort(
-                (a, b) =>
-                  Number(
-                    b.name
-                      .toLowerCase()
-                      .startsWith(trigger.query.toLowerCase()),
-                  ) -
+    valued !== undefined
+      ? (valued.command.choices?.() ?? [])
+          .filter((item) => item.label.toLowerCase().includes(valued.query))
+          .map((item) => ({
+            key: item.id,
+            label: item.label,
+            hint: "",
+            icon: "command" as const,
+            checked: item.current,
+            choose: () => {
+              setDraft("");
+              item.pick();
+            },
+          }))
+      : typed !== undefined
+        ? suggestions.map(({ name, command }) => ({
+            key: name,
+            label: name,
+            hint: command.title,
+            icon: "command" as const,
+            // A command with values opens them here; one without runs.
+            choose: () =>
+              command.choices === undefined
+                ? runSlash(name)
+                : setDraft(`${name} `),
+          }))
+        : trigger?.kind === "agent"
+          ? [
+              ...(activeAgent !== undefined && trigger.query === ""
+                ? [
+                    {
+                      key: "#",
+                      label: "#",
+                      hint: `Be yourself again, without ${activeAgent}`,
+                      tag: "",
+                      icon: "agent" as const,
+                      choose: () => void switchAgent(null),
+                    },
+                  ]
+                : []),
+              ...agents
+                .filter((agent) =>
+                  agent.name
+                    .toLowerCase()
+                    .includes(trigger.query.toLowerCase()),
+                )
+                .sort(
+                  (a, b) =>
                     Number(
-                      a.name
+                      b.name
                         .toLowerCase()
                         .startsWith(trigger.query.toLowerCase()),
-                    ) || a.name.localeCompare(b.name),
-              )
-              .map((agent) => ({
-                key: agent.name,
-                label: `#${agent.name}`,
-                hint: agent.description,
-                tag: agent.mode === "ask" ? "Subagent" : "",
-                icon: "agent" as const,
-                face: agent,
-                choose: () => replaceToken(trigger.start, `#${agent.name} `),
-              })),
-          ]
-        : trigger?.kind === "skill"
-          ? skills
-              .filter((skill) =>
-                skill.name.toLowerCase().includes(trigger.query.toLowerCase()),
-              )
-              .sort(
-                (a, b) =>
-                  Number(
-                    b.name
-                      .toLowerCase()
-                      .startsWith(trigger.query.toLowerCase()),
-                  ) -
+                    ) -
+                      Number(
+                        a.name
+                          .toLowerCase()
+                          .startsWith(trigger.query.toLowerCase()),
+                      ) || a.name.localeCompare(b.name),
+                )
+                .map((agent) => ({
+                  key: agent.name,
+                  label: agent.name,
+                  hint: agent.description,
+                  tag: agent.mode === "ask" ? "Subagent" : "",
+                  icon: "agent" as const,
+                  face: agent,
+                  choose: () => replaceToken(trigger.start, `#${agent.name} `),
+                })),
+            ]
+          : trigger?.kind === "skill"
+            ? skills
+                .filter((skill) =>
+                  skill.name
+                    .toLowerCase()
+                    .includes(trigger.query.toLowerCase()),
+                )
+                .sort(
+                  (a, b) =>
                     Number(
-                      a.name
+                      b.name
                         .toLowerCase()
                         .startsWith(trigger.query.toLowerCase()),
-                    ) ||
-                  SKILL_GROUPS.findIndex((group) => group.id === a.group) -
-                    SKILL_GROUPS.findIndex((group) => group.id === b.group) ||
-                  a.name.localeCompare(b.name),
-              )
-              .map((skill) => ({
-                key: skill.name,
-                label: `$${skill.name}`,
-                hint: skill.description,
-                tag: skill.group === undefined ? "" : groupTitle(skill.group),
-                icon: "skill" as const,
-                choose: () => replaceToken(trigger.start, `$${skill.name} `),
-              }))
-          : trigger?.kind === "path" && paths !== undefined
-            ? paths.entries.map((entry) => ({
-                key: entry.path,
-                label: entry.path,
-                hint: "",
-                icon: entry.dir ? ("folder" as const) : ("file" as const),
-                // A folder keeps the list open to go further in; a file ends the mention.
-                choose: () =>
-                  replaceToken(
-                    trigger.start,
-                    entry.dir
-                      ? `${writePath(entry.path).replace(/"$/, "")}`
-                      : `${writePath(entry.path)} `,
-                  ),
-              }))
-            : [];
+                    ) -
+                      Number(
+                        a.name
+                          .toLowerCase()
+                          .startsWith(trigger.query.toLowerCase()),
+                      ) ||
+                    SKILL_GROUPS.findIndex((group) => group.id === a.group) -
+                      SKILL_GROUPS.findIndex((group) => group.id === b.group) ||
+                    a.name.localeCompare(b.name),
+                )
+                .map((skill) => ({
+                  key: skill.name,
+                  label: skill.name,
+                  hint: skill.description,
+                  tag: skill.group === undefined ? "" : groupTitle(skill.group),
+                  icon: "skill" as const,
+                  choose: () => replaceToken(trigger.start, `$${skill.name} `),
+                }))
+            : trigger?.kind === "path" && paths !== undefined
+              ? paths.entries.map((entry) => ({
+                  key: entry.path,
+                  label: entry.path,
+                  hint: "",
+                  icon: entry.dir ? ("folder" as const) : ("file" as const),
+                  // A folder keeps the list open to go further in; a file ends the mention.
+                  choose: () =>
+                    replaceToken(
+                      trigger.start,
+                      entry.dir
+                        ? `${writePath(entry.path).replace(/"$/, "")}`
+                        : `${writePath(entry.path)} `,
+                    ),
+                }))
+              : [];
   const noFolder =
     trigger?.kind === "path" &&
     (pathScope === undefined || paths?.root === undefined) &&
@@ -420,15 +451,6 @@ export function Composer({
       ?.querySelector('[aria-selected="true"]')
       ?.scrollIntoView({ block: "nearest" });
   }, [selected, options.length]);
-  // Grow with the text up to a limit, then scroll.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: measure again whenever the text changes.
-  useEffect(() => {
-    const element = box.current;
-    if (!element) return;
-    element.style.height = "auto";
-    element.style.height = `${Math.min(element.scrollHeight, MAX_HEIGHT)}px`;
-  }, [draft]);
-
   /** Types a `$` or `@` at the end of the draft, which opens its list. */
   const startToken = (mark: "$" | "@") => {
     const next = /(^|\s)$/.test(draft) ? `${draft}${mark}` : `${draft} ${mark}`;
@@ -455,6 +477,11 @@ export function Composer({
     if (text === "" && attached.length === 0) return;
     // A slash name runs its command; anything else is a message.
     if (typed !== undefined && chosen !== undefined) {
+      const command = registry.bySlash(chosen.name);
+      if (command?.choices !== undefined) {
+        setDraft(`${chosen.name} `);
+        return;
+      }
       runSlash(typed === chosen.name ? typed : chosen.name);
       return;
     }
@@ -481,7 +508,7 @@ export function Composer({
   const stop = async () => {
     setProblem(await onStop());
   };
-  const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+  const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     if (options.length > 0) {
       if (event.key === "ArrowDown" || event.key === "ArrowUp") {
         event.preventDefault();
@@ -505,7 +532,11 @@ export function Composer({
         }
       } else if (event.key === "Tab" && chosen !== undefined) {
         event.preventDefault();
-        setDraft(chosen.name);
+        setDraft(
+          registry.bySlash(chosen.name)?.choices === undefined
+            ? chosen.name
+            : `${chosen.name} `,
+        );
         return;
       }
       if (event.key === "Escape") {
@@ -554,13 +585,15 @@ export function Composer({
           <div
             role="listbox"
             aria-label={
-              typed !== undefined
-                ? "Slash commands"
-                : trigger?.kind === "agent"
-                  ? "Agents"
-                  : trigger?.kind === "skill"
-                    ? "Skills"
-                    : "Files and folders"
+              valued !== undefined
+                ? valued.command.title
+                : typed !== undefined
+                  ? "Slash commands"
+                  : trigger?.kind === "agent"
+                    ? "Agents"
+                    : trigger?.kind === "skill"
+                      ? "Skills"
+                      : "Files and folders"
             }
             className="absolute inset-x-0 bottom-full mb-2 flex max-h-72 flex-col overflow-hidden rounded-xl border bg-popover text-sm text-popover-foreground shadow-lg"
           >
@@ -612,6 +645,9 @@ export function Composer({
                           {option.hint}
                         </span>
                       )}
+                      {option.checked === true ? (
+                        <CheckIcon className="ml-auto size-4 shrink-0" />
+                      ) : null}
                       {option.tag === undefined || option.tag === "" ? null : (
                         <span className="ml-auto shrink-0 pl-3 text-xs text-muted-foreground">
                           {option.tag}
@@ -624,7 +660,10 @@ export function Composer({
             )}
           </div>
         ) : null}
-        <InputGroup className="rounded-2xl bg-background shadow-sm dark:bg-background">
+        <InputGroup
+          // The send button is disabled while the box is empty; that must not dim the whole box.
+          className="rounded-2xl bg-background shadow-sm has-disabled:[&:not(:has([popover]_:disabled))]:bg-background! has-disabled:[&:not(:has([popover]_:disabled))]:opacity-100! dark:bg-background dark:has-disabled:[&:not(:has([popover]_:disabled))]:bg-background!"
+        >
           {attached.length > 0 ? (
             <InputGroupAddon
               align="block-start"
@@ -654,35 +693,22 @@ export function Composer({
             </InputGroupAddon>
           ) : null}
           <div className="relative w-full">
-            {marked ? (
-              <div
-                ref={marks}
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-0 overflow-hidden px-4 pt-3 pb-1 text-[15px] leading-relaxed break-words whitespace-pre-wrap text-foreground"
-              >
-                <MarkedText
-                  text={draft}
-                  skills={skillNames}
-                  agents={agentNames}
-                />
-                {draft.endsWith("\n") ? "\n" : null}
-              </div>
-            ) : null}
-            <InputGroupTextarea
+            <TokenInput
               ref={box}
+              data-slot="input-group-control"
               data-focus="chatInput"
+              aria-label="Message"
+              aria-autocomplete="list"
+              placeholder={placeholder}
               value={draft}
-              onChange={(event) => {
-                setDraft(event.target.value);
-                setCaret(event.target.selectionStart);
+              skills={skillNames}
+              agents={agentNames}
+              onValueChange={(next) => {
+                setDraft(next);
                 setHighlight(0);
                 setDismissed(undefined);
               }}
-              onSelect={(event) => setCaret(event.currentTarget.selectionStart)}
-              onScroll={(event) => {
-                if (marks.current)
-                  marks.current.scrollTop = event.currentTarget.scrollTop;
-              }}
+              onCaretChange={setCaret}
               onKeyDown={onKeyDown}
               onPaste={(event) => {
                 if (!allowImages || event.clipboardData.files.length === 0)
@@ -693,15 +719,7 @@ export function Composer({
                   void attach(files);
                 }
               }}
-              rows={1}
-              placeholder={placeholder}
-              aria-label="Message"
-              aria-autocomplete="list"
-              className={cn(
-                "relative max-h-60 min-h-0 px-4 pt-3 pb-1 text-[15px] leading-relaxed md:text-[15px]",
-                marked &&
-                  "text-transparent caret-foreground selection:bg-primary/30 selection:text-transparent",
-              )}
+              className="max-h-60 min-h-[2.75rem] w-full overflow-y-auto px-4 pt-3 pb-1 text-[15px] leading-relaxed break-words whitespace-pre-wrap outline-none data-[empty=true]:before:pointer-events-none data-[empty=true]:before:text-muted-foreground data-[empty=true]:before:content-[attr(data-placeholder)]"
             />
           </div>
           <InputGroupAddon
@@ -760,12 +778,12 @@ export function Composer({
                         setTimeout(() => box.current?.focus(), 0);
                       }}
                     >
-                      <UserRoundIcon />
+                      <TOKEN_ICONS.agent />
                       Agents
                     </DropdownMenuItem>
                   )}
                   <DropdownMenuItem onClick={() => startToken("$")}>
-                    <SparklesIcon />
+                    <TOKEN_ICONS.skill />
                     Skills
                   </DropdownMenuItem>
                   {pathScope === undefined ? null : (
@@ -793,6 +811,7 @@ export function Composer({
                   label="Steer: join the work now"
                   shortcut={whenBusy === "steer" ? "Enter" : "Alt+Enter"}
                   pressed={whenBusy === "steer"}
+                  inset
                   onClick={() => setWhenBusy("steer")}
                 >
                   <CornerDownRightIcon />
@@ -801,6 +820,7 @@ export function Composer({
                   label="Queue: send after the answer"
                   shortcut={whenBusy === "queue" ? "Enter" : "Alt+Enter"}
                   pressed={whenBusy === "queue"}
+                  inset
                   onClick={() => setWhenBusy("queue")}
                 >
                   <ListPlusIcon />
@@ -889,6 +909,7 @@ function BoxButton({
   shortcut,
   primary = false,
   pressed,
+  inset = false,
   submit = false,
   disabled = false,
   onClick,
@@ -899,6 +920,8 @@ function BoxButton({
   primary?: boolean;
   /** A toggle's state. */
   pressed?: boolean;
+  /** Sits inside a padded track (the steer/queue toggle): 24px, so the track matches the 28px of every other control. */
+  inset?: boolean;
   submit?: boolean;
   disabled?: boolean;
   onClick?: () => void;
@@ -917,7 +940,7 @@ function BoxButton({
             disabled={disabled}
             {...(onClick === undefined ? {} : { onClick })}
             className={cn(
-              "size-7 rounded-full",
+              inset ? "size-6 rounded-full" : "size-7 rounded-full",
               pressed === true && "bg-background text-foreground shadow-sm",
               pressed === false && "text-muted-foreground",
             )}

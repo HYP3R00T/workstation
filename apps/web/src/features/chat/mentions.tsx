@@ -1,11 +1,11 @@
-// `$skill`, `@path` and a leading `#agent` in a message: found in the text, and drawn as marked words in the message box
-// and in sent messages. A `$` counts only when it names a skill that exists (so "$5" stays plain); an `@` is a path,
+// `$skill`, `@path`, a leading `#agent` and links in a message: found in the text (tokens.ts), and drawn as chips with an
+// icon in sent messages (here) and in the message box (TokenInput.tsx). A `$` counts only when it names a skill that exists (so "$5" stays plain); an `@` is a path,
 // relative to the project's folder, written `@src/main.ts` or, when it has spaces, `@"my folder/a file.md"`; a `#` counts
 // only at the start of the message and only when it names an agent that exists.
 import type { SkillGroup } from "@workstation/protocol";
-import { cn } from "@workstation/ui";
 import { createContext, type ReactNode, useContext, useMemo } from "react";
-import { findMentions } from "./mention-find.ts";
+import { TOKEN_CLASS, TOKEN_ICON_CLASS, tokenIcon } from "./token-icons.tsx";
+import { findTokens } from "./tokens.ts";
 
 export { findMentions, type Mention } from "./mention-find.ts";
 
@@ -18,17 +18,11 @@ export type SkillRef = {
 
 const NONE: ReadonlySet<string> = new Set();
 
-/** How a mention is marked: a tinted background and a colour of its own (violet for a skill, blue for a path); no
- * change of weight or width, so the message box can draw it exactly under the text being typed. */
-export const MENTION_CLASS = {
-  skill:
-    "rounded-[0.3em] bg-violet-500/15 text-violet-700 box-decoration-clone dark:bg-violet-400/20 dark:text-violet-300",
-  path: "rounded-[0.3em] bg-sky-500/15 text-sky-700 box-decoration-clone dark:bg-sky-400/20 dark:text-sky-300",
-  agent:
-    "rounded-[0.3em] bg-amber-500/15 text-amber-700 box-decoration-clone dark:bg-amber-400/20 dark:text-amber-300",
-} as const;
+/** Text that takes no room and is not seen but is copied: the signs and addresses a token hides. */
+const COPIED =
+  "inline-block w-0 overflow-hidden align-baseline whitespace-nowrap";
 
-/** `text` with its mentions marked. */
+/** `text` with its tokens (skills, agents, paths, links) drawn as chips. */
 export function MarkedText({
   text,
   skills,
@@ -43,26 +37,60 @@ export function MarkedText({
   const parts = useMemo(() => {
     const nodes: ReactNode[] = [];
     let at = 0;
-    for (const mention of findMentions(text, skills, agents)) {
-      if (mention.start < at) continue;
-      if (mention.start > at) nodes.push(text.slice(at, mention.start));
-      nodes.push(
-        <mark
-          key={mention.start}
-          data-mention={mention.kind}
-          title={
-            mention.kind === "skill"
-              ? "A skill, put into this message"
-              : mention.kind === "agent"
-                ? "An agent: this conversation becomes it"
-                : "A path, relative to the project's folder"
-          }
-          className={cn(MENTION_CLASS[mention.kind])}
-        >
-          {text.slice(mention.start, mention.end)}
-        </mark>,
+    for (const token of findTokens(text, { skills, agents })) {
+      if (token.start > at) nodes.push(text.slice(at, token.start));
+      const Icon = tokenIcon(token.icon);
+      const word = text.slice(token.start, token.end);
+      const chip = (
+        <>
+          <span className={TOKEN_ICON_CLASS}>
+            <Icon aria-hidden="true" />
+          </span>
+          {token.atomic ? (
+            <>
+              <span aria-hidden="true" className={COPIED}>
+                {word}
+              </span>
+              <span className="select-none">{token.label}</span>
+            </>
+          ) : (
+            <>
+              <span aria-hidden="true" className={COPIED}>
+                {word.slice(0, token.prefix)}
+              </span>
+              {token.label}
+              <span aria-hidden="true" className={COPIED}>
+                {word.slice(word.length - token.suffix)}
+              </span>
+            </>
+          )}
+        </>
       );
-      at = mention.end;
+      nodes.push(
+        token.href === undefined ? (
+          <span
+            key={token.start}
+            data-mention={token.kind}
+            title={token.title}
+            className={TOKEN_CLASS}
+          >
+            {chip}
+          </span>
+        ) : (
+          <a
+            key={token.start}
+            href={token.href}
+            target="_blank"
+            rel="noreferrer noopener"
+            data-mention={token.kind}
+            title={token.title}
+            className={`${TOKEN_CLASS} no-underline`}
+          >
+            {chip}
+          </a>
+        ),
+      );
+      at = token.end;
     }
     if (at < text.length) nodes.push(text.slice(at));
     return nodes;
