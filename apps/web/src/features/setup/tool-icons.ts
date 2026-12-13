@@ -1,4 +1,5 @@
 // One icon per tool group, used wherever groups are listed (ui-conventions.md, canonical icons).
+
 import {
   AlarmClockIcon,
   BotIcon,
@@ -10,9 +11,9 @@ import {
   SearchIcon,
   SquareTerminalIcon,
   UsersIcon,
-  WandSparklesIcon,
   WrenchIcon,
 } from "lucide-react";
+import { SkillIcon } from "@/components/icons.ts";
 
 const ICONS: Record<string, LucideIcon> = {
   files: FolderOpenIcon,
@@ -23,7 +24,7 @@ const ICONS: Record<string, LucideIcon> = {
   reminders: AlarmClockIcon,
   "tool-search": SearchIcon,
   codemode: BracesIcon,
-  skills: WandSparklesIcon,
+  skills: SkillIcon,
   stub: FlaskConicalIcon,
 };
 

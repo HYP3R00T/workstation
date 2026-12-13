@@ -13,8 +13,9 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@workstation/ui";
-import { SparklesIcon, TriangleAlertIcon, UserRoundXIcon } from "lucide-react";
+import { TriangleAlertIcon, UserRoundXIcon } from "lucide-react";
 import { useState } from "react";
+import { SkillIcon } from "@/components/icons.ts";
 import { AgentFace } from "./AgentFace.tsx";
 
 /** At most this many skill chips are drawn one by one; the rest share a count. */
@@ -67,7 +68,7 @@ export function AgentChips({
               />
             }
           >
-            <SparklesIcon className="size-3.5" />
+            <SkillIcon className="size-3.5" />
           </TooltipTrigger>
           <TooltipContent side="bottom" className="block">
             <p className="font-medium">{skill.name}</p>

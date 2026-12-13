@@ -35,10 +35,10 @@ import {
   SearchIcon,
   SparklesIcon,
   UsersIcon,
-  WandSparklesIcon,
   WrenchIcon,
 } from "lucide-react";
 import { type ReactNode, useMemo, useState } from "react";
+import { SkillIcon } from "@/components/icons.ts";
 import { ProjectIcon } from "@/features/conversations/ProjectIcon.tsx";
 import { Avatar } from "@/features/coordinator/Avatar.tsx";
 import { useProjectSettingsTarget } from "@/features/projects/open.ts";
@@ -58,7 +58,7 @@ export const TAB_ICONS: Record<PreferenceTab, typeof PaletteIcon> = {
   advanced: WrenchIcon,
   tools: HammerIcon,
   agentdefs: UsersIcon,
-  skills: WandSparklesIcon,
+  skills: SkillIcon,
   instructions: ScrollTextIcon,
   context: GaugeIcon,
   hooks: PlugZapIcon,
