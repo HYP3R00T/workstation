@@ -87,6 +87,8 @@ export type RootChoices = {
   added: readonly string[];
   hidden?: readonly string[] | undefined;
   custom?: readonly string[] | undefined;
+  /** Folders the owner took out of the list. */
+  removed?: readonly string[] | undefined;
 };
 
 /** Every root, nearest first. `added` are the vendor roots the owner switched on; `hidden` roots are only counted. */
@@ -166,7 +168,8 @@ export async function skillRoots(
       label,
       active: options.added.includes(path),
     });
-  return roots;
+  const removed = new Set(options.removed ?? []);
+  return roots.filter((root) => !removed.has(root.path));
 }
 
 /** The roots a vendor root may be added from: only these are accepted by `PUT /api/skills/roots`. */

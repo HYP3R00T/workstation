@@ -32,6 +32,7 @@ import {
   type Session,
   type SessionList,
   SetActiveAgent,
+  SetAgentRoots,
   SetAgents,
   SetDelegationOrder,
   SetInstructions,
@@ -41,6 +42,7 @@ import {
   SetToolDescriptions,
   SetToolRules,
   SetTools,
+  SetWorkspaceFolders,
   StartLogin,
   ThinkingChoice,
   UpdateConversation,
@@ -488,6 +490,10 @@ export function createHandler(options: HttpOptions) {
       const change = parse(SetAgents, await readJson(req));
       return sendJson(res, 200, await conversation.setDefaultAgents(change));
     }
+    if (route === "PUT /api/agent-defs/roots") {
+      const change = parse(SetAgentRoots, await readJson(req));
+      return sendJson(res, 200, await conversation.setAgentRoots(change));
+    }
     if (route === "POST /api/agent-defs/refresh") {
       conversation.refreshAgents();
       return sendJson(res, 200, await conversation.agentCatalog());
@@ -514,6 +520,12 @@ export function createHandler(options: HttpOptions) {
     if (route === "POST /api/skills/refresh") {
       conversation.refreshSkills();
       return sendJson(res, 200, await conversation.skillCatalog());
+    }
+    if (route === "GET /api/workspace-folders")
+      return sendJson(res, 200, await conversation.workspaceFolders());
+    if (route === "PUT /api/workspace-folders") {
+      const change = parse(SetWorkspaceFolders, await readJson(req));
+      return sendJson(res, 200, await conversation.setWorkspaceFolders(change));
     }
     if (route === "PUT /api/skills/roots") {
       const change = parse(SetSkillRoots, await readJson(req));

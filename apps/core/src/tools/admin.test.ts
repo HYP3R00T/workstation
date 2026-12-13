@@ -59,7 +59,7 @@ describe("admin tools", () => {
   const admin = async (
     conversation: number,
     tool: string,
-    args: Record<string, string>,
+    args: Record<string, string | boolean>,
   ): Promise<{ text: string; isError: boolean }> => {
     calls++;
     const before = calls;
@@ -326,6 +326,37 @@ describe("admin tools", () => {
       name: "Alpha sibling renamed",
     });
     assert.equal(renamed.isError, false);
+  });
+
+  test("the global coordinator makes project folders only inside its workspace folders", async () => {
+    const global = (await workspace()).coordinator;
+    const root = join(base, "workspace");
+    await mkdir(root, { recursive: true });
+    const outside = await admin(global, "admin_create", {
+      kind: "project",
+      name: "Outside",
+      folder: join(base, "elsewhere", "x"),
+      makeFolder: true,
+    });
+    assert.match(outside.text, /outside the workspace folders/);
+    const added = await request("PUT", "/api/workspace-folders", { add: root });
+    assert.equal(added.status, 200);
+    const made = await admin(global, "admin_create", {
+      kind: "project",
+      name: "Inside",
+      folder: join(root, "inside"),
+      makeFolder: true,
+    });
+    assert.equal(made.isError, false);
+    assert.ok((await workspace()).projects.some((p) => p.name === "Inside"));
+    const climbed = await admin(global, "admin_create", {
+      kind: "project",
+      name: "Escape",
+      folder: join(root, "..", "escape"),
+      makeFolder: true,
+    });
+    assert.match(climbed.text, /outside the workspace folders/);
+    await request("PUT", "/api/workspace-folders", { remove: root });
   });
 
   test("outside a project it cannot be used, and the setup says so", async () => {

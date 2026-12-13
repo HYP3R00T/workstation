@@ -63,6 +63,7 @@ export class SkillService {
       list(choices.added),
       list(choices.hidden),
       list(choices.custom),
+      list(choices.removed),
     ].join("\n");
     const now = Date.now();
     const cached = this.#scans.get(key);

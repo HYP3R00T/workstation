@@ -10,7 +10,7 @@ import {
   defineTool,
   type ToolExecutionResult,
 } from "@earendil-works/pi-durable";
-import { obj, oneOf, opt, str } from "@earendil-works/pi-schema";
+import { bool, obj, oneOf, opt, str } from "@earendil-works/pi-schema";
 import type {
   ConversationInfo,
   CreateProject,
@@ -53,6 +53,8 @@ export type AdminOps = {
   createSection(projectId: string, input: CreateSection): Promise<Section>;
   updateSection(id: string, patch: UpdateSection): Promise<Section>;
   deleteSection(id: string): Promise<void>;
+  /** Makes a folder, only inside a folder the owner gave the global coordinator; returns its full path. */
+  makeFolder(path: string): Promise<string>;
 };
 
 /** Core sets this when it starts. */
@@ -298,6 +300,12 @@ export const adminCreate = defineTool({
       str({ description: "A project's folder, a full path on this machine." }),
     ),
     project: opt(str({ description: "A section's project: its id or name." })),
+    makeFolder: opt(
+      bool({
+        description:
+          "For a project: create the folder first. Only allowed inside one of the workspace folders the owner gave the global coordinator.",
+      }),
+    ),
   }),
   replay: "unsafe",
   execute: (args, api) =>
@@ -308,10 +316,11 @@ export const adminCreate = defineTool({
           throw new Refused("A project coordinator cannot create projects.");
         if (args.folder === undefined)
           throw new Refused("A project needs a folder.");
-        const made = await ops.createProject({
-          name,
-          folders: [args.folder],
-        });
+        const folder =
+          args.makeFolder === true
+            ? await ops.makeFolder(args.folder)
+            : args.folder;
+        const made = await ops.createProject({ name, folders: [folder] });
         return `Created project "${made.name}" (${made.id}) at ${made.folders.join(", ")}.`;
       }
       const project = projectFor(w, args.project);

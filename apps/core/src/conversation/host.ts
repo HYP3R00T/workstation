@@ -1,6 +1,6 @@
-import { stat } from "node:fs/promises";
+import { mkdir, stat } from "node:fs/promises";
 import { createRequire } from "node:module";
-import { basename, dirname, isAbsolute, resolve } from "node:path";
+import { basename, dirname, isAbsolute, relative, resolve } from "node:path";
 // Durable's conversations, the workspace that files them into projects and sections, and the clients watching them.
 //
 // Durable replays nothing to a client that joins late: a watch gives the current view, then changes. So Core holds one
@@ -71,6 +71,7 @@ import type {
   RunOverrides,
   SaveAgentDef,
   Section,
+  SetAgentRoots,
   SetAgents,
   SetDelegationOrder,
   SetPrompts,
@@ -79,6 +80,7 @@ import type {
   SetToolDescriptions,
   SetToolRules,
   SetTools,
+  SetWorkspaceFolders,
   SkillCatalog,
   SkillFile,
   SkillFileContent,
@@ -94,6 +96,7 @@ import type {
   UpdateSection,
   UsageSummary,
   Workspace,
+  WorkspaceFolders,
 } from "@workstation/protocol";
 import {
   type Item,
@@ -289,6 +292,7 @@ const rootChoices = (state: WorkspaceState) => ({
   added: state.skillRoots ?? [],
   hidden: state.hiddenSkillRoots,
   custom: state.customSkillRoots,
+  removed: state.removedSkillRoots,
 });
 
 /** Whether two tool lists hold the same tools in the same order. */
@@ -393,19 +397,23 @@ class Channel {
   waitingAsk(
     callId: string,
   ): { question: AskQuestion; taskId: TaskId } | undefined {
-    const parked = this.#live.asks?.some((ask) => ask.callId === callId);
-    const question = this.#questions.get(callId);
+    const parked = this.#live.asks?.find((ask) => ask.callId === callId);
+    const question = this.#questions.get(callId) ?? parked?.question;
     const taskId = this.#toolTasks.get(callId);
-    return parked && question !== undefined && taskId !== undefined
+    return parked !== undefined &&
+      question !== undefined &&
+      taskId !== undefined
       ? { question, taskId }
       : undefined;
   }
 
   #updateLive(view: ConversationView, broadcast: boolean): void {
     const liveDoc = view.docs["pi.live"] as LiveState | undefined;
+    // Model-issued calls and the calls a script made through code mode (`<parent>/<key>`) are both answerable.
     this.#toolTasks = new Map(
-      (liveDoc?.tools ?? []).flatMap((tool) =>
-        tool.taskId === undefined ? [] : [[tool.callId, tool.taskId]],
+      [...(liveDoc?.tools ?? []), ...(liveDoc?.nestedTools ?? [])].flatMap(
+        (tool) =>
+          tool.taskId === undefined ? [] : [[tool.callId, tool.taskId]],
       ),
     );
     const live = toLive(
@@ -421,6 +429,13 @@ class Channel {
         ? [{ callId: tool.callId, question }]
         : [];
     });
+    // A script's `tools.ask_human(...)` has no assistant entry: its question is the call's own arguments.
+    for (const nested of liveDoc?.nestedTools ?? []) {
+      if (nested.name !== ASK_TOOL || nested.status !== "sleeping") continue;
+      const question = parseQuestion(nested.arguments);
+      if (typeof question !== "string")
+        asks.push({ callId: nested.callId, question });
+    }
     if (asks.length > 0) live.asks = asks;
     const json = JSON.stringify(live);
     if (json !== this.#liveJson) {
@@ -812,6 +827,11 @@ export class ConversationHost {
       ...(options.agentSources === undefined
         ? {}
         : { sources: options.agentSources }),
+      folders: () => ({
+        custom: this.#state.customAgentRoots ?? [],
+        hidden: this.#state.hiddenAgentRoots ?? [],
+        removed: this.#state.removedAgentRoots ?? [],
+      }),
     });
     this.#log = options.log;
     admin.ops = {
@@ -836,6 +856,7 @@ export class ConversationHost {
       createSection: (projectId, input) => this.createSection(projectId, input),
       updateSection: (id, patch) => this.updateSection(id, patch),
       deleteSection: (id) => this.deleteSection(id),
+      makeFolder: (path) => this.#makeWorkspaceFolder(path),
     };
     workers.register = (parentId, childId, task) =>
       this.#registerWorker(parentId, childId, task);
@@ -2455,6 +2476,7 @@ export class ConversationHost {
       }).map(({ dir: _dir, ...skill }) => skill),
       roots: scan.roots,
       defaults: state.skills ?? {},
+      removedRoots: (state.removedSkillRoots ?? []).length,
     };
   }
 
@@ -2485,6 +2507,7 @@ export class ConversationHost {
       ),
       roots: scan.roots,
       defaults: state.agents ?? {},
+      removedRoots: (state.removedAgentRoots ?? []).length,
     };
   }
 
@@ -2540,6 +2563,127 @@ export class ConversationHost {
   async deleteAgentDef(name: string): Promise<AgentDefCatalog> {
     await this.#agents.remove(name);
     return this.agentCatalog();
+  }
+
+  /**
+   * Switches agent folders on or off, adds a read-only folder by path, or forgets an added one, as for skills. Only
+   * folders Core lists are switched; an added folder must exist.
+   */
+  async setAgentRoots(change: SetAgentRoots): Promise<AgentDefCatalog> {
+    const listed = (await this.#agents.scan(undefined)).roots;
+    const known = (path: string) => listed.find((root) => root.path === path);
+    for (const path of Object.keys(change.roots ?? {}))
+      if (known(path) === undefined)
+        throw new WorkspaceError(
+          404,
+          `${path} is not an agent folder Core lists.`,
+        );
+    let added: string | undefined;
+    if (change.add !== undefined) {
+      if (!isAbsolute(change.add) && !change.add.startsWith("~"))
+        throw new WorkspaceError(400, "Give the folder's full path.");
+      added = resolve(change.add.replace(/^~(?=$|\/)/, this.#agents.userHome));
+      const info = await stat(added).catch(() => undefined);
+      if (info?.isDirectory() !== true)
+        throw new WorkspaceError(400, `${added} is not a folder.`);
+      if (known(added) !== undefined)
+        throw new WorkspaceError(409, `${added} is already an agent folder.`);
+    }
+    if (
+      change.remove !== undefined &&
+      !(this.#state.customAgentRoots ?? []).includes(change.remove) &&
+      known(change.remove) === undefined
+    )
+      throw new WorkspaceError(404, `${change.remove} is not in the list.`);
+    await this.#change(async (current) => {
+      const hidden = new Set(current.hiddenAgentRoots ?? []);
+      const custom = new Set(current.customAgentRoots ?? []);
+      const removed = new Set(current.removedAgentRoots ?? []);
+      if (change.restore === true) removed.clear();
+      for (const [path, on] of Object.entries(change.roots ?? {}))
+        if (on) hidden.delete(path);
+        else hidden.add(path);
+      if (added !== undefined) {
+        custom.add(added);
+        removed.delete(added);
+      }
+      if (change.remove !== undefined) {
+        if (custom.has(change.remove)) custom.delete(change.remove);
+        else removed.add(change.remove);
+        hidden.delete(change.remove);
+      }
+      return {
+        state: {
+          ...current,
+          hiddenAgentRoots: hidden.size === 0 ? undefined : [...hidden].sort(),
+          customAgentRoots: custom.size === 0 ? undefined : [...custom],
+          removedAgentRoots:
+            removed.size === 0 ? undefined : [...removed].sort(),
+        },
+        result: undefined,
+      };
+    });
+    this.#agents.refresh();
+    return this.agentCatalog();
+  }
+
+  /** The folders the global coordinator works in. */
+  async workspaceFolders(): Promise<WorkspaceFolders> {
+    const folders = await Promise.all(
+      (this.#state.workspaceFolders ?? []).map(async (path) => ({
+        path,
+        exists:
+          (await stat(path).catch(() => undefined))?.isDirectory() === true,
+      })),
+    );
+    return { folders };
+  }
+
+  /** Adds a folder (it must exist) to the global coordinator's workspace folders, or forgets one. */
+  async setWorkspaceFolders(
+    change: SetWorkspaceFolders,
+  ): Promise<WorkspaceFolders> {
+    let added: string | undefined;
+    if (change.add !== undefined) {
+      if (!isAbsolute(change.add) && !change.add.startsWith("~"))
+        throw new WorkspaceError(400, "Give the folder's full path.");
+      added = resolve(change.add.replace(/^~(?=$|\/)/, this.#skills.userHome));
+      const info = await stat(added).catch(() => undefined);
+      if (info?.isDirectory() !== true)
+        throw new WorkspaceError(400, `${added} is not a folder.`);
+      if ((this.#state.workspaceFolders ?? []).includes(added))
+        throw new WorkspaceError(409, `${added} is already in the list.`);
+    }
+    await this.#change(async (current) => {
+      const list = (current.workspaceFolders ?? []).filter(
+        (path) => path !== change.remove,
+      );
+      if (added !== undefined) list.push(added);
+      return {
+        state: {
+          ...current,
+          workspaceFolders: list.length === 0 ? undefined : list,
+        },
+        result: undefined,
+      };
+    });
+    return this.workspaceFolders();
+  }
+
+  /** Makes a folder for a new project, only inside one of the workspace folders; returns its full path. */
+  async #makeWorkspaceFolder(path: string): Promise<string> {
+    const target = resolve(path);
+    const inside = (this.#state.workspaceFolders ?? []).some((root) => {
+      const rel = relative(root, target);
+      return rel !== "" && !rel.startsWith("..") && !isAbsolute(rel);
+    });
+    if (!inside)
+      throw new WorkspaceError(
+        403,
+        "That is outside the workspace folders the owner gave the coordinator.",
+      );
+    await mkdir(target, { recursive: true });
+    return target;
   }
 
   /** Forgets every cached agent scan, for the Agents page's refresh. */
@@ -2695,13 +2839,16 @@ export class ConversationHost {
     }
     if (
       change.remove !== undefined &&
-      !(state.customSkillRoots ?? []).includes(change.remove)
+      !(state.customSkillRoots ?? []).includes(change.remove) &&
+      known(change.remove) === undefined
     )
-      throw new WorkspaceError(404, `${change.remove} was not added by path.`);
+      throw new WorkspaceError(404, `${change.remove} is not in the list.`);
     await this.#change(async (current) => {
       const vendors = new Set(current.skillRoots ?? []);
       const hidden = new Set(current.hiddenSkillRoots ?? []);
       const custom = new Set(current.customSkillRoots ?? []);
+      const removed = new Set(current.removedSkillRoots ?? []);
+      if (change.restore === true) removed.clear();
       for (const [path, on] of Object.entries(change.roots ?? {})) {
         if (known(path)?.scope === "other") {
           if (on) vendors.add(path);
@@ -2709,10 +2856,15 @@ export class ConversationHost {
         } else if (on) hidden.delete(path);
         else hidden.add(path);
       }
-      if (added !== undefined) custom.add(added);
+      if (added !== undefined) {
+        custom.add(added);
+        removed.delete(added);
+      }
       if (change.remove !== undefined) {
-        custom.delete(change.remove);
+        if (custom.has(change.remove)) custom.delete(change.remove);
+        else removed.add(change.remove);
         hidden.delete(change.remove);
+        vendors.delete(change.remove);
       }
       const list = (set: Set<string>) =>
         set.size === 0 ? undefined : [...set].sort();
@@ -2722,6 +2874,7 @@ export class ConversationHost {
           skillRoots: list(vendors),
           hiddenSkillRoots: list(hidden),
           customSkillRoots: custom.size === 0 ? undefined : [...custom],
+          removedSkillRoots: list(removed),
         },
         result: undefined,
       };

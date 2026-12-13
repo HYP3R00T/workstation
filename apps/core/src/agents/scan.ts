@@ -22,6 +22,10 @@ export type AgentRoot = {
   editable: boolean;
   /** A read-only extra that Advanced can switch off. */
   extra: boolean;
+  /** Added by the owner by path. */
+  custom?: boolean;
+  /** Hidden by the owner: counted, not scanned. */
+  hidden?: boolean;
 };
 
 export type AgentScan = { agents: AgentDef[]; roots: AgentDefRoot[] };
@@ -86,6 +90,12 @@ export async function agentRoots(options: {
   folder?: string | undefined;
   userHome: string;
   sources?: AgentSources | undefined;
+  /** Folders the owner added, read last. */
+  custom?: readonly string[] | undefined;
+  /** Folders the owner switched off. */
+  hidden?: readonly string[] | undefined;
+  /** Folders the owner took out of the list. */
+  removed?: readonly string[] | undefined;
 }): Promise<AgentRoot[]> {
   const { userHome } = options;
   const claude = options.sources?.claude !== false;
@@ -128,7 +138,20 @@ export async function agentRoots(options: {
     });
   }
   if (plugins) roots.push(...(await pluginRoots(userHome)));
-  return roots;
+  for (const path of options.custom ?? [])
+    roots.push({
+      path,
+      scope: "custom",
+      label: basename(path),
+      editable: false,
+      extra: false,
+      custom: true,
+    });
+  const hidden = new Set(options.hidden ?? []);
+  const removed = new Set(options.removed ?? []);
+  return roots
+    .filter((root) => !removed.has(root.path))
+    .map((root) => (hidden.has(root.path) ? { ...root, hidden: true } : root));
 }
 
 /** The `.md` files under a root, one level of subfolders deep (Claude Code reads them recursively; this stops early). */
@@ -253,6 +276,7 @@ export async function scanAgents(
       const agent = await readAgent(file, root);
       if (agent === undefined) continue;
       count++;
+      if (root.hidden === true) continue;
       if (agent.status === "ok") {
         const winner = byName.get(agent.name);
         if (winner !== undefined) {
@@ -268,6 +292,8 @@ export async function scanAgents(
       label: root.label,
       extra: root.extra,
       exists: rootExists,
+      active: root.hidden !== true,
+      custom: root.custom === true,
       count,
     });
   }

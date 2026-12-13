@@ -159,6 +159,51 @@ describe("agent definitions", () => {
     assert.deepEqual(await names({ claude: false, plugins: false }), ["own"]);
   });
 
+  test("added folders are read last and a hidden folder is counted but not scanned", async () => {
+    const home = join(dir, "home-added");
+    const extra = join(dir, "extra-agents");
+    await write(
+      join(home, ".agents", "agents", "own.md"),
+      agent("own", "Shared."),
+    );
+    await write(
+      join(extra, "added.md"),
+      agent("added", "From an added folder."),
+    );
+    const scan = async (hidden: string[]) =>
+      scanAgents(await agentRoots({ userHome: home, custom: [extra], hidden }));
+    const shown = await scan([]);
+    assert.deepEqual(shown.agents.map((a) => a.name).sort(), ["added", "own"]);
+    const added = shown.roots.find((root) => root.path === extra);
+    assert.equal(added?.custom, true);
+    assert.equal(added?.active, true);
+    assert.equal(added?.scope, "custom");
+    const hidden = await scan([extra]);
+    assert.deepEqual(
+      hidden.agents.map((a) => a.name),
+      ["own"],
+    );
+    const off = hidden.roots.find((root) => root.path === extra);
+    assert.equal(off?.active, false);
+    assert.equal(off?.count, 1);
+  });
+
+  test("a removed folder is left out of the list and its agents are not read", async () => {
+    const home = join(dir, "home-removed");
+    await write(
+      join(home, ".claude", "agents", "c.md"),
+      agent("claude-only", "From .claude."),
+    );
+    const claude = join(home, ".claude", "agents");
+    const scan = async (removed: string[]) =>
+      scanAgents(await agentRoots({ userHome: home, removed }));
+    const before = await scan([]);
+    assert.ok(before.roots.some((root) => root.path === claude));
+    const after = await scan([claude]);
+    assert.ok(!after.roots.some((root) => root.path === claude));
+    assert.deepEqual(after.agents, []);
+  });
+
   test("three levels of switches decide which agents are on", () => {
     const found = [
       { name: "a", status: "ok" },

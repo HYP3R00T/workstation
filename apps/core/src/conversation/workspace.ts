@@ -72,6 +72,16 @@ export type WorkspaceState = {
   hiddenSkillRoots: string[] | undefined;
   /** Skill folders the owner added by path. */
   customSkillRoots: string[] | undefined;
+  /** Folders the global coordinator works in: its file and shell tools start in the first, and it may create project folders in any. */
+  workspaceFolders: string[] | undefined;
+  /** Built-in skill folders the owner removed from the list; Restore clears this. */
+  removedSkillRoots: string[] | undefined;
+  /** Built-in agent folders the owner removed from the list; Restore clears this. */
+  removedAgentRoots: string[] | undefined;
+  /** Agent folders the owner added by path, read after the built-in ones. */
+  customAgentRoots: string[] | undefined;
+  /** Agent folders the owner switched off: listed and counted, not scanned. */
+  hiddenAgentRoots: string[] | undefined;
   /** Where delegated work goes, first first; unset is the default order. */
   delegationOrder: DelegationOrder | undefined;
   /** The owner's replacements of Workstation's named texts, by ID (prompts/registry.ts). */
@@ -118,6 +128,11 @@ type StoredState = {
   skillRoots?: string[];
   hiddenSkillRoots?: string[];
   customSkillRoots?: string[];
+  customAgentRoots?: string[];
+  hiddenAgentRoots?: string[];
+  removedSkillRoots?: string[];
+  removedAgentRoots?: string[];
+  workspaceFolders?: string[];
   delegationOrder?: DelegationOrder;
   prompts?: Record<string, PromptOverride>;
 };
@@ -177,6 +192,11 @@ export function fromStored(json: Readonly<JsonObject>): WorkspaceState {
     skillRoots: stored.skillRoots,
     hiddenSkillRoots: stored.hiddenSkillRoots,
     customSkillRoots: stored.customSkillRoots,
+    customAgentRoots: stored.customAgentRoots,
+    hiddenAgentRoots: stored.hiddenAgentRoots,
+    workspaceFolders: stored.workspaceFolders,
+    removedSkillRoots: stored.removedSkillRoots,
+    removedAgentRoots: stored.removedAgentRoots,
     delegationOrder: stored.delegationOrder,
     prompts: stored.prompts,
   };
@@ -209,6 +229,21 @@ export function toStored(state: WorkspaceState): JsonObject {
       ...(state.hiddenSkillRoots === undefined
         ? {}
         : { hiddenSkillRoots: state.hiddenSkillRoots }),
+      ...(state.workspaceFolders === undefined
+        ? {}
+        : { workspaceFolders: state.workspaceFolders }),
+      ...(state.removedSkillRoots === undefined
+        ? {}
+        : { removedSkillRoots: state.removedSkillRoots }),
+      ...(state.removedAgentRoots === undefined
+        ? {}
+        : { removedAgentRoots: state.removedAgentRoots }),
+      ...(state.customAgentRoots === undefined
+        ? {}
+        : { customAgentRoots: state.customAgentRoots }),
+      ...(state.hiddenAgentRoots === undefined
+        ? {}
+        : { hiddenAgentRoots: state.hiddenAgentRoots }),
       ...(state.delegationOrder === undefined
         ? {}
         : { delegationOrder: state.delegationOrder }),
@@ -498,7 +533,12 @@ export function folderFor(
   state: WorkspaceState,
   conversation: StoredConversation | undefined,
 ): string | undefined {
-  return projectOf(state, conversation).project?.folders[0];
+  const project = projectOf(state, conversation).project;
+  if (project !== undefined) return project.folders[0];
+  // The global coordinator has no project: it works in the folders the owner gave it.
+  return conversation !== undefined && conversation.id === state.coordinator
+    ? state.workspaceFolders?.[0]
+    : undefined;
 }
 
 /** Checks every folder, and drops repeats. */

@@ -5,7 +5,7 @@
 import { z } from "zod";
 
 /** Where a definition was found: a project's folders, the owner's own folders, or a plugin on the machine. */
-export const AgentDefScope = z.enum(["project", "user", "plugin"]);
+export const AgentDefScope = z.enum(["project", "user", "plugin", "custom"]);
 export type AgentDefScope = z.infer<typeof AgentDefScope>;
 
 /** The kinds of agent: a worker does a task and answers; a coordinator only starts and merges workers. */
@@ -85,6 +85,10 @@ export const AgentDefRoot = z.object({
   /** A read-only extra (`.claude/agents`, a plugin's agents) that Advanced can switch off. */
   extra: z.boolean(),
   exists: z.boolean(),
+  /** Scanned for agents; the owner can hide any folder, which keeps it listed and counted. */
+  active: z.boolean(),
+  /** Added by the owner by path, so it can be removed again. */
+  custom: z.boolean(),
   count: z.number().int().nonnegative(),
 });
 export type AgentDefRoot = z.infer<typeof AgentDefRoot>;
@@ -95,6 +99,8 @@ export const AgentDefCatalog = z.object({
   roots: z.array(AgentDefRoot),
   /** Switches for new conversations, by agent name. */
   defaults: z.record(z.string(), z.boolean()),
+  /** How many built-in folders the owner removed, which Restore brings back. */
+  removedRoots: z.number().int().nonnegative().optional(),
 });
 export type AgentDefCatalog = z.infer<typeof AgentDefCatalog>;
 
@@ -106,6 +112,20 @@ export const SetAgents = z.object({
   agents: z.record(z.string(), z.boolean().nullable()),
 });
 export type SetAgents = z.infer<typeof SetAgents>;
+
+/**
+ * `PUT /api/agent-defs/roots`, as `PUT /api/skills/roots`: `roots` switches a listed folder on or off by path, `add`
+ * adds a read-only folder by its absolute path, `remove` forgets an added one.
+ */
+export const SetAgentRoots = z.object({
+  roots: z.record(z.string(), z.boolean()).optional(),
+  add: z.string().min(1).optional(),
+  /** Takes any folder out of the list: an added one is forgotten, a built-in one is kept out until restored. */
+  remove: z.string().min(1).optional(),
+  /** Brings back every built-in folder that was removed. */
+  restore: z.boolean().optional(),
+});
+export type SetAgentRoots = z.infer<typeof SetAgentRoots>;
 
 /** `PUT /api/agent-defs`: writes `~/.agents/agents/<name>.md`; its frontmatter must carry the same name. */
 export const SaveAgentDef = z.object({

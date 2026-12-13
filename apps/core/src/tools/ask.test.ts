@@ -143,6 +143,67 @@ describe("ask_human", () => {
     }
   });
 
+  test("a question asked from a code mode script is shown, waits, and its answer goes back to the script", async () => {
+    const id = await newConversation();
+    await request("PUT", `/api/conversations/${id}/tools`, {
+      tools: { codemode: true },
+    });
+    const stream = await EventStream.open(core.url, cookie, id);
+    try {
+      await sendTo(id, "script ask me text");
+      const ask = await waitingAsk(stream);
+      assert.equal(ask.question.kind, "text");
+      assert.equal(ask.question.title, "Your input");
+      const ok = await answer(id, ask.callId, {
+        outcome: "answered",
+        value: "Make it purple",
+      });
+      assert.equal(ok.status, 200);
+      const script = await until(
+        async () => {
+          const all = await allItems(core.url, cookie, 100, id);
+          return all.find(
+            (item): item is Extract<Item, { kind: "toolResult" }> =>
+              item.kind === "toolResult" && item.name === "codemode",
+          )?.output.text;
+        },
+        30_000,
+        "the script's result",
+      );
+      assert.match(script, /answered: Make it purple/);
+    } finally {
+      await stream.close();
+    }
+  });
+
+  test("a script waiting on a question can be stopped, and the question goes away", async () => {
+    const id = await newConversation();
+    await request("PUT", `/api/conversations/${id}/tools`, {
+      tools: { codemode: true },
+    });
+    const stream = await EventStream.open(core.url, cookie, id);
+    try {
+      await sendTo(id, "script ask me text");
+      const ask = await waitingAsk(stream);
+      assert.equal(
+        (await request("POST", `/api/conversations/${id}/stop`)).status,
+        200,
+      );
+      await stream.next(
+        "live",
+        (e) => !e.live.busy && (e.live.asks?.length ?? 0) === 0,
+        30_000,
+      );
+      const late = await answer(id, ask.callId, {
+        outcome: "answered",
+        value: "too late",
+      });
+      assert.equal(late.status, 404);
+    } finally {
+      await stream.close();
+    }
+  });
+
   test("declining or asking to discuss ends the call with the owner's note", async () => {
     const id = await newConversation();
     const stream = await EventStream.open(core.url, cookie, id);

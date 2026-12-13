@@ -1016,6 +1016,19 @@ export const ToolCatalog = z.object({
 });
 export type ToolCatalog = z.infer<typeof ToolCatalog>;
 
+/** `GET /api/workspace-folders`: the folders the global coordinator works in, with whether each still exists. */
+export const WorkspaceFolders = z.object({
+  folders: z.array(z.object({ path: z.string(), exists: z.boolean() })),
+});
+export type WorkspaceFolders = z.infer<typeof WorkspaceFolders>;
+
+/** `PUT /api/workspace-folders`: add a folder by path, or forget one. */
+export const SetWorkspaceFolders = z.object({
+  add: z.string().min(1).optional(),
+  remove: z.string().min(1).optional(),
+});
+export type SetWorkspaceFolders = z.infer<typeof SetWorkspaceFolders>;
+
 /** `PUT /api/tools/rules`: a tool's rules for the whole machine; `null` goes back to its own. */
 export const SetToolRules = z.object({
   rules: z.record(z.string(), ToolRule.nullable()),

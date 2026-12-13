@@ -28,7 +28,7 @@ export type SkillGroup = z.infer<typeof SkillGroup>;
 /** The groups in the order they are listed, with their names. */
 export const SKILL_GROUPS: readonly { id: SkillGroup; title: string }[] = [
   { id: "project", title: "This project" },
-  { id: "agnostic", title: "Any agent (.agents)" },
+  { id: "agnostic", title: "Shared (.agents)" },
   { id: "claude", title: "Claude Code" },
   { id: "codex", title: "Codex" },
   { id: "gemini", title: "Gemini" },
@@ -116,6 +116,8 @@ export const SkillCatalog = z.object({
   roots: z.array(SkillRoot),
   /** Switches for new conversations, by skill name. */
   defaults: z.record(z.string(), z.boolean()),
+  /** How many built-in folders the owner removed, which Restore brings back. */
+  removedRoots: z.number().int().nonnegative().optional(),
 });
 export type SkillCatalog = z.infer<typeof SkillCatalog>;
 
@@ -136,7 +138,10 @@ export type SetSkills = z.infer<typeof SetSkills>;
 export const SetSkillRoots = z.object({
   roots: z.record(z.string(), z.boolean()).optional(),
   add: z.string().min(1).optional(),
+  /** Takes any folder out of the list: an added one is forgotten, a built-in one is kept out until restored. */
   remove: z.string().min(1).optional(),
+  /** Brings back every built-in folder that was removed. */
+  restore: z.boolean().optional(),
 });
 export type SetSkillRoots = z.infer<typeof SetSkillRoots>;
 

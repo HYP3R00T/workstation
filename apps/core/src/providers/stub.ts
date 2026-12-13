@@ -6,6 +6,7 @@
 //   showcase.ts; it fails twice with a rate limit before its long answer, so grouped errors show;
 // - "read the file <path>" makes it call the `read` tool, then answer with what the tool returned;
 // - "ask me text", "ask me single", "ask me multi" or "ask me confirm" makes it ask that kind of question with `ask_human`;
+// - "script ask me text" does the same from a `codemode` script, as a model that batches its calls does;
 // - "investigate quietly <path>" thinks and reads that file twice with no words between, then answers: a run of
 //   thoughts and tool calls, for checking how the chat groups them;
 // - "write the file <path>", or a failed check's "Fix what broke", makes it call the `write` tool;
@@ -381,6 +382,16 @@ const answer: FauxResponseFactory = (context) => {
   if (/\bask me (twice|then fail)\b/i.test(prompt))
     return fauxAssistantMessage(
       [fauxText("Checking first."), fauxToolCall("ask_human", SAME_CONFIRM)],
+      { stopReason: "toolUse" },
+    );
+  if (/\bscript ask me text\b/i.test(prompt))
+    return fauxAssistantMessage(
+      [
+        fauxText("Asking from a script."),
+        fauxToolCall("codemode", {
+          code: 'const reply = await tools.ask_human({ kind: "text", title: "Your input", message: "The script asks a sample question." });\ntext(reply);',
+        }),
+      ],
       { stopReason: "toolUse" },
     );
   const ask = /\bask me (text|single|multi|confirm)\b/i.exec(prompt);

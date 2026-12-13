@@ -19,22 +19,40 @@ const FRESH_MS = 2_000;
 export class AgentService {
   readonly userHome: string;
   readonly #sources: () => AgentSources;
+  readonly #folders: () => {
+    custom: string[];
+    hidden: string[];
+    removed: string[];
+  };
   readonly #scans = new Map<string, { at: number; scan: Promise<AgentScan> }>();
 
-  constructor(options: { userHome?: string; sources?: () => AgentSources }) {
+  constructor(options: {
+    userHome?: string;
+    sources?: () => AgentSources;
+    /** The folders the owner added and the ones switched off. */
+    folders?: () => { custom: string[]; hidden: string[]; removed: string[] };
+  }) {
     this.userHome = options.userHome ?? homedir();
+    this.#folders =
+      options.folders ?? (() => ({ custom: [], hidden: [], removed: [] }));
     this.#sources = options.sources ?? (() => ({}));
   }
 
   scan(folder: string | undefined): Promise<AgentScan> {
     const sources = this.#sources();
-    const key = `${folder ?? ""}\n${sources.claude !== false}\n${sources.plugins !== false}`;
+    const { custom, hidden, removed } = this.#folders();
+    const key = `${folder ?? ""}\n${sources.claude !== false}\n${sources.plugins !== false}\n${custom.join("|")}\n${hidden.join("|")}\n${removed.join("|")}`;
     const cached = this.#scans.get(key);
     const now = Date.now();
     if (cached !== undefined && now - cached.at < FRESH_MS) return cached.scan;
-    const scan = agentRoots({ folder, userHome: this.userHome, sources }).then(
-      scanAgents,
-    );
+    const scan = agentRoots({
+      folder,
+      userHome: this.userHome,
+      sources,
+      custom,
+      hidden,
+      removed,
+    }).then(scanAgents);
     this.#scans.set(key, { at: now, scan });
     if (this.#scans.size > 50)
       for (const [name, value] of this.#scans)
