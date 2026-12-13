@@ -5,12 +5,6 @@
 // coordinator that names another project's conversation is refused. The design note is
 // docs/discovery/agents-personas-and-project-coordinator.md, section 4.8.
 
-import {
-  defineExtension,
-  defineTool,
-  type ToolExecutionResult,
-} from "@earendil-works/pi-durable";
-import { bool, obj, oneOf, opt, str } from "@earendil-works/pi-schema";
 import type {
   ConversationInfo,
   CreateProject,
@@ -22,7 +16,13 @@ import type {
   UpdateSection,
   Workspace,
 } from "@workstation/protocol";
-import type { ToolGroupEntry } from "./catalog.ts";
+import {
+  defineExtension,
+  defineTool,
+  type ToolExecutionResult,
+} from "../../engine/durable.ts";
+import { bool, obj, oneOf, opt, str } from "../../engine/schema.ts";
+import type { ToolGroupEntry } from "../../tools/catalog.ts";
 
 export const ADMIN_TOOLS = [
   "admin_list",

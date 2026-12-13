@@ -13,9 +13,14 @@ import type {
   Project,
   Workspace,
 } from "@workstation/protocol";
-import { type RunningCore, startCore } from "../core.ts";
-import { silentLogger } from "../logging/logger.ts";
-import { allItems, assistantText, signIn, until } from "../testing/helpers.ts";
+import { type RunningCore, startCore } from "../../core.ts";
+import { silentLogger } from "../../logging/logger.ts";
+import {
+  allItems,
+  assistantText,
+  signIn,
+  until,
+} from "../../testing/helpers.ts";
 import { outOfTokens } from "./order.ts";
 
 const FAKE_CLAUDE = `#!/usr/bin/env node

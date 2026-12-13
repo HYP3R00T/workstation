@@ -3,22 +3,21 @@
 // while the child works, so it holds no process and survives a restart. Durable's README, "Abort and Subagents".
 
 import {
+  agentDefs,
+  agentRole,
+  agentsList,
+  findAgent,
+  workers,
+} from "../agents/use.ts";
+import { adminTools } from "../builtins/kernel.ts";
+import {
   defineExtension,
   defineTool,
   SubmissionSettled,
   section,
-} from "@earendil-works/pi-durable";
-import { obj, opt, str } from "@earendil-works/pi-schema";
-import {
-  agentDefs,
-  agentRole,
-  agentsList,
-  configureChild,
-  findAgent,
-  workers,
-} from "../agents/use.ts";
-import { prompts } from "../prompts/registry.ts";
-import { adminTools } from "./admin.ts";
+  type ToolRegistration,
+} from "../engine/durable.ts";
+import { obj, opt, str } from "../engine/schema.ts";
 import { askTool } from "./ask.ts";
 import {
   AgentMessage,
@@ -27,31 +26,20 @@ import {
   backgroundAgentTool,
 } from "./background-agents.ts";
 import type { ToolGroupEntry } from "./catalog.ts";
-
-/** The task as the subagent gets it: after the owner's preface when they set one, or in its `{task}`. */
-export function withPreface(task: string): string {
-  const preface = prompts.text("subagent.preface", { task }).trim();
-  if (preface === "") return task;
-  return prompts.text("subagent.preface").includes("{task}")
-    ? preface
-    : `${preface}\n\n${task}`;
-}
+import { createChild, textOf, withPreface } from "./child-agent.ts";
 
 export const SUBAGENT_TOOL = "subagent";
 
 /** What the call shows while it runs, so a client can open the child. */
 export type SubagentDetails = { conversationId: number };
 
-export const textOf = (content: unknown): string =>
-  Array.isArray(content)
-    ? content
-        .map((block: { type?: string; text?: string }) =>
-          block.type === "text" ? (block.text ?? "") : "",
-        )
-        .join("")
-    : typeof content === "string"
-      ? content
-      : "";
+/** The tools a child is left without: those that start more agents or ask the owner. */
+export const withoutStarters = (): readonly ToolRegistration[] => [
+  subagentTool,
+  askTool,
+  backgroundAgentTool,
+  ...adminTools,
+];
 
 export const subagentTool = defineTool({
   name: SUBAGENT_TOOL,
@@ -122,19 +110,13 @@ export const subagentTool = defineTool({
         await tx.scanConversations({ ownerTaskId: api.taskId }, 1)
       ).items[0];
       if (existing !== undefined) return existing.id;
-      // A copy of this conversation's agent, without subagents of its own or questions for the owner, which nobody
-      // would see in the child.
-      const created = await tx.createConversation({
-        ownership: { kind: "task", taskId: api.taskId },
-      });
-      await configureChild(
+      return createChild(
         tx,
         api.conversationId,
-        created.id,
-        [subagentTool, askTool, backgroundAgentTool, ...adminTools],
+        api.taskId,
+        withoutStarters(),
         role,
       );
-      return created.id;
     }, context);
     await workers.register(api.conversationId, child, task);
     await api.details({ conversationId: child }, context);

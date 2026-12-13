@@ -1,5 +1,7 @@
 # Scopes and settings
 
+> **Superseded in part (2026-12-13).** Core no longer has `list_files`, `search_files`, `load_skill`, `schedule_reminder`, checks after edits, the review step, prompt overrides, tool description or rule overrides, or the Hooks settings page. Skills load by reading their `SKILL.md`. See [Engine seam and layers](engine-seam-and-layers.md). The text below is kept as the record of what was decided then.
+
 How Workstation places every Durable 1.8.0 option: which scope it belongs to, how a value is chosen when several levels set it, where it is shown, and what is still missing. The [Durable options map](https://claude.ai/artifact/9bk1eLkVaAuzuN6WzaBKmT) lists the options; this note decides how to expose them. Decided 2026-12-11 from Rajesh's ask.
 
 ## 1. The seven scopes

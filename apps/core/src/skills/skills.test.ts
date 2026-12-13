@@ -272,6 +272,10 @@ describe("skills in a conversation", () => {
         title: "Skills",
       })
     ).body;
+    // The skills list is offered with `read`, which is how the model loads a skill.
+    await request("PUT", `/api/conversations/${conversation.id}/tools`, {
+      tools: { read: true },
+    });
   });
 
   after(async () => {
@@ -293,16 +297,11 @@ describe("skills in a conversation", () => {
     assert.ok((setup.context.parts.folderFiles ?? 0) > 0);
   });
 
-  test("the model gets the list and the folder file, and loads a skill", async () => {
+  test("the model gets the list, with each skill's path, and the folder file", async () => {
     const prompt = await ask(conversation.id, "show the system prompt", /./);
     assert.match(prompt, /humanizer: Make prose read naturally/);
+    assert.match(prompt, /SKILL\.md/);
     assert.match(prompt, /Always say heron/);
-    const loaded = await ask(
-      conversation.id,
-      "load the skill humanizer",
-      /load_skill tool returned/,
-    );
-    assert.match(loaded, /Do the humanizer thing/);
   });
 
   test("a switch at the conversation turns a skill off, and null goes back", async () => {
@@ -313,15 +312,8 @@ describe("skills in a conversation", () => {
     );
     assert.equal(off.body.skills?.[0]?.enabled, false);
     assert.equal(off.body.skills?.[0]?.source, "conversation");
-    const refused = await ask(
-      conversation.id,
-      "load the skill humanizer",
-      /load_skill tool returned/,
-    );
-    assert.match(
-      refused,
-      /No skills are switched on|No skill here is called "humanizer"/,
-    );
+    const hidden = await ask(conversation.id, "show the system prompt", /./);
+    assert.doesNotMatch(hidden, /humanizer: Make prose read naturally/);
     const back = await request<ConversationSetup>(
       "PUT",
       `/api/conversations/${conversation.id}/skills`,

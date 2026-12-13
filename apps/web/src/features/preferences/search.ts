@@ -37,7 +37,6 @@ const PAGE_WORDS: Partial<Record<PreferenceTab, string>> = {
   skills: "skill folders paths roots SKILL.md",
   instructions: "prompt system named texts agents.md claude.md",
   context: "compaction summary summarize thresholds window tokens",
-  hooks: "review check lint tests after edits",
   codemode: "code mode script sandbox memory timeout",
   connection:
     "retry retries timeout stream queue steering follow-up recovery restart",

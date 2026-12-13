@@ -11,6 +11,13 @@
 import { randomUUID } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import type {
+  LoginState,
+  ModelInfo,
+  ModelRef,
+  ProviderInfo,
+  ProviderState,
+} from "@workstation/protocol";
+import type {
   AuthContext,
   AuthEvent,
   AuthInteraction,
@@ -18,20 +25,13 @@ import type {
   AuthType,
   MutableModels,
   Provider,
-} from "@earendil-works/pi-ai";
+} from "../engine/ai.ts";
 import {
   clampThinkingLevel,
   getSupportedThinkingLevels,
   type ModelThinkingLevel,
-} from "@earendil-works/pi-ai";
-import { builtinModels } from "@earendil-works/pi-ai/providers/all";
-import type {
-  LoginState,
-  ModelInfo,
-  ModelRef,
-  ProviderInfo,
-  ProviderState,
-} from "@workstation/protocol";
+} from "../engine/ai.ts";
+import { builtinModels } from "../engine/ai-providers.ts";
 import type { Logger } from "../logging/logger.ts";
 import { FileCredentialStore } from "./credentials.ts";
 

@@ -46,8 +46,8 @@ describe("tool details for Preferences", () => {
     const source = await get<ToolSourceFile>("/api/tools/source?name=read");
     assert.equal(source.status, 200);
     assert.ok(source.body.text.length > 0);
-    const own = await get<ToolSourceFile>("/api/tools/source?name=load_skill");
-    assert.match(own.body.text, /load_skill/);
+    const own = await get<ToolSourceFile>("/api/tools/source?name=ask_human");
+    assert.match(own.body.text, /ask_human/);
     const missing = await get("/api/tools/source?name=nothing");
     assert.equal(missing.status, 404);
   });

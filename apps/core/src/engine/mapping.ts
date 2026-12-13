@@ -1,12 +1,5 @@
 // Durable's entries and live document, mapped to the protocol's items and live state.
-import type { Usage as PiUsage } from "@earendil-works/pi-ai";
-import type {
-  EntryRecord,
-  InboxState,
-  LiveState,
-  ToolDiagnostic,
-  UsageState,
-} from "@earendil-works/pi-durable";
+
 import type {
   AssistantBlock,
   Item,
@@ -15,13 +8,14 @@ import type {
   Usage,
   UsageSummary,
 } from "@workstation/protocol";
-import {
-  CHECK_ENTRY,
-  CHECK_INPUT,
-  type CheckEntryData,
-  type CheckInputData,
-  MAX_CHECK_ATTEMPTS,
-} from "../tools/checks.ts";
+import type { Usage as PiUsage } from "./ai.ts";
+import type {
+  EntryRecord,
+  InboxState,
+  LiveState,
+  ToolDiagnostic,
+  UsageState,
+} from "./durable.ts";
 
 /** The entry kind a message sent from a client is placed as. Its data keeps the client ID. */
 export const USER_ENTRY = "workstation.user";
@@ -156,30 +150,6 @@ export function toItem(entry: EntryRecord, full = false): Item | undefined {
         ...(typeof child === "number" ? { conversationId: child } : {}),
       };
     }
-  }
-  // A check after edits: whether it passed, with its output.
-  if (entry.kind === CHECK_ENTRY) {
-    const data = entry.data as CheckEntryData | undefined;
-    return {
-      kind: "note",
-      id: entry.id,
-      entryKind: entry.kind,
-      text: data?.ok
-        ? `Check passed: ${data.command}`
-        : `Check failed: ${data?.command ?? ""} (exit code ${data?.exitCode ?? "none"})`,
-      ...(data === undefined || data.output.trim() === ""
-        ? {}
-        : { detail: clip(data.output, limits.text, "tail") }),
-    };
-  }
-  if (entry.kind === CHECK_INPUT) {
-    const data = entry.data as CheckInputData | undefined;
-    return {
-      kind: "note",
-      id: entry.id,
-      entryKind: entry.kind,
-      text: `Sent the failed check to the agent to fix (attempt ${data?.attempt ?? 1} of ${MAX_CHECK_ATTEMPTS}).`,
-    };
   }
   // A compaction's summary and a reset's handoff note are what the model sees from there on.
   const said =

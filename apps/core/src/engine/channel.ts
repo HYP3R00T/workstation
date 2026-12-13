@@ -1,0 +1,527 @@
+import type { AskQuestion, TaskInfo } from "@workstation/protocol";
+import {
+  type Item,
+  type Live,
+  type LiveText,
+  type Page,
+  PROTOCOL_VERSION,
+  type SendMessage,
+  type SendResult,
+  type ServerEvent,
+} from "@workstation/protocol";
+import type { ImageContent, TextContent } from "../engine/ai.ts";
+// Durable's conversations, the workspace that files them into projects and sections, and the clients watching them.
+//
+// Durable replays nothing to a client that joins late: a watch gives the current view, then changes. So Core holds one
+// watch per watched conversation and turns each change into protocol events for every open client, and a client that
+// connects or reconnects first gets a snapshot (the latest page, the live state and the partial answer).
+import { BACKGROUND_CONTEXT, type Context } from "../engine/chord-context.ts";
+import type {
+  Conversation,
+  ConversationView,
+  Cursor,
+  EntryId,
+  EntryRecord,
+  InboxState,
+  LiveState,
+  TaskGraph,
+  TaskId,
+  UsageState,
+  WatchHandle,
+} from "../engine/durable.ts";
+import { fitImage } from "../engine/durable-images-fit.ts";
+import { type ImageProcessor, imageLimits } from "../engine/durable-tools.ts";
+import {
+  liveText,
+  toItem,
+  toLive,
+  USER_ENTRY,
+  type UserEntryData,
+} from "../engine/mapping.ts";
+import type { Logger } from "../logging/logger.ts";
+import { ASK_TOOL, parseQuestion } from "../tools/ask.ts";
+
+export const DEFAULT_PAGE_SIZE = 30;
+
+const context: Context = BACKGROUND_CONTEXT;
+
+type Client = (event: ServerEvent) => void;
+
+/** Whether two tool lists hold the same tools in the same order. */
+function _sameNames(
+  have: readonly { name: string }[],
+  want: readonly { name: string }[],
+): boolean {
+  return (
+    have.length === want.length &&
+    have.every((tool, index) => tool.name === want[index]?.name)
+  );
+}
+
+/** How long a conversation nobody watches keeps its watch, in case someone comes back to it. */
+export const IDLE_CHANNEL_MS = 60_000;
+
+/** One conversation's watch and the clients streaming it. */
+export class Channel {
+  readonly #conversation: Conversation;
+  readonly #log: Logger;
+  readonly #clients = new Set<Client>();
+  #watch: WatchHandle<ConversationView> | undefined;
+  #lastEntryId = 0;
+  #live: Live = { busy: false, tools: [], queued: [] };
+  #liveJson = "";
+  #text: { generation: string; text: string } | undefined;
+  /** `ask_human` questions by call ID, read from the assistant entries that made them; the newest few. */
+  readonly #questions = new Map<string, AskQuestion>();
+  /** Tool tasks by call ID in the current round, for delivering answers. */
+  #toolTasks = new Map<string, TaskId>();
+  /** Clients told when the conversation is deleted. */
+  readonly #gone = new Set<() => void>();
+  idleTimer: ReturnType<typeof setTimeout> | undefined;
+
+  constructor(conversation: Conversation, log: Logger) {
+    this.#conversation = conversation;
+    this.#log = log;
+  }
+
+  get id(): number {
+    return this.#conversation.id;
+  }
+
+  get conversation(): Conversation {
+    return this.#conversation;
+  }
+
+  /** Starts watching; call once, before `subscribe`. */
+  async open(): Promise<void> {
+    const watch = await this.#conversation.watch(context, {
+      min: DEFAULT_PAGE_SIZE,
+    });
+    this.#watch = watch;
+    const value = watch.value;
+    this.#lastEntryId = value.entries.at(-1)?.id ?? value.before ?? 0;
+    this.#noteQuestions(value.entries);
+    this.#updateLive(value, false);
+    watch.start(async (call) => {
+      if (call.kind === "value") await this.#onView(call.value);
+    });
+    void watch.closed.then((end) => {
+      if (end.kind !== "stopped")
+        this.#log.warn(`conversation watch ended: ${end.kind}`);
+    });
+  }
+
+  async #onView(view: ConversationView): Promise<void> {
+    const newest = view.entries.at(-1)?.id ?? view.before ?? 0;
+    if (newest > this.#lastEntryId) {
+      // A window that starts past what was sent means commits were folded together: read the missed ones from storage.
+      const fresh =
+        view.before !== undefined && view.before > this.#lastEntryId
+          ? await this.#entriesAfter(this.#lastEntryId, newest)
+          : view.entries.filter((entry) => entry.id > this.#lastEntryId);
+      this.#lastEntryId = newest;
+      this.#noteQuestions(fresh);
+      const items = fresh
+        .map((entry) => toItem(entry))
+        .filter((item) => item !== undefined);
+      if (items.length > 0) this.#broadcast({ type: "items", items });
+    }
+    this.#updateLive(view, true);
+  }
+
+  #noteQuestions(entries: readonly EntryRecord[]): void {
+    for (const entry of entries) {
+      const message = entry.model?.[0];
+      if (entry.kind !== "pi.assistant" || message?.role !== "assistant")
+        continue;
+      for (const block of message.content) {
+        if (block.type !== "toolCall" || block.name !== ASK_TOOL) continue;
+        const question = parseQuestion(block.arguments);
+        if (typeof question === "string") continue;
+        this.#questions.set(block.id, question);
+        if (this.#questions.size > 20)
+          this.#questions.delete(this.#questions.keys().next().value ?? "");
+      }
+    }
+  }
+
+  /** The question a parked `ask_human` call is waiting on, with its task. */
+  waitingAsk(
+    callId: string,
+  ): { question: AskQuestion; taskId: TaskId } | undefined {
+    const parked = this.#live.asks?.find((ask) => ask.callId === callId);
+    const question = this.#questions.get(callId) ?? parked?.question;
+    const taskId = this.#toolTasks.get(callId);
+    return parked !== undefined &&
+      question !== undefined &&
+      taskId !== undefined
+      ? { question, taskId }
+      : undefined;
+  }
+
+  #updateLive(view: ConversationView, broadcast: boolean): void {
+    const liveDoc = view.docs["pi.live"] as LiveState | undefined;
+    // Model-issued calls and the calls a script made through code mode (`<parent>/<key>`) are both answerable.
+    this.#toolTasks = new Map(
+      [...(liveDoc?.tools ?? []), ...(liveDoc?.nestedTools ?? [])].flatMap(
+        (tool) =>
+          tool.taskId === undefined ? [] : [[tool.callId, tool.taskId]],
+      ),
+    );
+    const live = toLive(
+      liveDoc,
+      view.docs["pi.inbox"] as InboxState | undefined,
+      view.docs["pi.usage"] as UsageState | undefined,
+    );
+    const asks = live.tools.flatMap((tool) => {
+      const question = this.#questions.get(tool.callId);
+      return tool.name === ASK_TOOL &&
+        tool.status === "sleeping" &&
+        question !== undefined
+        ? [{ callId: tool.callId, question }]
+        : [];
+    });
+    // A script's `tools.ask_human(...)` has no assistant entry: its question is the call's own arguments.
+    for (const nested of liveDoc?.nestedTools ?? []) {
+      if (nested.name !== ASK_TOOL || nested.status !== "sleeping") continue;
+      const question = parseQuestion(nested.arguments);
+      if (typeof question !== "string")
+        asks.push({ callId: nested.callId, question });
+    }
+    if (asks.length > 0) live.asks = asks;
+    const json = JSON.stringify(live);
+    if (json !== this.#liveJson) {
+      this.#live = live;
+      this.#liveJson = json;
+      if (broadcast) this.#broadcast({ type: "live", live });
+    }
+    const next = liveText(liveDoc);
+    const previous = this.#text;
+    this.#text = next;
+    if (!broadcast || next === undefined) return;
+    if (
+      previous?.generation === next.generation &&
+      next.text.startsWith(previous.text)
+    ) {
+      if (next.text.length > previous.text.length) {
+        const text = {
+          generation: next.generation,
+          offset: previous.text.length,
+          text: next.text.slice(previous.text.length),
+        };
+        this.#broadcast({ type: "text", text });
+      }
+    } else if (
+      next.text.length > 0 ||
+      previous?.generation !== next.generation
+    ) {
+      this.#broadcast({
+        type: "text",
+        text: { generation: next.generation, offset: 0, text: next.text },
+      });
+    }
+  }
+
+  async #entriesAfter(after: number, through: number): Promise<EntryRecord[]> {
+    const entries: EntryRecord[] = [];
+    let cursor: Cursor | undefined;
+    do {
+      const page = await this.#conversation.entries(
+        {
+          minEntryId: (after + 1) as EntryId,
+          maxEntryId: through as EntryId,
+          order: "ascending",
+        },
+        200,
+        cursor,
+        context,
+      );
+      entries.push(...page.items);
+      cursor = page.next;
+    } while (cursor !== undefined);
+    return entries;
+  }
+
+  #broadcast(event: ServerEvent): void {
+    for (const client of this.#clients) client(event);
+  }
+
+  /** `notify` is called if the conversation is deleted while the client streams it. */
+  onGone(notify: () => void): () => void {
+    this.#gone.add(notify);
+    return () => this.#gone.delete(notify);
+  }
+
+  /** The conversation was deleted: tell its clients, which then reconnect elsewhere. */
+  gone(): void {
+    for (const notify of [...this.#gone]) notify();
+  }
+
+  /**
+   * Starts sending events to `send`: a snapshot first, then every change. Items committed while the snapshot is read
+   * are sent after it; a client keys items by ID, so one it already has is harmless. Returns the unsubscribe function.
+   */
+  async subscribe(send: Client): Promise<() => void> {
+    const early: ServerEvent[] = [];
+    let ready = false;
+    const client: Client = (event) => {
+      if (ready) send(event);
+      else if (event.type === "items") early.push(event);
+    };
+    this.#clients.add(client);
+    try {
+      const page = await this.page(undefined, DEFAULT_PAGE_SIZE);
+      const text: LiveText | undefined =
+        this.#text === undefined
+          ? undefined
+          : {
+              generation: this.#text.generation,
+              offset: 0,
+              text: this.#text.text,
+            };
+      ready = true;
+      send({
+        type: "snapshot",
+        protocol: PROTOCOL_VERSION,
+        conversationId: this.#conversation.id,
+        page,
+        live: this.#live,
+        ...(text === undefined ? {} : { text }),
+      });
+      for (const event of early) send(event);
+    } catch (error) {
+      this.#clients.delete(client);
+      throw error;
+    }
+    return () => this.#clients.delete(client);
+  }
+
+  get clientCount(): number {
+    return this.#clients.size;
+  }
+
+  /** Up to `limit` items older than entry `before` (the newest when absent), oldest first. */
+  async page(before: number | undefined, limit: number): Promise<Page> {
+    const newestFirst: Item[] = [];
+    let lowest: number | undefined;
+    let cursor: Cursor | undefined;
+    let exhausted = false;
+    if (before !== undefined && before <= 1) return { items: [] };
+    scan: do {
+      const page = await this.#conversation.entries(
+        before === undefined
+          ? { order: "descending" }
+          : { maxEntryId: (before - 1) as EntryId, order: "descending" },
+        limit,
+        cursor,
+        context,
+      );
+      for (const entry of page.items) {
+        lowest = entry.id;
+        const item = toItem(entry);
+        if (item !== undefined) newestFirst.push(item);
+        if (newestFirst.length >= limit) break scan;
+      }
+      cursor = page.next;
+      exhausted = cursor === undefined;
+    } while (cursor !== undefined);
+    const items = newestFirst.reverse();
+    if (exhausted || lowest === undefined || lowest <= 1) return { items };
+    const older = await this.#conversation.entries(
+      { maxEntryId: (lowest - 1) as EntryId, order: "descending" },
+      1,
+      undefined,
+      context,
+    );
+    return older.items.length > 0 ? { items, before: lowest } : { items };
+  }
+
+  /**
+   * What its context holds, read oldest first: the system prompt as the model sees it (its system messages' sections
+   * replayed), the characters of everything else, and the token count of the newest answer that reports usage.
+   */
+  async contextScan(): Promise<{
+    systemChars: number;
+    messageChars: number;
+    used: number | undefined;
+    /** The system prompt's sections as last sent, in order, and the tools offered then. */
+    sections: [string, string][];
+    tools: string[];
+  }> {
+    const sections = new Map<string, string>();
+    const tools = new Set<string>();
+    let messageChars = 0;
+    let used: number | undefined;
+    let cursor: Cursor | undefined;
+    let scanned = 0;
+    do {
+      const page = await this.#conversation.entries(
+        { order: "ascending" },
+        200,
+        cursor,
+        context,
+      );
+      for (const entry of page.items)
+        for (const message of entry.model ?? []) {
+          if (message.role === "system") {
+            for (const [key, value] of Object.entries(message.sections ?? {}))
+              if (value === null) sections.delete(key);
+              else sections.set(key, value);
+            for (const removed of message.toolsRemoved ?? [])
+              tools.delete(removed.name);
+            for (const added of message.toolsAdded ?? []) tools.add(added.name);
+            continue;
+          }
+          messageChars += JSON.stringify(message.content).length;
+          if (message.role === "assistant") {
+            const usage = message.usage;
+            const total =
+              usage.totalTokens ||
+              usage.input + usage.output + usage.cacheRead + usage.cacheWrite;
+            if (total > 0) used = total;
+          }
+        }
+      scanned += page.items.length;
+      cursor = page.next;
+    } while (cursor !== undefined && scanned < 5_000);
+    let systemChars = 0;
+    for (const value of sections.values()) systemChars += value.length;
+    return {
+      systemChars,
+      messageChars,
+      used,
+      sections: [...sections.entries()],
+      tools: [...tools],
+    };
+  }
+
+  /** One item with its texts whole, for "show full output". */
+  async item(id: number): Promise<Item | undefined> {
+    const page = await this.#conversation.entries(
+      { minEntryId: id as EntryId, maxEntryId: id as EntryId },
+      1,
+      undefined,
+      context,
+    );
+    const entry = page.items[0];
+    return entry === undefined ? undefined : toItem(entry, true);
+  }
+
+  /**
+   * Sends a user message. The client ID is Durable's request ID, so a retried send finds the first one. Images are
+   * fitted to the model's limits first, with notes for the model on what changed or was left out.
+   */
+  async send(
+    message: SendMessage,
+    images?: ImageProcessor,
+    /** What the model gets instead of the text, such as a skill put in by `/skill:name`; the owner still sees the text. */
+    modelText?: string,
+  ): Promise<SendResult> {
+    const data: UserEntryData = {
+      text: message.text,
+      clientId: message.clientId,
+    };
+    let content: string | (TextContent | ImageContent)[] =
+      modelText ?? message.text;
+    if ((message.images?.length ?? 0) > 0) {
+      const blocks: ImageContent[] = [];
+      const notes: string[] = [];
+      for (const image of message.images ?? []) {
+        const bytes = Buffer.from(image.data, "base64");
+        if (images === undefined) {
+          blocks.push({
+            type: "image",
+            data: image.data,
+            mimeType: image.mimeType,
+          });
+          continue;
+        }
+        const fitted = await fitImage(
+          bytes,
+          image.mimeType,
+          imageLimits(undefined),
+          images,
+        );
+        if (fitted.kind === "fitted") {
+          blocks.push(fitted.image);
+          notes.push(...fitted.notes);
+        } else notes.push(fitted.note);
+      }
+      const text = [
+        modelText ?? message.text,
+        ...notes.map((note) => `(${note})`),
+      ]
+        .filter((part) => part !== "")
+        .join("\n\n");
+      content = [
+        ...(text === "" ? [] : [{ type: "text" as const, text }]),
+        ...blocks,
+      ];
+    }
+    const submission = await this.#conversation.submit(
+      {
+        type: "input",
+        content,
+        requestId: message.clientId,
+        entry: { kind: USER_ENTRY, data },
+        whenBusy: message.mode === "steer" ? "steer" : "followUp",
+      },
+      context,
+    );
+    const record = await submission.status(context);
+    return { submissionId: submission.id, status: record.status };
+  }
+
+  /** Image `n` of user message `entryId`, or undefined. */
+  async image(
+    entryId: number,
+    n: number,
+  ): Promise<{ mimeType: string; bytes: Buffer } | undefined> {
+    const page = await this.#conversation.entries(
+      { minEntryId: entryId as EntryId, maxEntryId: entryId as EntryId },
+      1,
+      undefined,
+      context,
+    );
+    const content = page.items[0]?.model?.[0]?.content;
+    if (!Array.isArray(content)) return undefined;
+    const image = content.filter(
+      (block): block is ImageContent => block.type === "image",
+    )[n];
+    return image === undefined
+      ? undefined
+      : { mimeType: image.mimeType, bytes: Buffer.from(image.data, "base64") };
+  }
+
+  /** Stops the answer being written and withdraws queued messages; resolves once the conversation is idle. */
+  async stop(): Promise<void> {
+    await this.#conversation.abort(context);
+  }
+
+  async close(): Promise<void> {
+    clearTimeout(this.idleTimer);
+    this.#clients.clear();
+    await this.#watch?.stop();
+  }
+}
+
+export function toTaskInfo(node: TaskGraph["tasks"][string]): TaskInfo {
+  const { state } = node;
+  return {
+    id: Number(node.id),
+    kind: node.kind,
+    status: state.status,
+    ...("phase" in state ? { phase: state.phase } : {}),
+    conversationId: Number(node.conversationId),
+    ...(node.owner === undefined ? {} : { owner: Number(node.owner) }),
+    background: node.background,
+    stopping: node.abortRequested,
+    conversations: node.conversations.map(Number),
+    ...(state.status === "sleeping" && state.until !== undefined
+      ? { until: state.until }
+      : {}),
+    ...(state.status === "sleeping" && (state.signals?.length ?? 0) > 0
+      ? { signals: (state.signals ?? []).map((signal) => signal.signal) }
+      : {}),
+  };
+}

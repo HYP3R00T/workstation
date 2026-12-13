@@ -9,15 +9,12 @@
 // - "script ask me text" does the same from a `codemode` script, as a model that batches its calls does;
 // - "investigate quietly <path>" thinks and reads that file twice with no words between, then answers: a run of
 //   thoughts and tool calls, for checking how the chat groups them;
-// - "write the file <path>", or a failed check's "Fix what broke", makes it call the `write` tool;
-// - "remind me in <n> seconds to <text>" schedules a reminder with `schedule_reminder`;
-// - "remind me every <m> minutes, first in <n> seconds, to <text>" schedules a repeating one;
+// - "write the file <path>" makes it call the `write` tool;
 // - "delegate <task>" hands "<task>" to a subagent with the `subagent` tool;
 // - "delegate to <name>: <task>" hands it to the named agent definition with the `subagent` tool;
 // - "run with <agent>: <task>" hands "<task>" to an installed coding agent with the `delegate` tool;
 // - "in the background <task>", "wait for agent <id>", "stop agent <id>" and "list agents" use `background_agent`;
 // - "admin <tool> <json>" calls that admin tool with those arguments;
-// - "load the skill <name>" calls `load_skill`;
 // - a message containing "tool" makes it call the `stub_report` tool, which streams a long output slowly, then answer;
 // - "ask me twice" asks one yes-or-no question again after it is answered; "ask me then fail" fails once with a 429
 //   after the answer;
@@ -30,7 +27,7 @@
 // - a message containing "system prompt" gets back the instructions the model was given, so they can be checked;
 // - anything else gets a long answer, streamed at `tokensPerSecond`.
 
-import type { Message } from "@earendil-works/pi-ai";
+import type { Message } from "../engine/ai.ts";
 import {
   type FauxResponseFactory,
   fauxAssistantMessage,
@@ -38,9 +35,9 @@ import {
   fauxText,
   fauxThinking,
   fauxToolCall,
-} from "@earendil-works/pi-ai/providers/faux";
-import { defineExtension, defineTool } from "@earendil-works/pi-durable";
-import { num, obj, str } from "@earendil-works/pi-schema";
+} from "../engine/ai-faux.ts";
+import { defineExtension, defineTool } from "../engine/durable.ts";
+import { num, obj, str } from "../engine/schema.ts";
 import type { ToolGroupEntry } from "../tools/catalog.ts";
 import { isShowcase, showcaseTurns, turnBlocks } from "./showcase.ts";
 
@@ -263,7 +260,7 @@ const answer: FauxResponseFactory = (context) => {
       { stopReason: "toolUse" },
     );
   const write = /\bwrite the file (\S+)/i.exec(prompt);
-  if (write !== null || /\bFix what broke\b/.test(prompt))
+  if (write !== null)
     return fauxAssistantMessage(
       [
         fauxText("Writing the file."),
@@ -271,43 +268,6 @@ const answer: FauxResponseFactory = (context) => {
           path: write?.[1] ?? "fix.txt",
           content: "written by the stub model\n",
         }),
-      ],
-      { stopReason: "toolUse" },
-    );
-  const every =
-    /\bremind me every (\d+) minutes?, first in (\d+) seconds?, to (.+)/i.exec(
-      prompt,
-    );
-  if (every !== null)
-    return fauxAssistantMessage(
-      [
-        fauxText("Setting a repeating reminder."),
-        fauxToolCall("schedule_reminder", {
-          text: every[3] ?? "",
-          every_minutes: Number(every[1]),
-          delay_seconds: Number(every[2]),
-        }),
-      ],
-      { stopReason: "toolUse" },
-    );
-  const remind = /\bremind me in (\d+) seconds? to (.+)/i.exec(prompt);
-  if (remind !== null)
-    return fauxAssistantMessage(
-      [
-        fauxText("Setting a reminder."),
-        fauxToolCall("schedule_reminder", {
-          text: remind[2] ?? "",
-          delay_seconds: Number(remind[1]),
-        }),
-      ],
-      { stopReason: "toolUse" },
-    );
-  const skill = /\bload the skill (\S+)/i.exec(prompt);
-  if (skill !== null)
-    return fauxAssistantMessage(
-      [
-        fauxText("Loading the skill."),
-        fauxToolCall("load_skill", { name: skill[1] ?? "" }),
       ],
       { stopReason: "toolUse" },
     );

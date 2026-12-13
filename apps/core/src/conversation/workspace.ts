@@ -6,11 +6,6 @@ import { readdir, stat } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import {
-  type CompactionSettings,
-  defineDoc,
-  type JsonObject,
-} from "@earendil-works/pi-durable";
-import {
   type ConversationInfo,
   CoordinatorProfile,
   type DelegationOrder,
@@ -19,10 +14,13 @@ import {
   type ModelRef,
   type Project,
   type Section,
-  type ToolRule,
 } from "@workstation/protocol";
-import { DEFAULT_ORDER } from "../delegate/order.ts";
-import type { PromptOverride } from "../prompts/registry.ts";
+import { DEFAULT_ORDER } from "../builtins/kernel.ts";
+import {
+  type CompactionSettings,
+  defineDoc,
+  type JsonObject,
+} from "../engine/durable.ts";
 
 /** A conversation as stored: the protocol's, less what Core works out live. */
 export type StoredConversation = Omit<
@@ -58,10 +56,6 @@ export type WorkspaceState = {
   tools: Record<string, boolean> | undefined;
   /** The owner's instructions for every conversation, the coordinator's too. */
   instructions: string | undefined;
-  /** The owner's own tool descriptions, by tool name. */
-  toolDescriptions: Record<string, string> | undefined;
-  /** The owner's rules over each tool's own, for the whole machine. */
-  toolRules: Record<string, ToolRule> | undefined;
   /** Skills switched on or off for every conversation, over each skill's own default. */
   skills: Record<string, boolean> | undefined;
   /** Agents switched on or off for every conversation, over each agent's own default. */
@@ -84,8 +78,6 @@ export type WorkspaceState = {
   hiddenAgentRoots: string[] | undefined;
   /** Where delegated work goes, first first; unset is the default order. */
   delegationOrder: DelegationOrder | undefined;
-  /** The owner's replacements of Workstation's named texts, by ID (prompts/registry.ts). */
-  prompts: Record<string, PromptOverride> | undefined;
 };
 
 export const DEFAULT_PROFILE: CoordinatorProfile = {
@@ -121,8 +113,6 @@ type StoredState = {
   /** Absent in documents stored before 2026-12-11's change, and while no default was switched. */
   tools?: Record<string, boolean>;
   instructions?: string;
-  toolDescriptions?: Record<string, string>;
-  toolRules?: Record<string, ToolRule>;
   skills?: Record<string, boolean>;
   agents?: Record<string, boolean>;
   skillRoots?: string[];
@@ -134,7 +124,6 @@ type StoredState = {
   removedAgentRoots?: string[];
   workspaceFolders?: string[];
   delegationOrder?: DelegationOrder;
-  prompts?: Record<string, PromptOverride>;
 };
 
 // Durable stores plain JSON; the shape above is checked by Core alone, which is its only writer.
@@ -185,8 +174,6 @@ export function fromStored(json: Readonly<JsonObject>): WorkspaceState {
     profile: profileFrom(stored.profile),
     tools: stored.tools,
     instructions: stored.instructions,
-    toolDescriptions: stored.toolDescriptions,
-    toolRules: stored.toolRules,
     skills: stored.skills,
     agents: stored.agents,
     skillRoots: stored.skillRoots,
@@ -198,7 +185,6 @@ export function fromStored(json: Readonly<JsonObject>): WorkspaceState {
     removedSkillRoots: stored.removedSkillRoots,
     removedAgentRoots: stored.removedAgentRoots,
     delegationOrder: stored.delegationOrder,
-    prompts: stored.prompts,
   };
 }
 
@@ -217,10 +203,6 @@ export function toStored(state: WorkspaceState): JsonObject {
       ...(state.instructions === undefined
         ? {}
         : { instructions: state.instructions }),
-      ...(state.toolDescriptions === undefined
-        ? {}
-        : { toolDescriptions: state.toolDescriptions }),
-      ...(state.toolRules === undefined ? {} : { toolRules: state.toolRules }),
       ...(state.skills === undefined ? {} : { skills: state.skills }),
       ...(state.agents === undefined ? {} : { agents: state.agents }),
       ...(state.skillRoots === undefined
@@ -250,7 +232,6 @@ export function toStored(state: WorkspaceState): JsonObject {
       ...(state.customSkillRoots === undefined
         ? {}
         : { customSkillRoots: state.customSkillRoots }),
-      ...(state.prompts === undefined ? {} : { prompts: state.prompts }),
     } satisfies StoredState),
   ) as JsonObject;
 }
@@ -356,12 +337,10 @@ function coordinatorIdentity(profile: CoordinatorProfile): string {
 
 /**
  * The tools a project coordinator has: it starts and tends workers, may ask the owner, and may read a file to look
- * something up, list folders and search their text. It cannot change files and has no shell or web tools.
+ * something up. It cannot change files and has no shell or web tools.
  */
 export const PROJECT_COORDINATOR_TOOLS = [
   "read",
-  "list_files",
-  "search_files",
   "subagent",
   "background_agent",
   "delegate",

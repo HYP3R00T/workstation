@@ -150,15 +150,12 @@ describe("project coordinator", () => {
     assert.ok(names.includes("subagent"));
     assert.ok(names.includes("background_agent"));
     assert.ok(names.includes("read"));
-    assert.ok(names.includes("list_files") && names.includes("search_files"));
     assert.ok(!names.includes("write") && !names.includes("bash"));
     assert.deepEqual(
       names.filter(
         (name) =>
           ![
             "read",
-            "list_files",
-            "search_files",
             "subagent",
             "background_agent",
             "delegate",

@@ -1,57 +1,9 @@
 import { mkdir, stat } from "node:fs/promises";
-import { createRequire } from "node:module";
 import { basename, dirname, isAbsolute, relative, resolve } from "node:path";
-// Durable's conversations, the workspace that files them into projects and sections, and the clients watching them.
-//
-// Durable replays nothing to a client that joins late: a watch gives the current view, then changes. So Core holds one
-// watch per watched conversation and turns each change into protocol events for every open client, and a client that
-// connects or reconnects first gets a snapshot (the latest page, the live state and the partial answer).
-import {
-  BACKGROUND_CONTEXT,
-  type Context,
-} from "@earendil-works/chord/context";
-import {
-  clampThinkingLevel,
-  getSupportedThinkingLevels,
-  type ImageContent,
-  type Models,
-  type ModelThinkingLevel,
-  type TextContent,
-} from "@earendil-works/pi-ai";
-import { CodemodeSandbox } from "@earendil-works/pi-codemode";
-import {
-  type CompactionSettings,
-  type Conversation,
-  ConversationBusy,
-  type ConversationId,
-  type ConversationView,
-  type Cursor,
-  createRegistry,
-  type EntryId,
-  type EntryRecord,
-  Harness,
-  type InboxState,
-  type LiveState,
-  type Report,
-  type TaskGraph,
-  type TaskGraphWatch,
-  type TaskId,
-  type UsageState,
-  type WatchHandle,
-} from "@earendil-works/pi-durable";
-import { NodeExecutionEnv } from "@earendil-works/pi-durable/env/node";
-import { fitImage } from "@earendil-works/pi-durable/images/fit";
-import { createNodePiImages } from "@earendil-works/pi-durable/images/pi-images/node";
-import { openNodeSqliteStorage } from "@earendil-works/pi-durable/storage/sqlite/node";
-import {
-  type ImageProcessor,
-  imageLimits,
-} from "@earendil-works/pi-durable/tools";
 import type {
   ActiveAgent,
   AgentDefCatalog,
   AnswerAsk,
-  AskQuestion,
   CompactRequest,
   ConversationInfo,
   ConversationSetup,
@@ -62,8 +14,10 @@ import type {
   DelegationState,
   FinalPrompt,
   ForkConversation,
+  Item,
   ModelRef,
   OpenCoordinator,
+  Page,
   Project,
   ProjectPaths,
   PromptList,
@@ -71,14 +25,14 @@ import type {
   RunOverrides,
   SaveAgentDef,
   Section,
+  SendMessage,
+  SendResult,
+  ServerEvent,
   SetAgentRoots,
   SetAgents,
   SetDelegationOrder,
-  SetPrompts,
   SetSkillRoots,
   SetSkills,
-  SetToolDescriptions,
-  SetToolRules,
   SetTools,
   SetWorkspaceFolders,
   SkillCatalog,
@@ -88,7 +42,6 @@ import type {
   SubagentList,
   TaskInfo,
   ToolCatalog as ToolCatalogInfo,
-  ToolRule,
   ToolSourceFile,
   UpdateConversation,
   UpdateCoordinator,
@@ -97,16 +50,6 @@ import type {
   UsageSummary,
   Workspace,
   WorkspaceFolders,
-} from "@workstation/protocol";
-import {
-  type Item,
-  type Live,
-  type LiveText,
-  type Page,
-  PROTOCOL_VERSION,
-  type SendMessage,
-  type SendResult,
-  type ServerEvent,
 } from "@workstation/protocol";
 import {
   askMessage,
@@ -125,63 +68,81 @@ import {
 import { narrowTools } from "../agents/tools.ts";
 import { agentDefs, findAgent, workers } from "../agents/use.ts";
 import { voiceText } from "../agents/voice.ts";
-import { adapterFor, findProgram } from "../delegate/discover.ts";
 import {
-  clearExhausted,
+  ADMIN_TOOLS,
+  admin,
   DEFAULT_ORDER,
   delegation,
-  exhaustedInfo,
-} from "../delegate/order.ts";
+  isAdminTool,
+} from "../builtins/kernel.ts";
+import {
+  clampThinkingLevel,
+  getSupportedThinkingLevels,
+  type Models,
+  type ModelThinkingLevel,
+} from "../engine/ai.ts";
+import {
+  Channel,
+  DEFAULT_PAGE_SIZE,
+  IDLE_CHANNEL_MS,
+  toTaskInfo,
+} from "../engine/channel.ts";
+// Durable's conversations, the workspace that files them into projects and sections, and the clients watching them.
+//
+// Durable replays nothing to a client that joins late: a watch gives the current view, then changes. So Core holds one
+// watch per watched conversation and turns each change into protocol events for every open client, and a client that
+// connects or reconnects first gets a snapshot (the latest page, the live state and the partial answer).
+import { BACKGROUND_CONTEXT, type Context } from "../engine/chord-context.ts";
+import { CodemodeSandbox } from "../engine/codemode-sandbox.ts";
+import {
+  type CompactionSettings,
+  type Conversation,
+  ConversationBusy,
+  type ConversationId,
+  createRegistry,
+  type EntryId,
+  Harness,
+  type Report,
+  type TaskGraph,
+  type TaskGraphWatch,
+  type TaskId,
+} from "../engine/durable.ts";
+import { NodeExecutionEnv } from "../engine/durable-env.ts";
+import { durableVersion } from "../engine/durable-info.ts";
+import { createNodePiImages } from "../engine/durable-pi-images.ts";
+import { openNodeSqliteStorage } from "../engine/durable-sqlite.ts";
+import type { ImageProcessor } from "../engine/durable-tools.ts";
+import { toUsage, USER_ENTRY } from "../engine/mapping.ts";
 import { projectFilePath, readProjectFile } from "../files/project-files.ts";
 import { listProjectPaths } from "../files/project-paths.ts";
 import type { Logger } from "../logging/logger.ts";
-import {
-  hashText,
-  type PromptId,
-  promptInfos,
-  prompts,
-} from "../prompts/registry.ts";
+import { prompts } from "../prompts/registry.ts";
 import { createStubToolGroup } from "../providers/stub.ts";
 import { folderFilesSection } from "../skills/folder-files.ts";
-import { fileInSkill, type SkillScan } from "../skills/scan.ts";
 import { SkillService } from "../skills/service.ts";
 import {
   type ConversationSkills,
   expandSkillCommand,
   expandSkillMentions,
-  LOAD_SKILL_TOOL,
+  READ_TOOL,
   resolveSkills,
   type SkillLevels,
-  skillsGroup,
+  skillsExtension,
   skillsList,
   skillText,
 } from "../skills/skills.ts";
-import { ADMIN_TOOLS, admin, isAdminTool } from "../tools/admin.ts";
-import {
-  ASK_TOOL,
-  AskSignal,
-  checkAnswer,
-  parseQuestion,
-} from "../tools/ask.ts";
-import { projectFolders } from "../tools/browse.ts";
+import { AskSignal, checkAnswer } from "../tools/ask.ts";
 import {
   applySwitches,
   createToolCatalog,
-  rulesOf,
   type ToolCatalog,
   type ToolLevels,
 } from "../tools/catalog.ts";
 import { readOrigin, toolOrigin } from "../tools/origins.ts";
+import { AgentsAdmin } from "./agents-admin.ts";
 import type { ExtraSettings } from "./harness-settings.ts";
-import {
-  liveText,
-  toItem,
-  toLive,
-  toUsage,
-  USER_ENTRY,
-  type UserEntryData,
-} from "./mapping.ts";
 import { Reports } from "./reports.ts";
+import { rootChoices, SkillsAdmin } from "./skills-admin.ts";
 import {
   checkFolders,
   compactionFor,
@@ -203,20 +164,18 @@ import {
   workerInstructions,
 } from "./workspace.ts";
 
-const context: Context = BACKGROUND_CONTEXT;
-const DURABLE_VERSION = (
-  createRequire(import.meta.url)("@earendil-works/pi-durable/package.json") as {
-    version: string;
-  }
-).version;
+/** What can be switched on or off at the three levels. */
+type SwitchKind = "tools" | "skills" | "agents";
 
-export const DEFAULT_PAGE_SIZE = 30;
+const context: Context = BACKGROUND_CONTEXT;
+
+export { DEFAULT_PAGE_SIZE };
 
 /** The storage was written by a newer Pi Durable than this Core runs. Durable cannot read it, so Core stops. */
 export class StorageTooNew extends Error {
   constructor(path: string, detail: string) {
     super(
-      `${path} was written by a newer Pi Durable than this Core uses (${DURABLE_VERSION}), so Core cannot open it ` +
+      `${path} was written by a newer Pi Durable than this Core uses (${durableVersion}), so Core cannot open it ` +
         `(${detail}). Upgrade Core's Durable, or move the file and its -wal and -shm files aside to start empty.`,
     );
     this.name = "StorageTooNew";
@@ -236,12 +195,6 @@ export type RunDefaults = {
     keepRecentTokens: number;
     backgroundTokens: number;
   };
-  /** Whether the check-after-edits hook runs; default on. */
-  checksAfterEdits?: boolean;
-  /** Whether the owner's tool descriptions replace the tools' own; default on. */
-  toolDescriptions?: boolean;
-  /** Whether a final answer is sent back once for review before it stands; default off. */
-  review?: boolean;
 };
 
 const DEFAULT_RUN: RunDefaults = {
@@ -287,14 +240,6 @@ type WorkspaceClient = (workspace: Workspace) => void;
 /** A rough token estimate: four characters a token. */
 const tokens = (chars: number) => Math.ceil(chars / 4);
 
-/** The owner's choices about skill folders, as the scanner takes them. */
-const rootChoices = (state: WorkspaceState) => ({
-  added: state.skillRoots ?? [],
-  hidden: state.hiddenSkillRoots,
-  custom: state.customSkillRoots,
-  removed: state.removedSkillRoots,
-});
-
 /** Whether two tool lists hold the same tools in the same order. */
 function sameNames(
   have: readonly { name: string }[],
@@ -306,478 +251,10 @@ function sameNames(
   );
 }
 
-/** How long a conversation nobody watches keeps its watch, in case someone comes back to it. */
-const IDLE_CHANNEL_MS = 60_000;
-
-/** One conversation's watch and the clients streaming it. */
-class Channel {
-  readonly #conversation: Conversation;
-  readonly #log: Logger;
-  readonly #clients = new Set<Client>();
-  #watch: WatchHandle<ConversationView> | undefined;
-  #lastEntryId = 0;
-  #live: Live = { busy: false, tools: [], queued: [] };
-  #liveJson = "";
-  #text: { generation: string; text: string } | undefined;
-  /** `ask_human` questions by call ID, read from the assistant entries that made them; the newest few. */
-  readonly #questions = new Map<string, AskQuestion>();
-  /** Tool tasks by call ID in the current round, for delivering answers. */
-  #toolTasks = new Map<string, TaskId>();
-  /** Clients told when the conversation is deleted. */
-  readonly #gone = new Set<() => void>();
-  idleTimer: ReturnType<typeof setTimeout> | undefined;
-
-  constructor(conversation: Conversation, log: Logger) {
-    this.#conversation = conversation;
-    this.#log = log;
-  }
-
-  get id(): number {
-    return this.#conversation.id;
-  }
-
-  get conversation(): Conversation {
-    return this.#conversation;
-  }
-
-  /** Starts watching; call once, before `subscribe`. */
-  async open(): Promise<void> {
-    const watch = await this.#conversation.watch(context, {
-      min: DEFAULT_PAGE_SIZE,
-    });
-    this.#watch = watch;
-    const value = watch.value;
-    this.#lastEntryId = value.entries.at(-1)?.id ?? value.before ?? 0;
-    this.#noteQuestions(value.entries);
-    this.#updateLive(value, false);
-    watch.start(async (call) => {
-      if (call.kind === "value") await this.#onView(call.value);
-    });
-    void watch.closed.then((end) => {
-      if (end.kind !== "stopped")
-        this.#log.warn(`conversation watch ended: ${end.kind}`);
-    });
-  }
-
-  async #onView(view: ConversationView): Promise<void> {
-    const newest = view.entries.at(-1)?.id ?? view.before ?? 0;
-    if (newest > this.#lastEntryId) {
-      // A window that starts past what was sent means commits were folded together: read the missed ones from storage.
-      const fresh =
-        view.before !== undefined && view.before > this.#lastEntryId
-          ? await this.#entriesAfter(this.#lastEntryId, newest)
-          : view.entries.filter((entry) => entry.id > this.#lastEntryId);
-      this.#lastEntryId = newest;
-      this.#noteQuestions(fresh);
-      const items = fresh
-        .map((entry) => toItem(entry))
-        .filter((item) => item !== undefined);
-      if (items.length > 0) this.#broadcast({ type: "items", items });
-    }
-    this.#updateLive(view, true);
-  }
-
-  #noteQuestions(entries: readonly EntryRecord[]): void {
-    for (const entry of entries) {
-      const message = entry.model?.[0];
-      if (entry.kind !== "pi.assistant" || message?.role !== "assistant")
-        continue;
-      for (const block of message.content) {
-        if (block.type !== "toolCall" || block.name !== ASK_TOOL) continue;
-        const question = parseQuestion(block.arguments);
-        if (typeof question === "string") continue;
-        this.#questions.set(block.id, question);
-        if (this.#questions.size > 20)
-          this.#questions.delete(this.#questions.keys().next().value ?? "");
-      }
-    }
-  }
-
-  /** The question a parked `ask_human` call is waiting on, with its task. */
-  waitingAsk(
-    callId: string,
-  ): { question: AskQuestion; taskId: TaskId } | undefined {
-    const parked = this.#live.asks?.find((ask) => ask.callId === callId);
-    const question = this.#questions.get(callId) ?? parked?.question;
-    const taskId = this.#toolTasks.get(callId);
-    return parked !== undefined &&
-      question !== undefined &&
-      taskId !== undefined
-      ? { question, taskId }
-      : undefined;
-  }
-
-  #updateLive(view: ConversationView, broadcast: boolean): void {
-    const liveDoc = view.docs["pi.live"] as LiveState | undefined;
-    // Model-issued calls and the calls a script made through code mode (`<parent>/<key>`) are both answerable.
-    this.#toolTasks = new Map(
-      [...(liveDoc?.tools ?? []), ...(liveDoc?.nestedTools ?? [])].flatMap(
-        (tool) =>
-          tool.taskId === undefined ? [] : [[tool.callId, tool.taskId]],
-      ),
-    );
-    const live = toLive(
-      liveDoc,
-      view.docs["pi.inbox"] as InboxState | undefined,
-      view.docs["pi.usage"] as UsageState | undefined,
-    );
-    const asks = live.tools.flatMap((tool) => {
-      const question = this.#questions.get(tool.callId);
-      return tool.name === ASK_TOOL &&
-        tool.status === "sleeping" &&
-        question !== undefined
-        ? [{ callId: tool.callId, question }]
-        : [];
-    });
-    // A script's `tools.ask_human(...)` has no assistant entry: its question is the call's own arguments.
-    for (const nested of liveDoc?.nestedTools ?? []) {
-      if (nested.name !== ASK_TOOL || nested.status !== "sleeping") continue;
-      const question = parseQuestion(nested.arguments);
-      if (typeof question !== "string")
-        asks.push({ callId: nested.callId, question });
-    }
-    if (asks.length > 0) live.asks = asks;
-    const json = JSON.stringify(live);
-    if (json !== this.#liveJson) {
-      this.#live = live;
-      this.#liveJson = json;
-      if (broadcast) this.#broadcast({ type: "live", live });
-    }
-    const next = liveText(liveDoc);
-    const previous = this.#text;
-    this.#text = next;
-    if (!broadcast || next === undefined) return;
-    if (
-      previous?.generation === next.generation &&
-      next.text.startsWith(previous.text)
-    ) {
-      if (next.text.length > previous.text.length) {
-        const text = {
-          generation: next.generation,
-          offset: previous.text.length,
-          text: next.text.slice(previous.text.length),
-        };
-        this.#broadcast({ type: "text", text });
-      }
-    } else if (
-      next.text.length > 0 ||
-      previous?.generation !== next.generation
-    ) {
-      this.#broadcast({
-        type: "text",
-        text: { generation: next.generation, offset: 0, text: next.text },
-      });
-    }
-  }
-
-  async #entriesAfter(after: number, through: number): Promise<EntryRecord[]> {
-    const entries: EntryRecord[] = [];
-    let cursor: Cursor | undefined;
-    do {
-      const page = await this.#conversation.entries(
-        {
-          minEntryId: (after + 1) as EntryId,
-          maxEntryId: through as EntryId,
-          order: "ascending",
-        },
-        200,
-        cursor,
-        context,
-      );
-      entries.push(...page.items);
-      cursor = page.next;
-    } while (cursor !== undefined);
-    return entries;
-  }
-
-  #broadcast(event: ServerEvent): void {
-    for (const client of this.#clients) client(event);
-  }
-
-  /** `notify` is called if the conversation is deleted while the client streams it. */
-  onGone(notify: () => void): () => void {
-    this.#gone.add(notify);
-    return () => this.#gone.delete(notify);
-  }
-
-  /** The conversation was deleted: tell its clients, which then reconnect elsewhere. */
-  gone(): void {
-    for (const notify of [...this.#gone]) notify();
-  }
-
-  /**
-   * Starts sending events to `send`: a snapshot first, then every change. Items committed while the snapshot is read
-   * are sent after it; a client keys items by ID, so one it already has is harmless. Returns the unsubscribe function.
-   */
-  async subscribe(send: Client): Promise<() => void> {
-    const early: ServerEvent[] = [];
-    let ready = false;
-    const client: Client = (event) => {
-      if (ready) send(event);
-      else if (event.type === "items") early.push(event);
-    };
-    this.#clients.add(client);
-    try {
-      const page = await this.page(undefined, DEFAULT_PAGE_SIZE);
-      const text: LiveText | undefined =
-        this.#text === undefined
-          ? undefined
-          : {
-              generation: this.#text.generation,
-              offset: 0,
-              text: this.#text.text,
-            };
-      ready = true;
-      send({
-        type: "snapshot",
-        protocol: PROTOCOL_VERSION,
-        conversationId: this.#conversation.id,
-        page,
-        live: this.#live,
-        ...(text === undefined ? {} : { text }),
-      });
-      for (const event of early) send(event);
-    } catch (error) {
-      this.#clients.delete(client);
-      throw error;
-    }
-    return () => this.#clients.delete(client);
-  }
-
-  get clientCount(): number {
-    return this.#clients.size;
-  }
-
-  /** Up to `limit` items older than entry `before` (the newest when absent), oldest first. */
-  async page(before: number | undefined, limit: number): Promise<Page> {
-    const newestFirst: Item[] = [];
-    let lowest: number | undefined;
-    let cursor: Cursor | undefined;
-    let exhausted = false;
-    if (before !== undefined && before <= 1) return { items: [] };
-    scan: do {
-      const page = await this.#conversation.entries(
-        before === undefined
-          ? { order: "descending" }
-          : { maxEntryId: (before - 1) as EntryId, order: "descending" },
-        limit,
-        cursor,
-        context,
-      );
-      for (const entry of page.items) {
-        lowest = entry.id;
-        const item = toItem(entry);
-        if (item !== undefined) newestFirst.push(item);
-        if (newestFirst.length >= limit) break scan;
-      }
-      cursor = page.next;
-      exhausted = cursor === undefined;
-    } while (cursor !== undefined);
-    const items = newestFirst.reverse();
-    if (exhausted || lowest === undefined || lowest <= 1) return { items };
-    const older = await this.#conversation.entries(
-      { maxEntryId: (lowest - 1) as EntryId, order: "descending" },
-      1,
-      undefined,
-      context,
-    );
-    return older.items.length > 0 ? { items, before: lowest } : { items };
-  }
-
-  /**
-   * What its context holds, read oldest first: the system prompt as the model sees it (its system messages' sections
-   * replayed), the characters of everything else, and the token count of the newest answer that reports usage.
-   */
-  async contextScan(): Promise<{
-    systemChars: number;
-    messageChars: number;
-    used: number | undefined;
-    /** The system prompt's sections as last sent, in order, and the tools offered then. */
-    sections: [string, string][];
-    tools: string[];
-  }> {
-    const sections = new Map<string, string>();
-    const tools = new Set<string>();
-    let messageChars = 0;
-    let used: number | undefined;
-    let cursor: Cursor | undefined;
-    let scanned = 0;
-    do {
-      const page = await this.#conversation.entries(
-        { order: "ascending" },
-        200,
-        cursor,
-        context,
-      );
-      for (const entry of page.items)
-        for (const message of entry.model ?? []) {
-          if (message.role === "system") {
-            for (const [key, value] of Object.entries(message.sections ?? {}))
-              if (value === null) sections.delete(key);
-              else sections.set(key, value);
-            for (const removed of message.toolsRemoved ?? [])
-              tools.delete(removed.name);
-            for (const added of message.toolsAdded ?? []) tools.add(added.name);
-            continue;
-          }
-          messageChars += JSON.stringify(message.content).length;
-          if (message.role === "assistant") {
-            const usage = message.usage;
-            const total =
-              usage.totalTokens ||
-              usage.input + usage.output + usage.cacheRead + usage.cacheWrite;
-            if (total > 0) used = total;
-          }
-        }
-      scanned += page.items.length;
-      cursor = page.next;
-    } while (cursor !== undefined && scanned < 5_000);
-    let systemChars = 0;
-    for (const value of sections.values()) systemChars += value.length;
-    return {
-      systemChars,
-      messageChars,
-      used,
-      sections: [...sections.entries()],
-      tools: [...tools],
-    };
-  }
-
-  /** One item with its texts whole, for "show full output". */
-  async item(id: number): Promise<Item | undefined> {
-    const page = await this.#conversation.entries(
-      { minEntryId: id as EntryId, maxEntryId: id as EntryId },
-      1,
-      undefined,
-      context,
-    );
-    const entry = page.items[0];
-    return entry === undefined ? undefined : toItem(entry, true);
-  }
-
-  /**
-   * Sends a user message. The client ID is Durable's request ID, so a retried send finds the first one. Images are
-   * fitted to the model's limits first, with notes for the model on what changed or was left out.
-   */
-  async send(
-    message: SendMessage,
-    images?: ImageProcessor,
-    /** What the model gets instead of the text, such as a skill put in by `/skill:name`; the owner still sees the text. */
-    modelText?: string,
-  ): Promise<SendResult> {
-    const data: UserEntryData = {
-      text: message.text,
-      clientId: message.clientId,
-    };
-    let content: string | (TextContent | ImageContent)[] =
-      modelText ?? message.text;
-    if ((message.images?.length ?? 0) > 0) {
-      const blocks: ImageContent[] = [];
-      const notes: string[] = [];
-      for (const image of message.images ?? []) {
-        const bytes = Buffer.from(image.data, "base64");
-        if (images === undefined) {
-          blocks.push({
-            type: "image",
-            data: image.data,
-            mimeType: image.mimeType,
-          });
-          continue;
-        }
-        const fitted = await fitImage(
-          bytes,
-          image.mimeType,
-          imageLimits(undefined),
-          images,
-        );
-        if (fitted.kind === "fitted") {
-          blocks.push(fitted.image);
-          notes.push(...fitted.notes);
-        } else notes.push(fitted.note);
-      }
-      const text = [
-        modelText ?? message.text,
-        ...notes.map((note) => `(${note})`),
-      ]
-        .filter((part) => part !== "")
-        .join("\n\n");
-      content = [
-        ...(text === "" ? [] : [{ type: "text" as const, text }]),
-        ...blocks,
-      ];
-    }
-    const submission = await this.#conversation.submit(
-      {
-        type: "input",
-        content,
-        requestId: message.clientId,
-        entry: { kind: USER_ENTRY, data },
-        whenBusy: message.mode === "steer" ? "steer" : "followUp",
-      },
-      context,
-    );
-    const record = await submission.status(context);
-    return { submissionId: submission.id, status: record.status };
-  }
-
-  /** Image `n` of user message `entryId`, or undefined. */
-  async image(
-    entryId: number,
-    n: number,
-  ): Promise<{ mimeType: string; bytes: Buffer } | undefined> {
-    const page = await this.#conversation.entries(
-      { minEntryId: entryId as EntryId, maxEntryId: entryId as EntryId },
-      1,
-      undefined,
-      context,
-    );
-    const content = page.items[0]?.model?.[0]?.content;
-    if (!Array.isArray(content)) return undefined;
-    const image = content.filter(
-      (block): block is ImageContent => block.type === "image",
-    )[n];
-    return image === undefined
-      ? undefined
-      : { mimeType: image.mimeType, bytes: Buffer.from(image.data, "base64") };
-  }
-
-  /** Stops the answer being written and withdraws queued messages; resolves once the conversation is idle. */
-  async stop(): Promise<void> {
-    await this.#conversation.abort(context);
-  }
-
-  async close(): Promise<void> {
-    clearTimeout(this.idleTimer);
-    this.#clients.clear();
-    await this.#watch?.stop();
-  }
-}
-
 /**
  * Durable's one store: the coordinator, every project's conversations, and the workspace document that files them.
  * Workspace changes run one at a time, so each reads what the last one wrote.
  */
-function toTaskInfo(node: TaskGraph["tasks"][string]): TaskInfo {
-  const { state } = node;
-  return {
-    id: Number(node.id),
-    kind: node.kind,
-    status: state.status,
-    ...("phase" in state ? { phase: state.phase } : {}),
-    conversationId: Number(node.conversationId),
-    ...(node.owner === undefined ? {} : { owner: Number(node.owner) }),
-    background: node.background,
-    stopping: node.abortRequested,
-    conversations: node.conversations.map(Number),
-    ...(state.status === "sleeping" && state.until !== undefined
-      ? { until: state.until }
-      : {}),
-    ...(state.status === "sleeping" && (state.signals?.length ?? 0) > 0
-      ? { signals: (state.signals ?? []).map((signal) => signal.signal) }
-      : {}),
-  };
-}
-
 export class ConversationHost {
   readonly #harness: Harness;
   readonly #log: Logger;
@@ -787,6 +264,8 @@ export class ConversationHost {
   readonly #runDefaults: () => RunDefaults;
   readonly #tools: ToolCatalog;
   readonly #skills: SkillService;
+  readonly #skillsAdmin: SkillsAdmin;
+  readonly #agentsAdmin: AgentsAdmin;
   readonly #agents: AgentService;
   #state: WorkspaceState;
   readonly #channels = new Map<number, Promise<Channel>>();
@@ -814,13 +293,14 @@ export class ConversationHost {
     this.#harness = harness;
     this.#tools = tools;
     this.#state = state;
-    tools.descriptions = state.toolDescriptions ?? {};
-    tools.rules = state.toolRules ?? {};
-    prompts.overrides = state.prompts ?? {};
     this.#skills = new SkillService({
       ...(options.userHome === undefined ? {} : { userHome: options.userHome }),
       workstationHome:
         options.workstationHome ?? dirname(dirname(options.storagePath)),
+    });
+    this.#skillsAdmin = new SkillsAdmin(this.#skills, {
+      state: () => this.#state,
+      change: (change) => this.#change(change),
     });
     this.#agents = new AgentService({
       ...(options.userHome === undefined ? {} : { userHome: options.userHome }),
@@ -832,6 +312,10 @@ export class ConversationHost {
         hidden: this.#state.hiddenAgentRoots ?? [],
         removed: this.#state.removedAgentRoots ?? [],
       }),
+    });
+    this.#agentsAdmin = new AgentsAdmin(this.#agents, {
+      state: () => this.#state,
+      change: (change) => this.#change(change),
     });
     this.#log = options.log;
     admin.ops = {
@@ -879,12 +363,6 @@ export class ConversationHost {
         instructions: workerInstructions(this.#state, stored),
       };
     };
-    projectFolders.lookup = (id) => {
-      const stored = this.#state.conversations.find((item) => item.id === id);
-      return stored === undefined
-        ? []
-        : (projectOf(this.#state, stored).project?.folders ?? []);
-    };
     agentDefs.lookup = async (id) => {
       const stored = this.#state.conversations.find((item) => item.id === id);
       if (stored === undefined) return [];
@@ -913,22 +391,17 @@ export class ConversationHost {
     let created: ConversationHost | undefined;
     const images = await createNodePiImages();
     const tools = createToolCatalog(
-      [
-        skillsGroup(async (id) => created?.conversationSkills(id) ?? undefined),
-        createStubToolGroup({ lineDelayMs: options.stubToolLineDelayMs }),
-      ],
+      [createStubToolGroup({ lineDelayMs: options.stubToolLineDelayMs })],
       {
         images,
         codemode,
-        // Read when a run ends, so a changed command applies from the next answer.
-        checks: (id) =>
-          run().checksAfterEdits === false ? undefined : created?.checkFor(id),
-        review: (id) =>
-          created?.reviewFor(id, run().review === true) ??
-          run().review === true,
+        support: [
+          skillsExtension(
+            async (id) => created?.conversationSkills(id) ?? undefined,
+          ),
+        ],
       },
     );
-    tools.descriptionsOn = () => run().toolDescriptions !== false;
     tools.install(registry);
     const reports = new Reports();
     const onReport = (report: Report) => {
@@ -1139,9 +612,6 @@ export class ConversationHost {
           Object.assign(await tx.doc(WorkspaceDoc), toStored(state));
         }, context);
         this.#state = state;
-        this.#tools.descriptions = state.toolDescriptions ?? {};
-        this.#tools.rules = state.toolRules ?? {};
-        prompts.overrides = state.prompts ?? {};
         this.#publish();
       }
       // Viewers learn the new workspace first, then a deleted conversation's streams end.
@@ -1216,17 +686,8 @@ export class ConversationHost {
         if (patch.instructions.trim() === "") delete project.instructions;
         else project.instructions = patch.instructions;
       }
-      if (patch.checkCommand !== undefined) {
-        if (patch.checkCommand.trim() === "") delete project.checkCommand;
-        else project.checkCommand = patch.checkCommand.trim();
-      }
       // The project's own run choices: `null` goes back to the machine's.
-      for (const key of [
-        "model",
-        "thinkingLevel",
-        "autoCompaction",
-        "review",
-      ] as const) {
+      for (const key of ["model", "thinkingLevel", "autoCompaction"] as const) {
         const value = patch[key];
         if (value === null) delete project[key];
         else if (value !== undefined)
@@ -1997,6 +1458,63 @@ export class ConversationHost {
     };
   }
 
+  // ---- Switches: tools, skills and agents are each switched at the defaults, a project and a conversation alike
+
+  /** Sets one level's switches; `null` removes a switch so the level below decides again. */
+  #setDefaultSwitches(
+    kind: SwitchKind,
+    change: Readonly<Record<string, boolean | null>>,
+  ): Promise<void> {
+    return this.#change(async (state) => ({
+      state: { ...state, [kind]: applySwitches(state[kind], change) },
+      result: undefined,
+    }));
+  }
+
+  #setProjectSwitches(
+    id: string,
+    kind: SwitchKind,
+    change: Readonly<Record<string, boolean | null>>,
+  ): Promise<Project> {
+    return this.#change(async (state) => {
+      const { [kind]: current, ...rest } = this.#project(state, id);
+      const switches = applySwitches(current, change);
+      const project: Project =
+        switches === undefined ? rest : { ...rest, [kind]: switches };
+      return {
+        state: {
+          ...state,
+          projects: state.projects.map((item) =>
+            item.id === id ? project : item,
+          ),
+        },
+        result: project,
+      };
+    });
+  }
+
+  #setConversationSwitches(
+    id: number,
+    kind: SwitchKind,
+    change: Readonly<Record<string, boolean | null>>,
+  ): Promise<void> {
+    return this.#change(async (state) => {
+      const { [kind]: current, ...rest } = this.#stored(state, id);
+      const switches = applySwitches(current, change);
+      const conversation: StoredConversation =
+        switches === undefined ? rest : { ...rest, [kind]: switches };
+      return {
+        state: {
+          ...state,
+          conversations: state.conversations.map((item) =>
+            item.id === id ? conversation : item,
+          ),
+        },
+        result: undefined,
+      };
+    });
+  }
+
   // ---- Tools: switched on or off by the defaults, a project, or one conversation
 
   #toolLevels(
@@ -2023,49 +1541,21 @@ export class ConversationHost {
         ({ extension: _extension, registrations, ...group }) => ({
           ...group,
           tools: group.tools.map((tool) => {
-            const own = this.#tools.originalDescription(tool.name);
             const registration = registrations.find(
               (item) => item.name === tool.name,
             );
             return {
               ...tool,
-              ...(own === undefined ? {} : { modelDescription: own }),
               ...(registration?.parameters === undefined
                 ? {}
                 : { parameters: registration.parameters }),
               origin: toolOrigin(group.id, tool.name),
-              ...(registration === undefined
-                ? {}
-                : { rules: rulesOf(registration) }),
             };
           }),
         }),
       ),
       defaults: this.#state.tools ?? {},
-      descriptions: this.#state.toolDescriptions ?? {},
-      rules: this.#state.toolRules ?? {},
     };
-  }
-
-  /** Sets tools' rules for the whole machine; `null` goes back to a tool's own. Applies from the next call. */
-  async setToolRules(change: SetToolRules): Promise<ToolCatalogInfo> {
-    for (const name of Object.keys(change.rules))
-      if (!this.#tools.has(name))
-        throw new WorkspaceError(404, `No tool is called ${name}.`);
-    await this.#change(async (state) => {
-      const next: Record<string, ToolRule> = { ...state.toolRules };
-      for (const [name, rule] of Object.entries(change.rules))
-        if (rule === null || Object.keys(rule).length === 0) delete next[name];
-        else next[name] = rule;
-      return {
-        state: {
-          ...state,
-          toolRules: Object.keys(next).length === 0 ? undefined : next,
-        },
-        result: undefined,
-      };
-    });
-    return this.toolCatalog();
   }
 
   /** The file a tool's code is in, read-only, for Preferences. */
@@ -2081,75 +1571,21 @@ export class ConversationHost {
     return file;
   }
 
-  /** Replaces tool descriptions the model gets with the owner's own, or, with `null`, goes back to the tool's. */
-  async setToolDescriptions(
-    change: SetToolDescriptions,
-  ): Promise<ToolCatalogInfo> {
-    for (const name of Object.keys(change.descriptions))
-      if (!this.#tools.has(name))
-        throw new WorkspaceError(404, `No tool is called ${name}.`);
-    await this.#change(async (state) => {
-      const next: Record<string, string> = { ...state.toolDescriptions };
-      for (const [name, text] of Object.entries(change.descriptions))
-        if (text === null) delete next[name];
-        else next[name] = text;
-      return {
-        state: {
-          ...state,
-          toolDescriptions: Object.keys(next).length === 0 ? undefined : next,
-        },
-        result: undefined,
-      };
-    });
-    return this.toolCatalog();
-  }
-
   setDefaultTools(change: SetTools): Promise<ToolCatalogInfo> {
     this.#checkTools(change);
-    return this.#change(async (state) => {
-      const next = {
-        ...state,
-        tools: applySwitches(state.tools, change.tools),
-      };
-      return { state: next, result: undefined };
-    }).then(() => this.toolCatalog());
+    return this.#setDefaultSwitches("tools", change.tools).then(() =>
+      this.toolCatalog(),
+    );
   }
 
   setProjectTools(id: string, change: SetTools): Promise<Project> {
     this.#checkTools(change);
-    return this.#change(async (state) => {
-      const { tools: current, ...rest } = this.#project(state, id);
-      const tools = applySwitches(current, change.tools);
-      const project: Project = tools === undefined ? rest : { ...rest, tools };
-      return {
-        state: {
-          ...state,
-          projects: state.projects.map((item) =>
-            item.id === id ? project : item,
-          ),
-        },
-        result: project,
-      };
-    });
+    return this.#setProjectSwitches(id, "tools", change.tools);
   }
 
   setConversationTools(id: number, change: SetTools): Promise<void> {
     this.#checkTools(change);
-    return this.#change(async (state) => {
-      const { tools: current, ...rest } = this.#stored(state, id);
-      const tools = applySwitches(current, change.tools);
-      const conversation: StoredConversation =
-        tools === undefined ? rest : { ...rest, tools };
-      return {
-        state: {
-          ...state,
-          conversations: state.conversations.map((item) =>
-            item.id === id ? conversation : item,
-          ),
-        },
-        result: undefined,
-      };
-    });
+    return this.#setConversationSwitches(id, "tools", change.tools);
   }
 
   // ---- Skills: found on the machine, switched on or off like tools
@@ -2165,7 +1601,7 @@ export class ConversationHost {
     };
   }
 
-  /** A conversation's skills, its folder's instruction files and its model's window: for its prompt and `load_skill`. */
+  /** A conversation's skills, its folder's instruction files and its model's window: for its prompt. */
   async conversationSkills(
     id: number,
   ): Promise<ConversationSkills | undefined> {
@@ -2460,26 +1896,6 @@ export class ConversationHost {
     return real;
   }
 
-  /** Every skill found, with the switches for new conversations; with a project, its folders' skills and switches too. */
-  async skillCatalog(projectId?: string): Promise<SkillCatalog> {
-    const state = this.#state;
-    const project =
-      projectId === undefined ? undefined : this.#project(state, projectId);
-    const scan = await this.#skills.scan(
-      project?.folders[0],
-      rootChoices(state),
-    );
-    return {
-      skills: resolveSkills(scan.skills, {
-        defaults: state.skills,
-        project: project?.skills,
-      }).map(({ dir: _dir, ...skill }) => skill),
-      roots: scan.roots,
-      defaults: state.skills ?? {},
-      removedRoots: (state.removedSkillRoots ?? []).length,
-    };
-  }
-
   /**
    * Every agent definition found, with the switches for new conversations; with a project, its folders' and switches
    * too; with a conversation, its own folder's and all three levels of switches.
@@ -2511,47 +1927,19 @@ export class ConversationHost {
     };
   }
 
-  /** The delegation order and what Core knows of each backend now. */
+  // Delegation order and agent folders live in agents-admin.ts.
+
   delegationState(): DelegationState {
-    const order = this.#state.delegationOrder ?? DEFAULT_ORDER;
-    return {
-      order,
-      backends: DEFAULT_ORDER.map(({ backend }) => {
-        const adapter = adapterFor(backend);
-        const out = exhaustedInfo(backend);
-        return {
-          backend,
-          label:
-            backend === "workstation"
-              ? "Built-in sub-agent"
-              : (adapter?.label ?? backend),
-          found:
-            backend === "workstation" ||
-            (adapter !== undefined &&
-              findProgram(adapter.binaries) !== undefined),
-          ...(out === undefined
-            ? {}
-            : { exhaustedUntil: out.until, reason: out.reason }),
-        };
-      }),
-    };
+    return this.#agentsAdmin.delegationState();
   }
 
-  async setDelegationOrder(
-    input: SetDelegationOrder,
-  ): Promise<DelegationState> {
-    const names = input.order.map((item) => item.backend);
-    if (
-      names.length !== DEFAULT_ORDER.length ||
-      new Set(names).size !== names.length
-    )
-      throw new WorkspaceError(400, "List every backend exactly once.");
-    await this.#change(async (state) => ({
-      state: { ...state, delegationOrder: input.order },
-      result: undefined,
-    }));
-    clearExhausted();
-    return this.delegationState();
+  setDelegationOrder(input: SetDelegationOrder): Promise<DelegationState> {
+    return this.#agentsAdmin.setDelegationOrder(input);
+  }
+
+  async setAgentRoots(change: SetAgentRoots): Promise<AgentDefCatalog> {
+    await this.#agentsAdmin.setRoots(change);
+    return this.agentCatalog();
   }
 
   /** Writes one of the owner's own agent definitions. */
@@ -2562,68 +1950,6 @@ export class ConversationHost {
 
   async deleteAgentDef(name: string): Promise<AgentDefCatalog> {
     await this.#agents.remove(name);
-    return this.agentCatalog();
-  }
-
-  /**
-   * Switches agent folders on or off, adds a read-only folder by path, or forgets an added one, as for skills. Only
-   * folders Core lists are switched; an added folder must exist.
-   */
-  async setAgentRoots(change: SetAgentRoots): Promise<AgentDefCatalog> {
-    const listed = (await this.#agents.scan(undefined)).roots;
-    const known = (path: string) => listed.find((root) => root.path === path);
-    for (const path of Object.keys(change.roots ?? {}))
-      if (known(path) === undefined)
-        throw new WorkspaceError(
-          404,
-          `${path} is not an agent folder Core lists.`,
-        );
-    let added: string | undefined;
-    if (change.add !== undefined) {
-      if (!isAbsolute(change.add) && !change.add.startsWith("~"))
-        throw new WorkspaceError(400, "Give the folder's full path.");
-      added = resolve(change.add.replace(/^~(?=$|\/)/, this.#agents.userHome));
-      const info = await stat(added).catch(() => undefined);
-      if (info?.isDirectory() !== true)
-        throw new WorkspaceError(400, `${added} is not a folder.`);
-      if (known(added) !== undefined)
-        throw new WorkspaceError(409, `${added} is already an agent folder.`);
-    }
-    if (
-      change.remove !== undefined &&
-      !(this.#state.customAgentRoots ?? []).includes(change.remove) &&
-      known(change.remove) === undefined
-    )
-      throw new WorkspaceError(404, `${change.remove} is not in the list.`);
-    await this.#change(async (current) => {
-      const hidden = new Set(current.hiddenAgentRoots ?? []);
-      const custom = new Set(current.customAgentRoots ?? []);
-      const removed = new Set(current.removedAgentRoots ?? []);
-      if (change.restore === true) removed.clear();
-      for (const [path, on] of Object.entries(change.roots ?? {}))
-        if (on) hidden.delete(path);
-        else hidden.add(path);
-      if (added !== undefined) {
-        custom.add(added);
-        removed.delete(added);
-      }
-      if (change.remove !== undefined) {
-        if (custom.has(change.remove)) custom.delete(change.remove);
-        else removed.add(change.remove);
-        hidden.delete(change.remove);
-      }
-      return {
-        state: {
-          ...current,
-          hiddenAgentRoots: hidden.size === 0 ? undefined : [...hidden].sort(),
-          customAgentRoots: custom.size === 0 ? undefined : [...custom],
-          removedAgentRoots:
-            removed.size === 0 ? undefined : [...removed].sort(),
-        },
-        result: undefined,
-      };
-    });
-    this.#agents.refresh();
     return this.agentCatalog();
   }
 
@@ -2699,48 +2025,42 @@ export class ConversationHost {
 
   setDefaultAgents(change: SetAgents): Promise<AgentDefCatalog> {
     this.#checkAgents(change);
-    return this.#change(async (state) => ({
-      state: { ...state, agents: applySwitches(state.agents, change.agents) },
-      result: undefined,
-    })).then(() => this.agentCatalog());
+    return this.#setDefaultSwitches("agents", change.agents).then(() =>
+      this.agentCatalog(),
+    );
   }
 
   setProjectAgents(id: string, change: SetAgents): Promise<Project> {
     this.#checkAgents(change);
-    return this.#change(async (state) => {
-      const { agents: current, ...rest } = this.#project(state, id);
-      const agents = applySwitches(current, change.agents);
-      const project: Project =
-        agents === undefined ? rest : { ...rest, agents };
-      return {
-        state: {
-          ...state,
-          projects: state.projects.map((item) =>
-            item.id === id ? project : item,
-          ),
-        },
-        result: project,
-      };
-    });
+    return this.#setProjectSwitches(id, "agents", change.agents);
   }
 
   setConversationAgents(id: number, change: SetAgents): Promise<void> {
     this.#checkAgents(change);
-    return this.#change(async (state) => {
-      const { agents: current, ...rest } = this.#stored(state, id);
-      const agents = applySwitches(current, change.agents);
-      const conversation: StoredConversation =
-        agents === undefined ? rest : { ...rest, agents };
-      return {
-        state: {
-          ...state,
-          conversations: state.conversations.map((item) =>
-            item.id === id ? conversation : item,
-          ),
-        },
-        result: undefined,
-      };
-    });
+    return this.#setConversationSwitches(id, "agents", change.agents);
+  }
+
+  // The skill folders' files and choices live in skills-admin.ts.
+
+  skillCatalog(projectId?: string): Promise<SkillCatalog> {
+    return this.#skillsAdmin.catalog(projectId);
+  }
+
+  async setSkillRoots(change: SetSkillRoots): Promise<SkillCatalog> {
+    await this.#skillsAdmin.setRoots(change);
+    return this.skillCatalog();
+  }
+
+  skillFile(path: string): Promise<SkillFile> {
+    return this.#skillsAdmin.file(path);
+  }
+
+  skillFileContent(path: string, file: string): Promise<SkillFileContent> {
+    return this.#skillsAdmin.fileContent(path, file);
+  }
+
+  skillPathToOpen(path: string, file?: string): Promise<string> {
+    return this.#skillsAdmin.pathToOpen(path, file);
   }
 
   /** Forgets cached scans, so the next read looks at the disk again. */
@@ -2756,195 +2076,35 @@ export class ConversationHost {
 
   setDefaultSkills(change: SetSkills): Promise<SkillCatalog> {
     this.#checkSkills(change);
-    return this.#change(async (state) => ({
-      state: { ...state, skills: applySwitches(state.skills, change.skills) },
-      result: undefined,
-    })).then(() => this.skillCatalog());
+    return this.#setDefaultSwitches("skills", change.skills).then(() =>
+      this.skillCatalog(),
+    );
   }
 
   setProjectSkills(id: string, change: SetSkills): Promise<Project> {
     this.#checkSkills(change);
-    return this.#change(async (state) => {
-      const { skills: current, ...rest } = this.#project(state, id);
-      const skills = applySwitches(current, change.skills);
-      const project: Project =
-        skills === undefined ? rest : { ...rest, skills };
-      return {
-        state: {
-          ...state,
-          projects: state.projects.map((item) =>
-            item.id === id ? project : item,
-          ),
-        },
-        result: project,
-      };
-    });
+    return this.#setProjectSwitches(id, "skills", change.skills);
   }
 
   setConversationSkills(id: number, change: SetSkills): Promise<void> {
     this.#checkSkills(change);
-    return this.#change(async (state) => {
-      const { skills: current, ...rest } = this.#stored(state, id);
-      const skills = applySwitches(current, change.skills);
-      const conversation: StoredConversation =
-        skills === undefined ? rest : { ...rest, skills };
-      return {
-        state: {
-          ...state,
-          conversations: state.conversations.map((item) =>
-            item.id === id ? conversation : item,
-          ),
-        },
-        result: undefined,
-      };
-    });
-  }
-
-  /** Every scan Core knows of: the machine's and each project folder's. Only skills these found are shown or opened. */
-  #allScans(): Promise<SkillScan[]> {
-    const state = this.#state;
-    const folders = [
-      undefined,
-      ...new Set(state.projects.flatMap((project) => project.folders)),
-    ];
-    return Promise.all(
-      folders.map((folder) => this.#skills.scan(folder, rootChoices(state))),
-    );
+    return this.#setConversationSwitches(id, "skills", change.skills);
   }
 
   /**
    * Switches skill folders on or off, adds a folder by path, or forgets an added one. Only folders Core lists for the
    * machine or a project are accepted; an added folder must exist.
    */
-  async setSkillRoots(change: SetSkillRoots): Promise<SkillCatalog> {
-    const state = this.#state;
-    const listed = (await this.#allScans()).flatMap((scan) => scan.roots);
-    const known = (path: string) => listed.find((root) => root.path === path);
-    for (const path of Object.keys(change.roots ?? {}))
-      if (known(path) === undefined)
-        throw new WorkspaceError(
-          404,
-          `${path} is not a skill folder Core lists.`,
-        );
-    let added: string | undefined;
-    if (change.add !== undefined) {
-      added = resolve(change.add.replace(/^~(?=$|\/)/, this.#skills.userHome));
-      if (!isAbsolute(change.add) && !change.add.startsWith("~"))
-        throw new WorkspaceError(400, "Give the folder's full path.");
-      const info = await stat(added).catch(() => undefined);
-      if (info?.isDirectory() !== true)
-        throw new WorkspaceError(400, `${added} is not a folder.`);
-      if (known(added) !== undefined)
-        throw new WorkspaceError(409, `${added} is already a skill folder.`);
-    }
-    if (
-      change.remove !== undefined &&
-      !(state.customSkillRoots ?? []).includes(change.remove) &&
-      known(change.remove) === undefined
-    )
-      throw new WorkspaceError(404, `${change.remove} is not in the list.`);
-    await this.#change(async (current) => {
-      const vendors = new Set(current.skillRoots ?? []);
-      const hidden = new Set(current.hiddenSkillRoots ?? []);
-      const custom = new Set(current.customSkillRoots ?? []);
-      const removed = new Set(current.removedSkillRoots ?? []);
-      if (change.restore === true) removed.clear();
-      for (const [path, on] of Object.entries(change.roots ?? {})) {
-        if (known(path)?.scope === "other") {
-          if (on) vendors.add(path);
-          else vendors.delete(path);
-        } else if (on) hidden.delete(path);
-        else hidden.add(path);
-      }
-      if (added !== undefined) {
-        custom.add(added);
-        removed.delete(added);
-      }
-      if (change.remove !== undefined) {
-        if (custom.has(change.remove)) custom.delete(change.remove);
-        else removed.add(change.remove);
-        hidden.delete(change.remove);
-        vendors.delete(change.remove);
-      }
-      const list = (set: Set<string>) =>
-        set.size === 0 ? undefined : [...set].sort();
-      return {
-        state: {
-          ...current,
-          skillRoots: list(vendors),
-          hiddenSkillRoots: list(hidden),
-          customSkillRoots: custom.size === 0 ? undefined : [...custom],
-          removedSkillRoots: list(removed),
-        },
-        result: undefined,
-      };
-    });
-    return this.skillCatalog();
-  }
-
   /** A found skill's `SKILL.md` and files, read-only; a path no scan found is refused. */
-  async skillFile(path: string): Promise<SkillFile> {
-    const file = await this.#skills.file(path, await this.#allScans());
-    if (file === undefined)
-      throw new WorkspaceError(404, "No skill Core found has that file.");
-    return file;
-  }
-
   /** One file of a found skill, read-only; a file outside the skill's folder is refused. */
-  async skillFileContent(
-    path: string,
-    file: string,
-  ): Promise<SkillFileContent> {
-    const content = await this.#skills.view(path, file, await this.#allScans());
-    if (content === undefined)
-      throw new WorkspaceError(404, "That skill has no such file.");
-    return content;
-  }
-
   /** The folder of a found skill, or one file in it, to show in the file manager; anything else is refused. */
-  async skillPathToOpen(path: string, file?: string): Promise<string> {
-    const skill = SkillService.found(path, await this.#allScans());
-    if (skill === undefined)
-      throw new WorkspaceError(404, "No skill Core found has that file.");
-    if (file === undefined) return skill.dir;
-    const real = await fileInSkill(skill.dir, file);
-    if (real === undefined)
-      throw new WorkspaceError(404, "That skill has no such file.");
-    return real;
-  }
-
-  // ---- Named texts: the owner's replacements of Workstation's own prompts
+  // ---- Instructions: Workstation's fixed layer and the owner's own
 
   promptList(): PromptList {
     return {
-      prompts: promptInfos(this.#state.prompts ?? {}),
       workstation: WORKSTATION,
       everyone: this.#state.instructions ?? "",
     };
-  }
-
-  async setPrompts(change: SetPrompts): Promise<PromptList> {
-    for (const id of Object.keys(change.prompts))
-      if (!prompts.isPrompt(id))
-        throw new WorkspaceError(404, `No text is called ${id}.`);
-    await this.#change(async (state) => {
-      const next = { ...state.prompts };
-      for (const [id, text] of Object.entries(change.prompts))
-        if (text === null) delete next[id];
-        else
-          next[id] = {
-            text,
-            base: hashText(prompts.defaultOf(id as PromptId)),
-          };
-      return {
-        state: {
-          ...state,
-          prompts: Object.keys(next).length === 0 ? undefined : next,
-        },
-        result: undefined,
-      };
-    });
-    return this.promptList();
   }
 
   /** The system prompt a conversation was last sent, section by section, and its tools then. */
@@ -2970,9 +2130,7 @@ export class ConversationHost {
     const used = scan.used;
     const found = await this.conversationSkills(id);
     const listing = skillsList(found?.skills ?? [], limit);
-    const skillsShown = agent.tools.some(
-      (tool) => tool.name === LOAD_SKILL_TOOL,
-    );
+    const skillsShown = agent.tools.some((tool) => tool.name === READ_TOOL);
     const skillTokens = skillsShown ? tokens(listing.text?.length ?? 0) : 0;
     const folderTokens = tokens(
       folderFilesSection(found?.folderFiles ?? [])?.length ?? 0,
@@ -3376,26 +2534,6 @@ export class ConversationHost {
   }
 
   // ---- More of Durable's controls: withdraw, continue, compact, reset, fork and edit, usage (durable-coverage.md)
-
-  /** Whether a conversation's answers are reviewed: its project's choice, else `fallback` (the machine's). */
-  reviewFor(id: number, fallback: boolean): boolean {
-    const conversation = this.#state.conversations.find(
-      (item) => item.id === id,
-    );
-    return projectOf(this.#state, conversation).project?.review ?? fallback;
-  }
-
-  /** The check command a conversation's project runs after edits, with the folder it runs in. */
-  checkFor(id: number): { command: string; cwd: string } | undefined {
-    const conversation = this.#state.conversations.find(
-      (item) => item.id === id,
-    );
-    const command = projectOf(this.#state, conversation).project?.checkCommand;
-    const cwd = folderFor(this.#state, conversation);
-    return command === undefined || cwd === undefined
-      ? undefined
-      : { command, cwd };
-  }
 
   /** Delivers the owner's reply to a question the agent is waiting on; the call wakes and the answer goes on. */
   async answer(id: number, request: AnswerAsk): Promise<void> {

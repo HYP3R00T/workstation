@@ -1,5 +1,7 @@
 # Information architecture
 
+> **Superseded in part (2026-12-13).** Core no longer has `list_files`, `search_files`, `load_skill`, `schedule_reminder`, checks after edits, the review step, prompt overrides, tool description or rule overrides, or the Hooks settings page. Skills load by reading their `SKILL.md`. See [Engine seam and layers](engine-seam-and-layers.md). The text below is kept as the record of what was decided then.
+
 Where every piece of information and every setting in Workstation lives, at which scope, and why. Written on 2026-12-11 after Rajesh said he cannot tell where to find or configure things. The [Durable coverage](durable-coverage.md) map lists what Durable offers; [Feature reachability](feature-reachability.md) lists how each run control is reached; [UI conventions](ui-conventions.md) holds the visual rules.
 
 ## The decisions

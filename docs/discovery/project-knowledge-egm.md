@@ -1,5 +1,7 @@
 # Project knowledge and the Elephant Goldfish model
 
+> **Superseded in part (2026-12-13).** Core no longer has `list_files`, `search_files`, `load_skill`, `schedule_reminder`, checks after edits, the review step, prompt overrides, tool description or rule overrides, or the Hooks settings page. Skills load by reading their `SKILL.md`. See [Engine seam and layers](engine-seam-and-layers.md). The text below is kept as the record of what was decided then.
+
 What belongs in the project, what is derived from code, what is enforced by tooling, and what is genuinely personal. It informs the [memory layer](memory-and-agent-handoff.md) by showing what that layer should leave out.
 
 Sources read 2026-12-09: egm.dev (landing, guide, skills, workflow, bootstrap, drift-report, lite), the google/elephant-goldfish-model repo pages (README view, AGENTS.md, docs/faq.md, docs/designs/architecture.md), and `~/Projects/repotainer` read-only. Claims marked **(unverified)** were not confirmed from a source. The web pages were fetched through a summarising tool, so wording is paraphrased; the architecture doc is the most complete source.

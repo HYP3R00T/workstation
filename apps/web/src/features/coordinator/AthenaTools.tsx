@@ -162,7 +162,7 @@ export function AthenaTools({ name }: { name: string }) {
                 );
                 const description = (
                   <p key="description" className="text-xs text-foreground/80">
-                    {info?.modelDescription ?? tool.description}
+                    {tool.description}
                   </p>
                 );
                 return (

@@ -4,7 +4,7 @@ import {
   fauxAssistantMessage,
   fauxProvider,
   type Provider,
-} from "@earendil-works/pi-ai";
+} from "../engine/ai.ts";
 
 /**
  * A provider for tests that signs in like a real one, all inside the process: OAuth shows a sign-in page and asks

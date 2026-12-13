@@ -3,12 +3,8 @@
 // does the same steps the same way every time. One step per assistant turn: some words, then at most one tool call whose
 // result brings the next step. A step whose tool is not switched on says so and goes on.
 
-import type { JsonObject } from "@earendil-works/pi-ai";
-import {
-  fauxText,
-  fauxThinking,
-  fauxToolCall,
-} from "@earendil-works/pi-ai/providers/faux";
+import type { JsonObject } from "../engine/ai.ts";
+import { fauxText, fauxThinking, fauxToolCall } from "../engine/ai-faux.ts";
 
 export type ShowcaseCall = {
   name: string;

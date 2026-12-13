@@ -62,22 +62,14 @@ export function ContextPage({
         Used by /compact. Automatic summaries use Durable's own prompt, which
         cannot be changed.
       </Fact>
-      <Fact title="Tool output">
-        Each tool result is cut at 50 KB or 2,000 lines; commands keep the end,
-        code mode keeps up to 4 MB. Durable fixes these per tool.
-      </Fact>
-    </div>
-  );
-}
-
-export function HooksPage() {
-  return (
-    <div className="flex flex-col py-2">
-      <Rows tab="hooks" />
       <Fact title="Fit images">
         Shrinks or converts every image a tool returns to what the model
         accepts. Always on: an image the provider rejects would fail every later
         request.
+      </Fact>
+      <Fact title="Tool output">
+        Each tool result is cut at 50 KB or 2,000 lines; commands keep the end,
+        code mode keeps up to 4 MB. Durable fixes these per tool.
       </Fact>
     </div>
   );

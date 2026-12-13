@@ -23,9 +23,9 @@ import type {
   Section,
   Workspace,
 } from "@workstation/protocol";
-import { type RunningCore, startCore } from "../core.ts";
-import { silentLogger } from "../logging/logger.ts";
-import { allItems, signIn, until } from "../testing/helpers.ts";
+import { type RunningCore, startCore } from "../../core.ts";
+import { silentLogger } from "../../logging/logger.ts";
+import { allItems, signIn, until } from "../../testing/helpers.ts";
 import { antigravity } from "./adapters/antigravity.ts";
 import { claudeCode } from "./adapters/claude-code.ts";
 import { codex } from "./adapters/codex.ts";

@@ -1,5 +1,7 @@
 # Agents: one registry in `.agents`, and Be versus Ask
 
+> **Superseded in part (2026-12-13).** Core no longer has `list_files`, `search_files`, `load_skill`, `schedule_reminder`, checks after edits, the review step, prompt overrides, tool description or rule overrides, or the Hooks settings page. Skills load by reading their `SKILL.md`. See [Engine seam and layers](engine-seam-and-layers.md). The text below is kept as the record of what was decided then.
+
 A decision record, built on 2026-12-12 and not committed. Discussed with Rajesh on 2026-12-12. It narrows and in places replaces sections 4.1 and 4.2 of [Agents, personas and the project coordinator](agents-personas-and-project-coordinator.md): the word is **agent** everywhere, there is no separate persona kind, and agents live in the shared `.agents` folder. Section 8 says what was built and where it differs from the plan. Sources are listed at the end.
 
 ## 1. Decisions

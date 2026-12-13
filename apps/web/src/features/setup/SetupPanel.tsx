@@ -265,20 +265,6 @@ export function SetupPanel({
           onSaved={reload}
         />
       )}
-
-      {project?.checkCommand === undefined ? null : (
-        <SetupSection
-          id="hooks"
-          title="Hooks"
-          summary="1 on"
-          defaultOpen={false}
-        >
-          <p className="px-1 text-xs">Check after edits</p>
-          <p className="truncate px-1 font-mono text-xs text-muted-foreground">
-            {project.checkCommand}
-          </p>
-        </SetupSection>
-      )}
     </div>
   );
 }

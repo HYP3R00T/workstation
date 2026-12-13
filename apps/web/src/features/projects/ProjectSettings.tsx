@@ -1,5 +1,5 @@
 // A project's settings, as a page of Preferences under Projects: its name, icon and folders (through the project dialog), the model and thinking
-// level its new conversations start with, its context and review choices, its check command and instructions, and
+// level its new conversations start with, its context choices and instructions, and
 // its tool and skill switches. Each choice either follows the machine's ("Machine (…)") or is set for the project,
 // with a reset.
 import type {
@@ -71,7 +71,6 @@ export function ProjectSettings({
       choice.modelId === providers?.model.modelId,
   );
   const machineSummarize = preferences.value("agent.autoCompaction") !== false;
-  const machineReview = preferences.value("hooks.review") === true;
   const conversations =
     workspace?.conversations.filter((item) =>
       workspace.sections.some(
@@ -227,36 +226,6 @@ export function ProjectSettings({
               page
               compaction={project.compaction}
               onChange={(change) => patch({ compaction: change })}
-            />
-          </Group>
-
-          <Group title="Hooks">
-            <SettingsRow label="Review answers once">
-              <Choice
-                label="Review answers once"
-                value={
-                  project.review === undefined
-                    ? undefined
-                    : String(project.review)
-                }
-                machine={machineReview ? "On" : "Off"}
-                options={[
-                  { value: "true", label: "On" },
-                  { value: "false", label: "Off" },
-                ]}
-                onChange={(value) =>
-                  patch({
-                    review: value === null ? null : value === "true",
-                  })
-                }
-              />
-            </SettingsRow>
-            <TextSetting
-              label="Check after edits"
-              placeholder="pnpm test"
-              value={project.checkCommand ?? ""}
-              mono
-              onSave={(checkCommand) => patch({ checkCommand })}
             />
           </Group>
 

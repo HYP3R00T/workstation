@@ -231,149 +231,19 @@ describe("tools and a conversation's setup", () => {
     assert.doesNotMatch(cleared.instructions, /Captain|British/);
   });
 
-  test("the owner's own tool description reaches the model, and null goes back", async () => {
-    // The test tools are off until switched on.
-    await request("PUT", `/api/conversations/${conversation.id}/tools`, {
-      tools: { stub_report: true },
-    });
-    const before = (await request<ToolCatalog>("GET", "/api/tools")).body;
-    const stub = before.groups
-      .flatMap((group) => group.tools)
-      .find((item) => item.name === "stub_report");
-    assert.match(stub?.modelDescription ?? "", /numbered report/);
-
-    const set = await request<ToolCatalog>("PUT", "/api/tools/descriptions", {
-      descriptions: { stub_report: "Prints a heron report." },
-    });
-    assert.equal(set.status, 200);
-    assert.equal(set.body.descriptions.stub_report, "Prints a heron report.");
-    const told = await ask(conversation.id, "list your tools");
-    assert.match(told, /stub_report: Prints a heron report\./);
-
-    await request("PUT", "/api/tools/descriptions", {
-      descriptions: { stub_report: null },
-    });
-    const back = await ask(conversation.id, "list your tools");
-    assert.match(back, /stub_report: Print a numbered report/);
-  });
-
-  test("with the descriptions hook off, tools keep their own descriptions", async () => {
-    const hook = async (value: boolean | null) => {
-      const current = await request<{ revision: number }>(
-        "GET",
-        "/api/preferences",
-      );
-      const patched = await request("PATCH", "/api/preferences", {
-        revision: current.body.revision,
-        set: { "hooks.toolDescriptions": value },
-      });
-      assert.equal(patched.status, 200);
-    };
-    await request("PUT", "/api/tools/descriptions", {
-      descriptions: { stub_report: "Prints a heron report." },
-    });
-    await hook(false);
-    const own = await ask(conversation.id, "list your tools");
-    assert.match(own, /stub_report: Print a numbered report/);
-    await hook(null);
-    const mine = await ask(conversation.id, "list your tools");
-    assert.match(mine, /stub_report: Prints a heron report\./);
-    await request("PUT", "/api/tools/descriptions", {
-      descriptions: { stub_report: null },
-    });
-  });
-
-  test("a tool's rule for the machine changes how its output is kept, and null goes back", async () => {
-    const before = (await request<ToolCatalog>("GET", "/api/tools")).body;
-    const own = before.groups
-      .flatMap((group) => group.tools)
-      .find((item) => item.name === "stub_report");
-    assert.deepEqual(own?.rules, { replay: "safe" });
-    const set = await request<ToolCatalog>("PUT", "/api/tools/rules", {
-      rules: { stub_report: { maxLines: 50, retain: "tail" } },
-    });
-    assert.equal(set.status, 200);
-    assert.deepEqual(set.body.rules?.stub_report, {
-      maxLines: 50,
-      retain: "tail",
-    });
-    const cut = await ask(conversation.id, "run the tool please");
-    const lines = Number(/printed (\d+) lines/.exec(cut)?.[1]);
-    assert.ok(lines > 0 && lines <= 60, cut);
-    // The cut is a diagnostic beside the output, not in it, and the call's duration comes along.
-    const result = (await allItems(core.url, cookie, 100, conversation.id))
-      .filter((item) => item.kind === "toolResult")
-      .at(-1);
-    assert.ok(result?.kind === "toolResult");
-    assert.ok((result.diagnostics?.length ?? 0) > 0, JSON.stringify(result));
-    assert.doesNotMatch(result.output.text, /<harness>/);
-    assert.equal(typeof result.durationMs, "number");
-    const unknown = await request("PUT", "/api/tools/rules", {
-      rules: { no_such_tool: { replay: "safe" } },
-    });
-    assert.equal(unknown.status, 404);
-    const back = await request<ToolCatalog>("PUT", "/api/tools/rules", {
-      rules: { stub_report: null },
-    });
-    assert.equal(back.body.rules?.stub_report, undefined);
-  });
-
-  test("with the review hook on, a final answer is sent back once", async () => {
-    const setPreference = async (key: string, value: unknown) => {
-      const current = await request<{ revision: number }>(
-        "GET",
-        "/api/preferences",
-      );
-      await request("PATCH", "/api/preferences", {
-        revision: current.body.revision,
-        set: { [key]: value },
-      });
-    };
-    await setPreference("hooks.review", true);
-    const fresh = (
-      await request<ConversationInfo>("POST", "/api/conversations", {})
-    ).body;
-    try {
-      await ask(fresh.id, "a short note on wrens");
-      await until(async () => {
-        const found = await allItems(core.url, cookie, 50, fresh.id);
-        const idle = !(
-          await request<Workspace>("GET", "/api/workspace")
-        ).body.conversations.find((item) => item.id === fresh.id)?.busy;
-        return idle &&
-          found.filter((item) => item.kind === "assistant").length >= 2
-          ? true
-          : undefined;
-      });
-      const items = await allItems(core.url, cookie, 50, fresh.id);
-      const users = items.filter((item) => item.kind === "user");
-      assert.equal(users.length, 2);
-      assert.match(
-        users[1]?.kind === "user" ? users[1].text.text : "",
-        /^Before this answer stands/,
-      );
-      assert.equal(items.filter((item) => item.kind === "assistant").length, 2);
-    } finally {
-      await setPreference("hooks.review", null);
-    }
-  });
-
   test("a project's own run settings: set, used by its conversations, and null goes back", async () => {
     const set = await request<Project>("PATCH", `/api/projects/${project.id}`, {
       model: { provider: "stub", modelId: "stub-1" },
       thinkingLevel: "high",
       autoCompaction: false,
       compaction: { reserveTokens: 20000 },
-      review: true,
     });
     assert.equal(set.status, 200);
     assert.deepEqual(set.body.model, { provider: "stub", modelId: "stub-1" });
     assert.equal(set.body.thinkingLevel, "high");
     assert.equal(set.body.autoCompaction, false);
     assert.deepEqual(set.body.compaction, { reserveTokens: 20000 });
-    assert.equal(set.body.review, true);
-    // A new conversation in the project starts with its model, and its answers are reviewed though the machine's
-    // review hook is off.
+    // A new conversation in the project starts with its model.
     const workspace = (await request<Workspace>("GET", "/api/workspace")).body;
     const section = workspace.sections.find(
       (item: Section) => item.projectId === project.id,
@@ -385,12 +255,6 @@ describe("tools and a conversation's setup", () => {
     ).body;
     assert.deepEqual(fresh.model, { provider: "stub", modelId: "stub-1" });
     await ask(fresh.id, "a short note on herons");
-    await until(async () => {
-      const users = (await allItems(core.url, cookie, 50, fresh.id)).filter(
-        (item) => item.kind === "user",
-      );
-      return users.length >= 2 ? true : undefined;
-    });
     const back = await request<Project>(
       "PATCH",
       `/api/projects/${project.id}`,
@@ -399,7 +263,6 @@ describe("tools and a conversation's setup", () => {
         thinkingLevel: null,
         autoCompaction: null,
         compaction: { reserveTokens: null },
-        review: null,
       },
     );
     for (const key of [
@@ -407,7 +270,6 @@ describe("tools and a conversation's setup", () => {
       "thinkingLevel",
       "autoCompaction",
       "compaction",
-      "review",
     ] as const)
       assert.equal(back.body[key], undefined, key);
     const bad = await request("PATCH", `/api/projects/${project.id}`, {

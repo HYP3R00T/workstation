@@ -2,38 +2,27 @@
 // conversation. Durable holds the code: each group is one extension in its registry, and a conversation's switches
 // become its agent's `tools` list. The design note is docs/discovery/tools-and-configuration.md.
 
-import type { CodemodeSandboxBase } from "@earendil-works/pi-codemode";
+import type { ToolGroup, ToolSource, ToolState } from "@workstation/protocol";
+import { BUILTINS } from "../builtins/index.ts";
+import type { CodemodeSandboxBase } from "../engine/codemode-sandbox.ts";
 import {
   defineExtension,
   type Extension,
   type Registry,
   section,
   type ToolRegistration,
-  wrapTool,
-} from "@earendil-works/pi-durable";
-import { createCodemodeExtension } from "@earendil-works/pi-durable/codemode";
-import { createFitImagesExtension } from "@earendil-works/pi-durable/images/fit";
-import { createToolSearchExtension } from "@earendil-works/pi-durable/tool-search";
+} from "../engine/durable.ts";
+import { createCodemodeExtension } from "../engine/durable-codemode.ts";
+import { createFitImagesExtension } from "../engine/durable-images-fit.ts";
+import { createToolSearchExtension } from "../engine/durable-tool-search.ts";
 import {
   createBashTool,
   createEditTool,
   createReadTool,
   createWriteTool,
   type ImageProcessor,
-} from "@earendil-works/pi-durable/tools";
-import type {
-  ToolGroup,
-  ToolRule,
-  ToolSource,
-  ToolState,
-} from "@workstation/protocol";
-import { delegateGroup } from "../delegate/tool.ts";
-import { adminGroup } from "./admin.ts";
+} from "../engine/durable-tools.ts";
 import { askGroup } from "./ask.ts";
-import { LIST_TOOL, listTool, SEARCH_TOOL, searchTool } from "./browse.ts";
-import { type CheckLookup, createChecksExtension } from "./checks.ts";
-import { reminderGroup } from "./reminders.ts";
-import { createReviewExtension } from "./review.ts";
 import { subagentGroup } from "./subagent.ts";
 
 /** A group with its code. Later an "agent" group wraps another agent installed on the machine; see the design note. */
@@ -71,7 +60,6 @@ export class ToolCatalog {
   install(registry: Registry): void {
     for (const group of this.groups) registry.install(group.extension);
     for (const extension of this.support) registry.install(extension);
-    registry.install(this.#descriptionsExtension());
     registry.install(this.#switchedOffExtension());
   }
 
@@ -96,41 +84,6 @@ export class ToolCatalog {
         }),
       ],
     });
-  }
-
-  /** The owner's own descriptions, by tool name, over the tools' own. Read at every request, so a change applies to the next one. */
-  descriptions: Readonly<Record<string, string>> = {};
-  /** The owner's rules over each tool's own, by tool name. Read at every request, like the descriptions. */
-  rules: Readonly<Record<string, ToolRule>> = {};
-  /** Whether the owner's descriptions are used at all; read at every request. */
-  descriptionsOn: () => boolean = () => true;
-
-  /** A tool's own description, as its code gives it. */
-  originalDescription(name: string): string | undefined {
-    for (const group of this.groups)
-      for (const tool of group.registrations)
-        if (tool.name === name) return tool.description;
-    return undefined;
-  }
-
-  /** Wraps every tool the model can be offered, so the description it is offered is the owner's when they set one. */
-  #descriptionsExtension(): Extension {
-    const wraps = this.groups.flatMap((group) =>
-      group.registrations
-        .filter((tool) => this.#byName.has(tool.name))
-        .map((tool) =>
-          wrapTool(tool, (base) => {
-            const own = this.descriptionsOn()
-              ? this.descriptions[base.name]
-              : undefined;
-            return withRule(
-              own === undefined ? base : { ...base, description: own },
-              this.rules[base.name],
-            );
-          }),
-        ),
-    );
-    return { name: "workstation-tool-descriptions", wraps };
   }
 
   has(name: string): boolean {
@@ -191,49 +144,6 @@ export class ToolCatalog {
   }
 }
 
-/** A tool's own rules, as its registration sets them. */
-export function rulesOf(tool: ToolRegistration): ToolRule {
-  return JSON.parse(
-    JSON.stringify({
-      replay: tool.replay,
-      executionMode: tool.executionMode,
-      maxBytes: tool.outputLimits?.maxBytes,
-      maxLines: tool.outputLimits?.maxLines,
-      retain: tool.outputLimits?.retain,
-      deferred: tool.deferred,
-    }),
-  ) as ToolRule;
-}
-
-/** A registration with the owner's rule over its own, field by field. */
-export function withRule(
-  tool: ToolRegistration,
-  rule: ToolRule | undefined,
-): ToolRegistration {
-  if (rule === undefined) return tool;
-  const { deferred: _deferred, ...rest } = tool;
-  const deferred = rule.deferred ?? tool.deferred === true;
-  const limits = {
-    ...tool.outputLimits,
-    ...(rule.maxBytes === undefined ? {} : { maxBytes: rule.maxBytes }),
-    ...(rule.maxLines === undefined ? {} : { maxLines: rule.maxLines }),
-    ...(rule.retain === undefined ? {} : { retain: rule.retain }),
-  };
-  return {
-    ...rest,
-    ...(rule.replay === undefined
-      ? tool.replay === undefined
-        ? {}
-        : { replay: tool.replay }
-      : { replay: rule.replay }),
-    ...(rule.executionMode === undefined
-      ? {}
-      : { executionMode: rule.executionMode }),
-    ...(Object.keys(limits).length === 0 ? {} : { outputLimits: limits }),
-    ...(deferred ? { deferred: true as const } : {}),
-  };
-}
-
 /** Applies a change: `null` removes a tool's switch at this level, so the level below decides again. */
 export function applySwitches(
   current: ToolSwitches | undefined,
@@ -272,18 +182,6 @@ function folderGroups(images: ImageProcessor | undefined): ToolGroupEntry[] {
           enabledByDefault: false,
         },
         {
-          name: LIST_TOOL,
-          label: "List",
-          description: "List a folder's files, read-only.",
-          enabledByDefault: false,
-        },
-        {
-          name: SEARCH_TOOL,
-          label: "Search",
-          description: "Search files' text, read-only.",
-          enabledByDefault: false,
-        },
-        {
           name: write.name,
           label: "Write",
           description: "Create or replace a file.",
@@ -298,9 +196,9 @@ function folderGroups(images: ImageProcessor | undefined): ToolGroupEntry[] {
       ],
       extension: {
         name: "workstation-files",
-        tools: [read, write, edit, listTool, searchTool],
+        tools: [read, write, edit],
       },
-      registrations: [read, write, edit, listTool, searchTool],
+      registrations: [read, write, edit],
     },
     {
       id: "commands",
@@ -387,12 +285,10 @@ function durableGroups(
 export type CatalogOptions = {
   /** Prepares images: `read` shrinks and converts them, and other tools' images are fitted to the model. */
   images?: ImageProcessor;
+  /** Extensions with no tools of their own, such as the skills prompt sections. */
+  support?: readonly Extension[];
   /** Runs code mode's scripts; without one there is no code mode. */
   codemode?: CodemodeSandboxBase;
-  /** Each conversation's check command after edits (checks.ts); without it, no checks run. */
-  checks?: CheckLookup;
-  /** Whether a conversation's answers are reviewed once before they stand (review.ts). */
-  review?: (conversationId: number) => boolean;
 };
 
 /** The built-in groups (with `ask_human`, see ask.ts), then `extra` (the stub model's test tool). */
@@ -405,9 +301,7 @@ export function createToolCatalog(
       ...folderGroups(options.images),
       askGroup(),
       subagentGroup(),
-      delegateGroup(),
-      adminGroup(),
-      reminderGroup(),
+      ...BUILTINS.map((builtin) => builtin.group()),
       ...durableGroups(options.codemode),
       ...extra,
     ],
@@ -415,12 +309,7 @@ export function createToolCatalog(
       ...(options.images === undefined
         ? []
         : [createFitImagesExtension(options.images)]),
-      ...(options.checks === undefined
-        ? []
-        : [createChecksExtension(options.checks)]),
-      ...(options.review === undefined
-        ? []
-        : [createReviewExtension(options.review)]),
+      ...(options.support ?? []),
     ],
   );
 }

@@ -8,7 +8,7 @@ import type {
   Credential,
   CredentialInfo,
   CredentialStore,
-} from "@earendil-works/pi-ai";
+} from "../engine/ai.ts";
 import { writePrivateFile } from "../storage/home.ts";
 
 type FileShape = {

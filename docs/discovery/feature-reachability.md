@@ -1,5 +1,7 @@
 # Feature reachability
 
+> **Superseded in part (2026-12-13).** Core no longer has `list_files`, `search_files`, `load_skill`, `schedule_reminder`, checks after edits, the review step, prompt overrides, tool description or rule overrides, or the Hooks settings page. Skills load by reading their `SKILL.md`. See [Engine seam and layers](engine-seam-and-layers.md). The text below is kept as the record of what was decided then.
+
 What Pi Durable 1.8.0 gives, whether Core implements it, and where the web app lets you reach it. Checked on 2026-12-11 against a separate Core copy with the stub model. "Browser" in the last column means I used it in the running app that day; "code" means I traced it in the source only. Each gap names what was done about it.
 
 | Capability              | Durable gives                   | In Core | Reachable in the UI (where, how you find it)                                                                                                                      | Checked | Gap and action                                                 |

@@ -1,14 +1,15 @@
 // Using agent definitions: the lookup Core installs so tools can find a conversation's agents, the prompt's agents
 // list, and how an agent's instructions reach the child that plays it. The design note is
 // docs/discovery/agents-personas-and-project-coordinator.md, section 4.3.
+
+import type { AgentDef } from "@workstation/protocol";
 import {
   AgentDoc,
   type ConversationId,
   configure,
   type ToolRegistration,
   type Tx,
-} from "@earendil-works/pi-durable";
-import type { AgentDef } from "@workstation/protocol";
+} from "../engine/durable.ts";
 import { agentIntro } from "./be.ts";
 import { agentLine } from "./scan.ts";
 

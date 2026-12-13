@@ -35,7 +35,6 @@ type Draft = {
   color: ProjectColor;
   folders: string[];
   instructions: string;
-  checkCommand: string;
 };
 
 const EMPTY: Draft = {
@@ -44,7 +43,6 @@ const EMPTY: Draft = {
   color: "default",
   folders: [],
   instructions: "",
-  checkCommand: "",
 };
 
 /** `project` undefined makes a new one. Open while `open` is true. */
@@ -75,7 +73,6 @@ export function ProjectDialog({
             color: project.color,
             folders: project.folders,
             instructions: project.instructions ?? "",
-            checkCommand: project.checkCommand ?? "",
           },
     );
     setProblem(undefined);
@@ -145,18 +142,6 @@ export function ProjectDialog({
                 rows={4}
                 value={draft.instructions}
                 onChange={(event) => set({ instructions: event.target.value })}
-              />
-            </div>
-          )}
-          {project === undefined ? null : (
-            <div className="grid gap-1.5">
-              <Label htmlFor="project-check">Check after edits</Label>
-              <Input
-                id="project-check"
-                value={draft.checkCommand}
-                placeholder="pnpm test"
-                className="font-mono"
-                onChange={(event) => set({ checkCommand: event.target.value })}
               />
             </div>
           )}

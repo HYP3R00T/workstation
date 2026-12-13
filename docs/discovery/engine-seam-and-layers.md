@@ -1,6 +1,6 @@
 # Engine seam and layers
 
-How Core stays upgradable when Pi Durable and the other Pi packages change. Discussed with Rajesh on 2026-12-13. Rule agreed in principle; nothing is built and no code was changed. The audit list below is for review item by item before any work.
+How Core stays upgradable when Pi Durable and the other Pi packages change. Discussed with Rajesh on 2026-12-13. Decisions agreed item by item; the first build pass is described under Built, uncommitted.
 
 ## Why
 
@@ -44,6 +44,17 @@ Durable's changelog has breaking changes in 1.6.0, 1.6.1 and 1.8.0 (tagged parks
 | `schedule_reminder`, checks, review                        | **Decided 2026-12-13:** delete all three (code removal waits for the agreed batch). Rajesh does not need them. Because checks goes, mapping loses its one extension special case, and the "extension brings its own entry renderer" idea from item 2 stays in the contract for future extensions                                                                                                                                            | Optional behaviour                                             |
 | Prompt overrides, per-tool rules and description overrides | **Decided 2026-12-13:** delete (code removal waits for the agreed batch). Core's own prompt texts and tool descriptions become fixed; anyone who wants control writes their own instructions and skills. The owner's own instruction layers (machine, project, section, conversation) are a different feature and stay. Durable's per-tool options (replay, execution mode, limits, deferred) go too, or fold into the Engine overrides box | Unverified; may be unused                                      |
 
-## Open
+## Built (2026-12-13, uncommitted)
 
-Which of these are cut, moved or kept. Decide per item with Rajesh before any code. Then MCP, Pi skills and the Pi shim (a spike first, since only the first third of Pi's extension docs was read in full).
+- Deleted: `list_files`, `search_files`, `load_skill`, `schedule_reminder`, the checks and review hooks, prompt overrides, tool description and rule overrides, the Hooks preferences tab, project check command and review choice. Core's skills list is offered with `read`, and the web header detects a loaded skill from a `read` of its SKILL.md.
+- `apps/core/src/engine/`: one re-export file per Pi package entry point, plus `durable-info.ts` (version and folder), `mapping.ts` and `channel.ts` (one watched conversation). `engine/seam.test.ts` fails if any other Core file imports a Pi package.
+- `apps/core/src/builtins/`: `delegate` and `admin` with a manifest (`BUILTINS`: id, audience, file, group factory). The tool catalog builds its groups from the list.
+- `tools/child-agent.ts`: `createChild`, `textOf`, `withPreface`, shared by `subagent` and `background_agent`, which stay two tools.
+- Harness settings: the queue modes stay; stream, retry, restart and progress settings are one JSON preference, "Engine overrides", passed to Durable unchanged.
+- `builtins/kernel.ts` is the one door the kernel uses into the built-ins (delegate, admin); `builtins/door.test.ts` fails if anything else outside `builtins/` reaches into them. Core 174 tests and web 62 tests pass; typecheck is clean.
+
+## Still open
+
+- `host.ts` is 2.8k lines (was 3.6k). Moved out: the one-conversation `Channel` (`engine/channel.ts`), the skill folders and files (`conversation/skills-admin.ts`), the agent folders and delegation order (`conversation/agents-admin.ts`), and the three-level switches, now one generic method for tools, skills and agents. Still in the class: the workspace (projects, sections, conversations), models, and the controls.
+- No loader for outside extensions yet: manifest, import from a folder, switches, review. MCP, Pi skills and the Pi shim wait for it.
+- Older notes (tools-and-configuration, tooling-map, advanced-controls, durable-coverage) still describe the deleted features.

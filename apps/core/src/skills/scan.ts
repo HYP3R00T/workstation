@@ -383,7 +383,7 @@ export async function scanSkills(
   return { skills, roots: rootInfo };
 }
 
-/** The files in a skill's folder, relative to it, for `load_skill` and the Skills page. */
+/** The files in a skill's folder, relative to it, for the Skills page. */
 export async function skillFiles(dir: string, limit = 200): Promise<string[]> {
   const files: string[] = [];
   const walk = async (path: string, prefix: string, depth: number) => {

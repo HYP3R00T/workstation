@@ -29,7 +29,6 @@ import {
   KeyboardIcon,
   MonitorSmartphoneIcon,
   PaletteIcon,
-  PlugZapIcon,
   RadioTowerIcon,
   ScrollTextIcon,
   SearchIcon,
@@ -61,7 +60,6 @@ export const TAB_ICONS: Record<PreferenceTab, typeof PaletteIcon> = {
   skills: SkillIcon,
   instructions: ScrollTextIcon,
   context: GaugeIcon,
-  hooks: PlugZapIcon,
   codemode: BracesIcon,
   connection: RadioTowerIcon,
 };

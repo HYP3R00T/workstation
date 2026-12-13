@@ -7,11 +7,9 @@ import type {
   ToolCatalog,
   ToolGroup,
   ToolInfo,
-  ToolRule,
   ToolSourceFile,
 } from "@workstation/protocol";
 import {
-  Chip,
   ControlButton,
   FilterBox,
   FoldGroup,
@@ -29,8 +27,6 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { toolGroupIcon } from "@/features/setup/tool-icons.ts";
-import { ToolDescription } from "./ToolDescriptions.tsx";
-import { ToolRules } from "./ToolRules.tsx";
 
 type View = "names" | "descriptions" | "code";
 const VIEW_KEY = "workstation.tools-view";
@@ -66,8 +62,6 @@ export function ToolsPage() {
         : {
             ...current,
             defaults: next.defaults,
-            descriptions: next.descriptions,
-            rules: next.rules ?? {},
           },
     );
   }, []);
@@ -154,16 +148,6 @@ export function ToolsPage() {
                     onSwitch={(on) =>
                       put("/api/tools", { tools: { [tool.name]: on } })
                     }
-                    own={catalog.descriptions[tool.name]}
-                    onDescription={(text) =>
-                      put("/api/tools/descriptions", {
-                        descriptions: { [tool.name]: text },
-                      })
-                    }
-                    rule={catalog.rules?.[tool.name]}
-                    onRule={(rule) =>
-                      put("/api/tools/rules", { rules: { [tool.name]: rule } })
-                    }
                   />
                 ))}
               </FoldGroup>
@@ -179,26 +163,18 @@ function ToolRow({
   view,
   on,
   onSwitch,
-  own,
-  onDescription,
-  rule,
-  onRule,
 }: {
   group: ToolGroup;
   tool: ToolInfo;
   view: View;
   on: boolean;
   onSwitch: (on: boolean) => Promise<void>;
-  own: string | undefined;
-  onDescription: (text: string | null) => Promise<void>;
-  rule: ToolRule | undefined;
-  onRule: (rule: ToolRule | null) => Promise<void>;
 }) {
   const code = view === "code";
   const blocks = {
     description: (
-      <Detail key="description" title="Description the model gets">
-        <ToolDescription tool={tool} own={own} onSave={onDescription} inline />
+      <Detail key="description" title="What it does">
+        <p className="text-xs leading-relaxed">{tool.description}</p>
       </Detail>
     ),
     schema: (
@@ -209,7 +185,6 @@ function ToolRow({
         />
       </Detail>
     ),
-    rules: <ToolRules key="rules" tool={tool} rule={rule} onChange={onRule} />,
     code: <Source key="code" group={group} tool={tool} auto={code} />,
   };
   return (
@@ -231,20 +206,14 @@ function ToolRow({
       label={`${tool.label} details`}
       muted={!on}
       status={
-        <>
-          {own === undefined ? null : (
-            <Chip tone="accent">Description edited</Chip>
-          )}
-          {rule === undefined ? null : <Chip tone="accent">Rules changed</Chip>}
-          {group.needsFolder ? (
-            <span
-              title="Needs a project folder"
-              className="text-muted-foreground"
-            >
-              <FolderXIcon className="size-3.5" />
-            </span>
-          ) : null}
-        </>
+        group.needsFolder ? (
+          <span
+            title="Needs a project folder"
+            className="text-muted-foreground"
+          >
+            <FolderXIcon className="size-3.5" />
+          </span>
+        ) : undefined
       }
       switchProps={{
         checked: on,
@@ -253,8 +222,8 @@ function ToolRow({
       }}
     >
       {code
-        ? [blocks.schema, blocks.code, blocks.description, blocks.rules]
-        : [blocks.description, blocks.schema, blocks.rules, blocks.code]}
+        ? [blocks.schema, blocks.code, blocks.description]
+        : [blocks.description, blocks.schema, blocks.code]}
     </FoldRow>
   );
 }

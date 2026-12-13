@@ -2,8 +2,8 @@
 // crashed too often, or a task whose code was uninstalled. Core keeps the newest few for the web app, besides logging
 // them, until the owner clears them.
 
-import type { Report } from "@earendil-works/pi-durable";
 import type { CoreReport } from "@workstation/protocol";
+import type { Report } from "../engine/durable.ts";
 
 const KEEP = 20;
 

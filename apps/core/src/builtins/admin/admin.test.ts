@@ -12,9 +12,9 @@ import type {
   Project,
   Workspace,
 } from "@workstation/protocol";
-import { type RunningCore, startCore } from "../core.ts";
-import { silentLogger } from "../logging/logger.ts";
-import { allItems, signIn, until } from "../testing/helpers.ts";
+import { type RunningCore, startCore } from "../../core.ts";
+import { silentLogger } from "../../logging/logger.ts";
+import { allItems, signIn, until } from "../../testing/helpers.ts";
 
 describe("admin tools", () => {
   let base: string;

@@ -472,8 +472,6 @@ export const Project = z.object({
   skills: z.record(z.string(), z.boolean()).optional(),
   /** Agents switched on or off for this project's conversations, by agent name, over the defaults. */
   agents: z.record(z.string(), z.boolean()).optional(),
-  /** A shell command run in the first folder after an answer that changed files, such as `pnpm test`. */
-  checkCommand: z.string().optional(),
   /** The model and thinking level its new conversations start with, over the machine's. */
   model: ModelRef.optional(),
   thinkingLevel: z.string().optional(),
@@ -487,8 +485,6 @@ export const Project = z.object({
       backgroundTokens: z.number().int().nonnegative().optional(),
     })
     .optional(),
-  /** Whether answers are sent back once for review before they stand, over the machine's hook setting. */
-  review: z.boolean().optional(),
   /** Its coordinator conversation, made the first time it is opened. It only delegates. */
   coordinator: z.number().int().optional(),
   createdAt: z.number(),
@@ -654,8 +650,6 @@ export const UpdateProject = z.object({
   icon: ProjectIcon.optional(),
   color: ProjectColor.optional(),
   instructions: Instructions.optional(),
-  /** Empty removes it. */
-  checkCommand: z.string().max(2000).optional(),
   /** `null` goes back to the machine's for each of these. */
   model: ModelRef.nullable().optional(),
   thinkingLevel: z.string().min(1).nullable().optional(),
@@ -667,7 +661,6 @@ export const UpdateProject = z.object({
       backgroundTokens: z.number().int().nonnegative().nullable().optional(),
     })
     .optional(),
-  review: z.boolean().nullable().optional(),
 });
 export type UpdateProject = z.infer<typeof UpdateProject>;
 
@@ -939,26 +932,6 @@ export const ToolSource = z.enum([
 ]);
 export type ToolSource = z.infer<typeof ToolSource>;
 
-/**
- * How Durable runs a tool, beside what it does: replay after a crash, whether its round runs one call at a time, how
- * much of its output is kept, and whether it waits behind `tool_search`. The tool's own (`ToolInfo.rules`), or the
- * owner's over it for the whole machine (`ToolCatalog.rules`, `PUT /api/tools/rules`).
- */
-export const ToolRule = z.object({
-  replay: z.enum(["safe", "unsafe"]).optional(),
-  executionMode: z.enum(["parallel", "sequential"]).optional(),
-  maxBytes: z
-    .number()
-    .int()
-    .min(1024)
-    .max(64 * 1024 * 1024)
-    .optional(),
-  maxLines: z.number().int().min(10).max(1_000_000).optional(),
-  retain: z.enum(["head", "tail"]).optional(),
-  deferred: z.boolean().optional(),
-});
-export type ToolRule = z.infer<typeof ToolRule>;
-
 export const ToolInfo = z.object({
   /** The name the model calls it by. */
   name: z.string(),
@@ -966,8 +939,6 @@ export const ToolInfo = z.object({
   description: z.string(),
   /** On unless switched off, for the tool's own default. */
   enabledByDefault: z.boolean(),
-  /** What the model is told the tool does, as its code says it; the owner can replace it (see `ToolCatalog`). */
-  modelDescription: z.string().optional(),
   /** The JSON schema of its arguments, as the model is offered it. Only in `GET /api/tools`. */
   parameters: z.unknown().optional(),
   /** Where its code is: a package and its version, or a file of Core's. Only in `GET /api/tools`. */
@@ -979,8 +950,6 @@ export const ToolInfo = z.object({
       file: z.string().optional(),
     })
     .optional(),
-  /** Its own rules, as its code sets them. Only in `GET /api/tools`. */
-  rules: ToolRule.optional(),
 });
 export type ToolInfo = z.infer<typeof ToolInfo>;
 
@@ -1009,10 +978,6 @@ export type ToolGroup = z.infer<typeof ToolGroup>;
 export const ToolCatalog = z.object({
   groups: z.array(ToolGroup),
   defaults: z.record(z.string(), z.boolean()),
-  /** The owner's own descriptions the model gets instead of `modelDescription`, by tool name. */
-  descriptions: z.record(z.string(), z.string()),
-  /** The owner's rules over each tool's own, for the whole machine, by tool name. */
-  rules: z.record(z.string(), ToolRule).optional(),
 });
 export type ToolCatalog = z.infer<typeof ToolCatalog>;
 
@@ -1029,12 +994,6 @@ export const SetWorkspaceFolders = z.object({
 });
 export type SetWorkspaceFolders = z.infer<typeof SetWorkspaceFolders>;
 
-/** `PUT /api/tools/rules`: a tool's rules for the whole machine; `null` goes back to its own. */
-export const SetToolRules = z.object({
-  rules: z.record(z.string(), ToolRule.nullable()),
-});
-export type SetToolRules = z.infer<typeof SetToolRules>;
-
 /**
  * Switches tools on or off: `true` or `false` by tool name, `null` to follow the level below again. Sent to
  * `PUT /api/tools` (defaults), `PUT /api/projects/:id/tools` and `PUT /api/conversations/:id/tools`.
@@ -1043,15 +1002,6 @@ export const SetTools = z.object({
   tools: z.record(z.string(), z.boolean().nullable()),
 });
 export type SetTools = z.infer<typeof SetTools>;
-
-/** `PUT /api/tools/descriptions`: the owner's descriptions by tool name; `null` goes back to the tool's own. */
-export const SetToolDescriptions = z.object({
-  descriptions: z.record(
-    z.string(),
-    z.string().trim().min(1).max(20_000).nullable(),
-  ),
-});
-export type SetToolDescriptions = z.infer<typeof SetToolDescriptions>;
 
 /** One tool as a conversation sees it. */
 export const ToolState = ToolInfo.extend({

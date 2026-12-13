@@ -1,5 +1,7 @@
 # Pi Durable coverage
 
+> **Superseded in part (2026-12-13).** Core no longer has `list_files`, `search_files`, `load_skill`, `schedule_reminder`, checks after edits, the review step, prompt overrides, tool description or rule overrides, or the Hooks settings page. Skills load by reading their `SKILL.md`. See [Engine seam and layers](engine-seam-and-layers.md). The text below is kept as the record of what was decided then.
+
 What Pi Durable 1.8.0 offers, what Core and the web app use of it, and the order to fill the gaps. Audited on 2026-12-11 from the installed package (`README.md`, `dist/harness/*.d.ts`) against `apps/core/src`, `packages/protocol` and `apps/web/src`. "Other thread" is the first-slice build thread, which owns the tool registry, tool groups and the right sidebar with its context meter.
 
 Status: **done** (exposed end to end), **partial** (some of it), **missing**. Rows are in priority order.

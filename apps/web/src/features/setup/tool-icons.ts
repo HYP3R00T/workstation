@@ -1,7 +1,6 @@
 // One icon per tool group, used wherever groups are listed (ui-conventions.md, canonical icons).
 
 import {
-  AlarmClockIcon,
   BotIcon,
   BracesIcon,
   FlaskConicalIcon,
@@ -21,7 +20,6 @@ const ICONS: Record<string, LucideIcon> = {
   ask: MessageCircleQuestionIcon,
   agents: BotIcon,
   delegate: UsersIcon,
-  reminders: AlarmClockIcon,
   "tool-search": SearchIcon,
   codemode: BracesIcon,
   skills: SkillIcon,

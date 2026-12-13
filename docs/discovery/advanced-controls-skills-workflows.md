@@ -1,5 +1,7 @@
 # Advanced controls, skills and workflows
 
+> **Superseded in part (2026-12-13).** Core no longer has `list_files`, `search_files`, `load_skill`, `schedule_reminder`, checks after edits, the review step, prompt overrides, tool description or rule overrides, or the Hooks settings page. Skills load by reading their `SKILL.md`. See [Engine seam and layers](engine-seam-and-layers.md). The text below is kept as the record of what was decided then.
+
 A plan, not a build. It decides what each of the four layers (model, context, prompt, harness) shows per conversation and what lives in Preferences › Advanced, how skills are found and loaded, and how workflows work. Written 2026-12-11 from Durable 1.8.0's README, the installed code (`apps/core`, `apps/web`), Pi's coding-agent 1.9.1 docs, Claude Code's and Codex's skills docs, and a look at this machine's skill folders. Nothing was built or committed.
 
 ## 1. Where we stand

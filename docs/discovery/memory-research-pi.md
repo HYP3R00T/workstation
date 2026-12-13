@@ -1,5 +1,7 @@
 # How Pi handles memory
 
+> **Superseded in part (2026-12-13).** Core no longer has `list_files`, `search_files`, `load_skill`, `schedule_reminder`, checks after edits, the review step, prompt overrides, tool description or rule overrides, or the Hooks settings page. Skills load by reading their `SKILL.md`. See [Engine seam and layers](engine-seam-and-layers.md). The text below is kept as the record of what was decided then.
+
 What Pi and Pi Durable offer for memory today, what is missing for Workstation, and ideas for the memory layer. It follows from [Memory and agent handoff](memory-and-agent-handoff.md) and [Where the service keeps its data](storage-locations.md).
 
 Researched 2026-12-09 from a shallow clone of `earendil-works/pi` at commit `10724db` (2026-12-08; `packages/durable` 1.8.0, experimental). Everything below was read in that source or its docs unless marked **unverified**. Rajesh's "Doable" is read as Pi Durable.

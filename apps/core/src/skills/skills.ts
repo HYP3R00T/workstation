@@ -1,25 +1,19 @@
 // Skills for conversations: which are on (switches at the defaults, a project and a conversation, like tools), the
-// skills list the model gets in its prompt under a size budget, the `load_skill` tool that returns a skill's
-// instructions, and `/skill:name`, which puts a skill into the owner's message. The design note is
+// skills list the model gets in its prompt under a size budget, and `/skill:name`, which puts a skill into the owner's message. The design note is
 // docs/discovery/advanced-controls-skills-workflows.md, section 4.
 import { readFile } from "node:fs/promises";
-import {
-  defineExtension,
-  defineTool,
-  section,
-} from "@earendil-works/pi-durable";
-import { obj, str } from "@earendil-works/pi-schema";
 import type {
   FolderFile,
   SkillSource,
   SkillState,
 } from "@workstation/protocol";
+import { defineExtension, type Extension, section } from "../engine/durable.ts";
 import { prompts } from "../prompts/registry.ts";
-import type { ToolGroupEntry } from "../tools/catalog.ts";
 import { folderFilesSection } from "./folder-files.ts";
 import { type FoundSkill, listingLine, skillFiles } from "./scan.ts";
 
-export const LOAD_SKILL_TOOL = "load_skill";
+/** The tool that reads a skill's file; the skills list is offered only with it. */
+export const READ_TOOL = "read";
 
 /** Skill switches by name, one level of them. */
 export type SkillSwitches = Readonly<Record<string, boolean>>;
@@ -93,7 +87,7 @@ export function skillsList(
   return { text, dropped: dropped.reverse() };
 }
 
-/** What one conversation's skills section and `load_skill` need, looked up by conversation. */
+/** What one conversation's skills section needs, looked up by conversation. */
 export type ConversationSkills = {
   skills: ResolvedSkill[];
   folderFiles: FolderFile[];
@@ -105,7 +99,7 @@ export type SkillLookup = (
   conversationId: number,
 ) => Promise<ConversationSkills | undefined>;
 
-/** A skill's instructions, as `load_skill` and `/skill:name` give them to the model. */
+/** A skill's instructions, as `/skill:name` and `$name` give them to the model. */
 export async function skillText(skill: FoundSkill): Promise<string> {
   const body = await readFile(skill.path, "utf8");
   const files = (await skillFiles(skill.dir)).filter(
@@ -205,83 +199,29 @@ export async function expandSkillMentions(
 }
 
 /**
- * The Skills group: `load_skill`, and the prompt sections for the skills list and the folder's instruction files.
- * The list is shown only where `load_skill` is switched on; the instruction files always are.
+ * The prompt sections for the skills list and the folder's instruction files. The model loads a skill by reading its
+ * SKILL.md at the path the list gives, so the list is shown only where `read` is offered; the instruction files always
+ * are.
  */
-export function skillsGroup(lookup: SkillLookup): ToolGroupEntry {
-  const loadSkill = defineTool({
-    name: LOAD_SKILL_TOOL,
-    description:
-      "Load a skill's instructions by its name from the skills list, with the list of its other files. Call it when a task matches the skill's description, before starting the task.",
-    parameters: obj({
-      name: str({
-        description: "The skill's name, as the skills list gives it.",
+export function skillsExtension(lookup: SkillLookup): Extension {
+  return defineExtension({
+    name: "workstation-skills",
+    sections: [
+      section("skills", async (input) => {
+        const canRead = input.agent.tools.some(
+          (tool) => tool.name === READ_TOOL,
+        );
+        if (!canRead) return undefined;
+        const found = await lookup(input.conversationId);
+        if (found === undefined) return undefined;
+        return skillsList(found.skills, found.window).text;
       }),
-    }),
-    replay: "safe",
-    async execute(args, api) {
-      const found = await lookup(api.conversationId);
-      const enabled = (found?.skills ?? []).filter(
-        (skill) => skill.enabled && skill.status === "ok",
-      );
-      const skill = enabled.find((item) => item.name === args.name);
-      if (skill === undefined)
-        return {
-          output: [
-            {
-              type: "text",
-              text:
-                enabled.length === 0
-                  ? "No skills are switched on in this conversation."
-                  : `No skill here is called "${args.name}". Skills: ${enabled.map((item) => item.name).join(", ")}.`,
-            },
-          ],
-          isError: true,
-        };
-      const text = await skillText(skill).catch(() => undefined);
-      if (text === undefined)
-        return {
-          output: [{ type: "text", text: `${skill.path} cannot be read.` }],
-          isError: true,
-        };
-      return { output: [{ type: "text", text }] };
-    },
-  });
-  return {
-    id: "skills",
-    name: "Skills",
-    description: "Load the instructions of skills found on this machine.",
-    kind: "builtin",
-    needsFolder: false,
-    tools: [
-      {
-        name: LOAD_SKILL_TOOL,
-        label: "Load a skill",
-        description: "Read a skill's instructions when a task matches it.",
-        enabledByDefault: true,
-      },
+      section("folder_files", async (input) => {
+        const found = await lookup(input.conversationId);
+        return found === undefined
+          ? undefined
+          : folderFilesSection(found.folderFiles);
+      }),
     ],
-    extension: defineExtension({
-      name: "workstation-skills",
-      tools: [loadSkill],
-      sections: [
-        section("skills", async (input) => {
-          const canLoad = input.agent.tools.some(
-            (tool) => tool.name === LOAD_SKILL_TOOL,
-          );
-          if (!canLoad) return undefined;
-          const found = await lookup(input.conversationId);
-          if (found === undefined) return undefined;
-          return skillsList(found.skills, found.window).text;
-        }),
-        section("folder_files", async (input) => {
-          const found = await lookup(input.conversationId);
-          return found === undefined
-            ? undefined
-            : folderFilesSection(found.folderFiles);
-        }),
-      ],
-    }),
-    registrations: [loadSkill],
-  };
+  });
 }

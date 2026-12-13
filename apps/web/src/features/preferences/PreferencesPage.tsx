@@ -33,7 +33,7 @@ import { CoordinatorPreferences } from "@/features/coordinator/CoordinatorPrefer
 import { MachineTabs } from "@/features/machines/MachineTabs.tsx";
 import { usePreferenceMachine } from "@/features/machines/preference-machine.ts";
 import { ModelsPanel } from "@/features/models/ModelsPanel.tsx";
-import { CodeModePage, ContextPage, HooksPage } from "./AdvancedPages.tsx";
+import { CodeModePage, ContextPage } from "./AdvancedPages.tsx";
 import { AgentsPage } from "./AgentsPage.tsx";
 import { InstructionsPage } from "./InstructionsPage.tsx";
 import { KeyboardTab } from "./KeyboardTab.tsx";
@@ -83,7 +83,6 @@ export function PreferencesPage({
   else if (tab === "agentdefs") body = <AgentsPage />;
   else if (tab === "instructions") body = <InstructionsPage onTab={onTab} />;
   else if (tab === "context") body = <ContextPage onTab={onTab} />;
-  else if (tab === "hooks") body = <HooksPage />;
   else if (tab === "codemode") body = <CodeModePage />;
   const current = PREFERENCE_TABS.find((item) => item.id === tab);
   const Icon = TAB_ICONS[tab];

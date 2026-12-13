@@ -1,5 +1,7 @@
 # Settings pages: Instructions, Agents, Skills, Tools
 
+> **Superseded in part (2026-12-13).** Core no longer has `list_files`, `search_files`, `load_skill`, `schedule_reminder`, checks after edits, the review step, prompt overrides, tool description or rule overrides, or the Hooks settings page. Skills load by reading their `SKILL.md`. See [Engine seam and layers](engine-seam-and-layers.md). The text below is kept as the record of what was decided then.
+
 A design note, written on 2026-12-13 and not committed. Built the same day (section 9 says where the build differs). Rajesh asked on 2026-12-13 for one proper design of the four Advanced pages, which grew separately and now disagree. Rules it follows: [UI conventions](ui-conventions.md) (icon-first, three text levels, no inner borders), the pixel-perfect and full-width preferences, strong defaults with deep customization. Code read: `apps/web/src/features/preferences/{InstructionsPage,AgentsPage,SkillsPage,ToolsPage,layout}.tsx`, `components/SwitchGroup.tsx`, `conversations/FolderField.tsx`, `skills/groups.ts`, `packages/protocol/src/skills.ts`, `apps/core/src/agents/scan.ts`.
 
 ## 1. What is wrong today (found in the code)

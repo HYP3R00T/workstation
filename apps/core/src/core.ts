@@ -2,10 +2,10 @@
 import { existsSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import type { Provider } from "@earendil-works/pi-ai";
 import { Auth } from "./auth/auth.ts";
 import { harnessSettingsFrom } from "./conversation/harness-settings.ts";
 import { ConversationHost } from "./conversation/host.ts";
+import type { Provider } from "./engine/ai.ts";
 import { findNativePicker, type NativePicker } from "./files/native-picker.ts";
 import { findPathOpener, type PathOpener } from "./files/open-path.ts";
 import { createHandler } from "./http/handler.ts";
@@ -134,9 +134,6 @@ export async function startCore(
             preferences.value("agent.compactionBackground"),
           ),
         },
-        checksAfterEdits: preferences.value("hooks.checksAfterEdits") !== false,
-        toolDescriptions: preferences.value("hooks.toolDescriptions") !== false,
-        review: preferences.value("hooks.review") === true,
       }),
       agentSources: () => ({
         claude: preferences.value("agents.readClaude") !== false,

@@ -5,14 +5,14 @@
 // the agent's flags (see each adapter). The design note is docs/discovery/tools-and-configuration.md.
 
 import { randomUUID } from "node:crypto";
-import { defineExtension, defineTool } from "@earendil-works/pi-durable";
-import { obj, oneOf, opt, str } from "@earendil-works/pi-schema";
 import type {
   DelegateAgentId,
   DelegateEvent,
   DelegateMode,
 } from "@workstation/protocol";
-import type { ToolGroupEntry } from "../tools/catalog.ts";
+import { defineExtension, defineTool } from "../../engine/durable.ts";
+import { obj, oneOf, opt, str } from "../../engine/schema.ts";
+import type { ToolGroupEntry } from "../../tools/catalog.ts";
 import { ADAPTERS, adapterFor, childEnv, findProgram } from "./discover.ts";
 import {
   AUTO,

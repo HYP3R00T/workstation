@@ -2,23 +2,15 @@
 // on a Durable signal, so the question survives a restart; the web app shows it as a card and Core delivers the
 // answer with `harness.signal()`. The design is docs/discovery/approvals-durable-mechanism.md, "Input requests".
 
+import type { AskAnswer, AskQuestion } from "@workstation/protocol";
 import {
   type ConversationId,
   defineExtension,
   defineSignal,
   defineTool,
   type Tx,
-} from "@earendil-works/pi-durable";
-import {
-  arr,
-  bool,
-  obj,
-  oneOf,
-  opt,
-  str,
-  union,
-} from "@earendil-works/pi-schema";
-import type { AskAnswer, AskQuestion } from "@workstation/protocol";
+} from "../engine/durable.ts";
+import { arr, bool, obj, oneOf, opt, str, union } from "../engine/schema.ts";
 import type { ToolGroupEntry } from "./catalog.ts";
 
 export const ASK_TOOL = "ask_human";

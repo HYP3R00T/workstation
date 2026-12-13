@@ -1,5 +1,7 @@
 # First slice: Core, its protocol and the chat page
 
+> **Superseded in part (2026-12-13).** Core no longer has `list_files`, `search_files`, `load_skill`, `schedule_reminder`, checks after edits, the review step, prompt overrides, tool description or rule overrides, or the Hooks settings page. Skills load by reading their `SKILL.md`. See [Engine seam and layers](engine-seam-and-layers.md). The text below is kept as the record of what was decided then.
+
 What was built on 2026-12-10 as the first working slice, and how it behaves. The slice was agreed with the owner before it was built: Core runs one Pi Durable conversation behind a loopback web address, and the web app is one chat page. The model is a stub for now. Anything marked **Open** is not decided.
 
 ## Running it

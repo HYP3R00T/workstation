@@ -5,8 +5,9 @@
 // sleeps until the child answers, then posts the answer back to the parent as a follow-up, unless a `wait` already
 // took it. Request IDs keep a restart from sending a message or a report twice. Durable's README, "Abort and Subagents".
 
-import type { Context } from "@earendil-works/chord/context";
-import type { JsonValue } from "@earendil-works/chord/json";
+import { agentDefs, agentRole, findAgent, workers } from "../agents/use.ts";
+import type { Context } from "../engine/chord-context.ts";
+import type { JsonValue } from "../engine/chord-json.ts";
 import {
   type ConversationId,
   defineSignal,
@@ -17,18 +18,10 @@ import {
   type TaskRecord,
   type TaskRuntime,
   type ToolExecutionResult,
-} from "@earendil-works/pi-durable";
-import { bool, num, obj, oneOf, opt, str } from "@earendil-works/pi-schema";
-import {
-  agentDefs,
-  agentRole,
-  configureChild,
-  findAgent,
-  workers,
-} from "../agents/use.ts";
-import { adminTools } from "./admin.ts";
-import { askTool } from "./ask.ts";
-import { subagentTool, textOf, withPreface } from "./subagent.ts";
+} from "../engine/durable.ts";
+import { bool, num, obj, oneOf, opt, str } from "../engine/schema.ts";
+import { createChild, textOf, withPreface } from "./child-agent.ts";
+import { withoutStarters } from "./subagent.ts";
 
 export const BACKGROUND_TOOL = "background_agent";
 export const ANCHOR_TASK = "workstation.agent";
@@ -204,23 +197,19 @@ export const Anchor = defineTask<
     start: async (task, runtime, context) => {
       let child: number | undefined;
       const outcome = await runtime.commit(async (tx) => {
-        // A copy of this conversation's agent without subagents, background agents or questions for the owner.
-        const created = await tx.createConversation({
-          ownership: { kind: "task", taskId: runtime.taskId },
-        });
-        child = Number(created.id);
-        await configureChild(
+        const created = await createChild(
           tx,
           runtime.conversationId,
-          created.id,
-          [subagentTool, askTool, backgroundAgentTool, ...adminTools],
+          runtime.taskId,
+          withoutStarters(),
           task.input.role,
         );
+        child = Number(created);
         await tx.createTask(
           AgentMessage,
           {
             anchor: Number(runtime.taskId),
-            child: Number(created.id),
+            child: child,
             text: withPreface(task.input.task),
             mode: "followUp" as const,
           },
@@ -228,7 +217,7 @@ export const Anchor = defineTask<
         );
         return {
           status: "sleeping",
-          checkpoint: { phase: "stop", child: Number(created.id) },
+          checkpoint: { phase: "stop", child },
           signals: [AgentStop.key("stop")],
         };
       }, context);

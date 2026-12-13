@@ -36,11 +36,8 @@ import {
   SetAgents,
   SetDelegationOrder,
   SetInstructions,
-  SetPrompts,
   SetSkillRoots,
   SetSkills,
-  SetToolDescriptions,
-  SetToolRules,
   SetTools,
   SetWorkspaceFolders,
   StartLogin,
@@ -57,11 +54,17 @@ import {
   SESSION_COOKIE,
   type SessionInfo,
 } from "../auth/auth.ts";
+import {
+  canOpenTerminal,
+  detectAgents,
+  launchOf,
+  openTerminal,
+  runByCall,
+  runById,
+  runsOf,
+} from "../builtins/kernel.ts";
 import type { ConversationHost } from "../conversation/host.ts";
 import { listFolders, WorkspaceError } from "../conversation/workspace.ts";
-import { detectAgents } from "../delegate/discover.ts";
-import { launchOf, runByCall, runById, runsOf } from "../delegate/runs.ts";
-import { canOpenTerminal, openTerminal } from "../delegate/terminal.ts";
 import type { NativePicker } from "../files/native-picker.ts";
 import type { PathOpener } from "../files/open-path.ts";
 import type { Logger } from "../logging/logger.ts";
@@ -409,10 +412,6 @@ export function createHandler(options: HttpOptions) {
     if (route === "GET /api/prompts") {
       return sendJson(res, 200, conversation.promptList());
     }
-    if (route === "PUT /api/prompts") {
-      const change = parse(SetPrompts, await readJson(req));
-      return sendJson(res, 200, await conversation.setPrompts(change));
-    }
     const finalPrompt = /^GET \/api\/conversations\/(\d+)\/prompt$/.exec(route);
     if (finalPrompt !== null) {
       return sendJson(
@@ -631,14 +630,6 @@ export function createHandler(options: HttpOptions) {
       const change = parse(SetSkills, await readJson(req));
       await conversation.setConversationSkills(id, change);
       return sendJson(res, 200, await conversation.setup(id));
-    }
-    if (route === "PUT /api/tools/rules") {
-      const change = parse(SetToolRules, await readJson(req));
-      return sendJson(res, 200, await conversation.setToolRules(change));
-    }
-    if (route === "PUT /api/tools/descriptions") {
-      const change = parse(SetToolDescriptions, await readJson(req));
-      return sendJson(res, 200, await conversation.setToolDescriptions(change));
     }
     if (route === "GET /api/tools/source") {
       const name = url.searchParams.get("name") ?? "";

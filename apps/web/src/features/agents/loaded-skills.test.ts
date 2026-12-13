@@ -20,15 +20,16 @@ const call = (id: number, name: string, args: string): Item => ({
   blocks: [{ type: "toolCall", callId: `c${id}`, name, arguments: text(args) }],
 });
 
-test("lists skills from load_skill calls and the owner's mentions, once each, in order", () => {
+test("lists skills from reads of a SKILL.md and the owner's mentions, once each, in order", () => {
   const known = new Set(["audit", "draft", "polish"]);
   const items = [
     user(1, "use $draft for this, it costs $5"),
-    call(2, "load_skill", '{"name":"audit"}'),
-    call(3, "load_skill", '{"name":"draft"}'),
+    call(2, "read", '{"path":"/home/me/.agents/skills/audit/SKILL.md"}'),
+    call(3, "read", '{"path":"/home/me/.agents/skills/draft/SKILL.md"}'),
     user(4, "/skill:polish the intro"),
-    call(5, "bash", '{"name":"audit"}'),
-    call(6, "load_skill", "{not json"),
+    call(5, "bash", '{"path":"/x/audit/SKILL.md"}'),
+    call(6, "read", '{"path":"/home/me/notes.md"}'),
+    call(8, "read", "{not json"),
     user(7, "$nothing here"),
   ];
   assert.deepEqual(loadedSkills(items, known), ["draft", "audit", "polish"]);
