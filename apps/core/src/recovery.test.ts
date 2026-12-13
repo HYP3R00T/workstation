@@ -34,6 +34,7 @@ async function startProcess(home: string): Promise<Started> {
     env: {
       ...process.env,
       WORKSTATION_HOME: home,
+      WORKSTATION_SCRIPTED: "1",
       WORKSTATION_STUB_TPS: "150",
     },
     stdio: ["ignore", "pipe", "pipe"],
@@ -74,7 +75,11 @@ test("Core continues a conversation after kill -9", async () => {
 
     // A second Core on the same data folder refuses to start while the first runs.
     const second = spawn(process.execPath, [main, "--port", "0"], {
-      env: { ...process.env, WORKSTATION_HOME: home },
+      env: {
+        ...process.env,
+        WORKSTATION_HOME: home,
+        WORKSTATION_SCRIPTED: "1",
+      },
       stdio: "ignore",
     });
     assert.equal(await exitCode(second), 1);

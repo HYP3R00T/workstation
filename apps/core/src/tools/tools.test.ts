@@ -83,6 +83,7 @@ describe("tools and a conversation's setup", () => {
     await mkdir(folder);
     await writeFile(join(folder, "notes.txt"), "the secret word is heron\n");
     core = await startCore({
+      scripted: true,
       home: join(home, "data"),
       port: 0,
       stubTokensPerSecond: 0,

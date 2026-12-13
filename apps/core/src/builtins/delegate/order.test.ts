@@ -107,6 +107,7 @@ describe("delegation order through Core", () => {
     await chmod(join(bin, "codex"), 0o755);
     process.env.WORKSTATION_DELEGATE_PATH = bin;
     core = await startCore({
+      scripted: true,
       home: join(home, "data"),
       port: 0,
       stubTokensPerSecond: 0,

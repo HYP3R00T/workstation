@@ -69,6 +69,7 @@ describe("Durable's conversation controls", () => {
   before(async () => {
     home = await mkdtemp(join(tmpdir(), "workstation-controls-test-"));
     core = await startCore({
+      scripted: true,
       home,
       port: 0,
       stubTokensPerSecond: 300,
@@ -416,6 +417,7 @@ describe("compaction", () => {
   before(async () => {
     home = await mkdtemp(join(tmpdir(), "workstation-compact-test-"));
     core = await startCore({
+      scripted: true,
       home,
       port: 0,
       stubTokensPerSecond: 0,

@@ -32,8 +32,10 @@ import {
   type ModelThinkingLevel,
 } from "../engine/ai.ts";
 import { builtinModels } from "../engine/ai-providers.ts";
+import { isFreeModel } from "../engine/free-models.ts";
 import type { Logger } from "../logging/logger.ts";
 import { FileCredentialStore } from "./credentials.ts";
+import { keyPageOf } from "./key-links.ts";
 
 /** Providers whose auth comes only from other tools' files (AWS profiles, gcloud application default credentials). */
 const LEFT_OUT = new Set(["amazon-bedrock", "google-vertex"]);
@@ -144,6 +146,9 @@ export class ProviderHost {
         info.type,
       ]),
     );
+    const realConnected = [...stored.keys()].some(
+      (id) => !this.#builtin.has(id),
+    );
     const providers: ProviderInfo[] = this.models
       .getProviders()
       .map((provider) => {
@@ -171,10 +176,20 @@ export class ProviderHost {
           methods,
           ...(connected === undefined ? {} : { connected }),
           models: safeModels(provider).length,
+          freeModels: safeModels(provider).filter((model) =>
+            isFreeModel(provider.id, model),
+          ).length,
           builtin,
+          ...(keyPageOf(provider.id) === undefined ||
+          !methods.some((m) => m.type === "api_key")
+            ? {}
+            : { keyUrl: keyPageOf(provider.id) }),
         };
       })
-      .filter((info) => info.builtin || info.methods.length > 0)
+      // The built-in model is for before any real provider is connected; then it leaves the lists.
+      .filter((info) =>
+        info.builtin ? !realConnected : info.methods.length > 0,
+      )
       .sort(
         (a, b) =>
           Number(b.builtin) - Number(a.builtin) ||
@@ -196,7 +211,12 @@ export class ProviderHost {
   }
 
   async currentModel(): Promise<ModelRef> {
-    return (await this.#setting?.get()) ?? this.#default;
+    const stored = await this.#setting?.get();
+    // A model that is no longer there (the old stub, say) is replaced by the default.
+    return stored !== undefined &&
+      this.models.getModel(stored.provider, stored.modelId) !== undefined
+      ? stored
+      : this.#default;
   }
 
   /** The model's supported thinking levels, and the conversation's level clamped to them. */
@@ -245,6 +265,7 @@ export class ProviderHost {
         ? { contextWindow: model.contextWindow }
         : {}),
       images: model.input?.includes("image") === true,
+      free: isFreeModel(provider.id, model),
     }));
   }
 

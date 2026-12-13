@@ -51,6 +51,7 @@ describe("worker conversations", () => {
     base = await mkdtemp(join(tmpdir(), "ws-workers-"));
     await mkdir(join(base, "site"));
     core = await startCore({
+      scripted: true,
       home: join(base, "data"),
       port: 0,
       stubTokensPerSecond: 0,

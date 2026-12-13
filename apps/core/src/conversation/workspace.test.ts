@@ -54,6 +54,7 @@ describe("projects, sections and conversations", () => {
     folder = join(home, "site");
     await mkdir(folder);
     core = await startCore({
+      scripted: true,
       home: join(home, "data"),
       port: 0,
       stubTokensPerSecond: 2000,
@@ -469,6 +470,7 @@ describe("projects, sections and conversations", () => {
     await request("DELETE", `/api/projects/${project.id}`);
     await core.close();
     core = await startCore({
+      scripted: true,
       home: join(home, "data"),
       port: 0,
       log: silentLogger,

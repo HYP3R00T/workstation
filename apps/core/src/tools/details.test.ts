@@ -20,6 +20,7 @@ describe("tool details for Preferences", () => {
   before(async () => {
     base = await mkdtemp(join(tmpdir(), "workstation-tool-details-"));
     core = await startCore({
+      scripted: true,
       home: join(base, "data"),
       port: 0,
       stubTokensPerSecond: 0,

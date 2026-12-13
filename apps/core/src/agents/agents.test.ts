@@ -304,6 +304,7 @@ describe("agent definitions through Core", () => {
       agent("explorer", "Looks around."),
     );
     const core = await startCore({
+      scripted: true,
       home: join(base, "data"),
       port: 0,
       stubTokensPerSecond: 0,
@@ -385,6 +386,7 @@ describe("using agents", () => {
       "---\nname: audit\ndescription: Audit a note.\ncontext: fork\nagent: reviewer\n---\n\nAudit it.\n",
     );
     const core = await startCore({
+      scripted: true,
       home: join(base, "data"),
       port: 0,
       stubTokensPerSecond: 0,
@@ -511,6 +513,7 @@ async function withCore(
   for (const [path, text] of Object.entries(files))
     await write(join(base, path), text);
   const core = await startCore({
+    scripted: true,
     home: join(base, "data"),
     port: 0,
     stubTokensPerSecond: 0,

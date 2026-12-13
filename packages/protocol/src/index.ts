@@ -253,7 +253,11 @@ export const ProviderInfo = z.object({
   methods: z.array(AuthMethod),
   connected: z.enum(["oauth", "api_key"]).optional(),
   models: z.number().int().nonnegative(),
-  /** The stub model, which needs no connection. */
+  /** How many of those models cost nothing to use (see Core's free-models list). */
+  freeModels: z.number().int().nonnegative(),
+  /** A page where a person gets an API key for this provider, when Core knows one. */
+  keyUrl: z.string().optional(),
+  /** The built-in echo model, which needs no connection. */
   builtin: z.boolean(),
 });
 export type ProviderInfo = z.infer<typeof ProviderInfo>;
@@ -271,6 +275,8 @@ export const ModelInfo = z.object({
   reasoning: z.boolean(),
   contextWindow: z.number().optional(),
   images: z.boolean(),
+  /** Costs nothing to use, though the provider may rate limit it. */
+  free: z.boolean(),
 });
 export type ModelInfo = z.infer<typeof ModelInfo>;
 

@@ -53,13 +53,18 @@ export function pickerChoices(
       label: `${providerName} › ${state.model.modelId}`,
     });
   }
-  const builtin = byId.get(state.defaultModel.provider);
-  const builtinName = builtin?.name ?? state.defaultModel.provider;
-  choices.push({
-    ...state.defaultModel,
-    providerName: builtinName,
-    name: builtinName,
-    label: builtinName,
-  });
+  // The built-in stub is offered only while it is what answers, so a fresh install still shows its model.
+  if (
+    inUse === `${state.defaultModel.provider}/${state.defaultModel.modelId}`
+  ) {
+    const builtin = byId.get(state.defaultModel.provider);
+    const builtinName = builtin?.name ?? state.defaultModel.provider;
+    choices.push({
+      ...state.defaultModel,
+      providerName: builtinName,
+      name: builtinName,
+      label: builtinName,
+    });
+  }
   return choices;
 }

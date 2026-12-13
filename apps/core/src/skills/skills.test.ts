@@ -241,6 +241,7 @@ describe("skills in a conversation", () => {
     );
     await write(join(folder, "AGENTS.md"), "Always say heron.\n");
     core = await startCore({
+      scripted: true,
       home: join(base, "data"),
       port: 0,
       stubTokensPerSecond: 0,

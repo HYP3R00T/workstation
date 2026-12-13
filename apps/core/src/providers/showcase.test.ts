@@ -100,6 +100,7 @@ describe("calling $ui-showcase", () => {
   before(async () => {
     home = await mkdtemp(join(tmpdir(), "workstation-showcase-test-"));
     core = await startCore({
+      scripted: true,
       home: join(home, "data"),
       port: 0,
       stubTokensPerSecond: 0,

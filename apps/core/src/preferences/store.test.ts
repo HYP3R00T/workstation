@@ -33,7 +33,12 @@ describe("Preferences", () => {
 
   before(async () => {
     home = await mkdtemp(join(tmpdir(), "workstation-preferences-test-"));
-    core = await startCore({ home, port: 0, log: silentLogger });
+    core = await startCore({
+      scripted: true,
+      home,
+      port: 0,
+      log: silentLogger,
+    });
     cookie = await signIn(core.url, core.home.token);
   });
 

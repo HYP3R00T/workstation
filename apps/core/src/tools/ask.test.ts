@@ -18,6 +18,7 @@ describe("ask_human", () => {
 
   const start = async () => {
     core = await startCore({
+      scripted: true,
       home,
       port: 0,
       stubTokensPerSecond: 0,

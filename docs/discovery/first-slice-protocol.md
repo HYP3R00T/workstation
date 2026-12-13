@@ -166,7 +166,11 @@ Core builds on Pi's own provider layer: `builtinModels()` from `@earendil-works/
 
 The tests use a fake provider (`createFakeProvider` in `apps/core/src/testing/fake-provider.ts`) that signs in like a real one, all inside the process.
 
-## The stub model
+## The echo model and the scripted stub
+
+Core starts with the **echo model** (`apps/core/src/providers/echo.ts`), which prints back what was typed. It is the default while no real provider is connected; once one is, Core leaves it out of the provider list and the model picker, and it returns when the last real provider is disconnected. A model that no longer exists (such as a conversation saved with `stub/stub-1`) is replaced by the default.
+
+The scripted stub below is now opt-in: start Core with `WORKSTATION_SCRIPTED=1` (tests pass `scripted: true`).
 
 A scripted model in `apps/core/src/providers/stub.ts` built on pi-ai's faux provider, so everything runs with no login. It answers the same way every time from the last user message: "tool" makes it call `stub_report`, a tool that prints 400 numbered lines slowly; "short" gets one line; "system prompt" gets back the instructions the model was given, so they can be checked; anything else gets a long answer of 12 paragraphs, streamed at 60 tokens a second by default.
 

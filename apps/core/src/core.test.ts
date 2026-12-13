@@ -29,6 +29,7 @@ describe("Core", () => {
   before(async () => {
     home = await mkdtemp(join(tmpdir(), "workstation-core-test-"));
     core = await startCore({
+      scripted: true,
       home,
       port: 0,
       stubTokensPerSecond: 400,
@@ -68,7 +69,7 @@ describe("Core", () => {
 
   test("allows one Core per data folder", async () => {
     await assert.rejects(
-      startCore({ home, port: 0, log: silentLogger }),
+      startCore({ scripted: true, home, port: 0, log: silentLogger }),
       CoreAlreadyRunning,
     );
   });

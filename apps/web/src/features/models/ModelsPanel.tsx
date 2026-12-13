@@ -33,6 +33,7 @@ import {
   ArrowLeftIcon,
   CheckIcon,
   ExternalLinkIcon,
+  GiftIcon,
   GripVerticalIcon,
   PlusIcon,
   UnplugIcon,
@@ -49,8 +50,9 @@ import { usePreferences } from "@/features/preferences/use-preferences.tsx";
 import { call } from "../../lib/api.ts";
 import { pickerChoices } from "./ModelPicker.tsx";
 
-/** "Stub model" or "OpenAI · gpt-5.6-sol", for the header. */
+/** "Echo" or "OpenAI · gpt-5.6-sol", for the header. */
 const SELECTED_KEY = "workstation.providers.selected";
+const FREE_ONLY_KEY = "workstation.providers.freeOnly";
 
 type Run = (method: string, path: string, body?: unknown) => Promise<boolean>;
 
@@ -94,6 +96,14 @@ export function ModelsPanel({ state }: { state: ProviderState | undefined }) {
   );
   const [view, setView] = useState<View>("providers");
   const [list] = usePickerList();
+  // Display only: it hides paid providers and models from these lists, and changes no connection.
+  const [freeOnly, setFreeOnly] = useState(
+    () => localStorage.getItem(FREE_ONLY_KEY) === "1",
+  );
+  const toggleFreeOnly = () => {
+    setFreeOnly(!freeOnly);
+    localStorage.setItem(FREE_ONLY_KEY, freeOnly ? "0" : "1");
+  };
 
   const run: Run = async (method, path, body) => {
     setError(undefined);
@@ -102,7 +112,9 @@ export function ModelsPanel({ state }: { state: ProviderState | undefined }) {
     return problem === undefined;
   };
 
-  const providers = state?.providers ?? [];
+  // Core leaves the built-in echo model out once a real provider is connected.
+  const all = state?.providers ?? [];
+  const providers = freeOnly ? all.filter((p) => p.freeModels > 0) : all;
   const selected =
     providers.find((provider) => provider.id === selectedId) ??
     providers.find((provider) => provider.id === state?.model.provider) ??
@@ -124,7 +136,7 @@ export function ModelsPanel({ state }: { state: ProviderState | undefined }) {
     >
       <LoginDialog
         login={state?.login}
-        provider={providers.find((p) => p.id === state?.login?.provider)}
+        provider={all.find((p) => p.id === state?.login?.provider)}
         run={run}
       />
       {error !== undefined ? (
@@ -151,9 +163,11 @@ export function ModelsPanel({ state }: { state: ProviderState | undefined }) {
       ) : (
         <div className="grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] gap-6 @3xl/page:grid-cols-[minmax(11rem,0.75fr)_minmax(0,2fr)_minmax(14rem,0.9fr)]">
           <ProviderColumn
-            state={state}
+            providers={providers}
             selected={selected}
             onSelect={select}
+            freeOnly={freeOnly}
+            onToggleFree={toggleFreeOnly}
             className={shownOn("providers")}
           />
           {selected !== undefined ? (
@@ -161,6 +175,7 @@ export function ModelsPanel({ state }: { state: ProviderState | undefined }) {
               key={selected.id}
               provider={selected}
               state={state}
+              freeOnly={freeOnly}
               run={run}
               onBack={() => setView("providers")}
               className={shownOn("models")}
@@ -174,14 +189,18 @@ export function ModelsPanel({ state }: { state: ProviderState | undefined }) {
 }
 
 function ProviderColumn({
-  state,
+  providers,
   selected,
   onSelect,
+  freeOnly,
+  onToggleFree,
   className,
 }: {
-  state: ProviderState;
+  providers: ProviderInfo[];
   selected: ProviderInfo | undefined;
   onSelect: (id: string) => void;
+  freeOnly: boolean;
+  onToggleFree: () => void;
   className: string;
 }) {
   const [filter, setFilter] = useState("");
@@ -190,10 +209,10 @@ function ProviderColumn({
     words === "" ||
     provider.name.toLowerCase().includes(words) ||
     provider.id.includes(words);
-  const connected = state.providers.filter(
+  const connected = providers.filter(
     (p) => (p.builtin || p.connected !== undefined) && matches(p),
   );
-  const available = state.providers.filter(
+  const available = providers.filter(
     (p) => !p.builtin && p.connected === undefined && matches(p),
   );
   const row = (provider: ProviderInfo) => {
@@ -211,7 +230,7 @@ function ProviderColumn({
           </span>
           {provider.builtin ? null : (
             <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-              {provider.models}
+              {freeOnly ? provider.freeModels : provider.models}
             </span>
           )}
         </Button>
@@ -229,7 +248,21 @@ function ProviderColumn({
     );
   return (
     <div className={`flex min-h-0 min-w-0 flex-col gap-2 ${className}`}>
-      <h3 className="text-base font-semibold">Providers</h3>
+      <div className="flex items-center gap-2">
+        <h3 className="flex-1 text-base font-semibold">Providers</h3>
+        <ControlButton
+          label={
+            freeOnly ? "Showing free models only" : "Show free models only"
+          }
+          aria-pressed={freeOnly}
+          className={
+            freeOnly ? "bg-muted text-foreground" : "text-muted-foreground"
+          }
+          onClick={onToggleFree}
+        >
+          <GiftIcon />
+        </ControlButton>
+      </div>
       <Input
         value={filter}
         onChange={(event) => setFilter(event.target.value)}
@@ -250,12 +283,14 @@ function ProviderColumn({
 function ModelColumn({
   provider,
   state,
+  freeOnly,
   run,
   onBack,
   className,
 }: {
   provider: ProviderInfo;
   state: ProviderState;
+  freeOnly: boolean;
   run: Run;
   onBack: () => void;
   className: string;
@@ -278,7 +313,8 @@ function ModelColumn({
     };
   }, [provider.id]);
   const words = filter.trim().toLowerCase();
-  const shown = (models ?? []).filter(
+  const visible = (models ?? []).filter((model) => !freeOnly || model.free);
+  const shown = visible.filter(
     (model) =>
       words === "" ||
       model.id.toLowerCase().includes(words) ||
@@ -315,6 +351,17 @@ function ModelColumn({
           </ControlButton>
         ) : (
           <div className="flex gap-2">
+            {provider.keyUrl === undefined ? null : (
+              <ControlButton
+                label="Get an API key"
+                className="text-muted-foreground"
+                onClick={() =>
+                  window.open(provider.keyUrl, "_blank", "noopener,noreferrer")
+                }
+              >
+                <ExternalLinkIcon />
+              </ControlButton>
+            )}
             {provider.methods.map((method) => (
               <Button
                 key={method.type}
@@ -340,10 +387,10 @@ function ModelColumn({
         <h4 className="font-medium">
           Models
           <span className="ml-1.5 font-normal text-muted-foreground tabular-nums">
-            {models?.length ?? ""}
+            {models === undefined ? "" : visible.length}
           </span>
         </h4>
-        {(models?.length ?? 0) > 6 ? (
+        {visible.length > 6 ? (
           <Input
             value={filter}
             onChange={(event) => setFilter(event.target.value)}
@@ -378,6 +425,7 @@ function ModelColumn({
             >
               <span className="min-w-0 flex-1 truncate">{model.name}</span>
               <span className="hidden shrink-0 gap-1 @lg/models:flex">
+                {model.free && !freeOnly ? <Trait>Free</Trait> : null}
                 {model.reasoning ? <Trait>Thinks</Trait> : null}
                 {model.images ? <Trait>Images</Trait> : null}
                 {model.contextWindow === undefined ? null : (
@@ -435,7 +483,6 @@ function PickerColumn({
   const [drag, setDrag] = useState<{ from: number; to: number }>();
   const listRef = useRef<HTMLOListElement>(null);
   const byId = new Map(state.providers.map((p) => [p.id, p]));
-  const stub = byId.get(state.defaultModel.provider);
   const move = (from: number, to: number) => {
     if (to < 0 || to >= list.length || from === to) return;
     const next = [...list];
@@ -542,14 +589,6 @@ function PickerColumn({
             </li>
           );
         })}
-        <li className="flex items-center gap-2 py-1.5 pr-1 pl-9 text-muted-foreground">
-          <span className="min-w-0 flex-1 leading-snug">
-            <span className="block truncate">{stub?.name ?? "Stub model"}</span>
-            <span className="block truncate text-xs">
-              Always last, built in
-            </span>
-          </span>
-        </li>
       </ol>
       <TitleModel state={state} />
     </aside>

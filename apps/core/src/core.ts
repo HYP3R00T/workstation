@@ -16,6 +16,7 @@ import {
   silentLogger,
 } from "./logging/logger.ts";
 import { PreferencesStore } from "./preferences/store.ts";
+import { createEchoProvider } from "./providers/echo.ts";
 import { ProviderHost } from "./providers/host.ts";
 import { createStubProvider } from "./providers/stub.ts";
 import {
@@ -40,6 +41,8 @@ export type CoreOptions = {
   webDist?: string;
   /** The web dev server's origin, which proxies to Core, such as `http://127.0.0.1:5173`. */
   webOrigin?: string;
+  /** Start with the scripted stub model instead of the echo model: for tests and trying the interface. */
+  scripted?: boolean;
   stubTokensPerSecond?: number;
   stubToolLineDelayMs?: number;
   /** More model providers, for tests. */
@@ -106,9 +109,11 @@ export async function startCore(
       credentialsPath: home.credentials,
       deviceIdPath: home.deviceId,
       builtin: [
-        createStubProvider({
-          tokensPerSecond: options.stubTokensPerSecond ?? 60,
-        }),
+        options.scripted === true
+          ? createStubProvider({
+              tokensPerSecond: options.stubTokensPerSecond ?? 60,
+            })
+          : createEchoProvider(),
       ],
       ...(options.extraProviders === undefined
         ? {}

@@ -58,6 +58,7 @@ describe("Model providers", () => {
   before(async () => {
     home = await mkdtemp(join(tmpdir(), "workstation-providers-test-"));
     core = await startCore({
+      scripted: true,
       home,
       port: 0,
       stubTokensPerSecond: 0,

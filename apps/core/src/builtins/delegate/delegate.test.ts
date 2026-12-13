@@ -190,6 +190,7 @@ describe("delegate through Core", () => {
     process.env.WORKSTATION_DELEGATE_PATH = bin;
     process.env.FAKE_LOG = log();
     core = await startCore({
+      scripted: true,
       home: join(home, "data"),
       port: 0,
       stubTokensPerSecond: 0,

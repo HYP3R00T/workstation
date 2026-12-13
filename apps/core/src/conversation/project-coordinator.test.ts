@@ -57,6 +57,7 @@ describe("project coordinator", () => {
     await mkdir(folder, { recursive: true });
     await writeFile(join(folder, "AGENTS.md"), "x\n");
     core = await startCore({
+      scripted: true,
       home: join(base, "data"),
       port: 0,
       stubTokensPerSecond: 0,

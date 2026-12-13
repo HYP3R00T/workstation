@@ -39,6 +39,7 @@ describe("choosing files and folders", () => {
     await writeFile(join(home, "tree", ".env.example"), "");
     await writeFile(join(home, "tree", "readme.md"), "");
     core = await startCore({
+      scripted: true,
       home: join(home, "data"),
       port: 0,
       log: silentLogger,
@@ -109,6 +110,7 @@ describe("choosing files and folders", () => {
 
   test("without a desktop there is no picker to open", async () => {
     const bare = await startCore({
+      scripted: true,
       home: join(home, "bare"),
       port: 0,
       log: silentLogger,

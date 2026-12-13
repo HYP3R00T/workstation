@@ -96,7 +96,12 @@ describe("Logging", () => {
     let core: RunningCore;
     before(async () => {
       home = await mkdtemp(join(tmpdir(), "workstation-log-core-test-"));
-      core = await startCore({ home, port: 0, logToConsole: false });
+      core = await startCore({
+        scripted: true,
+        home,
+        port: 0,
+        logToConsole: false,
+      });
     });
     after(async () => {
       await core.close();

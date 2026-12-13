@@ -56,6 +56,7 @@ test("the newest twenty are kept, newest first", () => {
 test("the workspace carries no reports until there are some, and clearing answers", async () => {
   const home = await mkdtemp(join(tmpdir(), "workstation-reports-test-"));
   const core = await startCore({
+    scripted: true,
     home,
     port: 0,
     stubTokensPerSecond: 0,

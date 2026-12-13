@@ -19,11 +19,15 @@ const port = Number(
 const webOrigin = values.dev
   ? `http://127.0.0.1:${process.env.WORKSTATION_WEB_PORT ?? 5173}`
   : undefined;
+
+// WORKSTATION_SCRIPTED=1 starts with the scripted stub model (`$ui-showcase`, trigger phrases) instead of the echo model.
+const scripted = process.env.WORKSTATION_SCRIPTED === "1";
 const tokensPerSecond = Number(process.env.WORKSTATION_STUB_TPS ?? 60);
 
 try {
   const core = await startCore({
     port,
+    scripted,
     stubTokensPerSecond: tokensPerSecond,
     ...(webOrigin === undefined
       ? { webDist: fileURLToPath(new URL("../../web/dist", import.meta.url)) }

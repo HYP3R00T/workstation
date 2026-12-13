@@ -100,6 +100,7 @@ describe("admin tools", () => {
     for (const name of ["alpha", "beta", "gamma"])
       await mkdir(join(base, name));
     core = await startCore({
+      scripted: true,
       home: join(base, "data"),
       port: 0,
       stubTokensPerSecond: 0,
