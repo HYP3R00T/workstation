@@ -7,19 +7,20 @@ import {
   SETTINGS,
   type SettingDefinition,
 } from "@workstation/protocol/settings";
-import { ArrowLeftIcon, RotateCcwIcon } from "lucide-react";
-import { type ReactNode, useState } from "react";
-import { ControlButton } from "@/components/ControlButton.tsx";
-import { ScopeChip } from "@/components/ScopeChip.tsx";
-import { Button } from "@/components/ui/button.tsx";
-import { ScrollArea } from "@/components/ui/scroll-area.tsx";
 import {
+  Badge,
+  Button,
+  ControlButton,
+  ScrollArea,
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select.tsx";
+} from "@workstation/ui";
+import { ArrowLeftIcon, MonitorIcon, RotateCcwIcon } from "lucide-react";
+import { type ReactNode, useState } from "react";
+import { SCOPES } from "@/components/scopes.tsx";
 import { AccountPanel } from "@/features/account/AccountPanel.tsx";
 import { AppearanceTab } from "@/features/appearance/AppearanceTab.tsx";
 import type { Status } from "@/features/chat/use-conversation.ts";
@@ -138,7 +139,12 @@ export function PreferencesPage({
               <RotateCcwIcon />
             </ControlButton>
           ) : null}
-          {current?.place === "client" ? <ScopeChip scope="client" /> : null}
+          {current?.place === "client" ? (
+            <Badge variant="secondary" title={SCOPES.client.hint}>
+              <MonitorIcon />
+              {SCOPES.client.label}
+            </Badge>
+          ) : null}
           {current?.place === "machine" ? (
             <MachineTabs
               machine={machine}

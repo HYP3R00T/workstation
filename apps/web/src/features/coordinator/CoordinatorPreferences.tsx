@@ -6,14 +6,18 @@ import type {
   CoordinatorTone,
   UpdateCoordinator,
 } from "@workstation/protocol";
+import {
+  ControlButton,
+  GlyphChoice,
+  Input,
+  Label,
+  PickerGroup,
+  Textarea,
+  ToggleGroup,
+  ToggleGroupItem,
+} from "@workstation/ui";
 import { EraserIcon } from "lucide-react";
 import { useState } from "react";
-import { ControlButton } from "@/components/ControlButton.tsx";
-import { GlyphChoice, PickerGroup } from "@/components/pickers.tsx";
-import { Input } from "@/components/ui/input.tsx";
-import { Label } from "@/components/ui/label.tsx";
-import { Textarea } from "@/components/ui/textarea.tsx";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group.tsx";
 import {
   ConfirmDialog,
   type ConfirmSpec,

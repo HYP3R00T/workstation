@@ -3,20 +3,18 @@
 // tooltips and labels. The face opens a menu to be the conversation itself again. The design note is
 // docs/discovery/agents-registry-and-modes.md, section 5.
 import type { ActiveAgent } from "@workstation/protocol";
-import { SparklesIcon, TriangleAlertIcon, UserRoundXIcon } from "lucide-react";
-import { useState } from "react";
 import {
+  cn,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu.tsx";
-import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-} from "@/components/ui/tooltip.tsx";
-import { cn } from "@/lib/utils.ts";
+} from "@workstation/ui";
+import { SparklesIcon, TriangleAlertIcon, UserRoundXIcon } from "lucide-react";
+import { useState } from "react";
 import { AgentFace } from "./AgentFace.tsx";
 
 /** At most this many skill chips are drawn one by one; the rest share a count. */

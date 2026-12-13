@@ -3,21 +3,27 @@
 // back to the default, and a note says when a newer Workstation changed the default the owner's text replaced.
 import type { PromptInfo, PromptList } from "@workstation/protocol";
 import type { PreferenceTab } from "@workstation/protocol/settings";
-import { cn } from "cn";
-import { ChevronRightIcon, RotateCcwIcon, Undo2Icon } from "lucide-react";
-import { type ReactNode, useCallback, useEffect, useState } from "react";
-import { ControlButton } from "@/components/ControlButton.tsx";
-import { Badge } from "@/components/ui/badge.tsx";
-import { Button } from "@/components/ui/button.tsx";
 import {
+  Button,
+  Chip,
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
-} from "@/components/ui/collapsible.tsx";
-import { Textarea } from "@/components/ui/textarea.tsx";
+  ControlButton,
+  FoldRow,
+  KindMark,
+  type RowKind,
+  Section,
+  Textarea,
+} from "@workstation/ui";
+import { cn } from "cn";
+import {
+  RotateCcwIcon,
+  SquareArrowOutUpRightIcon,
+  Undo2Icon,
+} from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
 import { call } from "@/lib/api.ts";
-
-type SetBy = "Workstation" | "You" | "Found";
 
 /** The texts sent at other moments than the system prompt, in this order. */
 const MOMENTS = [
@@ -28,6 +34,8 @@ const MOMENTS = [
   "reminder.delivery",
   "title.prompt",
 ] as const;
+
+type SetBy = "You" | "Workstation" | "Found in files";
 
 export function InstructionsPage({
   onTab,
@@ -55,87 +63,109 @@ export function InstructionsPage({
     else setError("The text could not be saved.");
   };
   const prompt = (id: string) => list?.prompts.find((item) => item.id === id);
-  const link = (tab: PreferenceTab, label: string) => (
-    <Button size="xs" variant="secondary" onClick={() => onTab(tab)}>
-      {label}
-    </Button>
-  );
   const skills = prompt("skills.preface");
+  const jump = (tab: PreferenceTab, label: string) => (
+    <button
+      type="button"
+      onClick={() => onTab(tab)}
+      className="flex w-fit items-center gap-2 rounded-md px-2 py-1 text-sm hover:bg-muted/60"
+    >
+      <SquareArrowOutUpRightIcon className="size-3.5 text-muted-foreground" />
+      {label}
+    </button>
+  );
+  const moments = MOMENTS.flatMap((id) => prompt(id) ?? []);
 
   return (
-    <div className="flex flex-col gap-1 py-2">
+    <div className="flex flex-col gap-6 py-2">
       {error === undefined ? null : (
-        <p role="alert" className="text-xs text-destructive">
+        <p role="alert" className="px-2 text-xs text-destructive">
           {error}
         </p>
       )}
-      <h2 className="pt-3 text-sm font-medium">The system prompt</h2>
-      <Row
-        n={1}
-        title="Tool descriptions"
-        setBy="You"
-        where="Sent with the tools a conversation has switched on."
-      >
-        {link("tools", "Edit on the Tools page")}
-      </Row>
-      <Row
-        n={2}
-        title="Code mode's tool list"
-        setBy="Workstation"
-        where="While code mode is on: the tools its scripts can call, written for each request. It cannot be replaced."
-      />
-      <Row
-        n={3}
-        title="Skills list"
-        setBy="Found"
-        where="While load_skill is on: each skill's name, description and path, after the text below."
-      >
-        {skills === undefined ? null : (
-          <PromptEditor prompt={skills} onSave={save} />
-        )}
-        <div>{link("skills", "Choose skills")}</div>
-      </Row>
-      <Row
-        n={4}
-        title="Folder files"
-        setBy="Found"
-        where="AGENTS.md, or else CLAUDE.md, in a conversation's folder and each folder above it up to the repository's root. Read again for every request; edit the files themselves."
-      />
-      <Row
-        n={5}
-        title="Workstation"
-        setBy="Workstation"
-        where="Where the conversation runs, then its project, section and folders."
-      >
-        {list === undefined ? null : (
-          <p className="rounded-md bg-muted/60 p-2 text-xs leading-relaxed whitespace-pre-wrap">
-            {list.workstation}
-          </p>
-        )}
-      </Row>
-      <Row
-        n={6}
-        title="Your instructions for every conversation"
-        setBy="You"
-        where="Every conversation gets these, the coordinator too."
-      >
-        {list === undefined ? null : (
-          <Everyone text={list.everyone} onSaved={read} />
-        )}
-      </Row>
-      <Row
-        n={7}
-        title="Coordinator, project, section and conversation"
-        setBy="You"
-        where="Each conversation's own layers, edited in the sidebar's Instructions section, the coordinator's page and the project dialog."
-      />
-      <h2 className="pt-5 text-sm font-medium">At other moments</h2>
-      {MOMENTS.map((id, index) => {
-        const item = prompt(id);
-        return item === undefined ? null : (
+      <Section title="In every request">
+        <Row
+          kind="jump"
+          title="Tool descriptions"
+          setBy="You"
+          where="Sent with the tools a conversation has switched on."
+        >
+          {jump("tools", "Edit on the Tools page")}
+        </Row>
+        <Row
+          kind="view"
+          title="Code mode's tool list"
+          setBy="Workstation"
+          where="While code mode is on: the tools its scripts can call, written for each request."
+        >
+          <Note>
+            Written for each request from the tools the scripts can call. It
+            cannot be replaced.
+          </Note>
+        </Row>
+        <Row
+          kind="edit"
+          title="Skills list"
+          setBy="Found in files"
+          where="While load_skill is on: each skill's name, description and path, after the text below."
+        >
+          {skills === undefined ? null : (
+            <PromptEditor prompt={skills} onSave={save} />
+          )}
+          {jump("skills", "Choose skills")}
+        </Row>
+        <Row
+          kind="view"
+          title="Folder files"
+          setBy="Found in files"
+          where="AGENTS.md, or else CLAUDE.md, in a conversation's folder and each folder above it."
+        >
+          <Note>
+            AGENTS.md, or else CLAUDE.md, in a conversation's folder and in each
+            folder above it up to the repository's root. They are read again for
+            every request; edit the files themselves.
+          </Note>
+        </Row>
+        <Row
+          kind="view"
+          title="Workstation"
+          setBy="Workstation"
+          where="Where the conversation runs, then its project, section and folders."
+        >
+          {list === undefined ? null : (
+            <p className="rounded-md bg-muted/50 p-3 text-xs leading-relaxed whitespace-pre-wrap">
+              {list.workstation}
+            </p>
+          )}
+        </Row>
+        <Row
+          kind="edit"
+          title="Your instructions for every conversation"
+          setBy="You"
+          where="Every conversation gets these, the coordinator too."
+        >
+          {list === undefined ? null : (
+            <Everyone text={list.everyone} onSaved={read} />
+          )}
+        </Row>
+        <Row
+          kind="jump"
+          title="Coordinator, project, section and conversation"
+          setBy="You"
+          where="Each conversation's own layers."
+        >
+          <Note>
+            Edited in the setup sidebar's Instructions section, on the
+            coordinator's page and in the project dialog.
+          </Note>
+          {jump("coordinator", "Open the coordinator's page")}
+        </Row>
+      </Section>
+      <Section title="At other moments">
+        {moments.map((item) => (
           <Row
-            key={id}
-            n={8 + index}
+            key={item.id}
+            kind="edit"
             title={item.title}
             setBy="Workstation"
             where={item.where}
@@ -143,58 +173,44 @@ export function InstructionsPage({
           >
             <PromptEditor prompt={item} onSave={save} />
           </Row>
-        );
-      })}
+        ))}
+      </Section>
     </div>
   );
 }
 
+function Note({ children }: { children: string }) {
+  return <p className="text-xs text-muted-foreground">{children}</p>;
+}
+
+/** One row; every row opens, and the mark at its end says to what: Edit, View or Jump. */
 function Row({
-  n,
+  kind,
   title,
   setBy,
   where,
   changed = false,
   children,
 }: {
-  n: number;
+  kind: RowKind;
   title: string;
   setBy: SetBy;
   where: string;
   changed?: boolean;
-  children?: ReactNode;
+  children: React.ReactNode;
 }) {
-  const head = (
-    <span className="flex min-w-0 flex-1 items-start gap-2">
-      <span className="w-5 shrink-0 pt-px text-right text-xs text-muted-foreground tabular-nums">
-        {n}
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="flex items-center gap-2 text-sm">
-          {title}
-          <Badge variant="secondary">{setBy}</Badge>
-          {changed ? <Badge variant="outline">Changed</Badge> : null}
-        </span>
-        <span className="block text-xs text-muted-foreground">{where}</span>
-      </span>
-    </span>
-  );
-  if (children === undefined)
-    return (
-      <div className="flex items-start gap-1.5 rounded-md py-1.5 pr-1.5 pl-6">
-        {head}
-      </div>
-    );
   return (
-    <Collapsible className="rounded-md hover:bg-muted/40 has-data-[panel-open]:bg-muted/40">
-      <CollapsibleTrigger className="group/trigger flex w-full items-start gap-1.5 py-1.5 pr-1.5 pl-1.5 text-left">
-        <ChevronRightIcon className="mt-0.5 size-3.5 shrink-0 text-muted-foreground transition-transform group-data-[panel-open]/trigger:rotate-90" />
-        {head}
-      </CollapsibleTrigger>
-      <CollapsibleContent>
-        <div className="flex flex-col gap-2 pr-1.5 pb-3 pl-14">{children}</div>
-      </CollapsibleContent>
-    </Collapsible>
+    <FoldRow
+      title={title}
+      titleClassName="w-80 shrink-0"
+      meta={<span className="font-sans">{where}</span>}
+      hint={`${setBy}. ${where}`}
+      label={title}
+      status={changed ? <Chip tone="accent">Changed</Chip> : undefined}
+      trailing={<KindMark kind={kind} />}
+    >
+      {children}
+    </FoldRow>
   );
 }
 

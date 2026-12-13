@@ -1,15 +1,15 @@
 // One section of the setup sidebar: a one-line header with a count that folds the section open and shut, remembered
 // in this browser, and a small link to the section's page in Preferences.
 import type { PreferenceTab } from "@workstation/protocol/settings";
-import { ChevronRightIcon, SlidersHorizontalIcon } from "lucide-react";
-import { type ReactNode, useState } from "react";
-import { useShell } from "@/app/shell.tsx";
-import { ControlButton } from "@/components/ControlButton.tsx";
 import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
-} from "@/components/ui/collapsible.tsx";
+  ControlButton,
+} from "@workstation/ui";
+import { ChevronRightIcon, SlidersHorizontalIcon } from "lucide-react";
+import { type ReactNode, useState } from "react";
+import { useShell } from "@/app/shell.tsx";
 
 const OPEN_KEY = "workstation.setup.sections";
 

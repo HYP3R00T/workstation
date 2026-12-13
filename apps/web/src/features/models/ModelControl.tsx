@@ -4,10 +4,8 @@
 // supports and whose fill takes the level's colour. Connecting providers lives in Preferences.
 import { Slider as SliderPrimitive } from "@base-ui/react/slider";
 import type { ProviderState } from "@workstation/protocol";
-import { CheckIcon, ChevronsUpDownIcon } from "lucide-react";
-import { useState } from "react";
-import { Button } from "@/components/ui/button.tsx";
 import {
+  Button,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuGroup,
@@ -15,12 +13,12 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu.tsx";
-import {
   Popover,
   PopoverContent,
   PopoverTrigger,
-} from "@/components/ui/popover.tsx";
+} from "@workstation/ui";
+import { CheckIcon, ChevronsUpDownIcon } from "lucide-react";
+import { useState } from "react";
 import { usePreferences } from "@/features/preferences/use-preferences.tsx";
 import { type Choice, pickerChoices } from "./ModelPicker.tsx";
 import { useModelNames } from "./model-names.ts";

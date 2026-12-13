@@ -16,6 +16,17 @@ import type {
   UsageSummary,
   Workspace,
 } from "@workstation/protocol";
+import {
+  Badge,
+  Button,
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+  ControlButton,
+  FoldGroup,
+  FoldRow,
+  Textarea,
+} from "@workstation/ui";
 import { cn } from "cn";
 import {
   ChevronRightIcon,
@@ -23,18 +34,8 @@ import {
   SettingsIcon,
   Undo2Icon,
 } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
-import { ControlButton } from "@/components/ControlButton.tsx";
-import { type Scope, ScopeChip } from "@/components/ScopeChip.tsx";
-import { SWITCH_ROW, SwitchGroup } from "@/components/SwitchGroup.tsx";
-import { Button } from "@/components/ui/button.tsx";
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from "@/components/ui/collapsible.tsx";
-import { Switch } from "@/components/ui/switch.tsx";
-import { Textarea } from "@/components/ui/textarea.tsx";
+import { createElement, useCallback, useEffect, useState } from "react";
+import { SCOPES, type Scope } from "@/components/scopes.tsx";
 import { UsageChip } from "@/features/chat/UsageChip.tsx";
 import { openProjectSettings } from "@/features/projects/open.ts";
 import { call } from "@/lib/api.ts";
@@ -312,7 +313,10 @@ function StatusHeader({
   return (
     <header className="flex flex-col gap-0.5 px-1 pb-1">
       <div className="flex h-7 items-center gap-2">
-        <ScopeChip scope={scope} />
+        <Badge variant="secondary" title={SCOPES[scope].hint}>
+          {createElement(SCOPES[scope].icon)}
+          {SCOPES[scope].label}
+        </Badge>
         <span className="flex-1" />
         {usage === undefined ? null : <UsageChip usage={usage} />}
         {project === undefined ? null : (
@@ -403,10 +407,10 @@ function ToolGroupRow({
   const Icon = toolGroupIcon(group.id);
   const reason = group.tools[0]?.unavailable;
   return (
-    <SwitchGroup
+    <FoldGroup
       id={`tools:${group.id}`}
       title={group.name}
-      icon={<Icon className="size-4 shrink-0 text-muted-foreground" />}
+      icon={<Icon />}
       on={on}
       of={group.tools.length}
       label={`${group.name} tools`}
@@ -416,29 +420,29 @@ function ToolGroupRow({
       onToggle={(checked) => set(group.tools, checked)}
     >
       {group.tools.map((tool) => (
-        <li
+        <FoldRow
           key={tool.name}
-          className={cn(
-            SWITCH_ROW,
-            tool.unavailable !== undefined && "text-muted-foreground",
-          )}
-          title={
+          indent={1}
+          title={tool.label}
+          muted={tool.unavailable !== undefined}
+          hint={
             tool.unavailable === undefined
               ? tool.description
               : `${tool.description}\n\n${tool.unavailable}`
           }
-        >
-          <span className="min-w-0 flex-1 truncate">{tool.label}</span>
-          {tool.source === ownLevel ? <OverrideMark level={ownLevel} /> : null}
-          <Switch
-            size="sm"
-            aria-label={tool.label}
-            checked={tool.enabled}
-            onCheckedChange={(checked) => set([tool], checked)}
-          />
-        </li>
+          status={
+            tool.source === ownLevel ? (
+              <OverrideMark level={ownLevel} />
+            ) : undefined
+          }
+          switchProps={{
+            checked: tool.enabled,
+            label: tool.label,
+            onChange: (checked) => set([tool], checked),
+          }}
+        />
       ))}
-    </SwitchGroup>
+    </FoldGroup>
   );
 }
 

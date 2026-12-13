@@ -10,6 +10,26 @@ import type {
   ProviderState,
 } from "@workstation/protocol";
 import {
+  Button,
+  ControlButton,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  Input,
+  Label,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  Tabs,
+  TabsList,
+  TabsTrigger,
+} from "@workstation/ui";
+import {
   ArrowLeftIcon,
   CheckIcon,
   ExternalLinkIcon,
@@ -25,26 +45,6 @@ import {
   useRef,
   useState,
 } from "react";
-import { ControlButton } from "@/components/ControlButton.tsx";
-import { Button } from "@/components/ui/button.tsx";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog.tsx";
-import { Input } from "@/components/ui/input.tsx";
-import { Label } from "@/components/ui/label.tsx";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select.tsx";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs.tsx";
 import { usePreferences } from "@/features/preferences/use-preferences.tsx";
 import { call } from "../../lib/api.ts";
 import { pickerChoices } from "./ModelPicker.tsx";

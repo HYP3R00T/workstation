@@ -2,8 +2,7 @@
 // projects, and change a project's instructions. They are on for a coordinator by default; this is where one is turned
 // off. Other conversations can switch the same tools on for themselves, in the sidebar, where they are off by default.
 import type { ToolInfo } from "@workstation/protocol";
-import { SWITCH_ROW } from "@/components/SwitchGroup.tsx";
-import { Switch } from "@/components/ui/switch.tsx";
+import { SWITCH_ROW, Switch } from "@workstation/ui";
 
 export function AdminToolSwitches({
   tools,

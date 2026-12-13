@@ -9,6 +9,16 @@ import {
   type PreferenceTab,
 } from "@workstation/protocol/settings";
 import {
+  Button,
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+  ControlButton,
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+} from "@workstation/ui";
+import {
   ArrowLeftIcon,
   BotIcon,
   BracesIcon,
@@ -29,18 +39,6 @@ import {
   WrenchIcon,
 } from "lucide-react";
 import { type ReactNode, useMemo, useState } from "react";
-import { ControlButton } from "@/components/ControlButton.tsx";
-import { Button } from "@/components/ui/button.tsx";
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from "@/components/ui/collapsible.tsx";
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupInput,
-} from "@/components/ui/input-group.tsx";
 import { ProjectIcon } from "@/features/conversations/ProjectIcon.tsx";
 import { Avatar } from "@/features/coordinator/Avatar.tsx";
 import { useProjectSettingsTarget } from "@/features/projects/open.ts";

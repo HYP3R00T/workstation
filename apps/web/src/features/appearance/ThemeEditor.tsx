@@ -7,28 +7,26 @@ import {
   type Theme,
   type ThemePalette,
 } from "@workstation/protocol/themes";
-import { DownloadIcon } from "lucide-react";
-import { useEffect, useState } from "react";
-import { ControlButton } from "@/components/ControlButton.tsx";
-import { Button } from "@/components/ui/button.tsx";
 import {
+  Button,
+  ControlButton,
   Dialog,
   DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog.tsx";
-import { Input } from "@/components/ui/input.tsx";
-import { Label } from "@/components/ui/label.tsx";
-import {
+  Input,
+  Label,
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select.tsx";
-import { Slider } from "@/components/ui/slider.tsx";
+  Slider,
+} from "@workstation/ui";
+import { DownloadIcon } from "lucide-react";
+import { useEffect, useState } from "react";
 import { previewTheme } from "@/lib/theme.ts";
 import { ThemePreview } from "./ThemeCard.tsx";
 import { exportTheme } from "./themes.ts";

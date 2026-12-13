@@ -1,8 +1,6 @@
 // "Select theme" from the palette or /theme: a quick list of every theme. Moving through it shows each theme on
 // the window; Enter keeps it (as the theme for its kind, and switches to that kind), Escape puts the old one back.
 import { allThemes, type Theme } from "@workstation/protocol/themes";
-import { CheckIcon } from "lucide-react";
-import { useEffect, useState } from "react";
 import {
   CommandDialog,
   CommandEmpty,
@@ -11,7 +9,9 @@ import {
   CommandItem,
   CommandList,
   Command as CommandRoot,
-} from "@/components/ui/command.tsx";
+} from "@workstation/ui";
+import { CheckIcon } from "lucide-react";
+import { useEffect, useState } from "react";
 import { usePreferences } from "@/features/preferences/use-preferences.tsx";
 import { activeTheme, appearanceFrom, previewTheme } from "@/lib/theme.ts";
 

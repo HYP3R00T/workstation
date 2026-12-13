@@ -2,14 +2,14 @@
 // and share, on one grid. The same bar and rows are in the panel, the setup sidebar and the status bar's tooltip.
 // Only the total is the provider's count; the parts are Core's estimates at four characters a token.
 import type { ConversationSetup } from "@workstation/protocol";
-import { cn } from "cn";
-import { ChevronRightIcon } from "lucide-react";
-import type { ReactNode } from "react";
 import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
-} from "@/components/ui/collapsible.tsx";
+} from "@workstation/ui";
+import { cn } from "cn";
+import { ChevronRightIcon } from "lucide-react";
+import type { ReactNode } from "react";
 import { layersOf } from "./context-layers.ts";
 
 export const compact = new Intl.NumberFormat(undefined, {

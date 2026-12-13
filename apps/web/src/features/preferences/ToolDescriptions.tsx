@@ -1,16 +1,16 @@
 // What a tool tells the model it does, editable: the owner can replace a tool's own description for every
 // conversation; Reset goes back to the tool's own. A change reaches the next request. Shown on the Tools page.
 import type { ToolInfo } from "@workstation/protocol";
-import { ChevronRightIcon, RotateCcwIcon, Undo2Icon } from "lucide-react";
-import { useEffect, useState } from "react";
-import { ControlButton } from "@/components/ControlButton.tsx";
-import { Button } from "@/components/ui/button.tsx";
 import {
+  Button,
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
-} from "@/components/ui/collapsible.tsx";
-import { Textarea } from "@/components/ui/textarea.tsx";
+  ControlButton,
+  Textarea,
+} from "@workstation/ui";
+import { ChevronRightIcon, RotateCcwIcon, Undo2Icon } from "lucide-react";
+import { useEffect, useState } from "react";
 
 export function ToolDescription({
   tool,

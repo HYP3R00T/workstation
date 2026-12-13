@@ -1,16 +1,61 @@
-// The global coordinator's tools, on its own Preferences page: the admin tools that change this running Workstation.
-// They are on for it by default and cover everything; a project's coordinator has the same tools for its project only,
-// and any other conversation can switch them on for itself (off by default), for its own project.
+// The global coordinator's tools, on its own Preferences page: every tool it can have, in the Tools page's groups, each
+// with a switch for this conversation alone. The admin tools (the coordinator's own) are on by default; the rest follow
+// the machine's switches on the Tools page until one is set here. A tool that cannot run here, such as the file tools
+// in a conversation with no folder, says so on its row. A project's coordinator has the admin and delegation tools for
+// its project only, and other conversations can switch the admin tools on for themselves, off by default.
 import type { ConversationSetup, ToolCatalog } from "@workstation/protocol";
+import {
+  Chip,
+  FoldGroup,
+  FoldRow,
+  FoldSection,
+  IconChoice,
+  onePerPath,
+  ReadBlock,
+  Section,
+} from "@workstation/ui";
+import { AlignLeftIcon, CodeIcon, FolderXIcon, ListIcon } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import { AppFolders } from "@/components/AppFolders.tsx";
+import { toolGroupIcon } from "@/features/setup/tool-icons.ts";
 import { call } from "@/lib/api.ts";
-import { AdminToolSwitches } from "./AdminToolSwitches.tsx";
+
+type View = "names" | "descriptions" | "code";
+const VIEW_KEY = "workstation.athena-tools-view";
+const storedView = (): View => {
+  const value = localStorage.getItem(VIEW_KEY);
+  return value === "descriptions" || value === "code" ? value : "names";
+};
 
 export function AthenaTools({ name }: { name: string }) {
   const [catalog, setCatalog] = useState<ToolCatalog>();
   const [coordinator, setCoordinator] = useState<number>();
   const [setup, setSetup] = useState<ConversationSetup>();
   const [error, setError] = useState<string>();
+  const [folders, setFolders] = useState<{ path: string; exists: boolean }[]>(
+    [],
+  );
+  const changeFolders = async (body: { add?: string; remove?: string }) => {
+    const response = await fetch("/api/workspace-folders", {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    }).catch(() => undefined);
+    if (response === undefined) return "Could not reach Core.";
+    const result = (await response.json().catch(() => ({}))) as {
+      folders?: { path: string; exists: boolean }[];
+      error?: string;
+    };
+    if (!response.ok) return result.error ?? "The folder was not changed.";
+    setFolders(result.folders ?? []);
+    if (coordinator !== undefined) void load(coordinator);
+    return undefined;
+  };
+  const [view, setViewState] = useState<View>(storedView);
+  const setView = (next: View) => {
+    setViewState(next);
+    localStorage.setItem(VIEW_KEY, next);
+  };
   const load = useCallback(async (id: number) => {
     const response = await fetch(`/api/conversations/${id}/setup`).catch(
       () => undefined,
@@ -18,6 +63,11 @@ export function AthenaTools({ name }: { name: string }) {
     if (response?.ok) setSetup((await response.json()) as ConversationSetup);
   }, []);
   useEffect(() => {
+    void fetch("/api/workspace-folders")
+      .then((response) => (response.ok ? response.json() : undefined))
+      .then((body: { folders: typeof folders } | undefined) =>
+        setFolders(body?.folders ?? []),
+      );
     void fetch("/api/tools")
       .then((response) => (response.ok ? response.json() : undefined))
       .then((body: ToolCatalog | undefined) => setCatalog(body));
@@ -29,39 +79,140 @@ export function AthenaTools({ name }: { name: string }) {
         void load(body.coordinator);
       });
   }, [load]);
-  const group = catalog?.groups.find((item) => item.scope === "coordinators");
-  if (group === undefined || coordinator === undefined) return null;
-  const on = (toolName: string) =>
-    setup?.groups
-      .flatMap((item) => item.tools)
-      .find((tool) => tool.name === toolName)?.enabled ?? true;
+  if (setup === undefined || coordinator === undefined) return null;
+  const set = (tools: Record<string, boolean>) => {
+    setError(undefined);
+    void call("PUT", `/api/conversations/${coordinator}/tools`, {
+      tools,
+    }).then((failed) => {
+      if (failed !== undefined) setError(failed);
+      else void load(coordinator);
+    });
+  };
+  const all = setup.groups.flatMap((group) => group.tools);
+  const details = (toolName: string) =>
+    catalog?.groups
+      .flatMap((group) => group.tools)
+      .find((tool) => tool.name === toolName);
   return (
-    <section aria-label={`${name}'s tools`} className="grid gap-2">
-      <h2 className="text-sm font-medium">Tools</h2>
-      <p className="text-xs text-muted-foreground">
-        {name} changes this running Workstation: its conversations, sections and
-        projects, never its source code. On by default for {name}. A project's
-        coordinator has the same tools for its own project only, and other
-        conversations can switch them on for themselves, off by default.
-      </p>
-      <AdminToolSwitches
-        tools={group.tools}
-        isOn={on}
-        onChange={(toolName, checked) => {
-          setError(undefined);
-          void call("PUT", `/api/conversations/${coordinator}/tools`, {
-            tools: { [toolName]: checked },
-          }).then((failed) => {
-            if (failed !== undefined) setError(failed);
-            else void load(coordinator);
-          });
-        }}
-      />
-      {error === undefined ? null : (
-        <p role="alert" className="text-sm text-destructive">
-          {error}
-        </p>
-      )}
-    </section>
+    <>
+      <FoldSection id="athena-workspace" title="Workspace folders">
+        <AppFolders
+          folders={folders.map((folder) => ({
+            path: folder.path,
+            exists: folder.exists,
+          }))}
+          onAdd={onePerPath((path) => changeFolders({ add: path }))}
+          onRemove={(path) => void changeFolders({ remove: path })}
+        />
+      </FoldSection>
+      <Section
+        title="Tools"
+        count={`${all.filter((tool) => tool.enabled).length} of ${all.length} on`}
+        countLabel={`${name}'s tools that are switched on`}
+        actions={
+          <IconChoice
+            label="What a tool row shows"
+            value={view}
+            onChange={setView}
+            options={[
+              { value: "names", label: "Names only", icon: <ListIcon /> },
+              {
+                value: "descriptions",
+                label: "Names with descriptions",
+                icon: <AlignLeftIcon />,
+              },
+              {
+                value: "code",
+                label: "Argument schema first",
+                icon: <CodeIcon />,
+              },
+            ]}
+          />
+        }
+      >
+        {setup.groups.map((group) => {
+          const Icon = toolGroupIcon(group.id);
+          return (
+            <FoldGroup
+              key={group.id}
+              id={`athena-tools:${group.id}`}
+              title={group.name}
+              icon={<Icon />}
+              hint={group.description}
+              on={group.tools.filter((tool) => tool.enabled).length}
+              of={group.tools.length}
+              switchLabel={`All ${group.name} tools for ${name}`}
+              onToggle={(checked) =>
+                set(
+                  Object.fromEntries(
+                    group.tools.map((tool) => [tool.name, checked]),
+                  ),
+                )
+              }
+            >
+              {group.tools.map((tool) => {
+                const info = details(tool.name);
+                const schema = (
+                  <ReadBlock
+                    key="schema"
+                    label={`${tool.name} schema`}
+                    text={JSON.stringify(info?.parameters ?? {}, null, 2)}
+                  />
+                );
+                const description = (
+                  <p key="description" className="text-xs text-foreground/80">
+                    {info?.modelDescription ?? tool.description}
+                  </p>
+                );
+                return (
+                  <FoldRow
+                    key={tool.name}
+                    indent={1}
+                    title={tool.label}
+                    titleClassName="w-44 shrink-0"
+                    label={`${tool.label} details`}
+                    muted={!tool.enabled}
+                    meta={
+                      view === "descriptions" ? (
+                        <span className="font-sans">
+                          <span className="font-mono">{tool.name}</span>
+                          <span className="px-2">·</span>
+                          {tool.description}
+                        </span>
+                      ) : (
+                        tool.name
+                      )
+                    }
+                    status={
+                      tool.unavailable === undefined ? undefined : (
+                        <Chip title={tool.unavailable}>
+                          <FolderXIcon className="mr-1 size-3" />
+                          Cannot run here
+                        </Chip>
+                      )
+                    }
+                    switchProps={{
+                      checked: tool.enabled,
+                      onChange: (checked) => set({ [tool.name]: checked }),
+                      label: `${tool.label} for ${name}`,
+                    }}
+                  >
+                    {view === "code"
+                      ? [schema, description]
+                      : [description, schema]}
+                  </FoldRow>
+                );
+              })}
+            </FoldGroup>
+          );
+        })}
+        {error === undefined ? null : (
+          <p role="alert" className="px-2 text-xs text-destructive">
+            {error}
+          </p>
+        )}
+      </Section>
+    </>
   );
 }

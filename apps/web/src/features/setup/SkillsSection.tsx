@@ -1,11 +1,8 @@
 // The Skills section of the setup sidebar: the skills found for this conversation's folder, each a name and a switch;
 // the description and what its line costs are on hover. Shadowed and broken skills are left to the Skills page.
 import type { SetSkills, SkillState } from "@workstation/protocol";
-import { cn } from "cn";
+import { ControlButton, FoldGroup, FoldRow } from "@workstation/ui";
 import { RotateCcwIcon } from "lucide-react";
-import { ControlButton } from "@/components/ControlButton.tsx";
-import { SWITCH_ROW, SwitchGroup } from "@/components/SwitchGroup.tsx";
-import { Switch } from "@/components/ui/switch.tsx";
 import { groupSkills, switchable, tally } from "@/features/skills/groups.ts";
 import { compact } from "./ContextBreakdown.tsx";
 import { OverrideMark } from "./SetupPanel.tsx";
@@ -55,7 +52,7 @@ export function SkillsSection({
           {groupSkills(usable).map((group) => {
             const { on, of } = tally(group.skills);
             return (
-              <SwitchGroup
+              <FoldGroup
                 key={group.id}
                 id={`skills:${group.id}`}
                 title={group.title}
@@ -74,14 +71,12 @@ export function SkillsSection({
                 }
               >
                 {group.skills.map((skill) => (
-                  <li
+                  <FoldRow
                     key={skill.path}
-                    className={cn(
-                      SWITCH_ROW,
-                      (skill.dropped === true || !skill.modelInvocable) &&
-                        "text-muted-foreground",
-                    )}
-                    title={[
+                    indent={1}
+                    title={skill.name}
+                    muted={skill.dropped === true || !skill.modelInvocable}
+                    hint={[
                       skill.description,
                       !skill.modelInvocable
                         ? `Only with $${skill.name}`
@@ -90,26 +85,22 @@ export function SkillsSection({
                           : `~${compact.format(skill.listingTokens)} tokens listed`,
                       skill.path,
                     ].join("\n\n")}
-                  >
-                    <span className="min-w-0 flex-1 truncate">
-                      {skill.name}
-                    </span>
-                    {skill.source === "conversation" ||
-                    skill.source === "project" ? (
-                      <OverrideMark level={skill.source} />
-                    ) : null}
-                    <Switch
-                      size="sm"
-                      aria-label={skill.name}
-                      disabled={!skill.modelInvocable}
-                      checked={skill.enabled && skill.modelInvocable}
-                      onCheckedChange={(checked) =>
-                        onChange({ [skill.name]: checked })
-                      }
-                    />
-                  </li>
+                    status={
+                      skill.source === "conversation" ||
+                      skill.source === "project" ? (
+                        <OverrideMark level={skill.source} />
+                      ) : undefined
+                    }
+                    switchProps={{
+                      checked: skill.enabled && skill.modelInvocable,
+                      disabled: !skill.modelInvocable,
+                      label: skill.name,
+                      onChange: (checked) =>
+                        onChange({ [skill.name]: checked }),
+                    }}
+                  />
                 ))}
-              </SwitchGroup>
+              </FoldGroup>
             );
           })}
         </div>

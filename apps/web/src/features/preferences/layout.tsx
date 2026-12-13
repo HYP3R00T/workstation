@@ -4,15 +4,15 @@
 // share one right edge and one width. A setting has no reset of its own: what is set is the setting, and a page offers
 // one reset for all of it.
 import type { PreferenceTab } from "@workstation/protocol/settings";
-import type { ReactNode } from "react";
 import {
+  cn,
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select.tsx";
-import { cn } from "@/lib/utils.ts";
+} from "@workstation/ui";
+import type { ReactNode } from "react";
 
 export const PAGE_WIDTH: Record<PreferenceTab, "narrow" | "wide"> = {
   appearance: "wide",
@@ -21,14 +21,14 @@ export const PAGE_WIDTH: Record<PreferenceTab, "narrow" | "wide"> = {
   tools: "wide",
   skills: "wide",
   coordinator: "narrow",
-  instructions: "narrow",
+  instructions: "wide",
   hooks: "narrow",
   codemode: "narrow",
   context: "narrow",
   advanced: "narrow",
   account: "narrow",
   connection: "narrow",
-  agentdefs: "narrow",
+  agentdefs: "wide",
 };
 
 /** The width of a narrow page; a project's settings page uses it too. */

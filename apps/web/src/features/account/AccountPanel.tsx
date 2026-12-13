@@ -1,10 +1,8 @@
 // The Account panel: the signed-in browsers, with revoke and sign-out.
 import type { Session, SessionList } from "@workstation/protocol";
+import { Badge, ControlButton, Skeleton } from "@workstation/ui";
 import { LogOutIcon } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { ControlButton } from "@/components/ControlButton.tsx";
-import { Badge } from "@/components/ui/badge.tsx";
-import { Skeleton } from "@/components/ui/skeleton.tsx";
 import { ago, shortClient } from "./format.ts";
 import { signOut } from "./sign-out.ts";
 

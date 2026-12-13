@@ -2,16 +2,16 @@
 // has used, with the numbers and what it has spent in the tooltip. A click opens the breakdown in the panel. It turns
 // red when the window is nearly full, which is when compaction matters.
 import type { ConversationSetup, UsageSummary } from "@workstation/protocol";
-import { useEffect, useState } from "react";
-import { useShell } from "@/app/shell.tsx";
-import { Button } from "@/components/ui/button.tsx";
 import {
+  Button,
+  cn,
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-} from "@/components/ui/tooltip.tsx";
+} from "@workstation/ui";
+import { useEffect, useState } from "react";
+import { useShell } from "@/app/shell.tsx";
 import { showPanelTab } from "@/features/panel/WorkPanel.tsx";
-import { cn } from "@/lib/utils.ts";
 import {
   ContextBar,
   ContextRows,

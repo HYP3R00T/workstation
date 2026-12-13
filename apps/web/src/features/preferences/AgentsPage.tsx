@@ -1,44 +1,52 @@
 // Preferences › Agents: the named agents Core found (`.agents/agents`, and the read-only `.claude` and plugin folders
 // Advanced can switch off) with a switch for each, for every new conversation. Typing `#name` makes a conversation one;
 // skills and the `subagent` tool start one as a child. Files in `~/.agents/agents` can be written, copied into and
-// removed here; the rest are read-only. Project switches live on the project's settings page. The design note is
-// docs/discovery/agents-registry-and-modes.md.
+// removed here; the rest are read-only. Folders can be added, and the delegation order sits below. A new or edited agent
+// opens in AgentEditor (a form, or the raw file). Project switches live on the project's settings page. The design notes
+// are docs/discovery/agents-registry-and-modes.md and settings-pages-redesign.md.
 import type {
   AgentDefCatalog,
   AgentState,
   DelegationState,
 } from "@workstation/protocol";
-import { cn } from "cn";
+import {
+  Chip,
+  ControlButton,
+  FilterBox,
+  FoldRow,
+  FoldSection,
+  onePerPath,
+  PageBar,
+  ReadBlock,
+  Section,
+} from "@workstation/ui";
 import {
   ArrowDownIcon,
   ArrowUpIcon,
-  ChevronRightIcon,
   CopyPlusIcon,
-  FolderIcon,
-  FolderXIcon,
+  GripVerticalIcon,
   PencilIcon,
   PlusIcon,
   RefreshCwIcon,
+  RotateCcwIcon,
   Trash2Icon,
-  Undo2Icon,
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { ControlButton } from "@/components/ControlButton.tsx";
-import { Badge } from "@/components/ui/badge.tsx";
-import { Button } from "@/components/ui/button.tsx";
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from "@/components/ui/collapsible.tsx";
-import { Switch } from "@/components/ui/switch.tsx";
+import { AppFolders } from "@/components/AppFolders.tsx";
 import { AgentFace } from "@/features/agents/AgentFace.tsx";
 import { call } from "@/lib/api.ts";
+import {
+  AgentEditor,
+  type AgentForm,
+  NEW_AGENT,
+  parseAgent,
+} from "./AgentEditor.tsx";
 
 const SCOPES: Record<AgentState["scope"], string> = {
   project: "Project",
   user: "Yours",
   plugin: "Plugin",
+  custom: "Added",
 };
 
 /** A definition's file as text, rebuilt from its fields. */
@@ -69,23 +77,21 @@ export function agentText(agent: AgentState): string {
   return lines.join("\n");
 }
 
-const TEMPLATE = `---
-name: new-agent
-description: What it does and when to use it.
-tools: Read, Grep, Glob
-mode: be
-tone: concise
-avatar: Juno
----
-
-You are ...
-`;
+/** The editor's starting form for an agent. */
+const formOf = (agent: AgentState): AgentForm => {
+  const parsed = parseAgent(agentText(agent));
+  return typeof parsed === "string" ? NEW_AGENT : parsed;
+};
 
 export function AgentsPage() {
   const [catalog, setCatalog] = useState<AgentDefCatalog>();
   const [error, setError] = useState<string>();
   const [reads, setReads] = useState(0);
-  const [draft, setDraft] = useState<{ name: string; text: string }>();
+  const [editing, setEditing] = useState<{
+    form: AgentForm;
+    existing: string | undefined;
+  }>();
+  const [filter, setFilter] = useState("");
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: reads is the reason to read again
   useEffect(() => {
@@ -110,106 +116,74 @@ export function AgentsPage() {
     return failed === undefined;
   };
 
-  const agents = catalog?.agents ?? [];
-  const roots = (catalog?.roots ?? []).filter(
-    (root) => root.exists || root.scope === "user",
+  const needle = filter.trim().toLowerCase();
+  const all = catalog?.agents ?? [];
+  const agents = all.filter(
+    (agent) =>
+      needle === "" ||
+      agent.name.toLowerCase().includes(needle) ||
+      agent.description.toLowerCase().includes(needle),
   );
-  const save = async () => {
-    if (draft === undefined) return;
-    if (await run("PUT", "/api/agent-defs", draft)) setDraft(undefined);
+  const roots = (catalog?.roots ?? []).filter(
+    (root) => root.exists || root.scope === "user" || root.custom,
+  );
+  const found = all.filter((agent) => agent.status === "ok").length;
+  const enabledCount = all.filter(
+    (agent) => agent.enabled && agent.status === "ok",
+  ).length;
+  const addRoot = async (path: string) => {
+    setError(undefined);
+    const failed = await call("PUT", "/api/agent-defs/roots", { add: path });
+    reload();
+    return failed;
   };
+
+  if (editing !== undefined)
+    return (
+      <AgentEditor
+        start={editing.form}
+        existing={editing.existing}
+        onSave={(name, text) => run("PUT", "/api/agent-defs", { name, text })}
+        onClose={() => setEditing(undefined)}
+      />
+    );
   return (
     <div className="flex flex-col gap-6 py-2">
+      <PageBar>
+        <FilterBox value={filter} onChange={setFilter} label="Filter agents" />
+        <ControlButton
+          label="New agent"
+          onClick={() => setEditing({ form: NEW_AGENT, existing: undefined })}
+        >
+          <PlusIcon />
+        </ControlButton>
+      </PageBar>
       {error === undefined ? null : (
-        <p role="alert" className="text-xs text-destructive">
+        <p role="alert" className="px-2 text-xs text-destructive">
           {error}
         </p>
       )}
-      {draft === undefined ? null : (
-        <section aria-label="Edit agent" className="flex flex-col gap-2">
-          <div className="flex h-8 items-center gap-2">
-            <h2 className="flex-1 text-sm font-semibold">{draft.name}</h2>
-            <ControlButton label="Discard" onClick={() => setDraft(undefined)}>
-              <Undo2Icon />
-            </ControlButton>
-            <Button size="sm" onClick={() => void save()}>
-              Save
-            </Button>
-          </div>
-          <textarea
-            aria-label="Agent file"
-            className="min-h-64 w-full rounded-md bg-muted/40 p-3 font-mono text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            spellCheck={false}
-            value={draft.text}
-            onChange={(event) =>
-              setDraft({ ...draft, text: event.target.value })
-            }
-          />
-        </section>
-      )}
-      <DelegationOrder />
-      <section aria-label="Folders" className="flex flex-col gap-1">
-        <div className="flex h-8 items-center gap-1">
-          <h2 className="flex-1 text-sm font-semibold">Folders</h2>
-          <ControlButton
-            label="Look for agents again"
-            onClick={() => void run("POST", "/api/agent-defs/refresh")}
-          >
-            <RefreshCwIcon />
-          </ControlButton>
-        </div>
-        {roots.map((root) => (
-          <div
-            key={root.path}
-            className={cn(
-              "flex h-9 items-center gap-2 rounded-md px-2 hover:bg-muted/40",
-              !root.exists && "text-muted-foreground",
-            )}
-          >
-            {root.exists ? (
-              <FolderIcon className="size-4 shrink-0 text-muted-foreground" />
-            ) : (
-              <FolderXIcon className="size-4 shrink-0 text-muted-foreground" />
-            )}
-            <span className="w-32 shrink-0 truncate text-sm">{root.label}</span>
-            <span
-              title={root.path}
-              className="min-w-0 flex-1 truncate font-mono text-xs text-muted-foreground"
-            >
-              {root.path}
-            </span>
-            <span className="w-8 shrink-0 text-right text-xs text-muted-foreground tabular-nums">
-              {root.exists ? root.count : "–"}
-            </span>
-          </div>
-        ))}
-      </section>
-      <section aria-label="Agents" className="flex flex-col gap-1">
-        <div className="flex h-8 items-center gap-2">
-          <h2 className="text-sm font-semibold">Agents</h2>
-          <span className="flex-1 text-xs text-muted-foreground tabular-nums">
-            {agents.filter((agent) => agent.enabled).length} of{" "}
-            {agents.filter((agent) => agent.status === "ok").length} on
-          </span>
-          <ControlButton
-            label="New agent"
-            onClick={() => setDraft({ name: "new-agent", text: TEMPLATE })}
-          >
-            <PlusIcon />
-          </ControlButton>
-        </div>
+      <Section
+        title="Agents"
+        count={
+          enabledCount === found
+            ? `${found} agents`
+            : `${enabledCount} of ${found} on`
+        }
+        countLabel="agents found, and how many are switched on"
+      >
         {catalog !== undefined && agents.length === 0 ? (
-          <p className="text-xs text-muted-foreground">No agents found.</p>
+          <p className="px-2 text-xs text-muted-foreground">No agents found.</p>
         ) : null}
         {agents.map((agent) => (
           <AgentRow
             key={agent.path}
             agent={agent}
             onEdit={() =>
-              setDraft({ name: agent.name, text: agentText(agent) })
+              setEditing({ form: formOf(agent), existing: agent.name })
             }
             onCopy={() =>
-              setDraft({ name: agent.name, text: agentText(agent) })
+              setEditing({ form: formOf(agent), existing: undefined })
             }
             onToggle={(value) =>
               void run("PUT", "/api/agent-defs/switches", {
@@ -224,7 +198,52 @@ export function AgentsPage() {
             }
           />
         ))}
-      </section>
+      </Section>
+      <FoldSection
+        id="agents"
+        title="Folders"
+        count={`${roots.filter((root) => root.active).length} of ${roots.length}`}
+        countLabel="Folders that are read"
+        actions={
+          <>
+            {(catalog?.removedRoots ?? 0) > 0 ? (
+              <ControlButton
+                label="Restore removed"
+                onClick={() =>
+                  void run("PUT", "/api/agent-defs/roots", { restore: true })
+                }
+              >
+                <RotateCcwIcon />
+              </ControlButton>
+            ) : null}
+            <ControlButton
+              label="Look for agents again"
+              onClick={() => void run("POST", "/api/agent-defs/refresh")}
+            >
+              <RefreshCwIcon />
+            </ControlButton>
+          </>
+        }
+      >
+        <AppFolders
+          folders={roots.map((root) => ({
+            path: root.path,
+            label: root.label,
+            exists: root.exists,
+            count: root.count,
+            active: root.active,
+          }))}
+          onSwitch={(path, on) =>
+            void run("PUT", "/api/agent-defs/roots", { roots: { [path]: on } })
+          }
+          onAdd={onePerPath(addRoot)}
+          onRemove={(path) =>
+            void run("PUT", "/api/agent-defs/roots", { remove: path })
+          }
+          countLabel="agents found"
+        />
+      </FoldSection>
+      <DelegationOrder />
     </div>
   );
 }
@@ -242,44 +261,25 @@ function AgentRow({
   onRemove: () => void;
   onToggle: (value: boolean) => void;
 }) {
-  const [open, setOpen] = useState(false);
   const usable = agent.status === "ok";
   const mine = agent.editable && agent.scope === "user";
   return (
-    <Collapsible
-      open={open}
-      onOpenChange={setOpen}
-      className="rounded-md has-data-[panel-open]:bg-muted/30"
-    >
-      <div className="flex h-9 items-center gap-2 rounded-md px-2 hover:bg-muted/40">
-        <CollapsibleTrigger
-          className="group/trigger flex min-w-0 flex-1 items-center gap-2 text-left"
-          aria-label={`${agent.name} details`}
-          title={agent.description}
-        >
-          <ChevronRightIcon className="size-3.5 shrink-0 text-muted-foreground transition-transform group-data-[panel-open]/trigger:rotate-90" />
-          <AgentFace agent={agent} className="size-5" />
-          <span
-            className={cn(
-              "truncate text-sm",
-              !usable && "text-muted-foreground",
-            )}
-          >
-            {agent.name}
-          </span>
-          <Badge variant="secondary">{agent.label}</Badge>
-          <Badge variant="outline">{SCOPES[agent.scope]}</Badge>
+    <FoldRow
+      icon={<AgentFace agent={agent} className="size-5" />}
+      title={agent.name}
+      hint={agent.description}
+      label={`${agent.name} details`}
+      muted={!usable}
+      status={
+        <>
+          <Chip title={agent.label}>{SCOPES[agent.scope]}</Chip>
           {agent.mode === "ask" ? (
-            <Badge variant="outline" title="Always runs as a subagent">
-              Ask
-            </Badge>
+            <Chip title="Always runs as a subagent">Ask</Chip>
           ) : null}
-          {agent.role === "coordinator" ? (
-            <Badge variant="outline">Coordinator</Badge>
-          ) : null}
-          {agent.status === "ok" ? null : (
-            <Badge
-              variant={agent.status === "problem" ? "destructive" : "outline"}
+          {agent.role === "coordinator" ? <Chip>Coordinator</Chip> : null}
+          {usable ? null : (
+            <Chip
+              tone={agent.status === "problem" ? "danger" : "muted"}
               title={
                 agent.status === "problem"
                   ? agent.problem
@@ -287,10 +287,12 @@ function AgentRow({
               }
             >
               {agent.status === "problem" ? "Problem" : "Shadowed"}
-            </Badge>
+            </Chip>
           )}
-        </CollapsibleTrigger>
-        {mine ? (
+        </>
+      }
+      actions={
+        mine ? (
           <>
             <ControlButton label={`Edit ${agent.name}`} onClick={onEdit}>
               <PencilIcon />
@@ -306,56 +308,55 @@ function AgentRow({
           >
             <CopyPlusIcon />
           </ControlButton>
+        )
+      }
+      switchProps={{
+        checked: agent.enabled && usable,
+        disabled: !usable,
+        onChange: onToggle,
+        label: `${agent.name} in new conversations`,
+      }}
+    >
+      <p className="text-xs text-foreground/80">{agent.description}</p>
+      <dl className="grid grid-cols-[6rem_1fr] gap-x-2 gap-y-1 text-xs text-muted-foreground">
+        <dt>File</dt>
+        <dd className="truncate font-mono" title={agent.path}>
+          {agent.path}
+        </dd>
+        <dt>Model</dt>
+        <dd>{agent.model ?? "Inherited"}</dd>
+        <dt>Tools</dt>
+        <dd>{agent.tools?.join(", ") ?? "All the caller has"}</dd>
+        <dt>Mode</dt>
+        <dd>
+          {agent.mode === "ask"
+            ? "Ask: #name runs it as a subagent"
+            : "Be: #name makes the conversation this agent"}
+        </dd>
+        {agent.tone === undefined ? null : (
+          <>
+            <dt>Tone</dt>
+            <dd>{agent.tone}</dd>
+          </>
         )}
-        <Switch
-          size="sm"
-          aria-label={`${agent.name} in new conversations`}
-          disabled={!usable}
-          checked={agent.enabled && usable}
-          onCheckedChange={(checked) => onToggle(checked)}
-        />
-      </div>
-      <CollapsibleContent className="flex flex-col gap-2 px-9 pb-3 text-xs">
-        <p className="text-foreground/80">{agent.description}</p>
-        <dl className="grid grid-cols-[6rem_1fr] gap-x-2 gap-y-1 text-muted-foreground">
-          <dt>File</dt>
-          <dd className="truncate font-mono" title={agent.path}>
-            {agent.path}
-          </dd>
-          <dt>Model</dt>
-          <dd>{agent.model ?? "Inherited"}</dd>
-          <dt>Tools</dt>
-          <dd>{agent.tools?.join(", ") ?? "All the caller has"}</dd>
-          <dt>Mode</dt>
-          <dd>
-            {agent.mode === "ask"
-              ? "Ask: #name runs it as a subagent"
-              : "Be: #name makes the conversation this agent"}
-          </dd>
-          {agent.tone === undefined ? null : (
-            <>
-              <dt>Tone</dt>
-              <dd>{agent.tone}</dd>
-            </>
-          )}
-          {agent.skills === undefined ? null : (
-            <>
-              <dt>Skills</dt>
-              <dd>{agent.skills.join(", ")}</dd>
-            </>
-          )}
-          {agent.backends === undefined ? null : (
-            <>
-              <dt>Backends</dt>
-              <dd>{agent.backends.join(" → ")}</dd>
-            </>
-          )}
-        </dl>
-        <pre className="max-h-64 overflow-auto whitespace-pre-wrap rounded-md bg-muted/40 p-3 font-mono">
-          {agent.instructions}
-        </pre>
-      </CollapsibleContent>
-    </Collapsible>
+        {agent.skills === undefined ? null : (
+          <>
+            <dt>Skills</dt>
+            <dd>{agent.skills.join(", ")}</dd>
+          </>
+        )}
+        {agent.backends === undefined ? null : (
+          <>
+            <dt>Backends</dt>
+            <dd>{agent.backends.join(" → ")}</dd>
+          </>
+        )}
+      </dl>
+      <ReadBlock
+        label={`${agent.name} instructions`}
+        text={agent.instructions}
+      />
+    </FoldRow>
   );
 }
 
@@ -363,6 +364,7 @@ function AgentRow({
 function DelegationOrder() {
   const [state, setState] = useState<DelegationState>();
   const [error, setError] = useState<string>();
+  const [dragging, setDragging] = useState<number>();
   useEffect(() => {
     let current = true;
     void fetch("/api/delegation")
@@ -386,79 +388,96 @@ function DelegationOrder() {
     else setError("The order was not saved.");
   };
   if (state === undefined) return null;
-  const move = (index: number, by: -1 | 1) => {
+  const place = (from: number, to: number) => {
     const order = [...state.order];
-    const other = order[index + by];
-    const item = order[index];
-    if (other === undefined || item === undefined) return;
-    order[index] = other;
-    order[index + by] = item;
+    const [item] = order.splice(from, 1);
+    if (item === undefined || to < 0 || to >= state.order.length) return;
+    order.splice(to, 0, item);
     void save(order);
   };
+  const move = (index: number, by: -1 | 1) => place(index, index + by);
+  const label = (backend: string) =>
+    state.backends.find((b) => b.backend === backend)?.label ?? backend;
   return (
-    <section aria-label="Delegation order" className="flex flex-col gap-1">
-      <div className="flex h-8 items-center gap-2">
-        <h2 className="text-sm font-semibold">Delegation order</h2>
-        {error === undefined ? null : (
-          <span role="alert" className="text-xs text-destructive">
-            {error}
-          </span>
-        )}
-      </div>
+    <Section
+      title="Delegation"
+      count={state.order.length}
+      countLabel="backends"
+    >
+      <p className="px-2 pb-1 text-xs text-muted-foreground">
+        Delegated work goes to the first one that is on and has tokens left.
+        Drag to reorder.
+      </p>
+      {error === undefined ? null : (
+        <span role="alert" className="px-2 text-xs text-destructive">
+          {error}
+        </span>
+      )}
       {state.order.map((item, index) => {
         const info = state.backends.find((b) => b.backend === item.backend);
         const out = info?.exhaustedUntil !== undefined;
         return (
+          // biome-ignore lint/a11y/noStaticElementInteractions: a drop target; the grip beside has keyboard moves
           <div
             key={item.backend}
-            className={cn(
-              "flex h-9 items-center gap-2 rounded-md px-2 hover:bg-muted/40",
-              !item.enabled && "text-muted-foreground",
-            )}
+            draggable
+            onDragStart={() => setDragging(index)}
+            onDragEnd={() => setDragging(undefined)}
+            onDragOver={(event) => event.preventDefault()}
+            onDrop={(event) => {
+              event.preventDefault();
+              if (dragging !== undefined && dragging !== index)
+                place(dragging, index);
+              setDragging(undefined);
+            }}
+            className={dragging === index ? "opacity-50" : undefined}
           >
-            <span className="w-4 shrink-0 text-right text-xs text-muted-foreground tabular-nums">
-              {index + 1}
-            </span>
-            <span className="min-w-0 flex-1 truncate text-sm">
-              {info?.label ?? item.backend}
-            </span>
-            {info?.found === false ? (
-              <Badge variant="outline">Not installed</Badge>
-            ) : null}
-            {out ? (
-              <Badge variant="destructive" title={info?.reason}>
-                Out of tokens
-              </Badge>
-            ) : null}
-            <ControlButton
-              label={`Move ${info?.label ?? item.backend} up`}
-              disabled={index === 0}
-              onClick={() => move(index, -1)}
-            >
-              <ArrowUpIcon />
-            </ControlButton>
-            <ControlButton
-              label={`Move ${info?.label ?? item.backend} down`}
-              disabled={index === state.order.length - 1}
-              onClick={() => move(index, 1)}
-            >
-              <ArrowDownIcon />
-            </ControlButton>
-            <Switch
-              size="sm"
-              aria-label={`Use ${info?.label ?? item.backend}`}
-              checked={item.enabled}
-              onCheckedChange={(checked) =>
-                void save(
-                  state.order.map((entry, at) =>
-                    at === index ? { ...entry, enabled: checked } : entry,
-                  ),
-                )
+            <FoldRow
+              icon={<GripVerticalIcon aria-hidden className="cursor-grab" />}
+              title={label(item.backend)}
+              muted={!item.enabled}
+              status={
+                <>
+                  {info?.found === false ? <Chip>Not installed</Chip> : null}
+                  {out ? (
+                    <Chip tone="danger" title={info?.reason}>
+                      Out of tokens
+                    </Chip>
+                  ) : null}
+                </>
               }
+              actions={
+                <>
+                  <ControlButton
+                    label={`Move ${label(item.backend)} up`}
+                    disabled={index === 0}
+                    onClick={() => move(index, -1)}
+                  >
+                    <ArrowUpIcon />
+                  </ControlButton>
+                  <ControlButton
+                    label={`Move ${label(item.backend)} down`}
+                    disabled={index === state.order.length - 1}
+                    onClick={() => move(index, 1)}
+                  >
+                    <ArrowDownIcon />
+                  </ControlButton>
+                </>
+              }
+              switchProps={{
+                checked: item.enabled,
+                onChange: (checked) =>
+                  void save(
+                    state.order.map((entry, at) =>
+                      at === index ? { ...entry, enabled: checked } : entry,
+                    ),
+                  ),
+                label: `Use ${label(item.backend)}`,
+              }}
             />
           </div>
         );
       })}
-    </section>
+    </Section>
   );
 }

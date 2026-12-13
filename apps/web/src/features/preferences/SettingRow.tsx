@@ -3,7 +3,7 @@ import type {
   SettingDefinition,
   SettingKey,
 } from "@workstation/protocol/settings";
-import { Switch } from "@/components/ui/switch.tsx";
+import { Switch } from "@workstation/ui";
 import { SettingSelect, SettingsRow } from "./layout.tsx";
 import { ScopeBadges } from "./ScopeBadges.tsx";
 import { usePreferences } from "./use-preferences.tsx";

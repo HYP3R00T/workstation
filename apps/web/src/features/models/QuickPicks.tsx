@@ -1,7 +1,6 @@
 // "Select model" and "Set thinking level" from the palette or /model and /thinking: a searchable list, as the
 // theme picker is. The model list is the model picker's: the owner's list in order, then the stub.
 import type { ProviderState } from "@workstation/protocol";
-import { CheckIcon } from "lucide-react";
 import {
   CommandDialog,
   CommandEmpty,
@@ -9,7 +8,8 @@ import {
   CommandInput,
   CommandItem,
   CommandList,
-} from "@/components/ui/command.tsx";
+} from "@workstation/ui";
+import { CheckIcon } from "lucide-react";
 import { usePreferences } from "@/features/preferences/use-preferences.tsx";
 import { pickerChoices } from "./ModelPicker.tsx";
 import { chooseModel, chooseThinking } from "./ThinkingPicker.tsx";

@@ -1,17 +1,17 @@
 // "Final prompt": the system prompt a conversation was last sent, section by section in the order the model got them,
 // and the tools it was offered then. Read-only; it is what Durable stored, so every layer can be traced.
 import type { FinalPrompt as FinalPromptBody } from "@workstation/protocol";
-import { ScrollTextIcon } from "lucide-react";
-import { useState } from "react";
-import { ControlButton } from "@/components/ControlButton.tsx";
 import {
+  ControlButton,
   Dialog,
   DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog.tsx";
-import { ScrollArea } from "@/components/ui/scroll-area.tsx";
+  ScrollArea,
+} from "@workstation/ui";
+import { ScrollTextIcon } from "lucide-react";
+import { useState } from "react";
 
 export function FinalPromptButton({ id }: { id: number }) {
   const [prompt, setPrompt] = useState<FinalPromptBody>();

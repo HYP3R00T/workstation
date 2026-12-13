@@ -5,12 +5,8 @@ import {
   type SettingApplies,
   type SettingScope,
 } from "@workstation/protocol/settings";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@workstation/ui";
 import { InfoIcon } from "lucide-react";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip.tsx";
 
 const APPLIES: Partial<Record<SettingApplies, string>> = {
   restart: "Takes effect when Core starts",

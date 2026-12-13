@@ -7,8 +7,8 @@ import type {
   SkillCatalog,
   ToolCatalog,
 } from "@workstation/protocol";
+import { FoldGroup } from "@workstation/ui";
 import { useCallback, useEffect, useState } from "react";
-import { SwitchGroup } from "@/components/SwitchGroup.tsx";
 import { SettingSelect, SettingsRow } from "@/features/preferences/layout.tsx";
 import { groupSkills, switchable } from "@/features/skills/groups.ts";
 import { call } from "@/lib/api.ts";
@@ -111,7 +111,7 @@ export function ProjectToolsSkills({ project }: { project: Project }) {
         />
         <div className="flex flex-col">
           {toolGroups.map((group) => (
-            <SwitchGroup
+            <FoldGroup
               key={group.id}
               id={`project-tools:${group.id}`}
               title={group.name}
@@ -120,7 +120,6 @@ export function ProjectToolsSkills({ project }: { project: Project }) {
               label={`${group.name} tools`}
               switchLabel={`All ${group.name} tools`}
               hint={group.description}
-              bare
               onToggle={(checked) =>
                 void send(
                   "tools",
@@ -131,20 +130,18 @@ export function ProjectToolsSkills({ project }: { project: Project }) {
               }
             >
               {group.tools.map((tool) => (
-                <li key={tool.name}>
-                  <SettingsRow label={tool.label} indent>
-                    <Switches
-                      label={tool.label}
-                      own={project.tools?.[tool.name]}
-                      machineOn={
-                        tools?.defaults[tool.name] ?? tool.enabledByDefault
-                      }
-                      onChange={(value) => void send("tools", tool.name, value)}
-                    />
-                  </SettingsRow>
-                </li>
+                <SettingsRow key={tool.name} label={tool.label} indent>
+                  <Switches
+                    label={tool.label}
+                    own={project.tools?.[tool.name]}
+                    machineOn={
+                      tools?.defaults[tool.name] ?? tool.enabledByDefault
+                    }
+                    onChange={(value) => void send("tools", tool.name, value)}
+                  />
+                </SettingsRow>
               ))}
-            </SwitchGroup>
+            </FoldGroup>
           ))}
         </div>
       </section>
@@ -157,7 +154,7 @@ export function ProjectToolsSkills({ project }: { project: Project }) {
           />
           <div className="flex flex-col">
             {groupSkills(skillList).map((group) => (
-              <SwitchGroup
+              <FoldGroup
                 key={group.id}
                 id={`project-skills:${group.id}`}
                 title={group.title}
@@ -165,7 +162,6 @@ export function ProjectToolsSkills({ project }: { project: Project }) {
                 of={group.skills.length}
                 label={`${group.title} skills`}
                 switchLabel={`All ${group.title} skills`}
-                bare
                 onToggle={(checked) =>
                   void send(
                     "skills",
@@ -176,20 +172,18 @@ export function ProjectToolsSkills({ project }: { project: Project }) {
                 }
               >
                 {group.skills.map((skill) => (
-                  <li key={skill.path}>
-                    <SettingsRow label={skill.name} indent>
-                      <Switches
-                        label={skill.name}
-                        own={project.skills?.[skill.name]}
-                        machineOn={skill.enabled}
-                        onChange={(value) =>
-                          void send("skills", skill.name, value)
-                        }
-                      />
-                    </SettingsRow>
-                  </li>
+                  <SettingsRow key={skill.path} label={skill.name} indent>
+                    <Switches
+                      label={skill.name}
+                      own={project.skills?.[skill.name]}
+                      machineOn={skill.enabled}
+                      onChange={(value) =>
+                        void send("skills", skill.name, value)
+                      }
+                    />
+                  </SettingsRow>
                 ))}
-              </SwitchGroup>
+              </FoldGroup>
             ))}
           </div>
         </section>

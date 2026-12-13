@@ -2,6 +2,7 @@
 // size it from its corner. Its conversation streams on its own, beside the one in the main area. On a phone it fills
 // the screen above the status bar.
 import type { CoordinatorProfile } from "@workstation/protocol";
+import { ControlButton, cn, useSidebar } from "@workstation/ui";
 import { MinusIcon } from "lucide-react";
 import {
   type ReactNode,
@@ -9,11 +10,8 @@ import {
   useEffect,
   useState,
 } from "react";
-import { ControlButton } from "@/components/ControlButton.tsx";
-import { useSidebar } from "@/components/ui/sidebar.tsx";
 import { Chat } from "@/features/chat/Chat.tsx";
 import { useConversation } from "@/features/chat/use-conversation.ts";
-import { cn } from "@/lib/utils.ts";
 import { Avatar } from "./Avatar.tsx";
 
 /** What the launchers in the sidebar and status bar need: how it looks, and whether its window is open. */

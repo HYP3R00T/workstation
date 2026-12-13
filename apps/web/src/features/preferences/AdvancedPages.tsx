@@ -6,10 +6,9 @@ import {
   SETTINGS,
   type SettingDefinition,
 } from "@workstation/protocol/settings";
+import { ControlButton, Switch } from "@workstation/ui";
 import { PencilIcon } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
-import { ControlButton } from "@/components/ControlButton.tsx";
-import { Switch } from "@/components/ui/switch.tsx";
 import { CONTROL_WIDTH, SettingsRow } from "./layout.tsx";
 import { SettingRow } from "./SettingRow.tsx";
 

@@ -5,19 +5,17 @@ import {
   type SettingKey,
   settingDefinition,
 } from "@workstation/protocol/settings";
-import { ChevronRightIcon } from "lucide-react";
 import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
-} from "@/components/ui/collapsible.tsx";
-import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select.tsx";
+} from "@workstation/ui";
+import { ChevronRightIcon } from "lucide-react";
 import { SettingSelect, SettingsRow } from "@/features/preferences/layout.tsx";
 import { usePreferences } from "@/features/preferences/use-preferences.tsx";
 

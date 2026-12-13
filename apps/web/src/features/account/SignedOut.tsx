@@ -1,9 +1,8 @@
 // The signed-out page: why a login link failed, and a field to paste a link or code into.
 import type { LoginFailure } from "@workstation/protocol";
+import { Button, Input } from "@workstation/ui";
 import { AlertTriangleIcon, KeyRoundIcon } from "lucide-react";
 import { type FormEvent, useState } from "react";
-import { Button } from "@/components/ui/button.tsx";
-import { Input } from "@/components/ui/input.tsx";
 
 const FAILURES: Record<LoginFailure, string> = {
   invalid: "That login link is not valid. Check that you copied all of it.",

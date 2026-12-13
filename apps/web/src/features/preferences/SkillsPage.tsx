@@ -5,39 +5,38 @@ import type {
   SkillCatalog,
   SkillFile,
   SkillFileContent,
-  SkillRoot,
   SkillState,
 } from "@workstation/protocol";
+import {
+  Chip,
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+  ControlButton,
+  FilterBox,
+  FoldGroup,
+  FoldRow,
+  FoldSection,
+  onePerPath,
+  PageBar,
+  Section,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@workstation/ui";
 import { cn } from "cn";
 import {
   ChevronRightIcon,
   FileIcon,
   FileTextIcon,
-  FolderIcon,
   FolderOpenIcon,
-  FolderPlusIcon,
-  FolderXIcon,
   RefreshCwIcon,
+  RotateCcwIcon,
   SquareArrowOutUpRightIcon,
-  Trash2Icon,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ControlButton } from "@/components/ControlButton.tsx";
-import { SwitchGroup } from "@/components/SwitchGroup.tsx";
-import { Badge } from "@/components/ui/badge.tsx";
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from "@/components/ui/collapsible.tsx";
-import { Switch } from "@/components/ui/switch.tsx";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip.tsx";
+import { AppFolders } from "@/components/AppFolders.tsx";
 import { Markdown, MarkdownCode } from "@/features/chat/Markdown.tsx";
-import { FolderPicker } from "@/features/conversations/FolderPicker.tsx";
 import { groupSkills, switchable, tally } from "@/features/skills/groups.ts";
 import { call } from "@/lib/api.ts";
 
@@ -45,7 +44,6 @@ export function SkillsPage() {
   const [catalog, setCatalog] = useState<SkillCatalog>();
   const [error, setError] = useState<string>();
   const [reads, setReads] = useState(0);
-  const [picking, setPicking] = useState(false);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: reads is the reason to read again
   useEffect(() => {
@@ -70,61 +68,51 @@ export function SkillsPage() {
   };
   const setRoots = (body: unknown) => run("PUT", "/api/skills/roots", body);
 
-  const skills = catalog?.skills ?? [];
+  const [filter, setFilter] = useState("");
+  const needle = filter.trim().toLowerCase();
+  const skills = (catalog?.skills ?? []).filter(
+    (skill) =>
+      needle === "" ||
+      skill.name.toLowerCase().includes(needle) ||
+      skill.description.toLowerCase().includes(needle),
+  );
   // A vendor folder that is not on this computer has nothing to switch on.
   const roots = (catalog?.roots ?? []).filter(
     (root) => root.exists || root.scope !== "other",
   );
+  const addRoot = async (path: string) => {
+    setError(undefined);
+    const failed = await call("PUT", "/api/skills/roots", { add: path });
+    reload();
+    return failed;
+  };
   return (
     <div className="flex flex-col gap-6 py-2">
+      <PageBar>
+        <FilterBox value={filter} onChange={setFilter} label="Filter skills" />
+      </PageBar>
       {error === undefined ? null : (
-        <p role="alert" className="text-xs text-destructive">
+        <p role="alert" className="px-2 text-xs text-destructive">
           {error}
         </p>
       )}
-      <section aria-label="Skill folders" className="flex flex-col gap-1">
-        <div className="flex h-8 items-center gap-1">
-          <h2 className="flex-1 text-sm font-semibold">Folders</h2>
-          <ControlButton label="Add a folder" onClick={() => setPicking(true)}>
-            <FolderPlusIcon />
-          </ControlButton>
-          <ControlButton
-            label="Look for skills again"
-            onClick={() => void run("POST", "/api/skills/refresh")}
-          >
-            <RefreshCwIcon />
-          </ControlButton>
-        </div>
-        {roots.map((root) => (
-          <RootRow
-            key={root.path}
-            root={root}
-            onSet={(on) => void setRoots({ roots: { [root.path]: on } })}
-            onRemove={() => void setRoots({ remove: root.path })}
-          />
-        ))}
-      </section>
-      <section aria-label="Skills" className="flex flex-col gap-1">
-        <div className="flex h-8 items-center gap-2">
-          <h2 className="text-sm font-semibold">Skills</h2>
-          <span className="text-xs text-muted-foreground tabular-nums">
-            {skills.filter((skill) => skill.enabled).length} of {skills.length}{" "}
-            on
-          </span>
-        </div>
+      <Section
+        title="Skills"
+        count={`${skills.filter((skill) => skill.enabled).length} of ${skills.length} on`}
+        countLabel="skills switched on"
+      >
         {catalog !== undefined && skills.length === 0 ? (
-          <p className="text-xs text-muted-foreground">No skills found.</p>
+          <p className="px-2 text-xs text-muted-foreground">No skills found.</p>
         ) : null}
         {groupSkills(skills).map((group) => {
           const { on, of } = tally(group.skills);
           return (
-            <SwitchGroup
+            <FoldGroup
               key={group.id}
               id={`skills:${group.id}`}
               title={group.title}
               on={on}
               of={of}
-              label={`${group.title} skills`}
               switchLabel={`All ${group.title} skills`}
               onToggle={(value) =>
                 void run("PUT", "/api/skills", {
@@ -137,82 +125,59 @@ export function SkillsPage() {
               }
             >
               {group.skills.map((skill) => (
-                <li key={skill.path} className="-ml-[2.375rem]">
-                  <SkillRow
-                    skill={skill}
-                    onToggle={(value) =>
-                      void run("PUT", "/api/skills", {
-                        skills: { [skill.name]: value },
-                      })
-                    }
-                    onError={setError}
-                  />
-                </li>
+                <SkillRow
+                  key={skill.path}
+                  skill={skill}
+                  onToggle={(value) =>
+                    void run("PUT", "/api/skills", {
+                      skills: { [skill.name]: value },
+                    })
+                  }
+                  onError={setError}
+                />
               ))}
-            </SwitchGroup>
+            </FoldGroup>
           );
         })}
-      </section>
-      <FolderPicker
-        open={picking}
-        onClose={() => setPicking(false)}
-        onChoose={(paths) => {
-          setPicking(false);
-          const path = paths[0];
-          if (path !== undefined) void setRoots({ add: path });
-        }}
-      />
-    </div>
-  );
-}
-
-function RootRow({
-  root,
-  onSet,
-  onRemove,
-}: {
-  root: SkillRoot;
-  onSet: (on: boolean) => void;
-  onRemove: () => void;
-}) {
-  const Icon = root.exists ? FolderIcon : FolderXIcon;
-  return (
-    <div
-      className={cn(
-        "flex h-9 items-center gap-2 rounded-md px-2 hover:bg-muted/40",
-        !root.active && "text-muted-foreground",
-      )}
-    >
-      <Icon className="size-4 shrink-0 text-muted-foreground" />
-      <span className="w-28 shrink-0 truncate text-sm">{root.label}</span>
-      <Tooltip>
-        <TooltipTrigger
-          render={
-            <span className="min-w-0 flex-1 truncate font-mono text-xs text-muted-foreground" />
-          }
-        >
-          {root.path}
-        </TooltipTrigger>
-        <TooltipContent>
-          {root.exists ? root.path : `${root.path} is not on this computer`}
-        </TooltipContent>
-      </Tooltip>
-      <span className="w-8 shrink-0 text-right text-xs text-muted-foreground tabular-nums">
-        {root.exists ? root.count : "–"}
-      </span>
-      {root.scope === "custom" ? (
-        <ControlButton label="Remove this folder" onClick={onRemove}>
-          <Trash2Icon />
-        </ControlButton>
-      ) : (
-        <span className="size-7 shrink-0" />
-      )}
-      <Switch
-        size="sm"
-        aria-label={`Look in ${root.label}`}
-        checked={root.active}
-        onCheckedChange={(checked) => onSet(checked)}
-      />
+      </Section>
+      <FoldSection
+        id="skills"
+        title="Folders"
+        count={`${roots.filter((root) => root.active).length} of ${roots.length}`}
+        countLabel="Folders that are read"
+        actions={
+          <>
+            {(catalog?.removedRoots ?? 0) > 0 ? (
+              <ControlButton
+                label="Restore removed"
+                onClick={() => void setRoots({ restore: true })}
+              >
+                <RotateCcwIcon />
+              </ControlButton>
+            ) : null}
+            <ControlButton
+              label="Look for skills again"
+              onClick={() => void run("POST", "/api/skills/refresh")}
+            >
+              <RefreshCwIcon />
+            </ControlButton>
+          </>
+        }
+      >
+        <AppFolders
+          folders={roots.map((root) => ({
+            path: root.path,
+            label: root.label,
+            exists: root.exists,
+            count: root.count,
+            active: root.active,
+          }))}
+          onSwitch={(path, on) => void setRoots({ roots: { [path]: on } })}
+          onAdd={onePerPath(addRoot)}
+          onRemove={(path) => void setRoots({ remove: path })}
+          countLabel="skills found"
+        />
+      </FoldSection>
     </div>
   );
 }
@@ -237,51 +202,36 @@ function SkillRow({
           ? `Only with $${skill.name}`
           : undefined;
   return (
-    <Collapsible
-      open={open}
+    <FoldRow
+      indent={1}
+      title={skill.name}
+      hint={skill.description}
+      label={`${skill.name} files`}
+      muted={!usable}
       onOpenChange={setOpen}
-      className="rounded-md has-data-[panel-open]:bg-muted/30"
-    >
-      <div className="flex h-9 items-center gap-2 rounded-md px-2 hover:bg-muted/40">
-        <CollapsibleTrigger
-          className="group/trigger flex min-w-0 flex-1 items-center gap-2 text-left"
-          aria-label={`${skill.name} files`}
-          title={skill.description}
-        >
-          <ChevronRightIcon className="size-3.5 shrink-0 text-muted-foreground transition-transform group-data-[panel-open]/trigger:rotate-90" />
-          <span
-            className={cn(
-              "truncate text-sm",
-              !usable && "text-muted-foreground",
-            )}
+      status={
+        why === undefined ? undefined : (
+          <Chip
+            tone={skill.status === "problem" ? "danger" : "muted"}
+            title={why}
           >
-            {skill.name}
-          </span>
-          {why === undefined ? null : (
-            <Badge
-              variant={skill.status === "problem" ? "destructive" : "outline"}
-              title={why}
-            >
-              {skill.status === "problem"
-                ? "Problem"
-                : skill.status === "shadowed"
-                  ? "Shadowed"
-                  : "Manual"}
-            </Badge>
-          )}
-        </CollapsibleTrigger>
-        <Switch
-          size="sm"
-          aria-label={`${skill.name} in new conversations`}
-          disabled={!usable || !skill.modelInvocable}
-          checked={skill.enabled && usable}
-          onCheckedChange={(checked) => onToggle(checked)}
-        />
-      </div>
-      <CollapsibleContent>
-        {open ? <SkillViewer skill={skill} onError={onError} /> : null}
-      </CollapsibleContent>
-    </Collapsible>
+            {skill.status === "problem"
+              ? "Problem"
+              : skill.status === "shadowed"
+                ? "Shadowed"
+                : "Manual"}
+          </Chip>
+        )
+      }
+      switchProps={{
+        checked: skill.enabled && usable,
+        disabled: !usable || !skill.modelInvocable,
+        onChange: (checked) => onToggle(checked),
+        label: `${skill.name} in new conversations`,
+      }}
+    >
+      {open ? <SkillViewer skill={skill} onError={onError} /> : null}
+    </FoldRow>
   );
 }
 

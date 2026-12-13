@@ -1,12 +1,9 @@
 // The Agents section of the setup sidebar: the agents found for this conversation's folder, each a face, a name and a
 // switch; the description is on hover. An agent that is off cannot be reached with `#name` or by delegation here.
 import type { AgentState, SetAgents } from "@workstation/protocol";
+import { ControlButton, cn, SWITCH_ROW, Switch } from "@workstation/ui";
 import { RotateCcwIcon } from "lucide-react";
-import { ControlButton } from "@/components/ControlButton.tsx";
-import { SWITCH_ROW } from "@/components/SwitchGroup.tsx";
-import { Switch } from "@/components/ui/switch.tsx";
 import { AgentFace } from "@/features/agents/AgentFace.tsx";
-import { cn } from "@/lib/utils.ts";
 import { OverrideMark } from "./SetupPanel.tsx";
 import { SetupSection } from "./SetupSection.tsx";
 

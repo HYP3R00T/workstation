@@ -7,14 +7,17 @@ import type {
   UpdateProject,
   Workspace,
 } from "@workstation/protocol";
-import { Trash2Icon } from "lucide-react";
+import {
+  Badge,
+  ControlButton,
+  Input,
+  Section,
+  Textarea,
+} from "@workstation/ui";
+import { FolderIcon, Trash2Icon } from "lucide-react";
 import { type ReactNode, useEffect, useId, useState } from "react";
-import { ControlButton } from "@/components/ControlButton.tsx";
-import { ScopeChip } from "@/components/ScopeChip.tsx";
-import { Input } from "@/components/ui/input.tsx";
-import { Textarea } from "@/components/ui/textarea.tsx";
-import { FolderField } from "@/features/conversations/FolderField.tsx";
-import { FolderPicker } from "@/features/conversations/FolderPicker.tsx";
+import { AppFolders } from "@/components/AppFolders.tsx";
+import { SCOPES } from "@/components/scopes.tsx";
 import { IconPicker } from "@/features/conversations/ProjectDialog.tsx";
 import { ProjectIcon } from "@/features/conversations/ProjectIcon.tsx";
 import {
@@ -47,7 +50,6 @@ export function ProjectSettings({
   providers: ProviderState | undefined;
 }) {
   const project = workspace?.projects.find((item) => item.id === projectId);
-  const [picking, setPicking] = useState(false);
   const [confirm, setConfirm] = useState<ConfirmSpec>();
   const [error, setError] = useState<string>();
   const preferences = usePreferences();
@@ -95,7 +97,14 @@ export function ProjectSettings({
         >
           {project.name}
         </h1>
-        <ScopeChip scope="project" className="ml-auto" />
+        <Badge
+          variant="secondary"
+          title={SCOPES.project.hint}
+          className="ml-auto"
+        >
+          <FolderIcon />
+          {SCOPES.project.label}
+        </Badge>
         <ControlButton
           label="Delete project"
           className="text-destructive hover:bg-destructive/10 hover:text-destructive"
@@ -130,12 +139,24 @@ export function ProjectSettings({
                 onSave={(name) => patch({ name })}
               />
             </div>
-            <FolderField
-              folders={project.folders}
-              minimum={1}
-              onChange={(folders) => patch({ folders })}
-              onPick={() => setPicking(true)}
-            />
+            <Section title="Folders">
+              <AppFolders
+                folders={project.folders.map((path, i) =>
+                  i === 0 && project.folders.length > 1
+                    ? { path, badges: ["Main"] }
+                    : path,
+                )}
+                minimum={1}
+                onAdd={(paths) =>
+                  patch({ folders: [...project.folders, ...paths] })
+                }
+                onRemove={(path) =>
+                  patch({
+                    folders: project.folders.filter((item) => item !== path),
+                  })
+                }
+              />
+            </Section>
           </Group>
 
           <Group title="New conversations">
@@ -259,17 +280,6 @@ export function ProjectSettings({
           )}
         </div>
       </div>
-      <FolderPicker
-        open={picking}
-        start={project.folders.at(-1)}
-        onClose={() => setPicking(false)}
-        onChoose={(paths) => {
-          setPicking(false);
-          const added = paths.filter((path) => !project.folders.includes(path));
-          if (added.length > 0)
-            patch({ folders: [...project.folders, ...added] });
-        }}
-      />
       <ConfirmDialog spec={confirm} onClose={() => setConfirm(undefined)} />
     </section>
   );

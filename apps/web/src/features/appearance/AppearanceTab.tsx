@@ -11,6 +11,14 @@ import {
   withAccent,
 } from "@workstation/protocol/themes";
 import {
+  Button,
+  ColorChoice,
+  ControlButton,
+  PickerGroup,
+  ToggleGroup,
+  ToggleGroupItem,
+} from "@workstation/ui";
+import {
   CopyIcon,
   CopyPlusIcon,
   MonitorIcon,
@@ -21,10 +29,6 @@ import {
   UploadIcon,
 } from "lucide-react";
 import { useRef, useState } from "react";
-import { ControlButton } from "@/components/ControlButton.tsx";
-import { ColorChoice, PickerGroup } from "@/components/pickers.tsx";
-import { Button } from "@/components/ui/button.tsx";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group.tsx";
 import { usePreferences } from "@/features/preferences/use-preferences.tsx";
 import {
   type AppearanceMode,

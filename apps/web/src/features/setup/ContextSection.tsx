@@ -6,16 +6,16 @@ import type {
   ConversationInfo,
   ConversationSetup,
 } from "@workstation/protocol";
-import { PanelRightOpenIcon } from "lucide-react";
-import type { ReactNode } from "react";
-import { ControlButton } from "@/components/ControlButton.tsx";
 import {
+  ControlButton,
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select.tsx";
+} from "@workstation/ui";
+import { PanelRightOpenIcon } from "lucide-react";
+import type { ReactNode } from "react";
 import { usePreferences } from "@/features/preferences/use-preferences.tsx";
 import {
   ContextBar,

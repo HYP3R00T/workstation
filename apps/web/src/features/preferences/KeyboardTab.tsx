@@ -1,6 +1,18 @@
 // The Keyboard tab: every command with its keys, where each key applies, and where the binding comes from.
 // Change records the next key pressed; a key that another command already uses where this one applies is named.
 import type { KeyRule } from "@workstation/protocol";
+import {
+  Button,
+  ControlButton,
+  Input,
+  Kbd,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@workstation/ui";
 import { PencilIcon, PlusIcon, RotateCcwIcon, Trash2Icon } from "lucide-react";
 import { type KeyboardEvent, useState } from "react";
 import { type ActiveRule, conflictsOf } from "@/commands/bindings.ts";
@@ -13,18 +25,6 @@ import {
   removeBinding,
   resetCommand,
 } from "@/commands/user-rules.ts";
-import { ControlButton } from "@/components/ControlButton.tsx";
-import { Button } from "@/components/ui/button.tsx";
-import { Input } from "@/components/ui/input.tsx";
-import { Kbd } from "@/components/ui/kbd.tsx";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table.tsx";
 import { usePreferences } from "./use-preferences.tsx";
 
 const SOURCE: Record<ActiveRule["layer"], string> = {
