@@ -65,6 +65,7 @@ export function AppCommands({
       },
       {
         id: "coordinator.toggle",
+        keywords: "assistant chat agent panel",
         title: `Show or hide ${coordinatorName}`,
         category: "General",
         keys: [{ key: "Mod+I" }],
@@ -73,6 +74,7 @@ export function AppCommands({
       },
       {
         id: "view.togglePrimarySidebar",
+        keywords: "collapse navigation left side",
         title: "Expand or shrink the primary sidebar",
         category: "View",
         keys: [{ key: "Mod+B" }],
@@ -81,6 +83,7 @@ export function AppCommands({
       },
       {
         id: "view.showMachines",
+        keywords: "computers devices hosts servers",
         title: "Manage machines",
         category: "View",
         keys: [{ key: "Mod+Shift+M" }],
@@ -89,6 +92,7 @@ export function AppCommands({
       },
       {
         id: "view.showConversations",
+        keywords: "chats threads history",
         title: "Show Conversations",
         category: "View",
         keys: [{ key: "Mod+Shift+E" }],
@@ -97,6 +101,7 @@ export function AppCommands({
       },
       {
         id: "view.showStudios",
+        keywords: "apps tools workspaces",
         title: "Show Studios",
         category: "View",
         keys: [{ key: "Mod+Shift+S" }],
@@ -105,6 +110,7 @@ export function AppCommands({
       },
       {
         id: "view.toggleSecondarySidebar",
+        keywords: "list pane navigation",
         title: "Show or hide the side list",
         category: "View",
         keys: [{ key: "Mod+Shift+B" }],
@@ -113,6 +119,7 @@ export function AppCommands({
       },
       {
         id: "view.toggleRightPanel",
+        keywords: "inspector details pane",
         title: "Toggle the right sidebar",
         category: "View",
         keys: [{ key: "Mod+Alt+B" }],
@@ -121,6 +128,7 @@ export function AppCommands({
       },
       {
         id: "view.togglePanel",
+        keywords: "bottom terminal console output",
         title: "Show or hide the panel",
         category: "View",
         keys: [{ key: "Mod+Alt+J" }],
@@ -129,6 +137,7 @@ export function AppCommands({
       },
       {
         id: "models.select",
+        keywords: "llm switch change ai",
         title: "Select model",
         category: "Models",
         slash: ["/model"],
@@ -138,6 +147,7 @@ export function AppCommands({
       },
       {
         id: "models.selectThinking",
+        keywords: "reasoning effort depth think",
         title: "Set thinking level",
         category: "Models",
         slash: ["/thinking"],
@@ -146,24 +156,28 @@ export function AppCommands({
       },
       {
         id: "models.open",
+        keywords: "providers api key login openai anthropic",
         title: "Connect providers and choose models",
         category: "Models",
         run: () => shellRef.current?.openPreferences("providers"),
       },
       {
         id: "account.open",
+        keywords: "sessions devices security",
         title: "Show signed-in browsers",
         category: "Account",
         run: () => shellRef.current?.openPreferences("account"),
       },
       {
         id: "account.signOut",
+        keywords: "logout log out signout leave",
         title: "Sign out of this browser",
         category: "Account",
         run: () => signOut(),
       },
       {
         id: "preferences.open",
+        keywords: "settings options configuration config",
         title: "Open preferences",
         category: "Preferences",
         slash: ["/settings"],
@@ -173,6 +187,7 @@ export function AppCommands({
       },
       {
         id: "preferences.openKeyboard",
+        keywords: "keybindings hotkeys keys bindings",
         title: "Open keyboard shortcuts",
         category: "Preferences",
         keys: [{ key: "Mod+Alt+K" }],
@@ -193,6 +208,7 @@ export function AppCommands({
       },
       {
         id: "theme.select",
+        keywords: "appearance colour color palette look skin",
         title: "Select theme",
         category: "Appearance",
         keys: [{ key: "Mod+Alt+T" }],
@@ -200,6 +216,7 @@ export function AppCommands({
       },
       {
         id: "theme.toggleMode",
+        keywords: "dark mode light mode night day appearance",
         title: "Switch between light and dark",
         category: "Appearance",
         run: () =>
@@ -210,12 +227,14 @@ export function AppCommands({
       },
       {
         id: "theme.followSystem",
+        keywords: "auto automatic os appearance dark light",
         title: "Follow the system's light or dark setting",
         category: "Appearance",
         run: () => preferencesRef.current?.set("appearance.theme", "system"),
       },
       {
         id: "chat.focusInput",
+        keywords: "type write prompt compose",
         title: "Focus the message box",
         category: "Chat",
         keys: [{ key: "/", when: "focus != 'chatInput' && !settingsOpen" }],
