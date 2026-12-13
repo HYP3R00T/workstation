@@ -1,5 +1,4 @@
-// The connection state as a dot in the theme's own colours (green for connected, from the theme's success colour), and the words for each state.
-import { cn } from "cn";
+// The connection state: the words for each, and the colour of its 8px dot (`size-2 rounded-full`, green for connected from the theme's success colour).
 import type { Status } from "@/features/chat/use-conversation.ts";
 
 export const STATUS: Record<
@@ -27,22 +26,3 @@ export const STATUS: Record<
     dot: "bg-muted-foreground/50",
   },
 };
-
-export function StatusDot({
-  status,
-  className,
-}: {
-  status: Status;
-  className?: string;
-}) {
-  return (
-    <span
-      aria-hidden="true"
-      className={cn(
-        "size-2 shrink-0 rounded-full",
-        STATUS[status].dot,
-        className,
-      )}
-    />
-  );
-}

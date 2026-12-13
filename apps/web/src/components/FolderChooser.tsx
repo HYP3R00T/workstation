@@ -1,10 +1,27 @@
-// Choosing folders, or with `files` files too, on Core's computer: browse from the home folder or type a path, show
-// hidden ones when wanted, or open the computer's own picker when Core runs on a desktop.
+// The folder chooser dialog: lists the folders Core can see (and the system picker when it has one). It talks to Core, so it lives
+// in the app; the generic Folders component in @workstation/ui takes it as its `chooser` prop.
 import type {
   FolderListing,
   PickedPaths,
   PickerInfo,
 } from "@workstation/protocol";
+import {
+  Button,
+  ControlButton,
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  Input,
+  ScrollArea,
+  Spinner,
+  Toggle,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@workstation/ui";
+import { cn } from "cn";
 import {
   AppWindowIcon,
   ArrowUpIcon,
@@ -22,24 +39,6 @@ import {
   useRef,
   useState,
 } from "react";
-import { Button } from "@/components/ui/button.tsx";
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog.tsx";
-import { Input } from "@/components/ui/input.tsx";
-import { ScrollArea } from "@/components/ui/scroll-area.tsx";
-import { Spinner } from "@/components/ui/spinner.tsx";
-import { Toggle } from "@/components/ui/toggle.tsx";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip.tsx";
-import { cn } from "@/lib/utils.ts";
 
 async function list(
   path: string | undefined,
@@ -74,30 +73,8 @@ function usePickerAvailable(): boolean {
   return available;
 }
 
-/** A small icon button with a tooltip. */
-function IconButton({
-  label,
-  ...props
-}: { label: string } & React.ComponentProps<typeof Button>) {
-  return (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            aria-label={label}
-            {...props}
-          />
-        }
-      />
-      <TooltipContent>{label}</TooltipContent>
-    </Tooltip>
-  );
-}
-
-export function FolderPicker({
+/** The chooser dialog: browse Core's computer, or type a path. Folders opens it from its button; the message box uses it for files. */
+export function FolderChooser({
   open,
   start,
   files = false,
@@ -190,19 +167,21 @@ export function FolderPicker({
           </DialogTitle>
         </DialogHeader>
         <form onSubmit={submit} className="flex min-w-0 items-center gap-1">
-          <IconButton
+          <ControlButton
+            type="button"
             label="Home folder"
             onClick={() => void go(listing?.home)}
           >
             <HouseIcon />
-          </IconButton>
-          <IconButton
+          </ControlButton>
+          <ControlButton
+            type="button"
             label="Up one folder"
             disabled={listing?.parent === undefined}
             onClick={() => void go(listing?.parent)}
           >
             <ArrowUpIcon />
-          </IconButton>
+          </ControlButton>
           <Input
             aria-label="Folder path"
             value={typed}

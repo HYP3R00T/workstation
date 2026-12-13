@@ -1,0 +1,22 @@
+// The text of the source file a gallery entry points at. The shared package gives its own files by name
+// ("components/Folders.tsx"); the app's are read here at build time, by path inside apps/web/src.
+import { loadUiSource } from "@workstation/ui/sources";
+
+const raw = import.meta.glob(
+  ["../../components/*.tsx", "../../features/**/*.tsx"],
+  {
+    query: "?raw",
+    import: "default",
+  },
+) as Record<string, () => Promise<string>>;
+
+export function loadSource(
+  file: string,
+  from: "@workstation/ui" | "apps/web",
+): Promise<string> {
+  const text =
+    from === "@workstation/ui" ? loadUiSource(file) : raw[`../../${file}`]?.();
+  return (
+    text ?? Promise.resolve(`// ${file} is not in the gallery's source list.`)
+  );
+}
