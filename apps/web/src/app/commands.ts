@@ -109,6 +109,14 @@ export function AppCommands({
         run: () => shellRef.current?.selectActivity("studios"),
       },
       {
+        id: "view.showSchedules",
+        keywords: "reminders recurring cron timer repeat later",
+        title: "Show Schedules",
+        category: "View",
+        worksWhileTyping: true,
+        run: () => shellRef.current?.selectActivity("schedules"),
+      },
+      {
         id: "view.toggleSecondarySidebar",
         keywords: "list pane navigation",
         title: "Show or hide the side list",

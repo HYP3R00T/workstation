@@ -17,6 +17,7 @@ import {
 } from "@workstation/ui";
 import {
   BlocksIcon,
+  ClockIcon,
   LayoutGridIcon,
   MessagesSquareIcon,
   SettingsIcon,
@@ -45,6 +46,7 @@ export function PrimarySidebar({
   const keys: Partial<Record<Activity, string | undefined>> = {
     conversations: useShortcut("view.showConversations"),
     studios: useShortcut("view.showStudios"),
+    schedules: useShortcut("view.showSchedules"),
     preferences: useShortcut("preferences.open"),
   };
   const item = (
@@ -102,6 +104,7 @@ export function PrimarySidebar({
           <SidebarMenu className="gap-1">
             {item("conversations", "Conversations", <MessagesSquareIcon />)}
             {item("studios", "Studios", <LayoutGridIcon />)}
+            {item("schedules", "Schedules", <ClockIcon />)}
             {item("gallery", "Components", <BlocksIcon />)}
           </SidebarMenu>
         </SidebarGroup>

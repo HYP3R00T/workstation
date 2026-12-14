@@ -47,6 +47,7 @@ import {
   useProjectSettingsTarget,
 } from "@/features/projects/open.ts";
 import { ProjectSettings } from "@/features/projects/ProjectSettings.tsx";
+import { SchedulesPage } from "@/features/schedules/SchedulesPage.tsx";
 import { SetupPanel, type SetupTarget } from "@/features/setup/SetupPanel.tsx";
 import { StudiosPanel } from "@/features/studios/StudiosPanel.tsx";
 import { appearanceFrom, setAppearance } from "@/lib/theme.ts";
@@ -161,22 +162,32 @@ function Workbench({ conversation }: { conversation: Conversation }) {
             coordinator={coordinator}
           />
         }
-        secondary={(activity, tab) => (
-          <ErrorBoundary where="list" key={activity}>
-            <Secondary
-              activity={activity}
-              tab={tab}
-              conversation={conversation}
-            />
-          </ErrorBoundary>
-        )}
+        // Schedules has no list: the side list stays collapsed there.
+        secondary={(activity, tab) =>
+          activity === "schedules" ? undefined : (
+            <ErrorBoundary where="list" key={activity}>
+              <Secondary
+                activity={activity}
+                tab={tab}
+                conversation={conversation}
+              />
+            </ErrorBoundary>
+          )
+        }
         main={(tab, activity) => (
           <ErrorBoundary
             where="main"
-            key={tab ?? (activity === "gallery" ? "gallery" : "conversation")}
+            key={
+              tab ??
+              (activity === "gallery" || activity === "schedules"
+                ? activity
+                : "conversation")
+            }
           >
             {activity === "gallery" ? (
               <GalleryPage />
+            ) : activity === "schedules" ? (
+              <SchedulesPage workspace={workspace} />
             ) : tab === undefined ? (
               <SplitMain
                 hidden={conversation.conversationId === undefined}
@@ -337,6 +348,8 @@ function Secondary({
       );
     case "studios":
       return <StudiosPanel machineName={LOCAL_MACHINE.name} />;
+    case "schedules":
+      return undefined;
     case "gallery":
       return <GalleryNav onChoose={closeDrawer} />;
     case "preferences":

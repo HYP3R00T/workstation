@@ -1,0 +1,181 @@
+// The Schedules form as plain data: what the owner fills in, and how it becomes a request (or a message saying what to
+// fix). Kept apart from the page so it can be tested without a browser.
+import type {
+  CreateSchedule,
+  Schedule,
+  ScheduleWhen,
+} from "@workstation/protocol";
+
+export type FormState = {
+  title: string;
+  prompt: string;
+  kind: ScheduleWhen["kind"];
+  /** A `datetime-local` value: this computer's time, `2026-12-15T09:00`. */
+  at: string;
+  amount: string;
+  unit: "minutes" | "hours";
+  cron: string;
+  timezone: string;
+  target: "conversation" | "fresh";
+  conversationId: string;
+  /** "" is outside every project. */
+  sectionId: string;
+  missed: "run" | "skip";
+};
+
+const pad = (value: number) => String(value).padStart(2, "0");
+
+/** A `datetime-local` value for an instant, in this computer's time. */
+export function localValue(at: number): string {
+  const date = new Date(at);
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+export function emptyForm(now: number, timezone: string): FormState {
+  return {
+    title: "",
+    prompt: "",
+    kind: "every",
+    at: localValue(now + 60 * 60_000),
+    amount: "1",
+    unit: "hours",
+    cron: "0 9 * * 1-5",
+    timezone,
+    target: "fresh",
+    conversationId: "",
+    sectionId: "",
+    missed: "run",
+  };
+}
+
+export function formOf(schedule: Schedule, timezone: string): FormState {
+  const base = emptyForm(schedule.createdAt, timezone);
+  return {
+    ...base,
+    title: schedule.title ?? "",
+    prompt: schedule.prompt,
+    kind: schedule.when.kind,
+    ...(schedule.when.kind === "once"
+      ? { at: localValue(schedule.when.at) }
+      : {}),
+    ...(schedule.when.kind === "every"
+      ? { amount: String(schedule.when.amount), unit: schedule.when.unit }
+      : {}),
+    ...(schedule.when.kind === "cron"
+      ? {
+          cron: schedule.when.expression,
+          timezone: schedule.when.timezone ?? timezone,
+        }
+      : {}),
+    target: schedule.where.kind,
+    conversationId:
+      schedule.where.kind === "conversation"
+        ? String(schedule.where.conversationId)
+        : "",
+    sectionId:
+      schedule.where.kind === "fresh" ? (schedule.where.sectionId ?? "") : "",
+    missed: schedule.missed,
+  };
+}
+
+/** The time rule a form describes, or what is wrong with it. */
+export function whenOf(form: FormState): ScheduleWhen | { error: string } {
+  if (form.kind === "once") {
+    const at = new Date(form.at).getTime();
+    if (form.at === "" || Number.isNaN(at))
+      return { error: "Choose a date and time." };
+    return { kind: "once", at };
+  }
+  if (form.kind === "every") {
+    const amount = Number(form.amount);
+    if (!Number.isInteger(amount) || amount < 1)
+      return { error: "Repeat every a whole number, at least 1." };
+    return { kind: "every", amount, unit: form.unit };
+  }
+  if (form.cron.trim() === "") return { error: "Write the cron expression." };
+  return {
+    kind: "cron",
+    expression: form.cron.trim(),
+    ...(form.timezone.trim() === "" ? {} : { timezone: form.timezone.trim() }),
+  };
+}
+
+/** The request for a form, or what is wrong with it. */
+export function requestOf(form: FormState): CreateSchedule | { error: string } {
+  if (form.prompt.trim() === "") return { error: "Write the prompt." };
+  const when = whenOf(form);
+  if ("error" in when) return when;
+  let where: CreateSchedule["where"];
+  if (form.target === "conversation") {
+    const id = Number(form.conversationId);
+    if (!Number.isInteger(id) || id < 1)
+      return { error: "Choose a conversation." };
+    where = { kind: "conversation", conversationId: id };
+  } else {
+    where = {
+      kind: "fresh",
+      ...(form.sectionId === "" ? {} : { sectionId: form.sectionId }),
+    };
+  }
+  return {
+    ...(form.title.trim() === "" ? {} : { title: form.title.trim() }),
+    prompt: form.prompt.trim(),
+    when,
+    where,
+    // A one-off always runs late, so the choice only matters for the others.
+    missed: form.missed,
+  };
+}
+
+const clock = (at: number) =>
+  new Date(at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+
+const dayStart = (at: number) => {
+  const date = new Date(at);
+  date.setHours(0, 0, 0, 0);
+  return date.getTime();
+};
+
+/** A time the way a person says it: "in 3 min", "Today 10:44 AM", "Tomorrow 9:00 AM", "Mon 9:00 AM", or a date. */
+export function friendlyTime(at: number, now: number): string {
+  const diff = at - now;
+  const minutes = Math.round(Math.abs(diff) / 60_000);
+  if (Math.abs(diff) < 60_000)
+    return diff >= 0 ? "in under a minute" : "just now";
+  if (minutes < 60)
+    return diff > 0 ? `in ${minutes} min` : `${minutes} min ago`;
+  const days = Math.round((dayStart(at) - dayStart(now)) / 86_400_000);
+  if (days === 0) return `Today ${clock(at)}`;
+  if (days === 1) return `Tomorrow ${clock(at)}`;
+  if (days === -1) return `Yesterday ${clock(at)}`;
+  if (days > 1 && days < 7)
+    return `${new Date(at).toLocaleDateString([], { weekday: "short" })} ${clock(at)}`;
+  return `${new Date(at).toLocaleDateString([], { month: "short", day: "numeric", year: new Date(at).getFullYear() === new Date(now).getFullYear() ? undefined : "numeric" })} ${clock(at)}`;
+}
+
+/** The rule in short words for a card. A one-off's time is shown as its next time instead. */
+export function whenText(when: ScheduleWhen): string {
+  if (when.kind === "once") return "Once";
+  if (when.kind === "every")
+    return when.amount === 1
+      ? `Every ${when.unit.slice(0, -1)}`
+      : `Every ${when.amount} ${when.unit}`;
+  return `Cron ${when.expression}${when.timezone === undefined ? "" : `, ${when.timezone}`}`;
+}
+
+/** What happens to a run that came due while Core was off. A one-off always runs late. */
+export function missedText(schedule: Schedule): string | undefined {
+  if (schedule.when.kind === "once") return undefined;
+  return schedule.missed === "run"
+    ? "Runs once if missed"
+    : "Skipped if missed";
+}
+
+/** When it runs next, or why it does not. */
+export function nextText(schedule: Schedule, now: number): string {
+  if (schedule.done === true) return "Done";
+  if (!schedule.enabled) return "Off";
+  return schedule.nextAt === undefined
+    ? "No next time"
+    : friendlyTime(schedule.nextAt, now);
+}

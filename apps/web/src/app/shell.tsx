@@ -53,13 +53,17 @@ export type Activity =
   | "machines"
   | "conversations"
   | "studios"
+  | "schedules"
   | "gallery"
   | "preferences";
 const ACTIVITY_KEY = "workstation.shell.activity";
 
 function storedActivity(): Exclude<Activity, "preferences"> {
   const value = localStorage.getItem(ACTIVITY_KEY);
-  return value === "machines" || value === "studios" || value === "gallery"
+  return value === "machines" ||
+    value === "studios" ||
+    value === "schedules" ||
+    value === "gallery"
     ? value
     : "conversations";
 }

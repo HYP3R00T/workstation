@@ -1,0 +1,144 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import type { Schedule } from "@workstation/protocol";
+import {
+  emptyForm,
+  formOf,
+  friendlyTime,
+  missedText,
+  nextText,
+  requestOf,
+  whenText,
+} from "./form.ts";
+
+const NOW = Date.parse("2026-12-14T10:00:00");
+
+test("an empty form needs a prompt", () => {
+  assert.deepEqual(requestOf(emptyForm(NOW, "UTC")), {
+    error: "Write the prompt.",
+  });
+});
+
+test("a repeating form becomes a request, fresh by default", () => {
+  const form = { ...emptyForm(NOW, "UTC"), prompt: " $report " };
+  assert.deepEqual(requestOf(form), {
+    prompt: "$report",
+    when: { kind: "every", amount: 1, unit: "hours" },
+    where: { kind: "fresh" },
+    missed: "run",
+  });
+});
+
+test("a one-off and a cron form, into a section and into a conversation", () => {
+  const once = requestOf({
+    ...emptyForm(NOW, "UTC"),
+    prompt: "x",
+    kind: "once",
+    at: "2026-12-15T09:00",
+    target: "conversation",
+    conversationId: "7",
+  });
+  assert.ok(!("error" in once));
+  assert.equal(
+    once.when.kind === "once" && once.when.at,
+    Date.parse("2026-12-15T09:00"),
+  );
+  assert.deepEqual(once.where, { kind: "conversation", conversationId: 7 });
+  const cron = requestOf({
+    ...emptyForm(NOW, "Europe/Berlin"),
+    prompt: "x",
+    kind: "cron",
+    sectionId: "s1",
+    missed: "skip",
+  });
+  assert.ok(!("error" in cron));
+  assert.deepEqual(cron.when, {
+    kind: "cron",
+    expression: "0 9 * * 1-5",
+    timezone: "Europe/Berlin",
+  });
+  assert.deepEqual(cron.where, { kind: "fresh", sectionId: "s1" });
+  assert.equal(cron.missed, "skip");
+});
+
+test("a form says what is wrong", () => {
+  const base = { ...emptyForm(NOW, "UTC"), prompt: "x" };
+  assert.match(
+    String((requestOf({ ...base, amount: "0" }) as { error: string }).error),
+    /whole number/,
+  );
+  assert.match(
+    String(
+      (requestOf({ ...base, kind: "once", at: "" }) as { error: string }).error,
+    ),
+    /date/,
+  );
+  assert.match(
+    String(
+      (requestOf({ ...base, target: "conversation" }) as { error: string })
+        .error,
+    ),
+    /conversation/,
+  );
+});
+
+test("a schedule opens back into the same form", () => {
+  const schedule: Schedule = {
+    id: "a",
+    prompt: "p",
+    when: { kind: "cron", expression: "0 8 * * *", timezone: "UTC" },
+    where: { kind: "conversation", conversationId: 3 },
+    missed: "skip",
+    enabled: true,
+    createdAt: NOW,
+  };
+  const form = formOf(schedule, "Europe/Berlin");
+  assert.equal(form.kind, "cron");
+  assert.equal(form.timezone, "UTC");
+  assert.equal(form.conversationId, "3");
+  assert.deepEqual(requestOf(form), {
+    prompt: "p",
+    when: schedule.when,
+    where: schedule.where,
+    missed: "skip",
+  });
+});
+
+test("rows say when, and what is next", () => {
+  assert.equal(
+    whenText({ kind: "every", amount: 2, unit: "hours" }),
+    "Every 2 hours",
+  );
+  assert.equal(
+    whenText({ kind: "every", amount: 1, unit: "minutes" }),
+    "Every minute",
+  );
+  const base: Schedule = {
+    id: "a",
+    prompt: "p",
+    when: { kind: "every", amount: 1, unit: "hours" },
+    where: { kind: "fresh" },
+    missed: "run",
+    enabled: false,
+    createdAt: NOW,
+  };
+  assert.equal(nextText(base, NOW), "Off");
+  assert.equal(nextText({ ...base, enabled: true, done: true }, NOW), "Done");
+  assert.equal(whenText({ kind: "once", at: 1 }), "Once");
+  assert.equal(missedText(base), "Runs once if missed");
+  assert.equal(missedText({ ...base, missed: "skip" }), "Skipped if missed");
+  assert.equal(
+    missedText({ ...base, when: { kind: "once", at: 1 } }),
+    undefined,
+  );
+});
+
+test("times read the way a person says them", () => {
+  assert.equal(friendlyTime(NOW + 20_000, NOW), "in under a minute");
+  assert.equal(friendlyTime(NOW + 3 * 60_000, NOW), "in 3 min");
+  assert.equal(friendlyTime(NOW - 5 * 60_000, NOW), "5 min ago");
+  assert.match(friendlyTime(NOW + 3 * 3_600_000, NOW), /^Today /);
+  assert.match(friendlyTime(NOW + 24 * 3_600_000, NOW), /^Tomorrow /);
+  assert.match(friendlyTime(NOW - 24 * 3_600_000, NOW), /^Yesterday /);
+  assert.match(friendlyTime(NOW + 3 * 86_400_000, NOW), /^[A-Z][a-z]{2} /);
+});
