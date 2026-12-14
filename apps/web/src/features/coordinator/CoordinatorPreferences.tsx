@@ -3,33 +3,96 @@
 // destructive icon at the top right. Its colour is not its own: the app's accent colour is global.
 import type {
   CoordinatorProfile,
-  CoordinatorTone,
   UpdateCoordinator,
 } from "@workstation/protocol";
+import type { AdminMode } from "@workstation/protocol/settings";
 import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
   ControlButton,
   GlyphChoice,
   Input,
   Label,
   PickerGroup,
   SegmentedControl,
+  SettingsGroup,
+  SettingsItem,
   Textarea,
 } from "@workstation/ui";
-import { EraserIcon } from "lucide-react";
+import { ChevronRightIcon, EraserIcon } from "lucide-react";
 import { useState } from "react";
 import {
   ConfirmDialog,
   type ConfirmSpec,
 } from "@/features/conversations/WorkspaceDialogs.tsx";
 import { workspaceApi } from "@/features/conversations/workspace.ts";
+import { usePreferences } from "@/features/preferences/use-preferences.tsx";
 import { AthenaTools } from "./AthenaTools.tsx";
 import { AVATAR_SEEDS, Avatar } from "./Avatar.tsx";
 
-const TONES: { value: CoordinatorTone; label: string }[] = [
-  { value: "default", label: "Default" },
-  { value: "concise", label: "Concise" },
-  { value: "friendly", label: "Friendly" },
-  { value: "formal", label: "Formal" },
+const ADMIN_MODE_OPTIONS: {
+  value: AdminMode;
+  label: string;
+  hint: string;
+  allows: string;
+  blocks: string;
+  bestFor: string;
+}[] = [
+  {
+    value: "off",
+    label: "Off",
+    hint: "No admin actions allowed.",
+    allows:
+      "Conversational help and any non-admin tools you enabled (such as reading workspace folders).",
+    blocks:
+      "All admin tools: listing, inspecting settings, creating, renaming, updating, changing settings, and deleting.",
+    bestFor:
+      "Using the coordinator strictly as a chat assistant with zero workspace control.",
+  },
+  {
+    value: "read",
+    label: "Inspect",
+    hint: "Read-only visibility into projects and settings.",
+    allows:
+      'List projects, sections, and conversations ("admin_list") and inspect machine settings ("admin_get_settings").',
+    blocks: "Any workspace, project, conversation, or settings changes.",
+    bestFor:
+      'Asking "what projects, icons, or settings do I currently have?" safely.',
+  },
+  {
+    value: "organize",
+    label: "Organize",
+    hint: "Create, rename, and update projects, sections, and conversations.",
+    allows:
+      "Everything in Inspect, plus creating projects/sections, renaming items, and updating project icons, colors, instructions, auto-compaction, or folders.",
+    blocks:
+      "Changing machine-wide Preferences (admin_set_setting) and deleting any conversation, section, or project.",
+    bestFor:
+      "Day-to-day project organization—tidying sections or changing icons and colors—without risking deletions.",
+  },
+  {
+    value: "settings",
+    label: "Settings",
+    hint: "Organize + change Workstation machine settings.",
+    allows:
+      "Everything in Organize, plus updating Workstation machine preferences (such as log level, auto-compaction defaults, or queue behavior).",
+    blocks:
+      "Deleting conversations, sections, or projects, and modifying Admin mode itself.",
+    bestFor:
+      "Letting the coordinator configure Workstation preferences for you while still blocking destructive deletes.",
+  },
+  {
+    value: "full",
+    label: "Full",
+    hint: "Everything above plus deleting conversations, sections, and projects.",
+    allows:
+      "Everything in Settings, plus deleting conversations, sections, and projects on request.",
+    blocks:
+      "Changing Admin mode itself (owner-only in Preferences) and editing Workstation's own source code.",
+    bestFor:
+      "Full administrative control when you want the coordinator to clean up or delete items as well.",
+  },
 ];
 
 export function CoordinatorPreferences({
@@ -58,7 +121,13 @@ function ProfileForm({ profile }: { profile: CoordinatorProfile }) {
     if (instructions !== (profile.instructions ?? ""))
       void save({ instructions });
   };
-  const tone = profile.tone ?? "default";
+  const preferences = usePreferences();
+  const adminMode =
+    (preferences.value("coordinator.adminMode") as AdminMode | undefined) ??
+    "full";
+  const selectedMode =
+    ADMIN_MODE_OPTIONS.find((item) => item.value === adminMode) ??
+    ADMIN_MODE_OPTIONS[4];
   return (
     <div className="grid gap-6">
       <div className="flex items-center gap-3">
@@ -129,23 +198,18 @@ function ProfileForm({ profile }: { profile: CoordinatorProfile }) {
         </PickerGroup>
       </div>
       <div className="grid gap-2">
-        <Label>Tone</Label>
-        <SegmentedControl
-          label="Tone"
-          size="sm"
-          value={tone}
-          onChange={(next) => void save({ tone: next })}
-          options={TONES}
-        />
-      </div>
-      <div className="grid gap-2">
         <Label htmlFor="coordinator-instructions">Instructions</Label>
+        <p className="text-xs leading-relaxed text-muted-foreground">
+          Defaults to a neutral voice without assuming gender. Add personality,
+          tone, or routing preferences here (for example, how to delegate
+          project vs. standalone tasks).
+        </p>
         <Textarea
           id="coordinator-instructions"
           value={instructions}
           maxLength={20_000}
           rows={8}
-          placeholder="What to focus on, what to avoid"
+          placeholder="What to focus on, personality or tone, and how to handle or delegate work"
           onChange={(event) => setInstructions(event.target.value)}
           onBlur={saveInstructions}
         />
@@ -155,6 +219,55 @@ function ProfileForm({ profile }: { profile: CoordinatorProfile }) {
           {problem}
         </p>
       ) : null}
+      <SettingsGroup>
+        <SettingsItem
+          title="Admin mode"
+          description="Sets the maximum blast radius for the global coordinator."
+        >
+          <SegmentedControl
+            label="Admin mode"
+            size="sm"
+            value={adminMode}
+            onChange={(next) =>
+              void preferences.set("coordinator.adminMode", next)
+            }
+            options={ADMIN_MODE_OPTIONS}
+          />
+        </SettingsItem>
+        <Collapsible>
+          <CollapsibleTrigger className="group/admin-details flex w-full items-center gap-2 px-4 py-2.5 text-left text-xs text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
+            <ChevronRightIcon className="size-3.5 shrink-0 transition-transform duration-(--motion-duration) group-data-[panel-open]/admin-details:rotate-90" />
+            <span className="font-medium text-foreground/85">
+              {selectedMode?.label}
+            </span>
+            <span className="truncate">— {selectedMode?.hint}</span>
+          </CollapsibleTrigger>
+          <CollapsibleContent>
+            {selectedMode === undefined ? null : (
+              <dl className="grid gap-2 border-t border-border/50 bg-muted/20 px-4 py-3 text-xs">
+                <div className="grid grid-cols-[4.5rem_1fr] gap-2">
+                  <dt className="font-medium text-foreground/85">Allows</dt>
+                  <dd className="text-muted-foreground">
+                    {selectedMode.allows}
+                  </dd>
+                </div>
+                <div className="grid grid-cols-[4.5rem_1fr] gap-2">
+                  <dt className="font-medium text-foreground/85">Blocks</dt>
+                  <dd className="text-muted-foreground">
+                    {selectedMode.blocks}
+                  </dd>
+                </div>
+                <div className="grid grid-cols-[4.5rem_1fr] gap-2">
+                  <dt className="font-medium text-foreground/85">Best for</dt>
+                  <dd className="text-muted-foreground">
+                    {selectedMode.bestFor}
+                  </dd>
+                </div>
+              </dl>
+            )}
+          </CollapsibleContent>
+        </Collapsible>
+      </SettingsGroup>
       <AthenaTools name={profile.name} />
       <ConfirmDialog spec={confirm} onClose={() => setConfirm(undefined)} />
     </div>

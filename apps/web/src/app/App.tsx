@@ -110,6 +110,18 @@ export default function App() {
     )
       setDraftSection(undefined);
   }, [workspace, draftSection]);
+  useEffect(() => {
+    const onOpen = (event: Event) => {
+      const id = (event as CustomEvent<number>).detail;
+      if (typeof id === "number" && Number.isInteger(id) && id > 0) {
+        started.current = id;
+        select(id);
+      }
+    };
+    window.addEventListener("workstation:open-conversation", onOpen);
+    return () =>
+      window.removeEventListener("workstation:open-conversation", onOpen);
+  }, [select]);
   if (stream.status === "signed-out") return <SignedOut />;
   const conversation: Conversation = {
     ...stream,
