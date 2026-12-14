@@ -439,19 +439,19 @@ describe("admin tools", () => {
     });
     assert.equal(projSet.isError, true);
 
-    // Global coordinator can inspect and update machine settings, but never coordinator.adminMode itself.
+    // Global coordinator can inspect and update machine settings, lower adminMode, but never raise it.
     const listed = await admin(global, "admin_get_settings", {
       tab: "advanced",
     });
     assert.equal(listed.isError, false);
     assert.match(listed.text, /logging\.level/);
 
-    const escalated = await admin(global, "admin_set_setting", {
+    const downgraded = await admin(global, "admin_set_setting", {
       key: "coordinator.adminMode",
-      value: "off",
+      value: "read",
     });
-    assert.equal(escalated.isError, true);
-    assert.match(escalated.text, /Admin mode can only be changed by the owner/);
+    assert.equal(downgraded.isError, false);
+    assert.match(downgraded.text, /read/);
 
     const prefs = await request<{ revision: string }>(
       "GET",
@@ -507,8 +507,14 @@ describe("admin tools", () => {
     assert.equal(orgSetting.isError, true);
     assert.match(orgSetting.text, /requires .*settings.* mode/);
 
-    // "settings" allows setting changes, blocks delete.
+    // "settings" allows setting changes and lowering adminMode, blocks raising adminMode and delete.
     await setMode("settings");
+    const raiseMode = await admin(global, "admin_set_setting", {
+      key: "coordinator.adminMode",
+      value: "full",
+    });
+    assert.equal(raiseMode.isError, true);
+    assert.match(raiseMode.text, /Cannot raise Admin mode above .*settings/);
     const setLevel = await admin(global, "admin_set_setting", {
       key: "logging.level",
       value: "warn",

@@ -535,7 +535,7 @@ export const adminGetSettings = defineTool({
 export const adminSetSetting = defineTool({
   name: "admin_set_setting",
   description:
-    "Change a Workstation machine setting by key (use admin_get_settings first to see keys and options). Only for the global coordinator; cannot change coordinator.adminMode.",
+    "Change a Workstation machine setting by key (use admin_get_settings first to see keys and options). Only for the global coordinator; can lower coordinator.adminMode (e.g. 'read' for Inspect, or 'off'), but cannot raise it.",
   parameters: obj({
     key: str({ description: "The setting key from admin_get_settings." }),
     value: str({
@@ -551,10 +551,6 @@ export const adminSetSetting = defineTool({
       if (ops.setSetting === undefined)
         throw new Refused("Settings cannot be changed here.");
       const key = args.key.trim();
-      if (key === "coordinator.adminMode")
-        throw new Refused(
-          "Admin mode can only be changed by the owner in Preferences.",
-        );
       const setting = settingDefinition(key);
       if (setting === undefined) throw new Refused(`No setting "${key}".`);
       if (setting.place !== "machine")
@@ -562,6 +558,14 @@ export const adminSetSetting = defineTool({
           `"${key}" is kept per browser and cannot be changed by Core.`,
         );
       const parsed = parseSettingInput(setting, args.value);
+      if (key === "coordinator.adminMode") {
+        const current = ops.adminMode?.() ?? "full";
+        const effective = (parsed ?? setting.default) as AdminMode;
+        if (modeRank(effective) > modeRank(current))
+          throw new Refused(
+            `Cannot raise Admin mode above "${current}". Only the owner can raise Admin mode in Preferences.`,
+          );
+      }
       await ops.setSetting(key, parsed);
       return parsed === null
         ? `Reset "${key}" (${setting.title}) to its default (${JSON.stringify(setting.default)}).`
