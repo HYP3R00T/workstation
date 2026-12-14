@@ -142,7 +142,7 @@ function ToolStepsLines({
   const names = [...new Set(steps.map((step) => step.name))];
   return (
     <Trace>
-      <TraceCollapsible defaultOpen={running}>
+      <TraceCollapsible>
         <TraceCollapsibleTrigger>
           <TraceLine
             status={running ? "running" : undefined}
@@ -166,7 +166,7 @@ function ToolStepsLines({
             ) : null}
           </TraceLine>
         </TraceCollapsibleTrigger>
-        <TraceCollapsibleContent className={`${BODY} gap-1.5`}>
+        <TraceCollapsibleContent className={`${BODY} gap-2.5`}>
           {steps.map((step) => (
             <ToolStepLine key={step.callId} step={step} />
           ))}
@@ -198,7 +198,7 @@ function ToolStepLine({ step }: { step: ToolStep }) {
                 <WrenchIcon className="size-3.5" />
               )}
             </TraceIcon>
-            <TraceTitle className="font-mono font-medium">
+            <TraceTitle className="shrink-0 font-mono font-medium">
               {step.name}
             </TraceTitle>
             {summary === undefined ? null : (
@@ -216,7 +216,7 @@ function ToolStepLine({ step }: { step: ToolStep }) {
             ) : null}
           </TraceLine>
         </TraceCollapsibleTrigger>
-        <TraceCollapsibleContent className={`${BODY} gap-1.5`}>
+        <TraceCollapsibleContent className={`${BODY} gap-2.5`}>
           {step.name === "delegate" ? (
             <DelegateCallActions
               callId={step.callId}

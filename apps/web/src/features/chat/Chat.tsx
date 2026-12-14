@@ -885,7 +885,7 @@ function WorkGroup({ parts }: { parts: readonly Part[] }) {
   );
   return (
     <Trace>
-      <TraceCollapsible defaultOpen={running}>
+      <TraceCollapsible>
         <TraceCollapsibleTrigger>
           <TraceLine status={running ? "running" : undefined}>
             <TraceIcon>
@@ -1041,25 +1041,33 @@ function UserMessage({
 }) {
   const skillNames = useSkillNames();
   const agentNames = useAgentNames();
+  const canCopy = text.trim() !== "";
   const bubble = (
     <Bubble
       variant="secondary"
       align="end"
       // A soft tint of the accent, mixed into the background, as your own messages' colour.
-      className={`${action === undefined ? "max-w-[85%]" : "max-w-[calc(100%-2rem)]"} *:data-[slot=bubble-content]:bg-[color-mix(in_oklab,var(--primary)_18%,var(--background))] *:data-[slot=bubble-content]:text-foreground`}
+      className="min-w-0 *:data-[slot=bubble-content]:bg-[color-mix(in_oklab,var(--primary)_18%,var(--background))] *:data-[slot=bubble-content]:text-foreground"
     >
       <BubbleContent className="rounded-2xl px-4 py-2.5 text-[15px] whitespace-pre-wrap">
         <MarkedText text={text} skills={skillNames} agents={agentNames} />
       </BubbleContent>
     </Bubble>
   );
+  const actions =
+    !canCopy && action === undefined ? null : (
+      <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+        {canCopy ? <CopyAction text={text} /> : null}
+        {action}
+      </div>
+    );
   return (
     <Message align="end" className="group flex-col items-end gap-1">
-      {action === undefined ? (
-        bubble
+      {actions === null ? (
+        <div className="max-w-[85%]">{bubble}</div>
       ) : (
-        <div className="flex w-[85%] items-center justify-end gap-1">
-          {action}
+        <div className="flex max-w-[85%] items-center justify-end gap-1">
+          {actions}
           {bubble}
         </div>
       )}
