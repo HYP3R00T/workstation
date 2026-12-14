@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
+import type { AdminMode } from "@workstation/protocol/settings";
 import { Auth } from "./auth/auth.ts";
 import { Scheduler, scheduling } from "./builtins/kernel.ts";
 import { harnessSettingsFrom } from "./conversation/harness-settings.ts";
@@ -129,6 +130,19 @@ export async function startCore(
       defaultModel: providers.defaultModel,
       stubToolLineDelayMs: options.stubToolLineDelayMs ?? 15,
       titleModel: () => preferences.value("chat.titleModel") as string,
+      admin: {
+        mode: () =>
+          (preferences.value("coordinator.adminMode") as
+            | AdminMode
+            | undefined) ?? "full",
+        getSettings: () => preferences.get().values,
+        setSetting: async (key, value) => {
+          await preferences.patch({
+            revision: preferences.get().revision,
+            set: { [key]: value },
+          });
+        },
+      },
       runDefaults: () => ({
         autoCompaction: preferences.value("agent.autoCompaction") !== false,
         maxTurns: Number(preferences.value("agent.maxTurns")) || 0,

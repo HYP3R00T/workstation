@@ -104,6 +104,16 @@ type Base = {
   custom?: boolean;
 };
 
+/** Blast-radius tiers for the global coordinator's admin mode, from least to most impact. */
+export const ADMIN_MODES = [
+  "off",
+  "read",
+  "organize",
+  "settings",
+  "full",
+] as const;
+export type AdminMode = (typeof ADMIN_MODES)[number];
+
 export type SettingDefinition =
   | (Base & { type: "boolean"; default: boolean })
   | (Base & {
@@ -462,6 +472,26 @@ export const SETTINGS = [
       { value: "info", label: "Info" },
       { value: "debug", label: "Debug" },
     ],
+  },
+  {
+    key: "coordinator.adminMode",
+    tab: "coordinator",
+    title: "Admin mode",
+    description:
+      "How much of the running Workstation the global coordinator may inspect or change, by blast radius.",
+    place: "machine",
+    scopes: ["backend"],
+    applies: "live",
+    type: "enum",
+    default: "full",
+    options: [
+      { value: "off", label: "Off" },
+      { value: "read", label: "Inspect" },
+      { value: "organize", label: "Organize" },
+      { value: "settings", label: "Settings" },
+      { value: "full", label: "Full" },
+    ],
+    custom: true,
   },
 ] as const satisfies readonly SettingDefinition[];
 

@@ -229,6 +229,12 @@ export type ConversationOptions = {
   workstationHome?: string;
   /** The owner's home folder, where skills are looked for; the real one unless given (tests). */
   userHome?: string;
+  /** Admin mode and machine settings access for the global coordinator. */
+  admin?: {
+    mode: () => import("@workstation/protocol/settings").AdminMode;
+    getSettings: () => Record<string, unknown>;
+    setSetting: (key: string, value: unknown) => Promise<void>;
+  };
 };
 
 /** How much of the first message the title model reads: enough to know the subject, and cheap. */
@@ -332,6 +338,15 @@ export class ConversationHost {
           ? undefined
           : { kind: "project", projectId };
       },
+      ...(options.admin === undefined
+        ? {}
+        : {
+            adminMode: options.admin.mode,
+            getSettings: options.admin.getSettings,
+            setSetting: options.admin.setSetting,
+          }),
+      createConversation: (input) => this.createConversation(input),
+      sendMessage: (id, message) => this.send(id, message),
       updateConversation: (id, patch) => this.updateConversation(id, patch),
       deleteConversation: (id) => this.deleteConversation(id),
       createProject: (input) => this.createProject(input),

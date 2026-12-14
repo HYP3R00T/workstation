@@ -5,17 +5,31 @@
 // coordinator that names another project's conversation is refused. The design note is
 // docs/discovery/agents-personas-and-project-coordinator.md, section 4.8.
 
-import type {
-  ConversationInfo,
-  CreateProject,
-  CreateSection,
-  Project,
-  Section,
-  UpdateConversation,
-  UpdateProject,
-  UpdateSection,
-  Workspace,
+import {
+  type ConversationInfo,
+  type CreateConversation,
+  type CreateProject,
+  type CreateSection,
+  PROJECT_ICONS,
+  type Project,
+  ProjectColor,
+  ProjectIcon,
+  type Section,
+  type SendMessage,
+  type SendResult,
+  type UpdateConversation,
+  type UpdateProject,
+  type UpdateSection,
+  type Workspace,
 } from "@workstation/protocol";
+import {
+  ADMIN_MODES,
+  type AdminMode,
+  SETTINGS,
+  type SettingDefinition,
+  settingDefinition,
+  validSettingValue,
+} from "@workstation/protocol/settings";
 import {
   defineExtension,
   defineTool,
@@ -30,10 +44,15 @@ export const ADMIN_TOOLS = [
   "admin_delete",
   "admin_create",
   "admin_update_project",
+  "admin_get_settings",
+  "admin_set_setting",
+  "admin_delegate",
 ] as const;
 
 export const isAdminTool = (name: string): boolean =>
   (ADMIN_TOOLS as readonly string[]).includes(name);
+
+const modeRank = (mode: AdminMode): number => ADMIN_MODES.indexOf(mode);
 
 /** Who is calling: the global coordinator, a project's coordinator, or something that may not use admin tools. */
 export type AdminScope =
@@ -45,6 +64,11 @@ export type AdminScope =
 export type AdminOps = {
   workspace(): Workspace;
   scopeOf(conversationId: number): AdminScope;
+  adminMode?: () => AdminMode;
+  getSettings?: () => Record<string, unknown>;
+  setSetting?: (key: string, value: unknown) => Promise<void>;
+  createConversation?: (input: CreateConversation) => Promise<ConversationInfo>;
+  sendMessage?: (id: number, message: SendMessage) => Promise<SendResult>;
   updateConversation(id: number, patch: UpdateConversation): Promise<unknown>;
   deleteConversation(id: number): Promise<void>;
   createProject(input: CreateProject): Promise<Project>;
@@ -128,12 +152,24 @@ const refusal = (value: string): ToolExecutionResult<never> => ({
 
 async function run(
   conversationId: number,
+  required: Exclude<AdminMode, "off">,
   act: (w: Where, ops: AdminOps) => Promise<string> | string,
 ): Promise<ToolExecutionResult<never>> {
   const ops = admin.ops;
   const scope = ops?.scopeOf(conversationId);
   if (ops === undefined || scope === undefined)
     return refusal("Admin tools are only for a coordinator.");
+  if (scope.kind === "global") {
+    const current = ops.adminMode?.() ?? "full";
+    if (current === "off")
+      return refusal(
+        "Admin mode is off. Change Admin mode in the coordinator's Preferences to allow admin actions.",
+      );
+    if (modeRank(current) < modeRank(required))
+      return refusal(
+        `Blocked by Admin mode ("${current}"): this action requires "${required}" mode or higher.`,
+      );
+  }
   try {
     return text(
       await act(
@@ -160,7 +196,7 @@ export const adminList = defineTool({
   }),
   replay: "safe",
   execute: (args, api) =>
-    run(api.conversationId, (w) => {
+    run(api.conversationId, "read", (w) => {
       const { workspace, scope } = w;
       const mine = (projectId: string | undefined) =>
         scope.kind === "global" || projectId === scope.projectId;
@@ -170,7 +206,7 @@ export const adminList = defineTool({
             .filter((item) => mine(item.id))
             .map(
               (item) =>
-                `${item.id}  ${item.name}  folders: ${item.folders.join(", ")}`,
+                `${item.id}  ${item.name}  icon: ${item.icon} (${item.color})  folders: ${item.folders.join(", ")}`,
             )
             .join("\n") || "No projects."
         );
@@ -220,7 +256,7 @@ export const adminRename = defineTool({
   }),
   replay: "safe",
   execute: (args, api) =>
-    run(api.conversationId, async (w, ops) => {
+    run(api.conversationId, "organize", async (w, ops) => {
       const name = args.name.trim();
       if (name === "") throw new Refused("Give it a name.");
       if (args.kind === "conversation") {
@@ -253,7 +289,7 @@ export const adminDelete = defineTool({
   // A rerun would find it gone and say so.
   replay: "safe",
   execute: (args, api) =>
-    run(api.conversationId, async (w, ops) => {
+    run(api.conversationId, "full", async (w, ops) => {
       const { workspace } = w;
       if (args.kind === "conversation") {
         const found = conversationFor(w, args.id);
@@ -289,10 +325,28 @@ export const adminDelete = defineTool({
     }),
 });
 
+const ICON_HINT = `Project icon: one of ${PROJECT_ICONS.join(", ")}, or emoji:<emoji> (e.g. "emoji:🚀").`;
+const COLOR_HINT = `Project color: one of ${ProjectColor.options.join(", ")}.`;
+
+function parseIcon(raw: string): Project["icon"] {
+  const normalized = raw.trim();
+  const parsed = ProjectIcon.safeParse(normalized);
+  if (!parsed.success) throw new Refused(`Invalid icon "${raw}". ${ICON_HINT}`);
+  return parsed.data;
+}
+
+function parseColor(raw: string): Project["color"] {
+  const normalized = raw.trim().toLowerCase();
+  const parsed = ProjectColor.safeParse(normalized);
+  if (!parsed.success)
+    throw new Refused(`Invalid color "${raw}". ${COLOR_HINT}`);
+  return parsed.data;
+}
+
 export const adminCreate = defineTool({
   name: "admin_create",
   description:
-    "Create a project (only the global coordinator: give a name and the folder's full path) or a section (give a name; the global coordinator also names the project).",
+    "Create a project (only the global coordinator: give a name and the folder's full path; optionally set icon and color) or a section (give a name; the global coordinator also names the project).",
   parameters: obj({
     kind: oneOf(["project", "section"]),
     name: str({ description: "The new name." }),
@@ -300,6 +354,8 @@ export const adminCreate = defineTool({
       str({ description: "A project's folder, a full path on this machine." }),
     ),
     project: opt(str({ description: "A section's project: its id or name." })),
+    icon: opt(str({ description: ICON_HINT })),
+    color: opt(str({ description: COLOR_HINT })),
     makeFolder: opt(
       bool({
         description:
@@ -309,7 +365,7 @@ export const adminCreate = defineTool({
   }),
   replay: "unsafe",
   execute: (args, api) =>
-    run(api.conversationId, async (w, ops) => {
+    run(api.conversationId, "organize", async (w, ops) => {
       const name = args.name.trim();
       if (args.kind === "project") {
         if (w.scope.kind === "project")
@@ -320,8 +376,11 @@ export const adminCreate = defineTool({
           args.makeFolder === true
             ? await ops.makeFolder(args.folder)
             : args.folder;
-        const made = await ops.createProject({ name, folders: [folder] });
-        return `Created project "${made.name}" (${made.id}) at ${made.folders.join(", ")}.`;
+        const input: CreateProject = { name, folders: [folder] };
+        if (args.icon !== undefined) input.icon = parseIcon(args.icon);
+        if (args.color !== undefined) input.color = parseColor(args.color);
+        const made = await ops.createProject(input);
+        return `Created project "${made.name}" (${made.id}) with icon ${made.icon} (${made.color}) at ${made.folders.join(", ")}.`;
       }
       const project = projectFor(w, args.project);
       const made = await ops.createSection(project.id, { name });
@@ -332,7 +391,7 @@ export const adminCreate = defineTool({
 export const adminUpdateProject = defineTool({
   name: "admin_update_project",
   description:
-    "Change a project's instructions, or (only the global coordinator) add or remove one of its folders. A project coordinator changes its own project.",
+    "Update a project: rename it, change its icon or color, update its instructions or autoCompaction, or (only the global coordinator) add or remove one of its folders. A project coordinator changes its own project.",
   parameters: obj({
     project: opt(
       str({
@@ -340,9 +399,18 @@ export const adminUpdateProject = defineTool({
           "The project's id or name; a project coordinator may leave it out.",
       }),
     ),
+    name: opt(str({ description: "The project's new name." })),
+    icon: opt(str({ description: ICON_HINT })),
+    color: opt(str({ description: COLOR_HINT })),
     instructions: opt(
       str({
         description: "The project's new instructions; empty removes them.",
+      }),
+    ),
+    autoCompaction: opt(
+      bool({
+        description:
+          "Whether conversations in this project summarize older messages automatically.",
       }),
     ),
     addFolder: opt(str({ description: "A folder to add, a full path." })),
@@ -350,13 +418,31 @@ export const adminUpdateProject = defineTool({
   }),
   replay: "safe",
   execute: (args, api) =>
-    run(api.conversationId, async (w, ops) => {
+    run(api.conversationId, "organize", async (w, ops) => {
       const found = projectFor(w, args.project);
       const patch: UpdateProject = {};
       const done: string[] = [];
+      if (args.name !== undefined) {
+        const name = args.name.trim();
+        if (name === "") throw new Refused("Give it a name.");
+        patch.name = name;
+        done.push(`renamed to "${name}"`);
+      }
+      if (args.icon !== undefined) {
+        patch.icon = parseIcon(args.icon);
+        done.push(`icon set to ${patch.icon}`);
+      }
+      if (args.color !== undefined) {
+        patch.color = parseColor(args.color);
+        done.push(`color set to ${patch.color}`);
+      }
       if (args.instructions !== undefined) {
         patch.instructions = args.instructions;
         done.push("instructions changed");
+      }
+      if (args.autoCompaction !== undefined) {
+        patch.autoCompaction = args.autoCompaction;
+        done.push(`auto-compaction ${args.autoCompaction ? "on" : "off"}`);
       }
       if (args.addFolder !== undefined || args.removeFolder !== undefined) {
         if (w.scope.kind === "project")
@@ -379,12 +465,210 @@ export const adminUpdateProject = defineTool({
     }),
 });
 
+function parseSettingInput(setting: SettingDefinition, raw: string): unknown {
+  const trimmed = raw.trim();
+  if (trimmed === "null") return null;
+  if (setting.type === "boolean") {
+    if (trimmed === "true") return true;
+    if (trimmed === "false") return false;
+    throw new Refused(
+      `Setting "${setting.key}" expects "true", "false", or "null".`,
+    );
+  }
+  if (setting.type === "stringList") {
+    try {
+      const parsed = JSON.parse(trimmed) as unknown;
+      if (validSettingValue(setting, parsed)) return parsed;
+    } catch {
+      // Fall through to refusal.
+    }
+    throw new Refused(
+      `Setting "${setting.key}" expects a JSON array of strings (or "null").`,
+    );
+  }
+  if (!validSettingValue(setting, trimmed)) {
+    const hint =
+      setting.type === "enum"
+        ? ` Valid options: ${setting.options.map((o) => o.value).join(", ")}.`
+        : "";
+    throw new Refused(`Invalid value "${raw}" for "${setting.key}".${hint}`);
+  }
+  return trimmed;
+}
+
+export const adminGetSettings = defineTool({
+  name: "admin_get_settings",
+  description:
+    "List Workstation machine settings (keys, titles, current values, and allowed options). Only for the global coordinator.",
+  parameters: obj({
+    tab: opt(
+      str({
+        description:
+          "Optional preference tab filter (e.g. 'advanced', 'context', 'connection', 'codemode', 'coordinator').",
+      }),
+    ),
+  }),
+  replay: "safe",
+  execute: (args, api) =>
+    run(api.conversationId, "read", (w, ops) => {
+      if (w.scope.kind !== "global")
+        throw new Refused("Only the global coordinator can inspect settings.");
+      const values = ops.getSettings?.() ?? {};
+      const lines = (SETTINGS as readonly SettingDefinition[])
+        .filter(
+          (s) =>
+            s.place === "machine" &&
+            (args.tab === undefined || s.tab === args.tab.trim()),
+        )
+        .map((s) => {
+          const current = s.key in values ? values[s.key] : s.default;
+          const opts =
+            s.type === "enum"
+              ? ` [options: ${s.options.map((o) => o.value).join(", ")}]`
+              : "";
+          return `${s.key} = ${JSON.stringify(current)}  (${s.title}${opts})`;
+        });
+      return lines.join("\n") || "No matching machine settings.";
+    }),
+});
+
+export const adminSetSetting = defineTool({
+  name: "admin_set_setting",
+  description:
+    "Change a Workstation machine setting by key (use admin_get_settings first to see keys and options). Only for the global coordinator; cannot change coordinator.adminMode.",
+  parameters: obj({
+    key: str({ description: "The setting key from admin_get_settings." }),
+    value: str({
+      description:
+        "The new value (for booleans pass 'true' or 'false'; pass 'null' to reset to default).",
+    }),
+  }),
+  replay: "safe",
+  execute: (args, api) =>
+    run(api.conversationId, "settings", async (w, ops) => {
+      if (w.scope.kind !== "global")
+        throw new Refused("Only the global coordinator can change settings.");
+      if (ops.setSetting === undefined)
+        throw new Refused("Settings cannot be changed here.");
+      const key = args.key.trim();
+      if (key === "coordinator.adminMode")
+        throw new Refused(
+          "Admin mode can only be changed by the owner in Preferences.",
+        );
+      const setting = settingDefinition(key);
+      if (setting === undefined) throw new Refused(`No setting "${key}".`);
+      if (setting.place !== "machine")
+        throw new Refused(
+          `"${key}" is kept per browser and cannot be changed by Core.`,
+        );
+      const parsed = parseSettingInput(setting, args.value);
+      await ops.setSetting(key, parsed);
+      return parsed === null
+        ? `Reset "${key}" (${setting.title}) to its default (${JSON.stringify(setting.default)}).`
+        : `Set "${key}" (${setting.title}) to ${JSON.stringify(parsed)}.`;
+    }),
+});
+
+export const adminDelegate = defineTool({
+  name: "admin_delegate",
+  description:
+    "Delegate work to a project (its coordinator or a new conversation in that project) or to a non-project conversation, or send a follow-up to an existing conversation. Only for the global coordinator.",
+  parameters: obj({
+    prompt: str({
+      description: "Clear task or message for the delegated conversation.",
+    }),
+    project: opt(
+      str({
+        description:
+          "Project id or name when the work belongs to an existing project.",
+      }),
+    ),
+    conversationId: opt(
+      str({
+        description: "Optional existing conversation id to continue.",
+      }),
+    ),
+    title: opt(
+      str({
+        description:
+          "Optional short title when creating a new delegated conversation.",
+      }),
+    ),
+    target: opt(oneOf(["coordinator", "conversation"] as const)),
+  }),
+  replay: "safe",
+  execute: (args, api) =>
+    run(api.conversationId, "organize", async (w, ops) => {
+      if (w.scope.kind !== "global")
+        throw new Refused("Only the global coordinator can delegate work.");
+      if (ops.createConversation === undefined || ops.sendMessage === undefined)
+        throw new Refused("Delegation is not available here.");
+      const prompt = args.prompt.trim();
+      if (prompt === "") throw new Refused("Give a prompt to delegate.");
+
+      if (args.conversationId !== undefined) {
+        const id = Number(args.conversationId.trim());
+        const conv =
+          Number.isInteger(id) && id > 0
+            ? w.workspace.conversations.find((c) => c.id === id)
+            : undefined;
+        if (conv === undefined || conv.id === w.caller)
+          throw new Refused(`No conversation ${args.conversationId}.`);
+        await ops.sendMessage(conv.id, {
+          clientId: crypto.randomUUID(),
+          text: prompt,
+        });
+        return `Sent to conversation "${conv.title}" [conversation:${conv.id}].`;
+      }
+
+      if (args.project !== undefined) {
+        const proj = projectFor(w, args.project);
+        if (args.target === "coordinator") {
+          const coord = w.workspace.conversations.find(
+            (c) => c.coordinatorOf === proj.id,
+          );
+          if (coord === undefined)
+            throw new Refused(
+              `Project "${proj.name}" has no coordinator conversation.`,
+            );
+          await ops.sendMessage(coord.id, {
+            clientId: crypto.randomUUID(),
+            text: prompt,
+          });
+          return `Delegated to project "${proj.name}" coordinator "${coord.title}" [conversation:${coord.id}].`;
+        }
+        const section = w.workspace.sections.find(
+          (s) => s.projectId === proj.id,
+        );
+        if (section === undefined)
+          throw new Refused(`Project "${proj.name}" has no sections yet.`);
+        const title = args.title?.trim();
+        const created = await ops.createConversation({
+          sectionId: section.id,
+          ...(title ? { title } : {}),
+          message: { clientId: crypto.randomUUID(), text: prompt },
+        });
+        return `Delegated to new conversation "${created.title}" in project "${proj.name}" [conversation:${created.id}].`;
+      }
+
+      const title = args.title?.trim();
+      const created = await ops.createConversation({
+        ...(title ? { title } : {}),
+        message: { clientId: crypto.randomUUID(), text: prompt },
+      });
+      return `Delegated to new conversation "${created.title}" [conversation:${created.id}].`;
+    }),
+});
+
 export const adminTools = [
   adminList,
   adminRename,
   adminDelete,
   adminCreate,
   adminUpdateProject,
+  adminGetSettings,
+  adminSetSetting,
+  adminDelegate,
 ] as const;
 
 /** Off by default and never offered to an ordinary conversation: the host switches it on for the coordinators only. */
@@ -425,7 +709,27 @@ export function adminGroup(): ToolGroupEntry {
       {
         name: "admin_update_project",
         label: "Update project",
-        description: "Change a project's instructions or folders.",
+        description:
+          "Change a project's name, icon, color, instructions, auto-compaction, or folders.",
+        enabledByDefault: false,
+      },
+      {
+        name: "admin_get_settings",
+        label: "Inspect settings",
+        description: "List Workstation machine settings and their values.",
+        enabledByDefault: false,
+      },
+      {
+        name: "admin_set_setting",
+        label: "Change settings",
+        description: "Modify Workstation machine settings and preferences.",
+        enabledByDefault: false,
+      },
+      {
+        name: "admin_delegate",
+        label: "Delegate",
+        description:
+          "Delegate work to a project conversation or non-project conversation.",
         enabledByDefault: false,
       },
     ],

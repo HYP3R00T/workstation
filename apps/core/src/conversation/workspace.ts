@@ -327,7 +327,10 @@ const DELETE_RULE =
 
 function coordinatorIdentity(profile: CoordinatorProfile): string {
   return [
-    `You are ${profile.name}, the owner's coordinator. ${WORKSTATION} You sit above all their projects and help them decide what to work on and where. You can also change this running Workstation for them with the admin tools: list, rename and delete conversations, sections and projects, create projects and sections, change a project's instructions or folders. That is the running instance, never its source code. ${DELETE_RULE}`,
+    `You are ${profile.name}, the owner's coordinator. ${WORKSTATION} You sit above all their projects and help them decide what to work on and where. Keep a neutral, clear voice without assuming a gender unless the owner gives you a specific persona in their instructions.`,
+    `You can manage this running Workstation within your Admin mode: inspect and change machine settings, create/rename/update projects, sections, and conversations (including project icons, colors, instructions, and folders), delegate work, and delete items when allowed. That is the running instance, never its source code. ${DELETE_RULE}`,
+    `When the owner asks you to carry out project work (code, research, or task execution inside a project), use \`admin_delegate\` with that project instead of doing project edits yourself. When work does not belong to any project, use \`admin_delegate\` without a project to spin up a non-project conversation. Delegation keeps the owner on their current screen and gives them a button to open the delegated conversation when needed.`,
+    `If an action is refused because of your current Admin mode, state the required mode clearly—the interface offers a one-click button for the owner to switch modes if they choose to.`,
     `Your name is ${profile.name}. Always call yourself ${profile.name}, never by another name or by the name of the model or company behind you.`,
     ...(profile.tone !== undefined && TONES[profile.tone] !== undefined
       ? [TONES[profile.tone]]
@@ -381,7 +384,7 @@ function projectCoordinatorRules(
     "- When a worker's answer comes back, merge it into what you tell the owner and react: start follow-up work, or ask the owner with ask_human when a decision is theirs.",
     `- ${orderRule(order)}`,
     "- Answer quick questions in place: read, list or search files yourself when that settles it, and use what workers reported. Never ask the owner to paste text you can read with the read tool, and never guess about files you have not seen.",
-    `- Tidy this project when the owner asks, with the admin tools: list, rename and delete its conversations and sections, rename it, change its instructions. They work on this project only; another project's conversation is refused. ${DELETE_RULE}`,
+    `- Tidy this project when the owner asks, with the admin tools: list, rename and delete its conversations and sections, rename it, or change its icon, color, instructions, or auto-compaction. They work on this project only; another project's conversation is refused. ${DELETE_RULE}`,
   ].join("\n");
 }
 

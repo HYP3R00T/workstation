@@ -395,4 +395,195 @@ describe("admin tools", () => {
     assert.doesNotMatch(text, /admin_create/);
     assert.match(text, /admin_delete/);
   });
+
+  test("a coordinator can change a project's icon and color and create with them", async () => {
+    const global = (await workspace()).coordinator;
+    const updated = await admin(global, "admin_update_project", {
+      project: alpha.id,
+      icon: "terminal",
+      color: "blue",
+    });
+    assert.equal(updated.isError, false);
+    assert.match(updated.text, /icon set to terminal/);
+    assert.match(updated.text, /color set to blue/);
+
+    const listed = await admin(global, "admin_list", { kind: "projects" });
+    assert.match(listed.text, /icon: terminal \(blue\)/);
+
+    const bad = await admin(global, "admin_update_project", {
+      project: alpha.id,
+      icon: "not-a-real-icon",
+    });
+    assert.equal(bad.isError, true);
+    assert.match(bad.text, /Invalid icon/);
+
+    const emoji = await admin(alphaCoordinator.id, "admin_update_project", {
+      icon: "emoji:🚀",
+      color: "teal",
+    });
+    assert.equal(emoji.isError, false);
+    const after = (await workspace()).projects.find((p) => p.id === alpha.id);
+    assert.equal(after?.icon, "emoji:🚀");
+    assert.equal(after?.color, "teal");
+  });
+
+  test("global coordinator inspects/changes machine settings and respects adminMode blast-radius tiers", async () => {
+    const global = (await workspace()).coordinator;
+
+    // Project coordinator cannot read or change machine settings.
+    const projGet = await admin(alphaCoordinator.id, "admin_get_settings", {});
+    assert.equal(projGet.isError, true);
+    const projSet = await admin(alphaCoordinator.id, "admin_set_setting", {
+      key: "logging.level",
+      value: "debug",
+    });
+    assert.equal(projSet.isError, true);
+
+    // Global coordinator can inspect and update machine settings, but never coordinator.adminMode itself.
+    const listed = await admin(global, "admin_get_settings", {
+      tab: "advanced",
+    });
+    assert.equal(listed.isError, false);
+    assert.match(listed.text, /logging\.level/);
+
+    const escalated = await admin(global, "admin_set_setting", {
+      key: "coordinator.adminMode",
+      value: "off",
+    });
+    assert.equal(escalated.isError, true);
+    assert.match(escalated.text, /Admin mode can only be changed by the owner/);
+
+    const prefs = await request<{ revision: string }>(
+      "GET",
+      "/api/preferences",
+    );
+    const setMode = async (mode: string) => {
+      const current = await request<{ revision: string }>(
+        "GET",
+        "/api/preferences",
+      );
+      const res = await request("PATCH", "/api/preferences", {
+        revision: current.body.revision,
+        set: { "coordinator.adminMode": mode },
+      });
+      assert.equal(res.status, 200);
+    };
+    void prefs;
+
+    // "off" blocks even read.
+    await setMode("off");
+    const offList = await admin(global, "admin_list", { kind: "projects" });
+    assert.equal(offList.isError, true);
+    assert.match(offList.text, /Admin mode is off/);
+
+    // "read" allows list/get_settings, blocks organize.
+    await setMode("read");
+    assert.equal(
+      (await admin(global, "admin_list", { kind: "projects" })).isError,
+      false,
+    );
+    const readUpdate = await admin(global, "admin_update_project", {
+      project: alpha.id,
+      color: "green",
+    });
+    assert.equal(readUpdate.isError, true);
+    assert.match(readUpdate.text, /requires .*organize.* mode/);
+
+    // "organize" allows project updates, blocks settings and deletes.
+    await setMode("organize");
+    assert.equal(
+      (
+        await admin(global, "admin_update_project", {
+          project: alpha.id,
+          color: "green",
+        })
+      ).isError,
+      false,
+    );
+    const orgSetting = await admin(global, "admin_set_setting", {
+      key: "logging.level",
+      value: "warn",
+    });
+    assert.equal(orgSetting.isError, true);
+    assert.match(orgSetting.text, /requires .*settings.* mode/);
+
+    // "settings" allows setting changes, blocks delete.
+    await setMode("settings");
+    const setLevel = await admin(global, "admin_set_setting", {
+      key: "logging.level",
+      value: "warn",
+    });
+    assert.equal(setLevel.isError, false);
+    assert.match(setLevel.text, /warn/);
+    const setDelete = await admin(global, "admin_delete", {
+      kind: "conversation",
+      id: String(alphaChat.id),
+    });
+    assert.equal(setDelete.isError, true);
+    assert.match(setDelete.text, /requires .*full.* mode/);
+
+    // Restore "full" mode.
+    await setMode("full");
+  });
+
+  test("admin_delegate routes project work, project coordinators, and standalone work", async () => {
+    const global = (await workspace()).coordinator;
+    const beforeIds = new Set(
+      (await workspace()).conversations.map((item) => item.id),
+    );
+
+    // Project coordinator cannot delegate globally.
+    const fromProjectCoord = await admin(
+      alphaCoordinator.id,
+      "admin_delegate",
+      {
+        prompt: "hello",
+      },
+    );
+    assert.equal(fromProjectCoord.isError, true);
+    assert.match(fromProjectCoord.text, /Only the global coordinator/);
+
+    // Global coordinator delegates to a project (creates a new project conversation).
+    const toProject = await admin(global, "admin_delegate", {
+      project: alpha.id,
+      title: "Fix build",
+      prompt: "Investigate the failing build",
+    });
+    assert.equal(toProject.isError, false);
+    assert.match(toProject.text, /\[conversation:\d+\]/);
+    const projectConvId = Number(
+      toProject.text.match(/\[conversation:(\d+)\]/)?.[1],
+    );
+    assert.equal(beforeIds.has(projectConvId), false);
+    const createdInProject = (await workspace()).conversations.find(
+      (c) => c.id === projectConvId,
+    );
+    assert.equal(createdInProject?.sectionId, await section(alpha));
+
+    // Global coordinator delegates to a project's coordinator.
+    const toProjCoord = await admin(global, "admin_delegate", {
+      project: alpha.id,
+      target: "coordinator",
+      prompt: "Summarize project status",
+    });
+    assert.equal(toProjCoord.isError, false);
+    assert.match(
+      toProjCoord.text,
+      new RegExp(`\\[conversation:${alphaCoordinator.id}\\]`),
+    );
+
+    // Global coordinator delegates standalone work (no project).
+    const standalone = await admin(global, "admin_delegate", {
+      title: "Quick research",
+      prompt: "Compare options",
+    });
+    assert.equal(standalone.isError, false);
+    const standaloneId = Number(
+      standalone.text.match(/\[conversation:(\d+)\]/)?.[1],
+    );
+    const standaloneConv = (await workspace()).conversations.find(
+      (c) => c.id === standaloneId,
+    );
+    assert.equal(standaloneConv?.sectionId, undefined);
+  });
 });
