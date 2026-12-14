@@ -67,7 +67,10 @@ export function SetupSection({
             {summary}
           </span>
         </CollapsibleTrigger>
-        {actions}
+        {actions ??
+          (preferences !== undefined ? (
+            <span aria-hidden className="size-7 shrink-0" />
+          ) : null)}
         {preferences === undefined ? null : (
           <ControlButton
             label={`${title} in Preferences`}

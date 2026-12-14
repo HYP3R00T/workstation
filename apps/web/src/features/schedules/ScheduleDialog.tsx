@@ -7,15 +7,11 @@ import type {
   Workspace,
 } from "@workstation/protocol";
 import {
-  Button,
   cn,
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
+  DialogShell,
   Input,
   Label,
+  SegmentedControl,
   Select,
   SelectContent,
   SelectItem,
@@ -34,7 +30,7 @@ import {
   SkipForwardIcon,
   SlidersHorizontalIcon,
 } from "lucide-react";
-import { type FormEvent, type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import {
   emptyForm,
   type FormState,
@@ -148,35 +144,13 @@ function Segments<T extends string>({
   onChange: (value: T) => void;
 }) {
   return (
-    <fieldset
-      aria-label={label}
-      className="m-0 grid min-w-0 gap-2 border-0 p-0"
-      style={{
-        gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))`,
-      }}
-    >
-      {options.map((option) => {
-        const selected = option.value === value;
-        return (
-          <button
-            key={option.value}
-            type="button"
-            aria-pressed={selected}
-            title={option.hint}
-            onClick={() => onChange(option.value)}
-            className={cn(
-              "flex h-10 items-center justify-center gap-2 rounded-lg px-3 text-sm outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 [&>svg]:size-4",
-              selected
-                ? "bg-primary text-primary-foreground"
-                : "bg-muted/70 text-muted-foreground hover:bg-muted hover:text-foreground",
-            )}
-          >
-            {option.icon}
-            <span className="truncate">{option.label}</span>
-          </button>
-        );
-      })}
-    </fieldset>
+    <SegmentedControl
+      label={label}
+      value={value}
+      options={options}
+      onChange={onChange}
+      fullWidth
+    />
   );
 }
 
@@ -263,8 +237,7 @@ export function ScheduleDialog({
       label: `${workspace?.projects.find((p) => p.id === item.projectId)?.name ?? ""} / ${item.name}`,
     })),
   ];
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
+  const submit = async () => {
     const request = requestOf(form);
     if ("error" in request) return setProblem(request.error);
     setBusy(true);
@@ -272,222 +245,200 @@ export function ScheduleDialog({
     setBusy(false);
   };
   return (
-    <Dialog open={open} onOpenChange={(next) => (next ? undefined : onClose())}>
-      <DialogContent className="gap-0 p-0 sm:max-w-[640px]">
-        <form
-          onSubmit={submit}
-          className="flex max-h-[calc(100dvh-3rem)] flex-col"
-        >
-          <DialogHeader className="px-6 pt-6 pb-2">
-            <DialogTitle className="text-base">
-              {schedule === undefined ? "New schedule" : "Edit schedule"}
-            </DialogTitle>
-          </DialogHeader>
-          <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-6 pt-3 pb-6">
-            <div className="flex flex-col gap-4">
-              <Field label="Name" htmlFor="schedule-title">
-                <Input
-                  id="schedule-title"
-                  className="h-10"
-                  value={form.title}
-                  placeholder="Optional"
-                  onChange={(event) => set({ title: event.target.value })}
-                />
-              </Field>
-              <Field label="Prompt" htmlFor="schedule-prompt">
-                <Textarea
-                  id="schedule-prompt"
-                  rows={5}
-                  className="min-h-28 resize-y p-3 text-sm leading-relaxed"
-                  value={form.prompt}
-                  placeholder="Sent exactly as typed. $skill and #agent work here too."
-                  onChange={(event) => set({ prompt: event.target.value })}
-                />
-              </Field>
-            </div>
+    <DialogShell
+      open={open}
+      onClose={onClose}
+      size="xl"
+      title={schedule === undefined ? "New schedule" : "Edit schedule"}
+      submitLabel={schedule === undefined ? "Create" : "Save"}
+      busy={busy}
+      submitDisabled={form.prompt.trim() === ""}
+      {...(problem === undefined ? {} : { error: problem })}
+      onSubmit={submit}
+    >
+      <div className="flex flex-col gap-3">
+        <Field label="Name" htmlFor="schedule-title">
+          <Input
+            id="schedule-title"
+            value={form.title}
+            placeholder="Optional"
+            onChange={(event) => set({ title: event.target.value })}
+          />
+        </Field>
+        <Field label="Prompt" htmlFor="schedule-prompt">
+          <Textarea
+            id="schedule-prompt"
+            rows={5}
+            className="min-h-28 resize-y p-3 text-sm leading-relaxed"
+            value={form.prompt}
+            placeholder="Sent exactly as typed. $skill and #agent work here too."
+            onChange={(event) => set({ prompt: event.target.value })}
+          />
+        </Field>
+      </div>
 
-            <Group icon={<ClockIcon />} title="When">
-              <Segments
-                label="When"
-                value={form.kind}
-                options={[
-                  { value: "every", label: "Repeat", icon: <RepeatIcon /> },
-                  {
-                    value: "cron",
-                    label: "Cron",
-                    icon: <SlidersHorizontalIcon />,
-                    hint: "A cron rule",
-                  },
-                  { value: "once", label: "Once", icon: <CalendarClockIcon /> },
-                ]}
-                onChange={(kind) => set({ kind })}
+      <Group icon={<ClockIcon />} title="When">
+        <Segments
+          label="When"
+          value={form.kind}
+          options={[
+            { value: "every", label: "Repeat", icon: <RepeatIcon /> },
+            {
+              value: "cron",
+              label: "Cron",
+              icon: <SlidersHorizontalIcon />,
+              hint: "A cron rule",
+            },
+            { value: "once", label: "Once", icon: <CalendarClockIcon /> },
+          ]}
+          onChange={(kind) => set({ kind })}
+        />
+        {form.kind === "once" ? (
+          <Field label="Date and time" htmlFor="schedule-at">
+            <Input
+              id="schedule-at"
+              type="datetime-local"
+              className="h-10"
+              value={form.at}
+              onChange={(event) => set({ at: event.target.value })}
+            />
+          </Field>
+        ) : null}
+        {form.kind === "every" ? (
+          <div className="grid grid-cols-[8rem_1fr] gap-4">
+            <Field label="Every" htmlFor="schedule-amount">
+              <Input
+                id="schedule-amount"
+                inputMode="numeric"
+                className="h-10"
+                value={form.amount}
+                onChange={(event) => set({ amount: event.target.value })}
               />
-              {form.kind === "once" ? (
-                <Field label="Date and time" htmlFor="schedule-at">
-                  <Input
-                    id="schedule-at"
-                    type="datetime-local"
-                    className="h-10"
-                    value={form.at}
-                    onChange={(event) => set({ at: event.target.value })}
-                  />
-                </Field>
-              ) : null}
-              {form.kind === "every" ? (
-                <div className="grid grid-cols-[8rem_1fr] gap-4">
-                  <Field label="Every" htmlFor="schedule-amount">
-                    <Input
-                      id="schedule-amount"
-                      inputMode="numeric"
-                      className="h-10"
-                      value={form.amount}
-                      onChange={(event) => set({ amount: event.target.value })}
-                    />
-                  </Field>
-                  <Field label="Unit" htmlFor="schedule-unit">
-                    <Choose
-                      id="schedule-unit"
-                      label="Unit"
-                      value={form.unit}
-                      items={[
-                        { value: "minutes", label: "Minutes" },
-                        { value: "hours", label: "Hours" },
-                      ]}
-                      onChange={(unit) =>
-                        set({ unit: unit as FormState["unit"] })
-                      }
-                    />
-                  </Field>
-                </div>
-              ) : null}
-              {form.kind === "cron" ? (
-                <div className="grid grid-cols-[1fr_14rem] gap-4">
-                  <Field
-                    label="Minute, hour, day, month, weekday"
-                    htmlFor="schedule-cron"
-                  >
-                    <Input
-                      id="schedule-cron"
-                      className="h-10 font-mono"
-                      value={form.cron}
-                      onChange={(event) => set({ cron: event.target.value })}
-                    />
-                  </Field>
-                  <Field label="Time zone" htmlFor="schedule-zone">
-                    <Input
-                      id="schedule-zone"
-                      className="h-10"
-                      value={form.timezone}
-                      onChange={(event) =>
-                        set({ timezone: event.target.value })
-                      }
-                    />
-                  </Field>
-                </div>
-              ) : null}
-              <p
-                role={preview.problem === undefined ? undefined : "alert"}
-                className={cn(
-                  "flex min-h-5 items-center gap-2 text-xs [&>svg]:size-3.5",
-                  preview.problem === undefined
-                    ? "text-muted-foreground"
-                    : "text-destructive",
-                )}
-              >
-                {preview.problem !== undefined ? (
-                  preview.problem
-                ) : preview.text === undefined ? null : (
-                  <>
-                    <ClockIcon />
-                    Next run {preview.text}
-                  </>
-                )}
-              </p>
-            </Group>
-
-            <Group icon={<SendIcon />} title="Send to">
-              <Segments
-                label="Send to"
-                value={form.target}
-                options={[
-                  {
-                    value: "fresh",
-                    label: "New conversation",
-                    icon: <MessageSquarePlusIcon />,
-                    hint: "A new conversation each run",
-                  },
-                  {
-                    value: "conversation",
-                    label: "Existing",
-                    icon: <MessageSquareTextIcon />,
-                    hint: "An existing conversation",
-                  },
+            </Field>
+            <Field label="Unit" htmlFor="schedule-unit">
+              <Choose
+                id="schedule-unit"
+                label="Unit"
+                value={form.unit}
+                items={[
+                  { value: "minutes", label: "Minutes" },
+                  { value: "hours", label: "Hours" },
                 ]}
-                onChange={(target) => set({ target })}
+                onChange={(unit) => set({ unit: unit as FormState["unit"] })}
               />
-              {form.target === "conversation" ? (
-                <Field label="Conversation" htmlFor="schedule-conversation">
-                  <Choose
-                    id="schedule-conversation"
-                    label="Conversation"
-                    value={form.conversationId}
-                    items={conversations}
-                    placeholder="Choose a conversation"
-                    onChange={(conversationId) => set({ conversationId })}
-                  />
-                </Field>
-              ) : (
-                <Field label="Project and section" htmlFor="schedule-section">
-                  <Choose
-                    id="schedule-section"
-                    label="Project and section"
-                    value={form.sectionId}
-                    items={sections}
-                    onChange={(sectionId) => set({ sectionId })}
-                  />
-                </Field>
-              )}
-            </Group>
-
-            {form.kind === "once" ? null : (
-              <Group icon={<HistoryIcon />} title="If Core was off">
-                <Segments
-                  label="If Core was off when it was due"
-                  value={form.missed}
-                  options={[
-                    {
-                      value: "run",
-                      label: "Run once",
-                      icon: <HistoryIcon />,
-                      hint: "Run once when Core starts",
-                    },
-                    {
-                      value: "skip",
-                      label: "Skip",
-                      icon: <SkipForwardIcon />,
-                      hint: "Wait for the next time",
-                    },
-                  ]}
-                  onChange={(missed) => set({ missed })}
-                />
-              </Group>
-            )}
+            </Field>
           </div>
-          <DialogFooter className="m-0 items-center rounded-b-xl px-6 py-4 sm:justify-end">
-            {problem === undefined ? null : (
-              <p role="alert" className="mr-auto text-sm text-destructive">
-                {problem}
-              </p>
-            )}
-            <Button type="button" variant="ghost" onClick={onClose}>
-              Cancel
-            </Button>
-            <Button type="submit" disabled={busy}>
-              {schedule === undefined ? "Create" : "Save"}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+        ) : null}
+        {form.kind === "cron" ? (
+          <div className="grid grid-cols-[1fr_14rem] gap-4">
+            <Field
+              label="Minute, hour, day, month, weekday"
+              htmlFor="schedule-cron"
+            >
+              <Input
+                id="schedule-cron"
+                className="h-10 font-mono"
+                value={form.cron}
+                onChange={(event) => set({ cron: event.target.value })}
+              />
+            </Field>
+            <Field label="Time zone" htmlFor="schedule-zone">
+              <Input
+                id="schedule-zone"
+                className="h-10"
+                value={form.timezone}
+                onChange={(event) => set({ timezone: event.target.value })}
+              />
+            </Field>
+          </div>
+        ) : null}
+        <p
+          role={preview.problem === undefined ? undefined : "alert"}
+          className={cn(
+            "flex min-h-5 items-center gap-2 text-xs [&>svg]:size-3.5",
+            preview.problem === undefined
+              ? "text-muted-foreground"
+              : "text-destructive",
+          )}
+        >
+          {preview.problem !== undefined ? (
+            preview.problem
+          ) : preview.text === undefined ? null : (
+            <>
+              <ClockIcon />
+              Next run {preview.text}
+            </>
+          )}
+        </p>
+      </Group>
+
+      <Group icon={<SendIcon />} title="Send to">
+        <Segments
+          label="Send to"
+          value={form.target}
+          options={[
+            {
+              value: "fresh",
+              label: "New conversation",
+              icon: <MessageSquarePlusIcon />,
+              hint: "A new conversation each run",
+            },
+            {
+              value: "conversation",
+              label: "Existing",
+              icon: <MessageSquareTextIcon />,
+              hint: "An existing conversation",
+            },
+          ]}
+          onChange={(target) => set({ target })}
+        />
+        {form.target === "conversation" ? (
+          <Field label="Conversation" htmlFor="schedule-conversation">
+            <Choose
+              id="schedule-conversation"
+              label="Conversation"
+              value={form.conversationId}
+              items={conversations}
+              placeholder="Choose a conversation"
+              onChange={(conversationId) => set({ conversationId })}
+            />
+          </Field>
+        ) : (
+          <Field label="Project and section" htmlFor="schedule-section">
+            <Choose
+              id="schedule-section"
+              label="Project and section"
+              value={form.sectionId}
+              items={sections}
+              onChange={(sectionId) => set({ sectionId })}
+            />
+          </Field>
+        )}
+      </Group>
+
+      {form.kind === "once" ? null : (
+        <Group icon={<HistoryIcon />} title="If Core was off">
+          <Segments
+            label="If Core was off when it was due"
+            value={form.missed}
+            options={[
+              {
+                value: "run",
+                label: "Run once",
+                icon: <HistoryIcon />,
+                hint: "Run once when Core starts",
+              },
+              {
+                value: "skip",
+                label: "Skip",
+                icon: <SkipForwardIcon />,
+                hint: "Wait for the next time",
+              },
+            ]}
+            onChange={(missed) => set({ missed })}
+          />
+        </Group>
+      )}
+    </DialogShell>
   );
 }

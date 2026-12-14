@@ -4,6 +4,7 @@
 // coordinator opens from its entry above Preferences. The sidebar toggles between icons with labels and a slim icon rail
 // (Mod+B), and its edge resizes it; it never hides.
 import {
+  AvatarButton,
   Sidebar,
   SidebarContent,
   SidebarFooter,
@@ -61,6 +62,7 @@ export function PrimarySidebar({
       <SidebarMenuItem>
         <SidebarMenuButton
           tooltip={key ? `${label} (${key})` : label}
+          aria-label={label}
           isActive={selected}
           aria-pressed={selected}
           className="[&>svg]:size-[18px] data-active:[&_svg]:text-sidebar-primary"
@@ -113,26 +115,25 @@ export function PrimarySidebar({
         <SidebarMenu className="gap-1">
           {coordinator.profile === undefined ? null : (
             <SidebarMenuItem>
-              <SidebarMenuButton
-                tooltip={
-                  coordinatorKey
-                    ? `${coordinator.profile.name} (${coordinatorKey})`
-                    : coordinator.profile.name
-                }
-                isActive={coordinator.open}
-                aria-pressed={coordinator.open}
+              <AvatarButton
+                label={coordinator.profile.name}
+                {...(coordinatorKey === undefined
+                  ? {}
+                  : { shortcut: coordinatorKey })}
+                active={coordinator.open}
+                compact={sidebar.state === "collapsed" && !sidebar.isMobile}
                 onClick={() => {
                   if (sidebar.isMobile) sidebar.setOpenMobile(false);
                   coordinator.toggle();
                 }}
-              >
-                <Avatar
-                  avatar={coordinator.profile.avatar}
-                  color={coordinator.profile.color}
-                  className="size-[18px]"
-                />
-                <span>{coordinator.profile.name}</span>
-              </SidebarMenuButton>
+                avatar={
+                  <Avatar
+                    avatar={coordinator.profile.avatar}
+                    color={coordinator.profile.color}
+                    className="size-full"
+                  />
+                }
+              />
             </SidebarMenuItem>
           )}
           {item("preferences", "Preferences", <SettingsIcon />)}

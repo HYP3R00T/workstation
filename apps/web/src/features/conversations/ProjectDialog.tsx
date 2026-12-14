@@ -9,11 +9,7 @@ import {
 import {
   Button,
   ColorChoice,
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
+  DialogShell,
   GlyphChoice,
   Input,
   Label,
@@ -24,7 +20,7 @@ import {
   Section,
   Textarea,
 } from "@workstation/ui";
-import { type FormEvent, useState } from "react";
+import { useState } from "react";
 import { AppFolders } from "@/components/AppFolders.tsx";
 import { COLORS, ProjectIcon, useProjectColor } from "./ProjectIcon.tsx";
 import { workspaceApi } from "./workspace.ts";
@@ -81,8 +77,7 @@ export function ProjectDialog({
   const set = (change: Partial<Draft>) =>
     setDraft((current) => ({ ...current, ...change }));
 
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
+  const submit = async () => {
     if (draft.folders.length === 0) return setProblem("Add a folder.");
     setBusy(true);
     const problem =
@@ -100,67 +95,55 @@ export function ProjectDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
-      <DialogContent className="sm:max-w-md">
-        <form onSubmit={submit} className="grid gap-4">
-          <DialogHeader>
-            <DialogTitle>
-              {project === undefined ? "New project" : "Edit project"}
-            </DialogTitle>
-          </DialogHeader>
-          <div className="flex items-end gap-2">
-            <IconPicker icon={draft.icon} color={draft.color} onChange={set} />
-            <div className="grid flex-1 gap-1.5">
-              <Label htmlFor="project-name">Name</Label>
-              <Input
-                id="project-name"
-                value={draft.name}
-                required
-                autoFocus
-                onChange={(event) => set({ name: event.target.value })}
-              />
-            </div>
-          </div>
-          <Section title="Folders">
-            <AppFolders
-              folders={draft.folders.map((path, i) =>
-                i === 0 && draft.folders.length > 1
-                  ? { path, badges: ["Main"] }
-                  : path,
-              )}
-              onAdd={(paths) => set({ folders: [...draft.folders, ...paths] })}
-              onRemove={(path) =>
-                set({ folders: draft.folders.filter((item) => item !== path) })
-              }
-            />
-          </Section>
-          {project === undefined ? null : (
-            <div className="grid gap-1.5">
-              <Label htmlFor="project-instructions">Instructions</Label>
-              <Textarea
-                id="project-instructions"
-                rows={4}
-                value={draft.instructions}
-                onChange={(event) => set({ instructions: event.target.value })}
-              />
-            </div>
+    <DialogShell
+      open={open}
+      onClose={onClose}
+      size="md"
+      title={project === undefined ? "New project" : "Edit project"}
+      submitLabel={project === undefined ? "Create" : "Save"}
+      busy={busy}
+      submitDisabled={draft.name.trim() === ""}
+      {...(problem === undefined ? {} : { error: problem })}
+      onSubmit={submit}
+    >
+      <div className="flex items-end gap-2">
+        <IconPicker icon={draft.icon} color={draft.color} onChange={set} />
+        <div className="grid flex-1 gap-1.5">
+          <Label htmlFor="project-name">Name</Label>
+          <Input
+            id="project-name"
+            value={draft.name}
+            required
+            autoFocus
+            onChange={(event) => set({ name: event.target.value })}
+          />
+        </div>
+      </div>
+      <Section title="Folders">
+        <AppFolders
+          folders={draft.folders.map((path, i) =>
+            i === 0 && draft.folders.length > 1
+              ? { path, badges: ["Main"] }
+              : path,
           )}
-          {problem === undefined ? null : (
-            <p role="alert" className="text-sm text-destructive">
-              {problem}
-            </p>
-          )}
-          <DialogFooter>
-            <Button type="button" variant="ghost" onClick={onClose}>
-              Cancel
-            </Button>
-            <Button type="submit" disabled={busy}>
-              {project === undefined ? "Create" : "Save"}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+          onAdd={(paths) => set({ folders: [...draft.folders, ...paths] })}
+          onRemove={(path) =>
+            set({ folders: draft.folders.filter((item) => item !== path) })
+          }
+        />
+      </Section>
+      {project === undefined ? null : (
+        <div className="grid gap-1.5">
+          <Label htmlFor="project-instructions">Instructions</Label>
+          <Textarea
+            id="project-instructions"
+            rows={4}
+            value={draft.instructions}
+            onChange={(event) => set({ instructions: event.target.value })}
+          />
+        </div>
+      )}
+    </DialogShell>
   );
 }
 

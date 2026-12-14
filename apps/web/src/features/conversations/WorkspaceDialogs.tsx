@@ -1,18 +1,7 @@
 // The dialogs that change the workspace: a form for names, folders and instructions, and a confirmation for deletes.
 
-import {
-  Button,
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  Input,
-  Label,
-  Textarea,
-} from "@workstation/ui";
-import { type FormEvent, useEffect, useState } from "react";
+import { DialogShell, Input, Label, Textarea } from "@workstation/ui";
+import { useEffect, useState } from "react";
 
 export type Field = {
   id: string;
@@ -60,8 +49,7 @@ export function FormDialog({
     setProblem(undefined);
     setBusy(false);
   }, [spec]);
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
+  const submit = async () => {
     if (spec === undefined) return;
     setBusy(true);
     const result = await spec.run(values);
@@ -70,70 +58,50 @@ export function FormDialog({
     else setProblem(result);
   };
   return (
-    <Dialog
+    <DialogShell
       open={spec !== undefined}
-      onOpenChange={(open) => !open && onClose()}
+      onClose={onClose}
+      size="md"
+      title={spec?.title ?? ""}
+      {...(spec?.description === undefined
+        ? {}
+        : { description: spec.description })}
+      submitLabel={spec?.submit ?? "Save"}
+      busy={busy}
+      {...(problem === undefined ? {} : { error: problem })}
+      onSubmit={submit}
     >
-      <DialogContent className="sm:max-w-md">
-        {spec === undefined ? null : (
-          <form onSubmit={submit} className="grid gap-4">
-            <DialogHeader>
-              <DialogTitle>{spec.title}</DialogTitle>
-              {spec.description === undefined ? null : (
-                <DialogDescription>{spec.description}</DialogDescription>
-              )}
-            </DialogHeader>
-            {spec.fields.map((field, index) => {
-              const id = `workspace-field-${field.id}`;
-              const control = {
-                id,
-                value: values[field.id] ?? "",
-                placeholder: field.placeholder,
-                required: field.optional !== true,
-                autoFocus: index === 0,
-                onChange: (
-                  event: React.ChangeEvent<
-                    HTMLInputElement | HTMLTextAreaElement
-                  >,
-                ) =>
-                  setValues((current) => ({
-                    ...current,
-                    [field.id]: event.target.value,
-                  })),
-              };
-              return (
-                <div key={field.id} className="grid gap-1.5">
-                  <Label htmlFor={id}>{field.label}</Label>
-                  {field.multiline ? (
-                    <Textarea {...control} rows={5} />
-                  ) : (
-                    <Input {...control} />
-                  )}
-                  {field.hint === undefined ? null : (
-                    <p className="text-xs text-muted-foreground">
-                      {field.hint}
-                    </p>
-                  )}
-                </div>
-              );
-            })}
-            {problem === undefined ? null : (
-              <p role="alert" className="text-sm text-destructive">
-                {problem}
-              </p>
+      {spec?.fields.map((field, index) => {
+        const id = `workspace-field-${field.id}`;
+        const control = {
+          id,
+          value: values[field.id] ?? "",
+          placeholder: field.placeholder,
+          required: field.optional !== true,
+          autoFocus: index === 0,
+          onChange: (
+            event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>,
+          ) =>
+            setValues((current) => ({
+              ...current,
+              [field.id]: event.target.value,
+            })),
+        };
+        return (
+          <div key={field.id} className="grid gap-1.5">
+            <Label htmlFor={id}>{field.label}</Label>
+            {field.multiline ? (
+              <Textarea {...control} rows={5} />
+            ) : (
+              <Input {...control} />
             )}
-            <DialogFooter>
-              <Button type="button" variant="ghost" onClick={onClose}>
-                Cancel
-              </Button>
-              <Button type="submit" disabled={busy}>
-                {spec.submit}
-              </Button>
-            </DialogFooter>
-          </form>
-        )}
-      </DialogContent>
-    </Dialog>
+            {field.hint === undefined ? null : (
+              <p className="text-xs text-muted-foreground">{field.hint}</p>
+            )}
+          </div>
+        );
+      })}
+    </DialogShell>
   );
 }
 
@@ -154,43 +122,26 @@ export function ConfirmDialog({
     setBusy(false);
   }
   return (
-    <Dialog
+    <DialogShell
       open={spec !== undefined}
-      onOpenChange={(open) => !open && onClose()}
-    >
-      <DialogContent>
-        {spec === undefined ? null : (
-          <>
-            <DialogHeader>
-              <DialogTitle>{spec.title}</DialogTitle>
-              <DialogDescription>{spec.description}</DialogDescription>
-            </DialogHeader>
-            {problem === undefined ? null : (
-              <p role="alert" className="text-sm text-destructive">
-                {problem}
-              </p>
-            )}
-            <DialogFooter>
-              <Button variant="ghost" onClick={onClose}>
-                Cancel
-              </Button>
-              <Button
-                variant="destructive"
-                disabled={busy}
-                onClick={async () => {
-                  setBusy(true);
-                  const result = await spec.run();
-                  setBusy(false);
-                  if (result === undefined) onClose();
-                  else setProblem(result);
-                }}
-              >
-                {spec.confirm}
-              </Button>
-            </DialogFooter>
-          </>
-        )}
-      </DialogContent>
-    </Dialog>
+      onClose={onClose}
+      size="sm"
+      title={spec?.title ?? ""}
+      {...(spec?.description === undefined
+        ? {}
+        : { description: spec.description })}
+      submitLabel={spec?.confirm ?? "Confirm"}
+      destructive
+      busy={busy}
+      {...(problem === undefined ? {} : { error: problem })}
+      onSubmit={async () => {
+        if (spec === undefined) return;
+        setBusy(true);
+        const result = await spec.run();
+        setBusy(false);
+        if (result === undefined) onClose();
+        else setProblem(result);
+      }}
+    />
   );
 }

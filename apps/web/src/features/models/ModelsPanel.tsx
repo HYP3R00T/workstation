@@ -678,7 +678,7 @@ function LoginDialog({
       }}
     >
       {login !== undefined ? (
-        <DialogContent className="sm:max-w-md">
+        <DialogContent size="md">
           <DialogHeader>
             <DialogTitle>
               {STATUS_TEXT[login.status]}: {provider?.name ?? login.provider}

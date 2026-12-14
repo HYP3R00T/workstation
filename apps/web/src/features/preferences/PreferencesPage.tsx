@@ -11,12 +11,14 @@ import {
   Badge,
   Button,
   ControlButton,
+  Hint,
   ScrollArea,
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
+  SettingsGroup,
 } from "@workstation/ui";
 import { ArrowLeftIcon, MonitorIcon, RotateCcwIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
@@ -74,9 +76,13 @@ export function PreferencesPage({
   else if (tab === "providers") {
     body = <ModelsPanel state={providers} />;
   } else {
-    body = settings.map((setting) => (
-      <SettingRow key={setting.key} setting={setting} />
-    ));
+    body = (
+      <SettingsGroup>
+        {settings.map((setting) => (
+          <SettingRow key={setting.key} setting={setting} />
+        ))}
+      </SettingsGroup>
+    );
   }
   if (tab === "tools") body = <ToolsPage />;
   else if (tab === "skills") body = <SkillsPage />;
@@ -88,7 +94,7 @@ export function PreferencesPage({
   const Icon = TAB_ICONS[tab];
   return (
     <section aria-label="Preferences" className="flex h-full min-h-0 flex-col">
-      <div className="flex h-11 shrink-0 items-center gap-2 pr-2 pl-4 max-[900px]:pl-2">
+      <div className="flex h-11 shrink-0 items-center gap-2 border-b border-border/50 pr-2 pl-4 max-[900px]:pl-2">
         {/* On a narrow window the categories are in a drawer, so the way out sits here. */}
         <Button
           variant="ghost"
@@ -109,7 +115,7 @@ export function PreferencesPage({
         ) : (
           <Icon className="size-4 shrink-0 text-muted-foreground max-[900px]:hidden" />
         )}
-        <h1 className="truncate text-sm font-medium max-[900px]:sr-only">
+        <h1 className="truncate text-sm font-semibold max-[900px]:sr-only">
           {tab === "coordinator"
             ? (coordinator?.name ?? current?.title)
             : current?.title}
@@ -139,10 +145,12 @@ export function PreferencesPage({
             </ControlButton>
           ) : null}
           {current?.place === "client" ? (
-            <Badge variant="secondary" title={SCOPES.client.hint}>
-              <MonitorIcon />
-              {SCOPES.client.label}
-            </Badge>
+            <Hint label={SCOPES.client.hint}>
+              <Badge variant="secondary">
+                <MonitorIcon />
+                {SCOPES.client.label}
+              </Badge>
+            </Hint>
           ) : null}
           {current?.place === "machine" ? (
             <MachineTabs

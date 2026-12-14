@@ -208,7 +208,12 @@ export function ModelControl({
         ) : null}
         <ChevronsUpDownIcon className="-mr-1 size-3.5 text-muted-foreground" />
       </PopoverTrigger>
-      <PopoverContent side="top" align="end" className="w-80 gap-3 p-3">
+      <PopoverContent
+        side="top"
+        align="end"
+        sideOffset={12}
+        className="w-80 gap-3 p-3"
+      >
         <DropdownMenu>
           <DropdownMenuTrigger
             render={

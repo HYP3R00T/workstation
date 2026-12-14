@@ -742,6 +742,7 @@ export function Composer({
               <DropdownMenuContent
                 side="top"
                 align="start"
+                sideOffset={12}
                 className="min-w-52"
               >
                 <DropdownMenuGroup>

@@ -938,18 +938,18 @@ function Row({
           aria-label={add.label}
           title={add.label}
           onClick={add.run}
-          className="absolute inset-y-0 right-8 grid w-6 place-items-center rounded-md text-muted-foreground opacity-0 outline-none group-hover/row:opacity-100 hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-sidebar-ring pointer-coarse:opacity-100"
+          className="absolute inset-y-0 right-7 grid w-6 place-items-center bg-transparent text-muted-foreground opacity-0 outline-none transition-opacity duration-(--motion-duration) group-hover/row:opacity-100 hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-sidebar-ring pointer-coarse:opacity-100"
         >
-          <SquarePenIcon className="size-4" />
+          <SquarePenIcon className="size-3.5" />
         </button>
       )}
       {menu === undefined || contextOnly ? null : (
         <DropdownMenu onOpenChange={setMenuOpen}>
           <DropdownMenuTrigger
             aria-label={menuLabel}
-            className="absolute inset-y-0 right-0 grid w-8 place-items-center rounded-r-lg text-muted-foreground opacity-0 outline-none group-hover/row:opacity-100 hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-sidebar-ring data-popup-open:opacity-100 pointer-coarse:opacity-100"
+            className="absolute inset-y-0 right-0 grid w-7 place-items-center rounded-r-md bg-transparent text-muted-foreground opacity-0 outline-none transition-opacity duration-(--motion-duration) group-hover/row:opacity-100 hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-sidebar-ring data-popup-open:opacity-100 pointer-coarse:opacity-100"
           >
-            <EllipsisIcon className="size-4" />
+            <EllipsisIcon className="size-3.5" />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start" className="min-w-44">
             <DropdownEntries entries={menu} />

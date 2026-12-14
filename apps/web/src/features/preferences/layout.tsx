@@ -66,21 +66,16 @@ export function SettingsRow({
   children: ReactNode;
 } & Record<`data-${string}`, string | undefined>) {
   return (
-    <div className="flex min-h-11 items-center gap-3 py-1.5" {...rest}>
+    <div className="flex min-h-12 items-center gap-4 px-4 py-3" {...rest}>
       <div className={cn("min-w-0 flex-1", indent && "pl-5")}>
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <label htmlFor={htmlFor} className="text-sm">
+          <label htmlFor={htmlFor} className="text-sm font-medium">
             {label}
           </label>
           {badges}
         </div>
         {hint === undefined || hint === "" ? null : (
-          <p
-            className="line-clamp-2 text-xs text-muted-foreground"
-            title={hint}
-          >
-            {hint}
-          </p>
+          <p className="line-clamp-2 text-xs text-muted-foreground">{hint}</p>
         )}
       </div>
       <div className={cn("flex shrink-0 justify-end", CONTROL_WIDTH)}>

@@ -6,7 +6,7 @@ import {
   SETTINGS,
   type SettingDefinition,
 } from "@workstation/protocol/settings";
-import { ControlButton, Switch } from "@workstation/ui";
+import { ControlButton, SettingsGroup, Switch } from "@workstation/ui";
 import { PencilIcon } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { CONTROL_WIDTH, SettingsRow } from "./layout.tsx";
@@ -29,9 +29,9 @@ function Fact({
   action?: ReactNode;
 }) {
   return (
-    <div className="flex min-h-11 items-center gap-3 py-1.5">
+    <div className="flex min-h-12 items-center gap-4 px-4 py-3">
       <div className="min-w-0 flex-1">
-        <p className="text-sm">{title}</p>
+        <p className="text-sm font-medium">{title}</p>
         <p className="text-xs text-muted-foreground">{children}</p>
       </div>
       {action === undefined ? null : (
@@ -49,7 +49,7 @@ export function ContextPage({
   onTab: (tab: PreferenceTab) => void;
 }) {
   return (
-    <div className="flex flex-col py-2">
+    <SettingsGroup>
       <Rows tab="context" />
       <Fact
         title="Summary instructions"
@@ -71,7 +71,7 @@ export function ContextPage({
         Each tool result is cut at 50 KB or 2,000 lines; commands keep the end,
         code mode keeps up to 4 MB. Durable fixes these per tool.
       </Fact>
-    </div>
+    </SettingsGroup>
   );
 }
 

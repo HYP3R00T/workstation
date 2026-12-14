@@ -42,6 +42,15 @@ export function StatusBar({
   const primaryOpen = shell.isOpen("primary");
   const secondaryOpen = shell.isOpen("secondary");
   const rightOpen = shell.isOpen("right");
+  const conversation = workspace?.conversations.find(
+    (item) => item.id === conversationId,
+  );
+  const section = workspace?.sections.find(
+    (item) => item.id === conversation?.sectionId,
+  );
+  const project = workspace?.projects.find(
+    (item) => item.id === section?.projectId,
+  );
   return (
     <footer className="flex h-8 shrink-0 items-center gap-1 px-1.5 text-xs text-muted-foreground">
       <ControlButton
@@ -90,8 +99,17 @@ export function StatusBar({
         reports={workspace?.reports ?? []}
         conversations={workspace?.conversations ?? []}
       />
+      {project === undefined ? null : (
+        <>
+          <span aria-hidden className="mx-0.5 h-3.5 w-px shrink-0 bg-border" />
+          <span className="hidden truncate rounded-md border border-border/50 bg-muted/40 px-1.5 py-0.5 text-[11px] text-foreground/80 sm:inline-flex">
+            {project.name}
+          </span>
+        </>
+      )}
       <div className="flex-1" />
       <ContextMeter conversationId={conversationId} busy={busy} usage={usage} />
+      <span aria-hidden className="mx-1 h-3.5 w-px shrink-0 bg-border" />
       <ControlButton
         label={`${shell.panelOpen ? "Hide" : "Show"} the panel`}
         shortcut={keys.panel}

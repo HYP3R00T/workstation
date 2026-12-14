@@ -153,7 +153,7 @@ export function ContextBar({
 
 /** The columns every row shares: arrow, swatch, name, tokens, share. */
 const GRID =
-  "grid w-full grid-cols-[0.75rem_0.5rem_minmax(0,1fr)_3rem_3.5rem] items-center gap-x-2 py-0.5";
+  "grid w-full grid-cols-[0.75rem_0.5rem_minmax(0,1fr)_auto_auto] items-center gap-x-2.5 py-0.5";
 
 function Row({
   dot,
@@ -262,7 +262,7 @@ export function ExtraRow({
 }) {
   return (
     <li className="px-1">
-      <Row dot="bg-foreground/30" label={label} tokens={tokens} value={value} />
+      <Row dot="bg-foreground/45" label={label} tokens={tokens} value={value} />
     </li>
   );
 }
@@ -292,7 +292,7 @@ export function ContextRows({
       {limit === undefined ? null : (
         <li className="px-1">
           <Row
-            dot="bg-muted ring-1 ring-border"
+            dot="bg-background ring-1 ring-foreground/25"
             label="Free space"
             tokens={Math.max(0, limit - total)}
             value={percentOf(

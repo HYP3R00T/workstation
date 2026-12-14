@@ -12,9 +12,8 @@ import {
   Input,
   Label,
   PickerGroup,
+  SegmentedControl,
   Textarea,
-  ToggleGroup,
-  ToggleGroupItem,
 } from "@workstation/ui";
 import { EraserIcon } from "lucide-react";
 import { useState } from "react";
@@ -131,23 +130,13 @@ function ProfileForm({ profile }: { profile: CoordinatorProfile }) {
       </div>
       <div className="grid gap-2">
         <Label>Tone</Label>
-        <ToggleGroup
-          aria-label="Tone"
-          value={[tone]}
-          onValueChange={(value) => {
-            const next = value[0] as CoordinatorTone | undefined;
-            if (next !== undefined) void save({ tone: next });
-          }}
-          variant="outline"
+        <SegmentedControl
+          label="Tone"
           size="sm"
-          className="w-fit"
-        >
-          {TONES.map((item) => (
-            <ToggleGroupItem key={item.value} value={item.value}>
-              {item.label}
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
+          value={tone}
+          onChange={(next) => void save({ tone: next })}
+          options={TONES}
+        />
       </div>
       <div className="grid gap-2">
         <Label htmlFor="coordinator-instructions">Instructions</Label>

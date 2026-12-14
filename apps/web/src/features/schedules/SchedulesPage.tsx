@@ -2,7 +2,16 @@
 // and delete, and the form to make one. A schedule sends its prompt exactly as typed (so `$skill` and `#agent` expand)
 // into a conversation, or into a fresh one each run.
 import type { Schedule, Workspace } from "@workstation/protocol";
-import { Button, cn, Switch } from "@workstation/ui";
+import {
+  ControlButton,
+  cn,
+  DataCard,
+  Hint,
+  PageHeader,
+  PageShell,
+  RowAction,
+  Switch,
+} from "@workstation/ui";
 import {
   AlertTriangleIcon,
   CalendarClockIcon,
@@ -53,26 +62,26 @@ export function SchedulesPage({
       : `New in ${section.name}`;
   };
   return (
-    <div className="flex w-full flex-col gap-4 p-5">
-      <div className="flex items-center gap-2">
-        <ClockIcon className="size-5 text-muted-foreground" />
-        <h1 className="flex-1 text-base font-medium">Schedules</h1>
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label="New schedule"
-          title="New schedule"
-          onClick={() => setEditing({})}
-        >
-          <PlusIcon />
-        </Button>
-      </div>
+    <PageShell
+      width="wide"
+      header={
+        <PageHeader
+          icon={<ClockIcon />}
+          title="Schedules"
+          actions={
+            <ControlButton label="New schedule" onClick={() => setEditing({})}>
+              <PlusIcon />
+            </ControlButton>
+          }
+        />
+      }
+    >
       {store.problem === undefined ? null : (
         <p className="text-sm text-destructive">{store.problem}</p>
       )}
       {store.schedules?.length === 0 ? (
         <div className="flex flex-col items-center gap-2 py-16 text-center">
-          <span className="grid size-10 place-items-center rounded-lg bg-muted text-muted-foreground">
+          <span className="grid size-10 place-items-center rounded-lg border border-border/75 bg-card/50 text-muted-foreground">
             <ClockIcon className="size-5" />
           </span>
           <p className="text-sm font-medium">No schedules</p>
@@ -117,7 +126,7 @@ export function SchedulesPage({
           return error;
         }}
       />
-    </div>
+    </PageShell>
   );
 }
 
@@ -144,146 +153,121 @@ function ScheduleCard({
   const missed = missedText(schedule);
   const exact = (at: number) => new Date(at).toLocaleString();
   return (
-    <article
-      className={cn(
-        "flex w-full flex-col gap-3 rounded-xl bg-muted/50 p-4 transition-colors hover:bg-muted/70",
-        !on && !failed && "opacity-60",
-        failed && "ring-1 ring-destructive/40",
-      )}
-    >
-      <div className="flex items-center gap-3">
-        <h2
-          className="min-w-0 flex-1 truncate text-sm font-semibold"
-          title={schedule.title ?? schedule.prompt}
-        >
-          {schedule.title ?? schedule.prompt}
-        </h2>
-        <Switch
-          aria-label={on ? "Switch off" : "Switch on"}
-          title={on ? "Switch off" : "Switch on"}
-          checked={on}
-          disabled={finished && schedule.when.kind === "once"}
-          onCheckedChange={onToggle}
-        />
-      </div>
-      {schedule.title === undefined ? null : (
-        <p
-          className="line-clamp-2 whitespace-pre-line text-sm text-muted-foreground"
-          title={schedule.prompt}
-        >
-          {schedule.prompt}
-        </p>
-      )}
-      <div className="flex flex-wrap gap-1.5">
-        <Chip
-          icon={
-            schedule.when.kind === "once" ? (
-              <CalendarClockIcon />
-            ) : (
-              <RepeatIcon />
-            )
-          }
-          text={whenText(schedule.when)}
-          tip={
-            schedule.when.kind === "once" ? exact(schedule.when.at) : undefined
-          }
-        />
-        <Chip
-          icon={
-            schedule.where.kind === "fresh" ? (
-              <MessageSquarePlusIcon />
-            ) : (
-              <MessageSquareTextIcon />
-            )
-          }
-          text={place}
-          tip={
-            schedule.where.kind === "fresh"
-              ? "A new conversation each run"
-              : "This conversation"
-          }
-        />
-        <Chip
-          icon={<ClockIcon />}
-          text={nextText(schedule, now)}
-          tip={
-            on && schedule.nextAt !== undefined
-              ? `Next run ${exact(schedule.nextAt)}`
-              : undefined
-          }
-        />
-        {missed === undefined ? null : (
+    <DataCard
+      title={schedule.title ?? schedule.prompt}
+      {...(schedule.title === undefined
+        ? {}
+        : { description: schedule.prompt })}
+      dimmed={!on && !failed}
+      invalid={failed}
+      headerAction={
+        <Hint label={on ? "Switch off" : "Switch on"}>
+          <Switch
+            size="sm"
+            aria-label={on ? "Switch off" : "Switch on"}
+            checked={on}
+            disabled={finished && schedule.when.kind === "once"}
+            onCheckedChange={onToggle}
+          />
+        </Hint>
+      }
+      meta={
+        <>
           <Chip
             icon={
-              schedule.missed === "run" ? <HistoryIcon /> : <SkipForwardIcon />
+              schedule.when.kind === "once" ? (
+                <CalendarClockIcon />
+              ) : (
+                <RepeatIcon />
+              )
             }
-            text={missed}
-            tip="If Core was off when it was due"
+            text={whenText(schedule.when)}
+            tip={
+              schedule.when.kind === "once"
+                ? exact(schedule.when.at)
+                : undefined
+            }
           />
-        )}
-        {schedule.lastRunAt === undefined || failed ? null : (
           <Chip
-            icon={<CheckIcon />}
-            text={`Ran ${friendlyTime(schedule.lastRunAt, now)}`}
-            tip={`${exact(schedule.lastRunAt)}${schedule.lastStatus === "queued" ? ", queued behind a run" : ""}`}
+            icon={
+              schedule.where.kind === "fresh" ? (
+                <MessageSquarePlusIcon />
+              ) : (
+                <MessageSquareTextIcon />
+              )
+            }
+            text={place}
+            tip={
+              schedule.where.kind === "fresh"
+                ? "A new conversation each run"
+                : "This conversation"
+            }
           />
-        )}
-        {failed ? (
           <Chip
-            danger
-            icon={<AlertTriangleIcon />}
-            text="Last run failed"
-            tip={schedule.lastError}
+            icon={<ClockIcon />}
+            text={nextText(schedule, now)}
+            tip={
+              on && schedule.nextAt !== undefined
+                ? `Next run ${exact(schedule.nextAt)}`
+                : undefined
+            }
           />
-        ) : null}
-      </div>
-      <div className="mt-auto flex justify-end gap-0.5">
-        {confirming ? (
+          {missed === undefined ? null : (
+            <Chip
+              icon={
+                schedule.missed === "run" ? (
+                  <HistoryIcon />
+                ) : (
+                  <SkipForwardIcon />
+                )
+              }
+              text={missed}
+              tip="If Core was off when it was due"
+            />
+          )}
+          {schedule.lastRunAt === undefined || failed ? null : (
+            <Chip
+              icon={<CheckIcon />}
+              text={`Ran ${friendlyTime(schedule.lastRunAt, now)}`}
+              tip={`${exact(schedule.lastRunAt)}${schedule.lastStatus === "queued" ? ", queued behind a run" : ""}`}
+            />
+          )}
+          {failed ? (
+            <Chip
+              danger
+              icon={<AlertTriangleIcon />}
+              text="Last run failed"
+              tip={schedule.lastError}
+            />
+          ) : null}
+        </>
+      }
+      hoverActions={
+        confirming ? (
           <>
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label="Confirm delete"
-              title="Confirm delete"
-              className="text-destructive hover:text-destructive"
-              onClick={onDelete}
-            >
+            <RowAction label="Confirm delete" destructive onClick={onDelete}>
               <CheckIcon />
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label="Keep"
-              title="Keep"
-              onClick={() => setConfirming(false)}
-            >
+            </RowAction>
+            <RowAction label="Keep" onClick={() => setConfirming(false)}>
               <XIcon />
-            </Button>
+            </RowAction>
           </>
         ) : (
           <>
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label="Edit"
-              title="Edit"
-              onClick={onEdit}
-            >
+            <RowAction label="Edit" onClick={onEdit}>
               <PencilIcon />
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label="Delete"
-              title="Delete"
+            </RowAction>
+            <RowAction
+              label="Delete"
+              destructive
               onClick={() => setConfirming(true)}
             >
               <TrashIcon />
-            </Button>
+            </RowAction>
           </>
-        )}
-      </div>
-    </article>
+        )
+      }
+    />
   );
 }
 
@@ -300,15 +284,16 @@ function Chip({
   danger?: boolean;
 }) {
   return (
-    <span
-      title={tip ?? text}
-      className={cn(
-        "inline-flex max-w-full min-w-0 items-center gap-1.5 rounded-md bg-background/60 px-2 py-1 text-xs [&>svg]:size-3.5 [&>svg]:shrink-0",
-        danger ? "text-destructive" : "text-muted-foreground",
-      )}
-    >
-      {icon}
-      <span className="truncate">{text}</span>
-    </span>
+    <Hint label={tip ?? text}>
+      <span
+        className={cn(
+          "inline-flex max-w-full min-w-0 items-center gap-1.5 rounded-md border border-border/50 bg-muted/40 px-2 py-0.5 text-[11px] [&>svg]:size-3 [&>svg]:shrink-0",
+          danger ? "text-destructive" : "text-muted-foreground",
+        )}
+      >
+        {icon}
+        <span className="truncate">{text}</span>
+      </span>
+    </Hint>
   );
 }
