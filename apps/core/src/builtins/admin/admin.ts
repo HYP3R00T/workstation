@@ -7,6 +7,7 @@
 
 import {
   type ConversationInfo,
+  type CoordinatorProfile,
   type CreateConversation,
   type CreateProject,
   type CreateSection,
@@ -18,6 +19,7 @@ import {
   type SendMessage,
   type SendResult,
   type UpdateConversation,
+  type UpdateCoordinator,
   type UpdateProject,
   type UpdateSection,
   type Workspace,
@@ -47,6 +49,7 @@ export const ADMIN_TOOLS = [
   "admin_get_settings",
   "admin_set_setting",
   "admin_delegate",
+  "admin_update_coordinator",
 ] as const;
 
 export const isAdminTool = (name: string): boolean =>
@@ -69,6 +72,8 @@ export type AdminOps = {
   setSetting?: (key: string, value: unknown) => Promise<void>;
   createConversation?: (input: CreateConversation) => Promise<ConversationInfo>;
   sendMessage?: (id: number, message: SendMessage) => Promise<SendResult>;
+  clearCoordinator?: () => Promise<ConversationInfo>;
+  updateCoordinator?: (patch: UpdateCoordinator) => Promise<CoordinatorProfile>;
   updateConversation(id: number, patch: UpdateConversation): Promise<unknown>;
   deleteConversation(id: number): Promise<void>;
   createProject(input: CreateProject): Promise<Project>;
@@ -292,6 +297,18 @@ export const adminDelete = defineTool({
     run(api.conversationId, "full", async (w, ops) => {
       const { workspace } = w;
       if (args.kind === "conversation") {
+        const trimmed = args.id.trim();
+        if (
+          w.scope.kind === "global" &&
+          (trimmed === "self" ||
+            trimmed === "coordinator" ||
+            Number(trimmed) === workspace.coordinator)
+        ) {
+          if (ops.clearCoordinator === undefined)
+            throw new Refused("Coordinator clear is not available here.");
+          setTimeout(() => void ops.clearCoordinator?.(), 0);
+          return "Clearing the coordinator conversation now.";
+        }
         const found = conversationFor(w, args.id);
         await ops.deleteConversation(found.id);
         return `Deleted conversation ${found.id} "${found.title}". It is gone from every list.`;
@@ -664,6 +681,67 @@ export const adminDelegate = defineTool({
     }),
 });
 
+export const adminUpdateCoordinator = defineTool({
+  name: "admin_update_coordinator",
+  description:
+    "Update the global coordinator's own name, instructions, or color (requires 'settings' mode), or clear its conversation (requires 'full' mode). Only for the global coordinator.",
+  parameters: obj({
+    name: opt(str({ description: "New name for the coordinator." })),
+    instructions: opt(
+      str({
+        description:
+          "New instructions (personality, tone, focus, routing rules). Pass empty string to clear.",
+      }),
+    ),
+    color: opt(str({ description: COLOR_HINT })),
+    clear: opt(
+      bool({
+        description:
+          "Set true to clear the coordinator's conversation and start fresh (requires 'full' mode).",
+      }),
+    ),
+  }),
+  replay: "safe",
+  execute: (args, api) =>
+    run(
+      api.conversationId,
+      args.clear ? "full" : "settings",
+      async (w, ops) => {
+        if (w.scope.kind !== "global")
+          throw new Refused("Only the global coordinator can update itself.");
+        if (args.clear) {
+          if (ops.clearCoordinator === undefined)
+            throw new Refused("Coordinator clear is not available here.");
+          setTimeout(() => void ops.clearCoordinator?.(), 0);
+          return "Clearing the coordinator conversation now.";
+        }
+        if (ops.updateCoordinator === undefined)
+          throw new Refused(
+            "Coordinator profile updates are not available here.",
+          );
+        const patch: UpdateCoordinator = {};
+        const done: string[] = [];
+        if (args.name !== undefined) {
+          const name = args.name.trim();
+          if (name === "") throw new Refused("Give it a name.");
+          patch.name = name;
+          done.push(`renamed to "${name}"`);
+        }
+        if (args.instructions !== undefined) {
+          patch.instructions = args.instructions;
+          done.push("instructions updated");
+        }
+        if (args.color !== undefined) {
+          patch.color = parseColor(args.color);
+          done.push(`color set to ${patch.color}`);
+        }
+        if (done.length === 0) throw new Refused("Nothing to change.");
+        await ops.updateCoordinator(patch);
+        return `Coordinator updated: ${done.join("; ")}.`;
+      },
+    ),
+});
+
 export const adminTools = [
   adminList,
   adminRename,
@@ -673,6 +751,7 @@ export const adminTools = [
   adminGetSettings,
   adminSetSetting,
   adminDelegate,
+  adminUpdateCoordinator,
 ] as const;
 
 /** Off by default and never offered to an ordinary conversation: the host switches it on for the coordinators only. */
@@ -734,6 +813,13 @@ export function adminGroup(): ToolGroupEntry {
         label: "Delegate",
         description:
           "Delegate work to a project conversation or non-project conversation.",
+        enabledByDefault: false,
+      },
+      {
+        name: "admin_update_coordinator",
+        label: "Update coordinator",
+        description:
+          "Rename, update instructions/color, or clear the global coordinator conversation.",
         enabledByDefault: false,
       },
     ],

@@ -592,4 +592,31 @@ describe("admin tools", () => {
     );
     assert.equal(standaloneConv?.sectionId, undefined);
   });
+
+  test("admin_update_coordinator updates profile/instructions and clears coordinator in full mode", async () => {
+    const global = (await workspace()).coordinator;
+    const renamed = await admin(global, "admin_update_coordinator", {
+      name: "Nova",
+      instructions: "Be concise.",
+      color: "teal",
+    });
+    assert.equal(renamed.isError, false);
+    assert.match(renamed.text, /renamed to .*Nova/);
+    assert.equal((await workspace()).profile.name, "Nova");
+    assert.equal((await workspace()).profile.instructions, "Be concise.");
+
+    // Clearing via admin_update_coordinator requires full mode; succeeds in full mode and creates a fresh coordinator id.
+    await request("POST", `/api/conversations/${global}/messages`, {
+      clientId: randomUUID(),
+      text: `admin admin_update_coordinator ${JSON.stringify({ clear: true })}`,
+    });
+    await until(
+      async () => {
+        const next = (await workspace()).coordinator;
+        return next !== global ? next : undefined;
+      },
+      10_000,
+      "fresh coordinator id after clear",
+    );
+  });
 });

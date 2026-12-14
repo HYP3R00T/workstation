@@ -169,6 +169,7 @@ describe("project coordinator", () => {
             "admin_get_settings",
             "admin_set_setting",
             "admin_delegate",
+            "admin_update_coordinator",
           ].includes(name ?? ""),
       ),
       [],

@@ -347,6 +347,8 @@ export class ConversationHost {
           }),
       createConversation: (input) => this.createConversation(input),
       sendMessage: (id, message) => this.send(id, message),
+      clearCoordinator: () => this.clearCoordinator(),
+      updateCoordinator: (patch) => this.updateCoordinator(patch),
       updateConversation: (id, patch) => this.updateConversation(id, patch),
       deleteConversation: (id) => this.deleteConversation(id),
       createProject: (input) => this.createProject(input),

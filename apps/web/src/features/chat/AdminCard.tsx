@@ -30,6 +30,7 @@ export const ADMIN_STEPS = new Set([
   "admin_get_settings",
   "admin_set_setting",
   "admin_delegate",
+  "admin_update_coordinator",
 ]);
 
 const ACTIONS: Record<string, { label: string; Icon: typeof ListIcon }> = {
@@ -41,6 +42,10 @@ const ACTIONS: Record<string, { label: string; Icon: typeof ListIcon }> = {
   admin_get_settings: { label: "Inspect settings", Icon: ListIcon },
   admin_set_setting: { label: "Change setting", Icon: SlidersHorizontalIcon },
   admin_delegate: { label: "Delegate", Icon: ArrowUpRightIcon },
+  admin_update_coordinator: {
+    label: "Update coordinator",
+    Icon: SettingsIcon,
+  },
 };
 
 const TIER_LABELS: Record<Exclude<AdminMode, "off">, string> = {
@@ -58,6 +63,7 @@ const REQUIRED_FOR_TOOL: Record<string, Exclude<AdminMode, "off">> = {
   admin_update_project: "organize",
   admin_delegate: "organize",
   admin_set_setting: "settings",
+  admin_update_coordinator: "settings",
   admin_delete: "full",
 };
 
