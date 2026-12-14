@@ -25,6 +25,8 @@ export type Home = {
   readonly deviceId: string;
   /** The owner's preferences and key rules. */
   readonly preferences: string;
+  /** The owner's schedules and an agent's. */
+  readonly schedules: string;
   /** Core's log files. */
   readonly logs: string;
 };
@@ -44,6 +46,7 @@ export function resolveHome(
     credentials: join(core, "credentials.json"),
     deviceId: join(core, "device-id"),
     preferences: join(core, "preferences.json"),
+    schedules: join(core, "schedules.json"),
     logs: join(root, "logs"),
   };
 }

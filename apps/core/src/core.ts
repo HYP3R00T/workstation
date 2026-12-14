@@ -1,8 +1,10 @@
 // Starting and stopping Core: the lock, the conversation, the web address and the discovery file.
+import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { Auth } from "./auth/auth.ts";
+import { Scheduler, scheduling } from "./builtins/kernel.ts";
 import { harnessSettingsFrom } from "./conversation/harness-settings.ts";
 import { ConversationHost } from "./conversation/host.ts";
 import type { Provider } from "./engine/ai.ts";
@@ -83,6 +85,7 @@ export async function startCore(
   await prepareHome(home);
   const lock = acquireLock(home.lock);
   let conversation: ConversationHost | undefined;
+  let scheduler: Scheduler | undefined;
   let providers: ProviderHost | undefined;
   let server: Server | undefined;
   let log: Logger = silentLogger;
@@ -166,6 +169,29 @@ export async function startCore(
       setThinking: (level) => opened.setThinkingLevel(level),
       forget: (providerId) => opened.forgetProvider(providerId),
     });
+    scheduler = await Scheduler.open({
+      path: home.schedules,
+      log,
+      runner: {
+        send: async (id, text) => {
+          const result = await opened.send(id, {
+            clientId: randomUUID(),
+            text,
+            mode: "followUp",
+          });
+          return { queued: result.status === "queued" };
+        },
+        start: async (sectionId, text, title) => {
+          await opened.createConversation({
+            ...(sectionId === undefined ? {} : { sectionId }),
+            ...(title === undefined ? {} : { title }),
+            message: { clientId: randomUUID(), text },
+          });
+        },
+      },
+    });
+    scheduling.scheduler = scheduler;
+    scheduling.workspace = () => opened.workspace();
     let url = "";
     const webDist =
       options.webDist !== undefined && existsSync(options.webDist)
@@ -189,6 +215,7 @@ export async function startCore(
       conversation,
       providers,
       preferences,
+      scheduler,
       webDist,
       origins,
       publicUrl,
@@ -219,7 +246,9 @@ export async function startCore(
       home.discovery,
       `${JSON.stringify(discovery, null, 2)}\n`,
     );
+    await scheduler.start();
     const providerHost = providers;
+    const runningScheduler = scheduler;
     let closing: Promise<void> | undefined;
     return {
       url,
@@ -229,6 +258,8 @@ export async function startCore(
         closing ??= (async () => {
           http.closeAllConnections();
           await new Promise<void>((resolve) => http.close(() => resolve()));
+          await runningScheduler.close();
+          scheduling.scheduler = undefined;
           providerHost.close();
           await opened.close();
           await auth.flush();
@@ -243,6 +274,8 @@ export async function startCore(
     };
   } catch (error) {
     server?.close();
+    await scheduler?.close().catch(() => {});
+    scheduling.scheduler = undefined;
     providers?.close();
     await conversation?.close().catch(() => {});
     lock.release();

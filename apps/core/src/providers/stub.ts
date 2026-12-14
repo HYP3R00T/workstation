@@ -15,6 +15,7 @@
 // - "run with <agent>: <task>" hands "<task>" to an installed coding agent with the `delegate` tool;
 // - "in the background <task>", "wait for agent <id>", "stop agent <id>" and "list agents" use `background_agent`;
 // - "admin <tool> <json>" calls that admin tool with those arguments;
+// - "schedule tool <json>" calls the `schedule` tool with those arguments;
 // - a message containing "tool" makes it call the `stub_report` tool, which streams a long output slowly, then answer;
 // - "ask me twice" asks one yes-or-no question again after it is answered; "ask me then fail" fails once with a 429
 //   after the answer;
@@ -303,6 +304,18 @@ const answer: FauxResponseFactory = (context) => {
           agent: external[1] ?? "",
           task: external[2] ?? "",
         }),
+      ],
+      { stopReason: "toolUse" },
+    );
+  const scheduleCall = /\bschedule tool (\{.*\})/i.exec(prompt);
+  if (scheduleCall !== null)
+    return fauxAssistantMessage(
+      [
+        fauxText("Scheduling that."),
+        fauxToolCall(
+          "schedule",
+          JSON.parse(scheduleCall[1] ?? "{}") as Record<string, string>,
+        ),
       ],
       { stopReason: "toolUse" },
     );

@@ -11,6 +11,7 @@ import {
   CompactRequest,
   CreateConversation,
   CreateProject,
+  CreateSchedule,
   CreateSection,
   type ErrorBody,
   ForkConversation,
@@ -27,6 +28,7 @@ import {
   ResetRequest,
   RunOverrides,
   SaveAgentDef,
+  ScheduleWhen,
   SendMessage,
   type ServerEvent,
   type Session,
@@ -45,9 +47,10 @@ import {
   UpdateConversation,
   UpdateCoordinator,
   UpdateProject,
+  UpdateSchedule,
   UpdateSection,
 } from "@workstation/protocol";
-import type { z } from "zod";
+import { z } from "zod";
 import {
   type Auth,
   readCookie,
@@ -62,6 +65,8 @@ import {
   runByCall,
   runById,
   runsOf,
+  ScheduleError,
+  type Scheduler,
 } from "../builtins/kernel.ts";
 import type { ConversationHost } from "../conversation/host.ts";
 import { listFolders, WorkspaceError } from "../conversation/workspace.ts";
@@ -79,6 +84,7 @@ export type HttpOptions = {
   conversation: ConversationHost;
   providers: ProviderHost;
   preferences: PreferencesStore;
+  scheduler: Scheduler;
   /** The folder of the built web app, or undefined when another server (Vite) serves it. */
   webDist: string | undefined;
   /** Origins allowed to call Core: its own, and the web dev server's in development. */
@@ -466,6 +472,32 @@ export function createHandler(options: HttpOptions) {
         "content-security-policy": `${scripts ? "sandbox allow-scripts" : "sandbox"}; default-src 'none'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; frame-ancestors 'self'${scripts ? "; script-src 'unsafe-inline'" : ""}`,
       });
       return void res.end(body);
+    }
+    if (route === "GET /api/schedules")
+      return sendJson(res, 200, { schedules: options.scheduler.list() });
+    if (route === "POST /api/schedules/preview") {
+      const { when } = parse(
+        z.object({ when: ScheduleWhen }),
+        await readJson(req),
+      );
+      const nextAt = options.scheduler.preview(when);
+      return sendJson(res, 200, nextAt === undefined ? {} : { nextAt });
+    }
+    if (route === "POST /api/schedules") {
+      const input = parse(CreateSchedule, await readJson(req));
+      return sendJson(res, 201, await options.scheduler.create(input));
+    }
+    const scheduleRoute = /^(PATCH|DELETE) \/api\/schedules\/([\w-]+)$/.exec(
+      route,
+    );
+    if (scheduleRoute !== null) {
+      const id = scheduleRoute[2] ?? "";
+      if (scheduleRoute[1] === "DELETE") {
+        await options.scheduler.remove(id);
+        return sendJson(res, 200, { ok: true });
+      }
+      const patch = parse(UpdateSchedule, await readJson(req));
+      return sendJson(res, 200, await options.scheduler.update(id, patch));
     }
     if (route === "GET /api/delegation")
       return sendJson(res, 200, conversation.delegationState());
@@ -1055,7 +1087,8 @@ export function createHandler(options: HttpOptions) {
         error instanceof HttpError ||
         error instanceof WorkspaceError ||
         error instanceof ProviderError ||
-        error instanceof PreferencesError
+        error instanceof PreferencesError ||
+        error instanceof ScheduleError
       )
         return sendError(res, error.status, error.message);
       // The browser gets a safe message with an ID; the details, secrets removed, go to the log under that ID.

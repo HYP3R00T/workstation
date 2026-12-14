@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import type { ToolGroupEntry } from "../tools/catalog.ts";
 import { adminGroup } from "./admin/admin.ts";
 import { delegateGroup } from "./delegate/tool.ts";
+import { scheduleGroup } from "./schedule/tool.ts";
 
 export type BuiltinManifest = {
   /** The tool group's ID. */
@@ -40,5 +41,14 @@ export const BUILTINS: readonly BuiltinManifest[] = [
     audience: "coordinators",
     file: here("./admin/admin.ts"),
     group: adminGroup,
+  },
+  {
+    id: "schedule",
+    name: "Schedules",
+    description:
+      "Lets an agent send a prompt later or on a repeat; the owner manages them on the Schedules page.",
+    audience: "everyone",
+    file: here("./schedule/tool.ts"),
+    group: scheduleGroup,
   },
 ];

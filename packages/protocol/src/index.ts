@@ -1085,3 +1085,91 @@ export const ConversationSetup = z.object({
   layers: z.array(InstructionLayer),
 });
 export type ConversationSetup = z.infer<typeof ConversationSetup>;
+
+/**
+ * When a schedule fires: once at a time, every so many minutes or hours, or on a cron expression (five fields:
+ * minute, hour, day of month, month, day of week) in a time zone.
+ */
+export const ScheduleWhen = z.discriminatedUnion("kind", [
+  z.object({
+    kind: z.literal("once"),
+    /** Milliseconds since the epoch. */
+    at: z.number().int().positive(),
+  }),
+  z.object({
+    kind: z.literal("every"),
+    amount: z.number().int().min(1).max(100_000),
+    unit: z.enum(["minutes", "hours"]),
+  }),
+  z.object({
+    kind: z.literal("cron"),
+    expression: z.string().trim().min(1).max(120),
+    /** An IANA zone such as `Europe/Berlin`; this computer's own when left out. */
+    timezone: z.string().trim().min(1).max(80).optional(),
+  }),
+]);
+export type ScheduleWhen = z.infer<typeof ScheduleWhen>;
+
+/** Where a schedule's prompt goes: an existing conversation, or a fresh one (in a section, or on its own) each run. */
+export const ScheduleWhere = z.discriminatedUnion("kind", [
+  z.object({
+    kind: z.literal("conversation"),
+    conversationId: z.number().int().positive(),
+  }),
+  z.object({
+    kind: z.literal("fresh"),
+    sectionId: z.string().min(1).optional(),
+  }),
+]);
+export type ScheduleWhere = z.infer<typeof ScheduleWhere>;
+
+/** What to do on start with a run that came due while Core was off. A one-off always runs late. */
+export const ScheduleMissed = z.enum(["run", "skip"]);
+export type ScheduleMissed = z.infer<typeof ScheduleMissed>;
+
+/** `POST /api/schedules`. */
+export const CreateSchedule = z.object({
+  title: z.string().trim().max(120).optional(),
+  /** Sent exactly as typed, so `$skill` and `#agent` expand as they do in the message box. */
+  prompt: z.string().trim().min(1, "Write the prompt.").max(100_000),
+  when: ScheduleWhen,
+  where: ScheduleWhere,
+  /** Default run. */
+  missed: ScheduleMissed.optional(),
+  enabled: z.boolean().optional(),
+});
+export type CreateSchedule = z.infer<typeof CreateSchedule>;
+
+/** `PATCH /api/schedules/:id`. */
+export const UpdateSchedule = z.object({
+  title: z.string().trim().max(120).optional(),
+  prompt: z.string().trim().min(1, "Write the prompt.").max(100_000).optional(),
+  when: ScheduleWhen.optional(),
+  where: ScheduleWhere.optional(),
+  missed: ScheduleMissed.optional(),
+  enabled: z.boolean().optional(),
+});
+export type UpdateSchedule = z.infer<typeof UpdateSchedule>;
+
+export const Schedule = z.object({
+  id: z.string(),
+  title: z.string().optional(),
+  prompt: z.string(),
+  when: ScheduleWhen,
+  where: ScheduleWhere,
+  missed: ScheduleMissed,
+  enabled: z.boolean(),
+  createdAt: z.number(),
+  /** The next run, or none for one that is off or finished. */
+  nextAt: z.number().optional(),
+  lastRunAt: z.number().optional(),
+  /** What the last run did: `started`, `queued` (the conversation was busy) or `failed`. */
+  lastStatus: z.enum(["started", "queued", "failed"]).optional(),
+  lastError: z.string().optional(),
+  /** A one-off that has run. */
+  done: z.boolean().optional(),
+});
+export type Schedule = z.infer<typeof Schedule>;
+
+export const ScheduleList = z.object({ schedules: z.array(Schedule) });
+export type ScheduleList = z.infer<typeof ScheduleList>;
