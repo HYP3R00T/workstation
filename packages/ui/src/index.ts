@@ -1,12 +1,22 @@
 // The package's one public entry: everything a consumer imports comes from "@workstation/ui". The primitives are the
 // shadcn/ui ones (ui/), the components built on them are in components/. Add a file, add a line here.
 
+export * from "./components/AvatarButton.tsx";
 export * from "./components/ControlButton.tsx";
+export * from "./components/DataCard.tsx";
+export * from "./components/DialogShell.tsx";
 export * from "./components/drop-paths.ts";
 export * from "./components/ErrorBoundary.tsx";
+export * from "./components/FilterHeader.tsx";
 export * from "./components/Folders.tsx";
+export * from "./components/Hint.tsx";
+export * from "./components/ListRow.tsx";
+export * from "./components/PageShell.tsx";
+export * from "./components/PopoverCard.tsx";
 export * from "./components/pickers.tsx";
+export * from "./components/SegmentedControl.tsx";
 export * from "./components/settings-parts.tsx";
+export * from "./components/WorkspaceChrome.tsx";
 export * from "./hooks/use-mobile.ts";
 export * from "./lib/utils.ts";
 export * from "./ui/badge.tsx";

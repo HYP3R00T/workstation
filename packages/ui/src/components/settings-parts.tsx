@@ -96,7 +96,7 @@ export function Section({
 }) {
   return (
     <section aria-label={title} className="flex flex-col gap-1">
-      <div className="flex h-8 items-center gap-2 px-2">
+      <div className="flex h-8 items-center gap-2">
         <h2 className="text-sm font-semibold text-foreground/80">{title}</h2>
         {count === undefined ? null : (
           <span
@@ -173,7 +173,7 @@ export function FilterBox({
         placeholder="Filter"
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        className="h-7 w-full rounded-md bg-muted/70 pr-6 pl-7 text-xs outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
+        className="h-7 w-full rounded-md border border-input bg-muted/40 pr-6 pl-7 text-xs outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
       />
       {value === "" ? null : (
         <button

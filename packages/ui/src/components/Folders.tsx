@@ -19,7 +19,6 @@ import { Button } from "../ui/button.tsx";
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover.tsx";
 import { Switch } from "../ui/switch.tsx";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip.tsx";
-import { ControlButton } from "./ControlButton.tsx";
 import { pathsFromDrop } from "./drop-paths.ts";
 
 /** Only `path` is needed; everything else is optional. */
@@ -147,9 +146,9 @@ export function Folders({
           <PopoverTrigger
             disabled={folders.length <= minimum}
             aria-label={`Remove ${name}`}
-            className="flex size-7 shrink-0 items-center justify-center rounded-md text-destructive opacity-0 outline-none hover:bg-destructive/10 focus-visible:opacity-100 disabled:hidden group-hover/row:opacity-100 data-popup-open:opacity-100 [@media(hover:none)]:opacity-100"
+            className="flex size-5 shrink-0 items-center justify-center rounded-sm bg-transparent text-muted-foreground opacity-0 outline-none transition-colors hover:text-destructive focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:invisible group-hover/row:opacity-100 data-popup-open:opacity-100 [@media(hover:none)]:opacity-100"
           >
-            <XIcon className="size-4" />
+            <XIcon className="size-3" />
           </PopoverTrigger>
           <PopoverContent
             side="bottom"
@@ -173,102 +172,122 @@ export function Folders({
     ...new Set(folders.flatMap((f) => (f.group ? [f.group] : []))),
   ];
   return (
-    <div className="@container">
-      <div className="flex flex-col gap-3 @xl:flex-row">
-        <ul className="flex max-h-80 min-w-0 flex-1 flex-col overflow-x-hidden overflow-y-auto">
-          {folders.filter((f) => !f.group).map((f) => row(f, false))}
-          {groups.map((group) => {
-            const members = folders.filter((f) => f.group === group);
-            const on = members.filter((f) => f.active !== false).length;
-            const shut = closed.includes(group);
-            return (
-              <li key={group} className="flex flex-col">
-                <div className="flex h-9 items-center gap-2 pr-2 pl-2">
-                  <button
-                    type="button"
-                    aria-expanded={!shut}
-                    aria-label={`${shut ? "Expand" : "Collapse"} ${group}`}
-                    onClick={() =>
-                      setClosed((was) =>
-                        shut ? was.filter((g) => g !== group) : [...was, group],
-                      )
-                    }
-                    className="flex min-w-0 flex-1 items-center gap-2 text-left outline-none"
-                  >
-                    <ChevronRightIcon
-                      className={cn(
-                        "size-4 shrink-0 text-muted-foreground transition-transform",
-                        !shut && "rotate-90",
-                      )}
-                    />
-                    <span className="truncate text-sm font-medium">
-                      {group}
+    <div className="flex flex-col gap-1.5">
+      <section
+        aria-label="Folders"
+        onPaste={(event) => {
+          const lines = event.clipboardData
+            .getData("text/plain")
+            .split("\n")
+            .map((line) => line.trim())
+            .filter(Boolean);
+          if (lines.length > 0) void add(lines);
+        }}
+        onDragOver={(event) => {
+          event.preventDefault();
+          setDragging(true);
+        }}
+        onDragLeave={() => setDragging(false)}
+        onDrop={(event) => {
+          event.preventDefault();
+          setDragging(false);
+          const paths = pathsFromDrop(event.dataTransfer);
+          if (paths.length === 0) setHint("No path in that.");
+          else void add(paths);
+        }}
+        className={cn(
+          "overflow-hidden rounded-lg border border-border/75 bg-card/50 shadow-[inset_0_1px_0_0_oklch(1_0_0/4%)] transition-colors",
+          dragging && "border-ring bg-muted/40",
+        )}
+      >
+        {folders.length === 0 ? null : (
+          <ul className="flex max-h-80 min-w-0 flex-col divide-y divide-border/40 overflow-x-hidden overflow-y-auto p-1">
+            {folders.filter((f) => !f.group).map((f) => row(f, false))}
+            {groups.map((group) => {
+              const members = folders.filter((f) => f.group === group);
+              const on = members.filter((f) => f.active !== false).length;
+              const shut = closed.includes(group);
+              return (
+                <li key={group} className="flex flex-col">
+                  <div className="flex h-9 items-center gap-2 pr-2 pl-2">
+                    <button
+                      type="button"
+                      aria-expanded={!shut}
+                      aria-label={`${shut ? "Expand" : "Collapse"} ${group}`}
+                      onClick={() =>
+                        setClosed((was) =>
+                          shut
+                            ? was.filter((g) => g !== group)
+                            : [...was, group],
+                        )
+                      }
+                      className="flex min-w-0 flex-1 items-center gap-2 text-left outline-none"
+                    >
+                      <ChevronRightIcon
+                        className={cn(
+                          "size-4 shrink-0 text-muted-foreground transition-transform",
+                          !shut && "rotate-90",
+                        )}
+                      />
+                      <span className="truncate text-sm font-medium">
+                        {group}
+                      </span>
+                    </button>
+                    <span className="text-xs text-muted-foreground tabular-nums">
+                      {on}/{members.length}
                     </span>
-                  </button>
-                  <span className="text-xs text-muted-foreground tabular-nums">
-                    {on}/{members.length}
-                  </span>
-                  {onSwitchGroup === undefined ? null : (
-                    <Switch
-                      size="sm"
-                      aria-label={`All of ${group}`}
-                      checked={on === members.length}
-                      onCheckedChange={(next) => onSwitchGroup(group, next)}
-                    />
+                    {onSwitchGroup === undefined ? null : (
+                      <Switch
+                        size="sm"
+                        aria-label={`All of ${group}`}
+                        checked={on === members.length}
+                        onCheckedChange={(next) => onSwitchGroup(group, next)}
+                      />
+                    )}
+                    <span className="size-5 shrink-0" />
+                  </div>
+                  {shut ? null : (
+                    <ul className="flex flex-col">
+                      {members.map((f) => row(f, true))}
+                    </ul>
                   )}
-                  <span className="size-7 shrink-0" />
-                </div>
-                {shut ? null : (
-                  <ul className="flex flex-col">
-                    {members.map((f) => row(f, true))}
-                  </ul>
-                )}
-              </li>
-            );
-          })}
-        </ul>
-        <fieldset
-          aria-label="Drop or paste a path"
-          onPaste={(event) => {
-            const lines = event.clipboardData
-              .getData("text/plain")
-              .split("\n")
-              .map((line) => line.trim())
-              .filter(Boolean);
-            if (lines.length > 0) void add(lines);
-          }}
-          onDragOver={(event) => {
-            event.preventDefault();
-            setDragging(true);
-          }}
-          onDragLeave={() => setDragging(false)}
-          onDrop={(event) => {
-            event.preventDefault();
-            setDragging(false);
-            const paths = pathsFromDrop(event.dataTransfer);
-            if (paths.length === 0) setHint("No path in that.");
-            else void add(paths);
-          }}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        <div
           className={cn(
-            "m-0 flex h-28 min-w-0 items-center justify-center rounded-xl border-2 border-dashed text-muted-foreground transition-colors @xl:aspect-[8/5] @xl:h-auto @xl:w-64 @xl:shrink-0 @xl:self-start",
-            dragging && "border-ring bg-muted/50 text-foreground",
+            "flex min-h-9 items-center justify-between gap-2 bg-muted/20 px-2.5 py-1.5 text-xs text-muted-foreground",
+            folders.length > 0 && "border-t border-border/60",
           )}
         >
           {chooser === undefined ? (
-            <FolderPlusIcon className="size-6" />
+            <span className="inline-flex items-center gap-1.5">
+              <FolderPlusIcon className="size-3.5" />
+              <span>Drop or paste a path to add</span>
+            </span>
           ) : (
-            <ControlButton
-              label="Add folder"
-              size="icon-lg"
-              onClick={() => setPicking(true)}
-            >
-              <FolderPlusIcon className="size-6" />
-            </ControlButton>
+            <>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => setPicking(true)}
+                className="h-7 gap-1.5 px-2 text-xs text-muted-foreground hover:text-foreground"
+              >
+                <FolderPlusIcon className="size-3.5" />
+                <span>Add folder</span>
+              </Button>
+              <span className="hidden truncate text-[11px] text-muted-foreground/80 sm:inline">
+                or drop / paste a path
+              </span>
+            </>
           )}
-        </fieldset>
-      </div>
+        </div>
+      </section>
       {hint === undefined ? null : (
-        <p role="alert" className="px-2 pt-1 text-xs text-destructive">
+        <p role="alert" className="px-1 text-xs text-destructive">
           {hint}
         </p>
       )}
