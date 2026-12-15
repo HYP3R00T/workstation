@@ -1,15 +1,12 @@
 // One section of the setup sidebar: a one-line header with a count that folds the section open and shut, remembered
-// in this browser, and a small link to the section's page in Preferences.
-import type { PreferenceTab } from "@workstation/protocol/settings";
+// in this browser.
 import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
-  ControlButton,
 } from "@workstation/ui";
-import { ChevronRightIcon, SlidersHorizontalIcon } from "lucide-react";
+import { ChevronRightIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
-import { useShell } from "@/app/shell.tsx";
 
 const OPEN_KEY = "workstation.setup.sections";
 
@@ -28,7 +25,6 @@ export function SetupSection({
   id,
   title,
   summary,
-  preferences,
   defaultOpen = true,
   actions,
   children,
@@ -38,15 +34,12 @@ export function SetupSection({
   title: string;
   /** Shown at the end of the header, such as a count. */
   summary?: ReactNode;
-  /** The Preferences page that holds the defaults behind this section. */
-  preferences?: PreferenceTab;
   defaultOpen?: boolean;
-  /** Small buttons beside the link, such as a reset. */
+  /** Small buttons beside the header, such as a reset. */
   actions?: ReactNode;
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(() => stored()[id] ?? defaultOpen);
-  const shell = useShell();
   return (
     <Collapsible
       open={open}
@@ -67,19 +60,7 @@ export function SetupSection({
             {summary}
           </span>
         </CollapsibleTrigger>
-        {actions ??
-          (preferences !== undefined ? (
-            <span aria-hidden className="size-7 shrink-0" />
-          ) : null)}
-        {preferences === undefined ? null : (
-          <ControlButton
-            label={`${title} in Preferences`}
-            side="left"
-            onClick={() => shell.openPreferences(preferences)}
-          >
-            <SlidersHorizontalIcon />
-          </ControlButton>
-        )}
+        {actions}
       </div>
       <CollapsibleContent>
         <div className="flex flex-col gap-0.5 pt-1">{children}</div>

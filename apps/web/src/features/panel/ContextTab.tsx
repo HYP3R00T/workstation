@@ -9,7 +9,6 @@ import type {
 import { useEffect, useState } from "react";
 import { ExtraRow } from "@/features/setup/ContextBreakdown.tsx";
 import { ContextSection } from "@/features/setup/ContextSection.tsx";
-import { call } from "@/lib/api.ts";
 
 const money = new Intl.NumberFormat(undefined, {
   style: "currency",
@@ -27,13 +26,11 @@ export function ContextTab({
   usage: UsageSummary | undefined;
 }) {
   const [setup, setSetup] = useState<ConversationSetup>();
-  // Bumped after a change, to read the conversation's setup again.
-  const [again, setAgain] = useState(0);
   const info = workspace?.conversations.find(
     (item) => item.id === conversationId,
   );
   const busy = info?.busy ?? false;
-  // biome-ignore lint/correctness/useExhaustiveDependencies: busy and again are the reasons to read again
+  // biome-ignore lint/correctness/useExhaustiveDependencies: busy is the reason to read again
   useEffect(() => {
     let current = true;
     void fetch(`/api/conversations/${conversationId}/setup`)
@@ -45,25 +42,13 @@ export function ContextTab({
     return () => {
       current = false;
     };
-  }, [conversationId, busy, again]);
+  }, [conversationId, busy]);
   if (setup === undefined) return null;
   return (
     <ContextSection
       setup={setup}
       view="breakdown"
       sectionId="panel-context"
-      autoCompaction={info?.autoCompaction}
-      onAutoCompaction={(value) =>
-        void call("PUT", `/api/conversations/${conversationId}/run`, {
-          autoCompaction: value,
-        }).then(() => setAgain((count) => count + 1))
-      }
-      compaction={info?.compaction}
-      onCompaction={(change) =>
-        void call("PUT", `/api/conversations/${conversationId}/run`, {
-          compaction: change,
-        }).then(() => setAgain((count) => count + 1))
-      }
       extra={
         usage === undefined ? null : (
           <ExtraRow

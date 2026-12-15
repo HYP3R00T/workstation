@@ -1,10 +1,8 @@
 // The Agents section of the setup sidebar: the agents found for this conversation's folder, each a face, a name and a
 // switch; the description is on hover. An agent that is off cannot be reached with `#name` or by delegation here.
 import type { AgentState, SetAgents } from "@workstation/protocol";
-import { ControlButton, cn, SWITCH_ROW, Switch } from "@workstation/ui";
-import { RotateCcwIcon } from "lucide-react";
+import { cn, SWITCH_ROW, Switch } from "@workstation/ui";
 import { AgentFace } from "@/features/agents/AgentFace.tsx";
-import { OverrideMark } from "./SetupPanel.tsx";
 import { SetupSection } from "./SetupSection.tsx";
 
 export function AgentsSection({
@@ -16,29 +14,12 @@ export function AgentsSection({
 }) {
   const usable = agents.filter((agent) => agent.status === "ok");
   const on = usable.filter((agent) => agent.enabled).length;
-  const own = usable
-    .filter((agent) => agent.source === "conversation")
-    .map((agent) => agent.name);
   return (
     <SetupSection
       defaultOpen={false}
       id="agents"
       title="Agents"
-      summary={usable.length === 0 ? "None" : `${on} of ${usable.length} on`}
-      preferences="agentdefs"
-      actions={
-        own.length === 0 ? null : (
-          <ControlButton
-            label="Use the project's agents"
-            side="left"
-            onClick={() =>
-              onChange(Object.fromEntries(own.map((name) => [name, null])))
-            }
-          >
-            <RotateCcwIcon />
-          </ControlButton>
-        )
-      }
+      summary={usable.length === 0 ? "—" : `${on}/${usable.length}`}
     >
       {usable.length === 0 ? (
         <p className="px-1 text-xs text-muted-foreground">None found.</p>
@@ -52,9 +33,6 @@ export function AgentsSection({
             >
               <AgentFace agent={agent} className="size-4" />
               <span className="min-w-0 flex-1 truncate">{agent.name}</span>
-              {agent.source === "conversation" || agent.source === "project" ? (
-                <OverrideMark level={agent.source} />
-              ) : null}
               <Switch
                 size="sm"
                 aria-label={agent.name}

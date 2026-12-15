@@ -10,7 +10,6 @@ import {
 import { cn } from "cn";
 import { ChevronRightIcon } from "lucide-react";
 import type { ReactNode } from "react";
-import { layersOf } from "./context-layers.ts";
 
 export const compact = new Intl.NumberFormat(undefined, {
   notation: "compact",
@@ -123,30 +122,24 @@ export function ContextBar({
   label: string;
   className?: string;
 }) {
-  const ends = layersOf(parts, scale);
+  const active = parts.filter((part) => part.tokens > 0);
   return (
     <div
-      className={cn("relative h-2.5 rounded-full bg-muted", className)}
+      className={cn(
+        "flex h-1.5 overflow-hidden rounded-full bg-muted",
+        className,
+      )}
       role="img"
       aria-label={label}
       title={ESTIMATE}
     >
-      {parts
-        .map((part, index) => ({ part, end: ends[index] ?? 0 }))
-        .filter(({ part }) => part.tokens > 0)
-        // A fill is at least a little wider than the one over it, so a small part still shows as its own slider.
-        .map((layer, rank) => ({ ...layer, rank }))
-        .reverse()
-        .map(({ part, end, rank }) => (
-          <span
-            key={part.key}
-            className={cn(
-              "absolute inset-y-0 left-0 rounded-full ring-2 ring-background",
-              part.className,
-            )}
-            style={{ width: `max(${end * 100}%, ${0.75 + rank * 0.5}rem)` }}
-          />
-        ))}
+      {active.map((part) => (
+        <span
+          key={part.key}
+          className={cn("h-full shrink-0", part.className)}
+          style={{ width: `${Math.max((part.tokens / scale) * 100, 1.25)}%` }}
+        />
+      ))}
     </div>
   );
 }

@@ -2,7 +2,7 @@
 // at the top, then the files the conversation wrote, then its agents and tasks. Hidden by default; the status bar and
 // "Show or hide the panel" open it. A file or a subagent's transcript, when opened, takes the whole panel with a back
 // arrow. The design note is docs/discovery/scopes-and-settings.md, section 6.
-import type { Item, UsageSummary, Workspace } from "@workstation/protocol";
+import type { Item, Workspace } from "@workstation/protocol";
 import { Button } from "@workstation/ui";
 import { XIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -13,11 +13,10 @@ import {
   useViewedFile,
 } from "@/features/files/viewer.tsx";
 import { AgentsTab } from "./AgentsTab.tsx";
-import { ContextTab } from "./ContextTab.tsx";
 import { OutputsTab } from "./OutputsTab.tsx";
 import { SourcesTab } from "./SourcesTab.tsx";
 
-type Section = "agents" | "outputs" | "sources" | "context";
+type Section = "agents" | "outputs" | "sources";
 const SECTION_EVENT = "workstation:panel-section";
 const OPEN_KEY = "workstation.setup.sections";
 
@@ -42,12 +41,10 @@ export function WorkPanel({
   conversationId,
   workspace,
   items,
-  usage,
 }: {
   conversationId: number | undefined;
   workspace: Workspace | undefined;
   items: readonly Item[];
-  usage: UsageSummary | undefined;
 }) {
   const shell = useShell();
   const viewed = useViewedFile();
@@ -107,11 +104,6 @@ export function WorkPanel({
           ) : (
             <div className="flex flex-col gap-6">
               <div className={focused ? "hidden" : "contents"}>
-                <ContextTab
-                  conversationId={conversationId}
-                  workspace={workspace}
-                  usage={usage}
-                />
                 <OutputsTab conversationId={conversationId} items={items} />
                 <SourcesTab conversationId={conversationId} items={items} />
               </div>

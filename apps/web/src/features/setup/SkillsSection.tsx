@@ -1,11 +1,9 @@
 // The Skills section of the setup sidebar: the skills found for this conversation's folder, each a name and a switch;
 // the description and what its line costs are on hover. Shadowed and broken skills are left to the Skills page.
 import type { SetSkills, SkillState } from "@workstation/protocol";
-import { ControlButton, FoldGroup, FoldRow } from "@workstation/ui";
-import { RotateCcwIcon } from "lucide-react";
+import { FoldGroup, FoldRow } from "@workstation/ui";
 import { groupSkills, switchable, tally } from "@/features/skills/groups.ts";
 import { compact } from "./ContextBreakdown.tsx";
-import { OverrideMark } from "./SetupPanel.tsx";
 import { SetupSection } from "./SetupSection.tsx";
 
 export function SkillsSection({
@@ -21,29 +19,12 @@ export function SkillsSection({
   const on = usable.filter(
     (skill) => skill.enabled && skill.modelInvocable,
   ).length;
-  const own = usable
-    .filter((skill) => skill.source === "conversation")
-    .map((skill) => skill.name);
   return (
     <SetupSection
       defaultOpen={false}
       id="skills"
       title={title}
-      summary={usable.length === 0 ? "None" : `${on} of ${usable.length} on`}
-      preferences="skills"
-      actions={
-        own.length === 0 ? null : (
-          <ControlButton
-            label="Use the project's skills"
-            side="left"
-            onClick={() =>
-              onChange(Object.fromEntries(own.map((name) => [name, null])))
-            }
-          >
-            <RotateCcwIcon />
-          </ControlButton>
-        )
-      }
+      summary={usable.length === 0 ? "—" : `${on}/${usable.length}`}
     >
       {usable.length === 0 ? (
         <p className="px-1 text-xs text-muted-foreground">None found.</p>
@@ -85,12 +66,6 @@ export function SkillsSection({
                           : `~${compact.format(skill.listingTokens)} tokens listed`,
                       skill.path,
                     ].join("\n\n")}
-                    status={
-                      skill.source === "conversation" ||
-                      skill.source === "project" ? (
-                        <OverrideMark level={skill.source} />
-                      ) : undefined
-                    }
                     switchProps={{
                       checked: skill.enabled && skill.modelInvocable,
                       disabled: !skill.modelInvocable,

@@ -3,11 +3,10 @@
 // on. A new conversation not sent yet shows the tools and skills it will start with, and switching them there changes
 // its project's (or, outside projects, every new conversation's). The design note is
 // docs/discovery/advanced-controls-skills-workflows.md, section 2.
+
 import type {
   AgentDefCatalog,
   ConversationSetup,
-  FolderFile,
-  InstructionLayer,
   Project,
   SetTools,
   SkillCatalog,
@@ -16,28 +15,10 @@ import type {
   UsageSummary,
   Workspace,
 } from "@workstation/protocol";
-import {
-  Badge,
-  Button,
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-  ControlButton,
-  FoldGroup,
-  FoldRow,
-  Textarea,
-} from "@workstation/ui";
-import { cn } from "cn";
-import {
-  ChevronRightIcon,
-  RotateCcwIcon,
-  SettingsIcon,
-  Undo2Icon,
-} from "lucide-react";
-import { createElement, useCallback, useEffect, useState } from "react";
-import { SCOPES, type Scope } from "@/components/scopes.tsx";
+import { FoldGroup, FoldRow } from "@workstation/ui";
+import { useCallback, useEffect, useState } from "react";
 import { UsageChip } from "@/features/chat/UsageChip.tsx";
-import { openProjectSettings } from "@/features/projects/open.ts";
+import { ContextTab } from "@/features/panel/ContextTab.tsx";
 import { call } from "@/lib/api.ts";
 import { AgentsSection } from "./AgentsSection.tsx";
 import { FinalPromptButton } from "./FinalPrompt.tsx";
@@ -157,84 +138,43 @@ export function SetupPanel({
     [send],
   );
 
-  const groups =
+  const stored = workspace?.conversations.find((item) => item.id === id);
+  const isCoordinator =
+    id !== undefined &&
+    (id === workspace?.coordinator || stored?.coordinatorOf !== undefined);
+  const rawGroups =
     setup?.groups ??
     (catalog === undefined ? undefined : draftGroups(catalog, draftProject));
-  // What this level sets itself, for the reset: a conversation's own switches, or a project's for a new one there.
-  const ownLevel = draftProject === undefined ? "conversation" : "project";
-  const ownSwitches = (groups ?? [])
-    .flatMap((group) => group.tools)
-    .filter((tool) => tool.source === ownLevel)
-    .map((tool) => tool.name);
+  const groups = rawGroups?.filter(
+    (group) => isCoordinator || group.id !== "admin",
+  );
   const tools = groups?.flatMap((group) => group.tools) ?? [];
   const toolsOn = tools.filter(
     (tool) => tool.enabled && tool.unavailable === undefined,
   ).length;
   const skills = setup?.skills ?? skillCatalog?.skills;
   const agents = setup?.agents ?? agentCatalog?.agents;
-  const stored = workspace?.conversations.find((item) => item.id === id);
-  const section = workspace?.sections.find(
-    (item) => item.id === stored?.sectionId,
-  );
-  const project =
-    draftProject ??
-    workspace?.projects.find((item) => item.id === section?.projectId);
-  const folder = setup?.folder ?? project?.folders[0];
 
   return (
     <div className="flex flex-col gap-5 px-3 pt-3 pb-6 text-sm">
-      <StatusHeader
-        scope={
-          target.kind !== "draft"
-            ? "conversation"
-            : target.project === undefined
-              ? "machine"
-              : "project"
-        }
-        model={stored?.model.modelId}
-        thinking={
-          stored === undefined || stored.thinkingLevels.length <= 1
-            ? undefined
-            : stored.thinkingLevel
-        }
-        folder={folder}
-        project={project}
-        context={setup?.context}
-        usage={usage}
-      />
+      {usage === undefined && id === undefined ? null : (
+        <header className="flex h-7 items-center justify-between gap-2 px-1">
+          {usage === undefined ? <span /> : <UsageChip usage={usage} />}
+          {id === undefined ? null : <FinalPromptButton id={id} />}
+        </header>
+      )}
+
+      {id === undefined ? null : (
+        <ContextTab conversationId={id} workspace={workspace} usage={usage} />
+      )}
 
       <SetupSection
         id="tools"
         title="Tools"
-        summary={`${toolsOn} of ${tools.length} on`}
-        preferences="tools"
-        actions={
-          ownSwitches.length === 0 ? null : (
-            <ControlButton
-              label={
-                draftProject === undefined
-                  ? "Use the project's tools"
-                  : "Use the machine's tools"
-              }
-              side="left"
-              onClick={() =>
-                void change(
-                  Object.fromEntries(ownSwitches.map((name) => [name, null])),
-                )
-              }
-            >
-              <RotateCcwIcon />
-            </ControlButton>
-          )
-        }
+        summary={tools.length === 0 ? "—" : `${toolsOn}/${tools.length}`}
       >
         {groups?.map((group) => (
-          <ToolGroupRow
-            key={group.id}
-            group={group}
-            ownLevel={ownLevel}
-            onChange={change}
-          />
+          <ToolGroupRow key={group.id} group={group} onChange={change} />
         ))}
       </SetupSection>
 
@@ -255,91 +195,8 @@ export function SetupPanel({
       {error === undefined ? null : (
         <p className="px-1 text-xs text-destructive">{error}</p>
       )}
-
-      {setup === undefined ? null : (
-        <Instructions
-          {...(id === undefined ? {} : { id })}
-          layers={setup.layers}
-          folderFiles={setup.folderFiles ?? []}
-          coordinatorName={workspace?.profile.name}
-          onSaved={reload}
-        />
-      )}
     </div>
   );
-}
-
-/** The sidebar's first lines: what the conversation runs with and how far it has got, at a glance. */
-function StatusHeader({
-  scope,
-  model,
-  thinking,
-  folder,
-  project,
-  context,
-  usage,
-}: {
-  /** What the switches below change: this conversation, or a draft's project or machine defaults. */
-  scope: Scope;
-  model: string | undefined;
-  thinking: string | undefined;
-  folder: string | undefined;
-  project: Project | undefined;
-  context: ConversationSetup["context"] | undefined;
-  usage: UsageSummary | undefined;
-}) {
-  const percent =
-    context?.used === undefined || context.limit === undefined
-      ? undefined
-      : Math.round((context.used / context.limit) * 100);
-  const facts = [
-    folder === undefined ? "No folder" : basename(folder),
-    percent === undefined ? undefined : `${percent}% context`,
-  ].filter((fact): fact is string => fact !== undefined);
-  return (
-    <header className="flex flex-col gap-0.5 px-1 pb-1">
-      <div className="flex h-7 items-center gap-2">
-        <Badge variant="secondary" title={SCOPES[scope].hint}>
-          {createElement(SCOPES[scope].icon)}
-          {SCOPES[scope].label}
-        </Badge>
-        <span className="flex-1" />
-        {usage === undefined ? null : <UsageChip usage={usage} />}
-        {project === undefined ? null : (
-          <ControlButton
-            label={`${project.name} settings`}
-            side="left"
-            onClick={() => openProjectSettings(project.id)}
-          >
-            <SettingsIcon />
-          </ControlButton>
-        )}
-      </div>
-      {model === undefined ? null : (
-        <p className="truncate text-sm font-medium" title={model}>
-          {model}
-          {thinking === undefined ? null : (
-            <span className="font-normal text-muted-foreground">
-              {" "}
-              · thinking {thinking}
-            </span>
-          )}
-        </p>
-      )}
-      <p
-        className="truncate text-xs text-foreground/75"
-        title={folder ?? "Outside every project: no folder for tools."}
-      >
-        {project === undefined ? null : <span>{project.name} · </span>}
-        {facts.join(" · ")}
-      </p>
-    </header>
-  );
-}
-
-/** The last part of a path. */
-function basename(path: string): string {
-  return path.split("/").filter(Boolean).at(-1) ?? path;
 }
 
 /** A new conversation's tools: each tool's own default, then the defaults' switches, then its project's. */
@@ -374,12 +231,9 @@ function draftGroups(
 
 function ToolGroupRow({
   group,
-  ownLevel,
   onChange,
 }: {
   group: Group;
-  /** The level this sidebar sets: tools switched here are marked as its own. */
-  ownLevel: string;
   onChange: (tools: SetTools["tools"]) => Promise<void>;
 }) {
   const on = group.tools.filter((tool) => tool.enabled).length;
@@ -416,11 +270,6 @@ function ToolGroupRow({
               ? tool.description
               : `${tool.description}\n\n${tool.unavailable}`
           }
-          status={
-            tool.source === ownLevel ? (
-              <OverrideMark level={ownLevel} />
-            ) : undefined
-          }
           switchProps={{
             checked: tool.enabled,
             label: tool.label,
@@ -429,233 +278,5 @@ function ToolGroupRow({
         />
       ))}
     </FoldGroup>
-  );
-}
-
-const LEVELS: Record<InstructionLayer["level"], string> = {
-  workstation: "Workstation",
-  everyone: "All conversations",
-  coordinator: "Coordinator",
-  project: "Project",
-  section: "Section",
-  conversation: "This conversation",
-};
-
-/** Where to save a layer's instructions. */
-function saveTarget(layer: InstructionLayer): [string, string] | undefined {
-  switch (layer.level) {
-    case "workstation":
-      return undefined;
-    case "everyone":
-      return ["PUT", "/api/instructions"];
-    case "coordinator":
-      return ["PATCH", "/api/coordinator"];
-    case "project":
-      return ["PATCH", `/api/projects/${layer.id}`];
-    case "section":
-      return ["PATCH", `/api/sections/${layer.id}`];
-    case "conversation":
-      return ["PATCH", `/api/conversations/${layer.id}`];
-  }
-}
-
-/** The instructions the agent gets, part by part, broadest first: each opens to read in full, and all but Workstation's own are edited in place. */
-function Instructions({
-  id,
-  layers,
-  folderFiles,
-  coordinatorName,
-  onSaved,
-}: {
-  /** The conversation, for its Final prompt. */
-  id?: number;
-  layers: InstructionLayer[];
-  folderFiles: readonly FolderFile[];
-  coordinatorName: string | undefined;
-  onSaved: () => void;
-}) {
-  const active =
-    layers.filter(
-      (layer) => layer.level !== "workstation" && layer.text.trim() !== "",
-    ).length + folderFiles.length;
-  return (
-    <SetupSection
-      id="instructions"
-      title="Instructions"
-      summary={active === 0 ? "None set" : `${active} set`}
-      defaultOpen={false}
-      preferences="instructions"
-      actions={id === undefined ? null : <FinalPromptButton id={id} />}
-    >
-      {layers.map((layer) => (
-        <InstructionRow
-          key={`${layer.level}:${layer.id ?? ""}`}
-          layer={layer}
-          label={
-            layer.level === "coordinator"
-              ? (coordinatorName ?? LEVELS.coordinator)
-              : (layer.name ?? LEVELS[layer.level])
-          }
-          onSaved={onSaved}
-        />
-      ))}
-      {folderFiles.map((file) => (
-        <FolderFileRow key={file.path} file={file} />
-      ))}
-    </SetupSection>
-  );
-}
-
-/** An `AGENTS.md` or `CLAUDE.md` from the folder up: read fresh for every request, changed in the file itself. */
-function FolderFileRow({ file }: { file: FolderFile }) {
-  const name = file.path.split("/").at(-1) ?? file.path;
-  return (
-    <Collapsible className="rounded-md hover:bg-muted/40 has-data-[panel-open]:bg-muted/40">
-      <CollapsibleTrigger
-        className="group/trigger flex w-full min-w-0 items-start gap-1.5 px-1 py-1.5 text-left"
-        title={file.path}
-      >
-        <ChevronRightIcon className="mt-px size-3.5 shrink-0 text-muted-foreground transition-transform group-data-[panel-open]/trigger:rotate-90" />
-        <span className="min-w-0 flex-1">
-          <span className="flex items-center gap-1.5 text-xs">
-            <span className="truncate font-medium">{name}</span>
-            <span className="text-muted-foreground">folder file</span>
-          </span>
-          <span className="block truncate text-xs text-muted-foreground">
-            {file.path}
-          </span>
-        </span>
-      </CollapsibleTrigger>
-      <CollapsibleContent>
-        <p className="max-h-80 overflow-y-auto pr-1 pb-2 pl-6 text-xs leading-relaxed whitespace-pre-wrap text-muted-foreground">
-          {file.text}
-        </p>
-      </CollapsibleContent>
-    </Collapsible>
-  );
-}
-
-function InstructionRow({
-  layer,
-  label,
-  onSaved,
-}: {
-  layer: InstructionLayer;
-  label: string;
-  onSaved: () => void;
-}) {
-  const [draft, setDraft] = useState(layer.text);
-  const [error, setError] = useState<string>();
-  const [saving, setSaving] = useState(false);
-  // A save elsewhere, or a new conversation: start from what is stored.
-  useEffect(() => setDraft(layer.text), [layer.text]);
-  const target = saveTarget(layer);
-  const empty = layer.text.trim() === "";
-  const changed = draft !== layer.text;
-  const save = async () => {
-    if (target === undefined || !changed) return;
-    setSaving(true);
-    setError(undefined);
-    const failed = await call(target[0], target[1], { instructions: draft });
-    setSaving(false);
-    if (failed !== undefined) return setError(failed);
-    onSaved();
-  };
-  const kind =
-    layer.level === "project" || layer.level === "section"
-      ? LEVELS[layer.level].toLowerCase()
-      : undefined;
-  return (
-    <Collapsible className="rounded-md hover:bg-muted/40 has-data-[panel-open]:bg-muted/40">
-      <CollapsibleTrigger className="group/trigger flex w-full min-w-0 items-start gap-1.5 px-1 py-1.5 text-left">
-        <ChevronRightIcon className="mt-px size-3.5 shrink-0 text-muted-foreground transition-transform group-data-[panel-open]/trigger:rotate-90" />
-        <span className="min-w-0 flex-1">
-          <span className="flex items-center gap-1.5 text-xs">
-            <span className="truncate font-medium">{label}</span>
-            {kind === undefined ? null : (
-              <span className="text-muted-foreground">{kind}</span>
-            )}
-            {changed ? (
-              <span
-                className="size-1.5 shrink-0 rounded-full bg-primary"
-                title="Not saved"
-              />
-            ) : null}
-          </span>
-          <span
-            className={cn(
-              "block truncate text-xs text-muted-foreground group-data-[panel-open]/trigger:hidden",
-              empty && "opacity-60",
-            )}
-          >
-            {empty ? "None" : layer.text}
-          </span>
-        </span>
-      </CollapsibleTrigger>
-      <CollapsibleContent>
-        <div className="flex flex-col gap-1.5 pr-1 pb-2 pl-6">
-          {target === undefined ? (
-            <p className="max-h-80 overflow-y-auto text-xs leading-relaxed whitespace-pre-wrap text-muted-foreground">
-              {layer.text}
-            </p>
-          ) : (
-            <form
-              className="flex flex-col gap-1.5"
-              onSubmit={(event) => {
-                event.preventDefault();
-                void save();
-              }}
-            >
-              <Textarea
-                value={draft}
-                placeholder="None"
-                onChange={(event) => setDraft(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === "Escape") setDraft(layer.text);
-                  if (
-                    event.key === "Enter" &&
-                    (event.metaKey || event.ctrlKey)
-                  ) {
-                    event.preventDefault();
-                    void save();
-                  }
-                }}
-                className="max-h-80 min-h-16 bg-background text-xs leading-relaxed md:text-xs dark:bg-background/40"
-                aria-label={`${label} instructions`}
-              />
-              {error === undefined ? null : (
-                <p className="text-xs text-destructive">{error}</p>
-              )}
-              {changed ? (
-                <div className="flex justify-end gap-1">
-                  <ControlButton
-                    label="Revert changes"
-                    type="button"
-                    onClick={() => setDraft(layer.text)}
-                  >
-                    <Undo2Icon />
-                  </ControlButton>
-                  <Button type="submit" size="xs" disabled={saving}>
-                    Save
-                  </Button>
-                </div>
-              ) : null}
-            </form>
-          )}
-        </div>
-      </CollapsibleContent>
-    </Collapsible>
-  );
-}
-
-/** A small dot where an item is switched here rather than inherited. */
-export function OverrideMark({ level }: { level: string }) {
-  return (
-    <span
-      role="img"
-      aria-label={`Set for this ${level}`}
-      title={`Set for this ${level}; the rest follows the level above`}
-      className="size-1.5 shrink-0 rounded-full bg-primary"
-    />
   );
 }

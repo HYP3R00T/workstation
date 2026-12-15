@@ -463,7 +463,7 @@ export function FoldGroup({
             </span>
           )}
           <span className="min-w-0 truncate text-sm font-medium">{title}</span>
-          <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+          <span className="ml-auto shrink-0 text-xs text-muted-foreground tabular-nums">
             {on}/{of}
           </span>
         </CollapsibleTrigger>

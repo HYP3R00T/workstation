@@ -11,7 +11,6 @@ import {
 } from "@workstation/ui";
 import { useEffect, useState } from "react";
 import { useShell } from "@/app/shell.tsx";
-import { showPanelTab } from "@/features/panel/WorkPanel.tsx";
 import {
   ContextBar,
   ContextRows,
@@ -77,8 +76,23 @@ export function ContextMeter({
             size="xs"
             aria-label={label}
             onClick={() => {
-              showPanelTab("context");
-              shell.togglePanel(true);
+              try {
+                const stored = JSON.parse(
+                  localStorage.getItem("workstation.setup.sections") ?? "{}",
+                ) as Record<string, boolean>;
+                localStorage.setItem(
+                  "workstation.setup.sections",
+                  JSON.stringify({ ...stored, "panel-context": true }),
+                );
+              } catch {
+                // Keep existing state.
+              }
+              if (!shell.isOpen("right")) shell.toggle("right");
+              requestAnimationFrame(() =>
+                document
+                  .querySelector('#sidebar-right [aria-label="Context"]')
+                  ?.scrollIntoView({ block: "start", behavior: "smooth" }),
+              );
             }}
             className={cn(
               "gap-1.5 px-1.5 font-normal tabular-nums text-muted-foreground hover:bg-sidebar-accent",

@@ -86,7 +86,7 @@ export default function App() {
     storeSelection(undefined);
     setDraftSection(sectionId);
   }, []);
-  // A conversation deleted while open, or the coordinator (which has its own window): open a new one instead.
+  // A conversation deleted while open: open a new one instead.
   // A conversation just started from a draft may be selected before the workspace that lists it arrives: it is not
   // missing, only not listed yet.
   const started = useRef<number>(undefined);
@@ -95,11 +95,7 @@ export default function App() {
     if (workspace === undefined || selected === undefined) return;
     const listed = workspace.conversations.some((item) => item.id === selected);
     if (listed && started.current === selected) started.current = undefined;
-    if (
-      selected === workspace.coordinator ||
-      (!listed && started.current !== selected)
-    )
-      startDraft(undefined);
+    if (!listed && started.current !== selected) startDraft(undefined);
   }, [workspace, selected, startDraft]);
   // A draft's section deleted meanwhile: it goes outside every project.
   useEffect(() => {
@@ -209,7 +205,6 @@ function Workbench({ conversation }: { conversation: Conversation }) {
                       conversationId={conversation.conversationId}
                       workspace={workspace}
                       items={conversation.items}
-                      usage={conversation.live.usage}
                     />
                   </ErrorBoundary>
                 }
@@ -295,6 +290,10 @@ function Workbench({ conversation }: { conversation: Conversation }) {
                   />
                 }
                 onClose={() => toggleCoordinator(false)}
+                onExpand={() => {
+                  toggleCoordinator(false);
+                  conversation.select(workspace.coordinator);
+                }}
               />
             ) : null}
             <ModelQuickPicks

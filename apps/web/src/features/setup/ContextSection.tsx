@@ -2,21 +2,10 @@
 // "settings"`) with whether older messages are summarized when it fills and its thresholds, and an icon to the panel;
 // in the panel's Context tab (`view: "breakdown"`) with each category and its items. Only the total is the provider's
 // count; the parts are Core's estimates at four characters a token.
-import type {
-  ConversationInfo,
-  ConversationSetup,
-} from "@workstation/protocol";
-import {
-  ControlButton,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@workstation/ui";
+import type { ConversationSetup } from "@workstation/protocol";
+import { ControlButton } from "@workstation/ui";
 import { PanelRightOpenIcon } from "lucide-react";
 import type { ReactNode } from "react";
-import { usePreferences } from "@/features/preferences/use-preferences.tsx";
 import {
   ContextBar,
   ContextRows,
@@ -24,20 +13,9 @@ import {
   partsOf,
 } from "./ContextBreakdown.tsx";
 import { SetupSection } from "./SetupSection.tsx";
-import { ThresholdRows } from "./ThresholdRows.tsx";
-
-const COMPACTION = [
-  { value: "default", label: "Default" },
-  { value: "on", label: "On" },
-  { value: "off", label: "Off" },
-] as const;
 
 export function ContextSection({
   setup,
-  autoCompaction,
-  onAutoCompaction,
-  compaction,
-  onCompaction,
   view = "breakdown",
   onBreakdown,
   sectionId = "context",
@@ -51,14 +29,7 @@ export function ContextSection({
   view?: "settings" | "breakdown";
   /** In the sidebar: opens the breakdown in the panel. */
   onBreakdown?: () => void;
-  /** The conversation's own choice; undefined follows Preferences. */
-  autoCompaction?: boolean | undefined;
-  onAutoCompaction?: (value: boolean | null) => void;
-  /** Its own thresholds, and a way to change them; without it they are not shown. */
-  compaction?: ConversationInfo["compaction"];
-  onCompaction?: (change: Record<string, number | null>) => void;
 }) {
-  const fallback = usePreferences().value("agent.autoCompaction") !== false;
   const { used, limit } = setup.context;
   const parts = partsOf(setup);
   const estimated = parts.reduce((sum, part) => sum + part.tokens, 0);
@@ -92,47 +63,6 @@ export function ContextSection({
         scale={scale}
         label={summary}
       />
-      {onAutoCompaction !== undefined ? (
-        <div className="flex items-center gap-2 px-1 pt-1.5 text-xs">
-          <span className="flex-1">Summarize when full</span>
-          <Select
-            items={COMPACTION.map((item) => ({
-              value: item.value,
-              label:
-                item.value === "default"
-                  ? `Default (${fallback ? "on" : "off"})`
-                  : item.label,
-            }))}
-            value={
-              autoCompaction === undefined
-                ? "default"
-                : autoCompaction
-                  ? "on"
-                  : "off"
-            }
-            onValueChange={(next) => {
-              if (next === null) return;
-              onAutoCompaction(next === "default" ? null : next === "on");
-            }}
-          >
-            <SelectTrigger size="sm" aria-label="Summarize when full">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent align="end">
-              {COMPACTION.map((item) => (
-                <SelectItem key={item.value} value={item.value}>
-                  {item.value === "default"
-                    ? `Default (${fallback ? "on" : "off"})`
-                    : item.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-      ) : null}
-      {onCompaction !== undefined ? (
-        <ThresholdRows compaction={compaction} onChange={onCompaction} />
-      ) : null}
       {view === "settings" ? null : (
         <ContextRows parts={parts} scale={scale} limit={limit} total={total}>
           {extra}
