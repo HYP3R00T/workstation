@@ -3,13 +3,15 @@
 // the screen above the status bar.
 import type { CoordinatorProfile } from "@workstation/protocol";
 import { ControlButton, cn, useSidebar } from "@workstation/ui";
-import { MinusIcon } from "lucide-react";
+import { Maximize2Icon, MinusIcon } from "lucide-react";
 import {
   type ReactNode,
   type PointerEvent as ReactPointerEvent,
   useEffect,
+  useRef,
   useState,
 } from "react";
+import { useShell } from "@/app/shell.tsx";
 import { Chat } from "@/features/chat/Chat.tsx";
 import { useConversation } from "@/features/chat/use-conversation.ts";
 import { Avatar } from "./Avatar.tsx";
@@ -91,18 +93,32 @@ export function CoordinatorWindow({
   profile,
   composerControls,
   onClose,
+  onExpand,
 }: {
   coordinatorId: number;
   profile: CoordinatorProfile;
   composerControls: ReactNode;
   onClose: () => void;
+  onExpand?: () => void;
 }) {
+  const shell = useShell();
   const conversation = useConversation(
     coordinatorId,
     "workstation.outbox.coordinator",
   );
   const phone = useSidebar().isMobile;
   const [box, setBox] = useState(storedBox);
+  const windowRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const target = windowRef.current?.querySelector<HTMLElement>(
+        '[contenteditable="true"]',
+      );
+      target?.focus({ preventScroll: true });
+    }, 0);
+    return () => clearTimeout(timer);
+  }, []);
 
   useEffect(() => {
     const onResize = () => setBox((current) => fit(current));
@@ -142,6 +158,7 @@ export function CoordinatorWindow({
 
   return (
     <section
+      ref={windowRef}
       role="dialog"
       aria-modal="false"
       aria-label={profile.name}
@@ -173,6 +190,18 @@ export function CoordinatorWindow({
         <Avatar avatar={profile.avatar} color={profile.color} />
         <h2 className="truncate text-sm font-medium">{profile.name}</h2>
         <div className="flex-1" />
+        {onExpand === undefined ? null : (
+          <ControlButton
+            label="Open in full view"
+            side="bottom"
+            onClick={() => {
+              shell.closePreferences();
+              onExpand();
+            }}
+          >
+            <Maximize2Icon />
+          </ControlButton>
+        )}
         <ControlButton label="Minimize" side="bottom" onClick={onClose}>
           <MinusIcon />
         </ControlButton>
