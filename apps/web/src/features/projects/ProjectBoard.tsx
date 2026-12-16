@@ -1,16 +1,12 @@
 // A project's board: its conversations in four columns by what each is doing now (working, waiting on you, needs a
 // look, quiet), moving as the work changes. A card opens its conversation.
-import type { Workspace } from "@workstation/protocol";
-import { cn, PageHeader, PageShell } from "@workstation/ui";
+import { cn } from "@workstation/ui";
 import { SquareIcon } from "lucide-react";
-import { useEffect, useState } from "react";
-import { ProjectIcon } from "@/features/conversations/ProjectIcon.tsx";
 import { RunStateIcon } from "@/features/conversations/RunStateMark.tsx";
-import { useUnreadSet } from "@/features/conversations/run-state.ts";
-import { boardOf, type Card, COLUMNS } from "./board.ts";
+import { type Board, type Card, COLUMNS } from "./board.ts";
 
 /** How long ago, in the one largest unit: "now", "5m", "2h", "3d". */
-function ago(at: number, now: number): string {
+export function ago(at: number, now: number): string {
   const seconds = Math.max(0, Math.round((now - at) / 1000));
   if (seconds < 60) return "now";
   const minutes = Math.floor(seconds / 60);
@@ -19,39 +15,18 @@ function ago(at: number, now: number): string {
   return hours < 24 ? `${hours}h` : `${Math.floor(hours / 24)}d`;
 }
 
+/** The board's four columns for one project. */
 export function ProjectBoard({
-  workspace,
-  projectId,
+  board,
+  now,
   onOpen,
 }: {
-  workspace: Workspace | undefined;
-  projectId: string;
+  board: Board;
+  now: number;
   onOpen: (id: number) => void;
 }) {
-  const unread = useUnreadSet();
-  const [now, setNow] = useState(Date.now);
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 30_000);
-    return () => clearInterval(timer);
-  }, []);
-  const project = workspace?.projects.find((item) => item.id === projectId);
-  if (workspace === undefined || project === undefined)
-    return (
-      <PageShell width="wide" header={<PageHeader title="Board" />}>
-        <p className="text-sm text-muted-foreground">This project is gone.</p>
-      </PageShell>
-    );
-  const board = boardOf(workspace, projectId, unread);
   return (
-    <PageShell
-      width="wide"
-      header={
-        <PageHeader
-          icon={<ProjectIcon icon={project.icon} color={project.color} />}
-          title={`${project.name} board`}
-        />
-      }
-    >
+    <>
       <p className="text-sm text-muted-foreground">
         Every conversation in this project, by what it is doing now. Cards move
         as the work changes; open one to see it.
@@ -92,11 +67,11 @@ export function ProjectBoard({
           );
         })}
       </div>
-    </PageShell>
+    </>
   );
 }
 
-function BoardCard({
+export function BoardCard({
   card,
   now,
   onOpen,

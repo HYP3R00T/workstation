@@ -1,5 +1,5 @@
 // A project's conversations sorted into the board's columns by what each is doing now.
-import type { ConversationInfo, Workspace } from "@workstation/protocol";
+import type { ConversationInfo, Item, Workspace } from "@workstation/protocol";
 import { type RunState, runState } from "../conversations/run-state.ts";
 
 export type Column = "working" | "waiting" | "attention" | "quiet";
@@ -26,6 +26,8 @@ export type Card = {
   from?: string;
 };
 
+export type Board = Record<Column, Card[]>;
+
 function columnOf(card: Card): Column {
   switch (card.state.kind) {
     case "working":
@@ -45,7 +47,7 @@ export function boardOf(
   workspace: Workspace,
   projectId: string,
   unread: ReadonlySet<number>,
-): Record<Column, Card[]> {
+): Board {
   const sections = workspace.sections.filter(
     (section) => section.projectId === projectId,
   );
@@ -59,7 +61,7 @@ export function boardOf(
       : id === workspace.coordinator
         ? workspace.profile.name
         : byId.get(id)?.title;
-  const board: Record<Column, Card[]> = {
+  const board: Board = {
     working: [],
     waiting: [],
     attention: [],
@@ -91,4 +93,19 @@ export function boardOf(
       (a, b) => b.conversation.updatedAt - a.conversation.updatedAt,
     );
   return board;
+}
+
+/** The text of the newest answer in a page of items, as one plain line. */
+export function lastAnswer(items: readonly Item[]): string | undefined {
+  for (const item of [...items].reverse()) {
+    if (item.kind !== "assistant") continue;
+    const text = item.blocks
+      .flatMap((block) => (block.type === "text" ? [block.text.text] : []))
+      .join(" ")
+      .replace(/[#*_`>]+/g, "")
+      .replace(/\s+/g, " ")
+      .trim();
+    if (text !== "") return text;
+  }
+  return undefined;
 }

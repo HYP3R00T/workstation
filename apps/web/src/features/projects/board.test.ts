@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { ConversationInfo, Workspace } from "@workstation/protocol";
-import { boardOf } from "./board.ts";
+import { boardOf, lastAnswer } from "./board.ts";
 
 const conversation = (change: Partial<ConversationInfo>): ConversationInfo => ({
   id: 1,
@@ -66,4 +66,47 @@ test("a project's conversations fall into columns by what they are doing", () =>
   assert.deepEqual(titles("quiet"), ["New", "Old"]);
   assert.equal(board.working[0]?.from, "Athena");
   assert.equal(board.attention[1]?.section, "Docs");
+});
+
+test("the last answer of a page is its newest assistant text, as one plain line", () => {
+  const text = (value: string) => ({
+    text: value,
+    truncated: false,
+    length: value.length,
+  });
+  assert.equal(
+    lastAnswer([
+      {
+        kind: "assistant",
+        id: 1,
+        stopReason: "stop",
+        blocks: [{ type: "text", text: text("Old") }],
+      },
+      { kind: "user", id: 2, text: "Again" } as never,
+      {
+        kind: "assistant",
+        id: 3,
+        stopReason: "stop",
+        blocks: [
+          { type: "thinking", text: text("hmm") },
+          { type: "text", text: text("## Done\n\n- **one**\n- two") },
+        ],
+      },
+      {
+        kind: "assistant",
+        id: 4,
+        stopReason: "toolUse",
+        blocks: [
+          {
+            type: "toolCall",
+            callId: "c",
+            name: "read",
+            arguments: text("{}"),
+          },
+        ],
+      },
+    ]),
+    "Done - one - two",
+  );
+  assert.equal(lastAnswer([]), undefined);
 });

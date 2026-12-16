@@ -42,16 +42,16 @@ import {
   usePreferences,
 } from "@/features/preferences/use-preferences.tsx";
 import {
-  closeProjectBoard,
-  useProjectBoardTarget,
-} from "@/features/projects/board-open.ts";
-import {
   closeProjectSettings,
   openProjectSettings,
   useProjectSettingsTarget,
 } from "@/features/projects/open.ts";
-import { ProjectBoard } from "@/features/projects/ProjectBoard.tsx";
+import { ProjectPage } from "@/features/projects/ProjectPage.tsx";
 import { ProjectSettings } from "@/features/projects/ProjectSettings.tsx";
+import {
+  closeProjectPage,
+  useProjectPage,
+} from "@/features/projects/project-page.ts";
 import { SchedulesPage } from "@/features/schedules/SchedulesPage.tsx";
 import { SetupPanel, type SetupTarget } from "@/features/setup/SetupPanel.tsx";
 import { StudiosPanel } from "@/features/studios/StudiosPanel.tsx";
@@ -161,10 +161,10 @@ function Workbench({ conversation }: { conversation: Conversation }) {
     });
   }, []);
   const workspace = conversation.workspace;
-  const board = useProjectBoardTarget();
+  const board = useProjectPage();
   // Opening a conversation from anywhere (a card, the palette) leaves the board.
   // biome-ignore lint/correctness/useExhaustiveDependencies: a change of conversation is the reason
-  useEffect(() => closeProjectBoard(), [conversation.selected]);
+  useEffect(() => closeProjectPage(), [conversation.selected]);
   const coordinator = {
     profile: workspace?.profile,
     open: coordinatorOpen,
@@ -199,7 +199,7 @@ function Workbench({ conversation }: { conversation: Conversation }) {
               (activity === "gallery" || activity === "schedules"
                 ? activity
                 : board !== undefined
-                  ? `board:${board}`
+                  ? `project:${board.projectId}`
                   : "conversation")
             }
           >
@@ -208,11 +208,12 @@ function Workbench({ conversation }: { conversation: Conversation }) {
             ) : activity === "schedules" ? (
               <SchedulesPage workspace={workspace} />
             ) : tab === undefined && board !== undefined ? (
-              <ProjectBoard
+              <ProjectPage
                 workspace={workspace}
-                projectId={board}
+                projectId={board.projectId}
+                tab={board.tab}
                 onOpen={(id) => {
-                  closeProjectBoard();
+                  closeProjectPage();
                   conversation.select(id);
                 }}
               />
@@ -347,7 +348,7 @@ function Secondary({
   conversation: Conversation;
 }) {
   const shell = useShell();
-  const board = useProjectBoardTarget();
+  const board = useProjectPage();
   const closePreferences = shell.closePreferences;
   // A board opens in the main area, in place of Preferences.
   useEffect(() => {
@@ -372,13 +373,13 @@ function Secondary({
           selectedId={conversation.selected}
           showing={shell.preferencesTab === undefined && board === undefined}
           onSelect={(id) => {
-            closeProjectBoard();
+            closeProjectPage();
             conversation.select(id);
             shell.closePreferences();
             closeDrawer();
           }}
           onNew={(sectionId) => {
-            closeProjectBoard();
+            closeProjectPage();
             conversation.startDraft(sectionId);
             shell.closePreferences();
             closeDrawer();

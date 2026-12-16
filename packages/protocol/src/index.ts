@@ -10,6 +10,7 @@ export * from "./agents.ts";
 export * from "./delegate.ts";
 export * from "./prompts.ts";
 export * from "./provenance.ts";
+export * from "./repository.ts";
 export * from "./skills.ts";
 
 /** Protocol version, sent in every snapshot. A client that sees another major version reloads. */

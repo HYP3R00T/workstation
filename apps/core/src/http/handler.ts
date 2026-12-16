@@ -26,6 +26,7 @@ import {
   type PickedPaths,
   type PickerInfo,
   PreferencesPatch,
+  type ProjectRepositories,
   ResetRequest,
   RunOverrides,
   SaveAgentDef,
@@ -71,6 +72,7 @@ import {
 } from "../builtins/kernel.ts";
 import type { ConversationHost } from "../conversation/host.ts";
 import { listFolders, WorkspaceError } from "../conversation/workspace.ts";
+import { repositorySummary } from "../files/git-summary.ts";
 import type { NativePicker } from "../files/native-picker.ts";
 import type { PathOpener } from "../files/open-path.ts";
 import type { Logger } from "../logging/logger.ts";
@@ -689,6 +691,20 @@ export function createHandler(options: HttpOptions) {
     if (route === "POST /api/projects") {
       const input = parse(CreateProject, await readJson(req));
       return sendJson(res, 201, await conversation.createProject(input));
+    }
+    const repositories =
+      /^GET \/api\/projects\/([0-9a-f-]{36})\/repositories$/.exec(route);
+    if (repositories !== null) {
+      const found = conversation
+        .workspace()
+        .projects.find((item) => item.id === repositories[1]);
+      if (found === undefined) return sendError(res, 404, "No such project.");
+      const summaries = await Promise.all(
+        found.folders.map((folder) => repositorySummary(folder)),
+      );
+      return sendJson(res, 200, {
+        repositories: summaries.filter((item) => item !== undefined),
+      } satisfies ProjectRepositories);
     }
     const project = /^(PATCH|DELETE) \/api\/projects\/([0-9a-f-]{36})$/.exec(
       route,

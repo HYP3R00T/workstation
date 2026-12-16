@@ -47,10 +47,12 @@ import {
   CopyIcon,
   CornerDownRightIcon,
   GitBranchIcon,
+  LayoutDashboardIcon,
   ListPlusIcon,
   ListTreeIcon,
   PencilIcon,
   ScrollTextIcon,
+  SquareKanbanIcon,
   XIcon,
 } from "lucide-react";
 import {
@@ -70,6 +72,7 @@ import { loadedSkills } from "@/features/agents/loaded-skills.ts";
 import { useActiveAgent, useAgents } from "@/features/agents/use-agents.ts";
 import { placeOf } from "@/features/conversations/workspace.ts";
 import { FilesContext } from "@/features/files/viewer.tsx";
+import { openProjectPage } from "@/features/projects/project-page.ts";
 import { useSkills } from "@/features/setup/use-skills.ts";
 import { call } from "@/lib/api.ts";
 import { AskCard } from "./AskCard.tsx";
@@ -352,9 +355,23 @@ export function Chat({
             <header className="flex h-11 shrink-0 items-center gap-2 px-4">
               {place.project === undefined ? null : (
                 <>
-                  <span className="truncate text-sm text-muted-foreground">
-                    {place.project.name}
-                  </span>
+                  {onOpen === undefined ? (
+                    <span className="truncate text-sm text-muted-foreground">
+                      {place.project.name}
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      title="Open the project's overview"
+                      onClick={() =>
+                        place.project !== undefined &&
+                        openProjectPage(place.project.id, "overview")
+                      }
+                      className="truncate rounded-sm text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      {place.project.name}
+                    </button>
+                  )}
                   <ChevronRightIcon className="size-3.5 shrink-0 text-muted-foreground/60" />
                 </>
               )}
@@ -377,6 +394,34 @@ export function Chat({
                 skills={loaded}
                 onDrop={() => report(switchAgent(null))}
               />
+              {place.project === undefined || onOpen === undefined ? null : (
+                <span className="ml-auto flex shrink-0 items-center gap-0.5">
+                  <ControlButton
+                    label={`${place.project.name} overview`}
+                    side="bottom"
+                    variant="ghost"
+                    size="icon-sm"
+                    onClick={() =>
+                      place.project !== undefined &&
+                      openProjectPage(place.project.id, "overview")
+                    }
+                  >
+                    <LayoutDashboardIcon />
+                  </ControlButton>
+                  <ControlButton
+                    label={`${place.project.name} board`}
+                    side="bottom"
+                    variant="ghost"
+                    size="icon-sm"
+                    onClick={() =>
+                      place.project !== undefined &&
+                      openProjectPage(place.project.id, "board")
+                    }
+                  >
+                    <SquareKanbanIcon />
+                  </ControlButton>
+                </span>
+              )}
             </header>
           )}
           {status === "offline" ? (

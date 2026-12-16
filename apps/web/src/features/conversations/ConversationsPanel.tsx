@@ -46,8 +46,8 @@ import {
   SquarePenIcon,
 } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
-import { openProjectBoard } from "@/features/projects/board-open.ts";
 import { openProjectSettings } from "@/features/projects/open.ts";
+import { openProjectPage } from "@/features/projects/project-page.ts";
 import { ProjectDialog } from "./ProjectDialog.tsx";
 import { ProjectIcon } from "./ProjectIcon.tsx";
 import { RunStateIcon, RunStateTimer } from "./RunStateMark.tsx";
@@ -407,8 +407,13 @@ function projectMenu(
     { kind: "label", label: project.name },
     {
       kind: "item",
+      label: "Overview",
+      run: () => openProjectPage(project.id, "overview"),
+    },
+    {
+      kind: "item",
       label: "Board",
-      run: () => openProjectBoard(project.id),
+      run: () => openProjectPage(project.id, "board"),
     },
     ...(first === undefined
       ? []
