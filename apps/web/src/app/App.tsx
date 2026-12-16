@@ -275,7 +275,9 @@ function Workbench({ conversation }: { conversation: Conversation }) {
             )}
           </ErrorBoundary>
         )}
-        hideRight={conversation.conversationId === undefined}
+        hideRight={
+          conversation.conversationId === undefined || board !== undefined
+        }
         right={
           <RightSidebar>
             <ErrorBoundary where="sidebar">

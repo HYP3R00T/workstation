@@ -95,6 +95,8 @@ export type Shell = {
   /** The panel beside the conversation (agents, outputs, context): split into the main area, off by default. */
   panelOpen: boolean;
   togglePanel(open?: boolean): void;
+  /** Whether the main area shows an open conversation: the panel and the setup sidebar belong to it, and hide elsewhere. */
+  conversationPanes: boolean;
 };
 
 const ShellContext = createContext<Shell | undefined>(undefined);
@@ -147,7 +149,8 @@ type Props = {
     activity: Activity,
   ) => ReactNode;
   right: ReactNode;
-  /** The right sidebar has nothing to set yet (a new conversation): it hides itself, and returns after. */
+  /** The main area shows no open conversation (a new one, a project page): the right sidebar hides itself, and returns
+   * after. It also hides on pages that are never a conversation: Schedules, Components and Preferences. */
   hideRight?: boolean;
   statusBar: ReactNode;
 };
@@ -212,7 +215,7 @@ function ShellInner({
   secondary,
   main,
   right,
-  hideRight = false,
+  hideRight: noConversation = false,
   statusBar,
   primaryWidth,
   resizePrimary,
@@ -258,6 +261,11 @@ function ShellInner({
     storage: layoutStorage,
   });
 
+  const hideRight =
+    noConversation ||
+    activity === "gallery" ||
+    activity === "schedules" ||
+    preferencesTab !== undefined;
   const hiddenForNew = useRef(false);
   const secondaryContent = secondary(activity, preferencesCategory);
   const hasSecondary =
@@ -320,6 +328,8 @@ function ShellInner({
         localStorage.setItem(SECONDARY_KEY, String(visible));
         return;
       }
+      // Off a conversation the setup sidebar has nothing to show: it stays shut until one is open again.
+      if (hideRight) return;
       const handle = rightPanel.current;
       if (handle === null) return;
       hiddenForNew.current = false;
@@ -361,7 +371,8 @@ function ShellInner({
         if (activity === "preferences") choose(storedActivity());
       },
       panelOpen,
-      togglePanel,
+      togglePanel: hideRight ? () => {} : togglePanel,
+      conversationPanes: !hideRight,
     };
   }, [
     sidebar,
@@ -378,6 +389,7 @@ function ShellInner({
     slide,
     panelOpen,
     togglePanel,
+    hideRight,
   ]);
 
   const mainArea = (

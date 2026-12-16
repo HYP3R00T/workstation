@@ -108,28 +108,36 @@ export function StatusBar({
         </>
       )}
       <div className="flex-1" />
-      <ContextMeter conversationId={conversationId} busy={busy} usage={usage} />
-      <span aria-hidden className="mx-1 h-3.5 w-px shrink-0 bg-border" />
-      <ControlButton
-        label={`${shell.panelOpen ? "Hide" : "Show"} the panel`}
-        shortcut={keys.panel}
-        aria-expanded={shell.panelOpen}
-        aria-controls="work-panel"
-        className={shell.panelOpen ? "text-foreground" : undefined}
-        onClick={() => shell.togglePanel()}
-      >
-        <Columns2Icon />
-      </ControlButton>
-      <ControlButton
-        label={`${rightOpen ? "Hide" : "Show"} the setup`}
-        shortcut={keys.right}
-        aria-expanded={rightOpen}
-        aria-controls="sidebar-right"
-        className={rightOpen ? "text-foreground" : undefined}
-        onClick={() => shell.toggle("right")}
-      >
-        <PanelRightIcon />
-      </ControlButton>
+      {shell.conversationPanes ? (
+        <>
+          <ContextMeter
+            conversationId={conversationId}
+            busy={busy}
+            usage={usage}
+          />
+          <span aria-hidden className="mx-1 h-3.5 w-px shrink-0 bg-border" />
+          <ControlButton
+            label={`${shell.panelOpen ? "Hide" : "Show"} the panel`}
+            shortcut={keys.panel}
+            aria-expanded={shell.panelOpen}
+            aria-controls="work-panel"
+            className={shell.panelOpen ? "text-foreground" : undefined}
+            onClick={() => shell.togglePanel()}
+          >
+            <Columns2Icon />
+          </ControlButton>
+          <ControlButton
+            label={`${rightOpen ? "Hide" : "Show"} the setup`}
+            shortcut={keys.right}
+            aria-expanded={rightOpen}
+            aria-controls="sidebar-right"
+            className={rightOpen ? "text-foreground" : undefined}
+            onClick={() => shell.toggle("right")}
+          >
+            <PanelRightIcon />
+          </ControlButton>
+        </>
+      ) : null}
     </footer>
   );
 }
