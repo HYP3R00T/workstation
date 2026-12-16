@@ -200,7 +200,7 @@ function Overview({
   onNew: (() => void) | undefined;
 }) {
   const active = [...board.waiting, ...board.working];
-  const attention = board.attention.length;
+  const attention = board.failed.length + board.new.length;
   return (
     <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-2">
       <Block

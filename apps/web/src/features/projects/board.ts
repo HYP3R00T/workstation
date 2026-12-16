@@ -1,18 +1,42 @@
 // A project's conversations sorted into the board's columns by what each is doing now.
-import type { ConversationInfo, Item, Workspace } from "@workstation/protocol";
+import type {
+  AskQuestion,
+  ConversationInfo,
+  Item,
+  Workspace,
+} from "@workstation/protocol";
+import type { Status } from "@workstation/ui";
 import { type RunState, runState } from "../conversations/run-state.ts";
 
-export type Column = "working" | "waiting" | "attention" | "quiet";
+export type Column = "working" | "waiting" | "failed" | "new" | "done";
 
-export const COLUMNS: { id: Column; title: string; empty: string }[] = [
-  { id: "working", title: "Working", empty: "Nothing is running." },
-  { id: "waiting", title: "Waiting on you", empty: "No questions for you." },
+/** The columns in the order work moves through them, each in the colour of its state. */
+export const COLUMNS: {
+  id: Column;
+  title: string;
+  status: Status;
+  empty: string;
+}[] = [
   {
-    id: "attention",
-    title: "Needs a look",
-    empty: "Nothing failed, stopped or finished unseen.",
+    id: "working",
+    title: "Working",
+    status: "working",
+    empty: "Nothing is running.",
   },
-  { id: "quiet", title: "Quiet", empty: "No other conversations." },
+  {
+    id: "waiting",
+    title: "Waiting on you",
+    status: "waiting",
+    empty: "No questions for you.",
+  },
+  { id: "failed", title: "Failed", status: "failed", empty: "Nothing failed." },
+  {
+    id: "new",
+    title: "New result",
+    status: "new",
+    empty: "Every result is read.",
+  },
+  { id: "done", title: "Done", status: "done", empty: "Nothing done yet." },
 ];
 
 export type Card = {
@@ -35,10 +59,11 @@ function columnOf(card: Card): Column {
     case "waiting":
       return "waiting";
     case "failed":
+      return "failed";
     case "unread":
-      return "attention";
+      return "new";
     default:
-      return card.stopped ? "attention" : "quiet";
+      return "done";
   }
 }
 
@@ -64,8 +89,9 @@ export function boardOf(
   const board: Board = {
     working: [],
     waiting: [],
-    attention: [],
-    quiet: [],
+    failed: [],
+    new: [],
+    done: [],
   };
   for (const conversation of workspace.conversations) {
     if (
@@ -88,7 +114,7 @@ export function boardOf(
   const since = (card: Card) =>
     card.state.kind === "working" ? (card.state.since ?? 0) : 0;
   board.working.sort((a, b) => since(a) - since(b));
-  for (const column of ["waiting", "attention", "quiet"] as const)
+  for (const column of ["waiting", "failed", "new", "done"] as const)
     board[column].sort(
       (a, b) => b.conversation.updatedAt - a.conversation.updatedAt,
     );
@@ -106,6 +132,24 @@ export function lastAnswer(items: readonly Item[]): string | undefined {
       .replace(/\s+/g, " ")
       .trim();
     if (text !== "") return text;
+  }
+  return undefined;
+}
+
+/** The newest question the agent asked with `ask_human` in a page of items, if any. */
+export function lastQuestion(items: readonly Item[]): string | undefined {
+  for (const item of [...items].reverse()) {
+    if (item.kind !== "assistant") continue;
+    for (const block of [...item.blocks].reverse()) {
+      if (block.type !== "toolCall" || block.name !== "ask_human") continue;
+      try {
+        const asked = JSON.parse(block.arguments.text) as Partial<AskQuestion>;
+        if (typeof asked.title === "string" && asked.title.trim() !== "")
+          return asked.title.trim();
+      } catch {
+        // Cut short or not JSON: no preview.
+      }
+    }
   }
   return undefined;
 }

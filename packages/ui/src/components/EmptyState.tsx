@@ -12,7 +12,8 @@ export function EmptyState({
   size = "area",
   className,
 }: {
-  icon: ReactNode;
+  /** Left out where a heading beside it already shows one. */
+  icon?: ReactNode;
   title: string;
   description?: string;
   action?: ReactNode;
@@ -27,14 +28,18 @@ export function EmptyState({
         className,
       )}
     >
-      <span
-        className={cn(
-          "grid place-items-center rounded-xl bg-muted/60 text-muted-foreground [&>svg]:shrink-0",
-          size === "area" ? "size-10 [&>svg]:size-5" : "size-8 [&>svg]:size-4",
-        )}
-      >
-        {icon}
-      </span>
+      {icon === undefined ? null : (
+        <span
+          className={cn(
+            "grid place-items-center rounded-xl bg-muted/60 text-muted-foreground [&>svg]:shrink-0",
+            size === "area"
+              ? "size-10 [&>svg]:size-5"
+              : "size-8 [&>svg]:size-4",
+          )}
+        >
+          {icon}
+        </span>
+      )}
       <p className="text-sm font-medium">{title}</p>
       {description === undefined ? null : (
         <p className="max-w-xs text-xs leading-relaxed text-muted-foreground">

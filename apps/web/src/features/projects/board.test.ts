@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { ConversationInfo, Workspace } from "@workstation/protocol";
-import { boardOf, lastAnswer } from "./board.ts";
+import { boardOf, lastAnswer, lastQuestion } from "./board.ts";
 
 const conversation = (change: Partial<ConversationInfo>): ConversationInfo => ({
   id: 1,
@@ -62,10 +62,12 @@ test("a project's conversations fall into columns by what they are doing", () =>
     board[column].map((card) => card.conversation.title);
   assert.deepEqual(titles("working"), ["Early", "Late"]);
   assert.deepEqual(titles("waiting"), ["Asks"]);
-  assert.deepEqual(titles("attention"), ["Halted", "Unseen", "Broke"]);
-  assert.deepEqual(titles("quiet"), ["New", "Old"]);
+  assert.deepEqual(titles("failed"), ["Broke"]);
+  assert.deepEqual(titles("new"), ["Unseen"]);
+  assert.deepEqual(titles("done"), ["New", "Halted", "Old"]);
   assert.equal(board.working[0]?.from, "Athena");
-  assert.equal(board.attention[1]?.section, "Docs");
+  assert.equal(board.new[0]?.section, "Docs");
+  assert.equal(board.done[1]?.stopped, true);
 });
 
 test("the last answer of a page is its newest assistant text, as one plain line", () => {
@@ -109,4 +111,34 @@ test("the last answer of a page is its newest assistant text, as one plain line"
     "Done - one - two",
   );
   assert.equal(lastAnswer([]), undefined);
+});
+
+test("the last question of a page is the title of its newest ask_human call", () => {
+  const text = (value: string) => ({
+    text: value,
+    truncated: false,
+    length: value.length,
+  });
+  const ask = (id: number, args: string) => ({
+    kind: "assistant" as const,
+    id,
+    stopReason: "toolUse",
+    blocks: [
+      {
+        type: "toolCall" as const,
+        callId: `c${id}`,
+        name: "ask_human",
+        arguments: text(args),
+      },
+    ],
+  });
+  assert.equal(
+    lastQuestion([
+      ask(1, JSON.stringify({ title: "Old?", kind: "confirm" })),
+      ask(2, JSON.stringify({ title: "Which branch?", kind: "text" })),
+    ]),
+    "Which branch?",
+  );
+  assert.equal(lastQuestion([ask(1, '{"title": "cut')]), undefined);
+  assert.equal(lastQuestion([]), undefined);
 });
