@@ -161,6 +161,17 @@ export function ConversationsPanel({
           item.pinned !== true,
       )
       .sort((a, b) => b.createdAt - a.createdAt) ?? [];
+  // Conversations outside every project, with the coordinator's own workers. Its heading hides while there are none.
+  const recents =
+    workspace === undefined
+      ? []
+      : [
+          ...loose,
+          ...workspace.conversations.filter(
+            (item) =>
+              item.workerOf === workspace.coordinator && item.pinned !== true,
+          ),
+        ].sort((a, b) => b.createdAt - a.createdAt);
 
   const [pinnedOpen, setPinnedOpen] = useState(true);
   const [projectsOpen, setProjectsOpen] = useState(true);
@@ -310,7 +321,7 @@ export function ConversationsPanel({
                 ))}
           </>
         )}
-        {workspace === undefined ? null : (
+        {workspace === undefined || recents.length === 0 ? null : (
           <>
             <GroupHeading
               title="Recents"
@@ -320,14 +331,7 @@ export function ConversationsPanel({
             />
             {!recentsOpen ? null : (
               <ConversationList
-                conversations={[
-                  ...loose,
-                  ...workspace.conversations.filter(
-                    (item) =>
-                      item.workerOf === workspace.coordinator &&
-                      item.pinned !== true,
-                  ),
-                ].sort((a, b) => b.createdAt - a.createdAt)}
+                conversations={recents}
                 workspace={workspace}
                 selectedId={showing ? selectedId : undefined}
                 actions={actions}
@@ -599,6 +603,15 @@ function ProjectTree({
       />
       <CollapsibleContent>
         <div className="pb-1">
+          {count > 0 || workers.length > 0 || first === undefined ? null : (
+            <Row
+              inset={NAME_X}
+              icon={<SquarePenIcon />}
+              label="New conversation"
+              muted
+              onOpen={() => actions.newConversation(first)}
+            />
+          )}
           {sections.length === 1 && first !== undefined ? (
             <ConversationList
               conversations={inSection(first)}

@@ -6,6 +6,7 @@ export * from "./components/ControlButton.tsx";
 export * from "./components/DataCard.tsx";
 export * from "./components/DialogShell.tsx";
 export * from "./components/drop-paths.ts";
+export * from "./components/EmptyState.tsx";
 export * from "./components/ErrorBoundary.tsx";
 export * from "./components/FilterHeader.tsx";
 export * from "./components/Folders.tsx";

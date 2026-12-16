@@ -6,6 +6,7 @@ import {
   ControlButton,
   cn,
   DataCard,
+  EmptyState,
   Hint,
   PageHeader,
   PageShell,
@@ -80,15 +81,11 @@ export function SchedulesPage({
         <p className="text-sm text-destructive">{store.problem}</p>
       )}
       {store.schedules?.length === 0 ? (
-        <div className="flex flex-col items-center gap-2 py-16 text-center">
-          <span className="grid size-10 place-items-center rounded-xl bg-muted/40 text-muted-foreground">
-            <ClockIcon className="size-5" />
-          </span>
-          <p className="text-sm font-medium">No schedules</p>
-          <p className="max-w-sm text-xs text-muted-foreground">
-            Create one with +, or ask an agent to schedule a prompt.
-          </p>
-        </div>
+        <EmptyState
+          icon={<ClockIcon />}
+          title="No schedules"
+          description="Create one with +, or ask an agent to schedule a prompt."
+        />
       ) : null}
       <ul className="grid grid-cols-[repeat(auto-fill,minmax(21rem,1fr))] gap-3">
         {(store.schedules ?? []).map((schedule) => (

@@ -7,13 +7,16 @@ import type {
   Schedule,
   Workspace,
 } from "@workstation/protocol";
-import { Button, PageHeader, PageShell } from "@workstation/ui";
+import { Button, EmptyState, PageHeader, PageShell } from "@workstation/ui";
 import {
   ArrowDownIcon,
   ArrowUpIcon,
   BotIcon,
+  CircleCheckIcon,
+  ClockIcon,
   GitBranchIcon,
   LayoutDashboardIcon,
+  MessageSquareIcon,
   SettingsIcon,
   SquareKanbanIcon,
   SquarePenIcon,
@@ -142,6 +145,11 @@ export function ProjectPage({
           board={board}
           now={now}
           onOpen={onOpen}
+          onNew={
+            firstSection === undefined
+              ? undefined
+              : () => onNew(firstSection.id)
+          }
         />
       )}
     </PageShell>
@@ -182,12 +190,14 @@ function Overview({
   board,
   now,
   onOpen,
+  onNew,
 }: {
   workspace: Workspace;
   projectId: string;
   board: Board;
   now: number;
   onOpen: (id: number) => void;
+  onNew: (() => void) | undefined;
 }) {
   const active = [...board.waiting, ...board.working];
   const attention = board.attention.length;
@@ -209,9 +219,12 @@ function Overview({
         }
       >
         {active.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            Nothing is running and nothing waits on you.
-          </p>
+          <EmptyState
+            size="tile"
+            icon={<CircleCheckIcon />}
+            title="All quiet"
+            description="Nothing is running and nothing waits on you."
+          />
         ) : (
           <ul className="flex flex-col gap-1.5">
             {active.map((card) => (
@@ -231,6 +244,7 @@ function Overview({
         projectId={projectId}
         now={now}
         onOpen={onOpen}
+        onNew={onNew}
       />
       <Repositories projectId={projectId} now={now} />
       <ComingUp workspace={workspace} projectId={projectId} now={now} />
@@ -246,11 +260,13 @@ function RecentResults({
   projectId,
   now,
   onOpen,
+  onNew,
 }: {
   workspace: Workspace;
   projectId: string;
   now: number;
   onOpen: (id: number) => void;
+  onNew: (() => void) | undefined;
 }) {
   const sections = new Set(
     workspace.sections
@@ -303,7 +319,20 @@ function RecentResults({
       description="The latest conversations to finish, with the start of their answer."
     >
       {recent.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No conversations yet.</p>
+        <EmptyState
+          size="tile"
+          icon={<MessageSquareIcon />}
+          title="No results yet"
+          description="Conversations that finish show here, with the start of their answer."
+          action={
+            onNew === undefined ? undefined : (
+              <Button variant="secondary" size="sm" onClick={onNew}>
+                <SquarePenIcon />
+                New conversation
+              </Button>
+            )
+          }
+        />
       ) : (
         <ul className="flex flex-col gap-1.5">
           {recent.map((item) => (
@@ -371,9 +400,12 @@ function Repositories({ projectId, now }: { projectId: string; now: number }) {
       ) : found === undefined ? (
         <p className="text-sm text-muted-foreground">Reading…</p>
       ) : found.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
-          None of this project's folders is a git repository.
-        </p>
+        <EmptyState
+          size="tile"
+          icon={<GitBranchIcon />}
+          title="No repository"
+          description="None of this project's folders is a git repository."
+        />
       ) : (
         found.map((repository) => (
           <div key={repository.folder} className="flex flex-col gap-2">
@@ -484,9 +516,12 @@ function ComingUp({
       {store.schedules === undefined ? (
         <p className="text-sm text-muted-foreground">Reading…</p>
       ) : mine.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
-          No schedules for this project.
-        </p>
+        <EmptyState
+          size="tile"
+          icon={<ClockIcon />}
+          title="Nothing scheduled"
+          description="Schedules that send work to this project show here."
+        />
       ) : (
         <ul className="flex flex-col gap-1">
           {mine.map((schedule) => (

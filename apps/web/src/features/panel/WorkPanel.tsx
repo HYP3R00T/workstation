@@ -3,8 +3,8 @@
 // "Show or hide the panel" open it. A file or a subagent's transcript, when opened, takes the whole panel with a back
 // arrow. The design note is docs/discovery/scopes-and-settings.md, section 6.
 import type { Item, Workspace } from "@workstation/protocol";
-import { Button } from "@workstation/ui";
-import { XIcon } from "lucide-react";
+import { Button, EmptyState } from "@workstation/ui";
+import { MessageSquareIcon, PanelRightOpenIcon, XIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useShell } from "@/app/shell.tsx";
 import {
@@ -90,11 +90,12 @@ export function WorkPanel({
         </Button>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto">
-        <div ref={body} className="px-3 pb-3">
+        <div ref={body} className="flex min-h-full flex-col px-3 pb-3">
           {conversationId === undefined ? (
-            <p className="py-2 text-sm text-muted-foreground">
-              No conversation open.
-            </p>
+            <EmptyState
+              icon={<MessageSquareIcon />}
+              title="No conversation open"
+            />
           ) : file !== undefined ? (
             <FileViewer
               conversationId={conversationId}
@@ -102,18 +103,29 @@ export function WorkPanel({
               onBack={closeFile}
             />
           ) : (
-            <div className="flex flex-col gap-6">
-              <div className={focused ? "hidden" : "contents"}>
-                <OutputsTab conversationId={conversationId} items={items} />
-                <SourcesTab conversationId={conversationId} items={items} />
+            <>
+              {/* The sections hide themselves while they have nothing, so the empty state shows when none is left. */}
+              <div className="peer flex flex-col gap-6">
+                <div className={focused ? "hidden" : "contents"}>
+                  <OutputsTab conversationId={conversationId} items={items} />
+                  <SourcesTab conversationId={conversationId} items={items} />
+                </div>
+                <AgentsTab
+                  key={conversationId}
+                  conversationId={conversationId}
+                  workspace={workspace}
+                  onFocus={setFocused}
+                />
               </div>
-              <AgentsTab
-                key={conversationId}
-                conversationId={conversationId}
-                workspace={workspace}
-                onFocus={setFocused}
+              <EmptyState
+                icon={<PanelRightOpenIcon />}
+                title="Nothing here yet"
+                description="Files this conversation writes or reads, and the agents it starts, show here."
+                className={
+                  focused ? "hidden" : "hidden peer-[:not(:has(section))]:flex"
+                }
               />
-            </div>
+            </>
           )}
         </div>
       </div>
