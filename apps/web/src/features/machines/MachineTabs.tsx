@@ -18,6 +18,23 @@ export function MachineTabs({
   status: Status;
 }) {
   const machines = knownMachines();
+  // With one machine there is nothing to choose: name it quietly, as "This browser" is named on client pages.
+  const only = machines.length === 1 ? machines[0] : undefined;
+  if (only !== undefined) {
+    const onlyStatus: Status = only.kind === "local" ? status : "offline";
+    return (
+      <span
+        title={`${only.name}: ${STATUS[onlyStatus].label}`}
+        className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground"
+      >
+        <span
+          aria-hidden="true"
+          className={cn("size-2 shrink-0 rounded-full", STATUS[onlyStatus].dot)}
+        />
+        <span className="truncate">{only.name}</span>
+      </span>
+    );
+  }
   return (
     <Tabs
       value={machine.id}

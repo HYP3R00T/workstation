@@ -366,7 +366,8 @@ export function Chat({
               <h1 className="truncate text-sm font-medium">{draft.title}</h1>
             </header>
           ) : (
-            <header className={TITLE_BAR}>
+            // A container, so a narrow bar drops the project's and section's names before the conversation's title.
+            <header className={`@container ${TITLE_BAR}`}>
               {coordinatorProfile !== undefined ? (
                 <Avatar
                   avatar={coordinatorProfile.avatar}
@@ -386,7 +387,7 @@ export function Chat({
               {place.project === undefined ? null : (
                 <>
                   {onOpen === undefined ? (
-                    <span className="truncate text-sm text-muted-foreground">
+                    <span className="hidden truncate text-sm text-muted-foreground @2xl:inline">
                       {place.project.name}
                     </span>
                   ) : (
@@ -397,12 +398,12 @@ export function Chat({
                         place.project !== undefined &&
                         openProjectPage(place.project.id, "overview")
                       }
-                      className="truncate rounded-sm text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                      className="hidden truncate rounded-sm text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring @2xl:inline"
                     >
                       {place.project.name}
                     </button>
                   )}
-                  <ChevronRightIcon className="size-3.5 shrink-0 text-muted-foreground/60" />
+                  <ChevronRightIcon className="hidden size-3.5 shrink-0 text-muted-foreground/60 @2xl:block" />
                 </>
               )}
               {place.section === undefined ||
@@ -410,10 +411,10 @@ export function Chat({
                 sectionCount(conversation.workspace, place.project.id) <
                   2) ? null : (
                 <>
-                  <span className="truncate text-sm text-muted-foreground">
+                  <span className="hidden truncate text-sm text-muted-foreground @2xl:inline">
                     {place.section.name}
                   </span>
-                  <ChevronRightIcon className="size-3.5 shrink-0 text-muted-foreground/60" />
+                  <ChevronRightIcon className="hidden size-3.5 shrink-0 text-muted-foreground/60 @2xl:block" />
                 </>
               )}
               <h1 className="truncate text-sm font-medium">
@@ -566,6 +567,7 @@ export function Chat({
             skills={skills}
             agents={agents}
             activeAgent={agentName}
+            placeholder={`Message ${coordinatorProfile?.name ?? activeAgent?.name ?? "the agent"}`}
             {...(draft === undefined ? { onAgent: switchAgent } : {})}
             pathScope={pathScope}
             onSend={(message, mode, images) => {
