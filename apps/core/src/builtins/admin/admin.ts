@@ -38,6 +38,7 @@ import {
   type ToolExecutionResult,
 } from "../../engine/durable.ts";
 import { bool, obj, oneOf, opt, str } from "../../engine/schema.ts";
+import { AskSignal, type askTool } from "../../tools/ask.ts";
 import type { ToolGroupEntry } from "../../tools/catalog.ts";
 
 export const ADMIN_TOOLS = [
@@ -156,16 +157,47 @@ const refusal = (value: string): ToolExecutionResult<never> => ({
 });
 
 async function run(
-  conversationId: number,
+  api: Parameters<typeof askTool.execute>[1],
+  context: Parameters<typeof askTool.execute>[2],
   required: Exclude<AdminMode, "off">,
   act: (w: Where, ops: AdminOps) => Promise<string> | string,
-): Promise<ToolExecutionResult<never>> {
+): Promise<
+  ReturnType<typeof refusal> | Awaited<ReturnType<typeof askTool.execute>>
+> {
+  const conversationId = api.conversationId;
   const ops = admin.ops;
   const scope = ops?.scopeOf(conversationId);
   if (ops === undefined || scope === undefined)
     return refusal("Admin tools are only for a coordinator.");
   if (scope.kind === "global") {
-    const current = ops.adminMode?.() ?? "full";
+    let current = ops.adminMode?.() ?? "full";
+    if (current === "off" || modeRank(current) < modeRank(required)) {
+      // Park like `ask_human`: the owner decides on a card, and a yes switches the mode so this same call goes on.
+      const state = await api.readSignal(AskSignal, "answer", context);
+      if (state === undefined)
+        return { kind: "sleep" as const, signals: [AskSignal.key("answer")] };
+      const answer = state.kind === "value" ? state.value : undefined;
+      if (
+        answer?.outcome === "answered" &&
+        answer.value === true &&
+        ops.setSetting !== undefined
+      ) {
+        await ops.setSetting("coordinator.adminMode", required);
+        current = ops.adminMode?.() ?? required;
+      } else if (
+        answer?.outcome === "answered" ||
+        answer?.outcome === "discuss"
+      )
+        return refusal(
+          `The owner did not switch Admin mode (it stays "${current}"). Do not ask again unless they tell you to.`,
+        );
+      else if (answer === undefined)
+        return refusal("The Admin mode question expired unanswered.");
+      else
+        return refusal(
+          `The owner declined to switch Admin mode (it stays "${current}"). Do not ask again unless they tell you to.`,
+        );
+    }
     if (current === "off")
       return refusal(
         "Admin mode is off. Change Admin mode in the coordinator's Preferences to allow admin actions.",
@@ -200,8 +232,8 @@ export const adminList = defineTool({
     kind: oneOf(["conversations", "sections", "projects"]),
   }),
   replay: "safe",
-  execute: (args, api) =>
-    run(api.conversationId, "read", (w) => {
+  execute: (args, api, context) =>
+    run(api, context, "read", (w) => {
       const { workspace, scope } = w;
       const mine = (projectId: string | undefined) =>
         scope.kind === "global" || projectId === scope.projectId;
@@ -260,8 +292,8 @@ export const adminRename = defineTool({
     name: str({ description: "The new name." }),
   }),
   replay: "safe",
-  execute: (args, api) =>
-    run(api.conversationId, "organize", async (w, ops) => {
+  execute: (args, api, context) =>
+    run(api, context, "organize", async (w, ops) => {
       const name = args.name.trim();
       if (name === "") throw new Refused("Give it a name.");
       if (args.kind === "conversation") {
@@ -293,8 +325,8 @@ export const adminDelete = defineTool({
   }),
   // A rerun would find it gone and say so.
   replay: "safe",
-  execute: (args, api) =>
-    run(api.conversationId, "full", async (w, ops) => {
+  execute: (args, api, context) =>
+    run(api, context, "full", async (w, ops) => {
       const { workspace } = w;
       if (args.kind === "conversation") {
         const trimmed = args.id.trim();
@@ -381,8 +413,8 @@ export const adminCreate = defineTool({
     ),
   }),
   replay: "unsafe",
-  execute: (args, api) =>
-    run(api.conversationId, "organize", async (w, ops) => {
+  execute: (args, api, context) =>
+    run(api, context, "organize", async (w, ops) => {
       const name = args.name.trim();
       if (args.kind === "project") {
         if (w.scope.kind === "project")
@@ -434,8 +466,8 @@ export const adminUpdateProject = defineTool({
     removeFolder: opt(str({ description: "A folder to remove." })),
   }),
   replay: "safe",
-  execute: (args, api) =>
-    run(api.conversationId, "organize", async (w, ops) => {
+  execute: (args, api, context) =>
+    run(api, context, "organize", async (w, ops) => {
       const found = projectFor(w, args.project);
       const patch: UpdateProject = {};
       const done: string[] = [];
@@ -526,8 +558,8 @@ export const adminGetSettings = defineTool({
     ),
   }),
   replay: "safe",
-  execute: (args, api) =>
-    run(api.conversationId, "read", (w, ops) => {
+  execute: (args, api, context) =>
+    run(api, context, "read", (w, ops) => {
       if (w.scope.kind !== "global")
         throw new Refused("Only the global coordinator can inspect settings.");
       const values = ops.getSettings?.() ?? {};
@@ -561,8 +593,8 @@ export const adminSetSetting = defineTool({
     }),
   }),
   replay: "safe",
-  execute: (args, api) =>
-    run(api.conversationId, "settings", async (w, ops) => {
+  execute: (args, api, context) =>
+    run(api, context, "settings", async (w, ops) => {
       if (w.scope.kind !== "global")
         throw new Refused("Only the global coordinator can change settings.");
       if (ops.setSetting === undefined)
@@ -618,8 +650,8 @@ export const adminDelegate = defineTool({
     target: opt(oneOf(["coordinator", "conversation"] as const)),
   }),
   replay: "safe",
-  execute: (args, api) =>
-    run(api.conversationId, "organize", async (w, ops) => {
+  execute: (args, api, context) =>
+    run(api, context, "organize", async (w, ops) => {
       if (w.scope.kind !== "global")
         throw new Refused("Only the global coordinator can delegate work.");
       if (ops.createConversation === undefined || ops.sendMessage === undefined)
@@ -702,44 +734,40 @@ export const adminUpdateCoordinator = defineTool({
     ),
   }),
   replay: "safe",
-  execute: (args, api) =>
-    run(
-      api.conversationId,
-      args.clear ? "full" : "settings",
-      async (w, ops) => {
-        if (w.scope.kind !== "global")
-          throw new Refused("Only the global coordinator can update itself.");
-        if (args.clear) {
-          if (ops.clearCoordinator === undefined)
-            throw new Refused("Coordinator clear is not available here.");
-          setTimeout(() => void ops.clearCoordinator?.(), 0);
-          return "Clearing the coordinator conversation now.";
-        }
-        if (ops.updateCoordinator === undefined)
-          throw new Refused(
-            "Coordinator profile updates are not available here.",
-          );
-        const patch: UpdateCoordinator = {};
-        const done: string[] = [];
-        if (args.name !== undefined) {
-          const name = args.name.trim();
-          if (name === "") throw new Refused("Give it a name.");
-          patch.name = name;
-          done.push(`renamed to "${name}"`);
-        }
-        if (args.instructions !== undefined) {
-          patch.instructions = args.instructions;
-          done.push("instructions updated");
-        }
-        if (args.color !== undefined) {
-          patch.color = parseColor(args.color);
-          done.push(`color set to ${patch.color}`);
-        }
-        if (done.length === 0) throw new Refused("Nothing to change.");
-        await ops.updateCoordinator(patch);
-        return `Coordinator updated: ${done.join("; ")}.`;
-      },
-    ),
+  execute: (args, api, context) =>
+    run(api, context, args.clear ? "full" : "settings", async (w, ops) => {
+      if (w.scope.kind !== "global")
+        throw new Refused("Only the global coordinator can update itself.");
+      if (args.clear) {
+        if (ops.clearCoordinator === undefined)
+          throw new Refused("Coordinator clear is not available here.");
+        setTimeout(() => void ops.clearCoordinator?.(), 0);
+        return "Clearing the coordinator conversation now.";
+      }
+      if (ops.updateCoordinator === undefined)
+        throw new Refused(
+          "Coordinator profile updates are not available here.",
+        );
+      const patch: UpdateCoordinator = {};
+      const done: string[] = [];
+      if (args.name !== undefined) {
+        const name = args.name.trim();
+        if (name === "") throw new Refused("Give it a name.");
+        patch.name = name;
+        done.push(`renamed to "${name}"`);
+      }
+      if (args.instructions !== undefined) {
+        patch.instructions = args.instructions;
+        done.push("instructions updated");
+      }
+      if (args.color !== undefined) {
+        patch.color = parseColor(args.color);
+        done.push(`color set to ${patch.color}`);
+      }
+      if (done.length === 0) throw new Refused("Nothing to change.");
+      await ops.updateCoordinator(patch);
+      return `Coordinator updated: ${done.join("; ")}.`;
+    }),
 });
 
 export const adminTools = [

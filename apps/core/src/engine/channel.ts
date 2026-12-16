@@ -9,6 +9,7 @@ import {
   type SendResult,
   type ServerEvent,
 } from "@workstation/protocol";
+import { adminQuestion } from "../builtins/admin/question.ts";
 import type { ImageContent, TextContent } from "../engine/ai.ts";
 // Durable's conversations, the workspace that files them into projects and sections, and the clients watching them.
 //
@@ -174,6 +175,10 @@ export class Channel {
       view.docs["pi.usage"] as UsageState | undefined,
     );
     const asks = live.tools.flatMap((tool) => {
+      // An admin tool parked on Admin mode asks the same way `ask_human` does, so the answer reaches the same call.
+      const gate =
+        tool.status === "sleeping" ? adminQuestion(tool.name) : undefined;
+      if (gate !== undefined) return [{ callId: tool.callId, question: gate }];
       const question = this.#questions.get(tool.callId);
       return tool.name === ASK_TOOL &&
         tool.status === "sleeping" &&
