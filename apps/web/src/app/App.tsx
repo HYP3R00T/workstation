@@ -42,10 +42,15 @@ import {
   usePreferences,
 } from "@/features/preferences/use-preferences.tsx";
 import {
+  closeProjectBoard,
+  useProjectBoardTarget,
+} from "@/features/projects/board-open.ts";
+import {
   closeProjectSettings,
   openProjectSettings,
   useProjectSettingsTarget,
 } from "@/features/projects/open.ts";
+import { ProjectBoard } from "@/features/projects/ProjectBoard.tsx";
 import { ProjectSettings } from "@/features/projects/ProjectSettings.tsx";
 import { SchedulesPage } from "@/features/schedules/SchedulesPage.tsx";
 import { SetupPanel, type SetupTarget } from "@/features/setup/SetupPanel.tsx";
@@ -156,6 +161,10 @@ function Workbench({ conversation }: { conversation: Conversation }) {
     });
   }, []);
   const workspace = conversation.workspace;
+  const board = useProjectBoardTarget();
+  // Opening a conversation from anywhere (a card, the palette) leaves the board.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a change of conversation is the reason
+  useEffect(() => closeProjectBoard(), [conversation.selected]);
   const coordinator = {
     profile: workspace?.profile,
     open: coordinatorOpen,
@@ -189,13 +198,24 @@ function Workbench({ conversation }: { conversation: Conversation }) {
               tab ??
               (activity === "gallery" || activity === "schedules"
                 ? activity
-                : "conversation")
+                : board !== undefined
+                  ? `board:${board}`
+                  : "conversation")
             }
           >
             {activity === "gallery" ? (
               <GalleryPage />
             ) : activity === "schedules" ? (
               <SchedulesPage workspace={workspace} />
+            ) : tab === undefined && board !== undefined ? (
+              <ProjectBoard
+                workspace={workspace}
+                projectId={board}
+                onOpen={(id) => {
+                  closeProjectBoard();
+                  conversation.select(id);
+                }}
+              />
             ) : tab === undefined ? (
               <SplitMain
                 hidden={conversation.conversationId === undefined}
@@ -327,6 +347,12 @@ function Secondary({
   conversation: Conversation;
 }) {
   const shell = useShell();
+  const board = useProjectBoardTarget();
+  const closePreferences = shell.closePreferences;
+  // A board opens in the main area, in place of Preferences.
+  useEffect(() => {
+    if (board !== undefined) closePreferences();
+  }, [board, closePreferences]);
   const closeDrawer = () => {
     if (shell.narrow) shell.close("secondary");
   };
@@ -344,13 +370,15 @@ function Secondary({
           machineName={LOCAL_MACHINE.name}
           workspace={conversation.workspace}
           selectedId={conversation.selected}
-          showing={shell.preferencesTab === undefined}
+          showing={shell.preferencesTab === undefined && board === undefined}
           onSelect={(id) => {
+            closeProjectBoard();
             conversation.select(id);
             shell.closePreferences();
             closeDrawer();
           }}
           onNew={(sectionId) => {
+            closeProjectBoard();
             conversation.startDraft(sectionId);
             shell.closePreferences();
             closeDrawer();

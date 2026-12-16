@@ -1,7 +1,7 @@
 // What each conversation is doing, for its row in the list: working (with how long), waiting on the owner, failed, or
 // finished since it was last looked at. Core says the first three; "finished, not seen" is this browser's own.
 import type { ConversationInfo } from "@workstation/protocol";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 export type RunState =
   | { kind: "working"; since: number | undefined }
@@ -81,6 +81,8 @@ export function useUnread(
     });
   }, [conversations, onScreen]);
   useEffect(() => {
+    shared = unread;
+    for (const listener of listeners) listener();
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify([...unread]));
     } catch {
@@ -88,4 +90,18 @@ export function useUnread(
     }
   }, [unread]);
   return unread;
+}
+
+let shared: ReadonlySet<number> = new Set();
+const listeners = new Set<() => void>();
+
+/** The unread set `useUnread` keeps, for other views such as a project's board. */
+export function useUnreadSet(): ReadonlySet<number> {
+  return useSyncExternalStore(
+    (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    () => shared,
+  );
 }
