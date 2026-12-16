@@ -1,5 +1,5 @@
 // The secondary sidebar's conversations: each project with its sections and their conversations, then conversations
-// outside every project. (The coordinator has its own window.) A project with one section lists its conversations
+// outside every project. (The coordinator opens from the rail, not this list.) A project with one section lists its conversations
 // directly. Every row has the same menu twice: from its "…" button, and on right-click.
 import type {
   ConversationInfo,

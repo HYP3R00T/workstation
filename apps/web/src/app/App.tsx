@@ -20,7 +20,7 @@ import {
   storedSelection,
   storeSelection,
 } from "@/features/conversations/workspace.ts";
-import { CoordinatorWindow } from "@/features/coordinator/CoordinatorWindow.tsx";
+import type { CoordinatorControl } from "@/features/coordinator/control.ts";
 import { GalleryNav } from "@/features/gallery/GalleryNav.tsx";
 import { GalleryPage } from "@/features/gallery/GalleryPage.tsx";
 import { MachinesPanel } from "@/features/machines/MachinesPanel.tsx";
@@ -50,6 +50,7 @@ import { ProjectPage } from "@/features/projects/ProjectPage.tsx";
 import { ProjectSettings } from "@/features/projects/ProjectSettings.tsx";
 import {
   closeProjectPage,
+  openProjectPage,
   useProjectPage,
 } from "@/features/projects/project-page.ts";
 import { SchedulesPage } from "@/features/schedules/SchedulesPage.tsx";
@@ -61,7 +62,7 @@ import { PrimarySidebar } from "./PrimarySidebar.tsx";
 import { RightSidebar } from "./RightSidebar.tsx";
 import { SplitMain } from "./SplitMain.tsx";
 import { StatusBar } from "./StatusBar.tsx";
-import { type Activity, ShellLayout, useShell } from "./shell.tsx";
+import { type Activity, type Shell, ShellLayout, useShell } from "./shell.tsx";
 
 type Conversation = ReturnType<typeof useConversation> & {
   /** Opens another conversation. */
@@ -75,8 +76,6 @@ type Conversation = ReturnType<typeof useConversation> & {
   /** The conversation asked for, which is shown once its snapshot is in. */
   selected: number | undefined;
 };
-
-const COORDINATOR_OPEN_KEY = "workstation.coordinator.open";
 
 export default function App() {
   const [selected, setSelected] = useState<number | undefined>(storedSelection);
@@ -150,25 +149,67 @@ function Workbench({ conversation }: { conversation: Conversation }) {
   const [themePicker, setThemePicker] = useState(false);
   const openThemePicker = useCallback(() => setThemePicker(true), []);
   const [quickPick, setQuickPick] = useState<QuickPick>();
-  const [coordinatorOpen, setCoordinatorOpen] = useState(
-    () => localStorage.getItem(COORDINATOR_OPEN_KEY) === "true",
-  );
-  const toggleCoordinator = useCallback((open?: boolean) => {
-    setCoordinatorOpen((current) => {
-      const next = open ?? !current;
-      localStorage.setItem(COORDINATOR_OPEN_KEY, String(next));
-      return next;
-    });
-  }, []);
   const workspace = conversation.workspace;
   const board = useProjectPage();
+  /** A project page to show again once the conversation under it is back, when leaving the coordinator. */
+  const reopenBoard = useRef<typeof board>(undefined);
   // Opening a conversation from anywhere (a card, the palette) leaves the board.
   // biome-ignore lint/correctness/useExhaustiveDependencies: a change of conversation is the reason
-  useEffect(() => closeProjectPage(), [conversation.selected]);
-  const coordinator = {
+  useEffect(() => {
+    const again = reopenBoard.current;
+    reopenBoard.current = undefined;
+    if (again === undefined) closeProjectPage();
+    else openProjectPage(again.projectId, again.tab);
+  }, [conversation.selected]);
+  /** Where the owner was before opening the coordinator, to go back to. */
+  const beforeCoordinator = useRef<{
+    selected: number | undefined;
+    draftSection: string | undefined;
+    activity: Activity;
+    tab: PreferenceTab | undefined;
+    board: typeof board;
+  }>(undefined);
+  const coordinatorShown = (shell: Shell) =>
+    workspace !== undefined &&
+    conversation.selected === workspace.coordinator &&
+    shell.preferencesTab === undefined &&
+    shell.activity !== "schedules" &&
+    shell.activity !== "gallery" &&
+    board === undefined;
+  const coordinator: CoordinatorControl = {
     profile: workspace?.profile,
-    open: coordinatorOpen,
-    toggle: () => toggleCoordinator(),
+    isOpen: coordinatorShown,
+    toggle: (shell) => {
+      if (workspace === undefined) return;
+      if (coordinatorShown(shell)) {
+        const before = beforeCoordinator.current;
+        beforeCoordinator.current = undefined;
+        if (before === undefined) return;
+        reopenBoard.current = before.board;
+        if (before.selected !== undefined) conversation.select(before.selected);
+        else conversation.startDraft(before.draftSection);
+        if (before.tab !== undefined) shell.openPreferences(before.tab);
+        else if (before.activity !== shell.activity)
+          shell.selectActivity(before.activity);
+        return;
+      }
+      beforeCoordinator.current = {
+        selected: conversation.selected,
+        draftSection: conversation.draftSection,
+        activity: shell.activity,
+        tab: shell.preferencesTab,
+        board,
+      };
+      closeProjectPage();
+      // Schedules, Components and Preferences show no conversation: the coordinator opens under Conversations.
+      if (
+        shell.activity !== "conversations" &&
+        shell.activity !== "studios" &&
+        shell.activity !== "machines"
+      )
+        shell.selectActivity("conversations");
+      conversation.select(workspace.coordinator);
+    },
   };
   return (
     <CommandProvider userRules={preferences.preferences?.keybindings}>
@@ -294,31 +335,11 @@ function Workbench({ conversation }: { conversation: Conversation }) {
             <AppCommands
               onSelectTheme={openThemePicker}
               onQuickPick={setQuickPick}
-              onToggleCoordinator={toggleCoordinator}
+              onToggleCoordinator={coordinator.toggle}
               {...(workspace === undefined
                 ? {}
                 : { coordinatorName: workspace.profile.name })}
             />
-            {coordinatorOpen &&
-            workspace !== undefined &&
-            conversation.status !== "signed-out" ? (
-              <CoordinatorWindow
-                key={workspace.coordinator}
-                coordinatorId={workspace.coordinator}
-                profile={workspace.profile}
-                composerControls={
-                  <ComposerControls
-                    conversation={conversation}
-                    id={workspace.coordinator}
-                  />
-                }
-                onClose={() => toggleCoordinator(false)}
-                onExpand={() => {
-                  toggleCoordinator(false);
-                  conversation.select(workspace.coordinator);
-                }}
-              />
-            ) : null}
             <ModelQuickPicks
               pick={quickPick}
               onClose={() => setQuickPick(undefined)}

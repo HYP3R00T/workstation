@@ -27,7 +27,7 @@ import type { ReactNode } from "react";
 import { useShortcut } from "@/commands/CommandProvider.tsx";
 import type { Status } from "@/features/chat/use-conversation.ts";
 import { Avatar } from "@/features/coordinator/Avatar.tsx";
-import type { CoordinatorControl } from "@/features/coordinator/CoordinatorWindow.tsx";
+import type { CoordinatorControl } from "@/features/coordinator/control.ts";
 import { MachineSwitcher } from "@/features/machines/MachineSwitcher.tsx";
 import { LOCAL_MACHINE } from "@/features/machines/machines.ts";
 import { PrimaryResizeHandle } from "./PrimaryResizeHandle.tsx";
@@ -38,11 +38,13 @@ export function PrimarySidebar({
   coordinator,
 }: {
   status: Status;
-  /** The coordinator's window and who it is; its entry sits above Preferences. */
+  /** Who the coordinator is and how to open it; its entry sits above Preferences. */
   coordinator: CoordinatorControl;
 }) {
   const shell = useShell();
   const sidebar = useSidebar();
+  /** The coordinator showing in the main area: it is the one place marked, not the list it was opened over. */
+  const coordinatorOpen = coordinator.isOpen(shell);
   const coordinatorKey = useShortcut("coordinator.toggle");
   const keys: Partial<Record<Activity, string | undefined>> = {
     conversations: useShortcut("view.showConversations"),
@@ -56,7 +58,7 @@ export function PrimarySidebar({
     icon: ReactNode,
     badge?: ReactNode,
   ) => {
-    const selected = shell.activity === activity;
+    const selected = shell.activity === activity && !coordinatorOpen;
     const key = keys[activity];
     return (
       <SidebarMenuItem>
@@ -120,11 +122,11 @@ export function PrimarySidebar({
                 {...(coordinatorKey === undefined
                   ? {}
                   : { shortcut: coordinatorKey })}
-                active={coordinator.open}
+                active={coordinatorOpen}
                 compact={sidebar.state === "collapsed" && !sidebar.isMobile}
                 onClick={() => {
                   if (sidebar.isMobile) sidebar.setOpenMobile(false);
-                  coordinator.toggle();
+                  coordinator.toggle(shell);
                 }}
                 avatar={
                   <Avatar

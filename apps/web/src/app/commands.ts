@@ -37,7 +37,7 @@ export function AppCommands({
 }: {
   onSelectTheme: () => void;
   onQuickPick: (pick: QuickPick) => void;
-  onToggleCoordinator: () => void;
+  onToggleCoordinator: (shell: Shell) => void;
   /** The coordinator's own name, for its command. */
   coordinatorName?: string;
 }) {
@@ -66,11 +66,14 @@ export function AppCommands({
       {
         id: "coordinator.toggle",
         keywords: "assistant chat agent panel",
-        title: `Show or hide ${coordinatorName}`,
+        title: `Open ${coordinatorName}, or go back`,
         category: "General",
         keys: [{ key: "Mod+I" }],
         worksWhileTyping: true,
-        run: onToggleCoordinator,
+        run: () => {
+          if (shellRef.current !== undefined)
+            onToggleCoordinator(shellRef.current);
+        },
       },
       {
         id: "view.togglePrimarySidebar",
