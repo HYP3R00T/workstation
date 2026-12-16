@@ -526,6 +526,8 @@ export const ConversationInfo = z.object({
   coordinatorOf: z.string().optional(),
   /** The coordinator conversation that delegated this one: a worker, listed under it, not among ordinary conversations. */
   workerOf: z.number().int().optional(),
+  /** The conversation whose agent last handed it work (the coordinator's `admin_delegate`), for that one's worker tray. */
+  delegatedBy: z.number().int().optional(),
   /** Pinned by the owner: listed under Pinned above the projects. */
   pinned: z.boolean().optional(),
   title: z.string(),
@@ -538,8 +540,10 @@ export const ConversationInfo = z.object({
   busySince: z.number().optional(),
   /** While busy: it is parked on a question for the owner (`ask_human`, or an admin step waiting for approval). */
   waiting: z.boolean().optional(),
-  /** Why its last run ended without an answer, until the next run starts. */
+  /** Why its last run ended without an answer, until the next run starts. A stop is `stopped` instead. */
   failure: z.string().optional(),
+  /** Its last run was stopped before it answered, until the next run starts. */
+  stopped: z.boolean().optional(),
   /** The model this conversation answers with: its own, set when it was created from the default for new ones. */
   model: ModelRef,
   /** How hard its model thinks, clamped to `thinkingLevels`. */

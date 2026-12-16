@@ -658,11 +658,8 @@ export class ConversationHost {
         for (const id of ids) {
           const live = await tx.doc(LiveDoc, id as ConversationId);
           const reason = live.runFailure?.reason;
-          // Stop and reset are the owner's own doing, not a failure to point out.
-          result.set(
-            id,
-            reason === "aborted" || reason === "reset" ? undefined : reason,
-          );
+          // A reset is the owner's own doing, not a failure to point out; a stop is kept apart from failures.
+          result.set(id, reason === "reset" ? undefined : reason);
         }
         return result;
       }, context);
@@ -1342,13 +1339,17 @@ export class ConversationHost {
   /** What the lists show beside a conversation: how long it has worked, whether it waits on the owner, how it failed. */
   #runState(
     id: number,
-  ): Pick<ConversationInfo, "busySince" | "waiting" | "failure"> {
+  ): Pick<ConversationInfo, "busySince" | "waiting" | "failure" | "stopped"> {
     const activity = this.#busy.has(id) ? this.#activity.get(id) : undefined;
-    const failure = this.#busy.has(id) ? undefined : this.#failures.get(id);
+    const ended = this.#busy.has(id) ? undefined : this.#failures.get(id);
     return {
       ...(activity === undefined ? {} : { busySince: activity.since }),
       ...(activity?.waiting === true ? { waiting: true } : {}),
-      ...(failure === undefined ? {} : { failure }),
+      ...(ended === undefined
+        ? {}
+        : ended === "aborted"
+          ? { stopped: true }
+          : { failure: ended }),
     };
   }
 
@@ -2552,10 +2553,16 @@ export class ConversationHost {
       const title = stored.titled
         ? undefined
         : titleFrom(asked === "" ? "Image" : asked);
+      // Another agent handing it work makes it that agent's worker, shown in its tray.
+      const by =
+        from.wake === "delegation" && from.source.kind === "agent"
+          ? from.source.conversationId
+          : undefined;
       const next: StoredConversation = {
         ...stored,
         updatedAt: Date.now(),
         ...(title === undefined ? {} : { title, titled: true }),
+        ...(by === undefined || by === id ? {} : { delegatedBy: by }),
       };
       return {
         state: {

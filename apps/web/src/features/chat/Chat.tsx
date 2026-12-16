@@ -87,6 +87,7 @@ import {
 import { TaskCard } from "./TaskCard.tsx";
 import { HANDOFFS, type ToolStep, ToolSteps } from "./ToolSteps.tsx";
 import type { Outgoing, useConversation } from "./use-conversation.ts";
+import { WorkerTray } from "./WorkerTray.tsx";
 import { foldWork } from "./work-groups.ts";
 
 type Conversation = ReturnType<typeof useConversation>;
@@ -148,6 +149,8 @@ export function Chat({
     stop,
   } = conversation;
   const [problem, setProblem] = useState<string>();
+  /** Messages sent here since it opened: each clears the worker tray's finished chips. */
+  const [sent, setSent] = useState(0);
   const report = (outcome: Promise<string | undefined>) => {
     setProblem(undefined);
     void outcome.then(setProblem);
@@ -488,6 +491,14 @@ export function Chat({
             queued={live.queued}
             onWithdraw={(id) => report(conversation.withdraw(id))}
           />
+          {draft === undefined && conversation.conversationId !== undefined ? (
+            <WorkerTray
+              conversationId={conversation.conversationId}
+              workspace={conversation.workspace}
+              sent={sent}
+              {...(onOpen === undefined ? {} : { onOpen })}
+            />
+          ) : null}
           {draft?.context === undefined ? null : (
             <div className="mx-auto w-full max-w-3xl px-5">{draft.context}</div>
           )}
@@ -508,7 +519,10 @@ export function Chat({
             onSend={(message, mode, images) => {
               pinned.current = true;
               setProblem(undefined);
-              if (draft === undefined) return send(message, mode, images);
+              if (draft === undefined) {
+                setSent((count) => count + 1);
+                return send(message, mode, images);
+              }
               setStarting(message);
               setProblem(undefined);
               void draft.start(message, images).then((failed) => {

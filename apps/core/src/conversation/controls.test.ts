@@ -174,12 +174,14 @@ describe("Durable's conversation controls", () => {
         (event) => !event.live.busy && event.live.failure !== undefined,
       );
       assert.equal(stopped.live.failure?.reason, "aborted");
-      const listed = (await request<Workspace>("GET", "/api/workspace")).body;
-      assert.equal(
-        listed.conversations.find((item) => item.id === id)?.failure,
-        undefined,
-        "a stop is the owner's own doing, not a failure",
-      );
+      // The lists say it was stopped, which is not a failure.
+      const listed = await until(async () => {
+        const workspace = (await request<Workspace>("GET", "/api/workspace"))
+          .body;
+        const found = workspace.conversations.find((item) => item.id === id);
+        return found?.stopped === true ? found : undefined;
+      });
+      assert.equal(listed.failure, undefined);
       const from = stream.events.length;
       const resumed = await request(
         "POST",

@@ -29,6 +29,7 @@ export type StoredConversation = Omit<
   | "busySince"
   | "waiting"
   | "failure"
+  | "stopped"
   | "model"
   | "thinkingLevel"
   | "thinkingLevels"
