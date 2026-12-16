@@ -8,7 +8,6 @@ import {
   type SettingDefinition,
 } from "@workstation/protocol/settings";
 import {
-  Badge,
   Button,
   ControlButton,
   Hint,
@@ -146,10 +145,10 @@ export function PreferencesPage({
           ) : null}
           {current?.place === "client" ? (
             <Hint label={SCOPES.client.hint}>
-              <Badge variant="secondary">
+              <span className="flex items-center gap-1.5 text-xs text-muted-foreground [&_svg]:size-3.5">
                 <MonitorIcon />
                 {SCOPES.client.label}
-              </Badge>
+              </span>
             </Hint>
           ) : null}
           {current?.place === "machine" ? (

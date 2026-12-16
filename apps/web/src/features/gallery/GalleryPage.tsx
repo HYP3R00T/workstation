@@ -91,7 +91,7 @@ function Viewer({ entry }: { entry: GalleryEntry }) {
   const Example = entry.example;
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <header className="flex h-12 shrink-0 items-center gap-3 px-4">
+      <header className="flex h-11 shrink-0 items-center gap-3 border-b border-border/50 px-4">
         <IconChoice
           label="Preview or code"
           value={tab}

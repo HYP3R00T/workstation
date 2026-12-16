@@ -47,12 +47,12 @@ import {
   CopyIcon,
   CornerDownRightIcon,
   GitBranchIcon,
-  LayoutDashboardIcon,
   ListPlusIcon,
   ListTreeIcon,
+  MessageSquareIcon,
   PencilIcon,
   ScrollTextIcon,
-  SquareKanbanIcon,
+  SquarePenIcon,
   XIcon,
 } from "lucide-react";
 import {
@@ -70,7 +70,9 @@ import { STATUS } from "@/components/status.ts";
 import { AgentChips } from "@/features/agents/AgentChips.tsx";
 import { loadedSkills } from "@/features/agents/loaded-skills.ts";
 import { useActiveAgent, useAgents } from "@/features/agents/use-agents.ts";
+import { ProjectIcon } from "@/features/conversations/ProjectIcon.tsx";
 import { placeOf } from "@/features/conversations/workspace.ts";
+import { Avatar } from "@/features/coordinator/Avatar.tsx";
 import { FilesContext } from "@/features/files/viewer.tsx";
 import { openProjectPage } from "@/features/projects/project-page.ts";
 import { useSkills } from "@/features/setup/use-skills.ts";
@@ -88,6 +90,7 @@ import {
   useSkillNames,
 } from "./mentions.tsx";
 import { TaskCard } from "./TaskCard.tsx";
+import { TitleControls } from "./TitleControls.tsx";
 import { HANDOFFS, type ToolStep, ToolSteps } from "./ToolSteps.tsx";
 import type { Outgoing, useConversation } from "./use-conversation.ts";
 import { WorkerTray } from "./WorkerTray.tsx";
@@ -101,6 +104,10 @@ function sectionCount(workspace: Workspace | undefined, projectId: string) {
       .length ?? 0
   );
 }
+
+/** Every page's title bar: one height, a line under it, its icon and title, and its controls at the right end. */
+const TITLE_BAR =
+  "flex h-11 shrink-0 items-center gap-2 border-b border-border/50 px-4";
 
 export function Chat({
   conversation,
@@ -284,6 +291,12 @@ export function Chat({
   const heightBeforeOlder = useRef<number | undefined>(undefined);
   const oldestId = items[0]?.id;
   const place = placeOf(conversation.workspace, conversation.conversationId);
+  /** The coordinator's own conversation is titled with its name and face. */
+  const coordinatorProfile =
+    conversation.conversationId !== undefined &&
+    conversation.workspace?.coordinator === conversation.conversationId
+      ? conversation.workspace.profile
+      : undefined;
   const [starting, setStarting] = useState<string>();
   const loading =
     draft === undefined && conversation.loading && items.length === 0;
@@ -348,11 +361,28 @@ export function Chat({
       <SkillNamesProvider skills={skills} agents={agents}>
         <div className="flex h-full min-h-0 flex-col">
           {!header ? null : draft !== undefined ? (
-            <header className="flex h-11 shrink-0 items-center gap-2 px-4">
+            <header className={TITLE_BAR}>
+              <SquarePenIcon className="size-4 shrink-0 text-muted-foreground" />
               <h1 className="truncate text-sm font-medium">{draft.title}</h1>
             </header>
           ) : (
-            <header className="flex h-11 shrink-0 items-center gap-2 px-4">
+            <header className={TITLE_BAR}>
+              {coordinatorProfile !== undefined ? (
+                <Avatar
+                  avatar={coordinatorProfile.avatar}
+                  color={coordinatorProfile.color}
+                  className="size-5 shrink-0"
+                />
+              ) : place.project !== undefined ? (
+                <span className="flex shrink-0 [&_svg]:size-4">
+                  <ProjectIcon
+                    icon={place.project.icon}
+                    color={place.project.color}
+                  />
+                </span>
+              ) : (
+                <MessageSquareIcon className="size-4 shrink-0 text-muted-foreground" />
+              )}
               {place.project === undefined ? null : (
                 <>
                   {onOpen === undefined ? (
@@ -387,41 +417,18 @@ export function Chat({
                 </>
               )}
               <h1 className="truncate text-sm font-medium">
-                {place.conversation?.title ?? "Conversation"}
+                {coordinatorProfile?.name ??
+                  place.conversation?.title ??
+                  "Conversation"}
               </h1>
               <AgentChips
                 agent={activeAgent}
                 skills={loaded}
                 onDrop={() => report(switchAgent(null))}
               />
-              {place.project === undefined || onOpen === undefined ? null : (
-                <span className="ml-auto flex shrink-0 items-center gap-0.5">
-                  <ControlButton
-                    label={`${place.project.name} overview`}
-                    side="bottom"
-                    variant="ghost"
-                    size="icon-sm"
-                    onClick={() =>
-                      place.project !== undefined &&
-                      openProjectPage(place.project.id, "overview")
-                    }
-                  >
-                    <LayoutDashboardIcon />
-                  </ControlButton>
-                  <ControlButton
-                    label={`${place.project.name} board`}
-                    side="bottom"
-                    variant="ghost"
-                    size="icon-sm"
-                    onClick={() =>
-                      place.project !== undefined &&
-                      openProjectPage(place.project.id, "board")
-                    }
-                  >
-                    <SquareKanbanIcon />
-                  </ControlButton>
-                </span>
-              )}
+              <TitleControls
+                project={onOpen === undefined ? undefined : place.project}
+              />
             </header>
           )}
           {status === "offline" ? (
