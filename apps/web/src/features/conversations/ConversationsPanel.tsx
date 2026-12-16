@@ -33,10 +33,14 @@ import {
   DropdownMenuTrigger,
 } from "@workstation/ui";
 import {
+  ArrowUpDownIcon,
   BotIcon,
+  CalendarPlusIcon,
+  CheckIcon,
   ChevronRightIcon,
   EllipsisIcon,
   FolderPlusIcon,
+  HistoryIcon,
   ListFilterIcon,
   PlusIcon,
   SquarePenIcon,
@@ -137,16 +141,18 @@ export function ConversationsPanel({
           item.workerOf === undefined &&
           item.pinned !== true,
       )
-      .sort((a, b) => b.updatedAt - a.updatedAt) ?? [];
+      .sort((a, b) => b.createdAt - a.createdAt) ?? [];
 
   const [pinnedOpen, setPinnedOpen] = useState(true);
   const [projectsOpen, setProjectsOpen] = useState(true);
   const [recentsOpen, setRecentsOpen] = useState(true);
   const [collapseAll, setCollapseAll] = useState(0);
-  const [sort, setSort] = useState<"updated" | "manual">(() =>
-    localStorage.getItem(SORT_KEY) === "manual" ? "manual" : "updated",
-  );
-  const chooseSort = (next: "updated" | "manual") => {
+  // Newest project first by default.
+  const [sort, setSort] = useState<ProjectSort>(() => {
+    const stored = localStorage.getItem(SORT_KEY);
+    return stored === "manual" || stored === "updated" ? stored : "created";
+  });
+  const chooseSort = (next: ProjectSort) => {
     setSort(next);
     localStorage.setItem(SORT_KEY, next);
   };
@@ -173,7 +179,9 @@ export function ConversationsPanel({
     sort === "manual"
       ? (workspace?.projects ?? [])
       : [...(workspace?.projects ?? [])].sort(
-          (a, b) => touched(b) - touched(a),
+          sort === "created"
+            ? (a, b) => b.createdAt - a.createdAt
+            : (a, b) => touched(b) - touched(a),
         );
 
   return (
@@ -232,12 +240,13 @@ export function ConversationsPanel({
                   <DropdownMenuGroup>
                     <DropdownMenuLabel>Sort projects</DropdownMenuLabel>
                   </DropdownMenuGroup>
-                  <DropdownMenuItem onClick={() => chooseSort("updated")}>
-                    {sort === "updated" ? "✓ " : ""}Last updated
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => chooseSort("manual")}>
-                    {sort === "manual" ? "✓ " : ""}Manual order
-                  </DropdownMenuItem>
+                  {SORTS.map(({ key, label, icon: Icon }) => (
+                    <DropdownMenuItem key={key} onClick={() => chooseSort(key)}>
+                      <Icon />
+                      {label}
+                      {sort === key ? <CheckIcon className="ml-auto" /> : null}
+                    </DropdownMenuItem>
+                  ))}
                   <DropdownMenuSeparator />
                   <DropdownMenuItem
                     onClick={() => setCollapseAll((count) => count + 1)}
@@ -294,14 +303,12 @@ export function ConversationsPanel({
               <ConversationList
                 conversations={[
                   ...loose,
-                  ...workspace.conversations
-                    .filter(
-                      (item) =>
-                        item.workerOf === workspace.coordinator &&
-                        item.pinned !== true,
-                    )
-                    .sort((a, b) => b.createdAt - a.createdAt),
-                ]}
+                  ...workspace.conversations.filter(
+                    (item) =>
+                      item.workerOf === workspace.coordinator &&
+                      item.pinned !== true,
+                  ),
+                ].sort((a, b) => b.createdAt - a.createdAt)}
                 workspace={workspace}
                 selectedId={showing ? selectedId : undefined}
                 actions={actions}
@@ -322,6 +329,18 @@ export function ConversationsPanel({
 }
 
 const SORT_KEY = "workstation.projects.sort";
+
+type ProjectSort = "created" | "updated" | "manual";
+
+const SORTS: {
+  key: ProjectSort;
+  label: string;
+  icon: typeof HistoryIcon;
+}[] = [
+  { key: "created", label: "Date created", icon: CalendarPlusIcon },
+  { key: "updated", label: "Last updated", icon: HistoryIcon },
+  { key: "manual", label: "Manual order", icon: ArrowUpDownIcon },
+];
 
 /** A group's heading: a collapsible title, with its small actions showing on hover. */
 function GroupHeading({
@@ -466,7 +485,7 @@ function ProjectTree({
           item.workerOf === undefined &&
           item.pinned !== true,
       )
-      .sort((a, b) => b.updatedAt - a.updatedAt);
+      .sort((a, b) => b.createdAt - a.createdAt);
   const count = sections.reduce(
     (total, section) => total + inSection(section).length,
     0,
