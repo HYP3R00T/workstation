@@ -176,7 +176,9 @@ export function CoordinatorWindow({
             }
       }
       className={cn(
-        "fixed z-40 flex flex-col overflow-hidden rounded-xl border bg-background shadow-2xl",
+        "fixed z-40 flex flex-col overflow-hidden rounded-xl border border-foreground/15 bg-card shadow-2xl ring-1 shadow-black/30 ring-black/5",
+        // Dark: a clearly lighter surface than the page behind, so it reads as a raised top layer.
+        "dark:border-white/15 dark:bg-[color-mix(in_oklab,var(--background)_88%,var(--foreground))] dark:shadow-black/70 dark:ring-white/5",
         phone && "inset-x-2 top-2 bottom-10",
       )}
     >
