@@ -24,6 +24,7 @@ import {
   SegmentedControlExample,
   SelectSwitchExample,
   SettingsRowExample,
+  StatusIconExample,
   TablePrimitiveExample,
   TabsPrimitiveExample,
   WorkspaceChromeExample,
@@ -186,6 +187,17 @@ export const GALLERY: readonly GalleryEntry[] = [
     source: `${UI}/WorkspaceChrome.tsx`,
     from: "@workstation/ui",
     example: WorkspaceChromeExample,
+  },
+  {
+    id: "status-icon",
+    group: "composite",
+    title: "StatusIcon",
+    about:
+      "What a piece of work is doing, as one colour and one icon: working, waiting on you, failed, new result, stopped, done.",
+    source: `${UI}/StatusIcon.tsx`,
+    from: "@workstation/ui",
+    example: StatusIconExample,
+    width: 560,
   },
   {
     id: "hint",

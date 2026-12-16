@@ -11,6 +11,7 @@ import {
   CollapsibleTrigger,
   ColorChoice,
   ControlButton,
+  cn,
   DataCard,
   Dialog,
   DialogContent,
@@ -59,6 +60,9 @@ import {
   Skeleton,
   Slider,
   Spinner,
+  STATUS,
+  type Status,
+  StatusIcon,
   Switch,
   Table,
   TableBody,
@@ -936,6 +940,55 @@ export function HintExample() {
           <Hint label="Open Command Palette" shortcut="Ctrl+K">
             <Badge variant="secondary">Commands</Badge>
           </Hint>
+        </div>
+      </Case>
+    </Page>
+  );
+}
+
+const STATUSES: readonly Status[] = [
+  "working",
+  "waiting",
+  "failed",
+  "new",
+  "stopped",
+  "done",
+];
+
+export function StatusIconExample() {
+  return (
+    <Page>
+      <Case label="The six states: one colour and one icon each">
+        <div className="grid grid-cols-3 gap-3 px-2">
+          {STATUSES.map((status) => (
+            <div
+              key={status}
+              className={cn(
+                "flex items-center gap-2.5 rounded-lg px-3 py-2.5",
+                STATUS[status].tint,
+              )}
+            >
+              <StatusIcon status={status} className="size-5" />
+              <span className={cn("text-sm font-medium", STATUS[status].text)}>
+                {STATUS[status].label}
+              </span>
+            </div>
+          ))}
+        </div>
+      </Case>
+      <Case label="Count badges, as on Board columns">
+        <div className="flex flex-wrap items-center gap-2 px-2">
+          {STATUSES.slice(0, 4).map((status, index) => (
+            <span
+              key={status}
+              className={cn(
+                "rounded-full px-2 text-xs font-semibold tabular-nums",
+                STATUS[status].solid,
+              )}
+            >
+              {index + 1}
+            </span>
+          ))}
         </div>
       </Case>
     </Page>

@@ -5,7 +5,7 @@ import { cn, PageHeader, PageShell } from "@workstation/ui";
 import { SquareIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { ProjectIcon } from "@/features/conversations/ProjectIcon.tsx";
-import { RunStateMark } from "@/features/conversations/RunStateMark.tsx";
+import { RunStateIcon } from "@/features/conversations/RunStateMark.tsx";
 import { useUnreadSet } from "@/features/conversations/run-state.ts";
 import { boardOf, type Card, COLUMNS } from "./board.ts";
 
@@ -133,7 +133,7 @@ function BoardCard({
           ) : idle ? (
             ago(card.conversation.updatedAt, now)
           ) : (
-            <RunStateMark state={card.state} />
+            <RunStateIcon state={card.state} />
           )}
         </span>
       </span>

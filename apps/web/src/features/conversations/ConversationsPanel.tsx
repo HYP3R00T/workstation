@@ -50,7 +50,7 @@ import { openProjectBoard } from "@/features/projects/board-open.ts";
 import { openProjectSettings } from "@/features/projects/open.ts";
 import { ProjectDialog } from "./ProjectDialog.tsx";
 import { ProjectIcon } from "./ProjectIcon.tsx";
-import { RunStateMark } from "./RunStateMark.tsx";
+import { RunStateIcon, RunStateTimer } from "./RunStateMark.tsx";
 import { runState, useUnread } from "./run-state.ts";
 import {
   ConfirmDialog,
@@ -666,16 +666,27 @@ function SectionTree({
  */
 const NAME_X = 36;
 const WORKER_X = NAME_X;
+/** A conversation's status icon and the gap after it: the icon sits under the project's, its title under the name. */
+const ICON_STEP = 24;
 
-/** A conversation row's state mark, when it has one to show. */
+/**
+ * A conversation row's status, only while it asks for your eye: its icon before the title while it works, waits on
+ * you, failed, or finished unseen (then also bold), and a timer at the right end while it works. A row that is done
+ * has no icon and a dim title, so the list stays calm.
+ */
 function markOf(
   conversation: ConversationInfo,
   unread: ReadonlySet<number>,
-): { trailing?: ReactNode } {
+): { icon?: ReactNode; trailing?: ReactNode; tone?: "new" | "quiet" } {
   const state = runState(conversation, unread.has(conversation.id));
-  return state.kind === "idle"
-    ? {}
-    : { trailing: <RunStateMark state={state} /> };
+  if (state.kind === "idle") return { tone: "quiet" };
+  return {
+    icon: <RunStateIcon state={state} />,
+    ...(state.kind === "working" && state.since !== undefined
+      ? { trailing: <RunStateTimer state={state} /> }
+      : {}),
+    ...(state.kind === "unread" ? { tone: "new" as const } : {}),
+  };
 }
 
 function ConversationList({
@@ -698,22 +709,29 @@ function ConversationList({
   if (conversations.length === 0) return null;
   return (
     <ul>
-      {conversations.map((conversation) => (
-        <li key={conversation.id}>
-          <Row
-            inset={inset}
-            label={conversation.title}
-            {...(showProject
-              ? { note: projectName(workspace, conversation) }
-              : {})}
-            selected={conversation.id === selectedId}
-            {...markOf(conversation, actions.unread)}
-            onOpen={() => actions.open(conversation.id)}
-            menuLabel={`${conversation.title} options`}
-            menu={conversationMenu(conversation, workspace, actions)}
-          />
-        </li>
-      ))}
+      {conversations.map((conversation) => {
+        const mark = markOf(conversation, actions.unread);
+        return (
+          <li key={conversation.id}>
+            <Row
+              inset={
+                mark.icon === undefined
+                  ? inset
+                  : Math.max(12, inset - ICON_STEP)
+              }
+              label={conversation.title}
+              {...(showProject
+                ? { note: projectName(workspace, conversation) }
+                : {})}
+              selected={conversation.id === selectedId}
+              {...mark}
+              onOpen={() => actions.open(conversation.id)}
+              menuLabel={`${conversation.title} options`}
+              menu={conversationMenu(conversation, workspace, actions)}
+            />
+          </li>
+        );
+      })}
     </ul>
   );
 }
@@ -864,6 +882,7 @@ function Row({
   expanded,
   heading = false,
   muted = false,
+  tone,
   trailing,
   note,
   onOpen,
@@ -890,6 +909,8 @@ function Row({
   heading?: boolean;
   /** An action rather than an item, such as "New conversation". */
   muted?: boolean;
+  /** A conversation's weight: bold for a result not yet opened, dim once it is done. */
+  tone?: "new" | "quiet";
   trailing?: ReactNode;
   /** Quiet text after the label, such as the project a pinned conversation belongs to. */
   note?: string;
@@ -924,6 +945,8 @@ function Row({
         : "text-sm",
       strong && "font-medium",
       muted && "text-muted-foreground",
+      tone === "new" && "font-semibold",
+      tone === "quiet" && !selected && "text-muted-foreground",
     ),
     style: { paddingLeft: inset },
     ...(onOpen === undefined ? {} : { onClick: onOpen }),

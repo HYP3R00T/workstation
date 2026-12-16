@@ -25,8 +25,10 @@ export type ThemePalette = {
   danger: string;
   /** Things that went well or are working, such as a live connection. */
   success: string;
-  /** Things that need attention or are in progress, such as reconnecting. */
+  /** Things that need attention, such as an agent waiting on you. */
   warning: string;
+  /** Work in progress, such as an agent that is working. */
+  info: string;
 };
 
 export const PALETTE_KEYS = [
@@ -41,6 +43,7 @@ export const PALETTE_KEYS = [
   "danger",
   "success",
   "warning",
+  "info",
 ] as const satisfies readonly (keyof ThemePalette)[];
 
 export const PALETTE_LABELS: Record<keyof ThemePalette, string> = {
@@ -55,15 +58,16 @@ export const PALETTE_LABELS: Record<keyof ThemePalette, string> = {
   danger: "Danger",
   success: "Success",
   warning: "Warning",
+  info: "Working",
 };
 
 /** Status colours for a theme saved before they existed. */
 export const STATUS_DEFAULTS: Record<
   ThemeMode,
-  Pick<ThemePalette, "success" | "warning">
+  Pick<ThemePalette, "success" | "warning" | "info">
 > = {
-  light: { success: "#15803d", warning: "#b45309" },
-  dark: { success: "#4ade80", warning: "#fbbf24" },
+  light: { success: "#15803d", warning: "#b45309", info: "#2563eb" },
+  dark: { success: "#4ade80", warning: "#fbbf24", info: "#60a5fa" },
 };
 
 export type ThemeFont = "geist" | "system";
@@ -103,6 +107,7 @@ export const BUILTIN_THEMES: readonly Theme[] = [
     danger: "#c0283c",
     success: "#15803d",
     warning: "#b45309",
+    info: "#2563eb",
   }),
   theme("workstation-dark", "Workstation Dark", "dark", {
     base: "#08090a",
@@ -116,6 +121,7 @@ export const BUILTIN_THEMES: readonly Theme[] = [
     danger: "#ff8598",
     success: "#4ade80",
     warning: "#fbbf24",
+    info: "#60a5fa",
   }),
   theme("catppuccin-latte", "Catppuccin Latte", "light", {
     base: "#eff1f5",
@@ -129,6 +135,7 @@ export const BUILTIN_THEMES: readonly Theme[] = [
     danger: "#d20f39",
     success: "#40a02b",
     warning: "#df8e1d",
+    info: "#1e66f5",
   }),
   theme("solarized-light", "Solarized Light", "light", {
     base: "#fdf6e3",
@@ -142,6 +149,7 @@ export const BUILTIN_THEMES: readonly Theme[] = [
     danger: "#dc322f",
     success: "#859900",
     warning: "#b58900",
+    info: "#268bd2",
   }),
   theme("catppuccin-mocha", "Catppuccin Mocha", "dark", {
     base: "#1e1e2e",
@@ -155,6 +163,7 @@ export const BUILTIN_THEMES: readonly Theme[] = [
     danger: "#f38ba8",
     success: "#a6e3a1",
     warning: "#f9e2af",
+    info: "#89b4fa",
   }),
   theme("tokyo-night", "Tokyo Night", "dark", {
     base: "#1a1b26",
@@ -168,6 +177,7 @@ export const BUILTIN_THEMES: readonly Theme[] = [
     danger: "#f7768e",
     success: "#9ece6a",
     warning: "#e0af68",
+    info: "#7aa2f7",
   }),
   theme("nord", "Nord", "dark", {
     base: "#2e3440",
@@ -181,6 +191,7 @@ export const BUILTIN_THEMES: readonly Theme[] = [
     danger: "#bf616a",
     success: "#a3be8c",
     warning: "#ebcb8b",
+    info: "#81a1c1",
   }),
   theme("gruvbox-dark", "Gruvbox Dark", "dark", {
     base: "#282828",
@@ -194,6 +205,7 @@ export const BUILTIN_THEMES: readonly Theme[] = [
     danger: "#fb4934",
     success: "#b8bb26",
     warning: "#fabd2f",
+    info: "#83a598",
   }),
   theme("rose-pine", "Rosé Pine", "dark", {
     base: "#191724",
@@ -207,6 +219,7 @@ export const BUILTIN_THEMES: readonly Theme[] = [
     danger: "#eb6f92",
     success: "#9ccfd8",
     warning: "#f6c177",
+    info: "#3e8fb0",
   }),
   theme("dracula", "Dracula", "dark", {
     base: "#282a36",
@@ -220,6 +233,7 @@ export const BUILTIN_THEMES: readonly Theme[] = [
     danger: "#ff5555",
     success: "#50fa7b",
     warning: "#f1fa8c",
+    info: "#8be9fd",
   }),
 ];
 
@@ -355,6 +369,12 @@ export function themeTokens(theme: Theme): Record<string, string> {
       TEXT_CONTRAST,
       theme.mode,
     ),
+    info: readable(
+      palette.info ?? STATUS_DEFAULTS[theme.mode].info,
+      around,
+      UI_CONTRAST,
+      theme.mode,
+    ),
   };
   const charts = chartColors(p, theme.mode, surfaces);
   return {
@@ -381,6 +401,7 @@ export function themeTokens(theme: Theme): Record<string, string> {
     destructive: p.danger,
     success: p.success,
     warning: p.warning,
+    info: p.info,
     border: p.border,
     input: p.border,
     ring: p.accent,
@@ -580,7 +601,7 @@ export function checkTheme(value: unknown): Theme | string {
   for (const key of PALETTE_KEYS) {
     const color =
       source[key] ??
-      (key === "success" || key === "warning"
+      (key === "success" || key === "warning" || key === "info"
         ? STATUS_DEFAULTS[v.mode][key]
         : undefined);
     if (typeof color !== "string" || !HEX.test(color)) {

@@ -1,6 +1,7 @@
 // What each conversation is doing, for its row in the list: working (with how long), waiting on the owner, failed, or
 // finished since it was last looked at. Core says the first three; "finished, not seen" is this browser's own.
 import type { ConversationInfo } from "@workstation/protocol";
+import type { Status } from "@workstation/ui";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 export type RunState =
@@ -104,4 +105,22 @@ export function useUnreadSet(): ReadonlySet<number> {
     },
     () => shared,
   );
+}
+
+/** The status colour and icon for a run state; an idle conversation is done, or stopped when its last run was. */
+export function statusOf(
+  kind: RunState["kind"] | "done" | "stopped",
+  stopped = false,
+): Status {
+  switch (kind) {
+    case "working":
+    case "waiting":
+    case "failed":
+    case "stopped":
+      return kind;
+    case "unread":
+      return "new";
+    default:
+      return stopped ? "stopped" : "done";
+  }
 }

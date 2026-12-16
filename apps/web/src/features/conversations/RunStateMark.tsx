@@ -1,9 +1,9 @@
-// The mark at a conversation row's right end: a spinner and timer while it works, a dot while it waits on you or
-// finished unseen, and an alert when it failed.
-import { cn } from "@workstation/ui";
-import { CircleAlertIcon, LoaderCircleIcon } from "lucide-react";
+// A conversation's run state as the app shows it everywhere: its status icon (blue spinner while it works, amber while
+// it waits on you, red when it failed, green when it finished unseen, grey when stopped or done) and, while it works,
+// a running timer.
+import { STATUS, StatusIcon } from "@workstation/ui";
 import { useEffect, useState } from "react";
-import { elapsed, type RunState } from "./run-state.ts";
+import { elapsed, type RunState, statusOf } from "./run-state.ts";
 
 /** Re-renders every second while `on`, for a live timer. */
 function useNow(on: boolean): number {
@@ -17,14 +17,6 @@ function useNow(on: boolean): number {
   return now;
 }
 
-const LABEL: Record<RunState["kind"], string> = {
-  working: "Working",
-  waiting: "Waiting on you",
-  failed: "Failed",
-  unread: "Finished, not opened yet",
-  idle: "",
-};
-
 /** Durable's reasons a run ended without an answer, in words. */
 const FAILURE: Record<string, string> = {
   model_error: "the model returned an error",
@@ -37,40 +29,44 @@ const FAILURE: Record<string, string> = {
   turn_limit: "it reached its tool step limit",
 };
 
-/** The small mark at a conversation row's right end; nothing while it is idle and read. */
-export function RunStateMark({ state }: { state: RunState }) {
-  const now = useNow(state.kind === "working" && state.since !== undefined);
-  if (state.kind === "idle") return null;
+/** Why a run failed, in words. */
+export function failureText(reason: string): string {
+  return FAILURE[reason] ?? reason;
+}
+
+/** The status icon of a run state, named in full for screen readers and on hover. */
+export function RunStateIcon({
+  state,
+  stopped = false,
+  className,
+}: {
+  state: RunState;
+  /** An idle conversation whose last run was stopped. */
+  stopped?: boolean;
+  className?: string;
+}) {
+  const status = statusOf(state.kind, stopped);
   const label =
     state.kind === "failed"
-      ? `Stopped without an answer: ${FAILURE[state.reason] ?? state.reason}`
-      : LABEL[state.kind];
+      ? `Failed: ${failureText(state.reason)}`
+      : status === "new"
+        ? "Finished, not opened yet"
+        : STATUS[status].label;
   return (
-    <span
-      role="img"
-      aria-label={label}
-      title={label}
-      className="flex items-center gap-1.5"
-    >
-      {state.kind === "working" ? (
-        <>
-          {state.since === undefined ? null : (
-            <span>{elapsed(now - state.since)}</span>
-          )}
-          <LoaderCircleIcon className="mr-px size-3.5 animate-spin" />
-        </>
-      ) : state.kind === "failed" ? (
-        <CircleAlertIcon className="mr-px size-3.5 text-destructive" />
-      ) : (
-        <span
-          className={cn(
-            "mx-1 size-2 rounded-full",
-            state.kind === "waiting"
-              ? "bg-warning animate-pulse"
-              : "bg-primary",
-          )}
-        />
-      )}
+    <span title={label} className="flex items-center">
+      <StatusIcon
+        status={status}
+        label={label}
+        {...(className === undefined ? {} : { className })}
+      />
     </span>
   );
+}
+
+/** How long a working run has gone, ticking; nothing in any other state. */
+export function RunStateTimer({ state }: { state: RunState }) {
+  const on = state.kind === "working" && state.since !== undefined;
+  const now = useNow(on);
+  if (state.kind !== "working" || state.since === undefined) return null;
+  return <span className="text-info">{elapsed(now - state.since)}</span>;
 }

@@ -166,6 +166,7 @@ test("every built-in theme meets WCAG AA, with every accent", () => {
     ["primary", "background", UI_CONTRAST],
     ["ring", "background", UI_CONTRAST],
     ["success", "background", UI_CONTRAST],
+    ["info", "background", UI_CONTRAST],
   ];
   const failures: string[] = [];
   for (const base of BUILTIN_THEMES)

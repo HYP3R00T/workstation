@@ -7,16 +7,32 @@ import type {
   SubagentList,
   Workspace,
 } from "@workstation/protocol";
-import { Button } from "@workstation/ui";
-import { CheckIcon, SquareIcon, XIcon } from "lucide-react";
+import { Button, cn, STATUS, type Status, StatusIcon } from "@workstation/ui";
+import { SquareIcon, XIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useShell } from "@/app/shell.tsx";
-import { RunStateMark } from "@/features/conversations/RunStateMark.tsx";
+import {
+  failureText,
+  RunStateTimer,
+} from "@/features/conversations/RunStateMark.tsx";
 import { useDelegates } from "@/features/panel/DelegateRuns.tsx";
 import { requestAgent } from "@/features/panel/open-agent.ts";
 import { showPanelTab } from "@/features/panel/WorkPanel.tsx";
 import { call } from "@/lib/api.ts";
-import { type Worker, workersOf } from "./workers.ts";
+import { type Worker, type WorkerState, workersOf } from "./workers.ts";
+
+/** A chip's status: a finished worker is a new result to read, in green, until the chip clears. */
+function chipStatus(state: WorkerState): Status {
+  return state.kind === "done" ? "new" : state.kind;
+}
+
+function chipLabel(state: WorkerState): string {
+  return state.kind === "failed"
+    ? `Failed: ${failureText(state.reason)}`
+    : state.kind === "done"
+      ? "Done"
+      : STATUS[chipStatus(state)].label;
+}
 
 /** This conversation's subagents, read again when a live task starts or ends. */
 function useSubagents(
@@ -146,27 +162,28 @@ export function WorkerTray({
             <button
               type="button"
               onClick={() => open(worker)}
-              title={worker.title}
-              className="flex h-7 max-w-56 items-center gap-1.5 rounded-full bg-muted px-2.5 text-xs outline-none hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring "
+              title={`${worker.title} · ${chipLabel(worker.state)}`}
+              className={cn(
+                "flex h-7 max-w-56 items-center gap-1.5 rounded-full px-2.5 text-xs outline-none hover:brightness-125 focus-visible:ring-2 focus-visible:ring-ring",
+                STATUS[chipStatus(worker.state)].tint,
+              )}
             >
+              <StatusIcon
+                status={chipStatus(worker.state)}
+                label={chipLabel(worker.state)}
+                className="size-3.5"
+              />
               {worker.label === undefined ? null : (
                 <span className="shrink-0 text-muted-foreground">
                   {worker.label}
                 </span>
               )}
               <span className="min-w-0 flex-1 truncate">{worker.title}</span>
-              <span className="shrink-0 text-muted-foreground tabular-nums">
-                {worker.state.kind === "done" ? (
-                  <CheckIcon aria-label="Done" className="size-3.5" />
-                ) : worker.state.kind === "stopped" ? (
-                  <SquareIcon
-                    aria-label="Stopped"
-                    className="size-3 fill-current"
-                  />
-                ) : (
-                  <RunStateMark state={worker.state} />
-                )}
-              </span>
+              {worker.state.kind === "working" ? (
+                <span className="shrink-0 tabular-nums">
+                  <RunStateTimer state={worker.state} />
+                </span>
+              ) : null}
             </button>
           </li>
         ))}

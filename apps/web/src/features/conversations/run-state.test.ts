@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { ConversationInfo } from "@workstation/protocol";
-import { elapsed, runState } from "./run-state.ts";
+import { elapsed, runState, statusOf } from "./run-state.ts";
 
 const conversation = (change: Partial<ConversationInfo>): ConversationInfo => ({
   id: 1,
@@ -38,4 +38,14 @@ test("a conversation's state: waiting beats working, failure beats unread", () =
   });
   assert.deepEqual(runState(conversation({}), true), { kind: "unread" });
   assert.deepEqual(runState(conversation({}), false), { kind: "idle" });
+});
+
+test("each run state has one status colour and icon", () => {
+  assert.equal(statusOf("working"), "working");
+  assert.equal(statusOf("waiting"), "waiting");
+  assert.equal(statusOf("failed"), "failed");
+  assert.equal(statusOf("unread"), "new");
+  assert.equal(statusOf("idle"), "done");
+  assert.equal(statusOf("idle", true), "stopped");
+  assert.equal(statusOf("stopped"), "stopped");
 });

@@ -15,6 +15,7 @@ export * from "./components/PageShell.tsx";
 export * from "./components/PopoverCard.tsx";
 export * from "./components/pickers.tsx";
 export * from "./components/SegmentedControl.tsx";
+export * from "./components/StatusIcon.tsx";
 export * from "./components/settings-parts.tsx";
 export * from "./components/WorkspaceChrome.tsx";
 export * from "./hooks/use-mobile.ts";
