@@ -16,7 +16,9 @@ import type { ToolGroupEntry } from "../../tools/catalog.ts";
 import { ADAPTERS, adapterFor, childEnv, findProgram } from "./discover.ts";
 import {
   AUTO,
+  delegation,
   exhausted,
+  isBlocked,
   markExhausted,
   outOfTokens,
   vendorOrder,
@@ -26,6 +28,16 @@ import { addRun, setLaunch, updateRun } from "./runs.ts";
 import { accountFor, terminalCommand } from "./terminal.ts";
 
 export const DELEGATE_TOOL = "delegate";
+
+/** A task shorter than this, with no stated reason, goes to the built-in worker instead. */
+const SMALL_TASK = 700;
+
+function refuse(text: string) {
+  return {
+    output: [{ type: "text" as const, text }],
+    isError: true as const,
+  };
+}
 
 /** What the call shows while it runs. */
 export type DelegateDetails = {
@@ -61,7 +73,7 @@ function describe(): string {
     "Hand a task to another coding agent installed on this machine and get its final answer back. It runs in this conversation's folder, sees none of this conversation, and cannot ask questions: describe the task completely.",
     "Agents:",
     ...lines,
-    "Use it only when the person asks for another agent, or a skill says it is written for one. Do not use it to run a skill or a task you could do yourself: the person sees every delegation, and it runs with that agent's own tools and permissions.",
+    "Use it only when the person asks for another agent, or a skill says it is written for one, or the task is big enough (a multi-file change, a long investigation) that a coding agent adds value. Do not use it for small tasks such as a few git or shell commands, reading a file, or running a skill: do those yourself or with the built-in subagent. The person sees every delegation, and it runs with that agent's own tools and permissions; its own permission checks can refuse commands, and it cannot ask. An answer that says commands were refused, or no answer, means the task is not done.",
     "Its result ends with a shell command that opens the agent's session in a terminal: pass it on when the person may want to look at or continue that session.",
     'mode "read-only" (default) lets it read and answer; "edit" lets it change files in the folder. Pass `session` from an earlier result to continue that agent\'s session.',
   ].join("\n");
@@ -79,6 +91,12 @@ export const delegateTool = defineTool({
     session: opt(
       str({ description: "An earlier run's session ID, to continue it." }),
     ),
+    why: opt(
+      oneOf(["named-by-owner", "large-task"], {
+        description:
+          "Why a coding agent and not the built-in subagent: the owner named it, or the task is large (many files, a long investigation). Required for a short task.",
+      }),
+    ),
   }),
   // A rerun after a crash would start the agent again, and it may already have changed files.
   replay: "unsafe",
@@ -87,7 +105,28 @@ export const delegateTool = defineTool({
     type Out = {
       output: { type: "text"; text: string }[];
       isError?: true;
+      /** It could not do the work because its own permission or sandbox checks stopped its commands. */
+      blocked?: true;
     };
+    // Rules Core holds whatever the model chooses: the owner's switches apply to a named agent too, and a short
+    // task needs a stated reason, otherwise the built-in worker takes it.
+    if (args.agent !== AUTO) {
+      const item = delegation
+        .order()
+        .find((entry) => entry.backend === args.agent);
+      if (item !== undefined && !item.enabled)
+        return refuse(
+          `${args.agent} is switched off in the owner's delegation order. Use the built-in subagent or an agent that is on.`,
+        );
+    }
+    if (
+      args.why === undefined &&
+      args.session === undefined &&
+      args.task.length < SMALL_TASK
+    )
+      return refuse(
+        "This looks like a small task. Do it with the built-in subagent, or yourself. Call delegate again with `why` only if the owner named this agent or the task is large.",
+      );
     const attempt = async (agentId: string): Promise<Out> => {
       const adapter = adapterFor(agentId);
       const program =
@@ -131,6 +170,8 @@ export const delegateTool = defineTool({
       await api.details({ agent: adapter.id, runId }, context);
       api.output(`${adapter.label}, ${mode}, in ${cwd}\n`);
 
+      // Tool calls the agent made that failed, so a run that ends with no report can say why.
+      const failedTools: string[] = [];
       const outcome = await runDelegate({
         program,
         args: adapter.args({
@@ -168,12 +209,28 @@ export const delegateTool = defineTool({
               )
               .catch(() => undefined);
           }
+          if (
+            event.type === "tool" &&
+            event.phase === "end" &&
+            event.ok === false
+          )
+            failedTools.push(
+              `${event.name}${event.detail ? `: ${event.detail.slice(0, 120)}` : ""}`,
+            );
           const line = render(event);
           if (line !== "") api.output(line);
         },
       });
+      // A "success" with no answer is a failure: the person and the coordinator have nothing to use.
+      const noReport = outcome.ok && outcome.text.trim() === "";
+      const ok = outcome.ok && !noReport;
+      const blocked =
+        !outcome.stopped &&
+        failedTools.length > 0 &&
+        (noReport || !outcome.ok) &&
+        isBlocked([outcome.text, ...failedTools].join("\n"), noReport);
       updateRun(runId, {
-        status: outcome.stopped ? "stopped" : outcome.ok ? "done" : "failed",
+        status: outcome.stopped ? "stopped" : ok ? "done" : "failed",
         endedAt: Date.now(),
         ...(outcome.usage === undefined ? {} : { usage: outcome.usage }),
       });
@@ -193,9 +250,14 @@ export const delegateTool = defineTool({
           ? undefined
           : `$${usage.costUsd.toFixed(4)}`,
       ].filter((fact) => fact !== undefined);
-      const heading = `${adapter.label} ${outcome.ok ? "finished" : "failed"}${facts.length === 0 ? "" : ` (${facts.join(", ")})`}.`;
+      const heading = `${adapter.label} ${ok ? "finished" : "failed"}${facts.length === 0 ? "" : ` (${facts.join(", ")})`}.`;
+      const why = blocked
+        ? `\n\nIt could not do the task: ${failedTools.length} of its commands were refused by its own permission or sandbox checks (${failedTools.slice(0, 2).join("; ")}). Nothing was changed by it that you can rely on. Do the task with another agent, or with the built-in subagent, which runs with this conversation's tools.`
+        : noReport
+          ? "\n\nIt ended without a report. Treat the task as not done."
+          : "";
       const tail =
-        !outcome.ok && outcome.stderr !== ""
+        !ok && outcome.stderr !== ""
           ? `\n\nIts error output ended with:\n${outcome.stderr.slice(-1_500)}`
           : "";
       const resume =
@@ -206,10 +268,11 @@ export const delegateTool = defineTool({
         output: [
           {
             type: "text",
-            text: `${heading}\n\n${outcome.text}${tail}${resume}`,
+            text: `${heading}\n\n${outcome.text}${why}${tail}${resume}`,
           },
         ],
-        ...(outcome.ok ? {} : { isError: true }),
+        ...(ok ? {} : { isError: true }),
+        ...(blocked ? { blocked: true as const } : {}),
       };
     };
     if (args.agent !== AUTO) return attempt(args.agent);
@@ -241,6 +304,12 @@ export const delegateTool = defineTool({
             };
       }
       const reason = outOfTokens(text);
+      if (last.blocked === true) {
+        tried.push(
+          `${adapter.label}: its permission checks blocked the task, moved on`,
+        );
+        continue;
+      }
       if (reason === undefined) return last;
       markExhausted(id, reason);
       tried.push(`${adapter.label}: ${reason}, moved on`);

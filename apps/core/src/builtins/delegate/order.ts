@@ -82,3 +82,18 @@ export function outOfTokens(text: string): string | undefined {
   for (const [pattern, reason] of rules) if (pattern.test(text)) return reason;
   return undefined;
 }
+
+/**
+ * Whether a run that returned nothing or failed did so because the agent's own permission or sandbox checks refused
+ * its tool calls (they cannot ask anyone in a one-shot run), as opposed to failing at the task. An empty report with
+ * failed tool calls counts too.
+ */
+export function isBlocked(text: string, noReport: boolean): boolean {
+  if (
+    /denied|not permitted|permission|not allowed|blocked|sandbox|restricted|refused|requires? approval/i.test(
+      text,
+    )
+  )
+    return true;
+  return noReport;
+}
