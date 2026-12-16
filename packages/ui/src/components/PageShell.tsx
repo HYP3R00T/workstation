@@ -124,7 +124,7 @@ export function SettingsGroup({
   return (
     <div
       className={cn(
-        "divide-y divide-border/60 rounded-lg border border-border/75 bg-card/50 shadow-[inset_0_1px_0_0_oklch(1_0_0/4%)]",
+        "divide-y divide-border/40 rounded-xl bg-muted/40",
         className,
       )}
     >

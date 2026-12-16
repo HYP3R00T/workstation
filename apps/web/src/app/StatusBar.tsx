@@ -102,7 +102,7 @@ export function StatusBar({
       {project === undefined ? null : (
         <>
           <span aria-hidden className="mx-0.5 h-3.5 w-px shrink-0 bg-border" />
-          <span className="hidden truncate rounded-md border border-border/50 bg-muted/40 px-1.5 py-0.5 text-[11px] text-foreground/80 sm:inline-flex">
+          <span className="hidden truncate rounded-md bg-muted/60 px-1.5 py-0.5 text-[11px] text-foreground/80 sm:inline-flex">
             {project.name}
           </span>
         </>

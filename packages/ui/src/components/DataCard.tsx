@@ -35,10 +35,10 @@ export function DataCard({
   return (
     <article
       className={cn(
-        "group/data-card flex w-full flex-col gap-3 rounded-lg border border-border/75 bg-card/50 p-4 shadow-[inset_0_1px_0_0_oklch(1_0_0/4%)] hover:border-border hover:bg-card/80",
+        "group/data-card flex w-full flex-col gap-3 rounded-xl bg-muted/40 p-4 hover:bg-muted/60",
         animated && "transition-colors duration-(--motion-duration)",
         dimmed && "opacity-75",
-        invalid && "border-destructive/50 ring-1 ring-destructive/30",
+        invalid && "ring-1 ring-destructive/40",
         className,
       )}
     >

@@ -81,7 +81,7 @@ export function SchedulesPage({
       )}
       {store.schedules?.length === 0 ? (
         <div className="flex flex-col items-center gap-2 py-16 text-center">
-          <span className="grid size-10 place-items-center rounded-lg border border-border/75 bg-card/50 text-muted-foreground">
+          <span className="grid size-10 place-items-center rounded-xl bg-muted/40 text-muted-foreground">
             <ClockIcon className="size-5" />
           </span>
           <p className="text-sm font-medium">No schedules</p>
@@ -287,7 +287,7 @@ function Chip({
     <Hint label={tip ?? text}>
       <span
         className={cn(
-          "inline-flex max-w-full min-w-0 items-center gap-1.5 rounded-md border border-border/50 bg-muted/40 px-2 py-0.5 text-[11px] [&>svg]:size-3 [&>svg]:shrink-0",
+          "inline-flex max-w-full min-w-0 items-center gap-1.5 rounded-md bg-background/70 px-2 py-0.5 text-[11px] [&>svg]:size-3 [&>svg]:shrink-0",
           danger ? "text-destructive" : "text-muted-foreground",
         )}
       >

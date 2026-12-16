@@ -196,8 +196,9 @@ export function Folders({
           else void add(paths);
         }}
         className={cn(
-          "overflow-hidden rounded-lg border border-border/75 bg-card/50 shadow-[inset_0_1px_0_0_oklch(1_0_0/4%)] transition-colors",
-          dragging && "border-ring bg-muted/40",
+          "overflow-hidden rounded-xl bg-muted/40 transition-colors",
+          // A folder dragged over it: the one outline here marks where it lands.
+          dragging && "bg-muted/60 ring-2 ring-ring",
         )}
       >
         {folders.length === 0 ? null : (

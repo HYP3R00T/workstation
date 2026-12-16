@@ -66,7 +66,7 @@ export function ThemeCard({
         type="button"
         aria-pressed={selected}
         onClick={onSelect}
-        className="flex w-full flex-col gap-2 rounded-lg border bg-background p-1.5 text-left outline-none transition-colors hover:border-ring/60 focus-visible:border-ring aria-pressed:border-ring aria-pressed:ring-1 aria-pressed:ring-ring"
+        className="flex w-full flex-col gap-2 rounded-xl bg-muted/40 p-1.5 text-left outline-none transition-colors hover:bg-muted/70 focus-visible:ring-2 focus-visible:ring-ring aria-pressed:ring-2 aria-pressed:ring-ring"
       >
         <ThemePreview theme={theme} />
         <span className="flex items-center gap-1.5 px-1 pb-0.5 text-xs">
