@@ -21,6 +21,7 @@ import type {
   Project,
   ProjectPaths,
   PromptList,
+  Provenance,
   ResetRequest,
   RunOverrides,
   SaveAgentDef,
@@ -51,6 +52,7 @@ import type {
   Workspace,
   WorkspaceFolders,
 } from "@workstation/protocol";
+import { OWNER_MESSAGE } from "@workstation/protocol";
 import {
   askMessage,
   beInstructions,
@@ -112,7 +114,7 @@ import { durableVersion } from "../engine/durable-info.ts";
 import { createNodePiImages } from "../engine/durable-pi-images.ts";
 import { openNodeSqliteStorage } from "../engine/durable-sqlite.ts";
 import type { ImageProcessor } from "../engine/durable-tools.ts";
-import { toUsage, USER_ENTRY } from "../engine/mapping.ts";
+import { toUsage, USER_ENTRY, type UserEntryData } from "../engine/mapping.ts";
 import { projectFilePath, readProjectFile } from "../files/project-files.ts";
 import { listProjectPaths } from "../files/project-paths.ts";
 import type { Logger } from "../logging/logger.ts";
@@ -345,8 +347,9 @@ export class ConversationHost {
             getSettings: options.admin.getSettings,
             setSetting: options.admin.setSetting,
           }),
-      createConversation: (input) => this.createConversation(input),
-      sendMessage: (id, message) => this.send(id, message),
+      createConversation: (input, from) => this.createConversation(input, from),
+      sendMessage: (id, message, from) => this.send(id, message, from),
+      senderOf: (id) => this.#senderOf(id),
       clearCoordinator: () => this.clearCoordinator(),
       updateCoordinator: (patch) => this.updateCoordinator(patch),
       updateConversation: (id, patch) => this.updateConversation(id, patch),
@@ -361,6 +364,7 @@ export class ConversationHost {
     };
     workers.register = (parentId, childId, task) =>
       this.#registerWorker(parentId, childId, task);
+    workers.senderOf = (id) => this.#senderOf(id);
     delegation.order = () => this.#state.delegationOrder ?? DEFAULT_ORDER;
     agentDefs.worker = (id) => {
       const stored = this.#state.conversations.find((item) => item.id === id);
@@ -829,14 +833,15 @@ export class ConversationHost {
 
   /**
    * A new conversation in a section, working in its project's folder, or on its own. With a message, that message is
-   * sent as its first, and titles it.
+   * sent as its first, from `from`, and titles it.
    */
   async createConversation(
     input: CreateConversation,
+    from: Provenance,
   ): Promise<ConversationInfo> {
     const created = await this.#create(input);
     if (input.message === undefined) return created;
-    await this.send(created.id, input.message);
+    await this.send(created.id, input.message, from);
     return this.#info(this.#state, this.#stored(this.#state, created.id));
   }
 
@@ -2422,8 +2427,31 @@ export class ConversationHost {
     return channel;
   }
 
-  /** Sends a message. The first one titles a conversation that has no title yet. */
-  async send(id: number, message: SendMessage): Promise<SendResult> {
+  /**
+   * Who an agent speaking from conversation `id` is, for the messages it sends: the global coordinator by its name, a
+   * project's coordinator, or a conversation by its title.
+   */
+  #senderOf(id: number): Provenance["source"] {
+    const name =
+      id === this.coordinatorId
+        ? this.#state.profile.name
+        : this.#state.conversations.find((item) => item.id === id)?.title;
+    return {
+      kind: "agent",
+      conversationId: id,
+      ...(name === undefined || name === "" ? {} : { name }),
+    };
+  }
+
+  /**
+   * Sends a message from `from` (the owner, an agent, a schedule): every caller says who is speaking, and the model
+   * gets the text in that envelope. The first message titles a conversation that has no title yet.
+   */
+  async send(
+    id: number,
+    message: SendMessage,
+    from: Provenance,
+  ): Promise<SendResult> {
     const channel = await this.#channel(id);
     // `#name text` becomes that agent (Be) or hands the text to it as a child (Ask); the model never sees the `#name`.
     const hash = await this.#hashCommand(id, message);
@@ -2440,7 +2468,7 @@ export class ConversationHost {
         tools: Object.fromEntries(wanted.map((name) => [name, true])),
       });
     await this.#prepare(channel.conversation);
-    const result = await channel.send(message, this.#images, modelText);
+    const result = await channel.send(message, from, this.#images, modelText);
     const named = await this.#change(async (state) => {
       const stored = state.conversations.find((item) => item.id === id);
       if (stored === undefined) return { state, result: undefined };
@@ -2681,7 +2709,12 @@ export class ConversationHost {
       throw new WorkspaceError(404, "No such message in this conversation.");
     let at: EntryId | undefined = entry.id;
     if (input.message !== undefined) {
-      if (entry.kind !== USER_ENTRY && entry.kind !== "pi.user")
+      // Messages an agent, a schedule or Core sent are kept as they were; only the owner's own are edited.
+      const from = (entry.data as UserEntryData | undefined)?.from;
+      if (
+        entry.kind !== USER_ENTRY ||
+        (from !== undefined && from.trust !== "owner")
+      )
         throw new WorkspaceError(400, "Only your own messages can be edited.");
       const earlier = await source.entries(
         { maxEntryId: (entry.id - 1) as EntryId, order: "descending" },
@@ -2726,7 +2759,8 @@ export class ConversationHost {
       return { state: next, result: this.#info(next, stored) };
     });
     if (input.message === undefined) return created;
-    await this.send(created.id, input.message);
+    // Only the owner edits a message, from the transcript.
+    await this.send(created.id, input.message, OWNER_MESSAGE);
     return this.#info(this.#state, this.#stored(this.#state, created.id));
   }
 

@@ -5,6 +5,7 @@ import {
   fauxProvider,
   type Provider,
 } from "../engine/ai.ts";
+import { unwrap } from "../provenance/envelope.ts";
 
 /**
  * A provider for tests that signs in like a real one, all inside the process: OAuth shows a sign-in page and asks
@@ -29,7 +30,7 @@ export function createFakeProvider(): Provider {
         : (last?.content ?? [])
             .map((part) => (part.type === "text" ? part.text : ""))
             .join("");
-    return fauxAssistantMessage(`Fake answer to: ${text}`);
+    return fauxAssistantMessage(`Fake answer to: ${unwrap(text)}`);
   };
   faux.setResponses([step]);
   return {

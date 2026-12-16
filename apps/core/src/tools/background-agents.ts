@@ -20,7 +20,14 @@ import {
   type ToolExecutionResult,
 } from "../engine/durable.ts";
 import { bool, num, obj, oneOf, opt, str } from "../engine/schema.ts";
-import { createChild, textOf, withPreface } from "./child-agent.ts";
+import {
+  agentInput,
+  createChild,
+  fromChild,
+  fromParent,
+  textOf,
+  withPreface,
+} from "./child-agent.ts";
 import { withoutStarters } from "./subagent.ts";
 
 export const BACKGROUND_TOOL = "background_agent";
@@ -78,10 +85,11 @@ export const AgentMessage = defineTask<
           }),
           context,
         );
+      // Sent by the agent of the conversation that owns this task: the one that spawned the child.
       await child.submit(
         {
           type: "input",
-          content: task.input.text,
+          ...agentInput(task.input.text, fromParent(runtime.conversationId)),
           requestId: `agent-message:${runtime.taskId}`,
           whenBusy: task.input.mode,
           notify: { taskId: runtime.taskId, key: "answered" },
@@ -143,7 +151,10 @@ export const AgentMessage = defineTask<
         await parent?.submit(
           {
             type: "input",
-            content: `Background agent ${task.input.anchor} answered:\n\n${text}`,
+            ...agentInput(
+              `Background agent ${task.input.anchor} answered:\n\n${text}`,
+              fromChild(task.input.child),
+            ),
             requestId: `agent-report:${runtime.taskId}`,
             whenBusy: "followUp",
           },

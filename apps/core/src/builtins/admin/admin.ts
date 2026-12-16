@@ -11,10 +11,13 @@ import {
   type CreateConversation,
   type CreateProject,
   type CreateSection,
+  type MessageSource,
   PROJECT_ICONS,
   type Project,
   ProjectColor,
   ProjectIcon,
+  type Provenance,
+  provenance,
   type Section,
   type SendMessage,
   type SendResult,
@@ -71,8 +74,17 @@ export type AdminOps = {
   adminMode?: () => AdminMode;
   getSettings?: () => Record<string, unknown>;
   setSetting?: (key: string, value: unknown) => Promise<void>;
-  createConversation?: (input: CreateConversation) => Promise<ConversationInfo>;
-  sendMessage?: (id: number, message: SendMessage) => Promise<SendResult>;
+  createConversation?: (
+    input: CreateConversation,
+    from: Provenance,
+  ) => Promise<ConversationInfo>;
+  sendMessage?: (
+    id: number,
+    message: SendMessage,
+    from: Provenance,
+  ) => Promise<SendResult>;
+  /** The agent speaking from a conversation, as the messages it sends name it. */
+  senderOf?: (conversationId: number) => MessageSource;
   clearCoordinator?: () => Promise<ConversationInfo>;
   updateCoordinator?: (patch: UpdateCoordinator) => Promise<CoordinatorProfile>;
   updateConversation(id: number, patch: UpdateConversation): Promise<unknown>;
@@ -658,6 +670,14 @@ export const adminDelegate = defineTool({
         throw new Refused("Delegation is not available here.");
       const prompt = args.prompt.trim();
       if (prompt === "") throw new Refused("Give a prompt to delegate.");
+      // The coordinator is a peer to the conversation it delegates to: its words are a request, never the owner's.
+      const from = provenance(
+        ops.senderOf?.(w.caller) ?? {
+          kind: "agent",
+          conversationId: w.caller,
+        },
+        "delegation",
+      );
 
       if (args.conversationId !== undefined) {
         const id = Number(args.conversationId.trim());
@@ -667,10 +687,11 @@ export const adminDelegate = defineTool({
             : undefined;
         if (conv === undefined || conv.id === w.caller)
           throw new Refused(`No conversation ${args.conversationId}.`);
-        await ops.sendMessage(conv.id, {
-          clientId: crypto.randomUUID(),
-          text: prompt,
-        });
+        await ops.sendMessage(
+          conv.id,
+          { clientId: crypto.randomUUID(), text: prompt },
+          from,
+        );
         return `Sent to conversation "${conv.title}" [conversation:${conv.id}].`;
       }
 
@@ -684,10 +705,11 @@ export const adminDelegate = defineTool({
             throw new Refused(
               `Project "${proj.name}" has no coordinator conversation.`,
             );
-          await ops.sendMessage(coord.id, {
-            clientId: crypto.randomUUID(),
-            text: prompt,
-          });
+          await ops.sendMessage(
+            coord.id,
+            { clientId: crypto.randomUUID(), text: prompt },
+            from,
+          );
           return `Delegated to project "${proj.name}" coordinator "${coord.title}" [conversation:${coord.id}].`;
         }
         const section = w.workspace.sections.find(
@@ -696,19 +718,25 @@ export const adminDelegate = defineTool({
         if (section === undefined)
           throw new Refused(`Project "${proj.name}" has no sections yet.`);
         const title = args.title?.trim();
-        const created = await ops.createConversation({
-          sectionId: section.id,
-          ...(title ? { title } : {}),
-          message: { clientId: crypto.randomUUID(), text: prompt },
-        });
+        const created = await ops.createConversation(
+          {
+            sectionId: section.id,
+            ...(title ? { title } : {}),
+            message: { clientId: crypto.randomUUID(), text: prompt },
+          },
+          from,
+        );
         return `Delegated to new conversation "${created.title}" in project "${proj.name}" [conversation:${created.id}].`;
       }
 
       const title = args.title?.trim();
-      const created = await ops.createConversation({
-        ...(title ? { title } : {}),
-        message: { clientId: crypto.randomUUID(), text: prompt },
-      });
+      const created = await ops.createConversation(
+        {
+          ...(title ? { title } : {}),
+          message: { clientId: crypto.randomUUID(), text: prompt },
+        },
+        from,
+      );
       return `Delegated to new conversation "${created.title}" [conversation:${created.id}].`;
     }),
 });

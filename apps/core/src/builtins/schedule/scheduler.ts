@@ -5,10 +5,12 @@ import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import type {
   CreateSchedule,
+  Provenance,
   Schedule,
   UpdateSchedule,
 } from "@workstation/protocol";
 import {
+  provenance,
   ScheduleMissed,
   ScheduleWhen,
   ScheduleWhere,
@@ -20,15 +22,40 @@ import { checkWhen, nextDue } from "./next.ts";
 
 /** What a schedule needs of Core to run: kept small so tests can stand in for the host. */
 export type ScheduleRunner = {
-  /** Sends the prompt to a conversation as a follow-up: it waits if a run is going. Throws if there is none. */
-  send(conversationId: number, text: string): Promise<{ queued: boolean }>;
-  /** Starts a fresh conversation, in a section or on its own, with the prompt as its first message. */
+  /**
+   * Sends the prompt to a conversation as a follow-up, `from` the schedule: it waits if a run is going. Throws if there
+   * is none.
+   */
+  send(
+    conversationId: number,
+    text: string,
+    from: Provenance,
+  ): Promise<{ queued: boolean }>;
+  /** Starts a fresh conversation, in a section or on its own, with the prompt as its first message, `from` the schedule. */
   start(
     sectionId: string | undefined,
     text: string,
     title: string | undefined,
+    from: Provenance,
   ): Promise<void>;
 };
+
+/** A schedule's messages: Core's, on the owner's standing order, which wakes the agent and approves nothing new. */
+export function scheduleProvenance(item: {
+  id: string;
+  title?: string | undefined;
+}): Provenance {
+  return provenance(
+    {
+      kind: "schedule",
+      id: item.id,
+      ...(item.title === undefined || item.title === ""
+        ? {}
+        : { name: item.title }),
+    },
+    "schedule",
+  );
+}
 
 export class ScheduleError extends Error {
   readonly status: number;
@@ -294,14 +321,21 @@ export class Scheduler {
     if (item === undefined) return;
     const now = this.#now();
     try {
+      const from = scheduleProvenance(item);
       if (item.where.kind === "conversation") {
         const sent = await this.#runner.send(
           item.where.conversationId,
           item.prompt,
+          from,
         );
         item.lastStatus = sent.queued ? "queued" : "started";
       } else {
-        await this.#runner.start(item.where.sectionId, item.prompt, item.title);
+        await this.#runner.start(
+          item.where.sectionId,
+          item.prompt,
+          item.title,
+          from,
+        );
         item.lastStatus = "started";
       }
       delete item.lastError;

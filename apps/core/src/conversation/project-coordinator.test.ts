@@ -203,15 +203,21 @@ describe("project coordinator", () => {
       "the worker's result",
     );
     assert.equal(result.isError, false);
-    assert.match(result.output.text, /Always say heron\./);
-    assert.doesNotMatch(result.output.text, /You do no work yourself/);
+    // The whole prompt, not the preview a page carries.
+    const full = (
+      await request<Extract<Item, { kind: "toolResult" }>>(
+        "GET",
+        `/api/conversations/${id}/messages/${result.id}`,
+      )
+    ).body.output.text;
+    assert.match(full, /Always say heron\./);
+    assert.doesNotMatch(full, /You do no work yourself/);
     // The switches set on the coordinator reach its workers: read, write and bash were switched on there.
-    assert.doesNotMatch(result.output.text, /- read: Read a file/);
-    assert.doesNotMatch(result.output.text, /- bash: Run a command/);
-    assert.match(
-      result.output.text,
-      /This conversation is in the project "Site"/,
-    );
+    assert.doesNotMatch(full, /- read: Read a file/);
+    assert.doesNotMatch(full, /- bash: Run a command/);
+    assert.match(full, /This conversation is in the project "Site"/);
+    // Workers are told how to read the envelope their task comes in.
+    assert.match(full, /Every message you receive comes in an envelope/);
   });
 
   test("an ordinary conversation in the project is still made as before", async () => {

@@ -8,6 +8,7 @@ import type {
   ImageAttachment,
   Item,
   Live,
+  Provenance,
   Text,
   Workspace,
 } from "@workstation/protocol";
@@ -76,6 +77,7 @@ import { Composer } from "./Composer.tsx";
 import { ErrorGroupRow } from "./ErrorGroupRow.tsx";
 import { answeredAfter, type ErrorEntry, groupErrors } from "./error-groups.ts";
 import { Markdown } from "./Markdown.tsx";
+import { MessageFrom } from "./MessageFrom.tsx";
 import {
   MarkedText,
   SkillNamesProvider,
@@ -572,6 +574,7 @@ function ItemView({
       if (item.images !== undefined && conversationId !== undefined)
         return (
           <div className="flex flex-col items-end gap-1">
+            <MessageFrom from={item.from} />
             <MessageImages
               urls={Array.from(
                 { length: item.images },
@@ -584,8 +587,11 @@ function ItemView({
             )}
           </div>
         );
-      return onBranch === undefined || item.text.truncated ? (
-        <UserMessage text={item.text.text} />
+      // Only the owner's own messages can be edited; another sender's stay as they came.
+      return onBranch === undefined ||
+        item.text.truncated ||
+        (item.from !== undefined && item.from.trust !== "owner") ? (
+        <UserMessage text={item.text.text} from={item.from} />
       ) : (
         <EditableUserMessage
           text={item.text.text}
@@ -1035,11 +1041,14 @@ function UserMessage({
   text,
   note,
   action,
+  from,
 }: {
   text: string;
   note?: string;
   /** An icon button just left of the bubble, such as Edit. */
   action?: ReactNode;
+  /** Who sent it, when Core knows; a chip shows anyone but the owner. */
+  from?: Provenance | undefined;
 }) {
   const skillNames = useSkillNames();
   const agentNames = useAgentNames();
@@ -1063,15 +1072,25 @@ function UserMessage({
         {action}
       </div>
     );
+  const row =
+    actions === null ? (
+      <div className="max-w-[85%]">{bubble}</div>
+    ) : (
+      <div className="flex max-w-[85%] items-center justify-end gap-1">
+        {actions}
+        {bubble}
+      </div>
+    );
   return (
     <Message align="end" className="group flex-col items-end gap-1">
-      {actions === null ? (
-        <div className="max-w-[85%]">{bubble}</div>
-      ) : (
-        <div className="flex max-w-[85%] items-center justify-end gap-1">
-          {actions}
-          {bubble}
+      {from !== undefined && from.trust !== "owner" ? (
+        // The sender's chip sits just above the bubble; Message lays its children out in a row.
+        <div className="flex w-full flex-col items-end gap-1">
+          <MessageFrom from={from} />
+          {row}
         </div>
+      ) : (
+        row
       )}
       {note !== undefined ? <MessageFooter>{note}</MessageFooter> : null}
     </Message>

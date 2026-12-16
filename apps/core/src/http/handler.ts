@@ -21,6 +21,7 @@ import {
   OpenCoordinator,
   OpenPicker,
   OpenSkillPath,
+  OWNER_MESSAGE,
   PageQuery,
   type PickedPaths,
   type PickerInfo,
@@ -730,7 +731,11 @@ export function createHandler(options: HttpOptions) {
         CreateConversation,
         await readJson(req, MAX_MESSAGE_BYTES),
       );
-      return sendJson(res, 201, await conversation.createConversation(input));
+      return sendJson(
+        res,
+        201,
+        await conversation.createConversation(input, OWNER_MESSAGE),
+      );
     }
     const image =
       /^GET \/api\/conversations\/(\d+)\/messages\/(\d+)\/images\/(\d+)$/.exec(
@@ -920,7 +925,12 @@ export function createHandler(options: HttpOptions) {
           SendMessage,
           await readJson(req, MAX_MESSAGE_BYTES),
         );
-        return sendJson(res, 200, await conversation.send(id, message));
+        // Only the owner signs in, so what comes in over HTTP is theirs; no client can name another sender.
+        return sendJson(
+          res,
+          200,
+          await conversation.send(id, message, OWNER_MESSAGE),
+        );
       }
       if (method === "POST" && action === "/stop") {
         await conversation.stop(id);

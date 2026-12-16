@@ -3,6 +3,7 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
+import type { Provenance } from "@workstation/protocol";
 import { silentLogger } from "../../logging/logger.ts";
 import { type ScheduleRunner, Scheduler } from "./scheduler.ts";
 
@@ -14,14 +15,18 @@ describe("scheduler", () => {
   let sent: Sent[];
   let busy: boolean;
   let broken: boolean;
+  /** Who each sent prompt was from, in order. */
+  let froms: Provenance[] = [];
   const runner: ScheduleRunner = {
-    send: async (id, text) => {
+    send: async (id, text, from) => {
       if (broken) throw new Error("No such conversation.");
       sent.push({ to: id, text });
+      froms.push(from);
       return { queued: busy };
     },
-    start: async (sectionId, text) => {
+    start: async (sectionId, text, _title, from) => {
       sent.push({ to: sectionId ?? "none", text });
+      froms.push(from);
     },
   };
   const open = (path = join(dir, "schedules.json")) =>
@@ -40,6 +45,7 @@ describe("scheduler", () => {
   const reset = async (name: string) => {
     clock = T0;
     sent = [];
+    froms = [];
     busy = false;
     broken = false;
     return join(dir, `${name}.json`);
@@ -200,5 +206,39 @@ describe("scheduler", () => {
       /passed/,
     );
     await scheduler.close();
+  });
+
+  test("a schedule's prompt comes from the schedule, as Core's, never the owner's", async () => {
+    const path = await reset("provenance");
+    const scheduler = await open(path);
+    await scheduler.start();
+    const named = await scheduler.create({
+      title: "Morning check",
+      prompt: "check the build",
+      when: { kind: "once", at: T0 },
+      where: { kind: "conversation", conversationId: 4 },
+    });
+    const fresh = await scheduler.create({
+      prompt: "start fresh",
+      when: { kind: "once", at: T0 },
+      where: { kind: "fresh", sectionId: "s1" },
+    });
+    await scheduler.close();
+    const again = await open(path);
+    await again.start();
+    const byText = new Map(
+      sent.map((item, index) => [item.text, froms[index]]),
+    );
+    assert.deepEqual(byText.get("check the build"), {
+      source: { kind: "schedule", id: named.id, name: "Morning check" },
+      trust: "system",
+      wake: "schedule",
+    });
+    assert.deepEqual(byText.get("start fresh"), {
+      source: { kind: "schedule", id: fresh.id },
+      trust: "system",
+      wake: "schedule",
+    });
+    await again.close();
   });
 });

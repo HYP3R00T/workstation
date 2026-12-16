@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Markdown } from "@/features/chat/Markdown.tsx";
+import { MessageFrom } from "@/features/chat/MessageFrom.tsx";
 import { TaskCard } from "@/features/chat/TaskCard.tsx";
 import { ToolSteps } from "@/features/chat/ToolSteps.tsx";
 import { useDelegates } from "@/features/panel/DelegateRuns.tsx";
@@ -402,11 +403,11 @@ function AgentTranscript({
           return <TaskCard key={item.id} text={item.text.text} />;
         if (item.kind === "user")
           return (
-            <div
-              key={item.id}
-              className="rounded-lg bg-muted px-3 py-2 whitespace-pre-wrap"
-            >
-              {item.text.text}
+            <div key={item.id} className="flex flex-col items-start gap-1">
+              <MessageFrom from={item.from} />
+              <div className="rounded-lg bg-muted px-3 py-2 whitespace-pre-wrap">
+                {item.text.text}
+              </div>
             </div>
           );
         if (item.kind === "assistant")

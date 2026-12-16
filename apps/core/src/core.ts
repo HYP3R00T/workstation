@@ -187,20 +187,23 @@ export async function startCore(
       path: home.schedules,
       log,
       runner: {
-        send: async (id, text) => {
-          const result = await opened.send(id, {
-            clientId: randomUUID(),
-            text,
-            mode: "followUp",
-          });
+        send: async (id, text, from) => {
+          const result = await opened.send(
+            id,
+            { clientId: randomUUID(), text, mode: "followUp" },
+            from,
+          );
           return { queued: result.status === "queued" };
         },
-        start: async (sectionId, text, title) => {
-          await opened.createConversation({
-            ...(sectionId === undefined ? {} : { sectionId }),
-            ...(title === undefined ? {} : { title }),
-            message: { clientId: randomUUID(), text },
-          });
+        start: async (sectionId, text, title, from) => {
+          await opened.createConversation(
+            {
+              ...(sectionId === undefined ? {} : { sectionId }),
+              ...(title === undefined ? {} : { title }),
+              message: { clientId: randomUUID(), text },
+            },
+            from,
+          );
         },
       },
     });

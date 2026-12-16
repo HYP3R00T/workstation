@@ -1,14 +1,17 @@
 // Durable's entries and live document, mapped to the protocol's items and live state.
 
-import type {
-  AssistantBlock,
-  Item,
-  Live,
-  Text,
-  Usage,
-  UsageSummary,
+import {
+  type AssistantBlock,
+  type Item,
+  type Live,
+  type Provenance,
+  provenance,
+  type Text,
+  type Usage,
+  type UsageSummary,
 } from "@workstation/protocol";
 import type { Usage as PiUsage } from "./ai.ts";
+import type { JsonValue } from "./chord-json.ts";
 import type {
   EntryRecord,
   InboxState,
@@ -17,9 +20,31 @@ import type {
   UsageState,
 } from "./durable.ts";
 
-/** The entry kind a message sent from a client is placed as. Its data keeps the client ID. */
+/**
+ * The entry kind every message Core places is stored as. Its data keeps the text as written (without the envelope the
+ * model gets), the client ID when a client sent it, and its provenance. Entries stored before provenance have none:
+ * they were the owner's.
+ */
 export const USER_ENTRY = "workstation.user";
-export type UserEntryData = { text: string; clientId: string };
+export type UserEntryData = {
+  text: string;
+  clientId?: string;
+  from?: Provenance;
+};
+
+/** The entry a message is stored as, its data plain JSON (Durable keeps no `undefined`). */
+export function userEntry(data: UserEntryData): {
+  kind: typeof USER_ENTRY;
+  data: JsonValue;
+} {
+  return { kind: USER_ENTRY, data: JSON.parse(JSON.stringify(data)) };
+}
+
+/** A plain `pi.user` entry is never the owner's: Core places the owner's as `USER_ENTRY`. It reads as Core's. */
+export const UNTAGGED_INPUT: Provenance = provenance(
+  { kind: "system" },
+  "notice",
+);
 
 /** How much of a long text goes out with a page or an event; the rest comes from `GET /api/messages/:id`. */
 export const PREVIEW_CHARS = {
@@ -80,6 +105,7 @@ export function toItem(entry: EntryRecord, full = false): Item | undefined {
         text: clip(text, limits.text),
         ...(data?.clientId === undefined ? {} : { clientId: data.clientId }),
         ...imageCount(message?.content),
+        ...(data?.from === undefined ? {} : { from: data.from }),
       };
     }
     case "pi.user":
@@ -90,6 +116,7 @@ export function toItem(entry: EntryRecord, full = false): Item | undefined {
           message ? textOf(message.content as Content) : "",
           limits.text,
         ),
+        from: UNTAGGED_INPUT,
       };
     case "pi.assistant": {
       if (message?.role !== "assistant") break;
@@ -243,15 +270,17 @@ export function toLive(
   const queued: Live["queued"] = [];
   for (const item of inbox?.items ?? []) {
     if (item.mode === "write") continue;
-    const data =
-      item.entry?.kind === USER_ENTRY
-        ? (item.entry.data as UserEntryData | undefined)
-        : undefined;
+    const tagged = item.entry?.kind === USER_ENTRY;
+    const data = tagged
+      ? (item.entry?.data as UserEntryData | undefined)
+      : undefined;
+    const from = tagged ? data?.from : UNTAGGED_INPUT;
     queued.push({
       submissionId: item.id,
       text: data?.text ?? textOf(item.content as Content),
       ...(data?.clientId === undefined ? {} : { clientId: data.clientId }),
       mode: item.mode,
+      ...(from === undefined ? {} : { from }),
     });
   }
   const spent = toUsage(usage);

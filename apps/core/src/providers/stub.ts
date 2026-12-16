@@ -24,6 +24,7 @@
 // - "list your tools" answers with each tool offered and its description, as the model is told it;
 // - a message with images gets "I see <n> images." and its text back;
 // - a message containing "short" gets a one-line answer;
+// - a message starting "show the envelope" gets back the message exactly as the model got it, in Core's provenance envelope;
 // - "show the instructions" gets back only the agent's instructions section of that prompt;
 // - a message containing "system prompt" gets back the instructions the model was given, so they can be checked;
 // - anything else gets a long answer, streamed at `tokensPerSecond`.
@@ -39,6 +40,7 @@ import {
 } from "../engine/ai-faux.ts";
 import { defineExtension, defineTool } from "../engine/durable.ts";
 import { num, obj, str } from "../engine/schema.ts";
+import { unwrap } from "../provenance/envelope.ts";
 import type { ToolGroupEntry } from "../tools/catalog.ts";
 import { isShowcase, showcaseTurns, turnBlocks } from "./showcase.ts";
 
@@ -57,11 +59,14 @@ export function longAnswer(prompt: string, paragraphs = 12): string {
   return parts.join("\n\n");
 }
 
+/** A message's text; a user message's without the envelope Core put it in, which the stub's routes would not match. */
 function textOf(message: Message): string {
-  if (typeof message.content === "string") return message.content;
-  return message.content
-    .map((block) => (block.type === "text" ? block.text : ""))
-    .join("");
+  if (typeof message.content === "string") return unwrap(message.content);
+  return unwrap(
+    message.content
+      .map((block) => (block.type === "text" ? block.text : ""))
+      .join(""),
+  );
 }
 
 /** The system prompt as the model sees it: every system message's sections, replayed in order. */
@@ -250,6 +255,14 @@ const answer: FauxResponseFactory = (context) => {
   if (pictures > 0)
     return fauxAssistantMessage(
       `I see ${pictures} image${pictures === 1 ? "" : "s"}. ${prompt}`,
+    );
+  if (/^show the envelope\b/i.test(prompt))
+    return fauxAssistantMessage(
+      typeof last.content === "string"
+        ? last.content
+        : last.content
+            .map((block) => (block.type === "text" ? block.text : ""))
+            .join(""),
     );
   const read = /\bread the file (\S+)/i.exec(prompt);
   if (read !== null)

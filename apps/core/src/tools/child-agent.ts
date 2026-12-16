@@ -2,14 +2,17 @@
 // child gets. The tools differ in how long they wait and who
 // owns the child, not in how a child is made.
 
-import { configureChild } from "../agents/use.ts";
+import { type Provenance, provenance } from "@workstation/protocol";
+import { configureChild, workers } from "../agents/use.ts";
 import type {
   ConversationId,
   TaskId,
   ToolRegistration,
   Tx,
 } from "../engine/durable.ts";
+import { userEntry } from "../engine/mapping.ts";
 import { prompts } from "../prompts/registry.ts";
+import { envelope } from "../provenance/envelope.ts";
 
 /** The text of a message's content blocks. */
 export const textOf = (content: unknown): string =>
@@ -49,3 +52,22 @@ export async function createChild(
   await configureChild(tx, parentId, created.id, remove, role);
   return created.id;
 }
+
+/**
+ * What `submit` needs to place `text` in a conversation from another agent: the model's copy in the envelope `from`
+ * names, and the entry that keeps the plain text and the provenance for the transcript.
+ */
+export function agentInput(
+  text: string,
+  from: Provenance,
+): { content: string; entry: ReturnType<typeof userEntry> } {
+  return { content: envelope(from, text), entry: userEntry({ text, from }) };
+}
+
+/** A parent agent handing its child a task or a follow-up: a peer's request, never the owner's. */
+export const fromParent = (parentId: number): Provenance =>
+  provenance(workers.senderOf(parentId), "delegation");
+
+/** A child agent's answer posted back to its parent: a peer's report. */
+export const fromChild = (childId: number): Provenance =>
+  provenance(workers.senderOf(childId), "worker_report");

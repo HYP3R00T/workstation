@@ -2,7 +2,7 @@
 // list, and how an agent's instructions reach the child that plays it. The design note is
 // docs/discovery/agents-personas-and-project-coordinator.md, section 4.3.
 
-import type { AgentDef } from "@workstation/protocol";
+import type { AgentDef, MessageSource } from "@workstation/protocol";
 import {
   AgentDoc,
   type ConversationId,
@@ -116,4 +116,9 @@ export function childChange(
  */
 export const workers: {
   register: (parentId: number, childId: number, task: string) => Promise<void>;
-} = { register: async () => {} };
+  /** Who the agent in a conversation is, for the messages it sends a child or a parent. Core names it. */
+  senderOf: (conversationId: number) => MessageSource;
+} = {
+  register: async () => {},
+  senderOf: (conversationId) => ({ kind: "agent", conversationId }),
+};

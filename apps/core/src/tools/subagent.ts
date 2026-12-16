@@ -26,7 +26,13 @@ import {
   backgroundAgentTool,
 } from "./background-agents.ts";
 import type { ToolGroupEntry } from "./catalog.ts";
-import { createChild, textOf, withPreface } from "./child-agent.ts";
+import {
+  agentInput,
+  createChild,
+  fromParent,
+  textOf,
+  withPreface,
+} from "./child-agent.ts";
 
 export const SUBAGENT_TOOL = "subagent";
 
@@ -129,7 +135,7 @@ export const subagentTool = defineTool({
     await handle.submit(
       {
         type: "input",
-        content: withPreface(task),
+        ...agentInput(withPreface(task), fromParent(api.conversationId)),
         requestId: `subagent:${api.taskId}`,
         notify: { taskId: api.taskId, key: "answered" },
       },

@@ -2,12 +2,14 @@
 // types only. The design note is docs/discovery/first-slice-protocol.md.
 import { z } from "zod";
 import { AgentState } from "./agent-defs.ts";
+import { Provenance } from "./provenance.ts";
 import { FolderFile, SkillState } from "./skills.ts";
 
 export * from "./agent-defs.ts";
 export * from "./agents.ts";
 export * from "./delegate.ts";
 export * from "./prompts.ts";
+export * from "./provenance.ts";
 export * from "./skills.ts";
 
 /** Protocol version, sent in every snapshot. A client that sees another major version reloads. */
@@ -46,6 +48,8 @@ export const Item = z.discriminatedUnion("kind", [
     clientId: z.string().optional(),
     /** How many images it carries: `GET /api/conversations/:id/messages/:itemId/images/:n` serves each. */
     images: z.number().int().positive().optional(),
+    /** Who sent it, how far it is trusted and why it woke the agent. Absent on messages stored before Core kept it: those were the owner's. */
+    from: Provenance.optional(),
   }),
   z.object({
     kind: z.literal("assistant"),
@@ -150,6 +154,8 @@ export const QueuedMessage = z.object({
   text: z.string(),
   clientId: z.string().optional(),
   mode: SendMode.optional(),
+  /** Who sent it; absent means the owner. */
+  from: Provenance.optional(),
 });
 export type QueuedMessage = z.infer<typeof QueuedMessage>;
 

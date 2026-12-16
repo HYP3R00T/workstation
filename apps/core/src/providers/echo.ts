@@ -6,6 +6,7 @@ import {
   fauxAssistantMessage,
   fauxProvider,
 } from "../engine/ai-faux.ts";
+import { unwrap } from "../provenance/envelope.ts";
 
 export const ECHO_PROVIDER = "echo";
 export const ECHO_MODEL = "echo-1";
@@ -15,10 +16,11 @@ function lastUserText(messages: readonly Message[]): string {
     const message = messages[index];
     if (message?.role !== "user") continue;
     const { content } = message;
-    if (typeof content === "string") return content;
-    return content
-      .map((part) => (part.type === "text" ? part.text : ""))
-      .join("");
+    // The echo repeats what was written, not the envelope Core put it in.
+    if (typeof content === "string") return unwrap(content);
+    return unwrap(
+      content.map((part) => (part.type === "text" ? part.text : "")).join(""),
+    );
   }
   return "";
 }

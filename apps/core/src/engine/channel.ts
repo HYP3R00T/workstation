@@ -1,4 +1,4 @@
-import type { AskQuestion, TaskInfo } from "@workstation/protocol";
+import type { AskQuestion, Provenance, TaskInfo } from "@workstation/protocol";
 import {
   type Item,
   type Live,
@@ -36,10 +36,11 @@ import {
   liveText,
   toItem,
   toLive,
-  USER_ENTRY,
   type UserEntryData,
+  userEntry,
 } from "../engine/mapping.ts";
 import type { Logger } from "../logging/logger.ts";
+import { envelope } from "../provenance/envelope.ts";
 import { ASK_TOOL, parseQuestion } from "../tools/ask.ts";
 
 export const DEFAULT_PAGE_SIZE = 30;
@@ -413,11 +414,13 @@ export class Channel {
   }
 
   /**
-   * Sends a user message. The client ID is Durable's request ID, so a retried send finds the first one. Images are
-   * fitted to the model's limits first, with notes for the model on what changed or was left out.
+   * Sends a message from `from`. The client ID is Durable's request ID, so a retried send finds the first one. The model
+   * gets the text in the envelope `from` names; the transcript keeps the text as written and the provenance beside it.
+   * Images are fitted to the model's limits first, with notes for the model on what changed or was left out.
    */
   async send(
     message: SendMessage,
+    from: Provenance,
     images?: ImageProcessor,
     /** What the model gets instead of the text, such as a skill put in by `/skill:name`; the owner still sees the text. */
     modelText?: string,
@@ -425,50 +428,48 @@ export class Channel {
     const data: UserEntryData = {
       text: message.text,
       clientId: message.clientId,
+      from,
     };
-    let content: string | (TextContent | ImageContent)[] =
-      modelText ?? message.text;
-    if ((message.images?.length ?? 0) > 0) {
-      const blocks: ImageContent[] = [];
-      const notes: string[] = [];
-      for (const image of message.images ?? []) {
-        const bytes = Buffer.from(image.data, "base64");
-        if (images === undefined) {
-          blocks.push({
-            type: "image",
-            data: image.data,
-            mimeType: image.mimeType,
-          });
-          continue;
-        }
-        const fitted = await fitImage(
-          bytes,
-          image.mimeType,
-          imageLimits(undefined),
-          images,
-        );
-        if (fitted.kind === "fitted") {
-          blocks.push(fitted.image);
-          notes.push(...fitted.notes);
-        } else notes.push(fitted.note);
+    const notes: string[] = [];
+    const blocks: ImageContent[] = [];
+    for (const image of message.images ?? []) {
+      const bytes = Buffer.from(image.data, "base64");
+      if (images === undefined) {
+        blocks.push({
+          type: "image",
+          data: image.data,
+          mimeType: image.mimeType,
+        });
+        continue;
       }
-      const text = [
-        modelText ?? message.text,
-        ...notes.map((note) => `(${note})`),
-      ]
-        .filter((part) => part !== "")
-        .join("\n\n");
-      content = [
-        ...(text === "" ? [] : [{ type: "text" as const, text }]),
-        ...blocks,
-      ];
+      const fitted = await fitImage(
+        bytes,
+        image.mimeType,
+        imageLimits(undefined),
+        images,
+      );
+      if (fitted.kind === "fitted") {
+        blocks.push(fitted.image);
+        notes.push(...fitted.notes);
+      } else notes.push(fitted.note);
     }
+    const body = [
+      modelText ?? message.text,
+      ...notes.map((note) => `(${note})`),
+    ]
+      .filter((part) => part !== "")
+      .join("\n\n");
+    const text = envelope(from, body);
+    const content: string | (TextContent | ImageContent)[] =
+      (message.images?.length ?? 0) > 0
+        ? [{ type: "text" as const, text }, ...blocks]
+        : text;
     const submission = await this.#conversation.submit(
       {
         type: "input",
         content,
         requestId: message.clientId,
-        entry: { kind: USER_ENTRY, data },
+        entry: userEntry(data),
         whenBusy: message.mode === "steer" ? "steer" : "followUp",
       },
       context,
