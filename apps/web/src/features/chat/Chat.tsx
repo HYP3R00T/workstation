@@ -62,6 +62,7 @@ import {
 } from "react";
 import { useRegisterCommands } from "@/commands/CommandProvider.tsx";
 import type { Command } from "@/commands/registry.ts";
+import { Logo } from "@/components/Logo.tsx";
 import { STATUS } from "@/components/status.ts";
 import { AgentChips } from "@/features/agents/AgentChips.tsx";
 import { loadedSkills } from "@/features/agents/loaded-skills.ts";
@@ -543,6 +544,7 @@ function LoadingTranscript() {
 function EmptyConversation() {
   return (
     <div className="flex flex-col items-center gap-3 py-[18vh] text-center">
+      <Logo size={40} className="text-muted-foreground" />
       <h2 className="text-2xl font-medium">What shall we work on?</h2>
     </div>
   );

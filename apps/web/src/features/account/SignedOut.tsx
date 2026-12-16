@@ -1,8 +1,9 @@
 // The signed-out page: why a login link failed, and a field to paste a link or code into.
 import type { LoginFailure } from "@workstation/protocol";
 import { Button, Input } from "@workstation/ui";
-import { AlertTriangleIcon, KeyRoundIcon } from "lucide-react";
+import { AlertTriangleIcon } from "lucide-react";
 import { type FormEvent, useState } from "react";
+import { Logo } from "@/components/Logo.tsx";
 
 const FAILURES: Record<LoginFailure, string> = {
   invalid: "That login link is not valid. Check that you copied all of it.",
@@ -50,9 +51,7 @@ export function SignedOut() {
   return (
     <div className="grid min-h-svh place-items-center bg-sidebar p-4 text-foreground">
       <main className="w-full max-w-md rounded-2xl border bg-background p-7 text-sm shadow-sm">
-        <span className="mb-4 grid size-10 place-items-center rounded-xl border bg-muted/50">
-          <KeyRoundIcon className="size-5 text-muted-foreground" />
-        </span>
+        <Logo size={40} className="mb-4" />
         <h1 className="mb-1 text-lg font-semibold">Sign in to Workstation</h1>
         <p className="mb-5 leading-relaxed text-muted-foreground">
           Core gives out one-time login links. It prints one when it starts, and{" "}
