@@ -574,7 +574,9 @@ function PickerColumn({
                 </span>
               </span>
               {current ? (
-                <span className="shrink-0 text-xs text-primary">In use</span>
+                <span className="shrink-0 text-xs text-muted-foreground">
+                  In use
+                </span>
               ) : null}
               <Button
                 variant="ghost"

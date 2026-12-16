@@ -169,7 +169,7 @@ export function PreferencesNav({
           />
         ) : (
           <Icon
-            className={tab === id ? "text-primary" : "text-muted-foreground"}
+            className={tab === id ? "text-foreground" : "text-muted-foreground"}
           />
         )}
         {title}

@@ -593,7 +593,7 @@ function ProjectTree({
               "grid size-6 place-items-center rounded-md outline-none hover:bg-sidebar-accent-foreground/10 focus-visible:ring-2 focus-visible:ring-sidebar-ring",
               // Shown on hover only, unless the coordinator is open: one robot per project row was clutter.
               coordinatorSelected
-                ? "bg-sidebar-accent-foreground/10 text-primary"
+                ? "bg-sidebar-accent-foreground/10 text-foreground"
                 : "text-muted-foreground opacity-0 transition-opacity duration-(--motion-duration) group-hover/row:opacity-100 hover:text-foreground focus-visible:opacity-100 pointer-coarse:opacity-100",
             )}
           >
@@ -1023,7 +1023,7 @@ function Row({
           <span
             className={cn(
               "flex items-center gap-1 [&_svg:not([class*='size-'])]:size-4",
-              selected ? "text-primary" : "text-muted-foreground",
+              selected ? "text-foreground" : "text-muted-foreground",
             )}
           >
             {icon}

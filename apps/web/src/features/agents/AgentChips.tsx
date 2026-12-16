@@ -107,7 +107,7 @@ export function AgentChips({
 }
 
 const SKILL_CHIP =
-  "inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-violet-500/15 text-violet-700 dark:bg-violet-400/20 dark:text-violet-300";
+  "inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-muted text-foreground";
 
 function AgentChip({
   agent,

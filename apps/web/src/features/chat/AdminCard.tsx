@@ -161,7 +161,7 @@ export function AdminCard({ step }: { step: ToolStep }) {
           <div className="mt-2">
             {alreadySwitched ? (
               <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-                <CheckIcon className="size-3.5 text-primary" />
+                <CheckIcon className="size-3.5 text-muted-foreground" />
                 Admin mode set to {TIER_LABELS[requiredMode]}
               </span>
             ) : (

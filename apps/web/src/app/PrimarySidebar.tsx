@@ -67,7 +67,7 @@ export function PrimarySidebar({
           aria-label={label}
           isActive={selected}
           aria-pressed={selected}
-          className="[&>svg]:size-[18px] data-active:[&_svg]:text-sidebar-primary"
+          className="[&>svg]:size-[18px] data-active:[&_svg]:text-sidebar-accent-foreground"
           aria-controls="sidebar-secondary"
           onClick={() => {
             if (sidebar.isMobile) sidebar.setOpenMobile(false);

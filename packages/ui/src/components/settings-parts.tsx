@@ -498,7 +498,7 @@ export function Chip({
       className={cn(
         "inline-flex h-5 items-center rounded-full px-2 text-xs whitespace-nowrap",
         tone === "muted" && "bg-muted text-muted-foreground",
-        tone === "accent" && "bg-primary/10 text-primary",
+        tone === "accent" && "bg-foreground/10 text-foreground",
         tone === "danger" && "bg-destructive/10 text-destructive",
       )}
     >

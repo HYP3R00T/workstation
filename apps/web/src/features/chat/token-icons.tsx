@@ -38,10 +38,10 @@ export function tokenIcon(key: string): IconComponent {
 
 /** A chip: tint, real padding and margin around it, so neighbouring words and tokens keep a clear gap. */
 export const TOKEN_CLASS =
-  "mx-[0.15em] whitespace-nowrap rounded-[0.4em] bg-primary/15 px-[0.3em] text-foreground box-decoration-clone";
+  "mx-[0.15em] whitespace-nowrap rounded-[0.4em] bg-foreground/10 px-[0.3em] text-foreground box-decoration-clone";
 /** The icon in front of a token's label, with room before the label. */
 export const TOKEN_ICON_CLASS =
-  "mr-[0.3em] inline-block size-[0.95em] shrink-0 align-[-0.12em] text-primary [&>svg]:size-full";
+  "mr-[0.3em] inline-block size-[0.95em] shrink-0 align-[-0.12em] text-muted-foreground [&>svg]:size-full";
 
 const markup = new Map<string, string>();
 

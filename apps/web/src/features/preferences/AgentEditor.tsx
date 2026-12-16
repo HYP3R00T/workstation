@@ -556,7 +556,7 @@ function Field({
         <span
           className={cn(
             "text-xs",
-            tag === "Required" ? "text-primary" : "text-muted-foreground",
+            tag === "Required" ? "text-foreground" : "text-muted-foreground",
           )}
         >
           {tag}
