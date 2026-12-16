@@ -25,7 +25,13 @@ import {
 /** A conversation as stored: the protocol's, less what Core works out live. */
 export type StoredConversation = Omit<
   ConversationInfo,
-  "busy" | "model" | "thinkingLevel" | "thinkingLevels"
+  | "busy"
+  | "busySince"
+  | "waiting"
+  | "failure"
+  | "model"
+  | "thinkingLevel"
+  | "thinkingLevels"
 > & {
   /** Set once the owner named it, or it took its first message's words. */
   titled: boolean;

@@ -49,6 +49,8 @@ import { type ReactNode, useEffect, useState } from "react";
 import { openProjectSettings } from "@/features/projects/open.ts";
 import { ProjectDialog } from "./ProjectDialog.tsx";
 import { ProjectIcon } from "./ProjectIcon.tsx";
+import { RunStateMark } from "./RunStateMark.tsx";
+import { runState, useUnread } from "./run-state.ts";
 import {
   ConfirmDialog,
   type ConfirmSpec,
@@ -67,6 +69,8 @@ type Actions = {
   editProject: (project: Project | undefined) => void;
   form: (spec: FormSpec) => void;
   confirm: (spec: ConfirmSpec) => void;
+  /** Conversations that finished while you looked elsewhere. */
+  unread: ReadonlySet<number>;
 };
 
 /** One menu, drawn both as a dropdown and as a context menu. */
@@ -107,6 +111,10 @@ export function ConversationsPanel({
     project: Project | undefined;
   }>();
   const [confirm, setConfirm] = useState<ConfirmSpec>();
+  const unread = useUnread(
+    workspace?.conversations,
+    showing ? selectedId : undefined,
+  );
 
   const actions: Actions = {
     open: onSelect,
@@ -118,6 +126,7 @@ export function ConversationsPanel({
     editProject: (project) => setProjectDialog({ project }),
     form: setForm,
     confirm: setConfirm,
+    unread,
   };
 
   const newProject = () => setProjectDialog({ project: undefined });
@@ -652,6 +661,17 @@ function SectionTree({
 const NAME_X = 36;
 const WORKER_X = NAME_X;
 
+/** A conversation row's state mark, when it has one to show. */
+function markOf(
+  conversation: ConversationInfo,
+  unread: ReadonlySet<number>,
+): { trailing?: ReactNode } {
+  const state = runState(conversation, unread.has(conversation.id));
+  return state.kind === "idle"
+    ? {}
+    : { trailing: <RunStateMark state={state} /> };
+}
+
 function ConversationList({
   conversations,
   workspace,
@@ -681,6 +701,7 @@ function ConversationList({
               ? { note: projectName(workspace, conversation) }
               : {})}
             selected={conversation.id === selectedId}
+            {...markOf(conversation, actions.unread)}
             onOpen={() => actions.open(conversation.id)}
             menuLabel={`${conversation.title} options`}
             menu={conversationMenu(conversation, workspace, actions)}
@@ -887,7 +908,10 @@ function Row({
         : menu === undefined || contextOnly
           ? "pr-2"
           : add === undefined
-            ? "pr-8"
+            ? // A mark at the right end gives way to the "…" button on hover, so it may sit at the edge.
+              trailing === undefined
+              ? "pr-8"
+              : "pr-2"
             : "pr-14",
       heading
         ? "cursor-default text-xs font-medium text-muted-foreground"
@@ -919,7 +943,7 @@ function Row({
           </span>
         )}
         {trailing === undefined ? null : (
-          <span className="text-xs font-normal text-muted-foreground tabular-nums group-hover/row:invisible group-has-data-popup-open/row:invisible">
+          <span className="flex min-w-5 justify-end text-xs font-normal text-muted-foreground tabular-nums group-hover/row:invisible group-has-data-popup-open/row:invisible">
             {trailing}
           </span>
         )}

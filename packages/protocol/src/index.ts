@@ -534,6 +534,12 @@ export const ConversationInfo = z.object({
   updatedAt: z.number(),
   /** It is answering now. */
   busy: z.boolean(),
+  /** While busy: when its current work started, in milliseconds since the epoch (since Core started, for older work). */
+  busySince: z.number().optional(),
+  /** While busy: it is parked on a question for the owner (`ask_human`, or an admin step waiting for approval). */
+  waiting: z.boolean().optional(),
+  /** Why its last run ended without an answer, until the next run starts. */
+  failure: z.string().optional(),
   /** The model this conversation answers with: its own, set when it was created from the default for new ones. */
   model: ModelRef,
   /** How hard its model thinks, clamped to `thinkingLevels`. */

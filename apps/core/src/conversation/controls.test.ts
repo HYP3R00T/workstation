@@ -174,6 +174,12 @@ describe("Durable's conversation controls", () => {
         (event) => !event.live.busy && event.live.failure !== undefined,
       );
       assert.equal(stopped.live.failure?.reason, "aborted");
+      const listed = (await request<Workspace>("GET", "/api/workspace")).body;
+      assert.equal(
+        listed.conversations.find((item) => item.id === id)?.failure,
+        undefined,
+        "a stop is the owner's own doing, not a failure",
+      );
       const from = stream.events.length;
       const resumed = await request(
         "POST",
@@ -340,6 +346,15 @@ describe("Durable's conversation controls", () => {
         30_000,
       );
       assert.equal(ended.live.failure?.reason, "turn_limit");
+      // The lists say so too, once Core has read how the run ended.
+      await until(async () => {
+        const workspace = (await request<Workspace>("GET", "/api/workspace"))
+          .body;
+        return (
+          workspace.conversations.find((item) => item.id === id)?.failure ===
+            "turn_limit" || undefined
+        );
+      });
     } finally {
       await stream.close();
     }

@@ -104,6 +104,7 @@ import {
   createRegistry,
   type EntryId,
   Harness,
+  LiveDoc,
   type Report,
   type TaskGraph,
   type TaskGraphWatch,
@@ -134,6 +135,10 @@ import {
   skillText,
 } from "../skills/skills.ts";
 import { AskSignal, checkAnswer } from "../tools/ask.ts";
+
+/** The signal a question for the owner parks on: `ask_human`, and admin steps waiting for approval. */
+const ASK_SIGNAL = "workstation.ask-answer";
+
 import {
   applySwitches,
   createToolCatalog,
@@ -279,6 +284,10 @@ export class ConversationHost {
   readonly #channels = new Map<number, Promise<Channel>>();
   readonly #workspaceClients = new Set<WorkspaceClient>();
   #busy = new Set<number>();
+  /** Busy conversations' state for the lists: when their work started and whether it waits on the owner. */
+  #activity = new Map<number, { since: number; waiting: boolean }>();
+  /** Why each conversation's last run ended without an answer, read from Durable when it stops being busy. */
+  readonly #failures = new Map<number, string>();
   #reports = new Reports();
   /** Fits images sent in messages to the model. */
   #images: ImageProcessor | undefined;
@@ -519,6 +528,11 @@ export class ConversationHost {
       host.#reports = reports;
       host.#images = images;
       await host.#watchBusy();
+      void host.#readFailures(
+        host.#state.conversations
+          .map((conversation) => conversation.id)
+          .filter((id) => !host.#busy.has(id)),
+      );
       // Continue whatever the last process left unfinished, such as an answer a crash cut off.
       harness.resume();
       return host;
@@ -603,20 +617,67 @@ export class ConversationHost {
       const live = new Set(tasks.map((task) => task.id));
       for (const id of this.#taskSeen.keys())
         if (!live.has(id)) this.#taskSeen.delete(id);
+      const activity = new Map<number, { since: number; waiting: boolean }>();
+      for (const task of tasks) {
+        if (task.background) continue;
+        const waiting =
+          task.signals?.some((signal) => signal.startsWith(ASK_SIGNAL)) ??
+          false;
+        const known = activity.get(task.conversationId);
+        activity.set(task.conversationId, {
+          since: Math.min(known?.since ?? now, task.since),
+          waiting: (known?.waiting ?? false) || waiting,
+        });
+      }
       const tasksJson = JSON.stringify(tasks);
       const same =
         busy.size === this.#busy.size &&
         [...busy].every((id) => this.#busy.has(id));
       if (same && tasksJson === this.#tasksJson) return;
+      const stopped = [...this.#busy].filter((id) => !busy.has(id));
+      // A new run clears the last one's failure, as Durable does.
+      for (const id of busy) this.#failures.delete(id);
+      this.#activity = activity;
       this.#busy = busy;
       this.#tasks = tasks;
       this.#tasksJson = tasksJson;
       this.#publish();
+      if (stopped.length > 0) void this.#readFailures(stopped);
     };
     update(watch.value);
     watch.start(async (call) => {
       if (call.kind === "value") update(call.value);
     });
+  }
+
+  /** Reads why each conversation's last run failed, if it did, and tells clients when that changed. */
+  async #readFailures(ids: readonly number[]): Promise<void> {
+    try {
+      const found = await this.#harness.commit(async (tx) => {
+        const result = new Map<number, string | undefined>();
+        for (const id of ids) {
+          const live = await tx.doc(LiveDoc, id as ConversationId);
+          const reason = live.runFailure?.reason;
+          // Stop and reset are the owner's own doing, not a failure to point out.
+          result.set(
+            id,
+            reason === "aborted" || reason === "reset" ? undefined : reason,
+          );
+        }
+        return result;
+      }, context);
+      let changed = false;
+      for (const [id, reason] of found) {
+        // It started again meanwhile: that run's outcome is not known yet.
+        if (this.#busy.has(id) || this.#failures.get(id) === reason) continue;
+        if (reason === undefined) this.#failures.delete(id);
+        else this.#failures.set(id, reason);
+        changed = true;
+      }
+      if (changed) this.#publish();
+    } catch (error) {
+      this.#log.warn("could not read how runs ended", { error });
+    }
   }
 
   /** Runs one workspace change after the last, stores it, then tells every client. */
@@ -1271,9 +1332,23 @@ export class ConversationHost {
     return {
       ...rest,
       busy: this.#busy.has(stored.id),
+      ...this.#runState(stored.id),
       model,
       thinkingLevel: thinking.level,
       thinkingLevels: thinking.levels,
+    };
+  }
+
+  /** What the lists show beside a conversation: how long it has worked, whether it waits on the owner, how it failed. */
+  #runState(
+    id: number,
+  ): Pick<ConversationInfo, "busySince" | "waiting" | "failure"> {
+    const activity = this.#busy.has(id) ? this.#activity.get(id) : undefined;
+    const failure = this.#busy.has(id) ? undefined : this.#failures.get(id);
+    return {
+      ...(activity === undefined ? {} : { busySince: activity.since }),
+      ...(activity?.waiting === true ? { waiting: true } : {}),
+      ...(failure === undefined ? {} : { failure }),
     };
   }
 

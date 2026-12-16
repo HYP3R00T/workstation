@@ -6,7 +6,12 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
-import type { AskAnswer, ConversationInfo, Item } from "@workstation/protocol";
+import type {
+  AskAnswer,
+  ConversationInfo,
+  Item,
+  Workspace,
+} from "@workstation/protocol";
 import { type RunningCore, startCore } from "../core.ts";
 import { silentLogger } from "../logging/logger.ts";
 import { allItems, EventStream, signIn, until } from "../testing/helpers.ts";
@@ -101,6 +106,15 @@ describe("ask_human", () => {
         ["blue", "green", "grey"],
       );
       assert.equal(ask.question.options?.[0]?.reason, "Matches the links.");
+      // The lists show it waiting on the owner, with when its work started.
+      const listed = await until(async () => {
+        const workspace = (await request<Workspace>("GET", "/api/workspace"))
+          .body;
+        const found = workspace.conversations.find((item) => item.id === id);
+        return found?.waiting === true ? found : undefined;
+      });
+      assert.equal(listed.busy, true);
+      assert.equal(typeof listed.busySince, "number");
       // An answer that does not fit the question is refused, and the question keeps waiting.
       const wrong = await answer(id, ask.callId, {
         outcome: "answered",
@@ -114,6 +128,17 @@ describe("ask_human", () => {
       assert.equal(ok.status, 200);
       assert.match(await result(id), /answered: Green \(green\)/);
       await stream.next("live", (e) => !e.live.busy, 30_000);
+      // Once it is idle, it no longer waits.
+      await until(async () => {
+        const workspace = (await request<Workspace>("GET", "/api/workspace"))
+          .body;
+        const found = workspace.conversations.find((item) => item.id === id);
+        return found?.busy === false &&
+          found.waiting === undefined &&
+          found.busySince === undefined
+          ? found
+          : undefined;
+      });
       const again = await answer(id, ask.callId, {
         outcome: "answered",
         value: "blue",

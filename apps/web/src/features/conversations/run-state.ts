@@ -1,0 +1,91 @@
+// What each conversation is doing, for its row in the list: working (with how long), waiting on the owner, failed, or
+// finished since it was last looked at. Core says the first three; "finished, not seen" is this browser's own.
+import type { ConversationInfo } from "@workstation/protocol";
+import { useEffect, useRef, useState } from "react";
+
+export type RunState =
+  | { kind: "working"; since: number | undefined }
+  | { kind: "waiting" }
+  | { kind: "failed"; reason: string }
+  | { kind: "unread" }
+  | { kind: "idle" };
+
+export function runState(
+  conversation: ConversationInfo,
+  unread: boolean,
+): RunState {
+  if (conversation.busy)
+    return conversation.waiting === true
+      ? { kind: "waiting" }
+      : { kind: "working", since: conversation.busySince };
+  if (conversation.failure !== undefined)
+    return { kind: "failed", reason: conversation.failure };
+  return unread ? { kind: "unread" } : { kind: "idle" };
+}
+
+/** "12s", "3m", "1h 5m": how long something has run. */
+export function elapsed(ms: number): string {
+  const seconds = Math.max(0, Math.floor(ms / 1000));
+  if (seconds < 60) return `${seconds}s`;
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) return `${minutes}m`;
+  const hours = Math.floor(minutes / 60);
+  return minutes % 60 === 0 ? `${hours}h` : `${hours}h ${minutes % 60}m`;
+}
+
+const STORAGE_KEY = "workstation.unread";
+
+function stored(): Set<number> {
+  try {
+    const value: unknown = JSON.parse(
+      localStorage.getItem(STORAGE_KEY) ?? "[]",
+    );
+    return new Set(
+      Array.isArray(value)
+        ? value.filter((id): id is number => typeof id === "number")
+        : [],
+    );
+  } catch {
+    return new Set();
+  }
+}
+
+/**
+ * The conversations that finished an answer while you looked elsewhere, kept in this browser. One becomes unread when
+ * it stops working while it is not the one on screen, and read again when you open it.
+ */
+export function useUnread(
+  conversations: readonly ConversationInfo[] | undefined,
+  onScreen: number | undefined,
+): ReadonlySet<number> {
+  const [unread, setUnread] = useState(stored);
+  const wasBusy = useRef<Set<number> | undefined>(undefined);
+  useEffect(() => {
+    if (conversations === undefined) return;
+    const busy = new Set(
+      conversations.filter((item) => item.busy).map((item) => item.id),
+    );
+    const before = wasBusy.current;
+    wasBusy.current = busy;
+    const known = new Set(conversations.map((item) => item.id));
+    setUnread((current) => {
+      const next = new Set([...current].filter((id) => known.has(id)));
+      if (before !== undefined)
+        for (const id of before)
+          if (!busy.has(id) && id !== onScreen && known.has(id)) next.add(id);
+      if (onScreen !== undefined) next.delete(onScreen);
+      return next.size === current.size &&
+        [...next].every((id) => current.has(id))
+        ? current
+        : next;
+    });
+  }, [conversations, onScreen]);
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify([...unread]));
+    } catch {
+      // Storage is full or blocked: unread marks last until the page reloads.
+    }
+  }, [unread]);
+  return unread;
+}
