@@ -39,15 +39,23 @@ import {
   CheckIcon,
   ChevronRightIcon,
   EllipsisIcon,
+  EraserIcon,
   FolderPlusIcon,
   HistoryIcon,
+  LayoutDashboardIcon,
   ListFilterIcon,
   PlusIcon,
+  SettingsIcon,
+  SquareKanbanIcon,
   SquarePenIcon,
+  Trash2Icon,
 } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { openProjectSettings } from "@/features/projects/open.ts";
-import { openProjectPage } from "@/features/projects/project-page.ts";
+import {
+  openProjectPage,
+  useProjectPage,
+} from "@/features/projects/project-page.ts";
 import { ProjectDialog } from "./ProjectDialog.tsx";
 import { ProjectIcon } from "./ProjectIcon.tsx";
 import { RunStateIcon, RunStateTimer } from "./RunStateMark.tsx";
@@ -83,6 +91,7 @@ type Entry =
       label: string;
       run: () => void;
       destructive?: boolean;
+      icon?: ReactNode;
     }
   | {
       kind: "submenu";
@@ -408,25 +417,30 @@ function projectMenu(
     {
       kind: "item",
       label: "Overview",
+      icon: <LayoutDashboardIcon />,
       run: () => openProjectPage(project.id, "overview"),
     },
     {
       kind: "item",
       label: "Board",
+      icon: <SquareKanbanIcon />,
       run: () => openProjectPage(project.id, "board"),
     },
+    { kind: "separator" },
     ...(first === undefined
       ? []
       : [
           {
             kind: "item" as const,
             label: "New conversation",
+            icon: <SquarePenIcon />,
             run: () => actions.newConversation(first),
           },
         ]),
     {
       kind: "item",
       label: "New section",
+      icon: <FolderPlusIcon />,
       run: () =>
         actions.form({
           title: "New section",
@@ -437,12 +451,21 @@ function projectMenu(
         }),
     },
     { kind: "separator" },
+    {
+      kind: "item",
+      label: "Project settings",
+      icon: <SettingsIcon />,
+      run: () => openProjectSettings(project.id),
+    },
+    // What cannot be undone comes last, together.
+    { kind: "separator" },
     ...(project.coordinator === undefined
       ? []
       : [
           {
             kind: "item" as const,
             label: "Clear coordinator",
+            icon: <EraserIcon />,
             destructive: true,
             run: () =>
               actions.confirm({
@@ -456,12 +479,8 @@ function projectMenu(
         ]),
     {
       kind: "item",
-      label: "Project settings",
-      run: () => openProjectSettings(project.id),
-    },
-    {
-      kind: "item",
       label: "Delete project",
+      icon: <Trash2Icon />,
       destructive: true,
       run: () =>
         actions.confirm({
@@ -521,16 +540,42 @@ function ProjectTree({
     .sort((a, b) => b.createdAt - a.createdAt);
   const coordinatorSelected =
     project.coordinator !== undefined && project.coordinator === selectedId;
+  const page = useProjectPage();
   return (
     <Collapsible open={open} onOpenChange={setOpen}>
       <Row
         inset={12}
-        icon={<ProjectIcon icon={project.icon} color={project.color} />}
+        // On hover the project's icon gives way to the arrow that opens and closes its list.
+        icon={
+          <span className="flex transition-opacity duration-(--motion-duration) group-hover/row:opacity-0 group-has-focus-visible/row:opacity-0 pointer-coarse:opacity-0">
+            <ProjectIcon icon={project.icon} color={project.color} />
+          </span>
+        }
+        leading={
+          <button
+            type="button"
+            aria-label={`${open ? "Collapse" : "Expand"} ${project.name}`}
+            title={open ? "Collapse" : "Expand"}
+            aria-expanded={open}
+            onClick={() => setOpen(!open)}
+            className="absolute inset-y-0 left-1.5 z-10 my-auto grid size-6 place-items-center rounded-md text-muted-foreground opacity-0 outline-none transition-opacity duration-(--motion-duration) group-hover/row:opacity-100 hover:bg-sidebar-accent-foreground/10 hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-sidebar-ring pointer-coarse:opacity-100"
+          >
+            <ChevronRightIcon
+              className={cn(
+                "size-4 transition-transform duration-(--motion-duration)",
+                open && "rotate-90",
+              )}
+            />
+          </button>
+        }
         label={project.name}
         title={`${project.name}\n${project.folders.join("\n")}`}
         strong
-        expanded={open}
-        onOpen={() => setOpen(!open)}
+        selected={page?.projectId === project.id}
+        onOpen={() => {
+          setOpen(true);
+          openProjectPage(project.id, "overview");
+        }}
         contextOnly
         menu={projectMenu(project, sections, count, actions)}
         aside={
@@ -542,9 +587,10 @@ function ProjectTree({
             onClick={() => actions.openCoordinator(project)}
             className={cn(
               "grid size-6 place-items-center rounded-md outline-none hover:bg-sidebar-accent-foreground/10 focus-visible:ring-2 focus-visible:ring-sidebar-ring",
+              // Shown on hover only, unless the coordinator is open: one robot per project row was clutter.
               coordinatorSelected
                 ? "bg-sidebar-accent-foreground/10 text-primary"
-                : "text-muted-foreground hover:text-foreground",
+                : "text-muted-foreground opacity-0 transition-opacity duration-(--motion-duration) group-hover/row:opacity-100 hover:text-foreground focus-visible:opacity-100 pointer-coarse:opacity-100",
             )}
           >
             <BotIcon className="size-4" />
@@ -1066,6 +1112,7 @@ function DropdownEntries({ entries }: { entries: Entry[] }) {
             onClick={entry.run}
             {...(entry.destructive ? { variant: "destructive" as const } : {})}
           >
+            {entry.icon}
             {entry.label}
           </DropdownMenuItem>
         );
@@ -1105,6 +1152,7 @@ function ContextEntries({ entries }: { entries: Entry[] }) {
             onClick={entry.run}
             {...(entry.destructive ? { variant: "destructive" as const } : {})}
           >
+            {entry.icon}
             {entry.label}
           </ContextMenuItem>
         );

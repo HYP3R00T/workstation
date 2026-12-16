@@ -11,16 +11,21 @@ import { Button, PageHeader, PageShell } from "@workstation/ui";
 import {
   ArrowDownIcon,
   ArrowUpIcon,
+  BotIcon,
   GitBranchIcon,
   LayoutDashboardIcon,
+  SettingsIcon,
   SquareKanbanIcon,
+  SquarePenIcon,
 } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { ProjectIcon } from "@/features/conversations/ProjectIcon.tsx";
 import { useUnreadSet } from "@/features/conversations/run-state.ts";
+import { workspaceApi } from "@/features/conversations/workspace.ts";
 import { nextText } from "@/features/schedules/form.ts";
 import { useSchedules } from "@/features/schedules/use-schedules.ts";
 import { type Board, boardOf, lastAnswer } from "./board.ts";
+import { openProjectSettings } from "./open.ts";
 import { ago, BoardCard, ProjectBoard } from "./ProjectBoard.tsx";
 import { openProjectPage, type ProjectTab } from "./project-page.ts";
 
@@ -38,11 +43,14 @@ export function ProjectPage({
   projectId,
   tab,
   onOpen,
+  onNew,
 }: {
   workspace: Workspace | undefined;
   projectId: string;
   tab: ProjectTab;
   onOpen: (id: number) => void;
+  /** Opens a new conversation in a section of the project. */
+  onNew: (sectionId: string) => void;
 }) {
   const unread = useUnreadSet();
   const now = useNow(30_000);
@@ -54,6 +62,9 @@ export function ProjectPage({
       </PageShell>
     );
   const board = boardOf(workspace, projectId, unread);
+  const firstSection = workspace.sections.find(
+    (section) => section.projectId === projectId,
+  );
   const tabs: { id: ProjectTab; label: string; icon: ReactNode }[] = [
     { id: "overview", label: "Overview", icon: <LayoutDashboardIcon /> },
     { id: "board", label: "Board", icon: <SquareKanbanIcon /> },
@@ -66,20 +77,57 @@ export function ProjectPage({
           icon={<ProjectIcon icon={project.icon} color={project.color} />}
           title={project.name}
           actions={
-            <div role="tablist" className="flex items-center gap-1">
-              {tabs.map((item) => (
+            <div className="flex items-center gap-3">
+              <div className="flex items-center gap-1">
+                {firstSection === undefined ? null : (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => onNew(firstSection.id)}
+                  >
+                    <SquarePenIcon />
+                    New conversation
+                  </Button>
+                )}
                 <Button
-                  key={item.id}
-                  role="tab"
-                  aria-selected={tab === item.id}
-                  variant={tab === item.id ? "secondary" : "ghost"}
+                  variant="ghost"
                   size="sm"
-                  onClick={() => openProjectPage(projectId, item.id)}
+                  onClick={() =>
+                    void workspaceApi
+                      .openProjectCoordinator(projectId)
+                      .then((result) => {
+                        if ("id" in result) onOpen(result.id);
+                      })
+                  }
                 >
-                  {item.icon}
-                  {item.label}
+                  <BotIcon />
+                  Coordinator
                 </Button>
-              ))}
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => openProjectSettings(projectId)}
+                >
+                  <SettingsIcon />
+                  Settings
+                </Button>
+              </div>
+              <span aria-hidden className="h-5 w-px bg-border" />
+              <div role="tablist" className="flex items-center gap-1">
+                {tabs.map((item) => (
+                  <Button
+                    key={item.id}
+                    role="tab"
+                    aria-selected={tab === item.id}
+                    variant={tab === item.id ? "secondary" : "ghost"}
+                    size="sm"
+                    onClick={() => openProjectPage(projectId, item.id)}
+                  >
+                    {item.icon}
+                    {item.label}
+                  </Button>
+                ))}
+              </div>
             </div>
           }
         />

@@ -257,6 +257,10 @@ function Workbench({ conversation }: { conversation: Conversation }) {
                   closeProjectPage();
                   conversation.select(id);
                 }}
+                onNew={(sectionId) => {
+                  closeProjectPage();
+                  conversation.startDraft(sectionId);
+                }}
               />
             ) : tab === undefined ? (
               <SplitMain
