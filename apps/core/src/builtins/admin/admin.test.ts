@@ -470,27 +470,74 @@ describe("admin tools", () => {
     };
     void prefs;
 
-    // "off" blocks even read.
-    await setMode("off");
-    const offList = await admin(global, "admin_list", { kind: "projects" });
-    assert.equal(offList.isError, true);
-    assert.match(offList.text, /Admin mode is off/);
+    const mode = async () =>
+      (
+        await request<{ values?: Record<string, unknown> }>(
+          "GET",
+          "/api/preferences",
+        )
+      ).body.values?.["coordinator.adminMode"];
+    /** Calls an admin tool that is above the current mode: it parks on a question, and the owner says yes or no. */
+    const asked = async (
+      conversation: number,
+      tool: string,
+      args: Record<string, string | boolean>,
+      yes: boolean,
+    ) => {
+      const result = admin(conversation, tool, args);
+      const callId = await until(
+        async () => {
+          const info = (await workspace()).conversations.find(
+            (item) => item.id === conversation,
+          );
+          if (info?.waiting !== true) return undefined;
+          return (await allItems(core.url, cookie, 100, conversation))
+            .flatMap((item) => (item.kind === "assistant" ? item.blocks : []))
+            .filter((block) => block.type === "toolCall" && block.name === tool)
+            .map((block) => (block.type === "toolCall" ? block.callId : ""))
+            .at(-1);
+        },
+        30_000,
+        `${tool} question`,
+      );
+      const answered = await request(
+        "POST",
+        `/api/conversations/${conversation}/answer`,
+        { callId, answer: { outcome: "answered", value: yes } },
+      );
+      assert.equal(answered.status, 200);
+      return result;
+    };
 
-    // "read" allows list/get_settings, blocks organize.
+    // Above the current mode, a call parks on a question: a no refuses it and leaves the mode as it was.
+    await setMode("off");
+    const offList = await asked(
+      global,
+      "admin_list",
+      { kind: "projects" },
+      false,
+    );
+    assert.equal(offList.isError, true);
+    assert.match(offList.text, /did not switch Admin mode/);
+    assert.equal(await mode(), "off");
+
+    // "read" allows list/get_settings without asking.
     await setMode("read");
     assert.equal(
       (await admin(global, "admin_list", { kind: "projects" })).isError,
       false,
     );
-    const readUpdate = await admin(global, "admin_update_project", {
-      project: alpha.id,
-      color: "green",
-    });
-    assert.equal(readUpdate.isError, true);
-    assert.match(readUpdate.text, /requires .*organize.* mode/);
+    // A yes switches the mode to what the call needs, and the same call goes on.
+    const readUpdate = await asked(
+      global,
+      "admin_update_project",
+      { project: alpha.id, color: "green" },
+      true,
+    );
+    assert.equal(readUpdate.isError, false, readUpdate.text);
+    assert.equal(await mode(), "organize");
 
-    // "organize" allows project updates, blocks settings and deletes.
-    await setMode("organize");
+    // "organize" allows project updates; a setting asks first.
     assert.equal(
       (
         await admin(global, "admin_update_project", {
@@ -500,14 +547,16 @@ describe("admin tools", () => {
       ).isError,
       false,
     );
-    const orgSetting = await admin(global, "admin_set_setting", {
-      key: "logging.level",
-      value: "warn",
-    });
+    const orgSetting = await asked(
+      global,
+      "admin_set_setting",
+      { key: "logging.level", value: "warn" },
+      false,
+    );
     assert.equal(orgSetting.isError, true);
-    assert.match(orgSetting.text, /requires .*settings.* mode/);
+    assert.equal(await mode(), "organize");
 
-    // "settings" allows setting changes and lowering adminMode, blocks raising adminMode and delete.
+    // "settings" allows setting changes and lowering adminMode; the agent can never raise it by a setting.
     await setMode("settings");
     const raiseMode = await admin(global, "admin_set_setting", {
       key: "coordinator.adminMode",
@@ -521,12 +570,16 @@ describe("admin tools", () => {
     });
     assert.equal(setLevel.isError, false);
     assert.match(setLevel.text, /warn/);
-    const setDelete = await admin(global, "admin_delete", {
-      kind: "conversation",
-      id: String(alphaChat.id),
-    });
+    const setDelete = await asked(
+      global,
+      "admin_delete",
+      { kind: "conversation", id: String(alphaChat.id) },
+      false,
+    );
     assert.equal(setDelete.isError, true);
-    assert.match(setDelete.text, /requires .*full.* mode/);
+    assert.ok(
+      (await workspace()).conversations.some((c) => c.id === alphaChat.id),
+    );
 
     // Restore "full" mode.
     await setMode("full");

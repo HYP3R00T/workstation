@@ -2,6 +2,7 @@
 // its extension, and builtins/door.test.ts fails if the kernel imports it directly. Removing or moving a built-in
 // then means changing this file, not the kernel.
 export { ADMIN_TOOLS, admin, adminTools, isAdminTool } from "./admin/admin.ts";
+export { adminQuestion } from "./admin/question.ts";
 export { adapterFor, detectAgents, findProgram } from "./delegate/discover.ts";
 export {
   clearExhausted,

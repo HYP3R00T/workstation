@@ -9,7 +9,7 @@ import {
   type SendResult,
   type ServerEvent,
 } from "@workstation/protocol";
-import { adminQuestion } from "../builtins/admin/question.ts";
+import { adminQuestion } from "../builtins/kernel.ts";
 import type { ImageContent, TextContent } from "../engine/ai.ts";
 // Durable's conversations, the workspace that files them into projects and sections, and the clients watching them.
 //

@@ -161,7 +161,11 @@ describe("delegation order through Core", () => {
   test("auto moves past an agent that is out of tokens, then skips it", async () => {
     await send(conversation.id, "run with auto: say hi");
     const first = await nth(1);
-    assert.equal(first.isError, false);
+    assert.equal(
+      first.isError,
+      false,
+      JSON.stringify(first.diagnostics ?? first.output.text),
+    );
     assert.match(
       first.output.text,
       /Claude Code: usage limit reached, moved on/,
@@ -204,6 +208,13 @@ describe("delegation order through Core", () => {
     assert.equal(third.isError, false);
     assert.doesNotMatch(third.output.text, /Claude Code/);
     assert.match(third.output.text, /fake answer to third/);
+  });
+
+  test("a short task the owner did not hand to an agent is sent back to do here", async () => {
+    await send(conversation.id, "delegate unasked: say hi");
+    const fourth = await nth(4);
+    assert.equal(fourth.isError, true);
+    assert.match(fourth.output.text, /looks like a small task/);
   });
 
   test("a project coordinator is told the order", async () => {
