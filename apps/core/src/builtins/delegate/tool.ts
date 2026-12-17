@@ -10,6 +10,7 @@ import type {
   DelegateEvent,
   DelegateMode,
 } from "@workstation/protocol";
+import { agentDefs, checkoutNote } from "../../agents/use.ts";
 import { defineExtension, defineTool } from "../../engine/durable.ts";
 import { obj, oneOf, opt, str } from "../../engine/schema.ts";
 import type { ToolGroupEntry } from "../../tools/catalog.ts";
@@ -141,7 +142,17 @@ export const delegateTool = defineTool({
           ],
           isError: true,
         };
-      const cwd = api.env?.cwd;
+      const mode = (args.mode ?? "read-only") as DelegateMode;
+      // An agent that may change files works in its own checkout when the project isolates workers. A resumed session
+      // stays where it was.
+      const checkout =
+        mode === "read-only" || args.session !== undefined
+          ? undefined
+          : await agentDefs.checkout(
+              api.conversationId,
+              `delegate-${api.taskId}`,
+            );
+      const cwd = checkout?.path ?? api.env?.cwd;
       if (cwd === undefined)
         return {
           output: [
@@ -152,7 +163,6 @@ export const delegateTool = defineTool({
           ],
           isError: true,
         };
-      const mode = (args.mode ?? "read-only") as DelegateMode;
       const runId = randomUUID();
       const account = accountFor(adapter, program);
       addRun({
@@ -175,7 +185,10 @@ export const delegateTool = defineTool({
       const outcome = await runDelegate({
         program,
         args: adapter.args({
-          task: args.task,
+          task:
+            checkout === undefined
+              ? args.task
+              : `${checkoutNote(checkout)}\n\n${args.task}`,
           mode,
           resume: args.session,
           cwd,
@@ -260,6 +273,10 @@ export const delegateTool = defineTool({
         !ok && outcome.stderr !== ""
           ? `\n\nIts error output ended with:\n${outcome.stderr.slice(-1_500)}`
           : "";
+      const branch =
+        checkout === undefined
+          ? ""
+          : `\n\nIt worked in its own checkout at ${checkout.path}, on the branch ${checkout.branch}.`;
       const resume =
         outcome.sessionId === undefined
           ? ""
@@ -268,7 +285,7 @@ export const delegateTool = defineTool({
         output: [
           {
             type: "text",
-            text: `${heading}\n\n${outcome.text}${why}${tail}${resume}`,
+            text: `${heading}\n\n${outcome.text}${why}${tail}${branch}${resume}`,
           },
         ],
         ...(ok ? {} : { isError: true }),

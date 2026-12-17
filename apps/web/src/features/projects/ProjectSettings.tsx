@@ -12,6 +12,7 @@ import {
   ControlButton,
   Input,
   Section,
+  Switch,
   Textarea,
 } from "@workstation/ui";
 import { FolderIcon, Trash2Icon } from "lucide-react";
@@ -227,6 +228,31 @@ export function ProjectSettings({
               compaction={project.compaction}
               onChange={(change) => patch({ compaction: change })}
             />
+          </Group>
+
+          <Group title="Workers">
+            <SettingsRow
+              label="Review changes"
+              htmlFor={`${project.id}-review`}
+              hint="The coordinator has a second worker review each change before it reports it done."
+            >
+              <Switch
+                id={`${project.id}-review`}
+                checked={project.review === true}
+                onCheckedChange={(review) => patch({ review })}
+              />
+            </SettingsRow>
+            <SettingsRow
+              label="Own checkout for each worker"
+              htmlFor={`${project.id}-isolation`}
+              hint="Each worker works in its own git checkout, on a branch of its own, so two never change the same files. Needs the project's folder to be a git repository."
+            >
+              <Switch
+                id={`${project.id}-isolation`}
+                checked={project.isolation === true}
+                onCheckedChange={(isolation) => patch({ isolation })}
+              />
+            </SettingsRow>
           </Group>
 
           <Group title="Instructions">

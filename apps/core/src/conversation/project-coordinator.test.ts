@@ -1,11 +1,13 @@
 // A project's coordinator: made on first open and then the same one, limited to the delegation tools, told it only
 // delegates, with workers that get the project's ordinary instructions rather than its own.
 import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
+import { promisify } from "node:util";
 import type {
   ConversationInfo,
   Item,
@@ -21,6 +23,8 @@ describe("project coordinator", () => {
   let core: RunningCore;
   let cookie: string;
   let project: Project;
+  let folder: string;
+  const run = promisify(execFile);
 
   const request = async <T>(
     method: string,
@@ -53,7 +57,7 @@ describe("project coordinator", () => {
 
   before(async () => {
     base = await mkdtemp(join(tmpdir(), "ws-coordinator-"));
-    const folder = join(base, "site");
+    folder = join(base, "site");
     await mkdir(folder, { recursive: true });
     await writeFile(join(folder, "AGENTS.md"), "x\n");
     core = await startCore({
@@ -239,6 +243,115 @@ describe("project coordinator", () => {
     assert.match(full, /This conversation is in the project "Site"/);
     // Workers are told how to read the envelope their task comes in.
     assert.match(full, /Every message you receive comes in an envelope/);
+  });
+
+  const coordinatorOf = async () =>
+    (await request<Workspace>("GET", "/api/workspace")).body.projects.find(
+      (item) => item.id === project.id,
+    )?.coordinator as number;
+  const workerPrompt = async (id: number) => {
+    const before = (await allItems(core.url, cookie, 100, id)).filter(
+      (item) => item.kind === "toolResult" && item.name === "subagent",
+    ).length;
+    await request("POST", `/api/conversations/${id}/messages`, {
+      clientId: randomUUID(),
+      text: "delegate show the system prompt",
+    });
+    const result = await until(
+      async () =>
+        (await allItems(core.url, cookie, 100, id)).filter(
+          (item): item is Extract<Item, { kind: "toolResult" }> =>
+            item.kind === "toolResult" && item.name === "subagent",
+        )[before],
+      30_000,
+      "the worker's result",
+    );
+    return (
+      await request<Extract<Item, { kind: "toolResult" }>>(
+        "GET",
+        `/api/conversations/${id}/messages/${result.id}`,
+      )
+    ).body.output.text;
+  };
+
+  test("the status note and review reach the coordinator and its workers", async () => {
+    const updated = await request<Project>(
+      "PATCH",
+      `/api/projects/${project.id}`,
+      { status: "Done: the login page\nBlocked: nothing", review: true },
+    );
+    assert.equal(
+      updated.body.status?.text,
+      "Done: the login page\nBlocked: nothing",
+    );
+    assert.equal(updated.body.review, true);
+    const id = await coordinatorOf();
+    await request("POST", `/api/conversations/${id}/messages`, {
+      clientId: randomUUID(),
+      text: "show the system prompt",
+    });
+    const prompt = await lastAnswer(id, /Review is on/);
+    assert.match(prompt, /status note now:\nDone: the login page/);
+    assert.match(prompt, /admin_update_project's status/);
+    const worker = await workerPrompt(id);
+    assert.match(
+      worker,
+      /from its coordinator's status note:\nDone: the login page/,
+    );
+    assert.match(worker, /Before you report a change as done, check it/);
+    const cleared = await request<Project>(
+      "PATCH",
+      `/api/projects/${project.id}`,
+      { status: "", review: false },
+    );
+    assert.equal(cleared.body.status, undefined);
+    assert.equal(cleared.body.review, undefined);
+  });
+
+  test("with isolation on, a worker gets its own checkout and its report names the branch", async () => {
+    const git = (...args: string[]) =>
+      run("git", [
+        "-C",
+        folder,
+        "-c",
+        "user.name=t",
+        "-c",
+        "user.email=t@t",
+        ...args,
+      ]);
+    await run("git", ["init", "-q", folder]);
+    await git("add", ".");
+    await git("commit", "-qm", "first", "--allow-empty");
+    await request("PATCH", `/api/projects/${project.id}`, { isolation: true });
+    try {
+      const id = await coordinatorOf();
+      const report = await workerPrompt(id);
+      assert.match(report, /You work in your own git checkout at /);
+      const branch =
+        /Its work is on the branch (\S+), in its own checkout at (.+)\./.exec(
+          report,
+        );
+      assert.ok(branch, report.slice(-400));
+      const worker = (
+        await request<Workspace>("GET", "/api/workspace")
+      ).body.conversations.find(
+        (item) => item.workerOf === id && item.checkout !== undefined,
+      );
+      assert.equal(worker?.checkout?.branch, branch[1]);
+      const current = (
+        await run("git", [
+          "-C",
+          branch[2] as string,
+          "branch",
+          "--show-current",
+        ])
+      ).stdout.trim();
+      assert.equal(current, branch[1]);
+    } finally {
+      await request("PATCH", `/api/projects/${project.id}`, {
+        isolation: false,
+      });
+    }
   });
 
   test("an ordinary conversation in the project is still made as before", async () => {

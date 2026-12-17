@@ -4,6 +4,7 @@
 
 import { type Provenance, provenance } from "@workstation/protocol";
 import { configureChild, workers } from "../agents/use.ts";
+import type { Checkout } from "../conversation/checkouts.ts";
 import type {
   ConversationId,
   TaskId,
@@ -45,11 +46,12 @@ export async function createChild(
   ownerTaskId: TaskId,
   remove: readonly ToolRegistration[],
   role?: string,
+  checkout?: Checkout,
 ): Promise<ConversationId> {
   const created = await tx.createConversation({
     ownership: { kind: "task", taskId: ownerTaskId },
   });
-  await configureChild(tx, parentId, created.id, remove, role);
+  await configureChild(tx, parentId, created.id, remove, role, checkout);
   return created.id;
 }
 

@@ -5,7 +5,13 @@
 // sleeps until the child answers, then posts the answer back to the parent as a follow-up, unless a `wait` already
 // took it. Request IDs keep a restart from sending a message or a report twice. Durable's README, "Abort and Subagents".
 
-import { agentDefs, agentRole, findAgent, workers } from "../agents/use.ts";
+import {
+  agentDefs,
+  agentRole,
+  branchLine,
+  findAgent,
+  workers,
+} from "../agents/use.ts";
 import type { Context } from "../engine/chord-context.ts";
 import type { JsonValue } from "../engine/chord-json.ts";
 import {
@@ -130,9 +136,8 @@ export const AgentMessage = defineTask<
         }, context);
       }
       const report = reportOf(record, message, true);
-      const text = report.asks
-        ? `${report.text}\n\n${ANSWER_HOW}`
-        : report.text;
+      const body = `${report.text}${branchLine(task.input.child)}`;
+      const text = report.asks ? `${body}\n\n${ANSWER_HOW}` : body;
       await workers.asking(task.input.child, report.asks);
       const waited = await runtime.readSignal(AgentWaited, "waited", context);
       if (waited?.kind === "value") {
@@ -226,6 +231,11 @@ export const Anchor = defineTask<
   phases: {
     start: async (task, runtime, context) => {
       let child: number | undefined;
+      // Made before the child, so it starts in it; the task's id names it, so a rerun of this phase reuses it.
+      const checkout = await agentDefs.checkout(
+        runtime.conversationId,
+        String(runtime.taskId),
+      );
       const outcome = await runtime.commit(async (tx) => {
         const created = await createChild(
           tx,
@@ -233,6 +243,7 @@ export const Anchor = defineTask<
           runtime.taskId,
           withoutStarters(),
           task.input.role,
+          checkout,
         );
         child = Number(created);
         await tx.createTask(
@@ -253,7 +264,12 @@ export const Anchor = defineTask<
       }, context);
       // A coordinator's agent becomes a worker conversation in the sidebar; anything else's stays internal.
       if (child !== undefined)
-        await workers.register(runtime.conversationId, child, task.input.task);
+        await workers.register(
+          runtime.conversationId,
+          child,
+          task.input.task,
+          checkout,
+        );
       return outcome;
     },
     stop: async (task, runtime, context) => {

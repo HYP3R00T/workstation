@@ -209,6 +209,12 @@ function Overview({
 }) {
   return (
     <div className="flex min-w-0 flex-col gap-4">
+      <StatusNote
+        status={
+          workspace.projects.find((item) => item.id === projectId)?.status
+        }
+        now={now}
+      />
       <Counts projectId={projectId} board={board} />
       <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-2">
         <NeedsYou board={board} now={now} onOpen={onOpen} />
@@ -217,6 +223,37 @@ function Overview({
         <ComingUp workspace={workspace} projectId={projectId} now={now} />
       </div>
     </div>
+  );
+}
+
+/** The coordinator's note of where the project stands, rewritten as work finishes. */
+function StatusNote({
+  status,
+  now,
+}: {
+  status: { text: string; at: number } | undefined;
+  now: number;
+}) {
+  return (
+    <Block
+      title="Status"
+      description="The coordinator's note of what is done, in progress and blocked."
+      aside={
+        status === undefined ? undefined : (
+          <span className="shrink-0 text-xs text-muted-foreground">
+            {ago(status.at, now)}
+          </span>
+        )
+      }
+    >
+      {status === undefined ? (
+        <p className="text-sm text-muted-foreground">
+          Nothing yet. The coordinator writes it as its workers finish.
+        </p>
+      ) : (
+        <p className="text-sm whitespace-pre-wrap break-words">{status.text}</p>
+      )}
+    </Block>
   );
 }
 

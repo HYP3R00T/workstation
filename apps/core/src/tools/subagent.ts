@@ -6,6 +6,7 @@ import {
   agentDefs,
   agentRole,
   agentsList,
+  branchLine,
   findAgent,
   workers,
 } from "../agents/use.ts";
@@ -95,15 +96,16 @@ export const subagentTool = defineTool({
         false,
       );
       await workers.asking(record.conversationId, report.asks);
+      const branch = branchLine(record.conversationId);
       return {
         output: [
           {
             type: "text",
             text: report.failed
-              ? `The subagent did not finish. ${report.text}`
+              ? `The subagent did not finish. ${report.text}${branch}`
               : report.asks
-                ? `${report.text}\n\nThe subagent has ended with open questions: settle them (ask the owner with ask_human when the decision is theirs), then start a new one with the answers.`
-                : report.text,
+                ? `${report.text}${branch}\n\nThe subagent has ended with open questions: settle them (ask the owner with ask_human when the decision is theirs), then start a new one with the answers.`
+                : `${report.text}${branch}`,
           },
         ],
         ...(report.failed ? { isError: true as const } : {}),
@@ -114,6 +116,10 @@ export const subagentTool = defineTool({
         output: [{ type: "text", text: "The subagent never answered." }],
         isError: true,
       };
+    const checkout = await agentDefs.checkout(
+      api.conversationId,
+      String(api.taskId),
+    );
     const child = await api.commit(async (tx) => {
       // The ownership index remembers the child, so a rerun reuses it.
       const existing = (
@@ -126,9 +132,10 @@ export const subagentTool = defineTool({
         api.taskId,
         withoutStarters(),
         role,
+        checkout,
       );
     }, context);
-    await workers.register(api.conversationId, child, task);
+    await workers.register(api.conversationId, child, task, checkout);
     await api.details({ conversationId: child }, context);
     const handle = await api.conversation(child, context);
     if (handle === undefined)

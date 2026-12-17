@@ -3,6 +3,7 @@
 // docs/discovery/agents-personas-and-project-coordinator.md, section 4.3.
 
 import type { AgentDef, MessageSource } from "@workstation/protocol";
+import { type Checkout, checkoutNote } from "../conversation/checkouts.ts";
 import {
   AgentDoc,
   type ConversationId,
@@ -10,6 +11,9 @@ import {
   type ToolRegistration,
   type Tx,
 } from "../engine/durable.ts";
+
+export { checkoutNote };
+
 import { prompts } from "../prompts/registry.ts";
 import { agentIntro } from "./be.ts";
 import { agentLine } from "./scan.ts";
@@ -25,10 +29,27 @@ export const agentDefs: {
   worker: (
     conversationId: number,
   ) => { tools: ToolRegistration[]; instructions: string } | undefined;
+  /**
+   * A worker's own git checkout, when the conversation starting it isolates its workers (a project coordinator whose
+   * project asks for it, in a git repository); `key` names the start, so a rerun gets the same one.
+   */
+  checkout: (
+    conversationId: number,
+    key: string,
+  ) => Promise<Checkout | undefined>;
 } = {
   lookup: async () => [],
   worker: () => undefined,
+  checkout: async () => undefined,
 };
+
+/** The line a worker's report ends with when it worked in its own checkout. */
+export function branchLine(childId: number): string {
+  const checkout = workers.checkoutOf(childId);
+  return checkout === undefined
+    ? ""
+    : `\n\nIts work is on the branch ${checkout.branch}, in its own checkout at ${checkout.path}.`;
+}
 
 /** An agent by name among the usable ones, or why not. */
 export function findAgent(
@@ -83,6 +104,7 @@ export async function configureChild(
   childId: ConversationId,
   remove: readonly ToolRegistration[],
   role?: string,
+  checkout?: Checkout,
 ): Promise<void> {
   const change = childChange(parentId, remove);
   const inherited =
@@ -92,7 +114,13 @@ export async function configureChild(
   // Every child is a worker, and knows it: the contract comes last, after any role it plays.
   return configure(tx, childId, {
     ...change,
-    instructions: [inherited, role ?? "", prompts.text("worker.contract")]
+    ...(checkout === undefined ? {} : { cwd: checkout.path }),
+    instructions: [
+      inherited,
+      checkout === undefined ? "" : checkoutNote(checkout),
+      role ?? "",
+      prompts.text("worker.contract"),
+    ]
       .filter((part) => part.trim() !== "")
       .join("\n\n"),
   });
@@ -118,9 +146,16 @@ export function childChange(
  * listed in the sidebar, openable and steerable. A call from anything but a coordinator is ignored.
  */
 export const workers: {
-  register: (parentId: number, childId: number, task: string) => Promise<void>;
+  register: (
+    parentId: number,
+    childId: number,
+    task: string,
+    checkout?: Checkout,
+  ) => Promise<void>;
   /** Who the agent in a conversation is, for the messages it sends a child or a parent. Core names it. */
   senderOf: (conversationId: number) => MessageSource;
+  /** The worker's own checkout, if it has one. */
+  checkoutOf: (conversationId: number) => Checkout | undefined;
   /** Marks a worker conversation as waiting on its delegator's answer, or not. Others are ignored. */
   asking: (conversationId: number, asking: boolean) => Promise<void>;
   /** Puts a report a child posted to its parent in the owner's inbox; `key` keeps a rerun from adding it twice. */
@@ -133,6 +168,7 @@ export const workers: {
   }) => Promise<void>;
 } = {
   register: async () => {},
+  checkoutOf: () => undefined,
   reported: async () => {},
   asking: async () => {},
   senderOf: (conversationId) => ({ kind: "agent", conversationId }),

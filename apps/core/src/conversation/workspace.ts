@@ -1,6 +1,7 @@
 // Projects, their sections and which conversation belongs where, kept as one Durable document next to the
 // conversations themselves, so creating a conversation and filing it are one commit. The design note is
 // docs/discovery/projects-sections-and-coordinator.md.
+
 import { randomUUID } from "node:crypto";
 import { readdir, stat } from "node:fs/promises";
 import { homedir } from "node:os";
@@ -22,6 +23,7 @@ import {
   defineDoc,
   type JsonObject,
 } from "../engine/durable.ts";
+import { checkoutNote } from "./checkouts.ts";
 
 /** A conversation as stored: the protocol's, less what Core works out live. */
 export type StoredConversation = Omit<
@@ -411,9 +413,10 @@ function orderRule(order: DelegationOrder | undefined): string {
 
 /** What a project coordinator is told it is: fixed, before the project's and its own instructions. */
 function projectCoordinatorRules(
-  name: string,
+  project: Project,
   order: DelegationOrder | undefined,
 ): string {
+  const name = project.name;
   return [
     `You are the coordinator of the project "${name}". You do no work yourself: you can read a file in the project folder to look something up, but you have no tool to list or search folders, change files, run commands or reach the web. You delegate every task that changes or builds something, or needs a command.`,
     "- Start a worker for each task with the subagent or background_agent tool (use background_agent so you can take more work while it runs), choosing an agent from the agents list when one fits. Give the worker the whole task: it sees none of this conversation.",
@@ -422,6 +425,18 @@ function projectCoordinatorRules(
     "- Do small work with the built-in worker: a few git or shell commands, a quick check, one file's change. A coding agent (Claude Code, Codex, Antigravity) is for work that is big enough to repay its start-up, such as a multi-file change or a long investigation, or when the owner names one. When unsure, use the built-in worker.",
     "- A coding agent runs once, cannot ask the owner, and its own permission checks may refuse commands. Treat a report that is empty, or says commands were denied, as not done: say so in one line and rerun the task at once with the next backend, without re-asking the same agent.",
     "- When you tell the owner what happened, give the result first, then one short line for any worker that failed and why.",
+    "- A worker's report ends with Outcome, Changed, Verified and Open. Read Verified before you call work done: if it was not checked, say so to the owner, or have a worker check it.",
+    ...(project.review === true
+      ? [
+          "- Review is on for this project. When a worker reports that it changed files, have the change reviewed before you tell the owner it is done: start a second worker whose task is to review it, naming the task the first worker had and where its change is (its branch, or the files it named). The reviewer changes nothing: it reads the change, runs the project's checks, and lists each problem with its file and why it matters, or says it found none. Send real problems back to the first worker to fix, then report to the owner with what the review found.",
+        ]
+      : []),
+    ...(project.isolation === true
+      ? [
+          "- Each worker works in its own git checkout, on a branch of its own, and commits there; its report names the branch. Tell the owner which branch holds the work. Merge a branch into the project's folder only when the owner asks, by giving a worker that task.",
+        ]
+      : []),
+    "- Keep the project's status note current with admin_update_project's status: after a worker's result comes back, or when the plan changes, rewrite it whole in a few short lines under Done, In progress and Blocked, dropping what no longer matters. New workers read it, and the owner sees it on the project's overview.",
     `- ${orderRule(order)}`,
     "- Answer quick questions in place: read a file yourself when you know which one settles it, and use what workers reported; for anything that needs listing or searching, ask a worker. Never ask the owner to paste text you can read with the read tool, and never guess about files you have not seen.",
     `- Tidy this project when the owner asks, with the admin tools: list, rename and delete its conversations and sections, rename it, or change its icon, color, instructions, or auto-compaction. They work on this project only; another project's conversation is refused. ${DELETE_RULE}`,
@@ -469,7 +484,10 @@ export function instructionLayers(
         level: "workstation",
         text: [
           `${WORKSTATION} ${`This conversation is in the project "${project.name}".`}`,
-          projectCoordinatorRules(project.name, state.delegationOrder),
+          projectCoordinatorRules(project, state.delegationOrder),
+          project.status === undefined
+            ? "The project's status note is empty."
+            : `The project's status note now:\n${project.status.text}`,
         ].join("\n\n"),
       },
       everyone,
@@ -498,7 +516,14 @@ export function instructionLayers(
   const layers: InstructionLayer[] = [
     {
       level: "workstation",
-      text: [`${WORKSTATION} ${place}`, folders, MESSAGES_RULE]
+      text: [
+        `${WORKSTATION} ${place}`,
+        folders,
+        conversation?.checkout === undefined
+          ? undefined
+          : checkoutNote(conversation.checkout),
+        MESSAGES_RULE,
+      ]
         .filter(Boolean)
         .join("\n\n"),
     },
@@ -537,7 +562,17 @@ export function workerInstructions(
     instructions: _own,
     ...plain
   } = coordinator;
-  return joinLayers(instructionLayers(state, plain));
+  const project = projectOf(state, plain).project;
+  return joinLayers([
+    ...instructionLayers(state, plain),
+    {
+      level: "workstation",
+      text:
+        project?.status === undefined
+          ? ""
+          : `Where the project stands, from its coordinator's status note:\n${project.status.text}`,
+    },
+  ]);
 }
 
 function joinLayers(layers: readonly InstructionLayer[]): string {
@@ -560,6 +595,8 @@ export function folderFor(
   state: WorkspaceState,
   conversation: StoredConversation | undefined,
 ): string | undefined {
+  // A worker with its own checkout works there, not in the project's folder.
+  if (conversation?.checkout !== undefined) return conversation.checkout.path;
   const project = projectOf(state, conversation).project;
   if (project !== undefined) return project.folders[0];
   // The global coordinator has no project: it works in the folders the owner gave it.

@@ -500,6 +500,12 @@ export const Project = z.object({
     .optional(),
   /** Its coordinator conversation, made the first time it is opened. It only delegates. */
   coordinator: z.number().int().optional(),
+  /** A worker's changes are reviewed by a second worker before the coordinator reports them. */
+  review: z.boolean().optional(),
+  /** Each worker works in its own git checkout on its own branch, so two workers never change the same files. */
+  isolation: z.boolean().optional(),
+  /** The coordinator's note of where the project stands: done, in progress, blocked. New workers read it. */
+  status: z.object({ text: z.string(), at: z.number() }).optional(),
   createdAt: z.number(),
 });
 export type Project = z.infer<typeof Project>;
@@ -549,6 +555,8 @@ export const ConversationInfo = z.object({
   stopped: z.boolean().optional(),
   /** A worker whose last report left questions for the agent that started it, until it is sent more work. */
   asking: z.boolean().optional(),
+  /** A worker's own git checkout and branch, when its project isolates workers. */
+  checkout: z.object({ path: z.string(), branch: z.string() }).optional(),
   /** The model this conversation answers with: its own, set when it was created from the default for new ones. */
   model: ModelRef,
   /** How hard its model thinks, clamped to `thinkingLevels`. */
@@ -716,6 +724,10 @@ export const UpdateProject = z.object({
       backgroundTokens: z.number().int().nonnegative().nullable().optional(),
     })
     .optional(),
+  review: z.boolean().optional(),
+  isolation: z.boolean().optional(),
+  /** The status note's new text; empty removes it. */
+  status: z.string().max(4000).optional(),
 });
 export type UpdateProject = z.infer<typeof UpdateProject>;
 

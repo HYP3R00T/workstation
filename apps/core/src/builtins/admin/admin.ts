@@ -452,7 +452,7 @@ export const adminCreate = defineTool({
 export const adminUpdateProject = defineTool({
   name: "admin_update_project",
   description:
-    "Update a project: rename it, change its icon or color, update its instructions or autoCompaction, or (only the global coordinator) add or remove one of its folders. A project coordinator changes its own project.",
+    "Update a project: rename it, change its icon or color, update its instructions, status note or autoCompaction, or (only the global coordinator) add or remove one of its folders. A project coordinator changes its own project.",
   parameters: obj({
     project: opt(
       str({
@@ -472,6 +472,12 @@ export const adminUpdateProject = defineTool({
       bool({
         description:
           "Whether conversations in this project summarize older messages automatically.",
+      }),
+    ),
+    status: opt(
+      str({
+        description:
+          "The project's status note, rewritten whole: what is done, in progress and blocked, in a few short lines. Empty removes it.",
       }),
     ),
     addFolder: opt(str({ description: "A folder to add, a full path." })),
@@ -500,6 +506,14 @@ export const adminUpdateProject = defineTool({
       if (args.instructions !== undefined) {
         patch.instructions = args.instructions;
         done.push("instructions changed");
+      }
+      if (args.status !== undefined) {
+        patch.status = args.status;
+        done.push(
+          args.status.trim() === ""
+            ? "status note removed"
+            : "status note updated",
+        );
       }
       if (args.autoCompaction !== undefined) {
         patch.autoCompaction = args.autoCompaction;
@@ -849,7 +863,7 @@ export function adminGroup(): ToolGroupEntry {
         name: "admin_update_project",
         label: "Update project",
         description:
-          "Change a project's name, icon, color, instructions, auto-compaction, or folders.",
+          "Change a project's name, icon, color, instructions, status note, auto-compaction, or folders.",
         enabledByDefault: false,
       },
       {

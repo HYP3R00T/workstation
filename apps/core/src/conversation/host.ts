@@ -1,5 +1,12 @@
 import { mkdir, stat } from "node:fs/promises";
-import { basename, dirname, isAbsolute, relative, resolve } from "node:path";
+import {
+  basename,
+  dirname,
+  isAbsolute,
+  join,
+  relative,
+  resolve,
+} from "node:path";
 import type {
   ActiveAgent,
   AgentDefCatalog,
@@ -136,6 +143,7 @@ import {
   skillText,
 } from "../skills/skills.ts";
 import { AskSignal, checkAnswer } from "../tools/ask.ts";
+import { type Checkout, makeCheckout, removeCheckout } from "./checkouts.ts";
 
 /** Whether the global coordinator goes without this tool. */
 const coordinatorLacks = (name: string) =>
@@ -288,6 +296,8 @@ export class ConversationHost {
   readonly #skillsAdmin: SkillsAdmin;
   readonly #agentsAdmin: AgentsAdmin;
   readonly #agents: AgentService;
+  /** Where workers' own checkouts are made, one folder per project. */
+  readonly #checkouts: string;
   #state: WorkspaceState;
   readonly #channels = new Map<number, Promise<Channel>>();
   readonly #workspaceClients = new Set<WorkspaceClient>();
@@ -318,10 +328,12 @@ export class ConversationHost {
     this.#harness = harness;
     this.#tools = tools;
     this.#state = state;
+    const home =
+      options.workstationHome ?? dirname(dirname(options.storagePath));
+    this.#checkouts = join(home, "checkouts");
     this.#skills = new SkillService({
       ...(options.userHome === undefined ? {} : { userHome: options.userHome }),
-      workstationHome:
-        options.workstationHome ?? dirname(dirname(options.storagePath)),
+      workstationHome: home,
     });
     this.#skillsAdmin = new SkillsAdmin(this.#skills, {
       state: () => this.#state,
@@ -379,8 +391,31 @@ export class ConversationHost {
       deleteSection: (id) => this.deleteSection(id),
       makeFolder: (path) => this.#makeWorkspaceFolder(path),
     };
-    workers.register = (parentId, childId, task) =>
-      this.#registerWorker(parentId, childId, task);
+    workers.register = (parentId, childId, task, checkout) =>
+      this.#registerWorker(parentId, childId, task, checkout);
+    workers.checkoutOf = (id) =>
+      this.#state.conversations.find((item) => item.id === id)?.checkout;
+    agentDefs.checkout = async (parentId, key) => {
+      const parent = this.#state.conversations.find(
+        (item) => item.id === parentId,
+      );
+      if (parent?.coordinatorOf === undefined) return undefined;
+      const project = this.#state.projects.find(
+        (item) => item.id === parent.coordinatorOf,
+      );
+      const folder = project?.folders[0];
+      if (project?.isolation !== true || folder === undefined) return undefined;
+      const made = await makeCheckout(
+        folder,
+        join(this.#checkouts, project.id),
+        key,
+      );
+      if (made === undefined)
+        this.#log.info(
+          `project ${project.id}: no checkout for a worker, ${folder} is not a git repository with a commit`,
+        );
+      return made;
+    };
     workers.senderOf = (id) => this.#senderOf(id);
     workers.asking = (id, asking) => this.#setAsking(id, asking);
     workers.reported = (report) =>
@@ -788,6 +823,15 @@ export class ConversationHost {
         if (patch.instructions.trim() === "") delete project.instructions;
         else project.instructions = patch.instructions;
       }
+      for (const key of ["review", "isolation"] as const) {
+        if (patch[key] === true) project[key] = true;
+        else if (patch[key] === false) delete project[key];
+      }
+      if (patch.status !== undefined) {
+        const text = patch.status.trim();
+        if (text === "") delete project.status;
+        else project.status = { text, at: Date.now() };
+      }
       // The project's own run choices: `null` goes back to the machine's.
       for (const key of ["model", "thinkingLevel", "autoCompaction"] as const) {
         const value = patch[key];
@@ -1083,6 +1127,7 @@ export class ConversationHost {
     parentId: number,
     childId: number,
     task: string,
+    checkout?: Checkout,
   ): Promise<void> {
     return this.#change(async (state) => {
       const parent = state.conversations.find((item) => item.id === parentId);
@@ -1103,6 +1148,7 @@ export class ConversationHost {
           ? {}
           : { sectionId: parent.sectionId }),
         workerOf: parent.id,
+        ...(checkout === undefined ? {} : { checkout }),
         title: line.length > 60 ? `${line.slice(0, 59)}…` : line || "Worker",
         titled: true,
         createdAt: now,
@@ -1318,10 +1364,16 @@ export class ConversationHost {
 
   deleteConversation(id: number): Promise<void> {
     return this.#change(async (state) => {
-      this.#stored(state, id);
+      const stored = this.#stored(state, id);
       if (id === this.coordinatorId)
         throw new WorkspaceError(409, "The coordinator cannot be deleted.");
       await this.#retire([id]);
+      // A worker's checkout goes with it when nothing in it is uncommitted; its branch stays either way.
+      const checkout = stored.checkout;
+      if (checkout !== undefined)
+        this.#afterPublish.push(() => {
+          void removeCheckout(checkout);
+        });
       this.#log.info(`deleted conversation ${id}`);
       return {
         state: {
