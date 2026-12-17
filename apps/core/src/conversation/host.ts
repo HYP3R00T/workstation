@@ -1707,7 +1707,9 @@ export class ConversationHost {
         .enabled(levels, hasFolder)
         .filter(
           (tool) =>
-            conversation.mode !== "plan" || !PLAN_LACKS.includes(tool.name),
+            (conversation.mode !== "plan" &&
+              conversation.sideOf === undefined) ||
+            !PLAN_LACKS.includes(tool.name),
         );
     const forced: Record<string, boolean> = Object.fromEntries(
       PROJECT_COORDINATOR_TOOLS.map((name) => [name, true]),
@@ -3010,13 +3012,24 @@ export class ConversationHost {
       );
     const channel = await this.#channel(id);
     const source = channel.conversation;
-    const found = await source.entries(
-      { minEntryId: input.at as EntryId, maxEntryId: input.at as EntryId },
-      1,
-      undefined,
-      context,
-    );
+    const found =
+      input.at === undefined
+        ? await source.entries({ order: "descending" }, 1, undefined, context)
+        : await source.entries(
+            {
+              minEntryId: input.at as EntryId,
+              maxEntryId: input.at as EntryId,
+            },
+            1,
+            undefined,
+            context,
+          );
     const entry = found.items[0];
+    if (entry === undefined && input.side === true && input.at === undefined)
+      throw new WorkspaceError(
+        409,
+        "Nothing has been said here yet: start a new conversation instead.",
+      );
     if (entry === undefined)
       throw new WorkspaceError(404, "No such message in this conversation.");
     let at: EntryId | undefined = entry.id;
@@ -3053,13 +3066,22 @@ export class ConversationHost {
               context,
             );
       const now = Date.now();
+      const { sideOf: _sideOf, mode: _mode, ...rest } = parent;
       const stored: StoredConversation = {
-        ...parent,
+        ...rest,
         id: conversation.id,
-        title: `${parent.title} (${input.message === undefined ? "fork" : "edit"})`,
+        title:
+          input.side === true
+            ? `Side: ${parent.title}`
+            : `${parent.title} (${input.message === undefined ? "fork" : "edit"})`,
         titled: true,
         createdAt: now,
         updatedAt: now,
+        ...(input.side === true
+          ? { sideOf: id }
+          : parent.mode === undefined
+            ? {}
+            : { mode: parent.mode }),
       };
       this.#log.info(
         `forked conversation ${id} at entry ${at ?? "start"} into ${conversation.id}`,

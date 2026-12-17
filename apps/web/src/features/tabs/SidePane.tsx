@@ -2,6 +2,7 @@
 // message box and title bar; its button makes it the main conversation, and the close button shuts the pane.
 import {
   MessageSquareIcon,
+  MessagesSquareIcon,
   PanelLeftIcon,
   PanelRightCloseIcon,
 } from "lucide-react";
@@ -9,8 +10,8 @@ import type { ReactNode } from "react";
 import { Chat } from "@/features/chat/Chat.tsx";
 import { useConversation } from "@/features/chat/use-conversation.ts";
 import { ProjectIcon } from "@/features/conversations/ProjectIcon.tsx";
-import { placeOf } from "@/features/conversations/workspace.ts";
-import { openSide } from "./tabs.ts";
+import { placeOf, workspaceApi } from "@/features/conversations/workspace.ts";
+import { closeTab, openSide } from "./tabs.ts";
 
 const OUTBOX = "workstation.outbox.side";
 
@@ -31,6 +32,8 @@ export function SidePane({
   const info = workspace?.conversations.find((item) => item.id === id);
   const place = placeOf(workspace, id);
   const coordinator = workspace !== undefined && id === workspace.coordinator;
+  // A side chat is a throwaway: closing it archives it.
+  const side = info?.sideOf !== undefined;
   return (
     <section
       aria-label={`${info?.title ?? "Conversation"}, to the side`}
@@ -38,7 +41,9 @@ export function SidePane({
     >
       <header className="flex h-11 shrink-0 items-center gap-2 border-b border-border/50 pr-2 pl-4">
         <span className="flex shrink-0 text-muted-foreground [&_svg]:size-4">
-          {place.project !== undefined && !coordinator ? (
+          {side ? (
+            <MessagesSquareIcon />
+          ) : place.project !== undefined && !coordinator ? (
             <ProjectIcon
               icon={place.project.icon}
               color={place.project.color}
@@ -63,9 +68,19 @@ export function SidePane({
         </button>
         <button
           type="button"
-          aria-label="Close the side pane"
-          title="Close the side pane"
-          onClick={() => openSide(undefined)}
+          aria-label={side ? "Close the side chat" : "Close the side pane"}
+          title={
+            side
+              ? "Close the side chat (it is archived; restore it from the archive)"
+              : "Close the side pane"
+          }
+          onClick={() => {
+            openSide(undefined);
+            if (side) {
+              closeTab(id);
+              void workspaceApi.updateConversation(id, { archived: true });
+            }
+          }}
           className="flex size-7 items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-4"
         >
           <PanelRightCloseIcon />

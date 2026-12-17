@@ -509,6 +509,7 @@ export function Composer({
     setAttached([]);
     setProblem(undefined);
   };
+  const lastEscape = useRef(0);
   const stop = async () => {
     setProblem(await onStop());
   };
@@ -560,6 +561,16 @@ export function Composer({
     } else if (noFolder && event.key === "Escape") {
       event.preventDefault();
       setDismissed(trigger?.start ?? 0);
+      return;
+    }
+    // Escape twice in quick succession stops the agent while it works.
+    if (event.key === "Escape" && busy) {
+      const now = Date.now();
+      if (now - lastEscape.current < 600) {
+        event.preventDefault();
+        lastEscape.current = 0;
+        void stop();
+      } else lastEscape.current = now;
       return;
     }
     if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
@@ -868,7 +879,7 @@ export function Composer({
             {action.stopBeside || action.primary === "stop" ? (
               <BoxButton
                 label="Stop"
-                shortcut="/stop"
+                shortcut="Esc Esc"
                 primary={action.primary === "stop"}
                 onClick={() => void stop()}
               >

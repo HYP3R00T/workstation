@@ -648,18 +648,19 @@ export function useConversation(
   );
   /**
    * A new conversation with this one's messages up to item `at`; with `text`, user message `at` is replaced by it.
+   * `side` makes a side chat with every message so far.
    * Resolves to the new conversation's ID, or a problem to show.
    */
   const fork = useCallback(
     async (
-      at: number,
+      at: number | "side",
       text?: string,
     ): Promise<{ id: number } | { error: string }> => {
       const response = await fetch(actionPath(stateRef, "fork"), {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
-          at,
+          ...(at === "side" ? { side: true } : { at }),
           ...(text === undefined
             ? {}
             : { message: { clientId: crypto.randomUUID(), text } }),

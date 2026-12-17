@@ -76,6 +76,7 @@ import { Avatar } from "@/features/coordinator/Avatar.tsx";
 import { FilesContext } from "@/features/files/viewer.tsx";
 import { openProjectPage } from "@/features/projects/project-page.ts";
 import { useSkills } from "@/features/setup/use-skills.ts";
+import { openSide } from "@/features/tabs/tabs.ts";
 import { call } from "@/lib/api.ts";
 import { AskCard } from "./AskCard.tsx";
 import { Composer } from "./Composer.tsx";
@@ -180,6 +181,14 @@ export function Chat({
     void conversation.fork(at, edited).then((result) => {
       if ("error" in result) setProblem(result.error);
       else onOpen(result.id);
+    });
+  };
+  // A side chat about this conversation opens beside it, so the work here goes on undisturbed.
+  const sideChat = () => {
+    setProblem(undefined);
+    void conversation.fork("side").then((result) => {
+      if ("error" in result) setProblem(result.error);
+      else openSide(result.id);
     });
   };
   const controlsRef = useRef(conversation);
@@ -429,6 +438,13 @@ export function Chat({
               />
               <TitleControls
                 project={onOpen === undefined ? undefined : place.project}
+                onSideChat={
+                  canBranch &&
+                  items.length > 0 &&
+                  place.conversation?.sideOf === undefined
+                    ? sideChat
+                    : undefined
+                }
               />
             </header>
           )}

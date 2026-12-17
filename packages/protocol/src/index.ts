@@ -556,6 +556,8 @@ export const ConversationInfo = z.object({
   pinned: z.boolean().optional(),
   /** How it works; absent is `execute`. */
   mode: ConversationMode.optional(),
+  /** A side chat beside this conversation: it answers about the work there and changes nothing. */
+  sideOf: z.number().int().positive().optional(),
   /** Archived by the owner: left out of the lists and the Board until restored, or until new work is sent to it. */
   archived: z.boolean().optional(),
   title: z.string(),
@@ -930,7 +932,10 @@ export type ResetRequest = z.infer<typeof ResetRequest>;
  * this text in its place: editing a sent message. Answers the new conversation's `ConversationInfo`.
  */
 export const ForkConversation = z.object({
-  at: EntryNumber,
+  /** The message to fork at; a side chat may leave it out to take every message so far. */
+  at: EntryNumber.optional(),
+  /** A side chat: a throwaway conversation that knows this one, to ask about the work without interrupting it. */
+  side: z.boolean().optional(),
   message: z
     .object({
       clientId: z.uuid(),

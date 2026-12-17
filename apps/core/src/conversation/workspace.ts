@@ -553,10 +553,19 @@ export function instructionLayers(
       id: String(conversation.id),
       text: conversation.instructions ?? "",
     });
+  if (conversation?.sideOf !== undefined)
+    layers.push({ level: "workstation", text: SIDE_CHAT_RULE });
   if (conversation?.mode !== undefined)
     layers.push({ level: "workstation", text: MODE_RULES[conversation.mode] });
   return layers;
 }
+
+/** What a side chat is told, last in its instructions. */
+const SIDE_CHAT_RULE = [
+  "This is a side chat: a copy of the conversation above, opened so the owner can ask about the work without interrupting it. The work goes on in the original conversation, not here.",
+  "- Answer the owner's questions from what you see: the conversation so far, the files, and commands that only look.",
+  "- Do not change files or run commands that change anything; the write and edit tools are off. If the owner wants a change, say what to tell the original conversation.",
+].join("\n");
 
 /** What each mode asks of the agent, last in its instructions. Execute, the default, asks nothing more. */
 const MODE_RULES: Record<ConversationMode, string> = {

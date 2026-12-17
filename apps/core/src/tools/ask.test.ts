@@ -345,6 +345,39 @@ describe("ask_human", () => {
     await idle(id);
   });
 
+  test("a side chat copies the conversation, is told it changes nothing, and leaves the original alone", async () => {
+    const id = await newConversation();
+    const empty = await request<{ error?: string }>(
+      "POST",
+      `/api/conversations/${id}/fork`,
+      { side: true },
+    );
+    assert.equal(empty.status, 409);
+    await sendTo(id, "hello there");
+    await idle(id);
+    const made = await request<ConversationInfo>(
+      "POST",
+      `/api/conversations/${id}/fork`,
+      { side: true },
+    );
+    assert.equal(made.status, 201);
+    assert.equal(made.body.sideOf, id);
+    assert.match(made.body.title, /^Side: /);
+    const copied = await allItems(core.url, cookie, 100, made.body.id);
+    assert.ok(
+      copied.some(
+        (item) => item.kind === "user" && item.text.text === "hello there",
+      ),
+    );
+    const setup = await request(
+      "GET",
+      `/api/conversations/${made.body.id}/setup`,
+    );
+    assert.match(JSON.stringify(setup.body), /This is a side chat/);
+    const original = await request("GET", `/api/conversations/${id}/setup`);
+    assert.doesNotMatch(JSON.stringify(original.body), /side chat/);
+  });
+
   test("a yes reads as a clear go-ahead, and the same question asked again is answered from it", async () => {
     const id = await newConversation();
     const stream = await EventStream.open(core.url, cookie, id);
