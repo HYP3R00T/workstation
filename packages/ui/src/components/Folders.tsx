@@ -109,12 +109,10 @@ export function Folders({
           <FolderIcon className="size-4 shrink-0 text-muted-foreground" />
         )}
         <span className="w-28 shrink-0 truncate text-sm">{name}</span>
-        <span
-          className="min-w-0 flex-1 truncate font-mono text-xs text-muted-foreground"
+        <MiddlePath
+          path={folder.path}
           title={folder.exists === false ? "Not found" : folder.path}
-        >
-          {folder.path}
-        </span>
+        />
         {folder.badges?.map((badge) => (
           <Badge key={badge} variant="secondary">
             {badge}
@@ -306,6 +304,22 @@ export function Folders({
 }
 
 /** For a backend that takes one path at a time: `onAdd={onePerPath(addOne)}`; the last error wins. */
+/** A path cut in the middle when it does not fit: the start gives way, the folder's own name stays whole. */
+function MiddlePath({ path, title }: { path: string; title: string }) {
+  const cut = path.replace(/[/\\]+$/, "").search(/[^/\\]*$/);
+  const head = path.slice(0, cut);
+  const tail = path.slice(cut);
+  return (
+    <span
+      className="flex min-w-0 flex-1 font-mono text-xs text-muted-foreground"
+      title={title}
+    >
+      <span className="min-w-0 truncate">{head}</span>
+      <span className="min-w-0 shrink-0 truncate">{tail}</span>
+    </span>
+  );
+}
+
 export function onePerPath(
   addOne: (path: string) => Promise<string | undefined>,
 ): (paths: string[]) => Promise<string | undefined> {

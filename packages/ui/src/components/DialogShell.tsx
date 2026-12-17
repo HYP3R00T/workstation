@@ -59,7 +59,7 @@ export function DialogShell({
         )}
       </DialogHeader>
       {children === undefined ? null : (
-        <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 py-2">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-4 overflow-y-auto px-5 py-2">
           {children}
         </div>
       )}
@@ -89,13 +89,13 @@ export function DialogShell({
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
       <DialogContent size={size} className="gap-0 p-0">
         {onSubmit === undefined ? (
-          <div className="flex max-h-[calc(100dvh-3rem)] flex-col">
+          <div className="flex max-h-[calc(100dvh-3rem)] min-w-0 flex-col">
             {content}
           </div>
         ) : (
           <form
             onSubmit={handleSubmit}
-            className="flex max-h-[calc(100dvh-3rem)] flex-col"
+            className="flex max-h-[calc(100dvh-3rem)] min-w-0 flex-col"
           >
             {content}
           </form>

@@ -108,7 +108,7 @@ export function ProjectDialog({
     >
       <div className="flex items-end gap-2">
         <IconPicker icon={draft.icon} color={draft.color} onChange={set} />
-        <div className="grid flex-1 gap-1.5">
+        <div className="grid min-w-0 flex-1 gap-1.5">
           <Label htmlFor="project-name">Name</Label>
           <Input
             id="project-name"
