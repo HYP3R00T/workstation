@@ -1,14 +1,15 @@
 // The status bar's context meter: a small ring and the percentage of the model's context window the open conversation
-// has used, with the numbers and what it has spent in the tooltip. A click opens the breakdown in the panel. It turns
-// red when the window is nearly full, which is when compaction matters.
+// has used. A click opens a popover with the numbers, what it has spent, Compact now and a way to the full breakdown
+// in the panel. It turns amber from 70% and red from 85%, when compaction starts to matter.
 import type { ConversationSetup, UsageSummary } from "@workstation/protocol";
 import {
   Button,
   cn,
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
+  Popover,
+  PopoverCard,
+  PopoverTrigger,
 } from "@workstation/ui";
+import { ListTreeIcon, ShrinkIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useShell } from "@/app/shell.tsx";
 import {
@@ -23,6 +24,24 @@ const compact = new Intl.NumberFormat(undefined, {
   maximumFractionDigits: 1,
 });
 
+/** Asks Core to summarize older messages now; a problem to show, or undefined when it did. */
+async function compactConversation(id: number): Promise<string | undefined> {
+  const response = await fetch(`/api/conversations/${id}/compact`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: "{}",
+  }).catch(() => undefined);
+  if (response === undefined) return "Core did not answer. Is it running?";
+  const body = (await response.json().catch(() => ({}))) as {
+    compacted?: boolean;
+    error?: string;
+  };
+  if (!response.ok) return body.error ?? `Core answered ${response.status}.`;
+  return body.compacted === false
+    ? "There is too little to summarize yet."
+    : undefined;
+}
+
 export function ContextMeter({
   conversationId,
   busy,
@@ -34,8 +53,13 @@ export function ContextMeter({
 }) {
   const shell = useShell();
   const [setup, setSetup] = useState<ConversationSetup>();
+  const [open, setOpen] = useState(false);
+  const [compacting, setCompacting] = useState(false);
+  const [problem, setProblem] = useState<string>();
+  /** Bumped after a compaction, to read the context again. */
+  const [read, setRead] = useState(0);
   const context = setup?.context;
-  // biome-ignore lint/correctness/useExhaustiveDependencies: busy is the reason to read again, when an answer ends
+  // biome-ignore lint/correctness/useExhaustiveDependencies: busy and read are the reasons to read again
   useEffect(() => {
     setSetup(undefined);
     if (conversationId === undefined) return;
@@ -49,8 +73,9 @@ export function ContextMeter({
     return () => {
       current = false;
     };
-  }, [conversationId, busy]);
+  }, [conversationId, busy, read]);
   if (
+    conversationId === undefined ||
     setup === undefined ||
     context?.used === undefined ||
     context.limit === undefined
@@ -60,6 +85,7 @@ export function ContextMeter({
   const fraction = Math.min(context.used / context.limit, 1);
   const percent = Math.round(fraction * 100);
   const full = fraction > 0.85;
+  const filling = !full && fraction >= 0.7;
   const radius = 6;
   const circumference = 2 * Math.PI * radius;
   const spent =
@@ -67,35 +93,52 @@ export function ContextMeter({
       ? ""
       : ` · $${usage.total.cost.toFixed(usage.total.cost < 1 ? 4 : 2)} spent`;
   const label = `Context ${percent}% · ${compact.format(context.used)} of ${compact.format(context.limit)}${spent}`;
+  const showBreakdown = () => {
+    setOpen(false);
+    try {
+      const stored = JSON.parse(
+        localStorage.getItem("workstation.setup.sections") ?? "{}",
+      ) as Record<string, boolean>;
+      localStorage.setItem(
+        "workstation.setup.sections",
+        JSON.stringify({ ...stored, "panel-context": true }),
+      );
+    } catch {
+      // Keep existing state.
+    }
+    if (!shell.isOpen("right")) shell.toggle("right");
+    requestAnimationFrame(() =>
+      document
+        .querySelector('#sidebar-right [aria-label="Context"]')
+        ?.scrollIntoView({ block: "start", behavior: "smooth" }),
+    );
+  };
+  const compactNow = async () => {
+    setCompacting(true);
+    setProblem(undefined);
+    const failed = await compactConversation(conversationId);
+    setCompacting(false);
+    setProblem(failed);
+    setRead((count) => count + 1);
+  };
   return (
-    <Tooltip>
-      <TooltipTrigger
+    <Popover
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (!next) setProblem(undefined);
+      }}
+    >
+      <PopoverTrigger
         render={
           <Button
             variant="ghost"
             size="xs"
             aria-label={label}
-            onClick={() => {
-              try {
-                const stored = JSON.parse(
-                  localStorage.getItem("workstation.setup.sections") ?? "{}",
-                ) as Record<string, boolean>;
-                localStorage.setItem(
-                  "workstation.setup.sections",
-                  JSON.stringify({ ...stored, "panel-context": true }),
-                );
-              } catch {
-                // Keep existing state.
-              }
-              if (!shell.isOpen("right")) shell.toggle("right");
-              requestAnimationFrame(() =>
-                document
-                  .querySelector('#sidebar-right [aria-label="Context"]')
-                  ?.scrollIntoView({ block: "start", behavior: "smooth" }),
-              );
-            }}
+            title={label}
             className={cn(
               "gap-1.5 px-1.5 font-normal tabular-nums text-muted-foreground hover:bg-sidebar-accent",
+              filling && "text-warning",
               full && "text-destructive",
             )}
           />
@@ -127,13 +170,9 @@ export function ContextMeter({
           />
         </svg>
         {percent}%
-      </TooltipTrigger>
-      <TooltipContent
-        side="top"
-        arrow={false}
-        className="w-72 flex-col items-stretch gap-2 border bg-popover p-3 text-popover-foreground shadow-md"
-      >
-        <div className="flex items-baseline justify-between">
+      </PopoverTrigger>
+      <PopoverCard side="top" align="end" className="w-72 gap-2">
+        <div className="flex items-baseline justify-between text-xs">
           <span className="font-semibold">Context</span>
           <span className="text-muted-foreground tabular-nums">
             {percent}% · {compact.format(context.used)} of{" "}
@@ -156,7 +195,29 @@ export function ContextMeter({
             />
           )}
         </ContextRows>
-      </TooltipContent>
-    </Tooltip>
+        {problem === undefined ? null : (
+          <p role="alert" className="text-xs text-destructive">
+            {problem}
+          </p>
+        )}
+        <div className="flex items-center gap-2 pt-1">
+          <Button
+            size="sm"
+            variant="secondary"
+            disabled={busy || compacting}
+            title={busy ? "Wait for the answer to finish" : undefined}
+            onClick={() => void compactNow()}
+          >
+            <ShrinkIcon />
+            {compacting ? "Summarizing…" : "Compact now"}
+          </Button>
+          <span className="flex-1" />
+          <Button size="sm" variant="ghost" onClick={showBreakdown}>
+            <ListTreeIcon />
+            Breakdown
+          </Button>
+        </div>
+      </PopoverCard>
+    </Popover>
   );
 }
