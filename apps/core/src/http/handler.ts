@@ -13,6 +13,7 @@ import {
   CreateProject,
   CreateSchedule,
   CreateSection,
+  CreateTerminal,
   type ErrorBody,
   ForkConversation,
   LoginAnswer,
@@ -46,6 +47,8 @@ import {
   SetTools,
   SetWorkspaceFolders,
   StartLogin,
+  TerminalInput,
+  TerminalResize,
   ThinkingChoice,
   UpdateConversation,
   UpdateCoordinator,
@@ -76,6 +79,7 @@ import { listFolders, WorkspaceError } from "../conversation/workspace.ts";
 import { repositorySummary } from "../files/git-summary.ts";
 import type { NativePicker } from "../files/native-picker.ts";
 import type { PathOpener } from "../files/open-path.ts";
+import { TerminalError, type Terminals } from "../files/terminals.ts";
 import type { Logger } from "../logging/logger.ts";
 import {
   PreferencesError,
@@ -100,6 +104,8 @@ export type HttpOptions = {
   picker: NativePicker | undefined;
   /** Opens checked paths in this computer's file manager, when Core runs on a desktop. */
   opener?: PathOpener | undefined;
+  /** The owner's shells for the terminal panel. */
+  terminals?: Terminals | undefined;
 };
 
 const MAX_BODY_BYTES = 1024 * 1024;
@@ -314,6 +320,71 @@ export function createHandler(options: HttpOptions) {
     if (closed || res.destroyed) {
       for (const unsubscribe of unsubscribes) unsubscribe();
     }
+  }
+
+  /** The terminal panel: list, open, follow (an event stream), type into, resize and close the owner's shells. */
+  async function terminal(
+    req: IncomingMessage,
+    res: ServerResponse,
+    route: string,
+    session: SessionInfo,
+  ): Promise<void> {
+    const shells = options.terminals;
+    if (shells === undefined)
+      return sendError(res, 404, "Terminals are not available here.");
+    if (route === "GET /api/terminals")
+      return sendJson(res, 200, { terminals: shells.list() });
+    if (route === "POST /api/terminals") {
+      const input = parse(CreateTerminal, await readJson(req));
+      return sendJson(res, 201, await shells.create(input));
+    }
+    const match = /^(\w+) \/api\/terminals\/([\w-]+)(?:\/(\w+))?$/.exec(route);
+    const [, method, id, action] = match ?? [];
+    if (id === undefined) return sendError(res, 404, "Not found.");
+    if (method === "GET" && action === "stream") {
+      res.writeHead(200, {
+        "content-type": "text/event-stream; charset=utf-8",
+        "cache-control": "no-store",
+        connection: "keep-alive",
+        "x-accel-buffering": "no",
+      });
+      res.on("error", () => {});
+      const own = streams.get(session.id) ?? new Set<ServerResponse>();
+      streams.set(session.id, own);
+      own.add(res);
+      const stop = shells.follow(id, (event) => {
+        if (res.destroyed || res.writableEnded) return;
+        if (res.writableLength > MAX_BUFFERED_BYTES) {
+          res.destroy();
+          return;
+        }
+        res.write(`event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`);
+      });
+      const heartbeat = setInterval(() => {
+        if (!res.destroyed) res.write(": ping\n\n");
+      }, HEARTBEAT_MS);
+      req.on("close", () => {
+        clearInterval(heartbeat);
+        own.delete(res);
+        stop();
+      });
+      return;
+    }
+    if (method === "POST" && action === "input") {
+      const { data } = parse(TerminalInput, await readJson(req));
+      shells.write(id, data);
+      return sendJson(res, 200, { ok: true });
+    }
+    if (method === "POST" && action === "resize") {
+      const { cols, rows } = parse(TerminalResize, await readJson(req));
+      shells.resize(id, cols, rows);
+      return sendJson(res, 200, { ok: true });
+    }
+    if (method === "DELETE" && action === undefined) {
+      shells.close(id);
+      return sendJson(res, 200, { ok: true });
+    }
+    return sendError(res, 404, "Not found.");
   }
 
   const describe = (session: SessionInfo, current: SessionInfo): Session => ({
@@ -773,6 +844,11 @@ export function createHandler(options: HttpOptions) {
       res.end(found.bytes);
       return;
     }
+    if (
+      route.endsWith(" /api/terminals") ||
+      /^\S+ \/api\/terminals\//.test(route)
+    )
+      return terminal(req, res, route, session);
     if (route === "POST /api/inbox/read") {
       const { ids } = parse(MarkInboxRead, await readJson(req));
       await conversation.markInboxRead(ids);
@@ -1120,7 +1196,8 @@ export function createHandler(options: HttpOptions) {
         error instanceof WorkspaceError ||
         error instanceof ProviderError ||
         error instanceof PreferencesError ||
-        error instanceof ScheduleError
+        error instanceof ScheduleError ||
+        error instanceof TerminalError
       )
         return sendError(res, error.status, error.message);
       // The browser gets a safe message with an ID; the details, secrets removed, go to the log under that ID.

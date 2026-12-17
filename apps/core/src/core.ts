@@ -1,4 +1,5 @@
 // Starting and stopping Core: the lock, the conversation, the web address and the discovery file.
+
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { createServer, type Server } from "node:http";
@@ -11,6 +12,7 @@ import { ConversationHost } from "./conversation/host.ts";
 import type { Provider } from "./engine/ai.ts";
 import { findNativePicker, type NativePicker } from "./files/native-picker.ts";
 import { findPathOpener, type PathOpener } from "./files/open-path.ts";
+import { Terminals } from "./files/terminals.ts";
 import { createHandler } from "./http/handler.ts";
 import {
   createLogger,
@@ -229,7 +231,9 @@ export async function startCore(
         : [...own, options.webOrigin];
     };
     const publicUrl = () => options.webOrigin ?? url;
+    const terminals = new Terminals();
     const handler = createHandler({
+      terminals,
       auth,
       conversation,
       providers,
@@ -275,6 +279,7 @@ export async function startCore(
       loginLink: () => `${publicUrl()}/login?code=${auth.issueCode().code}`,
       close: () => {
         closing ??= (async () => {
+          terminals.closeAll();
           http.closeAllConnections();
           await new Promise<void>((resolve) => http.close(() => resolve()));
           await runningScheduler.close();

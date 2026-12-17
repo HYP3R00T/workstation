@@ -10,6 +10,7 @@ import { signOut } from "@/features/account/sign-out.ts";
 import type { QuickPick } from "@/features/models/QuickPicks.tsx";
 import { openShortcutSheet } from "@/features/palette/ShortcutSheet.tsx";
 import { usePreferences } from "@/features/preferences/use-preferences.tsx";
+import { toggleTerminal } from "@/features/terminal/panel.ts";
 import { activeTheme } from "@/lib/theme.ts";
 import { type Shell, useShell } from "./shell.tsx";
 
@@ -212,6 +213,15 @@ export function AppCommands({
         category: "Preferences",
         keys: [{ key: "Mod+Alt+K" }],
         run: () => shellRef.current?.openPreferences("keyboard"),
+      },
+      {
+        id: "view.toggleTerminal",
+        keywords: "shell console command line",
+        title: "Show or hide the terminal",
+        category: "View",
+        keys: [{ key: "Mod+`" }],
+        worksWhileTyping: true,
+        run: () => toggleTerminal(),
       },
       {
         id: "view.toggleFocus",

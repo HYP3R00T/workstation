@@ -3,6 +3,7 @@ packages:
   - packages/*
   - studios/*
 allowBuilds:
+  node-pty: true
   protobufjs: false
 catalog:
   "@types/node": ^26.6.11

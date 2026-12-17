@@ -12,11 +12,13 @@ import {
   PanelLeftDashedIcon,
   PanelLeftIcon,
   PanelRightIcon,
+  SquareTerminalIcon,
 } from "lucide-react";
 import { useShortcut } from "@/commands/CommandProvider.tsx";
 import { ContextMeter } from "@/features/setup/ContextMeter.tsx";
 import { ReportsButton } from "@/features/tasks/ReportsButton.tsx";
 import { TasksButton } from "@/features/tasks/TasksButton.tsx";
+import { toggleTerminal, useTerminalOpen } from "@/features/terminal/panel.ts";
 import { useShell } from "./shell.tsx";
 
 export function StatusBar({
@@ -40,7 +42,9 @@ export function StatusBar({
     panel: useShortcut("view.togglePanel"),
     coordinator: useShortcut("coordinator.toggle"),
     focus: useShortcut("view.toggleFocus"),
+    terminal: useShortcut("view.toggleTerminal"),
   };
+  const terminalOpen = useTerminalOpen();
   const phone = useSidebar().isMobile;
   const primaryOpen = shell.isOpen("primary");
   const secondaryOpen = shell.isOpen("secondary");
@@ -146,6 +150,15 @@ export function StatusBar({
           </ControlButton>
         </>
       ) : null}
+      <ControlButton
+        label={`${terminalOpen ? "Hide" : "Show"} the terminal`}
+        shortcut={keys.terminal}
+        aria-pressed={terminalOpen}
+        className={terminalOpen ? "text-foreground" : undefined}
+        onClick={() => toggleTerminal()}
+      >
+        <SquareTerminalIcon />
+      </ControlButton>
       <ControlButton
         label={shell.focus ? "Leave focus mode" : "Focus on the conversation"}
         shortcut={keys.focus}

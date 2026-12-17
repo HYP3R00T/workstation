@@ -1,5 +1,7 @@
 // The app: the sign-in page when signed out, otherwise the shell with its sidebars, the conversation or
 // Preferences in the middle, and the status bar.
+
+import type { Workspace } from "@workstation/protocol";
 import type { PreferenceTab } from "@workstation/protocol/settings";
 import {
   ErrorBoundary,
@@ -85,6 +87,7 @@ import {
   type Tabs,
   useTabs,
 } from "@/features/tabs/tabs.ts";
+import { WithTerminal } from "@/features/terminal/WithTerminal.tsx";
 import { appearanceFrom, setAppearance } from "@/lib/theme.ts";
 import { AppCommands, quickPickChoices } from "./commands.ts";
 import { PrimarySidebar } from "./PrimarySidebar.tsx";
@@ -267,98 +270,100 @@ function Workbench({ conversation }: { conversation: Conversation }) {
           )
         }
         main={(tab, activity) => (
-          <ErrorBoundary
-            where="main"
-            key={
-              tab ??
-              (activity === "gallery" || activity === "schedules"
-                ? activity
-                : board !== undefined
-                  ? `project:${board.projectId}`
-                  : "conversation")
-            }
-          >
-            {activity === "gallery" ? (
-              <GalleryPage />
-            ) : activity === "schedules" ? (
-              <SchedulesPage workspace={workspace} />
-            ) : tab === undefined && board !== undefined ? (
-              <ProjectPage
-                workspace={workspace}
-                projectId={board.projectId}
-                tab={board.tab}
-                onOpen={(id) => {
-                  closeProjectPage();
-                  conversation.select(id);
-                }}
-                onNew={(sectionId) => {
-                  closeProjectPage();
-                  conversation.startDraft(sectionId);
-                }}
-              />
-            ) : tab === undefined ? (
-              <SplitMain
-                // A conversation open to the side takes the work panel's place.
-                hidden={
-                  conversation.conversationId === undefined ||
-                  sideOpen(openTabs, conversation.selected)
-                }
-                panel={
-                  <ErrorBoundary where="panel">
-                    <WorkPanel
-                      conversationId={conversation.conversationId}
-                      workspace={workspace}
-                      items={conversation.items}
-                    />
-                  </ErrorBoundary>
-                }
-              >
-                <TabbedMain conversation={conversation}>
-                  <Chat
-                    conversation={conversation}
-                    onOpen={conversation.selectStarted}
-                    composerControls={
-                      <ComposerControls
-                        conversation={conversation}
-                        id={conversation.conversationId}
+          <WithTerminal cwd={terminalFolder(workspace, conversation.selected)}>
+            <ErrorBoundary
+              where="main"
+              key={
+                tab ??
+                (activity === "gallery" || activity === "schedules"
+                  ? activity
+                  : board !== undefined
+                    ? `project:${board.projectId}`
+                    : "conversation")
+              }
+            >
+              {activity === "gallery" ? (
+                <GalleryPage />
+              ) : activity === "schedules" ? (
+                <SchedulesPage workspace={workspace} />
+              ) : tab === undefined && board !== undefined ? (
+                <ProjectPage
+                  workspace={workspace}
+                  projectId={board.projectId}
+                  tab={board.tab}
+                  onOpen={(id) => {
+                    closeProjectPage();
+                    conversation.select(id);
+                  }}
+                  onNew={(sectionId) => {
+                    closeProjectPage();
+                    conversation.startDraft(sectionId);
+                  }}
+                />
+              ) : tab === undefined ? (
+                <SplitMain
+                  // A conversation open to the side takes the work panel's place.
+                  hidden={
+                    conversation.conversationId === undefined ||
+                    sideOpen(openTabs, conversation.selected)
+                  }
+                  panel={
+                    <ErrorBoundary where="panel">
+                      <WorkPanel
+                        conversationId={conversation.conversationId}
+                        workspace={workspace}
+                        items={conversation.items}
                       />
-                    }
-                    {...(conversation.conversationId === undefined &&
-                    !conversation.loading &&
-                    conversation.status !== "connecting"
-                      ? {
-                          draft: {
-                            title: <DraftTitle conversation={conversation} />,
-                            context: (
-                              <StartContext
-                                workspace={workspace}
-                                sectionId={conversation.draftSection}
-                                onSection={conversation.startDraft}
-                              />
-                            ),
-                            projectId: workspace?.sections.find(
-                              (item) => item.id === conversation.draftSection,
-                            )?.projectId,
-                            start: async (text, images) => {
-                              const result = await conversation.start(
-                                conversation.draftSection,
-                                text,
-                                images,
-                              );
-                              if ("error" in result) return result.error;
-                              conversation.selectStarted(result.id);
-                              return undefined;
+                    </ErrorBoundary>
+                  }
+                >
+                  <TabbedMain conversation={conversation}>
+                    <Chat
+                      conversation={conversation}
+                      onOpen={conversation.selectStarted}
+                      composerControls={
+                        <ComposerControls
+                          conversation={conversation}
+                          id={conversation.conversationId}
+                        />
+                      }
+                      {...(conversation.conversationId === undefined &&
+                      !conversation.loading &&
+                      conversation.status !== "connecting"
+                        ? {
+                            draft: {
+                              title: <DraftTitle conversation={conversation} />,
+                              context: (
+                                <StartContext
+                                  workspace={workspace}
+                                  sectionId={conversation.draftSection}
+                                  onSection={conversation.startDraft}
+                                />
+                              ),
+                              projectId: workspace?.sections.find(
+                                (item) => item.id === conversation.draftSection,
+                              )?.projectId,
+                              start: async (text, images) => {
+                                const result = await conversation.start(
+                                  conversation.draftSection,
+                                  text,
+                                  images,
+                                );
+                                if ("error" in result) return result.error;
+                                conversation.selectStarted(result.id);
+                                return undefined;
+                              },
                             },
-                          },
-                        }
-                      : {})}
-                  />
-                </TabbedMain>
-              </SplitMain>
-            ) : (
-              <Preferences tab={tab} conversation={conversation} />
-            )}
-          </ErrorBoundary>
+                          }
+                        : {})}
+                    />
+                  </TabbedMain>
+                </SplitMain>
+              ) : (
+                <Preferences tab={tab} conversation={conversation} />
+              )}
+            </ErrorBoundary>
+          </WithTerminal>
         )}
         hideRight={
           conversation.conversationId === undefined || board !== undefined
@@ -567,6 +572,16 @@ function setupTarget(conversation: Conversation): SetupTarget {
 }
 
 /** The model control for one conversation, or for the defaults of a new one when `id` is undefined. */
+/** Where a new terminal starts: the open conversation's worker checkout or project folder, else home. */
+function terminalFolder(
+  workspace: Workspace | undefined,
+  id: number | undefined,
+): string | undefined {
+  const info = workspace?.conversations.find((item) => item.id === id);
+  if (info?.checkout !== undefined) return info.checkout.path;
+  return placeOf(workspace, id).project?.folders[0];
+}
+
 /** Whether a conversation shows beside `shown`. */
 function sideOpen(tabs: Tabs, shown: number | undefined): boolean {
   return tabs.side !== undefined && tabs.side !== shown;
