@@ -1,6 +1,6 @@
 # Studio plugins
 
-Design only, no code. Written 2026-12-14. This is a proposal, not an agreed design: only the section "Decided by Rajesh" is decided. Everything else is what Claude would build if left to choose, written so Rajesh can change any point.
+Written 2026-12-14 as design only; the loader was built from it on 2026-12-17. This is a proposal, not an agreed design: only the section "Decided by Rajesh" is decided. Everything else is what Claude would build if left to choose, written so Rajesh can change any point.
 
 It replaces the open question "how does a studio's interface talk to the backend" in [What is a studio?](what-is-a-studio.md) and revives the extension loader that [Engine seam and layers](engine-seam-and-layers.md) deliberately left unbuilt. It builds on [Service architecture](service-architecture.md), [Studio events and conversations](studio-events-and-conversations.md) and [Studio life cycle and sleep](studio-life-cycle-and-sleep.md).
 
@@ -204,6 +204,30 @@ This is a guardrail against mistakes and against an agent editing a studio carel
 - **Studio hangs or crashes a worker:** the supervisor restarts the worker. After repeated crashes the studio's agent is asked to look, but only after it asks you with `ask_human`, as already decided.
 - **Studio corrupts Core or the page:** safe mode. Starting Workstation with all studios off lets you fix or remove the studio. This is the rescue when an agent breaks one.
 - **The honest limit:** the Core part runs inside Core, so a bad enough bug can still take Core down. Safe mode and the supervisor recover from it, they do not prevent it.
+
+## Three gaps, filled (2026-12-17)
+
+Claude's defaults, chosen while building the loader so the build could go on. Each is easy to change while only one studio uses the contract.
+
+### Reload
+
+- **Core part.** Core watches the studio folder. On a change it imports the new code first, under a fresh URL so Node does not hand back the cached module. If the import fails, the running version stays and the error shows in the studio's status. If it imports, Core stops the old version (its `onStop`, then every tool, route and listener it registered is taken back) and activates the new one. If the new one throws in `activate`, Core takes back what it registered and activates the old one again. A studio's own state must therefore live in its storage, not in module variables: a reload starts the module from nothing.
+- **Old code stays in memory.** Node cannot unload a module, so each reload leaves the old one behind. A restart of Core clears it. Acceptable for alpha.
+- **Web part.** Core bundles `web/index.tsx` with esbuild into one ES module, with React, `@workstation/ui` and `lucide-react` taken from the app instead of bundled. A failed build keeps the last good bundle and records the error. Every successful build bumps the studio's version, which the app sees on its studio stream and re-imports, remounting the screen. Screen state is lost on reload; anything worth keeping goes through Core.
+
+### Agent ownership
+
+- **A studio has one project of its own.** Switching a studio on for the first time makes a project named after it, whose first folder is the studio folder, marked with the studio's id. You add media folders to it like any project's folders. Its instructions, tools, skills and model are the project's, set where every project's are.
+- **Its conversations are that project's conversations.** The development conversation, where you ask an agent to change the studio, is an ordinary conversation there. Conversations the studio opens itself are too, so they show in the project and the inbox like any other.
+- **Boundaries are keys.** `ctx.conversations.open(key, title)` finds the conversation the studio opened under that key, or makes one. The video studio uses one key per video version (`ep12/v2`), so a new version starts clean, as decided in Studio events and conversations. Archived ones are not reused.
+- **A studio reaches only its own project.** Its context has its project built in. It cannot name a conversation by number or reach any other project.
+- **A studio's message is not the owner's.** What a studio sends arrives with source "studio" and system trust: information, never approval. A gesture in a studio is still carried by code the agent may have written, so it cannot approve a step. Where approval matters the agent asks with `ask_human`, as decided.
+
+### Chat cards
+
+- **A studio may draw its own tools' calls.** The web part registers a card for a tool name with `ctx.cards.tool(name, Component)`. The chat draws that tool's call with the studio's component, given the call's arguments, its result and whether it is still running. Any other tool keeps the usual row. If the component throws, the usual row is drawn instead.
+- **A studio's messages are marked.** A message a studio sends shows a small header with the studio's name, like a schedule's.
+- **Clicking through.** A card may call `ctx.open(screen, params)` to open the studio's screen beside the chat at the right place (this clip, this frame).
 
 ## What CLI and other clients see
 
