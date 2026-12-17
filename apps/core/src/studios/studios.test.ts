@@ -2,7 +2,7 @@
 // storage, events, tool, conversations and screens work; a change reloads it; a broken change keeps the last good one.
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
@@ -114,6 +114,57 @@ describe("studios in a running Core", () => {
     const css = await request<string>("GET", "/api/studios/hello/web.css");
     assert.match(css.body, /\.text-2xl\b/);
     assert.match(css.body, /\.tabular-nums\b/);
+  });
+
+  test("media in its project's folders is sent in the ranges a player asks for", async () => {
+    const media = join(base, "media");
+    await mkdir(media, { recursive: true });
+    await writeFile(
+      join(media, "clip.mp4"),
+      Buffer.from(Array.from({ length: 1000 }, (_, i) => i % 256)),
+    );
+    await writeFile(join(media, "notes.txt"), "not media");
+    const workspace = (await request<Workspace>("GET", "/api/workspace")).body;
+    const project = workspace.projects.find((item) => item.studio === "hello");
+    assert.ok(project);
+    await request("PATCH", `/api/projects/${project.id}`, {
+      folders: [...project.folders, media],
+    });
+    const url = (path: string) =>
+      `${core.url}/api/files/media?${new URLSearchParams({ project: project.id, path })}`;
+    const whole = await fetch(url(join(media, "clip.mp4")), {
+      headers: { cookie },
+    });
+    assert.equal(whole.status, 200);
+    assert.equal(whole.headers.get("content-type"), "video/mp4");
+    assert.equal(whole.headers.get("accept-ranges"), "bytes");
+    assert.equal((await whole.arrayBuffer()).byteLength, 1000);
+    const part = await fetch(url(join(media, "clip.mp4")), {
+      headers: { cookie, range: "bytes=10-19" },
+    });
+    assert.equal(part.status, 206);
+    assert.equal(part.headers.get("content-range"), "bytes 10-19/1000");
+    assert.deepEqual(
+      [...new Uint8Array(await part.arrayBuffer())],
+      [10, 11, 12, 13, 14, 15, 16, 17, 18, 19],
+    );
+    const tail = await fetch(url(join(media, "clip.mp4")), {
+      headers: { cookie, range: "bytes=-5" },
+    });
+    assert.equal(tail.headers.get("content-range"), "bytes 995-999/1000");
+    await tail.arrayBuffer();
+    const past = await fetch(url(join(media, "clip.mp4")), {
+      headers: { cookie, range: "bytes=1000-" },
+    });
+    assert.equal(past.status, 416);
+    const text = await fetch(url(join(media, "notes.txt")), {
+      headers: { cookie },
+    });
+    assert.equal(text.status, 415);
+    await text.text();
+    const outside = await fetch(url("/etc/hostname"), { headers: { cookie } });
+    assert.equal(outside.status, 404);
+    await outside.text();
   });
 
   test("its tool is offered only in its project's conversations", async () => {

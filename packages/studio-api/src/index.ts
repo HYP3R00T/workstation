@@ -87,7 +87,7 @@ export type StudioContext = {
   folder: string;
   /** Where it keeps its data, outside its code, so the code can be reset or shared without it. */
   dataFolder: string;
-  /** Its project: the folders the owner gave it, the studio's own first. */
+  /** Its project: the folders the owner gave it, the studio's own first. They are read afresh each time. */
   project: { id: string; folders: string[] };
   tools: { register<Args>(tool: StudioTool<Args>): void };
   routes: {
@@ -158,4 +158,8 @@ export type StudioWebContext = {
     on(listener: (type: string, data: unknown) => void): () => void;
   };
   open(screen: string, params?: Record<string, string>): void;
+  /** Opens one of the studio's conversations beside its screen. */
+  openConversation(id: number): void;
+  /** A URL for a video, sound or picture in the studio's project folders, for `<video src>` or `<img src>`. */
+  mediaUrl(path: string): string;
 };

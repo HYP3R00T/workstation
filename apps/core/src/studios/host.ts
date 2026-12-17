@@ -494,11 +494,18 @@ export class StudioHost {
           handler,
         );
       };
+    const host = this;
     const ctx: StudioContext = {
       id: manifest.id,
       folder: entry.folder,
       dataFolder,
-      project: { id: project.id, folders: [...project.folders] },
+      // Read when used, so a folder the owner adds to the project counts at once.
+      project: {
+        id: project.id,
+        get folders() {
+          return [...(host.#project(manifest.id)?.folders ?? project.folders)];
+        },
+      },
       tools: {
         register: (tool) => {
           running.tools.push(tool as StudioTool<Record<string, unknown>>);

@@ -75,9 +75,15 @@ export function useStudios(): StudiosState {
 }
 
 /** How a studio's `open` reaches the shell: the app sets it once. */
-export function setStudioNavigator(go: (view: StudioView) => void): void {
+export function setStudioNavigator(
+  go: (view: StudioView) => void,
+  conversation: (id: number) => void,
+): void {
   navigate = go;
+  openConversation = conversation;
 }
+
+let openConversation: ((id: number) => void) | undefined;
 
 export function openStudio(view: StudioView): void {
   set({ view });
@@ -235,6 +241,9 @@ async function loadScreens(info: StudioInfo): Promise<LoadedStudio> {
       },
       open: (screen, params) =>
         openStudio({ studio: info.id, screen, params: params ?? {} }),
+      openConversation: (id) => openConversation?.(id),
+      mediaUrl: (path) =>
+        `/api/files/media?${new URLSearchParams({ project: info.projectId ?? "", path })}`,
     };
     await (module.default as (ctx: StudioWebContext) => unknown)(ctx);
     return { ...base, screens, cards };

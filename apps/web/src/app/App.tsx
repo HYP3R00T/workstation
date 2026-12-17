@@ -789,33 +789,36 @@ function StudiosHost({ conversation }: { conversation: Conversation }) {
   latest.current = conversation;
   useEffect(() => {
     void refreshStudios();
-    setStudioNavigator((view) => {
-      shell.closePreferences();
-      shell.selectActivity("studios");
-      const current = latest.current;
-      const workspace = current.workspace;
-      const project = workspace?.projects.find(
-        (item) => item.studio === view.studio,
-      );
-      if (workspace === undefined || project === undefined) return;
-      if (placeOf(workspace, current.selected).project?.id === project.id)
-        return;
-      const sections = new Set(
-        workspace.sections
-          .filter((item) => item.projectId === project.id)
-          .map((item) => item.id),
-      );
-      const last = workspace.conversations
-        .filter(
-          (item) =>
-            item.archived !== true &&
-            item.sectionId !== undefined &&
-            sections.has(item.sectionId),
-        )
-        .sort((a, b) => b.updatedAt - a.updatedAt)[0];
-      if (last !== undefined) current.select(last.id);
-      else current.startDraft([...sections][0]);
-    });
+    setStudioNavigator(
+      (view) => {
+        shell.closePreferences();
+        shell.selectActivity("studios");
+        const current = latest.current;
+        const workspace = current.workspace;
+        const project = workspace?.projects.find(
+          (item) => item.studio === view.studio,
+        );
+        if (workspace === undefined || project === undefined) return;
+        if (placeOf(workspace, current.selected).project?.id === project.id)
+          return;
+        const sections = new Set(
+          workspace.sections
+            .filter((item) => item.projectId === project.id)
+            .map((item) => item.id),
+        );
+        const last = workspace.conversations
+          .filter(
+            (item) =>
+              item.archived !== true &&
+              item.sectionId !== undefined &&
+              sections.has(item.sectionId),
+          )
+          .sort((a, b) => b.updatedAt - a.updatedAt)[0];
+        if (last !== undefined) current.select(last.id);
+        else current.startDraft([...sections][0]);
+      },
+      (id) => latest.current.select(id),
+    );
   }, [shell]);
   return null;
 }

@@ -2,6 +2,7 @@
 // the built web app. Every request must name a loopback host (against DNS rebinding), every API call needs a session,
 // and a browser's POST must come from one of Core's own origins (against cross-site requests).
 import { randomBytes } from "node:crypto";
+import { createReadStream } from "node:fs";
 import { readFile, stat } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { extname, join, normalize, sep } from "node:path";
@@ -121,6 +122,25 @@ export type HttpOptions = {
 const MAX_BODY_BYTES = 1024 * 1024;
 const MAX_MESSAGE_BYTES = 64 * 1024 * 1024;
 const HEARTBEAT_MS = 10_000;
+
+/** What `GET /api/files/media` sends, by extension. */
+const MEDIA_TYPES: Record<string, string> = {
+  ".mp4": "video/mp4",
+  ".m4v": "video/mp4",
+  ".mov": "video/quicktime",
+  ".webm": "video/webm",
+  ".mkv": "video/x-matroska",
+  ".mp3": "audio/mpeg",
+  ".m4a": "audio/mp4",
+  ".wav": "audio/wav",
+  ".ogg": "audio/ogg",
+  ".flac": "audio/flac",
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".webp": "image/webp",
+  ".gif": "image/gif",
+};
 /** A client this far behind is cut off; it reconnects and gets a fresh snapshot. */
 const MAX_BUFFERED_BYTES = 4 * 1024 * 1024;
 
@@ -627,6 +647,54 @@ export function createHandler(options: HttpOptions) {
           url.searchParams.get("query") ?? "",
         ),
       );
+    }
+    if (route === "GET /api/files/media") {
+      // A video, sound or picture in a project's folders, for a <video> or <img> in a studio's screen: sent in the
+      // ranges the browser asks for, so a long video plays and seeks without being read whole.
+      const conversationId = url.searchParams.get("conversation");
+      const project = url.searchParams.get("project");
+      const real = await conversation.projectFileRealPath(
+        {
+          ...(conversationId === null
+            ? {}
+            : { conversation: Number(conversationId) }),
+          ...(project === null ? {} : { project }),
+        },
+        url.searchParams.get("path") ?? "",
+      );
+      const type = MEDIA_TYPES[extname(real).toLowerCase()];
+      if (type === undefined)
+        throw new HttpError(415, "Only video, sound and pictures are sent.");
+      const size = (await stat(real)).size;
+      const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range ?? "");
+      let start = 0;
+      let end = size - 1;
+      if (range !== null) {
+        if (range[1] === "" && range[2] !== "")
+          start = Math.max(0, size - Number(range[2]));
+        else {
+          start = Number(range[1] || 0);
+          if (range[2] !== "") end = Math.min(end, Number(range[2]));
+        }
+        if (start > end || start >= size) {
+          res.writeHead(416, { "content-range": `bytes */${size}` });
+          return void res.end();
+        }
+      }
+      res.writeHead(range === null ? 200 : 206, {
+        "content-type": type,
+        "content-length": end - start + 1,
+        "accept-ranges": "bytes",
+        "cache-control": "no-store",
+        ...(range === null
+          ? {}
+          : { "content-range": `bytes ${start}-${end}/${size}` }),
+      });
+      if (req.method === "HEAD" || size === 0) return void res.end();
+      const stream = createReadStream(real, { start, end });
+      stream.on("error", () => res.destroy());
+      stream.pipe(res);
+      return;
     }
     if (route === "GET /api/files" || route === "GET /api/files/raw") {
       const conversationId = url.searchParams.get("conversation");
