@@ -7,6 +7,7 @@ import type { ToolGroupEntry } from "../tools/catalog.ts";
 import { adminGroup } from "./admin/admin.ts";
 import { delegateGroup } from "./delegate/tool.ts";
 import { scheduleGroup } from "./schedule/tool.ts";
+import { webGroup } from "./web/tool.ts";
 
 export type BuiltinManifest = {
   /** The tool group's ID. */
@@ -50,5 +51,14 @@ export const BUILTINS: readonly BuiltinManifest[] = [
     audience: "everyone",
     file: here("./schedule/tool.ts"),
     group: scheduleGroup,
+  },
+  {
+    id: "web",
+    name: "Web",
+    description:
+      "Lets an agent search the web and read pages as text. Off by default.",
+    audience: "everyone",
+    file: here("./web/tool.ts"),
+    group: webGroup,
   },
 ];
