@@ -531,6 +531,8 @@ export const ConversationInfo = z.object({
   delegatedBy: z.number().int().optional(),
   /** Pinned by the owner: listed under Pinned above the projects. */
   pinned: z.boolean().optional(),
+  /** Archived by the owner: left out of the lists and the Board until restored, or until new work is sent to it. */
+  archived: z.boolean().optional(),
   title: z.string(),
   createdAt: z.number(),
   /** The last time a message was sent in it. */
@@ -743,13 +745,15 @@ export const UpdateCoordinator = z.object({
 });
 export type UpdateCoordinator = z.infer<typeof UpdateCoordinator>;
 
-/** `PATCH /api/conversations/:id`: rename, or move to another section (null: out of every project). */
+/** `PATCH /api/conversations/:id`: rename, move to another section (null: out of every project), pin or archive. */
 export const UpdateConversation = z.object({
   title: Name.optional(),
   /** Its own instructions, after its project's and section's; empty removes them. */
   instructions: Instructions.optional(),
   sectionId: z.string().min(1).nullable().optional(),
   pinned: z.boolean().optional(),
+  /** Archive (true) or restore (false). A conversation that is answering, or a coordinator, cannot be archived. */
+  archived: z.boolean().optional(),
 });
 export type UpdateConversation = z.infer<typeof UpdateConversation>;
 

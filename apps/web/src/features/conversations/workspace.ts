@@ -79,7 +79,12 @@ export const workspaceApi = {
   deleteSection: (id: string) => call("DELETE", `/api/sections/${id}`),
   updateConversation: (
     id: number,
-    patch: { title?: string; sectionId?: string | null; pinned?: boolean },
+    patch: {
+      title?: string;
+      sectionId?: string | null;
+      pinned?: boolean;
+      archived?: boolean;
+    },
   ) => call("PATCH", `/api/conversations/${id}`, patch),
   deleteConversation: (id: number) =>
     call("DELETE", `/api/conversations/${id}`),

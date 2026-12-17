@@ -33,6 +33,7 @@ import {
   DropdownMenuTrigger,
 } from "@workstation/ui";
 import {
+  ArchiveIcon,
   ArrowUpDownIcon,
   BotIcon,
   CalendarPlusIcon,
@@ -50,7 +51,7 @@ import {
   SquarePenIcon,
   Trash2Icon,
 } from "lucide-react";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { openProjectSettings } from "@/features/projects/open.ts";
 import {
   openProjectPage,
@@ -59,7 +60,7 @@ import {
 import { ProjectDialog } from "./ProjectDialog.tsx";
 import { ProjectIcon } from "./ProjectIcon.tsx";
 import { RunStateIcon, RunStateTimer } from "./RunStateMark.tsx";
-import { runState, useUnread } from "./run-state.ts";
+import { markUnread, runState, useUnread } from "./run-state.ts";
 import {
   ConfirmDialog,
   type ConfirmSpec,
@@ -100,7 +101,7 @@ type Entry =
     };
 
 export function ConversationsPanel({
-  workspace,
+  workspace: all,
   selectedId,
   showing,
   onSelect,
@@ -122,9 +123,24 @@ export function ConversationsPanel({
   }>();
   const [confirm, setConfirm] = useState<ConfirmSpec>();
   const unread = useUnread(
-    workspace?.conversations,
+    all?.conversations,
     showing ? selectedId : undefined,
   );
+  // The lists leave archived conversations out; each project, and Recents, keeps them under Archived.
+  const workspace = useMemo(
+    () =>
+      all === undefined
+        ? undefined
+        : {
+            ...all,
+            conversations: all.conversations.filter(
+              (item) => item.archived !== true,
+            ),
+          },
+    [all],
+  );
+  const archived =
+    all?.conversations.filter((item) => item.archived === true) ?? [];
 
   const actions: Actions = {
     open: onSelect,
@@ -172,6 +188,16 @@ export function ConversationsPanel({
               item.workerOf === workspace.coordinator && item.pinned !== true,
           ),
         ].sort((a, b) => b.createdAt - a.createdAt);
+
+  const looseArchived =
+    workspace === undefined
+      ? []
+      : archived.filter(
+          (item) =>
+            !workspace.projects.some((project) =>
+              inProject(workspace, item, project),
+            ),
+        );
 
   const [pinnedOpen, setPinnedOpen] = useState(true);
   const [projectsOpen, setProjectsOpen] = useState(true);
@@ -314,6 +340,9 @@ export function ConversationsPanel({
                     key={project.id}
                     project={project}
                     workspace={workspace}
+                    archived={archived.filter((item) =>
+                      inProject(workspace, item, project),
+                    )}
                     selectedId={showing ? selectedId : undefined}
                     actions={actions}
                     collapseSignal={collapseAll}
@@ -321,7 +350,8 @@ export function ConversationsPanel({
                 ))}
           </>
         )}
-        {workspace === undefined || recents.length === 0 ? null : (
+        {workspace === undefined ||
+        (recents.length === 0 && looseArchived.length === 0) ? null : (
           <>
             <GroupHeading
               title="Recents"
@@ -330,12 +360,21 @@ export function ConversationsPanel({
               className="mt-3"
             />
             {!recentsOpen ? null : (
-              <ConversationList
-                conversations={recents}
-                workspace={workspace}
-                selectedId={showing ? selectedId : undefined}
-                actions={actions}
-              />
+              <>
+                <ConversationList
+                  conversations={recents}
+                  workspace={workspace}
+                  selectedId={showing ? selectedId : undefined}
+                  actions={actions}
+                />
+                <ArchivedList
+                  conversations={looseArchived}
+                  workspace={workspace}
+                  selectedId={showing ? selectedId : undefined}
+                  actions={actions}
+                  inset={12}
+                />
+              </>
             )}
           </>
         )}
@@ -500,12 +539,15 @@ function projectMenu(
 function ProjectTree({
   project,
   workspace,
+  archived,
   selectedId,
   actions,
   collapseSignal,
 }: {
   project: Project;
   workspace: Workspace;
+  /** Its archived conversations, listed under Archived at its end. */
+  archived: ConversationInfo[];
   selectedId: number | undefined;
   actions: Actions;
   /** Each change closes the project, for "Collapse all projects". */
@@ -638,6 +680,13 @@ function ProjectTree({
             selectedId={selectedId}
             actions={actions}
             inset={WORKER_X}
+          />
+          <ArchivedList
+            conversations={archived}
+            workspace={workspace}
+            selectedId={selectedId}
+            actions={actions}
+            inset={NAME_X}
           />
         </div>
       </CollapsibleContent>
@@ -791,12 +840,76 @@ function ConversationList({
               {...mark}
               onOpen={() => actions.open(conversation.id)}
               menuLabel={`${conversation.title} options`}
-              menu={conversationMenu(conversation, workspace, actions)}
+              menu={conversationMenu(
+                conversation,
+                workspace,
+                actions,
+                conversation.id === selectedId,
+              )}
             />
           </li>
         );
       })}
     </ul>
+  );
+}
+
+/** Whether a conversation belongs to a project: in one of its sections, or a worker of its coordinator. */
+function inProject(
+  workspace: Workspace,
+  conversation: ConversationInfo,
+  project: Project,
+): boolean {
+  if (
+    project.coordinator !== undefined &&
+    conversation.workerOf === project.coordinator
+  )
+    return true;
+  return workspace.sections.some(
+    (section) =>
+      section.id === conversation.sectionId && section.projectId === project.id,
+  );
+}
+
+/** A closed "Archived" row at the end of a list that opens to the archived conversations, each with Restore. */
+function ArchivedList({
+  conversations,
+  workspace,
+  selectedId,
+  actions,
+  inset,
+}: {
+  conversations: ConversationInfo[];
+  workspace: Workspace;
+  selectedId: number | undefined;
+  actions: Actions;
+  inset: number;
+}) {
+  const [open, setOpen] = useState(false);
+  if (conversations.length === 0) return null;
+  return (
+    <>
+      <Row
+        inset={Math.max(12, inset - ICON_STEP)}
+        icon={<ArchiveIcon />}
+        label="Archived"
+        note={String(conversations.length)}
+        muted
+        expanded={open}
+        onOpen={() => setOpen(!open)}
+      />
+      {!open ? null : (
+        <ConversationList
+          conversations={[...conversations].sort(
+            (a, b) => b.updatedAt - a.updatedAt,
+          )}
+          workspace={workspace}
+          selectedId={selectedId}
+          actions={actions}
+          inset={inset}
+        />
+      )}
+    </>
   );
 }
 
@@ -815,7 +928,11 @@ function conversationMenu(
   conversation: ConversationInfo,
   workspace: Workspace,
   actions: Actions,
+  /** It is the one on screen, which reads as read whatever is marked. */
+  selected: boolean,
 ): Entry[] {
+  const isUnread = actions.unread.has(conversation.id);
+  const archived = conversation.archived === true;
   // Every other place: each project's sections (named by the project alone when it has one), and no project.
   const places = workspace.sections
     .filter((section) => section.id !== conversation.sectionId)
@@ -837,6 +954,15 @@ function conversationMenu(
   if (conversation.sectionId !== undefined)
     places.push({ id: null, label: "No project" });
   return [
+    ...(selected && !isUnread
+      ? []
+      : [
+          {
+            kind: "item" as const,
+            label: isUnread ? "Mark as read" : "Mark as unread",
+            run: () => markUnread(conversation.id, !isUnread),
+          },
+        ]),
     {
       kind: "item",
       label: conversation.pinned === true ? "Unpin" : "Pin",
@@ -906,6 +1032,19 @@ function conversationMenu(
       })),
     },
     { kind: "separator" },
+    // Restore any time; archive only once it has stopped answering. A coordinator has no menu of this kind.
+    ...(archived || !conversation.busy
+      ? [
+          {
+            kind: "item" as const,
+            label: archived ? "Restore" : "Archive",
+            run: () =>
+              void workspaceApi.updateConversation(conversation.id, {
+                archived: !archived,
+              }),
+          },
+        ]
+      : []),
     {
       kind: "item",
       label: "Delete",

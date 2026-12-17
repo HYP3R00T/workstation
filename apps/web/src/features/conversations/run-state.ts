@@ -99,6 +99,19 @@ export function useUnread(
     });
   }, [conversations, onScreen]);
   useEffect(() => {
+    mark = (id, on) =>
+      setUnread((current) => {
+        if (current.has(id) === on) return current;
+        const next = new Set(current);
+        if (on) next.add(id);
+        else next.delete(id);
+        return next;
+      });
+    return () => {
+      mark = undefined;
+    };
+  }, []);
+  useEffect(() => {
     shared = unread;
     for (const listener of listeners) listener();
     try {
@@ -111,6 +124,12 @@ export function useUnread(
 }
 
 let shared: ReadonlySet<number> = new Set();
+let mark: ((id: number, on: boolean) => void) | undefined;
+
+/** Marks a conversation unread, to come back to, or read. */
+export function markUnread(id: number, on: boolean) {
+  mark?.(id, on);
+}
 const listeners = new Set<() => void>();
 
 /** The unread set `useUnread` keeps, for other views such as a project's board. */

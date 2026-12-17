@@ -458,6 +458,36 @@ describe("projects, sections and conversations", () => {
     await request("DELETE", `/api/conversations/${id}`);
   });
 
+  test("a conversation can be archived and restored, and new work restores it", async () => {
+    const { sections, coordinator } = await workspace();
+    const made = await request<{ id: number }>("POST", "/api/conversations", {
+      sectionId: sections[0]?.id,
+    });
+    const id = made.body.id;
+    const archivedOf = async () =>
+      (await workspace()).conversations.find((item) => item.id === id)
+        ?.archived;
+    await request("PATCH", `/api/conversations/${id}`, { archived: true });
+    assert.equal(await archivedOf(), true);
+    await request("PATCH", `/api/conversations/${id}`, { archived: false });
+    assert.equal(await archivedOf(), undefined);
+    await request("PATCH", `/api/conversations/${id}`, { archived: true });
+    await send(core.url, cookie, randomUUID(), "short back again", id);
+    await until(async () => (await archivedOf()) === undefined);
+    const refused = await request(
+      "PATCH",
+      `/api/conversations/${coordinator}`,
+      { archived: true },
+    );
+    assert.equal(refused.status, 409);
+    await until(async () =>
+      (await allItems(core.url, cookie, 30, id)).some(
+        (item) => item.kind === "assistant",
+      ),
+    );
+    await request("DELETE", `/api/conversations/${id}`);
+  });
+
   test("deleting a project removes its sections and conversations, and survives a restart", async () => {
     const project = (await workspace()).projects[0] as Project;
     const section = (await workspace()).sections.find(

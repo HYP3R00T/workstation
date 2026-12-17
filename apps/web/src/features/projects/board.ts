@@ -96,7 +96,8 @@ export function boardOf(
   for (const conversation of workspace.conversations) {
     if (
       conversation.sectionId === undefined ||
-      !sectionName.has(conversation.sectionId)
+      !sectionName.has(conversation.sectionId) ||
+      conversation.archived === true
     )
       continue;
     const from = nameOf(conversation.workerOf ?? conversation.delegatedBy);

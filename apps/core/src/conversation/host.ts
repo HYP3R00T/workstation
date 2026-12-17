@@ -1102,6 +1102,19 @@ export class ConversationHost {
         if (patch.pinned) conversation.pinned = true;
         else delete conversation.pinned;
       }
+      if (patch.archived === true) {
+        if (
+          id === this.coordinatorId ||
+          conversation.coordinatorOf !== undefined
+        )
+          throw new WorkspaceError(409, "A coordinator cannot be archived.");
+        if (this.#busy.has(id))
+          throw new WorkspaceError(
+            409,
+            "It is answering now. Stop it or wait for it to finish, then archive it.",
+          );
+        conversation.archived = true;
+      } else if (patch.archived === false) delete conversation.archived;
       if (patch.sectionId !== undefined) {
         if (id === this.coordinatorId)
           throw new WorkspaceError(
@@ -2558,8 +2571,10 @@ export class ConversationHost {
         from.wake === "delegation" && from.source.kind === "agent"
           ? from.source.conversationId
           : undefined;
+      // New work brings an archived conversation back.
+      const { archived: _archived, ...current } = stored;
       const next: StoredConversation = {
-        ...stored,
+        ...current,
         updatedAt: Date.now(),
         ...(title === undefined ? {} : { title, titled: true }),
         ...(by === undefined || by === id ? {} : { delegatedBy: by }),

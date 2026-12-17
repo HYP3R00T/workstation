@@ -55,6 +55,7 @@ test("a project's conversations fall into columns by what they are doing", () =>
       conversation({ id: 8, title: "New", updatedAt: 9 }),
       conversation({ id: 9, title: "Elsewhere", sectionId: "s9" }),
       conversation({ id: 10, title: "No project", sectionId: undefined }),
+      conversation({ id: 11, title: "Put away", archived: true }),
     ],
   };
   const board = boardOf(workspace, "p1", new Set([6]));

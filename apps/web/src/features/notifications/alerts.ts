@@ -64,6 +64,7 @@ export function alertsFor(
 /** How many conversations wait on you or failed, for the tab title. */
 export function needsYou(conversations: readonly ConversationInfo[]): number {
   return conversations.filter((item) => {
+    if (item.archived === true) return false;
     const kind = runState(item, false).kind;
     return kind === "waiting" || kind === "failed";
   }).length;
