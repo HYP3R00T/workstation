@@ -810,6 +810,22 @@ export const UpdateCoordinator = z.object({
 });
 export type UpdateCoordinator = z.infer<typeof UpdateCoordinator>;
 
+/** A secret as the web app sees it: its name and dates, never its value. `GET /api/secrets` lists them. */
+export const SecretInfo = z.object({
+  name: z.string(),
+  createdAt: z.number(),
+  updatedAt: z.number(),
+});
+export type SecretInfo = z.infer<typeof SecretInfo>;
+
+/** `PUT /api/secrets/:name`: save a value under the name, replacing any it had. */
+export const SetSecret = z.object({ value: z.string().min(1).max(100_000) });
+export type SetSecret = z.infer<typeof SetSecret>;
+
+/** `PATCH /api/secrets/:name`: rename it. */
+export const RenameSecret = z.object({ name: z.string().min(1).max(64) });
+export type RenameSecret = z.infer<typeof RenameSecret>;
+
 /** `PATCH /api/conversations/:id`: rename, move to another section (null: out of every project), pin or archive. */
 export const UpdateConversation = z.object({
   title: Name.optional(),

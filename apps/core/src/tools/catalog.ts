@@ -22,6 +22,7 @@ import {
   createWriteTool,
   type ImageProcessor,
 } from "../engine/durable-tools.ts";
+import { createSecretsExtension } from "../secrets/mask.ts";
 import { askGroup } from "./ask.ts";
 import { subagentGroup } from "./subagent.ts";
 
@@ -162,11 +163,23 @@ export function applySwitches(
  * Every one starts off: until approvals exist nothing asks before a tool runs, and `read` can reach any file the owner
  * can, so the owner switches them on where they want them.
  */
-function folderGroups(images: ImageProcessor | undefined): ToolGroupEntry[] {
+function folderGroups(
+  images: ImageProcessor | undefined,
+  secrets: (() => Readonly<Record<string, string>>) | undefined,
+): ToolGroupEntry[] {
   const read = createReadTool(images === undefined ? {} : { images });
   const write = createWriteTool();
   const edit = createEditTool();
-  const bash = createBashTool();
+  // The owner's secrets are in every command's environment, by name.
+  const bash = createBashTool(
+    secrets === undefined
+      ? {}
+      : {
+          prepare: (execution) => {
+            Object.assign(execution.env, secrets());
+          },
+        },
+  );
   return [
     {
       id: "files",
@@ -289,6 +302,8 @@ export type CatalogOptions = {
   support?: readonly Extension[];
   /** Runs code mode's scripts; without one there is no code mode. */
   codemode?: CodemodeSandboxBase;
+  /** The owner's secrets by name: put in the shell's environment, and masked in every tool result. */
+  secrets?: () => Readonly<Record<string, string>>;
 };
 
 /** The built-in groups (with `ask_human`, see ask.ts), then `extra` (the stub model's test tool). */
@@ -298,7 +313,7 @@ export function createToolCatalog(
 ) {
   return new ToolCatalog(
     [
-      ...folderGroups(options.images),
+      ...folderGroups(options.images, options.secrets),
       askGroup(),
       subagentGroup(),
       ...BUILTINS.map((builtin) => builtin.group()),
@@ -310,6 +325,10 @@ export function createToolCatalog(
         ? []
         : [createFitImagesExtension(options.images)]),
       ...(options.support ?? []),
+      // Last, so it sees every result as the model will.
+      ...(options.secrets === undefined
+        ? []
+        : [createSecretsExtension(options.secrets)]),
     ],
   );
 }

@@ -40,6 +40,7 @@ import { InstructionsPage } from "./InstructionsPage.tsx";
 import { KeyboardTab } from "./KeyboardTab.tsx";
 import { PAGE_WIDTH, PageWidth } from "./layout.tsx";
 import { TAB_ICONS } from "./PreferencesNav.tsx";
+import { SecretsPage } from "./SecretsPage.tsx";
 import { SettingRow } from "./SettingRow.tsx";
 import { SkillsPage } from "./SkillsPage.tsx";
 import { ToolsPage } from "./ToolsPage.tsx";
@@ -99,6 +100,7 @@ export function PreferencesPage({
   else if (tab === "instructions") body = <InstructionsPage onTab={onTab} />;
   else if (tab === "context") body = <ContextPage onTab={onTab} />;
   else if (tab === "codemode") body = <CodeModePage />;
+  else if (tab === "secrets") body = <SecretsPage />;
   const current = PREFERENCE_TABS.find((item) => item.id === tab);
   const Icon = TAB_ICONS[tab];
   return (

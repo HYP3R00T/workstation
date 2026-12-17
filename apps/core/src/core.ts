@@ -24,6 +24,7 @@ import { PreferencesStore } from "./preferences/store.ts";
 import { createEchoProvider } from "./providers/echo.ts";
 import { ProviderHost } from "./providers/host.ts";
 import { createStubProvider } from "./providers/stub.ts";
+import { SecretStore } from "./secrets/store.ts";
 import {
   type Home,
   prepareHome,
@@ -126,7 +127,9 @@ export async function startCore(
         : { extra: options.extraProviders }),
       log,
     });
+    const secrets = await SecretStore.open(home.secrets, home.secretsKey);
     conversation = await ConversationHost.open({
+      secrets,
       storagePath: home.durable,
       models: providers.models,
       defaultModel: providers.defaultModel,
@@ -234,6 +237,7 @@ export async function startCore(
     const terminals = new Terminals();
     const handler = createHandler({
       terminals,
+      secrets,
       auth,
       conversation,
       providers,

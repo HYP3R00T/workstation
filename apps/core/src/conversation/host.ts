@@ -162,6 +162,7 @@ const INBOX_KEEP = 100;
 /** The signal a question for the owner parks on: `ask_human`, and admin steps waiting for approval. */
 const ASK_SIGNAL = "workstation.ask-answer";
 
+import type { SecretStore } from "../secrets/store.ts";
 import {
   applySwitches,
   createToolCatalog,
@@ -236,6 +237,8 @@ const DEFAULT_RUN: RunDefaults = {
 };
 
 export type ConversationOptions = {
+  /** The owner's secrets: agents get them in the shell by name, masked in results, and are told their names. */
+  secrets?: SecretStore;
   /** The run settings conversations follow by default; read at every use. */
   runDefaults?: () => RunDefaults;
   /** Which read-only agent folders are scanned (Advanced); read at every use. */
@@ -301,6 +304,7 @@ export class ConversationHost {
   readonly #titleModel: () => string;
   readonly #runDefaults: () => RunDefaults;
   readonly #tools: ToolCatalog;
+  readonly #secrets: SecretStore | undefined;
   readonly #skills: SkillService;
   readonly #skillsAdmin: SkillsAdmin;
   readonly #agentsAdmin: AgentsAdmin;
@@ -337,6 +341,7 @@ export class ConversationHost {
     this.#harness = harness;
     this.#tools = tools;
     this.#state = state;
+    this.#secrets = options.secrets;
     const home =
       options.workstationHome ?? dirname(dirname(options.storagePath));
     this.#checkouts = join(home, "checkouts");
@@ -491,6 +496,9 @@ export class ConversationHost {
       {
         images,
         codemode,
+        ...(options.secrets === undefined
+          ? {}
+          : { secrets: () => (options.secrets as SecretStore).values() }),
         support: [
           skillsExtension(
             async (id) => created?.conversationSkills(id) ?? undefined,
@@ -1606,6 +1614,14 @@ export class ConversationHost {
     });
   }
 
+  /** A conversation's instructions, with the names of the owner's secrets. */
+  #instructions(state: WorkspaceState, conversation: StoredConversation) {
+    const text = instructionsFor(state, conversation);
+    const names = this.#secrets?.names() ?? [];
+    if (names.length === 0) return text;
+    return `${text}\n\nSecrets the owner saved, set in bash's environment by name: ${names.map((name) => `$${name}`).join(", ")}. Use them by name in commands (such as \`curl -H "Authorization: Bearer $${names[0]}"\`); never print, echo or write their values. Tool results show any value that slips out as [secret NAME].`;
+  }
+
   /** What a conversation runs with: its own model, and its project's folder and instructions. */
   #agentFor(state: WorkspaceState, conversation: StoredConversation) {
     const defaults = this.#defaults(state);
@@ -1617,7 +1633,7 @@ export class ConversationHost {
         conversation.thinkingLevel ?? defaults.thinkingLevel,
       ).level,
       cwd: folderFor(state, conversation) ?? null,
-      instructions: instructionsFor(state, conversation),
+      instructions: this.#instructions(state, conversation),
       tools: this.#toolsFor(state, conversation),
       ...this.#runFor(state, conversation),
     };
@@ -2425,7 +2441,7 @@ export class ConversationHost {
     const folderTokens = tokens(
       folderFilesSection(found?.folderFiles ?? [])?.length ?? 0,
     );
-    const instructionTokens = tokens(instructionsFor(state, stored).length);
+    const instructionTokens = tokens(this.#instructions(state, stored).length);
     // The prompt it was last sent, or, before its first answer, the parts it will get.
     const systemTotal = scan.systemChars
       ? tokens(scan.systemChars)
@@ -2519,7 +2535,7 @@ export class ConversationHost {
         this.#agentLevels(state, stored),
       ),
       folderFiles: found?.folderFiles ?? [],
-      instructions: instructionsFor(state, stored),
+      instructions: this.#instructions(state, stored),
       layers: instructionLayers(state, stored),
     };
   }

@@ -39,6 +39,7 @@ export const PREFERENCE_TABS = [
   { id: "skills", title: "Skills", place: "machine", group: "agents" },
   { id: "tools", title: "Tools", place: "machine", group: "agents" },
   { id: "codemode", title: "Code mode", place: "machine", group: "agents" },
+  { id: "secrets", title: "Secrets", place: "machine", group: "agents" },
   { id: "context", title: "Context", place: "machine", group: "agents" },
   /** "advanced" is the General page of the machine. */
   { id: "advanced", title: "General", place: "machine", group: "machine" },

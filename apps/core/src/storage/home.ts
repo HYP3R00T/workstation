@@ -21,6 +21,9 @@ export type Home = {
   readonly sessions: string;
   /** Model-provider credentials (API keys and sign-in tokens). Never shown, never logged. */
   readonly credentials: string;
+  /** Secrets agents use by name, encrypted; and their key. Never shown, never logged. */
+  readonly secrets: string;
+  readonly secretsKey: string;
   /** The stable ID of this install, which some provider sign-ins ask for. */
   readonly deviceId: string;
   /** The owner's preferences and key rules. */
@@ -44,6 +47,8 @@ export function resolveHome(
     token: join(core, "token"),
     sessions: join(core, "sessions.json"),
     credentials: join(core, "credentials.json"),
+    secrets: join(core, "secrets.json"),
+    secretsKey: join(core, "secrets.key"),
     deviceId: join(core, "device-id"),
     preferences: join(core, "preferences.json"),
     schedules: join(core, "schedules.json"),

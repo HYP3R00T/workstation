@@ -29,6 +29,7 @@ import {
   type PickerInfo,
   PreferencesPatch,
   type ProjectRepositories,
+  RenameSecret,
   ResetRequest,
   RunOverrides,
   SaveAgentDef,
@@ -42,6 +43,7 @@ import {
   SetAgents,
   SetDelegationOrder,
   SetInstructions,
+  SetSecret,
   SetSkillRoots,
   SetSkills,
   SetTools,
@@ -86,6 +88,7 @@ import {
   type PreferencesStore,
 } from "../preferences/store.ts";
 import { ProviderError, type ProviderHost } from "../providers/host.ts";
+import { SecretError, type SecretStore } from "../secrets/store.ts";
 
 export type HttpOptions = {
   auth: Auth;
@@ -106,6 +109,8 @@ export type HttpOptions = {
   opener?: PathOpener | undefined;
   /** The owner's shells for the terminal panel. */
   terminals?: Terminals | undefined;
+  /** The owner's secrets: names and dates out, values in only. */
+  secrets?: SecretStore | undefined;
 };
 
 const MAX_BODY_BYTES = 1024 * 1024;
@@ -849,6 +854,28 @@ export function createHandler(options: HttpOptions) {
       /^\S+ \/api\/terminals\//.test(route)
     )
       return terminal(req, res, route, session);
+    if (route === "GET /api/secrets" || route.includes(" /api/secrets/")) {
+      const secrets = options.secrets;
+      if (secrets === undefined)
+        return sendError(res, 404, "Secrets are not available here.");
+      if (route === "GET /api/secrets")
+        return sendJson(res, 200, { secrets: secrets.list() });
+      const match = /^(PUT|PATCH|DELETE) \/api\/secrets\/([A-Za-z0-9_]+)$/.exec(
+        route,
+      );
+      const [, method, name] = match ?? [];
+      if (name === undefined) return sendError(res, 404, "Not found.");
+      if (method === "PUT") {
+        const { value } = parse(SetSecret, await readJson(req));
+        return sendJson(res, 200, await secrets.set(name, value));
+      }
+      if (method === "PATCH") {
+        const { name: to } = parse(RenameSecret, await readJson(req));
+        return sendJson(res, 200, await secrets.rename(name, to));
+      }
+      await secrets.remove(name);
+      return sendJson(res, 200, { ok: true });
+    }
     if (route === "POST /api/inbox/read") {
       const { ids } = parse(MarkInboxRead, await readJson(req));
       await conversation.markInboxRead(ids);
@@ -1197,7 +1224,8 @@ export function createHandler(options: HttpOptions) {
         error instanceof ProviderError ||
         error instanceof PreferencesError ||
         error instanceof ScheduleError ||
-        error instanceof TerminalError
+        error instanceof TerminalError ||
+        error instanceof SecretError
       )
         return sendError(res, error.status, error.message);
       // The browser gets a safe message with an ID; the details, secrets removed, go to the log under that ID.

@@ -10,6 +10,7 @@
 // - "investigate quietly <path>" thinks and reads that file twice with no words between, then answers: a run of
 //   thoughts and tool calls, for checking how the chat groups them;
 // - "write the file <path>" makes it call the `write` tool;
+// - "run the command: <command>" makes it call the `bash` tool;
 // - "delegate <task>" hands "<task>" to a subagent with the `subagent` tool;
 // - "delegate to <name>: <task>" hands it to the named agent definition with the `subagent` tool;
 // - "run with <agent>: <task>" hands "<task>" to an installed coding agent with the `delegate` tool;
@@ -270,6 +271,15 @@ const answer: FauxResponseFactory = (context) => {
       [
         fauxText("Reading the file."),
         fauxToolCall("read", { path: read[1] ?? "" }),
+      ],
+      { stopReason: "toolUse" },
+    );
+  const command = /\brun the command: (.+)$/im.exec(prompt);
+  if (command !== null)
+    return fauxAssistantMessage(
+      [
+        fauxText("Running it."),
+        fauxToolCall("bash", { command: command[1] ?? "" }),
       ],
       { stopReason: "toolUse" },
     );
