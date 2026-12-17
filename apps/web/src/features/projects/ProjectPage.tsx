@@ -40,7 +40,7 @@ import { openProjectSettings } from "./open.ts";
 import { ago, BoardCard, ProjectBoard, usePreviews } from "./ProjectBoard.tsx";
 import { openProjectPage, type ProjectTab } from "./project-page.ts";
 
-function useNow(interval: number): number {
+export function useNow(interval: number): number {
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), interval);
@@ -164,7 +164,7 @@ export function ProjectPage({
   );
 }
 
-function Block({
+export function Block({
   title,
   description,
   aside,
@@ -300,7 +300,7 @@ function Counts({ projectId, board }: { projectId: string; board: Board }) {
 }
 
 /** What waits on you: questions to answer and failures to retry. */
-function NeedsYou({
+export function NeedsYou({
   board,
   now,
   onOpen,
@@ -344,7 +344,7 @@ function NeedsYou({
 const RESULTS = 5;
 
 /** The newest finished conversations, unread first in green, each with the start of its last answer. */
-function LatestResults({
+export function LatestResults({
   board,
   now,
   onOpen,

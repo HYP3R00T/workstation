@@ -114,6 +114,15 @@ export function AppCommands({
         run: () => shellRef.current?.selectActivity("studios"),
       },
       {
+        id: "view.showHome",
+        keywords: "dashboard overview start working waiting projects",
+        title: "Show Home",
+        category: "View",
+        keys: [{ key: "Mod+Shift+H" }],
+        worksWhileTyping: true,
+        run: () => shellRef.current?.selectActivity("home"),
+      },
+      {
         id: "view.showInbox",
         keywords: "reports notifications worker schedule arrived unread",
         title: "Show Inbox",

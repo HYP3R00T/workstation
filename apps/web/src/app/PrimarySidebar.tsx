@@ -19,6 +19,7 @@ import {
 import {
   BlocksIcon,
   ClockIcon,
+  HomeIcon,
   InboxIcon,
   LayoutGridIcon,
   MessagesSquareIcon,
@@ -111,6 +112,7 @@ export function PrimarySidebar({
       <SidebarContent>
         <SidebarGroup>
           <SidebarMenu className="gap-1">
+            {item("home", "Home", <HomeIcon />)}
             {item("conversations", "Conversations", <MessagesSquareIcon />)}
             {item(
               "inbox",

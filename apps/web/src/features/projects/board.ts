@@ -70,14 +70,23 @@ function columnOf(card: Card): Column {
 /** The board of one project: each column's cards, the busiest first and the rest newest first. */
 export function boardOf(
   workspace: Workspace,
-  projectId: string,
+  /** One project's conversations; none for every conversation, each labelled with its project. */
+  projectId: string | undefined,
   unread: ReadonlySet<number>,
 ): Board {
   const sections = workspace.sections.filter(
-    (section) => section.projectId === projectId,
+    (section) => projectId === undefined || section.projectId === projectId,
+  );
+  const projectName = new Map(
+    workspace.projects.map((project) => [project.id, project.name]),
   );
   const sectionName = new Map(
-    sections.map((section) => [section.id, section.name]),
+    sections.map((section) => [
+      section.id,
+      projectId === undefined
+        ? (projectName.get(section.projectId) ?? section.name)
+        : section.name,
+    ]),
   );
   const byId = new Map(workspace.conversations.map((item) => [item.id, item]));
   const nameOf = (id: number | undefined): string | undefined =>
@@ -95,9 +104,11 @@ export function boardOf(
   };
   for (const conversation of workspace.conversations) {
     if (
-      conversation.sectionId === undefined ||
-      !sectionName.has(conversation.sectionId) ||
-      conversation.archived === true
+      conversation.archived === true ||
+      conversation.sideOf !== undefined ||
+      (projectId !== undefined &&
+        (conversation.sectionId === undefined ||
+          !sectionName.has(conversation.sectionId)))
     )
       continue;
     const from = nameOf(conversation.workerOf ?? conversation.delegatedBy);
@@ -105,9 +116,13 @@ export function boardOf(
       conversation,
       state: runState(conversation, unread.has(conversation.id)),
       stopped: conversation.stopped === true,
-      ...(sections.length > 1
-        ? { section: sectionName.get(conversation.sectionId) }
-        : {}),
+      ...(projectId === undefined
+        ? conversation.sectionId === undefined
+          ? {}
+          : { section: sectionName.get(conversation.sectionId) }
+        : sections.length > 1 && conversation.sectionId !== undefined
+          ? { section: sectionName.get(conversation.sectionId) }
+          : {}),
       ...(from === undefined ? {} : { from }),
     };
     board[columnOf(card)].push(card);

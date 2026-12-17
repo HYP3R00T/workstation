@@ -38,6 +38,7 @@ import {
 import type { CoordinatorControl } from "@/features/coordinator/control.ts";
 import { GalleryNav } from "@/features/gallery/GalleryNav.tsx";
 import { GalleryPage } from "@/features/gallery/GalleryPage.tsx";
+import { HomePage } from "@/features/home/HomePage.tsx";
 import { InboxPanel } from "@/features/inbox/InboxPanel.tsx";
 import { unreadCount, useReadInbox } from "@/features/inbox/inbox.ts";
 import { MachinesPanel } from "@/features/machines/MachinesPanel.tsx";
@@ -212,6 +213,7 @@ function Workbench({ conversation }: { conversation: Conversation }) {
     shell.preferencesTab === undefined &&
     shell.activity !== "schedules" &&
     shell.activity !== "gallery" &&
+    shell.activity !== "home" &&
     board === undefined;
   const coordinator: CoordinatorControl = {
     profile: workspace?.profile,
@@ -261,7 +263,7 @@ function Workbench({ conversation }: { conversation: Conversation }) {
         }
         // Schedules has no list: the side list stays collapsed there.
         secondary={(activity, tab) =>
-          activity === "schedules" ? undefined : (
+          activity === "schedules" || activity === "home" ? undefined : (
             <ErrorBoundary where="list" key={activity}>
               <Secondary
                 activity={activity}
@@ -282,14 +284,24 @@ function Workbench({ conversation }: { conversation: Conversation }) {
               where="main"
               key={
                 tab ??
-                (activity === "gallery" || activity === "schedules"
+                (activity === "gallery" ||
+                activity === "schedules" ||
+                activity === "home"
                   ? activity
                   : board !== undefined
                     ? `project:${board.projectId}`
                     : "conversation")
               }
             >
-              {activity === "gallery" ? (
+              {activity === "home" && tab === undefined ? (
+                <HomePage
+                  workspace={workspace}
+                  onOpen={(id) => {
+                    closeProjectPage();
+                    conversation.select(id);
+                  }}
+                />
+              ) : activity === "gallery" ? (
                 <GalleryPage />
               ) : activity === "schedules" ? (
                 <SchedulesPage workspace={workspace} />
@@ -477,6 +489,7 @@ function Secondary({
     case "studios":
       return <StudiosPanel machineName={LOCAL_MACHINE.name} />;
     case "schedules":
+    case "home":
       return undefined;
     case "gallery":
       return <GalleryNav onChoose={closeDrawer} />;

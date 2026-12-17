@@ -50,6 +50,7 @@ export type SidebarId = "primary" | "secondary" | "right";
 
 /** The primary sidebar's items, like VS Code's activity bar: each shows its content in the secondary sidebar. */
 export type Activity =
+  | "home"
   | "machines"
   | "conversations"
   | "inbox"
@@ -61,7 +62,8 @@ const ACTIVITY_KEY = "workstation.shell.activity";
 
 function storedActivity(): Exclude<Activity, "preferences"> {
   const value = localStorage.getItem(ACTIVITY_KEY);
-  return value === "machines" ||
+  return value === "home" ||
+    value === "machines" ||
     value === "inbox" ||
     value === "studios" ||
     value === "schedules" ||
@@ -278,6 +280,7 @@ function ShellInner({
     noConversation ||
     activity === "gallery" ||
     activity === "schedules" ||
+    activity === "home" ||
     preferencesTab !== undefined;
   const hiddenForNew = useRef(false);
   const secondaryContent = secondary(activity, preferencesCategory);
