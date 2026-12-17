@@ -187,6 +187,35 @@ export const UsageSummary = z.object({
 });
 export type UsageSummary = z.infer<typeof UsageSummary>;
 
+/**
+ * `GET /api/usage/breakdown`: the store's spend, split by project (conversations in none, and deleted ones, apart) and
+ * the conversations that spent most.
+ */
+export const UsageBreakdown = z.object({
+  summary: UsageSummary,
+  projects: z.array(
+    z.object({
+      /** Absent for conversations in no project, and for deleted conversations (`deleted`). */
+      projectId: z.string().optional(),
+      name: z.string(),
+      deleted: z.boolean().optional(),
+      conversations: z.number().int().nonnegative(),
+      usage: Usage,
+    }),
+  ),
+  conversations: z.array(
+    z.object({
+      id: z.number().int().positive(),
+      title: z.string(),
+      projectId: z.string().optional(),
+      usage: Usage,
+      /** Its spend per `provider/model`. */
+      models: z.record(z.string(), Usage),
+    }),
+  ),
+});
+export type UsageBreakdown = z.infer<typeof UsageBreakdown>;
+
 /** What is happening now. The answer being written comes separately, in `text` events. */
 export const Live = z.object({
   busy: z.boolean(),

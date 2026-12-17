@@ -25,6 +25,7 @@ export const PAGE_WIDTH: Record<PreferenceTab, "narrow" | "wide"> = {
   instructions: "wide",
   codemode: "narrow",
   secrets: "narrow",
+  usage: "narrow",
   context: "narrow",
   advanced: "narrow",
   account: "narrow",

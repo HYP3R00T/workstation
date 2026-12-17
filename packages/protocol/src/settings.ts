@@ -49,6 +49,7 @@ export const PREFERENCE_TABS = [
     place: "machine",
     group: "machine",
   },
+  { id: "usage", title: "Usage", place: "machine", group: "machine" },
   {
     id: "connection",
     title: "Reliability",

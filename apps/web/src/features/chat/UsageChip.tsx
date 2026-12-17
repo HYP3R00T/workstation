@@ -3,13 +3,13 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@workstation/ui";
 import { CoinsIcon } from "lucide-react";
 
 /** 1234 as "1.2k", 1234567 as "1.2M". */
-function shortCount(count: number): string {
+export function shortCount(count: number): string {
   if (count < 1000) return String(count);
   if (count < 1_000_000) return `${(count / 1000).toFixed(1)}k`;
   return `${(count / 1_000_000).toFixed(1)}M`;
 }
 
-function money(cost: number): string {
+export function money(cost: number): string {
   return `$${cost.toFixed(cost < 1 ? 4 : 2)}`;
 }
 

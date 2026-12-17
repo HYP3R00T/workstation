@@ -44,6 +44,7 @@ import { SecretsPage } from "./SecretsPage.tsx";
 import { SettingRow } from "./SettingRow.tsx";
 import { SkillsPage } from "./SkillsPage.tsx";
 import { ToolsPage } from "./ToolsPage.tsx";
+import { UsagePage } from "./UsagePage.tsx";
 import { usePreferences } from "./use-preferences.tsx";
 
 export function PreferencesPage({
@@ -101,6 +102,7 @@ export function PreferencesPage({
   else if (tab === "context") body = <ContextPage onTab={onTab} />;
   else if (tab === "codemode") body = <CodeModePage />;
   else if (tab === "secrets") body = <SecretsPage />;
+  else if (tab === "usage") body = <UsagePage />;
   const current = PREFERENCE_TABS.find((item) => item.id === tab);
   const Icon = TAB_ICONS[tab];
   return (

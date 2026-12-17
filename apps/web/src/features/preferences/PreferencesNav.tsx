@@ -24,6 +24,7 @@ import {
   BotIcon,
   BracesIcon,
   ChevronRightIcon,
+  CoinsIcon,
   FolderIcon,
   GaugeIcon,
   HammerIcon,
@@ -65,6 +66,7 @@ export const TAB_ICONS: Record<PreferenceTab, typeof PaletteIcon> = {
   context: GaugeIcon,
   codemode: BracesIcon,
   secrets: KeyRoundIcon,
+  usage: CoinsIcon,
   connection: RadioTowerIcon,
 };
 

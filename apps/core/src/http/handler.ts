@@ -890,6 +890,8 @@ export function createHandler(options: HttpOptions) {
       await conversation.stopTask(Number(stopTask[1]));
       return sendJson(res, 200, { ok: true });
     }
+    if (route === "GET /api/usage/breakdown")
+      return sendJson(res, 200, await conversation.usageBreakdown());
     if (route === "GET /api/usage") {
       return sendJson(res, 200, await conversation.usage());
     }

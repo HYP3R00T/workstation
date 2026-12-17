@@ -57,6 +57,8 @@ import type {
   UpdateCoordinator,
   UpdateProject,
   UpdateSection,
+  Usage,
+  UsageBreakdown,
   UsageSummary,
   Workspace,
   WorkspaceFolders,
@@ -118,6 +120,7 @@ import {
   type TaskGraph,
   type TaskGraphWatch,
   type TaskId,
+  UsageDoc,
 } from "../engine/durable.ts";
 import { NodeExecutionEnv } from "../engine/durable-env.ts";
 import { durableVersion } from "../engine/durable-info.ts";
@@ -3146,6 +3149,79 @@ export class ConversationHost {
     });
   }
 
+  /** The store's spend by project, and the conversations that spent most. */
+  async usageBreakdown(): Promise<UsageBreakdown> {
+    const state = this.#state;
+    const summary = await this.usage();
+    const projects = new Map<
+      string,
+      { usage: Usage; conversations: number; name: string }
+    >();
+    const conversations: UsageBreakdown["conversations"] = [];
+    const NONE = "";
+    for (const stored of state.conversations) {
+      const spent = toUsage(
+        await this.#harness.snapshot(
+          UsageDoc,
+          stored.id as ConversationId,
+          context,
+        ),
+      );
+      if (spent === undefined) continue;
+      const project = projectOf(state, stored).project;
+      const key = project?.id ?? NONE;
+      const row = projects.get(key) ?? {
+        usage: ZERO_USAGE,
+        conversations: 0,
+        name: project?.name ?? "No project",
+      };
+      projects.set(key, {
+        ...row,
+        usage: addUsage(row.usage, spent.total),
+        conversations: row.conversations + 1,
+      });
+      conversations.push({
+        id: stored.id,
+        title:
+          stored.id === state.coordinator
+            ? (state.profile?.name ?? stored.title)
+            : stored.title,
+        ...(project === undefined ? {} : { projectId: project.id }),
+        usage: spent.total,
+        models: spent.models,
+      });
+    }
+    const rows: UsageBreakdown["projects"] = [...projects.entries()].map(
+      ([id, row]) => ({
+        ...(id === NONE ? {} : { projectId: id }),
+        name: row.name,
+        conversations: row.conversations,
+        usage: row.usage,
+      }),
+    );
+    // What the store spent beyond the conversations still here: deleted ones.
+    const listed = rows.reduce(
+      (sum, row) => addUsage(sum, row.usage),
+      ZERO_USAGE,
+    );
+    const gone = subtractUsage(summary.total, listed);
+    if (gone.totalTokens > 0 || gone.cost > 0)
+      rows.push({
+        name: "Deleted conversations",
+        deleted: true,
+        conversations: 0,
+        usage: gone,
+      });
+    const weight = (usage: Usage) => usage.cost * 1e9 + usage.totalTokens;
+    rows.sort((a, b) => weight(b.usage) - weight(a.usage));
+    conversations.sort((a, b) => weight(b.usage) - weight(a.usage));
+    return {
+      summary,
+      projects: rows,
+      conversations: conversations.slice(0, 25),
+    };
+  }
+
   /** What every conversation in the store has spent, deleted ones included. */
   async usage(): Promise<UsageSummary> {
     return (
@@ -3173,4 +3249,37 @@ export class ConversationHost {
     await this.#queue;
     await this.#harness.close(context);
   }
+}
+
+const ZERO_USAGE: Usage = {
+  input: 0,
+  output: 0,
+  cacheRead: 0,
+  cacheWrite: 0,
+  totalTokens: 0,
+  cost: 0,
+};
+
+function addUsage(a: Usage, b: Usage): Usage {
+  return {
+    input: a.input + b.input,
+    output: a.output + b.output,
+    cacheRead: a.cacheRead + b.cacheRead,
+    cacheWrite: a.cacheWrite + b.cacheWrite,
+    totalTokens: a.totalTokens + b.totalTokens,
+    cost: a.cost + b.cost,
+  };
+}
+
+/** `a` less `b`, never below zero. */
+function subtractUsage(a: Usage, b: Usage): Usage {
+  const less = (x: number, y: number) => Math.max(0, x - y);
+  return {
+    input: less(a.input, b.input),
+    output: less(a.output, b.output),
+    cacheRead: less(a.cacheRead, b.cacheRead),
+    cacheWrite: less(a.cacheWrite, b.cacheWrite),
+    totalTokens: less(a.totalTokens, b.totalTokens),
+    cost: less(a.cost, b.cost),
+  };
 }
