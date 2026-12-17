@@ -10,6 +10,7 @@ import {
   type ToolRegistration,
   type Tx,
 } from "../engine/durable.ts";
+import { prompts } from "../prompts/registry.ts";
 import { agentIntro } from "./be.ts";
 import { agentLine } from "./scan.ts";
 
@@ -73,8 +74,8 @@ export function agentsList(
 }
 
 /**
- * Configures a new child: `childChange`, and when it plays an agent, that agent's instructions after the ones it
- * would run with anyway, so the first message stays the bare task.
+ * Configures a new child: `childChange`, then after the instructions it would run with anyway, the role of the agent
+ * it plays and the worker contract, so the first message stays the bare task.
  */
 export async function configureChild(
   tx: Tx,
@@ -84,14 +85,16 @@ export async function configureChild(
   role?: string,
 ): Promise<void> {
   const change = childChange(parentId, remove);
-  if (role === undefined || role === "") return configure(tx, childId, change);
   const inherited =
     change.instructions ??
     (await tx.doc(AgentDoc, parentId as ConversationId)).instructions ??
     "";
+  // Every child is a worker, and knows it: the contract comes last, after any role it plays.
   return configure(tx, childId, {
     ...change,
-    instructions: [inherited, role].filter((part) => part !== "").join("\n\n"),
+    instructions: [inherited, role ?? "", prompts.text("worker.contract")]
+      .filter((part) => part.trim() !== "")
+      .join("\n\n"),
   });
 }
 
@@ -118,7 +121,10 @@ export const workers: {
   register: (parentId: number, childId: number, task: string) => Promise<void>;
   /** Who the agent in a conversation is, for the messages it sends a child or a parent. Core names it. */
   senderOf: (conversationId: number) => MessageSource;
+  /** Marks a worker conversation as waiting on its delegator's answer, or not. Others are ignored. */
+  asking: (conversationId: number, asking: boolean) => Promise<void>;
 } = {
   register: async () => {},
+  asking: async () => {},
   senderOf: (conversationId) => ({ kind: "agent", conversationId }),
 };

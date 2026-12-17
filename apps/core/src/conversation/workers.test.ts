@@ -116,6 +116,50 @@ describe("worker conversations", () => {
     );
   });
 
+  test("a worker knows it is one: the contract is in its instructions", async () => {
+    await send(coordinator.id, "delegate show the instructions");
+    const worker = await until(
+      async () =>
+        (await workersOf(coordinator.id)).find((item) =>
+          item.title.startsWith("show the instructions"),
+        ),
+      30_000,
+      "the worker",
+    );
+    const page = await until(async () => {
+      const items = (
+        await request<{
+          items: { kind: string; blocks?: { type: string; text?: string }[] }[];
+        }>("GET", `/api/conversations/${worker.id}/messages?limit=50`)
+      ).body.items;
+      return items.find((item) => item.kind === "assistant");
+    }, 30_000);
+    const text = JSON.stringify(page);
+    assert.match(text, /You are a worker/);
+    assert.match(text, /Open: each question or decision/);
+  });
+
+  test("a worker that ends with open questions waits until it is sent more work", async () => {
+    await send(coordinator.id, "delegate short note. Open: which colour?");
+    const asking = await until(
+      async () =>
+        (await workersOf(coordinator.id)).find(
+          (item) => item.title.startsWith("short note") && item.asking === true,
+        ),
+      30_000,
+      "the asking worker",
+    );
+    await send(asking.id, "short: blue");
+    await until(
+      async () =>
+        (await workersOf(coordinator.id)).find(
+          (item) => item.id === asking.id && item.asking !== true,
+        ),
+      30_000,
+      "the mark cleared",
+    );
+  });
+
   test("an ordinary conversation's subagents are not listed as workers", async () => {
     const ordinary = (
       await request<ConversationInfo>("POST", "/api/conversations", {

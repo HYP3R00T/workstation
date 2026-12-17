@@ -253,6 +253,42 @@ describe("subagents and the task graph", () => {
     );
   });
 
+  test("a subagent that fails says why, not just that it has no answer", async () => {
+    const id = await withSubagents();
+    await sendTo(id, "delegate fail with an error");
+    const result = await subagentResult(id);
+    assert.equal(result.isError, true);
+    assert.match(
+      result.output.text,
+      /^The subagent did not finish\. It stopped with an error before it finished: 400:/,
+    );
+  });
+
+  test("a background agent that fails reports why, and that it can be messaged again", async () => {
+    const id = (
+      await request<ConversationInfo>("POST", "/api/conversations", {})
+    ).body.id;
+    await request("PUT", `/api/conversations/${id}/tools`, {
+      tools: { background_agent: true },
+    });
+    await sendTo(id, "in the background fail with an error");
+    const reported = await until(
+      async () =>
+        (await allItems(core.url, cookie, 100, id)).find(
+          (item) =>
+            item.kind === "user" &&
+            /^Background agent \d+ stopped without finishing:/.test(
+              item.text.text,
+            ),
+        ),
+      30_000,
+      "the failure report",
+    );
+    assert.ok(reported.kind === "user");
+    assert.match(reported.text.text, /stopped with an error/);
+    assert.match(reported.text.text, /message it to try again/);
+  });
+
   test("waiting for a background agent takes its answer here instead of a report", async () => {
     const id = (
       await request<ConversationInfo>("POST", "/api/conversations", {})

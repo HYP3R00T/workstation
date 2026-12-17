@@ -374,6 +374,7 @@ export class ConversationHost {
     workers.register = (parentId, childId, task) =>
       this.#registerWorker(parentId, childId, task);
     workers.senderOf = (id) => this.#senderOf(id);
+    workers.asking = (id, asking) => this.#setAsking(id, asking);
     delegation.order = () => this.#state.delegationOrder ?? DEFAULT_ORDER;
     agentDefs.worker = (id) => {
       const stored = this.#state.conversations.find((item) => item.id === id);
@@ -979,6 +980,26 @@ export class ConversationHost {
         ],
       };
       return { state: next, result: this.#info(next, fresh) };
+    });
+  }
+
+  /** Marks a listed conversation as waiting on its delegator's answer, or clears the mark. Others are ignored. */
+  #setAsking(id: number, asking: boolean): Promise<void> {
+    return this.#change(async (state) => {
+      const stored = state.conversations.find((item) => item.id === id);
+      if (stored === undefined || (stored.asking === true) === asking)
+        return { state, result: undefined };
+      const { asking: _asking, ...rest } = stored;
+      const next: StoredConversation = asking ? { ...rest, asking } : rest;
+      return {
+        state: {
+          ...state,
+          conversations: state.conversations.map((item) =>
+            item.id === id ? next : item,
+          ),
+        },
+        result: undefined,
+      };
     });
   }
 
@@ -2571,8 +2592,8 @@ export class ConversationHost {
         from.wake === "delegation" && from.source.kind === "agent"
           ? from.source.conversationId
           : undefined;
-      // New work brings an archived conversation back.
-      const { archived: _archived, ...current } = stored;
+      // New work brings an archived conversation back, and answers what a worker asked.
+      const { archived: _archived, asking: _asking, ...current } = stored;
       const next: StoredConversation = {
         ...current,
         updatedAt: Date.now(),

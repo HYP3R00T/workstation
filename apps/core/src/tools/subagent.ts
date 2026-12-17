@@ -27,10 +27,11 @@ import {
 } from "./background-agents.ts";
 import type { ToolGroupEntry } from "./catalog.ts";
 import {
+  type AnswerMessage,
   agentInput,
   createChild,
   fromParent,
-  textOf,
+  reportOf,
   withPreface,
 } from "./child-agent.ts";
 
@@ -84,25 +85,28 @@ export const subagentTool = defineTool({
     );
     if (settled?.kind === "value") {
       const record = settled.value;
-      if (record.status !== "done" || record.type !== "input")
-        return {
-          output: [
-            {
-              type: "text",
-              text: `The subagent ended without an answer (${record.reason ?? record.status}).`,
-            },
-          ],
-          isError: true,
-        };
-      const entry = await api.commit((tx) => tx.entry(record.answer), context);
-      const text = textOf(entry?.model?.[0]?.content).trim();
+      const entry =
+        record.status === "done" && record.type === "input"
+          ? await api.commit((tx) => tx.entry(record.answer), context)
+          : undefined;
+      const report = reportOf(
+        record,
+        entry?.model?.[0] as AnswerMessage | undefined,
+        false,
+      );
+      await workers.asking(record.conversationId, report.asks);
       return {
         output: [
           {
             type: "text",
-            text: text === "" ? "(no text in its answer)" : text,
+            text: report.failed
+              ? `The subagent did not finish. ${report.text}`
+              : report.asks
+                ? `${report.text}\n\nThe subagent has ended with open questions: settle them (ask the owner with ask_human when the decision is theirs), then start a new one with the answers.`
+                : report.text,
           },
         ],
+        ...(report.failed ? { isError: true as const } : {}),
       };
     }
     if (settled !== undefined)

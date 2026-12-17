@@ -547,6 +547,8 @@ export const ConversationInfo = z.object({
   failure: z.string().optional(),
   /** Its last run was stopped before it answered, until the next run starts. */
   stopped: z.boolean().optional(),
+  /** A worker whose last report left questions for the agent that started it, until it is sent more work. */
+  asking: z.boolean().optional(),
   /** The model this conversation answers with: its own, set when it was created from the default for new ones. */
   model: ModelRef,
   /** How hard its model thinks, clamped to `thinkingLevels`. */

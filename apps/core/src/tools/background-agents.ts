@@ -21,11 +21,12 @@ import {
 } from "../engine/durable.ts";
 import { bool, num, obj, oneOf, opt, str } from "../engine/schema.ts";
 import {
+  type AnswerMessage,
   agentInput,
   createChild,
   fromChild,
   fromParent,
-  textOf,
+  reportOf,
   withPreface,
 } from "./child-agent.ts";
 import { withoutStarters } from "./subagent.ts";
@@ -52,6 +53,9 @@ const AgentAnswered = defineSignal({
   version: 1,
   schema: obj({}),
 });
+/** What a report with open questions ends with: how the delegator answers. */
+const ANSWER_HOW =
+  "It is waiting on you. Answer it with background_agent's message action, or ask the owner with ask_human first when the decision is theirs.";
 /** A waiting call looks again this often, in case an answer came just before it asked. */
 const WAIT_RECHECK_MS = 60_000;
 
@@ -85,6 +89,8 @@ export const AgentMessage = defineTask<
           }),
           context,
         );
+      // New work answers whatever it asked last time.
+      await workers.asking(task.input.child, false);
       // Sent by the agent of the conversation that owns this task: the one that spawned the child.
       await child.submit(
         {
@@ -111,21 +117,23 @@ export const AgentMessage = defineTask<
         "answered",
         context,
       );
-      let text = "(it ended without an answer)";
-      if (
-        settled?.kind === "value" &&
-        settled.value.status === "done" &&
-        settled.value.type === "input"
-      ) {
-        const answer = settled.value.answer;
-        let content: unknown;
+      const record = settled?.kind === "value" ? settled.value : undefined;
+      let message: AnswerMessage | undefined;
+      if (record?.status === "done" && record.type === "input") {
+        const answer = record.answer;
         // The answer is in the child, which the task's own entry reads cannot see; a transaction reads any entry.
         await runtime.commit(async (tx) => {
-          content = (await tx.entry(answer))?.model?.[0]?.content;
+          message = (await tx.entry(answer))?.model?.[0] as
+            | AnswerMessage
+            | undefined;
           return undefined;
         }, context);
-        text = textOf(content).trim() || "(no text in its answer)";
       }
+      const report = reportOf(record, message, true);
+      const text = report.asks
+        ? `${report.text}\n\n${ANSWER_HOW}`
+        : report.text;
+      await workers.asking(task.input.child, report.asks);
       const waited = await runtime.readSignal(AgentWaited, "waited", context);
       if (waited?.kind === "value") {
         const waiter = waited.value.taskId as TaskId;
@@ -152,7 +160,7 @@ export const AgentMessage = defineTask<
           {
             type: "input",
             ...agentInput(
-              `Background agent ${task.input.anchor} answered:\n\n${text}`,
+              `Background agent ${task.input.anchor} ${report.failed ? "stopped without finishing" : report.asks ? "has questions" : "answered"}:\n\n${text}`,
               fromChild(task.input.child),
             ),
             requestId: `agent-report:${runtime.taskId}`,

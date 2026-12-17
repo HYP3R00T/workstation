@@ -71,3 +71,80 @@ export const fromParent = (parentId: number): Provenance =>
 /** A child agent's answer posted back to its parent: a peer's report. */
 export const fromChild = (childId: number): Provenance =>
   provenance(workers.senderOf(childId), "worker_report");
+
+/** The model's copy of a child's answer, as far as a report needs it. */
+export type AnswerMessage = {
+  content?: unknown;
+  stopReason?: string;
+  errorMessage?: string;
+};
+
+/**
+ * What a child's run tells the agent that started it: its answer, or that it stopped and why, with what it had
+ * written by then, so a failed or cut-off run is never reported as a bare "no answer". `kept` says the child's
+ * conversation stays, so the report can say it may be messaged to try again.
+ */
+/**
+ * Whether a report leaves something for the agent that started it: its Outcome says blocked, or its Open part names
+ * anything but "none". A label counts at the start of a line or after a sentence.
+ */
+export function hasOpenQuestions(text: string): boolean {
+  const label = (name: string) =>
+    [
+      ...text.matchAll(
+        new RegExp(`(?:^|[.!?]\\s+)\\**${name}\\**:\\**\\s*([^\\n]*)`, "gim"),
+      ),
+    ].at(-1)?.[1];
+  if (/^\**blocked\b/i.test(label("Outcome")?.trim() ?? "")) return true;
+  const open = label("Open")
+    ?.trim()
+    .replace(/^[*_]+|[*_.]+$/g, "");
+  if (open === undefined) return false;
+  if (open === "") {
+    // The questions may be a list under the label.
+    const after = text
+      .slice(text.search(/^\s*\**Open\**:/im))
+      .split("\n")
+      .slice(1);
+    return after.some((line) => /^\s*[-*\d]/.test(line));
+  }
+  return !/^(none|nothing|no|n\/a)\b/i.test(open);
+}
+
+export function reportOf(
+  settled: { status: string; reason?: string; detail?: unknown } | undefined,
+  answer: AnswerMessage | undefined,
+  kept: boolean,
+): { text: string; failed: boolean; asks: boolean } {
+  const written = textOf(answer?.content).trim();
+  const again = kept
+    ? "\n\nIts conversation is kept: message it to try again or to continue."
+    : "";
+  const stopped = (why: string) => ({
+    text: `${why}${written === "" ? "" : `\n\nWhat it had written:\n${written}`}${again}`,
+    failed: true,
+    asks: false,
+  });
+  const failedWith = (error: string) => {
+    const line = error.replace(/\s+/g, " ").trim() || "unknown error";
+    return stopped(
+      `It stopped with an error before it finished: ${line.length > 300 ? `${line.slice(0, 299)}…` : line}`,
+    );
+  };
+  if (settled === undefined) return stopped("It never answered.");
+  if (settled.status !== "done")
+    return settled.reason === "model_error"
+      ? failedWith(typeof settled.detail === "string" ? settled.detail : "")
+      : stopped(
+          `It stopped before answering (${settled.reason ?? settled.status}).`,
+        );
+  if (answer?.stopReason === "aborted")
+    return stopped("It was stopped before it finished.");
+  if (answer?.stopReason === "error" || answer?.errorMessage !== undefined)
+    return failedWith(answer?.errorMessage ?? "");
+  return {
+    text: written === "" ? "(no text in its answer)" : written,
+    failed: false,
+    asks: hasOpenQuestions(written),
+  };
+}

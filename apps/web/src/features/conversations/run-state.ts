@@ -19,6 +19,8 @@ export function runState(
     return conversation.waiting === true
       ? { kind: "waiting" }
       : { kind: "working", since: conversation.busySince };
+  // A worker that ended with questions waits for an answer from whoever started it.
+  if (conversation.asking === true) return { kind: "waiting" };
   if (conversation.failure !== undefined)
     return { kind: "failed", reason: conversation.failure };
   return unread ? { kind: "unread" } : { kind: "idle" };
