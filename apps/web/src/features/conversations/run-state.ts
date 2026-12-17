@@ -24,6 +24,23 @@ export function runState(
   return unread ? { kind: "unread" } : { kind: "idle" };
 }
 
+/** Durable's reasons a run ended without an answer, in words. */
+const FAILURE: Record<string, string> = {
+  model_error: "the model returned an error",
+  no_model: "its model is not available",
+  faulted: "something in Core failed",
+  orphaned: "its work could not continue",
+  interrupted: "Core restarted mid-answer",
+  restart_limit: "it was cut off too many times",
+  nothing_to_answer: "there was nothing to answer",
+  turn_limit: "it reached its tool step limit",
+};
+
+/** Why a run failed, in words. */
+export function failureText(reason: string): string {
+  return FAILURE[reason] ?? reason;
+}
+
 /** "12s", "3m", "1h 5m": how long something has run. */
 export function elapsed(ms: number): string {
   const seconds = Math.max(0, Math.floor(ms / 1000));

@@ -20,6 +20,7 @@ import {
 } from "@workstation/ui";
 import {
   ArrowLeftIcon,
+  BellIcon,
   BotIcon,
   BracesIcon,
   ChevronRightIcon,
@@ -51,6 +52,7 @@ import {
 export const TAB_ICONS: Record<PreferenceTab, typeof PaletteIcon> = {
   appearance: PaletteIcon,
   keyboard: KeyboardIcon,
+  notifications: BellIcon,
   coordinator: SparklesIcon,
   providers: BotIcon,
   account: MonitorSmartphoneIcon,

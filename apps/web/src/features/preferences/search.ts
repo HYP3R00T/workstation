@@ -27,6 +27,7 @@ export type SearchEntry = {
 const PAGE_WORDS: Partial<Record<PreferenceTab, string>> = {
   appearance: "theme colour color accent dark light font look",
   keyboard: "keys shortcuts hotkeys bindings",
+  notifications: "notify alerts desktop badge tab title count",
   coordinator: "assistant profile avatar memory",
   providers: "models provider api key sign in login openai anthropic",
   account: "sessions browsers sign out devices security",

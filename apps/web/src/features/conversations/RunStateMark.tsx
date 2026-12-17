@@ -3,7 +3,9 @@
 // a running timer.
 import { STATUS, StatusIcon } from "@workstation/ui";
 import { useEffect, useState } from "react";
-import { elapsed, type RunState, statusOf } from "./run-state.ts";
+import { elapsed, failureText, type RunState, statusOf } from "./run-state.ts";
+
+export { failureText };
 
 /** Re-renders every second while `on`, for a live timer. */
 function useNow(on: boolean): number {
@@ -15,23 +17,6 @@ function useNow(on: boolean): number {
     return () => clearInterval(timer);
   }, [on]);
   return now;
-}
-
-/** Durable's reasons a run ended without an answer, in words. */
-const FAILURE: Record<string, string> = {
-  model_error: "the model returned an error",
-  no_model: "its model is not available",
-  faulted: "something in Core failed",
-  orphaned: "its work could not continue",
-  interrupted: "Core restarted mid-answer",
-  restart_limit: "it was cut off too many times",
-  nothing_to_answer: "there was nothing to answer",
-  turn_limit: "it reached its tool step limit",
-};
-
-/** Why a run failed, in words. */
-export function failureText(reason: string): string {
-  return FAILURE[reason] ?? reason;
 }
 
 /** The status icon of a run state, named in full for screen readers and on hover. */

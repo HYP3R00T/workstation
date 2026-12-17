@@ -17,6 +17,7 @@ import type { ReactNode } from "react";
 export const PAGE_WIDTH: Record<PreferenceTab, "narrow" | "wide"> = {
   appearance: "wide",
   keyboard: "wide",
+  notifications: "narrow",
   providers: "wide",
   tools: "wide",
   skills: "wide",
@@ -59,7 +60,7 @@ export function SettingsRow({
 }: {
   label: string;
   htmlFor?: string;
-  hint?: string;
+  hint?: ReactNode;
   badges?: ReactNode;
   /** A row that belongs to the one above it. */
   indent?: boolean;

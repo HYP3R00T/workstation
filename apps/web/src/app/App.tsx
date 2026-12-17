@@ -32,6 +32,7 @@ import {
   quickPickItems,
 } from "@/features/models/QuickPicks.tsx";
 import { settingOf } from "@/features/models/ThinkingPicker.tsx";
+import { useNotifications } from "@/features/notifications/use-notifications.ts";
 import { CommandPalette } from "@/features/palette/CommandPalette.tsx";
 import { WorkPanel } from "@/features/panel/WorkPanel.tsx";
 import { PreferencesNav } from "@/features/preferences/PreferencesNav.tsx";
@@ -150,6 +151,7 @@ function Workbench({ conversation }: { conversation: Conversation }) {
   const openThemePicker = useCallback(() => setThemePicker(true), []);
   const [quickPick, setQuickPick] = useState<QuickPick>();
   const workspace = conversation.workspace;
+  useNotifications(workspace?.conversations);
   const board = useProjectPage();
   /** A project page to show again once the conversation under it is back, when leaving the coordinator. */
   const reopenBoard = useRef<typeof board>(undefined);

@@ -5,6 +5,10 @@ import type {
 } from "@workstation/protocol/settings";
 import { Switch, Textarea } from "@workstation/ui";
 import { useEffect, useState } from "react";
+import {
+  allowNotifications,
+  notificationProblem,
+} from "@/features/notifications/use-notifications.ts";
 import { SettingSelect, SettingsRow } from "./layout.tsx";
 import { ScopeBadges } from "./ScopeBadges.tsx";
 import { usePreferences } from "./use-preferences.tsx";
@@ -14,19 +18,44 @@ export function SettingRow({ setting }: { setting: SettingDefinition }) {
   const key = setting.key as SettingKey;
   const value = preferences.value(key);
   const id = `setting-${setting.key}`;
+  const [problem, setProblem] = useState<string>();
+  const change = async (checked: boolean) => {
+    // Desktop notifications need the browser's permission, asked for when they are switched on.
+    if (checked && key === "notifications.desktop") {
+      if (!(await allowNotifications())) {
+        setProblem(
+          notificationProblem() ?? "The browser did not allow notifications.",
+        );
+        return;
+      }
+    }
+    setProblem(undefined);
+    await preferences.set(key, checked);
+  };
   return (
     <SettingsRow
       data-setting={setting.key}
       label={setting.title}
       htmlFor={id}
-      hint={setting.description}
+      hint={
+        problem === undefined ? (
+          setting.description
+        ) : (
+          <>
+            {setting.description}{" "}
+            <span role="alert" className="text-destructive">
+              {problem}
+            </span>
+          </>
+        )
+      }
       badges={<ScopeBadges scopes={setting.scopes} applies={setting.applies} />}
     >
       {setting.type === "boolean" ? (
         <Switch
           id={id}
           checked={value === true}
-          onCheckedChange={(checked) => void preferences.set(key, checked)}
+          onCheckedChange={(checked) => void change(checked)}
         />
       ) : null}
       {setting.type === "string" ? (

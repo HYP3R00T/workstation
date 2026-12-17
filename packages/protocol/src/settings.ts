@@ -10,6 +10,12 @@ import { checkTheme, validAccent } from "./themes.ts";
 export const PREFERENCE_TABS = [
   { id: "appearance", title: "Appearance", place: "client", group: "client" },
   { id: "keyboard", title: "Keyboard", place: "client", group: "client" },
+  {
+    id: "notifications",
+    title: "Notifications",
+    place: "client",
+    group: "client",
+  },
   /** Shown under the coordinator's own name. */
   {
     id: "coordinator",
@@ -129,6 +135,26 @@ export type SettingDefinition =
   | (Base & { type: "themes"; default: readonly [] });
 
 export const SETTINGS = [
+  {
+    key: "notifications.desktop",
+    tab: "notifications",
+    title: "Desktop notifications",
+    description:
+      "When this tab is in the background and a conversation asks you something, fails or finishes. Clicking one opens it.",
+    place: "client",
+    type: "boolean",
+    default: false,
+  },
+  {
+    key: "notifications.tabCount",
+    tab: "notifications",
+    title: "Count in the tab title",
+    description:
+      'Shows how many conversations wait on you or failed, as in "(2) Workstation".',
+    place: "client",
+    type: "boolean",
+    default: true,
+  },
   {
     key: "appearance.theme",
     tab: "appearance",
