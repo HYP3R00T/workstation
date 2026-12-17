@@ -17,6 +17,7 @@
     "@dicebear/core": "^11.2.0",
     "@dicebear/styles": "^11.2.0",
     "@fontsource-variable/geist": "^5.3.1",
+    "@lobehub/icons-static-svg": "^1.107.0",
     "@tailwindcss/vite": "^4.3.5",
     "@workstation/ui": "workspace:*",
     "class-variance-authority": "^0.7.1",

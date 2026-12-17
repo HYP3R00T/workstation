@@ -49,6 +49,7 @@ import {
 import { usePreferences } from "@/features/preferences/use-preferences.tsx";
 import { call } from "../../lib/api.ts";
 import { pickerChoices } from "./ModelPicker.tsx";
+import { ProviderLogo } from "./ProviderLogo.tsx";
 
 /** "Echo" or "OpenAI · gpt-5.6-sol", for the header. */
 const SELECTED_KEY = "workstation.providers.selected";
@@ -225,6 +226,7 @@ function ProviderColumn({
           onClick={() => onSelect(provider.id)}
           className="w-full justify-start gap-2 px-2 font-normal aria-[current=true]:bg-muted aria-[current=true]:font-medium"
         >
+          <ProviderLogo provider={provider.id} name={provider.name} />
           <span className="min-w-0 flex-1 truncate text-left">
             {provider.name}
           </span>
@@ -336,7 +338,10 @@ function ModelColumn({
           <ArrowLeftIcon />
         </Button>
         <div className="min-w-0 flex-1 basis-60">
-          <h3 className="text-base font-semibold">{provider.name}</h3>
+          <h3 className="flex items-center gap-2 text-base font-semibold">
+            <ProviderLogo provider={provider.id} name={provider.name} />
+            {provider.name}
+          </h3>
           <p className="text-muted-foreground">{connectionText(provider)}</p>
         </div>
         {provider.builtin ? null : provider.connected !== undefined ? (

@@ -22,16 +22,23 @@ import { useState } from "react";
 import { usePreferences } from "@/features/preferences/use-preferences.tsx";
 import { type Choice, pickerChoices } from "./ModelPicker.tsx";
 import { useModelNames } from "./model-names.ts";
+import { ProviderLogo } from "./ProviderLogo.tsx";
 import { chooseModel, chooseThinking } from "./ThinkingPicker.tsx";
 import { thinkingLabel, thinkingShort } from "./thinking.ts";
 
 /** Choices grouped under their provider, in the owner's order. */
-function grouped(choices: Choice[]): { provider: string; choices: Choice[] }[] {
-  const groups: { provider: string; choices: Choice[] }[] = [];
+function grouped(
+  choices: Choice[],
+): { id: string; provider: string; choices: Choice[] }[] {
+  const groups: { id: string; provider: string; choices: Choice[] }[] = [];
   for (const choice of choices) {
     const group = groups.find((item) => item.provider === choice.providerName);
     if (group === undefined)
-      groups.push({ provider: choice.providerName, choices: [choice] });
+      groups.push({
+        id: choice.provider,
+        provider: choice.providerName,
+        choices: [choice],
+      });
     else group.choices.push(choice);
   }
   return groups;
@@ -200,6 +207,11 @@ export function ModelControl({
           />
         }
       >
+        <ProviderLogo
+          provider={state.model.provider}
+          name={current?.providerName ?? state.model.provider}
+          className="-ml-1 size-3.5"
+        />
         <span className="truncate">{name}</span>
         {thinks ? (
           <span className="shrink-0 text-xs text-muted-foreground">
@@ -245,7 +257,14 @@ export function ModelControl({
                 !group.choices.every(
                   (choice) => choice.name === group.provider,
                 ) ? (
-                  <DropdownMenuLabel>{group.provider}</DropdownMenuLabel>
+                  <DropdownMenuLabel className="flex items-center gap-2">
+                    <ProviderLogo
+                      provider={group.id}
+                      name={group.provider}
+                      className="size-3.5"
+                    />
+                    {group.provider}
+                  </DropdownMenuLabel>
                 ) : null}
                 {group.choices.map((choice) => (
                   <DropdownMenuItem
