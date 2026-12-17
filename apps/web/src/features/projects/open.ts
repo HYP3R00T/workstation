@@ -3,6 +3,8 @@
 import { useSyncExternalStore } from "react";
 
 let current: string | undefined;
+/** Counts the asks, so asking again for the page already chosen still opens Preferences. */
+let asked = 0;
 const listeners = new Set<() => void>();
 const emit = () => {
   for (const listener of listeners) listener();
@@ -10,6 +12,7 @@ const emit = () => {
 
 export function openProjectSettings(projectId: string) {
   current = projectId;
+  asked += 1;
   emit();
 }
 
@@ -17,6 +20,17 @@ export function closeProjectSettings() {
   if (current === undefined) return;
   current = undefined;
   emit();
+}
+
+/** How many times a project's settings were asked for: changes with every ask. */
+export function useProjectSettingsAsked(): number {
+  return useSyncExternalStore(
+    (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    () => asked,
+  );
 }
 
 /** The project whose settings page is open, if any. */

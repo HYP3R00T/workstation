@@ -48,6 +48,7 @@ import {
 import {
   closeProjectSettings,
   openProjectSettings,
+  useProjectSettingsAsked,
   useProjectSettingsTarget,
 } from "@/features/projects/open.ts";
 import { ProjectPage } from "@/features/projects/ProjectPage.tsx";
@@ -385,11 +386,6 @@ function Secondary({
 }) {
   const shell = useShell();
   const board = useProjectPage();
-  const closePreferences = shell.closePreferences;
-  // A board opens in the main area, in place of Preferences.
-  useEffect(() => {
-    if (board !== undefined) closePreferences();
-  }, [board, closePreferences]);
   const closeDrawer = () => {
     if (shell.narrow) shell.close("secondary");
   };
@@ -564,11 +560,18 @@ function ProjectSettingsHost({ conversation }: { conversation: Conversation }) {
   const shellRef = useRef(shell);
   shellRef.current = shell;
   const projectId = useProjectSettingsTarget();
+  const asked = useProjectSettingsAsked();
   const inPreferences = shell.preferencesTab !== undefined;
-  // biome-ignore lint/correctness/useExhaustiveDependencies: only a newly asked-for project opens Preferences
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only a new ask for a project's settings opens Preferences
   useEffect(() => {
     if (projectId !== undefined && !inPreferences) shell.openPreferences();
-  }, [projectId]);
+  }, [asked]);
+  // A project page newly opened in the main area takes the place of Preferences. This lives here, not in the side
+  // list, which mounts afresh with each view and would close Preferences opened over a project page.
+  const board = useProjectPage();
+  useEffect(() => {
+    if (board !== undefined) shellRef.current.closePreferences();
+  }, [board]);
   // Leaving Preferences closes the project's page too.
   useEffect(() => {
     if (!inPreferences) closeProjectSettings();
