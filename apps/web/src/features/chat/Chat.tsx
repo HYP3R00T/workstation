@@ -92,7 +92,7 @@ import {
 } from "./mentions.tsx";
 import { TaskCard } from "./TaskCard.tsx";
 import { TitleControls } from "./TitleControls.tsx";
-import { HANDOFFS, type ToolStep, ToolSteps } from "./ToolSteps.tsx";
+import { isCardStep, type ToolStep, ToolSteps } from "./ToolSteps.tsx";
 import type { Outgoing, useConversation } from "./use-conversation.ts";
 import { WorkerTray } from "./WorkerTray.tsx";
 import { foldWork } from "./work-groups.ts";
@@ -810,7 +810,7 @@ function AgentTurn({
       parts.push({
         key: `steps-${run[0]?.callId}`,
         // A task handed to another agent stays in view as its own card; the rest is work to fold away.
-        ...(run.some((step) => HANDOFFS.has(step.name)) ? {} : { work: run }),
+        ...(run.some((step) => isCardStep(step.name)) ? {} : { work: run }),
         render: (flat) => <ToolSteps steps={run} flat={flat} />,
       });
       steps = [];

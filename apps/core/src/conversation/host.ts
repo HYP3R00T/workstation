@@ -170,6 +170,7 @@ import {
   applySwitches,
   createToolCatalog,
   type ToolCatalog,
+  type ToolGroupEntry,
   type ToolLevels,
 } from "../tools/catalog.ts";
 import { readOrigin, toolOrigin } from "../tools/origins.ts";
@@ -456,6 +457,7 @@ export class ConversationHost {
         tools: this.#tools
           .enabled(
             {
+              projectId: projectOf(this.#state, stored).project?.id,
               defaults: this.#state.tools,
               project: projectOf(this.#state, stored).project?.tools,
               // The switches set on the coordinator are for its workers: its own tools are fixed.
@@ -803,7 +805,8 @@ export class ConversationHost {
   }
 
   /** A new project, with a "General" section to start in. */
-  createProject(input: CreateProject): Promise<Project> {
+  /** A new project; `studio` marks it as that studio's own (studios/host.ts). */
+  createProject(input: CreateProject, studio?: string): Promise<Project> {
     return this.#change(async (state) => {
       const folders = await checkFolders(input.folders);
       const now = Date.now();
@@ -813,6 +816,7 @@ export class ConversationHost {
         icon: input.icon ?? "folder",
         color: input.color ?? "default",
         folders,
+        ...(studio === undefined ? {} : { studio }),
         createdAt: now,
       };
       const section: Section = {
@@ -1683,6 +1687,7 @@ export class ConversationHost {
           );
     const levels = this.#toolLevels(state, conversation);
     return {
+      projectId: projectOf(state, conversation).project?.id,
       defaults: strip(levels.defaults),
       project: strip(levels.project),
       conversation: {
@@ -2471,6 +2476,12 @@ export class ConversationHost {
       // The admin tools: switches like any, except that outside a project and for workers they cannot be used.
       groups: this.#tools
         .resolve(this.#levelsFor(state, stored), folder !== undefined)
+        // A studio's tools are listed only in its own project.
+        .filter(
+          (group) =>
+            group.projectId === undefined ||
+            group.projectId === projectOf(state, stored).project?.id,
+        )
         .map((group) => {
           // A coordinator's fixed set: the tools it never has are shown off, with why.
           const lacks =
@@ -3147,6 +3158,15 @@ export class ConversationHost {
       };
       return { state: next, result: this.#info(next, conversation) };
     });
+  }
+
+  /** Offers a studio's tools from the next turn, or replaces them. */
+  addToolGroup(group: ToolGroupEntry): void {
+    this.#tools.add(group);
+  }
+
+  removeToolGroup(id: string): void {
+    this.#tools.remove(id);
   }
 
   /** The store's spend by project, and the conversations that spent most. */

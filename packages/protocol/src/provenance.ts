@@ -4,9 +4,12 @@
 // docs/discovery/message-provenance.md.
 import { z } from "zod";
 
-/** Who sent a message: the owner, another agent (a coordinator, a parent, a worker), Core itself, or a schedule. */
+/**
+ * Who sent a message: the owner, another agent (a coordinator, a parent, a worker), Core itself, a schedule, or a
+ * studio. A studio's code may have been written by an agent, so its messages are information, never the owner's word.
+ */
 export const MessageSource = z.object({
-  kind: z.enum(["owner", "agent", "system", "schedule"]),
+  kind: z.enum(["owner", "agent", "system", "schedule", "studio"]),
   /** A stable name for the sender where it has one: a schedule's ID, an agent's conversation as text. */
   id: z.string().optional(),
   /** What the owner calls it: the coordinator's name, a schedule's title. */
@@ -36,6 +39,8 @@ export const WakeReason = z.enum([
   "worker_report",
   /** Core told it something. */
   "notice",
+  /** A studio sent it something: the owner's gesture there, or the studio's own event. */
+  "studio_event",
 ]);
 export type WakeReason = z.infer<typeof WakeReason>;
 

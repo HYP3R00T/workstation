@@ -39,6 +39,7 @@ const PAGE_WORDS: Partial<Record<PreferenceTab, string>> = {
   instructions: "prompt system named texts agents.md claude.md",
   context: "compaction summary summarize thresholds window tokens",
   codemode: "code mode script sandbox memory timeout",
+  studios: "studio plugin extension screens folder video",
   usage: "cost spend spent tokens money price bill models projects",
   secrets: "secret token key password env environment variable credential api",
   connection:

@@ -32,6 +32,11 @@ export type Home = {
   readonly schedules: string;
   /** Core's log files. */
   readonly logs: string;
+  /** Installed and personal studios, one folder each; and their data, kept apart from their code. */
+  readonly studios: string;
+  readonly studioData: string;
+  /** Which studios are switched on, and the extra folders Core looks in for studios. */
+  readonly studioConfig: string;
 };
 
 export function resolveHome(
@@ -53,6 +58,9 @@ export function resolveHome(
     preferences: join(core, "preferences.json"),
     schedules: join(core, "schedules.json"),
     logs: join(root, "logs"),
+    studios: join(root, "studios"),
+    studioData: join(root, "studio-data"),
+    studioConfig: join(core, "studios.json"),
   };
 }
 

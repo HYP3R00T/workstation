@@ -76,6 +76,12 @@ import {
 } from "@/features/projects/project-page.ts";
 import { SchedulesPage } from "@/features/schedules/SchedulesPage.tsx";
 import { SetupPanel, type SetupTarget } from "@/features/setup/SetupPanel.tsx";
+import {
+  refreshStudios,
+  setStudioNavigator,
+  useStudios,
+} from "@/features/studios/runtime.ts";
+import { StudioMain } from "@/features/studios/StudioMain.tsx";
 import { StudiosPanel } from "@/features/studios/StudiosPanel.tsx";
 import { SidePane } from "@/features/tabs/SidePane.tsx";
 import { TabStrip } from "@/features/tabs/TabStrip.tsx";
@@ -189,6 +195,7 @@ function Workbench({ conversation }: { conversation: Conversation }) {
   useReadInbox(workspace?.inbox, conversation.selected);
   const openTabs = useTabs();
   const board = useProjectPage();
+  const studios = useStudios();
   /** A project page to show again once the conversation under it is back, when leaving the coordinator. */
   const reopenBoard = useRef<typeof board>(undefined);
   // Opening a conversation from anywhere (a card, the palette) leaves the board.
@@ -251,6 +258,52 @@ function Workbench({ conversation }: { conversation: Conversation }) {
       conversation.select(workspace.coordinator);
     },
   };
+  const chat = (
+    <TabbedMain conversation={conversation}>
+      <Chat
+        conversation={conversation}
+        onOpen={conversation.selectStarted}
+        composerControls={
+          <ComposerControls
+            conversation={conversation}
+            id={conversation.conversationId}
+          />
+        }
+        {...(conversation.conversationId === undefined &&
+        !conversation.loading &&
+        conversation.status !== "connecting"
+          ? {
+              draft: {
+                title: <DraftTitle conversation={conversation} />,
+                context: (
+                  <StartContext
+                    workspace={workspace}
+                    sectionId={conversation.draftSection}
+                    onSection={conversation.startDraft}
+                  />
+                ),
+                projectId: workspace?.sections.find(
+                  (item) => item.id === conversation.draftSection,
+                )?.projectId,
+                start: async (text, images) => {
+                  const result = await conversation.start(
+                    conversation.draftSection,
+                    text,
+                    images,
+                  );
+                  if ("error" in result) return result.error;
+                  conversation.selectStarted(result.id);
+                  return undefined;
+                },
+              },
+            }
+          : {})}
+      />
+    </TabbedMain>
+  );
+  const studioView =
+    studios.view !== undefined &&
+    studios.loaded[studios.view.studio] !== undefined;
   return (
     <CommandProvider userRules={preferences.preferences?.keybindings}>
       <ShellLayout
@@ -288,9 +341,11 @@ function Workbench({ conversation }: { conversation: Conversation }) {
                 activity === "schedules" ||
                 activity === "home"
                   ? activity
-                  : board !== undefined
-                    ? `project:${board.projectId}`
-                    : "conversation")
+                  : activity === "studios" && studioView
+                    ? "studio"
+                    : board !== undefined
+                      ? `project:${board.projectId}`
+                      : "conversation")
               }
             >
               {activity === "home" && tab === undefined ? (
@@ -305,6 +360,11 @@ function Workbench({ conversation }: { conversation: Conversation }) {
                 <GalleryPage />
               ) : activity === "schedules" ? (
                 <SchedulesPage workspace={workspace} />
+              ) : activity === "studios" && tab === undefined && studioView ? (
+                // A studio's screen, with the conversation beside it in the panel's place.
+                <SplitMain panel={chat}>
+                  <StudioMain />
+                </SplitMain>
               ) : tab === undefined && board !== undefined ? (
                 <ProjectPage
                   workspace={workspace}
@@ -336,47 +396,7 @@ function Workbench({ conversation }: { conversation: Conversation }) {
                     </ErrorBoundary>
                   }
                 >
-                  <TabbedMain conversation={conversation}>
-                    <Chat
-                      conversation={conversation}
-                      onOpen={conversation.selectStarted}
-                      composerControls={
-                        <ComposerControls
-                          conversation={conversation}
-                          id={conversation.conversationId}
-                        />
-                      }
-                      {...(conversation.conversationId === undefined &&
-                      !conversation.loading &&
-                      conversation.status !== "connecting"
-                        ? {
-                            draft: {
-                              title: <DraftTitle conversation={conversation} />,
-                              context: (
-                                <StartContext
-                                  workspace={workspace}
-                                  sectionId={conversation.draftSection}
-                                  onSection={conversation.startDraft}
-                                />
-                              ),
-                              projectId: workspace?.sections.find(
-                                (item) => item.id === conversation.draftSection,
-                              )?.projectId,
-                              start: async (text, images) => {
-                                const result = await conversation.start(
-                                  conversation.draftSection,
-                                  text,
-                                  images,
-                                );
-                                if ("error" in result) return result.error;
-                                conversation.selectStarted(result.id);
-                                return undefined;
-                              },
-                            },
-                          }
-                        : {})}
-                    />
-                  </TabbedMain>
+                  {chat}
                 </SplitMain>
               ) : (
                 <Preferences tab={tab} conversation={conversation} />
@@ -385,7 +405,9 @@ function Workbench({ conversation }: { conversation: Conversation }) {
           </WithTerminal>
         )}
         hideRight={
-          conversation.conversationId === undefined || board !== undefined
+          conversation.conversationId === undefined ||
+          board !== undefined ||
+          studioView
         }
         right={
           <RightSidebar>
@@ -414,6 +436,7 @@ function Workbench({ conversation }: { conversation: Conversation }) {
               conversation={conversation}
             />
             <ProjectSettingsHost conversation={conversation} />
+            <StudiosHost conversation={conversation} />
             <CommandPalette />
             <ShortcutSheet />
             <ThemePicker open={themePicker} onOpenChange={setThemePicker} />
@@ -756,6 +779,47 @@ function ComposerControls({
 }
 
 /** Opens Preferences when a project's settings page is asked for, and a command for the current project's. */
+/**
+ * Loads the studios' screens once, and opens a studio's screen in the main area with a conversation of its project
+ * beside it: the one open if it is in that project, else the project's latest, else a new one there.
+ */
+function StudiosHost({ conversation }: { conversation: Conversation }) {
+  const shell = useShell();
+  const latest = useRef(conversation);
+  latest.current = conversation;
+  useEffect(() => {
+    void refreshStudios();
+    setStudioNavigator((view) => {
+      shell.closePreferences();
+      shell.selectActivity("studios");
+      const current = latest.current;
+      const workspace = current.workspace;
+      const project = workspace?.projects.find(
+        (item) => item.studio === view.studio,
+      );
+      if (workspace === undefined || project === undefined) return;
+      if (placeOf(workspace, current.selected).project?.id === project.id)
+        return;
+      const sections = new Set(
+        workspace.sections
+          .filter((item) => item.projectId === project.id)
+          .map((item) => item.id),
+      );
+      const last = workspace.conversations
+        .filter(
+          (item) =>
+            item.archived !== true &&
+            item.sectionId !== undefined &&
+            sections.has(item.sectionId),
+        )
+        .sort((a, b) => b.updatedAt - a.updatedAt)[0];
+      if (last !== undefined) current.select(last.id);
+      else current.startDraft([...sections][0]);
+    });
+  }, [shell]);
+  return null;
+}
+
 function ProjectSettingsHost({ conversation }: { conversation: Conversation }) {
   const shell = useShell();
   const shellRef = useRef(shell);

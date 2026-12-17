@@ -229,6 +229,18 @@ Claude's defaults, chosen while building the loader so the build could go on. Ea
 - **A studio's messages are marked.** A message a studio sends shows a small header with the studio's name, like a schedule's.
 - **Clicking through.** A card may call `ctx.open(screen, params)` to open the studio's screen beside the chat at the right place (this clip, this frame).
 
+## What was built (2026-12-17)
+
+Steps 1 to 3 of the build order, in one piece.
+
+- **Core** (`apps/core/src/studios/`): Core looks in `~/.workstation/studios/` and the folders listed in Preferences, Studios. A studio switched on gets its project, then its Core part is bundled with rolldown and imported, so a change to any of its files is picked up. Its routes are served at `/api/studios/<id>/api/...`, its stream at `/api/studios/<id>/stream`, and its screens at `/api/studios/<id>/web.js` and `web.css`. Switches and extra folders are kept in `core/studios.json`, and data in `~/.workstation/studio-data/<id>/`.
+- **Styles.** The app's stylesheet has only the classes the app uses, so Core also builds each studio's Tailwind classes with the app's theme (`@workstation/ui/theme.css`), plus the studio's own `styles.css` if it has one beside its screens.
+- **The app** (`apps/web/src/features/studios/`): the Studios sidebar lists each switched-on studio's screens. A screen opens in the main area with a conversation of the studio's project beside it. A studio's tool cards draw in the chat, and its messages carry a studio chip.
+- **The API** a studio imports is `@workstation/studio-api`, as types only.
+- **Tests**: `studios.test.ts` covers switching on, routes and storage, the built screens and styles, tools offered only in the project, conversations by key with studio trust, and reload with the last good version kept.
+
+Not built yet: safe mode, workers, the catalog and install by git, and the boundary test that a studio imports only the studio API.
+
 ## What CLI and other clients see
 
 A CLI or terminal client cannot draw a web part. A studio's tools, routes, events and conversations still work, because they live in the Core part. A studio should therefore keep real work in its Core part and use the web part for display and input. Core's studio list tells a client which studios have screens.

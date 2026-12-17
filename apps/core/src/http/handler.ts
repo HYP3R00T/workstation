@@ -46,6 +46,8 @@ import {
   SetSecret,
   SetSkillRoots,
   SetSkills,
+  SetStudio,
+  SetStudioFolders,
   SetTools,
   SetWorkspaceFolders,
   StartLogin,
@@ -89,6 +91,7 @@ import {
 } from "../preferences/store.ts";
 import { ProviderError, type ProviderHost } from "../providers/host.ts";
 import { SecretError, type SecretStore } from "../secrets/store.ts";
+import { StudioError, type StudioHost } from "../studios/host.ts";
 
 export type HttpOptions = {
   auth: Auth;
@@ -109,6 +112,8 @@ export type HttpOptions = {
   opener?: PathOpener | undefined;
   /** The owner's shells for the terminal panel. */
   terminals?: Terminals | undefined;
+  /** The studios Core found, their routes, screens and streams. */
+  studios?: StudioHost | undefined;
   /** The owner's secrets: names and dates out, values in only. */
   secrets?: SecretStore | undefined;
 };
@@ -400,6 +405,106 @@ export function createHandler(options: HttpOptions) {
     expiresAt: session.expiresAt,
     current: session.id === current.id,
   });
+
+  /** The studios: the list and switches, and each one's screens, routes and stream (studios/host.ts). */
+  async function studioRoute(
+    req: IncomingMessage,
+    res: ServerResponse,
+    url: URL,
+    route: string,
+  ): Promise<void> {
+    const studios = options.studios;
+    if (studios === undefined)
+      return sendError(res, 404, "Studios are not available here.");
+    if (route === "GET /api/studios") return sendJson(res, 200, studios.list());
+    if (route === "PUT /api/studio-folders") {
+      const { folders } = parse(SetStudioFolders, await readJson(req));
+      return sendJson(res, 200, await studios.setFolders(folders));
+    }
+    const match = /^\/api\/studios\/([a-z][a-z0-9-]*)(\/.*)?$/.exec(
+      url.pathname,
+    );
+    const [, id, rest = ""] = match ?? [];
+    if (id === undefined) return sendError(res, 404, "Not found.");
+    const method = req.method ?? "GET";
+    if (rest === "" && method === "GET")
+      return sendJson(res, 200, studios.get(id));
+    if (rest === "" && method === "PUT") {
+      const { enabled } = parse(SetStudio, await readJson(req));
+      return sendJson(res, 200, await studios.setEnabled(id, enabled));
+    }
+    if (rest === "/reload" && method === "POST")
+      return sendJson(res, 200, await studios.reload(id));
+    if (rest === "/web.js" && method === "GET") {
+      const code = studios.webCode(id);
+      res.writeHead(200, {
+        "content-type": "text/javascript; charset=utf-8",
+        "cache-control": "no-store",
+      });
+      res.end(code);
+      return;
+    }
+    if (rest === "/web.css" && method === "GET") {
+      res.writeHead(200, {
+        "content-type": "text/css; charset=utf-8",
+        "cache-control": "no-store",
+      });
+      res.end(studios.webStyles(id));
+      return;
+    }
+    if (rest === "/stream" && method === "GET") {
+      const stop = studios.follow(id, (event) => {
+        if (res.destroyed || res.writableEnded) return;
+        if (res.writableLength > MAX_BUFFERED_BYTES) {
+          res.destroy();
+          return;
+        }
+        res.write(`event: ${event.kind}\ndata: ${JSON.stringify(event)}\n\n`);
+      });
+      res.writeHead(200, {
+        "content-type": "text/event-stream; charset=utf-8",
+        "cache-control": "no-store",
+        connection: "keep-alive",
+        "x-accel-buffering": "no",
+      });
+      res.write("retry: 1000\n\n");
+      res.on("error", () => {});
+      const heartbeat = setInterval(() => {
+        if (!res.destroyed) res.write(": ping\n\n");
+      }, HEARTBEAT_MS);
+      req.on("close", () => {
+        clearInterval(heartbeat);
+        stop();
+      });
+      return;
+    }
+    if (rest.startsWith("/api/")) {
+      if (
+        method !== "GET" &&
+        method !== "POST" &&
+        method !== "PUT" &&
+        method !== "DELETE"
+      )
+        return sendError(
+          res,
+          405,
+          "Studio routes take GET, POST, PUT and DELETE.",
+        );
+      const hasBody =
+        (req.headers["content-type"] ?? "") !== "" &&
+        req.headers["content-length"] !== "0";
+      const body =
+        method === "GET" || !hasBody ? undefined : await readJson(req);
+      const answer = await studios.call(id, {
+        method,
+        path: rest.slice("/api".length),
+        query: Object.fromEntries(url.searchParams),
+        body,
+      });
+      return sendJson(res, answer.status, answer.body);
+    }
+    return sendError(res, 404, "Not found.");
+  }
 
   async function api(
     req: IncomingMessage,
@@ -876,6 +981,11 @@ export function createHandler(options: HttpOptions) {
       await secrets.remove(name);
       return sendJson(res, 200, { ok: true });
     }
+    if (
+      route === "GET /api/studios" ||
+      route.startsWith(`${req.method} /api/studio`)
+    )
+      return studioRoute(req, res, url, route);
     if (route === "POST /api/inbox/read") {
       const { ids } = parse(MarkInboxRead, await readJson(req));
       await conversation.markInboxRead(ids);
@@ -1227,7 +1337,8 @@ export function createHandler(options: HttpOptions) {
         error instanceof PreferencesError ||
         error instanceof ScheduleError ||
         error instanceof TerminalError ||
-        error instanceof SecretError
+        error instanceof SecretError ||
+        error instanceof StudioError
       )
         return sendError(res, error.status, error.message);
       // The browser gets a safe message with an ID; the details, secrets removed, go to the log under that ID.

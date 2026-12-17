@@ -11,6 +11,8 @@ type Props = {
   where: string;
   children: ReactNode;
   className?: string;
+  /** Drawn instead of the message when the part fails, such as the plain version of something custom. */
+  fallback?: ReactNode;
 };
 type State = { error: Error | undefined; copied: boolean };
 
@@ -40,6 +42,7 @@ export class ErrorBoundary extends Component<Props, State> {
   override render() {
     const { error, copied } = this.state;
     if (error === undefined) return this.props.children;
+    if (this.props.fallback !== undefined) return this.props.fallback;
     const text = `${error.message}\n\n${error.stack ?? ""}`;
     return (
       <div

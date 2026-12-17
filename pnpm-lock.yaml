@@ -37,15 +37,33 @@ importers:
       '@earendil-works/pi-schema':
         specifier: 1.8.0
         version: 1.8.0
+      '@tailwindcss/node':
+        specifier: 4.3.5
+        version: 4.3.5
+      '@tailwindcss/oxide':
+        specifier: 4.3.5
+        version: 4.3.5
       '@workstation/protocol':
         specifier: workspace:*
         version: link:../../packages/protocol
+      '@workstation/studio-api':
+        specifier: workspace:*
+        version: link:../../packages/studio-api
+      '@workstation/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
       node-pty:
         specifier: ^1.1.0
         version: 1.1.0
       pino:
         specifier: ^10.4.0
         version: 10.4.0
+      rolldown:
+        specifier: 1.4.0
+        version: 1.4.0
+      tailwindcss:
+        specifier: 4.3.5
+        version: 4.3.5
       zod:
         specifier: 'catalog:'
         version: 4.6.7
@@ -77,6 +95,9 @@ importers:
       '@tailwindcss/vite':
         specifier: ^4.3.5
         version: 4.3.5(vite@8.4.2(@types/node@26.6.11)(jiti@2.7.0))
+      '@workstation/studio-api':
+        specifier: workspace:*
+        version: link:../../packages/studio-api
       '@workstation/ui':
         specifier: workspace:*
         version: link:../../packages/ui
@@ -153,6 +174,15 @@ importers:
       zod:
         specifier: 'catalog:'
         version: 4.6.7
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.11
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+
+  packages/studio-api:
     devDependencies:
       '@types/node':
         specifier: 'catalog:'

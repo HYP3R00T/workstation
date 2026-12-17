@@ -40,28 +40,69 @@ export type ToolLevels = {
   defaults?: ToolSwitches | undefined;
   project?: ToolSwitches | undefined;
   conversation?: ToolSwitches | undefined;
+  /** The conversation's project, for groups offered only in one project (a studio's). */
+  projectId?: string | undefined;
 };
 
 export class ToolCatalog {
-  readonly groups: readonly ToolGroupEntry[];
+  #groups: readonly ToolGroupEntry[];
   /** Extensions with no tools of their own, such as hooks every tool result passes through. */
   readonly support: readonly Extension[];
   readonly #byName = new Map<string, ToolGroupEntry>();
+  #registry: Registry | undefined;
 
   constructor(
     groups: readonly ToolGroupEntry[],
     support: readonly Extension[] = [],
   ) {
-    this.groups = groups;
+    this.#groups = groups;
     this.support = support;
-    for (const group of groups)
+    this.#index();
+  }
+
+  get groups(): readonly ToolGroupEntry[] {
+    return this.#groups;
+  }
+
+  #index(): void {
+    this.#byName.clear();
+    for (const group of this.#groups)
       for (const tool of group.tools) this.#byName.set(tool.name, group);
   }
 
   install(registry: Registry): void {
-    for (const group of this.groups) registry.install(group.extension);
+    this.#registry = registry;
+    for (const group of this.#groups) registry.install(group.extension);
     for (const extension of this.support) registry.install(extension);
     registry.install(this.#switchedOffExtension());
+  }
+
+  /**
+   * Adds a group while Core runs (a studio's), or replaces the one with its id. Its tools are offered from the next
+   * turn. Its names must not be another group's.
+   */
+  add(group: ToolGroupEntry): void {
+    const others = this.#groups.filter((item) => item.id !== group.id);
+    for (const tool of group.tools) {
+      const owner = this.#byName.get(tool.name);
+      if (owner !== undefined && owner.id !== group.id)
+        throw new Error(`The tool ${tool.name} is already ${owner.name}'s.`);
+    }
+    const old = this.#groups.find((item) => item.id === group.id);
+    if (old !== undefined && old.extension.name !== group.extension.name)
+      this.#registry?.uninstall(old.extension);
+    this.#groups = [...others, group];
+    this.#index();
+    this.#registry?.install(group.extension);
+  }
+
+  /** Takes a group added with `add` away again. */
+  remove(id: string): void {
+    const old = this.#groups.find((item) => item.id === id);
+    if (old === undefined) return;
+    this.#groups = this.#groups.filter((item) => item.id !== id);
+    this.#index();
+    this.#registry?.uninstall(old.extension);
   }
 
   /**
@@ -69,11 +110,14 @@ export class ToolCatalog {
    * them or asking the person to confirm something it cannot do. Helpers of a group (code mode's) are left out.
    */
   #switchedOffExtension(): Extension {
-    const listed = this.groups.flatMap((group) => group.tools);
     return defineExtension({
       name: "workstation-switched-off",
       sections: [
         section("tools_off", (input) => {
+          // A studio's tools belong to its project: elsewhere they are not mentioned at all.
+          const listed = this.#groups
+            .filter((group) => group.projectId === undefined)
+            .flatMap((group) => group.tools);
           const offered = new Set(input.agent.tools.map((tool) => tool.name));
           const off = listed.filter((tool) => !offered.has(tool.name));
           if (off.length === 0) return undefined;
@@ -116,9 +160,12 @@ export class ToolCatalog {
           ...tool,
           enabled,
           source,
-          ...(group.needsFolder && !hasFolder
-            ? { unavailable: "Needs a project folder" }
-            : {}),
+          ...(group.projectId !== undefined &&
+          group.projectId !== levels.projectId
+            ? { unavailable: "Only in its studio's project" }
+            : group.needsFolder && !hasFolder
+              ? { unavailable: "Needs a project folder" }
+              : {}),
         };
       }),
     }));

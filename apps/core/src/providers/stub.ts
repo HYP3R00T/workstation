@@ -11,6 +11,7 @@
 //   thoughts and tool calls, for checking how the chat groups them;
 // - "write the file <path>" makes it call the `write` tool;
 // - "run the command: <command>" makes it call the `bash` tool;
+// - "call the tool <name> <json>" makes it call any tool by name with those arguments (a studio's, say);
 // - "delegate <task>" hands "<task>" to a subagent with the `subagent` tool;
 // - "delegate to <name>: <task>" hands it to the named agent definition with the `subagent` tool;
 // - "run with <agent>: <task>" hands "<task>" to an installed coding agent with the `delegate` tool;
@@ -283,6 +284,17 @@ const answer: FauxResponseFactory = (context) => {
       ],
       { stopReason: "toolUse" },
     );
+  const call = /\bcall the tool (\w+) (\{.*\})\s*$/im.exec(prompt);
+  if (call !== null) {
+    let args: Parameters<typeof fauxToolCall>[1] = {};
+    try {
+      args = JSON.parse(call[2] ?? "{}") as Parameters<typeof fauxToolCall>[1];
+    } catch {}
+    return fauxAssistantMessage(
+      [fauxText("Calling it."), fauxToolCall(call[1] ?? "", args)],
+      { stopReason: "toolUse" },
+    );
+  }
   const write = /\bwrite the file (\S+)/i.exec(prompt);
   if (write !== null)
     return fauxAssistantMessage(

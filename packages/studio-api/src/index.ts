@@ -1,0 +1,161 @@
+// What a studio may use of Workstation, and the only platform package a studio imports. Types only: a studio imports
+// them with `import type`, so its code needs nothing at run time but what Core and the app hand it. The design note is
+// docs/discovery/studio-plugins.md.
+
+/** `studio.json`, at the top of a studio's folder. */
+export type StudioManifest = {
+  /** Folder-safe: lower-case letters, digits and dashes. Everything the studio registers is named under it. */
+  id: string;
+  name: string;
+  description?: string;
+  version?: string;
+  /** The platform commit it was built against. Not checked in alpha. */
+  workstation?: string;
+  /** Its Core part, relative to the folder: a module whose default export is `activate(ctx: StudioContext)`. */
+  core?: string;
+  /** Its screens, relative to the folder: a module whose default export is `activate(ctx: StudioWebContext)`. */
+  web?: string;
+};
+
+/** JSON Schema of a tool's arguments, as the model is offered it. */
+export type JsonSchema = { readonly [keyword: string]: unknown };
+
+/** What a tool's call returns: text for the model, or a refusal it reads as an error. */
+export type ToolResult = string | { text: string; isError?: boolean };
+
+export type StudioTool<Args = Record<string, unknown>> = {
+  /** As the model calls it. Core puts the studio's id in front: `video_cut` for a tool `cut` of studio `video`. */
+  name: string;
+  /** A short label for the tool lists. */
+  label?: string;
+  /** What it does and when to use it, for the model. */
+  description: string;
+  /** JSON Schema of its arguments, an object. */
+  parameters: JsonSchema;
+  run(
+    args: Args,
+    call: { signal: AbortSignal | undefined; conversationId: number },
+  ): Promise<ToolResult> | ToolResult;
+};
+
+/** A request to one of the studio's routes, as JSON. */
+export type StudioRequest = {
+  method: "GET" | "POST" | "PUT" | "DELETE";
+  /** The path after the studio's own prefix, such as `/render`. */
+  path: string;
+  query: Record<string, string>;
+  /** The parsed JSON body, if any. */
+  body: unknown;
+};
+
+/** What a route answers: a JSON value (status 200), or a status with one. */
+export type StudioResponse =
+  | { status: number; body?: unknown }
+  | Record<string, unknown>
+  | unknown[]
+  | string
+  | number
+  | boolean
+  | null
+  | undefined;
+
+export type RouteHandler = (
+  request: StudioRequest,
+) => Promise<StudioResponse> | StudioResponse;
+
+/** The studio's own conversations: in its project, found again by key. */
+export type StudioConversations = {
+  /**
+   * The conversation the studio opened under `key`, or a new one in its project with `title`. One key per boundary:
+   * a video version, a post. An archived or deleted one is not reused.
+   */
+  open(key: string, title?: string): Promise<{ id: number; created: boolean }>;
+  /** Sends `text` to the conversation under `key`, opening it first if needed; it waits if a run is going. */
+  send(
+    key: string,
+    text: string,
+    options?: { title?: string },
+  ): Promise<{ id: number }>;
+  /** The conversations the studio opened, by key, that still exist. */
+  list(): Promise<{ key: string; id: number; title: string; busy: boolean }[]>;
+};
+
+/** What the studio's Core part is given. Everything it registers is taken back when it stops or reloads. */
+export type StudioContext = {
+  id: string;
+  /** The studio's folder: its code. */
+  folder: string;
+  /** Where it keeps its data, outside its code, so the code can be reset or shared without it. */
+  dataFolder: string;
+  /** Its project: the folders the owner gave it, the studio's own first. */
+  project: { id: string; folders: string[] };
+  tools: { register<Args>(tool: StudioTool<Args>): void };
+  routes: {
+    get(path: string, handler: RouteHandler): void;
+    post(path: string, handler: RouteHandler): void;
+    put(path: string, handler: RouteHandler): void;
+    delete(path: string, handler: RouteHandler): void;
+  };
+  /** Sent to the studio's open screens, which receive them with `ctx.events.on` in the web part. */
+  events: { emit(type: string, data?: unknown): void };
+  conversations: StudioConversations;
+  /** JSON files in its data folder, written whole and atomically. */
+  storage: {
+    read<T>(name: string, fallback: T): Promise<T>;
+    write(name: string, value: unknown): Promise<void>;
+  };
+  /** Called when the studio is switched off, reloads, or Core stops. */
+  onStop(stop: () => void | Promise<void>): void;
+  log(message: string, detail?: Record<string, unknown>): void;
+};
+
+/** A screen, card or component the app draws: a React function component. The app provides React. */
+export type Component<Props> = (props: Props) => unknown;
+
+/** What a studio's card for one of its tools is given. */
+export type ToolCardProps = {
+  /** The tool's name as the model called it. */
+  name: string;
+  args: Record<string, unknown>;
+  /** The result's text, once it finished. */
+  result?: string;
+  isError?: boolean;
+  running: boolean;
+  /** Opens one of the studio's screens beside the chat. */
+  open(screen: string, params?: Record<string, string>): void;
+};
+
+export type StudioScreenProps = {
+  /** What it was opened with, such as `{ clip: "12" }`. */
+  params: Record<string, string>;
+};
+
+/** What the studio's screens are given in the app. */
+export type StudioWebContext = {
+  id: string;
+  /** Its project, to open conversations in. */
+  projectId: string | undefined;
+  screens: {
+    add(screen: {
+      id: string;
+      title: string;
+      component: Component<StudioScreenProps>;
+    }): void;
+  };
+  cards: {
+    /** Draws calls of the tool `name` (without the studio's prefix) with `component` in the chat. */
+    tool(name: string, component: Component<ToolCardProps>): void;
+  };
+  /** Calls the studio's routes, which its Core part registered. */
+  api: {
+    get<T = unknown>(path: string): Promise<T>;
+    post<T = unknown>(path: string, body?: unknown): Promise<T>;
+    put<T = unknown>(path: string, body?: unknown): Promise<T>;
+    delete<T = unknown>(path: string): Promise<T>;
+  };
+  events: {
+    /** Events the Core part emits; returns a function that stops listening. */
+    on(listener: (type: string, data: unknown) => void): () => void;
+  };
+  open(screen: string, params?: Record<string, string>): void;
+};

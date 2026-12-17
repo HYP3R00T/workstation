@@ -33,6 +33,7 @@ import {
   writePrivateFile,
 } from "./storage/home.ts";
 import { acquireLock } from "./storage/lock.ts";
+import { clearBuilds, StudioHost } from "./studios/host.ts";
 
 export const DEFAULT_PORT = 7431;
 /** Core listens on loopback only. */
@@ -41,6 +42,8 @@ export const HOST = "127.0.0.1";
 export type CoreOptions = {
   /** `~/.workstation` unless given (or `WORKSTATION_HOME`). */
   home?: string;
+  /** Reload a studio when its files change. On unless false. */
+  watchStudios?: boolean;
   /** 0 picks a free port. */
   port?: number;
   /** The built web app to serve; leave out when the web dev server serves it. */
@@ -90,6 +93,7 @@ export async function startCore(
   const lock = acquireLock(home.lock);
   let conversation: ConversationHost | undefined;
   let scheduler: Scheduler | undefined;
+  let studioHost: StudioHost | undefined;
   let providers: ProviderHost | undefined;
   let server: Server | undefined;
   let log: Logger = silentLogger;
@@ -234,8 +238,19 @@ export async function startCore(
         : [...own, options.webOrigin];
     };
     const publicUrl = () => options.webOrigin ?? url;
+    await clearBuilds(home.studioData);
+    const studios = await StudioHost.open({
+      home: home.studios,
+      data: home.studioData,
+      config: home.studioConfig,
+      conversations: opened,
+      log,
+      ...(options.watchStudios === false ? { watch: false } : {}),
+    });
+    studioHost = studios;
     const terminals = new Terminals();
     const handler = createHandler({
+      studios,
       terminals,
       secrets,
       auth,
@@ -288,6 +303,7 @@ export async function startCore(
           await new Promise<void>((resolve) => http.close(() => resolve()));
           await runningScheduler.close();
           scheduling.scheduler = undefined;
+          await studios.close();
           providerHost.close();
           await opened.close();
           await auth.flush();
@@ -302,6 +318,7 @@ export async function startCore(
     };
   } catch (error) {
     server?.close();
+    await studioHost?.close().catch(() => {});
     await scheduler?.close().catch(() => {});
     scheduling.scheduler = undefined;
     providers?.close();

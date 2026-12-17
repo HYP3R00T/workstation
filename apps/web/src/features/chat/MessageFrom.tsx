@@ -7,7 +7,12 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@workstation/ui";
-import { BotIcon, CalendarClockIcon, CpuIcon } from "lucide-react";
+import {
+  BotIcon,
+  CalendarClockIcon,
+  CpuIcon,
+  LayoutGridIcon,
+} from "lucide-react";
 
 const MEANING: Record<Provenance["trust"], string> = {
   owner: "Your message.",
@@ -24,6 +29,7 @@ export function senderName(from: Provenance): string {
       ? "Agent"
       : `Agent ${source.conversationId}`;
   if (source.kind === "schedule") return "Schedule";
+  if (source.kind === "studio") return "Studio";
   return "Workstation";
 }
 
@@ -35,7 +41,9 @@ export function MessageFrom({ from }: { from: Provenance | undefined }) {
       ? BotIcon
       : from.source.kind === "schedule"
         ? CalendarClockIcon
-        : CpuIcon;
+        : from.source.kind === "studio"
+          ? LayoutGridIcon
+          : CpuIcon;
   const name = senderName(from);
   return (
     <Tooltip>

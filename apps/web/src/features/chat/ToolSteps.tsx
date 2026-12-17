@@ -25,6 +25,8 @@ import type { ReactNode } from "react";
 import { kindOf } from "@/features/files/kinds.ts";
 import { FileCard } from "@/features/files/viewer.tsx";
 import { DelegateCallActions } from "@/features/panel/DelegateSession.tsx";
+import { studioCard, useStudios } from "@/features/studios/runtime.ts";
+import { StudioToolCard } from "@/features/studios/StudioToolCard.tsx";
 import { ADMIN_STEPS, AdminCard } from "./AdminCard.tsx";
 import { DelegateCard } from "./DelegateCard.tsx";
 
@@ -54,6 +56,11 @@ export type ToolStep = {
 
 /** The tools that hand a task to another agent. */
 export const HANDOFFS = new Set(["delegate", "subagent", ...ADMIN_STEPS]);
+
+/** A step drawn as a card of its own, never folded away: a hand-off, or a studio tool its studio draws. */
+export function isCardStep(name: string): boolean {
+  return HANDOFFS.has(name) || studioCard(name) !== undefined;
+}
 
 const BODY = "ml-0 border-l-0 pl-6";
 
@@ -101,8 +108,11 @@ function ToolStepsLines({
   steps: ToolStep[];
   flat?: boolean;
 }) {
-  // A task handed to another agent is a card of its own, never folded into "N steps".
-  if (steps.some((step) => HANDOFFS.has(step.name))) {
+  const { loaded } = useStudios();
+  const card = (name: string) =>
+    HANDOFFS.has(name) || studioCard(name, loaded) !== undefined;
+  // A task handed to another agent is a card of its own, never folded into "N steps"; so is a studio's own card.
+  if (steps.some((step) => card(step.name))) {
     const parts: ReactNode[] = [];
     let run: ToolStep[] = [];
     const flush = () => {
@@ -111,13 +121,19 @@ function ToolStepsLines({
       run = [];
     };
     for (const step of steps) {
-      if (!HANDOFFS.has(step.name)) {
+      if (!card(step.name)) {
         run.push(step);
         continue;
       }
       flush();
       parts.push(
-        ADMIN_STEPS.has(step.name) ? (
+        !HANDOFFS.has(step.name) ? (
+          <StudioToolCard
+            key={step.callId}
+            step={step}
+            fallback={<ToolStepLine step={step} />}
+          />
+        ) : ADMIN_STEPS.has(step.name) ? (
           <AdminCard key={step.callId} step={step} />
         ) : (
           <DelegateCard key={step.callId} step={step} />
