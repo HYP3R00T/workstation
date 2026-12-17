@@ -107,7 +107,7 @@ export function ProjectBoard({
  * For waiting cards their question, and for new results the start of their answer, read from each conversation's
  * newest messages. Read again when a card's conversation changes.
  */
-function usePreviews(cards: readonly Card[]): Map<number, string> {
+export function usePreviews(cards: readonly Card[]): Map<number, string> {
   const key = cards
     .map(
       (card) =>

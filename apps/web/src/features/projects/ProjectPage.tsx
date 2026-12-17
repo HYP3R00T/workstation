@@ -1,13 +1,21 @@
-// A project's page in the main area, with two tabs. Overview says what is happening: what runs and waits on you now,
-// the latest results, the repository and the schedules coming up. Board lays every conversation out by state.
+// A project's page in the main area, with two tabs. Overview says what is happening: a count for each state, what
+// needs you, the latest results, the repository and the schedules coming up. Board lays every conversation out by state.
 import type {
-  Page,
   ProjectRepositories,
   RepositorySummary,
   Schedule,
   Workspace,
 } from "@workstation/protocol";
-import { Button, EmptyState, PageHeader, PageShell } from "@workstation/ui";
+import {
+  Button,
+  cn,
+  EmptyState,
+  PageHeader,
+  PageShell,
+  STATUS,
+  type Status,
+  StatusIcon,
+} from "@workstation/ui";
 import {
   ArrowDownIcon,
   ArrowUpIcon,
@@ -27,9 +35,9 @@ import { useUnreadSet } from "@/features/conversations/run-state.ts";
 import { workspaceApi } from "@/features/conversations/workspace.ts";
 import { nextText } from "@/features/schedules/form.ts";
 import { useSchedules } from "@/features/schedules/use-schedules.ts";
-import { type Board, boardOf, lastAnswer } from "./board.ts";
+import { type Board, boardOf, COLUMNS } from "./board.ts";
 import { openProjectSettings } from "./open.ts";
-import { ago, BoardCard, ProjectBoard } from "./ProjectBoard.tsx";
+import { ago, BoardCard, ProjectBoard, usePreviews } from "./ProjectBoard.tsx";
 import { openProjectPage, type ProjectTab } from "./project-page.ts";
 
 function useNow(interval: number): number {
@@ -199,123 +207,125 @@ function Overview({
   onOpen: (id: number) => void;
   onNew: (() => void) | undefined;
 }) {
-  const active = [...board.waiting, ...board.working];
-  const attention = board.failed.length + board.new.length;
   return (
-    <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-2">
-      <Block
-        title="Now"
-        description="What is running, and what waits on you."
-        aside={
-          attention === 0 ? null : (
-            <Button
-              variant="ghost"
-              size="xs"
-              onClick={() => openProjectPage(projectId, "board")}
-            >
-              {attention} need a look
-            </Button>
-          )
-        }
-      >
-        {active.length === 0 ? (
-          <EmptyState
-            size="tile"
-            icon={<CircleCheckIcon />}
-            title="All quiet"
-            description="Nothing is running and nothing waits on you."
-          />
-        ) : (
-          <ul className="flex flex-col gap-1.5">
-            {active.map((card) => (
-              <li key={card.conversation.id}>
-                <BoardCard
-                  card={card}
-                  now={now}
-                  onOpen={() => onOpen(card.conversation.id)}
-                />
-              </li>
-            ))}
-          </ul>
-        )}
-      </Block>
-      <RecentResults
-        workspace={workspace}
-        projectId={projectId}
-        now={now}
-        onOpen={onOpen}
-        onNew={onNew}
-      />
-      <Repositories projectId={projectId} now={now} />
-      <ComingUp workspace={workspace} projectId={projectId} now={now} />
+    <div className="flex min-w-0 flex-col gap-4">
+      <Counts projectId={projectId} board={board} />
+      <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-2">
+        <NeedsYou board={board} now={now} onOpen={onOpen} />
+        <LatestResults board={board} now={now} onOpen={onOpen} onNew={onNew} />
+        <Repositories projectId={projectId} now={now} />
+        <ComingUp workspace={workspace} projectId={projectId} now={now} />
+      </div>
     </div>
+  );
+}
+
+/** One tile for each state that may want a look, in its colour; each opens the Board. */
+function Counts({ projectId, board }: { projectId: string; board: Board }) {
+  return (
+    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      {COLUMNS.filter((column) => column.id !== "done").map((column) => {
+        const count = board[column.id].length;
+        return (
+          <button
+            key={column.id}
+            type="button"
+            onClick={() => openProjectPage(projectId, "board")}
+            aria-label={`${count} ${column.title}. Open the Board.`}
+            className={cn(
+              "flex flex-col gap-2 rounded-xl px-4 py-3 text-left outline-none hover:brightness-110 focus-visible:ring-2 focus-visible:ring-ring",
+              count === 0 ? "bg-muted/40" : STATUS[column.status].tint,
+            )}
+          >
+            <span className="flex items-center gap-2 text-xs text-muted-foreground">
+              <StatusIcon
+                status={column.status}
+                label={column.title}
+                className={count === 0 ? "animate-none opacity-50" : undefined}
+              />
+              {column.title}
+            </span>
+            <span
+              className={cn(
+                "text-2xl font-semibold tabular-nums",
+                count === 0
+                  ? "text-muted-foreground"
+                  : STATUS[column.status].text,
+              )}
+            >
+              {count}
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** What waits on you: questions to answer and failures to retry. */
+function NeedsYou({
+  board,
+  now,
+  onOpen,
+}: {
+  board: Board;
+  now: number;
+  onOpen: (id: number) => void;
+}) {
+  const cards = [...board.waiting, ...board.failed];
+  const previews = usePreviews(board.waiting);
+  return (
+    <Block
+      title="Needs you"
+      description="Questions to answer and work that failed."
+    >
+      {cards.length === 0 ? (
+        <EmptyState
+          size="tile"
+          icon={<CircleCheckIcon />}
+          title="Nothing needs you"
+          description="No questions are waiting and nothing failed."
+        />
+      ) : (
+        <ul className="flex flex-col gap-1.5">
+          {cards.map((card) => (
+            <li key={card.conversation.id}>
+              <BoardCard
+                card={card}
+                now={now}
+                preview={previews.get(card.conversation.id)}
+                onOpen={() => onOpen(card.conversation.id)}
+              />
+            </li>
+          ))}
+        </ul>
+      )}
+    </Block>
   );
 }
 
 const RESULTS = 5;
 
-/** The newest finished conversations of a project, each with the start of its last answer. */
-function RecentResults({
-  workspace,
-  projectId,
+/** The newest finished conversations, unread first in green, each with the start of its last answer. */
+function LatestResults({
+  board,
   now,
   onOpen,
   onNew,
 }: {
-  workspace: Workspace;
-  projectId: string;
+  board: Board;
   now: number;
   onOpen: (id: number) => void;
   onNew: (() => void) | undefined;
 }) {
-  const sections = new Set(
-    workspace.sections
-      .filter((section) => section.projectId === projectId)
-      .map((section) => section.id),
-  );
-  const recent = workspace.conversations
-    .filter(
-      (item) =>
-        item.sectionId !== undefined &&
-        sections.has(item.sectionId) &&
-        !item.busy &&
-        item.coordinatorOf === undefined,
-    )
-    .sort((a, b) => b.updatedAt - a.updatedAt)
+  const recent = [...board.new, ...board.done]
+    .filter((card) => card.conversation.coordinatorOf === undefined)
+    .sort((a, b) => b.conversation.updatedAt - a.conversation.updatedAt)
     .slice(0, RESULTS);
-  const key = recent.map((item) => `${item.id}:${item.updatedAt}`).join(",");
-  const [answers, setAnswers] = useState<Map<number, string>>(new Map());
-  // biome-ignore lint/correctness/useExhaustiveDependencies: key stands for the conversations and their last change
-  useEffect(() => {
-    let current = true;
-    void Promise.all(
-      recent.map(async (item) => {
-        const response = await fetch(
-          `/api/conversations/${item.id}/messages?limit=8`,
-        ).catch(() => undefined);
-        if (response === undefined || !response.ok) return undefined;
-        const page = (await response.json()) as Page;
-        return [item.id, lastAnswer(page.items)] as const;
-      }),
-    ).then((found) => {
-      if (!current) return;
-      setAnswers(
-        new Map(
-          found.flatMap((entry) =>
-            entry === undefined || entry[1] === undefined
-              ? []
-              : [[entry[0], entry[1]]],
-          ),
-        ),
-      );
-    });
-    return () => {
-      current = false;
-    };
-  }, [key]);
+  const answers = usePreviews(recent);
   return (
     <Block
-      title="Recent results"
+      title="Latest results"
       description="The latest conversations to finish, with the start of their answer."
     >
       {recent.length === 0 ? (
@@ -335,29 +345,50 @@ function RecentResults({
         />
       ) : (
         <ul className="flex flex-col gap-1.5">
-          {recent.map((item) => (
-            <li key={item.id}>
-              <button
-                type="button"
-                onClick={() => onOpen(item.id)}
-                className="flex w-full flex-col gap-1 rounded-lg bg-background/70 px-3 py-2 text-left text-sm outline-none hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <span className="flex items-start gap-2">
-                  <span className="min-w-0 flex-1 truncate font-medium">
-                    {item.title}
+          {recent.map((card) => {
+            const item = card.conversation;
+            const status: Status =
+              card.state.kind === "unread"
+                ? "new"
+                : card.stopped
+                  ? "stopped"
+                  : "done";
+            return (
+              <li key={item.id}>
+                <button
+                  type="button"
+                  onClick={() => onOpen(item.id)}
+                  className="flex w-full items-start gap-2.5 rounded-lg bg-background/70 px-3 py-2 text-left text-sm outline-none hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <StatusIcon
+                    status={status}
+                    label={STATUS[status].label}
+                    className="mt-0.5"
+                  />
+                  <span className="flex min-w-0 flex-1 flex-col gap-1">
+                    <span className="flex items-start gap-2">
+                      <span
+                        className={cn(
+                          "min-w-0 flex-1 truncate",
+                          status === "new" ? "font-semibold" : "font-medium",
+                        )}
+                      >
+                        {item.title}
+                      </span>
+                      <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+                        {ago(item.updatedAt, now)}
+                      </span>
+                    </span>
+                    <span className="line-clamp-2 text-xs text-muted-foreground">
+                      {card.stopped
+                        ? "Stopped without an answer."
+                        : (answers.get(item.id) ?? "…")}
+                    </span>
                   </span>
-                  <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-                    {ago(item.updatedAt, now)}
-                  </span>
-                </span>
-                <span className="line-clamp-2 text-xs text-muted-foreground">
-                  {item.failure !== undefined
-                    ? "Stopped without an answer."
-                    : (answers.get(item.id) ?? "…")}
-                </span>
-              </button>
-            </li>
-          ))}
+                </button>
+              </li>
+            );
+          })}
         </ul>
       )}
     </Block>
