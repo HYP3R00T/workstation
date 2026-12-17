@@ -25,6 +25,7 @@ import type { Command } from "@/commands/registry.ts";
 import { SignedOut } from "@/features/account/SignedOut.tsx";
 import { ThemePicker } from "@/features/appearance/ThemePicker.tsx";
 import { Chat } from "@/features/chat/Chat.tsx";
+import { ModeControl } from "@/features/chat/ModeControl.tsx";
 import { StartContext } from "@/features/chat/StartContext.tsx";
 import { useConversation } from "@/features/chat/use-conversation.ts";
 import { ConversationsPanel } from "@/features/conversations/ConversationsPanel.tsx";
@@ -729,10 +730,15 @@ function ComposerControls({
     (item) => item.id === id,
   );
   return (
-    <ModelControl
-      state={settingOf(conversation.providers, info)}
-      conversation={info?.id}
-    />
+    <>
+      {info === undefined ? null : (
+        <ModeControl conversation={info.id} mode={info.mode} />
+      )}
+      <ModelControl
+        state={settingOf(conversation.providers, info)}
+        conversation={info?.id}
+      />
+    </>
   );
 }
 

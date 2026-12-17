@@ -54,6 +54,7 @@ import { usePreferences } from "@/features/preferences/use-preferences.tsx";
 import { groupTitle } from "@/features/skills/groups.ts";
 import { mayFocusComposer, pageSurroundings } from "./composer-focus.ts";
 import { composerAction, type WhenBusy } from "./composer-state.ts";
+import { CYCLE_MODE } from "./ModeControl.tsx";
 import type { SkillRef } from "./mentions.tsx";
 import { TokenInput, type TokenInputHandle } from "./TokenInput.tsx";
 import { TOKEN_ICONS } from "./token-icons.tsx";
@@ -512,6 +513,14 @@ export function Composer({
     setProblem(await onStop());
   };
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
+    // Shift+Tab moves the conversation to its next mode (the mode control in this form listens).
+    if (event.key === "Tab" && event.shiftKey && options.length === 0) {
+      event.preventDefault();
+      event.currentTarget
+        .closest("form")
+        ?.dispatchEvent(new CustomEvent(CYCLE_MODE));
+      return;
+    }
     if (options.length > 0) {
       if (event.key === "ArrowDown" || event.key === "ArrowUp") {
         event.preventDefault();

@@ -1,6 +1,7 @@
 // Reading the workspace (projects, sections, conversations) and changing it through Core.
 import type {
   ConversationInfo,
+  ConversationMode,
   CreateProject,
   Project,
   Section,
@@ -84,6 +85,7 @@ export const workspaceApi = {
       sectionId?: string | null;
       pinned?: boolean;
       archived?: boolean;
+      mode?: ConversationMode;
     },
   ) => call("PATCH", `/api/conversations/${id}`, patch),
   deleteConversation: (id: number) =>

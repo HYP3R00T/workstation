@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { mkdir, stat } from "node:fs/promises";
 import {
   basename,
@@ -60,7 +61,7 @@ import type {
   Workspace,
   WorkspaceFolders,
 } from "@workstation/protocol";
-import { OWNER_MESSAGE } from "@workstation/protocol";
+import { OWNER_MESSAGE, provenance } from "@workstation/protocol";
 import {
   askMessage,
   beInstructions,
@@ -145,6 +146,13 @@ import {
 import { AskSignal, checkAnswer } from "../tools/ask.ts";
 import { type Checkout, makeCheckout, removeCheckout } from "./checkouts.ts";
 import { takeTurn } from "./folder-lock.ts";
+
+/** The tools a conversation in Plan mode goes without: those that write files. */
+const PLAN_LACKS: readonly string[] = ["write", "edit"];
+
+/** What Core tells an agent whose plan the owner approved. */
+const PLAN_APPROVED =
+  "The owner approved your plan. This conversation is now in Execute mode and your file tools are back: carry the plan out, check the result, and report.";
 
 /** Whether the global coordinator goes without this tool. */
 const coordinatorLacks = (name: string) =>
@@ -1251,6 +1259,10 @@ export class ConversationHost {
         if (patch.pinned) conversation.pinned = true;
         else delete conversation.pinned;
       }
+      if (patch.mode !== undefined) {
+        if (patch.mode === "execute") delete conversation.mode;
+        else conversation.mode = patch.mode;
+      }
       if (patch.archived === true) {
         if (
           id === this.coordinatorId ||
@@ -1689,8 +1701,14 @@ export class ConversationHost {
       return this.#tools
         .enabled(levels, hasFolder)
         .filter((tool) => !coordinatorLacks(tool.name));
+    // Planning changes nothing, so the tools that write files are off; the plan's approval brings them back.
     if (conversation.coordinatorOf === undefined)
-      return this.#tools.enabled(levels, hasFolder);
+      return this.#tools
+        .enabled(levels, hasFolder)
+        .filter(
+          (tool) =>
+            conversation.mode !== "plan" || !PLAN_LACKS.includes(tool.name),
+        );
     const forced: Record<string, boolean> = Object.fromEntries(
       PROJECT_COORDINATOR_TOOLS.map((name) => [name, true]),
     );
@@ -2868,6 +2886,13 @@ export class ConversationHost {
     const problem = checkAnswer(waiting.question, request.answer);
     if (problem !== undefined) throw new WorkspaceError(400, problem);
     const { outcome, value, note } = request.answer;
+    // Approving the plan of a conversation in Plan mode moves it to Execute, and starts the work once the agent's
+    // turn ends: its file tools come back only in a new turn.
+    const approvesPlan =
+      this.#stored(this.#state, id).mode === "plan" &&
+      waiting.question.kind === "confirm" &&
+      outcome === "answered" &&
+      value === true;
     const result = await this.#harness.signal(
       waiting.taskId,
       AskSignal,
@@ -2889,6 +2914,14 @@ export class ConversationHost {
     this.#log.info(
       `answered question ${request.callId} in conversation ${id}: ${outcome}`,
     );
+    if (approvesPlan) {
+      await this.updateConversation(id, { mode: "execute" });
+      await this.send(
+        id,
+        { clientId: randomUUID(), text: PLAN_APPROVED },
+        provenance({ kind: "system" }, "notice"),
+      );
+    }
   }
 
   /** Takes a queued message back before it is placed. False when it was placed or settled meanwhile. */

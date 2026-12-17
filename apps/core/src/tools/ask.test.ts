@@ -302,6 +302,49 @@ describe("ask_human", () => {
         : undefined;
     });
 
+  test("Plan mode: the agent is told to plan, and approving the plan moves the conversation to Execute", async () => {
+    const id = await newConversation();
+    const mode = async () =>
+      (
+        await request<{ conversations: ConversationInfo[] }>(
+          "GET",
+          "/api/workspace",
+        )
+      ).body.conversations.find((item) => item.id === id)?.mode;
+    await request("PATCH", `/api/conversations/${id}`, { mode: "plan" });
+    assert.equal(await mode(), "plan");
+    const setup = await request("GET", `/api/conversations/${id}/setup`);
+    assert.match(JSON.stringify(setup.body), /in Plan mode/);
+    const stream = await EventStream.open(core.url, cookie, id);
+    try {
+      await sendTo(id, "ask me confirm");
+      const ask = await waitingAsk(stream);
+      await answer(id, ask.callId, { outcome: "answered", value: true });
+      await until(async () =>
+        (await mode()) === undefined ? true : undefined,
+      );
+      // Core starts the work with a note of its own once the turn ends.
+      await until(
+        async () =>
+          (await allItems(core.url, cookie, 100, id)).some(
+            (item) =>
+              item.kind === "user" &&
+              /approved your plan/.test(item.text.text) &&
+              item.from?.trust === "system",
+          )
+            ? true
+            : undefined,
+        30_000,
+        "the approval note",
+      );
+      const after = await request("GET", `/api/conversations/${id}/setup`);
+      assert.doesNotMatch(JSON.stringify(after.body), /in Plan mode/);
+    } finally {
+      await stream.close();
+    }
+    await idle(id);
+  });
+
   test("a yes reads as a clear go-ahead, and the same question asked again is answered from it", async () => {
     const id = await newConversation();
     const stream = await EventStream.open(core.url, cookie, id);

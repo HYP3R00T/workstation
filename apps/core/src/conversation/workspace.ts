@@ -8,6 +8,7 @@ import { homedir } from "node:os";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import {
   type ConversationInfo,
+  type ConversationMode,
   CoordinatorProfile,
   type DelegationOrder,
   type FolderListing,
@@ -552,8 +553,28 @@ export function instructionLayers(
       id: String(conversation.id),
       text: conversation.instructions ?? "",
     });
+  if (conversation?.mode !== undefined)
+    layers.push({ level: "workstation", text: MODE_RULES[conversation.mode] });
   return layers;
 }
+
+/** What each mode asks of the agent, last in its instructions. Execute, the default, asks nothing more. */
+const MODE_RULES: Record<ConversationMode, string> = {
+  plan: [
+    "This conversation is in Plan mode: the owner wants a plan before anything changes.",
+    "- Look as much as you need: read files, search, and run commands that only look (tests, builds into a temporary place, git status and log). Do not change files, install anything or run commands that change state. The write and edit tools are off.",
+    "- Then write the plan: the steps in order, the files each one touches, how you will check the result, and what you are unsure of or need decided.",
+    '- Then ask the owner to approve it with ask_human, a yes-or-no (confirm) question such as "Carry out this plan?". Put open decisions in their own questions first.',
+    "- After you ask, end your turn. If the owner approves, Workstation switches the conversation to Execute and tells you to start; if not, revise the plan with what they said.",
+  ].join("\n"),
+  ask: [
+    "This conversation is in Ask to edit mode: the owner approves each change before you make it.",
+    "- Reading, searching and commands that only look need no approval.",
+    "- Before you write or edit a file, or run a command that changes anything (installs, moves, deletes, commits, network calls that send), ask with ask_human as a yes-or-no (confirm) question that names exactly what will change: each file and what you will change in it, or the command and what it does. One question may cover a batch of related changes.",
+    "- If the owner declines, do not make that change; ask what they want instead.",
+  ].join("\n"),
+  execute: "",
+};
 
 /** The instructions a coordinator's workers get: those of an ordinary conversation in the same place. */
 export function workerInstructions(

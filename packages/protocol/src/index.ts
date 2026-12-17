@@ -95,6 +95,14 @@ export const Item = z.discriminatedUnion("kind", [
 export type Item = z.infer<typeof Item>;
 
 /** One choice in a question, with the agent's argument for it. */
+/**
+ * How a conversation goes about its work. `plan`: it looks and plans, changes nothing, and asks the owner to approve the
+ * plan; approved, the conversation moves to `execute`. `ask`: it asks before each change. `execute` (the default): it
+ * works on its own, asking only where a decision is the owner's.
+ */
+export const ConversationMode = z.enum(["plan", "ask", "execute"]);
+export type ConversationMode = z.infer<typeof ConversationMode>;
+
 export const AskOption = z.object({
   id: z.string(),
   label: z.string(),
@@ -546,6 +554,8 @@ export const ConversationInfo = z.object({
   delegatedBy: z.number().int().optional(),
   /** Pinned by the owner: listed under Pinned above the projects. */
   pinned: z.boolean().optional(),
+  /** How it works; absent is `execute`. */
+  mode: ConversationMode.optional(),
   /** Archived by the owner: left out of the lists and the Board until restored, or until new work is sent to it. */
   archived: z.boolean().optional(),
   title: z.string(),
@@ -805,6 +815,7 @@ export const UpdateConversation = z.object({
   instructions: Instructions.optional(),
   sectionId: z.string().min(1).nullable().optional(),
   pinned: z.boolean().optional(),
+  mode: ConversationMode.optional(),
   /** Archive (true) or restore (false). A conversation that is answering, or a coordinator, cannot be archived. */
   archived: z.boolean().optional(),
 });
