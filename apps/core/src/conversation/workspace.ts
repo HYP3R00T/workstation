@@ -433,7 +433,7 @@ function projectCoordinatorRules(
       : []),
     ...(project.isolation === true
       ? [
-          "- Each worker works in its own git checkout, on a branch of its own, and commits there; its report names the branch. Tell the owner which branch holds the work. Merge a branch into the project's folder only when the owner asks, by giving a worker that task.",
+          "- Each worker works in its own git checkout, on a branch of its own, and commits there; its report names the branch. Tell the owner which branch holds the work. Merge a branch into the project's folder only when the owner asks, by giving a worker that task. When the project's folder is not in git, there are no branches: its workers take turns, each starting when the one before it reports.",
         ]
       : []),
     "- Keep the project's status note current with admin_update_project's status: after a worker's result comes back, or when the plan changes, rewrite it whole in a few short lines under Done, In progress and Blocked, dropping what no longer matters. New workers read it, and the owner sees it on the project's overview.",

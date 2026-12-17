@@ -319,6 +319,11 @@ describe("project coordinator", () => {
         "user.email=t@t",
         ...args,
       ]);
+    // Outside git there is no checkout: the workers take turns, and each one's turn ends with its report.
+    await request("PATCH", `/api/projects/${project.id}`, { isolation: true });
+    const before = await coordinatorOf();
+    for (const _ of [1, 2])
+      assert.doesNotMatch(await workerPrompt(before), /own git checkout/);
     await run("git", ["init", "-q", folder]);
     await git("add", ".");
     await git("commit", "-qm", "first", "--allow-empty");

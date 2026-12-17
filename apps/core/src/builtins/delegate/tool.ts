@@ -11,6 +11,7 @@ import type {
   DelegateMode,
 } from "@workstation/protocol";
 import { agentDefs, checkoutNote } from "../../agents/use.ts";
+import { endTurn } from "../../conversation/folder-lock.ts";
 import { defineExtension, defineTool } from "../../engine/durable.ts";
 import { obj, oneOf, opt, str } from "../../engine/schema.ts";
 import type { ToolGroupEntry } from "../../tools/catalog.ts";
@@ -292,64 +293,72 @@ export const delegateTool = defineTool({
         ...(blocked ? { blocked: true as const } : {}),
       };
     };
-    if (args.agent !== AUTO) return attempt(args.agent);
-    // "auto": the owner's delegation order, over the agents installed here, skipping those marked out of tokens.
-    const tried: string[] = [];
-    let last: Out | undefined;
-    for (const id of vendorOrder()) {
-      const adapter = adapterFor(id);
-      if (adapter === undefined || findProgram(adapter.binaries) === undefined)
-        continue;
-      const out = exhausted(id);
-      if (out !== undefined) {
-        tried.push(`${adapter.label}: skipped, ${out}`);
-        continue;
+    // A coding agent taking turns for a folder outside git lets the next worker start when it ends.
+    try {
+      if (args.agent !== AUTO) return await attempt(args.agent);
+      // "auto": the owner's delegation order, over the agents installed here, skipping those marked out of tokens.
+      const tried: string[] = [];
+      let last: Out | undefined;
+      for (const id of vendorOrder()) {
+        const adapter = adapterFor(id);
+        if (
+          adapter === undefined ||
+          findProgram(adapter.binaries) === undefined
+        )
+          continue;
+        const out = exhausted(id);
+        if (out !== undefined) {
+          tried.push(`${adapter.label}: skipped, ${out}`);
+          continue;
+        }
+        last = await attempt(id);
+        const text = last.output.map((block) => block.text).join("\n");
+        if (last.isError !== true) {
+          return tried.length === 0
+            ? last
+            : {
+                ...last,
+                output: [
+                  {
+                    type: "text" as const,
+                    text: `${tried.join("\n")}\n\n${text}`,
+                  },
+                ],
+              };
+        }
+        const reason = outOfTokens(text);
+        if (last.blocked === true) {
+          tried.push(
+            `${adapter.label}: its permission checks blocked the task, moved on`,
+          );
+          continue;
+        }
+        if (reason === undefined) return last;
+        markExhausted(id, reason);
+        tried.push(`${adapter.label}: ${reason}, moved on`);
       }
-      last = await attempt(id);
-      const text = last.output.map((block) => block.text).join("\n");
-      if (last.isError !== true) {
-        return tried.length === 0
-          ? last
-          : {
-              ...last,
-              output: [
-                {
-                  type: "text" as const,
-                  text: `${tried.join("\n")}\n\n${text}`,
-                },
-              ],
-            };
-      }
-      const reason = outOfTokens(text);
-      if (last.blocked === true) {
-        tried.push(
-          `${adapter.label}: its permission checks blocked the task, moved on`,
-        );
-        continue;
-      }
-      if (reason === undefined) return last;
-      markExhausted(id, reason);
-      tried.push(`${adapter.label}: ${reason}, moved on`);
-    }
-    if (last !== undefined)
+      if (last !== undefined)
+        return {
+          ...last,
+          output: [
+            {
+              type: "text" as const,
+              text: `${tried.join("\n")}\n\nNo agent in the delegation order could take the task.\n\n${last.output.map((block) => block.text).join("\n")}`,
+            },
+          ],
+        };
       return {
-        ...last,
         output: [
           {
             type: "text" as const,
-            text: `${tried.join("\n")}\n\nNo agent in the delegation order could take the task.\n\n${last.output.map((block) => block.text).join("\n")}`,
+            text: `No agent in the delegation order is installed and available.${tried.length === 0 ? "" : `\n${tried.join("\n")}`}`,
           },
         ],
+        isError: true,
       };
-    return {
-      output: [
-        {
-          type: "text" as const,
-          text: `No agent in the delegation order is installed and available.${tried.length === 0 ? "" : `\n${tried.join("\n")}`}`,
-        },
-      ],
-      isError: true,
-    };
+    } finally {
+      endTurn(`delegate-${api.taskId}`);
+    }
   },
 });
 

@@ -12,6 +12,7 @@ import {
   findAgent,
   workers,
 } from "../agents/use.ts";
+import { endTurn } from "../conversation/folder-lock.ts";
 import type { Context } from "../engine/chord-context.ts";
 import type { JsonValue } from "../engine/chord-json.ts";
 import {
@@ -136,6 +137,8 @@ export const AgentMessage = defineTask<
         }, context);
       }
       const report = reportOf(record, message, true);
+      // A worker taking turns for a folder outside git lets the next one start.
+      endTurn(String(task.input.anchor));
       const body = `${report.text}${branchLine(task.input.child)}`;
       const text = report.asks ? `${body}\n\n${ANSWER_HOW}` : body;
       await workers.asking(task.input.child, report.asks);
@@ -274,6 +277,7 @@ export const Anchor = defineTask<
     },
     stop: async (task, runtime, context) => {
       await endChild(runtime, task.state.checkpoint.child, context);
+      endTurn(String(runtime.taskId));
       await runtime.commit(
         () => ({
           status: "terminal",

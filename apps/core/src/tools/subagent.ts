@@ -11,6 +11,7 @@ import {
   workers,
 } from "../agents/use.ts";
 import { adminTools } from "../builtins/kernel.ts";
+import { endTurn } from "../conversation/folder-lock.ts";
 import {
   defineExtension,
   defineTool,
@@ -85,6 +86,7 @@ export const subagentTool = defineTool({
       context,
     );
     if (settled?.kind === "value") {
+      endTurn(String(api.taskId));
       const record = settled.value;
       const entry =
         record.status === "done" && record.type === "input"

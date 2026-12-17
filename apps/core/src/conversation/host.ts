@@ -144,6 +144,7 @@ import {
 } from "../skills/skills.ts";
 import { AskSignal, checkAnswer } from "../tools/ask.ts";
 import { type Checkout, makeCheckout, removeCheckout } from "./checkouts.ts";
+import { takeTurn } from "./folder-lock.ts";
 
 /** Whether the global coordinator goes without this tool. */
 const coordinatorLacks = (name: string) =>
@@ -410,11 +411,13 @@ export class ConversationHost {
         join(this.#checkouts, project.id),
         key,
       );
-      if (made === undefined)
-        this.#log.info(
-          `project ${project.id}: no checkout for a worker, ${folder} is not a git repository with a commit`,
-        );
-      return made;
+      if (made !== undefined) return made;
+      // Outside git there is no checkout to give: the project's workers take turns in its folder instead.
+      this.#log.info(
+        `project ${project.id}: ${folder} is not a git repository with a commit, so its workers take turns`,
+      );
+      await takeTurn(folder, key);
+      return undefined;
     };
     workers.senderOf = (id) => this.#senderOf(id);
     workers.asking = (id, asking) => this.#setAsking(id, asking);

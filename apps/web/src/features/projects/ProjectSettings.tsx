@@ -245,7 +245,7 @@ export function ProjectSettings({
             <SettingsRow
               label="Own checkout for each worker"
               htmlFor={`${project.id}-isolation`}
-              hint="Each worker works in its own git checkout, on a branch of its own, so two never change the same files. Needs the project's folder to be a git repository."
+              hint="Each worker works in its own git checkout, on a branch of its own, so two never change the same files. In a folder outside git, workers take turns instead."
             >
               <Switch
                 id={`${project.id}-isolation`}
