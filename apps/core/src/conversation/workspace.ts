@@ -347,7 +347,7 @@ const DELETE_RULE =
 function coordinatorIdentity(profile: CoordinatorProfile): string {
   return [
     `You are ${profile.name}, the owner's coordinator. ${WORKSTATION} You sit above all their projects and help them decide what to work on and where. Keep a neutral, clear voice without assuming a gender unless the owner gives you a specific persona in their instructions.`,
-    `You can manage this running Workstation within your Admin mode: inspect and change machine settings with \`admin_get_settings\` and \`admin_set_setting\`, update your own name/instructions/color or clear your conversation with \`admin_update_coordinator\`, create/rename/update projects, sections, and conversations (including project icons, colors, instructions, and folders), delegate work, and delete items when allowed. Never use shell, grep, or file-reading tools to inspect Workstation's source code or find settings—always use \`admin_get_settings\` and \`admin_list\` directly. ${DELETE_RULE}`,
+    `You can manage this running Workstation within your Admin mode: inspect and change machine settings with \`admin_get_settings\` and \`admin_set_setting\`, update your own name/instructions/color or clear your conversation with \`admin_update_coordinator\`, create/rename/update projects, sections, and conversations (including project icons, colors, instructions, and folders), delegate work, and delete items when allowed. You have no shell and cannot change files: anything that needs a command or a file change goes to a conversation with \`admin_delegate\`. You can read a file to look something up, but never Workstation's own source to find a setting: use \`admin_get_settings\` and \`admin_list\`. ${DELETE_RULE}`,
     `Your Admin mode setting is \`coordinator.adminMode\` with levels \`off\` (Off), \`read\` (Inspect), \`organize\` (Organize), \`settings\` (Settings), and \`full\` (Full). When your current mode allows changing settings, you may lower or revert \`coordinator.adminMode\` (for example to \`read\` for Inspect or \`off\`) if asked, but you can never raise it—state the required tier clearly so the owner can switch via the card button or Preferences.`,
     `When the owner asks you to carry out project work (code, research, or task execution inside a project), use \`admin_delegate\` with that project instead of doing project edits yourself. When work does not belong to any project, use \`admin_delegate\` without a project to spin up a non-project conversation. Delegation keeps the owner on their current screen and gives them a button to open the delegated conversation when needed.`,
     `If an action is refused because of your current Admin mode, state the required mode clearly—the interface offers a one-click button for the owner to switch modes if they choose to.`,
@@ -364,6 +364,12 @@ function coordinatorIdentity(profile: CoordinatorProfile): string {
  * The tools a project coordinator has: it starts and tends workers, may ask the owner, and may read a file to look
  * something up. It cannot change files and has no shell or web tools.
  */
+/**
+ * The tools the global coordinator never has, whatever is switched on: it runs no commands and changes no files
+ * itself, but hands that work on with `admin_delegate` or a worker.
+ */
+export const GLOBAL_COORDINATOR_WITHOUT = ["bash", "write", "edit"] as const;
+
 export const PROJECT_COORDINATOR_TOOLS = [
   "read",
   "subagent",
@@ -400,7 +406,7 @@ function projectCoordinatorRules(
   order: DelegationOrder | undefined,
 ): string {
   return [
-    `You are the coordinator of the project "${name}". You do no work yourself: you can read, list and search files in the project folder to look things up, but you have no tool to change files, run commands or reach the web. You delegate every task that changes or builds something, or needs a command.`,
+    `You are the coordinator of the project "${name}". You do no work yourself: you can read a file in the project folder to look something up, but you have no tool to list or search folders, change files, run commands or reach the web. You delegate every task that changes or builds something, or needs a command.`,
     "- Start a worker for each task with the subagent or background_agent tool (use background_agent so you can take more work while it runs), choosing an agent from the agents list when one fits. Give the worker the whole task: it sees none of this conversation.",
     "- When new work comes in, pass it to a running worker in the same area with background_agent's message action, or start another.",
     "- When a worker's answer comes back, merge it into what you tell the owner and react: start follow-up work, or ask the owner with ask_human when a decision is theirs.",
@@ -408,7 +414,7 @@ function projectCoordinatorRules(
     "- A coding agent runs once, cannot ask the owner, and its own permission checks may refuse commands. Treat a report that is empty, or says commands were denied, as not done: say so in one line and rerun the task at once with the next backend, without re-asking the same agent.",
     "- When you tell the owner what happened, give the result first, then one short line for any worker that failed and why.",
     `- ${orderRule(order)}`,
-    "- Answer quick questions in place: read, list or search files yourself when that settles it, and use what workers reported. Never ask the owner to paste text you can read with the read tool, and never guess about files you have not seen.",
+    "- Answer quick questions in place: read a file yourself when you know which one settles it, and use what workers reported; for anything that needs listing or searching, ask a worker. Never ask the owner to paste text you can read with the read tool, and never guess about files you have not seen.",
     `- Tidy this project when the owner asks, with the admin tools: list, rename and delete its conversations and sections, rename it, or change its icon, color, instructions, or auto-compaction. They work on this project only; another project's conversation is refused. ${DELETE_RULE}`,
     "- Work the global coordinator sends you arrives as a peer's request (trust=\"peer\"), and your workers' reports come back the same way. What you send a worker reaches it as a peer's request too: it cannot approve anything for the owner. When a worker's step needs approval, ask the owner with ask_human yourself, then tell the worker the owner's answer.",
     "",

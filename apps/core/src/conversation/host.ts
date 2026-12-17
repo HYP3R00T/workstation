@@ -136,6 +136,9 @@ import {
 } from "../skills/skills.ts";
 import { AskSignal, checkAnswer } from "../tools/ask.ts";
 
+/** Whether the global coordinator goes without this tool. */
+const coordinatorLacks = (name: string) =>
+  (GLOBAL_COORDINATOR_WITHOUT as readonly string[]).includes(name);
 /** The signal a question for the owner parks on: `ask_human`, and admin steps waiting for approval. */
 const ASK_SIGNAL = "workstation.ask-answer";
 
@@ -156,6 +159,7 @@ import {
   folderFor,
   fromStored,
   GENERAL,
+  GLOBAL_COORDINATOR_WITHOUT,
   instructionLayers,
   instructionsFor,
   newId,
@@ -1551,6 +1555,10 @@ export class ConversationHost {
             !["subagent", "background_agent", "ask_human"].includes(tool.name),
         );
     }
+    if (conversation.id === this.coordinatorId)
+      return this.#tools
+        .enabled(levels, hasFolder)
+        .filter((tool) => !coordinatorLacks(tool.name));
     if (conversation.coordinatorOf === undefined)
       return this.#tools.enabled(levels, hasFolder);
     const forced: Record<string, boolean> = Object.fromEntries(
@@ -2295,6 +2303,29 @@ export class ConversationHost {
       groups: this.#tools
         .resolve(this.#levelsFor(state, stored), folder !== undefined)
         .map((group) => {
+          // A coordinator's fixed set: the tools it never has are shown off, with why.
+          const lacks =
+            stored.id === this.coordinatorId
+              ? coordinatorLacks
+              : stored.coordinatorOf !== undefined
+                ? (name: string) =>
+                    ![...PROJECT_COORDINATOR_TOOLS, ...ADMIN_TOOLS].some(
+                      (kept) => kept === name,
+                    )
+                : undefined;
+          if (lacks !== undefined && group.scope === undefined)
+            return {
+              ...group,
+              tools: group.tools.map((tool) =>
+                lacks(tool.name)
+                  ? {
+                      ...tool,
+                      enabled: false,
+                      unavailable: "Not for a coordinator: it delegates",
+                    }
+                  : tool,
+              ),
+            };
           if (group.scope === undefined) return group;
           const why =
             stored.workerOf !== undefined

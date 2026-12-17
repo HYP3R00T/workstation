@@ -129,6 +129,27 @@ describe("project coordinator", () => {
     }
   });
 
+  test("the global coordinator never has bash, write or edit, even switched on", async () => {
+    const id = (
+      (await request<Workspace>("GET", "/api/workspace")).body as Workspace
+    ).coordinator;
+    await request("PUT", `/api/conversations/${id}/tools`, {
+      tools: { write: true, edit: true, bash: true, subagent: true },
+    });
+    await request("POST", `/api/conversations/${id}/messages`, {
+      clientId: randomUUID(),
+      text: "list your tools",
+    });
+    const tools = await lastAnswer(id, /subagent:/);
+    const names = tools
+      .split("\n")
+      .filter((line) => /^[a-z_]+: /.test(line))
+      .map((line) => line.split(":")[0]);
+    assert.ok(names.includes("subagent"));
+    for (const gone of ["bash", "write", "edit"])
+      assert.ok(!names.includes(gone), gone);
+  });
+
   test("it has delegation tools and read, never write or bash, and is told it does no work", async () => {
     const id = (await request<Project>("GET", "/api/workspace").then(
       (found) =>
@@ -181,7 +202,7 @@ describe("project coordinator", () => {
     const prompt = await lastAnswer(id, /You do no work yourself/);
     assert.match(prompt, /coordinator of the project "Site"/);
     assert.match(prompt, /Always say heron\./);
-    assert.match(prompt, /read, list and search files in the project folder/);
+    assert.match(prompt, /read a file in the project folder/);
   });
 
   test("its workers get the project's instructions, not the coordinator's", async () => {
