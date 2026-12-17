@@ -42,6 +42,8 @@ Attribute values are escaped, so a name cannot add or change an attribute. In th
 
 An `ask_human` answer is a tool result, not a message: only the owner can give one, over HTTP. Crash recovery and `/continue` resume runs and place no new message. The `delegate` tool hands a prompt to an external coding agent's CLI, outside Workstation's conversations, and is not tagged.
 
+A peer's message may use `#agent` and `/skill:name` like the owner's: the owner decided on 2026-12-16 that agents keep these commands. They switch who answers or load instructions; provenance still marks the message as a peer's, so it approves nothing.
+
 Only the owner's own messages can be edited in a fork; Core refuses the rest, and the web app offers no Edit on them. The web app shows a chip with the sender's icon and name above every message that is not the owner's.
 
 ## Prompts
