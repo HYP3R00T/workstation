@@ -34,6 +34,7 @@ import {
 import { settingOf } from "@/features/models/ThinkingPicker.tsx";
 import { useNotifications } from "@/features/notifications/use-notifications.ts";
 import { CommandPalette } from "@/features/palette/CommandPalette.tsx";
+import { ShortcutSheet } from "@/features/palette/ShortcutSheet.tsx";
 import { WorkPanel } from "@/features/panel/WorkPanel.tsx";
 import { PreferencesNav } from "@/features/preferences/PreferencesNav.tsx";
 import { PreferencesPage } from "@/features/preferences/PreferencesPage.tsx";
@@ -353,6 +354,7 @@ function Workbench({ conversation }: { conversation: Conversation }) {
             />
             <ProjectSettingsHost conversation={conversation} />
             <CommandPalette />
+            <ShortcutSheet />
             <ThemePicker open={themePicker} onOpenChange={setThemePicker} />
             <StatusBar
               busy={conversation.live.busy}

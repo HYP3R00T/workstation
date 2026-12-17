@@ -8,6 +8,7 @@ import {
 import type { Choice, Command } from "@/commands/registry.ts";
 import { signOut } from "@/features/account/sign-out.ts";
 import type { QuickPick } from "@/features/models/QuickPicks.tsx";
+import { openShortcutSheet } from "@/features/palette/ShortcutSheet.tsx";
 import { usePreferences } from "@/features/preferences/use-preferences.tsx";
 import { activeTheme } from "@/lib/theme.ts";
 import { type Shell, useShell } from "./shell.tsx";
@@ -203,6 +204,15 @@ export function AppCommands({
         category: "Preferences",
         keys: [{ key: "Mod+Alt+K" }],
         run: () => shellRef.current?.openPreferences("keyboard"),
+      },
+      {
+        id: "help.shortcuts",
+        keywords: "keys hotkeys cheat sheet keyboard help bindings",
+        title: "Show keyboard shortcuts",
+        category: "General",
+        keys: [{ key: "Mod+/" }],
+        worksWhileTyping: true,
+        run: openShortcutSheet,
       },
       {
         id: "preferences.close",
