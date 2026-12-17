@@ -97,6 +97,10 @@ export type Shell = {
   togglePanel(open?: boolean): void;
   /** Whether the main area shows an open conversation: the panel and the setup sidebar belong to it, and hide elsewhere. */
   conversationPanes: boolean;
+  /** Focus mode: every sidebar and the panel hidden, the main area alone. */
+  focus: boolean;
+  /** Enter focus mode, or leave it and bring back the panes that were open before. */
+  toggleFocus(): void;
 };
 
 const ShellContext = createContext<Shell | undefined>(undefined);
@@ -248,6 +252,13 @@ function ShellInner({
       return next;
     });
   }, []);
+  const [focus, setFocus] = useState(false);
+  /** The panes open when focus mode began, to bring back when it ends. */
+  const beforeFocus = useRef<{
+    secondary: boolean;
+    right: boolean;
+    panel: boolean;
+  }>(undefined);
   /** On a narrow window, the one sidebar shown as a drawer. */
   const [drawer, setDrawer] = useState<"secondary" | "right">();
   const [activity, setActivity] = useState<Activity>(storedActivity);
@@ -311,6 +322,11 @@ function ShellInner({
       return id === "secondary" ? hasSecondary && wantSecondary : rightOpen;
     };
     const show = (id: SidebarId, visible: boolean) => {
+      // Asking for a pane in focus mode leaves it, keeping the panes as they are.
+      if (visible) {
+        beforeFocus.current = undefined;
+        setFocus(false);
+      }
       if (id === "primary") {
         if (sidebar.isMobile) sidebar.setOpenMobile(visible);
         else sidebar.setOpen(visible);
@@ -356,7 +372,8 @@ function ShellInner({
         choose(next);
         show("secondary", true);
       },
-      toggle: (id) => show(id, !isOpen(id)),
+      // In focus mode a pane toggle opens that pane, which leaves focus mode.
+      toggle: (id) => show(id, focus || !isOpen(id)),
       close: (id) => show(id, false),
       primaryWidth,
       resizePrimary,
@@ -373,6 +390,28 @@ function ShellInner({
       panelOpen,
       togglePanel: hideRight ? () => {} : togglePanel,
       conversationPanes: !hideRight,
+      focus,
+      toggleFocus: () => {
+        if (!focus) {
+          beforeFocus.current = {
+            secondary: isOpen("secondary"),
+            right: isOpen("right"),
+            panel: panelOpen,
+          };
+          show("secondary", false);
+          show("right", false);
+          if (panelOpen) togglePanel(false);
+          setFocus(true);
+          return;
+        }
+        const before = beforeFocus.current;
+        beforeFocus.current = undefined;
+        setFocus(false);
+        if (before === undefined) return;
+        if (before.secondary) show("secondary", true);
+        if (before.right) show("right", true);
+        if (before.panel) togglePanel(true);
+      },
     };
   }, [
     sidebar,
@@ -390,6 +429,7 @@ function ShellInner({
     panelOpen,
     togglePanel,
     hideRight,
+    focus,
   ]);
 
   const mainArea = (
@@ -402,7 +442,7 @@ function ShellInner({
     <ShellContext.Provider value={shell}>
       <div className="flex min-h-0 w-full flex-col">
         <div className="flex min-h-0 flex-1">
-          {primary}
+          {focus ? null : primary}
           <div className="flex min-w-0 flex-1 px-1.5 pt-1.5">
             {narrow ? (
               <div className="min-w-0 flex-1">{mainArea}</div>

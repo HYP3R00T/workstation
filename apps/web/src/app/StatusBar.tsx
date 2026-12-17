@@ -7,6 +7,8 @@ import { ControlButton, useSidebar } from "@workstation/ui";
 import {
   Columns2Icon,
   LoaderCircleIcon,
+  Maximize2Icon,
+  Minimize2Icon,
   PanelLeftDashedIcon,
   PanelLeftIcon,
   PanelRightIcon,
@@ -37,6 +39,7 @@ export function StatusBar({
     right: useShortcut("view.toggleRightPanel"),
     panel: useShortcut("view.togglePanel"),
     coordinator: useShortcut("coordinator.toggle"),
+    focus: useShortcut("view.toggleFocus"),
   };
   const phone = useSidebar().isMobile;
   const primaryOpen = shell.isOpen("primary");
@@ -108,6 +111,11 @@ export function StatusBar({
         </>
       )}
       <div className="flex-1" />
+      {shell.focus ? (
+        <span className="mr-1 rounded-md bg-muted/60 px-1.5 py-0.5 text-[11px] text-foreground/80">
+          Focus
+        </span>
+      ) : null}
       {shell.conversationPanes ? (
         <>
           <ContextMeter
@@ -138,6 +146,15 @@ export function StatusBar({
           </ControlButton>
         </>
       ) : null}
+      <ControlButton
+        label={shell.focus ? "Leave focus mode" : "Focus on the conversation"}
+        shortcut={keys.focus}
+        aria-pressed={shell.focus}
+        className={shell.focus ? "text-foreground" : undefined}
+        onClick={() => shell.toggleFocus()}
+      >
+        {shell.focus ? <Minimize2Icon /> : <Maximize2Icon />}
+      </ControlButton>
     </footer>
   );
 }

@@ -206,6 +206,15 @@ export function AppCommands({
         run: () => shellRef.current?.openPreferences("keyboard"),
       },
       {
+        id: "view.toggleFocus",
+        keywords: "zen distraction free hide sidebars panels",
+        title: "Focus on the conversation, or bring the panes back",
+        category: "View",
+        keys: [{ key: "Mod+Shift+F" }],
+        worksWhileTyping: true,
+        run: () => shellRef.current?.toggleFocus(),
+      },
+      {
         id: "help.shortcuts",
         keywords: "keys hotkeys cheat sheet keyboard help bindings",
         title: "Show keyboard shortcuts",
