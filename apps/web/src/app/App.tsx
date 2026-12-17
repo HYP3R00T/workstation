@@ -1,8 +1,20 @@
 // The app: the sign-in page when signed out, otherwise the shell with its sidebars, the conversation or
 // Preferences in the middle, and the status bar.
 import type { PreferenceTab } from "@workstation/protocol/settings";
-import { ErrorBoundary } from "@workstation/ui";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  ErrorBoundary,
+  ResizableHandle,
+  ResizablePanel,
+  ResizablePanelGroup,
+} from "@workstation/ui";
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   CommandProvider,
   useRegisterCommands,
@@ -61,6 +73,18 @@ import {
 import { SchedulesPage } from "@/features/schedules/SchedulesPage.tsx";
 import { SetupPanel, type SetupTarget } from "@/features/setup/SetupPanel.tsx";
 import { StudiosPanel } from "@/features/studios/StudiosPanel.tsx";
+import { SidePane } from "@/features/tabs/SidePane.tsx";
+import { TabStrip } from "@/features/tabs/TabStrip.tsx";
+import {
+  addTab,
+  closeTab,
+  tabs as currentTabs,
+  keepTabs,
+  neighbour,
+  openSide,
+  type Tabs,
+  useTabs,
+} from "@/features/tabs/tabs.ts";
 import { appearanceFrom, setAppearance } from "@/lib/theme.ts";
 import { AppCommands, quickPickChoices } from "./commands.ts";
 import { PrimarySidebar } from "./PrimarySidebar.tsx";
@@ -157,6 +181,7 @@ function Workbench({ conversation }: { conversation: Conversation }) {
   const workspace = conversation.workspace;
   useNotifications(workspace?.conversations);
   useReadInbox(workspace?.inbox, conversation.selected);
+  const openTabs = useTabs();
   const board = useProjectPage();
   /** A project page to show again once the conversation under it is back, when leaving the coordinator. */
   const reopenBoard = useRef<typeof board>(undefined);
@@ -273,7 +298,11 @@ function Workbench({ conversation }: { conversation: Conversation }) {
               />
             ) : tab === undefined ? (
               <SplitMain
-                hidden={conversation.conversationId === undefined}
+                // A conversation open to the side takes the work panel's place.
+                hidden={
+                  conversation.conversationId === undefined ||
+                  sideOpen(openTabs, conversation.selected)
+                }
                 panel={
                   <ErrorBoundary where="panel">
                     <WorkPanel
@@ -284,45 +313,47 @@ function Workbench({ conversation }: { conversation: Conversation }) {
                   </ErrorBoundary>
                 }
               >
-                <Chat
-                  conversation={conversation}
-                  onOpen={conversation.selectStarted}
-                  composerControls={
-                    <ComposerControls
-                      conversation={conversation}
-                      id={conversation.conversationId}
-                    />
-                  }
-                  {...(conversation.conversationId === undefined &&
-                  !conversation.loading &&
-                  conversation.status !== "connecting"
-                    ? {
-                        draft: {
-                          title: <DraftTitle conversation={conversation} />,
-                          context: (
-                            <StartContext
-                              workspace={workspace}
-                              sectionId={conversation.draftSection}
-                              onSection={conversation.startDraft}
-                            />
-                          ),
-                          projectId: workspace?.sections.find(
-                            (item) => item.id === conversation.draftSection,
-                          )?.projectId,
-                          start: async (text, images) => {
-                            const result = await conversation.start(
-                              conversation.draftSection,
-                              text,
-                              images,
-                            );
-                            if ("error" in result) return result.error;
-                            conversation.selectStarted(result.id);
-                            return undefined;
+                <TabbedMain conversation={conversation}>
+                  <Chat
+                    conversation={conversation}
+                    onOpen={conversation.selectStarted}
+                    composerControls={
+                      <ComposerControls
+                        conversation={conversation}
+                        id={conversation.conversationId}
+                      />
+                    }
+                    {...(conversation.conversationId === undefined &&
+                    !conversation.loading &&
+                    conversation.status !== "connecting"
+                      ? {
+                          draft: {
+                            title: <DraftTitle conversation={conversation} />,
+                            context: (
+                              <StartContext
+                                workspace={workspace}
+                                sectionId={conversation.draftSection}
+                                onSection={conversation.startDraft}
+                              />
+                            ),
+                            projectId: workspace?.sections.find(
+                              (item) => item.id === conversation.draftSection,
+                            )?.projectId,
+                            start: async (text, images) => {
+                              const result = await conversation.start(
+                                conversation.draftSection,
+                                text,
+                                images,
+                              );
+                              if ("error" in result) return result.error;
+                              conversation.selectStarted(result.id);
+                              return undefined;
+                            },
                           },
-                        },
-                      }
-                    : {})}
-                />
+                        }
+                      : {})}
+                  />
+                </TabbedMain>
               </SplitMain>
             ) : (
               <Preferences tab={tab} conversation={conversation} />
@@ -536,11 +567,141 @@ function setupTarget(conversation: Conversation): SetupTarget {
 }
 
 /** The model control for one conversation, or for the defaults of a new one when `id` is undefined. */
+/** Whether a conversation shows beside `shown`. */
+function sideOpen(tabs: Tabs, shown: number | undefined): boolean {
+  return tabs.side !== undefined && tabs.side !== shown;
+}
+
+/**
+ * The main conversation under its tabs, with a second conversation beside it when one is open to the side (not on a
+ * narrow window). Opening a conversation adds its tab.
+ */
+function TabbedMain({
+  conversation,
+  children,
+}: {
+  conversation: Conversation;
+  children: ReactNode;
+}) {
+  const shell = useShell();
+  const tabs = useTabs();
+  const shown = conversation.selected;
+  const previous = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    if (shown === undefined) return;
+    addTab(shown, previous.current);
+    previous.current = shown;
+  }, [shown]);
+  const workspace = conversation.workspace;
+  useEffect(() => {
+    if (workspace === undefined) return;
+    const ids = new Set(workspace.conversations.map((item) => item.id));
+    keepTabs((id) => ids.has(id));
+  }, [workspace]);
+  const select = conversation.select;
+  const startDraft = conversation.startDraft;
+  const commands = useMemo<Command[]>(
+    () => [
+      {
+        id: "view.nextTab",
+        title: "Show the next tab",
+        category: "View",
+        keys: [{ key: "Mod+Alt+ArrowRight" }],
+        worksWhileTyping: true,
+        run: () => {
+          const next = neighbour(previous.current, 1);
+          if (next !== undefined) select(next);
+        },
+      },
+      {
+        id: "view.previousTab",
+        title: "Show the previous tab",
+        category: "View",
+        keys: [{ key: "Mod+Alt+ArrowLeft" }],
+        worksWhileTyping: true,
+        run: () => {
+          const next = neighbour(previous.current, -1);
+          if (next !== undefined) select(next);
+        },
+      },
+      {
+        id: "view.closeTab",
+        title: "Close this tab",
+        category: "View",
+        keys: [{ key: "Mod+Alt+W" }],
+        worksWhileTyping: true,
+        run: () => {
+          const current = previous.current;
+          if (current === undefined) return;
+          const next = closeTab(current);
+          if (next === undefined) startDraft(undefined);
+          else select(next);
+        },
+      },
+      {
+        id: "view.toggleSidePane",
+        keywords: "split pane two conversations side by side",
+        title: "Open a tab to the side, or close the side pane",
+        category: "View",
+        keys: [{ key: "Mod+\\" }],
+        worksWhileTyping: true,
+        run: () => {
+          const now = currentTabs();
+          openSide(
+            now.side !== undefined
+              ? undefined
+              : now.open.find((id) => id !== previous.current),
+          );
+        },
+      },
+    ],
+    [select, startDraft],
+  );
+  useRegisterCommands(commands);
+  const side = sideOpen(tabs, shown) && !shell.narrow ? tabs.side : undefined;
+  return (
+    <div className="flex h-full min-h-0 flex-col">
+      <TabStrip
+        workspace={workspace}
+        shown={shown}
+        onShow={select}
+        onNothingLeft={() => startDraft(undefined)}
+      />
+      {side === undefined ? (
+        <div className="min-h-0 flex-1">{children}</div>
+      ) : (
+        <ResizablePanelGroup
+          orientation="horizontal"
+          className="min-h-0 flex-1"
+        >
+          <ResizablePanel id="main" minSize="320px">
+            <div className="flex h-full min-w-0 flex-col">{children}</div>
+          </ResizablePanel>
+          <ResizableHandle className="w-px bg-border/50" />
+          <ResizablePanel id="side" minSize="320px">
+            <SidePane
+              key={side}
+              id={side}
+              onMakeMain={(id) => {
+                openSide(shown);
+                select(id);
+              }}
+              composerControls={(other) => (
+                <ComposerControls conversation={other} id={side} />
+              )}
+            />
+          </ResizablePanel>
+        </ResizablePanelGroup>
+      )}
+    </div>
+  );
+}
+
 function ComposerControls({
   conversation,
   id,
 }: {
-  conversation: Conversation;
+  conversation: Pick<Conversation, "workspace" | "providers">;
   id: number | undefined;
 }) {
   const info = conversation.workspace?.conversations.find(
