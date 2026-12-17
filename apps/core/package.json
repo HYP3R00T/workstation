@@ -10,7 +10,8 @@
     "dev": "node --watch src/main.ts --dev",
     "login-link": "node src/cli/login-link.ts",
     "typecheck": "tsc",
-    "test": "node --test"
+    "test": "node --test",
+    "test:live": "node --test --test-concurrency=1 \"live/*.live.ts\""
   },
   "dependencies": {
     "@earendil-works/chord": "1.8.0",

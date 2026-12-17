@@ -1,5 +1,5 @@
 {
   "extends": "../../tsconfig.base.json",
-  "include": ["src"],
+  "include": ["src", "live"],
   "exclude": ["src/studios/fixtures/*/web"]
 }
