@@ -519,6 +519,9 @@ export function instructionLayers(
       text: [
         `${WORKSTATION} ${place}`,
         folders,
+        project?.commands === undefined
+          ? undefined
+          : `Commands the owner saved for this project, run from its folder (use them to build and check your work):\n${project.commands.map((item) => `- ${item.name}: \`${item.command}\``).join("\n")}`,
         conversation?.checkout === undefined
           ? undefined
           : checkoutNote(conversation.checkout),

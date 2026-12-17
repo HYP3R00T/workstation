@@ -278,7 +278,11 @@ describe("project coordinator", () => {
     const updated = await request<Project>(
       "PATCH",
       `/api/projects/${project.id}`,
-      { status: "Done: the login page\nBlocked: nothing", review: true },
+      {
+        status: "Done: the login page\nBlocked: nothing",
+        review: true,
+        commands: [{ name: "Tests", command: "pnpm test" }],
+      },
     );
     assert.equal(
       updated.body.status?.text,
@@ -299,11 +303,13 @@ describe("project coordinator", () => {
       /from its coordinator's status note:\nDone: the login page/,
     );
     assert.match(worker, /Before you report a change as done, check it/);
+    assert.match(worker, /- Tests: `pnpm test`/);
     const cleared = await request<Project>(
       "PATCH",
       `/api/projects/${project.id}`,
-      { status: "", review: false },
+      { status: "", review: false, commands: [] },
     );
+    assert.equal(cleared.body.commands, undefined);
     assert.equal(cleared.body.status, undefined);
     assert.equal(cleared.body.review, undefined);
   });

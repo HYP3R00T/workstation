@@ -830,6 +830,10 @@ export class ConversationHost {
         if (patch[key] === true) project[key] = true;
         else if (patch[key] === false) delete project[key];
       }
+      if (patch.commands !== undefined) {
+        if (patch.commands.length === 0) delete project.commands;
+        else project.commands = patch.commands;
+      }
       if (patch.status !== undefined) {
         const text = patch.status.trim();
         if (text === "") delete project.status;

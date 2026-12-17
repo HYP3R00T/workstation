@@ -51,6 +51,7 @@ export class Terminals {
     cwd?: string | undefined;
     cols: number;
     rows: number;
+    run?: { command: string; title: string } | undefined;
   }): Promise<TerminalInfo> {
     if (
       [...this.#shells.values()].filter((s) => s.info.exitCode === undefined)
@@ -79,6 +80,7 @@ export class Terminals {
         id,
         cwd,
         shell: basename(this.#program),
+        ...(input.run === undefined ? {} : { title: input.run.title }),
         createdAt: Date.now(),
       },
       pty,
@@ -96,6 +98,8 @@ export class Terminals {
         listener({ type: "exit", exitCode });
     });
     this.#shells.set(id, shell);
+    // Typed as the first line: the shell reads it once its start-up files have run.
+    if (input.run !== undefined) pty.write(`${input.run.command}\r`);
     return shell.info;
   }
 

@@ -1,11 +1,18 @@
 // The terminal panel under the main area: the owner's shells on Core's machine, one tab each. A new one starts in the
 // open conversation's folder (its worker checkout, or its project's first folder), else the owner's home. Shells keep
-// running when the panel is hidden or the page reloads, until closed here or Core stops.
-import type { TerminalInfo } from "@workstation/protocol";
-import { cn } from "@workstation/ui";
-import { PlusIcon, SquareTerminalIcon, XIcon } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
-import { setTerminalOpen } from "./panel.ts";
+// running when the panel is hidden or the page reloads, until closed here or Core stops. The Run menu runs one of the
+// project's saved commands in a terminal of its own.
+import type { SavedCommand, TerminalInfo } from "@workstation/protocol";
+import {
+  cn,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@workstation/ui";
+import { PlayIcon, PlusIcon, SquareTerminalIcon, XIcon } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { type Run, runInTerminal, setTerminalOpen, takeRuns } from "./panel.ts";
 import { TerminalView } from "./TerminalView.tsx";
 
 const ICON_BUTTON =
@@ -18,35 +25,50 @@ function folderName(path: string): string {
   return path.split("/").filter(Boolean).at(-1) ?? path;
 }
 
-export function TerminalPanel({ cwd }: { cwd: string | undefined }) {
+export function TerminalPanel({
+  cwd,
+  commands,
+}: {
+  cwd: string | undefined;
+  /** The open conversation's project's saved commands, for the Run menu. */
+  commands: readonly SavedCommand[];
+}) {
   const [shells, setShells] = useState<TerminalInfo[]>();
   const [shown, setShown] = useState<string>();
   const [error, setError] = useState<string>();
 
-  const create = useCallback(async () => {
-    setError(undefined);
-    const response = await fetch("/api/terminals", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        ...(cwd === undefined ? {} : { cwd }),
-        cols: 100,
-        rows: 24,
-      }),
-    }).catch(() => undefined);
-    if (response?.ok !== true) {
-      const body = (await response?.json().catch(() => undefined)) as
-        | { error?: string }
-        | undefined;
-      setError(body?.error ?? "The terminal could not start.");
-      return;
-    }
-    const made = (await response.json()) as TerminalInfo;
-    setShells((current) => [...(current ?? []), made]);
-    setShown(made.id);
-  }, [cwd]);
+  const create = useCallback(
+    async (run?: Run) => {
+      setError(undefined);
+      const where = run === undefined ? cwd : run.cwd;
+      const response = await fetch("/api/terminals", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          ...(where === undefined ? {} : { cwd: where }),
+          cols: 100,
+          rows: 24,
+          ...(run === undefined
+            ? {}
+            : { run: { command: run.command, title: run.title } }),
+        }),
+      }).catch(() => undefined);
+      if (response?.ok !== true) {
+        const body = (await response?.json().catch(() => undefined)) as
+          | { error?: string }
+          | undefined;
+        setError(body?.error ?? "The terminal could not start.");
+        return;
+      }
+      const made = (await response.json()) as TerminalInfo;
+      setShells((current) => [...(current ?? []), made]);
+      setShown(made.id);
+    },
+    [cwd],
+  );
 
-  // The shells Core already runs; with none, the panel opens one (once, though React may run this twice).
+  // The shells Core already runs; with none (and no saved command asked for), the panel opens one. Once, though React
+  // may run this twice.
   // biome-ignore lint/correctness/useExhaustiveDependencies: read once when the panel opens
   useEffect(() => {
     if (opening !== undefined) return;
@@ -54,14 +76,30 @@ export function TerminalPanel({ cwd }: { cwd: string | undefined }) {
       .then((response) => (response.ok ? response.json() : undefined))
       .then((body: { terminals: TerminalInfo[] } | undefined) => {
         const found = body?.terminals ?? [];
-        setShells(found);
-        if (found.length === 0) void create();
-        else setShown(found.at(-1)?.id);
+        setShells((current) => [
+          ...found,
+          ...(current ?? []).filter(
+            (item) => !found.some((other) => other.id === item.id),
+          ),
+        ]);
+        if (found.length === 0 && !asked.current) void create();
+        else if (found.length > 0)
+          setShown((current) => current ?? found.at(-1)?.id);
       })
       .finally(() => {
         opening = undefined;
       });
   }, []);
+  // Saved commands asked for from anywhere (the Run menu, the palette) each open a terminal of their own.
+  const asked = useRef(false);
+  useEffect(
+    () =>
+      takeRuns((run) => {
+        asked.current = true;
+        void create(run);
+      }),
+    [create],
+  );
 
   const close = (id: string) => {
     void fetch(`/api/terminals/${id}`, { method: "DELETE" });
@@ -106,11 +144,11 @@ export function TerminalPanel({ cwd }: { cwd: string | undefined }) {
               )}
             >
               <span className="min-w-0 truncate">
-                {shell.shell} · {folderName(shell.cwd)}
+                {shell.title ?? `${shell.shell} · ${folderName(shell.cwd)}`}
               </span>
               <button
                 type="button"
-                aria-label={`Close ${shell.shell} in ${folderName(shell.cwd)}`}
+                aria-label={`Close ${shell.title ?? `${shell.shell} in ${folderName(shell.cwd)}`}`}
                 title="Close"
                 onClick={(event) => {
                   event.stopPropagation();
@@ -126,6 +164,41 @@ export function TerminalPanel({ cwd }: { cwd: string | undefined }) {
             </div>
           ))}
         </div>
+        {commands.length === 0 ? null : (
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={
+                <button
+                  type="button"
+                  aria-label="Run a saved command"
+                  title="Run a saved command"
+                  className={ICON_BUTTON}
+                />
+              }
+            >
+              <PlayIcon />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-72">
+              {commands.map((item) => (
+                <DropdownMenuItem
+                  key={item.name}
+                  onClick={() =>
+                    runInTerminal({
+                      command: item.command,
+                      title: item.name,
+                      cwd,
+                    })
+                  }
+                >
+                  <span className="min-w-0 truncate">{item.name}</span>
+                  <span className="ml-auto max-w-40 truncate pl-3 font-mono text-xs text-muted-foreground">
+                    {item.command}
+                  </span>
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
         <button
           type="button"
           aria-label="New terminal"

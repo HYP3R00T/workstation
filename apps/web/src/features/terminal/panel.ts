@@ -30,3 +30,27 @@ export function useTerminalOpen(): boolean {
     () => open,
   );
 }
+
+/** A saved command waiting for the panel to run it in a new terminal. */
+export type Run = { command: string; title: string; cwd: string | undefined };
+let queued: Run[] = [];
+const runListeners = new Set<() => void>();
+
+/** Opens the panel and runs `run` there, in a terminal of its own. */
+export function runInTerminal(run: Run): void {
+  queued = [...queued, run];
+  setTerminalOpen(true);
+  for (const listener of runListeners) listener();
+}
+
+/** Calls `take` with each command asked for, now and as more come, while the panel is open. */
+export function takeRuns(take: (run: Run) => void): () => void {
+  const drain = () => {
+    const runs = queued;
+    queued = [];
+    for (const run of runs) take(run);
+  };
+  runListeners.add(drain);
+  drain();
+  return () => runListeners.delete(drain);
+}

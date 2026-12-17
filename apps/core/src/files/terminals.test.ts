@@ -38,6 +38,21 @@ test("a shell runs in its folder, answers what is typed, and keeps its output", 
     shells.close(info.id);
     assert.equal(shells.list().length, 0);
     assert.throws(() => shells.write(info.id, "x"), TerminalError);
+    // A saved command runs as the first line, and names the tab.
+    const ran = await shells.create({
+      cols: 80,
+      rows: 24,
+      run: { command: "echo saved-$((1 + 1))", title: "Check" },
+    });
+    assert.equal(ran.title, "Check");
+    let out = "";
+    shells.follow(ran.id, (event) => {
+      if (event.type === "output") out += event.data;
+    });
+    const until = Date.now() + 10_000;
+    while (!out.includes("saved-2") && Date.now() < until)
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    assert.match(out, /saved-2/);
   } finally {
     shells.closeAll();
     await rm(home, { recursive: true, force: true });

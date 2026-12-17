@@ -87,6 +87,7 @@ import {
   type Tabs,
   useTabs,
 } from "@/features/tabs/tabs.ts";
+import { runInTerminal } from "@/features/terminal/panel.ts";
 import { WithTerminal } from "@/features/terminal/WithTerminal.tsx";
 import { appearanceFrom, setAppearance } from "@/lib/theme.ts";
 import { AppCommands, quickPickChoices } from "./commands.ts";
@@ -270,7 +271,12 @@ function Workbench({ conversation }: { conversation: Conversation }) {
           )
         }
         main={(tab, activity) => (
-          <WithTerminal cwd={terminalFolder(workspace, conversation.selected)}>
+          <WithTerminal
+            cwd={terminalFolder(workspace, conversation.selected)}
+            commands={
+              placeOf(workspace, conversation.selected).project?.commands ?? []
+            }
+          >
             <ErrorBoundary
               where="main"
               key={
@@ -759,6 +765,21 @@ function ProjectSettingsHost({ conversation }: { conversation: Conversation }) {
   const projects = conversation.workspace?.projects;
   const commands = useMemo<Command[]>(
     () => [
+      // The project's saved commands, each run in a terminal of its own.
+      ...(current?.commands ?? []).map(
+        (item): Command => ({
+          id: `project.run.${item.name}`,
+          title: `Run ${item.name}`,
+          category: "Terminal",
+          keywords: item.command,
+          run: () =>
+            runInTerminal({
+              command: item.command,
+              title: item.name,
+              cwd: current?.folders[0],
+            }),
+        }),
+      ),
       ...(current === undefined
         ? []
         : [

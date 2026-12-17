@@ -1,4 +1,6 @@
 // The main area with the terminal panel under it while it is open; the split is resizable and remembered.
+
+import type { SavedCommand } from "@workstation/protocol";
 import {
   ResizableHandle,
   ResizablePanel,
@@ -11,9 +13,12 @@ import { TerminalPanel } from "./TerminalPanel.tsx";
 
 export function WithTerminal({
   cwd,
+  commands,
   children,
 }: {
   cwd: string | undefined;
+  /** The open conversation's project's saved commands. */
+  commands: readonly SavedCommand[];
   children: ReactNode;
 }) {
   const open = useTerminalOpen();
@@ -35,7 +40,7 @@ export function WithTerminal({
         <>
           <ResizableHandle className="h-px bg-border/50" />
           <ResizablePanel id="terminal" minSize="96px" maxSize="85%">
-            <TerminalPanel cwd={cwd} />
+            <TerminalPanel cwd={cwd} commands={commands} />
           </ResizablePanel>
         </>
       ) : null}

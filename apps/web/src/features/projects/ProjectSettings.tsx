@@ -38,6 +38,7 @@ import { closeProjectSettings } from "@/features/projects/open.ts";
 import { ThresholdRows } from "@/features/setup/ThresholdRows.tsx";
 import { ProjectCoordinator } from "./ProjectCoordinator.tsx";
 import { ProjectToolsSkills } from "./ProjectToolsSkills.tsx";
+import { SavedCommands } from "./SavedCommands.tsx";
 
 const MACHINE = "machine";
 
@@ -253,6 +254,13 @@ export function ProjectSettings({
                 onCheckedChange={(isolation) => patch({ isolation })}
               />
             </SettingsRow>
+          </Group>
+
+          <Group title="Commands">
+            <SavedCommands
+              commands={project.commands ?? []}
+              onSave={(commands) => patch({ commands })}
+            />
           </Group>
 
           <Group title="Instructions">

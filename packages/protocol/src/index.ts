@@ -470,6 +470,13 @@ export const ProjectColor = z.enum([
 export type ProjectColor = z.infer<typeof ProjectColor>;
 
 /** A project: a name, an icon and the folders its conversations work in. */
+/** A shell command saved with a name, such as "Tests": `pnpm test`. */
+export const SavedCommand = z.object({
+  name: z.string().trim().min(1).max(60),
+  command: z.string().trim().min(1).max(2000),
+});
+export type SavedCommand = z.infer<typeof SavedCommand>;
+
 export const Project = z.object({
   id: z.string(),
   name: z.string(),
@@ -504,6 +511,8 @@ export const Project = z.object({
   review: z.boolean().optional(),
   /** Each worker works in its own git checkout on its own branch, so two workers never change the same files. */
   isolation: z.boolean().optional(),
+  /** Commands the owner saved for this project, run in the terminal with one click. */
+  commands: z.array(SavedCommand).optional(),
   /** The coordinator's note of where the project stands: done, in progress, blocked. New workers read it. */
   status: z.object({ text: z.string(), at: z.number() }).optional(),
   createdAt: z.number(),
@@ -726,6 +735,8 @@ export const UpdateProject = z.object({
     .optional(),
   review: z.boolean().optional(),
   isolation: z.boolean().optional(),
+  /** The project's saved commands, the whole list; empty removes them. */
+  commands: z.array(SavedCommand).max(50).optional(),
   /** The status note's new text; empty removes it. */
   status: z.string().max(4000).optional(),
 });
@@ -1244,6 +1255,8 @@ export const TerminalInfo = z.object({
   cwd: z.string(),
   /** The shell's program, such as zsh. */
   shell: z.string(),
+  /** The saved command it was opened to run, by name. */
+  title: z.string().optional(),
   createdAt: z.number(),
   /** Its exit code once it has ended. */
   exitCode: z.number().int().optional(),
@@ -1253,6 +1266,10 @@ export type TerminalInfo = z.infer<typeof TerminalInfo>;
 /** `POST /api/terminals`: a new shell, in `cwd` when given (else the owner's home), sized to the panel. */
 export const CreateTerminal = z.object({
   cwd: z.string().optional(),
+  /** A command to run in it once it starts, and the name its tab shows. */
+  run: z
+    .object({ command: z.string().min(1).max(2000), title: z.string().max(60) })
+    .optional(),
   cols: z.number().int().min(2).max(1000),
   rows: z.number().int().min(1).max(1000),
 });
