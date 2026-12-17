@@ -50,6 +50,7 @@ import { useCommands } from "@/commands/CommandProvider.tsx";
 import { FolderChooser } from "@/components/FolderChooser.tsx";
 import { AgentFace } from "@/features/agents/AgentFace.tsx";
 import type { AgentRef } from "@/features/agents/use-agents.ts";
+import { usePreferences } from "@/features/preferences/use-preferences.tsx";
 import { groupTitle } from "@/features/skills/groups.ts";
 import { mayFocusComposer, pageSurroundings } from "./composer-focus.ts";
 import { composerAction, type WhenBusy } from "./composer-state.ts";
@@ -204,6 +205,8 @@ export function Composer({
   const [caret, setCaret] = useState(0);
   const [dismissed, setDismissed] = useState<number>();
   const [paths, setPaths] = useState<ProjectPaths>();
+  const [focused, setFocused] = useState(false);
+  const showHint = usePreferences().value("appearance.composerHint") !== false;
   const imageInput = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLDivElement>(null);
   /** Adds the image files among `files`; says why when one cannot be added. */
@@ -563,10 +566,35 @@ export function Composer({
     }
   };
 
+  const hint =
+    showHint && focused && draft === "" && attached.length === 0 && !menuOpen;
+  /** A symbol in the hint: puts it in the box and opens its picker. */
+  const hintMark = (mark: "/" | "#" | "$" | "@") => {
+    if (mark === "$" || mark === "@") {
+      startToken(mark);
+      return;
+    }
+    setDraft(mark);
+    setCaret(1);
+    setDismissed(undefined);
+    setHighlight(0);
+    setTimeout(() => box.current?.focus(), 0);
+  };
+  const marks: { mark: "/" | "#" | "$" | "@"; label: string }[] = [
+    { mark: "/", label: "commands" },
+    ...(agents.length === 0 ? [] : [{ mark: "#" as const, label: "agent" }]),
+    { mark: "$", label: "skill" },
+    ...(pathScope === undefined ? [] : [{ mark: "@" as const, label: "file" }]),
+  ];
   return (
-    <div className="shrink-0 px-4 pb-4">
+    <div className={cn("shrink-0 px-4", showHint ? "pb-2" : "pb-4")}>
       <form
         className="relative mx-auto max-w-3xl"
+        onFocus={() => setFocused(true)}
+        onBlur={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget as Node | null))
+            setFocused(false);
+        }}
         onSubmit={(event) => {
           event.preventDefault();
           if (action.enter !== "none") submit(action.enter);
@@ -875,6 +903,35 @@ export function Composer({
             ) : null}
           </InputGroupAddon>
         </InputGroup>
+        {/* A line of its own under the box, lined up with the text in it. Its room stays while it is hidden, so showing
+            it moves nothing; its buttons keep the box focused. */}
+        {showHint ? (
+          <p
+            aria-hidden={!hint}
+            className={cn(
+              "mt-1.5 flex h-4 items-center gap-2 overflow-hidden px-4 text-[11px] whitespace-nowrap text-muted-foreground transition-opacity duration-(--motion-duration)",
+              hint ? "opacity-100" : "pointer-events-none opacity-0",
+            )}
+          >
+            <span title="Enter sends">↵ send</span>
+            <span aria-hidden>·</span>
+            <span title="Shift+Enter starts a new line">⇧↵ new line</span>
+            {marks.map(({ mark, label }) => (
+              <span key={mark} className="flex items-center gap-2">
+                <span aria-hidden>·</span>
+                <button
+                  type="button"
+                  tabIndex={-1}
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => hintMark(mark)}
+                  className="-mx-1 rounded px-1 hover:bg-muted hover:text-foreground"
+                >
+                  <span className="font-mono">{mark}</span> {label}
+                </button>
+              </span>
+            ))}
+          </p>
+        ) : null}
       </form>
       <input
         ref={imageInput}

@@ -68,7 +68,17 @@ export function PreferencesPage({
   );
   let body: ReactNode;
   if (tab === "keyboard") body = <KeyboardTab />;
-  else if (tab === "appearance") body = <AppearanceTab />;
+  else if (tab === "appearance")
+    body = (
+      <div className="flex flex-col gap-6">
+        <AppearanceTab />
+        <SettingsGroup>
+          {settings.map((setting) => (
+            <SettingRow key={setting.key} setting={setting} />
+          ))}
+        </SettingsGroup>
+      </div>
+    );
   else if (tab === "account") body = <AccountPanel />;
   else if (tab === "coordinator")
     body = <CoordinatorPreferences profile={coordinator} />;

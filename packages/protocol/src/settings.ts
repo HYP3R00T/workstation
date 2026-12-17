@@ -172,6 +172,16 @@ export const SETTINGS = [
     custom: true,
   },
   {
+    key: "appearance.composerHint",
+    tab: "appearance",
+    title: "Hint under the message box",
+    description:
+      "While the box is empty: how to send, and the symbols that open commands, agents, skills and files.",
+    place: "client",
+    type: "boolean",
+    default: true,
+  },
+  {
     key: "appearance.lightTheme",
     tab: "appearance",
     title: "Light theme",
