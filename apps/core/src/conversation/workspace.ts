@@ -10,6 +10,7 @@ import {
   CoordinatorProfile,
   type DelegationOrder,
   type FolderListing,
+  type InboxItem,
   type InstructionLayer,
   type ModelRef,
   type Project,
@@ -85,7 +86,12 @@ export type WorkspaceState = {
   hiddenAgentRoots: string[] | undefined;
   /** Where delegated work goes, first first; unset is the default order. */
   delegationOrder: DelegationOrder | undefined;
+  /** What arrived without the owner asking, newest first, with each item's key against repeats. */
+  inbox: StoredInboxItem[] | undefined;
 };
+
+/** An inbox item as stored: with the key a repeated delivery (a task rerun after a crash) would carry again. */
+export type StoredInboxItem = InboxItem & { key?: string };
 
 export const DEFAULT_PROFILE: CoordinatorProfile = {
   name: "Coordinator",
@@ -131,6 +137,7 @@ type StoredState = {
   removedAgentRoots?: string[];
   workspaceFolders?: string[];
   delegationOrder?: DelegationOrder;
+  inbox?: StoredInboxItem[];
 };
 
 // Durable stores plain JSON; the shape above is checked by Core alone, which is its only writer.
@@ -192,6 +199,7 @@ export function fromStored(json: Readonly<JsonObject>): WorkspaceState {
     removedSkillRoots: stored.removedSkillRoots,
     removedAgentRoots: stored.removedAgentRoots,
     delegationOrder: stored.delegationOrder,
+    inbox: stored.inbox,
   };
 }
 
@@ -239,6 +247,7 @@ export function toStored(state: WorkspaceState): JsonObject {
       ...(state.customSkillRoots === undefined
         ? {}
         : { customSkillRoots: state.customSkillRoots }),
+      ...(state.inbox === undefined ? {} : { inbox: state.inbox }),
     } satisfies StoredState),
   ) as JsonObject;
 }

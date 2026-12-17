@@ -11,5 +11,9 @@ export {
 } from "./delegate/order.ts";
 export { launchOf, runByCall, runById, runsOf } from "./delegate/runs.ts";
 export { canOpenTerminal, openTerminal } from "./delegate/terminal.ts";
-export { ScheduleError, Scheduler } from "./schedule/scheduler.ts";
+export {
+  ScheduleError,
+  Scheduler,
+  scheduleItem,
+} from "./schedule/scheduler.ts";
 export { scheduling } from "./schedule/tool.ts";

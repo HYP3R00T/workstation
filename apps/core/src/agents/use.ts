@@ -123,8 +123,17 @@ export const workers: {
   senderOf: (conversationId: number) => MessageSource;
   /** Marks a worker conversation as waiting on its delegator's answer, or not. Others are ignored. */
   asking: (conversationId: number, asking: boolean) => Promise<void>;
+  /** Puts a report a child posted to its parent in the owner's inbox; `key` keeps a rerun from adding it twice. */
+  reported: (report: {
+    key: string;
+    parentId: number;
+    childId: number;
+    text: string;
+    outcome: "answered" | "questions" | "stopped";
+  }) => Promise<void>;
 } = {
   register: async () => {},
+  reported: async () => {},
   asking: async () => {},
   senderOf: (conversationId) => ({ kind: "agent", conversationId }),
 };

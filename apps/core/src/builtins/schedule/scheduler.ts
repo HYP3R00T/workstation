@@ -57,6 +57,20 @@ export function scheduleProvenance(item: {
   );
 }
 
+/** A schedule's run as the owner's inbox lists it: in the conversation it went to, under the schedule's name. */
+export function scheduleItem(
+  conversationId: number,
+  text: string,
+  from: Provenance,
+): { kind: "schedule"; conversationId: number; title: string; text: string } {
+  const source = from.source;
+  const name =
+    source.kind === "schedule" && source.name !== undefined
+      ? source.name
+      : "Schedule";
+  return { kind: "schedule", conversationId, title: name, text };
+}
+
 export class ScheduleError extends Error {
   readonly status: number;
   constructor(status: number, message: string) {

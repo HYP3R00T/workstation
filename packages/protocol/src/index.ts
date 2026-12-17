@@ -626,6 +626,32 @@ export type TaskInfo = z.infer<typeof TaskInfo>;
  * A failure Durable handled without failing a call, from its `onReport`: a hook that threw, a task crashes ended, a
  * task whose code is gone. `kind` is Durable's, such as `task_faulted` or `extension_error`.
  */
+/**
+ * Something that arrived without the owner asking: a worker's report, a schedule's run, later a studio's event. It
+ * lands in a conversation; the inbox lists it until the owner reads it there.
+ */
+export const InboxItem = z.object({
+  id: z.number().int(),
+  at: z.number(),
+  kind: z.enum(["worker_report", "schedule", "studio"]),
+  /** The conversation it landed in. */
+  conversationId: ConversationId,
+  /** Who it is from: the worker's or the schedule's name. */
+  title: z.string(),
+  /** Its start, on one line. */
+  text: z.string(),
+  /** For a worker's report: it answered, it has questions, or it stopped without finishing. */
+  outcome: z.enum(["answered", "questions", "stopped"]).optional(),
+  read: z.boolean().optional(),
+});
+export type InboxItem = z.infer<typeof InboxItem>;
+
+/** `POST /api/inbox/read`: marks these items read, or every item when `ids` is absent. */
+export const MarkInboxRead = z.object({
+  ids: z.array(z.number().int()).optional(),
+});
+export type MarkInboxRead = z.infer<typeof MarkInboxRead>;
+
 export const CoreReport = z.object({
   id: z.number().int(),
   at: z.number(),
@@ -650,6 +676,8 @@ export const Workspace = z.object({
   tasks: z.array(TaskInfo).optional(),
   /** Durable's newest reports, newest first, until `DELETE /api/reports` clears them. */
   reports: z.array(CoreReport).optional(),
+  /** What arrived without the owner asking, newest first; absent while there is none. */
+  inbox: z.array(InboxItem).optional(),
 });
 export type Workspace = z.infer<typeof Workspace>;
 

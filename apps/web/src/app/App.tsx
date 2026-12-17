@@ -23,6 +23,8 @@ import {
 import type { CoordinatorControl } from "@/features/coordinator/control.ts";
 import { GalleryNav } from "@/features/gallery/GalleryNav.tsx";
 import { GalleryPage } from "@/features/gallery/GalleryPage.tsx";
+import { InboxPanel } from "@/features/inbox/InboxPanel.tsx";
+import { unreadCount, useReadInbox } from "@/features/inbox/inbox.ts";
 import { MachinesPanel } from "@/features/machines/MachinesPanel.tsx";
 import { LOCAL_MACHINE } from "@/features/machines/machines.ts";
 import { ModelControl } from "@/features/models/ModelControl.tsx";
@@ -153,6 +155,7 @@ function Workbench({ conversation }: { conversation: Conversation }) {
   const [quickPick, setQuickPick] = useState<QuickPick>();
   const workspace = conversation.workspace;
   useNotifications(workspace?.conversations);
+  useReadInbox(workspace?.inbox, conversation.selected);
   const board = useProjectPage();
   /** A project page to show again once the conversation under it is back, when leaving the coordinator. */
   const reopenBoard = useRef<typeof board>(undefined);
@@ -207,6 +210,7 @@ function Workbench({ conversation }: { conversation: Conversation }) {
       // Schedules, Components and Preferences show no conversation: the coordinator opens under Conversations.
       if (
         shell.activity !== "conversations" &&
+        shell.activity !== "inbox" &&
         shell.activity !== "studios" &&
         shell.activity !== "machines"
       )
@@ -221,6 +225,7 @@ function Workbench({ conversation }: { conversation: Conversation }) {
           <PrimarySidebar
             status={conversation.status}
             coordinator={coordinator}
+            inboxUnread={unreadCount(workspace?.inbox)}
           />
         }
         // Schedules has no list: the side list stays collapsed there.
@@ -412,6 +417,19 @@ function Secondary({
           onNew={(sectionId) => {
             closeProjectPage();
             conversation.startDraft(sectionId);
+            shell.closePreferences();
+            closeDrawer();
+          }}
+        />
+      );
+    case "inbox":
+      return (
+        <InboxPanel
+          workspace={conversation.workspace}
+          selectedId={conversation.selected}
+          onOpen={(id) => {
+            closeProjectPage();
+            conversation.select(id);
             shell.closePreferences();
             closeDrawer();
           }}

@@ -5,7 +5,7 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import type { AdminMode } from "@workstation/protocol/settings";
 import { Auth } from "./auth/auth.ts";
-import { Scheduler, scheduling } from "./builtins/kernel.ts";
+import { Scheduler, scheduleItem, scheduling } from "./builtins/kernel.ts";
 import { harnessSettingsFrom } from "./conversation/harness-settings.ts";
 import { ConversationHost } from "./conversation/host.ts";
 import type { Provider } from "./engine/ai.ts";
@@ -193,10 +193,11 @@ export async function startCore(
             { clientId: randomUUID(), text, mode: "followUp" },
             from,
           );
+          await opened.addInbox(scheduleItem(id, text, from));
           return { queued: result.status === "queued" };
         },
         start: async (sectionId, text, title, from) => {
-          await opened.createConversation(
+          const created = await opened.createConversation(
             {
               ...(sectionId === undefined ? {} : { sectionId }),
               ...(title === undefined ? {} : { title }),
@@ -204,6 +205,7 @@ export async function startCore(
             },
             from,
           );
+          await opened.addInbox(scheduleItem(created.id, text, from));
         },
       },
     });

@@ -14,6 +14,7 @@ import type {
   DelegationState,
   FinalPrompt,
   ForkConversation,
+  InboxItem,
   Item,
   ModelRef,
   OpenCoordinator,
@@ -139,6 +140,8 @@ import { AskSignal, checkAnswer } from "../tools/ask.ts";
 /** Whether the global coordinator goes without this tool. */
 const coordinatorLacks = (name: string) =>
   (GLOBAL_COORDINATOR_WITHOUT as readonly string[]).includes(name);
+/** How many inbox items Core keeps. */
+const INBOX_KEEP = 100;
 /** The signal a question for the owner parks on: `ask_human`, and admin steps waiting for approval. */
 const ASK_SIGNAL = "workstation.ask-answer";
 
@@ -166,6 +169,7 @@ import {
   PROJECT_COORDINATOR_TOOLS,
   projectOf,
   type StoredConversation,
+  type StoredInboxItem,
   titleFrom,
   toStored,
   WORKSTATION,
@@ -379,6 +383,17 @@ export class ConversationHost {
       this.#registerWorker(parentId, childId, task);
     workers.senderOf = (id) => this.#senderOf(id);
     workers.asking = (id, asking) => this.#setAsking(id, asking);
+    workers.reported = (report) =>
+      this.addInbox({
+        key: report.key,
+        kind: "worker_report",
+        conversationId: report.parentId,
+        title:
+          this.#state.conversations.find((item) => item.id === report.childId)
+            ?.title ?? `Background agent in ${this.#titleOf(report.parentId)}`,
+        text: report.text,
+        outcome: report.outcome,
+      });
     delegation.order = () => this.#state.delegationOrder ?? DEFAULT_ORDER;
     agentDefs.worker = (id) => {
       const stored = this.#state.conversations.find((item) => item.id === id);
@@ -570,6 +585,9 @@ export class ConversationHost {
       ...(this.#reports.items.length === 0
         ? {}
         : { reports: [...this.#reports.items] }),
+      ...(state.inbox === undefined || state.inbox.length === 0
+        ? {}
+        : { inbox: state.inbox.map(({ key: _key, ...item }) => item) }),
     };
   }
 
@@ -984,6 +1002,59 @@ export class ConversationHost {
         ],
       };
       return { state: next, result: this.#info(next, fresh) };
+    });
+  }
+
+  #titleOf(id: number): string {
+    return (
+      this.#state.conversations.find((item) => item.id === id)?.title ??
+      `conversation ${id}`
+    );
+  }
+
+  /** Adds an item to the owner's inbox, unless one with its key is there. The newest hundred are kept. */
+  addInbox(
+    item: Omit<InboxItem, "id" | "at" | "read"> & { key?: string },
+  ): Promise<void> {
+    return this.#change(async (state) => {
+      const inbox = state.inbox ?? [];
+      if (item.key !== undefined && inbox.some((old) => old.key === item.key))
+        return { state, result: undefined };
+      const line = item.text.replace(/\s+/g, " ").trim();
+      const next: StoredInboxItem = {
+        ...item,
+        id: Math.max(0, ...inbox.map((old) => old.id)) + 1,
+        at: Date.now(),
+        text: line.length > 280 ? `${line.slice(0, 279)}…` : line,
+      };
+      return {
+        state: { ...state, inbox: [next, ...inbox].slice(0, INBOX_KEEP) },
+        result: undefined,
+      };
+    });
+  }
+
+  /** Marks inbox items read: these, or all of them. */
+  markInboxRead(ids?: readonly number[]): Promise<void> {
+    return this.#change(async (state) => {
+      const inbox = state.inbox ?? [];
+      if (
+        !inbox.some(
+          (item) => item.read !== true && (ids?.includes(item.id) ?? true),
+        )
+      )
+        return { state, result: undefined };
+      return {
+        state: {
+          ...state,
+          inbox: inbox.map((item) =>
+            ids === undefined || ids.includes(item.id)
+              ? { ...item, read: true }
+              : item,
+          ),
+        },
+        result: undefined,
+      };
     });
   }
 

@@ -19,6 +19,7 @@ import {
 import {
   BlocksIcon,
   ClockIcon,
+  InboxIcon,
   LayoutGridIcon,
   MessagesSquareIcon,
   SettingsIcon,
@@ -36,8 +37,11 @@ import { type Activity, useShell } from "./shell.tsx";
 export function PrimarySidebar({
   status,
   coordinator,
+  inboxUnread,
 }: {
   status: Status;
+  /** Unread inbox items, shown on its entry. */
+  inboxUnread: number;
   /** Who the coordinator is and how to open it; its entry sits above Preferences. */
   coordinator: CoordinatorControl;
 }) {
@@ -49,6 +53,7 @@ export function PrimarySidebar({
   const keys: Partial<Record<Activity, string | undefined>> = {
     conversations: useShortcut("view.showConversations"),
     studios: useShortcut("view.showStudios"),
+    inbox: useShortcut("view.showInbox"),
     schedules: useShortcut("view.showSchedules"),
     preferences: useShortcut("preferences.open"),
   };
@@ -107,6 +112,12 @@ export function PrimarySidebar({
         <SidebarGroup>
           <SidebarMenu className="gap-1">
             {item("conversations", "Conversations", <MessagesSquareIcon />)}
+            {item(
+              "inbox",
+              "Inbox",
+              <InboxIcon />,
+              inboxUnread === 0 ? undefined : inboxUnread,
+            )}
             {item("studios", "Studios", <LayoutGridIcon />)}
             {item("schedules", "Schedules", <ClockIcon />)}
             {item("gallery", "Components", <BlocksIcon />)}

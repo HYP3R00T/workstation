@@ -169,6 +169,17 @@ export const AgentMessage = defineTask<
           context,
         );
       }
+      await workers.reported({
+        key: `agent-report:${runtime.taskId}`,
+        parentId: runtime.conversationId,
+        childId: task.input.child,
+        text: report.text,
+        outcome: report.failed
+          ? "stopped"
+          : report.asks
+            ? "questions"
+            : "answered",
+      });
       await runtime.commit(
         () => ({
           status: "terminal",

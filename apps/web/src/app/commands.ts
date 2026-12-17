@@ -113,6 +113,14 @@ export function AppCommands({
         run: () => shellRef.current?.selectActivity("studios"),
       },
       {
+        id: "view.showInbox",
+        keywords: "reports notifications worker schedule arrived unread",
+        title: "Show Inbox",
+        category: "View",
+        worksWhileTyping: true,
+        run: () => shellRef.current?.selectActivity("inbox"),
+      },
+      {
         id: "view.showSchedules",
         keywords: "reminders recurring cron timer repeat later",
         title: "Show Schedules",

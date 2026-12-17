@@ -17,6 +17,7 @@ import {
   ForkConversation,
   LoginAnswer,
   type LoginLink,
+  MarkInboxRead,
   ModelRef,
   OpenCoordinator,
   OpenPicker,
@@ -771,6 +772,11 @@ export function createHandler(options: HttpOptions) {
       });
       res.end(found.bytes);
       return;
+    }
+    if (route === "POST /api/inbox/read") {
+      const { ids } = parse(MarkInboxRead, await readJson(req));
+      await conversation.markInboxRead(ids);
+      return sendJson(res, 200, { ok: true });
     }
     if (route === "DELETE /api/reports") {
       conversation.clearReports();

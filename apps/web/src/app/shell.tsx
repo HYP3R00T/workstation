@@ -52,6 +52,7 @@ export type SidebarId = "primary" | "secondary" | "right";
 export type Activity =
   | "machines"
   | "conversations"
+  | "inbox"
   | "studios"
   | "schedules"
   | "gallery"
@@ -61,6 +62,7 @@ const ACTIVITY_KEY = "workstation.shell.activity";
 function storedActivity(): Exclude<Activity, "preferences"> {
   const value = localStorage.getItem(ACTIVITY_KEY);
   return value === "machines" ||
+    value === "inbox" ||
     value === "studios" ||
     value === "schedules" ||
     value === "gallery"
