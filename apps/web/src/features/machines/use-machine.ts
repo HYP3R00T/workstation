@@ -6,6 +6,8 @@ import { useSyncExternalStore } from "react";
 
 export type MachineLoad = {
   hostname: string;
+  /** Logical CPUs. */
+  cores?: number;
   /** Percent, from the one-minute load average over the CPU count. */
   cpu: number;
   memoryUsed: number;

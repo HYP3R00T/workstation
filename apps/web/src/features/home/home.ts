@@ -7,8 +7,11 @@ export const HOME_CARDS = [
   { id: "working", title: "Working now" },
   { id: "usage", title: "Usage" },
   { id: "projects", title: "Projects" },
-  { id: "studios", title: "Studios" },
+  { id: "git", title: "Git activity" },
+  { id: "pulls", title: "Pull requests" },
+  { id: "issues", title: "Issues" },
   { id: "machine", title: "This computer" },
+  { id: "studios", title: "Studios" },
   { id: "inbox", title: "Inbox" },
   { id: "schedules", title: "Coming up" },
   { id: "results", title: "Latest results" },
@@ -37,7 +40,7 @@ const GREETINGS: readonly Greeting[] = ["question", "athena", "none"];
 const KEY = "workstation.home.v2";
 const ALL = HOME_CARDS.map((card) => card.id);
 
-/** A stored layout made whole: unknown cards dropped, new ones added at the end. */
+/** A stored layout made whole: unknown cards dropped, new ones placed after the card they follow by default. */
 export function layoutFrom(value: unknown): HomeLayout {
   const known = (list: unknown): CardId[] =>
     Array.isArray(list)
@@ -51,7 +54,13 @@ export function layoutFrom(value: unknown): HomeLayout {
     name?: unknown;
   };
   const order = [...new Set(known(raw.order))];
-  for (const id of ALL) if (!order.includes(id)) order.push(id);
+  for (const [index, id] of ALL.entries()) {
+    if (order.includes(id)) continue;
+    const before = ALL.slice(0, index).findLast((other) =>
+      order.includes(other),
+    );
+    order.splice(before === undefined ? 0 : order.indexOf(before) + 1, 0, id);
+  }
   return {
     order,
     hidden:

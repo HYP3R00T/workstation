@@ -62,6 +62,8 @@ import { openProjectPage } from "@/features/projects/project-page.ts";
 import { nextText } from "@/features/schedules/form.ts";
 import { useSchedules } from "@/features/schedules/use-schedules.ts";
 import { openStudio, useStudios } from "@/features/studios/runtime.ts";
+import { Card, Quiet } from "./card.tsx";
+import { BranchPicker, GitActivityCard, GitHubCard } from "./git-cards.tsx";
 import { type CardId, HOME_CARDS, setHome, useHome } from "./home.ts";
 import { partOfDay, SCENES, Scene } from "./Scene.tsx";
 
@@ -136,6 +138,9 @@ export function HomePage({
           ),
           studios: <Studios />,
           machine: <Machine />,
+          git: <GitActivityCard />,
+          pulls: <GitHubCard kind="pulls" />,
+          issues: <GitHubCard kind="issues" />,
           inbox: (
             <Arrived
               workspace={workspace}
@@ -244,9 +249,11 @@ export function HomePage({
         {workspace === undefined ? (
           <p className="text-sm text-muted-foreground">Reading…</p>
         ) : shown.length === 0 ? null : (
-          <div className="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
+          // A bento: six columns on a wide screen, each card a third or half of a row, Working now two rows tall. Cells
+          // in a row stretch to its tallest, and each card fills its cell, so a row reads as one height.
+          <div className="grid min-w-0 grid-flow-row-dense grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-6">
             {shown.map((id) => (
-              <div key={id} className="min-w-0">
+              <div key={id} className={cn("min-w-0", SPANS[id])}>
                 {cards[id]}
               </div>
             ))}
@@ -256,6 +263,21 @@ export function HomePage({
     </div>
   );
 }
+
+/** How much of the six-column row each card takes on a wide screen. */
+const SPANS: Record<CardId, string> = {
+  working: "lg:col-span-3 lg:row-span-2",
+  usage: "lg:col-span-3",
+  projects: "lg:col-span-3",
+  git: "lg:col-span-2",
+  pulls: "lg:col-span-2",
+  issues: "lg:col-span-2",
+  machine: "lg:col-span-3",
+  studios: "lg:col-span-3",
+  inbox: "lg:col-span-3",
+  schedules: "lg:col-span-3",
+  results: "lg:col-span-3",
+};
 
 /** The composer on the horizon: a message and where it goes. */
 function HomeComposer({
@@ -415,6 +437,9 @@ function HomeComposer({
               ))}
             </DropdownMenuContent>
           </DropdownMenu>
+          {project === undefined ? null : (
+            <BranchPicker key={project.id} projectId={project.id} />
+          )}
           <span className="flex-1" />
           <ModelControl state={settingOf(providers, undefined)} />
           <Button
@@ -435,34 +460,6 @@ function HomeComposer({
       )}
     </div>
   );
-}
-
-/** One quiet card below the fold. */
-function Card({
-  icon,
-  title,
-  children,
-}: {
-  icon: ReactNode;
-  title: string;
-  children: ReactNode;
-}) {
-  return (
-    <section
-      aria-label={title}
-      className="flex min-h-36 min-w-0 flex-col gap-3 rounded-xl bg-card/85 p-4 backdrop-blur-md"
-    >
-      <h2 className="flex items-center gap-2 text-xs font-medium text-muted-foreground [&_svg]:size-3.5">
-        {icon}
-        {title}
-      </h2>
-      {children}
-    </section>
-  );
-}
-
-function Quiet({ children }: { children: ReactNode }) {
-  return <p className="text-sm text-muted-foreground">{children}</p>;
 }
 
 const ROW =
@@ -669,29 +666,67 @@ function Machine() {
       {machine === undefined ? (
         <Quiet>Reading…</Quiet>
       ) : (
-        <div className="grid grid-cols-2 gap-3 text-xs text-muted-foreground">
-          <Meter label={`CPU ${machine.cpu}%`} value={machine.cpu / 100} />
-          <Meter
-            label={`Memory ${gigabytes(machine.memoryUsed)} of ${gigabytes(machine.memoryTotal)}`}
-            value={machine.memoryUsed / Math.max(1, machine.memoryTotal)}
-          />
-        </div>
+        <>
+          <div className="flex flex-col gap-0.5">
+            <p className="flex items-center gap-2 text-sm font-medium">
+              <span className="size-1.5 rounded-full bg-success" />
+              {machine.hostname}
+            </p>
+            <p className="pl-3.5 text-xs text-muted-foreground">
+              {machine.cores === undefined
+                ? ""
+                : `${machine.cores} ${machine.cores === 1 ? "core" : "cores"} · `}
+              {Math.round(machine.memoryTotal / 1024 ** 3)} GB memory
+              {machine.diskTotal === undefined
+                ? ""
+                : ` · ${Math.round(machine.diskTotal / 1024 ** 3)} GB disk`}
+            </p>
+          </div>
+          <div className="mt-auto grid grid-cols-3 gap-4 text-xs text-muted-foreground">
+            <Meter label="CPU" value={machine.cpu / 100} />
+            <Meter
+              label="Memory"
+              value={machine.memoryUsed / Math.max(1, machine.memoryTotal)}
+              hint={`${gigabytes(machine.memoryUsed)} of ${gigabytes(machine.memoryTotal)}`}
+            />
+            {machine.diskTotal === undefined ||
+            machine.diskUsed === undefined ? null : (
+              <Meter
+                label="Disk"
+                value={machine.diskUsed / Math.max(1, machine.diskTotal)}
+                hint={`${gigabytes(machine.diskUsed)} of ${gigabytes(machine.diskTotal)}`}
+              />
+            )}
+          </div>
+        </>
       )}
     </Card>
   );
 }
 
-function Meter({ label, value }: { label: string; value: number }) {
+function Meter({
+  label,
+  value,
+  hint,
+}: {
+  label: string;
+  value: number;
+  hint?: string;
+}) {
+  const percent = Math.round(Math.min(1, value) * 100);
   return (
-    <div className="flex flex-col gap-1.5">
-      <span>{label}</span>
+    <div className="flex flex-col gap-1.5" title={hint}>
+      <span className="flex justify-between gap-2">
+        <span>{label}</span>
+        <span className="tabular-nums">{percent}%</span>
+      </span>
       <span className="h-1 overflow-hidden rounded-full bg-foreground/10">
         <span
           className={cn(
             "block h-full rounded-full",
             value >= 0.85 ? "bg-warning" : "bg-foreground/50",
           )}
-          style={{ width: `${Math.round(Math.min(1, value) * 100)}%` }}
+          style={{ width: `${percent}%` }}
         />
       </span>
     </div>

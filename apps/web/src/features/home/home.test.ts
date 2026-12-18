@@ -7,16 +7,27 @@ test("a stored Home layout keeps its order, drops unknown cards and adds new one
     order: ["projects", "gone", "working", "working"],
     hidden: ["inbox", "gone"],
   });
+  // A missing card goes after the card it follows by default.
   assert.deepEqual(layout.order, [
     "projects",
-    "working",
-    "usage",
-    "studios",
+    "git",
+    "pulls",
+    "issues",
     "machine",
+    "studios",
     "inbox",
     "schedules",
     "results",
+    "working",
+    "usage",
   ]);
+  // A layout stored before the git cards existed gets them after Projects.
+  assert.deepEqual(
+    layoutFrom({
+      order: ["working", "usage", "projects", "studios", "machine", "inbox"],
+    }).order.slice(0, 7),
+    ["working", "usage", "projects", "git", "pulls", "issues", "studios"],
+  );
   assert.deepEqual(layout.hidden, ["inbox"]);
   assert.deepEqual(layoutFrom(undefined).hidden, ["results"]);
 });
