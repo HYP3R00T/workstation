@@ -1,6 +1,7 @@
-// The model and thinking level, as one button at the message box's right: the model's name and its thinking steps.
-// It opens on the models in your picker, grouped by provider, over the thinking levels the model in use supports as
-// steps that widen with their cost. Connecting providers lives in Preferences.
+// The model and its effort, as one button at the message box's right: the provider's logo, the model's name and the
+// effort in a word. It opens on the providers, each folding its models away; the one in use opens with the menu and
+// shows a short list, with "More models" for the rest. Under a line, only what the model in use supports: its effort
+// steps, which widen with their cost. Connecting providers lives in Preferences.
 import type { ProviderState } from "@workstation/protocol";
 import {
   Button,
@@ -9,13 +10,17 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@workstation/ui";
-import { CheckIcon, ChevronsUpDownIcon } from "lucide-react";
+import {
+  CheckIcon,
+  ChevronDownIcon,
+  ChevronRightIcon,
+  ChevronUpIcon,
+} from "lucide-react";
 import { useState } from "react";
 import { usePreferences } from "@/features/preferences/use-preferences.tsx";
 import { type Choice, pickerChoices } from "./ModelPicker.tsx";
-import { useModelNames } from "./model-names.ts";
+import { useModelNames, useProviderModels } from "./model-names.ts";
 import { ProviderLogo } from "./ProviderLogo.tsx";
-import { ThinkingBars } from "./ThinkingBars.tsx";
 import { chooseModel, chooseThinking } from "./ThinkingPicker.tsx";
 import { thinkingLabel, thinkingShort } from "./thinking.ts";
 
@@ -82,33 +87,44 @@ function ThinkingScale({
         >
           <span
             className={cn(
-              "h-2 rounded-full transition-colors group-hover:opacity-80 group-focus-visible:ring-2 group-focus-visible:ring-ring",
+              "h-1.5 rounded-full transition-colors group-hover:opacity-80 group-focus-visible:ring-2 group-focus-visible:ring-ring",
               level === "off"
                 ? index <= reached
                   ? "bg-foreground/40"
                   : "bg-foreground/15"
                 : index > reached
                   ? "bg-foreground/15"
-                  : COSTLY.has(level)
-                    ? "bg-warning"
-                    : "bg-success",
+                  : index === reached
+                    ? "bg-success"
+                    : "bg-success/45",
             )}
           />
           <span
             className={cn(
               "whitespace-nowrap text-[11px]",
               level === value
-                ? "font-medium text-foreground"
+                ? "font-medium text-success"
                 : "text-muted-foreground",
             )}
           >
-            {thinkingShort(level)}
+            {STEP_NAMES[level] ?? thinkingShort(level)}
           </span>
         </button>
       ))}
     </div>
   );
 }
+
+/** Each step's name under it, short enough to sit under the narrow ones. */
+const STEP_NAMES: Record<string, string> = {
+  off: "Off",
+  minimal: "Min",
+  low: "Low",
+  medium: "Med",
+  high: "High",
+  xhigh: "XHigh",
+  max: "Max",
+};
 
 /** How wide each step is, roughly its cost. */
 const GROW: Record<string, number> = {
@@ -120,7 +136,6 @@ const GROW: Record<string, number> = {
   xhigh: 2,
   max: 2.4,
 };
-const COSTLY = new Set(["high", "xhigh", "max"]);
 
 export function ModelControl({
   state,
@@ -134,6 +149,8 @@ export function ModelControl({
   const preferences = usePreferences();
   const [open, setOpen] = useState(false);
   const [level, setLevel] = useState<string>();
+  /** The one provider whose models are showing, as an accordion; the one in use opens with the menu. */
+  const [expanded, setExpanded] = useState<string>();
   const choices =
     state === undefined
       ? []
@@ -169,14 +186,20 @@ export function ModelControl({
   const thinks = levels.some((item) => item !== "off");
   const shown = level ?? state.thinkingLevel;
   const groups = grouped(choices);
-  const headings = groups.length > 1;
+  const choose = (provider: string, modelId: string) => {
+    if (provider !== state.model.provider || modelId !== state.model.modelId)
+      void chooseModel({ provider, modelId }, conversation);
+  };
 
   return (
     <Popover
       open={open}
       onOpenChange={(next) => {
         setOpen(next);
-        if (next) setLevel(undefined);
+        if (next) {
+          setLevel(undefined);
+          setExpanded(state.model.provider);
+        }
       }}
     >
       <PopoverTrigger
@@ -185,79 +208,49 @@ export function ModelControl({
             variant="ghost"
             size="sm"
             aria-label={`${name}, ${thinkingLabel(state.thinkingLevel)}`}
-            className="h-7 max-w-72 gap-1.5 rounded-full bg-foreground/[0.06] px-3 font-normal text-foreground hover:bg-foreground/10 aria-expanded:bg-foreground/10"
+            className="h-7 max-w-72 gap-1.5 rounded-full px-2.5 font-normal text-foreground hover:bg-foreground/10 aria-expanded:bg-foreground/10"
           />
         }
       >
         <ProviderLogo
           provider={state.model.provider}
           name={current?.providerName ?? state.model.provider}
-          className="-ml-1 size-3.5"
+          className="size-3.5"
         />
-        <span className="truncate">{name}</span>
+        <span className="truncate font-medium">{name}</span>
         {thinks ? (
-          <ThinkingBars
-            level={state.thinkingLevel}
-            levels={levels}
-            className="shrink-0"
-          />
+          <span className="shrink-0 text-success">
+            {thinkingShort(state.thinkingLevel)}
+          </span>
         ) : null}
-        <ChevronsUpDownIcon className="-mr-1 size-3.5 text-muted-foreground" />
+        <ChevronDownIcon className="-mr-0.5 size-3.5 text-muted-foreground" />
       </PopoverTrigger>
       <PopoverContent
         side="top"
         align="end"
-        sideOffset={12}
-        className="w-80 gap-0 p-1.5"
+        sideOffset={8}
+        className="w-72 gap-0 p-1"
       >
-        <div className="flex max-h-72 flex-col overflow-y-auto">
+        <div className="flex max-h-[22rem] flex-col overflow-y-auto">
           {groups.map((group) => (
-            <div key={group.provider} className="flex flex-col">
-              {headings ? (
-                <div className="flex items-center gap-2 px-2 pt-2 pb-1 text-xs text-muted-foreground">
-                  <ProviderLogo
-                    provider={group.id}
-                    name={group.provider}
-                    className="size-3"
-                  />
-                  {group.provider}
-                </div>
-              ) : null}
-              {group.choices.map((choice) => (
-                <button
-                  type="button"
-                  key={`${choice.provider}/${choice.modelId}`}
-                  className={cn(
-                    "flex h-8 items-center gap-2 rounded-md px-2 text-left text-sm outline-none hover:bg-accent focus-visible:bg-accent",
-                    choice === current && "bg-accent/60",
-                  )}
-                  onClick={() => {
-                    if (choice !== current)
-                      void chooseModel(
-                        { provider: choice.provider, modelId: choice.modelId },
-                        conversation,
-                      );
-                  }}
-                >
-                  <ProviderLogo
-                    provider={choice.provider}
-                    name={choice.providerName}
-                    className="size-3.5"
-                  />
-                  <span className="min-w-0 flex-1 truncate">
-                    {nameOf(choice)}
-                  </span>
-                  {choice === current ? (
-                    <CheckIcon className="size-3.5 text-muted-foreground" />
-                  ) : null}
-                </button>
-              ))}
-            </div>
+            <ProviderGroup
+              key={group.id}
+              id={group.id}
+              name={group.provider}
+              picked={group.choices}
+              current={state.model}
+              open={expanded === group.id}
+              onToggle={() =>
+                setExpanded(expanded === group.id ? undefined : group.id)
+              }
+              nameOf={nameOf}
+              onChoose={choose}
+            />
           ))}
         </div>
         {thinks ? (
-          <div className="mt-1.5 flex flex-col gap-2 border-border/60 border-t px-2 pt-3 pb-2">
-            <span className="text-sm font-medium">Thinking</span>
+          <div className="mt-1 flex flex-col gap-2 border-border/60 border-t px-2 pt-2.5 pb-2">
+            <span className="text-sm">Effort</span>
             <ThinkingScale
               levels={levels}
               value={shown}
@@ -267,13 +260,141 @@ export function ModelControl({
                   void chooseThinking(next, conversation);
               }}
             />
-            <span className="text-xs text-muted-foreground">
-              Each step costs more: medium about 1×, high about 2.5×, the most
-              about 6×.
-            </span>
           </div>
         ) : null}
       </PopoverContent>
     </Popover>
+  );
+}
+
+/** How many of a provider's models show before "More models". */
+const SHORT_LIST = 4;
+
+/**
+ * One provider: its row opens and closes its models. Open, it shows the models you picked (the one in use always
+ * among them), and "More models" adds the rest the provider offers.
+ */
+function ProviderGroup({
+  id,
+  name,
+  picked,
+  current,
+  open,
+  onToggle,
+  nameOf,
+  onChoose,
+}: {
+  id: string;
+  name: string;
+  picked: Choice[];
+  current: { provider: string; modelId: string };
+  open: boolean;
+  onToggle: () => void;
+  nameOf: (choice: {
+    provider: string;
+    modelId: string;
+    name: string;
+  }) => string;
+  onChoose: (provider: string, modelId: string) => void;
+}) {
+  const [more, setMore] = useState(false);
+  const all = useProviderModels(open && more ? id : undefined);
+  const holds = current.provider === id;
+  const inUse = picked.find((choice) => choice.modelId === current.modelId);
+  const short = picked.slice(0, SHORT_LIST);
+  if (inUse !== undefined && !short.includes(inUse))
+    short[short.length - 1] = inUse;
+  const rows: { modelId: string; name: string }[] = more
+    ? [
+        ...picked.map((choice) => ({
+          modelId: choice.modelId,
+          name: nameOf(choice),
+        })),
+        ...(all ?? [])
+          .filter((model) => !picked.some((item) => item.modelId === model.id))
+          // Newest names first: "GPT-6.1" before "GPT-4o".
+          .sort((a, b) =>
+            b.name.localeCompare(a.name, undefined, { numeric: true }),
+          )
+          .map((model) => ({
+            modelId: model.id,
+            name: nameOf({ provider: id, modelId: model.id, name: model.name }),
+          })),
+      ]
+    : short.map((choice) => ({
+        modelId: choice.modelId,
+        name: nameOf(choice),
+      }));
+  const offersMore = picked.length > SHORT_LIST || id !== "workstation";
+  return (
+    <div className="flex flex-col">
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={onToggle}
+        className="flex h-8 items-center gap-2 rounded-md px-2 text-left text-sm outline-none hover:bg-accent focus-visible:bg-accent"
+      >
+        <ProviderLogo provider={id} name={name} className="size-3.5" />
+        <span className={cn("min-w-0 flex-1 truncate", holds && "font-medium")}>
+          {name}
+        </span>
+        {holds && !open ? (
+          <span className="max-w-28 truncate text-xs text-muted-foreground">
+            {nameOf({ ...current, name: current.modelId })}
+          </span>
+        ) : null}
+        <ChevronRightIcon
+          className={cn(
+            "size-3.5 text-muted-foreground transition-transform duration-200",
+            open && "rotate-90",
+          )}
+        />
+      </button>
+      <div
+        inert={!open}
+        style={{ gridTemplateRows: open ? "1fr" : "0fr" }}
+        className="grid transition-[grid-template-rows] duration-200 ease-out"
+      >
+        <div className="flex min-h-0 flex-col overflow-hidden pb-0.5">
+          {rows.map((row) => {
+            const chosen = holds && row.modelId === current.modelId;
+            return (
+              <button
+                type="button"
+                key={row.modelId}
+                onClick={() => onChoose(id, row.modelId)}
+                className={cn(
+                  "flex h-7 shrink-0 items-center gap-2 rounded-md pr-2 pl-7.5 text-left text-sm outline-none hover:bg-accent focus-visible:bg-accent",
+                  chosen
+                    ? "bg-accent/60 font-medium"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                <span className="min-w-0 flex-1 truncate">{row.name}</span>
+                {chosen ? <CheckIcon className="size-3.5" /> : null}
+              </button>
+            );
+          })}
+          {offersMore ? (
+            <button
+              type="button"
+              onClick={() => setMore(!more)}
+              className="flex h-7 items-center gap-1 rounded-md pl-7.5 text-left text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:bg-accent"
+            >
+              {more
+                ? all === undefined
+                  ? "Loading models…"
+                  : "Fewer models"
+                : "More models"}
+              {more ? (
+                <ChevronUpIcon className="size-3" />
+              ) : (
+                <ChevronDownIcon className="size-3" />
+              )}
+            </button>
+          ) : null}
+        </div>
+      </div>
+    </div>
   );
 }

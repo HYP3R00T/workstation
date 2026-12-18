@@ -58,3 +58,23 @@ export function useModelNames(
   }, [key]);
   return names;
 }
+
+/** Every model a provider offers, fetched the first time it is asked for; undefined until it arrives. */
+export function useProviderModels(
+  provider: string | undefined,
+): ModelInfo[] | undefined {
+  const [models, setModels] = useState<{ id: string; list: ModelInfo[] }>();
+  useEffect(() => {
+    if (provider === undefined) return;
+    let live = true;
+    void modelsOf(provider).then((list) => {
+      if (live) setModels({ id: provider, list });
+    });
+    return () => {
+      live = false;
+    };
+  }, [provider]);
+  return models !== undefined && models.id === provider
+    ? models.list
+    : undefined;
+}
