@@ -33,6 +33,7 @@ const SCENE_IDS: readonly SceneId[] = [
   "mountains",
   "hills",
   "coast",
+  "own",
   "none",
 ];
 const GREETINGS: readonly Greeting[] = ["question", "athena", "none"];
