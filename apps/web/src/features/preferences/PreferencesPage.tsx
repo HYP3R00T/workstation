@@ -78,14 +78,17 @@ export function PreferencesPage({
   if (tab === "keyboard") body = <KeyboardTab />;
   else if (tab === "appearance")
     body = (
-      <div className="flex flex-col gap-6">
-        <AppearanceTab />
-        <SettingsGroup>
-          {settings.map((setting) => (
-            <SettingRow key={setting.key} setting={setting} />
-          ))}
-        </SettingsGroup>
-      </div>
+      <AppearanceTab
+        more={
+          settings.length === 0 ? null : (
+            <SettingsGroup>
+              {settings.map((setting) => (
+                <SettingRow key={setting.key} setting={setting} />
+              ))}
+            </SettingsGroup>
+          )
+        }
+      />
     );
   else if (tab === "account") body = <AccountPanel />;
   else if (tab === "coordinator")

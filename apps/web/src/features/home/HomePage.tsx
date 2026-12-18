@@ -19,9 +19,7 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-  Input,
   Kbd,
-  SegmentedControl,
   StatusIcon,
   Switch,
 } from "@workstation/ui";
@@ -40,7 +38,7 @@ import {
   SearchIcon,
   SlidersHorizontalIcon,
 } from "lucide-react";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { useShell } from "@/app/shell.tsx";
 import { useCommands, useShortcut } from "@/commands/CommandProvider.tsx";
 import { type Attached, readImage } from "@/features/chat/Composer.tsx";
@@ -65,7 +63,7 @@ import { openStudio, useStudios } from "@/features/studios/runtime.ts";
 import { Card, Quiet } from "./card.tsx";
 import { BranchPicker, GitActivityCard, GitHubCard } from "./git-cards.tsx";
 import { type CardId, HOME_CARDS, setHome, useHome } from "./home.ts";
-import { partOfDay, SCENES, Scene } from "./Scene.tsx";
+import { partOfDay, Scene } from "./Scene.tsx";
 
 /** The scene behind Home, for the shell to draw under the rail and status bar. */
 export function HomeBackdrop() {
@@ -245,7 +243,7 @@ export function HomePage({
             Customize
           </Button>
         </div>
-        {customizing ? <Customize athena={athena} /> : null}
+        {customizing ? <Customize /> : null}
         {workspace === undefined ? (
           <p className="text-sm text-muted-foreground">Reading…</p>
         ) : shown.length === 0 ? null : (
@@ -820,10 +818,9 @@ function ComingUp({ now }: { now: number }) {
 }
 
 /** Customize lives where you look: the cards, the scene, the greeting and your name, changed in place. */
-function Customize({ athena }: { athena: string }) {
+function Customize() {
   const home = useHome();
-  const [name, setName] = useState(home.name);
-  useEffect(() => setName(home.name), [home.name]);
+  const shell = useShell();
   const move = (id: CardId, step: -1 | 1) => {
     const order = [...home.order];
     const at = order.indexOf(id);
@@ -884,53 +881,21 @@ function Customize({ athena }: { athena: string }) {
           );
         })}
       </div>
-      <div className="flex flex-col gap-4">
-        <div className="flex flex-col gap-2">
-          <h2 className="text-xs font-medium text-muted-foreground">Scene</h2>
-          <SegmentedControl
-            label="Scene"
-            value={home.scene}
-            options={SCENES.map((scene) => ({
-              value: scene.id,
-              label: scene.title,
-            }))}
-            onChange={(scene) => setHome({ ...home, scene })}
-          />
-          <p className="text-xs text-muted-foreground">
-            Lit by the real sun and moon where you are.
-          </p>
-        </div>
-        <div className="flex flex-col gap-2">
-          <h2 className="text-xs font-medium text-muted-foreground">
-            Greeting
-          </h2>
-          <SegmentedControl
-            label="Greeting"
-            value={home.greeting}
-            options={[
-              { value: "question", label: "Question" },
-              { value: "athena", label: athena },
-              { value: "none", label: "None" },
-            ]}
-            onChange={(greeting) => setHome({ ...home, greeting })}
-          />
-        </div>
-        <div className="flex flex-col gap-2">
-          <label
-            htmlFor="home-name"
-            className="text-xs font-medium text-muted-foreground"
-          >
-            Your name
-          </label>
-          <Input
-            id="home-name"
-            value={name}
-            placeholder="Left out when empty"
-            maxLength={60}
-            onChange={(event) => setName(event.target.value)}
-            onBlur={() => setHome({ ...home, name })}
-          />
-        </div>
+      <div className="flex flex-col items-start gap-2">
+        <h2 className="text-xs font-medium text-muted-foreground">
+          Scene and greeting
+        </h2>
+        <p className="text-sm text-muted-foreground">
+          The picture behind the question, the greeting and your name are in
+          Appearance.
+        </p>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => shell.openPreferences("appearance")}
+        >
+          Open Appearance
+        </Button>
       </div>
     </section>
   );
