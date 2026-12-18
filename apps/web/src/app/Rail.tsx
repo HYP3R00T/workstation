@@ -1,6 +1,6 @@
 // The rail: the app's spine, icons only, 52px. Home, Athena, Projects, Studios, Inbox, Activity and Schedules, with
-// Preferences and you at the bottom. The Inbox carries the count of what needs you; the area on screen is marked. Over Home's
-// scene the rail turns clear, so Home belongs to the picture.
+// Preferences and you at the bottom. The Inbox carries the count of what needs you; the area on screen is marked. It keeps
+// its own solid surface everywhere, Home's scene included, so its icons read the same on every page and in every theme.
 import {
   cn,
   Kbd,
@@ -45,7 +45,6 @@ export function Rail({
     preferences: useShortcut("preferences.open"),
   };
   const home = useHome();
-  const clear = shell.activity === "home" && shell.preferencesTab === undefined;
   const item = (
     activity: Activity,
     label: string,
@@ -74,11 +73,7 @@ export function Rail({
     <nav
       id="sidebar-primary"
       aria-label="Areas"
-      className={cn(
-        "relative z-10 flex w-[52px] shrink-0 flex-col items-center gap-1 py-2 transition-colors duration-(--motion-duration)",
-        // Only dark themes let the picture run under the rail: a light rail's dark icons would sink into a night sky.
-        clear ? "bg-sidebar dark:bg-transparent" : "bg-sidebar",
-      )}
+      className="relative z-10 flex w-[52px] shrink-0 flex-col items-center gap-1 border-border/70 border-r bg-sidebar py-2"
     >
       {item("home", "Home", <HomeIcon />)}
       {coordinator.profile === undefined ? null : (

@@ -65,15 +65,12 @@ export function StatusBar({
       ? []
       : [[conversation.model.provider, conversation.model.provider]],
   );
-  const scene = shell.activity === "home" && shell.preferencesTab === undefined;
   const connected = status === "live";
   const profile = workspace?.profile;
   return (
     <footer
-      className={cn(
-        "flex h-7 shrink-0 items-center gap-0.5 px-2 text-xs text-muted-foreground",
-        scene ? "bg-background/35 backdrop-blur-md" : "bg-sidebar",
-      )}
+      // The same solid surface as the rail, so the two frame the page together; a hairline marks where they meet it.
+      className="flex h-7 shrink-0 items-center gap-0.5 border-border/70 border-t bg-sidebar px-2 text-xs text-muted-foreground"
     >
       <Segment
         label={`${machine?.hostname ?? "This computer"}: ${connected ? "connected" : status}`}
