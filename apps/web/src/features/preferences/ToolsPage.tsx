@@ -1,8 +1,9 @@
-// Preferences › Tools: every tool Core offers, by group, each with a switch for whether it is on for the whole machine.
+// Preferences › Tools: the programs an agent's bash can find and rtk's shorter output; every tool Core offers, by group, each with a switch for whether it is on for the whole machine.
 // That is the default every project and conversation inherits until it sets its own. Groups fold; a tool row is its name
 // and its switch, and opens to the description the model gets (editable, the owner's own replaces it everywhere), the
 // JSON schema of its arguments, how Durable runs it, and its code (read-only). A three-way view toggle sets what the
-// closed row shows and which block opens first: names, names with descriptions, or the code first.
+// closed row shows and which block opens first: names, names with descriptions, or the code first. Below the groups:
+// the web tools, code mode's settings, image generation (coming), and the limits Durable fixes.
 import type {
   ToolCatalog,
   ToolGroup,
@@ -10,6 +11,9 @@ import type {
   ToolSourceFile,
 } from "@workstation/protocol";
 import {
+  Button,
+  ComingSoonBadge,
+  ComingSoonRow,
   ControlButton,
   FilterBox,
   FoldGroup,
@@ -17,17 +21,27 @@ import {
   IconChoice,
   PageBar,
   ReadBlock,
+  SettingSelect,
+  SettingsGroup,
+  SettingsRow,
+  SettingsSection,
+  Switch,
 } from "@workstation/ui";
 import {
   AlignLeftIcon,
   CodeIcon,
   FolderXIcon,
   ListIcon,
+  RefreshCwIcon,
   TerminalSquareIcon,
   XIcon,
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { toolGroupIcon } from "@/features/setup/tool-icons.ts";
+import { useFetched } from "@/lib/use-fetched.ts";
+import { DeclaredRows, Fact } from "./rows.tsx";
+
+type RtkStatus = { found: boolean; version?: string; problem?: string };
 
 type View = "names" | "descriptions" | "code";
 const VIEW_KEY = "workstation.tools-view";
@@ -115,7 +129,12 @@ export function ToolsPage() {
           {error}
         </p>
       )}
-      {needle === "" ? <CommandLine /> : null}
+      {needle === "" ? (
+        <>
+          <CommandLine />
+          <ShortOutput />
+        </>
+      ) : null}
       {catalog === undefined
         ? null
         : groups.map(({ group, tools }) => {
@@ -155,7 +174,172 @@ export function ToolsPage() {
               </FoldGroup>
             );
           })}
+      {needle === "" ? (
+        <div className="flex flex-col gap-10 px-2 pt-8">
+          <WebSection />
+          <CodeModeSection
+            catalog={catalog}
+            onSwitch={(on) => put("/api/tools", { tools: { [CODEMODE]: on } })}
+          />
+          <ImageSection />
+          <SettingsSection
+            title="Fixed by Durable"
+            line="How every tool's results are kept in bounds; these cannot be changed."
+          >
+            <SettingsGroup>
+              <Fact title="Fit images">
+                Shrinks or converts every image a tool returns to what the model
+                accepts. Always on: an image the provider rejects would fail
+                every later request.
+              </Fact>
+              <Fact title="Tool output">
+                Each tool result is cut at 50 KB or 2,000 lines; commands keep
+                the end, code mode keeps up to 4 MB.
+              </Fact>
+            </SettingsGroup>
+          </SettingsSection>
+        </div>
+      ) : null}
     </div>
+  );
+}
+
+const CODEMODE = "codemode";
+
+/** Shorter command output through rtk: whether it is installed, and the switch, shown when it is. */
+function ShortOutput() {
+  const { value: rtk, reload } = useFetched<RtkStatus>("/api/tools/rtk");
+  const [checking, setChecking] = useState(false);
+  const recheck = async () => {
+    setChecking(true);
+    await fetch("/api/tools/rtk?refresh=1").catch(() => undefined);
+    reload();
+    setChecking(false);
+  };
+  if (rtk === undefined) return null;
+  return (
+    <SettingsGroup className="mx-2 mb-4">
+      {rtk.found ? (
+        <DeclaredRows keys={["tools.shortOutput"]} />
+      ) : (
+        <Fact
+          title="Shorter command output"
+          action={
+            <ControlButton
+              label="Look again"
+              disabled={checking}
+              onClick={() => void recheck()}
+            >
+              <RefreshCwIcon
+                className={checking ? "animate-spin" : undefined}
+              />
+            </ControlButton>
+          }
+        >
+          {rtk.problem === undefined ? (
+            <>
+              rtk trims test runs, logs and listings before the agent reads
+              them. It is not on Core's PATH. Install it, for example with{" "}
+              <code className="font-mono">mise use -g rtk</code>, then look
+              again.
+            </>
+          ) : (
+            `rtk is there but does not run: ${rtk.problem}`
+          )}
+        </Fact>
+      )}
+    </SettingsGroup>
+  );
+}
+
+function WebSection() {
+  return (
+    <SettingsSection
+      title="Web"
+      line="web_fetch and web_search, for when the Web group is on."
+    >
+      <SettingsGroup>
+        <Fact
+          title="Search"
+          action={
+            <span className="text-xs text-muted-foreground">DuckDuckGo</span>
+          }
+        >
+          web_search asks DuckDuckGo; web_fetch reads one page as text.
+        </Fact>
+        <ComingSoonRow
+          label="Allowed and blocked sites"
+          hint="Sites the web tools may or may not open. Later also for a headless browser tool."
+          preview={
+            <Button variant="outline" size="sm">
+              Edit list
+            </Button>
+          }
+        />
+      </SettingsGroup>
+    </SettingsSection>
+  );
+}
+
+/** Code mode: on in new conversations, and the limits of each script. */
+function CodeModeSection({
+  catalog,
+  onSwitch,
+}: {
+  catalog: ToolCatalog | undefined;
+  onSwitch: (on: boolean) => Promise<void>;
+}) {
+  const tool = catalog?.groups
+    .find((group) => group.id === CODEMODE)
+    ?.tools.find((item) => item.name === CODEMODE);
+  return (
+    <SettingsSection
+      title="Code mode"
+      line="Agents write a short script that calls several tools at once, instead of one call per step."
+    >
+      <SettingsGroup>
+        {tool === undefined || catalog === undefined ? null : (
+          <SettingsRow
+            label="On in new conversations"
+            hint="A conversation's menu can change this for it alone."
+          >
+            <Switch
+              aria-label="Code mode in new conversations"
+              checked={catalog.defaults[CODEMODE] ?? tool.enabledByDefault}
+              onCheckedChange={(checked) => void onSwitch(checked)}
+            />
+          </SettingsRow>
+        )}
+        <DeclaredRows keys={["codemode.memoryLimit", "codemode.timeout"]} />
+      </SettingsGroup>
+    </SettingsSection>
+  );
+}
+
+function ImageSection() {
+  return (
+    <SettingsSection
+      title="Image generation"
+      badge={<ComingSoonBadge />}
+      line="A generate_image tool on pi's provider interface: a ChatGPT images model on the Codex sign-in, or OpenRouter and Radius."
+    >
+      <SettingsGroup>
+        <ComingSoonRow
+          label="Make images with"
+          hint="Pictures go into the conversation's outputs folder. On the Codex sign-in it uses your Codex limits."
+          preview={
+            <SettingSelect
+              label="Make images with"
+              value="codex"
+              items={[
+                { value: "codex", label: "ChatGPT images, Codex sign-in" },
+              ]}
+              onChange={() => undefined}
+            />
+          }
+        />
+      </SettingsGroup>
+    </SettingsSection>
   );
 }
 

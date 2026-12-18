@@ -1,12 +1,11 @@
-// Activity: what this machine is doing and what it has cost. Resources lists the live work by who owns it (each
-// thread's answer, tool calls and subagents) with Stop, beside the machine's load; Usage is what agents spent; Errors
-// are the failures Core handled without failing a call.
+// Activity: what this machine is doing. Resources lists the live work by who owns it (each thread's answer, tool calls
+// and subagents) with Stop, beside the machine's load; Errors are the failures Core handled without failing a call.
+// What agents spent is Usage, its own space beside this one.
 import type { TaskInfo, Workspace } from "@workstation/protocol";
 import { Button, cn, EmptyState, StatusIcon } from "@workstation/ui";
 import {
   ActivityIcon,
   BrushCleaningIcon,
-  ChartColumnIcon,
   CpuIcon,
   SquareIcon,
   TriangleAlertIcon,
@@ -16,7 +15,6 @@ import { Breadcrumb } from "@/app/Breadcrumb.tsx";
 import { elapsed } from "@/features/conversations/run-state.ts";
 import { placeOf } from "@/features/conversations/workspace.ts";
 import { gigabytes, useMachine } from "@/features/machines/use-machine.ts";
-import { UsagePage } from "@/features/preferences/UsagePage.tsx";
 import { useNow } from "@/features/projects/ProjectPage.tsx";
 import { useStudios } from "@/features/studios/runtime.ts";
 import { REPORT_KIND } from "@/features/tasks/ReportsButton.tsx";
@@ -24,13 +22,13 @@ import { label, state } from "@/features/tasks/TasksButton.tsx";
 import { call } from "@/lib/api.ts";
 import { createStore } from "@/lib/store.ts";
 
-type Tab = "resources" | "usage" | "errors";
+type Tab = "resources" | "errors";
 const TAB_KEY = "workstation.activity.tab";
 
 const tabStore = createStore<Tab>(
   (() => {
     const stored = localStorage.getItem(TAB_KEY);
-    return stored === "usage" || stored === "errors" ? stored : "resources";
+    return stored === "errors" ? stored : "resources";
   })(),
 );
 const setTab = (next: Tab) => {
@@ -41,11 +39,10 @@ const setTab = (next: Tab) => {
 export const selectActivityTab = setTab;
 const TITLES: Record<Tab, string> = {
   resources: "Resources",
-  usage: "Usage",
   errors: "Errors",
 };
 
-/** The side column: the three pages, then this computer's load. */
+/** The side column: the two pages, then this computer's load. */
 export function ActivityList({
   workspace,
 }: {
@@ -80,7 +77,6 @@ export function ActivityList({
       </div>
       <ul className="flex flex-col gap-px">
         {item("resources", <CpuIcon />)}
-        {item("usage", <ChartColumnIcon />)}
         {item("errors", <TriangleAlertIcon />, reports)}
       </ul>
       <section aria-label="This computer" className="flex flex-col gap-3 px-2">
@@ -161,8 +157,6 @@ export function ActivityPage({
         <div className="mx-auto flex w-full max-w-5xl flex-col gap-5">
           {tab === "resources" ? (
             <Resources workspace={workspace} onOpen={onOpen} />
-          ) : tab === "usage" ? (
-            <UsagePage />
           ) : (
             <Errors workspace={workspace} onOpen={onOpen} />
           )}

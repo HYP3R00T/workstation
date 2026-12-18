@@ -1,6 +1,6 @@
-// The Account panel: the signed-in browsers, with revoke and sign-out.
+// The signed-in browsers (Preferences › General), with sign-out for each and for all the others at once.
 import type { Session, SessionList } from "@workstation/protocol";
-import { Badge, ControlButton, Skeleton } from "@workstation/ui";
+import { Badge, Button, ControlButton, Skeleton } from "@workstation/ui";
 import { LogOutIcon } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { ago, shortClient } from "./format.ts";
@@ -33,6 +33,15 @@ export function AccountPanel() {
       return;
     }
     if (response?.ok !== true) setError("Could not sign that browser out.");
+    await load();
+  };
+
+  const others = sessions?.filter((session) => !session.current) ?? [];
+  const signOutOthers = async () => {
+    for (const session of others)
+      await fetch(`/api/sessions/${session.id}`, { method: "DELETE" }).catch(
+        () => undefined,
+      );
     await load();
   };
 
@@ -86,6 +95,18 @@ export function AccountPanel() {
             </li>
           ))}
         </ul>
+        {others.length === 0 ? null : (
+          <div className="flex justify-end px-3">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => void signOutOthers()}
+            >
+              <LogOutIcon />
+              Sign out all others
+            </Button>
+          </div>
+        )}
       </div>
     </section>
   );

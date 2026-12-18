@@ -4,34 +4,23 @@
 // share one right edge and one width. A setting has no reset of its own: what is set is the setting, and a page offers
 // one reset for all of it.
 import type { PreferenceTab } from "@workstation/protocol/settings";
-import {
-  cn,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@workstation/ui";
 import type { ReactNode } from "react";
 
 export const PAGE_WIDTH: Record<PreferenceTab, "narrow" | "wide"> = {
   appearance: "wide",
-  keyboard: "wide",
   notifications: "narrow",
-  providers: "wide",
-  tools: "wide",
-  skills: "wide",
+  keyboard: "wide",
   coordinator: "narrow",
-  instructions: "wide",
-  codemode: "narrow",
-  secrets: "narrow",
-  usage: "narrow",
-  studios: "narrow",
-  context: "narrow",
-  advanced: "narrow",
-  account: "narrow",
-  connection: "narrow",
+  providers: "wide",
   agentdefs: "wide",
+  instructions: "wide",
+  skills: "wide",
+  tools: "wide",
+  conversations: "narrow",
+  advanced: "narrow",
+  secrets: "narrow",
+  studios: "narrow",
+  about: "narrow",
 };
 
 /** The width of a narrow page; a project's settings page uses it too. */
@@ -49,83 +38,6 @@ export function PageWidth({
   );
 }
 
-/** The one width of every control in a settings row. */
-export const CONTROL_WIDTH = "w-52";
-
-export function SettingsRow({
-  label,
-  htmlFor,
-  hint,
-  badges,
-  indent = false,
-  children,
-  ...rest
-}: {
-  label: string;
-  htmlFor?: string;
-  hint?: ReactNode;
-  badges?: ReactNode;
-  /** A row that belongs to the one above it. */
-  indent?: boolean;
-  children: ReactNode;
-} & Record<`data-${string}`, string | undefined>) {
-  return (
-    <div className="flex min-h-12 items-center gap-4 px-4 py-3" {...rest}>
-      <div className={cn("min-w-0 flex-1", indent && "pl-5")}>
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <label htmlFor={htmlFor} className="text-sm font-medium">
-            {label}
-          </label>
-          {badges}
-        </div>
-        {hint === undefined || hint === "" ? null : (
-          <p className="line-clamp-2 text-xs text-muted-foreground">{hint}</p>
-        )}
-      </div>
-      <div className={cn("flex shrink-0 justify-end", CONTROL_WIDTH)}>
-        {children}
-      </div>
-    </div>
-  );
-}
-
-/** A choice from a list, filling the control column. */
-export function SettingSelect({
-  label,
-  id,
-  value,
-  items,
-  onChange,
-}: {
-  label: string;
-  id?: string;
-  value: string;
-  items: readonly { value: string; label: string }[];
-  onChange: (value: string) => void;
-}) {
-  return (
-    <Select
-      items={items}
-      value={value}
-      onValueChange={(next) => {
-        if (next !== null) onChange(next);
-      }}
-    >
-      <SelectTrigger
-        size="sm"
-        aria-label={label}
-        {...(id === undefined ? {} : { id })}
-        className="w-full"
-      >
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent align="end">
-        {items.map((item) => (
-          <SelectItem key={item.value} value={item.value}>
-            {item.label}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
-  );
-}
+// The row and the select are shared parts (packages/ui, preference-parts.tsx); they are named here too, where the
+// pages have always found them.
+export { CONTROL_WIDTH, SettingSelect, SettingsRow } from "@workstation/ui";

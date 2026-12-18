@@ -1,5 +1,5 @@
-// The rail: the app's spine, icons only, 52px. Home, Athena, Projects, Studios, Inbox, Activity and Schedules, with
-// Preferences and you at the bottom. The Inbox carries the count of what needs you; the area on screen is marked. It keeps
+// The rail: the app's spine, icons only, 52px. Home, Athena, Projects, Studios, Inbox, Activity, Schedules and (for now)
+// Components, with Preferences and you at the bottom. The Inbox carries the count of what needs you; the area on screen is marked. It keeps
 // its own solid surface everywhere, Home's scene included, so its icons read the same on every page and in every theme.
 import {
   cn,
@@ -10,6 +10,8 @@ import {
 } from "@workstation/ui";
 import {
   ActivityIcon,
+  BlocksIcon,
+  ChartColumnIcon,
   ClockIcon,
   FolderIcon,
   HomeIcon,
@@ -42,6 +44,7 @@ export function Rail({
     inbox: useShortcut("view.showInbox"),
     schedules: useShortcut("view.showSchedules"),
     activity: useShortcut("view.showActivity"),
+    gallery: useShortcut("view.showComponents"),
     preferences: useShortcut("preferences.open"),
   };
   const home = useHome();
@@ -99,12 +102,15 @@ export function Rail({
         needsYou > 0 ? needsYou : undefined,
       )}
       {item("activity", "Activity", <ActivityIcon />)}
+      {item("usage", "Usage", <ChartColumnIcon />)}
       {item("schedules", "Schedules", <ClockIcon />)}
+      {/* Temporary, while the shared components are being built: the gallery of every one of them. */}
+      {item("gallery", "Components", <BlocksIcon />)}
       <div className="flex-1" />
       {item("preferences", "Preferences", <SettingsIcon />)}
       <RailButton
         label={home.name === "" ? "You" : home.name}
-        onClick={() => shell.openPreferences("account")}
+        onClick={() => shell.openPreferences("advanced")}
       >
         <span className="grid size-6 place-items-center rounded-full bg-primary text-[11px] font-semibold text-primary-foreground">
           {(home.name.trim()[0] ?? "Y").toUpperCase()}

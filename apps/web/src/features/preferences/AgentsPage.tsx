@@ -8,9 +8,13 @@ import type {
   AgentDefCatalog,
   AgentState,
   DelegationState,
+  ProviderState,
 } from "@workstation/protocol";
 import {
+  Button,
   Chip,
+  ComingSoonBadge,
+  ComingSoonRow,
   ControlButton,
   FilterBox,
   FoldRow,
@@ -19,6 +23,10 @@ import {
   PageBar,
   ReadBlock,
   Section,
+  SettingSelect,
+  SettingsGroup,
+  SettingsRow,
+  SettingsSection,
 } from "@workstation/ui";
 import {
   ArrowDownIcon,
@@ -34,10 +42,12 @@ import {
 import { useCallback, useEffect, useState } from "react";
 import { AppFolders } from "@/components/AppFolders.tsx";
 import { AgentFace } from "@/features/agents/AgentFace.tsx";
+import { ModelSelect } from "@/features/models/ModelSelect.tsx";
 import { call } from "@/lib/api.ts";
 import {
   AgentEditor,
   type AgentForm,
+  agentFile,
   NEW_AGENT,
   parseAgent,
 } from "./AgentEditor.tsx";
@@ -83,7 +93,12 @@ const formOf = (agent: AgentState): AgentForm => {
   return typeof parsed === "string" ? NEW_AGENT : parsed;
 };
 
-export function AgentsPage() {
+export function AgentsPage({
+  state,
+}: {
+  /** The providers, for the model choices. */
+  state: ProviderState | undefined;
+}) {
   const [catalog, setCatalog] = useState<AgentDefCatalog>();
   const [error, setError] = useState<string>();
   const [reads, setReads] = useState(0);
@@ -143,6 +158,7 @@ export function AgentsPage() {
       <AgentEditor
         start={editing.form}
         existing={editing.existing}
+        providers={state}
         onSave={(name, text) => run("PUT", "/api/agent-defs", { name, text })}
         onClose={() => setEditing(undefined)}
       />
@@ -163,6 +179,10 @@ export function AgentsPage() {
           {error}
         </p>
       )}
+      <p className="px-2 text-sm text-muted-foreground">
+        Agents a conversation can hand work to. The routing model reads each
+        description to decide where a message goes.
+      </p>
       <Section
         title="Agents"
         count={
@@ -179,6 +199,13 @@ export function AgentsPage() {
           <AgentRow
             key={agent.path}
             agent={agent}
+            providers={state}
+            onModel={(model) =>
+              void run("PUT", "/api/agent-defs", {
+                name: agent.name,
+                text: agentFile({ ...formOf(agent), model: model ?? "" }),
+              })
+            }
             onEdit={() =>
               setEditing({ form: formOf(agent), existing: agent.name })
             }
@@ -244,18 +271,40 @@ export function AgentsPage() {
         />
       </FoldSection>
       <DelegationOrder />
+      <SettingsSection
+        title="Team presets"
+        badge={<ComingSoonBadge />}
+        line="A saved lead model plus its team, picked in one click from the model picker."
+      >
+        <SettingsGroup>
+          <ComingSoonRow
+            label="Presets"
+            hint="Such as a lead on one model, reviews on another, workers on Codex."
+            preview={
+              <Button variant="outline" size="sm">
+                <PlusIcon />
+                New preset
+              </Button>
+            }
+          />
+        </SettingsGroup>
+      </SettingsSection>
     </div>
   );
 }
 
 function AgentRow({
   agent,
+  providers,
+  onModel,
   onEdit,
   onCopy,
   onRemove,
   onToggle,
 }: {
   agent: AgentState;
+  providers: ProviderState | undefined;
+  onModel: (model: string | null) => void;
   onEdit: () => void;
   onCopy: () => void;
   onRemove: () => void;
@@ -324,7 +373,7 @@ function AgentRow({
           {agent.path}
         </dd>
         <dt>Model</dt>
-        <dd>{agent.model ?? "Inherited"}</dd>
+        <dd>{agent.model ?? "Same as the conversation"}</dd>
         <dt>Tools</dt>
         <dd>{agent.tools?.join(", ") ?? "All the caller has"}</dd>
         <dt>Mode</dt>
@@ -352,6 +401,34 @@ function AgentRow({
           </>
         )}
       </dl>
+      {mine ? (
+        <div className="flex flex-col gap-1">
+          <SettingsRow
+            label="Model"
+            hint="Only models in your picker, from providers you're signed in to. Empty: the same as the conversation."
+          >
+            <ModelSelect
+              label={`${agent.name} model`}
+              state={providers}
+              value={agent.model ?? ""}
+              none="Same as the conversation"
+              onChange={onModel}
+            />
+          </SettingsRow>
+          <ComingSoonRow
+            label="Check work with"
+            hint="An advisor model it asks before big decisions and before saying it is done."
+            preview={
+              <SettingSelect
+                label="Check work with"
+                value="nobody"
+                items={[{ value: "nobody", label: "Nobody" }]}
+                onChange={() => undefined}
+              />
+            }
+          />
+        </div>
+      ) : null}
       <ReadBlock
         label={`${agent.name} instructions`}
         text={agent.instructions}

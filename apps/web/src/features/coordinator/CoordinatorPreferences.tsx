@@ -12,6 +12,7 @@ import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
+  ComingSoonRow,
   ControlButton,
   GlyphChoice,
   Input,
@@ -316,7 +317,7 @@ function ProfileForm({
         <Label>What {profile.name} remembers</Label>
         <p className="text-xs text-muted-foreground">
           Notes {profile.name} keeps between conversations. They are in every
-          answer; rewrite or remove any.
+          answer; rewrite or remove any. Facts about you live here too.
         </p>
         <div className="rounded-xl bg-card p-2">
           <Notes
@@ -325,6 +326,12 @@ function ProfileForm({
             empty={`Nothing yet. ${profile.name} keeps notes as they learn how you work.`}
           />
         </div>
+        <SettingsGroup>
+          <ComingSoonRow
+            label="How memory works"
+            hint="Which notes are kept, what gets forgotten, and what project coordinators remember. Still being decided."
+          />
+        </SettingsGroup>
       </div>
       <AthenaTools name={profile.name} />
       <ConfirmDialog spec={confirm} onClose={() => setConfirm(undefined)} />

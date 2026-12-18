@@ -25,40 +25,9 @@ import {
   GitPullRequestDraftIcon,
   GitPullRequestIcon,
 } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
+import { useFetched } from "@/lib/use-fetched.ts";
 import { Card, Quiet } from "./card.tsx";
-
-/** `url`'s JSON, read now and again every `every` ms while shown; `reload` reads it at once. */
-function useFetched<T>(
-  url: string | undefined,
-  every: number,
-): { value: T | undefined; reload: () => void } {
-  const [state, setState] = useState<{ url: string; value: T }>();
-  const [tick, setTick] = useState(0);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: tick asks for a fresh read.
-  useEffect(() => {
-    if (url === undefined) return;
-    let live = true;
-    const read = async () => {
-      if (document.visibilityState !== "visible") return;
-      const response = await fetch(url).catch(() => undefined);
-      if (response?.ok !== true || !live) return;
-      const value = (await response.json()) as T;
-      if (live) setState({ url, value });
-    };
-    void read();
-    const timer = setInterval(() => void read(), every);
-    return () => {
-      live = false;
-      clearInterval(timer);
-    };
-  }, [url, every, tick]);
-  const reload = useCallback(() => setTick((value) => value + 1), []);
-  return {
-    value: state !== undefined && state.url === url ? state.value : undefined,
-    reload,
-  };
-}
 
 const relative = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
 

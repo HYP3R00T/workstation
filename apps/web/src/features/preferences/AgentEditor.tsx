@@ -2,7 +2,11 @@
 // between them. Both edit the same text, so nothing is lost on the way: fields the form does not know are kept as they
 // are, and a file the form cannot read stays in the file view with the reason. Saving writes `~/.agents/agents/<name>.md`
 // through the page. The file format is in docs/discovery/agents-registry-and-modes.md, section 2.
-import type { SkillCatalog, ToolCatalog } from "@workstation/protocol";
+import type {
+  ProviderState,
+  SkillCatalog,
+  ToolCatalog,
+} from "@workstation/protocol";
 import { ProjectColor } from "@workstation/protocol";
 import {
   Button,
@@ -30,6 +34,7 @@ import { useEffect, useState } from "react";
 import { AgentFace } from "@/features/agents/AgentFace.tsx";
 import { useProjectColor } from "@/features/conversations/ProjectIcon.tsx";
 import { AVATAR_SEEDS, Avatar } from "@/features/coordinator/Avatar.tsx";
+import { ModelSelect } from "@/features/models/ModelSelect.tsx";
 
 /** What the form edits. Empty strings and `undefined` lists are "not set": left out of the file. */
 export type AgentForm = {
@@ -159,10 +164,13 @@ const TONES = ["concise", "friendly", "formal"];
 export function AgentEditor({
   start,
   existing,
+  providers,
   onSave,
   onClose,
 }: {
   start: AgentForm;
+  /** The providers, for the model choices. */
+  providers: ProviderState | undefined;
   /** The agent's name when it is being edited rather than created. */
   existing: string | undefined;
   onSave: (name: string, text: string) => Promise<boolean>;
@@ -385,12 +393,14 @@ export function AgentEditor({
                 <Field
                   label="Model"
                   tag="Optional"
-                  hint="As provider/model. Default: the conversation's own model."
+                  hint="Only models in your picker, from providers you're signed in to. Empty: the same as the conversation."
                 >
-                  <Input
+                  <ModelSelect
+                    label="Model"
+                    state={providers}
                     value={form.model}
-                    placeholder="Inherit"
-                    onChange={(event) => set({ model: event.target.value })}
+                    none="Same as the conversation"
+                    onChange={(model) => set({ model: model ?? "" })}
                   />
                 </Field>
                 <Field

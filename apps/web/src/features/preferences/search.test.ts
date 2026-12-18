@@ -23,7 +23,9 @@ test("words a title does not say find it too, and projects have pages", () => {
     search(entries, "dark").some((entry) => entry.tab === "appearance"),
   );
   assert.ok(
-    search(entries, "compaction").some((entry) => entry.tab === "context"),
+    search(entries, "compaction").some(
+      (entry) => entry.tab === "conversations",
+    ),
   );
   assert.ok(
     search(entries, "shortcuts").some((entry) => entry.tab === "keyboard"),

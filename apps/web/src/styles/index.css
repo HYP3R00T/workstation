@@ -43,6 +43,8 @@
   --chart-6: oklch(0.5 0 0);
   --radius: 0.45rem;
   --app-font: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
+  /* Until Appearance's code font loads: the system's. */
+  --app-mono-font: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --sidebar: oklch(0.985 0 0);
   --sidebar-foreground: oklch(0.145 0 0);
   --sidebar-primary: oklch(0.205 0 0);

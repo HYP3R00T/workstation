@@ -141,11 +141,19 @@ export function AppCommands({
       },
       {
         id: "view.showActivity",
-        keywords: "resources processes usage cost errors load cpu memory",
+        keywords: "resources processes errors load cpu memory",
         title: "Show Activity",
         category: "View",
         worksWhileTyping: true,
         run: () => shellRef.current?.toggleActivity("activity"),
+      },
+      {
+        id: "view.showUsage",
+        keywords: "usage cost spend tokens models routing",
+        title: "Show Usage",
+        category: "View",
+        worksWhileTyping: true,
+        run: () => shellRef.current?.toggleActivity("usage"),
       },
       {
         id: "view.showComponents",
@@ -213,7 +221,7 @@ export function AppCommands({
         keywords: "sessions devices security",
         title: "Show signed-in browsers",
         category: "Account",
-        run: () => shellRef.current?.openPreferences("account"),
+        run: () => shellRef.current?.openPreferences("advanced"),
       },
       {
         id: "account.signOut",

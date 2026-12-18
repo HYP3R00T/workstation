@@ -1,0 +1,56 @@
+// A choice of model for a setting (the default model, the background model, an agent's model): only the models in the
+// owner's model picker, from providers they are signed in to, and a first item that stands for none. A stored model
+// that is no longer offered stays listed, marked, so the setting never silently changes.
+import type { ProviderState } from "@workstation/protocol";
+import { SettingSelect } from "@workstation/ui";
+import { usePreferences } from "@/features/preferences/use-preferences.tsx";
+import { pickerChoices } from "./ModelPicker.tsx";
+
+/** The value that stands for none: a Select item needs a non-empty value. */
+const NONE = "__none__";
+
+export function ModelSelect({
+  label,
+  id,
+  state,
+  value,
+  none,
+  onChange,
+}: {
+  label: string;
+  id?: string;
+  state: ProviderState | undefined;
+  /** As provider/model, or "" for none. */
+  value: string;
+  /** What none means here, such as "Same as last" or "First words, no model". */
+  none: string;
+  onChange: (value: string | null) => void;
+}) {
+  const preferences = usePreferences();
+  const choices =
+    state === undefined
+      ? []
+      : pickerChoices(
+          state,
+          (preferences.value("models.enabled") as string[] | undefined) ?? [],
+        );
+  const items = [
+    { value: NONE, label: none },
+    ...choices.map((choice) => ({
+      value: `${choice.provider}/${choice.modelId}`,
+      label: choice.label,
+    })),
+  ];
+  if (value !== "" && !items.some((item) => item.value === value))
+    items.push({ value, label: `${value} (not in your picker)` });
+  return (
+    <SettingSelect
+      label={label}
+      {...(id === undefined ? {} : { id })}
+      value={value === "" ? NONE : value}
+      items={items}
+      disabled={state === undefined}
+      onChange={(next) => onChange(next === NONE ? null : next)}
+    />
+  );
+}

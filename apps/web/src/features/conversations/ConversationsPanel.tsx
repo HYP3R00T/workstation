@@ -82,6 +82,7 @@ import {
 import {
   ConfirmDialog,
   type ConfirmSpec,
+  deleteSpec,
   FormDialog,
   type FormSpec,
 } from "./WorkspaceDialogs.tsx";
@@ -1594,13 +1595,7 @@ function conversationMenu(
       kind: "item",
       label: "Delete",
       destructive: true,
-      run: () =>
-        actions.confirm({
-          title: `Delete "${conversation.title}"?`,
-          description: "Files stay.",
-          confirm: "Delete",
-          run: () => workspaceApi.deleteConversation(conversation.id),
-        }),
+      run: () => actions.confirm(deleteSpec(conversation)),
     },
   ];
 }

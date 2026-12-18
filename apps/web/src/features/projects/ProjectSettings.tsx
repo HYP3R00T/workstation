@@ -1,6 +1,7 @@
-// A project's settings, as a page of Preferences under Projects: its name, icon and folders (through the project dialog), the model and thinking
-// level its new conversations start with, its context choices and instructions, and
-// its tool and skill switches. Each choice either follows the machine's ("Machine (…)") or is set for the project,
+// A project's settings, as a page of Preferences under Projects: its name, icon and folders (each with Open in terminal
+// and editor), its repository's open pull requests and issues, the model and thinking level its new conversations
+// start with, its context choices, workers, sandbox (coming), its own secrets, commands and instructions, and its tool
+// and skill switches. Each choice either follows the machine's ("Machine (…)") or is set for the project,
 // with a reset.
 import type {
   ProviderState,
@@ -9,6 +10,7 @@ import type {
 } from "@workstation/protocol";
 import {
   Badge,
+  ComingSoonRow,
   ControlButton,
   Input,
   Section,
@@ -18,7 +20,9 @@ import {
 import { FolderIcon, Trash2Icon } from "lucide-react";
 import { type ReactNode, useEffect, useId, useState } from "react";
 import { AppFolders } from "@/components/AppFolders.tsx";
+import { OpenIn } from "@/components/OpenIn.tsx";
 import { SCOPES } from "@/components/scopes.tsx";
+import { prefillComposer } from "@/features/chat/prefill.ts";
 import { IconPicker } from "@/features/conversations/ProjectDialog.tsx";
 import { ProjectIcon } from "@/features/conversations/ProjectIcon.tsx";
 import {
@@ -33,10 +37,12 @@ import {
   SettingSelect,
   SettingsRow,
 } from "@/features/preferences/layout.tsx";
+import { SecretsList } from "@/features/preferences/SecretsPage.tsx";
 import { usePreferences } from "@/features/preferences/use-preferences.tsx";
 import { closeProjectSettings } from "@/features/projects/open.ts";
 import { ThresholdRows } from "@/features/setup/ThresholdRows.tsx";
 import { ProjectCoordinator } from "./ProjectCoordinator.tsx";
+import { ProjectGitHub } from "./ProjectGitHub.tsx";
 import { ProjectHow } from "./ProjectHow.tsx";
 import { ProjectToolsSkills } from "./ProjectToolsSkills.tsx";
 import { SavedCommands } from "./SavedCommands.tsx";
@@ -47,10 +53,13 @@ export function ProjectSettings({
   projectId,
   workspace,
   providers,
+  onNew,
 }: {
   projectId: string | undefined;
   workspace: Workspace | undefined;
   providers: ProviderState | undefined;
+  /** Opens a new conversation in one of the project's sections. */
+  onNew: (sectionId: string) => void;
 }) {
   const project = workspace?.projects.find((item) => item.id === projectId);
   const [confirm, setConfirm] = useState<ConfirmSpec>();
@@ -143,11 +152,13 @@ export function ProjectSettings({
             </div>
             <Section title="Folders">
               <AppFolders
-                folders={project.folders.map((path, i) =>
-                  i === 0 && project.folders.length > 1
-                    ? { path, badges: ["Main"] }
-                    : path,
-                )}
+                folders={project.folders.map((path, i) => ({
+                  path,
+                  ...(i === 0 && project.folders.length > 1
+                    ? { badges: ["Main"] }
+                    : {}),
+                  actions: <OpenIn folder={path} size="icon-xs" />,
+                }))}
                 minimum={1}
                 onAdd={(paths) =>
                   patch({ folders: [...project.folders, ...paths] })
@@ -159,6 +170,24 @@ export function ProjectSettings({
                 }
               />
             </Section>
+          </Group>
+
+          <Group title="GitHub">
+            <p className="text-xs text-muted-foreground">
+              Open pull requests and issues of this project's repository, read
+              with gh. Details open on GitHub.
+            </p>
+            <ProjectGitHub
+              projectId={project.id}
+              onAsk={(text) => {
+                const section = workspace?.sections.find(
+                  (item) => item.projectId === project.id,
+                );
+                if (section === undefined) return;
+                prefillComposer(text);
+                onNew(section.id);
+              }}
+            />
           </Group>
 
           <ProjectHow
@@ -261,6 +290,22 @@ export function ProjectSettings({
                 onCheckedChange={(isolation) => patch({ isolation })}
               />
             </SettingsRow>
+          </Group>
+
+          <Group title="Sandbox">
+            <ComingSoonRow
+              label="Run commands in a sandbox"
+              hint="Commands could write only in this project's folders, enforced by the operating system through nono, with bubblewrap where nono is missing."
+              preview={<Switch aria-label="Run commands in a sandbox" />}
+            />
+          </Group>
+
+          <Group title="Secrets">
+            <p className="text-xs text-muted-foreground">
+              Only for this project's conversations. A name that is also set on
+              the machine uses this value here.
+            </p>
+            <SecretsList project={project.id} />
           </Group>
 
           <Group title="Commands">

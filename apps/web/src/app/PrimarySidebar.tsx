@@ -106,7 +106,7 @@ export function PrimarySidebar({
               shell.selectActivity("machines");
             }
           }}
-          onShowBrowsers={() => shell.openPreferences("account")}
+          onShowBrowsers={() => shell.openPreferences("advanced")}
         />
       </SidebarHeader>
       <SidebarContent>

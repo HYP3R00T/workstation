@@ -1,5 +1,6 @@
 // A conversation's own compaction thresholds, folded under "Summarize when full": each one over the machine's
-// (Preferences › Context), with Default following it again.
+// (Preferences › Conversations), with Default following it again. Room for the answer has no machine setting of its
+// own any more: by default it follows Conversations › Context limit and Summarize at.
 import type { ConversationInfo } from "@workstation/protocol";
 import {
   type SettingKey,
@@ -22,12 +23,19 @@ import { usePreferences } from "@/features/preferences/use-preferences.tsx";
 type Thresholds = NonNullable<ConversationInfo["compaction"]>;
 type Field = keyof Thresholds;
 
+/** Room for the answer, over what Context limit and Summarize at work out for the model. */
+const RESERVE = {
+  field: "reserveTokens" as const,
+  label: "Room for the answer",
+  options: [
+    { value: "8192", label: "8K tokens" },
+    { value: "16384", label: "16K tokens" },
+    { value: "32768", label: "32K tokens" },
+    { value: "65536", label: "64K tokens" },
+  ],
+};
+
 const FIELDS: { field: Field; key: SettingKey; label: string }[] = [
-  {
-    field: "reserveTokens",
-    key: "agent.compactionReserve",
-    label: "Room for the answer",
-  },
   {
     field: "keepRecentTokens",
     key: "agent.compactionKeepRecent",
@@ -63,17 +71,33 @@ export function ThresholdRows({
       <CollapsibleContent
         className={page ? "flex flex-col" : "flex flex-col gap-1 pt-1 pl-4"}
       >
-        {FIELDS.map(({ field, key, label }) => {
-          const definition = settingDefinition(key);
-          if (definition?.type !== "enum") return null;
-          const machine = String(preferences.value(key));
-          const machineLabel =
-            definition.options.find((option) => option.value === machine)
-              ?.label ?? machine;
-          const items = [
-            { value: "default", label: `Default (${machineLabel})` },
-            ...definition.options,
-          ];
+        {[
+          {
+            ...RESERVE,
+            items: [
+              { value: "default", label: "Default (from Context limit)" },
+              ...RESERVE.options,
+            ],
+          },
+          ...FIELDS.flatMap(({ field, key, label }) => {
+            const definition = settingDefinition(key);
+            if (definition?.type !== "enum") return [];
+            const machine = String(preferences.value(key));
+            const machineLabel =
+              definition.options.find((option) => option.value === machine)
+                ?.label ?? machine;
+            return [
+              {
+                field,
+                label,
+                items: [
+                  { value: "default", label: `Default (${machineLabel})` },
+                  ...definition.options,
+                ],
+              },
+            ];
+          }),
+        ].map(({ field, label, items }) => {
           const value = compaction?.[field];
           if (page)
             return (

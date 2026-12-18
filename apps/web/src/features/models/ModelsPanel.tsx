@@ -1,4 +1,4 @@
-// Agents & Providers, in three columns that each scroll on their own: the providers; the chosen provider, with its
+// Preferences › Models › Providers, in three columns that each scroll on their own: the providers; the chosen provider, with its
 // sign-in actions and its models to add to the model picker; and the model picker's list, in the owner's order, which
 // a grip drags (or arrow keys move) up and down. On a narrow page one column shows at a time. Core runs every sign-in
 // and keeps the credentials; this page only shows what Core asks and sends back the answers. A secret answer is typed
@@ -11,6 +11,7 @@ import type {
 } from "@workstation/protocol";
 import {
   Button,
+  ComingSoonBadge,
   ControlButton,
   Dialog,
   DialogContent,
@@ -19,12 +20,6 @@ import {
   DialogHeader,
   DialogTitle,
   Input,
-  Label,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
   Tabs,
   TabsList,
   TabsTrigger,
@@ -48,7 +43,6 @@ import {
 } from "react";
 import { usePreferences } from "@/features/preferences/use-preferences.tsx";
 import { call } from "../../lib/api.ts";
-import { pickerChoices } from "./ModelPicker.tsx";
 import { ProviderLogo } from "./ProviderLogo.tsx";
 
 /** "Echo" or "OpenAI · gpt-5.6-sol", for the header. */
@@ -345,15 +339,22 @@ function ModelColumn({
           <p className="text-muted-foreground">{connectionText(provider)}</p>
         </div>
         {provider.builtin ? null : provider.connected !== undefined ? (
-          <ControlButton
-            label="Disconnect"
-            className="text-muted-foreground hover:text-destructive"
-            onClick={() =>
-              void run("DELETE", `/api/providers/${provider.id}/credential`)
-            }
-          >
-            <UnplugIcon />
-          </ControlButton>
+          <div className="flex items-center gap-2">
+            <Button variant="outline" size="sm" disabled>
+              <PlusIcon />
+              Add another account
+            </Button>
+            <ComingSoonBadge about="Several sign-ins to one provider, such as a work and a personal ChatGPT account, each named, with one chosen per conversation." />
+            <ControlButton
+              label="Disconnect"
+              className="text-muted-foreground hover:text-destructive"
+              onClick={() =>
+                void run("DELETE", `/api/providers/${provider.id}/credential`)
+              }
+            >
+              <UnplugIcon />
+            </ControlButton>
+          </div>
         ) : (
           <div className="flex gap-2">
             {provider.keyUrl === undefined ? null : (
@@ -597,55 +598,7 @@ function PickerColumn({
           );
         })}
       </ol>
-      <TitleModel state={state} />
     </aside>
-  );
-}
-
-/** "" stands for no title model: titles are the first message's start. A Select item needs a non-empty value. */
-const FIRST_WORDS = "first-words";
-
-/** Which model names new conversations, from the picker's models; or none, to use the first message's start. */
-function TitleModel({ state }: { state: ProviderState }) {
-  const preferences = usePreferences();
-  const value = (preferences.value("chat.titleModel") as string) || FIRST_WORDS;
-  const items = [
-    { value: FIRST_WORDS, label: "First words, no model" },
-    ...pickerChoices(
-      state,
-      (preferences.value("models.enabled") as string[]) ?? [],
-    ).map((choice) => ({
-      value: `${choice.provider}/${choice.modelId}`,
-      label: choice.label,
-    })),
-  ];
-  if (!items.some((item) => item.value === value))
-    items.push({ value, label: value });
-  return (
-    <div className="grid gap-1.5 pt-4">
-      <Label htmlFor="title-model">Conversation titles</Label>
-      <Select
-        items={items}
-        value={value}
-        onValueChange={(next) =>
-          void preferences.set(
-            "chat.titleModel",
-            next === FIRST_WORDS || next === null ? null : next,
-          )
-        }
-      >
-        <SelectTrigger id="title-model" className="w-full">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          {items.map((item) => (
-            <SelectItem key={item.value} value={item.value}>
-              {item.label}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-    </div>
   );
 }
 

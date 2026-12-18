@@ -8,7 +8,6 @@ import { cn, Kbd } from "@workstation/ui";
 import { LayoutGridIcon, LoaderCircleIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { useCommands, useShortcut } from "@/commands/CommandProvider.tsx";
-import { selectActivityTab } from "@/features/activity/ActivityPage.tsx";
 import { toggleAthenaFloat, useAthenaFloat } from "@/features/athena/float.ts";
 import type { Status } from "@/features/chat/use-conversation.ts";
 import { runState } from "@/features/conversations/run-state.ts";
@@ -143,17 +142,14 @@ export function StatusBar({
       {today?.tokens !== undefined ? (
         <Segment
           label="Tokens spent on this machine today"
-          onClick={() => {
-            selectActivityTab("usage");
-            shell.selectActivity("activity");
-          }}
+          onClick={() => shell.selectActivity("usage")}
         >
           {compact.format(today.tokens)} today
         </Segment>
       ) : spent === undefined || spent.total.totalTokens === 0 ? null : (
         <Segment
           label="Tokens spent on this machine, all time"
-          onClick={() => shell.selectActivity("activity")}
+          onClick={() => shell.selectActivity("usage")}
         >
           {compact.format(spent.total.totalTokens)} tokens
         </Segment>

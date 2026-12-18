@@ -88,8 +88,9 @@ export const workspaceApi = {
       mode?: ConversationMode;
     },
   ) => call("PATCH", `/api/conversations/${id}`, patch),
-  deleteConversation: (id: number) =>
-    call("DELETE", `/api/conversations/${id}`),
+  /** With `files`, its own folder under the Workstation folder goes too. */
+  deleteConversation: (id: number, files = false) =>
+    call("DELETE", `/api/conversations/${id}${files ? "?files=1" : ""}`),
   /** Its own turn limit (0: none) and automatic summaries; `null` follows Preferences again. */
   setRun: (
     id: number,

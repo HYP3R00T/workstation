@@ -27,6 +27,7 @@ import {
   ActivityList,
   ActivityPage,
 } from "@/features/activity/ActivityPage.tsx";
+import { DEFAULT_FONT, useAppliedFonts } from "@/features/appearance/fonts.ts";
 import { ThemePicker } from "@/features/appearance/ThemePicker.tsx";
 import { AthenaFloat } from "@/features/athena/AthenaFloat.tsx";
 import { AthenaKeeps, AthenaList } from "@/features/athena/AthenaPanels.tsx";
@@ -111,6 +112,7 @@ import {
 } from "@/features/tabs/tabs.ts";
 import { runInTerminal } from "@/features/terminal/panel.ts";
 import { WithTerminal } from "@/features/terminal/WithTerminal.tsx";
+import { UsageSpace } from "@/features/usage/UsageSpace.tsx";
 import { useWelcomeDue, Welcome } from "@/features/welcome/Welcome.tsx";
 import { appearanceFrom, setAppearance } from "@/lib/theme.ts";
 import { AppCommands, quickPickChoices } from "./commands.ts";
@@ -200,7 +202,10 @@ export default function App() {
 function Workbench({ conversation }: { conversation: Conversation }) {
   const preferences = usePreferences();
   const values = preferences.preferences?.values;
-  useEffect(() => setAppearance(appearanceFrom(values)), [values]);
+  useAppliedFonts(
+    String(values?.["appearance.uiFont"] ?? DEFAULT_FONT.ui),
+    String(values?.["appearance.codeFont"] ?? DEFAULT_FONT.code),
+  );
   const [themePicker, setThemePicker] = useState(false);
   const openThemePicker = useCallback(() => setThemePicker(true), []);
   const [quickPick, setQuickPick] = useState<QuickPick>();
@@ -208,6 +213,21 @@ function Workbench({ conversation }: { conversation: Conversation }) {
   useNotifications(workspace?.conversations);
   useReadInbox(workspace?.inbox, conversation.selected);
   const board = useProjectPage();
+  // Inside a project, its icon colour is the accent, unless Appearance says otherwise.
+  const accentProject = projectAccent(
+    values,
+    workspace,
+    board?.projectId,
+    conversation.selected,
+  );
+  useEffect(
+    () =>
+      setAppearance({
+        ...appearanceFrom(values),
+        ...(accentProject === undefined ? {} : { accent: accentProject }),
+      }),
+    [values, accentProject],
+  );
   const studios = useStudios();
   /** A project page to show again once the conversation under it is back, when leaving the coordinator. */
   const reopenBoard = useRef<typeof board>(undefined);
@@ -235,6 +255,7 @@ function Workbench({ conversation }: { conversation: Conversation }) {
     shell.activity !== "gallery" &&
     shell.activity !== "home" &&
     shell.activity !== "activity" &&
+    shell.activity !== "usage" &&
     shell.activity !== "inbox" &&
     shell.activity !== "studios" &&
     board === undefined;
@@ -373,7 +394,8 @@ function Workbench({ conversation }: { conversation: Conversation }) {
                 activity === "schedules" ||
                 activity === "home" ||
                 activity === "inbox" ||
-                activity === "activity"
+                activity === "activity" ||
+                activity === "usage"
                   ? activity
                   : activity === "studios"
                     ? studioView
@@ -423,6 +445,8 @@ function Workbench({ conversation }: { conversation: Conversation }) {
                     shellRef.current?.selectActivity("conversations");
                   }}
                 />
+              ) : activity === "usage" && tab === undefined ? (
+                <UsageSpace />
               ) : activity === "gallery" ? (
                 <GalleryPage />
               ) : activity === "schedules" ? (
@@ -622,7 +646,7 @@ function Secondary({
       return (
         <MachinesPanel
           status={conversation.status}
-          onShowBrowsers={() => shell.openPreferences("account")}
+          onShowBrowsers={() => shell.openPreferences("advanced")}
         />
       );
     case "conversations":
@@ -665,6 +689,7 @@ function Secondary({
       return <StudiosList />;
     case "schedules":
     case "home":
+    case "usage":
       return undefined;
     case "gallery":
       return <GalleryNav onChoose={closeDrawer} />;
@@ -707,6 +732,12 @@ function Preferences({
         projectId={projectId}
         workspace={conversation.workspace}
         providers={conversation.providers}
+        onNew={(sectionId) => {
+          closeProjectSettings();
+          shell.closePreferences();
+          closeProjectPage();
+          conversation.startDraft(sectionId);
+        }}
       />
     );
   return (
@@ -1104,6 +1135,7 @@ function seesText(
     home: "Home",
     inbox: "the Inbox",
     activity: "Activity",
+    usage: "Usage",
     schedules: "Schedules",
     gallery: "the component gallery",
   };
@@ -1121,4 +1153,28 @@ function seesText(
   );
   if (info !== undefined) return `"${info.title}"`;
   return "Home";
+}
+
+/**
+ * The accent of the project on screen (its project page, or the selected conversation's project) when Appearance's
+ * "Use project colours as accent" is on and the project has a colour; undefined for the global accent.
+ */
+function projectAccent(
+  values: Readonly<Record<string, unknown>> | undefined,
+  workspace: Workspace | undefined,
+  boardProject: string | undefined,
+  selected: number | undefined,
+): string | undefined {
+  if (values?.["appearance.projectAccent"] === false || workspace === undefined)
+    return undefined;
+  let projectId = boardProject;
+  if (projectId === undefined && selected !== undefined) {
+    const found = workspace.conversations.find((item) => item.id === selected);
+    projectId =
+      found?.coordinatorOf ??
+      workspace.sections.find((item) => item.id === found?.sectionId)
+        ?.projectId;
+  }
+  const color = workspace.projects.find((item) => item.id === projectId)?.color;
+  return color === undefined || color === "default" ? undefined : color;
 }

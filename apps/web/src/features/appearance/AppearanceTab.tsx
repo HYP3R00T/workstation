@@ -1,7 +1,12 @@
-// The Appearance tab, in three sections down the page: Theme (light or dark, the accent, which theme each uses, and
-// your own themes, which you can make from any theme, edit, import, export and delete), Home (its scene and greeting)
-// and Reading and motion (text size, animations and the declared settings that shape reading).
+// The Appearance tab, in four sections down the page: Theme (light or dark, the accent and whether a project's colour
+// replaces it, which theme each uses, and your own themes), Fonts (for the interface and for code, or your own),
+// Home (its scene, greeting and whether the app opens there) and Reading and motion (text size, animations, sending,
+// spell check, the message box's hint, and what is coming).
 
+import {
+  type SettingKey,
+  settingDefinition,
+} from "@workstation/protocol/settings";
 import {
   ACCENTS,
   type AccentChoice,
@@ -15,9 +20,13 @@ import {
 import {
   Button,
   ColorChoice,
+  ComingSoonRow,
   ControlButton,
   PickerGroup,
   SegmentedControl,
+  SettingsGroup,
+  SettingsRow,
+  SettingsSection,
   ToggleGroup,
   ToggleGroupItem,
 } from "@workstation/ui";
@@ -32,12 +41,14 @@ import {
   UploadIcon,
 } from "lucide-react";
 import { type ReactNode, useRef, useState } from "react";
+import { SettingRow } from "@/features/preferences/SettingRow.tsx";
 import { usePreferences } from "@/features/preferences/use-preferences.tsx";
 import {
   type AppearanceMode,
   activeTheme,
   appearanceFrom,
 } from "@/lib/theme.ts";
+import { FontPicker } from "./FontPicker.tsx";
 import { HomeLook } from "./HomeLook.tsx";
 import {
   type Motion,
@@ -59,27 +70,6 @@ const MODES: { id: AppearanceMode; label: string; icon: typeof SunIcon }[] = [
   { id: "light", label: "Light", icon: SunIcon },
   { id: "dark", label: "Dark", icon: MoonIcon },
 ];
-
-/** One of the page's sections: a title, a line on what it changes, then its controls. */
-function Part({
-  title,
-  line,
-  children,
-}: {
-  title: string;
-  line: string;
-  children: ReactNode;
-}) {
-  return (
-    <section aria-label={title} className="flex flex-col gap-5">
-      <header className="flex flex-col gap-0.5">
-        <h3 className="text-base font-semibold">{title}</h3>
-        <p className="text-sm text-muted-foreground">{line}</p>
-      </header>
-      {children}
-    </section>
-  );
-}
 
 export function AppearanceTab({ more }: { more?: ReactNode }) {
   const preferences = usePreferences();
@@ -194,7 +184,7 @@ export function AppearanceTab({ more }: { more?: ReactNode }) {
 
   return (
     <div className="flex flex-col gap-12 py-2">
-      <Part
+      <SettingsSection
         title="Theme"
         line="Colours for the whole app: light or dark, the accent, and the theme each one uses."
       >
@@ -230,6 +220,9 @@ export function AppearanceTab({ more }: { more?: ReactNode }) {
             void preferences.set("appearance.accent", accent)
           }
         />
+        <SettingsGroup>
+          <SettingRowFor settingKey="appearance.projectAccent" />
+        </SettingsGroup>
         {section("light")}
         {section("dark")}
         <section className="flex flex-col gap-2 pt-3">
@@ -263,20 +256,67 @@ export function AppearanceTab({ more }: { more?: ReactNode }) {
             </p>
           ) : null}
         </section>
-      </Part>
-      <Part
+      </SettingsSection>
+      <SettingsSection
+        title="Fonts"
+        line="A handful of fonts that read well, or your own. Font files you upload stay in this browser."
+      >
+        <FontPicker />
+      </SettingsSection>
+      <SettingsSection
         title="Home"
         line="What sits behind Home's question, and how it greets you. Its cards are under Customize on Home."
       >
         <HomeLook />
-      </Part>
-      <Part
+        <SettingsGroup>
+          <SettingRowFor settingKey="appearance.openAtStart" />
+        </SettingsGroup>
+      </SettingsSection>
+      <SettingsSection
         title="Reading and motion"
-        line="How conversations read and how much moves on screen."
+        line="How conversations read, how you type, and how much moves on screen."
       >
-        <ReadingRows />
-        {more}
-      </Part>
+        <SettingsGroup>
+          <ReadingRows />
+          <SettingRowFor settingKey="appearance.sendWith" />
+          <SettingRowFor settingKey="appearance.spellCheck" />
+          <SettingRowFor settingKey="appearance.composerHint" />
+          {more}
+          <ComingSoonRow
+            label="Voice dictation"
+            hint="Speak instead of typing. Off by default: tools like Wispr Flow, Handy or Hex already type into any field."
+            about="Local speech to text with Parakeet (downloaded once), or a cloud service with your own key."
+            preview={
+              <SegmentedControl
+                size="sm"
+                label="Voice dictation engine"
+                value="local"
+                options={[
+                  { value: "local", label: "Local" },
+                  { value: "cloud", label: "Cloud" },
+                ]}
+                onChange={() => undefined}
+              />
+            }
+          />
+          <ComingSoonRow
+            label="Diff markers"
+            hint="Marks for added and removed lines in the coming Changes panel, beside a conversation."
+            preview={
+              <SegmentedControl
+                size="sm"
+                label="Diff markers"
+                value="bars"
+                options={[
+                  { value: "bars", label: "Bars" },
+                  { value: "signs", label: "+ and −" },
+                ]}
+                onChange={() => undefined}
+              />
+            }
+          />
+        </SettingsGroup>
+      </SettingsSection>
       <ThemeEditor
         theme={editing}
         onSave={save}
@@ -289,20 +329,9 @@ export function AppearanceTab({ more }: { more?: ReactNode }) {
 /** The size of conversation text and how much moves. */
 function ReadingRows() {
   const reading = useReading();
-  const row = (title: string, line: string, control: ReactNode) => (
-    <div className="flex items-center gap-4 py-2.5">
-      <div className="flex min-w-0 flex-1 flex-col">
-        <span className="text-sm">{title}</span>
-        <span className="text-xs text-muted-foreground">{line}</span>
-      </div>
-      {control}
-    </div>
-  );
   return (
-    <div className="flex flex-col rounded-xl bg-card px-4 py-1">
-      {row(
-        "Chat text size",
-        "Messages and the message box.",
+    <>
+      <SettingsRow label="Chat text size" hint="Messages and the message box.">
         <SegmentedControl
           size="sm"
           label="Chat text size"
@@ -314,11 +343,12 @@ function ReadingRows() {
           onChange={(size) =>
             setReading({ textSize: Number(size) as TextSize })
           }
-        />,
-      )}
-      {row(
-        "Animations",
-        "Spinners, the face's eyes, panels sliding, the scene's fade.",
+        />
+      </SettingsRow>
+      <SettingsRow
+        label="Animations"
+        hint="Spinners, the face's eyes, panels sliding, the scene's fade."
+      >
         <SegmentedControl
           size="sm"
           label="Animations"
@@ -328,10 +358,16 @@ function ReadingRows() {
             { value: "reduced", label: "Reduced" },
           ]}
           onChange={(motion) => setReading({ motion: motion as Motion })}
-        />,
-      )}
-    </div>
+        />
+      </SettingsRow>
+    </>
   );
+}
+
+/** A declared setting by its key, drawn as its row. */
+function SettingRowFor({ settingKey }: { settingKey: SettingKey }) {
+  const setting = settingDefinition(settingKey);
+  return setting === undefined ? null : <SettingRow setting={setting} />;
 }
 
 function IconAction({

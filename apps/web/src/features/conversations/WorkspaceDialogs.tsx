@@ -1,7 +1,9 @@
 // The dialogs that change the workspace: a form for names, folders and instructions, and a confirmation for deletes.
 
-import { DialogShell, Input, Label, Textarea } from "@workstation/ui";
-import { useEffect, useState } from "react";
+import type { ConversationInfo } from "@workstation/protocol";
+import { DialogShell, Input, Label, Switch, Textarea } from "@workstation/ui";
+import { useEffect, useId, useState } from "react";
+import { workspaceApi } from "./workspace.ts";
 
 export type Field = {
   id: string;
@@ -27,7 +29,9 @@ export type ConfirmSpec = {
   title: string;
   description: string;
   confirm: string;
-  run: () => Promise<string | undefined>;
+  /** A switch in the dialog, such as "Also delete its folder"; `run` gets whether it was on. */
+  option?: { label: string; hint?: string; checked?: boolean };
+  run: (option: boolean) => Promise<string | undefined>;
 };
 
 export function FormDialog({
@@ -114,12 +118,15 @@ export function ConfirmDialog({
 }) {
   const [problem, setProblem] = useState<string>();
   const [busy, setBusy] = useState(false);
+  const [option, setOption] = useState(spec?.option?.checked ?? false);
+  const optionId = useId();
   // A new question starts clean.
   const [shown, setShown] = useState(spec);
   if (shown !== spec) {
     setShown(spec);
     setProblem(undefined);
     setBusy(false);
+    setOption(spec?.option?.checked ?? false);
   }
   return (
     <DialogShell
@@ -137,11 +144,59 @@ export function ConfirmDialog({
       onSubmit={async () => {
         if (spec === undefined) return;
         setBusy(true);
-        const result = await spec.run();
+        const result = await spec.run(option);
         setBusy(false);
         if (result === undefined) onClose();
         else setProblem(result);
       }}
-    />
+    >
+      {spec?.option === undefined ? undefined : (
+        <div className="flex items-start gap-3 text-sm">
+          <Switch
+            id={optionId}
+            checked={option}
+            onCheckedChange={setOption}
+            className="mt-0.5"
+          />
+          <Label
+            htmlFor={optionId}
+            className="flex flex-col items-start gap-0.5 font-normal"
+          >
+            {spec.option.label}
+            {spec.option.hint === undefined ? null : (
+              <span className="text-xs break-all text-muted-foreground">
+                {spec.option.hint}
+              </span>
+            )}
+          </Label>
+        </div>
+      )}
+    </DialogShell>
   );
+}
+
+/**
+ * Asking before a conversation is deleted, everywhere it can be: a conversation with its own folder under the
+ * Workstation folder offers to delete that folder too, off unless switched on.
+ */
+export function deleteSpec(
+  conversation: Pick<ConversationInfo, "id" | "title" | "folder">,
+): ConfirmSpec {
+  return {
+    title: `Delete "${conversation.title}"?`,
+    description:
+      conversation.folder === undefined
+        ? "It cannot be undone. Files stay."
+        : "It cannot be undone.",
+    confirm: "Delete",
+    ...(conversation.folder === undefined
+      ? {}
+      : {
+          option: {
+            label: "Also delete its folder",
+            hint: `${conversation.folder} (outputs and scratch)`,
+          },
+        }),
+    run: (files) => workspaceApi.deleteConversation(conversation.id, files),
+  };
 }

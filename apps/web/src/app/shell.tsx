@@ -35,6 +35,7 @@ import {
   useState,
 } from "react";
 import { useDefaultLayout, usePanelRef } from "react-resizable-panels";
+import { firstPaintPreferences } from "@/features/preferences/use-preferences.tsx";
 
 const LAYOUT_ID = "workstation.shell.v2";
 const PRIMARY_KEY = "workstation.shell.primary";
@@ -56,6 +57,7 @@ export type Activity =
   | "studios"
   | "schedules"
   | "activity"
+  | "usage"
   | "gallery"
   | "preferences";
 const ACTIVITY_KEY = "workstation.shell.activity";
@@ -68,9 +70,17 @@ function storedActivity(): Exclude<Activity, "preferences"> {
     value === "studios" ||
     value === "schedules" ||
     value === "activity" ||
+    value === "usage" ||
     value === "gallery"
     ? value
     : "conversations";
+}
+
+/** Where the app opens: Home, unless Appearance's "Open at start" says where the owner left off. */
+function startActivity(): Exclude<Activity, "preferences"> {
+  return firstPaintPreferences()?.values["appearance.openAtStart"] === "last"
+    ? storedActivity()
+    : "home";
 }
 
 export type Shell = {
@@ -275,7 +285,7 @@ function ShellInner({
   }>(undefined);
   /** On a narrow window, the one sidebar shown as a drawer. */
   const [drawer, setDrawer] = useState<"secondary" | "right">();
-  const [activity, setActivity] = useState<Activity>(storedActivity);
+  const [activity, setActivity] = useState<Activity>(startActivity);
   /** The Preferences category last shown, kept while another item is selected. */
   const [preferencesCategory, setPreferencesCategory] =
     useState<PreferenceTab>("appearance");
@@ -292,6 +302,7 @@ function ShellInner({
     activity === "schedules" ||
     activity === "home" ||
     activity === "activity" ||
+    activity === "usage" ||
     activity === "inbox" ||
     activity === "studios" ||
     preferencesTab !== undefined;

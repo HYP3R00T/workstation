@@ -25,25 +25,26 @@ export type SearchEntry = {
 
 /** Words people use for things the titles do not say. */
 const PAGE_WORDS: Partial<Record<PreferenceTab, string>> = {
-  appearance: "theme colour color accent dark light font look",
+  appearance:
+    "theme colour color accent dark light font fonts typeface look spell check send enter start home dictation voice",
   keyboard: "keys shortcuts hotkeys bindings",
   notifications: "notify alerts desktop badge tab title count",
-  coordinator: "assistant profile avatar memory",
-  providers: "models provider api key sign in login openai anthropic",
-  account: "sessions browsers sign out devices security",
-  advanced: "logging log level turns limit general",
-  tools: "tool switch rules deferred callers description",
+  coordinator: "assistant profile avatar memory athena",
+  providers:
+    "models provider api key sign in login openai anthropic default thinking routing fast answer length verbosity background title retries cache",
   agentdefs:
     "agents subagents sub-agents personas persona voice tone avatar workers reviewers explorer egm .claude .agents definitions hash be ask",
-  skills: "skill folders paths roots SKILL.md",
   instructions: "prompt system named texts agents.md claude.md",
-  context: "compaction summary summarize thresholds window tokens",
-  codemode: "code mode script sandbox memory timeout",
-  studios: "studio plugin extension screens folder video",
-  usage: "cost spend spent tokens money price bill models projects",
+  skills: "skill folders paths roots SKILL.md",
+  tools:
+    "tool switch rules deferred callers description rtk shorter output command line web search code mode script sandbox memory timeout image generation",
+  conversations:
+    "compaction summary summarize thresholds window tokens context limit turns queue steering follow-up archive archived delete",
+  advanced:
+    "general logging log level folder workstation open in terminal editor sessions browsers sign out devices security machines proxy engine overrides",
   secrets: "secret token key password env environment variable credential api",
-  connection:
-    "retry retries timeout stream queue steering follow-up recovery restart",
+  studios: "studio plugin extension screens folder video",
+  about: "version update licences licenses credits pi built with",
 };
 
 /** Parts of pages that are not declared settings. */
@@ -93,7 +94,7 @@ const EXTRAS: readonly Omit<SearchEntry, "where">[] = [
   {
     id: "x.summary",
     title: "Summary instructions",
-    tab: "context",
+    tab: "conversations",
     words: "compact prompt",
   },
   {
@@ -101,6 +102,36 @@ const EXTRAS: readonly Omit<SearchEntry, "where">[] = [
     title: "Models",
     tab: "providers",
     words: "enable model list sign in",
+  },
+  {
+    id: "x.browsers",
+    title: "Signed-in browsers",
+    tab: "advanced",
+    words: "sessions devices sign out security account",
+  },
+  {
+    id: "x.fonts",
+    title: "Fonts",
+    tab: "appearance",
+    words: "typeface upload interface code mono",
+  },
+  {
+    id: "x.code-mode",
+    title: "Code mode",
+    tab: "tools",
+    words: "script sandbox memory timeout",
+  },
+  {
+    id: "x.archived",
+    title: "Archived conversations",
+    tab: "conversations",
+    words: "restore delete archive",
+  },
+  {
+    id: "x.licences",
+    title: "Open-source licences",
+    tab: "about",
+    words: "licenses credits packages",
   },
 ];
 

@@ -1,14 +1,17 @@
 // The model and its effort, as one button at the message box's right: the provider's logo, the model's name and the
 // effort in a word. It opens on the providers, each folding its models away; the one in use opens with the menu and
 // shows a short list, with "More models" for the rest. Under a line, only what the model in use supports: its effort
-// steps, which widen with their cost. Connecting providers lives in Preferences.
-import type { ProviderState } from "@workstation/protocol";
+// steps, which widen with their cost, and the provider's own controls it really has (Fast, Answer length). Connecting
+// providers lives in Preferences.
+import type { AnswerLength, ProviderState } from "@workstation/protocol";
 import {
   Button,
   cn,
   Popover,
   PopoverContent,
   PopoverTrigger,
+  SegmentedControl,
+  Switch,
 } from "@workstation/ui";
 import {
   CheckIcon,
@@ -16,12 +19,16 @@ import {
   ChevronRightIcon,
   ChevronUpIcon,
 } from "lucide-react";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { usePreferences } from "@/features/preferences/use-preferences.tsx";
 import { type Choice, pickerChoices } from "./ModelPicker.tsx";
 import { useModelNames, useProviderModels } from "./model-names.ts";
 import { ProviderLogo } from "./ProviderLogo.tsx";
-import { chooseModel, chooseThinking } from "./ThinkingPicker.tsx";
+import {
+  chooseModel,
+  chooseOptions,
+  chooseThinking,
+} from "./ThinkingPicker.tsx";
 import { thinkingLabel, thinkingShort } from "./thinking.ts";
 
 /** Choices grouped under their provider, in the owner's order. */
@@ -248,6 +255,7 @@ export function ModelControl({
             />
           ))}
         </div>
+        <ProviderControls state={state} conversation={conversation} />
         {thinks ? (
           <div className="mt-1 flex flex-col gap-2 border-border/60 border-t px-2 pt-2.5 pb-2">
             <span className="text-sm">Effort</span>
@@ -264,6 +272,63 @@ export function ModelControl({
         ) : null}
       </PopoverContent>
     </Popover>
+  );
+}
+
+/** The provider's own controls, only those the model in use really has: Fast, and Answer length. */
+function ProviderControls({
+  state,
+  conversation,
+}: {
+  state: ProviderState;
+  conversation: number | undefined;
+}) {
+  const fastId = useId();
+  const controls = state.controls;
+  if (controls === undefined || (!controls.fast && !controls.answerLength))
+    return null;
+  return (
+    <div className="mt-1 flex flex-col gap-2.5 border-border/60 border-t px-2 pt-2.5 pb-2">
+      {controls.fast ? (
+        <div className="flex items-center gap-2 text-sm">
+          <label htmlFor={fastId} className="flex min-w-0 flex-1 flex-col">
+            Fast
+            <span className="text-xs text-muted-foreground">
+              Priority processing, uses more of your plan
+            </span>
+          </label>
+          <Switch
+            id={fastId}
+            size="sm"
+            checked={state.fast === true}
+            onCheckedChange={(fast) =>
+              void chooseOptions({ fast: fast ? true : null }, conversation)
+            }
+          />
+        </div>
+      ) : null}
+      {controls.answerLength ? (
+        <div className="flex flex-col gap-1.5">
+          <span className="text-sm">Answer length</span>
+          <SegmentedControl
+            size="sm"
+            label="Answer length"
+            value={state.answerLength ?? "medium"}
+            options={[
+              { value: "low", label: "Short" },
+              { value: "medium", label: "Medium" },
+              { value: "high", label: "Long" },
+            ]}
+            onChange={(next) =>
+              void chooseOptions(
+                { answerLength: next as AnswerLength },
+                conversation,
+              )
+            }
+          />
+        </div>
+      ) : null}
+    </div>
   );
 }
 

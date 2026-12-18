@@ -6,10 +6,14 @@ import {
   Badge,
   Button,
   Chip,
+  ChoiceCard,
+  ChoiceGrid,
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
   ColorChoice,
+  ComingSoonBadge,
+  ComingSoonRow,
   ControlButton,
   cn,
   DataCard,
@@ -47,6 +51,7 @@ import {
   PopoverCard,
   PopoverTrigger,
   ReadBlock,
+  RecommendedMark,
   RowAction,
   Section,
   SegmentedControl,
@@ -55,14 +60,18 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
+  SettingSelect,
   SettingsGroup,
   SettingsItem,
+  SettingsRow,
+  SettingsSection,
   Skeleton,
   Slider,
   Spinner,
   STATUS,
   type Status,
   StatusIcon,
+  StepSlider,
   Switch,
   Table,
   TableBody,
@@ -102,7 +111,16 @@ import {
   WrenchIcon,
 } from "lucide-react";
 import { type ReactNode, useState } from "react";
-import { SettingSelect, SettingsRow } from "@/features/preferences/layout.tsx";
+
+/** The settings parts, as Preferences pages build with them. */
+const CONTEXT_STEPS = [
+  { value: "64000", label: "64K" },
+  { value: "128000", label: "128K" },
+  { value: "200000", label: "200K" },
+  { value: "400000", label: "400K" },
+  { value: "1000000", label: "1M" },
+  { value: "0", label: "Whole window" },
+];
 
 /** Examples sit on the page's own surface and keep to its width, as on a real page. */
 function Page({ children }: { children: ReactNode }) {
@@ -1328,6 +1346,164 @@ export function TablePrimitiveExample() {
           </TableBody>
         </Table>
       </div>
+    </Page>
+  );
+}
+
+export function SettingsSectionExample() {
+  const [on, setOn] = useState(true);
+  return (
+    <Page>
+      <SettingsSection
+        title="Answers"
+        line="A section: a title, one line on what it changes, then its rows in a group."
+        actions={
+          <ControlButton label="Reset this section">
+            <RotateCcwIcon />
+          </ControlButton>
+        }
+      >
+        <SettingsGroup>
+          <SettingsRow
+            label="Summarize when full"
+            hint="A row with a switch in the control column."
+          >
+            <Switch
+              aria-label="Summarize when full"
+              checked={on}
+              onCheckedChange={setOn}
+            />
+          </SettingsRow>
+          <SettingsRow
+            label="Retries"
+            hint="Badges sit beside the name."
+            badges={<RecommendedMark>Recommended</RecommendedMark>}
+          >
+            <SettingSelect
+              label="Retries"
+              value="3"
+              onChange={() => undefined}
+              items={[
+                { value: "0", label: "None" },
+                { value: "3", label: "3" },
+              ]}
+            />
+          </SettingsRow>
+          <SettingsRow
+            label="An indented row"
+            hint="For a setting that belongs to the one above."
+            indent
+          >
+            <Switch aria-label="An indented row" />
+          </SettingsRow>
+        </SettingsGroup>
+      </SettingsSection>
+      <SettingsSection
+        title="Image generation"
+        badge={<ComingSoonBadge about="What it will do, in the tooltip." />}
+        line="A whole section can be coming."
+      >
+        <SettingsGroup>
+          <ComingSoonRow
+            label="Voice dictation"
+            hint="Greyed out, with how the control will look."
+            about="Local speech to text, or a cloud service with your own key."
+            preview={
+              <SegmentedControl
+                size="sm"
+                label="Voice dictation engine"
+                value="local"
+                options={[
+                  { value: "local", label: "Local" },
+                  { value: "cloud", label: "Cloud" },
+                ]}
+                onChange={() => undefined}
+              />
+            }
+          />
+        </SettingsGroup>
+      </SettingsSection>
+    </Page>
+  );
+}
+
+export function StepSliderExample() {
+  const [limit, setLimit] = useState("200000");
+  const [at, setAt] = useState("85");
+  return (
+    <Page>
+      <SettingsGroup>
+        <SettingsRow
+          label="Context limit"
+          hint="Steps from a list, with the recommended one marked."
+          wide
+        >
+          <StepSlider
+            label="Context limit"
+            steps={CONTEXT_STEPS}
+            value={limit}
+            onChange={setLimit}
+            recommended={["200000"]}
+            ticks={["64000", "200000", "1000000"]}
+          />
+        </SettingsRow>
+        <SettingsRow
+          label="Summarize at"
+          hint="A recommended range, said in words."
+          wide
+        >
+          <StepSlider
+            label="Summarize at"
+            steps={["50", "60", "70", "80", "85", "90", "95"].map((value) => ({
+              value,
+              label: `${value}%`,
+            }))}
+            value={at}
+            onChange={setAt}
+            recommended={["80", "85", "90"]}
+            recommendedText="Recommended: 80–90%"
+          />
+        </SettingsRow>
+      </SettingsGroup>
+    </Page>
+  );
+}
+
+const SAMPLE_FONTS = [
+  { id: "sans", name: "System sans", family: "ui-sans-serif, system-ui" },
+  { id: "serif", name: "System serif", family: "ui-serif, Georgia, serif" },
+  { id: "mono", name: "System mono", family: "ui-monospace, monospace" },
+];
+
+export function ChoiceCardExample() {
+  const [chosen, setChosen] = useState("sans");
+  return (
+    <Page>
+      <ChoiceGrid label="Font" min={160}>
+        {SAMPLE_FONTS.map((font) => (
+          <ChoiceCard
+            key={font.id}
+            name={font.name}
+            {...(font.id === "mono" ? { detail: "Yours" } : {})}
+            chosen={chosen === font.id}
+            onChoose={() => setChosen(font.id)}
+            preview={
+              <span className="text-2xl" style={{ fontFamily: font.family }}>
+                Aa
+              </span>
+            }
+            {...(font.id === "mono"
+              ? {
+                  actions: (
+                    <ControlButton label="Remove this font" size="icon-xs">
+                      <Trash2Icon />
+                    </ControlButton>
+                  ),
+                }
+              : {})}
+          />
+        ))}
+      </ChoiceGrid>
     </Page>
   );
 }

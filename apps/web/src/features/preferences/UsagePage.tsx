@@ -1,4 +1,4 @@
-// Preferences, Usage: what this machine's agents have spent, from Core's ledger. Totals, then by project, by model, the
+// Usage: what this machine's agents have spent, from Core's ledger. Totals, then by project, by model, the
 // conversations that spent most, and by tool. Cost is what the providers' price lists say; a subscription's real cost
 // differs.
 import type { Usage, UsageBreakdown } from "@workstation/protocol";

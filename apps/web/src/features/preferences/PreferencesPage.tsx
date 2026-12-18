@@ -1,5 +1,6 @@
-// The Preferences page, shown in the main area; its categories are in the secondary sidebar (PreferencesNav). Each tab lists the settings declared for it; Keyboard and
-// Agents & Providers have their own views. Tabs with nothing yet say what will live there.
+// The Preferences page, shown in the main area; its categories are in the secondary sidebar (PreferencesNav), in three
+// groups: This browser, Agents and Machine. Most tabs have a page of their own made of the shared settings parts; a
+// tab without one lists the settings declared for it. The Reset button resets the declared settings the page draws.
 import type {
   CoordinatorProfile,
   ProviderState,
@@ -26,7 +27,6 @@ import {
 import { ArrowLeftIcon, MonitorIcon, RotateCcwIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { SCOPES } from "@/components/scopes.tsx";
-import { AccountPanel } from "@/features/account/AccountPanel.tsx";
 import { AppearanceTab } from "@/features/appearance/AppearanceTab.tsx";
 import type { Status } from "@/features/chat/use-conversation.ts";
 import {
@@ -36,19 +36,20 @@ import {
 import { CoordinatorPreferences } from "@/features/coordinator/CoordinatorPreferences.tsx";
 import { MachineTabs } from "@/features/machines/MachineTabs.tsx";
 import { usePreferenceMachine } from "@/features/machines/preference-machine.ts";
-import { ModelsPanel } from "@/features/models/ModelsPanel.tsx";
-import { CodeModePage, ContextPage } from "./AdvancedPages.tsx";
+import { AboutPage } from "./AboutPage.tsx";
 import { AgentsPage } from "./AgentsPage.tsx";
+import { ConversationsPage } from "./ConversationsPage.tsx";
+import { GeneralPage } from "./GeneralPage.tsx";
 import { InstructionsPage } from "./InstructionsPage.tsx";
 import { KeyboardTab } from "./KeyboardTab.tsx";
 import { PAGE_WIDTH, PageWidth } from "./layout.tsx";
+import { ModelsPage } from "./ModelsPage.tsx";
 import { NAV_TITLES } from "./PreferencesNav.tsx";
+import { DeclaredRows } from "./rows.tsx";
 import { SecretsPage } from "./SecretsPage.tsx";
-import { SettingRow } from "./SettingRow.tsx";
 import { SkillsPage } from "./SkillsPage.tsx";
 import { StudiosPage } from "./StudiosPage.tsx";
 import { ToolsPage } from "./ToolsPage.tsx";
-import { UsagePage } from "./UsagePage.tsx";
 import { usePreferences } from "./use-preferences.tsx";
 
 export function PreferencesPage({
@@ -74,47 +75,7 @@ export function PreferencesPage({
   const settings = (SETTINGS as readonly SettingDefinition[]).filter(
     (setting) => setting.tab === tab && setting.custom !== true,
   );
-  let body: ReactNode;
-  if (tab === "keyboard") body = <KeyboardTab />;
-  else if (tab === "appearance")
-    body = (
-      <AppearanceTab
-        more={
-          settings.length === 0 ? null : (
-            <SettingsGroup>
-              {settings.map((setting) => (
-                <SettingRow key={setting.key} setting={setting} />
-              ))}
-            </SettingsGroup>
-          )
-        }
-      />
-    );
-  else if (tab === "account") body = <AccountPanel />;
-  else if (tab === "coordinator")
-    body = (
-      <CoordinatorPreferences profile={coordinator} workspace={workspace} />
-    );
-  else if (tab === "providers") {
-    body = <ModelsPanel state={providers} />;
-  } else {
-    body = (
-      <SettingsGroup>
-        {settings.map((setting) => (
-          <SettingRow key={setting.key} setting={setting} />
-        ))}
-      </SettingsGroup>
-    );
-  }
-  if (tab === "tools") body = <ToolsPage />;
-  else if (tab === "skills") body = <SkillsPage />;
-  else if (tab === "agentdefs") body = <AgentsPage />;
-  else if (tab === "instructions") body = <InstructionsPage onTab={onTab} />;
-  else if (tab === "context") body = <ContextPage onTab={onTab} />;
-  else if (tab === "codemode") body = <CodeModePage />;
-  else if (tab === "secrets") body = <SecretsPage />;
-  else if (tab === "usage") body = <UsagePage />;
-  else if (tab === "studios") body = <StudiosPage />;
+  const body = pageFor(tab, { onTab, providers, coordinator, workspace });
   const current = PREFERENCE_TABS.find((item) => item.id === tab);
   return (
     <section aria-label="Preferences" className="flex h-full min-h-0 flex-col">
@@ -217,19 +178,65 @@ export function PreferencesPage({
           {preferences.error}
         </p>
       ) : null}
-      {tab === "providers" ? (
-        // Its columns scroll on their own, so the page itself does not.
-        <div className="min-h-0 flex-1 px-6 pt-2 pb-5 max-[900px]:px-4">
-          {body}
+      <ScrollArea className="min-h-0 flex-1">
+        <div className="px-6 py-4 max-[900px]:px-4">
+          <PageWidth width={PAGE_WIDTH[tab]}>{body}</PageWidth>
         </div>
-      ) : (
-        <ScrollArea className="min-h-0 flex-1">
-          <div className="px-6 py-4 max-[900px]:px-4">
-            <PageWidth width={PAGE_WIDTH[tab]}>{body}</PageWidth>
-          </div>
-        </ScrollArea>
-      )}
+      </ScrollArea>
       <ConfirmDialog spec={confirm} onClose={() => setConfirm(undefined)} />
     </section>
   );
+}
+
+/** Each tab's page; a tab without its own draws the settings declared for it. */
+function pageFor(
+  tab: PreferenceTab,
+  {
+    onTab,
+    providers,
+    coordinator,
+    workspace,
+  }: {
+    onTab: (tab: PreferenceTab) => void;
+    providers: ProviderState | undefined;
+    coordinator: CoordinatorProfile | undefined;
+    workspace: Workspace | undefined;
+  },
+): ReactNode {
+  switch (tab) {
+    case "appearance":
+      return <AppearanceTab />;
+    case "keyboard":
+      return <KeyboardTab />;
+    case "coordinator":
+      return (
+        <CoordinatorPreferences profile={coordinator} workspace={workspace} />
+      );
+    case "providers":
+      return <ModelsPage state={providers} />;
+    case "agentdefs":
+      return <AgentsPage state={providers} />;
+    case "instructions":
+      return <InstructionsPage onTab={onTab} />;
+    case "skills":
+      return <SkillsPage />;
+    case "tools":
+      return <ToolsPage />;
+    case "conversations":
+      return <ConversationsPage onTab={onTab} workspace={workspace} />;
+    case "advanced":
+      return <GeneralPage />;
+    case "secrets":
+      return <SecretsPage workspace={workspace} />;
+    case "studios":
+      return <StudiosPage />;
+    case "about":
+      return <AboutPage />;
+    default:
+      return (
+        <SettingsGroup>
+          <DeclaredRows tab={tab} />
+        </SettingsGroup>
+      );
+  }
 }

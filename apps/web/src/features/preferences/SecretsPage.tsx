@@ -1,15 +1,24 @@
 // Preferences, Secrets: values agents use by name without seeing them. A value goes in and never comes back out: the
 // page shows names and dates, and lets the owner add, replace, rename and delete. Agents get them as environment
-// variables in bash, and Core masks any value that shows up in a tool's result.
-import type { SecretInfo } from "@workstation/protocol";
+// variables in bash, and Core masks any value that shows up in a tool's result. The machine's secrets are for every
+// project; a project's own (SecretsList with a project, on its page) are for its conversations and win on a shared
+// name. This page lists which projects have their own.
+import type { SecretInfo, Workspace } from "@workstation/protocol";
 import {
   Button,
+  ComingSoonBadge,
+  ComingSoonRow,
+  ControlButton,
   EmptyState,
   Input,
   RowAction,
   SettingsGroup,
+  SettingsRow,
+  SettingsSection,
+  Switch,
 } from "@workstation/ui";
 import {
+  ArrowUpRightIcon,
   CheckIcon,
   KeyRoundIcon,
   PencilIcon,
@@ -18,6 +27,7 @@ import {
   XIcon,
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import { openProjectSettings } from "@/features/projects/open.ts";
 import { call } from "@/lib/api.ts";
 
 const NAME = /^[A-Z][A-Z0-9_]{0,63}$/;
@@ -31,17 +41,79 @@ function ago(at: number, now: number): string {
   return new Date(at).toLocaleDateString();
 }
 
-export function SecretsPage() {
+export function SecretsPage({
+  workspace,
+}: {
+  workspace: Workspace | undefined;
+}) {
+  const [machine, setMachine] = useState<string[]>([]);
+  return (
+    <div className="flex flex-col gap-10">
+      <SettingsSection
+        title="Secrets"
+        line={
+          <>
+            Tokens and keys your agents use by name, such as{" "}
+            <code className="font-mono text-xs">$GITHUB_TOKEN</code> in a
+            command. Core keeps them encrypted and never shows a value again;
+            tool results show a value that slips out as{" "}
+            <code className="font-mono text-xs">[secret NAME]</code>. A
+            command's output is masked once it finishes, not while it streams.
+          </>
+        }
+      >
+        <h4 className="text-sm font-medium">
+          On this machine{" "}
+          <span className="font-normal text-muted-foreground">
+            Every project can use these
+          </span>
+        </h4>
+        <SecretsList onNames={setMachine} />
+      </SettingsSection>
+      <ProjectSecrets workspace={workspace} machine={machine} />
+      <SettingsSection
+        title="Hide personal data from models"
+        badge={<ComingSoonBadge />}
+        line="Names, emails and IDs are swapped for placeholders before anything reaches a model, and swapped back in the answer."
+      >
+        <SettingsGroup>
+          <ComingSoonRow
+            label="Hide personal data"
+            hint="Off until it is built: models see what you send."
+            preview={<Switch aria-label="Hide personal data" />}
+          />
+        </SettingsGroup>
+      </SettingsSection>
+    </div>
+  );
+}
+
+/**
+ * The secrets of the machine, or of one project: add, replace, rename and delete. A project's are used only in its
+ * conversations, and one with a machine secret's name wins there.
+ */
+export function SecretsList({
+  project,
+  onNames,
+}: {
+  project?: string;
+  /** Told the names whenever they are read. */
+  onNames?: (names: string[]) => void;
+}) {
   const [secrets, setSecrets] = useState<SecretInfo[]>();
   const [problem, setProblem] = useState<string>();
+  const scope =
+    project === undefined ? "" : `?project=${encodeURIComponent(project)}`;
   const load = useCallback(async () => {
-    const response = await fetch("/api/secrets").catch(() => undefined);
+    const response = await fetch(`/api/secrets${scope}`).catch(() => undefined);
     if (response?.ok !== true) {
       setProblem("Core did not answer with the secrets.");
       return;
     }
-    setSecrets(((await response.json()) as { secrets: SecretInfo[] }).secrets);
-  }, []);
+    const list = ((await response.json()) as { secrets: SecretInfo[] }).secrets;
+    setSecrets(list);
+    onNames?.(list.map((item) => item.name));
+  }, [scope, onNames]);
   useEffect(() => void load(), [load]);
   const run = async (outcome: Promise<string | undefined>) => {
     const error = await outcome;
@@ -49,21 +121,12 @@ export function SecretsPage() {
     await load();
     return error === undefined;
   };
+  const path = (name: string) => `/api/secrets/${name}${scope}`;
   return (
-    <div className="flex flex-col gap-6">
-      <p className="text-sm text-muted-foreground">
-        Tokens and keys your agents use by name, such as{" "}
-        <code className="font-mono text-xs">$GITHUB_TOKEN</code> in a command.
-        Core keeps them encrypted and never shows a value again; tool results
-        show a value that slips out as{" "}
-        <code className="font-mono text-xs">[secret NAME]</code>. A command's
-        output is masked once it finishes, not while it streams.
-      </p>
+    <div className="flex flex-col gap-3">
       <AddSecret
         taken={secrets?.map((item) => item.name) ?? []}
-        onSave={(name, value) =>
-          run(call("PUT", `/api/secrets/${name}`, { value }))
-        }
+        onSave={(name, value) => run(call("PUT", path(name), { value }))}
       />
       {problem === undefined ? null : (
         <p role="alert" className="text-sm text-destructive">
@@ -72,9 +135,14 @@ export function SecretsPage() {
       )}
       {secrets === undefined ? null : secrets.length === 0 ? (
         <EmptyState
+          size="tile"
           icon={<KeyRoundIcon />}
           title="No secrets yet"
-          description="Add one above; agents see its name, never its value."
+          description={
+            project === undefined
+              ? "Add one above; agents see its name, never its value."
+              : "Add one above for this project's conversations only."
+          }
         />
       ) : (
         <SettingsGroup>
@@ -83,19 +151,87 @@ export function SecretsPage() {
               key={secret.name}
               secret={secret}
               onReplace={(value) =>
-                run(call("PUT", `/api/secrets/${secret.name}`, { value }))
+                run(call("PUT", path(secret.name), { value }))
               }
               onRename={(name) =>
-                run(call("PATCH", `/api/secrets/${secret.name}`, { name }))
+                run(call("PATCH", path(secret.name), { name }))
               }
-              onDelete={() =>
-                run(call("DELETE", `/api/secrets/${secret.name}`))
-              }
+              onDelete={() => run(call("DELETE", path(secret.name)))}
             />
           ))}
         </SettingsGroup>
       )}
     </div>
+  );
+}
+
+/** Each project that has secrets of its own, by name only; they are set on the project's page. */
+function ProjectSecrets({
+  workspace,
+  machine,
+}: {
+  workspace: Workspace | undefined;
+  machine: readonly string[];
+}) {
+  const [found, setFound] =
+    useState<{ id: string; name: string; secrets: string[] }[]>();
+  const projects = workspace?.projects ?? [];
+  const key = projects.map((project) => project.id).join(",");
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the project ids are the reason to read again
+  useEffect(() => {
+    let live = true;
+    void Promise.all(
+      projects.map(async (project) => {
+        const response = await fetch(
+          `/api/secrets?project=${encodeURIComponent(project.id)}`,
+        ).catch(() => undefined);
+        const list =
+          response?.ok === true
+            ? ((await response.json()) as { secrets: SecretInfo[] }).secrets
+            : [];
+        return {
+          id: project.id,
+          name: project.name,
+          secrets: list.map((item) => item.name),
+        };
+      }),
+    ).then((all) => {
+      if (live) setFound(all.filter((item) => item.secrets.length > 0));
+    });
+    return () => {
+      live = false;
+    };
+  }, [key]);
+  return (
+    <SettingsSection
+      title="Projects with their own"
+      line="Set on each project's page. With the same name, the project's value wins in its conversations."
+    >
+      {found === undefined ? null : found.length === 0 ? (
+        <p className="text-sm text-muted-foreground">
+          No project has secrets of its own.
+        </p>
+      ) : (
+        <SettingsGroup>
+          {found.flatMap((project) =>
+            project.secrets.map((name) => (
+              <SettingsRow
+                key={`${project.id}:${name}`}
+                label={name}
+                hint={`${project.name} · ${machine.includes(name) ? "overrides the one on this machine" : "its own value"}`}
+              >
+                <ControlButton
+                  label={`Open ${project.name}`}
+                  onClick={() => openProjectSettings(project.id)}
+                >
+                  <ArrowUpRightIcon />
+                </ControlButton>
+              </SettingsRow>
+            )),
+          )}
+        </SettingsGroup>
+      )}
+    </SettingsSection>
   );
 }
 

@@ -1,6 +1,10 @@
 // Choosing a model and a thinking level: for one conversation, or (with no conversation, as in a new one not yet
 // started) the defaults new conversations start with.
-import type { ConversationInfo, ProviderState } from "@workstation/protocol";
+import type {
+  AnswerLength,
+  ConversationInfo,
+  ProviderState,
+} from "@workstation/protocol";
 import { call } from "@/lib/api.ts";
 
 export function chooseThinking(level: string, conversation?: number) {
@@ -26,7 +30,17 @@ export function chooseModel(
   );
 }
 
-/** The providers' state with one conversation's own model and thinking level in place of the defaults. */
+/** The Fast switch or the answer length: for one conversation, or the defaults new conversations start with. */
+export function chooseOptions(
+  change: { fast?: boolean | null; answerLength?: AnswerLength | null },
+  conversation?: number,
+) {
+  return conversation === undefined
+    ? call("PUT", "/api/model-options", change)
+    : call("PATCH", `/api/conversations/${conversation}`, change);
+}
+
+/** The providers' state with one conversation's own model, thinking level and provider controls in place of the defaults. */
 export function settingOf(
   state: ProviderState | undefined,
   conversation: ConversationInfo | undefined,
@@ -37,5 +51,12 @@ export function settingOf(
     model: conversation.model,
     thinkingLevel: conversation.thinkingLevel,
     thinkingLevels: conversation.thinkingLevels,
+    fast: conversation.fast === true,
+    ...(conversation.answerLength === undefined
+      ? {}
+      : { answerLength: conversation.answerLength }),
+    ...(conversation.controls === undefined
+      ? {}
+      : { controls: conversation.controls }),
   };
 }

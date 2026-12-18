@@ -1,9 +1,13 @@
-// Preferences' categories, shown in the secondary sidebar, in two groups as in Console: Client, kept in this
-// browser only, and Machine, kept by the Core of the machine chosen at the top of a machine page. Each group folds
-// away and remembers it. The button at the bottom leaves Preferences, beside the gear that opened it.
+// Preferences' categories, shown in the secondary sidebar, in three groups by what the person is doing: This browser
+// (kept here only), Agents (shaping how the agents work) and Machine (running this machine's Core), then each project's
+// own page. Each group folds away and remembers it.
 
 import type { CoordinatorProfile, Project } from "@workstation/protocol";
-import type { PreferenceTab } from "@workstation/protocol/settings";
+import {
+  PREFERENCE_GROUPS,
+  PREFERENCE_TABS,
+  type PreferenceTab,
+} from "@workstation/protocol/settings";
 import {
   Button,
   Collapsible,
@@ -17,18 +21,15 @@ import {
 import {
   BellIcon,
   BotIcon,
-  BracesIcon,
   ChevronRightIcon,
-  CoinsIcon,
   FolderIcon,
-  GaugeIcon,
   HammerIcon,
+  InfoIcon,
   KeyboardIcon,
   KeyRoundIcon,
   LayoutGridIcon,
-  MonitorSmartphoneIcon,
+  MessagesSquareIcon,
   PaletteIcon,
-  RadioTowerIcon,
   ScrollTextIcon,
   SearchIcon,
   SparklesIcon,
@@ -50,50 +51,47 @@ import {
 
 export const TAB_ICONS: Record<PreferenceTab, typeof PaletteIcon> = {
   appearance: PaletteIcon,
-  keyboard: KeyboardIcon,
   notifications: BellIcon,
+  keyboard: KeyboardIcon,
   coordinator: SparklesIcon,
   providers: BotIcon,
-  account: MonitorSmartphoneIcon,
-  advanced: WrenchIcon,
-  tools: HammerIcon,
   agentdefs: UsersIcon,
-  skills: SkillIcon,
   instructions: ScrollTextIcon,
-  context: GaugeIcon,
-  codemode: BracesIcon,
+  skills: SkillIcon,
+  tools: HammerIcon,
+  conversations: MessagesSquareIcon,
+  advanced: WrenchIcon,
   secrets: KeyRoundIcon,
-  usage: CoinsIcon,
   studios: LayoutGridIcon,
-  connection: RadioTowerIcon,
+  about: InfoIcon,
 };
 
-/** The nav's order, each category's name there and the line under it that says what is inside. */
-export const NAV_TITLES: Partial<
-  Record<PreferenceTab, { title: string; line: string }>
+/** Each category's name in the nav and the line under it that says what is inside. */
+export const NAV_TITLES: Record<
+  PreferenceTab,
+  { title: string; line: string }
 > = {
-  advanced: { title: "General", line: "Core, start-up, this machine" },
-  appearance: { title: "Appearance", line: "Themes, scenes, type, density" },
-  keyboard: { title: "Shortcuts", line: "Every command and its keys" },
+  appearance: { title: "Appearance", line: "Themes, fonts, scenes, reading" },
   notifications: { title: "Notifications", line: "What reaches you, and how" },
+  keyboard: { title: "Shortcuts", line: "Every command and its keys" },
   coordinator: { title: "Athena", line: "Name, face, what she is told" },
-  providers: { title: "Models", line: "Connections, defaults, thinking" },
+  providers: { title: "Models", line: "Sign-ins, defaults, routing" },
   agentdefs: { title: "Agents", line: "Built-in and your own" },
   instructions: { title: "Instructions", line: "What every agent is told" },
   skills: { title: "Skills", line: "Reusable instructions" },
-  tools: { title: "Tools and sources", line: "CLIs, the browser, search" },
-  codemode: { title: "Code mode", line: "Tools called from code" },
-  context: { title: "Context", line: "Compacting and limits" },
+  tools: { title: "Tools", line: "CLIs, code mode, the web" },
+  conversations: {
+    title: "Conversations",
+    line: "Answers, context, archive",
+  },
+  advanced: { title: "General", line: "Folders, apps, browsers, logs" },
   secrets: { title: "Secrets", line: "Keys agents may use" },
   studios: { title: "Studios", line: "Sleep, limits, folders" },
-  account: { title: "Signed-in browsers", line: "Where you are signed in" },
-  usage: { title: "Usage", line: "Tokens and what they cost" },
-  connection: { title: "Reliability", line: "Retries and timeouts" },
+  about: { title: "About", line: "Version, updates, credits" },
 };
-const NAV_ORDER = Object.keys(NAV_TITLES) as PreferenceTab[];
 
 export const PLACE_TITLES = {
-  client: { title: "Client", hint: "Kept in this browser only" },
+  client: { title: "This browser", hint: "Kept in this browser only" },
   machine: { title: "Machine", hint: "Kept by the machine's Core" },
   projects: { title: "Projects", hint: "Each project's own settings" },
 } as const;
@@ -282,11 +280,15 @@ export function PreferencesNav({
           aria-label="Preference categories"
           className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-1.5 pb-3"
         >
-          <ul className="flex flex-col gap-px">
-            {NAV_ORDER.map((id) => (
-              <li key={id}>{button(id)}</li>
-            ))}
-          </ul>
+          {PREFERENCE_GROUPS.map((group) => (
+            <Group key={group.id} place={group.id} title={group.title}>
+              {PREFERENCE_TABS.filter((item) => item.group === group.id).map(
+                (item) => (
+                  <li key={item.id}>{button(item.id)}</li>
+                ),
+              )}
+            </Group>
+          ))}
           {projects.length === 0 ? null : (
             <Group place="projects">
               {projects.map((project) => (
