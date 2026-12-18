@@ -54,10 +54,7 @@ export function PageHeader({
 }) {
   return (
     <header
-      className={cn(
-        "flex h-11 shrink-0 items-center gap-2 border-b border-border/50 px-4",
-        className,
-      )}
+      className={cn("flex h-11 shrink-0 items-center gap-2 px-4", className)}
     >
       {leading}
       {icon === undefined ? null : (

@@ -91,7 +91,8 @@ test("an accent takes a shade that suits each theme, readable on its background"
   const shades = new Set(
     BUILTIN_THEMES.map((theme) => withAccent(theme, "blue").palette.accent),
   );
-  assert.ok(shades.size >= BUILTIN_THEMES.length - 1);
+  // The grey-accent themes (Workstation Light and Dark, Daylight, Midnight) share the accent's own shade per mode.
+  assert.ok(shades.size >= BUILTIN_THEMES.length - 3);
   for (const theme of BUILTIN_THEMES) {
     for (const choice of ["blue", "amber", "#ff00aa", "#111111"]) {
       const tokens = themeTokens(withAccent(theme, choice));
