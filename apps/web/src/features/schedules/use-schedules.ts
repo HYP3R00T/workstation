@@ -64,5 +64,7 @@ export function useSchedules() {
     update: (id: string, patch: UpdateSchedule) =>
       act("PATCH", `/api/schedules/${id}`, patch),
     remove: (id: string) => act("DELETE", `/api/schedules/${id}`),
+    /** Fires it now, as its time would, without moving its next run. */
+    runNow: (id: string) => act("POST", `/api/schedules/${id}/run`),
   };
 }

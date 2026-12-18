@@ -9,6 +9,7 @@ import {
   CheckIcon,
   ClockIcon,
   PencilIcon,
+  PlayIcon,
   PlusIcon,
   TrashIcon,
   XIcon,
@@ -65,6 +66,7 @@ export function SchedulesPage({
   const [editing, setEditing] = useState<{ schedule?: Schedule }>();
   const [chosenId, setChosenId] = useState<string>();
   const [confirming, setConfirming] = useState(false);
+  const [running, setRunning] = useState(false);
   const schedules = store.schedules ?? [];
   const chosen = schedules.find((item) => item.id === chosenId) ?? schedules[0];
   const place = (schedule: Schedule): string => {
@@ -271,24 +273,46 @@ export function SchedulesPage({
                 {chosen.prompt}
               </p>
             </Field>
-            <Field title="Last run">
-              {chosen.lastRunAt === undefined ? (
+            <Field title="Recent runs">
+              {(chosen.runs ?? []).length === 0 &&
+              chosen.lastRunAt === undefined ? (
                 <p className="text-xs text-muted-foreground">Not yet.</p>
               ) : (
-                <p className="flex items-center gap-1.5 text-xs">
-                  {chosen.lastStatus === "failed" ? (
-                    <XIcon className="size-3.5 text-destructive" />
-                  ) : (
-                    <CheckIcon className="size-3.5 text-success" />
-                  )}
-                  {friendlyTime(chosen.lastRunAt, now)}
-                  {chosen.lastStatus === "queued"
-                    ? " · waited for the conversation"
-                    : ""}
-                  {chosen.lastError === undefined
-                    ? ""
-                    : ` · ${chosen.lastError}`}
-                </p>
+                <ul className="flex flex-col gap-1">
+                  {(chosen.runs !== undefined && chosen.runs.length > 0
+                    ? [...chosen.runs].reverse()
+                    : [
+                        {
+                          at: chosen.lastRunAt ?? 0,
+                          status: chosen.lastStatus ?? "started",
+                          ...(chosen.lastError === undefined
+                            ? {}
+                            : { error: chosen.lastError }),
+                        },
+                      ]
+                  ).map((run) => (
+                    <li
+                      key={run.at}
+                      className="flex items-center gap-1.5 text-xs"
+                    >
+                      {run.status === "failed" ? (
+                        <XIcon className="size-3.5 shrink-0 text-destructive" />
+                      ) : (
+                        <CheckIcon className="size-3.5 shrink-0 text-success" />
+                      )}
+                      <span className="min-w-0 truncate">
+                        {friendlyTime(run.at, now)}
+                        {"manual" in run && run.manual === true
+                          ? " · run by hand"
+                          : ""}
+                        {run.status === "queued"
+                          ? " · waited for the conversation"
+                          : ""}
+                        {run.error === undefined ? "" : ` · ${run.error}`}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
               )}
             </Field>
           </div>
@@ -327,6 +351,18 @@ export function SchedulesPage({
                   <TrashIcon />
                 </Button>
                 <span className="flex-1" />
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={running}
+                  onClick={() => {
+                    setRunning(true);
+                    void store.runNow(chosen.id).then(() => setRunning(false));
+                  }}
+                >
+                  <PlayIcon />
+                  Run now
+                </Button>
                 <Button
                   size="sm"
                   onClick={() => setEditing({ schedule: chosen })}
