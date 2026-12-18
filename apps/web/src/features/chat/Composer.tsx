@@ -56,6 +56,7 @@ import { mayFocusComposer, pageSurroundings } from "./composer-focus.ts";
 import { composerAction, type WhenBusy } from "./composer-state.ts";
 import { CYCLE_MODE } from "./ModeControl.tsx";
 import type { SkillRef } from "./mentions.tsx";
+import { onPrefill, takePrefill } from "./prefill.ts";
 import { TokenInput, type TokenInputHandle } from "./TokenInput.tsx";
 import { TOKEN_ICONS } from "./token-icons.tsx";
 
@@ -207,7 +208,13 @@ export function Composer({
   const [dismissed, setDismissed] = useState<number>();
   const [paths, setPaths] = useState<ProjectPaths>();
   const [focused, setFocused] = useState(false);
-  const showHint = usePreferences().value("appearance.composerHint") !== false;
+  const preferences = usePreferences();
+  const showHint = preferences.value("appearance.composerHint") !== false;
+  // Appearance › Send with: Enter, or Ctrl+Enter (Cmd on a Mac) with Enter adding a line.
+  const sendWithModifier =
+    preferences.value("appearance.sendWith") === "mod-enter";
+  const sendKey = sendWithModifier ? "Ctrl+Enter" : "Enter";
+  const spellCheck = preferences.value("appearance.spellCheck") === true;
   const imageInput = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLDivElement>(null);
   /** Adds the image files among `files`; says why when one cannot be added. */
@@ -235,6 +242,18 @@ export function Composer({
     setTimeout(() => box.current?.focus(), 0);
   };
   const box = useRef<TokenInputHandle>(null);
+  // Text another page left for the next message box, such as Ask agent on a project's GitHub list.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `focusKey` is the trigger.
+  useEffect(() => {
+    const take = () => {
+      const text = takePrefill();
+      if (text === undefined) return;
+      setDraft(text);
+      setTimeout(() => box.current?.focus(), 0);
+    };
+    take();
+    return onPrefill(take);
+  }, [focusKey]);
   // Showing a conversation (or the composer mounting) puts the cursor in the box.
   // biome-ignore lint/correctness/useExhaustiveDependencies: `focusKey` is the trigger.
   useEffect(() => {
@@ -580,7 +599,7 @@ export function Composer({
       return;
     }
     const modifier = event.metaKey || event.ctrlKey;
-    if (!event.shiftKey && !modifier) {
+    if (!event.shiftKey && modifier === sendWithModifier) {
       event.preventDefault();
       if (action.enter !== "none") submit(action.enter);
     }
@@ -760,6 +779,7 @@ export function Composer({
                 setDismissed(undefined);
               }}
               onCaretChange={setCaret}
+              spellCheck={spellCheck}
               onKeyDown={onKeyDown}
               onPaste={(event) => {
                 if (!allowImages || event.clipboardData.files.length === 0)
@@ -861,7 +881,7 @@ export function Composer({
               >
                 <BoxButton
                   label="Steer: join the work now"
-                  shortcut={whenBusy === "steer" ? "Enter" : "Alt+Enter"}
+                  shortcut={whenBusy === "steer" ? sendKey : "Alt+Enter"}
                   pressed={whenBusy === "steer"}
                   inset
                   onClick={() => setWhenBusy("steer")}
@@ -870,7 +890,7 @@ export function Composer({
                 </BoxButton>
                 <BoxButton
                   label="Queue: send after the answer"
-                  shortcut={whenBusy === "queue" ? "Enter" : "Alt+Enter"}
+                  shortcut={whenBusy === "queue" ? sendKey : "Alt+Enter"}
                   pressed={whenBusy === "queue"}
                   inset
                   onClick={() => setWhenBusy("queue")}
@@ -902,7 +922,7 @@ export function Composer({
             {action.primary === "steer" || action.primary === "queue" ? (
               <BoxButton
                 label={action.primary === "steer" ? "Steer" : "Queue"}
-                shortcut="Enter"
+                shortcut={sendKey}
                 primary
                 submit
               >
@@ -916,7 +936,7 @@ export function Composer({
             {action.primary === "send" ? (
               <BoxButton
                 label="Send"
-                shortcut="Enter"
+                shortcut={sendKey}
                 primary
                 submit
                 disabled={action.disabled}

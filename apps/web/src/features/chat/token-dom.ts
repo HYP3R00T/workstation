@@ -27,6 +27,8 @@ function iconElement(key: string): HTMLSpanElement {
 function chip(text: string, token: TokenMatch): HTMLSpanElement {
   const word = text.slice(token.start, token.end);
   const element = span(TOKEN_CLASS);
+  // A chip names a skill, an agent or a path: never underlined as a misspelling.
+  element.spellcheck = false;
   element.dataset.token = token.kind;
   element.title = token.title;
   element.append(iconElement(token.icon));

@@ -48,6 +48,7 @@ export function TokenInput({
   className,
   onKeyDown,
   onPaste,
+  spellCheck = false,
   ...rest
 }: Omit<
   ComponentProps<"div">,
@@ -365,7 +366,7 @@ export function TokenInput({
       aria-multiline="true"
       contentEditable
       suppressContentEditableWarning
-      spellCheck={false}
+      spellCheck={spellCheck}
       translate="no"
       data-placeholder={placeholder}
       data-empty="true"
