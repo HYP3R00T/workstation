@@ -95,3 +95,32 @@ export const GitHubItems = z.object({
   problem: z.string().optional(),
 });
 export type GitHubItems = z.infer<typeof GitHubItems>;
+
+/** One open pull request or issue in a project's repository, for the project page's GitHub list. */
+export const ProjectGitHubItem = z.object({
+  kind: z.enum(["pull", "issue"]),
+  number: z.number().int(),
+  title: z.string(),
+  url: z.string(),
+  updatedAt: z.number(),
+  author: z.string().optional(),
+  draft: z.boolean().optional(),
+  /** A pull request's checks, summed up. */
+  checks: z.enum(["passing", "failing", "pending"]).optional(),
+  /** A pull request's review: who moves next. */
+  review: z.enum(["review", "changes", "approved"]).optional(),
+  /** An issue's labels and comment count. */
+  labels: z.array(z.string()).optional(),
+  comments: z.number().int().optional(),
+  /** The conversation that works on its branch, when a worker's checkout is on it. */
+  conversationId: z.number().int().optional(),
+});
+export type ProjectGitHubItem = z.infer<typeof ProjectGitHubItem>;
+
+/** `GET /api/projects/:id/github`: the project folder's repository's open pull requests and issues, through `gh`. */
+export const ProjectGitHub = z.object({
+  repository: z.string().optional(),
+  items: z.array(ProjectGitHubItem),
+  problem: z.string().optional(),
+});
+export type ProjectGitHub = z.infer<typeof ProjectGitHub>;

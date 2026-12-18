@@ -4,11 +4,16 @@ import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
+import { homedir } from "node:os";
+import { join } from "node:path";
 import type { AdminMode } from "@workstation/protocol/settings";
 import { Auth } from "./auth/auth.ts";
+import { admin } from "./builtins/admin/admin.ts";
 import { Scheduler, scheduleItem, scheduling } from "./builtins/kernel.ts";
+import { workstationRoot } from "./conversation/folders.ts";
 import { harnessSettingsFrom } from "./conversation/harness-settings.ts";
 import { ConversationHost } from "./conversation/host.ts";
+import { RoutingLog } from "./conversation/routing.ts";
 import type { Provider } from "./engine/ai.ts";
 import { findNativePicker, type NativePicker } from "./files/native-picker.ts";
 import { findPathOpener, type PathOpener } from "./files/open-path.ts";
@@ -34,6 +39,7 @@ import {
 } from "./storage/home.ts";
 import { acquireLock } from "./storage/lock.ts";
 import { clearBuilds, StudioHost } from "./studios/host.ts";
+import { Rtk } from "./tools/rtk.ts";
 import { UsageDays } from "./usage/days.ts";
 
 export const DEFAULT_PORT = 7431;
@@ -133,13 +139,34 @@ export async function startCore(
       log,
     });
     const secrets = await SecretStore.open(home.secrets, home.secretsKey);
+    const rtk = new Rtk();
     conversation = await ConversationHost.open({
       secrets,
+      // A Core with a home of its own (tests, a second instance) keeps the Workstation folder inside that home too.
+      workstationFolder: () =>
+        workstationRoot(
+          String(preferences.value("workstation.folder") ?? ""),
+          options.userHome ??
+            (options.home === undefined &&
+            process.env.WORKSTATION_HOME === undefined
+              ? homedir()
+              : join(home.root, "user")),
+        ),
+      shorten: (command) =>
+        preferences.value("tools.shortOutput") === false
+          ? Promise.resolve(undefined)
+          : rtk.rewrite(command),
       storagePath: home.durable,
       models: providers.models,
       defaultModel: providers.defaultModel,
       stubToolLineDelayMs: options.stubToolLineDelayMs ?? 15,
       titleModel: () => preferences.value("chat.titleModel") as string,
+      routingModel: () => String(preferences.value("routing.model") ?? ""),
+      routingLog: new RoutingLog(home.routing),
+      newConversation: () => ({
+        model: String(preferences.value("models.defaultModel") ?? ""),
+        thinking: String(preferences.value("models.defaultThinking") ?? "last"),
+      }),
       admin: {
         mode: () =>
           (preferences.value("coordinator.adminMode") as
@@ -158,7 +185,6 @@ export async function startCore(
         maxTurns: Number(preferences.value("agent.maxTurns")) || 0,
         retries: Number(preferences.value("agent.retries") ?? 3),
         compaction: {
-          reserveTokens: Number(preferences.value("agent.compactionReserve")),
           keepRecentTokens: Number(
             preferences.value("agent.compactionKeepRecent"),
           ),
@@ -166,13 +192,12 @@ export async function startCore(
             preferences.value("agent.compactionBackground"),
           ),
         },
-      }),
-      agentSources: () => ({
-        claude: preferences.value("agents.readClaude") !== false,
-        plugins: preferences.value("agents.readPlugins") !== false,
+        context: {
+          limit: Number(preferences.value("context.limit")) || 0,
+          summarizeAt: Number(preferences.value("context.summarizeAt")) || 85,
+        },
       }),
       harness: () => harnessSettingsFrom((key) => preferences.value(key)),
-      attribution: preferences.value("identity.attribution") !== false,
       codemode: {
         memoryLimitBytes:
           Number(preferences.value("codemode.memoryLimit")) * 1024 * 1024,
@@ -191,6 +216,8 @@ export async function startCore(
       set: (model) => opened.setModel(model),
       thinking: () => opened.thinkingLevel(),
       setThinking: (level) => opened.setThinkingLevel(level),
+      options: () => opened.modelOptions(),
+      setOptions: (change) => opened.setModelOptions(change),
       forget: (providerId) => opened.forgetProvider(providerId),
     });
     scheduler = await Scheduler.open({
@@ -253,12 +280,16 @@ export async function startCore(
       const total = (await opened.usage()).total;
       return { tokens: total.totalTokens, cost: total.cost };
     });
+    // Athena's admin_usage reads the daily totals too.
+    if (admin.ops !== undefined)
+      admin.ops.usageDays = (count) => usageDays.list(count);
     const terminals = new Terminals();
     const handler = createHandler({
       studios,
       usageDays,
       terminals,
       secrets,
+      rtk,
       auth,
       conversation,
       providers,
@@ -295,6 +326,20 @@ export async function startCore(
       `${JSON.stringify(discovery, null, 2)}\n`,
     );
     await scheduler.start();
+    // Archived conversations older than Preferences' days are deleted: once now, then every hour.
+    const sweepArchives = () =>
+      void opened
+        .deleteExpiredArchives(
+          Number(preferences.value("conversations.archiveDays")) || 0,
+        )
+        .catch((error: unknown) =>
+          log.warn("could not sweep archived conversations", {
+            error: String(error),
+          }),
+        );
+    sweepArchives();
+    const archiveSweep = setInterval(sweepArchives, 60 * 60 * 1000);
+    archiveSweep.unref();
     const providerHost = providers;
     const runningScheduler = scheduler;
     let closing: Promise<void> | undefined;
@@ -304,6 +349,7 @@ export async function startCore(
       loginLink: () => `${publicUrl()}/login?code=${auth.issueCode().code}`,
       close: () => {
         closing ??= (async () => {
+          clearInterval(archiveSweep);
           terminals.closeAll();
           usageDays.close();
           http.closeAllConnections();

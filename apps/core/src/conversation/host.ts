@@ -25,6 +25,7 @@ import type {
   InboxItem,
   Item,
   MemoryNote,
+  ModelOptions,
   ModelRef,
   OpenCoordinator,
   Page,
@@ -72,7 +73,6 @@ import {
   matchModel,
   parseHash,
 } from "../agents/be.ts";
-import type { AgentSources } from "../agents/scan.ts";
 import { AgentService } from "../agents/service.ts";
 import {
   type AgentLevels,
@@ -176,8 +176,22 @@ import {
 } from "../tools/catalog.ts";
 import { readOrigin, toolOrigin } from "../tools/origins.ts";
 import { AgentsAdmin } from "./agents-admin.ts";
+import {
+  makeConversationFolder,
+  makeProjectFolder,
+  projectScratch,
+  removeConversationFolder,
+  workstationRoot,
+} from "./folders.ts";
 import type { ExtraSettings } from "./harness-settings.ts";
+import { controlsFor, providerOptionsExtension } from "./provider-options.ts";
 import { Reports } from "./reports.ts";
+import {
+  decisionFrom,
+  type RoutingLog,
+  routingNote,
+  routingQuestion,
+} from "./routing.ts";
 import { rootChoices, SkillsAdmin } from "./skills-admin.ts";
 import {
   checkFolders,
@@ -188,6 +202,7 @@ import {
   GLOBAL_COORDINATOR_WITHOUT,
   instructionLayers,
   instructionsFor,
+  type ModelOptionValues,
   newId,
   PROJECT_COORDINATOR_TOOLS,
   projectOf,
@@ -229,11 +244,29 @@ export type RunDefaults = {
   retries: number;
   /** Durable's compaction thresholds, in tokens; absent keeps Durable's own. */
   compaction?: {
-    reserveTokens: number;
     keepRecentTokens: number;
     backgroundTokens: number;
   };
+  /**
+   * The context limit in tokens (0: the model's whole window) and the share of it, in percent, at which older messages
+   * are summarized. Each conversation's room for the answer is worked out from them and its model's window.
+   */
+  context?: { limit: number; summarizeAt: number };
 };
+
+/**
+ * The room kept for the answer that makes a conversation summarize at `summarizeAt` percent of its limit: the window
+ * less that point. Undefined when the model's window is unknown.
+ */
+export function reserveFor(
+  window: number | undefined,
+  context: { limit: number; summarizeAt: number },
+): number | undefined {
+  if (window === undefined || window <= 0) return undefined;
+  const limit = context.limit > 0 ? Math.min(context.limit, window) : window;
+  const at = Math.floor((limit * context.summarizeAt) / 100);
+  return Math.max(1024, window - at);
+}
 
 const DEFAULT_RUN: RunDefaults = {
   autoCompaction: true,
@@ -242,16 +275,16 @@ const DEFAULT_RUN: RunDefaults = {
 };
 
 export type ConversationOptions = {
+  /** A shorter-output form of a shell command (rtk), or undefined to run it as it is. */
+  shorten?: (command: string) => Promise<string | undefined>;
+  /** The Workstation folder as General sets it, `~` and all; empty for the default. */
+  workstationFolder?: () => string;
   /** The owner's secrets: agents get them in the shell by name, masked in results, and are told their names. */
   secrets?: SecretStore;
   /** The run settings conversations follow by default; read at every use. */
   runDefaults?: () => RunDefaults;
-  /** Which read-only agent folders are scanned (Advanced); read at every use. */
-  agentSources?: () => AgentSources;
   /** Durable's stream, retry, queue and recovery settings beyond `runDefaults`; read at every use. */
   harness?: () => ExtraSettings;
-  /** Send pi's attribution headers to providers; read once when Core starts. Default on, as in Durable. */
-  attribution?: boolean;
   /** Code mode's limits per script, read once when Core starts. Default 256 MB and Durable's 5 minutes. */
   codemode?: { memoryLimitBytes?: number; timeoutMs?: number };
   /** The SQLite file Durable keeps everything in. */
@@ -264,6 +297,15 @@ export type ConversationOptions = {
   stubToolLineDelayMs: number;
   /** The model that names conversations, as provider/model; empty to name them after their first message. */
   titleModel?: () => string;
+  /**
+   * What a new conversation starts with when Preferences set it: a provider/model and a thinking level ("last": the
+   * level used last). Read at every use; an empty or unknown model keeps the one used last.
+   */
+  newConversation?: () => { model: string; thinking: string };
+  /** The routing model as provider/model, empty for none; read at every message to a coordinator. */
+  routingModel?: () => string;
+  /** Where the routing model's decisions are kept. */
+  routingLog?: RoutingLog;
   log: Logger;
   /** Workstation's data folder, whose `skills` folder holds the owner's Workstation skills. */
   workstationHome?: string;
@@ -307,9 +349,13 @@ export class ConversationHost {
   readonly #defaultModel: ModelRef;
   readonly #models: Models;
   readonly #titleModel: () => string;
+  readonly #newConversation: () => { model: string; thinking: string };
+  readonly #routingModel: () => string;
+  readonly #routingLog: RoutingLog | undefined;
   readonly #runDefaults: () => RunDefaults;
   readonly #tools: ToolCatalog;
   readonly #secrets: SecretStore | undefined;
+  readonly #workstationFolder: (() => string) | undefined;
   readonly #skills: SkillService;
   readonly #skillsAdmin: SkillsAdmin;
   readonly #agentsAdmin: AgentsAdmin;
@@ -347,6 +393,7 @@ export class ConversationHost {
     this.#tools = tools;
     this.#state = state;
     this.#secrets = options.secrets;
+    this.#workstationFolder = options.workstationFolder;
     const home =
       options.workstationHome ?? dirname(dirname(options.storagePath));
     this.#checkouts = join(home, "checkouts");
@@ -360,9 +407,6 @@ export class ConversationHost {
     });
     this.#agents = new AgentService({
       ...(options.userHome === undefined ? {} : { userHome: options.userHome }),
-      ...(options.agentSources === undefined
-        ? {}
-        : { sources: options.agentSources }),
       folders: () => ({
         custom: this.#state.customAgentRoots ?? [],
         hidden: this.#state.hiddenAgentRoots ?? [],
@@ -411,6 +455,8 @@ export class ConversationHost {
       updateSection: (id, patch) => this.updateSection(id, patch),
       deleteSection: (id) => this.deleteSection(id),
       makeFolder: (path) => this.#makeWorkspaceFolder(path),
+      usage: () => this.usageBreakdown(),
+      routingDecisions: () => this.routingDecisions(),
     };
     workers.register = (parentId, childId, task, checkout) =>
       this.#registerWorker(parentId, childId, task, checkout);
@@ -483,6 +529,10 @@ export class ConversationHost {
     this.#defaultModel = options.defaultModel;
     this.#models = options.models;
     this.#titleModel = options.titleModel ?? (() => "");
+    this.#newConversation =
+      options.newConversation ?? (() => ({ model: "", thinking: "last" }));
+    this.#routingModel = options.routingModel ?? (() => "");
+    this.#routingLog = options.routingLog;
     this.#runDefaults = options.runDefaults ?? (() => DEFAULT_RUN);
   }
 
@@ -506,10 +556,22 @@ export class ConversationHost {
         codemode,
         ...(options.secrets === undefined
           ? {}
-          : { secrets: () => (options.secrets as SecretStore).values() }),
+          : {
+              secrets: {
+                values: (id: number) =>
+                  (options.secrets as SecretStore).values(
+                    created?.projectIdOf(id),
+                  ),
+                all: () => (options.secrets as SecretStore).allValues(),
+              },
+            }),
+        ...(options.shorten === undefined ? {} : { shorten: options.shorten }),
         support: [
           skillsExtension(
             async (id) => created?.conversationSkills(id) ?? undefined,
+          ),
+          providerOptionsExtension(
+            (id) => created?.providerOptionsOf(id) ?? undefined,
           ),
         ],
       },
@@ -546,9 +608,8 @@ export class ConversationHost {
               },
             };
           },
-          ...(options.attribution === false
-            ? { identity: { attribution: null } }
-            : {}),
+          // No attribution headers: Workstation does not say its requests come from pi.
+          identity: { attribution: null },
           // Folder tools run in the conversation's folder; a conversation without one gets none (see #agentFor).
           env: ({ cwd }) =>
             cwd === undefined ? undefined : new NodeExecutionEnv({ cwd }),
@@ -814,7 +875,12 @@ export class ConversationHost {
   /** A new project; `studio` marks it as that studio's own (studios/host.ts). */
   createProject(input: CreateProject, studio?: string): Promise<Project> {
     return this.#change(async (state) => {
-      const folders = await checkFolders(input.folders);
+      if (input.folders.length === 0 && this.#workstationFolder === undefined)
+        throw new WorkspaceError(400, "Add a folder.");
+      const folders =
+        input.folders.length === 0
+          ? [await makeProjectFolder(this.#root(), input.name)]
+          : await checkFolders(input.folders);
       const now = Date.now();
       const project: Project = {
         id: newId(),
@@ -1026,6 +1092,10 @@ export class ConversationHost {
         updatedAt: now,
         ...this.#defaults(state),
         ...this.#projectDefaults(state, input.sectionId),
+        ...(state.modelOptions?.fast === true ? { fast: true } : {}),
+        ...(state.modelOptions?.answerLength === undefined
+          ? {}
+          : { answerLength: state.modelOptions.answerLength }),
         // A thread starts in its project's mode, when the project has one.
         ...(() => {
           const mode = projectOf(state, {
@@ -1041,8 +1111,33 @@ export class ConversationHost {
         },
         context,
       );
-      const stored = { ...draft, id: conversation.id };
+      const stored: StoredConversation = { ...draft, id: conversation.id };
+      // Outside every project, a conversation gets a folder of its own under the Workstation folder.
+      if (
+        input.sectionId === undefined &&
+        this.#workstationFolder !== undefined
+      ) {
+        const title =
+          input.title ??
+          (input.message?.text ? titleFrom(input.message.text) : "");
+        try {
+          stored.folder = await makeConversationFolder(
+            this.#root(),
+            title,
+            conversation.id,
+          );
+        } catch (error) {
+          this.#log.warn(
+            `could not make conversation ${conversation.id}'s folder`,
+            {
+              error: String(error),
+            },
+          );
+        }
+      }
       this.#log.info(`created conversation ${conversation.id}`);
+      // The next new conversation starts from Preferences' default again.
+      this.#picked = { model: false, thinking: false };
       const next = {
         ...state,
         conversations: [...state.conversations, stored],
@@ -1292,6 +1387,13 @@ export class ConversationHost {
         if (patch.pinned) conversation.pinned = true;
         else delete conversation.pinned;
       }
+      if (patch.fast !== undefined) {
+        if (patch.fast) conversation.fast = true;
+        else delete conversation.fast;
+      }
+      if (patch.answerLength === null) delete conversation.answerLength;
+      else if (patch.answerLength !== undefined)
+        conversation.answerLength = patch.answerLength;
       if (patch.mode !== undefined) {
         if (patch.mode === "execute") delete conversation.mode;
         else conversation.mode = patch.mode;
@@ -1308,7 +1410,11 @@ export class ConversationHost {
             "It is answering now. Stop it or wait for it to finish, then archive it.",
           );
         conversation.archived = true;
-      } else if (patch.archived === false) delete conversation.archived;
+        conversation.archivedAt = Date.now();
+      } else if (patch.archived === false) {
+        delete conversation.archived;
+        delete conversation.archivedAt;
+      }
       if (patch.sectionId !== undefined) {
         if (id === this.coordinatorId)
           throw new WorkspaceError(
@@ -1466,12 +1572,70 @@ export class ConversationHost {
     });
   }
 
-  deleteConversation(id: number): Promise<void> {
+  /**
+   * Deletes the conversations archived more than `days` days ago (0: never). One archived before archive times were
+   * kept counts from now. Returns the ids deleted.
+   */
+  async deleteExpiredArchives(
+    days: number,
+    now = Date.now(),
+  ): Promise<number[]> {
+    if (!(days > 0)) return [];
+    const cutoff = now - days * 24 * 60 * 60 * 1000;
+    const expired = this.#state.conversations
+      .filter(
+        (item) =>
+          item.archived === true &&
+          item.archivedAt !== undefined &&
+          item.archivedAt <= cutoff &&
+          item.id !== this.coordinatorId,
+      )
+      .map((item) => item.id);
+    // Older archives have no time yet: they start counting now.
+    if (
+      this.#state.conversations.some(
+        (item) => item.archived === true && item.archivedAt === undefined,
+      )
+    )
+      await this.#change(async (state) => ({
+        state: {
+          ...state,
+          conversations: state.conversations.map((item) =>
+            item.archived === true && item.archivedAt === undefined
+              ? { ...item, archivedAt: now }
+              : item,
+          ),
+        },
+        result: undefined,
+      }));
+    const deleted: number[] = [];
+    for (const id of expired) {
+      try {
+        await this.deleteConversation(id);
+        deleted.push(id);
+      } catch (error) {
+        this.#log.warn(`could not delete archived conversation ${id}`, {
+          error: String(error),
+        });
+      }
+    }
+    return deleted;
+  }
+
+  /** Deletes a conversation; with `files`, its own folder under the Workstation folder too (the owner was asked). */
+  deleteConversation(id: number, files = false): Promise<void> {
     return this.#change(async (state) => {
       const stored = this.#stored(state, id);
       if (id === this.coordinatorId)
         throw new WorkspaceError(409, "The coordinator cannot be deleted.");
       await this.#retire([id]);
+      const folder = stored.folder;
+      if (files && folder !== undefined) {
+        const root = this.#root();
+        this.#afterPublish.push(() => {
+          void removeConversationFolder(root, folder).catch(() => false);
+        });
+      }
       // A worker's checkout goes with it when nothing in it is uncommitted; its branch stays either way.
       const checkout = stored.checkout;
       if (checkout !== undefined)
@@ -1514,22 +1678,76 @@ export class ConversationHost {
 
   /** The model new conversations start with. */
   async model(): Promise<ModelRef | undefined> {
-    return this.#state.model;
+    return this.#defaults(this.#state).model;
   }
 
+  /**
+   * Whether the owner picked a model or a level for the next conversation since the last one started: that pick wins
+   * over Preferences' default until a conversation starts with it.
+   */
+  #picked = { model: false, thinking: false };
+
   async setModel(model: ModelRef): Promise<void> {
+    this.#picked.model = true;
     await this.#change(async (state) => ({
       state: { ...state, model },
       result: undefined,
     }));
   }
 
+  /** The Workstation folder, absolute. */
+  #root(): string {
+    return workstationRoot(this.#workstationFolder?.());
+  }
+
+  /** The project a conversation belongs to, for its secrets. */
+  projectIdOf(id: number): string | undefined {
+    const stored = this.#state.conversations.find((item) => item.id === id);
+    return stored?.coordinatorOf ?? projectOf(this.#state, stored).project?.id;
+  }
+
+  /** The Fast switch and the answer length new conversations start with. */
+  modelOptions(): ModelOptionValues {
+    return this.#state.modelOptions ?? {};
+  }
+
+  async setModelOptions(change: ModelOptions): Promise<void> {
+    await this.#change(async (state) => {
+      const next: ModelOptionValues = { ...state.modelOptions };
+      if (change.fast === true) next.fast = true;
+      else if (change.fast !== undefined) delete next.fast;
+      if (change.answerLength === null) delete next.answerLength;
+      else if (change.answerLength !== undefined)
+        next.answerLength = change.answerLength;
+      return {
+        state: {
+          ...state,
+          modelOptions: Object.keys(next).length === 0 ? undefined : next,
+        },
+        result: undefined,
+      };
+    });
+  }
+
+  /** A conversation's provider controls, for the request hook; undefined for one Core does not know. */
+  providerOptionsOf(id: number): ModelOptionValues | undefined {
+    const stored = this.#state.conversations.find((item) => item.id === id);
+    if (stored === undefined) return undefined;
+    return {
+      ...(stored.fast === true ? { fast: true } : {}),
+      ...(stored.answerLength === undefined
+        ? {}
+        : { answerLength: stored.answerLength }),
+    };
+  }
+
   /** The thinking level new conversations start with. */
   async thinkingLevel(): Promise<string> {
-    return this.#state.thinkingLevel ?? "off";
+    return this.#defaults(this.#state).thinkingLevel;
   }
 
   async setThinkingLevel(level: ModelThinkingLevel): Promise<void> {
+    this.#picked.thinking = true;
     await this.#change(async (state) => ({
       state: { ...state, thinkingLevel: level },
       result: undefined,
@@ -1538,9 +1756,24 @@ export class ConversationHost {
 
   /** What a new conversation starts with: the defaults as they are now. */
   #defaults(state: WorkspaceState): { model: ModelRef; thinkingLevel: string } {
+    const chosen = this.#newConversation();
+    const ref = chosen.model.trim();
+    const slash = ref.indexOf("/");
+    const set =
+      !this.#picked.model &&
+      slash > 0 &&
+      this.#models.getModel(ref.slice(0, slash), ref.slice(slash + 1)) !==
+        undefined
+        ? { provider: ref.slice(0, slash), modelId: ref.slice(slash + 1) }
+        : undefined;
     return {
-      model: state.model ?? this.#defaultModel,
-      thinkingLevel: state.thinkingLevel ?? "off",
+      model: set ?? state.model ?? this.#defaultModel,
+      thinkingLevel:
+        !this.#picked.thinking &&
+        chosen.thinking !== "last" &&
+        chosen.thinking !== ""
+          ? chosen.thinking
+          : (state.thinkingLevel ?? "off"),
     };
   }
 
@@ -1598,6 +1831,9 @@ export class ConversationHost {
       model,
       thinkingLevel: thinking.level,
       thinkingLevels: thinking.levels,
+      controls: controlsFor(
+        this.#models.getModel(model.provider, model.modelId),
+      ),
     };
   }
 
@@ -1693,10 +1929,35 @@ export class ConversationHost {
 
   /** A conversation's instructions, with the names of the owner's secrets. */
   #instructions(state: WorkspaceState, conversation: StoredConversation) {
-    const text = instructionsFor(state, conversation);
-    const names = this.#secrets?.names() ?? [];
+    const text = instructionsFor(
+      state,
+      conversation,
+      this.#folderNote(state, conversation),
+    );
+    const names =
+      this.#secrets?.names(projectOf(state, conversation).project?.id) ?? [];
     if (names.length === 0) return text;
     return `${text}\n\nSecrets the owner saved, set in bash's environment by name: ${names.map((name) => `$${name}`).join(", ")}. Use them by name in commands (such as \`curl -H "Authorization: Bearer $${names[0]}"\`); never print, echo or write their values. Tool results show any value that slips out as [secret NAME].`;
+  }
+
+  /** Where a conversation keeps what it makes: its own folder's outputs/ and scratch/, or its project's scratch folder. */
+  #folderNote(
+    state: WorkspaceState,
+    conversation: StoredConversation,
+  ): string | undefined {
+    if (conversation.checkout !== undefined) return undefined;
+    const project = projectOf(state, conversation).project;
+    if (project === undefined) {
+      if (
+        conversation.folder === undefined ||
+        conversation.id === state.coordinator
+      )
+        return undefined;
+      return `Your folder is ${conversation.folder}. Put what you make for the owner in outputs/ and working files in scratch/.`;
+    }
+    if (this.#workstationFolder === undefined) return undefined;
+    const scratch = projectScratch(this.#root(), project.name);
+    return `Keep working files (notes, drafts, throwaway scripts) out of the project's folders: put them in ${scratch}, creating it when needed.`;
   }
 
   /** What a conversation runs with: its own model, and its project's folder and instructions. */
@@ -1831,11 +2092,25 @@ export class ConversationHost {
     maxTurns: number | null;
     compaction: CompactionSettings | null;
   } {
-    const turns = conversation.maxTurns ?? this.#runDefaults().maxTurns;
+    const defaults = this.#runDefaults();
+    const turns = conversation.maxTurns ?? defaults.maxTurns;
     const compaction = compactionFor(
       projectOf(state, conversation).project,
       conversation,
     );
+    // The context limit becomes the room kept for the answer, unless the project or the conversation set that room.
+    if (
+      compaction.reserveTokens === undefined &&
+      defaults.context !== undefined
+    ) {
+      const model = conversation.model ?? this.#defaults(state).model;
+      const window = this.#models.getModel(
+        model.provider,
+        model.modelId,
+      )?.contextWindow;
+      const reserve = reserveFor(window, defaults.context);
+      if (reserve !== undefined) compaction.reserveTokens = reserve;
+    }
     return {
       maxTurns: turns > 0 ? turns : null,
       compaction: Object.keys(compaction).length === 0 ? null : compaction,
@@ -2620,7 +2895,7 @@ export class ConversationHost {
       ),
       folderFiles: found?.folderFiles ?? [],
       instructions: this.#instructions(state, stored),
-      layers: instructionLayers(state, stored),
+      layers: instructionLayers(state, stored, this.#folderNote(state, stored)),
     };
   }
 
@@ -2859,7 +3134,16 @@ export class ConversationHost {
         tools: Object.fromEntries(wanted.map((name) => [name, true])),
       });
     await this.#prepare(channel.conversation);
-    const result = await channel.send(message, from, this.#images, modelText);
+    // The owner's message to a coordinator first goes past the routing model, when one is set.
+    const note =
+      from.trust === "owner" ? await this.#route(id, message.text) : undefined;
+    const result = await channel.send(
+      message,
+      from,
+      this.#images,
+      modelText,
+      note,
+    );
     const named = await this.#change(async (state) => {
       const stored = state.conversations.find((item) => item.id === id);
       if (stored === undefined) return { state, result: undefined };
@@ -2874,7 +3158,12 @@ export class ConversationHost {
           ? from.source.conversationId
           : undefined;
       // New work brings an archived conversation back, and answers what a worker asked.
-      const { archived: _archived, asking: _asking, ...current } = stored;
+      const {
+        archived: _archived,
+        archivedAt: _archivedAt,
+        asking: _asking,
+        ...current
+      } = stored;
       const next: StoredConversation = {
         ...current,
         updatedAt: Date.now(),
@@ -2898,6 +3187,61 @@ export class ConversationHost {
         named,
       );
     return result;
+  }
+
+  /**
+   * Asks the routing model where the owner's message to a coordinator should go, keeps the decision, and returns the
+   * note the coordinator gets after the message. Undefined for any other conversation, with no routing model, or when
+   * the model fails or takes longer than a few seconds: then the coordinator decides alone.
+   */
+  async #route(id: number, text: string): Promise<string | undefined> {
+    const ref = this.#routingModel().trim();
+    const slash = ref.indexOf("/");
+    if (slash <= 0 || text.trim() === "") return undefined;
+    const stored = this.#state.conversations.find((item) => item.id === id);
+    const coordinator =
+      id === this.coordinatorId || stored?.coordinatorOf !== undefined;
+    if (stored === undefined || !coordinator) return undefined;
+    const model = this.#models.getModelOfType(
+      "classifier",
+      ref.slice(0, slash),
+      ref.slice(slash + 1),
+    );
+    if (model === undefined) {
+      this.#log.warn(`no routing model ${ref}; coordinators decide alone`);
+      return undefined;
+    }
+    try {
+      const scan = await this.#agents.scan(folderFor(this.#state, stored));
+      const agents = switchedOn(
+        resolveAgents(scan.agents, this.#agentLevels(this.#state, stored)),
+      ).filter((agent) => agent.role !== "coordinator");
+      const result = await this.#models.classify(
+        model,
+        {
+          state: { message: text.slice(0, 4000) },
+          questions: { route: routingQuestion(agents) },
+        },
+        { signal: AbortSignal.timeout(8000) },
+      );
+      const decision = decisionFrom(result, id, Date.now());
+      if (decision === undefined) {
+        this.#log.warn("the routing model did not answer", {
+          error: result.errorMessage,
+        });
+        return undefined;
+      }
+      await this.#routingLog?.add(decision).catch(() => {});
+      return routingNote(decision);
+    } catch (error) {
+      this.#log.warn("the routing model failed", { error: String(error) });
+      return undefined;
+    }
+  }
+
+  /** The routing model's decisions kept so far, oldest first. */
+  routingDecisions() {
+    return this.#routingLog?.list() ?? Promise.resolve([]);
   }
 
   /**

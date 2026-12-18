@@ -20,6 +20,49 @@ import { maskSecrets, SecretStore } from "./store.ts";
 
 const VALUE = "ghp_s3cr3t-Value-0123456789";
 
+test("a project's own secret wins over the machine's of the same name, only in that project", async () => {
+  const base = await mkdtemp(join(tmpdir(), "ws-secrets-"));
+  try {
+    const store = await SecretStore.open(
+      join(base, "secrets.json"),
+      join(base, "secrets.key"),
+    );
+    await store.set("API_KEY", "machine-value");
+    await store.set("SHARED", "shared-value");
+    await store.set("API_KEY", "project-value", "p1");
+    assert.deepEqual(store.values(), {
+      API_KEY: "machine-value",
+      SHARED: "shared-value",
+    });
+    assert.deepEqual(store.values("p1"), {
+      API_KEY: "project-value",
+      SHARED: "shared-value",
+    });
+    assert.deepEqual(store.values("p2").API_KEY, "machine-value");
+    assert.deepEqual(
+      store.list("p1").map((item) => [item.name, item.project]),
+      [["API_KEY", "p1"]],
+    );
+    assert.deepEqual(
+      store.list().map((item) => item.name),
+      ["API_KEY", "SHARED"],
+    );
+    // Masking covers every scope's values.
+    assert.equal(
+      maskSecrets(
+        "a project-value b machine-value",
+        store.allValues(),
+      ).includes("value"),
+      false,
+    );
+    await store.removeProject("p1");
+    assert.deepEqual(store.list("p1"), []);
+    assert.equal(store.values("p1").API_KEY, "machine-value");
+  } finally {
+    await rm(base, { recursive: true, force: true });
+  }
+});
+
 test("the store keeps values encrypted, renames and removes them", async () => {
   const base = await mkdtemp(join(tmpdir(), "ws-secrets-"));
   try {

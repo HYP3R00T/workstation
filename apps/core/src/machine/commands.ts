@@ -24,6 +24,7 @@ export const COMMON_COMMANDS: readonly { name: string; for: string }[] = [
   { name: "magick", for: "Images" },
   { name: "docker", for: "Containers" },
   { name: "sqlite3", for: "SQLite databases" },
+  { name: "rtk", for: "Shorter command output" },
 ];
 
 export type FoundCommand = {

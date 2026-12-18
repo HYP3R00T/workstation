@@ -12,6 +12,7 @@ import type {
 import {
   provenance,
   ScheduleMissed,
+  ScheduleRun,
   ScheduleWhen,
   ScheduleWhere,
 } from "@workstation/protocol";
@@ -93,8 +94,12 @@ const Stored = z.object({
   lastStatus: z.enum(["started", "queued", "failed"]).optional(),
   lastError: z.string().optional(),
   done: z.boolean().optional(),
+  runs: z.array(ScheduleRun).optional(),
 });
 const File = z.object({ schedules: z.array(z.unknown()) });
+
+/** Runs kept per schedule. */
+const RUNS_KEPT = 10;
 
 /** setTimeout's longest delay; a later time is reached by waking and setting it again. */
 const LONGEST = 2 ** 31 - 1;
@@ -247,6 +252,14 @@ export class Scheduler {
     this.#arm();
   }
 
+  /** Runs a schedule once now, as a test: its own times stay as they are. */
+  async runNow(id: string): Promise<Schedule> {
+    this.#find(id);
+    await this.#fire(id, true);
+    await this.#save();
+    return { ...this.#find(id) };
+  }
+
   /** When a rule would next run, from now; throws the reason when the rule is not valid. For the form's preview. */
   preview(when: ScheduleWhen): number | undefined {
     const now = this.#now();
@@ -330,7 +343,7 @@ export class Scheduler {
   }
 
   /** Runs one schedule now and works out its next time. A failure is recorded on it and never stops the rest. */
-  async #fire(id: string): Promise<void> {
+  async #fire(id: string, manual = false): Promise<void> {
     const item = this.#items.find((found) => found.id === id);
     if (item === undefined) return;
     const now = this.#now();
@@ -359,6 +372,16 @@ export class Scheduler {
       this.#log.warn(`schedule ${item.id} failed`, { error: item.lastError });
     }
     item.lastRunAt = now;
+    item.runs = [
+      {
+        at: now,
+        status: item.lastStatus ?? "started",
+        ...(item.lastError === undefined ? {} : { error: item.lastError }),
+        ...(manual ? { manual: true } : {}),
+      },
+      ...(item.runs ?? []),
+    ].slice(0, RUNS_KEPT);
+    if (manual) return;
     if (item.when.kind === "once") {
       item.done = true;
       delete item.nextAt;

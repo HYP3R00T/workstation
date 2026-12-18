@@ -212,18 +212,23 @@ export function applySwitches(
  */
 function folderGroups(
   images: ImageProcessor | undefined,
-  secrets: (() => Readonly<Record<string, string>>) | undefined,
+  secrets: CatalogOptions["secrets"],
+  shorten: CatalogOptions["shorten"],
 ): ToolGroupEntry[] {
   const read = createReadTool(images === undefined ? {} : { images });
   const write = createWriteTool();
   const edit = createEditTool();
-  // The owner's secrets are in every command's environment, by name.
+  // The owner's secrets are in every command's environment, by name, and rtk may shorten the command's output.
   const bash = createBashTool(
-    secrets === undefined
+    secrets === undefined && shorten === undefined
       ? {}
       : {
-          prepare: (execution) => {
-            Object.assign(execution.env, secrets());
+          prepare: async (execution, api) => {
+            const id = Number(api.conversationId);
+            if (secrets !== undefined)
+              Object.assign(execution.env, secrets.values(id));
+            const shorter = await shorten?.(execution.command);
+            if (shorter !== undefined) execution.command = shorter;
           },
         },
   );
@@ -349,8 +354,13 @@ export type CatalogOptions = {
   support?: readonly Extension[];
   /** Runs code mode's scripts; without one there is no code mode. */
   codemode?: CodemodeSandboxBase;
-  /** The owner's secrets by name: put in the shell's environment, and masked in every tool result. */
-  secrets?: () => Readonly<Record<string, string>>;
+  /** The owner's secrets by name: a conversation's are put in its shell's environment, and all are masked in every tool result. */
+  secrets?: {
+    values: (conversationId: number) => Readonly<Record<string, string>>;
+    all: () => Readonly<Record<string, string>>;
+  };
+  /** A shorter-output form of a shell command (rtk), or undefined to run it as it is. */
+  shorten?: (command: string) => Promise<string | undefined>;
 };
 
 /** The built-in groups (with `ask_human`, see ask.ts), then `extra` (the stub model's test tool). */
@@ -360,7 +370,7 @@ export function createToolCatalog(
 ) {
   return new ToolCatalog(
     [
-      ...folderGroups(options.images, options.secrets),
+      ...folderGroups(options.images, options.secrets, options.shorten),
       askGroup(),
       subagentGroup(),
       ...BUILTINS.map((builtin) => builtin.group()),
@@ -375,7 +385,7 @@ export function createToolCatalog(
       // Last, so it sees every result as the model will.
       ...(options.secrets === undefined
         ? []
-        : [createSecretsExtension(options.secrets)]),
+        : [createSecretsExtension(options.secrets.all)]),
     ],
   );
 }

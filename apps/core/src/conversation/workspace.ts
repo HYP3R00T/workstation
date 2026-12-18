@@ -7,6 +7,7 @@ import { readdir, stat } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import {
+  type AnswerLength,
   type ConversationInfo,
   type ConversationMode,
   CoordinatorProfile,
@@ -54,6 +55,9 @@ export type StoredConversation = Omit<
   instructions?: string;
 };
 
+/** The model picker's provider controls, where set. */
+export type ModelOptionValues = { fast?: boolean; answerLength?: AnswerLength };
+
 export type WorkspaceState = {
   /** Unset until Core first opens the store. */
   coordinator: number | undefined;
@@ -63,6 +67,8 @@ export type WorkspaceState = {
   /** The model and thinking level new conversations start with, as the owner last chose them. */
   model: ModelRef | undefined;
   thinkingLevel: string | undefined;
+  /** The model picker's Fast switch and answer length new conversations start with, as the owner last chose them. */
+  modelOptions: ModelOptionValues | undefined;
   profile: CoordinatorProfile;
   /** Tools switched on or off for every conversation, over each tool's own default. */
   tools: Record<string, boolean> | undefined;
@@ -127,6 +133,7 @@ type StoredState = {
   conversations: StoredConversation[];
   model: ModelRef | null;
   thinkingLevel: string | null;
+  modelOptions?: ModelOptionValues;
   /** Absent in documents stored before 2026-12-10's change. */
   profile?: CoordinatorProfile;
   /** Absent in documents stored before 2026-12-11's change, and while no default was switched. */
@@ -192,6 +199,7 @@ export function fromStored(json: Readonly<JsonObject>): WorkspaceState {
     })),
     model: stored.model ?? undefined,
     thinkingLevel: stored.thinkingLevel ?? undefined,
+    modelOptions: stored.modelOptions,
     profile: profileFrom(stored.profile),
     tools: stored.tools,
     instructions: stored.instructions,
@@ -221,6 +229,9 @@ export function toStored(state: WorkspaceState): JsonObject {
       conversations: state.conversations,
       model: state.model ?? null,
       thinkingLevel: state.thinkingLevel ?? null,
+      ...(state.modelOptions === undefined
+        ? {}
+        : { modelOptions: state.modelOptions }),
       profile: state.profile,
       ...(state.tools === undefined ? {} : { tools: state.tools }),
       ...(state.instructions === undefined
@@ -479,6 +490,8 @@ export function coordinatorInstructions(profile: CoordinatorProfile): string {
 export function instructionLayers(
   state: WorkspaceState,
   conversation: StoredConversation | undefined,
+  /** Where it keeps what it makes (the Workstation folder), after its folders. */
+  folderNote?: string,
 ): InstructionLayer[] {
   const everyone: InstructionLayer = {
     level: "everyone",
@@ -544,6 +557,7 @@ export function instructionLayers(
       text: [
         `${WORKSTATION} ${place}`,
         folders,
+        folderNote,
         project?.commands === undefined
           ? undefined
           : `Commands the owner saved for this project, run from its folder (use them to build and check your work):\n${project.commands.map((item) => `- ${item.name}: \`${item.command}\``).join("\n")}`,
@@ -643,8 +657,9 @@ function joinLayers(layers: readonly InstructionLayer[]): string {
 export function instructionsFor(
   state: WorkspaceState,
   conversation: StoredConversation | undefined,
+  folderNote?: string,
 ): string {
-  return joinLayers(instructionLayers(state, conversation));
+  return joinLayers(instructionLayers(state, conversation, folderNote));
 }
 
 /** The folder a conversation starts in: its project's first. */
@@ -656,6 +671,8 @@ export function folderFor(
   if (conversation?.checkout !== undefined) return conversation.checkout.path;
   const project = projectOf(state, conversation).project;
   if (project !== undefined) return project.folders[0];
+  // A conversation outside every project works in its own folder under the Workstation folder.
+  if (conversation?.folder !== undefined) return conversation.folder;
   // The global coordinator has no project: it works in the folders the owner gave it.
   return conversation !== undefined && conversation.id === state.coordinator
     ? state.workspaceFolders?.[0]

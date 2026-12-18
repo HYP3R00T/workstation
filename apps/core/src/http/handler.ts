@@ -21,8 +21,10 @@ import {
   LoginAnswer,
   type LoginLink,
   MarkInboxRead,
+  ModelOptions,
   ModelRef,
   OpenCoordinator,
+  OpenIn,
   OpenPicker,
   OpenSkillPath,
   OWNER_MESSAGE,
@@ -88,6 +90,7 @@ import {
   gitActivity,
   githubItems,
   projectBranches,
+  projectGitHub,
   switchBranch,
 } from "../files/git-home.ts";
 import { repositorySummary } from "../files/git-summary.ts";
@@ -95,7 +98,9 @@ import type { NativePicker } from "../files/native-picker.ts";
 import type { PathOpener } from "../files/open-path.ts";
 import { TerminalError, type Terminals } from "../files/terminals.ts";
 import type { Logger } from "../logging/logger.ts";
+import { aboutInfo, checkForUpdates, listLicences } from "../machine/about.ts";
 import { findCommands } from "../machine/commands.ts";
+import { findOpenInApps, OpenInError, openIn } from "../machine/open-in.ts";
 import {
   PreferencesError,
   type PreferencesStore,
@@ -103,6 +108,7 @@ import {
 import { ProviderError, type ProviderHost } from "../providers/host.ts";
 import { SecretError, type SecretStore } from "../secrets/store.ts";
 import { StudioError, type StudioHost } from "../studios/host.ts";
+import type { Rtk } from "../tools/rtk.ts";
 import type { UsageDays } from "../usage/days.ts";
 
 export type HttpOptions = {
@@ -128,6 +134,8 @@ export type HttpOptions = {
   studios?: StudioHost | undefined;
   /** Tokens and cost per day (usage/days.ts). */
   usageDays?: UsageDays | undefined;
+  /** rtk, for Tools › Shorter command output. */
+  rtk?: Rtk;
   /** The owner's secrets: names and dates out, values in only. */
   secrets?: SecretStore | undefined;
 };
@@ -772,6 +780,13 @@ export function createHandler(options: HttpOptions) {
       const input = parse(CreateSchedule, await readJson(req));
       return sendJson(res, 201, await options.scheduler.create(input));
     }
+    const runNow = /^POST \/api\/schedules\/([\w-]+)\/run$/.exec(route);
+    if (runNow !== null)
+      return sendJson(
+        res,
+        200,
+        await options.scheduler.runNow(runNow[1] ?? ""),
+      );
     const scheduleRoute = /^(PATCH|DELETE) \/api\/schedules\/([\w-]+)$/.exec(
       route,
     );
@@ -984,6 +999,24 @@ export function createHandler(options: HttpOptions) {
         .projects.flatMap((item) => item.folders);
       return sendJson(res, 200, await gitActivity(folders, count));
     }
+    const projectGithub = /^GET \/api\/projects\/([0-9a-f-]{36})\/github$/.exec(
+      route,
+    );
+    if (projectGithub !== null) {
+      const workspace = conversation.workspace();
+      const found = workspace.projects.find(
+        (item) => item.id === projectGithub[1],
+      );
+      if (found === undefined) return sendError(res, 404, "No such project.");
+      const folder = found.folders[0];
+      if (folder === undefined) return sendJson(res, 200, { items: [] });
+      // A pull request from a worker's branch links back to that worker's conversation.
+      const branches = new Map<string, number>();
+      for (const item of workspace.conversations)
+        if (item.checkout !== undefined)
+          branches.set(item.checkout.branch, item.id);
+      return sendJson(res, 200, await projectGitHub(folder, branches));
+    }
     if (route === "GET /api/github/pulls" || route === "GET /api/github/issues")
       return sendJson(
         res,
@@ -1034,6 +1067,7 @@ export function createHandler(options: HttpOptions) {
       const [, method, id = ""] = project;
       if (method === "DELETE") {
         await conversation.deleteProject(id);
+        await options.secrets?.removeProject(id);
         return sendJson(res, 200, { ok: true });
       }
       const patch = parse(UpdateProject, await readJson(req));
@@ -1102,8 +1136,17 @@ export function createHandler(options: HttpOptions) {
       const secrets = options.secrets;
       if (secrets === undefined)
         return sendError(res, 404, "Secrets are not available here.");
+      // `?project=` names a project's own secrets; without it, the machine's.
+      const scope = url.searchParams.get("project") ?? undefined;
+      if (
+        scope !== undefined &&
+        !(await conversation.workspace()).projects.some(
+          (item) => item.id === scope,
+        )
+      )
+        return sendError(res, 404, "No such project.");
       if (route === "GET /api/secrets")
-        return sendJson(res, 200, { secrets: secrets.list() });
+        return sendJson(res, 200, { secrets: secrets.list(scope) });
       const match = /^(PUT|PATCH|DELETE) \/api\/secrets\/([A-Za-z0-9_]+)$/.exec(
         route,
       );
@@ -1111,13 +1154,13 @@ export function createHandler(options: HttpOptions) {
       if (name === undefined) return sendError(res, 404, "Not found.");
       if (method === "PUT") {
         const { value } = parse(SetSecret, await readJson(req));
-        return sendJson(res, 200, await secrets.set(name, value));
+        return sendJson(res, 200, await secrets.set(name, value, scope));
       }
       if (method === "PATCH") {
         const { name: to } = parse(RenameSecret, await readJson(req));
-        return sendJson(res, 200, await secrets.rename(name, to));
+        return sendJson(res, 200, await secrets.rename(name, to, scope));
       }
-      await secrets.remove(name);
+      await secrets.remove(name, scope);
       return sendJson(res, 200, { ok: true });
     }
     if (
@@ -1140,6 +1183,48 @@ export function createHandler(options: HttpOptions) {
       return sendJson(res, 200, { ok: true });
     }
     // The machine's load for the status bar: CPU from the one-minute load average, memory in use.
+    if (route === "GET /api/about")
+      return sendJson(res, 200, await aboutInfo());
+    if (route === "POST /api/about/updates")
+      return sendJson(res, 200, await checkForUpdates());
+    if (route === "GET /api/licences")
+      return sendJson(res, 200, { licences: await listLicences() });
+    if (route === "GET /api/open-in")
+      return sendJson(res, 200, await findOpenInApps());
+    if (route === "POST /api/open-in") {
+      const { kind, folder } = parse(OpenIn, await readJson(req));
+      // Only a folder the workspace knows: a project's, the coordinator's, or a conversation's own or checkout.
+      const workspace = await conversation.workspace();
+      const known = new Set<string>([
+        ...workspace.projects.flatMap((item) => item.folders),
+        ...(await conversation.workspaceFolders()).folders.map(
+          (item) => item.path,
+        ),
+        ...workspace.conversations.flatMap((item) => [
+          ...(item.folder === undefined ? [] : [item.folder]),
+          ...(item.checkout === undefined ? [] : [item.checkout.path]),
+        ]),
+      ]);
+      if (!known.has(folder))
+        return sendError(
+          res,
+          400,
+          "Open a project's or a conversation's folder.",
+        );
+      const app = await openIn(
+        kind,
+        folder,
+        String(preferences.value("openIn.editor") ?? ""),
+        String(preferences.value("openIn.terminal") ?? ""),
+      );
+      return sendJson(res, 200, app);
+    }
+    if (route === "GET /api/tools/rtk") {
+      const status = await (url.searchParams.get("refresh") === "1"
+        ? options.rtk?.refresh()
+        : options.rtk?.status());
+      return sendJson(res, 200, status ?? { found: false });
+    }
     if (route === "GET /api/machine/commands") {
       return sendJson(res, 200, { commands: await findCommands() });
     }
@@ -1176,6 +1261,21 @@ export function createHandler(options: HttpOptions) {
     }
     if (route === "GET /api/usage") {
       return sendJson(res, 200, await conversation.usage());
+    }
+    // The routing model: the decision models of signed-in providers, and the decisions kept (conversation/routing.ts).
+    if (route === "GET /api/routing") {
+      const models = await providers.models
+        .getAvailableOfType("classifier")
+        .catch(() => []);
+      return sendJson(res, 200, {
+        models: models.map((model) => ({
+          provider: model.provider,
+          id: model.id,
+          name: model.name,
+          free: model.cost.input === 0 && model.cost.output === 0,
+        })),
+        decisions: (await conversation.routingDecisions()).slice(-500),
+      });
     }
     // Delegated runs: the coding agents found on the machine, and a conversation's runs (delegate/tool.ts).
     const delegates = /^GET \/api\/conversations\/(\d+)\/delegates$/.exec(
@@ -1317,7 +1417,10 @@ export function createHandler(options: HttpOptions) {
         return sendJson(res, 200, await conversation.setup(id));
       }
       if (method === "DELETE" && action === "") {
-        await conversation.deleteConversation(id);
+        await conversation.deleteConversation(
+          id,
+          url.searchParams.get("files") === "1",
+        );
         return sendJson(res, 200, { ok: true });
       }
       if (method === "GET" && action === "/messages") {
@@ -1364,6 +1467,10 @@ export function createHandler(options: HttpOptions) {
       return sendJson(res, 200, await preferences.patch(patch));
     }
     if (route === "GET /api/providers") {
+      return sendJson(res, 200, await providers.state());
+    }
+    if (route === "PUT /api/model-options") {
+      await providers.chooseOptions(parse(ModelOptions, await readJson(req)));
       return sendJson(res, 200, await providers.state());
     }
     if (route === "PUT /api/thinking") {
@@ -1510,6 +1617,7 @@ export function createHandler(options: HttpOptions) {
         error instanceof ScheduleError ||
         error instanceof TerminalError ||
         error instanceof SecretError ||
+        error instanceof OpenInError ||
         error instanceof StudioError
       )
         return sendError(res, error.status, error.message);

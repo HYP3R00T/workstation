@@ -1,7 +1,8 @@
 // Secrets: values the owner saves by name (GITHUB_TOKEN) for agents to use without seeing them. Core alone keeps them,
 // encrypted with AES-256-GCM under a key of their own in `core/secrets.key` (owner-only), in `core/secrets.json`. A
 // value is written, replaced or removed, never read back: the web app learns only names and dates. Agents get them
-// as environment variables in `bash`, and every tool result has their values masked before the model sees it.
+// as environment variables in `bash`, and every tool result has their values masked before the model sees it. A secret
+// may belong to one project: that project's conversations get it, over a machine-wide one of the same name.
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import type { SecretInfo } from "@workstation/protocol";
@@ -48,22 +49,54 @@ export class SecretStore {
     return new SecretStore(path, key, parsed?.secrets ?? []);
   }
 
-  /** Names and dates, newest change first; never values. */
-  list(): SecretInfo[] {
+  /** Names and dates by name, of the machine's secrets or of one project's; never values. */
+  list(project?: string): SecretInfo[] {
     return this.#secrets
-      .map(({ name, createdAt, updatedAt }) => ({ name, createdAt, updatedAt }))
+      .filter((item) => item.project === project)
+      .map(({ name, createdAt, updatedAt }) => ({
+        name,
+        createdAt,
+        updatedAt,
+        ...(project === undefined ? {} : { project }),
+      }))
       .sort((a, b) => a.name.localeCompare(b.name));
   }
 
-  names(): string[] {
-    return this.list().map((item) => item.name);
+  /** The names a conversation in `project` gets. */
+  names(project?: string): string[] {
+    return Object.keys(this.values(project)).sort();
   }
 
-  /** Every value by name, for the shell's environment and for masking. */
-  values(): Record<string, string> {
+  /** The values a conversation in `project` gets by name: the machine's, then the project's over them. */
+  values(project?: string): Record<string, string> {
+    const machine = this.#secrets.filter((item) => item.project === undefined);
+    const own =
+      project === undefined
+        ? []
+        : this.#secrets.filter((item) => item.project === project);
     return Object.fromEntries(
-      this.#secrets.map((item) => [item.name, this.#open(item)]),
+      [...machine, ...own].map((item) => [item.name, this.#open(item)]),
     );
+  }
+
+  /** Every value of every scope, each under its name, for masking tool results. */
+  allValues(): Record<string, string> {
+    const all: Record<string, string> = {};
+    for (const item of this.#secrets) {
+      const key =
+        item.project === undefined || all[item.name] === undefined
+          ? item.name
+          : `${item.name}#${item.project}`;
+      all[key] = this.#open(item);
+    }
+    return all;
+  }
+
+  /** Removes the secrets of a project that is gone. */
+  removeProject(project: string): Promise<void> {
+    return this.#change(() => {
+      this.#secrets = this.#secrets.filter((item) => item.project !== project);
+    });
   }
 
   /** Called after every change. */
@@ -73,47 +106,57 @@ export class SecretStore {
   }
 
   /** Saves `value` under `name`, replacing any value it had. */
-  async set(name: string, value: string): Promise<SecretInfo> {
+  async set(
+    name: string,
+    value: string,
+    project?: string,
+  ): Promise<SecretInfo> {
     checkName(name);
     if (value === "") throw new SecretError(400, "Give the secret a value.");
     return this.#change(() => {
       const now = Date.now();
-      const old = this.#secrets.find((item) => item.name === name);
+      const same = (item: Stored) =>
+        item.name === name && item.project === project;
+      const old = this.#secrets.find(same);
       const sealed = this.#seal(value);
       const next: Stored = {
         name,
         createdAt: old?.createdAt ?? now,
         updatedAt: now,
+        ...(project === undefined ? {} : { project }),
         ...sealed,
       };
-      this.#secrets = [
-        ...this.#secrets.filter((item) => item.name !== name),
-        next,
-      ];
-      return { name, createdAt: next.createdAt, updatedAt: now };
+      this.#secrets = [...this.#secrets.filter((item) => !same(item)), next];
+      return info(next);
     });
   }
 
-  async rename(from: string, to: string): Promise<SecretInfo> {
+  async rename(
+    from: string,
+    to: string,
+    project?: string,
+  ): Promise<SecretInfo> {
     checkName(to);
     return this.#change(() => {
-      const old = this.#secrets.find((item) => item.name === from);
+      const scoped = (name: string) => (item: Stored) =>
+        item.name === name && item.project === project;
+      const old = this.#secrets.find(scoped(from));
       if (old === undefined) throw new SecretError(404, `No secret ${from}.`);
-      if (from !== to && this.#secrets.some((item) => item.name === to))
+      if (from !== to && this.#secrets.some(scoped(to)))
         throw new SecretError(409, `A secret named ${to} already exists.`);
       const next = { ...old, name: to, updatedAt: Date.now() };
-      this.#secrets = this.#secrets.map((item) =>
-        item.name === from ? next : item,
-      );
-      return { name: to, createdAt: next.createdAt, updatedAt: next.updatedAt };
+      this.#secrets = this.#secrets.map((item) => (item === old ? next : item));
+      return info(next);
     });
   }
 
-  remove(name: string): Promise<void> {
+  remove(name: string, project?: string): Promise<void> {
     return this.#change(() => {
-      if (!this.#secrets.some((item) => item.name === name))
+      const same = (item: Stored) =>
+        item.name === name && item.project === project;
+      if (!this.#secrets.some(same))
         throw new SecretError(404, `No secret ${name}.`);
-      this.#secrets = this.#secrets.filter((item) => item.name !== name);
+      this.#secrets = this.#secrets.filter((item) => !same(item));
     });
   }
 
@@ -162,6 +205,15 @@ export class SecretStore {
       decipher.final(),
     ]).toString("utf8");
   }
+}
+
+function info({ name, createdAt, updatedAt, project }: Stored): SecretInfo {
+  return {
+    name,
+    createdAt,
+    updatedAt,
+    ...(project === undefined ? {} : { project }),
+  };
 }
 
 function checkName(name: string): void {

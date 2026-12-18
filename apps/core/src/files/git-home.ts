@@ -8,6 +8,8 @@ import type {
   GitHubItem,
   GitHubItems,
   ProjectBranches,
+  ProjectGitHub,
+  ProjectGitHubItem,
 } from "@workstation/protocol";
 import { parseStatus } from "./git-summary.ts";
 
@@ -292,5 +294,169 @@ export async function githubItems(
     };
   }
   cache.set(kind, { at: now, value });
+  return value;
+}
+
+type CheckNode = { status?: string; conclusion?: string; state?: string };
+
+/** A pull request's checks summed up: any failure fails, anything unfinished is pending. */
+export function checksOf(
+  rollup: readonly CheckNode[] | undefined,
+): ProjectGitHubItem["checks"] {
+  if (rollup === undefined || rollup.length === 0) return undefined;
+  const failed = new Set([
+    "FAILURE",
+    "ERROR",
+    "TIMED_OUT",
+    "CANCELLED",
+    "ACTION_REQUIRED",
+    "STARTUP_FAILURE",
+  ]);
+  let pending = false;
+  for (const node of rollup) {
+    const outcome = (node.conclusion ?? node.state ?? "").toUpperCase();
+    if (failed.has(outcome)) return "failing";
+    if (
+      (node.status !== undefined &&
+        node.status.toUpperCase() !== "COMPLETED") ||
+      outcome === "PENDING" ||
+      outcome === "EXPECTED"
+    )
+      pending = true;
+  }
+  return pending ? "pending" : "passing";
+}
+
+const reviewOf = (decision: string | undefined): ProjectGitHubItem["review"] =>
+  decision === "REVIEW_REQUIRED"
+    ? "review"
+    : decision === "CHANGES_REQUESTED"
+      ? "changes"
+      : decision === "APPROVED"
+        ? "approved"
+        : undefined;
+
+const projectCache = new Map<string, { at: number; value: ProjectGitHub }>();
+
+/**
+ * The open pull requests and issues of the repository in `folder`, through the owner's `gh`; cached for a minute.
+ * `branches` names the conversation working on each branch, so a pull request links back to it.
+ */
+export async function projectGitHub(
+  folder: string,
+  branches: ReadonlyMap<string, number>,
+  now = Date.now(),
+): Promise<ProjectGitHub> {
+  const hit = projectCache.get(folder);
+  if (hit !== undefined && now - hit.at < 60_000) return hit.value;
+  const gh = (args: readonly string[]) =>
+    new Promise<string>((resolve, reject) => {
+      execFile(
+        "gh",
+        args,
+        {
+          cwd: folder,
+          timeout: 15_000,
+          maxBuffer: 8 * 1024 * 1024,
+          env: { ...process.env, GH_PROMPT_DISABLED: "1", NO_COLOR: "1" },
+        },
+        (error, stdout, stderr) =>
+          error === null
+            ? resolve(stdout)
+            : reject(Object.assign(error, { stderr: String(stderr) })),
+      );
+    });
+  let value: ProjectGitHub;
+  try {
+    const [repo, pulls, issues] = await Promise.all([
+      gh(["repo", "view", "--json", "nameWithOwner"]),
+      gh([
+        "pr",
+        "list",
+        "--state=open",
+        "--limit=30",
+        "--json=number,title,url,updatedAt,isDraft,author,reviewDecision,statusCheckRollup,headRefName",
+      ]),
+      gh([
+        "issue",
+        "list",
+        "--state=open",
+        "--limit=30",
+        "--json=number,title,url,updatedAt,author,labels,comments",
+      ]),
+    ]);
+    const items: ProjectGitHubItem[] = [];
+    for (const pr of JSON.parse(pulls) as {
+      number: number;
+      title: string;
+      url: string;
+      updatedAt: string;
+      isDraft?: boolean;
+      author?: { login?: string };
+      reviewDecision?: string;
+      statusCheckRollup?: CheckNode[];
+      headRefName?: string;
+    }[]) {
+      const checks = checksOf(pr.statusCheckRollup);
+      const review = reviewOf(pr.reviewDecision);
+      const conversationId =
+        pr.headRefName === undefined ? undefined : branches.get(pr.headRefName);
+      items.push({
+        kind: "pull",
+        number: pr.number,
+        title: pr.title,
+        url: pr.url,
+        updatedAt: Date.parse(pr.updatedAt) || 0,
+        ...(pr.author?.login === undefined ? {} : { author: pr.author.login }),
+        ...(pr.isDraft === true ? { draft: true } : {}),
+        ...(checks === undefined ? {} : { checks }),
+        ...(review === undefined ? {} : { review }),
+        ...(conversationId === undefined ? {} : { conversationId }),
+      });
+    }
+    for (const issue of JSON.parse(issues) as {
+      number: number;
+      title: string;
+      url: string;
+      updatedAt: string;
+      author?: { login?: string };
+      labels?: { name: string }[];
+      comments?: unknown[];
+    }[])
+      items.push({
+        kind: "issue",
+        number: issue.number,
+        title: issue.title,
+        url: issue.url,
+        updatedAt: Date.parse(issue.updatedAt) || 0,
+        ...(issue.author?.login === undefined
+          ? {}
+          : { author: issue.author.login }),
+        labels: (issue.labels ?? []).map((label) => label.name),
+        comments: issue.comments?.length ?? 0,
+      });
+    value = {
+      repository: (JSON.parse(repo) as { nameWithOwner?: string })
+        .nameWithOwner,
+      items,
+    };
+  } catch (error) {
+    const code = (error as { code?: string }).code;
+    const stderr = (error as { stderr?: string }).stderr ?? "";
+    value = {
+      items: [],
+      problem:
+        code === "ENOENT"
+          ? "GitHub CLI (gh) is not installed."
+          : /auth login|not logged/i.test(stderr)
+            ? "Sign in with gh auth login to see these."
+            : /no git remote|not a git repository|none of the git remotes/i.test(
+                  stderr,
+                )
+              ? "This project's folder is not a GitHub repository."
+              : "GitHub could not be reached.",
+    };
+  }
+  projectCache.set(folder, { at: now, value });
   return value;
 }

@@ -1,0 +1,72 @@
+// The model picker's provider controls, applied to the request body pi-ai builds: the Fast switch asks OpenAI for
+// priority processing (`service_tier: "priority"`) on an OpenAI API key or ChatGPT sign-in, and Answer length sets a ChatGPT
+// (Codex) sign-in's text verbosity. Every other provider's body is left as it is, so a switch can never break one.
+import { defineExtension, GenerationTask, hook } from "../engine/durable.ts";
+import type { ModelOptionValues } from "./workspace.ts";
+
+/**
+ * The providers and request APIs the Fast switch applies to: OpenAI's own, by API key or ChatGPT sign-in. Other
+ * providers speak the same Responses API (GitHub Copilot, xAI, Azure, OpenCode, gateways) without promising
+ * `service_tier`, so they are left out by provider, not by API.
+ */
+const FAST = new Set([
+  "openai/openai-responses",
+  "openai-codex/openai-codex-responses",
+]);
+/** The provider and request API Answer length applies to: a ChatGPT (Codex) sign-in. */
+const LENGTH = "openai-codex/openai-codex-responses";
+
+type ModelLike = { provider: string; api: string };
+
+/** Which of the model picker's provider controls a model really has. */
+export function controlsFor(model: ModelLike | undefined): {
+  fast: boolean;
+  answerLength: boolean;
+} {
+  const key = model === undefined ? "" : `${model.provider}/${model.api}`;
+  return { fast: FAST.has(key), answerLength: key === LENGTH };
+}
+
+/** The body with the conversation's controls applied, or undefined when nothing changes. */
+export function withProviderOptions(
+  model: ModelLike,
+  payload: unknown,
+  options: ModelOptionValues | undefined,
+): unknown {
+  if (options === undefined) return undefined;
+  const has = controlsFor(model);
+  if (typeof payload !== "object" || payload === null) return undefined;
+  const body = payload as Record<string, unknown>;
+  let next: Record<string, unknown> | undefined;
+  if (options.fast === true && has.fast)
+    next = { ...body, service_tier: "priority" };
+  if (options.answerLength !== undefined && has.answerLength) {
+    const base = next ?? body;
+    const text =
+      typeof base.text === "object" && base.text !== null
+        ? (base.text as Record<string, unknown>)
+        : {};
+    next = { ...base, text: { ...text, verbosity: options.answerLength } };
+  }
+  return next;
+}
+
+export function providerOptionsExtension(
+  lookup: (conversationId: number) => ModelOptionValues | undefined,
+) {
+  return defineExtension({
+    name: "workstation-provider-options",
+    hooks: [
+      hook(GenerationTask, {
+        beforeProviderRequest: (request, api) => {
+          const payload = withProviderOptions(
+            request.model,
+            request.payload,
+            lookup(Number(api.conversationId)),
+          );
+          return payload === undefined ? undefined : { payload };
+        },
+      }),
+    ],
+  });
+}

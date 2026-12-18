@@ -11,12 +11,15 @@
 import { randomUUID } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import type {
+  AnswerLength,
   LoginState,
   ModelInfo,
+  ModelOptions,
   ModelRef,
   ProviderInfo,
   ProviderState,
 } from "@workstation/protocol";
+import { controlsFor } from "../conversation/provider-options.ts";
 import type {
   AuthContext,
   AuthEvent,
@@ -54,6 +57,9 @@ export type ModelSetting = {
   set(model: ModelRef): Promise<void>;
   thinking(): Promise<string>;
   setThinking(level: ModelThinkingLevel): Promise<void>;
+  /** The model picker's Fast switch and answer length for new conversations. */
+  options?(): { fast?: boolean; answerLength?: AnswerLength };
+  setOptions?(change: ModelOptions): Promise<void>;
   /** A provider was disconnected: conversations using it must stop. */
   forget(providerId: string): Promise<void>;
 };
@@ -206,8 +212,18 @@ export class ProviderHost {
       defaultModel: this.#default,
       thinkingLevel: thinking.level,
       thinkingLevels: thinking.levels,
+      ...this.#setting?.options?.(),
+      controls: controlsFor(
+        this.models.getModel(model.provider, model.modelId),
+      ),
       ...(login === undefined ? {} : { login: structuredClone(login) }),
     };
+  }
+
+  /** Sets the Fast switch and the answer length new conversations start with. */
+  async chooseOptions(change: ModelOptions): Promise<void> {
+    await this.#requireSetting().setOptions?.(change);
+    await this.#changed();
   }
 
   async currentModel(): Promise<ModelRef> {

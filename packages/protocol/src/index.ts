@@ -380,6 +380,17 @@ export const LoginState = z.object({
 export type LoginState = z.infer<typeof LoginState>;
 
 /** `GET /api/providers`, and the `providers` event whenever it changes. */
+/** A ChatGPT (Codex) sign-in's text verbosity, as the model picker's Answer length. */
+export const AnswerLength = z.enum(["low", "medium", "high"]);
+export type AnswerLength = z.infer<typeof AnswerLength>;
+
+/** The model picker's provider controls a model really has: Fast (OpenAI and ChatGPT) and Answer length (ChatGPT). */
+export const ModelControls = z.object({
+  fast: z.boolean(),
+  answerLength: z.boolean(),
+});
+export type ModelControls = z.infer<typeof ModelControls>;
+
 export const ProviderState = z.object({
   providers: z.array(ProviderInfo),
   /** The model new conversations start with. Each conversation then keeps its own (`ConversationInfo.model`). */
@@ -390,9 +401,21 @@ export const ProviderState = z.object({
   thinkingLevel: z.string(),
   /** The thinking levels that model supports, least first; just "off" for a model that does not think. */
   thinkingLevels: z.array(z.string()),
+  /** The Fast switch and the answer length new conversations start with (`PUT /api/model-options`). */
+  fast: z.boolean().optional(),
+  answerLength: AnswerLength.optional(),
+  /** Which of those the model new conversations start with has. */
+  controls: ModelControls.optional(),
   login: LoginState.optional(),
 });
 export type ProviderState = z.infer<typeof ProviderState>;
+
+/** `PUT /api/model-options`: the Fast switch and the answer length new conversations start with; null clears one. */
+export const ModelOptions = z.object({
+  fast: z.boolean().nullable().optional(),
+  answerLength: AnswerLength.nullable().optional(),
+});
+export type ModelOptions = z.infer<typeof ModelOptions>;
 
 /**
  * `PUT /api/thinking`: the thinking level for new conversations, one of `ProviderState.thinkingLevels`; and
@@ -602,6 +625,8 @@ export const ConversationInfo = z.object({
   sideOf: z.number().int().positive().optional(),
   /** Archived by the owner: left out of the lists and the Board until restored, or until new work is sent to it. */
   archived: z.boolean().optional(),
+  /** When it was archived, in milliseconds since the epoch: archived conversations are deleted after Preferences' days. */
+  archivedAt: z.number().optional(),
   title: z.string(),
   createdAt: z.number(),
   /** The last time a message was sent in it. */
@@ -620,12 +645,23 @@ export const ConversationInfo = z.object({
   asking: z.boolean().optional(),
   /** A worker's own git checkout and branch, when its project isolates workers. */
   checkout: z.object({ path: z.string(), branch: z.string() }).optional(),
+  /**
+   * A conversation outside every project: its own folder under the Workstation folder, with `outputs/` and `scratch/`.
+   * `DELETE /api/conversations/:id?files=1` removes it with the conversation.
+   */
+  folder: z.string().optional(),
   /** The model this conversation answers with: its own, set when it was created from the default for new ones. */
   model: ModelRef,
   /** How hard its model thinks, clamped to `thinkingLevels`. */
   thinkingLevel: z.string(),
   /** The thinking levels its model supports, least first; just "off" for a model that does not think. */
   thinkingLevels: z.array(z.string()),
+  /** OpenAI's priority processing (the model picker's Fast switch), on OpenAI and ChatGPT sign-ins: faster, uses more of the plan. */
+  fast: z.boolean().optional(),
+  /** How long the answers of a ChatGPT (Codex) sign-in's models are: its text verbosity. Absent: the provider's own. */
+  answerLength: AnswerLength.optional(),
+  /** Which of those its model has. */
+  controls: ModelControls.optional(),
   /** The agent it became with `#name`, by name; `GET /api/conversations/:id/agent` says how it looks. */
   agent: z.string().optional(),
   /** Its own limit on tool steps per answer, over the default; 0 is no limit. */
@@ -784,7 +820,8 @@ const Folders = z
 /** `POST /api/projects`. Folders must exist on Core's machine; `~` means the owner's home. */
 export const CreateProject = z.object({
   name: Name,
-  folders: Folders,
+  /** None: Core makes one under the Workstation folder, `projects/<name>/`. */
+  folders: z.array(z.string().trim().min(1).max(4096)).max(20),
   icon: ProjectIcon.optional(),
   color: ProjectColor.optional(),
 });
@@ -879,6 +916,8 @@ export const SecretInfo = z.object({
   name: z.string(),
   createdAt: z.number(),
   updatedAt: z.number(),
+  /** The project it belongs to: its conversations get it, over a machine-wide secret of the same name. */
+  project: z.string().optional(),
 });
 export type SecretInfo = z.infer<typeof SecretInfo>;
 
@@ -900,6 +939,10 @@ export const UpdateConversation = z.object({
   mode: ConversationMode.optional(),
   /** Archive (true) or restore (false). A conversation that is answering, or a coordinator, cannot be archived. */
   archived: z.boolean().optional(),
+  /** The model picker's Fast switch. */
+  fast: z.boolean().optional(),
+  /** The model picker's Answer length; null: the provider's own. */
+  answerLength: AnswerLength.nullable().optional(),
 });
 export type UpdateConversation = z.infer<typeof UpdateConversation>;
 
@@ -1323,6 +1366,15 @@ export const UpdateSchedule = z.object({
 });
 export type UpdateSchedule = z.infer<typeof UpdateSchedule>;
 
+/** One run of a schedule: on time, late, or from Run now (`manual`). */
+export const ScheduleRun = z.object({
+  at: z.number(),
+  status: z.enum(["started", "queued", "failed"]),
+  error: z.string().optional(),
+  manual: z.boolean().optional(),
+});
+export type ScheduleRun = z.infer<typeof ScheduleRun>;
+
 export const Schedule = z.object({
   id: z.string(),
   title: z.string().optional(),
@@ -1340,6 +1392,8 @@ export const Schedule = z.object({
   lastError: z.string().optional(),
   /** A one-off that has run. */
   done: z.boolean().optional(),
+  /** Its recent runs, newest first, at most ten; Run now's among them. */
+  runs: z.array(ScheduleRun).optional(),
 });
 export type Schedule = z.infer<typeof Schedule>;
 
@@ -1436,3 +1490,73 @@ export const StudioStreamEvent = z.discriminatedUnion("kind", [
   }),
 ]);
 export type StudioStreamEvent = z.infer<typeof StudioStreamEvent>;
+
+/** One pick of the routing model (Preferences › Models): where it suggested the owner's message go, and how sure. */
+export const RoutingDecision = z.object({
+  at: z.number(),
+  conversationId: z.number().int(),
+  /** The classifier, as provider/model. */
+  model: z.string(),
+  /** "here", "ask", or "agent:<name>". */
+  choice: z.string(),
+  confidence: z.number(),
+  probabilities: z.record(z.string(), z.number()),
+  tokens: z.number().optional(),
+  cost: z.number().optional(),
+});
+export type RoutingDecision = z.infer<typeof RoutingDecision>;
+
+/** A terminal app or editor Core found on its machine (`GET /api/open-in`). */
+export const OpenApp = z.object({
+  id: z.string(),
+  name: z.string(),
+  /** Runs inside a terminal app, such as Neovim. */
+  inTerminal: z.boolean().optional(),
+});
+export type OpenApp = z.infer<typeof OpenApp>;
+
+export const OpenInApps = z.object({
+  terminals: z.array(OpenApp),
+  editors: z.array(OpenApp),
+});
+export type OpenInApps = z.infer<typeof OpenInApps>;
+
+/** `POST /api/open-in`: open one of the workspace's folders in the chosen terminal or editor (General › Open in). */
+export const OpenIn = z.object({
+  kind: z.enum(["terminal", "editor"]),
+  folder: z.string().min(1).max(4096),
+});
+export type OpenIn = z.infer<typeof OpenIn>;
+
+/** `GET /api/about`: which Workstation Core runs. */
+export const AboutInfo = z.object({
+  version: z.string(),
+  /** The checkout's commit, short. */
+  commit: z.string().optional(),
+  branch: z.string().optional(),
+  node: z.string(),
+  /** pi's version (pi-ai, pi-durable and pi-codemode move together). */
+  pi: z.string(),
+});
+export type AboutInfo = z.infer<typeof AboutInfo>;
+
+/** `POST /api/about/updates`: whether the checkout's branch has newer commits on its remote. Nothing is fetched. */
+export const UpdateCheck = z.object({
+  at: z.number(),
+  status: z.enum(["current", "behind", "unknown"]),
+  upstream: z.string().optional(),
+  /** The remote's newest commit, short, when it is newer. */
+  latest: z.string().optional(),
+  message: z.string().optional(),
+});
+export type UpdateCheck = z.infer<typeof UpdateCheck>;
+
+/** `GET /api/licences`: one open-source package Workstation runs on. */
+export const Licence = z.object({
+  name: z.string(),
+  versions: z.array(z.string()),
+  licence: z.string(),
+  author: z.string().optional(),
+  homepage: z.string().optional(),
+});
+export type Licence = z.infer<typeof Licence>;

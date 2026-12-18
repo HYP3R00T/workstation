@@ -424,6 +424,8 @@ export class Channel {
     images?: ImageProcessor,
     /** What the model gets instead of the text, such as a skill put in by `/skill:name`; the owner still sees the text. */
     modelText?: string,
+    /** A whole envelope of its own the model gets after the message, such as the routing model's note. */
+    after?: string,
   ): Promise<SendResult> {
     const data: UserEntryData = {
       text: message.text,
@@ -459,7 +461,10 @@ export class Channel {
     ]
       .filter((part) => part !== "")
       .join("\n\n");
-    const text = envelope(from, body);
+    const text =
+      after === undefined
+        ? envelope(from, body)
+        : `${envelope(from, body)}\n${after}`;
     const content: string | (TextContent | ImageContent)[] =
       (message.images?.length ?? 0) > 0
         ? [{ type: "text" as const, text }, ...blocks]
