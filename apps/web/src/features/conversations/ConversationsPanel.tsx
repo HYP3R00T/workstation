@@ -66,6 +66,11 @@ import {
 } from "@/features/projects/project-page.ts";
 import { ProjectDialog } from "./ProjectDialog.tsx";
 import { ProjectIcon } from "./ProjectIcon.tsx";
+import {
+  closeProjects,
+  setProjectOpen,
+  useProjectOpen,
+} from "./project-folds.ts";
 import { failureText, RunStateIcon, RunStateTimer } from "./RunStateMark.tsx";
 import {
   elapsed,
@@ -215,7 +220,6 @@ export function ConversationsPanel({
   const [pinnedOpen, setPinnedOpen] = useState(true);
   const [projectsOpen, setProjectsOpen] = useState(true);
   const [recentsOpen, setRecentsOpen] = useState(true);
-  const [collapseAll, setCollapseAll] = useState(0);
   // Newest project first by default.
   const [sort, setSort] = useState<ProjectSort>(() => {
     const stored = localStorage.getItem(SORT_KEY);
@@ -389,7 +393,11 @@ export function ConversationsPanel({
                   ))}
                   <DropdownMenuSeparator />
                   <DropdownMenuItem
-                    onClick={() => setCollapseAll((count) => count + 1)}
+                    onClick={() =>
+                      closeProjects(
+                        workspace?.projects.map((item) => item.id) ?? [],
+                      )
+                    }
                   >
                     Collapse all projects
                   </DropdownMenuItem>
@@ -429,7 +437,6 @@ export function ConversationsPanel({
                     )}
                     selectedId={showing ? selectedId : undefined}
                     actions={actions}
-                    collapseSignal={collapseAll}
                   />
                 ))}
           </>
@@ -1050,13 +1057,15 @@ function projectMenu(
   ];
 }
 
+/** How many conversations a project or section lists before Show more. */
+const SHORT_LIST = 4;
+
 function ProjectTree({
   project,
   workspace,
   archived,
   selectedId,
   actions,
-  collapseSignal,
 }: {
   project: Project;
   workspace: Workspace;
@@ -1064,13 +1073,10 @@ function ProjectTree({
   archived: ConversationInfo[];
   selectedId: number | undefined;
   actions: Actions;
-  /** Each change closes the project, for "Collapse all projects". */
-  collapseSignal: number;
 }) {
-  const [open, setOpen] = useState(true);
-  useEffect(() => {
-    if (collapseSignal > 0) setOpen(false);
-  }, [collapseSignal]);
+  // Kept across visits; only the arrow and "Collapse all projects" change it, never opening the project's page.
+  const open = useProjectOpen(project.id);
+  const setOpen = (next: boolean) => setProjectOpen(project.id, next);
   const sections = workspace.sections.filter(
     (section) => section.projectId === project.id,
   );
@@ -1132,10 +1138,7 @@ function ProjectTree({
         title={`${project.name}\n${project.folders.join("\n")}`}
         strong
         selected={page?.projectId === project.id}
-        onOpen={() => {
-          setOpen(true);
-          openProjectPage(project.id, "overview");
-        }}
+        onOpen={() => openProjectPage(project.id, "overview")}
         contextOnly
         menu={projectMenu(project, sections, count, actions)}
         aside={
@@ -1175,6 +1178,7 @@ function ProjectTree({
               selectedId={selectedId}
               actions={actions}
               inset={NAME_X}
+              limit={SHORT_LIST}
             />
           ) : (
             sections.map((section) => (
@@ -1194,6 +1198,7 @@ function ProjectTree({
             selectedId={selectedId}
             actions={actions}
             inset={WORKER_X}
+            limit={SHORT_LIST}
           />
           <ArchivedList
             conversations={archived}
@@ -1281,6 +1286,7 @@ function SectionTree({
         selectedId={selectedId}
         actions={actions}
         inset={NAME_X}
+        limit={SHORT_LIST}
       />
     </div>
   );
@@ -1323,6 +1329,7 @@ function ConversationList({
   actions,
   inset = 12,
   showProject = false,
+  limit,
 }: {
   conversations: ConversationInfo[];
   workspace: Workspace;
@@ -1332,11 +1339,21 @@ function ConversationList({
   actions: Actions;
   /** Pixels before each title; a conversation has no icon, so this is where its text starts. */
   inset?: number;
+  /** Show only this many, newest first, with Show more for the rest; the open conversation always shows. */
+  limit?: number;
 }) {
+  const [all, setAll] = useState(false);
   if (conversations.length === 0) return null;
+  const extra = limit === undefined ? 0 : conversations.length - limit;
+  const shown =
+    all || limit === undefined || extra <= 0
+      ? conversations
+      : conversations.filter(
+          (item, index) => index < limit || item.id === selectedId,
+        );
   return (
     <ul>
-      {conversations.map((conversation) => {
+      {shown.map((conversation) => {
         const mark = markOf(conversation, actions.unread);
         return (
           <li key={conversation.id}>
@@ -1364,6 +1381,20 @@ function ConversationList({
           </li>
         );
       })}
+      {extra <= 0 ? null : (
+        <li>
+          {/* A quiet link, not another row: smaller muted text, no row background, the text brightens on hover. */}
+          <button
+            type="button"
+            aria-expanded={all}
+            onClick={() => setAll(!all)}
+            style={{ paddingLeft: inset }}
+            className="mx-1.5 flex h-6 items-center text-xs text-muted-foreground outline-none transition-colors duration-(--motion-duration) hover:text-foreground hover:underline underline-offset-2 focus-visible:text-foreground focus-visible:underline"
+          >
+            {all ? "Show less" : `Show ${extra} more`}
+          </button>
+        </li>
+      )}
     </ul>
   );
 }
