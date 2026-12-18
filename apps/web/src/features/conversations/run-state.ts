@@ -19,8 +19,8 @@ export function runState(
     return conversation.waiting === true
       ? { kind: "waiting" }
       : { kind: "working", since: conversation.busySince };
-  // A worker that ended with questions waits for an answer from whoever started it.
-  if (conversation.asking === true) return { kind: "waiting" };
+  // A worker that ended with open questions has still finished: the questions are its delegator's to settle, and only
+  // an ask_human of the delegator's waits on the owner. So `asking` never makes a conversation wait here.
   if (conversation.failure !== undefined)
     return { kind: "failed", reason: conversation.failure };
   return unread ? { kind: "unread" } : { kind: "idle" };

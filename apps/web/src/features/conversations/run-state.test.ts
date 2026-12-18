@@ -50,9 +50,12 @@ test("each run state has one status colour and icon", () => {
   assert.equal(statusOf("stopped"), "stopped");
 });
 
-test("a worker with open questions waits until it is sent more work", () => {
+test("a worker that finished with open questions is done, not waiting on the owner", () => {
   assert.deepEqual(runState(conversation({ asking: true }), true), {
-    kind: "waiting",
+    kind: "unread",
+  });
+  assert.deepEqual(runState(conversation({ asking: true }), false), {
+    kind: "idle",
   });
   assert.deepEqual(
     runState(conversation({ asking: true, busy: true, busySince: 1 }), false),
