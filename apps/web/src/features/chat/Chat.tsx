@@ -43,9 +43,9 @@ import {
   ArrowDownIcon,
   BrainIcon,
   CheckIcon,
-  ChevronRightIcon,
   CopyIcon,
   CornerDownRightIcon,
+  FileDiffIcon,
   GitBranchIcon,
   ListPlusIcon,
   ListTreeIcon,
@@ -56,6 +56,7 @@ import {
   XIcon,
 } from "lucide-react";
 import {
+  Fragment,
   type ReactNode,
   useEffect,
   useLayoutEffect,
@@ -63,6 +64,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { useShell } from "@/app/shell.tsx";
 import { useRegisterCommands } from "@/commands/CommandProvider.tsx";
 import type { Command } from "@/commands/registry.ts";
 import { Logo } from "@/components/Logo.tsx";
@@ -74,6 +76,8 @@ import { ProjectIcon } from "@/features/conversations/ProjectIcon.tsx";
 import { placeOf } from "@/features/conversations/workspace.ts";
 import { Avatar } from "@/features/coordinator/Avatar.tsx";
 import { FilesContext } from "@/features/files/viewer.tsx";
+import { type Output, outputsOf } from "@/features/panel/outputs.ts";
+import { openToolbox } from "@/features/panel/Toolbox.tsx";
 import { openProjectPage } from "@/features/projects/project-page.ts";
 import { useSkills } from "@/features/setup/use-skills.ts";
 import { openSide } from "@/features/tabs/tabs.ts";
@@ -107,8 +111,7 @@ function sectionCount(workspace: Workspace | undefined, projectId: string) {
 }
 
 /** Every page's title bar: one height, a line under it, its icon and title, and its controls at the right end. */
-const TITLE_BAR =
-  "flex h-11 shrink-0 items-center gap-2 border-b border-border/50 px-4";
+const TITLE_BAR = "flex h-11 shrink-0 items-center gap-2 px-4";
 
 export function Chat({
   conversation,
@@ -300,6 +303,7 @@ export function Chat({
   const heightBeforeOlder = useRef<number | undefined>(undefined);
   const oldestId = items[0]?.id;
   const place = placeOf(conversation.workspace, conversation.conversationId);
+  const shell = useShell();
   /** The coordinator's own conversation is titled with its name and face. */
   const coordinatorProfile =
     conversation.conversationId !== undefined &&
@@ -396,7 +400,7 @@ export function Chat({
               {place.project === undefined ? null : (
                 <>
                   {onOpen === undefined ? (
-                    <span className="hidden truncate text-sm text-muted-foreground @2xl:inline">
+                    <span className="truncate text-sm text-muted-foreground">
                       {place.project.name}
                     </span>
                   ) : (
@@ -407,12 +411,12 @@ export function Chat({
                         place.project !== undefined &&
                         openProjectPage(place.project.id, "overview")
                       }
-                      className="hidden truncate rounded-sm text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring @2xl:inline"
+                      className="truncate rounded-sm text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       {place.project.name}
                     </button>
                   )}
-                  <ChevronRightIcon className="hidden size-3.5 shrink-0 text-muted-foreground/60 @2xl:block" />
+                  <span className="text-sm text-muted-foreground/60">/</span>
                 </>
               )}
               {place.section === undefined ||
@@ -423,7 +427,9 @@ export function Chat({
                   <span className="hidden truncate text-sm text-muted-foreground @2xl:inline">
                     {place.section.name}
                   </span>
-                  <ChevronRightIcon className="hidden size-3.5 shrink-0 text-muted-foreground/60 @2xl:block" />
+                  <span className="hidden text-sm text-muted-foreground/60 @2xl:inline">
+                    /
+                  </span>
                 </>
               )}
               <h1 className="truncate text-sm font-medium">
@@ -437,6 +443,18 @@ export function Chat({
                 onDrop={() => report(switchAgent(null))}
               />
               <TitleControls
+                move={
+                  place.section === undefined &&
+                  coordinatorProfile === undefined &&
+                  place.conversation?.sideOf === undefined &&
+                  conversation.workspace !== undefined &&
+                  conversation.conversationId !== undefined
+                    ? {
+                        workspace: conversation.workspace,
+                        conversationId: conversation.conversationId,
+                      }
+                    : undefined
+                }
                 project={onOpen === undefined ? undefined : place.project}
                 onSideChat={
                   canBranch &&
@@ -484,22 +502,31 @@ export function Chat({
                 {empty ? (emptyView ?? <EmptyConversation />) : null}
                 {allTurns.map((turn) =>
                   turn.kind === "agent" ? (
-                    <AgentTurn
-                      key={turn.items[0]?.id}
-                      items={turn.items}
-                      liveTools={live.tools}
-                      {...(turn === lastTurn &&
-                      live.failure !== undefined &&
-                      !live.busy &&
-                      live.failure.reason !== "reset"
-                        ? {
-                            onRetry: () =>
-                              report(conversation.continueAnswer()),
-                          }
-                        : {})}
-                      loadFull={loadFull}
-                      {...(!canBranch || live.busy ? {} : { onBranch: branch })}
-                    />
+                    <Fragment key={turn.items[0]?.id}>
+                      <AgentTurn
+                        items={turn.items}
+                        liveTools={live.tools}
+                        {...(turn === lastTurn &&
+                        live.failure !== undefined &&
+                        !live.busy &&
+                        live.failure.reason !== "reset"
+                          ? {
+                              onRetry: () =>
+                                report(conversation.continueAnswer()),
+                            }
+                          : {})}
+                        loadFull={loadFull}
+                        {...(!canBranch || live.busy
+                          ? {}
+                          : { onBranch: branch })}
+                      />
+                      {turn === lastTurn && live.busy ? null : (
+                        <ChangeCard
+                          files={outputsOf(turn.items)}
+                          onReview={() => openToolbox(shell, "review")}
+                        />
+                      )}
+                    </Fragment>
                   ) : (
                     <ItemView
                       key={turn.item.id}
@@ -571,6 +598,19 @@ export function Chat({
           {draft?.context === undefined ? null : (
             <div className="mx-auto w-full max-w-3xl px-5">{draft.context}</div>
           )}
+          {draft === undefined && live.busy ? (
+            <div className="mx-auto flex w-full max-w-3xl items-center gap-1.5 px-5 pb-1.5 text-xs">
+              <span className="flex items-center gap-1.5 rounded-md bg-info/12 px-2 py-0.5 text-info">
+                <span className="size-1.5 animate-pulse rounded-full bg-info" />
+                Running
+              </span>
+              {activeAgent === undefined ? null : (
+                <span className="rounded-md bg-muted px-2 py-0.5 text-muted-foreground">
+                  {activeAgent.name}
+                </span>
+              )}
+            </div>
+          ) : null}
           <Composer
             focusKey={conversation.conversationId}
             busy={live.busy}
@@ -583,7 +623,17 @@ export function Chat({
             skills={skills}
             agents={agents}
             activeAgent={agentName}
-            placeholder={`Message ${coordinatorProfile?.name ?? activeAgent?.name ?? "the agent"}`}
+            placeholder={
+              live.busy && draft === undefined
+                ? "Steer it while it works…"
+                : coordinatorProfile !== undefined
+                  ? `Ask ${coordinatorProfile.name} anything about your work…`
+                  : place.conversation?.coordinatorOf !== undefined
+                    ? "Tell the coordinator what you need; it decides who does it…"
+                    : place.project === undefined && draft === undefined
+                      ? "Ask anything; nothing here touches a project…"
+                      : `Message ${activeAgent?.name ?? "the agent"}…`
+            }
             {...(draft === undefined ? { onAgent: switchAgent } : {})}
             pathScope={pathScope}
             onSend={(message, mode, images) => {
@@ -722,7 +772,9 @@ function ItemView({
 function AgentMessage({ children }: { children: ReactNode }) {
   return (
     <Message>
-      <MessageContent className="gap-3 text-[15px]">{children}</MessageContent>
+      <MessageContent className="gap-3 text-(length:--chat-text)">
+        {children}
+      </MessageContent>
     </Message>
   );
 }
@@ -925,7 +977,7 @@ function AgentTurn({
     .trim();
   return (
     <Message className="group/turn flex-col">
-      <MessageContent className="gap-3 text-[15px]">
+      <MessageContent className="gap-3 text-(length:--chat-text)">
         {folded(parts)}
       </MessageContent>
       {answer === undefined ? null : (
@@ -987,12 +1039,19 @@ function WorkGroup({ parts }: { parts: readonly Part[] }) {
                 <ListTreeIcon className="size-3.5" />
               )}
             </TraceIcon>
-            <TraceTitle>{running ? "Working" : "Worked"}</TraceTitle>
+            <TraceTitle>
+              {running ? "Working" : took < 1000 ? "Worked" : "Worked for"}
+            </TraceTitle>
             {took < 1000 || running ? null : (
               <span className="text-muted-foreground tabular-nums">
                 {took < 60_000
                   ? `${Math.round(took / 1000)} s`
                   : `${Math.floor(took / 60_000)} min ${Math.round((took % 60_000) / 1000)} s`}
+              </span>
+            )}
+            {steps.length === 0 ? null : (
+              <span className="text-muted-foreground tabular-nums">
+                · {steps.length} step{steps.length === 1 ? "" : "s"}
               </span>
             )}
             {failed > 0 ? (
@@ -1074,7 +1133,7 @@ function EditableUserMessage({
             save();
           }
         }}
-        className="min-h-20 text-[15px]"
+        className="min-h-20 text-(length:--chat-text)"
       />
       <div className="flex items-center gap-2">
         <Button variant="ghost" size="sm" onClick={() => setEditing(undefined)}>
@@ -1144,7 +1203,7 @@ function UserMessage({
       // A soft tint of the accent, mixed into the background, as your own messages' colour.
       className="min-w-0 *:data-[slot=bubble-content]:bg-[color-mix(in_oklab,var(--primary)_18%,var(--background))] *:data-[slot=bubble-content]:text-foreground"
     >
-      <BubbleContent className="rounded-2xl px-4 py-2.5 text-[15px] whitespace-pre-wrap">
+      <BubbleContent className="rounded-2xl px-4 py-2.5 text-(length:--chat-text) whitespace-pre-wrap">
         <MarkedText text={text} skills={skillNames} agents={agentNames} />
       </BubbleContent>
     </Bubble>
@@ -1498,4 +1557,38 @@ function failureText(reason: string): string {
     default:
       return reason;
   }
+}
+
+/** Under a turn that changed files: how many, and the way to look at them. */
+function ChangeCard({
+  files,
+  onReview,
+}: {
+  files: Output[];
+  onReview: () => void;
+}) {
+  const changed = files.filter((file) => !file.failed);
+  if (changed.length === 0) return null;
+  return (
+    <div className="flex items-center gap-3 rounded-xl bg-card px-3.5 py-2.5 text-sm">
+      <FileDiffIcon className="size-4 shrink-0 text-muted-foreground" />
+      <span className="min-w-0 flex-1 truncate">
+        <span className="font-medium">
+          {changed.length} file{changed.length === 1 ? "" : "s"} changed
+        </span>
+        <span className="text-muted-foreground">
+          {" "}
+          ·{" "}
+          {changed
+            .slice(0, 3)
+            .map((file) => file.path.split("/").at(-1))
+            .join(", ")}
+          {changed.length > 3 ? "…" : ""}
+        </span>
+      </span>
+      <Button size="sm" variant="secondary" onClick={onReview}>
+        Review
+      </Button>
+    </div>
+  );
 }

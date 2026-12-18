@@ -23,6 +23,7 @@ import {
   CodeIcon,
   FolderXIcon,
   ListIcon,
+  TerminalSquareIcon,
   XIcon,
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
@@ -114,6 +115,7 @@ export function ToolsPage() {
           {error}
         </p>
       )}
+      {needle === "" ? <CommandLine /> : null}
       {catalog === undefined
         ? null
         : groups.map(({ group, tools }) => {
@@ -300,5 +302,69 @@ function Source({
         <ReadBlock label={`${tool.name} code`} text={file.text} />
       )}
     </Detail>
+  );
+}
+
+type FoundCommand = { name: string; for: string; path?: string };
+
+/** The programs on this machine an agent's shell can find, read once from Core when the page opens. */
+function CommandLine() {
+  const [commands, setCommands] = useState<FoundCommand[]>();
+  useEffect(() => {
+    void fetch("/api/machine/commands")
+      .then((response) => (response.ok ? response.json() : undefined))
+      .then((body: { commands: FoundCommand[] } | undefined) =>
+        setCommands(body?.commands),
+      )
+      .catch(() => undefined);
+  }, []);
+  if (commands === undefined) return null;
+  const found = commands.filter((command) => command.path !== undefined);
+  return (
+    <section
+      aria-label="Command line"
+      className="flex flex-col gap-1 px-2 pb-4"
+    >
+      <div className="flex items-center gap-2.5 py-1.5">
+        <TerminalSquareIcon className="size-4 text-muted-foreground" />
+        <h3 className="text-sm font-medium">Command line</h3>
+        <span className="text-xs text-muted-foreground tabular-nums">
+          {found.length} of {commands.length} found
+        </span>
+      </div>
+      <p className="pl-6.5 text-xs text-muted-foreground">
+        Programs on this machine an agent's bash can run, found on Core's PATH.
+        Install one and it is there from the next command.
+      </p>
+      <ul className="grid gap-x-6 gap-y-0.5 py-1 pr-2 pl-6.5 sm:grid-cols-2 xl:grid-cols-3">
+        {commands.map((command) => (
+          <li
+            key={command.name}
+            title={command.path ?? "Not found on the PATH"}
+            className="flex min-w-0 items-center gap-2 py-1 text-sm"
+          >
+            <span
+              className={
+                command.path === undefined
+                  ? "size-1.5 shrink-0 rounded-full bg-muted-foreground/30"
+                  : "size-1.5 shrink-0 rounded-full bg-success"
+              }
+            />
+            <span
+              className={
+                command.path === undefined
+                  ? "font-mono text-muted-foreground"
+                  : "font-mono"
+              }
+            >
+              {command.name}
+            </span>
+            <span className="truncate text-xs text-muted-foreground">
+              {command.path === undefined ? "not found" : command.for}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

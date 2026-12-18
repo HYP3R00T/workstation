@@ -6,6 +6,7 @@ import {
   ControlButton,
   Input,
   Kbd,
+  SegmentedControl,
   Table,
   TableBody,
   TableCell,
@@ -39,6 +40,7 @@ export function KeyboardTab() {
   const { registry, rules, platform } = useCommands();
   const preferences = usePreferences();
   const [filter, setFilter] = useState("");
+  const [show, setShow] = useState<"all" | "changed" | "conflicts">("all");
   const [recording, setRecording] = useState<Recording>();
   const [pressed, setPressed] = useState<string>();
   useContextKey("recordingKeys", recording !== undefined);
@@ -47,8 +49,27 @@ export function KeyboardTab() {
     void preferences.updateKeybindings(change);
 
   const words = filter.trim().toLowerCase();
+  const userRulesNow = preferences.preferences?.keybindings ?? [];
+  const changed = new Set(
+    registry
+      .all()
+      .filter((command) => isCustomized(userRulesNow, command.id))
+      .map((command) => command.id),
+  );
+  const clashing = new Set(
+    rules
+      .filter((rule) => conflictsOf(rule, rules).length > 0)
+      .map((rule) => rule.command),
+  );
   const commands = registry
     .all()
+    .filter((command) =>
+      show === "changed"
+        ? changed.has(command.id)
+        : show === "conflicts"
+          ? clashing.has(command.id)
+          : true,
+    )
     .filter((command) => {
       if (words === "") return true;
       const keys = rules
@@ -81,12 +102,26 @@ export function KeyboardTab() {
   const userRules = preferences.preferences?.keybindings ?? [];
   return (
     <div className="flex flex-col gap-3">
-      <Input
-        value={filter}
-        onChange={(event) => setFilter(event.target.value)}
-        placeholder="Search commands or keys"
-        aria-label="Search commands or keys"
-      />
+      <div className="flex flex-wrap items-center gap-2">
+        <Input
+          value={filter}
+          onChange={(event) => setFilter(event.target.value)}
+          placeholder="Search by name, command ID or key"
+          aria-label="Search commands or keys"
+          className="min-w-60 flex-1"
+        />
+        <SegmentedControl
+          size="sm"
+          label="Show"
+          value={show}
+          onChange={setShow}
+          options={[
+            { value: "all", label: "All" },
+            { value: "changed", label: `Changed by you ${changed.size}` },
+            { value: "conflicts", label: `Conflicts ${clashing.size}` },
+          ]}
+        />
+      </div>
       {preferences.error !== undefined ? (
         <p role="alert" className="text-xs text-destructive">
           {preferences.error}
@@ -102,76 +137,95 @@ export function KeyboardTab() {
               Keys
             </TableHead>
             <TableHead className="h-8 text-xs text-muted-foreground">
-              When
+              Where it works
             </TableHead>
             <TableHead className="h-8 text-xs text-muted-foreground">
-              Source
+              From
             </TableHead>
             <TableHead className="h-8" />
           </TableRow>
         </TableHeader>
         <TableBody>
-          {commands.flatMap((command) => {
+          {commands.flatMap((command, at) => {
             const bindings = rules.filter(
               (rule) => rule.command === command.id,
             );
             const rows: (ActiveRule | undefined)[] =
               bindings.length === 0 ? [undefined] : bindings;
-            return rows.map((binding, index) => (
-              <Row
-                key={`${command.id}:${binding?.key ?? "none"}:${binding?.when ?? ""}`}
-                command={command}
-                binding={binding}
-                first={index === 0}
-                customized={isCustomized(userRules, command.id)}
-                recording={
-                  recording?.command === command.id &&
-                  recording.replacing === binding
-                }
-                pressed={pressed}
-                conflicts={
-                  pressed === undefined
-                    ? []
-                    : conflictsOf(
-                        {
-                          key: pressed,
-                          command: command.id,
-                          ...(binding?.when === undefined
-                            ? {}
-                            : { when: binding.when }),
-                        },
-                        rules,
-                      ).map(
-                        (rule) =>
-                          registry.get(rule.command)?.title ?? rule.command,
-                      )
-                }
-                platform={platform}
-                onRecordKey={onRecordKey}
-                onChange={() => {
-                  setPressed(undefined);
-                  setRecording({ command: command.id, replacing: binding });
-                }}
-                onCancel={() => {
-                  setRecording(undefined);
-                  setPressed(undefined);
-                }}
-                onSave={() => {
-                  if (pressed === undefined) return;
-                  const key = pressed;
-                  save((current) => rebind(current, command.id, binding, key));
-                  setRecording(undefined);
-                  setPressed(undefined);
-                }}
-                onRemove={() => {
-                  if (binding !== undefined)
-                    save((current) => removeBinding(current, binding));
-                }}
-                onReset={() =>
-                  save((current) => resetCommand(current, command.id))
-                }
-              />
-            ));
+            const header =
+              commands[at - 1]?.category === command.category ? null : (
+                <TableRow
+                  key={`group:${command.category}`}
+                  className="border-0 hover:bg-transparent"
+                >
+                  <TableCell
+                    colSpan={5}
+                    className="pt-4 pb-1 text-xs font-medium text-muted-foreground"
+                  >
+                    {command.category}
+                  </TableCell>
+                </TableRow>
+              );
+            return [
+              header,
+              ...rows.map((binding, index) => (
+                <Row
+                  key={`${command.id}:${binding?.key ?? "none"}:${binding?.when ?? ""}`}
+                  command={command}
+                  binding={binding}
+                  first={index === 0}
+                  customized={isCustomized(userRules, command.id)}
+                  recording={
+                    recording?.command === command.id &&
+                    recording.replacing === binding
+                  }
+                  pressed={pressed}
+                  conflicts={
+                    pressed === undefined
+                      ? []
+                      : conflictsOf(
+                          {
+                            key: pressed,
+                            command: command.id,
+                            ...(binding?.when === undefined
+                              ? {}
+                              : { when: binding.when }),
+                          },
+                          rules,
+                        ).map(
+                          (rule) =>
+                            registry.get(rule.command)?.title ?? rule.command,
+                        )
+                  }
+                  platform={platform}
+                  onRecordKey={onRecordKey}
+                  onChange={() => {
+                    setPressed(undefined);
+                    setRecording({ command: command.id, replacing: binding });
+                  }}
+                  onCancel={() => {
+                    setRecording(undefined);
+                    setPressed(undefined);
+                  }}
+                  onSave={() => {
+                    if (pressed === undefined) return;
+                    const key = pressed;
+                    save((current) =>
+                      rebind(current, command.id, binding, key),
+                    );
+                    setRecording(undefined);
+                    setPressed(undefined);
+                  }}
+                  onRemove={() => {
+                    if (binding !== undefined)
+                      save((current) => removeBinding(current, binding));
+                  }}
+                  onReset={() =>
+                    save((current) => resetCommand(current, command.id))
+                  }
+                />
+              )),
+            ];
           })}
         </TableBody>
       </Table>
@@ -215,7 +269,6 @@ function Row({
       <TableCell className="whitespace-normal py-2 pr-3">
         {first ? (
           <>
-            <span className="text-muted-foreground">{command.category}: </span>
             {command.title}
             <div className="font-mono text-[11px] text-muted-foreground/70">
               {command.id}
@@ -251,10 +304,22 @@ function Row({
         )}
       </TableCell>
       <TableCell className="whitespace-normal py-2 pr-3 font-mono text-xs text-muted-foreground">
-        {binding?.when ?? ""}
+        {binding === undefined ? "" : (binding.when ?? "everywhere")}
       </TableCell>
-      <TableCell className="whitespace-normal py-2 pr-3 text-xs text-muted-foreground">
-        {binding === undefined ? "" : SOURCE[binding.layer]}
+      <TableCell className="whitespace-normal py-2 pr-3 text-xs">
+        {binding === undefined ? null : binding.layer === "default" ? (
+          <span className="text-muted-foreground">default</span>
+        ) : (
+          <span
+            className={
+              binding.layer === "user"
+                ? "rounded-md bg-primary/15 px-1.5 py-0.5 text-primary"
+                : "rounded-md bg-muted px-1.5 py-0.5 text-muted-foreground"
+            }
+          >
+            {SOURCE[binding.layer].toLowerCase()}
+          </span>
+        )}
       </TableCell>
       <TableCell className="whitespace-normal py-2">
         <div

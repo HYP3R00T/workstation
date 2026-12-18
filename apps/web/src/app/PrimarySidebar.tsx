@@ -77,7 +77,7 @@ export function PrimarySidebar({
           aria-controls="sidebar-secondary"
           onClick={() => {
             if (sidebar.isMobile) sidebar.setOpenMobile(false);
-            shell.selectActivity(activity);
+            shell.toggleActivity(activity);
           }}
         >
           {icon}

@@ -1,0 +1,432 @@
+// The Inbox: a list in the side column (Needs you, Done today, All) and the chosen item in the main area, answered in
+// place. A question shows its options there and the answer goes straight to the thread, which keeps running; a
+// failure or a report says what happened and opens its thread. Keys: J and K move, 1 to 9 answer, E marks it done,
+// Enter opens the thread.
+import type { InboxItem, Workspace } from "@workstation/protocol";
+import {
+  Button,
+  cn,
+  EmptyState,
+  SegmentedControl,
+  StatusIcon,
+} from "@workstation/ui";
+import {
+  CheckCheckIcon,
+  CheckIcon,
+  ExternalLinkIcon,
+  InboxIcon,
+} from "lucide-react";
+import { useEffect, useMemo } from "react";
+import { Breadcrumb, KeyCap } from "@/app/Breadcrumb.tsx";
+import { AskCard } from "@/features/chat/AskCard.tsx";
+import { useConversation } from "@/features/chat/use-conversation.ts";
+import { failureText } from "@/features/conversations/RunStateMark.tsx";
+import { useUnreadSet } from "@/features/conversations/run-state.ts";
+import { placeOf } from "@/features/conversations/workspace.ts";
+import { boardOf } from "@/features/projects/board.ts";
+import { ago } from "@/features/projects/ProjectBoard.tsx";
+import { useNow } from "@/features/projects/ProjectPage.tsx";
+import { createStore } from "@/lib/store.ts";
+import { KindIcon, SAYS } from "./InboxPanel.tsx";
+import { markInboxRead } from "./inbox.ts";
+
+type Tab = "needs" | "today" | "all";
+
+export type Entry = {
+  key: string;
+  conversationId: number;
+  title: string;
+  /** Where it came from: the project, or Loose. */
+  from: string;
+  line: string;
+  at: number;
+  kind: "question" | "error" | "report" | "schedule" | "studio";
+  unread: boolean;
+  item?: InboxItem;
+};
+
+const tabStore = createStore<Tab>("needs");
+const chosenStore = createStore<string | undefined>(undefined);
+
+function startOfToday(now: number): number {
+  const date = new Date(now);
+  date.setHours(0, 0, 0, 0);
+  return date.getTime();
+}
+
+export function useEntries(workspace: Workspace | undefined) {
+  const now = useNow(30_000);
+  const unreadSet = useUnreadSet();
+  const entries = useMemo<Record<Tab, Entry[]>>(() => {
+    if (workspace === undefined) return { needs: [], today: [], all: [] };
+    const board = boardOf(workspace, undefined, unreadSet);
+    const where = (id: number) =>
+      placeOf(workspace, id).project?.name ?? "Loose";
+    const needs: Entry[] = [
+      ...board.waiting.map(
+        (card): Entry => ({
+          key: `c${card.conversation.id}`,
+          conversationId: card.conversation.id,
+          title: card.conversation.title,
+          from: where(card.conversation.id),
+          line: "Waiting on your answer",
+          at: card.conversation.updatedAt,
+          kind: "question",
+          unread: true,
+        }),
+      ),
+      ...board.failed.map(
+        (card): Entry => ({
+          key: `c${card.conversation.id}`,
+          conversationId: card.conversation.id,
+          title: card.conversation.title,
+          from: where(card.conversation.id),
+          line:
+            card.state.kind === "failed"
+              ? `Failed: ${failureText(card.state.reason)}`
+              : "Failed",
+          at: card.conversation.updatedAt,
+          kind: "error",
+          unread: true,
+        }),
+      ),
+    ];
+    const arrived = (workspace.inbox ?? []).map(
+      (item): Entry => ({
+        key: `i${item.id}`,
+        conversationId: item.conversationId,
+        title: item.title,
+        from: where(item.conversationId),
+        line:
+          item.kind === "worker_report" && item.outcome !== undefined
+            ? `${SAYS[item.outcome]}: ${item.text}`
+            : item.text,
+        at: item.at,
+        kind:
+          item.kind === "schedule"
+            ? "schedule"
+            : item.kind === "studio"
+              ? "studio"
+              : item.outcome === "questions"
+                ? "question"
+                : item.outcome === "stopped"
+                  ? "error"
+                  : "report",
+        unread: item.read !== true,
+        item,
+      }),
+    );
+    const today = startOfToday(now);
+    return {
+      needs: [
+        ...needs,
+        ...arrived.filter(
+          (entry) =>
+            entry.unread &&
+            (entry.kind === "question" || entry.kind === "error"),
+        ),
+      ],
+      today: arrived.filter(
+        (entry) =>
+          entry.at >= today &&
+          entry.kind !== "question" &&
+          entry.kind !== "error",
+      ),
+      all: arrived,
+    };
+  }, [workspace, unreadSet, now]);
+  return { entries, now };
+}
+
+/** How many things need you: the Inbox's first tab, the same count on the rail and in the status bar. */
+/** Opens the Inbox on one entry, as Home's card does. */
+export function chooseEntry(key: string): void {
+  tabStore.set("needs");
+  chosenStore.set(key);
+}
+
+export function useNeedsYouCount(workspace: Workspace | undefined): number {
+  return useEntries(workspace).entries.needs.length;
+}
+
+/** The chosen entry: the one picked, or the tab's first. */
+function useChosen(list: Entry[]) {
+  const key = chosenStore.use();
+  return list.find((entry) => entry.key === key) ?? list[0];
+}
+
+/** The side column: the tabs and the items, the chosen one marked. */
+export function InboxList({ workspace }: { workspace: Workspace | undefined }) {
+  const { entries, now } = useEntries(workspace);
+  const tab = tabStore.use();
+  const list = entries[tab];
+  const chosen = useChosen(list);
+  const unread = (workspace?.inbox ?? []).filter((item) => item.read !== true);
+  return (
+    <div className="flex h-full min-h-0 flex-col">
+      <div className="flex shrink-0 flex-col gap-2 px-2 pt-2 pb-2">
+        <div className="flex h-8 items-center gap-2 px-1.5">
+          <h2 className="flex-1 text-sm font-semibold">Inbox</h2>
+          {unread.length === 0 ? null : (
+            <button
+              type="button"
+              aria-label="Mark all done"
+              title="Mark all done"
+              onClick={() => void markInboxRead()}
+              className="grid size-7 place-items-center rounded-md text-muted-foreground outline-none hover:bg-sidebar-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring [&_svg]:size-4"
+            >
+              <CheckCheckIcon />
+            </button>
+          )}
+        </div>
+        <SegmentedControl
+          label="Show"
+          value={tab}
+          options={[
+            {
+              value: "needs",
+              label: `Needs you${entries.needs.length === 0 ? "" : ` ${entries.needs.length}`}`,
+            },
+            { value: "today", label: "Done today" },
+            { value: "all", label: "All" },
+          ]}
+          onChange={(next) => {
+            tabStore.set(next);
+            chosenStore.set(undefined);
+          }}
+          size="sm"
+          className="self-start"
+        />
+      </div>
+      <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
+        {list.length === 0 ? (
+          <p className="px-2 py-6 text-center text-xs text-muted-foreground">
+            {tab === "needs"
+              ? "Nothing needs you."
+              : tab === "today"
+                ? "Nothing finished today yet."
+                : "Nothing arrived yet."}
+          </p>
+        ) : (
+          <ul className="flex flex-col gap-px">
+            {list.map((entry) => (
+              <li key={entry.key}>
+                <button
+                  type="button"
+                  aria-current={entry === chosen ? "true" : undefined}
+                  onClick={() => chosenStore.set(entry.key)}
+                  className="grid w-full grid-cols-[1rem_minmax(0,1fr)] items-start gap-x-2 rounded-lg px-2 py-1.5 text-left outline-none hover:bg-sidebar-accent/60 focus-visible:ring-2 focus-visible:ring-sidebar-ring aria-[current=true]:bg-sidebar-accent"
+                >
+                  <span className="mt-0.5 flex">
+                    <EntryIcon entry={entry} />
+                  </span>
+                  <span
+                    className={cn(
+                      "truncate text-sm",
+                      entry.unread ? "font-medium" : "text-muted-foreground",
+                    )}
+                  >
+                    {entry.title}
+                  </span>
+                  <span
+                    className={cn(
+                      "col-start-2 truncate text-xs",
+                      entry.kind === "question"
+                        ? "text-warning"
+                        : entry.kind === "error"
+                          ? "text-destructive"
+                          : "text-muted-foreground",
+                    )}
+                  >
+                    {entry.from} · {entry.kind} · {ago(entry.at, now)}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function EntryIcon({ entry }: { entry: Entry }) {
+  if (entry.item !== undefined) return <KindIcon item={entry.item} />;
+  return <StatusIcon status={entry.kind === "error" ? "failed" : "waiting"} />;
+}
+
+/** The main area: the chosen item, answered in place. */
+export function InboxPage({
+  workspace,
+  onOpen,
+}: {
+  workspace: Workspace | undefined;
+  onOpen: (conversationId: number) => void;
+}) {
+  const { entries, now } = useEntries(workspace);
+  const tab = tabStore.use();
+  const list = entries[tab];
+  const chosen = useChosen(list);
+  const index = chosen === undefined ? -1 : list.indexOf(chosen);
+  const done = (entry: Entry) => {
+    if (entry.item !== undefined) void markInboxRead([entry.item.id]);
+    const next = list[index + 1] ?? list[index - 1];
+    chosenStore.set(next?.key);
+  };
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (
+        target?.closest("input, textarea, [contenteditable=true]") ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.altKey
+      )
+        return;
+      if (event.key === "j" || event.key === "k") {
+        const next = list[index + (event.key === "j" ? 1 : -1)];
+        if (next !== undefined) chosenStore.set(next.key);
+      } else if (event.key === "Enter" && chosen !== undefined)
+        onOpen(chosen.conversationId);
+      else if (event.key === "e" && chosen !== undefined) done(chosen);
+      else return;
+      event.preventDefault();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+  if (chosen === undefined)
+    return (
+      <div className="flex h-full min-h-0 flex-col">
+        <Breadcrumb trail={["Inbox"]} />
+        <EmptyState
+          icon={<InboxIcon />}
+          title={tab === "needs" ? "Nothing needs you" : "Nothing here"}
+          description="Questions, failures and reports land here, so you answer them in one place without opening each thread."
+        />
+      </div>
+    );
+  return (
+    <div className="flex h-full min-h-0 flex-col">
+      <Breadcrumb
+        trail={[chosen.from, chosen.title]}
+        action={
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => onOpen(chosen.conversationId)}
+          >
+            <ExternalLinkIcon />
+            Open thread
+          </Button>
+        }
+      />
+      <div className="min-h-0 flex-1 overflow-y-auto px-6 py-6">
+        <div className="mx-auto flex w-full max-w-2xl flex-col gap-4">
+          {chosen.kind === "question" ? (
+            <Question
+              key={chosen.key}
+              entry={chosen}
+              now={now}
+              onDone={() => done(chosen)}
+            />
+          ) : (
+            <div className="flex flex-col gap-2 rounded-xl bg-card p-4">
+              <div className="flex items-center gap-2 text-sm">
+                <EntryIcon entry={chosen} />
+                <span className="font-medium">{chosen.title}</span>
+                <span className="ml-auto text-xs text-muted-foreground">
+                  {ago(chosen.at, now)}
+                </span>
+              </div>
+              <p className="text-sm whitespace-pre-wrap text-muted-foreground">
+                {chosen.line}
+              </p>
+              <div className="flex gap-2 pt-1">
+                <Button size="sm" onClick={() => onOpen(chosen.conversationId)}>
+                  Open thread
+                </Button>
+                {chosen.item === undefined || !chosen.unread ? null : (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => done(chosen)}
+                  >
+                    <CheckIcon />
+                    Done
+                  </Button>
+                )}
+              </div>
+            </div>
+          )}
+          <p className="flex flex-wrap items-center gap-3 px-1 text-[11px] text-muted-foreground">
+            <Keys keys={["1", "–", "9"]} label="answer" />
+            <Keys keys={["J", "K"]} label="next and previous" />
+            <Keys keys={["E"]} label="done" />
+            <Keys keys={["↵"]} label="open thread" />
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** A question waiting in a thread: its options here, answered without leaving the Inbox. */
+function Question({
+  entry,
+  now,
+  onDone,
+}: {
+  entry: Entry;
+  now: number;
+  onDone: () => void;
+}) {
+  const conversation = useConversation(
+    entry.conversationId,
+    "workstation.outbox.inbox",
+  );
+  const asks = conversation.live.asks ?? [];
+  return (
+    <div className="flex flex-col gap-3 rounded-xl bg-card p-5 shadow-sm">
+      <div className="flex items-center gap-2 text-xs text-muted-foreground">
+        <span className="font-medium text-foreground">{entry.from}</span>
+        <span className="truncate">for {entry.title}</span>
+        <span className="ml-auto flex shrink-0 items-center gap-1.5 rounded-md bg-warning/12 px-2 py-0.5 text-warning">
+          <span className="size-1.5 rounded-full bg-warning" />
+          Needs you · {ago(entry.at, now)}
+        </span>
+      </div>
+      {asks.length === 0 ? (
+        <p className="text-sm text-muted-foreground">
+          {conversation.status === "connecting"
+            ? "Reading the question…"
+            : entry.line}
+        </p>
+      ) : (
+        asks.map((ask) => (
+          <AskCard
+            plain
+            key={ask.callId}
+            question={ask.question}
+            onAnswer={async (answer) => {
+              const problem = await conversation.answer(ask.callId, answer);
+              if (problem === undefined) onDone();
+              return problem;
+            }}
+          />
+        ))
+      )}
+    </div>
+  );
+}
+
+function Keys({ keys, label }: { keys: string[]; label: string }) {
+  return (
+    <span className="flex items-center gap-1">
+      {keys.map((key) => (
+        <KeyCap key={key}>{key}</KeyCap>
+      ))}
+      <span className="ml-0.5">{label}</span>
+    </span>
+  );
+}

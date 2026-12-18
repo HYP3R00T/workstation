@@ -2,15 +2,18 @@
 // or "let's discuss" wakes it. Messages typed meanwhile queue behind the question. A single choice answers on click
 // (or its number key); a multiple choice or a written answer is sent with Answer. A note rides along when opened.
 import type { AskAnswer, AskQuestion } from "@workstation/protocol";
-import { Button, Input, Textarea } from "@workstation/ui";
+import { Button, cn, Input, Textarea } from "@workstation/ui";
 import { MessageCircleQuestionIcon, StickyNoteIcon } from "lucide-react";
 import { type KeyboardEvent, useState } from "react";
 
 export function AskCard({
   question,
   onAnswer,
+  plain = false,
 }: {
   question: AskQuestion;
+  /** Without its own card, inside one that already frames it (the Inbox). */
+  plain?: boolean;
   /** Resolves to a problem to show, or undefined once Core took the answer. */
   onAnswer: (answer: AskAnswer) => Promise<string | undefined>;
 }) {
@@ -76,7 +79,10 @@ export function AskCard({
   return (
     <section
       aria-label="Question from the agent"
-      className="flex flex-col gap-3 rounded-xl bg-muted/50 p-4"
+      className={cn(
+        "flex flex-col gap-3",
+        !plain && "rounded-xl bg-muted/50 p-4",
+      )}
       onKeyDown={onKey}
     >
       <header className="flex items-start gap-2">

@@ -17,7 +17,7 @@ import {
 } from "@/features/conversations/RunStateMark.tsx";
 import { useDelegates } from "@/features/panel/DelegateRuns.tsx";
 import { requestAgent } from "@/features/panel/open-agent.ts";
-import { showPanelTab } from "@/features/panel/WorkPanel.tsx";
+import { openToolbox } from "@/features/panel/Toolbox.tsx";
 import { call } from "@/lib/api.ts";
 import { type Worker, type WorkerState, workersOf } from "./workers.ts";
 
@@ -137,8 +137,7 @@ export function WorkerTray({
       return;
     }
     if (worker.kind === "subagent") requestAgent(worker.task, worker.id);
-    shell.togglePanel(true);
-    showPanelTab("agents");
+    openToolbox(shell, "agents");
   };
   const stopAll = () => {
     setProblem(undefined);

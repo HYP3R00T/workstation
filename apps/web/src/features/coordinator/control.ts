@@ -9,4 +9,6 @@ export type CoordinatorControl = {
   isOpen: (shell: Shell) => boolean;
   /** Opens the coordinator, or, when it is showing, goes back to what was open before. */
   toggle: (shell: Shell) => void;
+  /** Leaves the coordinator for what was open before it, staying under Projects. */
+  leave: (shell: Shell) => void;
 };

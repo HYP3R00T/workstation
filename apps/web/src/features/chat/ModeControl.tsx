@@ -1,5 +1,6 @@
 // The conversation's mode, beside the model in the message box: Plan (look and plan, change nothing, ask to approve),
 // Ask to edit (ask before each change) or Execute (work on its own). Shift+Tab in the message box moves to the next.
+// Mode is a colour you can feel: blue for looking, amber for asking, green for acting.
 import type { ConversationMode } from "@workstation/protocol";
 import {
   Button,
@@ -14,8 +15,8 @@ import {
 } from "@workstation/ui";
 import {
   type LucideIcon,
-  NotebookPenIcon,
-  ShieldQuestionIcon,
+  MapIcon,
+  PencilLineIcon,
   ZapIcon,
 } from "lucide-react";
 import { useEffect, useRef } from "react";
@@ -26,24 +27,29 @@ export const MODES: readonly {
   label: string;
   hint: string;
   icon: LucideIcon;
+  /** Its chip's colours: how much freedom the agent has. */
+  tone: string;
 }[] = [
   {
     id: "plan",
     label: "Plan",
     hint: "Looks and plans, changes nothing, then asks you to approve",
-    icon: NotebookPenIcon,
+    icon: MapIcon,
+    tone: "bg-info/12 text-info hover:bg-info/20",
   },
   {
     id: "ask",
     label: "Ask to edit",
     hint: "Asks before each change",
-    icon: ShieldQuestionIcon,
+    icon: PencilLineIcon,
+    tone: "bg-warning/12 text-warning hover:bg-warning/20",
   },
   {
     id: "execute",
     label: "Execute",
     hint: "Works on its own, asking only what is yours to decide",
     icon: ZapIcon,
+    tone: "bg-success/12 text-success hover:bg-success/20",
   },
 ];
 
@@ -91,16 +97,14 @@ export function ModeControl({
             aria-label={`Mode: ${current.label}`}
             title={`${current.label}: ${current.hint} (Shift+Tab for the next mode)`}
             className={cn(
-              "h-7 gap-1.5 rounded-full px-2.5 font-normal",
-              mode === "execute"
-                ? "text-muted-foreground"
-                : "bg-foreground/[0.06] text-foreground hover:bg-foreground/10",
+              "h-7 gap-1.5 rounded-full px-2.5 font-medium",
+              current.tone,
             )}
           />
         }
       >
         <Icon className="size-3.5" />
-        {mode === "execute" ? null : <span>{current.label}</span>}
+        <span>{current.label}</span>
       </DropdownMenuTrigger>
       <DropdownMenuContent side="top" align="end" className="w-80">
         <DropdownMenuGroup>

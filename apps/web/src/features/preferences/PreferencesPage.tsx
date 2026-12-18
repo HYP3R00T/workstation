@@ -1,6 +1,10 @@
 // The Preferences page, shown in the main area; its categories are in the secondary sidebar (PreferencesNav). Each tab lists the settings declared for it; Keyboard and
 // Agents & Providers have their own views. Tabs with nothing yet say what will live there.
-import type { CoordinatorProfile, ProviderState } from "@workstation/protocol";
+import type {
+  CoordinatorProfile,
+  ProviderState,
+  Workspace,
+} from "@workstation/protocol";
 import {
   PREFERENCE_TABS,
   type PreferenceTab,
@@ -29,7 +33,6 @@ import {
   ConfirmDialog,
   type ConfirmSpec,
 } from "@/features/conversations/WorkspaceDialogs.tsx";
-import { Avatar } from "@/features/coordinator/Avatar.tsx";
 import { CoordinatorPreferences } from "@/features/coordinator/CoordinatorPreferences.tsx";
 import { MachineTabs } from "@/features/machines/MachineTabs.tsx";
 import { usePreferenceMachine } from "@/features/machines/preference-machine.ts";
@@ -39,7 +42,7 @@ import { AgentsPage } from "./AgentsPage.tsx";
 import { InstructionsPage } from "./InstructionsPage.tsx";
 import { KeyboardTab } from "./KeyboardTab.tsx";
 import { PAGE_WIDTH, PageWidth } from "./layout.tsx";
-import { TAB_ICONS } from "./PreferencesNav.tsx";
+import { NAV_TITLES } from "./PreferencesNav.tsx";
 import { SecretsPage } from "./SecretsPage.tsx";
 import { SettingRow } from "./SettingRow.tsx";
 import { SkillsPage } from "./SkillsPage.tsx";
@@ -55,6 +58,7 @@ export function PreferencesPage({
   providers,
   status,
   coordinator,
+  workspace,
 }: {
   tab: PreferenceTab;
   onTab: (tab: PreferenceTab) => void;
@@ -62,6 +66,7 @@ export function PreferencesPage({
   providers: ProviderState | undefined;
   status: Status;
   coordinator: CoordinatorProfile | undefined;
+  workspace?: Workspace | undefined;
 }) {
   const preferences = usePreferences();
   const [confirm, setConfirm] = useState<ConfirmSpec>();
@@ -84,7 +89,9 @@ export function PreferencesPage({
     );
   else if (tab === "account") body = <AccountPanel />;
   else if (tab === "coordinator")
-    body = <CoordinatorPreferences profile={coordinator} />;
+    body = (
+      <CoordinatorPreferences profile={coordinator} workspace={workspace} />
+    );
   else if (tab === "providers") {
     body = <ModelsPanel state={providers} />;
   } else {
@@ -106,10 +113,9 @@ export function PreferencesPage({
   else if (tab === "usage") body = <UsagePage />;
   else if (tab === "studios") body = <StudiosPage />;
   const current = PREFERENCE_TABS.find((item) => item.id === tab);
-  const Icon = TAB_ICONS[tab];
   return (
     <section aria-label="Preferences" className="flex h-full min-h-0 flex-col">
-      <div className="flex h-11 shrink-0 items-center gap-2 border-b border-border/50 pr-2 pl-4 max-[900px]:pl-2">
+      <div className="flex h-11 shrink-0 items-center gap-2 pr-2 pl-4 max-[900px]:pl-2">
         {/* On a narrow window the categories are in a drawer, so the way out sits here. */}
         <Button
           variant="ghost"
@@ -121,19 +127,16 @@ export function PreferencesPage({
           <ArrowLeftIcon />
         </Button>
         {/* On a narrow window the category menu on the right names the page. */}
-        {tab === "coordinator" && coordinator !== undefined ? (
-          <Avatar
-            avatar={coordinator.avatar}
-            color={coordinator.color}
-            className="size-5 max-[900px]:hidden"
-          />
-        ) : (
-          <Icon className="size-4 shrink-0 text-muted-foreground max-[900px]:hidden" />
-        )}
-        <h1 className="truncate text-sm font-semibold max-[900px]:sr-only">
+        <span className="text-sm text-muted-foreground max-[900px]:hidden">
+          Preferences
+        </span>
+        <span className="text-sm text-muted-foreground/60 max-[900px]:hidden">
+          /
+        </span>
+        <h1 className="truncate text-sm font-medium max-[900px]:sr-only">
           {tab === "coordinator"
             ? (coordinator?.name ?? current?.title)
-            : current?.title}
+            : (NAV_TITLES[tab]?.title ?? current?.title)}
         </h1>
         <div className="ml-auto flex shrink-0 items-center gap-2">
           {settings.some((setting) =>

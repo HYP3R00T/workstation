@@ -24,7 +24,7 @@ import {
 } from "react";
 import { useShell } from "@/app/shell.tsx";
 import { Markdown, MarkdownCode } from "@/features/chat/Markdown.tsx";
-import { showPanelTab } from "@/features/panel/WorkPanel.tsx";
+import { openToolbox } from "@/features/panel/Toolbox.tsx";
 import { type FileKind, kindOf, languageOf, nameOf } from "./kinds.ts";
 
 /** The conversation whose project folder a path in a reply is relative to. */
@@ -62,8 +62,7 @@ export function useOpenFile(): ((path: string) => void) | undefined {
   if (conversationId === undefined) return undefined;
   return (path) => {
     set({ conversationId, path });
-    showPanelTab("outputs");
-    shell.togglePanel(true);
+    openToolbox(shell, "files");
   };
 }
 

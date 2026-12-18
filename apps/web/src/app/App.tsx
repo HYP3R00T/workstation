@@ -23,13 +23,20 @@ import {
 } from "@/commands/CommandProvider.tsx";
 import type { Command } from "@/commands/registry.ts";
 import { SignedOut } from "@/features/account/SignedOut.tsx";
+import {
+  ActivityList,
+  ActivityPage,
+} from "@/features/activity/ActivityPage.tsx";
 import { ThemePicker } from "@/features/appearance/ThemePicker.tsx";
+import { AthenaFloat } from "@/features/athena/AthenaFloat.tsx";
+import { AthenaKeeps, AthenaList } from "@/features/athena/AthenaPanels.tsx";
 import { Chat } from "@/features/chat/Chat.tsx";
 import { ModeControl } from "@/features/chat/ModeControl.tsx";
 import { StartContext } from "@/features/chat/StartContext.tsx";
 import { useConversation } from "@/features/chat/use-conversation.ts";
 import { ConversationsPanel } from "@/features/conversations/ConversationsPanel.tsx";
 import { ProjectIcon } from "@/features/conversations/ProjectIcon.tsx";
+import { runState } from "@/features/conversations/run-state.ts";
 import {
   placeOf,
   storedSelection,
@@ -38,9 +45,13 @@ import {
 import type { CoordinatorControl } from "@/features/coordinator/control.ts";
 import { GalleryNav } from "@/features/gallery/GalleryNav.tsx";
 import { GalleryPage } from "@/features/gallery/GalleryPage.tsx";
-import { HomePage } from "@/features/home/HomePage.tsx";
-import { InboxPanel } from "@/features/inbox/InboxPanel.tsx";
-import { unreadCount, useReadInbox } from "@/features/inbox/inbox.ts";
+import { HomeBackdrop, HomePage } from "@/features/home/HomePage.tsx";
+import {
+  InboxList,
+  InboxPage,
+  useNeedsYouCount,
+} from "@/features/inbox/InboxPage.tsx";
+import { useReadInbox } from "@/features/inbox/inbox.ts";
 import { MachinesPanel } from "@/features/machines/MachinesPanel.tsx";
 import { LOCAL_MACHINE } from "@/features/machines/machines.ts";
 import { ModelControl } from "@/features/models/ModelControl.tsx";
@@ -53,7 +64,7 @@ import { settingOf } from "@/features/models/ThinkingPicker.tsx";
 import { useNotifications } from "@/features/notifications/use-notifications.ts";
 import { CommandPalette } from "@/features/palette/CommandPalette.tsx";
 import { ShortcutSheet } from "@/features/palette/ShortcutSheet.tsx";
-import { WorkPanel } from "@/features/panel/WorkPanel.tsx";
+import { Toolbox } from "@/features/panel/Toolbox.tsx";
 import { PreferencesNav } from "@/features/preferences/PreferencesNav.tsx";
 import { PreferencesPage } from "@/features/preferences/PreferencesPage.tsx";
 import { revealSetting, searchEntries } from "@/features/preferences/search.ts";
@@ -75,14 +86,16 @@ import {
   useProjectPage,
 } from "@/features/projects/project-page.ts";
 import { SchedulesPage } from "@/features/schedules/SchedulesPage.tsx";
-import { SetupPanel, type SetupTarget } from "@/features/setup/SetupPanel.tsx";
+import type { SetupTarget } from "@/features/setup/SetupPanel.tsx";
 import {
+  openStudio,
   refreshStudios,
   setStudioNavigator,
   useStudios,
 } from "@/features/studios/runtime.ts";
 import { StudioMain } from "@/features/studios/StudioMain.tsx";
-import { StudiosPanel } from "@/features/studios/StudiosPanel.tsx";
+import { StudiosGallery } from "@/features/studios/StudiosGallery.tsx";
+import { StudiosList } from "@/features/studios/StudiosList.tsx";
 import { SidePane } from "@/features/tabs/SidePane.tsx";
 import { TabStrip } from "@/features/tabs/TabStrip.tsx";
 import {
@@ -97,10 +110,10 @@ import {
 } from "@/features/tabs/tabs.ts";
 import { runInTerminal } from "@/features/terminal/panel.ts";
 import { WithTerminal } from "@/features/terminal/WithTerminal.tsx";
+import { useWelcomeDue, Welcome } from "@/features/welcome/Welcome.tsx";
 import { appearanceFrom, setAppearance } from "@/lib/theme.ts";
 import { AppCommands, quickPickChoices } from "./commands.ts";
-import { PrimarySidebar } from "./PrimarySidebar.tsx";
-import { RightSidebar } from "./RightSidebar.tsx";
+import { Rail } from "./Rail.tsx";
 import { SplitMain } from "./SplitMain.tsx";
 import { StatusBar } from "./StatusBar.tsx";
 import { type Activity, type Shell, ShellLayout, useShell } from "./shell.tsx";
@@ -193,7 +206,6 @@ function Workbench({ conversation }: { conversation: Conversation }) {
   const workspace = conversation.workspace;
   useNotifications(workspace?.conversations);
   useReadInbox(workspace?.inbox, conversation.selected);
-  const openTabs = useTabs();
   const board = useProjectPage();
   const studios = useStudios();
   /** A project page to show again once the conversation under it is back, when leaving the coordinator. */
@@ -221,10 +233,24 @@ function Workbench({ conversation }: { conversation: Conversation }) {
     shell.activity !== "schedules" &&
     shell.activity !== "gallery" &&
     shell.activity !== "home" &&
+    shell.activity !== "activity" &&
+    shell.activity !== "inbox" &&
+    shell.activity !== "studios" &&
     board === undefined;
   const coordinator: CoordinatorControl = {
     profile: workspace?.profile,
     isOpen: coordinatorShown,
+    leave: (shell) => {
+      const before = beforeCoordinator.current;
+      beforeCoordinator.current = undefined;
+      if (
+        before?.selected !== undefined &&
+        before.selected !== workspace?.coordinator
+      )
+        conversation.select(before.selected);
+      else conversation.startDraft(before?.draftSection);
+      if (!shell.isOpen("secondary")) shell.toggle("secondary");
+    },
     toggle: (shell) => {
       if (workspace === undefined) return;
       if (coordinatorShown(shell)) {
@@ -248,12 +274,7 @@ function Workbench({ conversation }: { conversation: Conversation }) {
       };
       closeProjectPage();
       // Schedules, Components and Preferences show no conversation: the coordinator opens under Conversations.
-      if (
-        shell.activity !== "conversations" &&
-        shell.activity !== "inbox" &&
-        shell.activity !== "studios" &&
-        shell.activity !== "machines"
-      )
+      if (shell.activity !== "conversations" && shell.activity !== "machines")
         shell.selectActivity("conversations");
       conversation.select(workspace.coordinator);
     },
@@ -304,17 +325,27 @@ function Workbench({ conversation }: { conversation: Conversation }) {
   const studioView =
     studios.view !== undefined &&
     studios.loaded[studios.view.studio] !== undefined;
+  const [studioChat, setStudioChatState] = useState(
+    () => localStorage.getItem("workstation.studio.chat") === "true",
+  );
+  const setStudioChat = useCallback((open: boolean) => {
+    setStudioChatState(open);
+    localStorage.setItem("workstation.studio.chat", String(open));
+  }, []);
+  const needsYouCount = useNeedsYouCount(workspace);
+  const welcomeDue = useWelcomeDue();
+  /** The shell, for callbacks made outside it (Home's composer, Inbox and Activity). */
+  const shellRef = useRef<Shell | undefined>(undefined);
   return (
     <CommandProvider userRules={preferences.preferences?.keybindings}>
       <ShellLayout
-        primary={
-          <PrimarySidebar
-            status={conversation.status}
-            coordinator={coordinator}
-            inboxUnread={unreadCount(workspace?.inbox)}
-          />
+        primary={<Rail coordinator={coordinator} needsYou={needsYouCount} />}
+        backdrop={(activity, tab) =>
+          activity === "home" && tab === undefined ? (
+            <HomeBackdrop />
+          ) : undefined
         }
-        // Schedules has no list: the side list stays collapsed there.
+        // Home and Schedules are pages of their own; every other area has its list in the side column.
         secondary={(activity, tab) =>
           activity === "schedules" || activity === "home" ? undefined : (
             <ErrorBoundary where="list" key={activity}>
@@ -339,10 +370,14 @@ function Workbench({ conversation }: { conversation: Conversation }) {
                 tab ??
                 (activity === "gallery" ||
                 activity === "schedules" ||
-                activity === "home"
+                activity === "home" ||
+                activity === "inbox" ||
+                activity === "activity"
                   ? activity
-                  : activity === "studios" && studioView
-                    ? "studio"
+                  : activity === "studios"
+                    ? studioView
+                      ? "studio"
+                      : "studios"
                     : board !== undefined
                       ? `project:${board.projectId}`
                       : "conversation")
@@ -355,16 +390,56 @@ function Workbench({ conversation }: { conversation: Conversation }) {
                     closeProjectPage();
                     conversation.select(id);
                   }}
+                  providers={conversation.providers}
+                  onStartLoose={async (text, images) => {
+                    const result = await conversation.start(
+                      undefined,
+                      text,
+                      images,
+                    );
+                    if ("error" in result) return result.error;
+                    closeProjectPage();
+                    conversation.selectStarted(result.id);
+                    shellRef.current?.selectActivity("conversations");
+                    return undefined;
+                  }}
+                />
+              ) : activity === "inbox" && tab === undefined ? (
+                <InboxPage
+                  workspace={workspace}
+                  onOpen={(id) => {
+                    closeProjectPage();
+                    conversation.select(id);
+                    shellRef.current?.selectActivity("conversations");
+                  }}
+                />
+              ) : activity === "activity" && tab === undefined ? (
+                <ActivityPage
+                  workspace={workspace}
+                  onOpen={(id) => {
+                    closeProjectPage();
+                    conversation.select(id);
+                    shellRef.current?.selectActivity("conversations");
+                  }}
                 />
               ) : activity === "gallery" ? (
                 <GalleryPage />
               ) : activity === "schedules" ? (
                 <SchedulesPage workspace={workspace} />
               ) : activity === "studios" && tab === undefined && studioView ? (
-                // A studio's screen, with the conversation beside it in the panel's place.
-                <SplitMain panel={chat}>
-                  <StudioMain />
+                // A studio's screen, full-bleed; its conversation opens beside it on demand.
+                <SplitMain
+                  panel={chat}
+                  open={studioChat}
+                  onOpenChange={setStudioChat}
+                >
+                  <StudioMain
+                    chatOpen={studioChat}
+                    onToggleChat={() => setStudioChat(!studioChat)}
+                  />
                 </SplitMain>
+              ) : activity === "studios" && tab === undefined ? (
+                <StudiosGallery />
               ) : tab === undefined && board !== undefined ? (
                 <ProjectPage
                   workspace={workspace}
@@ -380,24 +455,7 @@ function Workbench({ conversation }: { conversation: Conversation }) {
                   }}
                 />
               ) : tab === undefined ? (
-                <SplitMain
-                  // A conversation open to the side takes the work panel's place.
-                  hidden={
-                    conversation.conversationId === undefined ||
-                    sideOpen(openTabs, conversation.selected)
-                  }
-                  panel={
-                    <ErrorBoundary where="panel">
-                      <WorkPanel
-                        conversationId={conversation.conversationId}
-                        workspace={workspace}
-                        items={conversation.items}
-                      />
-                    </ErrorBoundary>
-                  }
-                >
-                  {chat}
-                </SplitMain>
+                chat
               ) : (
                 <Preferences tab={tab} conversation={conversation} />
               )}
@@ -410,15 +468,40 @@ function Workbench({ conversation }: { conversation: Conversation }) {
           studioView
         }
         right={
-          <RightSidebar>
-            <ErrorBoundary where="sidebar">
-              <SetupPanel
-                target={setupTarget(conversation)}
+          <ErrorBoundary where="sidebar">
+            {workspace !== undefined &&
+            conversation.selected === workspace.coordinator ? (
+              <AthenaKeeps workspace={workspace} />
+            ) : (
+              <Toolbox
+                conversationId={conversation.conversationId}
                 workspace={workspace}
+                items={conversation.items}
+                setup={setupTarget(conversation)}
                 usage={conversation.live.usage}
+                onSideChat={
+                  conversation.conversationId === undefined
+                    ? undefined
+                    : () =>
+                        void conversation.fork("side").then((result) => {
+                          if ("id" in result) openSide(result.id);
+                        })
+                }
+                onFork={
+                  conversation.items.length === 0
+                    ? undefined
+                    : () => {
+                        const last = conversation.items.at(-1);
+                        if (last === undefined) return;
+                        void conversation.fork(last.id).then((result) => {
+                          if ("id" in result)
+                            conversation.selectStarted(result.id);
+                        });
+                      }
+                }
               />
-            </ErrorBoundary>
-          </RightSidebar>
+            )}
+          </ErrorBoundary>
         }
         statusBar={
           <>
@@ -437,14 +520,73 @@ function Workbench({ conversation }: { conversation: Conversation }) {
             />
             <ProjectSettingsHost conversation={conversation} />
             <StudiosHost conversation={conversation} />
-            <CommandPalette />
+            {welcomeDue && workspace !== undefined ? (
+              <Welcome profile={workspace.profile} />
+            ) : null}
+            <CommandPalette
+              threads={(workspace?.conversations ?? [])
+                .filter(
+                  (item) =>
+                    item.archived !== true && item.coordinatorOf === undefined,
+                )
+                .map((item) => ({
+                  id: item.id,
+                  title: item.title,
+                  where: placeOf(workspace, item.id).project?.name ?? "Loose",
+                  state: runState(item, false).kind,
+                }))}
+              studios={(studios.list?.studios ?? []).map((item) => ({
+                id: item.id,
+                name: item.name,
+                state: !item.enabled
+                  ? "off"
+                  : item.running
+                    ? "awake"
+                    : "asleep",
+              }))}
+              onThread={(id) => {
+                closeProjectPage();
+                conversation.select(id);
+                shellRef.current?.selectActivity("conversations");
+              }}
+              onStudio={(id) => {
+                const screen = studios.loaded[id]?.screens[0];
+                shellRef.current?.selectActivity("studios");
+                if (screen !== undefined)
+                  openStudio({ studio: id, screen: screen.id, params: {} });
+              }}
+            />
             <ShortcutSheet />
             <ThemePicker open={themePicker} onOpenChange={setThemePicker} />
+            <AthenaFloat
+              workspace={workspace}
+              sees={(shell) =>
+                seesText(shell, workspace, conversation, board, studios)
+              }
+              onOpenFull={() => {
+                if (shellRef.current !== undefined)
+                  coordinator.toggle(shellRef.current);
+              }}
+              composerControls={(other) => (
+                <ComposerControls
+                  conversation={other}
+                  id={workspace?.coordinator}
+                />
+              )}
+            />
+            <ShellRef target={shellRef} />
             <StatusBar
+              status={conversation.status}
               busy={conversation.live.busy}
               workspace={workspace}
               conversationId={conversation.conversationId}
               usage={conversation.live.usage}
+              studio={
+                studioView && studios.view !== undefined
+                  ? (studios.loaded[studios.view.studio]?.info.name ??
+                    studios.view.studio)
+                  : undefined
+              }
             />
           </>
         }
@@ -476,6 +618,17 @@ function Secondary({
         />
       );
     case "conversations":
+      if (
+        conversation.workspace !== undefined &&
+        conversation.selected === conversation.workspace.coordinator &&
+        board === undefined
+      )
+        return (
+          <AthenaList
+            workspace={conversation.workspace}
+            busy={conversation.live.busy}
+          />
+        );
       return (
         <ConversationsPanel
           machineName={LOCAL_MACHINE.name}
@@ -497,20 +650,11 @@ function Secondary({
         />
       );
     case "inbox":
-      return (
-        <InboxPanel
-          workspace={conversation.workspace}
-          selectedId={conversation.selected}
-          onOpen={(id) => {
-            closeProjectPage();
-            conversation.select(id);
-            shell.closePreferences();
-            closeDrawer();
-          }}
-        />
-      );
+      return <InboxList workspace={conversation.workspace} />;
+    case "activity":
+      return <ActivityList workspace={conversation.workspace} />;
     case "studios":
-      return <StudiosPanel machineName={LOCAL_MACHINE.name} />;
+      return <StudiosList />;
     case "schedules":
     case "home":
       return undefined;
@@ -568,6 +712,7 @@ function Preferences({
       providers={conversation.providers}
       status={conversation.status}
       coordinator={conversation.workspace?.profile}
+      workspace={conversation.workspace}
     />
   );
 }
@@ -787,8 +932,10 @@ function StudiosHost({ conversation }: { conversation: Conversation }) {
   const shell = useShell();
   const latest = useRef(conversation);
   latest.current = conversation;
+  // Read the studios once: the shell changes on most renders, and reading again on each one made a loop (a new list
+  // re-renders the app, which made a new shell).
+  useEffect(() => void refreshStudios(), []);
   useEffect(() => {
-    void refreshStudios();
     setStudioNavigator(
       (view) => {
         shell.closePreferences();
@@ -929,4 +1076,41 @@ function ModelQuickPicks({
       conversation={info?.id}
     />
   );
+}
+
+/** Keeps a ref to the shell, for callbacks the app makes outside the shell's context. */
+function ShellRef({ target }: { target: { current: Shell | undefined } }) {
+  target.current = useShell();
+  return null;
+}
+
+/** What is on screen behind Athena's floating panel, in a few words. */
+function seesText(
+  shell: Shell,
+  workspace: Workspace | undefined,
+  conversation: Conversation,
+  board: ReturnType<typeof useProjectPage>,
+  studios: ReturnType<typeof useStudios>,
+): string {
+  const PAGES: Partial<Record<Activity, string>> = {
+    home: "Home",
+    inbox: "the Inbox",
+    activity: "Activity",
+    schedules: "Schedules",
+    gallery: "the component gallery",
+  };
+  if (shell.preferencesTab !== undefined) return "Preferences";
+  const page = PAGES[shell.activity];
+  if (page !== undefined) return page;
+  if (shell.activity === "studios")
+    return studios.view === undefined
+      ? "the studios"
+      : (studios.loaded[studios.view.studio]?.info.name ?? "a studio");
+  if (board !== undefined)
+    return `${workspace?.projects.find((item) => item.id === board.projectId)?.name ?? "a project"}'s page`;
+  const info = workspace?.conversations.find(
+    (item) => item.id === conversation.conversationId,
+  );
+  if (info !== undefined) return `"${info.title}"`;
+  return "Home";
 }

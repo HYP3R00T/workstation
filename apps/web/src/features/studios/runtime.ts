@@ -90,6 +90,11 @@ export function openStudio(view: StudioView): void {
   navigate?.(view);
 }
 
+/** Leaves the studio on screen, back to the studios' gallery. */
+export function closeStudio(): void {
+  set({ view: undefined });
+}
+
 /** The prefix Core puts before a studio's tool names (`video_cut`). */
 export function toolPrefix(id: string): string {
   return `${id.replace(/-/g, "_")}_`;

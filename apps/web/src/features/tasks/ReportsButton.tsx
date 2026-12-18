@@ -12,7 +12,7 @@ import { BrushCleaningIcon, TriangleAlertIcon } from "lucide-react";
 import { useState } from "react";
 import { call } from "@/lib/api.ts";
 
-const KIND: Record<string, string> = {
+export const REPORT_KIND: Record<string, string> = {
   storage_failed: "Storage failed",
   task_faulted: "A task failed",
   task_interrupted: "A task kept crashing",
@@ -61,7 +61,7 @@ export function ReportsButton({
               <li key={report.id} className="flex flex-col gap-0.5 px-1">
                 <div className="flex items-baseline gap-2">
                   <span className="flex-1 font-medium">
-                    {KIND[report.kind] ?? report.kind}
+                    {REPORT_KIND[report.kind] ?? report.kind}
                   </span>
                   <time className="text-xs text-muted-foreground">
                     {new Date(report.at).toLocaleTimeString()}

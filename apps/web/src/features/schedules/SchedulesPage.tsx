@@ -1,37 +1,54 @@
-// The Schedules page: every schedule Core keeps, the owner's and an agent's, with its next time, an on/off switch, edit
-// and delete, and the form to make one. A schedule sends its prompt exactly as typed (so `$skill` and `#agent` expand)
+// The Schedules page: the coming week as a strip with a mark at each run, every schedule Core keeps (the owner's and
+// an agent's) as a row with its next time and an on/off switch, and the chosen one in a panel on the right with its
+// rule, its prompt, its last run, and edit and delete. A schedule sends its prompt exactly as typed (so `$skill` and `#agent` expand)
 // into a conversation, or into a fresh one each run.
 import type { Schedule, Workspace } from "@workstation/protocol";
-import {
-  ControlButton,
-  cn,
-  DataCard,
-  EmptyState,
-  Hint,
-  PageHeader,
-  PageShell,
-  RowAction,
-  Switch,
-} from "@workstation/ui";
+import { Button, cn, EmptyState, Switch } from "@workstation/ui";
 import {
   AlertTriangleIcon,
-  CalendarClockIcon,
   CheckIcon,
   ClockIcon,
-  HistoryIcon,
-  MessageSquarePlusIcon,
-  MessageSquareTextIcon,
   PencilIcon,
   PlusIcon,
-  RepeatIcon,
-  SkipForwardIcon,
   TrashIcon,
   XIcon,
 } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
+import { Breadcrumb } from "@/app/Breadcrumb.tsx";
 import { friendlyTime, missedText, nextText, whenText } from "./form.ts";
 import { ScheduleDialog } from "./ScheduleDialog.tsx";
 import { useSchedules } from "./use-schedules.ts";
+
+const DAY = 86_400_000;
+
+function dayStart(at: number): number {
+  const date = new Date(at);
+  date.setHours(0, 0, 0, 0);
+  return date.getTime();
+}
+
+/** Its runs in the window [from, to): a one-off's time, an interval's steps from its next run, a cron's next run. */
+function runsBetween(schedule: Schedule, from: number, to: number): number[] {
+  if (!schedule.enabled || schedule.done === true) return [];
+  const next = schedule.nextAt;
+  if (next === undefined) return [];
+  if (schedule.when.kind !== "every")
+    return next >= from && next < to ? [next] : [];
+  const step =
+    schedule.when.amount *
+    (schedule.when.unit === "minutes" ? 60_000 : 3_600_000);
+  const runs: number[] = [];
+  // At most a few marks a day: a schedule every few minutes would fill the strip.
+  for (
+    let at = next;
+    at < to && runs.length < 28;
+    at += Math.max(step, DAY / 4)
+  )
+    if (at >= from) runs.push(at);
+  return runs;
+}
+
+const HUES = ["bg-warning", "bg-review", "bg-success", "bg-info"];
 
 export function SchedulesPage({
   workspace,
@@ -46,9 +63,14 @@ export function SchedulesPage({
     return () => clearInterval(timer);
   }, []);
   const [editing, setEditing] = useState<{ schedule?: Schedule }>();
+  const [chosenId, setChosenId] = useState<string>();
+  const [confirming, setConfirming] = useState(false);
+  const schedules = store.schedules ?? [];
+  const chosen = schedules.find((item) => item.id === chosenId) ?? schedules[0];
   const place = (schedule: Schedule): string => {
     if (schedule.where.kind === "conversation") {
       const id = schedule.where.conversationId;
+      if (id === workspace?.coordinator) return workspace.profile.name;
       return (
         workspace?.conversations.find((item) => item.id === id)?.title ??
         `Conversation ${id} (gone)`
@@ -62,47 +84,261 @@ export function SchedulesPage({
       ? "A new conversation"
       : `New in ${section.name}`;
   };
+  const today = dayStart(now);
+  const days = Array.from({ length: 7 }, (_, index) => today + index * DAY);
   return (
-    <PageShell
-      width="wide"
-      header={
-        <PageHeader
-          icon={<ClockIcon />}
-          title="Schedules"
-          actions={
-            <ControlButton label="New schedule" onClick={() => setEditing({})}>
+    <div className="flex h-full min-h-0">
+      <div className="flex min-w-0 flex-1 flex-col">
+        <Breadcrumb
+          trail={["Schedules"]}
+          action={
+            <Button size="sm" onClick={() => setEditing({})}>
               <PlusIcon />
-            </ControlButton>
+              New schedule
+            </Button>
           }
         />
-      }
-    >
-      {store.problem === undefined ? null : (
-        <p className="text-sm text-destructive">{store.problem}</p>
-      )}
-      {store.schedules?.length === 0 ? (
-        <EmptyState
-          icon={<ClockIcon />}
-          title="No schedules"
-          description="Create one with +, or ask an agent to schedule a prompt."
-        />
-      ) : null}
-      <ul className="grid grid-cols-[repeat(auto-fill,minmax(21rem,1fr))] gap-3">
-        {(store.schedules ?? []).map((schedule) => (
-          <li key={schedule.id} className="flex">
-            <ScheduleCard
-              schedule={schedule}
-              place={place(schedule)}
-              now={now}
-              onToggle={(enabled) =>
-                void store.update(schedule.id, { enabled })
-              }
-              onEdit={() => setEditing({ schedule })}
-              onDelete={() => void store.remove(schedule.id)}
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 pt-2 pb-5">
+          {store.problem === undefined ? null : (
+            <p className="pb-3 text-sm text-destructive">{store.problem}</p>
+          )}
+          <section
+            aria-label="The coming week"
+            className="grid grid-cols-7 gap-1.5 pb-5"
+          >
+            {days.map((day, index) => (
+              <div key={day} className="flex flex-col gap-1">
+                <div
+                  className={cn(
+                    "relative h-12 rounded-lg bg-muted/60",
+                    index === 0 && "bg-info/10 ring-1 ring-info/40",
+                  )}
+                >
+                  {schedules.flatMap((schedule, order) =>
+                    runsBetween(schedule, day, day + DAY).map((at) => (
+                      <button
+                        key={`${schedule.id}-${at}`}
+                        type="button"
+                        title={`${schedule.title ?? schedule.prompt} · ${friendlyTime(at, now)}`}
+                        onClick={() => setChosenId(schedule.id)}
+                        className={cn(
+                          "absolute top-2.5 bottom-2.5 w-1.5 -translate-x-1/2 rounded-full",
+                          HUES[order % HUES.length],
+                          chosen?.id === schedule.id
+                            ? "opacity-100"
+                            : "opacity-70",
+                        )}
+                        style={{ left: `${((at - day) / DAY) * 100}%` }}
+                      />
+                    )),
+                  )}
+                  {index === 0 ? (
+                    <span
+                      aria-hidden
+                      className="absolute top-0 bottom-0 w-px bg-info"
+                      style={{ left: `${((now - day) / DAY) * 100}%` }}
+                    />
+                  ) : null}
+                </div>
+                <span
+                  className={cn(
+                    "text-xs",
+                    index === 0 ? "font-semibold" : "text-muted-foreground",
+                  )}
+                >
+                  {index === 0
+                    ? "Today"
+                    : new Date(day).toLocaleDateString([], {
+                        weekday: "short",
+                      })}
+                </span>
+              </div>
+            ))}
+          </section>
+          {schedules.length === 0 && store.schedules !== undefined ? (
+            <EmptyState
+              icon={<ClockIcon />}
+              title="No schedules"
+              description="Make one with New schedule, or ask an agent to run something on a schedule."
             />
-          </li>
-        ))}
-      </ul>
+          ) : (
+            <ul className="flex flex-col overflow-hidden rounded-xl bg-card">
+              {schedules.map((schedule, order) => {
+                const on = schedule.enabled && schedule.done !== true;
+                const failed = schedule.lastStatus === "failed";
+                return (
+                  <li key={schedule.id}>
+                    <div
+                      className={cn(
+                        "flex items-center gap-3 px-3 py-2.5",
+                        chosen?.id === schedule.id && "bg-muted/70",
+                      )}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => setChosenId(schedule.id)}
+                        className="flex min-w-0 flex-1 items-center gap-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        <span
+                          className={cn(
+                            "grid size-8 shrink-0 place-items-center rounded-lg [&_svg]:size-4",
+                            failed
+                              ? "bg-destructive/12 text-destructive"
+                              : "bg-muted text-muted-foreground",
+                          )}
+                        >
+                          {failed ? (
+                            <AlertTriangleIcon />
+                          ) : (
+                            <span
+                              className={cn(
+                                "size-2 rounded-full",
+                                HUES[order % HUES.length],
+                              )}
+                            />
+                          )}
+                        </span>
+                        <span className="flex min-w-0 flex-1 flex-col">
+                          <span
+                            className={cn(
+                              "truncate text-sm",
+                              !on && "text-muted-foreground",
+                            )}
+                          >
+                            {schedule.title ?? schedule.prompt}
+                          </span>
+                          <span className="truncate text-xs text-muted-foreground">
+                            {place(schedule)} · {whenText(schedule.when)}
+                          </span>
+                        </span>
+                        <span
+                          className={cn(
+                            "shrink-0 text-xs",
+                            failed
+                              ? "text-destructive"
+                              : "text-muted-foreground",
+                          )}
+                        >
+                          {failed ? "failed last time · " : ""}
+                          {nextText(schedule, now)}
+                        </span>
+                      </button>
+                      <Switch
+                        size="sm"
+                        aria-label={on ? "Switch off" : "Switch on"}
+                        checked={on}
+                        disabled={
+                          schedule.done === true &&
+                          schedule.when.kind === "once"
+                        }
+                        onCheckedChange={(enabled) =>
+                          void store.update(schedule.id, { enabled })
+                        }
+                      />
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+      </div>
+      {chosen === undefined ? null : (
+        <aside
+          aria-label={chosen.title ?? "Schedule"}
+          className="flex w-[22rem] shrink-0 flex-col bg-sidebar"
+        >
+          <header className="flex flex-col gap-0.5 px-4 pt-4 pb-3">
+            <h2 className="text-sm font-semibold">
+              {chosen.title ?? "Schedule"}
+            </h2>
+            <p className="text-xs text-muted-foreground">
+              goes to {place(chosen)}
+            </p>
+          </header>
+          <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pb-4 text-sm">
+            <Field title="When">
+              <p>{whenText(chosen.when)}</p>
+              <p className="text-xs text-muted-foreground">
+                Next: {nextText(chosen, now)}
+                {missedText(chosen) === undefined
+                  ? ""
+                  : ` · ${missedText(chosen)}`}
+              </p>
+            </Field>
+            <Field title="What to do">
+              <p className="rounded-lg bg-background/60 p-3 text-sm whitespace-pre-wrap">
+                {chosen.prompt}
+              </p>
+            </Field>
+            <Field title="Last run">
+              {chosen.lastRunAt === undefined ? (
+                <p className="text-xs text-muted-foreground">Not yet.</p>
+              ) : (
+                <p className="flex items-center gap-1.5 text-xs">
+                  {chosen.lastStatus === "failed" ? (
+                    <XIcon className="size-3.5 text-destructive" />
+                  ) : (
+                    <CheckIcon className="size-3.5 text-success" />
+                  )}
+                  {friendlyTime(chosen.lastRunAt, now)}
+                  {chosen.lastStatus === "queued"
+                    ? " · waited for the conversation"
+                    : ""}
+                  {chosen.lastError === undefined
+                    ? ""
+                    : ` · ${chosen.lastError}`}
+                </p>
+              )}
+            </Field>
+          </div>
+          <footer className="flex items-center gap-2 px-4 pb-4">
+            {confirming ? (
+              <>
+                <span className="flex-1 text-xs text-muted-foreground">
+                  Delete it?
+                </span>
+                <Button
+                  size="sm"
+                  variant="destructive"
+                  onClick={() => {
+                    setConfirming(false);
+                    void store.remove(chosen.id);
+                  }}
+                >
+                  Delete
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => setConfirming(false)}
+                >
+                  Keep
+                </Button>
+              </>
+            ) : (
+              <>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  aria-label="Delete"
+                  onClick={() => setConfirming(true)}
+                >
+                  <TrashIcon />
+                </Button>
+                <span className="flex-1" />
+                <Button
+                  size="sm"
+                  onClick={() => setEditing({ schedule: chosen })}
+                >
+                  <PencilIcon />
+                  Edit
+                </Button>
+              </>
+            )}
+          </footer>
+        </aside>
+      )}
       <ScheduleDialog
         // A fresh form for every opening.
         key={
@@ -123,174 +359,15 @@ export function SchedulesPage({
           return error;
         }}
       />
-    </PageShell>
+    </div>
   );
 }
 
-/** One schedule as a card: name and switch on top, the prompt under it, small chips for the details, actions below. */
-function ScheduleCard({
-  schedule,
-  place,
-  now,
-  onToggle,
-  onEdit,
-  onDelete,
-}: {
-  schedule: Schedule;
-  place: string;
-  now: number;
-  onToggle: (enabled: boolean) => void;
-  onEdit: () => void;
-  onDelete: () => void;
-}) {
-  const [confirming, setConfirming] = useState(false);
-  const finished = schedule.done === true;
-  const on = schedule.enabled && !finished;
-  const failed = schedule.lastStatus === "failed";
-  const missed = missedText(schedule);
-  const exact = (at: number) => new Date(at).toLocaleString();
+function Field({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <DataCard
-      title={schedule.title ?? schedule.prompt}
-      {...(schedule.title === undefined
-        ? {}
-        : { description: schedule.prompt })}
-      dimmed={!on && !failed}
-      invalid={failed}
-      headerAction={
-        <Hint label={on ? "Switch off" : "Switch on"}>
-          <Switch
-            size="sm"
-            aria-label={on ? "Switch off" : "Switch on"}
-            checked={on}
-            disabled={finished && schedule.when.kind === "once"}
-            onCheckedChange={onToggle}
-          />
-        </Hint>
-      }
-      meta={
-        <>
-          <Chip
-            icon={
-              schedule.when.kind === "once" ? (
-                <CalendarClockIcon />
-              ) : (
-                <RepeatIcon />
-              )
-            }
-            text={whenText(schedule.when)}
-            tip={
-              schedule.when.kind === "once"
-                ? exact(schedule.when.at)
-                : undefined
-            }
-          />
-          <Chip
-            icon={
-              schedule.where.kind === "fresh" ? (
-                <MessageSquarePlusIcon />
-              ) : (
-                <MessageSquareTextIcon />
-              )
-            }
-            text={place}
-            tip={
-              schedule.where.kind === "fresh"
-                ? "A new conversation each run"
-                : "This conversation"
-            }
-          />
-          <Chip
-            icon={<ClockIcon />}
-            text={nextText(schedule, now)}
-            tip={
-              on && schedule.nextAt !== undefined
-                ? `Next run ${exact(schedule.nextAt)}`
-                : undefined
-            }
-          />
-          {missed === undefined ? null : (
-            <Chip
-              icon={
-                schedule.missed === "run" ? (
-                  <HistoryIcon />
-                ) : (
-                  <SkipForwardIcon />
-                )
-              }
-              text={missed}
-              tip="If Core was off when it was due"
-            />
-          )}
-          {schedule.lastRunAt === undefined || failed ? null : (
-            <Chip
-              icon={<CheckIcon />}
-              text={`Ran ${friendlyTime(schedule.lastRunAt, now)}`}
-              tip={`${exact(schedule.lastRunAt)}${schedule.lastStatus === "queued" ? ", queued behind a run" : ""}`}
-            />
-          )}
-          {failed ? (
-            <Chip
-              danger
-              icon={<AlertTriangleIcon />}
-              text="Last run failed"
-              tip={schedule.lastError}
-            />
-          ) : null}
-        </>
-      }
-      hoverActions={
-        confirming ? (
-          <>
-            <RowAction label="Confirm delete" destructive onClick={onDelete}>
-              <CheckIcon />
-            </RowAction>
-            <RowAction label="Keep" onClick={() => setConfirming(false)}>
-              <XIcon />
-            </RowAction>
-          </>
-        ) : (
-          <>
-            <RowAction label="Edit" onClick={onEdit}>
-              <PencilIcon />
-            </RowAction>
-            <RowAction
-              label="Delete"
-              destructive
-              onClick={() => setConfirming(true)}
-            >
-              <TrashIcon />
-            </RowAction>
-          </>
-        )
-      }
-    />
-  );
-}
-
-/** A small icon and a value, muted but readable; the exact detail is in its tooltip. */
-function Chip({
-  icon,
-  text,
-  tip,
-  danger = false,
-}: {
-  icon: ReactNode;
-  text: string;
-  tip?: string | undefined;
-  danger?: boolean;
-}) {
-  return (
-    <Hint label={tip ?? text}>
-      <span
-        className={cn(
-          "inline-flex max-w-full min-w-0 items-center gap-1.5 rounded-md bg-background/70 px-2 py-0.5 text-[11px] [&>svg]:size-3 [&>svg]:shrink-0",
-          danger ? "text-destructive" : "text-muted-foreground",
-        )}
-      >
-        {icon}
-        <span className="truncate">{text}</span>
-      </span>
-    </Hint>
+    <section className="flex flex-col gap-1.5">
+      <h3 className="text-xs font-medium text-muted-foreground">{title}</h3>
+      {children}
+    </section>
   );
 }

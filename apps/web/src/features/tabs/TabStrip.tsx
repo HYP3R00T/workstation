@@ -27,8 +27,9 @@ export function TabStrip({
   const tabs = useTabs();
   const unread = useUnreadSet();
   const [dragging, setDragging] = useState<number>();
+  // Threads are found in the list, not in tabs: the strip shows only while a thread is open to the side.
   if (workspace === undefined) return null;
-  if (tabs.open.length < 2 && tabs.side === undefined) return null;
+  if (tabs.side === undefined) return null;
   const close = (id: number) => {
     const next = closeTab(id);
     if (id !== shown) return;

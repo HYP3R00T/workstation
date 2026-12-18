@@ -37,6 +37,7 @@ import { usePreferences } from "@/features/preferences/use-preferences.tsx";
 import { closeProjectSettings } from "@/features/projects/open.ts";
 import { ThresholdRows } from "@/features/setup/ThresholdRows.tsx";
 import { ProjectCoordinator } from "./ProjectCoordinator.tsx";
+import { ProjectHow } from "./ProjectHow.tsx";
 import { ProjectToolsSkills } from "./ProjectToolsSkills.tsx";
 import { SavedCommands } from "./SavedCommands.tsx";
 
@@ -159,6 +160,12 @@ export function ProjectSettings({
               />
             </Section>
           </Group>
+
+          <ProjectHow
+            project={project}
+            workspace={workspace}
+            providers={providers}
+          />
 
           <Group title="New conversations">
             <SettingsRow label="Model">

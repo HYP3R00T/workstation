@@ -1,9 +1,8 @@
 // The window's shell, after VS Code, Zed and Console: no top bar, a status bar along the bottom, and three
 // sidebars around the main area.
 //
-// - The primary sidebar (left, shadcn's Sidebar) is the app's spine, like VS Code's activity bar: Machines,
-//   Conversations, Studios, and Preferences at the bottom. It never hides: it toggles between expanded (icons and
-//   labels) and a slim icon rail. On a phone-sized window it opens as a drawer instead.
+// - The rail (left, icons only) is the app's spine: Home, Athena, Projects, Studios, Inbox, Activity, Schedules, and
+//   Preferences at the bottom. It never hides.
 // - The secondary sidebar (next to it) shows the selected item: the machines, the selected machine's projects
 //   and conversations, its studios, or Preferences' categories. Choosing the selected item again hides it.
 // - The right sidebar shows the open conversation's setup: its context, tools and instructions.
@@ -56,6 +55,7 @@ export type Activity =
   | "inbox"
   | "studios"
   | "schedules"
+  | "activity"
   | "gallery"
   | "preferences";
 const ACTIVITY_KEY = "workstation.shell.activity";
@@ -67,6 +67,7 @@ function storedActivity(): Exclude<Activity, "preferences"> {
     value === "inbox" ||
     value === "studios" ||
     value === "schedules" ||
+    value === "activity" ||
     value === "gallery"
     ? value
     : "conversations";
@@ -87,7 +88,10 @@ export type Shell = {
    * Choose an item, as clicking it does: a new one is selected and the secondary sidebar shows it; the selected
    * one shows or hides the secondary sidebar.
    */
+  /** Goes to an area and shows its list. */
   selectActivity(activity: Activity): void;
+  /** As the rail does: goes to an area, or hides and shows its list when it is already the one on screen. */
+  toggleActivity(activity: Activity): void;
   /** The primary sidebar's width when expanded, in px. */
   primaryWidth: number;
   /** Set it while dragging; `done` saves it for this device. */
@@ -161,6 +165,11 @@ type Props = {
    * after. It also hides on pages that are never a conversation: Schedules, Components and Preferences. */
   hideRight?: boolean;
   statusBar: ReactNode;
+  /** A picture behind everything, rail and status bar included, for the view that has one (Home's scene). */
+  backdrop?: (
+    activity: Activity,
+    preferencesTab: PreferenceTab | undefined,
+  ) => ReactNode;
 };
 
 function storedWidth(): number {
@@ -197,7 +206,7 @@ export function ShellLayout(props: Props) {
     if (done) localStorage.setItem(PRIMARY_WIDTH_KEY, String(clamped));
   }, []);
   return (
-    <div className="flex h-svh flex-col bg-sidebar text-foreground">
+    <div className="relative flex h-svh flex-col bg-sidebar text-foreground">
       <SidebarProvider
         open={expanded}
         onOpenChange={(open) => {
@@ -225,6 +234,7 @@ function ShellInner({
   right,
   hideRight: noConversation = false,
   statusBar,
+  backdrop,
   primaryWidth,
   resizePrimary,
 }: Props & Pick<Shell, "primaryWidth" | "resizePrimary">) {
@@ -281,6 +291,9 @@ function ShellInner({
     activity === "gallery" ||
     activity === "schedules" ||
     activity === "home" ||
+    activity === "activity" ||
+    activity === "inbox" ||
+    activity === "studios" ||
     preferencesTab !== undefined;
   const hiddenForNew = useRef(false);
   const secondaryContent = secondary(activity, preferencesCategory);
@@ -370,6 +383,10 @@ function ShellInner({
       hasSecondary,
       activity,
       selectActivity: (next) => {
+        if (next !== activity) choose(next);
+        show("secondary", true);
+      },
+      toggleActivity: (next) => {
         if (next === activity) {
           show("secondary", !isOpen("secondary"));
           return;
@@ -437,18 +454,38 @@ function ShellInner({
     focus,
   ]);
 
+  const picture = backdrop?.(activity, preferencesTab);
+  const scene = picture !== undefined && picture !== null;
+  // No boxes or lines between the areas: the centre is set apart by its background alone.
   const mainArea = (
-    <main className="flex h-full min-w-0 flex-col overflow-hidden rounded-xl border bg-background shadow-xs">
+    <main
+      className={cn(
+        "flex h-full min-w-0 flex-col overflow-hidden",
+        scene ? "bg-transparent" : "bg-background",
+      )}
+    >
       {main(preferencesTab, activity)}
     </main>
   );
 
   return (
     <ShellContext.Provider value={shell}>
-      <div className="flex min-h-0 w-full flex-col">
+      {scene ? (
+        // The page's own colour under everything, and the picture across the top: the fold is where it ends.
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-0 bg-background"
+        >
+          <div className="absolute inset-x-0 top-0 h-[56svh]">{picture}</div>
+        </div>
+      ) : null}
+      <div
+        data-scene={scene || undefined}
+        className="relative flex min-h-0 w-full flex-col"
+      >
         <div className="flex min-h-0 flex-1">
           {focus ? null : primary}
-          <div className="flex min-w-0 flex-1 px-1.5 pt-1.5">
+          <div className="flex min-w-0 flex-1">
             {narrow ? (
               <div className="min-w-0 flex-1">{mainArea}</div>
             ) : (
@@ -482,12 +519,12 @@ function ShellInner({
                 {/* With the section list hidden, this edge belongs to the primary sidebar's own handle. */}
                 <ResizableHandle
                   disabled={!(hasSecondary && wantSecondary)}
-                  className="w-1.5 bg-transparent aria-disabled:pointer-events-none"
+                  className="w-px bg-transparent aria-disabled:pointer-events-none"
                 />
                 <ResizablePanel id="main" minSize="360px">
                   {mainArea}
                 </ResizablePanel>
-                <ResizableHandle className="w-1.5 bg-transparent" />
+                <ResizableHandle className="w-px bg-transparent" />
                 <ResizablePanel
                   id="right"
                   panelRef={rightPanel}

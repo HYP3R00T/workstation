@@ -1,6 +1,6 @@
 // The status bar's context meter: a small ring and the percentage of the model's context window the open conversation
 // has used. A click opens a popover with the numbers, what it has spent, Compact now and a way to the full breakdown
-// in the panel. It turns amber from 70% and red from 85%, when compaction starts to matter.
+// in the panel. It is grey with room to spare, amber from 60% and red from 85%, when compaction starts to matter.
 import type { ConversationSetup, UsageSummary } from "@workstation/protocol";
 import {
   Button,
@@ -85,7 +85,7 @@ export function ContextMeter({
   const fraction = Math.min(context.used / context.limit, 1);
   const percent = Math.round(fraction * 100);
   const full = fraction > 0.85;
-  const filling = !full && fraction >= 0.7;
+  const filling = !full && fraction >= 0.6;
   const radius = 6;
   const circumference = 2 * Math.PI * radius;
   const spent =

@@ -1,18 +1,10 @@
-// The model and thinking level, as one button at the message box's right, as in ChatGPT: the model's name and, small
-// and faded, its thinking level. It opens on a row like the machine switcher, with the model's name and level, which
-// drops a menu of the models grouped by provider, over a thick slider whose steps are the levels the model in use
-// supports and whose fill takes the level's colour. Connecting providers lives in Preferences.
-import { Slider as SliderPrimitive } from "@base-ui/react/slider";
+// The model and thinking level, as one button at the message box's right: the model's name and its thinking steps.
+// It opens on the models in your picker, grouped by provider, over the thinking levels the model in use supports as
+// steps that widen with their cost. Connecting providers lives in Preferences.
 import type { ProviderState } from "@workstation/protocol";
 import {
   Button,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
+  cn,
   Popover,
   PopoverContent,
   PopoverTrigger,
@@ -23,6 +15,7 @@ import { usePreferences } from "@/features/preferences/use-preferences.tsx";
 import { type Choice, pickerChoices } from "./ModelPicker.tsx";
 import { useModelNames } from "./model-names.ts";
 import { ProviderLogo } from "./ProviderLogo.tsx";
+import { ThinkingBars } from "./ThinkingBars.tsx";
 import { chooseModel, chooseThinking } from "./ThinkingPicker.tsx";
 import { thinkingLabel, thinkingShort } from "./thinking.ts";
 
@@ -60,85 +53,74 @@ export function levelColor(levels: readonly string[], level: string): string {
   return `oklch(${light.toFixed(3)} 0.19 ${hue.toFixed(1)})`;
 }
 
-/** The track's inner padding and the thumb's size, in pixels: the fill hugs the thumb with the same padding all round. */
-const PAD = 3;
-const THUMB = 16;
-
-/**
- * A thick track whose fill, in the level's colour, runs to just past a round white thumb, with a faint mark at each
- * step still ahead. Base UI's edge alignment keeps the thumb inside the track, so the marks and the fill use the same
- * arithmetic as the thumb's centre.
- */
-function LevelSlider({
+/** Each level as a step you click, widening with its cost, with its name under it. */
+function ThinkingScale({
   levels,
   value,
-  onChange,
-  onCommit,
+  onChoose,
 }: {
   levels: readonly string[];
   value: string;
-  onChange: (level: string) => void;
-  onCommit: (level: string) => void;
+  onChoose: (level: string) => void;
 }) {
-  const index = Math.max(0, levels.indexOf(value));
-  const last = Math.max(1, levels.length - 1);
-  const centre = (step: number) =>
-    `calc(${PAD + THUMB / 2}px + (100% - ${2 * PAD + THUMB}px) * ${step / last})`;
-  const at = (raw: number | readonly number[]) =>
-    levels[Array.isArray(raw) ? (raw[0] ?? 0) : (raw as number)];
+  const reached = levels.indexOf(value);
   return (
-    <SliderPrimitive.Root
+    <div
+      role="radiogroup"
       aria-label="Thinking"
-      min={0}
-      max={last}
-      step={1}
-      value={index}
-      thumbAlignment="edge"
-      onValueChange={(raw) => {
-        const next = at(raw);
-        if (next !== undefined) onChange(next);
-      }}
-      onValueCommitted={(raw) => {
-        const next = at(raw);
-        if (next !== undefined) onCommit(next);
-      }}
-      className="relative w-full touch-none rounded-full bg-muted select-none"
-      style={{ padding: PAD }}
+      className="flex items-end gap-1"
     >
-      {value === "off" ? null : (
-        <span
-          aria-hidden
-          className="absolute inset-y-0 left-0 rounded-full"
-          style={{
-            width: `calc(${centre(index)} + ${THUMB / 2 + PAD}px)`,
-            backgroundColor: levelColor(levels, value),
-          }}
-        />
-      )}
-      {levels.map((item, step) =>
-        step > index ? (
+      {levels.map((level, index) => (
+        <button
+          key={level}
+          type="button"
+          aria-pressed={level === value}
+          aria-label={thinkingLabel(level)}
+          onClick={() => onChoose(level)}
+          style={{ flexGrow: GROW[level] ?? 1 }}
+          className="group flex min-w-0 basis-0 flex-col gap-1.5 text-left outline-none"
+        >
           <span
-            key={item}
-            aria-hidden
-            className="absolute top-1/2 size-1 -translate-1/2 rounded-full bg-foreground/25"
-            style={{ left: centre(step) }}
+            className={cn(
+              "h-2 rounded-full transition-colors group-hover:opacity-80 group-focus-visible:ring-2 group-focus-visible:ring-ring",
+              level === "off"
+                ? index <= reached
+                  ? "bg-foreground/40"
+                  : "bg-foreground/15"
+                : index > reached
+                  ? "bg-foreground/15"
+                  : COSTLY.has(level)
+                    ? "bg-warning"
+                    : "bg-success",
+            )}
           />
-        ) : null,
-      )}
-      <SliderPrimitive.Control
-        className="relative w-full"
-        style={{ height: THUMB }}
-      >
-        <SliderPrimitive.Track className="size-full">
-          <SliderPrimitive.Thumb
-            className="rounded-full bg-white shadow-[0_1px_3px_rgb(0_0_0/0.25)] outline-none focus-visible:ring-3 focus-visible:ring-ring/60"
-            style={{ width: THUMB, height: THUMB }}
-          />
-        </SliderPrimitive.Track>
-      </SliderPrimitive.Control>
-    </SliderPrimitive.Root>
+          <span
+            className={cn(
+              "whitespace-nowrap text-[11px]",
+              level === value
+                ? "font-medium text-foreground"
+                : "text-muted-foreground",
+            )}
+          >
+            {thinkingShort(level)}
+          </span>
+        </button>
+      ))}
+    </div>
   );
 }
+
+/** How wide each step is, roughly its cost. */
+const GROW: Record<string, number> = {
+  off: 0.6,
+  minimal: 0.7,
+  low: 0.8,
+  medium: 1.1,
+  high: 1.6,
+  xhigh: 2,
+  max: 2.4,
+};
+const COSTLY = new Set(["high", "xhigh", "max"]);
 
 export function ModelControl({
   state,
@@ -214,9 +196,11 @@ export function ModelControl({
         />
         <span className="truncate">{name}</span>
         {thinks ? (
-          <span className="shrink-0 text-xs text-muted-foreground">
-            {thinkingShort(state.thinkingLevel)}
-          </span>
+          <ThinkingBars
+            level={state.thinkingLevel}
+            levels={levels}
+            className="shrink-0"
+          />
         ) : null}
         <ChevronsUpDownIcon className="-mr-1 size-3.5 text-muted-foreground" />
       </PopoverTrigger>
@@ -224,82 +208,70 @@ export function ModelControl({
         side="top"
         align="end"
         sideOffset={12}
-        className="w-80 gap-3 p-3"
+        className="w-80 gap-0 p-1.5"
       >
-        <DropdownMenu>
-          <DropdownMenuTrigger
-            render={
-              <Button
-                variant="ghost"
-                aria-label="Model"
-                className="h-12 w-full justify-start gap-2 rounded-lg px-2 font-normal aria-expanded:bg-accent"
-              />
-            }
-          >
-            <span className="grid min-w-0 flex-1 text-left leading-tight">
-              <span className="truncate text-sm font-medium">{name}</span>
-              <span
-                className="truncate text-xs text-muted-foreground"
-                style={
-                  thinks ? { color: levelColor(levels, shown) } : undefined
-                }
-              >
-                {thinks ? thinkingShort(shown) : "No thinking"}
-              </span>
-            </span>
-            <ChevronsUpDownIcon className="ml-auto text-muted-foreground" />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="start" className="min-w-60">
-            {groups.map((group, at) => (
-              <DropdownMenuGroup key={group.provider}>
-                {at > 0 ? <DropdownMenuSeparator /> : null}
-                {headings &&
-                !group.choices.every(
-                  (choice) => choice.name === group.provider,
-                ) ? (
-                  <DropdownMenuLabel className="flex items-center gap-2">
-                    <ProviderLogo
-                      provider={group.id}
-                      name={group.provider}
-                      className="size-3.5"
-                    />
-                    {group.provider}
-                  </DropdownMenuLabel>
-                ) : null}
-                {group.choices.map((choice) => (
-                  <DropdownMenuItem
-                    key={`${choice.provider}/${choice.modelId}`}
-                    onClick={() => {
-                      if (choice !== current)
-                        void chooseModel(
-                          {
-                            provider: choice.provider,
-                            modelId: choice.modelId,
-                          },
-                          conversation,
-                        );
-                    }}
-                  >
+        <div className="flex max-h-72 flex-col overflow-y-auto">
+          {groups.map((group) => (
+            <div key={group.provider} className="flex flex-col">
+              {headings ? (
+                <div className="flex items-center gap-2 px-2 pt-2 pb-1 text-xs text-muted-foreground">
+                  <ProviderLogo
+                    provider={group.id}
+                    name={group.provider}
+                    className="size-3"
+                  />
+                  {group.provider}
+                </div>
+              ) : null}
+              {group.choices.map((choice) => (
+                <button
+                  type="button"
+                  key={`${choice.provider}/${choice.modelId}`}
+                  className={cn(
+                    "flex h-8 items-center gap-2 rounded-md px-2 text-left text-sm outline-none hover:bg-accent focus-visible:bg-accent",
+                    choice === current && "bg-accent/60",
+                  )}
+                  onClick={() => {
+                    if (choice !== current)
+                      void chooseModel(
+                        { provider: choice.provider, modelId: choice.modelId },
+                        conversation,
+                      );
+                  }}
+                >
+                  <ProviderLogo
+                    provider={choice.provider}
+                    name={choice.providerName}
+                    className="size-3.5"
+                  />
+                  <span className="min-w-0 flex-1 truncate">
                     {nameOf(choice)}
-                    {choice === current ? (
-                      <CheckIcon className="ml-auto" />
-                    ) : null}
-                  </DropdownMenuItem>
-                ))}
-              </DropdownMenuGroup>
-            ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
+                  </span>
+                  {choice === current ? (
+                    <CheckIcon className="size-3.5 text-muted-foreground" />
+                  ) : null}
+                </button>
+              ))}
+            </div>
+          ))}
+        </div>
         {thinks ? (
-          <LevelSlider
-            levels={levels}
-            value={shown}
-            onChange={setLevel}
-            onCommit={(next) => {
-              if (next !== state.thinkingLevel)
-                void chooseThinking(next, conversation);
-            }}
-          />
+          <div className="mt-1.5 flex flex-col gap-2 border-border/60 border-t px-2 pt-3 pb-2">
+            <span className="text-sm font-medium">Thinking</span>
+            <ThinkingScale
+              levels={levels}
+              value={shown}
+              onChoose={(next) => {
+                setLevel(next);
+                if (next !== state.thinkingLevel)
+                  void chooseThinking(next, conversation);
+              }}
+            />
+            <span className="text-xs text-muted-foreground">
+              Each step costs more: medium about 1×, high about 2.5×, the most
+              about 6×.
+            </span>
+          </div>
         ) : null}
       </PopoverContent>
     </Popover>

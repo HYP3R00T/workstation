@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import "./styles/index.css";
 import { ErrorBoundary, TooltipProvider } from "@workstation/ui";
 import App from "@/app/App.tsx";
+import "@/features/appearance/reading.ts";
 import { firstPaintPreferences } from "@/features/preferences/use-preferences.tsx";
 import { appearanceFrom, startTheme } from "@/lib/theme.ts";
 

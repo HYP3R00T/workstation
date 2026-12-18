@@ -3,7 +3,9 @@
 // destructive icon at the top right. Its colour is not its own: the app's accent colour is global.
 import type {
   CoordinatorProfile,
+  CoordinatorTone,
   UpdateCoordinator,
+  Workspace,
 } from "@workstation/protocol";
 import type { AdminMode } from "@workstation/protocol/settings";
 import {
@@ -27,6 +29,7 @@ import {
   type ConfirmSpec,
 } from "@/features/conversations/WorkspaceDialogs.tsx";
 import { workspaceApi } from "@/features/conversations/workspace.ts";
+import { Notes } from "@/features/memory/Notes.tsx";
 import { usePreferences } from "@/features/preferences/use-preferences.tsx";
 import { AthenaTools } from "./AthenaTools.tsx";
 import { AVATAR_SEEDS, Avatar } from "./Avatar.tsx";
@@ -95,16 +98,43 @@ const ADMIN_MODE_OPTIONS: {
   },
 ];
 
+export const TONE_OPTIONS: { value: CoordinatorTone; label: string }[] = [
+  { value: "default", label: "Plain" },
+  { value: "concise", label: "Brief" },
+  { value: "friendly", label: "Warm" },
+  { value: "formal", label: "Formal" },
+];
+export const TONE_LINES: Record<CoordinatorTone, string> = {
+  default: "Says what is needed, in ordinary sentences.",
+  concise: "Short answers, no small talk.",
+  friendly: "Short sentences, says good morning, never fills silence.",
+  formal: "Complete sentences, measured, no jokes.",
+};
+
 export function CoordinatorPreferences({
   profile,
+  workspace,
 }: {
   profile: CoordinatorProfile | undefined;
+  workspace?: Workspace | undefined;
 }) {
   if (profile === undefined) return null;
-  return <ProfileForm key={JSON.stringify(profile)} profile={profile} />;
+  return (
+    <ProfileForm
+      key={JSON.stringify(profile)}
+      profile={profile}
+      workspace={workspace}
+    />
+  );
 }
 
-function ProfileForm({ profile }: { profile: CoordinatorProfile }) {
+function ProfileForm({
+  profile,
+  workspace,
+}: {
+  profile: CoordinatorProfile;
+  workspace: Workspace | undefined;
+}) {
   const [name, setName] = useState(profile.name);
   const [instructions, setInstructions] = useState(profile.instructions ?? "");
   const [problem, setProblem] = useState<string>();
@@ -198,6 +228,20 @@ function ProfileForm({ profile }: { profile: CoordinatorProfile }) {
         </PickerGroup>
       </div>
       <div className="grid gap-2">
+        <Label>How {profile.name} talks to you</Label>
+        <SegmentedControl
+          size="sm"
+          className="self-start"
+          label="Tone"
+          value={profile.tone ?? "default"}
+          options={TONE_OPTIONS}
+          onChange={(tone) => void save({ tone })}
+        />
+        <p className="text-xs text-muted-foreground">
+          {TONE_LINES[profile.tone ?? "default"]}
+        </p>
+      </div>
+      <div className="grid gap-2">
         <Label htmlFor="coordinator-instructions">Instructions</Label>
         <p className="text-xs leading-relaxed text-muted-foreground">
           Defaults to a neutral voice without assuming gender. Add personality,
@@ -268,6 +312,20 @@ function ProfileForm({ profile }: { profile: CoordinatorProfile }) {
           </CollapsibleContent>
         </Collapsible>
       </SettingsGroup>
+      <div className="grid gap-2">
+        <Label>What {profile.name} remembers</Label>
+        <p className="text-xs text-muted-foreground">
+          Notes {profile.name} keeps between conversations. They are in every
+          answer; rewrite or remove any.
+        </p>
+        <div className="rounded-xl bg-card p-2">
+          <Notes
+            workspace={workspace}
+            scope="global"
+            empty={`Nothing yet. ${profile.name} keeps notes as they learn how you work.`}
+          />
+        </div>
+      </div>
       <AthenaTools name={profile.name} />
       <ConfirmDialog spec={confirm} onClose={() => setConfirm(undefined)} />
     </div>

@@ -19,13 +19,20 @@ export function SplitMain({
   children,
   panel,
   hidden = false,
+  open: openOverride,
+  onOpenChange,
 }: {
+  /** Whether the panel shows, when not the shell's own panel switch (a studio's chat). */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
   children: ReactNode;
   panel: ReactNode;
   /** There is nothing for the panel to show yet (a new conversation): it stays shut, whatever the owner chose. */
   hidden?: boolean;
 }) {
   const shell = useShell();
+  const open = openOverride ?? shell.panelOpen;
+  const setOpen = onOpenChange ?? ((next: boolean) => shell.togglePanel(next));
   const { defaultLayout, onLayoutChanged } = useDefaultLayout({
     id: "workstation.split.v1",
     storage: localStorage,
@@ -34,10 +41,7 @@ export function SplitMain({
     return (
       <>
         {children}
-        <Sheet
-          open={shell.panelOpen && !hidden}
-          onOpenChange={(open) => shell.togglePanel(open)}
-        >
+        <Sheet open={open && !hidden} onOpenChange={setOpen}>
           <SheetContent
             side="right"
             showCloseButton={false}
@@ -54,7 +58,7 @@ export function SplitMain({
         </Sheet>
       </>
     );
-  if (!shell.panelOpen || hidden) return children;
+  if (!open || hidden) return children;
   return (
     <ResizablePanelGroup
       orientation="horizontal"

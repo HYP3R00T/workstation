@@ -1,5 +1,6 @@
 // The Appearance tab: light, dark or the same as the system; which theme each uses; and your own themes, which
 // you can make from any theme, edit, import, export and delete.
+
 import {
   ACCENTS,
   type AccentChoice,
@@ -15,6 +16,12 @@ import {
   ColorChoice,
   ControlButton,
   PickerGroup,
+  SegmentedControl,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
   ToggleGroup,
   ToggleGroupItem,
 } from "@workstation/ui";
@@ -28,13 +35,22 @@ import {
   Trash2Icon,
   UploadIcon,
 } from "lucide-react";
-import { useRef, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
+import { setHome, useHome } from "@/features/home/home.ts";
+import { SCENES } from "@/features/home/Scene.tsx";
 import { usePreferences } from "@/features/preferences/use-preferences.tsx";
 import {
   type AppearanceMode,
   activeTheme,
   appearanceFrom,
 } from "@/lib/theme.ts";
+import {
+  type Motion,
+  setReading,
+  TEXT_SIZES,
+  type TextSize,
+  useReading,
+} from "./reading.ts";
 import { ThemeCard } from "./ThemeCard.tsx";
 import { ThemeEditor } from "./ThemeEditor.tsx";
 import { duplicate, importThemes } from "./themes.ts";
@@ -161,75 +177,164 @@ export function AppearanceTab() {
   };
 
   return (
-    <div className="flex flex-col gap-6 py-2">
-      <section className="flex flex-col gap-2">
-        <h4 className="text-sm font-medium">Light or dark</h4>
-        <ToggleGroup
-          aria-label="Light or dark"
-          value={[appearance.mode]}
-          onValueChange={(next) => {
-            const mode = next[0];
-            if (mode !== undefined)
-              void preferences.set("appearance.theme", mode);
-          }}
-          size="sm"
-          spacing={0.5}
-          className="rounded-lg bg-muted p-0.5"
-        >
-          {MODES.map(({ id, label, icon: Icon }) => (
-            <ToggleGroupItem
-              key={id}
-              value={id}
-              className="text-muted-foreground hover:bg-transparent aria-pressed:bg-background aria-pressed:text-foreground aria-pressed:shadow-xs"
+    <div className="grid gap-x-10 gap-y-6 py-2 xl:grid-cols-[minmax(0,1fr)_20rem]">
+      <div className="flex min-w-0 flex-col gap-6">
+        <section className="flex flex-col gap-2">
+          <h4 className="text-sm font-medium">Light or dark</h4>
+          <ToggleGroup
+            aria-label="Light or dark"
+            value={[appearance.mode]}
+            onValueChange={(next) => {
+              const mode = next[0];
+              if (mode !== undefined)
+                void preferences.set("appearance.theme", mode);
+            }}
+            size="sm"
+            spacing={0.5}
+            className="rounded-lg bg-muted p-0.5"
+          >
+            {MODES.map(({ id, label, icon: Icon }) => (
+              <ToggleGroupItem
+                key={id}
+                value={id}
+                className="text-muted-foreground hover:bg-transparent aria-pressed:bg-background aria-pressed:text-foreground aria-pressed:shadow-xs"
+              >
+                <Icon />
+                {label}
+              </ToggleGroupItem>
+            ))}
+          </ToggleGroup>
+        </section>
+        <AccentSection
+          accent={appearance.accent}
+          onAccent={(accent) =>
+            void preferences.set("appearance.accent", accent)
+          }
+        />
+        {section("light")}
+        {section("dark")}
+        <section className="flex flex-col gap-2 pt-3">
+          <h4 className="text-sm font-medium">Your themes</h4>
+          <div className="flex flex-wrap gap-2">
+            <ControlButton
+              label="Copy the current theme"
+              variant="outline"
+              onClick={() => makeCopy(activeTheme())}
             >
-              <Icon />
-              {label}
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
-      </section>
-      <AccentSection
-        accent={appearance.accent}
-        onAccent={(accent) => void preferences.set("appearance.accent", accent)}
-      />
-      {section("light")}
-      {section("dark")}
-      <section className="flex flex-col gap-2 pt-3">
-        <h4 className="text-sm font-medium">Your themes</h4>
-        <div className="flex flex-wrap gap-2">
-          <ControlButton
-            label="Copy the current theme"
-            variant="outline"
-            onClick={() => makeCopy(activeTheme())}
-          >
-            <CopyPlusIcon />
-          </ControlButton>
-          <ControlButton
-            label="Import a theme"
-            variant="outline"
-            onClick={() => file.current?.click()}
-          >
-            <UploadIcon />
-          </ControlButton>
-          <input
-            ref={file}
-            type="file"
-            accept="application/json,.json"
-            className="hidden"
-            onChange={(event) => void onImport(event.target.files)}
-          />
-        </div>
-        {message !== undefined ? (
-          <p role="status" className="text-xs text-muted-foreground">
-            {message}
-          </p>
-        ) : null}
-      </section>
+              <CopyPlusIcon />
+            </ControlButton>
+            <ControlButton
+              label="Import a theme"
+              variant="outline"
+              onClick={() => file.current?.click()}
+            >
+              <UploadIcon />
+            </ControlButton>
+            <input
+              ref={file}
+              type="file"
+              accept="application/json,.json"
+              className="hidden"
+              onChange={(event) => void onImport(event.target.files)}
+            />
+          </div>
+          {message !== undefined ? (
+            <p role="status" className="text-xs text-muted-foreground">
+              {message}
+            </p>
+          ) : null}
+        </section>
+      </div>
+      <ReadingColumn />
       <ThemeEditor
         theme={editing}
         onSave={save}
         onClose={() => setEditing(undefined)}
       />
+    </div>
+  );
+}
+
+/** Home's picture, the size of conversation text and motion: the choices that are not colours. */
+function ReadingColumn() {
+  const home = useHome();
+  const reading = useReading();
+  const row = (title: string, line: string, control: ReactNode) => (
+    <div className="flex items-center gap-4 py-2.5">
+      <div className="flex min-w-0 flex-1 flex-col">
+        <span className="text-sm">{title}</span>
+        <span className="text-xs text-muted-foreground">{line}</span>
+      </div>
+      {control}
+    </div>
+  );
+  return (
+    <div className="flex flex-col gap-6">
+      <section className="flex flex-col gap-1">
+        <h4 className="text-sm font-medium">Scene</h4>
+        <div className="flex flex-col rounded-xl bg-card px-4 py-1">
+          {row(
+            "Home scene",
+            "Behind the question, lit by the real sun and moon.",
+            <Select
+              items={SCENES.map((scene) => ({
+                value: scene.id,
+                label: scene.title,
+              }))}
+              value={home.scene}
+              onValueChange={(scene) => {
+                if (scene !== null) setHome({ ...home, scene });
+              }}
+            >
+              <SelectTrigger size="sm" className="w-32">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {SCENES.map((scene) => (
+                  <SelectItem key={scene.id} value={scene.id}>
+                    {scene.title}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>,
+          )}
+        </div>
+      </section>
+      <section className="flex flex-col gap-1">
+        <h4 className="text-sm font-medium">Reading</h4>
+        <div className="flex flex-col rounded-xl bg-card px-4 py-1">
+          {row(
+            "Chat text size",
+            "Messages and the message box.",
+            <SegmentedControl
+              size="sm"
+              label="Chat text size"
+              value={String(reading.textSize)}
+              options={TEXT_SIZES.map((size) => ({
+                value: String(size),
+                label: String(size),
+              }))}
+              onChange={(size) =>
+                setReading({ textSize: Number(size) as TextSize })
+              }
+            />,
+          )}
+          {row(
+            "Animations",
+            "Spinners, the face's eyes, panels sliding.",
+            <SegmentedControl
+              size="sm"
+              label="Animations"
+              value={reading.motion}
+              options={[
+                { value: "full", label: "Full" },
+                { value: "reduced", label: "Reduced" },
+              ]}
+              onChange={(motion) => setReading({ motion: motion as Motion })}
+            />,
+          )}
+        </div>
+      </section>
     </div>
   );
 }

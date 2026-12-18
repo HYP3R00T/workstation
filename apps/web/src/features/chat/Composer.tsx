@@ -136,9 +136,9 @@ const IMAGE_TYPES = new Set<string>([
 const MAX_IMAGES = 8;
 const MAX_IMAGE_BYTES = 15 * 1024 * 1024;
 
-type Attached = ImageAttachment & { url: string };
+export type Attached = ImageAttachment & { url: string };
 
-function readImage(file: File): Promise<Attached> {
+export function readImage(file: File): Promise<Attached> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => {
@@ -601,10 +601,12 @@ export function Composer({
     setTimeout(() => box.current?.focus(), 0);
   };
   const marks: { mark: "/" | "#" | "$" | "@"; label: string }[] = [
+    ...(pathScope === undefined
+      ? []
+      : [{ mark: "@" as const, label: "files" }]),
     { mark: "/", label: "commands" },
-    ...(agents.length === 0 ? [] : [{ mark: "#" as const, label: "agent" }]),
-    { mark: "$", label: "skill" },
-    ...(pathScope === undefined ? [] : [{ mark: "@" as const, label: "file" }]),
+    ...(agents.length === 0 ? [] : [{ mark: "#" as const, label: "agents" }]),
+    { mark: "$", label: "skills" },
   ];
   return (
     <div className={cn("shrink-0 px-4", showHint ? "pb-2" : "pb-4")}>
@@ -710,7 +712,8 @@ export function Composer({
         ) : null}
         <InputGroup
           // The send button is disabled while the box is empty; that must not dim the whole box.
-          className="rounded-2xl bg-background shadow-sm has-disabled:[&:not(:has([popover]_:disabled))]:bg-background! has-disabled:[&:not(:has([popover]_:disabled))]:opacity-100! dark:bg-background dark:has-disabled:[&:not(:has([popover]_:disabled))]:bg-background!"
+          // A soft card, not a form field: focus brightens its edge instead of drawing a ring.
+          className="rounded-2xl border-border/70 bg-card shadow-[0_6px_24px_rgb(0_0_0/0.18)] has-[[data-slot=input-group-control]:focus-visible]:border-foreground/25! has-[[data-slot=input-group-control]:focus-visible]:ring-0! has-disabled:[&:not(:has([popover]_:disabled))]:bg-card! has-disabled:[&:not(:has([popover]_:disabled))]:opacity-100! dark:bg-card dark:has-disabled:[&:not(:has([popover]_:disabled))]:bg-card!"
         >
           {attached.length > 0 ? (
             <InputGroupAddon
@@ -767,7 +770,7 @@ export function Composer({
                   void attach(files);
                 }
               }}
-              className="max-h-60 min-h-[2.75rem] w-full overflow-y-auto px-4 pt-3 pb-1 text-[15px] leading-relaxed break-words whitespace-pre-wrap outline-none data-[empty=true]:before:pointer-events-none data-[empty=true]:before:text-muted-foreground data-[empty=true]:before:content-[attr(data-placeholder)]"
+              className="max-h-60 min-h-[2.75rem] w-full overflow-y-auto px-4 pt-3 pb-1 text-(length:--chat-text) leading-relaxed break-words whitespace-pre-wrap outline-none data-[empty=true]:before:pointer-events-none data-[empty=true]:before:text-muted-foreground data-[empty=true]:before:content-[attr(data-placeholder)]"
             />
           </div>
           <InputGroupAddon
@@ -927,28 +930,29 @@ export function Composer({
             it moves nothing; its buttons keep the box focused. */}
         {showHint ? (
           <p
-            aria-hidden={!hint}
             className={cn(
-              "mt-1.5 flex h-4 items-center gap-2 overflow-hidden px-4 text-[11px] whitespace-nowrap text-muted-foreground transition-opacity duration-(--motion-duration)",
-              hint ? "opacity-100" : "pointer-events-none opacity-0",
+              "mt-2 flex h-4 items-center gap-3 overflow-hidden px-2 text-[11px] whitespace-nowrap text-muted-foreground/80 transition-opacity duration-(--motion-duration)",
+              hint ? "opacity-100" : "opacity-70",
             )}
           >
-            <span title="Enter sends">↵ send</span>
-            <span aria-hidden>·</span>
-            <span title="Shift+Enter starts a new line">⇧↵ new line</span>
+            <span
+              className="flex items-center gap-1"
+              title="Shift+Tab changes the mode"
+            >
+              <HintKey>⇧</HintKey>
+              <HintKey>Tab</HintKey> mode
+            </span>
             {marks.map(({ mark, label }) => (
-              <span key={mark} className="flex items-center gap-2">
-                <span aria-hidden>·</span>
-                <button
-                  type="button"
-                  tabIndex={-1}
-                  onMouseDown={(event) => event.preventDefault()}
-                  onClick={() => hintMark(mark)}
-                  className="-mx-1 rounded px-1 hover:bg-muted hover:text-foreground"
-                >
-                  <span className="font-mono">{mark}</span> {label}
-                </button>
-              </span>
+              <button
+                key={mark}
+                type="button"
+                tabIndex={-1}
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => hintMark(mark)}
+                className="flex items-center gap-1 rounded hover:text-foreground"
+              >
+                <HintKey>{mark}</HintKey> {label}
+              </button>
             ))}
           </p>
         ) : null}
@@ -1032,5 +1036,14 @@ function BoxButton({
         {shortcut === undefined ? null : <Kbd>{shortcut}</Kbd>}
       </TooltipContent>
     </Tooltip>
+  );
+}
+
+/** A key in the hint line under the box, drawn as a small keycap. */
+function HintKey({ children }: { children: ReactNode }) {
+  return (
+    <kbd className="inline-grid h-4 min-w-4 place-items-center rounded border border-border/70 px-1 font-sans text-[10px] leading-none">
+      {children}
+    </kbd>
   );
 }

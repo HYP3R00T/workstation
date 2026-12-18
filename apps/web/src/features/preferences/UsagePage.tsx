@@ -6,6 +6,7 @@ import { Button, EmptyState, SettingsGroup } from "@workstation/ui";
 import { CoinsIcon, RefreshCwIcon } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { money, shortCount } from "@/features/chat/UsageChip.tsx";
+import { useUsageDays } from "@/features/machines/use-machine.ts";
 
 /** What a row is ranked and drawn by: its cost, or its tokens where nothing has a price. */
 function measure(priced: boolean) {
@@ -74,6 +75,7 @@ export function UsagePage() {
         {shortCount(total.cacheWrite)} written to them. Cost is at the
         providers' listed prices; a subscription bills differently.
       </p>
+      <PerDay />
       <Section title="By project">
         <Bars
           rows={data.projects.map((row) => ({
@@ -196,5 +198,79 @@ function Bars({
         </div>
       ))}
     </SettingsGroup>
+  );
+}
+
+/** The last fortnight as bars, today last and darkest; days before Core started counting are left blank. */
+function PerDay() {
+  const days = useUsageDays();
+  if (days === undefined) return null;
+  const known = days.filter((day) => day.tokens !== undefined);
+  const most = Math.max(1, ...known.map((day) => day.tokens ?? 0));
+  const week = days.slice(-7).reduce((sum, day) => sum + (day.tokens ?? 0), 0);
+  const first = known[0]?.date;
+  const label = (date: string) =>
+    new Date(`${date}T12:00:00`).toLocaleDateString(undefined, {
+      month: "short",
+      day: "numeric",
+    });
+  return (
+    <section aria-label="Tokens per day" className="flex flex-col gap-2">
+      <div className="flex items-baseline gap-3">
+        <h3 className="flex-1 text-sm font-medium">Tokens per day</h3>
+        <span className="text-xs text-muted-foreground tabular-nums">
+          {shortCount(week)} in the last 7 days
+        </span>
+      </div>
+      <div className="flex flex-col gap-2 rounded-xl bg-card p-4">
+        <div className="flex h-32 items-end gap-1.5">
+          {days.map((day, index) => {
+            const today = index === days.length - 1;
+            return (
+              <div
+                key={day.date}
+                className="flex h-full min-w-0 flex-1 flex-col justify-end"
+                title={
+                  day.tokens === undefined
+                    ? `${label(day.date)}: not counted yet`
+                    : `${label(day.date)}: ${shortCount(day.tokens)} tokens${
+                        day.cost ? `, ${money(day.cost)}` : ""
+                      }`
+                }
+              >
+                {day.tokens === undefined ? (
+                  <div className="h-1 rounded-sm bg-foreground/[0.04]" />
+                ) : (
+                  <div
+                    className={
+                      today
+                        ? "rounded-sm bg-foreground/80"
+                        : "rounded-sm bg-foreground/20"
+                    }
+                    style={{
+                      height: `${Math.max(2, ((day.tokens ?? 0) / most) * 100)}%`,
+                    }}
+                  />
+                )}
+              </div>
+            );
+          })}
+        </div>
+        <div className="flex justify-between text-[11px] text-muted-foreground">
+          <span>{label(days[0]?.date ?? "")}</span>
+          <span>
+            Today
+            {days.at(-1)?.tokens === undefined
+              ? ""
+              : `, ${shortCount(days.at(-1)?.tokens ?? 0)}`}
+          </span>
+        </div>
+        {first !== undefined && first !== days[0]?.date ? (
+          <p className="text-xs text-muted-foreground">
+            Counted from {label(first)}, when Core started keeping days.
+          </p>
+        ) : null}
+      </div>
+    </section>
   );
 }

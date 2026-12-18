@@ -3,11 +3,7 @@
 // away and remembers it. The button at the bottom leaves Preferences, beside the gear that opened it.
 
 import type { CoordinatorProfile, Project } from "@workstation/protocol";
-import {
-  PREFERENCE_GROUPS,
-  PREFERENCE_TABS,
-  type PreferenceTab,
-} from "@workstation/protocol/settings";
+import type { PreferenceTab } from "@workstation/protocol/settings";
 import {
   Button,
   Collapsible,
@@ -19,7 +15,6 @@ import {
   InputGroupInput,
 } from "@workstation/ui";
 import {
-  ArrowLeftIcon,
   BellIcon,
   BotIcon,
   BracesIcon,
@@ -39,6 +34,7 @@ import {
   SparklesIcon,
   UsersIcon,
   WrenchIcon,
+  XIcon,
 } from "lucide-react";
 import { type ReactNode, useMemo, useState } from "react";
 import { SkillIcon } from "@/components/icons.ts";
@@ -71,6 +67,30 @@ export const TAB_ICONS: Record<PreferenceTab, typeof PaletteIcon> = {
   studios: LayoutGridIcon,
   connection: RadioTowerIcon,
 };
+
+/** The nav's order, each category's name there and the line under it that says what is inside. */
+export const NAV_TITLES: Partial<
+  Record<PreferenceTab, { title: string; line: string }>
+> = {
+  advanced: { title: "General", line: "Core, start-up, this machine" },
+  appearance: { title: "Appearance", line: "Themes, scenes, type, density" },
+  keyboard: { title: "Shortcuts", line: "Every command and its keys" },
+  notifications: { title: "Notifications", line: "What reaches you, and how" },
+  coordinator: { title: "Athena", line: "Name, face, what she is told" },
+  providers: { title: "Models", line: "Connections, defaults, thinking" },
+  agentdefs: { title: "Agents", line: "Built-in and your own" },
+  instructions: { title: "Instructions", line: "What every agent is told" },
+  skills: { title: "Skills", line: "Reusable instructions" },
+  tools: { title: "Tools and sources", line: "CLIs, the browser, search" },
+  codemode: { title: "Code mode", line: "Tools called from code" },
+  context: { title: "Context", line: "Compacting and limits" },
+  secrets: { title: "Secrets", line: "Keys agents may use" },
+  studios: { title: "Studios", line: "Sleep, limits, folders" },
+  account: { title: "Signed-in browsers", line: "Where you are signed in" },
+  usage: { title: "Usage", line: "Tokens and what they cost" },
+  connection: { title: "Reliability", line: "Retries and timeouts" },
+};
+const NAV_ORDER = Object.keys(NAV_TITLES) as PreferenceTab[];
 
 export const PLACE_TITLES = {
   client: { title: "Client", hint: "Kept in this browser only" },
@@ -160,62 +180,61 @@ export function PreferencesNav({
     if (entry.tab !== undefined) onTab(entry.tab);
     if (entry.setting !== undefined) revealSetting(entry.setting);
   };
-  const button = (id: PreferenceTab, title: string) => {
+  const button = (id: PreferenceTab) => {
     const Icon = TAB_ICONS[id];
+    const names = NAV_TITLES[id];
     return (
-      <Button
-        variant="ghost"
+      <button
+        type="button"
         aria-current={tab === id ? "page" : undefined}
         onClick={() => onTab(id)}
-        className="w-full justify-start gap-2 px-2 font-normal hover:bg-sidebar-accent aria-[current=page]:bg-sidebar-accent aria-[current=page]:font-medium aria-[current=page]:text-sidebar-accent-foreground"
+        className="flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left outline-none hover:bg-sidebar-accent/60 focus-visible:ring-2 focus-visible:ring-sidebar-ring aria-[current=page]:bg-sidebar-accent"
       >
         {id === "coordinator" && coordinator !== undefined ? (
           <Avatar
             avatar={coordinator.avatar}
             color={coordinator.color}
-            className="size-4"
+            className="size-4 shrink-0"
           />
         ) : (
-          <Icon
-            className={tab === id ? "text-foreground" : "text-muted-foreground"}
-          />
+          <Icon className="size-4 shrink-0 text-muted-foreground" />
         )}
-        {title}
-      </Button>
+        <span className="flex min-w-0 flex-col">
+          <span className="truncate text-sm">
+            {id === "coordinator"
+              ? (coordinator?.name ?? names?.title)
+              : names?.title}
+          </span>
+          <span className="truncate text-xs text-muted-foreground">
+            {names?.line}
+          </span>
+        </span>
+      </button>
     );
   };
-  const items = (group: string) =>
-    PREFERENCE_TABS.filter((item) => item.group === group).map((item) => (
-      <li key={item.id}>
-        {button(
-          item.id,
-          item.id === "coordinator"
-            ? (coordinator?.name ?? item.title)
-            : item.title,
-        )}
-      </li>
-    ));
   return (
     <div className="flex h-full flex-col">
       {/* One row level with the page header: the way out, then the search. */}
-      <div className="flex h-11 shrink-0 items-center gap-1 px-1.5">
-        <h2 className="sr-only">Preferences</h2>
-        <ControlButton
-          label="Close Preferences"
-          side="bottom"
-          size="icon-sm"
-          onClick={onClose}
-        >
-          <ArrowLeftIcon />
-        </ControlButton>
-        <InputGroup className="h-8 min-w-0 flex-1">
+      <div className="flex shrink-0 flex-col gap-2 px-2 pt-2 pb-2">
+        <div className="flex h-8 items-center gap-1 px-1.5">
+          <h2 className="flex-1 text-sm font-semibold">Preferences</h2>
+          <ControlButton
+            label="Close Preferences"
+            side="bottom"
+            size="icon-sm"
+            onClick={onClose}
+          >
+            <XIcon />
+          </ControlButton>
+        </div>
+        <InputGroup className="h-8 min-w-0">
           <InputGroupAddon>
             <SearchIcon />
           </InputGroupAddon>
           <InputGroupInput
             type="search"
             aria-label="Find a setting"
-            placeholder="Find a setting"
+            placeholder="Search preferences"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             onKeyDown={(event) => {
@@ -263,11 +282,11 @@ export function PreferencesNav({
           aria-label="Preference categories"
           className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-1.5 pb-3"
         >
-          {PREFERENCE_GROUPS.map((group) => (
-            <Group key={group.id} place={group.id} title={group.title}>
-              {items(group.id)}
-            </Group>
-          ))}
+          <ul className="flex flex-col gap-px">
+            {NAV_ORDER.map((id) => (
+              <li key={id}>{button(id)}</li>
+            ))}
+          </ul>
           {projects.length === 0 ? null : (
             <Group place="projects">
               {projects.map((project) => (

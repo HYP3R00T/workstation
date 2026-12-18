@@ -1,4 +1,5 @@
-// The command palette (Mod+K): every command that applies here, searchable, with its keys.
+// The palette (Mod+K): typing finds studios, threads and commands, grouped by kind; empty, it lists the commands that
+// apply here with their keys.
 // One line per row: category icon, title (matched letters bold), then the category and keys on the right.
 
 import {
@@ -11,11 +12,13 @@ import {
   Command as CommandRoot,
   Kbd,
   KbdGroup,
+  StatusIcon,
 } from "@workstation/ui";
 import {
   CommandIcon,
   CornerDownLeftIcon,
   FolderIcon,
+  LayoutGridIcon,
   type LucideIcon,
   MessageSquareIcon,
   PaletteIcon,
@@ -64,7 +67,26 @@ function remember(id: string): void {
   localStorage.setItem(RECENT_KEY, JSON.stringify(next.slice(0, RECENT_LIMIT)));
 }
 
-export function CommandPalette() {
+/** A thread or a studio the palette can open, besides the commands. */
+export type PaletteThread = {
+  id: number;
+  title: string;
+  where: string;
+  state: "working" | "waiting" | "failed" | "unread" | "idle";
+};
+export type PaletteStudio = { id: string; name: string; state: string };
+
+export function CommandPalette({
+  threads = [],
+  studios = [],
+  onThread,
+  onStudio,
+}: {
+  threads?: readonly PaletteThread[];
+  studios?: readonly PaletteStudio[];
+  onThread?: (id: number) => void;
+  onStudio?: (id: string) => void;
+}) {
   const {
     registry,
     rules,
@@ -87,6 +109,20 @@ export function CommandPalette() {
     );
   const searching = query.trim() !== "";
   const results = searching ? searchCommands(query, commands) : [];
+  const needle = query.trim().toLowerCase();
+  const threadsFound = searching
+    ? threads
+        .filter((thread) => thread.title.toLowerCase().includes(needle))
+        .slice(0, 6)
+    : [];
+  const studiosFound = searching
+    ? studios.filter((studio) => studio.name.toLowerCase().includes(needle))
+    : [];
+  const leave = (then: () => void) => {
+    setPaletteOpen(false);
+    setQuery("");
+    setTimeout(then, 0);
+  };
   const recent = useMemo(
     () => (paletteOpen ? readRecent() : []),
     [paletteOpen],
@@ -167,7 +203,7 @@ export function CommandPalette() {
       <CommandRoot shouldFilter={false} className="p-0">
         <div className="border-b p-2">
           <CommandInput
-            placeholder="Type a command…"
+            placeholder="Search threads, studios and commands…"
             data-focus="palette"
             value={query}
             onValueChange={setQuery}
@@ -176,13 +212,69 @@ export function CommandPalette() {
           />
         </div>
         <CommandList className="max-h-[min(28rem,55vh)] p-2">
-          <CommandEmpty>No command matches “{query.trim()}”.</CommandEmpty>
+          <CommandEmpty>Nothing matches “{query.trim()}”.</CommandEmpty>
           {searching ? (
-            <CommandGroup className="p-0">
-              {results.map(({ command, match }) =>
-                row(command, match.indexes, true),
+            <>
+              {studiosFound.length === 0 ? null : (
+                <CommandGroup heading="Studios" className="p-0 pb-1">
+                  {studiosFound.map((studio) => (
+                    <CommandItem
+                      key={studio.id}
+                      value={`studio:${studio.id}`}
+                      onSelect={() => leave(() => onStudio?.(studio.id))}
+                      className="h-9 gap-3 px-3 [&>svg:last-child]:hidden"
+                    >
+                      <LayoutGridIcon className="text-muted-foreground" />
+                      <span className="min-w-0 flex-1 truncate">
+                        {studio.name}
+                      </span>
+                      <span className="shrink-0 text-xs text-muted-foreground">
+                        {studio.state}
+                      </span>
+                    </CommandItem>
+                  ))}
+                </CommandGroup>
               )}
-            </CommandGroup>
+              {threadsFound.length === 0 ? null : (
+                <CommandGroup heading="Threads" className="p-0 pb-1">
+                  {threadsFound.map((thread) => (
+                    <CommandItem
+                      key={thread.id}
+                      value={`thread:${thread.id}`}
+                      onSelect={() => leave(() => onThread?.(thread.id))}
+                      className="h-9 gap-3 px-3 [&>svg:last-child]:hidden"
+                    >
+                      <StatusIcon
+                        status={
+                          thread.state === "working"
+                            ? "working"
+                            : thread.state === "waiting"
+                              ? "waiting"
+                              : thread.state === "failed"
+                                ? "failed"
+                                : thread.state === "unread"
+                                  ? "new"
+                                  : "done"
+                        }
+                      />
+                      <span className="min-w-0 flex-1 truncate">
+                        {thread.title}
+                      </span>
+                      <span className="shrink-0 text-xs text-muted-foreground">
+                        {thread.where}
+                      </span>
+                    </CommandItem>
+                  ))}
+                </CommandGroup>
+              )}
+              {results.length === 0 ? null : (
+                <CommandGroup heading="Commands" className="p-0">
+                  {results.map(({ command, match }) =>
+                    row(command, match.indexes, true),
+                  )}
+                </CommandGroup>
+              )}
+            </>
           ) : (
             <>
               {recentCommands.length > 0 ? (
@@ -218,7 +310,7 @@ export function CommandPalette() {
             <Kbd>
               <CornerDownLeftIcon />
             </Kbd>
-            Run
+            Open
           </span>
           <span className="flex items-center gap-1.5">
             <Kbd>Esc</Kbd>

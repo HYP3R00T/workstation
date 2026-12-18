@@ -31,6 +31,7 @@
   --success: #15803d;
   --warning: #b45309;
   --info: #2563eb;
+  --review: oklch(0.55 0.2 293);
   --border: oklch(0.922 0 0);
   --input: oklch(0.922 0 0);
   --ring: oklch(0.708 0 0);
@@ -71,6 +72,7 @@
   --success: #4ade80;
   --warning: #fbbf24;
   --info: #60a5fa;
+  --review: oklch(0.72 0.15 293);
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
   --ring: oklch(0.556 0 0);
@@ -230,4 +232,23 @@
   :root {
     --motion-duration: 0ms;
   }
+}
+
+:root {
+  --chat-text: 15px;
+}
+
+/* Motion set to Reduced in Appearance: panels and spinners stop moving, whatever the system says. */
+:root[data-motion="reduced"] {
+  --motion-duration: 0ms;
+}
+:root[data-motion="reduced"] *,
+:root[data-motion="reduced"] *::before,
+:root[data-motion="reduced"] *::after {
+  /* biome-ignore lint/complexity/noImportantStyles: must win over every animation utility */
+  animation-duration: 0.001ms !important;
+  /* biome-ignore lint/complexity/noImportantStyles: must win over every animation utility */
+  animation-iteration-count: 1 !important;
+  /* biome-ignore lint/complexity/noImportantStyles: must win over every animation utility */
+  transition-duration: 0.001ms !important;
 }

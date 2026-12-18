@@ -7,6 +7,7 @@ import {
 } from "@/commands/CommandProvider.tsx";
 import type { Choice, Command } from "@/commands/registry.ts";
 import { signOut } from "@/features/account/sign-out.ts";
+import { toggleAthenaFloat } from "@/features/athena/float.ts";
 import type { QuickPick } from "@/features/models/QuickPicks.tsx";
 import { openShortcutSheet } from "@/features/palette/ShortcutSheet.tsx";
 import { usePreferences } from "@/features/preferences/use-preferences.tsx";
@@ -93,16 +94,16 @@ export function AppCommands({
         category: "View",
         keys: [{ key: "Mod+Shift+M" }],
         worksWhileTyping: true,
-        run: () => shellRef.current?.selectActivity("machines"),
+        run: () => shellRef.current?.toggleActivity("machines"),
       },
       {
         id: "view.showConversations",
         keywords: "chats threads history",
-        title: "Show Conversations",
+        title: "Show Projects",
         category: "View",
         keys: [{ key: "Mod+Shift+E" }],
         worksWhileTyping: true,
-        run: () => shellRef.current?.selectActivity("conversations"),
+        run: () => shellRef.current?.toggleActivity("conversations"),
       },
       {
         id: "view.showStudios",
@@ -111,7 +112,7 @@ export function AppCommands({
         category: "View",
         keys: [{ key: "Mod+Shift+S" }],
         worksWhileTyping: true,
-        run: () => shellRef.current?.selectActivity("studios"),
+        run: () => shellRef.current?.toggleActivity("studios"),
       },
       {
         id: "view.showHome",
@@ -120,7 +121,7 @@ export function AppCommands({
         category: "View",
         keys: [{ key: "Mod+Shift+H" }],
         worksWhileTyping: true,
-        run: () => shellRef.current?.selectActivity("home"),
+        run: () => shellRef.current?.toggleActivity("home"),
       },
       {
         id: "view.showInbox",
@@ -128,7 +129,7 @@ export function AppCommands({
         title: "Show Inbox",
         category: "View",
         worksWhileTyping: true,
-        run: () => shellRef.current?.selectActivity("inbox"),
+        run: () => shellRef.current?.toggleActivity("inbox"),
       },
       {
         id: "view.showSchedules",
@@ -136,7 +137,32 @@ export function AppCommands({
         title: "Show Schedules",
         category: "View",
         worksWhileTyping: true,
-        run: () => shellRef.current?.selectActivity("schedules"),
+        run: () => shellRef.current?.toggleActivity("schedules"),
+      },
+      {
+        id: "view.showActivity",
+        keywords: "resources processes usage cost errors load cpu memory",
+        title: "Show Activity",
+        category: "View",
+        worksWhileTyping: true,
+        run: () => shellRef.current?.toggleActivity("activity"),
+      },
+      {
+        id: "view.showComponents",
+        keywords: "gallery ui components design system",
+        title: "Show the component gallery",
+        category: "View",
+        worksWhileTyping: true,
+        run: () => shellRef.current?.toggleActivity("gallery"),
+      },
+      {
+        id: "athena.float",
+        keywords: "assistant coordinator floating ask quick",
+        title: `Ask ${coordinatorName}, floating over this screen`,
+        category: "General",
+        keys: [{ key: "Mod+J" }],
+        worksWhileTyping: true,
+        run: () => toggleAthenaFloat(),
       },
       {
         id: "view.toggleSecondarySidebar",
@@ -150,20 +176,11 @@ export function AppCommands({
       {
         id: "view.toggleRightPanel",
         keywords: "inspector details pane",
-        title: "Toggle the right sidebar",
+        title: "Show or hide the toolbox",
         category: "View",
         keys: [{ key: "Mod+Alt+B" }],
         worksWhileTyping: true,
         run: () => shellRef.current?.toggle("right"),
-      },
-      {
-        id: "view.togglePanel",
-        keywords: "bottom terminal console output",
-        title: "Show or hide the panel",
-        category: "View",
-        keys: [{ key: "Mod+Alt+J" }],
-        worksWhileTyping: true,
-        run: () => shellRef.current?.togglePanel(),
       },
       {
         id: "models.select",

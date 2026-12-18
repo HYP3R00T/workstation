@@ -16,7 +16,7 @@ import { useEffect, useState } from "react";
 import { ago } from "@/features/projects/ProjectBoard.tsx";
 import { markInboxRead } from "./inbox.ts";
 
-function KindIcon({ item }: { item: InboxItem }) {
+export function KindIcon({ item }: { item: InboxItem }) {
   const className = "size-4 shrink-0";
   if (item.kind === "schedule")
     return <ClockIcon className={cn(className, "text-muted-foreground")} />;
@@ -33,7 +33,7 @@ function KindIcon({ item }: { item: InboxItem }) {
   return <BotIcon className={cn(className, "text-muted-foreground")} />;
 }
 
-const SAYS: Record<string, string> = {
+export const SAYS: Record<string, string> = {
   answered: "reported back",
   questions: "has questions",
   stopped: "stopped without finishing",

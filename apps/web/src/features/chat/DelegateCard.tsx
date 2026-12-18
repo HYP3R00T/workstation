@@ -27,7 +27,7 @@ import {
   useDelegateRun,
 } from "@/features/panel/DelegateSession.tsx";
 import { requestAgent } from "@/features/panel/open-agent.ts";
-import { showPanelTab } from "@/features/panel/WorkPanel.tsx";
+import { openToolbox } from "@/features/panel/Toolbox.tsx";
 import { agentInOutput, delegateArgs } from "./delegate-args.ts";
 import type { ToolStep } from "./ToolSteps.tsx";
 
@@ -108,8 +108,7 @@ export function DelegateCard({ step }: { step: ToolStep }) {
             title="Open in the panel"
             onClick={() => {
               requestAgent(asked.task ?? "", step.result?.conversationId);
-              shell.togglePanel(true);
-              showPanelTab("agents");
+              openToolbox(shell, "agents");
             }}
           >
             <PanelRightOpenIcon />
