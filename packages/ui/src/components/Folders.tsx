@@ -36,6 +36,8 @@ export type FolderItem = {
   badges?: readonly string[];
   /** Folders with the same group sit under one heading; with `onSwitchGroup` it carries a switch for them all. */
   group?: string;
+  /** Buttons for this folder, such as Open in terminal, before its switch and remove. */
+  actions?: ReactNode;
 };
 
 const nameOf = (path: string) => path.split("/").filter(Boolean).pop() ?? path;
@@ -131,6 +133,9 @@ export function Folders({
               {folder.count} {countLabel}
             </TooltipContent>
           </Tooltip>
+        )}
+        {folder.actions === undefined ? null : (
+          <span className="flex shrink-0 items-center">{folder.actions}</span>
         )}
         {onSwitch === undefined ? null : (
           <Switch
