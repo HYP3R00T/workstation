@@ -61,6 +61,7 @@ import {
   quickPickItems,
 } from "@/features/models/QuickPicks.tsx";
 import { settingOf } from "@/features/models/ThinkingPicker.tsx";
+import { HistoryHost } from "@/features/navigation/HistoryHost.tsx";
 import { useNotifications } from "@/features/notifications/use-notifications.ts";
 import { CommandPalette } from "@/features/palette/CommandPalette.tsx";
 import { ShortcutSheet } from "@/features/palette/ShortcutSheet.tsx";
@@ -519,6 +520,13 @@ function Workbench({ conversation }: { conversation: Conversation }) {
               conversation={conversation}
             />
             <ProjectSettingsHost conversation={conversation} />
+            <HistoryHost
+              coordinator={workspace?.coordinator}
+              selected={conversation.selected}
+              draftSection={conversation.draftSection}
+              select={conversation.select}
+              startDraft={conversation.startDraft}
+            />
             <StudiosHost conversation={conversation} />
             {welcomeDue && workspace !== undefined ? (
               <Welcome profile={workspace.profile} />
