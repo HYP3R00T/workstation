@@ -3,14 +3,7 @@
 // places are drawn in code (pixel-scene.ts); the picture is kept in this browser (own-picture.ts).
 import { useEffect, useRef, useState } from "react";
 import { useOwnPicture } from "./own-picture.ts";
-import {
-  drawPlace,
-  PIXEL_H,
-  PIXEL_W,
-  type Place,
-  type Slot,
-  slotOf,
-} from "./pixel-scene.ts";
+import { drawPlace, type Place, type Slot, slotOf } from "./pixel-scene.ts";
 
 export type SceneId = Place | "own" | "none";
 
@@ -85,8 +78,8 @@ export function PixelPlace({
   return (
     <canvas
       ref={canvas}
-      width={PIXEL_W}
-      height={PIXEL_H}
+      width={480}
+      height={270}
       className={className}
       style={{
         imageRendering: "pixelated",
