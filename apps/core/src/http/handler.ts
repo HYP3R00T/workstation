@@ -54,6 +54,7 @@ import {
   SetTools,
   SetWorkspaceFolders,
   StartLogin,
+  SwitchBranch,
   TerminalInput,
   TerminalResize,
   ThinkingChoice,
@@ -83,6 +84,12 @@ import {
 } from "../builtins/kernel.ts";
 import type { ConversationHost } from "../conversation/host.ts";
 import { listFolders, WorkspaceError } from "../conversation/workspace.ts";
+import {
+  gitActivity,
+  githubItems,
+  projectBranches,
+  switchBranch,
+} from "../files/git-home.ts";
 import { repositorySummary } from "../files/git-summary.ts";
 import type { NativePicker } from "../files/native-picker.ts";
 import type { PathOpener } from "../files/open-path.ts";
@@ -967,6 +974,45 @@ export function createHandler(options: HttpOptions) {
       const input = parse(CreateProject, await readJson(req));
       return sendJson(res, 201, await conversation.createProject(input));
     }
+    if (route === "GET /api/git/activity") {
+      const count = Math.min(
+        90,
+        Math.max(1, Number(url.searchParams.get("days") ?? 14) || 14),
+      );
+      const folders = conversation
+        .workspace()
+        .projects.flatMap((item) => item.folders);
+      return sendJson(res, 200, await gitActivity(folders, count));
+    }
+    if (route === "GET /api/github/pulls" || route === "GET /api/github/issues")
+      return sendJson(
+        res,
+        200,
+        await githubItems(route.endsWith("pulls") ? "pulls" : "issues"),
+      );
+    const branches =
+      /^(GET|POST) \/api\/projects\/([0-9a-f-]{36})\/branches(\/switch)?$/.exec(
+        route,
+      );
+    if (branches !== null) {
+      const [, method, id, change] = branches;
+      const found = conversation
+        .workspace()
+        .projects.find((item) => item.id === id);
+      if (found === undefined) return sendError(res, 404, "No such project.");
+      if (method === "GET" && change === undefined) {
+        const list = await projectBranches(found.folders);
+        if (list === undefined)
+          return sendError(res, 404, "This project's folder is not in git.");
+        return sendJson(res, 200, list);
+      }
+      if (method === "POST" && change !== undefined) {
+        const input = parse(SwitchBranch, await readJson(req));
+        const problem = await switchBranch(found.folders, input.name);
+        if (problem !== undefined) return sendError(res, 409, problem);
+        return sendJson(res, 200, await projectBranches(found.folders));
+      }
+    }
     const repositories =
       /^GET \/api\/projects\/([0-9a-f-]{36})\/repositories$/.exec(route);
     if (repositories !== null) {
@@ -1102,6 +1148,7 @@ export function createHandler(options: HttpOptions) {
       const disk = await statfs(homedir()).catch(() => undefined);
       return sendJson(res, 200, {
         hostname: hostname(),
+        cores: cpus().length,
         ...(disk === undefined
           ? {}
           : {
