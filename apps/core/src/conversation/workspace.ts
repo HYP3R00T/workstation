@@ -14,6 +14,7 @@ import {
   type FolderListing,
   type InboxItem,
   type InstructionLayer,
+  type MemoryNote,
   type ModelRef,
   type Project,
   type Section,
@@ -91,6 +92,8 @@ export type WorkspaceState = {
   delegationOrder: DelegationOrder | undefined;
   /** What arrived without the owner asking, newest first, with each item's key against repeats. */
   inbox: StoredInboxItem[] | undefined;
+  /** What the coordinators remember, oldest first. */
+  notes?: MemoryNote[] | undefined;
 };
 
 /** An inbox item as stored: with the key a repeated delivery (a task rerun after a crash) would carry again. */
@@ -141,6 +144,7 @@ type StoredState = {
   workspaceFolders?: string[];
   delegationOrder?: DelegationOrder;
   inbox?: StoredInboxItem[];
+  notes?: MemoryNote[];
 };
 
 // Durable stores plain JSON; the shape above is checked by Core alone, which is its only writer.
@@ -203,6 +207,7 @@ export function fromStored(json: Readonly<JsonObject>): WorkspaceState {
     removedAgentRoots: stored.removedAgentRoots,
     delegationOrder: stored.delegationOrder,
     inbox: stored.inbox,
+    notes: stored.notes,
   };
 }
 
@@ -251,6 +256,7 @@ export function toStored(state: WorkspaceState): JsonObject {
         ? {}
         : { customSkillRoots: state.customSkillRoots }),
       ...(state.inbox === undefined ? {} : { inbox: state.inbox }),
+      ...(state.notes === undefined ? {} : { notes: state.notes }),
     } satisfies StoredState),
   ) as JsonObject;
 }
@@ -447,6 +453,16 @@ function projectCoordinatorRules(
   ].join("\n");
 }
 
+/** How a coordinator keeps notes, and the ones it has kept for this scope. */
+export function memoryText(state: WorkspaceState, scope: string): string {
+  const notes = (state.notes ?? []).filter((note) => note.scope === scope);
+  const how =
+    "You keep notes between conversations with `admin_remember` (a short fact worth knowing next time: a preference the owner stated, a decision, where something lives) and drop one with `admin_forget`. Keep only what lasts; never secrets. The owner sees and edits them.";
+  return notes.length === 0
+    ? `${how} You have no notes yet.`
+    : `${how} Your notes:\n${notes.map((note) => `- [${note.id}] ${note.text}`).join("\n")}`;
+}
+
 /** The coordinator's instructions without the ones every conversation gets: who it is, then the owner's own for it. */
 export function coordinatorInstructions(profile: CoordinatorProfile): string {
   return joinLayers([
@@ -470,7 +486,12 @@ export function instructionLayers(
   };
   if (conversation !== undefined && conversation.id === state.coordinator)
     return [
-      { level: "workstation", text: coordinatorIdentity(state.profile) },
+      {
+        level: "workstation",
+        text: [coordinatorIdentity(state.profile), memoryText(state, "global")]
+          .filter(Boolean)
+          .join("\n\n"),
+      },
       everyone,
       { level: "coordinator", text: state.profile.instructions ?? "" },
     ];
@@ -489,7 +510,10 @@ export function instructionLayers(
           project.status === undefined
             ? "The project's status note is empty."
             : `The project's status note now:\n${project.status.text}`,
-        ].join("\n\n"),
+          memoryText(state, project.id),
+        ]
+          .filter(Boolean)
+          .join("\n\n"),
       },
       everyone,
       {

@@ -3,8 +3,9 @@
 // and a browser's POST must come from one of Core's own origins (against cross-site requests).
 import { randomBytes } from "node:crypto";
 import { createReadStream } from "node:fs";
-import { readFile, stat } from "node:fs/promises";
+import { readFile, stat, statfs } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { cpus, freemem, homedir, hostname, loadavg, totalmem } from "node:os";
 import { extname, join, normalize, sep } from "node:path";
 import {
   AnswerAsk,
@@ -34,6 +35,7 @@ import {
   ResetRequest,
   RunOverrides,
   SaveAgentDef,
+  SaveNote,
   ScheduleWhen,
   SendMessage,
   type ServerEvent,
@@ -86,6 +88,7 @@ import type { NativePicker } from "../files/native-picker.ts";
 import type { PathOpener } from "../files/open-path.ts";
 import { TerminalError, type Terminals } from "../files/terminals.ts";
 import type { Logger } from "../logging/logger.ts";
+import { findCommands } from "../machine/commands.ts";
 import {
   PreferencesError,
   type PreferencesStore,
@@ -93,6 +96,7 @@ import {
 import { ProviderError, type ProviderHost } from "../providers/host.ts";
 import { SecretError, type SecretStore } from "../secrets/store.ts";
 import { StudioError, type StudioHost } from "../studios/host.ts";
+import type { UsageDays } from "../usage/days.ts";
 
 export type HttpOptions = {
   auth: Auth;
@@ -115,6 +119,8 @@ export type HttpOptions = {
   terminals?: Terminals | undefined;
   /** The studios Core found, their routes, screens and streams. */
   studios?: StudioHost | undefined;
+  /** Tokens and cost per day (usage/days.ts). */
+  usageDays?: UsageDays | undefined;
   /** The owner's secrets: names and dates out, values in only. */
   secrets?: SecretStore | undefined;
 };
@@ -577,6 +583,25 @@ export function createHandler(options: HttpOptions) {
     if (route === "PATCH /api/coordinator") {
       const patch = parse(UpdateCoordinator, await readJson(req));
       return sendJson(res, 200, await conversation.updateCoordinator(patch));
+    }
+    if (route === "POST /api/notes") {
+      const input = parse(SaveNote, await readJson(req));
+      return sendJson(
+        res,
+        200,
+        await conversation.remember(input.scope, input.text),
+      );
+    }
+    const note = /^(PATCH|DELETE) \/api\/notes\/([\w-]+)$/.exec(route);
+    if (note !== null) {
+      const id = note[2] ?? "";
+      if (note[1] === "DELETE")
+        return sendJson(res, 200, await conversation.forget(id));
+      const { text } = parse(
+        SaveNote.pick({ text: true }),
+        await readJson(req),
+      );
+      return sendJson(res, 200, await conversation.editNote(id, text));
     }
     if (route === "POST /api/coordinator/clear") {
       return sendJson(res, 200, await conversation.clearCoordinator());
@@ -1068,8 +1093,40 @@ export function createHandler(options: HttpOptions) {
       await conversation.stopTask(Number(stopTask[1]));
       return sendJson(res, 200, { ok: true });
     }
+    // The machine's load for the status bar: CPU from the one-minute load average, memory in use.
+    if (route === "GET /api/machine/commands") {
+      return sendJson(res, 200, { commands: await findCommands() });
+    }
+    if (route === "GET /api/machine") {
+      // The disk that holds the home folder, where projects and Workstation's own data usually live.
+      const disk = await statfs(homedir()).catch(() => undefined);
+      return sendJson(res, 200, {
+        hostname: hostname(),
+        ...(disk === undefined
+          ? {}
+          : {
+              diskUsed: (disk.blocks - disk.bfree) * disk.bsize,
+              diskTotal: disk.blocks * disk.bsize,
+            }),
+        cpu: Math.min(
+          100,
+          Math.round(((loadavg()[0] ?? 0) / Math.max(1, cpus().length)) * 100),
+        ),
+        memoryUsed: totalmem() - freemem(),
+        memoryTotal: totalmem(),
+      });
+    }
     if (route === "GET /api/usage/breakdown")
       return sendJson(res, 200, await conversation.usageBreakdown());
+    if (route === "GET /api/usage/days") {
+      const count = Math.min(
+        366,
+        Math.max(1, Number(url.searchParams.get("count") ?? 14) || 14),
+      );
+      return sendJson(res, 200, {
+        days: (await options.usageDays?.list(count)) ?? [],
+      });
+    }
     if (route === "GET /api/usage") {
       return sendJson(res, 200, await conversation.usage());
     }

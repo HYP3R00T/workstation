@@ -54,6 +54,8 @@ export const ADMIN_TOOLS = [
   "admin_set_setting",
   "admin_delegate",
   "admin_update_coordinator",
+  "admin_remember",
+  "admin_forget",
 ] as const;
 
 export const isAdminTool = (name: string): boolean =>
@@ -87,6 +89,9 @@ export type AdminOps = {
   senderOf?: (conversationId: number) => MessageSource;
   clearCoordinator?: () => Promise<ConversationInfo>;
   updateCoordinator?: (patch: UpdateCoordinator) => Promise<CoordinatorProfile>;
+  /** Keeps or drops one of the caller's own notes; `scope` is "global" or its project's id. */
+  remember?: (scope: string, text: string) => Promise<{ id: string }>;
+  forget?: (id: string, scope: string) => Promise<unknown>;
   updateConversation(id: number, patch: UpdateConversation): Promise<unknown>;
   deleteConversation(id: number): Promise<void>;
   createProject(input: CreateProject): Promise<Project>;
@@ -812,6 +817,46 @@ export const adminUpdateCoordinator = defineTool({
     }),
 });
 
+const scopeId = (w: Where): string =>
+  w.scope.kind === "global" ? "global" : w.scope.projectId;
+
+export const adminRemember = defineTool({
+  name: "admin_remember",
+  description:
+    "Keep a short note for next time: a preference the owner stated, a decision, where something lives. It is in your instructions from your next answer, and the owner can see and edit it. Never store secrets.",
+  parameters: obj({
+    text: str({ description: "The note, one or two sentences." }),
+  }),
+  replay: "safe",
+  execute: (args, api, context) =>
+    run(api, context, "read", async (w, ops) => {
+      if (ops.remember === undefined)
+        throw new Refused("Notes are not available here.");
+      const text = args.text.trim();
+      if (text === "") throw new Refused("Write the note.");
+      if (text.length > 2000)
+        throw new Refused("Keep a note under 2000 characters.");
+      const note = await ops.remember(scopeId(w), text);
+      return `Noted [${note.id}].`;
+    }),
+});
+
+export const adminForget = defineTool({
+  name: "admin_forget",
+  description: "Drop one of your notes by its id, as your notes list it.",
+  parameters: obj({
+    id: str({ description: "The note's id, such as 3f9a1c2e." }),
+  }),
+  replay: "safe",
+  execute: (args, api, context) =>
+    run(api, context, "read", async (w, ops) => {
+      if (ops.forget === undefined)
+        throw new Refused("Notes are not available here.");
+      await ops.forget(args.id.trim().replace(/^\[|\]$/g, ""), scopeId(w));
+      return `Forgot [${args.id}].`;
+    }),
+});
+
 export const adminTools = [
   adminList,
   adminRename,
@@ -822,6 +867,8 @@ export const adminTools = [
   adminSetSetting,
   adminDelegate,
   adminUpdateCoordinator,
+  adminRemember,
+  adminForget,
 ] as const;
 
 /** Off by default and never offered to an ordinary conversation: the host switches it on for the coordinators only. */
@@ -890,6 +937,18 @@ export function adminGroup(): ToolGroupEntry {
         label: "Update coordinator",
         description:
           "Rename, update instructions/color, or clear the global coordinator conversation.",
+        enabledByDefault: false,
+      },
+      {
+        name: "admin_remember",
+        label: "Remember",
+        description: "Keep a note the coordinator reads next time.",
+        enabledByDefault: false,
+      },
+      {
+        name: "admin_forget",
+        label: "Forget",
+        description: "Drop one of the coordinator's notes.",
         enabledByDefault: false,
       },
     ],

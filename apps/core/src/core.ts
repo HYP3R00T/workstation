@@ -34,6 +34,7 @@ import {
 } from "./storage/home.ts";
 import { acquireLock } from "./storage/lock.ts";
 import { clearBuilds, StudioHost } from "./studios/host.ts";
+import { UsageDays } from "./usage/days.ts";
 
 export const DEFAULT_PORT = 7431;
 /** Core listens on loopback only. */
@@ -248,9 +249,14 @@ export async function startCore(
       ...(options.watchStudios === false ? { watch: false } : {}),
     });
     studioHost = studios;
+    const usageDays = await UsageDays.open(home.usageDays, async () => {
+      const total = (await opened.usage()).total;
+      return { tokens: total.totalTokens, cost: total.cost };
+    });
     const terminals = new Terminals();
     const handler = createHandler({
       studios,
+      usageDays,
       terminals,
       secrets,
       auth,
@@ -299,6 +305,7 @@ export async function startCore(
       close: () => {
         closing ??= (async () => {
           terminals.closeAll();
+          usageDays.close();
           http.closeAllConnections();
           await new Promise<void>((resolve) => http.close(() => resolve()));
           await runningScheduler.close();

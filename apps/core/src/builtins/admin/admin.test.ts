@@ -184,6 +184,52 @@ describe("admin tools", () => {
     assert.doesNotMatch(projects.text, /Beta|Gamma/);
   });
 
+  test("coordinators keep their own notes, and the owner edits and drops them", async () => {
+    const global = (await workspace()).coordinator;
+    const kept = await admin(alphaCoordinator.id, "admin_remember", {
+      text: "The owner wants tests before a merge.",
+    });
+    assert.equal(kept.isError, false);
+    const mine = (await workspace()).notes?.find(
+      (note) => note.text === "The owner wants tests before a merge.",
+    );
+    assert.equal(mine?.scope, alpha.id);
+    await admin(global, "admin_remember", { text: "Mornings are for review." });
+    const athena = (await workspace()).notes?.find(
+      (note) => note.scope === "global",
+    );
+    assert.ok(athena);
+    // A project coordinator cannot drop Athena's note.
+    const refused = await admin(alphaCoordinator.id, "admin_forget", {
+      id: athena.id,
+    });
+    assert.equal(refused.isError, true);
+    const edited = await request<{ text: string }>(
+      "PATCH",
+      `/api/notes/${athena.id}`,
+      { text: "Afternoons are for review." },
+    );
+    assert.equal(edited.body.text, "Afternoons are for review.");
+    assert.equal(
+      (await request("DELETE", `/api/notes/${mine?.id}`)).status,
+      200,
+    );
+    const left = (await workspace()).notes ?? [];
+    assert.deepEqual(
+      left.map((note) => note.text),
+      ["Afternoons are for review."],
+    );
+  });
+
+  test("a project's default mode is where its new threads start", async () => {
+    await request("PATCH", `/api/projects/${beta.id}`, { mode: "ask" });
+    const asked = await make(beta, "Starts asking");
+    assert.equal(asked.mode, "ask");
+    await request("PATCH", `/api/projects/${beta.id}`, { mode: null });
+    const plain = await make(beta, "Starts plain");
+    assert.equal(plain.mode, undefined);
+  });
+
   test("a project coordinator cannot reach outside its project", async () => {
     const other = await make(beta, "Beta safe");
     const otherSection = await section(beta);

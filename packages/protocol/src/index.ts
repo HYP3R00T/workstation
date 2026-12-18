@@ -216,6 +216,15 @@ export const UsageBreakdown = z.object({
 });
 export type UsageBreakdown = z.infer<typeof UsageBreakdown>;
 
+/** One day's spend; no numbers for a day before Core first counted. `GET /api/usage/days?count=N`. */
+export const UsageDay = z.object({
+  /** The local date, YYYY-MM-DD. */
+  date: z.string(),
+  tokens: z.number().optional(),
+  cost: z.number().optional(),
+});
+export type UsageDay = z.infer<typeof UsageDay>;
+
 /** What is happening now. The answer being written comes separately, in `text` events. */
 export const Live = z.object({
   busy: z.boolean(),
@@ -548,6 +557,8 @@ export const Project = z.object({
   review: z.boolean().optional(),
   /** Each worker works in its own git checkout on its own branch, so two workers never change the same files. */
   isolation: z.boolean().optional(),
+  /** The mode its new conversations start in; absent is no mode (as the machine's). */
+  mode: ConversationMode.optional(),
   /** Commands the owner saved for this project, run in the terminal with one click. */
   commands: z.array(SavedCommand).optional(),
   /** The coordinator's note of where the project stands: done, in progress, blocked. New workers read it. */
@@ -657,6 +668,25 @@ export const CoordinatorProfile = z.object({
 });
 export type CoordinatorProfile = z.infer<typeof CoordinatorProfile>;
 
+/**
+ * A note a coordinator keeps between conversations: Athena's own (`scope` "global") or a project coordinator's (the
+ * project's id). It is put in that coordinator's instructions; the owner sees, edits and deletes them.
+ */
+export const MemoryNote = z.object({
+  id: z.string(),
+  scope: z.string(),
+  text: z.string(),
+  at: z.number(),
+});
+export type MemoryNote = z.infer<typeof MemoryNote>;
+
+/** `POST /api/notes`, and `PATCH /api/notes/:id` with `text` alone. */
+export const SaveNote = z.object({
+  scope: z.string().min(1).max(100),
+  text: z.string().trim().min(1, "Write the note.").max(2000),
+});
+export type SaveNote = z.infer<typeof SaveNote>;
+
 /** `GET /api/workspace`, and the `workspace` event whenever it changes. Lists are oldest first. */
 /**
  * One live Durable task: an answer (`pi.run`), a model request, a tool call, a summary, or work of our own. Children
@@ -738,6 +768,8 @@ export const Workspace = z.object({
   reports: z.array(CoreReport).optional(),
   /** What arrived without the owner asking, newest first; absent while there is none. */
   inbox: z.array(InboxItem).optional(),
+  /** What the coordinators remember, oldest first; absent while there is none. */
+  notes: z.array(MemoryNote).optional(),
 });
 export type Workspace = z.infer<typeof Workspace>;
 
@@ -769,6 +801,7 @@ export const UpdateProject = z.object({
   model: ModelRef.nullable().optional(),
   thinkingLevel: z.string().min(1).nullable().optional(),
   autoCompaction: z.boolean().nullable().optional(),
+  mode: ConversationMode.nullable().optional(),
   compaction: z
     .object({
       reserveTokens: z.number().int().positive().nullable().optional(),

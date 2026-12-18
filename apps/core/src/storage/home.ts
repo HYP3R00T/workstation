@@ -37,6 +37,8 @@ export type Home = {
   readonly studioData: string;
   /** Which studios are switched on, and the extra folders Core looks in for studios. */
   readonly studioConfig: string;
+  /** Tokens and cost per day, counted from the running total. */
+  readonly usageDays: string;
 };
 
 export function resolveHome(
@@ -61,6 +63,7 @@ export function resolveHome(
     studios: join(root, "studios"),
     studioData: join(root, "studio-data"),
     studioConfig: join(core, "studios.json"),
+    usageDays: join(core, "usage-days.json"),
   };
 }
 

@@ -24,6 +24,7 @@ import type {
   ForkConversation,
   InboxItem,
   Item,
+  MemoryNote,
   ModelRef,
   OpenCoordinator,
   Page,
@@ -399,6 +400,8 @@ export class ConversationHost {
       senderOf: (id) => this.#senderOf(id),
       clearCoordinator: () => this.clearCoordinator(),
       updateCoordinator: (patch) => this.updateCoordinator(patch),
+      remember: (scope, text) => this.remember(scope, text),
+      forget: (id, scope) => this.forget(id, scope),
       updateConversation: (id, patch) => this.updateConversation(id, patch),
       deleteConversation: (id) => this.deleteConversation(id),
       createProject: (input) => this.createProject(input),
@@ -647,6 +650,9 @@ export class ConversationHost {
       ...(state.inbox === undefined || state.inbox.length === 0
         ? {}
         : { inbox: state.inbox.map(({ key: _key, ...item }) => item) }),
+      ...(state.notes === undefined || state.notes.length === 0
+        ? {}
+        : { notes: state.notes }),
     };
   }
 
@@ -863,7 +869,12 @@ export class ConversationHost {
         else project.status = { text, at: Date.now() };
       }
       // The project's own run choices: `null` goes back to the machine's.
-      for (const key of ["model", "thinkingLevel", "autoCompaction"] as const) {
+      for (const key of [
+        "model",
+        "thinkingLevel",
+        "autoCompaction",
+        "mode",
+      ] as const) {
         const value = patch[key];
         if (value === null) delete project[key];
         else if (value !== undefined)
@@ -1015,6 +1026,13 @@ export class ConversationHost {
         updatedAt: now,
         ...this.#defaults(state),
         ...this.#projectDefaults(state, input.sectionId),
+        // A thread starts in its project's mode, when the project has one.
+        ...(() => {
+          const mode = projectOf(state, {
+            sectionId: input.sectionId,
+          } as StoredConversation).project?.mode;
+          return mode === undefined ? {} : { mode };
+        })(),
       };
       const conversation = await this.#harness.createConversation(
         {
@@ -1362,6 +1380,58 @@ export class ConversationHost {
         ],
       };
       return { state: next, result: this.#info(next, fresh) };
+    });
+  }
+
+  /** Keeps a note for Athena (`global`) or a project's coordinator; it is in their instructions from the next answer. */
+  remember(scope: string, text: string): Promise<MemoryNote> {
+    return this.#change(async (state) => {
+      if (scope !== "global" && !state.projects.some((p) => p.id === scope))
+        throw new WorkspaceError(404, "No such project.");
+      const note: MemoryNote = {
+        id: randomUUID().slice(0, 8),
+        scope,
+        text: text.trim(),
+        at: Date.now(),
+      };
+      return {
+        state: { ...state, notes: [...(state.notes ?? []), note] },
+        result: note,
+      };
+    });
+  }
+
+  /** Rewrites a note's text. */
+  editNote(id: string, text: string): Promise<MemoryNote> {
+    return this.#change(async (state) => {
+      const found = (state.notes ?? []).find((note) => note.id === id);
+      if (found === undefined) throw new WorkspaceError(404, "No such note.");
+      const note = { ...found, text: text.trim(), at: Date.now() };
+      return {
+        state: {
+          ...state,
+          notes: (state.notes ?? []).map((item) =>
+            item.id === id ? note : item,
+          ),
+        },
+        result: note,
+      };
+    });
+  }
+
+  /** Drops a note; `scope` limits it to one coordinator's own. */
+  forget(id: string, scope?: string): Promise<MemoryNote> {
+    return this.#change(async (state) => {
+      const found = (state.notes ?? []).find(
+        (note) =>
+          note.id === id && (scope === undefined || note.scope === scope),
+      );
+      if (found === undefined) throw new WorkspaceError(404, "No such note.");
+      const notes = (state.notes ?? []).filter((note) => note.id !== id);
+      return {
+        state: { ...state, notes: notes.length === 0 ? undefined : notes },
+        result: found,
+      };
     });
   }
 
