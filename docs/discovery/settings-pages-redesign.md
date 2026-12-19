@@ -178,7 +178,7 @@ Each step is checked in the browser in light and dark with `$ui-showcase`-style 
 
 All four pages follow the design. Checked in a scratch Core and Vite at 1600 by 1000, light and dark, with `tsc`, Biome and the web, protocol and Core test suites passing (a new Core test covers added and hidden agent folders).
 
-- **Shared parts:** `components/settings-parts.tsx` (`PageBar`, `Section`, `FoldRow`, `FoldGroup`, `FilterBox`, `IconChoice`, `KindMark`, `Chip`, `ReadBlock`) and `components/FolderSet.tsx`. `PAGE_WIDTH` makes Instructions and Agents wide.
+- **Shared parts:** `components/settings-parts.tsx` (`PageBar`, `Section`, `ListRow`, `SwitchGroup`, `FilterBox`, `IconChoice`, `KindMark`, `Chip`, `CopyBlock`) and `components/FolderSet.tsx`. `PAGE_WIDTH` makes Instructions and Agents wide.
 - **Core:** `PUT /api/agent-defs/roots` (`roots`, `add`, `remove`, as for skills), stored as `customAgentRoots` and `hiddenAgentRoots`; added folders are read last and read-only; a hidden folder is counted but not scanned. `AgentDefRoot` gains `active` and `custom`; `AgentDefScope` gains `custom`.
 - **Differences and gaps:**
     - The Model field of the agent form is a text box (`provider/model`), not a picker of usable models.

@@ -4,7 +4,7 @@ How the web app looks and behaves, so new work matches. Set on 2026-12-11 after 
 
 ## Icon-first
 
-Use text only when no commonly accepted icon exists. Otherwise a button shows only its icon, with an `aria-label` and a tooltip naming the action and its key. `ControlButton` (and the message box's `BoxButton`) take a required `label` and do both. `components/icon-buttons.test.ts` fails on an icon-sized button without an `aria-label`.
+Use text only when no commonly accepted icon exists. Otherwise a button shows only its icon, with an `aria-label` and a tooltip naming the action and its key. `IconButton` (and the message box's `BoxButton`) take a required `label` and do both. `components/icon-buttons.test.ts` fails on an icon-sized button without an `aria-label`.
 
 Text stays in these places:
 
@@ -55,7 +55,7 @@ Reuse these (lucide) for the same action everywhere.
 ## Sizes
 
 - **Icons.** 18px in the primary sidebar's navigation; 16px inline and in buttons (the default); 14px in dense rows and 12px only inside the 28px message-box buttons' filled shapes.
-- **Hit targets.** 28px for icon buttons (`ControlButton` default `icon-sm`), 32px for primary controls; never the 24px `icon-xs`.
+- **Hit targets.** 28px for icon buttons (`IconButton` default `icon-sm`), 32px for primary controls; never the 24px `icon-xs`.
 - **Spacing.** Steps of 4, 8, 12, 16 and 24px (Tailwind 1, 2, 3, 4, 6). Rows in a list share one height; sections are 24px apart, rows inside them 4–8px.
 
 ## Text levels
