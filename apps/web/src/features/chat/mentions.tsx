@@ -3,6 +3,7 @@
 // relative to the project's folder, written `@src/main.ts` or, when it has spaces, `@"my folder/a file.md"`; a `#` counts
 // only at the start of the message and only when it names an agent that exists.
 import type { SkillGroup } from "@workstation/protocol";
+import { Hint } from "@workstation/ui";
 import { createContext, type ReactNode, useContext, useMemo } from "react";
 import { TOKEN_CLASS, TOKEN_ICON_CLASS, tokenIcon } from "./token-icons.tsx";
 import { findTokens } from "./tokens.ts";
@@ -68,26 +69,29 @@ export function MarkedText({
       );
       nodes.push(
         token.href === undefined ? (
-          <span
+          <Hint
             key={token.start}
-            data-mention={token.kind}
-            title={token.title}
-            className={TOKEN_CLASS}
+            label={token.title}
+            render={<span data-mention={token.kind} className={TOKEN_CLASS} />}
           >
             {chip}
-          </span>
+          </Hint>
         ) : (
-          <a
+          <Hint
             key={token.start}
-            href={token.href}
-            target="_blank"
-            rel="noreferrer noopener"
-            data-mention={token.kind}
-            title={token.title}
-            className={`${TOKEN_CLASS} no-underline`}
+            label={token.title}
+            render={
+              <a
+                href={token.href}
+                target="_blank"
+                rel="noreferrer noopener"
+                data-mention={token.kind}
+                className={`${TOKEN_CLASS} no-underline`}
+              />
+            }
           >
             {chip}
-          </a>
+          </Hint>
         ),
       );
       at = token.end;

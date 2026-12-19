@@ -6,8 +6,8 @@ import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
-  ControlButton,
   cn,
+  IconButton,
 } from "@workstation/ui";
 import {
   AlertTriangleIcon,
@@ -72,11 +72,11 @@ export function ErrorGroupRow({
           <ChevronRightIcon className="size-3 shrink-0 transition-transform group-data-[panel-open]/trigger:rotate-90" />
         </CollapsibleTrigger>
         {onRetry === undefined || quiet ? null : (
-          <ControlButton label="Try again" onClick={onRetry}>
+          <IconButton label="Try again" onClick={onRetry}>
             <RotateCcwIcon />
-          </ControlButton>
+          </IconButton>
         )}
-        <ControlButton
+        <IconButton
           label={copied ? "Copied" : "Copy the error"}
           onClick={() =>
             void navigator.clipboard
@@ -89,7 +89,7 @@ export function ErrorGroupRow({
           }
         >
           {copied ? <CheckIcon /> : <CopyIcon />}
-        </ControlButton>
+        </IconButton>
       </div>
       <CollapsibleContent>
         <pre className="mx-2 mb-2 max-h-40 overflow-auto rounded-md bg-background/60 p-2 font-mono text-[11px] leading-snug break-words whitespace-pre-wrap text-foreground">

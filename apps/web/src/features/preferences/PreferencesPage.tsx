@@ -13,9 +13,8 @@ import {
   type SettingDefinition,
 } from "@workstation/protocol/settings";
 import {
-  Button,
-  ControlButton,
   Hint,
+  IconButton,
   ScrollArea,
   Select,
   SelectContent,
@@ -81,15 +80,13 @@ export function PreferencesPage({
     <section aria-label="Preferences" className="flex h-full min-h-0 flex-col">
       <div className="flex h-11 shrink-0 items-center gap-2 pr-2 pl-4 max-[900px]:pl-2">
         {/* On a narrow window the categories are in a drawer, so the way out sits here. */}
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          aria-label="Close preferences"
+        <IconButton
+          label="Close preferences"
           className="min-[901px]:hidden"
           onClick={onClose}
         >
           <ArrowLeftIcon />
-        </Button>
+        </IconButton>
         {/* On a narrow window the category menu on the right names the page. */}
         <span className="text-sm text-muted-foreground max-[900px]:hidden">
           Preferences
@@ -106,7 +103,7 @@ export function PreferencesPage({
           {settings.some((setting) =>
             preferences.isSet(setting.key as never),
           ) ? (
-            <ControlButton
+            <IconButton
               label="Reset this page to defaults"
               onClick={() =>
                 setConfirm({
@@ -124,7 +121,7 @@ export function PreferencesPage({
               }
             >
               <RotateCcwIcon />
-            </ControlButton>
+            </IconButton>
           ) : null}
           {current?.place === "client" ? (
             <Hint label={SCOPES.client.hint}>

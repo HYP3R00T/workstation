@@ -2,7 +2,14 @@
 // and subagents) with Stop, beside the machine's load; Errors are the failures Core handled without failing a call.
 // What agents spent is Usage, its own space beside this one.
 import type { TaskInfo, Workspace } from "@workstation/protocol";
-import { Button, cn, EmptyState, StatusIcon } from "@workstation/ui";
+import {
+  Button,
+  cn,
+  EmptyState,
+  IconButton,
+  PageHeader,
+  StatusIcon,
+} from "@workstation/ui";
 import {
   ActivityIcon,
   BrushCleaningIcon,
@@ -11,7 +18,6 @@ import {
   TriangleAlertIcon,
 } from "lucide-react";
 import { type ReactNode, useState } from "react";
-import { Breadcrumb } from "@/app/Breadcrumb.tsx";
 import { elapsed } from "@/features/conversations/run-state.ts";
 import { placeOf } from "@/features/conversations/workspace.ts";
 import { gigabytes, useMachine } from "@/features/machines/use-machine.ts";
@@ -152,7 +158,7 @@ export function ActivityPage({
   const tab = tabStore.use();
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <Breadcrumb trail={["Activity", TITLES[tab]]} />
+      <PageHeader trail={["Activity", TITLES[tab]]} />
       <div className="min-h-0 flex-1 overflow-y-auto px-6 py-4">
         <div className="mx-auto flex w-full max-w-5xl flex-col gap-5">
           {tab === "resources" ? (
@@ -252,7 +258,7 @@ function Resources({
                   onClick={() => onOpen(conversationId)}
                   className="flex w-full items-center gap-2 rounded-md px-1 text-left text-sm font-medium outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
                 >
-                  <StatusIcon status="working" className="size-3.5" />
+                  <StatusIcon status="working" />
                   <span className="min-w-0 flex-1 truncate">
                     {conversationId === workspace?.coordinator
                       ? workspace.profile.name
@@ -278,16 +284,13 @@ function Resources({
                           ? ""
                           : ` · ${elapsed(now - task.since)}`}
                       </span>
-                      <Button
-                        variant="ghost"
-                        size="icon-xs"
-                        aria-label={`Stop ${label(task)}`}
-                        title="Stop it and what it owns"
+                      <IconButton
+                        label={`Stop ${label(task)}`}
                         disabled={task.stopping}
                         onClick={() => stop(task.id)}
                       >
                         <SquareIcon />
-                      </Button>
+                      </IconButton>
                     </li>
                   ))}
                 </ul>

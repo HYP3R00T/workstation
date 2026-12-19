@@ -20,16 +20,15 @@ import {
   CodeBlockActions,
   CodeBlockContent,
   CodeBlockCopyButton,
-  ControlButton,
+  Hint,
+  IconButton,
   Message,
   MessageContent,
   MessageFooter,
   Skeleton,
   Spinner,
+  StatusIcon,
   Textarea,
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
   Trace,
   TraceCollapsible,
   TraceCollapsibleContent,
@@ -404,17 +403,21 @@ export function Chat({
                       {place.project.name}
                     </span>
                   ) : (
-                    <button
-                      type="button"
-                      title="Open the project's overview"
-                      onClick={() =>
-                        place.project !== undefined &&
-                        openProjectPage(place.project.id, "overview")
+                    <Hint
+                      label="Open the project's overview"
+                      render={
+                        <button
+                          type="button"
+                          onClick={() =>
+                            place.project !== undefined &&
+                            openProjectPage(place.project.id, "overview")
+                          }
+                          className="truncate rounded-sm text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                        />
                       }
-                      className="truncate rounded-sm text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       {place.project.name}
-                    </button>
+                    </Hint>
                   )}
                   <span className="text-sm text-muted-foreground/60">/</span>
                 </>
@@ -573,14 +576,21 @@ export function Chat({
               </div>
             </div>
             {awayFromEnd ? (
-              <ControlButton
+              // Floating over the messages, so not an IconButton: the one round, raised button in the app.
+              <Hint
                 label="Jump to the latest"
-                variant="secondary"
-                onClick={() => toEnd(true)}
-                className="absolute bottom-4 left-1/2 z-10 size-9 -translate-x-1/2 rounded-full bg-secondary text-secondary-foreground shadow-[0_4px_16px_rgb(0_0_0/0.35)] ring-1 ring-foreground/15 hover:bg-accent hover:text-accent-foreground"
+                render={
+                  <Button
+                    variant="secondary"
+                    size="icon"
+                    aria-label="Jump to the latest"
+                    onClick={() => toEnd(true)}
+                    className="absolute bottom-4 left-1/2 z-10 size-9 -translate-x-1/2 rounded-full bg-secondary text-secondary-foreground shadow-[0_4px_16px_rgb(0_0_0/0.35)] ring-1 ring-foreground/15 hover:bg-accent hover:text-accent-foreground"
+                  />
+                }
               >
                 <ArrowDownIcon />
-              </ControlButton>
+              </Hint>
             ) : null}
           </div>
           <QueuedMessages
@@ -601,7 +611,7 @@ export function Chat({
           {draft === undefined && live.busy ? (
             <div className="mx-auto flex w-full max-w-3xl items-center gap-1.5 px-5 pb-1.5 text-xs">
               <span className="flex items-center gap-1.5 rounded-md bg-info/12 px-2 py-0.5 text-info">
-                <span className="size-1.5 animate-pulse rounded-full bg-info" />
+                <StatusIcon status="working" dot />
                 Running
               </span>
               {activeAgent === undefined ? null : (
@@ -984,12 +994,13 @@ function AgentTurn({
         <MessageFooter className="-mt-1 -ml-1.5 gap-0.5 px-0">
           {words === "" ? null : <CopyAction text={words} />}
           {onBranch === undefined ? null : (
-            <IconAction
+            <IconButton
+              className="text-muted-foreground"
               label="Branch in a new conversation"
               onClick={() => onBranch(answer.id)}
             >
               <GitBranchIcon />
-            </IconAction>
+            </IconButton>
           )}
         </MessageFooter>
       )}
@@ -1077,7 +1088,8 @@ function CopyAction({ text }: { text: string }) {
     return () => clearTimeout(timer);
   }, [copied]);
   return (
-    <IconAction
+    <IconButton
+      className="text-muted-foreground"
       label={copied ? "Copied" : "Copy"}
       onClick={() =>
         void navigator.clipboard
@@ -1087,7 +1099,7 @@ function CopyAction({ text }: { text: string }) {
       }
     >
       {copied ? <CheckIcon /> : <CopyIcon />}
-    </IconAction>
+    </IconButton>
   );
 }
 
@@ -1104,12 +1116,13 @@ function EditableUserMessage({
       <UserMessage
         text={text}
         action={
-          <IconAction
+          <IconButton
+            className="text-muted-foreground"
             label="Edit (opens a new branch)"
             onClick={() => setEditing(text)}
           >
             <PencilIcon />
-          </IconAction>
+          </IconButton>
         }
       />
     );
@@ -1151,35 +1164,6 @@ function EditableUserMessage({
  * A small icon button on a message, muted until its message is hovered so a long transcript stays calm. Its tooltip
  * names it.
  */
-function IconAction({
-  label,
-  onClick,
-  children,
-}: {
-  label: string;
-  onClick: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <Button
-            variant="ghost"
-            size="icon-xs"
-            aria-label={label}
-            onClick={onClick}
-            className="text-muted-foreground transition-colors hover:text-foreground"
-          />
-        }
-      >
-        {children}
-      </TooltipTrigger>
-      <TooltipContent side="top">{label}</TooltipContent>
-    </Tooltip>
-  );
-}
-
 function UserMessage({
   text,
   note,
@@ -1382,39 +1366,33 @@ function QueuedMessages({
           key={item.submissionId}
           className="flex h-9 items-center gap-2.5 rounded-xl bg-muted/60 pr-1 pl-3 text-sm"
         >
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <span
-                  role="img"
-                  aria-label={
-                    item.mode === "steer"
-                      ? "Steering: joins after the current step"
-                      : "Queued: sent after the answer"
-                  }
-                  className="flex shrink-0 text-foreground/70 [&_svg]:size-4"
-                />
-              }
-            >
-              {item.mode === "steer" ? (
-                <CornerDownRightIcon />
-              ) : (
-                <ListPlusIcon />
-              )}
-            </TooltipTrigger>
-            <TooltipContent side="top">
-              {item.mode === "steer"
+          <Hint
+            label={
+              item.mode === "steer"
                 ? "Steering: joins after the current step"
-                : "Queued: sent after the answer"}
-            </TooltipContent>
-          </Tooltip>
+                : "Queued: sent after the answer"
+            }
+            render={
+              <span
+                role="img"
+                aria-label={
+                  item.mode === "steer"
+                    ? "Steering: joins after the current step"
+                    : "Queued: sent after the answer"
+                }
+                className="flex shrink-0 text-foreground/70 [&_svg]:size-4"
+              />
+            }
+          >
+            {item.mode === "steer" ? <CornerDownRightIcon /> : <ListPlusIcon />}
+          </Hint>
           <span className="min-w-0 flex-1 truncate">{item.text}</span>
-          <ControlButton
+          <IconButton
             label="Withdraw"
             onClick={() => onWithdraw(item.submissionId)}
           >
             <XIcon />
-          </ControlButton>
+          </IconButton>
         </li>
       ))}
     </ul>

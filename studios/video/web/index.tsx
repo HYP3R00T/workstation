@@ -9,9 +9,10 @@ import type {
 import {
   Badge,
   Button,
-  ControlButton,
   DialogShell,
   EmptyState,
+  Hint,
+  IconButton,
   Input,
   Textarea,
 } from "@workstation/ui";
@@ -126,9 +127,9 @@ function LibraryView({ library }: { library: Library }) {
     <div className="flex h-full flex-col">
       <header className="flex items-center gap-2 px-6 pt-5 pb-3">
         <h1 className="flex-1 font-medium text-lg">Videos</h1>
-        <ControlButton label="Add a video" onClick={() => setAdding(true)}>
+        <IconButton label="Add a video" onClick={() => setAdding(true)}>
           <PlusIcon />
-        </ControlButton>
+        </IconButton>
       </header>
       {library.videos.length === 0 ? (
         <EmptyState
@@ -228,7 +229,8 @@ function NoteRow({
           </p>
         )}
       </div>
-      <ControlButton
+      <IconButton
+        danger
         label="Delete the note"
         className="opacity-0 group-hover:opacity-100"
         onClick={() =>
@@ -239,7 +241,7 @@ function NoteRow({
         }
       >
         <Trash2Icon />
-      </ControlButton>
+      </IconButton>
     </li>
   );
 }
@@ -352,9 +354,9 @@ function Review({ video }: { video: Video }) {
   return (
     <div className="flex h-full min-h-0 flex-col">
       <header className="flex items-center gap-2 px-4 pt-4 pb-2">
-        <ControlButton label="All videos" onClick={() => ctx.open("videos")}>
+        <IconButton label="All videos" onClick={() => ctx.open("videos")}>
           <ArrowLeftIcon />
-        </ControlButton>
+        </IconButton>
         <h1 className="min-w-0 flex-1 truncate font-medium text-lg">
           {video.title}
         </h1>
@@ -378,26 +380,30 @@ function Review({ video }: { video: Video }) {
                 ? "No open notes"
                 : `Send ${open} ${open === 1 ? "note" : "notes"}`}
             </Button>
-            <ControlButton
+            <IconButton
               label="Finish the video"
               onClick={() => setFinishing(true)}
             >
               <FlagIcon />
-            </ControlButton>
+            </IconButton>
           </>
         )}
       </header>
       <nav className="flex flex-wrap gap-1 px-4 pb-3" aria-label="Versions">
         {video.versions.map((item) => (
-          <Button
+          <Hint
             key={item.n}
-            size="sm"
-            variant={item.n === version?.n ? "secondary" : "ghost"}
-            title={item.summary ?? (item.n === 1 ? "The original" : undefined)}
-            onClick={() => setShown(item.n)}
+            label={item.summary ?? (item.n === 1 ? "The original" : undefined)}
+            render={
+              <Button
+                size="sm"
+                variant={item.n === version?.n ? "secondary" : "ghost"}
+                onClick={() => setShown(item.n)}
+              />
+            }
           >
             v{item.n}
-          </Button>
+          </Hint>
         ))}
       </nav>
       {version?.summary === undefined ? null : (
@@ -422,12 +428,14 @@ function Review({ video }: { video: Video }) {
                 <track kind="captions" />
               </video>
             )}
-            <p
-              className="truncate font-mono text-muted-foreground text-xs"
-              title={version?.path}
+            <Hint
+              label={version?.path}
+              render={
+                <p className="truncate font-mono text-muted-foreground text-xs" />
+              }
             >
               {version?.path}
-            </p>
+            </Hint>
           </div>
           <aside className="flex flex-[2] flex-col gap-2 @3xl:min-w-64">
             {finished ? null : (

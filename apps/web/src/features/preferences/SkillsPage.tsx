@@ -12,17 +12,14 @@ import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
-  ControlButton,
   FilterBox,
-  FoldGroup,
-  FoldRow,
-  FoldSection,
+  Hint,
+  IconButton,
+  ListRow,
   onePerPath,
   PageBar,
   Section,
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
+  SwitchGroup,
 } from "@workstation/ui";
 import { cn } from "cn";
 import {
@@ -107,7 +104,7 @@ export function SkillsPage() {
         {groupSkills(skills).map((group) => {
           const { on, of } = tally(group.skills);
           return (
-            <FoldGroup
+            <SwitchGroup
               key={group.id}
               id={`skills:${group.id}`}
               title={group.title}
@@ -136,31 +133,31 @@ export function SkillsPage() {
                   onError={setError}
                 />
               ))}
-            </FoldGroup>
+            </SwitchGroup>
           );
         })}
       </Section>
-      <FoldSection
-        id="skills"
+      <Section
+        foldId="skills"
         title="Folders"
         count={`${roots.filter((root) => root.active).length} of ${roots.length}`}
         countLabel="Folders that are read"
         actions={
           <>
             {(catalog?.removedRoots ?? 0) > 0 ? (
-              <ControlButton
+              <IconButton
                 label="Restore removed"
                 onClick={() => void setRoots({ restore: true })}
               >
                 <RotateCcwIcon />
-              </ControlButton>
+              </IconButton>
             ) : null}
-            <ControlButton
+            <IconButton
               label="Look for skills again"
               onClick={() => void run("POST", "/api/skills/refresh")}
             >
               <RefreshCwIcon />
-            </ControlButton>
+            </IconButton>
           </>
         }
       >
@@ -177,7 +174,7 @@ export function SkillsPage() {
           onRemove={(path) => void setRoots({ remove: path })}
           countLabel="skills found"
         />
-      </FoldSection>
+      </Section>
     </div>
   );
 }
@@ -202,7 +199,7 @@ function SkillRow({
           ? `Only with $${skill.name}`
           : undefined;
   return (
-    <FoldRow
+    <ListRow
       indent={1}
       title={skill.name}
       hint={skill.description}
@@ -213,7 +210,7 @@ function SkillRow({
         why === undefined ? undefined : (
           <Chip
             tone={skill.status === "problem" ? "danger" : "muted"}
-            title={why}
+            hint={why}
           >
             {skill.status === "problem"
               ? "Problem"
@@ -231,7 +228,7 @@ function SkillRow({
       }}
     >
       {open ? <SkillViewer skill={skill} onError={onError} /> : null}
-    </FoldRow>
+    </ListRow>
   );
 }
 
@@ -347,19 +344,17 @@ function SkillViewer({
         className="flex w-56 shrink-0 flex-col border-r"
       >
         <div className="flex h-9 shrink-0 items-center gap-1 border-b pr-1 pl-2">
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <span className="min-w-0 flex-1 truncate font-mono text-xs text-muted-foreground" />
-              }
-            >
-              {file.dir}
-            </TooltipTrigger>
-            <TooltipContent>{file.dir}</TooltipContent>
-          </Tooltip>
-          <ControlButton label="Open the folder" onClick={() => void reveal()}>
+          <Hint
+            label={file.dir}
+            render={
+              <span className="min-w-0 flex-1 truncate font-mono text-xs text-muted-foreground" />
+            }
+          >
+            {file.dir}
+          </Hint>
+          <IconButton label="Open the folder" onClick={() => void reveal()}>
             <FolderOpenIcon />
-          </ControlButton>
+          </IconButton>
         </div>
         <div className="min-h-0 flex-1 overflow-auto py-1">
           <Tree nodes={tree} chosen={chosen} onChoose={setChosen} depth={0} />
@@ -375,12 +370,12 @@ function SkillViewer({
               {size(content.bytes)}
             </span>
           )}
-          <ControlButton
+          <IconButton
             label="Open this file"
             onClick={() => void reveal(chosen)}
           >
             <SquareArrowOutUpRightIcon />
-          </ControlButton>
+          </IconButton>
         </div>
         <div className="min-h-0 flex-1 overflow-auto px-4 py-3 text-sm">
           {chosen === "SKILL.md" ? (

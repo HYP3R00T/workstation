@@ -3,8 +3,10 @@
 import type { ConversationInfo, TaskInfo } from "@workstation/protocol";
 import {
   Button,
+  Hint,
+  IconButton,
   Popover,
-  PopoverContent,
+  PopoverCard,
   PopoverTrigger,
 } from "@workstation/ui";
 import { ListTreeIcon, SquareIcon } from "lucide-react";
@@ -56,17 +58,14 @@ function Tree({
       >
         <span className="flex-1 truncate">{label(task)}</span>
         <span className="text-xs text-muted-foreground">{state(task)}</span>
-        <Button
-          variant="ghost"
-          size="icon-xs"
-          aria-label={`Stop ${label(task)}`}
-          title="Stop"
+        <IconButton
+          label={`Stop ${label(task)}`}
           disabled={task.stopping}
           className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
           onClick={() => onStop(task.id)}
         >
           <SquareIcon />
-        </Button>
+        </IconButton>
       </div>
       {children.length > 0 ? (
         <ul>
@@ -133,18 +132,23 @@ export function TasksButton({
     <Popover>
       <PopoverTrigger
         render={
-          <Button
-            variant="ghost"
-            size="xs"
-            title="Running tasks"
-            className="gap-1.5 px-1.5 font-normal text-muted-foreground hover:bg-sidebar-accent"
+          <Hint
+            label="Running tasks"
+            render={
+              <Button
+                aria-label="Running tasks"
+                variant="ghost"
+                size="xs"
+                className="gap-1.5 px-1.5 font-normal text-muted-foreground hover:bg-sidebar-accent"
+              />
+            }
           />
         }
       >
         <ListTreeIcon className="size-3.5" />
         <span className="tabular-nums">{tasks.length}</span>
       </PopoverTrigger>
-      <PopoverContent side="top" align="start" className="w-80 gap-2 p-2">
+      <PopoverCard mode="menu" side="top" align="start" className="w-80 gap-2">
         {problem === undefined ? null : (
           <p role="alert" className="px-1 text-xs text-destructive">
             {problem}
@@ -168,7 +172,7 @@ export function TasksButton({
             </ul>
           </section>
         ))}
-      </PopoverContent>
+      </PopoverCard>
     </Popover>
   );
 }

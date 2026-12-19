@@ -10,7 +10,6 @@ import type {
 } from "@workstation/protocol";
 import {
   Button,
-  ControlButton,
   cn,
   DropdownMenu,
   DropdownMenuContent,
@@ -19,7 +18,10 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
+  Hint,
+  IconButton,
   Kbd,
+  StatusDot,
   StatusIcon,
   Switch,
 } from "@workstation/ui";
@@ -216,7 +218,7 @@ export function HomePage({
                       status={
                         card.state.kind === "failed" ? "failed" : "waiting"
                       }
-                      className="size-3"
+                      dot
                     />
                     {project === undefined ? null : (
                       <span className="text-white/60">{project.name}</span>
@@ -373,14 +375,12 @@ function HomeComposer({
           </div>
         )}
         <div className="flex items-center gap-1">
-          <ControlButton
+          <IconButton
             label="Add images"
-            variant="ghost"
-            size="icon-sm"
             onClick={() => picker.current?.click()}
           >
             <PlusIcon />
-          </ControlButton>
+          </IconButton>
           <input
             ref={picker}
             type="file"
@@ -490,7 +490,7 @@ function WorkingNow({
                   className={ROW}
                   onClick={() => onOpen(card.conversation.id)}
                 >
-                  <StatusIcon status="working" className="size-3.5" />
+                  <StatusIcon status="working" />
                   <span className="min-w-0 flex-1 truncate">
                     {card.conversation.title}
                   </span>
@@ -637,11 +637,8 @@ function Studios() {
                   }
                 >
                   <StatusIcon
-                    status={screen === undefined ? "asleep" : "working"}
-                    className={cn(
-                      "size-3.5",
-                      screen !== undefined && "animate-none text-success",
-                    )}
+                    status={screen === undefined ? "asleep" : "awake"}
+                    dot
                   />
                   <span className="min-w-0 flex-1 truncate">{studio.name}</span>
                   <span className="shrink-0 text-xs text-muted-foreground">
@@ -667,10 +664,10 @@ function Machine() {
         <>
           <div className="flex flex-col gap-0.5">
             <p className="flex items-center gap-2 text-sm font-medium">
-              <span className="size-1.5 rounded-full bg-success" />
+              <StatusDot tone="success" />
               {machine.hostname}
             </p>
-            <p className="pl-3.5 text-xs text-muted-foreground">
+            <p className="pl-6 text-xs text-muted-foreground">
               {machine.cores === undefined
                 ? ""
                 : `${machine.cores} ${machine.cores === 1 ? "core" : "cores"} · `}
@@ -713,7 +710,7 @@ function Meter({
 }) {
   const percent = Math.round(Math.min(1, value) * 100);
   return (
-    <div className="flex flex-col gap-1.5" title={hint}>
+    <Hint label={hint} render={<div className="flex flex-col gap-1.5" />}>
       <span className="flex justify-between gap-2">
         <span>{label}</span>
         <span className="tabular-nums">{percent}%</span>
@@ -727,7 +724,7 @@ function Meter({
           style={{ width: `${percent}%` }}
         />
       </span>
-    </div>
+    </Hint>
   );
 }
 
@@ -765,7 +762,7 @@ function Arrived({
                 }}
               >
                 {entries.needs.includes(item) ? (
-                  <span className="size-1.5 shrink-0 rounded-full bg-warning" />
+                  <StatusIcon status="waiting" dot />
                 ) : null}
                 <span
                   className={cn(
@@ -859,24 +856,20 @@ function Customize() {
               <span className={cn("flex-1", !on && "text-muted-foreground")}>
                 {card.title}
               </span>
-              <Button
-                variant="ghost"
-                size="icon-xs"
-                aria-label={`Move ${card.title} up`}
+              <IconButton
+                label={`Move ${card.title} up`}
                 disabled={index === 0}
                 onClick={() => move(id, -1)}
               >
                 <ArrowUpIcon />
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon-xs"
-                aria-label={`Move ${card.title} down`}
+              </IconButton>
+              <IconButton
+                label={`Move ${card.title} down`}
                 disabled={index === home.order.length - 1}
                 onClick={() => move(id, 1)}
               >
                 <ArrowDownIcon />
-              </Button>
+              </IconButton>
             </div>
           );
         })}

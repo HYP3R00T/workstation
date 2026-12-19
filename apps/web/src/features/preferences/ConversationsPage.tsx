@@ -6,10 +6,10 @@ import type { ConversationInfo, Workspace } from "@workstation/protocol";
 import type { PreferenceTab } from "@workstation/protocol/settings";
 import { settingDefinition } from "@workstation/protocol/settings";
 import {
-  ControlButton,
   EmptyState,
+  IconButton,
+  Section,
   SettingsGroup,
-  SettingsSection,
 } from "@workstation/ui";
 import {
   ArchiveRestoreIcon,
@@ -41,7 +41,7 @@ export function ConversationsPage({
   const archiveDays = settingDefinition("conversations.archiveDays");
   return (
     <div className="flex flex-col gap-10 py-2">
-      <SettingsSection
+      <Section
         title="Answers"
         line="How long an agent may keep going, and what happens to messages you send while it works."
       >
@@ -55,8 +55,8 @@ export function ConversationsPage({
             ]}
           />
         </SettingsGroup>
-      </SettingsSection>
-      <SettingsSection
+      </Section>
+      <Section
         title="Context"
         line="How much of the model's window a conversation uses, and when older messages become a summary."
       >
@@ -87,20 +87,20 @@ export function ConversationsPage({
           <Fact
             title="Summary instructions"
             action={
-              <ControlButton
+              <IconButton
                 label="Edit in Instructions"
                 onClick={() => onTab("instructions")}
               >
                 <PencilIcon />
-              </ControlButton>
+              </IconButton>
             }
           >
             Used by /compact. Automatic summaries use Durable's own prompt,
             which cannot be changed.
           </Fact>
         </SettingsGroup>
-      </SettingsSection>
-      <SettingsSection
+      </Section>
+      <Section
         title="Archive"
         line="Nothing is archived on its own. Archive or delete from any conversation list, or ask Athena to clean up."
       >
@@ -110,7 +110,7 @@ export function ConversationsPage({
           )}
           <Archived workspace={workspace} />
         </SettingsGroup>
-      </SettingsSection>
+      </Section>
     </div>
   );
 }
@@ -151,12 +151,12 @@ function Archived({ workspace }: { workspace: Workspace | undefined }) {
         title="Archived conversations"
         action={
           archived.length === 0 ? undefined : (
-            <ControlButton
+            <IconButton
               label={open ? "Hide archived" : "Show archived"}
               onClick={() => setOpen(!open)}
             >
               {open ? <ChevronDownIcon /> : <ChevronRightIcon />}
-            </ControlButton>
+            </IconButton>
           )
         }
       >
@@ -181,9 +181,8 @@ function Archived({ workspace }: { workspace: Workspace | undefined }) {
                     {projectOf(item) ?? "No project"}
                     {left === undefined ? "" : ` · goes in ${left} d`}
                   </span>
-                  <ControlButton
+                  <IconButton
                     label="Restore"
-                    size="icon-sm"
                     onClick={() =>
                       void workspaceApi.updateConversation(item.id, {
                         archived: false,
@@ -191,14 +190,14 @@ function Archived({ workspace }: { workspace: Workspace | undefined }) {
                     }
                   >
                     <ArchiveRestoreIcon />
-                  </ControlButton>
-                  <ControlButton
+                  </IconButton>
+                  <IconButton
+                    danger
                     label="Delete"
-                    size="icon-sm"
                     onClick={() => setConfirm(deleteSpec(item))}
                   >
                     <Trash2Icon />
-                  </ControlButton>
+                  </IconButton>
                 </li>
               );
             })}

@@ -2,12 +2,7 @@
 // launch one. Shown in the `delegate` tool call and in the Agents panel. An agent's session resumes once its run has
 // ended; none of them attaches to a run still going, so Open waits for the end and Copy says so.
 import type { DelegateCallRun, DelegateRunInfo } from "@workstation/protocol";
-import {
-  Button,
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@workstation/ui";
+import { IconButton } from "@workstation/ui";
 import { CheckIcon, CopyIcon, TerminalIcon } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { call } from "@/lib/api.ts";
@@ -24,27 +19,17 @@ function Action({
   children: ReactNode;
 }) {
   return (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-xs"
-            aria-label={label}
-            disabled={disabled}
-            onClick={(event) => {
-              event.stopPropagation();
-              onClick();
-            }}
-            className="text-muted-foreground transition-colors hover:text-foreground"
-          />
-        }
-      >
-        {children}
-      </TooltipTrigger>
-      <TooltipContent side="top">{label}</TooltipContent>
-    </Tooltip>
+    <IconButton
+      label={label}
+      disabled={disabled}
+      onClick={(event) => {
+        event.stopPropagation();
+        onClick();
+      }}
+      className="text-muted-foreground"
+    >
+      {children}
+    </IconButton>
   );
 }
 

@@ -6,10 +6,10 @@ import {
   Button,
   ComingSoonRow,
   Input,
+  Section,
   SettingSelect,
   SettingsGroup,
   SettingsRow,
-  SettingsSection,
   Switch,
 } from "@workstation/ui";
 import { QrCodeIcon } from "lucide-react";
@@ -23,15 +23,12 @@ import { usePreferences } from "./use-preferences.tsx";
 export function GeneralPage() {
   return (
     <div className="flex flex-col gap-10 py-2">
-      <SettingsSection
-        title="Folders"
-        line="Where Workstation keeps what it makes."
-      >
+      <Section title="Folders" line="Where Workstation keeps what it makes.">
         <SettingsGroup>
           <WorkstationFolder />
         </SettingsGroup>
-      </SettingsSection>
-      <SettingsSection
+      </Section>
+      <Section
         title="Open in"
         line={`For Open in terminal and Open in editor on projects and conversations. Found on this machine${onCoreMachine() ? "" : "; greyed out here, because this browser is on another device"}.`}
       >
@@ -39,16 +36,16 @@ export function GeneralPage() {
           <OpenInRow kind="terminal" />
           <OpenInRow kind="editor" />
         </SettingsGroup>
-      </SettingsSection>
-      <SettingsSection
+      </Section>
+      <Section
         title="Signed-in browsers"
         line="Browsers and devices signed in to this Core."
       >
         <SettingsGroup className="py-1">
           <AccountPanel />
         </SettingsGroup>
-      </SettingsSection>
-      <SettingsSection title="This machine">
+      </Section>
+      <Section title="This machine">
         <SettingsGroup>
           <ComingSoonRow
             label="Machines"
@@ -81,12 +78,12 @@ export function GeneralPage() {
             preview={<Switch aria-label="Co-Authored-By line" checked />}
           />
         </SettingsGroup>
-      </SettingsSection>
-      <SettingsSection title="Advanced">
+      </Section>
+      <Section title="Advanced">
         <SettingsGroup>
           <DeclaredRows keys={["logging.level", "engine.overrides"]} />
         </SettingsGroup>
-      </SettingsSection>
+      </Section>
     </div>
   );
 }

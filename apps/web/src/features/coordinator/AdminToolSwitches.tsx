@@ -2,7 +2,7 @@
 // projects, and change a project's instructions. They are on for a coordinator by default; this is where one is turned
 // off. Other conversations can switch the same tools on for themselves, in the sidebar, where they are off by default.
 import type { ToolInfo } from "@workstation/protocol";
-import { SWITCH_ROW, Switch } from "@workstation/ui";
+import { Hint, SWITCH_ROW, Switch } from "@workstation/ui";
 
 export function AdminToolSwitches({
   tools,
@@ -17,15 +17,15 @@ export function AdminToolSwitches({
     <ul className="flex flex-col">
       {tools.map((tool) => (
         <li key={tool.name} className={SWITCH_ROW}>
-          <span
-            className="min-w-0 flex-1 truncate text-sm"
-            title={tool.description}
+          <Hint
+            label={tool.description}
+            render={<span className="min-w-0 flex-1 truncate text-sm" />}
           >
             {tool.label}
             <span className="pl-2 text-xs text-muted-foreground">
               {tool.description}
             </span>
-          </span>
+          </Hint>
           <Switch
             size="sm"
             aria-label={`${tool.label}`}

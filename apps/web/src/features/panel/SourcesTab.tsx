@@ -1,5 +1,6 @@
 // The panel's Sources section: the files the conversation read. Shown only when it read any.
 import type { Item } from "@workstation/protocol";
+import { Hint } from "@workstation/ui";
 import { kindOf } from "@/features/files/kinds.ts";
 import { FileTypeIcon, showFile } from "@/features/files/viewer.tsx";
 import { SetupSection } from "@/features/setup/SetupSection.tsx";
@@ -36,12 +37,14 @@ export function SourcesTab({
                   path={source.path}
                   className="size-3.5 shrink-0 text-muted-foreground"
                 />
-                <span
-                  className="min-w-0 flex-1 truncate font-mono text-xs"
-                  title={source.path}
+                <Hint
+                  label={source.path}
+                  render={
+                    <span className="min-w-0 flex-1 truncate font-mono text-xs" />
+                  }
                 >
                   {source.path}
-                </span>
+                </Hint>
                 {source.count > 1 ? (
                   <span className="shrink-0 text-xs text-muted-foreground">
                     ×{source.count}

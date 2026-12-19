@@ -1,9 +1,8 @@
 // The studios, as a gallery: each one a card with its cover, what it is for, and whether it is awake. A studio that is
 // on opens full-bleed; one that is off turns on in Preferences, where new ones are found.
-import { Button, StatusIcon } from "@workstation/ui";
+import { Button, PageHeader, StatusIcon } from "@workstation/ui";
 import { DownloadIcon, LayoutGridIcon, SettingsIcon } from "lucide-react";
 import { useEffect } from "react";
-import { Breadcrumb } from "@/app/Breadcrumb.tsx";
 import { useShell } from "@/app/shell.tsx";
 import { openStudio, refreshStudios, useStudios } from "./runtime.ts";
 import { studioCover as cover } from "./StudiosList.tsx";
@@ -15,9 +14,9 @@ export function StudiosGallery() {
   const studios = list?.studios ?? [];
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <Breadcrumb
+      <PageHeader
         trail={["Studios"]}
-        action={
+        actions={
           <Button
             variant="ghost"
             size="sm"
@@ -73,11 +72,10 @@ export function StudiosGallery() {
                     >
                       {studio.name.slice(0, 1)}
                       <span className="absolute top-2.5 left-2.5 flex items-center gap-1.5 rounded-md bg-black/45 px-2 py-0.5 text-[11px] font-normal text-white backdrop-blur-sm">
-                        {state === "awake" ? (
-                          <span className="size-1.5 rounded-full bg-success" />
-                        ) : (
-                          <StatusIcon status="asleep" className="size-3" />
-                        )}
+                        <StatusIcon
+                          status={state === "off" ? "stopped" : state}
+                          dot
+                        />
                         {state}
                       </span>
                     </div>

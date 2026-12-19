@@ -1,45 +1,52 @@
-// Single segmented control replacing ad-hoc toggle pills across Preferences, Coordinator, and Schedules.
+// A short row of choices of which exactly one is picked: a value, as a select or radio buttons would set it. It looks
+// like Tabs (the same grey track, height and chosen pill), but Tabs switch which panel shows, while this sets a value.
+// Built on the toggle group, so the arrow keys move between options and a screen reader says which one is chosen.
+// One height everywhere; `fullWidth` gives each option an equal share of the row, as in a form. `iconOnly` shows only
+// each option's icon, its label then in the tooltip, for a compact view switch.
+
+import { Toggle } from "@base-ui/react/toggle";
+import { ToggleGroup } from "@base-ui/react/toggle-group";
 import { cn } from "cn";
 import type { ReactNode } from "react";
+import { Hint } from "./Hint.tsx";
 
 export type SegmentedOption<T extends string> = {
   value: T;
   label: string;
   icon?: ReactNode;
+  /** A tooltip for the option. */
   hint?: string;
 };
 
-/**
- * One segmented bar for mutually exclusive choices.
- * Use `fullWidth` for equal-width form choices and `animated` for smooth transitions.
- */
 export function SegmentedControl<T extends string>({
   label,
   value,
   options,
   onChange,
-  size = "md",
   fullWidth = false,
-  animated = true,
+  iconOnly = false,
   className,
 }: {
   label: string;
   value: T;
   options: readonly SegmentedOption<T>[];
   onChange: (value: T) => void;
-  size?: "sm" | "md";
   fullWidth?: boolean;
-  animated?: boolean;
+  iconOnly?: boolean;
   className?: string;
 }) {
   return (
-    <fieldset
+    <ToggleGroup
       aria-label={label}
+      value={[value]}
+      onValueChange={(next) => {
+        // Pressing the chosen option again would leave none chosen: keep it.
+        const picked = next[0] as T | undefined;
+        if (picked !== undefined) onChange(picked);
+      }}
       className={cn(
-        "m-0 rounded-md border border-border/70 bg-muted/40 p-0.5",
-        fullWidth
-          ? "grid w-full gap-0.5"
-          : "inline-flex w-fit items-center gap-0.5",
+        "h-8 shrink-0 items-center gap-0.5 rounded-lg bg-muted p-[3px]",
+        fullWidth ? "grid w-full" : "inline-flex w-fit",
         className,
       )}
       style={
@@ -48,29 +55,25 @@ export function SegmentedControl<T extends string>({
           : undefined
       }
     >
-      {options.map((option) => {
-        const selected = option.value === value;
-        return (
-          <button
-            key={option.value}
-            type="button"
-            aria-pressed={selected}
-            title={option.hint}
-            onClick={() => onChange(option.value)}
-            className={cn(
-              "inline-flex items-center justify-center gap-1.5 rounded-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring/50 [&>svg]:shrink-0 [&>svg:not([class*='size-'])]:size-3.5",
-              size === "sm" ? "h-6 px-2.5 text-xs" : "h-7 px-3 text-sm",
-              animated && "transition-colors duration-(--motion-duration)",
-              selected
-                ? "bg-background text-foreground shadow-xs ring-1 ring-border/80"
-                : "text-muted-foreground hover:text-foreground",
-            )}
-          >
-            {option.icon}
-            <span className="truncate">{option.label}</span>
-          </button>
-        );
-      })}
-    </fieldset>
+      {options.map((option) => (
+        <Hint
+          key={option.value}
+          label={option.hint ?? (iconOnly ? option.label : undefined)}
+          render={
+            <Toggle
+              value={option.value}
+              aria-label={iconOnly ? option.label : undefined}
+              className={cn(
+                "inline-flex h-full min-w-0 items-center justify-center gap-1.5 rounded-md px-2.5 text-sm font-medium whitespace-nowrap text-foreground/60 outline-none transition-colors duration-(--motion-duration) hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 data-[pressed]:bg-background data-[pressed]:text-foreground data-[pressed]:shadow-sm dark:text-muted-foreground border border-transparent dark:data-[pressed]:border-input dark:data-[pressed]:bg-input/30 dark:data-[pressed]:text-foreground [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+                iconOnly && "aspect-square px-0",
+              )}
+            />
+          }
+        >
+          {option.icon}
+          {iconOnly ? null : <span className="truncate">{option.label}</span>}
+        </Hint>
+      ))}
+    </ToggleGroup>
   );
 }

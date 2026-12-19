@@ -5,7 +5,7 @@ import {
   type SettingApplies,
   type SettingScope,
 } from "@workstation/protocol/settings";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@workstation/ui";
+import { Hint } from "@workstation/ui";
 import { InfoIcon } from "lucide-react";
 
 const APPLIES: Partial<Record<SettingApplies, string>> = {
@@ -31,23 +31,17 @@ export function ScopeBadges({
   ];
   if (lines.length === 0) return null;
   return (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <span
-            role="img"
-            aria-label={lines.join(". ")}
-            className="inline-flex text-muted-foreground"
-          />
-        }
-      >
-        <InfoIcon className="size-3.5" />
-      </TooltipTrigger>
-      <TooltipContent>
-        {lines.map((line) => (
-          <p key={line}>{line}</p>
-        ))}
-      </TooltipContent>
-    </Tooltip>
+    <Hint
+      label={lines.map((line) => <p key={line}>{line}</p>)}
+      render={
+        <span
+          role="img"
+          aria-label={lines.join(". ")}
+          className="inline-flex text-muted-foreground"
+        />
+      }
+    >
+      <InfoIcon className="size-3.5" />
+    </Hint>
   );
 }

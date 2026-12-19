@@ -2,9 +2,15 @@
 // conversations that spent most, and by tool. Cost is what the providers' price lists say; a subscription's real cost
 // differs.
 import type { Usage, UsageBreakdown } from "@workstation/protocol";
-import { Button, EmptyState, SettingsGroup } from "@workstation/ui";
+import {
+  EmptyState,
+  Hint,
+  IconButton,
+  Section,
+  SettingsGroup,
+} from "@workstation/ui";
 import { CoinsIcon, RefreshCwIcon } from "lucide-react";
-import { type ReactNode, useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { money, shortCount } from "@/features/chat/UsageChip.tsx";
 import { useUsageDays } from "@/features/machines/use-machine.ts";
 
@@ -60,15 +66,9 @@ export function UsagePage() {
           <Tile label="Input" value={shortCount(total.input)} />
           <Tile label="Output" value={shortCount(total.output)} />
         </div>
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          aria-label="Read again"
-          title="Read again"
-          onClick={() => void load()}
-        >
+        <IconButton label="Read again" onClick={() => void load()}>
           <RefreshCwIcon />
-        </Button>
+        </IconButton>
       </div>
       <p className="-mt-3 text-xs text-muted-foreground">
         {shortCount(total.cacheRead)} tokens read from the providers' caches,{" "}
@@ -133,15 +133,6 @@ function Tile({ label, value }: { label: string; value: string }) {
   );
 }
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section aria-label={title} className="flex flex-col gap-2">
-      <h3 className="text-sm font-medium">{title}</h3>
-      {children}
-    </section>
-  );
-}
-
 /** One row each: its name, a bar against the largest, its cost and tokens. */
 function Bars({
   rows,
@@ -168,16 +159,20 @@ function Bars({
           className="flex flex-col gap-1.5 px-4 py-2.5 text-sm"
         >
           <div className="flex items-baseline gap-3">
-            <span
-              className={
-                mono
-                  ? "min-w-0 flex-1 truncate font-mono text-xs"
-                  : "min-w-0 flex-1 truncate"
+            <Hint
+              label={row.hint}
+              render={
+                <span
+                  className={
+                    mono
+                      ? "min-w-0 flex-1 truncate font-mono text-xs"
+                      : "min-w-0 flex-1 truncate"
+                  }
+                />
               }
-              title={row.hint}
             >
               {row.label}
-            </span>
+            </Hint>
             <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
               {shortCount(row.usage.totalTokens)} tokens
             </span>
@@ -227,15 +222,17 @@ function PerDay() {
           {days.map((day, index) => {
             const today = index === days.length - 1;
             return (
-              <div
+              <Hint
                 key={day.date}
-                className="flex h-full min-w-0 flex-1 flex-col justify-end"
-                title={
+                label={
                   day.tokens === undefined
                     ? `${label(day.date)}: not counted yet`
                     : `${label(day.date)}: ${shortCount(day.tokens)} tokens${
                         day.cost ? `, ${money(day.cost)}` : ""
                       }`
+                }
+                render={
+                  <div className="flex h-full min-w-0 flex-1 flex-col justify-end" />
                 }
               >
                 {day.tokens === undefined ? (
@@ -252,7 +249,7 @@ function PerDay() {
                     }}
                   />
                 )}
-              </div>
+              </Hint>
             );
           })}
         </div>

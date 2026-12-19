@@ -7,7 +7,7 @@ import type {
   SkillCatalog,
   ToolCatalog,
 } from "@workstation/protocol";
-import { FoldGroup } from "@workstation/ui";
+import { SwitchGroup } from "@workstation/ui";
 import { useCallback, useEffect, useState } from "react";
 import { SettingSelect, SettingsRow } from "@/features/preferences/layout.tsx";
 import { groupSkills, switchable } from "@/features/skills/groups.ts";
@@ -111,7 +111,7 @@ export function ProjectToolsSkills({ project }: { project: Project }) {
         />
         <div className="flex flex-col">
           {toolGroups.map((group) => (
-            <FoldGroup
+            <SwitchGroup
               key={group.id}
               id={`project-tools:${group.id}`}
               title={group.name}
@@ -141,7 +141,7 @@ export function ProjectToolsSkills({ project }: { project: Project }) {
                   />
                 </SettingsRow>
               ))}
-            </FoldGroup>
+            </SwitchGroup>
           ))}
         </div>
       </section>
@@ -154,7 +154,7 @@ export function ProjectToolsSkills({ project }: { project: Project }) {
           />
           <div className="flex flex-col">
             {groupSkills(skillList).map((group) => (
-              <FoldGroup
+              <SwitchGroup
                 key={group.id}
                 id={`project-skills:${group.id}`}
                 title={group.title}
@@ -183,7 +183,7 @@ export function ProjectToolsSkills({ project }: { project: Project }) {
                     />
                   </SettingsRow>
                 ))}
-              </FoldGroup>
+              </SwitchGroup>
             ))}
           </div>
         </section>

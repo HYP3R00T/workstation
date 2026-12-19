@@ -13,14 +13,14 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
   ComingSoonRow,
-  ControlButton,
   GlyphChoice,
+  IconButton,
   Input,
   Label,
   PickerGroup,
   SegmentedControl,
   SettingsGroup,
-  SettingsItem,
+  SettingsRow,
   Textarea,
 } from "@workstation/ui";
 import { ChevronRightIcon, EraserIcon } from "lucide-react";
@@ -184,9 +184,9 @@ function ProfileForm({
           />
         </div>
         <div className="flex-1" />
-        <ControlButton
+        <IconButton
+          danger
           label={`Clear ${profile.name}'s conversation`}
-          className="text-destructive hover:bg-destructive/10 hover:text-destructive"
           onClick={() =>
             setConfirm({
               title: `Clear ${profile.name}'s conversation?`,
@@ -197,7 +197,7 @@ function ProfileForm({
           }
         >
           <EraserIcon />
-        </ControlButton>
+        </IconButton>
       </div>
       <div className="grid gap-2">
         <Label>Avatar</Label>
@@ -231,7 +231,6 @@ function ProfileForm({
       <div className="grid gap-2">
         <Label>How {profile.name} talks to you</Label>
         <SegmentedControl
-          size="sm"
           className="self-start"
           label="Tone"
           value={profile.tone ?? "default"}
@@ -265,20 +264,20 @@ function ProfileForm({
         </p>
       ) : null}
       <SettingsGroup>
-        <SettingsItem
-          title="Admin mode"
-          description="Sets the maximum blast radius for the global coordinator."
+        <SettingsRow
+          label="Admin mode"
+          hint="Sets the maximum blast radius for the global coordinator."
+          wide
         >
           <SegmentedControl
             label="Admin mode"
-            size="sm"
             value={adminMode}
             onChange={(next) =>
               void preferences.set("coordinator.adminMode", next)
             }
             options={ADMIN_MODE_OPTIONS}
           />
-        </SettingsItem>
+        </SettingsRow>
         <Collapsible>
           <CollapsibleTrigger className="group/admin-details flex w-full items-center gap-2 px-4 py-2.5 text-left text-xs text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
             <ChevronRightIcon className="size-3.5 shrink-0 transition-transform duration-(--motion-duration) group-data-[panel-open]/admin-details:rotate-90" />

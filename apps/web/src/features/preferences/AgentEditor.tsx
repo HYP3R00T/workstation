@@ -13,14 +13,13 @@ import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
-  ControlButton,
   GlyphChoice,
-  IconChoice,
+  Hint,
+  IconButton,
   Input,
   PickerGroup,
+  SegmentedControl,
   Textarea,
-  ToggleGroup,
-  ToggleGroupItem,
 } from "@workstation/ui";
 import { cn } from "cn";
 import {
@@ -241,9 +240,9 @@ export function AgentEditor({
   return (
     <section aria-label="Edit agent" className="flex flex-col gap-4 py-2">
       <div className="flex h-9 items-center gap-2 px-2">
-        <ControlButton label="Discard changes" onClick={onClose}>
+        <IconButton label="Discard changes" onClick={onClose}>
           <Undo2Icon />
-        </ControlButton>
+        </IconButton>
         <AgentFace
           agent={{
             name: form.name || "agent",
@@ -260,7 +259,8 @@ export function AgentEditor({
             #{form.name.trim()}
           </span>
         )}
-        <IconChoice
+        <SegmentedControl
+          iconOnly
           label="Editor view"
           value={view}
           onChange={switchTo}
@@ -363,32 +363,28 @@ export function AgentEditor({
                   tag="Optional"
                   hint="Default: #name makes the conversation this agent, and delegation runs it as a subagent."
                 >
-                  <ToggleGroup
-                    aria-label="Mode"
-                    value={[form.mode]}
-                    variant="outline"
-                    size="sm"
-                    className="w-fit"
-                    onValueChange={(value) =>
-                      set({ mode: (value[0] ?? "") as AgentForm["mode"] })
-                    }
-                  >
-                    <ToggleGroupItem value="" title="Follows who starts it">
-                      Default
-                    </ToggleGroupItem>
-                    <ToggleGroupItem
-                      value="be"
-                      title="#name makes the conversation this agent"
-                    >
-                      Be
-                    </ToggleGroupItem>
-                    <ToggleGroupItem
-                      value="ask"
-                      title="Always runs as a subagent that reports back"
-                    >
-                      Ask
-                    </ToggleGroupItem>
-                  </ToggleGroup>
+                  <SegmentedControl
+                    label="Mode"
+                    value={form.mode}
+                    onChange={(mode) => set({ mode })}
+                    options={[
+                      {
+                        value: "",
+                        label: "Default",
+                        hint: "Follows who starts it",
+                      },
+                      {
+                        value: "be",
+                        label: "Be",
+                        hint: "#name makes the conversation this agent",
+                      },
+                      {
+                        value: "ask",
+                        label: "Ask",
+                        hint: "Always runs as a subagent that reports back",
+                      },
+                    ]}
+                  />
                 </Field>
                 <Field
                   label="Model"
@@ -409,20 +405,15 @@ export function AgentEditor({
                   hint="How it speaks. Pick one or write your own."
                 >
                   <div className="flex items-center gap-2">
-                    <ToggleGroup
-                      aria-label="Tone"
-                      value={TONES.includes(form.tone) ? [form.tone] : []}
-                      variant="outline"
-                      size="sm"
-                      onValueChange={(value) => set({ tone: value[0] ?? "" })}
-                    >
-                      {TONES.map((tone) => (
-                        <ToggleGroupItem key={tone} value={tone}>
-                          {tone[0]?.toUpperCase()}
-                          {tone.slice(1)}
-                        </ToggleGroupItem>
-                      ))}
-                    </ToggleGroup>
+                    <SegmentedControl
+                      label="Tone"
+                      value={form.tone}
+                      onChange={(tone) => set({ tone })}
+                      options={TONES.map((tone) => ({
+                        value: tone,
+                        label: `${tone[0]?.toUpperCase() ?? ""}${tone.slice(1)}`,
+                      }))}
+                    />
                     <Input
                       aria-label="Tone in your own words"
                       value={form.tone}
@@ -640,12 +631,16 @@ function Chips({
       )}
       {foreign.length === 0 ? null : (
         <div className="flex flex-wrap items-center gap-1">
-          <span
-            className="w-20 shrink-0 text-xs text-muted-foreground"
-            title="Names from the file that are not tools here; Core maps Claude's Read, Grep and Glob."
+          <Hint
+            label={
+              "Names from the file that are not tools here; Core maps Claude's Read, Grep and Glob."
+            }
+            render={
+              <span className="w-20 shrink-0 text-xs text-muted-foreground" />
+            }
           >
             Other names
-          </span>
+          </Hint>
           {foreign.map((name) => (
             <button
               key={name}

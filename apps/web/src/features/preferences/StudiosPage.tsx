@@ -2,7 +2,13 @@
 // not; and the folders Core looks in besides its own. A studio's code runs inside Core as the owner, unsandboxed, so
 // switching one on says so. The design note is docs/discovery/studio-plugins.md.
 import type { StudioInfo } from "@workstation/protocol";
-import { EmptyState, RowAction, SettingsGroup, Switch } from "@workstation/ui";
+import {
+  EmptyState,
+  Hint,
+  IconButton,
+  SettingsGroup,
+  Switch,
+} from "@workstation/ui";
 import {
   LayoutGridIcon,
   RefreshCwIcon,
@@ -117,12 +123,14 @@ function StudioRow({
         {studio.description === "" ? null : (
           <span className="text-muted-foreground">{studio.description}</span>
         )}
-        <span
-          className="truncate font-mono text-xs text-muted-foreground"
-          title={studio.folder}
+        <Hint
+          label={studio.folder}
+          render={
+            <span className="truncate font-mono text-xs text-muted-foreground" />
+          }
         >
           {studio.folder}
-        </span>
+        </Hint>
         {error === undefined ? null : (
           <span role="alert" className="text-xs text-destructive">
             {error}
@@ -131,19 +139,19 @@ function StudioRow({
       </div>
       <div className="flex shrink-0 items-center gap-1">
         {studio.enabled && firstScreen !== undefined ? (
-          <RowAction
+          <IconButton
             label={`Open ${studio.name}`}
             onClick={() =>
               openStudio({ studio: studio.id, screen: firstScreen, params: {} })
             }
           >
             <SquareArrowOutUpRightIcon />
-          </RowAction>
+          </IconButton>
         ) : null}
         {studio.enabled ? (
-          <RowAction label={`Reload ${studio.name}`} onClick={onReload}>
+          <IconButton label={`Reload ${studio.name}`} onClick={onReload}>
             <RefreshCwIcon />
-          </RowAction>
+          </IconButton>
         ) : null}
         <Switch
           aria-label={`${studio.name} on`}

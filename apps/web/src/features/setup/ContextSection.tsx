@@ -3,7 +3,7 @@
 // in the panel's Context tab (`view: "breakdown"`) with each category and its items. Only the total is the provider's
 // count; the parts are Core's estimates at four characters a token.
 import type { ConversationSetup } from "@workstation/protocol";
-import { ControlButton } from "@workstation/ui";
+import { IconButton } from "@workstation/ui";
 import { PanelRightOpenIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import {
@@ -47,13 +47,13 @@ export function ContextSection({
       summary={summary}
       actions={
         view === "settings" && onBreakdown !== undefined ? (
-          <ControlButton
+          <IconButton
             label="Where it goes, in the panel"
             side="left"
             onClick={onBreakdown}
           >
             <PanelRightOpenIcon />
-          </ControlButton>
+          </IconButton>
         ) : null
       }
     >

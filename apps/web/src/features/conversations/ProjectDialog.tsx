@@ -11,11 +11,12 @@ import {
   ColorChoice,
   DialogShell,
   GlyphChoice,
+  Hint,
   Input,
   Label,
   PickerGroup,
   Popover,
-  PopoverContent,
+  PopoverCard,
   PopoverTrigger,
   Section,
   Textarea,
@@ -223,18 +224,22 @@ export function IconPicker({
     <Popover>
       <PopoverTrigger
         render={
-          <Button
-            type="button"
-            variant="outline"
-            size="icon"
-            aria-label="Icon and colour"
-            title="Icon and colour"
+          <Hint
+            label="Icon and colour"
+            render={
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                aria-label="Icon and colour"
+              />
+            }
           />
         }
       >
         <ProjectIcon icon={icon} color={color} />
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-72 gap-3 p-3">
+      <PopoverCard align="start" className="w-72">
         <div className="flex gap-1" role="tablist" aria-label="Kind of icon">
           {(["icons", "emoji"] as const).map((kind) => (
             <Button
@@ -324,7 +329,7 @@ export function IconPicker({
             </div>
           </>
         )}
-      </PopoverContent>
+      </PopoverCard>
     </Popover>
   );
 }

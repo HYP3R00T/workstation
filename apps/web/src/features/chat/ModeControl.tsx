@@ -12,6 +12,7 @@ import {
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
+  Hint,
 } from "@workstation/ui";
 import {
   type LucideIcon,
@@ -90,16 +91,20 @@ export function ModeControl({
     <DropdownMenu>
       <DropdownMenuTrigger
         render={
-          <Button
-            ref={ref}
-            variant="ghost"
-            size="sm"
-            aria-label={`Mode: ${current.label}`}
-            title={`${current.label}: ${current.hint} (Shift+Tab for the next mode)`}
-            className={cn(
-              "h-7 gap-1.5 rounded-full px-2.5 font-medium",
-              current.tone,
-            )}
+          <Hint
+            label={`${current.label}: ${current.hint} (Shift+Tab for the next mode)`}
+            render={
+              <Button
+                ref={ref}
+                variant="ghost"
+                size="sm"
+                aria-label={`Mode: ${current.label}`}
+                className={cn(
+                  "h-7 gap-1.5 rounded-full px-2.5 font-medium",
+                  current.tone,
+                )}
+              />
+            }
           />
         }
       >

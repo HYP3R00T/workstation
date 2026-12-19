@@ -7,19 +7,17 @@ import type {
 } from "@workstation/protocol";
 import {
   Button,
-  ControlButton,
   Dialog,
   DialogContent,
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  Hint,
+  IconButton,
   Input,
   ScrollArea,
   Spinner,
   Toggle,
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
 } from "@workstation/ui";
 import { cn } from "cn";
 import {
@@ -167,47 +165,43 @@ export function FolderChooser({
           </DialogTitle>
         </DialogHeader>
         <form onSubmit={submit} className="flex min-w-0 items-center gap-1">
-          <ControlButton
+          <IconButton
             type="button"
             label="Home folder"
             onClick={() => void go(listing?.home)}
           >
             <HouseIcon />
-          </ControlButton>
-          <ControlButton
+          </IconButton>
+          <IconButton
             type="button"
             label="Up one folder"
             disabled={listing?.parent === undefined}
             onClick={() => void go(listing?.parent)}
           >
             <ArrowUpIcon />
-          </ControlButton>
+          </IconButton>
           <Input
             aria-label="Folder path"
             value={typed}
             onChange={(event) => setTyped(event.target.value)}
             className="min-w-0 flex-1 font-mono text-xs"
           />
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <Toggle
-                  size="sm"
-                  aria-label="Show hidden"
-                  pressed={hidden}
-                  onPressedChange={(next) => {
-                    setHidden(next);
-                    void go(typed === "" ? listing?.path : typed, next);
-                  }}
-                />
-              }
-            >
-              {hidden ? <EyeIcon /> : <EyeOffIcon />}
-            </TooltipTrigger>
-            <TooltipContent>
-              {hidden ? "Hide hidden" : "Show hidden"}
-            </TooltipContent>
-          </Tooltip>
+          <Hint
+            label={hidden ? "Hide hidden" : "Show hidden"}
+            render={
+              <Toggle
+                size="sm"
+                aria-label="Show hidden"
+                pressed={hidden}
+                onPressedChange={(next) => {
+                  setHidden(next);
+                  void go(typed === "" ? listing?.path : typed, next);
+                }}
+              />
+            }
+          >
+            {hidden ? <EyeIcon /> : <EyeOffIcon />}
+          </Hint>
         </form>
         {problem === undefined ? null : (
           <p role="alert" className="text-sm text-destructive">

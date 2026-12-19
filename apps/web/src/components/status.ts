@@ -1,28 +1,31 @@
-// The connection state: the words for each, and the colour of its 8px dot (`size-2 rounded-full`, green for connected from the theme's success colour).
+// The connection state: the words for each, and its light (a StatusDot tone; it pulses while it is not settled).
+import type { StatusTone } from "@workstation/ui";
 import type { Status } from "@/features/chat/use-conversation.ts";
 
 export const STATUS: Record<
   Status,
-  { label: string; short: string; dot: string }
+  { label: string; short: string; tone: StatusTone; pulse?: boolean }
 > = {
   live: {
     label: "Connected to Core",
     short: "Connected",
-    dot: "bg-success",
+    tone: "success",
   },
   connecting: {
     label: "Connecting to Core…",
     short: "Connecting",
-    dot: "bg-warning animate-pulse",
+    tone: "warning",
+    pulse: true,
   },
   offline: {
     label: "Core is not reachable, retrying…",
     short: "Offline",
-    dot: "bg-destructive animate-pulse",
+    tone: "danger",
+    pulse: true,
   },
   "signed-out": {
     label: "Signed out",
     short: "Signed out",
-    dot: "bg-muted-foreground/50",
+    tone: "quiet",
   },
 };

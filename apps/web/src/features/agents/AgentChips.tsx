@@ -9,9 +9,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
+  Hint,
 } from "@workstation/ui";
 import { TriangleAlertIcon, UserRoundXIcon } from "lucide-react";
 import { useState } from "react";
@@ -58,48 +56,45 @@ export function AgentChips({
   return (
     <div className="ml-auto flex shrink-0 items-center gap-1">
       {shown.map((skill) => (
-        <Tooltip key={skill.name}>
-          <TooltipTrigger
-            render={
-              <span
-                role="img"
-                aria-label={`Skill ${skill.name}`}
-                className={SKILL_CHIP}
-              />
-            }
-          >
-            <SkillIcon className="size-3.5" />
-          </TooltipTrigger>
-          <TooltipContent side="bottom" className="block">
-            <p className="font-medium">{skill.name}</p>
-            {skill.description === "" ? null : (
-              <p className="opacity-80">{skill.description}</p>
-            )}
-          </TooltipContent>
-        </Tooltip>
+        <Hint
+          key={skill.name}
+          label={
+            <>
+              <p className="font-medium">{skill.name}</p>
+              {skill.description === "" ? null : (
+                <p className="opacity-80">{skill.description}</p>
+              )}
+            </>
+          }
+          side="bottom"
+          render={
+            <span
+              role="img"
+              aria-label={`Skill ${skill.name}`}
+              className={SKILL_CHIP}
+            />
+          }
+        >
+          <SkillIcon className="size-3.5" />
+        </Hint>
       ))}
       {rest.length === 0 ? null : (
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <span
-                role="img"
-                aria-label={`${rest.length} more skills: ${rest.map((skill) => skill.name).join(", ")}`}
-                className={cn(
-                  SKILL_CHIP,
-                  "w-auto px-1.5 text-[11px] tabular-nums",
-                )}
-              />
-            }
-          >
-            +{rest.length}
-          </TooltipTrigger>
-          <TooltipContent side="bottom" className="block">
-            {rest.map((skill) => (
-              <p key={skill.name}>{skill.name}</p>
-            ))}
-          </TooltipContent>
-        </Tooltip>
+        <Hint
+          label={rest.map((skill) => <p key={skill.name}>{skill.name}</p>)}
+          side="bottom"
+          render={
+            <span
+              role="img"
+              aria-label={`${rest.length} more skills: ${rest.map((skill) => skill.name).join(", ")}`}
+              className={cn(
+                SKILL_CHIP,
+                "w-auto px-1.5 text-[11px] tabular-nums",
+              )}
+            />
+          }
+        >
+          +{rest.length}
+        </Hint>
       )}
       {agent === undefined ? null : <AgentChip agent={agent} onDrop={onDrop} />}
     </div>
@@ -121,46 +116,48 @@ function AgentChip({
   const [menuOpen, setMenuOpen] = useState(false);
   return (
     <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
-      <Tooltip disabled={menuOpen}>
-        <TooltipTrigger
-          render={
-            <DropdownMenuTrigger
-              render={
-                <button
-                  type="button"
-                  aria-label={[`Agent ${agent.name}`, ...problems].join(". ")}
-                  className="relative grid size-7 shrink-0 place-items-center rounded-full outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
-                />
-              }
-            />
-          }
-        >
-          <AgentFace
-            agent={agent}
-            className={cn("size-5", missing && "opacity-40 grayscale")}
-          />
-          {problems.length === 0 ? null : (
-            <span className="absolute -right-0.5 -bottom-0.5 grid size-3.5 place-items-center rounded-full bg-background">
-              <TriangleAlertIcon
-                aria-hidden
-                className="size-3 fill-current text-warning"
-                strokeWidth={2.5}
+      <Hint
+        disabled={menuOpen}
+        label={
+          <>
+            <p className="font-medium">{agent.name}</p>
+            {agent.description === "" ? null : (
+              <p className="opacity-80">{agent.description}</p>
+            )}
+            {problems.map((problem) => (
+              <p key={problem} className="mt-1">
+                {problem}
+              </p>
+            ))}
+          </>
+        }
+        side="bottom"
+        render={
+          <DropdownMenuTrigger
+            render={
+              <button
+                type="button"
+                aria-label={[`Agent ${agent.name}`, ...problems].join(". ")}
+                className="relative grid size-7 shrink-0 place-items-center rounded-full outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
               />
-            </span>
-          )}
-        </TooltipTrigger>
-        <TooltipContent side="bottom" className="block">
-          <p className="font-medium">{agent.name}</p>
-          {agent.description === "" ? null : (
-            <p className="opacity-80">{agent.description}</p>
-          )}
-          {problems.map((problem) => (
-            <p key={problem} className="mt-1">
-              {problem}
-            </p>
-          ))}
-        </TooltipContent>
-      </Tooltip>
+            }
+          />
+        }
+      >
+        <AgentFace
+          agent={agent}
+          className={cn("size-5", missing && "opacity-40 grayscale")}
+        />
+        {problems.length === 0 ? null : (
+          <span className="absolute -right-0.5 -bottom-0.5 grid size-3.5 place-items-center rounded-full bg-background">
+            <TriangleAlertIcon
+              aria-hidden
+              className="size-3 fill-current text-warning"
+              strokeWidth={2.5}
+            />
+          </span>
+        )}
+      </Hint>
       <DropdownMenuContent align="end" className="min-w-44">
         <DropdownMenuItem onClick={onDrop}>
           <UserRoundXIcon />

@@ -3,13 +3,13 @@
 import type { Project, Workspace } from "@workstation/protocol";
 import {
   Button,
-  ControlButton,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuTrigger,
+  IconButton,
 } from "@workstation/ui";
 import { FolderInputIcon, PanelRightIcon } from "lucide-react";
 import { useShell } from "@/app/shell.tsx";
@@ -31,18 +31,16 @@ export function TitleControls({
   return (
     <span className="ml-auto flex shrink-0 items-center gap-0.5">
       {move === undefined ? null : <MoveToProject {...move} />}
-      <ControlButton
+      <IconButton
         label={open ? "Hide the toolbox" : "Show the toolbox"}
         {...(key === undefined ? {} : { shortcut: key })}
         side="bottom"
-        variant="ghost"
-        size="icon-sm"
         aria-pressed={open}
         className={open ? "text-foreground" : undefined}
         onClick={() => shell.toggle("right")}
       >
         <PanelRightIcon />
-      </ControlButton>
+      </IconButton>
     </span>
   );
 }

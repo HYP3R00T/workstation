@@ -15,18 +15,17 @@ import {
   Chip,
   ComingSoonBadge,
   ComingSoonRow,
-  ControlButton,
+  CopyBlock,
   FilterBox,
-  FoldRow,
-  FoldSection,
+  Hint,
+  IconButton,
+  ListRow,
   onePerPath,
   PageBar,
-  ReadBlock,
   Section,
   SettingSelect,
   SettingsGroup,
   SettingsRow,
-  SettingsSection,
 } from "@workstation/ui";
 import {
   ArrowDownIcon,
@@ -167,12 +166,12 @@ export function AgentsPage({
     <div className="flex flex-col gap-6 py-2">
       <PageBar>
         <FilterBox value={filter} onChange={setFilter} label="Filter agents" />
-        <ControlButton
+        <IconButton
           label="New agent"
           onClick={() => setEditing({ form: NEW_AGENT, existing: undefined })}
         >
           <PlusIcon />
-        </ControlButton>
+        </IconButton>
       </PageBar>
       {error === undefined ? null : (
         <p role="alert" className="px-2 text-xs text-destructive">
@@ -226,29 +225,29 @@ export function AgentsPage({
           />
         ))}
       </Section>
-      <FoldSection
-        id="agents"
+      <Section
+        foldId="agents"
         title="Folders"
         count={`${roots.filter((root) => root.active).length} of ${roots.length}`}
         countLabel="Folders that are read"
         actions={
           <>
             {(catalog?.removedRoots ?? 0) > 0 ? (
-              <ControlButton
+              <IconButton
                 label="Restore removed"
                 onClick={() =>
                   void run("PUT", "/api/agent-defs/roots", { restore: true })
                 }
               >
                 <RotateCcwIcon />
-              </ControlButton>
+              </IconButton>
             ) : null}
-            <ControlButton
+            <IconButton
               label="Look for agents again"
               onClick={() => void run("POST", "/api/agent-defs/refresh")}
             >
               <RefreshCwIcon />
-            </ControlButton>
+            </IconButton>
           </>
         }
       >
@@ -269,9 +268,9 @@ export function AgentsPage({
           }
           countLabel="agents found"
         />
-      </FoldSection>
+      </Section>
       <DelegationOrder />
-      <SettingsSection
+      <Section
         title="Team presets"
         badge={<ComingSoonBadge />}
         line="A saved lead model plus its team, picked in one click from the model picker."
@@ -288,7 +287,7 @@ export function AgentsPage({
             }
           />
         </SettingsGroup>
-      </SettingsSection>
+      </Section>
     </div>
   );
 }
@@ -313,7 +312,7 @@ function AgentRow({
   const usable = agent.status === "ok";
   const mine = agent.editable && agent.scope === "user";
   return (
-    <FoldRow
+    <ListRow
       icon={<AgentFace agent={agent} className="size-5" />}
       title={agent.name}
       hint={agent.description}
@@ -321,15 +320,15 @@ function AgentRow({
       muted={!usable}
       status={
         <>
-          <Chip title={agent.label}>{SCOPES[agent.scope]}</Chip>
+          <Chip hint={agent.label}>{SCOPES[agent.scope]}</Chip>
           {agent.mode === "ask" ? (
-            <Chip title="Always runs as a subagent">Ask</Chip>
+            <Chip hint="Always runs as a subagent">Ask</Chip>
           ) : null}
           {agent.role === "coordinator" ? <Chip>Coordinator</Chip> : null}
           {usable ? null : (
             <Chip
               tone={agent.status === "problem" ? "danger" : "muted"}
-              title={
+              hint={
                 agent.status === "problem"
                   ? agent.problem
                   : `Shadowed by ${agent.shadowedBy}`
@@ -343,20 +342,24 @@ function AgentRow({
       actions={
         mine ? (
           <>
-            <ControlButton label={`Edit ${agent.name}`} onClick={onEdit}>
+            <IconButton label={`Edit ${agent.name}`} onClick={onEdit}>
               <PencilIcon />
-            </ControlButton>
-            <ControlButton label={`Delete ${agent.name}`} onClick={onRemove}>
+            </IconButton>
+            <IconButton
+              danger
+              label={`Delete ${agent.name}`}
+              onClick={onRemove}
+            >
               <Trash2Icon />
-            </ControlButton>
+            </IconButton>
           </>
         ) : (
-          <ControlButton
+          <IconButton
             label={`Copy ${agent.name} to ~/.agents/agents`}
             onClick={onCopy}
           >
             <CopyPlusIcon />
-          </ControlButton>
+          </IconButton>
         )
       }
       switchProps={{
@@ -369,9 +372,9 @@ function AgentRow({
       <p className="text-xs text-foreground/80">{agent.description}</p>
       <dl className="grid grid-cols-[6rem_1fr] gap-x-2 gap-y-1 text-xs text-muted-foreground">
         <dt>File</dt>
-        <dd className="truncate font-mono" title={agent.path}>
+        <Hint label={agent.path} render={<dd className="truncate font-mono" />}>
           {agent.path}
-        </dd>
+        </Hint>
         <dt>Model</dt>
         <dd>{agent.model ?? "Same as the conversation"}</dd>
         <dt>Tools</dt>
@@ -429,11 +432,11 @@ function AgentRow({
           />
         </div>
       ) : null}
-      <ReadBlock
+      <CopyBlock
         label={`${agent.name} instructions`}
         text={agent.instructions}
       />
-    </FoldRow>
+    </ListRow>
   );
 }
 
@@ -509,7 +512,7 @@ function DelegationOrder() {
             }}
             className={dragging === index ? "opacity-50" : undefined}
           >
-            <FoldRow
+            <ListRow
               icon={<GripVerticalIcon aria-hidden className="cursor-grab" />}
               title={label(item.backend)}
               muted={!item.enabled}
@@ -517,7 +520,7 @@ function DelegationOrder() {
                 <>
                   {info?.found === false ? <Chip>Not installed</Chip> : null}
                   {out ? (
-                    <Chip tone="danger" title={info?.reason}>
+                    <Chip tone="danger" hint={info?.reason}>
                       Out of tokens
                     </Chip>
                   ) : null}
@@ -525,20 +528,20 @@ function DelegationOrder() {
               }
               actions={
                 <>
-                  <ControlButton
+                  <IconButton
                     label={`Move ${label(item.backend)} up`}
                     disabled={index === 0}
                     onClick={() => move(index, -1)}
                   >
                     <ArrowUpIcon />
-                  </ControlButton>
-                  <ControlButton
+                  </IconButton>
+                  <IconButton
                     label={`Move ${label(item.backend)} down`}
                     disabled={index === state.order.length - 1}
                     onClick={() => move(index, 1)}
                   >
                     <ArrowDownIcon />
-                  </ControlButton>
+                  </IconButton>
                 </>
               }
               switchProps={{

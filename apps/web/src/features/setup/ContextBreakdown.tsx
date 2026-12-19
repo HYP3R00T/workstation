@@ -6,6 +6,7 @@ import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
+  Hint,
 } from "@workstation/ui";
 import { cn } from "cn";
 import { ChevronRightIcon } from "lucide-react";
@@ -124,14 +125,18 @@ export function ContextBar({
 }) {
   const active = parts.filter((part) => part.tokens > 0);
   return (
-    <div
-      className={cn(
-        "flex h-1.5 overflow-hidden rounded-full bg-muted",
-        className,
-      )}
-      role="img"
-      aria-label={label}
-      title={ESTIMATE}
+    <Hint
+      label={ESTIMATE}
+      render={
+        <div
+          className={cn(
+            "flex h-1.5 overflow-hidden rounded-full bg-muted",
+            className,
+          )}
+          role="img"
+          aria-label={label}
+        />
+      }
     >
       {active.map((part) => (
         <span
@@ -140,7 +145,7 @@ export function ContextBar({
           style={{ width: `${Math.max((part.tokens / scale) * 100, 1.25)}%` }}
         />
       ))}
-    </div>
+    </Hint>
   );
 }
 
@@ -221,10 +226,10 @@ function PartRow({
         <CollapsibleContent>
           <ul className="flex flex-col pb-1 pl-[1.875rem] pr-1">
             {part.items.map((item) => (
-              <li
+              <Hint
                 key={item.key}
-                className="flex items-center gap-2 py-0.5"
-                title={item.label}
+                label={item.label}
+                render={<li className="flex items-center gap-2 py-0.5" />}
               >
                 <span className="min-w-0 flex-1 truncate text-muted-foreground">
                   {item.label}
@@ -234,7 +239,7 @@ function PartRow({
                     ~{compact.format(item.tokens)}
                   </span>
                 )}
-              </li>
+              </Hint>
             ))}
           </ul>
         </CollapsibleContent>
@@ -278,7 +283,10 @@ export function ContextRows({
   children?: ReactNode;
 }) {
   return (
-    <ul className="flex flex-col pt-1 text-xs" title={ESTIMATE}>
+    <Hint
+      label={ESTIMATE}
+      render={<ul className="flex flex-col pt-1 text-xs" />}
+    >
       {parts.map((part) => (
         <PartRow key={part.key} part={part} scale={scale} items={items} />
       ))}
@@ -296,6 +304,6 @@ export function ContextRows({
         </li>
       )}
       {children}
-    </ul>
+    </Hint>
   );
 }

@@ -5,9 +5,9 @@ import type { AboutInfo, Licence, UpdateCheck } from "@workstation/protocol";
 import {
   Button,
   FilterBox,
+  Section,
   SettingsGroup,
   SettingsRow,
-  SettingsSection,
 } from "@workstation/ui";
 import { ExternalLinkIcon, RefreshCwIcon } from "lucide-react";
 import { version as reactVersion, useState } from "react";
@@ -46,7 +46,7 @@ export function AboutPage() {
           </p>
         </div>
       </header>
-      <SettingsSection title="Version">
+      <Section title="Version">
         <SettingsGroup>
           <Fact title="Web" action={<Mono>{webVersion}</Mono>}>
             Running in this browser.
@@ -67,8 +67,8 @@ export function AboutPage() {
           </Fact>
           <Updates />
         </SettingsGroup>
-      </SettingsSection>
-      <SettingsSection
+      </Section>
+      <Section
         title="Built on pi"
         line={
           <>
@@ -99,20 +99,20 @@ export function AboutPage() {
             The engine underneath: thank you.
           </Fact>
         </SettingsGroup>
-      </SettingsSection>
-      <SettingsSection title="Built with">
+      </Section>
+      <Section title="Built with">
         <SettingsGroup>
           {BUILT_WITH.map((item) => (
             <SettingsRow key={item.name} label={item.name} hint={item.role} />
           ))}
         </SettingsGroup>
-      </SettingsSection>
-      <SettingsSection
+      </Section>
+      <Section
         title="Open-source licences"
         line="Every package Core and the app run on, and its licence, read from this checkout's installed packages when you open the list."
       >
         <Licences />
-      </SettingsSection>
+      </Section>
     </div>
   );
 }

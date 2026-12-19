@@ -4,7 +4,7 @@ import { RefreshCwIcon, RotateCwIcon } from "lucide-react";
 import { Component, type ErrorInfo, type ReactNode } from "react";
 import { cn } from "../lib/utils.ts";
 import { Button } from "../ui/button.tsx";
-import { ControlButton } from "./ControlButton.tsx";
+import { IconButton } from "./IconButton.tsx";
 
 type Props = {
   /** Which part this is, for the log and the message: app, main, sidebar, panel. */
@@ -59,19 +59,19 @@ export class ErrorBoundary extends Component<Props, State> {
           {error.message}
         </p>
         <div className="flex gap-2">
-          <ControlButton
+          <IconButton
             label="Try again"
             onClick={() => this.setState({ error: undefined, copied: false })}
           >
             <RotateCwIcon />
-          </ControlButton>
-          <ControlButton
+          </IconButton>
+          <IconButton
             label="Reload the window"
             variant="outline"
             onClick={() => window.location.reload()}
           >
             <RefreshCwIcon />
-          </ControlButton>
+          </IconButton>
           <Button
             size="sm"
             variant="ghost"

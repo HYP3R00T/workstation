@@ -2,7 +2,7 @@
 // Alt+click or the middle button's neighbour opens it to the side, the middle button closes it, and tabs drag to a new
 // place. Shown once two or more are open, or while a conversation is open to the side.
 import type { Workspace } from "@workstation/protocol";
-import { cn } from "@workstation/ui";
+import { cn, Hint } from "@workstation/ui";
 import { Columns2Icon, MessageSquareIcon, XIcon } from "lucide-react";
 import { useState } from "react";
 import { ProjectIcon } from "@/features/conversations/ProjectIcon.tsx";
@@ -55,47 +55,51 @@ export function TabStrip({
         const active = id === shown;
         const coordinator = id === workspace.coordinator;
         return (
-          <div
+          <Hint
             key={id}
-            role="tab"
-            tabIndex={active ? 0 : -1}
-            aria-selected={active}
-            draggable
-            title={`${info.title}${tabs.side === id ? " (open to the side)" : ""}\nAlt+click to open to the side; middle-click to close.`}
-            onDragStart={(event) => {
-              setDragging(id);
-              event.dataTransfer.effectAllowed = "move";
-            }}
-            onDragEnd={() => setDragging(undefined)}
-            onDragOver={(event) => {
-              if (dragging !== undefined) event.preventDefault();
-            }}
-            onDrop={(event) => {
-              event.preventDefault();
-              if (dragging !== undefined) moveTab(dragging, id);
-              setDragging(undefined);
-            }}
-            onClick={(event) => {
-              if (event.altKey) toSide(id);
-              else if (!active) onShow(id);
-            }}
-            onAuxClick={(event) => {
-              if (event.button === 1) close(id);
-            }}
-            onKeyDown={(event) => {
-              if (event.key === "Enter" || event.key === " ") onShow(id);
-            }}
-            className={cn(
-              "group flex h-8 max-w-52 min-w-0 shrink-0 cursor-default items-center gap-1.5 rounded-t-md pr-1 pl-2.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring",
-              active
-                ? "bg-muted/60 text-foreground"
-                : "text-muted-foreground hover:bg-muted/30 hover:text-foreground",
-              tabs.side === id && "italic",
-            )}
+            label={`${info.title}${tabs.side === id ? " (open to the side)" : ""}\nAlt+click to open to the side; middle-click to close.`}
+            render={
+              <div
+                role="tab"
+                tabIndex={active ? 0 : -1}
+                aria-selected={active}
+                draggable
+                onDragStart={(event) => {
+                  setDragging(id);
+                  event.dataTransfer.effectAllowed = "move";
+                }}
+                onDragEnd={() => setDragging(undefined)}
+                onDragOver={(event) => {
+                  if (dragging !== undefined) event.preventDefault();
+                }}
+                onDrop={(event) => {
+                  event.preventDefault();
+                  if (dragging !== undefined) moveTab(dragging, id);
+                  setDragging(undefined);
+                }}
+                onClick={(event) => {
+                  if (event.altKey) toSide(id);
+                  else if (!active) onShow(id);
+                }}
+                onAuxClick={(event) => {
+                  if (event.button === 1) close(id);
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" || event.key === " ") onShow(id);
+                }}
+                className={cn(
+                  "group flex h-8 max-w-52 min-w-0 shrink-0 cursor-default items-center gap-1.5 rounded-t-md pr-1 pl-2.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  active
+                    ? "bg-muted/60 text-foreground"
+                    : "text-muted-foreground hover:bg-muted/30 hover:text-foreground",
+                  tabs.side === id && "italic",
+                )}
+              />
+            }
           >
             <span className="flex shrink-0 [&_svg]:size-3.5">
               {state.kind !== "idle" ? (
-                <RunStateIcon state={state} />
+                <RunStateIcon state={state} dot />
               ) : place.project !== undefined && !coordinator ? (
                 <ProjectIcon
                   icon={place.project.icon}
@@ -108,46 +112,56 @@ export function TabStrip({
             <span className="min-w-0 truncate">
               {coordinator ? workspace.profile.name : info.title}
             </span>
-            <button
-              type="button"
-              aria-label={`Close ${info.title}`}
-              title="Close"
-              onClick={(event) => {
-                event.stopPropagation();
-                close(id);
-              }}
-              className={cn(
-                "flex size-5 shrink-0 items-center justify-center rounded-sm text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-3.5",
-                active ? "" : "opacity-0 group-hover:opacity-100",
-              )}
+            <Hint
+              label="Close"
+              render={
+                <button
+                  type="button"
+                  aria-label={`Close ${info.title}`}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    close(id);
+                  }}
+                  className={cn(
+                    "flex size-5 shrink-0 items-center justify-center rounded-sm text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-3.5",
+                    active ? "" : "opacity-0 group-hover:opacity-100",
+                  )}
+                />
+              }
             >
               <XIcon />
-            </button>
-          </div>
+            </Hint>
+          </Hint>
         );
       })}
       <div className="flex-1" />
-      <button
-        type="button"
-        aria-label={
-          tabs.side === undefined
-            ? "Open a tab to the side"
-            : "Close the side pane"
-        }
-        title={
+      <Hint
+        label={
           tabs.side === undefined
             ? "Open another tab to the side"
             : "Close the side pane"
         }
-        disabled={tabs.side === undefined && other === undefined}
-        onClick={() => openSide(tabs.side === undefined ? other : undefined)}
-        className={cn(
-          "mb-1 flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40 [&_svg]:size-4",
-          tabs.side !== undefined && "text-foreground",
-        )}
+        render={
+          <button
+            type="button"
+            aria-label={
+              tabs.side === undefined
+                ? "Open a tab to the side"
+                : "Close the side pane"
+            }
+            disabled={tabs.side === undefined && other === undefined}
+            onClick={() =>
+              openSide(tabs.side === undefined ? other : undefined)
+            }
+            className={cn(
+              "mb-1 flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40 [&_svg]:size-4",
+              tabs.side !== undefined && "text-foreground",
+            )}
+          />
+        }
       >
         <Columns2Icon />
-      </button>
+      </Hint>
     </div>
   );
 }

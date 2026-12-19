@@ -2,7 +2,7 @@
 // schedule) and the projects she watches; the right panel says what she keeps and can reach (her instructions, the
 // projects, the schedules, the studios, the tools), each opening where it is changed.
 import type { Schedule, Workspace } from "@workstation/protocol";
-import { cn } from "@workstation/ui";
+import { cn, IconButton, PanelHeader } from "@workstation/ui";
 import {
   ClockIcon,
   FolderIcon,
@@ -163,20 +163,14 @@ export function AthenaKeeps({
   const name = workspace?.profile.name ?? "Athena";
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <header className="flex h-11 shrink-0 items-center px-3">
-        <h2 className="flex-1 text-xs font-medium text-muted-foreground">
-          What {name === "Athena" ? "she" : name} keeps
-        </h2>
-        <button
-          type="button"
-          aria-label="Close"
-          title="Close"
-          onClick={() => shell.close("right")}
-          className="grid size-7 place-items-center rounded-md text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-4"
-        >
-          <XIcon />
-        </button>
-      </header>
+      <PanelHeader
+        title={`What ${name === "Athena" ? "she" : name} keeps`}
+        actions={
+          <IconButton label="Close" onClick={() => shell.close("right")}>
+            <XIcon />
+          </IconButton>
+        }
+      />
       <ul className="flex min-h-0 flex-1 flex-col overflow-y-auto px-2 pb-3">
         <Keep
           icon={<ScrollTextIcon />}

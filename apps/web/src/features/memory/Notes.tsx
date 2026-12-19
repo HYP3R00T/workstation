@@ -2,7 +2,7 @@
 // remember and forget tools; here the owner reads, rewrites, adds and drops them. Core puts every note in that
 // coordinator's instructions, so a change here is what they know from their next answer.
 import type { MemoryNote, Workspace } from "@workstation/protocol";
-import { cn } from "@workstation/ui";
+import { cn, Hint } from "@workstation/ui";
 import { PlusIcon, XIcon } from "lucide-react";
 import { useState } from "react";
 import { call } from "@/lib/api.ts";
@@ -102,15 +102,19 @@ function Note({ note, compact }: { note: MemoryNote; compact: boolean }) {
           compact && "line-clamp-3 focus:line-clamp-none",
         )}
       />
-      <button
-        type="button"
-        aria-label="Forget this note"
-        title="Forget"
-        onClick={() => void notesApi.drop(note.id)}
-        className="mt-0.5 grid size-6 shrink-0 place-items-center rounded text-muted-foreground opacity-0 outline-none group-hover:opacity-100 hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-3.5"
+      <Hint
+        label="Forget"
+        render={
+          <button
+            type="button"
+            aria-label="Forget this note"
+            onClick={() => void notesApi.drop(note.id)}
+            className="mt-0.5 grid size-6 shrink-0 place-items-center rounded text-muted-foreground opacity-0 outline-none group-hover:opacity-100 hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-3.5"
+          />
+        }
       >
         <XIcon />
-      </button>
+      </Hint>
     </li>
   );
 }

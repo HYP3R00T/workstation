@@ -8,7 +8,7 @@ import {
   Button,
   cn,
   Popover,
-  PopoverContent,
+  PopoverCard,
   PopoverTrigger,
   SegmentedControl,
   Switch,
@@ -232,11 +232,12 @@ export function ModelControl({
         ) : null}
         <ChevronDownIcon className="-mr-0.5 size-3.5 text-muted-foreground" />
       </PopoverTrigger>
-      <PopoverContent
+      <PopoverCard
+        mode="menu"
         side="top"
         align="end"
         sideOffset={8}
-        className="w-72 gap-0 p-1"
+        className="w-72"
       >
         <div className="flex max-h-[22rem] flex-col overflow-y-auto">
           {groups.map((group) => (
@@ -270,7 +271,7 @@ export function ModelControl({
             />
           </div>
         ) : null}
-      </PopoverContent>
+      </PopoverCard>
     </Popover>
   );
 }
@@ -311,7 +312,6 @@ function ProviderControls({
         <div className="flex flex-col gap-1.5">
           <span className="text-sm">Answer length</span>
           <SegmentedControl
-            size="sm"
             label="Answer length"
             value={state.answerLength ?? "medium"}
             options={[

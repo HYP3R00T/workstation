@@ -2,7 +2,7 @@
 // and a schedule's run each land in a conversation; choosing one opens it there and marks it read.
 
 import type { InboxItem, Workspace } from "@workstation/protocol";
-import { ControlButton, cn, EmptyState } from "@workstation/ui";
+import { cn, EmptyState, IconButton } from "@workstation/ui";
 import {
   BotIcon,
   CheckCheckIcon,
@@ -64,12 +64,12 @@ export function InboxPanel({
           {unread === 0 ? "Inbox" : `Inbox · ${unread} unread`}
         </span>
         {unread === 0 ? null : (
-          <ControlButton
+          <IconButton
             label="Mark all read"
             onClick={() => void markInboxRead()}
           >
             <CheckCheckIcon />
-          </ControlButton>
+          </IconButton>
         )}
       </div>
       {items.length === 0 ? (

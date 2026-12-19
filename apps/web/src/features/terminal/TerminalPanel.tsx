@@ -9,6 +9,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
+  Hint,
 } from "@workstation/ui";
 import { PlayIcon, PlusIcon, SquareTerminalIcon, XIcon } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -122,57 +123,71 @@ export function TerminalPanel({
           className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto [scrollbar-width:none]"
         >
           {(shells ?? []).map((shell) => (
-            <div
+            <Hint
               key={shell.id}
-              role="tab"
-              tabIndex={shell.id === shown ? 0 : -1}
-              aria-selected={shell.id === shown}
-              title={`${shell.shell} in ${shell.cwd}`}
-              onClick={() => setShown(shell.id)}
-              onKeyDown={(event) => {
-                if (event.key === "Enter") setShown(shell.id);
-              }}
-              onAuxClick={(event) => {
-                if (event.button === 1) close(shell.id);
-              }}
-              className={cn(
-                "group flex h-7 max-w-48 shrink-0 cursor-default items-center gap-1 rounded-md pr-0.5 pl-2 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                shell.id === shown
-                  ? "bg-muted/60 text-foreground"
-                  : "text-muted-foreground hover:bg-muted/30",
-                shell.exitCode !== undefined && "line-through",
-              )}
+              label={`${shell.shell} in ${shell.cwd}`}
+              render={
+                <div
+                  role="tab"
+                  tabIndex={shell.id === shown ? 0 : -1}
+                  aria-selected={shell.id === shown}
+                  onClick={() => setShown(shell.id)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter") setShown(shell.id);
+                  }}
+                  onAuxClick={(event) => {
+                    if (event.button === 1) close(shell.id);
+                  }}
+                  className={cn(
+                    "group flex h-7 max-w-48 shrink-0 cursor-default items-center gap-1 rounded-md pr-0.5 pl-2 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    shell.id === shown
+                      ? "bg-muted/60 text-foreground"
+                      : "text-muted-foreground hover:bg-muted/30",
+                    shell.exitCode !== undefined && "line-through",
+                  )}
+                />
+              }
             >
               <span className="min-w-0 truncate">
                 {shell.title ?? `${shell.shell} · ${folderName(shell.cwd)}`}
               </span>
-              <button
-                type="button"
-                aria-label={`Close ${shell.title ?? `${shell.shell} in ${folderName(shell.cwd)}`}`}
-                title="Close"
-                onClick={(event) => {
-                  event.stopPropagation();
-                  close(shell.id);
-                }}
-                className={cn(
-                  "flex size-5 items-center justify-center rounded-sm hover:bg-muted [&_svg]:size-3",
-                  shell.id === shown ? "" : "opacity-0 group-hover:opacity-100",
-                )}
+              <Hint
+                label="Close"
+                render={
+                  <button
+                    type="button"
+                    aria-label={`Close ${shell.title ?? `${shell.shell} in ${folderName(shell.cwd)}`}`}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      close(shell.id);
+                    }}
+                    className={cn(
+                      "flex size-5 items-center justify-center rounded-sm hover:bg-muted [&_svg]:size-3",
+                      shell.id === shown
+                        ? ""
+                        : "opacity-0 group-hover:opacity-100",
+                    )}
+                  />
+                }
               >
                 <XIcon />
-              </button>
-            </div>
+              </Hint>
+            </Hint>
           ))}
         </div>
         {commands.length === 0 ? null : (
           <DropdownMenu>
             <DropdownMenuTrigger
               render={
-                <button
-                  type="button"
-                  aria-label="Run a saved command"
-                  title="Run a saved command"
-                  className={ICON_BUTTON}
+                <Hint
+                  label="Run a saved command"
+                  render={
+                    <button
+                      type="button"
+                      aria-label="Run a saved command"
+                      className={ICON_BUTTON}
+                    />
+                  }
                 />
               }
             >
@@ -199,24 +214,32 @@ export function TerminalPanel({
             </DropdownMenuContent>
           </DropdownMenu>
         )}
-        <button
-          type="button"
-          aria-label="New terminal"
-          title="New terminal"
-          onClick={() => void create()}
-          className={ICON_BUTTON}
+        <Hint
+          label="New terminal"
+          render={
+            <button
+              type="button"
+              aria-label="New terminal"
+              onClick={() => void create()}
+              className={ICON_BUTTON}
+            />
+          }
         >
           <PlusIcon />
-        </button>
-        <button
-          type="button"
-          aria-label="Hide the terminal"
-          title="Hide the terminal (it keeps running)"
-          onClick={() => setTerminalOpen(false)}
-          className={ICON_BUTTON}
+        </Hint>
+        <Hint
+          label="Hide the terminal (it keeps running)"
+          render={
+            <button
+              type="button"
+              aria-label="Hide the terminal"
+              onClick={() => setTerminalOpen(false)}
+              className={ICON_BUTTON}
+            />
+          }
         >
           <XIcon />
-        </button>
+        </Hint>
       </div>
       {error === undefined ? null : (
         <p role="alert" className="px-4 py-2 text-sm text-destructive">

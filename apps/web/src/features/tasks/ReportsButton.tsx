@@ -3,9 +3,10 @@
 import type { ConversationInfo, CoreReport } from "@workstation/protocol";
 import {
   Button,
-  ControlButton,
+  Hint,
+  IconButton,
   Popover,
-  PopoverContent,
+  PopoverCard,
   PopoverTrigger,
 } from "@workstation/ui";
 import { BrushCleaningIcon, TriangleAlertIcon } from "lucide-react";
@@ -39,18 +40,23 @@ export function ReportsButton({
     <Popover>
       <PopoverTrigger
         render={
-          <Button
-            variant="ghost"
-            size="xs"
-            title="Problems Durable reported"
-            className="gap-1.5 px-1.5 font-normal text-amber-600 hover:bg-sidebar-accent dark:text-amber-400"
+          <Hint
+            label="Problems Durable reported"
+            render={
+              <Button
+                aria-label="Problems Durable reported"
+                variant="ghost"
+                size="xs"
+                className="gap-1.5 px-1.5 font-normal text-amber-600 hover:bg-sidebar-accent dark:text-amber-400"
+              />
+            }
           />
         }
       >
         <TriangleAlertIcon className="size-3.5" />
         <span className="tabular-nums">{reports.length}</span>
       </PopoverTrigger>
-      <PopoverContent side="top" align="start" className="w-96 gap-2 p-2">
+      <PopoverCard mode="menu" side="top" align="start" className="w-96 gap-2">
         <ul className="flex max-h-80 flex-col gap-2 overflow-y-auto">
           {reports.map((report) => {
             const where =
@@ -84,14 +90,14 @@ export function ReportsButton({
             {problem}
           </p>
         )}
-        <ControlButton
+        <IconButton
           label="Clear"
           className="self-end"
           onClick={() => void call("DELETE", "/api/reports").then(setProblem)}
         >
           <BrushCleaningIcon />
-        </ControlButton>
-      </PopoverContent>
+        </IconButton>
+      </PopoverCard>
     </Popover>
   );
 }

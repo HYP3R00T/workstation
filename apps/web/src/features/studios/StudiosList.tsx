@@ -2,7 +2,7 @@
 // one open it becomes that studio's own navigation: its name, its screens, and at the bottom whether its agent is
 // listening, so the studio's screen keeps the whole main area.
 import type { StudioInfo } from "@workstation/protocol";
-import { cn, StatusIcon } from "@workstation/ui";
+import { cn, Hint, StatusIcon } from "@workstation/ui";
 import { ChevronLeftIcon, MonitorIcon, PlusIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { useShell } from "@/app/shell.tsx";
@@ -53,15 +53,19 @@ export function StudiosList() {
     return (
       <div className="flex h-full min-h-0 flex-col">
         <div className="flex shrink-0 items-center gap-1 px-2 pt-2 pb-2">
-          <button
-            type="button"
-            aria-label="All studios"
-            title="All studios"
-            onClick={closeStudio}
-            className="grid size-7 shrink-0 place-items-center rounded-md text-muted-foreground outline-none hover:bg-sidebar-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring [&_svg]:size-4"
+          <Hint
+            label="All studios"
+            render={
+              <button
+                type="button"
+                aria-label="All studios"
+                onClick={closeStudio}
+                className="grid size-7 shrink-0 place-items-center rounded-md text-muted-foreground outline-none hover:bg-sidebar-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring [&_svg]:size-4"
+              />
+            }
           >
             <ChevronLeftIcon />
-          </button>
+          </Hint>
           <StudioBadge name={open.info.name} className="size-7 text-xs" />
           <span className="flex min-w-0 flex-col px-1">
             <span className="truncate text-sm font-semibold">
@@ -128,15 +132,19 @@ export function StudiosList() {
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex h-12 shrink-0 items-center gap-2 px-3.5">
         <h2 className="flex-1 text-sm font-semibold">Studios</h2>
-        <button
-          type="button"
-          aria-label="Add a studio"
-          title="Add a studio"
-          onClick={() => shell.openPreferences("studios")}
-          className="grid size-7 place-items-center rounded-md text-muted-foreground outline-none hover:bg-sidebar-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring [&_svg]:size-4"
+        <Hint
+          label="Add a studio"
+          render={
+            <button
+              type="button"
+              aria-label="Add a studio"
+              onClick={() => shell.openPreferences("studios")}
+              className="grid size-7 place-items-center rounded-md text-muted-foreground outline-none hover:bg-sidebar-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring [&_svg]:size-4"
+            />
+          }
         >
           <PlusIcon />
-        </button>
+        </Hint>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
         {studios.length === 0 ? (
@@ -166,13 +174,9 @@ export function StudiosList() {
                         className={cn(ROW, "items-start")}
                       >
                         <span className="mt-0.5 flex">
-                          {state === "awake" ? (
-                            <span className="m-1 size-2 rounded-full bg-success" />
-                          ) : state === "asleep" ? (
-                            <StatusIcon status="asleep" />
-                          ) : (
-                            <StatusIcon status="stopped" />
-                          )}
+                          <StatusIcon
+                            status={state === "off" ? "stopped" : state}
+                          />
                         </span>
                         <span className="flex min-w-0 flex-col">
                           <span className="truncate">{studio.name}</span>

@@ -161,7 +161,6 @@ export function Welcome({
                 </Field>
                 <Field label="How they talk to you">
                   <SegmentedControl
-                    size="sm"
                     className="self-start"
                     label="Tone"
                     value={profile.tone ?? "default"}
@@ -185,7 +184,6 @@ export function Welcome({
             />
             <Field label="Light or dark">
               <SegmentedControl
-                size="sm"
                 className="self-start"
                 label="Light or dark"
                 value={mode === "light" || mode === "dark" ? mode : "system"}
@@ -201,7 +199,6 @@ export function Welcome({
             </Field>
             <Field label="Home's picture">
               <SegmentedControl
-                size="sm"
                 className="self-start"
                 label="Scene"
                 value={home.scene}

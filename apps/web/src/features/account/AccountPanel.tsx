@@ -1,6 +1,6 @@
 // The signed-in browsers (Preferences › General), with sign-out for each and for all the others at once.
 import type { Session, SessionList } from "@workstation/protocol";
-import { Badge, Button, ControlButton, Skeleton } from "@workstation/ui";
+import { Badge, Button, Hint, IconButton, Skeleton } from "@workstation/ui";
 import { LogOutIcon } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { ago, shortClient } from "./format.ts";
@@ -69,18 +69,22 @@ export function AccountPanel() {
               className="group/session flex items-center justify-between gap-3 rounded-lg px-3 py-2 hover:bg-muted/50"
             >
               <div className="min-w-0">
-                <p className="truncate font-medium" title={session.client}>
+                <Hint
+                  label={session.client}
+                  render={<p className="truncate font-medium" />}
+                >
                   {shortClient(session.client)}
                   {session.current ? (
                     <Badge className="ml-2">This browser</Badge>
                   ) : null}
-                </p>
+                </Hint>
                 <p className="text-xs text-muted-foreground">
                   Signed in {ago(session.createdAt, now)}, last seen{" "}
                   {ago(session.lastSeenAt, now)}
                 </p>
               </div>
-              <ControlButton
+              <IconButton
+                danger
                 label={
                   session.current ? "Sign out of this browser" : "Sign it out"
                 }
@@ -91,7 +95,7 @@ export function AccountPanel() {
                 className="text-muted-foreground opacity-0 transition-opacity group-hover/session:opacity-100 group-focus-within/session:opacity-100 hover:bg-destructive/10 hover:text-destructive [@media(hover:none)]:opacity-100"
               >
                 <LogOutIcon />
-              </ControlButton>
+              </IconButton>
             </li>
           ))}
         </ul>

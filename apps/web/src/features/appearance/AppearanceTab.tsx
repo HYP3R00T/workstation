@@ -18,17 +18,16 @@ import {
   withAccent,
 } from "@workstation/protocol/themes";
 import {
-  Button,
+  ChoiceCard,
+  ChoiceGrid,
   ColorChoice,
   ComingSoonRow,
-  ControlButton,
+  IconButton,
   PickerGroup,
+  Section,
   SegmentedControl,
   SettingsGroup,
   SettingsRow,
-  SettingsSection,
-  ToggleGroup,
-  ToggleGroupItem,
 } from "@workstation/ui";
 import {
   CopyIcon,
@@ -57,8 +56,8 @@ import {
   type TextSize,
   useReading,
 } from "./reading.ts";
-import { ThemeCard } from "./ThemeCard.tsx";
 import { ThemeEditor } from "./ThemeEditor.tsx";
+import { ThemePreview } from "./ThemePreview.tsx";
 import { duplicate, importThemes } from "./themes.ts";
 
 function themeKey(mode: ThemeMode) {
@@ -129,39 +128,45 @@ export function AppearanceTab({ more }: { more?: ReactNode }) {
             </span>
           ) : null}
         </h4>
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-2.5">
+        <ChoiceGrid
+          label={mode === "light" ? "Light theme" : "Dark theme"}
+          min={150}
+        >
           {themes.map((theme) => {
             const mine = !BUILTIN_THEMES.includes(theme);
             return (
-              <ThemeCard
+              <ChoiceCard
                 key={theme.id}
-                theme={withAccent(theme, appearance.accent)}
-                custom={mine}
-                selected={appearance[mode] === theme.id}
-                onSelect={() => void preferences.set(themeKey(mode), theme.id)}
+                name={theme.name}
+                {...(mine ? { detail: "Yours" } : {})}
+                preview={
+                  <ThemePreview theme={withAccent(theme, appearance.accent)} />
+                }
+                chosen={appearance[mode] === theme.id}
+                onChoose={() => void preferences.set(themeKey(mode), theme.id)}
                 actions={
                   <>
-                    <IconAction
+                    <IconButton
                       label="Make a copy to edit"
                       onClick={() => makeCopy(theme)}
                     >
                       <CopyIcon />
-                    </IconAction>
+                    </IconButton>
                     {mine ? (
                       <>
-                        <IconAction
+                        <IconButton
                           label="Edit"
                           onClick={() => setEditing(theme)}
                         >
                           <PencilIcon />
-                        </IconAction>
-                        <IconAction
+                        </IconButton>
+                        <IconButton
                           label={
                             confirmDelete === theme.id
                               ? "Click again to delete"
                               : "Delete"
                           }
-                          destructive={confirmDelete === theme.id}
+                          danger={confirmDelete === theme.id}
                           onClick={() =>
                             confirmDelete === theme.id
                               ? remove(theme)
@@ -169,7 +174,7 @@ export function AppearanceTab({ more }: { more?: ReactNode }) {
                           }
                         >
                           <Trash2Icon />
-                        </IconAction>
+                        </IconButton>
                       </>
                     ) : null}
                   </>
@@ -177,42 +182,29 @@ export function AppearanceTab({ more }: { more?: ReactNode }) {
               />
             );
           })}
-        </div>
+        </ChoiceGrid>
       </section>
     );
   };
 
   return (
     <div className="flex flex-col gap-12 py-2">
-      <SettingsSection
+      <Section
         title="Theme"
         line="Colours for the whole app: light or dark, the accent, and the theme each one uses."
       >
         <section className="flex flex-col gap-2">
           <h4 className="text-sm font-medium">Light or dark</h4>
-          <ToggleGroup
-            aria-label="Light or dark"
-            value={[appearance.mode]}
-            onValueChange={(next) => {
-              const mode = next[0];
-              if (mode !== undefined)
-                void preferences.set("appearance.theme", mode);
-            }}
-            size="sm"
-            spacing={0.5}
-            className="rounded-lg bg-muted p-0.5"
-          >
-            {MODES.map(({ id, label, icon: Icon }) => (
-              <ToggleGroupItem
-                key={id}
-                value={id}
-                className="text-muted-foreground hover:bg-transparent aria-pressed:bg-background aria-pressed:text-foreground aria-pressed:shadow-xs"
-              >
-                <Icon />
-                {label}
-              </ToggleGroupItem>
-            ))}
-          </ToggleGroup>
+          <SegmentedControl
+            label="Light or dark"
+            value={appearance.mode}
+            onChange={(mode) => void preferences.set("appearance.theme", mode)}
+            options={MODES.map(({ id, label, icon: Icon }) => ({
+              value: id,
+              label,
+              icon: <Icon />,
+            }))}
+          />
         </section>
         <AccentSection
           accent={appearance.accent}
@@ -228,20 +220,20 @@ export function AppearanceTab({ more }: { more?: ReactNode }) {
         <section className="flex flex-col gap-2 pt-3">
           <h4 className="text-sm font-medium">Your themes</h4>
           <div className="flex flex-wrap gap-2">
-            <ControlButton
+            <IconButton
               label="Copy the current theme"
               variant="outline"
               onClick={() => makeCopy(activeTheme())}
             >
               <CopyPlusIcon />
-            </ControlButton>
-            <ControlButton
+            </IconButton>
+            <IconButton
               label="Import a theme"
               variant="outline"
               onClick={() => file.current?.click()}
             >
               <UploadIcon />
-            </ControlButton>
+            </IconButton>
             <input
               ref={file}
               type="file"
@@ -256,14 +248,14 @@ export function AppearanceTab({ more }: { more?: ReactNode }) {
             </p>
           ) : null}
         </section>
-      </SettingsSection>
-      <SettingsSection
+      </Section>
+      <Section
         title="Fonts"
         line="A handful of fonts that read well, or your own. Font files you upload stay in this browser."
       >
         <FontPicker />
-      </SettingsSection>
-      <SettingsSection
+      </Section>
+      <Section
         title="Home"
         line="What sits behind Home's question, and how it greets you. Its cards are under Customize on Home."
       >
@@ -271,8 +263,8 @@ export function AppearanceTab({ more }: { more?: ReactNode }) {
         <SettingsGroup>
           <SettingRowFor settingKey="appearance.openAtStart" />
         </SettingsGroup>
-      </SettingsSection>
-      <SettingsSection
+      </Section>
+      <Section
         title="Reading and motion"
         line="How conversations read, how you type, and how much moves on screen."
       >
@@ -288,7 +280,6 @@ export function AppearanceTab({ more }: { more?: ReactNode }) {
             about="Local speech to text with Parakeet (downloaded once), or a cloud service with your own key."
             preview={
               <SegmentedControl
-                size="sm"
                 label="Voice dictation engine"
                 value="local"
                 options={[
@@ -304,7 +295,6 @@ export function AppearanceTab({ more }: { more?: ReactNode }) {
             hint="Marks for added and removed lines in the coming Changes panel, beside a conversation."
             preview={
               <SegmentedControl
-                size="sm"
                 label="Diff markers"
                 value="bars"
                 options={[
@@ -316,7 +306,7 @@ export function AppearanceTab({ more }: { more?: ReactNode }) {
             }
           />
         </SettingsGroup>
-      </SettingsSection>
+      </Section>
       <ThemeEditor
         theme={editing}
         onSave={save}
@@ -333,7 +323,6 @@ function ReadingRows() {
     <>
       <SettingsRow label="Chat text size" hint="Messages and the message box.">
         <SegmentedControl
-          size="sm"
           label="Chat text size"
           value={String(reading.textSize)}
           options={TEXT_SIZES.map((size) => ({
@@ -350,7 +339,6 @@ function ReadingRows() {
         hint="Spinners, the face's eyes, panels sliding, the scene's fade."
       >
         <SegmentedControl
-          size="sm"
           label="Animations"
           value={reading.motion}
           options={[
@@ -368,33 +356,6 @@ function ReadingRows() {
 function SettingRowFor({ settingKey }: { settingKey: SettingKey }) {
   const setting = settingDefinition(settingKey);
   return setting === undefined ? null : <SettingRow setting={setting} />;
-}
-
-function IconAction({
-  label,
-  destructive = false,
-  onClick,
-  children,
-}: {
-  label: string;
-  destructive?: boolean;
-  onClick: () => void;
-  children: React.ReactNode;
-}) {
-  return (
-    <Button
-      variant="ghost"
-      size="icon-xs"
-      aria-label={label}
-      title={label}
-      onClick={onClick}
-      className={
-        destructive ? "text-destructive hover:bg-destructive/10" : undefined
-      }
-    >
-      {children}
-    </Button>
-  );
 }
 
 /** The accent picker: the theme's own colour, a set that sits on every theme, or one of your own. */

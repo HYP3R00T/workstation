@@ -13,12 +13,11 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
+  Hint,
+  IconButton,
   Popover,
-  PopoverContent,
+  PopoverCard,
   PopoverTrigger,
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
 } from "@workstation/ui";
 import {
   CheckIcon,
@@ -82,29 +81,27 @@ export function StartContext({
             <FolderIcon className="size-3.5" />
           </span>
         ) : (
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <button
-                  type="button"
-                  aria-label="Don't work in a project"
-                  onClick={() => onSection(undefined)}
-                  className="grid size-7 place-items-center rounded-md text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                />
-              }
-            >
-              {overChip ? (
-                <XIcon className="size-3.5" />
-              ) : (
-                <ProjectIcon
-                  icon={project.icon}
-                  color={project.color}
-                  className="size-3.5"
-                />
-              )}
-            </TooltipTrigger>
-            <TooltipContent>Don't work in a project</TooltipContent>
-          </Tooltip>
+          <Hint
+            label="Don't work in a project"
+            render={
+              <button
+                type="button"
+                aria-label="Don't work in a project"
+                onClick={() => onSection(undefined)}
+                className="grid size-7 place-items-center rounded-md text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              />
+            }
+          >
+            {overChip ? (
+              <XIcon className="size-3.5" />
+            ) : (
+              <ProjectIcon
+                icon={project.icon}
+                color={project.color}
+                className="size-3.5"
+              />
+            )}
+          </Hint>
         )}
         <Popover open={picking} onOpenChange={setPicking}>
           <PopoverTrigger
@@ -127,7 +124,7 @@ export function StartContext({
             </span>
             <ChevronDownIcon className="size-3 opacity-60" />
           </PopoverTrigger>
-          <PopoverContent align="start" className="w-64 gap-0 p-1">
+          <PopoverCard mode="menu" align="start" className="w-64">
             {/* biome-ignore lint/a11y/noNoninteractiveElementToInteractiveRole: a list of options is the ARIA listbox pattern */}
             <ul className="max-h-64 overflow-y-auto" role="listbox">
               {projects.map((item) => (
@@ -172,7 +169,7 @@ export function StartContext({
                 ) : null}
               </button>
             </div>
-          </PopoverContent>
+          </PopoverCard>
         </Popover>
       </div>
       <MoreMenu
@@ -245,25 +242,13 @@ function MoreMenu({
   };
   return (
     <DropdownMenu>
-      <Tooltip>
-        <TooltipTrigger
-          render={
-            <DropdownMenuTrigger
-              render={
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label="More options"
-                  className="size-7 text-muted-foreground"
-                />
-              }
-            />
-          }
-        >
-          <MoreHorizontalIcon />
-        </TooltipTrigger>
-        <TooltipContent>More options</TooltipContent>
-      </Tooltip>
+      <DropdownMenuTrigger
+        render={
+          <IconButton label="More options" className="text-muted-foreground" />
+        }
+      >
+        <MoreHorizontalIcon />
+      </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-60">
         {sections.length > 1 ? (
           <>

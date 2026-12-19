@@ -1,12 +1,7 @@
 // Who sent a message that is not the owner's own: a small chip above it with the sender's icon and name. The tooltip
 // says what that means for the agent: a peer's request, never the owner's approval.
 import type { Provenance } from "@workstation/protocol";
-import {
-  Badge,
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@workstation/ui";
+import { Badge, Hint } from "@workstation/ui";
 import {
   BotIcon,
   CalendarClockIcon,
@@ -46,20 +41,18 @@ export function MessageFrom({ from }: { from: Provenance | undefined }) {
           : CpuIcon;
   const name = senderName(from);
   return (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <Badge
-            variant="secondary"
-            aria-label={`From ${name}`}
-            className="max-w-60 text-muted-foreground"
-          />
-        }
-      >
-        <Icon data-icon="inline-start" />
-        <span className="truncate">{name}</span>
-      </TooltipTrigger>
-      <TooltipContent side="top">{MEANING[from.trust]}</TooltipContent>
-    </Tooltip>
+    <Hint
+      label={MEANING[from.trust]}
+      render={
+        <Badge
+          variant="secondary"
+          aria-label={`From ${name}`}
+          className="max-w-60 text-muted-foreground"
+        />
+      }
+    >
+      <Icon data-icon="inline-start" />
+      <span className="truncate">{name}</span>
+    </Hint>
   );
 }

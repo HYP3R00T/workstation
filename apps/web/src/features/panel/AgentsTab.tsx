@@ -11,14 +11,8 @@ import type {
   TaskInfo,
   Workspace,
 } from "@workstation/protocol";
-import { Button, cn, Spinner } from "@workstation/ui";
-import {
-  ArrowLeftIcon,
-  BotIcon,
-  CheckIcon,
-  SquareIcon,
-  SquareTerminalIcon,
-} from "lucide-react";
+import { cn, Hint, IconButton, StatusIcon } from "@workstation/ui";
+import { ArrowLeftIcon, CheckIcon, SquareIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Markdown } from "@/features/chat/Markdown.tsx";
 import { MessageFrom } from "@/features/chat/MessageFrom.tsx";
@@ -182,7 +176,7 @@ export function AgentsTab({
                     onClick={() => setOpen(agent)}
                     className="flex h-8 min-w-0 flex-1 items-center gap-2 text-left"
                   >
-                    <StatusIcon running={agent.running} Icon={BotIcon} />
+                    <StatusIcon status={agent.running ? "working" : "done"} />
                     <span className="min-w-0 flex-1 truncate">
                       {titleOf(agent.task, `Subagent ${agent.id}`)}
                     </span>
@@ -223,24 +217,6 @@ export function AgentsTab({
   );
 }
 
-function StatusIcon({
-  running,
-  Icon,
-}: {
-  running: boolean;
-  Icon: typeof BotIcon;
-}) {
-  return (
-    <span
-      role="img"
-      aria-label={running ? "Active" : "Done"}
-      className="grid size-4 shrink-0 place-items-center text-muted-foreground"
-    >
-      {running ? <Spinner className="size-3.5" /> : <Icon className="size-4" />}
-    </span>
-  );
-}
-
 function RunRow({
   run,
   name,
@@ -255,11 +231,24 @@ function RunRow({
   const running = run.status === "running";
   return (
     <li className={cn(ROW, "pr-1 hover:bg-muted")}>
-      <StatusIcon running={running} Icon={SquareTerminalIcon} />
-      <span className="min-w-0 flex-1 truncate" title={run.task}>
+      <StatusIcon
+        status={
+          run.status === "running"
+            ? "working"
+            : run.status === "failed"
+              ? "failed"
+              : run.status === "stopped"
+                ? "stopped"
+                : "done"
+        }
+      />
+      <Hint
+        label={run.task}
+        render={<span className="min-w-0 flex-1 truncate" />}
+      >
         <span className="text-muted-foreground">{name}: </span>
         {titleOf(run.task, run.task)}
-      </span>
+      </Hint>
       <DelegateSessionActions run={run} terminal={terminal} />
       {running ? (
         <StopButton
@@ -313,16 +302,9 @@ function StopButton({
   disabled: boolean;
 }) {
   return (
-    <Button
-      variant="ghost"
-      size="icon-xs"
-      aria-label={title}
-      title="Stop"
-      disabled={disabled}
-      onClick={onClick}
-    >
+    <IconButton label={title} disabled={disabled} onClick={onClick}>
       <SquareIcon />
-    </Button>
+    </IconButton>
   );
 }
 
@@ -380,18 +362,13 @@ function AgentTranscript({
   return (
     <div className="flex flex-col gap-3 pt-1 text-sm">
       <div className="flex items-center gap-2">
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          aria-label="Back to agents"
-          onClick={onBack}
-        >
+        <IconButton label="Back to agents" onClick={onBack}>
           <ArrowLeftIcon />
-        </Button>
+        </IconButton>
         <span className="min-w-0 flex-1 truncate font-medium">
           {titleOf(agent.task, `Subagent ${agent.id}`)}
         </span>
-        {agent.running ? <Spinner className="size-3.5" /> : null}
+        {agent.running ? <StatusIcon status="working" /> : null}
       </div>
       {problem === undefined ? null : (
         <p role="alert" className="text-xs text-destructive">

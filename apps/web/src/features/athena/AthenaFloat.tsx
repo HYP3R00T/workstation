@@ -1,6 +1,7 @@
 // Athena, floating: her conversation in a panel over whatever is on screen, opened from anywhere (the status bar, or
 // its key) and closed with Esc. It says what she can see, so asking about "this" means the screen behind it.
 import type { Workspace } from "@workstation/protocol";
+import { Hint } from "@workstation/ui";
 import { MaximizeIcon, XIcon } from "lucide-react";
 import { type ReactNode, useEffect } from "react";
 import { type Shell, useShell } from "@/app/shell.tsx";
@@ -81,27 +82,35 @@ function FloatPanel({
             {profile.name} sees: {sees}
           </p>
         </div>
-        <button
-          type="button"
-          aria-label={`Open ${profile.name} full size`}
-          title="Open full size"
-          onClick={() => {
-            toggleAthenaFloat(false);
-            onOpenFull();
-          }}
-          className="grid size-7 place-items-center rounded-md text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-4"
+        <Hint
+          label="Open full size"
+          render={
+            <button
+              type="button"
+              aria-label={`Open ${profile.name} full size`}
+              onClick={() => {
+                toggleAthenaFloat(false);
+                onOpenFull();
+              }}
+              className="grid size-7 place-items-center rounded-md text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-4"
+            />
+          }
         >
           <MaximizeIcon />
-        </button>
-        <button
-          type="button"
-          aria-label="Close (Esc)"
-          title="Close (Esc)"
-          onClick={() => toggleAthenaFloat(false)}
-          className="grid size-7 place-items-center rounded-md text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-4"
+        </Hint>
+        <Hint
+          label="Close (Esc)"
+          render={
+            <button
+              type="button"
+              aria-label="Close (Esc)"
+              onClick={() => toggleAthenaFloat(false)}
+              className="grid size-7 place-items-center rounded-md text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-4"
+            />
+          }
         >
           <XIcon />
-        </button>
+        </Hint>
       </header>
       <div className="min-h-0 flex-1">
         <Chat

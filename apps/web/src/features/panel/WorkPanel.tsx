@@ -3,7 +3,7 @@
 // "Show or hide the panel" open it. A file or a subagent's transcript, when opened, takes the whole panel with a back
 // arrow. The design note is docs/discovery/scopes-and-settings.md, section 6.
 import type { Item, Workspace } from "@workstation/protocol";
-import { Button, EmptyState } from "@workstation/ui";
+import { EmptyState, IconButton, PanelHeader } from "@workstation/ui";
 import { MessageSquareIcon, PanelRightOpenIcon, XIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useShell } from "@/app/shell.tsx";
@@ -78,17 +78,17 @@ export function WorkPanel({
       aria-label="Panel"
       className="flex h-full min-h-0 flex-col"
     >
-      <div className="flex h-11 shrink-0 items-center gap-2 border-b border-border/50 px-2">
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          aria-label="Close the panel"
-          className="ml-auto"
-          onClick={() => shell.togglePanel(false)}
-        >
-          <XIcon />
-        </Button>
-      </div>
+      <PanelHeader
+        className="border-b border-border/50"
+        actions={
+          <IconButton
+            label="Close the panel"
+            onClick={() => shell.togglePanel(false)}
+          >
+            <XIcon />
+          </IconButton>
+        }
+      />
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div ref={body} className="flex min-h-full flex-col px-3 pb-3">
           {conversationId === undefined ? (

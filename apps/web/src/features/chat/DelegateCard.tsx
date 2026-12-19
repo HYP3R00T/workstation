@@ -3,20 +3,17 @@
 // took, and the icons that copy the command or open its session in a terminal. It opens to the agent's output.
 
 import {
-  Button,
   CodeBlock,
   CodeBlockContent,
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
-  cn,
-  Spinner,
+  IconButton,
+  StatusIcon,
 } from "@workstation/ui";
 import {
   BotIcon,
-  CheckIcon,
   ChevronRightIcon,
-  CircleAlertIcon,
   PanelRightOpenIcon,
   SquareTerminalIcon,
 } from "lucide-react";
@@ -101,43 +98,30 @@ export function DelegateCard({ step }: { step: ToolStep }) {
           </span>
         )}
         {external ? null : (
-          <Button
-            variant="ghost"
-            size="icon-xs"
-            aria-label="Open in the panel"
-            title="Open in the panel"
+          <IconButton
+            label="Open in the panel"
             onClick={() => {
               requestAgent(asked.task ?? "", step.result?.conversationId);
               openToolbox(shell, "agents");
             }}
           >
             <PanelRightOpenIcon />
-          </Button>
+          </IconButton>
         )}
         {run === undefined || found === undefined ? null : (
           <DelegateSessionActions run={run} terminal={found.terminal} />
         )}
-        <span
-          role="img"
-          aria-label={
+        <StatusIcon
+          status={
             running
-              ? "Working"
+              ? "working"
               : failed
-                ? "Failed"
+                ? "failed"
                 : run?.status === "stopped"
-                  ? "Stopped"
-                  : "Done"
+                  ? "stopped"
+                  : "done"
           }
-          className={cn("shrink-0", failed && "text-destructive")}
-        >
-          {running ? (
-            <Spinner className="size-3.5" />
-          ) : failed ? (
-            <CircleAlertIcon className="size-3.5" />
-          ) : (
-            <CheckIcon className="size-3.5 text-muted-foreground" />
-          )}
-        </span>
+        />
       </div>
       <CollapsibleTrigger
         className="group flex w-full items-start gap-2 px-3 pt-1 pb-2.5 text-left"

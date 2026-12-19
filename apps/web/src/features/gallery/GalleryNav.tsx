@@ -1,48 +1,47 @@
-// The component list in the secondary sidebar, grouped into Composite and Primitives: choosing one shows it in the
-// main area. The order comes from the registry, so adding an entry there adds it here.
+// The component list in the secondary sidebar: choosing one shows it in the main area. The registry gives the order,
+// building blocks first and then complete components, each alphabetical.
 
-import { Button, FilterHeader } from "@workstation/ui";
+import { Button, FilterBox } from "@workstation/ui";
 import { useState } from "react";
-import { GALLERY, type GalleryGroup } from "./registry.tsx";
+import { GALLERY, TIERS } from "./registry.tsx";
 import { selectComponent, useSelectedComponent } from "./selection.ts";
-
-const GROUPS: { id: GalleryGroup; label: string }[] = [
-  { id: "composite", label: "Composite" },
-  { id: "primitive", label: "Primitives" },
-];
 
 export function GalleryNav({ onChoose }: { onChoose?: () => void }) {
   const selected = useSelectedComponent() ?? GALLERY[0]?.id;
   const [filter, setFilter] = useState("");
   const needle = filter.trim().toLowerCase();
   const visible = GALLERY.filter(
-    (entry) =>
-      needle === "" ||
-      entry.title.toLowerCase().includes(needle) ||
-      entry.about.toLowerCase().includes(needle),
+    (entry) => needle === "" || entry.title.toLowerCase().includes(needle),
   );
 
   return (
     <div className="flex h-full flex-col">
-      <FilterHeader
-        title="Components"
-        count={GALLERY.length}
-        filterValue={filter}
-        onFilterChange={setFilter}
-        filterPlaceholder="Filter components"
-      />
+      <div className="flex flex-col gap-2 px-3 pt-3 pb-2">
+        <h2 className="flex items-baseline gap-2 text-sm font-medium">
+          Components
+          <span className="text-xs font-normal text-muted-foreground tabular-nums">
+            {GALLERY.length}
+          </span>
+        </h2>
+        <FilterBox
+          value={filter}
+          onChange={setFilter}
+          label="Filter components"
+          className="w-full"
+        />
+      </div>
       <nav
         aria-label="Components"
         className="flex min-h-0 flex-1 flex-col gap-3 overflow-x-hidden overflow-y-auto px-1.5 pb-3"
       >
-        {GROUPS.map((group) => {
-          const entries = visible.filter((entry) => entry.group === group.id);
+        {TIERS.map(({ tier, title }) => {
+          const entries = visible.filter((entry) => entry.tier === tier);
           if (entries.length === 0) return null;
           return (
-            <section key={group.id} aria-label={group.label}>
-              <h2 className="px-2 pb-1 text-[11px] font-medium text-muted-foreground">
-                {group.label}
-              </h2>
+            <section key={tier} aria-label={title} className="flex flex-col">
+              <h3 className="px-2 pt-1 pb-1 text-xs font-medium text-muted-foreground">
+                {title}
+              </h3>
               <ul className="flex flex-col gap-0.5">
                 {entries.map((entry) => (
                   <li key={entry.id}>

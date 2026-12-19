@@ -7,6 +7,9 @@ import {
   Button,
   cn,
   EmptyState,
+  Hint,
+  Kbd,
+  PageHeader,
   SegmentedControl,
   StatusIcon,
 } from "@workstation/ui";
@@ -17,7 +20,6 @@ import {
   InboxIcon,
 } from "lucide-react";
 import { useEffect, useMemo } from "react";
-import { Breadcrumb, KeyCap } from "@/app/Breadcrumb.tsx";
 import { AskCard } from "@/features/chat/AskCard.tsx";
 import { useConversation } from "@/features/chat/use-conversation.ts";
 import { failureText } from "@/features/conversations/RunStateMark.tsx";
@@ -168,15 +170,19 @@ export function InboxList({ workspace }: { workspace: Workspace | undefined }) {
         <div className="flex h-8 items-center gap-2 px-1.5">
           <h2 className="flex-1 text-sm font-semibold">Inbox</h2>
           {unread.length === 0 ? null : (
-            <button
-              type="button"
-              aria-label="Mark all done"
-              title="Mark all done"
-              onClick={() => void markInboxRead()}
-              className="grid size-7 place-items-center rounded-md text-muted-foreground outline-none hover:bg-sidebar-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring [&_svg]:size-4"
+            <Hint
+              label="Mark all done"
+              render={
+                <button
+                  type="button"
+                  aria-label="Mark all done"
+                  onClick={() => void markInboxRead()}
+                  className="grid size-7 place-items-center rounded-md text-muted-foreground outline-none hover:bg-sidebar-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring [&_svg]:size-4"
+                />
+              }
             >
               <CheckCheckIcon />
-            </button>
+            </Hint>
           )}
         </div>
         <SegmentedControl
@@ -194,7 +200,6 @@ export function InboxList({ workspace }: { workspace: Workspace | undefined }) {
             tabStore.set(next);
             chosenStore.set(undefined);
           }}
-          size="sm"
           className="self-start"
         />
       </div>
@@ -298,7 +303,7 @@ export function InboxPage({
   if (chosen === undefined)
     return (
       <div className="flex h-full min-h-0 flex-col">
-        <Breadcrumb trail={["Inbox"]} />
+        <PageHeader trail={["Inbox"]} />
         <EmptyState
           icon={<InboxIcon />}
           title={tab === "needs" ? "Nothing needs you" : "Nothing here"}
@@ -308,9 +313,9 @@ export function InboxPage({
     );
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <Breadcrumb
+      <PageHeader
         trail={[chosen.from, chosen.title]}
-        action={
+        actions={
           <Button
             variant="ghost"
             size="sm"
@@ -392,7 +397,7 @@ function Question({
         <span className="font-medium text-foreground">{entry.from}</span>
         <span className="truncate">for {entry.title}</span>
         <span className="ml-auto flex shrink-0 items-center gap-1.5 rounded-md bg-warning/12 px-2 py-0.5 text-warning">
-          <span className="size-1.5 rounded-full bg-warning" />
+          <StatusIcon status="waiting" dot />
           Needs you · {ago(entry.at, now)}
         </span>
       </div>
@@ -424,7 +429,7 @@ function Keys({ keys, label }: { keys: string[]; label: string }) {
   return (
     <span className="flex items-center gap-1">
       {keys.map((key) => (
-        <KeyCap key={key}>{key}</KeyCap>
+        <Kbd key={key}>{key}</Kbd>
       ))}
       <span className="ml-0.5">{label}</span>
     </span>

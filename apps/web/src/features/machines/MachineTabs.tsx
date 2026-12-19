@@ -1,8 +1,7 @@
-import { cn } from "cn";
 // The machines a machine page of Preferences can edit, as a small switch in the page header, each with its connection.
 // Only the Core that served this page exists for now; others join when the browser can reach more machines.
 
-import { Tabs, TabsList, TabsTrigger } from "@workstation/ui";
+import { Hint, StatusDot, Tabs, TabsList, TabsTrigger } from "@workstation/ui";
 import { STATUS } from "@/components/status.ts";
 import type { Status } from "@/features/chat/use-conversation.ts";
 import { knownMachines, type Machine } from "./machines.ts";
@@ -23,16 +22,18 @@ export function MachineTabs({
   if (only !== undefined) {
     const onlyStatus: Status = only.kind === "local" ? status : "offline";
     return (
-      <span
-        title={`${only.name}: ${STATUS[onlyStatus].label}`}
-        className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground"
+      <Hint
+        label={`${only.name}: ${STATUS[onlyStatus].label}`}
+        render={
+          <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground" />
+        }
       >
-        <span
-          aria-hidden="true"
-          className={cn("size-2 shrink-0 rounded-full", STATUS[onlyStatus].dot)}
+        <StatusDot
+          tone={STATUS[onlyStatus].tone}
+          pulse={STATUS[onlyStatus].pulse === true}
         />
         <span className="truncate">{only.name}</span>
-      </span>
+      </Hint>
     );
   }
   return (
@@ -47,21 +48,22 @@ export function MachineTabs({
         {machines.map((item) => {
           const itemStatus: Status = item.kind === "local" ? status : "offline";
           return (
-            <TabsTrigger
+            <Hint
               key={item.id}
-              value={item.id}
-              title={`${item.name}: ${STATUS[itemStatus].label}`}
-              className="max-w-40 px-2 text-xs"
+              label={`${item.name}: ${STATUS[itemStatus].label}`}
+              render={
+                <TabsTrigger
+                  value={item.id}
+                  className="max-w-40 px-2 text-xs"
+                />
+              }
             >
-              <span
-                aria-hidden="true"
-                className={cn(
-                  "size-2 shrink-0 rounded-full",
-                  STATUS[itemStatus].dot,
-                )}
+              <StatusDot
+                tone={STATUS[itemStatus].tone}
+                pulse={STATUS[itemStatus].pulse === true}
               />
               <span className="truncate">{item.name}</span>
-            </TabsTrigger>
+            </Hint>
           );
         })}
       </TabsList>

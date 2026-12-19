@@ -1,7 +1,7 @@
 // The Skills section of the setup sidebar: the skills found for this conversation's folder, each a name and a switch;
 // the description and what its line costs are on hover. Shadowed and broken skills are left to the Skills page.
 import type { SetSkills, SkillState } from "@workstation/protocol";
-import { FoldGroup, FoldRow } from "@workstation/ui";
+import { ListRow, SwitchGroup } from "@workstation/ui";
 import { groupSkills, switchable, tally } from "@/features/skills/groups.ts";
 import { compact } from "./ContextBreakdown.tsx";
 import { SetupSection } from "./SetupSection.tsx";
@@ -33,7 +33,7 @@ export function SkillsSection({
           {groupSkills(usable).map((group) => {
             const { on, of } = tally(group.skills);
             return (
-              <FoldGroup
+              <SwitchGroup
                 key={group.id}
                 id={`skills:${group.id}`}
                 title={group.title}
@@ -52,7 +52,7 @@ export function SkillsSection({
                 }
               >
                 {group.skills.map((skill) => (
-                  <FoldRow
+                  <ListRow
                     key={skill.path}
                     indent={1}
                     title={skill.name}
@@ -75,7 +75,7 @@ export function SkillsSection({
                     }}
                   />
                 ))}
-              </FoldGroup>
+              </SwitchGroup>
             );
           })}
         </div>

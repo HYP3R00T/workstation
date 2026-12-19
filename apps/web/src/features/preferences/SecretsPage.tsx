@@ -8,13 +8,12 @@ import {
   Button,
   ComingSoonBadge,
   ComingSoonRow,
-  ControlButton,
   EmptyState,
+  IconButton,
   Input,
-  RowAction,
+  Section,
   SettingsGroup,
   SettingsRow,
-  SettingsSection,
   Switch,
 } from "@workstation/ui";
 import {
@@ -49,7 +48,7 @@ export function SecretsPage({
   const [machine, setMachine] = useState<string[]>([]);
   return (
     <div className="flex flex-col gap-10">
-      <SettingsSection
+      <Section
         title="Secrets"
         line={
           <>
@@ -69,9 +68,9 @@ export function SecretsPage({
           </span>
         </h4>
         <SecretsList onNames={setMachine} />
-      </SettingsSection>
+      </Section>
       <ProjectSecrets workspace={workspace} machine={machine} />
-      <SettingsSection
+      <Section
         title="Hide personal data from models"
         badge={<ComingSoonBadge />}
         line="Names, emails and IDs are swapped for placeholders before anything reaches a model, and swapped back in the answer."
@@ -83,7 +82,7 @@ export function SecretsPage({
             preview={<Switch aria-label="Hide personal data" />}
           />
         </SettingsGroup>
-      </SettingsSection>
+      </Section>
     </div>
   );
 }
@@ -203,7 +202,7 @@ function ProjectSecrets({
     };
   }, [key]);
   return (
-    <SettingsSection
+    <Section
       title="Projects with their own"
       line="Set on each project's page. With the same name, the project's value wins in its conversations."
     >
@@ -220,18 +219,18 @@ function ProjectSecrets({
                 label={name}
                 hint={`${project.name} · ${machine.includes(name) ? "overrides the one on this machine" : "its own value"}`}
               >
-                <ControlButton
+                <IconButton
                   label={`Open ${project.name}`}
                   onClick={() => openProjectSettings(project.id)}
                 >
                   <ArrowUpRightIcon />
-                </ControlButton>
+                </IconButton>
               </SettingsRow>
             )),
           )}
         </SettingsGroup>
       )}
-    </SettingsSection>
+    </Section>
   );
 }
 
@@ -348,13 +347,13 @@ function SecretRow({
             </span>
           ) : (
             <span className="flex shrink-0 items-center gap-2">
-              <RowAction
+              <IconButton
                 label="Replace the value"
                 onClick={() => setEditing("value")}
               >
                 <RefreshCwIcon />
-              </RowAction>
-              <RowAction
+              </IconButton>
+              <IconButton
                 label="Rename"
                 onClick={() => {
                   setDraft(secret.name);
@@ -362,14 +361,14 @@ function SecretRow({
                 }}
               >
                 <PencilIcon />
-              </RowAction>
-              <RowAction
+              </IconButton>
+              <IconButton
                 label={`Delete ${secret.name}`}
-                destructive
+                danger
                 onClick={() => setConfirming(true)}
               >
                 <Trash2Icon />
-              </RowAction>
+              </IconButton>
             </span>
           )}
         </>
@@ -399,12 +398,12 @@ function SecretRow({
             autoComplete={editing === "value" ? "new-password" : "off"}
             spellCheck={false}
           />
-          <RowAction label="Save" onClick={save}>
+          <IconButton label="Save" onClick={save}>
             <CheckIcon />
-          </RowAction>
-          <RowAction label="Cancel" onClick={done}>
+          </IconButton>
+          <IconButton label="Cancel" onClick={done}>
             <XIcon />
-          </RowAction>
+          </IconButton>
         </form>
       )}
     </div>

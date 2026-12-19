@@ -7,7 +7,15 @@ import type {
   SubagentList,
   Workspace,
 } from "@workstation/protocol";
-import { Button, cn, STATUS, type Status, StatusIcon } from "@workstation/ui";
+import {
+  Button,
+  cn,
+  Hint,
+  IconButton,
+  STATUS,
+  type Status,
+  StatusIcon,
+} from "@workstation/ui";
 import { SquareIcon, XIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useShell } from "@/app/shell.tsx";
@@ -158,19 +166,23 @@ export function WorkerTray({
       <ul className="flex min-w-0 flex-1 flex-wrap gap-1.5">
         {shown.map((worker) => (
           <li key={worker.key}>
-            <button
-              type="button"
-              onClick={() => open(worker)}
-              title={`${worker.title} · ${chipLabel(worker.state)}`}
-              className={cn(
-                "flex h-7 max-w-56 items-center gap-1.5 rounded-full px-2.5 text-xs outline-none hover:brightness-125 focus-visible:ring-2 focus-visible:ring-ring",
-                STATUS[chipStatus(worker.state)].tint,
-              )}
+            <Hint
+              label={`${worker.title} · ${chipLabel(worker.state)}`}
+              render={
+                <button
+                  type="button"
+                  onClick={() => open(worker)}
+                  className={cn(
+                    "flex h-7 max-w-56 items-center gap-1.5 rounded-full px-2.5 text-xs outline-none hover:brightness-125 focus-visible:ring-2 focus-visible:ring-ring",
+                    STATUS[chipStatus(worker.state)].tint,
+                  )}
+                />
+              }
             >
               <StatusIcon
                 status={chipStatus(worker.state)}
                 label={chipLabel(worker.state)}
-                className="size-3.5"
+                dot
               />
               {worker.label === undefined ? null : (
                 <span className="shrink-0 text-muted-foreground">
@@ -183,7 +195,7 @@ export function WorkerTray({
                   <RunStateTimer state={worker.state} />
                 </span>
               ) : null}
-            </button>
+            </Hint>
           </li>
         ))}
       </ul>
@@ -193,25 +205,20 @@ export function WorkerTray({
         </p>
       )}
       {active.length > 0 ? (
-        <Button
-          variant="ghost"
-          size="xs"
-          onClick={stopAll}
-          title="Stop every worker that is still running"
+        <Hint
+          label="Stop every worker that is still running"
+          render={<Button variant="ghost" size="xs" onClick={stopAll} />}
         >
           <SquareIcon />
           Stop all
-        </Button>
+        </Hint>
       ) : (
-        <Button
-          variant="ghost"
-          size="icon-xs"
-          aria-label="Close the workers"
-          title="Close"
+        <IconButton
+          label="Close the workers"
           onClick={() => setSeen(new Set())}
         >
           <XIcon />
-        </Button>
+        </IconButton>
       )}
     </section>
   );

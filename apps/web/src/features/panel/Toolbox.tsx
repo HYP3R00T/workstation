@@ -9,11 +9,10 @@ import type {
   UsageSummary,
   Workspace,
 } from "@workstation/protocol";
-import { cn } from "@workstation/ui";
+import { Chip, cn, IconButton, PanelHeader } from "@workstation/ui";
 import {
   ActivityIcon,
   BotIcon,
-  ChevronLeftIcon,
   FileDiffIcon,
   FolderIcon,
   GitBranchIcon,
@@ -101,15 +100,9 @@ export function Toolbox({
     workspace?.tasks?.filter((task) => task.conversationId === conversationId)
       .length ?? 0;
   const close = (
-    <button
-      type="button"
-      aria-label="Close the toolbox"
-      title="Close"
-      onClick={() => shell.close("right")}
-      className="grid size-7 place-items-center rounded-md text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-4"
-    >
+    <IconButton label="Close the toolbox" onClick={() => shell.close("right")}>
       <XIcon />
-    </button>
+    </IconButton>
   );
   if (place.conversation?.coordinatorOf !== undefined && project !== undefined)
     return (
@@ -123,19 +116,12 @@ export function Toolbox({
   if (view !== undefined && conversationId !== undefined)
     return (
       <div className="flex h-full min-h-0 flex-col">
-        <header className="flex h-11 shrink-0 items-center gap-1 px-2">
-          <button
-            type="button"
-            aria-label="Back to the toolbox"
-            title="Back"
-            onClick={() => setView(undefined)}
-            className="grid size-7 place-items-center rounded-md text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-4"
-          >
-            <ChevronLeftIcon />
-          </button>
-          <h2 className="flex-1 text-sm font-medium">{TITLES[view]}</h2>
-          {close}
-        </header>
+        <PanelHeader
+          title={TITLES[view]}
+          onBack={() => setView(undefined)}
+          backLabel="Back to the toolbox"
+          actions={close}
+        />
         <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-3">
           {view === "files" && file !== undefined ? (
             <FileViewer
@@ -176,12 +162,7 @@ export function Toolbox({
     );
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <header className="flex h-11 shrink-0 items-center px-3">
-        <h2 className="flex-1 text-xs font-medium text-muted-foreground">
-          Open
-        </h2>
-        {close}
-      </header>
+      <PanelHeader title="Open" actions={close} />
       <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
         <ul className="flex flex-col">
           <Tool
@@ -441,12 +422,7 @@ function CoordinatorPanel({
     studios.list?.studios.filter((item) => item.projectId === project.id) ?? [];
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <header className="flex h-11 shrink-0 items-center px-3">
-        <h2 className="flex-1 text-xs font-medium text-muted-foreground">
-          Project
-        </h2>
-        {close}
-      </header>
+      <PanelHeader title="Project" actions={close} />
       <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-3 pb-3">
         <button
           type="button"
@@ -475,13 +451,7 @@ function CoordinatorPanel({
               {repository.ahead === 0 ? null : (
                 <Chip>{repository.ahead} ahead</Chip>
               )}
-              <Chip
-                className={
-                  repository.changes === 0
-                    ? "bg-success/12 text-success"
-                    : "bg-warning/12 text-warning"
-                }
-              >
+              <Chip tone={repository.changes === 0 ? "success" : "warning"}>
                 {repository.changes === 0
                   ? "clean"
                   : `${repository.changes} changed`}
@@ -558,25 +528,6 @@ function CoordinatorPanel({
         </section>
       </div>
     </div>
-  );
-}
-
-function Chip({
-  className,
-  children,
-}: {
-  className?: string;
-  children: ReactNode;
-}) {
-  return (
-    <span
-      className={cn(
-        "flex items-center gap-1 rounded-md bg-muted px-1.5 py-0.5 text-muted-foreground",
-        className,
-      )}
-    >
-      {children}
-    </span>
   );
 }
 

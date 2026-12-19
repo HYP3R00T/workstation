@@ -1,7 +1,7 @@
 // The studios switched on, in the secondary sidebar: each one's screens, to open in the main area beside the chat, and
 // its project's conversations. Studios are found and switched on in Preferences, Studios.
 
-import { Button, EmptyState } from "@workstation/ui";
+import { Button, EmptyState, IconButton } from "@workstation/ui";
 import { LayoutGridIcon, MonitorIcon, SettingsIcon } from "lucide-react";
 import { useEffect } from "react";
 import { useShell } from "@/app/shell.tsx";
@@ -25,15 +25,12 @@ export function StudiosPanel({
     <div className="flex h-full flex-col">
       <div className="flex h-10 shrink-0 items-center justify-between pr-1.5 pl-3">
         <h2 className="text-xs font-medium text-muted-foreground">Studios</h2>
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          aria-label="Studios in Preferences"
-          title="Studios in Preferences"
+        <IconButton
+          label="Studios in Preferences"
           onClick={() => shell.openPreferences("studios")}
         >
           <SettingsIcon />
-        </Button>
+        </IconButton>
       </div>
       {on.length === 0 ? (
         <EmptyState

@@ -3,19 +3,24 @@
 // rule, its prompt, its last run, and edit and delete. A schedule sends its prompt exactly as typed (so `$skill` and `#agent` expand)
 // into a conversation, or into a fresh one each run.
 import type { Schedule, Workspace } from "@workstation/protocol";
-import { Button, cn, EmptyState, Switch } from "@workstation/ui";
+import {
+  Button,
+  cn,
+  EmptyState,
+  Hint,
+  PageHeader,
+  StatusIcon,
+  Switch,
+} from "@workstation/ui";
 import {
   AlertTriangleIcon,
-  CheckIcon,
   ClockIcon,
   PencilIcon,
   PlayIcon,
   PlusIcon,
   TrashIcon,
-  XIcon,
 } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
-import { Breadcrumb } from "@/app/Breadcrumb.tsx";
 import { friendlyTime, missedText, nextText, whenText } from "./form.ts";
 import { ScheduleDialog } from "./ScheduleDialog.tsx";
 import { useSchedules } from "./use-schedules.ts";
@@ -91,9 +96,9 @@ export function SchedulesPage({
   return (
     <div className="flex h-full min-h-0">
       <div className="flex min-w-0 flex-1 flex-col">
-        <Breadcrumb
+        <PageHeader
           trail={["Schedules"]}
-          action={
+          actions={
             <Button size="sm" onClick={() => setEditing({})}>
               <PlusIcon />
               New schedule
@@ -118,19 +123,24 @@ export function SchedulesPage({
                 >
                   {schedules.flatMap((schedule, order) =>
                     runsBetween(schedule, day, day + DAY).map((at) => (
-                      <button
+                      <Hint
                         key={`${schedule.id}-${at}`}
-                        type="button"
-                        title={`${schedule.title ?? schedule.prompt} · ${friendlyTime(at, now)}`}
-                        onClick={() => setChosenId(schedule.id)}
-                        className={cn(
-                          "absolute top-2.5 bottom-2.5 w-1.5 -translate-x-1/2 rounded-full",
-                          HUES[order % HUES.length],
-                          chosen?.id === schedule.id
-                            ? "opacity-100"
-                            : "opacity-70",
-                        )}
-                        style={{ left: `${((at - day) / DAY) * 100}%` }}
+                        label={`${schedule.title ?? schedule.prompt} · ${friendlyTime(at, now)}`}
+                        render={
+                          <button
+                            aria-label={`${schedule.title ?? schedule.prompt} · ${friendlyTime(at, now)}`}
+                            type="button"
+                            onClick={() => setChosenId(schedule.id)}
+                            className={cn(
+                              "absolute top-2.5 bottom-2.5 w-1.5 -translate-x-1/2 rounded-full",
+                              HUES[order % HUES.length],
+                              chosen?.id === schedule.id
+                                ? "opacity-100"
+                                : "opacity-70",
+                            )}
+                            style={{ left: `${((at - day) / DAY) * 100}%` }}
+                          />
+                        }
                       />
                     )),
                   )}
@@ -295,11 +305,9 @@ export function SchedulesPage({
                       key={run.at}
                       className="flex items-center gap-1.5 text-xs"
                     >
-                      {run.status === "failed" ? (
-                        <XIcon className="size-3.5 shrink-0 text-destructive" />
-                      ) : (
-                        <CheckIcon className="size-3.5 shrink-0 text-success" />
-                      )}
+                      <StatusIcon
+                        status={run.status === "failed" ? "failed" : "done"}
+                      />
                       <span className="min-w-0 truncate">
                         {friendlyTime(run.at, now)}
                         {"manual" in run && run.manual === true

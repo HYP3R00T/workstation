@@ -6,13 +6,12 @@
 import type { ConversationSetup, ToolCatalog } from "@workstation/protocol";
 import {
   Chip,
-  FoldGroup,
-  FoldRow,
-  FoldSection,
-  IconChoice,
+  CopyBlock,
+  ListRow,
   onePerPath,
-  ReadBlock,
   Section,
+  SegmentedControl,
+  SwitchGroup,
 } from "@workstation/ui";
 import { AlignLeftIcon, CodeIcon, FolderXIcon, ListIcon } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
@@ -96,7 +95,7 @@ export function AthenaTools({ name }: { name: string }) {
       .find((tool) => tool.name === toolName);
   return (
     <>
-      <FoldSection id="athena-workspace" title="Workspace folders">
+      <Section foldId="athena-workspace" title="Workspace folders">
         <AppFolders
           folders={folders.map((folder) => ({
             path: folder.path,
@@ -105,13 +104,14 @@ export function AthenaTools({ name }: { name: string }) {
           onAdd={onePerPath((path) => changeFolders({ add: path }))}
           onRemove={(path) => void changeFolders({ remove: path })}
         />
-      </FoldSection>
+      </Section>
       <Section
         title="Tools"
         count={`${all.filter((tool) => tool.enabled).length} of ${all.length} on`}
         countLabel={`${name}'s tools that are switched on`}
         actions={
-          <IconChoice
+          <SegmentedControl
+            iconOnly
             label="What a tool row shows"
             value={view}
             onChange={setView}
@@ -134,7 +134,7 @@ export function AthenaTools({ name }: { name: string }) {
         {setup.groups.map((group) => {
           const Icon = toolGroupIcon(group.id);
           return (
-            <FoldGroup
+            <SwitchGroup
               key={group.id}
               id={`athena-tools:${group.id}`}
               title={group.name}
@@ -154,7 +154,7 @@ export function AthenaTools({ name }: { name: string }) {
               {group.tools.map((tool) => {
                 const info = details(tool.name);
                 const schema = (
-                  <ReadBlock
+                  <CopyBlock
                     key="schema"
                     label={`${tool.name} schema`}
                     text={JSON.stringify(info?.parameters ?? {}, null, 2)}
@@ -166,7 +166,7 @@ export function AthenaTools({ name }: { name: string }) {
                   </p>
                 );
                 return (
-                  <FoldRow
+                  <ListRow
                     key={tool.name}
                     indent={1}
                     title={tool.label}
@@ -186,7 +186,7 @@ export function AthenaTools({ name }: { name: string }) {
                     }
                     status={
                       tool.unavailable === undefined ? undefined : (
-                        <Chip title={tool.unavailable}>
+                        <Chip hint={tool.unavailable}>
                           <FolderXIcon className="mr-1 size-3" />
                           Cannot run here
                         </Chip>
@@ -201,10 +201,10 @@ export function AthenaTools({ name }: { name: string }) {
                     {view === "code"
                       ? [schema, description]
                       : [description, schema]}
-                  </FoldRow>
+                  </ListRow>
                 );
               })}
-            </FoldGroup>
+            </SwitchGroup>
           );
         })}
         {error === undefined ? null : (

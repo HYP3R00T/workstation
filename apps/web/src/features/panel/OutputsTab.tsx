@@ -1,6 +1,7 @@
 // The panel's Outputs tab: the files this conversation wrote or edited, from its `write` and `edit` calls in the
 // loaded transcript. A file the viewer can show opens on click, in place of the list.
 import type { Item } from "@workstation/protocol";
+import { Hint } from "@workstation/ui";
 import { kindOf } from "@/features/files/kinds.ts";
 import { FileTypeIcon, showFile } from "@/features/files/viewer.tsx";
 import { SetupSection } from "@/features/setup/SetupSection.tsx";
@@ -42,12 +43,14 @@ export function OutputsTab({
                       path={output.path}
                       className="size-3.5 shrink-0 text-muted-foreground"
                     />
-                    <span
-                      className="min-w-0 flex-1 truncate font-mono text-xs"
-                      title={output.path}
+                    <Hint
+                      label={output.path}
+                      render={
+                        <span className="min-w-0 flex-1 truncate font-mono text-xs" />
+                      }
                     >
                       {output.path}
-                    </span>
+                    </Hint>
                     <span className="shrink-0 text-xs text-muted-foreground">
                       {output.failed
                         ? "failed"

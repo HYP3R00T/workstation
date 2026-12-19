@@ -11,7 +11,8 @@ import type {
 import {
   Badge,
   ComingSoonRow,
-  ControlButton,
+  Hint,
+  IconButton,
   Input,
   Section,
   Switch,
@@ -102,23 +103,21 @@ export function ProjectSettings({
           color={project.color}
           className="size-4"
         />
-        <h1
-          className="min-w-0 truncate text-sm font-medium"
-          title={project.folders.join("\n")}
-        >
-          {project.name}
+        <h1 className="flex min-w-0 text-sm font-medium">
+          <Hint label={project.folders.join("\n")}>
+            <span className="truncate">{project.name}</span>
+          </Hint>
         </h1>
-        <Badge
-          variant="secondary"
-          title={SCOPES.project.hint}
-          className="ml-auto"
+        <Hint
+          label={SCOPES.project.hint}
+          render={<Badge variant="secondary" className="ml-auto" />}
         >
           <FolderIcon />
           {SCOPES.project.label}
-        </Badge>
-        <ControlButton
+        </Hint>
+        <IconButton
+          danger
           label="Delete project"
-          className="text-destructive hover:bg-destructive/10 hover:text-destructive"
           onClick={() =>
             setConfirm({
               title: `Delete ${project.name}?`,
@@ -133,7 +132,7 @@ export function ProjectSettings({
           }
         >
           <Trash2Icon />
-        </ControlButton>
+        </IconButton>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-6 py-4">
         <div className={`${NARROW} flex flex-col gap-6`}>
@@ -157,7 +156,7 @@ export function ProjectSettings({
                   ...(i === 0 && project.folders.length > 1
                     ? { badges: ["Main"] }
                     : {}),
-                  actions: <OpenIn folder={path} size="icon-xs" />,
+                  actions: <OpenIn folder={path} />,
                 }))}
                 minimum={1}
                 onAdd={(paths) =>

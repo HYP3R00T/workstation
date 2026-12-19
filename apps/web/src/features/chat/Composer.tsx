@@ -17,13 +17,10 @@ import {
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuTrigger,
+  Hint,
   InputGroup,
   InputGroupAddon,
   InputGroupButton,
-  Kbd,
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
 } from "@workstation/ui";
 import {
   ArrowUpIcon,
@@ -955,13 +952,13 @@ export function Composer({
               hint ? "opacity-100" : "opacity-70",
             )}
           >
-            <span
-              className="flex items-center gap-1"
-              title="Shift+Tab changes the mode"
+            <Hint
+              label="Shift+Tab changes the mode"
+              render={<span className="flex items-center gap-1" />}
             >
               <HintKey>⇧</HintKey>
               <HintKey>Tab</HintKey> mode
-            </span>
+            </Hint>
             {marks.map(({ mark, label }) => (
               <button
                 key={mark}
@@ -1030,32 +1027,28 @@ function BoxButton({
   children: ReactNode;
 }) {
   return (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <InputGroupButton
-            type={submit ? "submit" : "button"}
-            variant={primary ? "default" : "ghost"}
-            size="icon-xs"
-            aria-label={label}
-            {...(pressed === undefined ? {} : { "aria-pressed": pressed })}
-            disabled={disabled}
-            {...(onClick === undefined ? {} : { onClick })}
-            className={cn(
-              inset ? "size-6 rounded-full" : "size-7 rounded-full",
-              pressed === true && "bg-background text-foreground shadow-sm",
-              pressed === false && "text-muted-foreground",
-            )}
-          />
-        }
-      >
-        {children}
-      </TooltipTrigger>
-      <TooltipContent side="top" className="flex items-center gap-2">
-        {label}
-        {shortcut === undefined ? null : <Kbd>{shortcut}</Kbd>}
-      </TooltipContent>
-    </Tooltip>
+    <Hint
+      label={label}
+      shortcut={shortcut}
+      render={
+        <InputGroupButton
+          type={submit ? "submit" : "button"}
+          variant={primary ? "default" : "ghost"}
+          size="icon-xs"
+          aria-label={label}
+          {...(pressed === undefined ? {} : { "aria-pressed": pressed })}
+          disabled={disabled}
+          {...(onClick === undefined ? {} : { onClick })}
+          className={cn(
+            inset ? "size-6 rounded-full" : "size-7 rounded-full",
+            pressed === true && "bg-background text-foreground shadow-sm",
+            pressed === false && "text-muted-foreground",
+          )}
+        />
+      }
+    >
+      {children}
+    </Hint>
   );
 }
 

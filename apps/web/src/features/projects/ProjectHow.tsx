@@ -102,7 +102,6 @@ export function ProjectHow({
         hint="How much freedom new threads start with."
       >
         <SegmentedControl
-          size="sm"
           label="Default thread mode"
           value={project.mode ?? NONE}
           options={[

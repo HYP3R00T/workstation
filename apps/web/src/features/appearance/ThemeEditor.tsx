@@ -9,13 +9,13 @@ import {
 } from "@workstation/protocol/themes";
 import {
   Button,
-  ControlButton,
   Dialog,
   DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  IconButton,
   Input,
   Label,
   Select,
@@ -28,7 +28,7 @@ import {
 import { DownloadIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { previewTheme } from "@/lib/theme.ts";
-import { ThemePreview } from "./ThemeCard.tsx";
+import { ThemePreview } from "./ThemePreview.tsx";
 import { exportTheme } from "./themes.ts";
 
 const HEX = /^#[0-9a-f]{6}$/i;
@@ -206,12 +206,12 @@ export function ThemeEditor({
           </div>
         </div>
         <DialogFooter className="sm:justify-between">
-          <ControlButton
+          <IconButton
             label="Export the theme"
             onClick={() => exportTheme(draft)}
           >
             <DownloadIcon />
-          </ControlButton>
+          </IconButton>
           <div className="flex gap-2">
             <Button variant="outline" onClick={onClose}>
               Cancel

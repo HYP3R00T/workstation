@@ -33,7 +33,7 @@ export function PopoverCard({
       align={align}
       sideOffset={sideOffset}
       className={cn(
-        mode === "menu" ? "w-64 gap-0.5 p-1" : "w-80 gap-3 p-3",
+        mode === "menu" ? "w-64 gap-0 p-1" : "w-80 gap-3 p-3",
         className,
       )}
     >

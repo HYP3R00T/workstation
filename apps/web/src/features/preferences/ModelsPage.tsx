@@ -5,11 +5,11 @@ import type { ProviderState, RoutingDecision } from "@workstation/protocol";
 import { settingDefinition } from "@workstation/protocol/settings";
 import {
   ComingSoonRow,
+  Section,
   SegmentedControl,
   SettingSelect,
   SettingsGroup,
   SettingsRow,
-  SettingsSection,
 } from "@workstation/ui";
 import { ModelSelect } from "@/features/models/ModelSelect.tsx";
 import { ModelsPanel } from "@/features/models/ModelsPanel.tsx";
@@ -26,7 +26,7 @@ type Routing = {
 export function ModelsPage({ state }: { state: ProviderState | undefined }) {
   return (
     <div className="flex flex-col gap-10 py-2">
-      <SettingsSection
+      <Section
         title="Defaults"
         line="What a new conversation starts with, instead of whatever you used last."
       >
@@ -35,32 +35,32 @@ export function ModelsPage({ state }: { state: ProviderState | undefined }) {
           <DefaultThinking />
           <BackgroundModel state={state} />
         </SettingsGroup>
-      </SettingsSection>
-      <SettingsSection
+      </Section>
+      <Section
         title="Routing"
         line="Before a coordinator starts on your message, a small decision model suggests where it goes. Off: the coordinator reads everything and decides itself."
       >
         <SettingsGroup>
           <RoutingRows />
         </SettingsGroup>
-      </SettingsSection>
-      <SettingsSection
+      </Section>
+      <Section
         title="In the model picker"
         line="Each provider shows only the controls it really has. They are picked in the conversation, not here."
       >
         <SettingsGroup>
           <PickerControls state={state} />
         </SettingsGroup>
-      </SettingsSection>
-      <SettingsSection
+      </Section>
+      <Section
         title="Providers"
         line="Sign in with a subscription or add an API key, then choose which models show in your picker."
       >
         <div className="h-[38rem] min-h-0">
           <ModelsPanel state={state} />
         </div>
-      </SettingsSection>
-      <SettingsSection title="Requests" line="How Core talks to providers.">
+      </Section>
+      <Section title="Requests" line="How Core talks to providers.">
         <SettingsGroup>
           <DeclaredRows keys={["agent.retries"]} />
           <ComingSoonRow
@@ -68,7 +68,6 @@ export function ModelsPage({ state }: { state: ProviderState | undefined }) {
             hint="For API-key providers: keep the cache 5 minutes or 1 hour. Subscriptions decide this themselves."
             preview={
               <SegmentedControl
-                size="sm"
                 label="Prompt cache length"
                 value="short"
                 options={[
@@ -81,7 +80,7 @@ export function ModelsPage({ state }: { state: ProviderState | undefined }) {
             }
           />
         </SettingsGroup>
-      </SettingsSection>
+      </Section>
     </div>
   );
 }
@@ -119,7 +118,6 @@ function DefaultThinking() {
       wide
     >
       <SegmentedControl
-        size="sm"
         label="Default thinking"
         value={String(preferences.value("models.defaultThinking"))}
         options={setting.options}

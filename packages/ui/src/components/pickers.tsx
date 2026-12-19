@@ -1,9 +1,11 @@
 // The one look of every pick-one grid of colours, icons and faces: cells of one size on one grid, and the same mark
 // on the chosen one, a ring set off from its contents. The Appearance accent picker set the style; everything else
 // that picks a colour or a symbol uses these, so they cannot drift apart.
+
 import type { ReactNode } from "react";
 import { cn } from "../lib/utils.ts";
 import { ToggleGroup, ToggleGroupItem } from "../ui/toggle-group.tsx";
+import { Hint } from "./Hint.tsx";
 
 /**
  * The mark of the chosen one: one outline with a real gap (an outline offset leaves what is behind showing, where a ring
@@ -69,18 +71,18 @@ export function ColorChoice({
   chosen: boolean;
 }) {
   return (
-    <ToggleGroupItem
-      value={value}
-      aria-label={name}
-      title={name}
-      className={CELL}
+    <Hint
+      label={name}
+      render={
+        <ToggleGroupItem value={value} aria-label={name} className={CELL} />
+      }
     >
       <span
         aria-hidden="true"
         className={cn("size-5 rounded-full", chosen && CHOSEN)}
         style={{ backgroundColor: color }}
       />
-    </ToggleGroupItem>
+    </Hint>
   );
 }
 
@@ -103,11 +105,15 @@ export function GlyphChoice({
   children: ReactNode;
 }) {
   return (
-    <ToggleGroupItem
-      value={value}
-      aria-label={name}
-      title={name}
-      className={cn(CELL, large && "size-12 min-w-12")}
+    <Hint
+      label={name}
+      render={
+        <ToggleGroupItem
+          value={value}
+          aria-label={name}
+          className={cn(CELL, large && "size-12 min-w-12")}
+        />
+      }
     >
       <span
         aria-hidden="true"
@@ -120,6 +126,6 @@ export function GlyphChoice({
       >
         {children}
       </span>
-    </ToggleGroupItem>
+    </Hint>
   );
 }

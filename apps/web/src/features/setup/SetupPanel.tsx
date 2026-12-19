@@ -15,7 +15,7 @@ import type {
   UsageSummary,
   Workspace,
 } from "@workstation/protocol";
-import { FoldGroup, FoldRow } from "@workstation/ui";
+import { ListRow, SwitchGroup } from "@workstation/ui";
 import { useCallback, useEffect, useState } from "react";
 import { UsageChip } from "@/features/chat/UsageChip.tsx";
 import { ContextTab } from "@/features/panel/ContextTab.tsx";
@@ -247,7 +247,7 @@ function ToolGroupRow({
   const Icon = toolGroupIcon(group.id);
   const reason = group.tools[0]?.unavailable;
   return (
-    <FoldGroup
+    <SwitchGroup
       id={`tools:${group.id}`}
       title={group.name}
       icon={<Icon />}
@@ -260,7 +260,7 @@ function ToolGroupRow({
       onToggle={(checked) => set(group.tools, checked)}
     >
       {group.tools.map((tool) => (
-        <FoldRow
+        <ListRow
           key={tool.name}
           indent={1}
           title={tool.label}
@@ -277,6 +277,6 @@ function ToolGroupRow({
           }}
         />
       ))}
-    </FoldGroup>
+    </SwitchGroup>
   );
 }

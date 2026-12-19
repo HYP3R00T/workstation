@@ -10,8 +10,8 @@ import {
   Button,
   cn,
   EmptyState,
+  Hint,
   PageHeader,
-  PageShell,
   STATUS,
   type Status,
   StatusIcon,
@@ -68,9 +68,12 @@ export function ProjectPage({
   const project = workspace?.projects.find((item) => item.id === projectId);
   if (workspace === undefined || project === undefined)
     return (
-      <PageShell width="wide" header={<PageHeader title="Project" />}>
-        <p className="text-sm text-muted-foreground">This project is gone.</p>
-      </PageShell>
+      <div className="flex h-full min-h-0 flex-col">
+        <PageHeader trail={["Project"]} />
+        <p className="px-6 py-5 text-sm text-muted-foreground">
+          This project is gone.
+        </p>
+      </div>
     );
   const board = boardOf(workspace, projectId, unread);
   const firstSection = workspace.sections.find(
@@ -81,86 +84,90 @@ export function ProjectPage({
     { id: "board", label: "Board", icon: <SquareKanbanIcon /> },
   ];
   return (
-    <PageShell
-      width="wide"
-      header={
-        <PageHeader
-          icon={<ProjectIcon icon={project.icon} color={project.color} />}
-          title={project.name}
-          actions={
-            <div className="flex items-center gap-3">
-              <div className="flex items-center gap-1">
-                {firstSection === undefined ? null : (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => onNew(firstSection.id)}
-                  >
-                    <SquarePenIcon />
-                    New conversation
-                  </Button>
-                )}
+    <div className="flex h-full min-h-0 flex-col bg-background text-foreground">
+      <PageHeader
+        trail={[
+          <>
+            <ProjectIcon icon={project.icon} color={project.color} />
+            {project.name}
+          </>,
+        ]}
+        actions={
+          <div className="flex items-center gap-3">
+            <div className="flex items-center gap-1">
+              {firstSection === undefined ? null : (
                 <Button
                   variant="ghost"
                   size="sm"
-                  onClick={() =>
-                    void workspaceApi
-                      .openProjectCoordinator(projectId)
-                      .then((result) => {
-                        if ("id" in result) onOpen(result.id);
-                      })
-                  }
+                  onClick={() => onNew(firstSection.id)}
                 >
-                  <BotIcon />
-                  Coordinator
+                  <SquarePenIcon />
+                  New conversation
                 </Button>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => openProjectSettings(projectId)}
-                >
-                  <SettingsIcon />
-                  Settings
-                </Button>
-              </div>
-              <span aria-hidden className="h-5 w-px bg-border" />
-              <div role="tablist" className="flex items-center gap-1">
-                {tabs.map((item) => (
-                  <Button
-                    key={item.id}
-                    role="tab"
-                    aria-selected={tab === item.id}
-                    variant={tab === item.id ? "secondary" : "ghost"}
-                    size="sm"
-                    onClick={() => openProjectPage(projectId, item.id)}
-                  >
-                    {item.icon}
-                    {item.label}
-                  </Button>
-                ))}
-              </div>
+              )}
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() =>
+                  void workspaceApi
+                    .openProjectCoordinator(projectId)
+                    .then((result) => {
+                      if ("id" in result) onOpen(result.id);
+                    })
+                }
+              >
+                <BotIcon />
+                Coordinator
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => openProjectSettings(projectId)}
+              >
+                <SettingsIcon />
+                Settings
+              </Button>
             </div>
-          }
-        />
-      }
-    >
-      {tab === "board" ? (
-        <ProjectBoard board={board} now={now} onOpen={onOpen} />
-      ) : (
-        <Overview
-          workspace={workspace}
-          projectId={projectId}
-          board={board}
-          now={now}
-          onOpen={onOpen}
-          onNew={
-            firstSection === undefined
-              ? undefined
-              : () => onNew(firstSection.id)
-          }
-        />
-      )}
-    </PageShell>
+            <span aria-hidden className="h-5 w-px bg-border" />
+            <div role="tablist" className="flex items-center gap-1">
+              {tabs.map((item) => (
+                <Button
+                  key={item.id}
+                  role="tab"
+                  aria-selected={tab === item.id}
+                  variant={tab === item.id ? "secondary" : "ghost"}
+                  size="sm"
+                  onClick={() => openProjectPage(projectId, item.id)}
+                >
+                  {item.icon}
+                  {item.label}
+                </Button>
+              ))}
+            </div>
+          </div>
+        }
+      />
+      <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
+        <div className="flex w-full flex-col gap-6">
+          {tab === "board" ? (
+            <ProjectBoard board={board} now={now} onOpen={onOpen} />
+          ) : (
+            <Overview
+              workspace={workspace}
+              projectId={projectId}
+              board={board}
+              now={now}
+              onOpen={onOpen}
+              onNew={
+                firstSection === undefined
+                  ? undefined
+                  : () => onNew(firstSection.id)
+              }
+            />
+          )}
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -483,22 +490,26 @@ function Repositories({ projectId, now }: { projectId: string; now: number }) {
                 {repository.branch ?? "Detached"}
               </span>
               {repository.ahead === 0 ? null : (
-                <span
-                  className="flex items-center gap-0.5 text-xs text-muted-foreground"
-                  title={`${repository.ahead} commits not pushed`}
+                <Hint
+                  label={`${repository.ahead} commits not pushed`}
+                  render={
+                    <span className="flex items-center gap-0.5 text-xs text-muted-foreground" />
+                  }
                 >
                   <ArrowUpIcon className="size-3" />
                   {repository.ahead}
-                </span>
+                </Hint>
               )}
               {repository.behind === 0 ? null : (
-                <span
-                  className="flex items-center gap-0.5 text-xs text-muted-foreground"
-                  title={`${repository.behind} commits to pull`}
+                <Hint
+                  label={`${repository.behind} commits to pull`}
+                  render={
+                    <span className="flex items-center gap-0.5 text-xs text-muted-foreground" />
+                  }
                 >
                   <ArrowDownIcon className="size-3" />
                   {repository.behind}
-                </span>
+                </Hint>
               )}
               <span className="text-xs text-muted-foreground">
                 {repository.changes === 0

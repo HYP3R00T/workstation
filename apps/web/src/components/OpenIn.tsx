@@ -2,7 +2,7 @@
 // editor chosen in Preferences › General (the first found when none is chosen). Core starts them on its own machine,
 // so from another device they are greyed out and say why.
 import type { OpenInApps } from "@workstation/protocol";
-import { ControlButton } from "@workstation/ui";
+import { IconButton } from "@workstation/ui";
 import { CodeXmlIcon, SquareTerminalIcon } from "lucide-react";
 import { useState } from "react";
 import { call } from "@/lib/api.ts";
@@ -14,13 +14,7 @@ export function useOpenInApps(): OpenInApps | undefined {
   return useFetched<OpenInApps>("/api/open-in").value;
 }
 
-export function OpenIn({
-  folder,
-  size = "icon-sm",
-}: {
-  folder: string | undefined;
-  size?: "icon-xs" | "icon-sm";
-}) {
+export function OpenIn({ folder }: { folder: string | undefined }) {
   const apps = useOpenInApps();
   const [problem, setProblem] = useState<string>();
   const here = onCoreMachine();
@@ -43,32 +37,30 @@ export function OpenIn({
   const editor = why("editor");
   return (
     <span className="inline-flex items-center gap-0.5">
-      <ControlButton
+      <IconButton
         label={
           problem ??
           (terminal === undefined
             ? "Open in terminal"
             : `Open in terminal: ${terminal}`)
         }
-        size={size}
         disabled={terminal !== undefined}
         onClick={() => void open("terminal")}
       >
         <SquareTerminalIcon />
-      </ControlButton>
-      <ControlButton
+      </IconButton>
+      <IconButton
         label={
           problem ??
           (editor === undefined
             ? "Open in editor"
             : `Open in editor: ${editor}`)
         }
-        size={size}
         disabled={editor !== undefined}
         onClick={() => void open("editor")}
       >
         <CodeXmlIcon />
-      </ControlButton>
+      </IconButton>
     </span>
   );
 }

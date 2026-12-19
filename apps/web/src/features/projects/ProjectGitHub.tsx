@@ -5,7 +5,7 @@ import type {
   ProjectGitHub as GitHubList,
   ProjectGitHubItem,
 } from "@workstation/protocol";
-import { Chip, ControlButton, EmptyState } from "@workstation/ui";
+import { Chip, EmptyState, IconButton } from "@workstation/ui";
 import {
   CircleDotIcon,
   ExternalLinkIcon,
@@ -48,9 +48,9 @@ export function ProjectGitHub({
     return (
       <div className="flex items-center gap-2 text-sm text-muted-foreground">
         <span className="flex-1">{value.problem}</span>
-        <ControlButton label="Look again" onClick={reload}>
+        <IconButton label="Look again" onClick={reload}>
           <RefreshCwIcon />
-        </ControlButton>
+        </IconButton>
       </div>
     );
   if (value.items.length === 0)
@@ -104,15 +104,15 @@ export function ProjectGitHub({
           {item.labels?.slice(0, 2).map((label) => (
             <Chip key={label}>{label}</Chip>
           ))}
-          <ControlButton
+          <IconButton
             label="Open on GitHub"
             onClick={() =>
               window.open(item.url, "_blank", "noopener,noreferrer")
             }
           >
             <ExternalLinkIcon />
-          </ControlButton>
-          <ControlButton
+          </IconButton>
+          <IconButton
             label="Ask an agent about it"
             onClick={() =>
               onAsk(
@@ -121,7 +121,7 @@ export function ProjectGitHub({
             }
           >
             <MessageSquarePlusIcon />
-          </ControlButton>
+          </IconButton>
         </li>
       ))}
     </ul>

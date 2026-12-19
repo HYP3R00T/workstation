@@ -1,7 +1,7 @@
 // The Agents section of the setup sidebar: the agents found for this conversation's folder, each a face, a name and a
 // switch; the description is on hover. An agent that is off cannot be reached with `#name` or by delegation here.
 import type { AgentState, SetAgents } from "@workstation/protocol";
-import { cn, SWITCH_ROW, Switch } from "@workstation/ui";
+import { cn, Hint, SWITCH_ROW, Switch } from "@workstation/ui";
 import { AgentFace } from "@/features/agents/AgentFace.tsx";
 import { SetupSection } from "./SetupSection.tsx";
 
@@ -26,10 +26,10 @@ export function AgentsSection({
       ) : (
         <ul className="flex flex-col">
           {usable.map((agent) => (
-            <li
+            <Hint
               key={agent.path}
-              className={cn(SWITCH_ROW, "pl-1")}
-              title={[agent.description, agent.path].join("\n\n")}
+              label={[agent.description, agent.path].join("\n\n")}
+              render={<li className={cn(SWITCH_ROW, "pl-1")} />}
             >
               <AgentFace agent={agent} className="size-4" />
               <span className="min-w-0 flex-1 truncate">{agent.name}</span>
@@ -41,7 +41,7 @@ export function AgentsSection({
                   onChange({ [agent.name]: checked })
                 }
               />
-            </li>
+            </Hint>
           ))}
         </ul>
       )}

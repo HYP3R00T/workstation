@@ -2,13 +2,14 @@
 // own picture, or none), and the greeting with your name. The cards below the fold stay in Home's own Customize.
 import {
   Button,
-  ControlButton,
-  cn,
+  ChoiceCard,
+  ChoiceGrid,
+  IconButton,
   Input,
   SegmentedControl,
 } from "@workstation/ui";
 import { ImageIcon, ImageOffIcon, ImageUpIcon, Trash2Icon } from "lucide-react";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { setHome, useHome } from "@/features/home/home.ts";
 import {
   clearOwnPicture,
@@ -58,43 +59,47 @@ export function HomeLook() {
           The places change through eight looks from dawn to night with your
           clock. It's {SLOT_NAMES[slot]} now.
         </p>
-        <fieldset
-          aria-label="Home scene"
-          className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-6"
-        >
+        <ChoiceGrid label="Home scene" min={130}>
           {SCENES.map((scene) => (
-            <SceneCard
+            <ChoiceCard
               key={scene.id}
-              title={scene.title}
+              name={scene.title}
               chosen={home.scene === scene.id}
               onChoose={() =>
                 scene.id === "own" && own === undefined
                   ? file.current?.click()
                   : choose(scene.id)
               }
-            >
-              {scene.id === "own" ? (
-                own === undefined ? (
-                  <span className="grid size-full place-items-center text-muted-foreground">
-                    <ImageUpIcon className="size-5" />
-                  </span>
-                ) : (
-                  <img src={own} alt="" className="size-full object-cover" />
-                )
-              ) : scene.id === "none" ? (
-                <span className="grid size-full place-items-center bg-card text-muted-foreground">
-                  <ImageOffIcon className="size-5" />
+              preview={
+                <span className="block aspect-video overflow-hidden rounded-lg bg-muted">
+                  {scene.id === "own" ? (
+                    own === undefined ? (
+                      <span className="grid size-full place-items-center text-muted-foreground">
+                        <ImageUpIcon className="size-5" />
+                      </span>
+                    ) : (
+                      <img
+                        src={own}
+                        alt=""
+                        className="size-full object-cover"
+                      />
+                    )
+                  ) : scene.id === "none" ? (
+                    <span className="grid size-full place-items-center bg-card text-muted-foreground">
+                      <ImageOffIcon className="size-5" />
+                    </span>
+                  ) : (
+                    <PixelPlace
+                      place={scene.id as Place}
+                      slot={slot}
+                      className="size-full object-cover"
+                    />
+                  )}
                 </span>
-              ) : (
-                <PixelPlace
-                  place={scene.id as Place}
-                  slot={slot}
-                  className="size-full object-cover"
-                />
-              )}
-            </SceneCard>
+              }
+            />
           ))}
-        </fieldset>
+        </ChoiceGrid>
         <div className="flex flex-wrap items-center gap-2 pt-1">
           <Button
             variant="outline"
@@ -105,17 +110,16 @@ export function HomeLook() {
             {own === undefined ? "Upload a picture" : "Replace your picture"}
           </Button>
           {own === undefined ? null : (
-            <ControlButton
+            <IconButton
+              danger
               label="Remove your picture"
-              variant="ghost"
-              size="icon-sm"
               onClick={() => {
                 void clearOwnPicture();
                 if (home.scene === "own") choose("city");
               }}
             >
               <Trash2Icon />
-            </ControlButton>
+            </IconButton>
           )}
           <span className="text-xs text-muted-foreground">
             {OWN_PICTURE.width}×{OWN_PICTURE.height} (16:9) shows best. PNG, JPG
@@ -165,34 +169,5 @@ export function HomeLook() {
         </div>
       </div>
     </div>
-  );
-}
-
-function SceneCard({
-  title,
-  chosen,
-  onChoose,
-  children,
-}: {
-  title: string;
-  chosen: boolean;
-  onChoose: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      aria-pressed={chosen}
-      onClick={onChoose}
-      className={cn(
-        "flex flex-col gap-1.5 rounded-xl p-1.5 text-left text-xs outline-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring",
-        chosen && "bg-muted ring-2 ring-foreground/70",
-      )}
-    >
-      <span className="block aspect-video overflow-hidden rounded-lg bg-muted">
-        {children}
-      </span>
-      <span className={cn("px-1", chosen && "font-medium")}>{title}</span>
-    </button>
   );
 }

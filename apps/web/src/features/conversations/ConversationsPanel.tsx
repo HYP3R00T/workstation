@@ -33,6 +33,7 @@ import {
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
+  Hint,
 } from "@workstation/ui";
 import {
   ArchiveIcon,
@@ -374,13 +375,17 @@ export function ConversationsPanel({
           actions={
             <>
               <DropdownMenu>
-                <DropdownMenuTrigger
-                  aria-label="Sort and collapse projects"
-                  title="Sort and collapse"
-                  className="grid size-6 place-items-center rounded-md text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+                <Hint
+                  label="Sort and collapse"
+                  render={
+                    <DropdownMenuTrigger
+                      aria-label="Sort and collapse projects"
+                      className="grid size-6 place-items-center rounded-md text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+                    />
+                  }
                 >
                   <ListFilterIcon className="size-3.5" />
-                </DropdownMenuTrigger>
+                </Hint>
                 <DropdownMenuContent align="start" className="min-w-44">
                   <DropdownMenuGroup>
                     <DropdownMenuLabel>Sort projects</DropdownMenuLabel>
@@ -404,15 +409,19 @@ export function ConversationsPanel({
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
-              <button
-                type="button"
-                aria-label="New project"
-                title="New project"
-                onClick={newProject}
-                className="grid size-6 place-items-center rounded-md text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+              <Hint
+                label="New project"
+                render={
+                  <button
+                    type="button"
+                    aria-label="New project"
+                    onClick={newProject}
+                    className="grid size-6 place-items-center rounded-md text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+                  />
+                }
               >
                 <PlusIcon className="size-3.5" />
-              </button>
+              </Hint>
             </>
           }
         />
@@ -564,29 +573,39 @@ function ListHeader({
           </DropdownMenuContent>
         </DropdownMenu>
         {project === undefined ? null : (
-          <button
-            type="button"
-            aria-label={`${project.name} board`}
-            title="Board"
-            className={button}
-            onClick={() => openProjectPage(project.id, "board")}
+          <Hint
+            label="Board"
+            render={
+              <button
+                type="button"
+                aria-label={`${project.name} board`}
+                className={button}
+                onClick={() => openProjectPage(project.id, "board")}
+              />
+            }
           >
             <SquareKanbanIcon />
-          </button>
+          </Hint>
         )}
-        <button
-          type="button"
-          aria-label={
+        <Hint
+          label={
             focus === LOOSE || project === undefined ? "New chat" : "New thread"
           }
-          title={
-            focus === LOOSE || project === undefined ? "New chat" : "New thread"
+          render={
+            <button
+              type="button"
+              aria-label={
+                focus === LOOSE || project === undefined
+                  ? "New chat"
+                  : "New thread"
+              }
+              className={button}
+              onClick={onNew}
+            />
           }
-          className={button}
-          onClick={onNew}
         >
           <PlusIcon />
-        </button>
+        </Hint>
       </div>
       {search === undefined || onSearch === undefined ? null : (
         <label className="flex h-8 items-center gap-2 rounded-md bg-sidebar-accent/70 px-2 text-sm text-muted-foreground focus-within:ring-2 focus-within:ring-sidebar-ring">
@@ -851,11 +870,7 @@ function ThreadRow({
         className="flex min-w-0 flex-1 items-start gap-2 rounded-lg py-1.5 pr-8 pl-2.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
       >
         <span className="mt-0.5 flex">
-          <RunStateIcon
-            state={state}
-            stopped={info.stopped === true}
-            className="size-3.5"
-          />
+          <RunStateIcon state={state} stopped={info.stopped === true} />
         </span>
         <span className="flex min-w-0 flex-1 flex-col">
           <span
@@ -1119,13 +1134,17 @@ function ProjectTree({
           </span>
         }
         leading={
-          <button
-            type="button"
-            aria-label={`${open ? "Collapse" : "Expand"} ${project.name}`}
-            title={open ? "Collapse" : "Expand"}
-            aria-expanded={open}
-            onClick={() => setOpen(!open)}
-            className="absolute inset-y-0 left-1.5 z-10 my-auto grid size-6 place-items-center rounded-md text-muted-foreground opacity-0 outline-none transition-opacity duration-(--motion-duration) group-hover/row:opacity-100 hover:bg-sidebar-accent-foreground/10 hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-sidebar-ring pointer-coarse:opacity-100"
+          <Hint
+            label={open ? "Collapse" : "Expand"}
+            render={
+              <button
+                type="button"
+                aria-label={`${open ? "Collapse" : "Expand"} ${project.name}`}
+                aria-expanded={open}
+                onClick={() => setOpen(!open)}
+                className="absolute inset-y-0 left-1.5 z-10 my-auto grid size-6 place-items-center rounded-md text-muted-foreground opacity-0 outline-none transition-opacity duration-(--motion-duration) group-hover/row:opacity-100 hover:bg-sidebar-accent-foreground/10 hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-sidebar-ring pointer-coarse:opacity-100"
+              />
+            }
           >
             <ChevronRightIcon
               className={cn(
@@ -1133,7 +1152,7 @@ function ProjectTree({
                 open && "rotate-90",
               )}
             />
-          </button>
+          </Hint>
         }
         label={project.name}
         title={`${project.name}\n${project.folders.join("\n")}`}
@@ -1143,22 +1162,26 @@ function ProjectTree({
         contextOnly
         menu={projectMenu(project, sections, count, actions)}
         aside={
-          <button
-            type="button"
-            aria-label={`Open the ${project.name} coordinator`}
-            title="Coordinator"
-            aria-current={coordinatorSelected ? "page" : undefined}
-            onClick={() => actions.openCoordinator(project)}
-            className={cn(
-              "grid size-6 place-items-center rounded-md outline-none hover:bg-sidebar-accent-foreground/10 focus-visible:ring-2 focus-visible:ring-sidebar-ring",
-              // Shown on hover only, unless the coordinator is open: one robot per project row was clutter.
-              coordinatorSelected
-                ? "bg-sidebar-accent-foreground/10 text-foreground"
-                : "text-muted-foreground opacity-0 transition-opacity duration-(--motion-duration) group-hover/row:opacity-100 hover:text-foreground focus-visible:opacity-100 pointer-coarse:opacity-100",
-            )}
+          <Hint
+            label="Coordinator"
+            render={
+              <button
+                type="button"
+                aria-label={`Open the ${project.name} coordinator`}
+                aria-current={coordinatorSelected ? "page" : undefined}
+                onClick={() => actions.openCoordinator(project)}
+                className={cn(
+                  "grid size-6 place-items-center rounded-md outline-none hover:bg-sidebar-accent-foreground/10 focus-visible:ring-2 focus-visible:ring-sidebar-ring",
+                  // Shown on hover only, unless the coordinator is open: one robot per project row was clutter.
+                  coordinatorSelected
+                    ? "bg-sidebar-accent-foreground/10 text-foreground"
+                    : "text-muted-foreground opacity-0 transition-opacity duration-(--motion-duration) group-hover/row:opacity-100 hover:text-foreground focus-visible:opacity-100 pointer-coarse:opacity-100",
+                )}
+              />
+            }
           >
             <BotIcon className="size-4" />
-          </button>
+          </Hint>
         }
       />
       <CollapsibleContent>
@@ -1748,15 +1771,19 @@ function Row({
         </span>
       )}
       {add === undefined || contextOnly ? null : (
-        <button
-          type="button"
-          aria-label={add.label}
-          title={add.label}
-          onClick={add.run}
-          className="absolute inset-y-0 right-7 grid w-6 place-items-center bg-transparent text-muted-foreground opacity-0 outline-none transition-opacity duration-(--motion-duration) group-hover/row:opacity-100 hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-sidebar-ring pointer-coarse:opacity-100"
+        <Hint
+          label={add.label}
+          render={
+            <button
+              type="button"
+              aria-label={add.label}
+              onClick={add.run}
+              className="absolute inset-y-0 right-7 grid w-6 place-items-center bg-transparent text-muted-foreground opacity-0 outline-none transition-opacity duration-(--motion-duration) group-hover/row:opacity-100 hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-sidebar-ring pointer-coarse:opacity-100"
+            />
+          }
         >
           <SquarePenIcon className="size-3.5" />
-        </button>
+        </Hint>
       )}
       {menu === undefined || contextOnly ? null : (
         <DropdownMenu onOpenChange={setMenuOpen}>

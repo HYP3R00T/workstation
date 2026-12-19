@@ -13,7 +13,7 @@ import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
-  ControlButton,
+  IconButton,
   InputGroup,
   InputGroupAddon,
   InputGroupInput,
@@ -216,14 +216,9 @@ export function PreferencesNav({
       <div className="flex shrink-0 flex-col gap-2 px-2 pt-2 pb-2">
         <div className="flex h-8 items-center gap-1 px-1.5">
           <h2 className="flex-1 text-sm font-semibold">Preferences</h2>
-          <ControlButton
-            label="Close Preferences"
-            side="bottom"
-            size="icon-sm"
-            onClick={onClose}
-          >
+          <IconButton label="Close Preferences" side="bottom" onClick={onClose}>
             <XIcon />
-          </ControlButton>
+          </IconButton>
         </div>
         <InputGroup className="h-8 min-w-0">
           <InputGroupAddon>

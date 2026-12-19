@@ -5,6 +5,7 @@ import type { ConversationSetup, UsageSummary } from "@workstation/protocol";
 import {
   Button,
   cn,
+  Hint,
   Popover,
   PopoverCard,
   PopoverTrigger,
@@ -131,16 +132,20 @@ export function ContextMeter({
     >
       <PopoverTrigger
         render={
-          <Button
-            variant="ghost"
-            size="xs"
-            aria-label={label}
-            title={label}
-            className={cn(
-              "gap-1.5 px-1.5 font-normal tabular-nums text-muted-foreground hover:bg-sidebar-accent",
-              filling && "text-warning",
-              full && "text-destructive",
-            )}
+          <Hint
+            label={label}
+            render={
+              <Button
+                variant="ghost"
+                size="xs"
+                aria-label={label}
+                className={cn(
+                  "gap-1.5 px-1.5 font-normal tabular-nums text-muted-foreground hover:bg-sidebar-accent",
+                  filling && "text-warning",
+                  full && "text-destructive",
+                )}
+              />
+            }
           />
         }
       >
@@ -201,16 +206,20 @@ export function ContextMeter({
           </p>
         )}
         <div className="flex items-center gap-2 pt-1">
-          <Button
-            size="sm"
-            variant="secondary"
-            disabled={busy || compacting}
-            title={busy ? "Wait for the answer to finish" : undefined}
-            onClick={() => void compactNow()}
+          <Hint
+            label={busy ? "Wait for the answer to finish" : undefined}
+            render={
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={busy || compacting}
+                onClick={() => void compactNow()}
+              />
+            }
           >
             <ShrinkIcon />
             {compacting ? "Summarizing…" : "Compact now"}
-          </Button>
+          </Hint>
           <span className="flex-1" />
           <Button size="sm" variant="ghost" onClick={showBreakdown}>
             <ListTreeIcon />

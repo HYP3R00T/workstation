@@ -1,16 +1,15 @@
-import { cn } from "cn";
 // The Machines list, in the secondary sidebar: the Cores this browser is connected to, with their state; the
 // selected one is the machine whose conversations and studios the other lists show. Only this computer's Core
 // exists now; connecting to a Core on another machine comes later, and the button says so instead of pretending.
 
 import {
-  Button,
-  ControlButton,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
+  IconButton,
+  StatusDot,
 } from "@workstation/ui";
 import {
   EllipsisIcon,
@@ -34,13 +33,13 @@ export function MachinesPanel({
   return (
     <div className="flex h-full flex-col">
       <div className="flex h-10 shrink-0 items-center justify-end gap-0.5 pr-1.5 pl-3">
-        <ControlButton
+        <IconButton
           label="Connecting to a Core on another machine comes later"
           side="bottom"
           disabled
         >
           <PlusIcon />
-        </ControlButton>
+        </IconButton>
       </div>
       <ul className="flex flex-col gap-0.5 px-1.5">
         {knownMachines().map((machine) => (
@@ -53,13 +52,10 @@ export function MachinesPanel({
             >
               <span className="relative grid size-8 shrink-0 place-items-center rounded-md bg-muted">
                 <LaptopIcon className="size-4" />
-                <span
-                  aria-hidden="true"
-                  className={cn(
-                    "size-2 shrink-0 rounded-full",
-                    STATUS[status].dot,
-                    "absolute -right-0.5 -bottom-0.5 ring-2 ring-sidebar-accent",
-                  )}
+                <StatusDot
+                  tone={STATUS[status].tone}
+                  pulse={STATUS[status].pulse === true}
+                  className="absolute -right-1 -bottom-1 size-3 rounded-full bg-sidebar-accent"
                 />
               </span>
               <span className="min-w-0 flex-1">
@@ -73,10 +69,8 @@ export function MachinesPanel({
               <DropdownMenu>
                 <DropdownMenuTrigger
                   render={
-                    <Button
-                      variant="ghost"
-                      size="icon-xs"
-                      aria-label={`${machine.name} actions`}
+                    <IconButton
+                      label={`${machine.name} actions`}
                       className="text-muted-foreground opacity-0 group-hover:opacity-100 hover:bg-background focus-visible:opacity-100 aria-expanded:opacity-100"
                     />
                   }

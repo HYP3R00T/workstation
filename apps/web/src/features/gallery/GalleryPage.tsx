@@ -6,9 +6,9 @@ import {
   CodeBlock,
   CodeBlockContent,
   CodeBlockCopyButton,
-  ControlButton,
   ErrorBoundary,
-  IconChoice,
+  IconButton,
+  SegmentedControl,
 } from "@workstation/ui";
 import {
   CodeXmlIcon,
@@ -92,7 +92,8 @@ function Viewer({ entry }: { entry: GalleryEntry }) {
   return (
     <div className="flex h-full min-h-0 flex-col">
       <header className="flex h-11 shrink-0 items-center gap-3 border-b border-border/50 px-4">
-        <IconChoice
+        <SegmentedControl
+          iconOnly
           label="Preview or code"
           value={tab}
           onChange={setTab}
@@ -105,9 +106,6 @@ function Viewer({ entry }: { entry: GalleryEntry }) {
           <h1 className="truncate text-sm leading-tight font-semibold">
             {entry.title}
           </h1>
-          <p className="truncate text-xs leading-tight text-muted-foreground">
-            {entry.about}
-          </p>
         </div>
         {tab === "preview" ? (
           <>
@@ -117,7 +115,8 @@ function Viewer({ entry }: { entry: GalleryEntry }) {
             >
               {shown === undefined ? "" : `${shown} px`}
             </span>
-            <IconChoice
+            <SegmentedControl
+              iconOnly
               label="Width"
               value={preset}
               onChange={(next) => {
@@ -141,13 +140,13 @@ function Viewer({ entry }: { entry: GalleryEntry }) {
                 },
               ]}
             />
-            <ControlButton
+            <IconButton
               label="Reload the preview"
               side="bottom"
               onClick={() => setReloads(reloads + 1)}
             >
               <RotateCwIcon />
-            </ControlButton>
+            </IconButton>
           </>
         ) : null}
       </header>

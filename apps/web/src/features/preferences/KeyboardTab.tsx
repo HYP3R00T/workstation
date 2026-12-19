@@ -3,7 +3,7 @@
 import type { KeyRule } from "@workstation/protocol";
 import {
   Button,
-  ControlButton,
+  IconButton,
   Input,
   Kbd,
   SegmentedControl,
@@ -111,7 +111,6 @@ export function KeyboardTab() {
           className="min-w-60 flex-1"
         />
         <SegmentedControl
-          size="sm"
           label="Show"
           value={show}
           onChange={setShow}
@@ -344,21 +343,21 @@ function Row({
             </>
           ) : (
             <>
-              <ControlButton
+              <IconButton
                 label={binding === undefined ? "Add a key" : "Change the key"}
                 onClick={onChange}
               >
                 {binding === undefined ? <PlusIcon /> : <PencilIcon />}
-              </ControlButton>
+              </IconButton>
               {binding !== undefined ? (
-                <ControlButton label="Remove" onClick={onRemove}>
+                <IconButton danger label="Remove" onClick={onRemove}>
                   <Trash2Icon />
-                </ControlButton>
+                </IconButton>
               ) : null}
               {first && customized ? (
-                <ControlButton label="Reset to default" onClick={onReset}>
+                <IconButton label="Reset to default" onClick={onReset}>
                   <RotateCcwIcon />
-                </ControlButton>
+                </IconButton>
               ) : null}
             </>
           )}

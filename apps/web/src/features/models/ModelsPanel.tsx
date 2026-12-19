@@ -12,13 +12,14 @@ import type {
 import {
   Button,
   ComingSoonBadge,
-  ControlButton,
   Dialog,
   DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  Hint,
+  IconButton,
   Input,
   Tabs,
   TabsList,
@@ -246,7 +247,7 @@ function ProviderColumn({
     <div className={`flex min-h-0 min-w-0 flex-col gap-2 ${className}`}>
       <div className="flex items-center gap-2">
         <h3 className="flex-1 text-base font-semibold">Providers</h3>
-        <ControlButton
+        <IconButton
           label={
             freeOnly ? "Showing free models only" : "Show free models only"
           }
@@ -257,7 +258,7 @@ function ProviderColumn({
           onClick={onToggleFree}
         >
           <GiftIcon />
-        </ControlButton>
+        </IconButton>
       </div>
       <Input
         value={filter}
@@ -322,15 +323,13 @@ function ModelColumn({
       className={`@container/models flex min-h-0 min-w-0 flex-col gap-3 ${className}`}
     >
       <div className="flex flex-wrap items-start gap-x-4 gap-y-2">
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          aria-label="Back to the providers"
+        <IconButton
+          label="Back to the providers"
           className="-ml-2 @3xl/page:hidden"
           onClick={onBack}
         >
           <ArrowLeftIcon />
-        </Button>
+        </IconButton>
         <div className="min-w-0 flex-1 basis-60">
           <h3 className="flex items-center gap-2 text-base font-semibold">
             <ProviderLogo provider={provider.id} name={provider.name} />
@@ -345,20 +344,20 @@ function ModelColumn({
               Add another account
             </Button>
             <ComingSoonBadge about="Several sign-ins to one provider, such as a work and a personal ChatGPT account, each named, with one chosen per conversation." />
-            <ControlButton
+            <IconButton
+              danger
               label="Disconnect"
-              className="text-muted-foreground hover:text-destructive"
               onClick={() =>
                 void run("DELETE", `/api/providers/${provider.id}/credential`)
               }
             >
               <UnplugIcon />
-            </ControlButton>
+            </IconButton>
           </div>
         ) : (
           <div className="flex gap-2">
             {provider.keyUrl === undefined ? null : (
-              <ControlButton
+              <IconButton
                 label="Get an API key"
                 className="text-muted-foreground"
                 onClick={() =>
@@ -366,25 +365,31 @@ function ModelColumn({
                 }
               >
                 <ExternalLinkIcon />
-              </ControlButton>
+              </IconButton>
             )}
             {provider.methods.map((method) => (
-              <Button
+              <Hint
                 key={method.type}
-                variant={method.type === "api_key" ? "secondary" : "default"}
-                size="sm"
-                disabled={signingIn}
-                title={
+                label={
                   method.subscription ? "Uses your subscription" : undefined
                 }
-                onClick={() =>
-                  void run("POST", `/api/providers/${provider.id}/login`, {
-                    method: method.type,
-                  })
+                render={
+                  <Button
+                    variant={
+                      method.type === "api_key" ? "secondary" : "default"
+                    }
+                    size="sm"
+                    disabled={signingIn}
+                    onClick={() =>
+                      void run("POST", `/api/providers/${provider.id}/login`, {
+                        method: method.type,
+                      })
+                    }
+                  />
                 }
               >
                 {method.type === "api_key" ? "Add an API key" : method.label}
-              </Button>
+              </Hint>
             ))}
           </div>
         )}
@@ -424,10 +429,12 @@ function ModelColumn({
           const ref = `${provider.id}/${model.id}`;
           const added = provider.builtin || list.includes(ref);
           return (
-            <li
+            <Hint
               key={model.id}
-              title={model.id}
-              className="flex min-h-9 items-center gap-3 rounded-md px-2 hover:bg-muted/60"
+              label={model.id}
+              render={
+                <li className="flex min-h-9 items-center gap-3 rounded-md px-2 hover:bg-muted/60" />
+              }
             >
               <span className="min-w-0 flex-1 truncate">{model.name}</span>
               <span className="hidden shrink-0 gap-1 @lg/models:flex">
@@ -460,7 +467,7 @@ function ModelColumn({
                   {added ? "In your picker" : "Add to picker"}
                 </Button>
               )}
-            </li>
+            </Hint>
           );
         })}
       </ul>
@@ -541,59 +548,67 @@ function PickerColumn({
                     : "hover:bg-background/70"
               }`}
             >
-              <Button
-                variant="ghost"
-                size="icon-xs"
-                aria-label={`Move ${modelId}: drag, or press the up and down arrows`}
-                title="Drag to reorder"
-                className="cursor-grab touch-none text-muted-foreground/50 group-hover:text-muted-foreground hover:bg-transparent active:translate-y-0 active:cursor-grabbing"
-                onKeyDown={(event) => {
-                  if (event.key === "ArrowUp" || event.key === "ArrowDown") {
-                    event.preventDefault();
-                    move(index, index + (event.key === "ArrowUp" ? -1 : 1));
-                  }
-                }}
-                onPointerDown={(event) => {
-                  event.currentTarget.setPointerCapture(event.pointerId);
-                  setDrag({ from: index, to: index });
-                }}
-                onPointerMove={(event) => {
-                  if (drag === undefined) return;
-                  const to = rowAt(event.clientY);
-                  if (to !== undefined && to !== drag.to) {
-                    setDrag({ ...drag, to });
-                  }
-                }}
-                onPointerUp={() => {
-                  if (drag !== undefined) move(drag.from, drag.to);
-                  setDrag(undefined);
-                }}
-                onPointerCancel={() => setDrag(undefined)}
+              <Hint
+                label="Drag to reorder"
+                render={
+                  <Button
+                    variant="ghost"
+                    size="icon-xs"
+                    aria-label={`Move ${modelId}: drag, or press the up and down arrows`}
+                    className="cursor-grab touch-none text-muted-foreground/50 group-hover:text-muted-foreground hover:bg-transparent active:translate-y-0 active:cursor-grabbing"
+                    onKeyDown={(event) => {
+                      if (
+                        event.key === "ArrowUp" ||
+                        event.key === "ArrowDown"
+                      ) {
+                        event.preventDefault();
+                        move(index, index + (event.key === "ArrowUp" ? -1 : 1));
+                      }
+                    }}
+                    onPointerDown={(event) => {
+                      event.currentTarget.setPointerCapture(event.pointerId);
+                      setDrag({ from: index, to: index });
+                    }}
+                    onPointerMove={(event) => {
+                      if (drag === undefined) return;
+                      const to = rowAt(event.clientY);
+                      if (to !== undefined && to !== drag.to) {
+                        setDrag({ ...drag, to });
+                      }
+                    }}
+                    onPointerUp={() => {
+                      if (drag !== undefined) move(drag.from, drag.to);
+                      setDrag(undefined);
+                    }}
+                    onPointerCancel={() => setDrag(undefined)}
+                  />
+                }
               >
                 <GripVerticalIcon aria-hidden="true" className="size-3.5" />
-              </Button>
-              <span className="min-w-0 flex-1 leading-snug" title={ref}>
+              </Hint>
+              <Hint
+                label={ref}
+                render={<span className="min-w-0 flex-1 leading-snug" />}
+              >
                 <span className="block truncate">{modelId}</span>
                 <span className="block truncate text-xs text-muted-foreground">
                   {provider?.name ?? providerId}
                   {usable ? "" : ", not connected yet"}
                 </span>
-              </span>
+              </Hint>
               {current ? (
                 <span className="shrink-0 text-xs text-muted-foreground">
                   In use
                 </span>
               ) : null}
-              <Button
-                variant="ghost"
-                size="icon-xs"
-                aria-label={`Remove ${modelId} from your model picker`}
-                title="Remove"
+              <IconButton
+                danger
+                label={`Remove ${modelId} from your model picker`}
                 className="text-muted-foreground opacity-0 group-hover:opacity-100 focus-visible:opacity-100 max-[900px]:opacity-100"
                 onClick={() => setList(list.filter((item) => item !== ref))}
               >
                 <XIcon />
-              </Button>
+              </IconButton>
             </li>
           );
         })}
@@ -743,15 +758,19 @@ function PromptForm({ login, run }: { login: LoginState; run: Run }) {
         <p>{prompt.message}</p>
         <div className="flex flex-wrap gap-2">
           {prompt.options?.map((option) => (
-            <Button
+            <Hint
               key={option.id}
-              variant="outline"
-              size="sm"
-              title={option.description}
-              onClick={() => void answer(option.id)}
+              label={option.description}
+              render={
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => void answer(option.id)}
+                />
+              }
             >
               {option.label}
-            </Button>
+            </Hint>
           ))}
         </div>
       </div>

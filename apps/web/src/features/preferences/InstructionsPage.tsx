@@ -4,15 +4,19 @@ import type { PromptList } from "@workstation/protocol";
 import type { PreferenceTab } from "@workstation/protocol/settings";
 import {
   Button,
-  ControlButton,
-  FoldRow,
-  KindMark,
-  type RowKind,
+  Hint,
+  IconButton,
+  ListRow,
   Section,
   Textarea,
 } from "@workstation/ui";
-import { SquareArrowOutUpRightIcon, Undo2Icon } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import {
+  EyeIcon,
+  PencilIcon,
+  SquareArrowOutUpRightIcon,
+  Undo2Icon,
+} from "lucide-react";
+import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { call } from "@/lib/api.ts";
 
 type SetBy = "You" | "Workstation" | "Found in files";
@@ -140,7 +144,7 @@ function Row({
   children: React.ReactNode;
 }) {
   return (
-    <FoldRow
+    <ListRow
       title={title}
       titleClassName="w-80 shrink-0"
       meta={<span className="font-sans">{where}</span>}
@@ -149,7 +153,7 @@ function Row({
       trailing={<KindMark kind={kind} />}
     >
       {children}
-    </FoldRow>
+    </ListRow>
   );
 }
 
@@ -181,18 +185,49 @@ function Everyone({ text, onSaved }: { text: string; onSaved: () => void }) {
       )}
       {dirty ? (
         <div className="flex justify-end gap-1">
-          <ControlButton
+          <IconButton
             label="Revert changes"
             type="button"
             onClick={() => setDraft(text)}
           >
             <Undo2Icon />
-          </ControlButton>
+          </IconButton>
           <Button type="submit" size="xs">
             Save
           </Button>
         </div>
       ) : null}
     </form>
+  );
+}
+
+/** What opening a row gives: something to edit, something to read, or a way to the page where it is edited. */
+type RowKind = "edit" | "view" | "jump";
+
+const KINDS: Record<RowKind, { icon: ReactNode; label: string }> = {
+  edit: { icon: <PencilIcon />, label: "Opens to edit" },
+  view: { icon: <EyeIcon />, label: "Opens to read; cannot be edited here" },
+  jump: {
+    icon: <SquareArrowOutUpRightIcon />,
+    label: "Edited on another page",
+  },
+};
+
+/** The icon that tells, before a row is opened, what is inside. */
+function KindMark({ kind }: { kind: RowKind }) {
+  const { icon, label } = KINDS[kind];
+  return (
+    <Hint
+      label={label}
+      render={
+        <span
+          role="img"
+          aria-label={label}
+          className="flex size-7 items-center justify-center text-muted-foreground [&>svg]:size-3.5"
+        />
+      }
+    >
+      {icon}
+    </Hint>
   );
 }

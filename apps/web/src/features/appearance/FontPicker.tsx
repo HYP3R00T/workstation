@@ -3,7 +3,7 @@
 import {
   ChoiceCard,
   ChoiceGrid,
-  ControlButton,
+  IconButton,
   SegmentedControl,
 } from "@workstation/ui";
 import { Trash2Icon, UploadIcon } from "lucide-react";
@@ -41,7 +41,6 @@ export function FontPicker() {
       <FontKindGrid kind="code" />
       <div className="flex flex-wrap items-center gap-3">
         <SegmentedControl
-          size="sm"
           label="Upload a font for"
           value={kind}
           options={[
@@ -50,13 +49,13 @@ export function FontPicker() {
           ]}
           onChange={(next) => setKind(next as FontKind)}
         />
-        <ControlButton
+        <IconButton
           label="Upload a font (.woff2, .woff, .ttf or .otf, up to 5 MB)"
           variant="outline"
           onClick={() => file.current?.click()}
         >
           <UploadIcon />
-        </ControlButton>
+        </IconButton>
         <input
           ref={file}
           type="file"
@@ -102,20 +101,24 @@ function FontKindGrid({ kind }: { kind: FontKind }) {
             {...(font.custom === true ? { detail: "Yours" } : {})}
             chosen={chosen === font.id}
             onChoose={() => void preferences.set(key, font.id)}
-            preview={<FontSample font={font} />}
+            preview={
+              <span className="flex min-h-14 items-center px-1.5">
+                <FontSample font={font} />
+              </span>
+            }
             {...(font.custom === true
               ? {
                   actions: (
-                    <ControlButton
+                    <IconButton
+                      danger
                       label="Remove this font"
-                      size="icon-xs"
                       onClick={() => {
                         void removeFont(font.id);
                         if (chosen === font.id) void preferences.set(key, null);
                       }}
                     >
                       <Trash2Icon />
-                    </ControlButton>
+                    </IconButton>
                   ),
                 }
               : {})}

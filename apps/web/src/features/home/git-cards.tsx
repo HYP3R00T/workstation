@@ -10,9 +10,10 @@ import type {
 import {
   Button,
   cn,
+  Hint,
   Input,
   Popover,
-  PopoverContent,
+  PopoverCard,
   PopoverTrigger,
 } from "@workstation/ui";
 import {
@@ -95,18 +96,22 @@ export function GitActivityCard() {
               className="flex h-14 items-end gap-1 border-border/70 border-b"
             >
               {value.days.map((day, index) => (
-                <span
+                <Hint
                   key={day.date}
-                  title={`${DAY_FORMAT.format(dateOf(day.date))}: ${day.commits} ${day.commits === 1 ? "commit" : "commits"}`}
-                  className={cn(
-                    "min-h-px flex-1 rounded-t-sm",
-                    day.commits === 0
-                      ? "bg-transparent"
-                      : index === value.days.length - 1
-                        ? "bg-success"
-                        : "bg-foreground/30",
-                  )}
-                  style={{ height: `${(day.commits / top) * 100}%` }}
+                  label={`${DAY_FORMAT.format(dateOf(day.date))}: ${day.commits} ${day.commits === 1 ? "commit" : "commits"}`}
+                  render={
+                    <span
+                      className={cn(
+                        "min-h-px flex-1 rounded-t-sm",
+                        day.commits === 0
+                          ? "bg-transparent"
+                          : index === value.days.length - 1
+                            ? "bg-success"
+                            : "bg-foreground/30",
+                      )}
+                      style={{ height: `${(day.commits / top) * 100}%` }}
+                    />
+                  }
                 />
               ))}
             </div>
@@ -240,16 +245,20 @@ export function BranchPicker({ projectId }: { projectId: string }) {
           : rows.map((branch) => {
               const current = branch.name === value.current;
               return (
-                <button
+                <Hint
                   key={branch.name}
-                  type="button"
-                  title={branch.name}
-                  disabled={busy !== undefined}
-                  onClick={() => void choose(branch.name)}
-                  className={cn(
-                    "flex items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60",
-                    current && "bg-accent/60 font-medium",
-                  )}
+                  label={branch.name}
+                  render={
+                    <button
+                      type="button"
+                      disabled={busy !== undefined}
+                      onClick={() => void choose(branch.name)}
+                      className={cn(
+                        "flex items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60",
+                        current && "bg-accent/60 font-medium",
+                      )}
+                    />
+                  }
                 >
                   <span className="min-w-0 flex-1 truncate">{branch.name}</span>
                   <span className="shrink-0 text-xs font-normal text-muted-foreground">
@@ -260,7 +269,7 @@ export function BranchPicker({ projectId }: { projectId: string }) {
                   {current ? (
                     <CheckIcon className="size-3.5 shrink-0 text-success" />
                   ) : null}
-                </button>
+                </Hint>
               );
             })}
       </div>
@@ -291,11 +300,12 @@ export function BranchPicker({ projectId }: { projectId: string }) {
         <GitBranchIcon />
         <span className="truncate">{value.current ?? "detached"}</span>
       </PopoverTrigger>
-      <PopoverContent
+      <PopoverCard
+        mode="menu"
         side="bottom"
         align="start"
         sideOffset={8}
-        className="w-80 gap-0 p-1"
+        className="w-80"
       >
         <Input
           autoFocus
@@ -322,7 +332,7 @@ export function BranchPicker({ projectId }: { projectId: string }) {
             switching.
           </p>
         ) : null}
-      </PopoverContent>
+      </PopoverCard>
     </Popover>
   );
 }

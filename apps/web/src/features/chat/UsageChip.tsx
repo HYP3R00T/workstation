@@ -1,5 +1,5 @@
 import type { UsageSummary } from "@workstation/protocol";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@workstation/ui";
+import { Hint } from "@workstation/ui";
 import { CoinsIcon } from "lucide-react";
 
 /** 1234 as "1.2k", 1234567 as "1.2M". */
@@ -23,21 +23,8 @@ export function UsageChip({ usage }: { usage: UsageSummary }) {
     ["Cache write", total.cacheWrite],
   ];
   return (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <button
-            type="button"
-            aria-label="Usage of this conversation"
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-muted/60 px-2.5 py-0.5 text-[11px] whitespace-nowrap text-muted-foreground tabular-nums hover:bg-muted hover:text-foreground"
-          />
-        }
-      >
-        <CoinsIcon className="size-3" />
-        {shortCount(total.totalTokens)}
-        {total.cost > 0 ? ` · ${money(total.cost)}` : ""}
-      </TooltipTrigger>
-      <TooltipContent side="top" className="block text-xs">
+    <Hint
+      label={
         <table className="tabular-nums">
           <tbody>
             {rows.map(([name, count]) => (
@@ -69,7 +56,18 @@ export function UsageChip({ usage }: { usage: UsageSummary }) {
             ))}
           </tbody>
         </table>
-      </TooltipContent>
-    </Tooltip>
+      }
+      render={
+        <button
+          type="button"
+          aria-label="Usage of this conversation"
+          className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-muted/60 px-2.5 py-0.5 text-[11px] whitespace-nowrap text-muted-foreground tabular-nums hover:bg-muted hover:text-foreground"
+        />
+      }
+    >
+      <CoinsIcon className="size-3" />
+      {shortCount(total.totalTokens)}
+      {total.cost > 0 ? ` · ${money(total.cost)}` : ""}
+    </Hint>
   );
 }

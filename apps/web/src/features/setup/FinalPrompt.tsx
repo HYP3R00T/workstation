@@ -2,14 +2,13 @@
 // and the tools it was offered then. Read-only; it is what Durable stored, so every layer can be traced.
 import type { FinalPrompt as FinalPromptBody } from "@workstation/protocol";
 import {
-  Button,
-  ControlButton,
   Dialog,
   DialogClose,
   DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
+  IconButton,
   SegmentedControl,
 } from "@workstation/ui";
 import {
@@ -45,10 +44,8 @@ function labelFor(key: string): string {
 function CopyTextButton({ text }: { text: string }) {
   const [copied, setCopied] = useState(false);
   return (
-    <Button
-      variant="ghost"
-      size="icon-xs"
-      aria-label={copied ? "Copied" : "Copy section"}
+    <IconButton
+      label={copied ? "Copied" : "Copy section"}
       onClick={() => {
         void navigator.clipboard.writeText(text).then(() => {
           setCopied(true);
@@ -61,7 +58,7 @@ function CopyTextButton({ text }: { text: string }) {
       ) : (
         <CopyIcon className="size-3.5" />
       )}
-    </Button>
+    </IconButton>
   );
 }
 
@@ -90,13 +87,9 @@ export function FinalPromptButton({ id }: { id: number }) {
     prompt?.sections.reduce((sum, item) => sum + item.text.length, 0) ?? 0;
   return (
     <>
-      <ControlButton
-        label="System prompt"
-        side="left"
-        onClick={() => void show()}
-      >
+      <IconButton label="System prompt" side="left" onClick={() => void show()}>
         <ScrollTextIcon />
-      </ControlButton>
+      </IconButton>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent
           showCloseButton={false}
@@ -108,8 +101,7 @@ export function FinalPromptButton({ id }: { id: number }) {
               <div className="flex shrink-0 items-center gap-1.5">
                 <SegmentedControl
                   label="Prompt view"
-                  size="sm"
-                  className="h-7 shrink-0"
+                  className="shrink-0"
                   value={view}
                   onChange={setView}
                   options={[
@@ -126,14 +118,7 @@ export function FinalPromptButton({ id }: { id: number }) {
                   ]}
                 />
                 <DialogClose
-                  render={
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      className="size-7"
-                      aria-label="Close"
-                    />
-                  }
+                  render={<IconButton className="size-7" label="Close" />}
                 >
                   <XIcon className="size-4" />
                 </DialogClose>

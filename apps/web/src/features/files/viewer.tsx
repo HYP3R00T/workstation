@@ -2,7 +2,7 @@
 // frame with scripts off (a button allows them), images zoom, Markdown and code read as in the chat. The file comes
 // from Core, which refuses any path outside the project's folders.
 import type { SkillFileContent } from "@workstation/protocol";
-import { ControlButton, cn } from "@workstation/ui";
+import { cn, Hint, IconButton } from "@workstation/ui";
 import {
   ArrowLeftIcon,
   FileCodeIcon,
@@ -137,22 +137,24 @@ export function FileViewer({
   return (
     <div className="flex min-h-0 flex-col gap-2 pt-1">
       <div className="flex h-8 items-center gap-1">
-        <ControlButton label="Back to the files" onClick={onBack}>
+        <IconButton label="Back to the files" onClick={onBack}>
           <ArrowLeftIcon />
-        </ControlButton>
-        <span
-          className="min-w-0 flex-1 truncate font-mono text-xs"
-          title={path}
+        </IconButton>
+        <Hint
+          label={path}
+          render={
+            <span className="min-w-0 flex-1 truncate font-mono text-xs" />
+          }
         >
           {nameOf(path)}
-        </span>
+        </Hint>
         {content === undefined ? null : (
           <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
             {size(content.bytes)}
           </span>
         )}
         {kind === "html" && content?.kind === "text" ? (
-          <ControlButton
+          <IconButton
             label={
               scripts
                 ? "Scripts are on: turn them off"
@@ -162,18 +164,18 @@ export function FileViewer({
             onClick={() => setScripts((on) => !on)}
           >
             {scripts ? <ShieldAlertIcon /> : <ShieldIcon />}
-          </ControlButton>
+          </IconButton>
         ) : null}
         {kind === "image" && content?.kind === "image" ? (
           <>
-            <ControlButton
+            <IconButton
               label="Zoom out"
               disabled={zoom <= 0}
               onClick={() => setZoom((step) => Math.max(0, step - 1))}
             >
               <ZoomOutIcon />
-            </ControlButton>
-            <ControlButton
+            </IconButton>
+            <IconButton
               label="Zoom in"
               disabled={zoom >= ZOOMS.length - 1}
               onClick={() =>
@@ -181,10 +183,10 @@ export function FileViewer({
               }
             >
               <ZoomInIcon />
-            </ControlButton>
-            <ControlButton label="Fit to the panel" onClick={() => setZoom(-1)}>
+            </IconButton>
+            <IconButton label="Fit to the panel" onClick={() => setZoom(-1)}>
               <MaximizeIcon />
-            </ControlButton>
+            </IconButton>
           </>
         ) : null}
       </div>
@@ -272,12 +274,16 @@ export function FileCard({ path }: { path: string }) {
   const open = useOpenFile();
   if (open === undefined || kindOf(path) === undefined) return null;
   return (
-    <button
-      type="button"
-      onClick={() => open(path)}
-      aria-label={`Open ${nameOf(path)}`}
-      title={path}
-      className="flex w-full max-w-sm items-center gap-2 rounded-xl bg-muted/50 px-3 py-2 text-left text-sm hover:bg-muted"
+    <Hint
+      label={path}
+      render={
+        <button
+          type="button"
+          onClick={() => open(path)}
+          aria-label={`Open ${nameOf(path)}`}
+          className="flex w-full max-w-sm items-center gap-2 rounded-xl bg-muted/50 px-3 py-2 text-left text-sm hover:bg-muted"
+        />
+      }
     >
       <FileTypeIcon
         path={path}
@@ -287,6 +293,6 @@ export function FileCard({ path }: { path: string }) {
       <span className="shrink-0 text-xs text-muted-foreground">
         {path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : ""}
       </span>
-    </button>
+    </Hint>
   );
 }

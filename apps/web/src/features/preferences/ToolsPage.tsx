@@ -14,18 +14,20 @@ import {
   Button,
   ComingSoonBadge,
   ComingSoonRow,
-  ControlButton,
+  CopyBlock,
   FilterBox,
-  FoldGroup,
-  FoldRow,
-  IconChoice,
+  Hint,
+  IconButton,
+  ListRow,
   PageBar,
-  ReadBlock,
+  Section,
+  SegmentedControl,
   SettingSelect,
   SettingsGroup,
   SettingsRow,
-  SettingsSection,
+  StatusDot,
   Switch,
+  SwitchGroup,
 } from "@workstation/ui";
 import {
   AlignLeftIcon,
@@ -105,7 +107,8 @@ export function ToolsPage() {
     <div className="flex flex-col py-2">
       <PageBar>
         <FilterBox value={filter} onChange={setFilter} label="Filter tools" />
-        <IconChoice
+        <SegmentedControl
+          iconOnly
           label="What a tool row shows"
           value={view}
           onChange={setView}
@@ -142,7 +145,7 @@ export function ToolsPage() {
             const isOn = (tool: ToolInfo) =>
               (catalog.defaults[tool.name] ?? tool.enabledByDefault) === true;
             return (
-              <FoldGroup
+              <SwitchGroup
                 key={group.id}
                 id={`tools:${group.id}`}
                 title={group.name}
@@ -171,7 +174,7 @@ export function ToolsPage() {
                     }
                   />
                 ))}
-              </FoldGroup>
+              </SwitchGroup>
             );
           })}
       {needle === "" ? (
@@ -182,7 +185,7 @@ export function ToolsPage() {
             onSwitch={(on) => put("/api/tools", { tools: { [CODEMODE]: on } })}
           />
           <ImageSection />
-          <SettingsSection
+          <Section
             title="Fixed by Durable"
             line="How every tool's results are kept in bounds; these cannot be changed."
           >
@@ -197,7 +200,7 @@ export function ToolsPage() {
                 the end, code mode keeps up to 4 MB.
               </Fact>
             </SettingsGroup>
-          </SettingsSection>
+          </Section>
         </div>
       ) : null}
     </div>
@@ -225,15 +228,14 @@ function ShortOutput() {
         <Fact
           title="Shorter command output"
           action={
-            <ControlButton
+            <IconButton
               label="Look again"
               disabled={checking}
+              busy={checking}
               onClick={() => void recheck()}
             >
-              <RefreshCwIcon
-                className={checking ? "animate-spin" : undefined}
-              />
-            </ControlButton>
+              <RefreshCwIcon />
+            </IconButton>
           }
         >
           {rtk.problem === undefined ? (
@@ -254,7 +256,7 @@ function ShortOutput() {
 
 function WebSection() {
   return (
-    <SettingsSection
+    <Section
       title="Web"
       line="web_fetch and web_search, for when the Web group is on."
     >
@@ -277,7 +279,7 @@ function WebSection() {
           }
         />
       </SettingsGroup>
-    </SettingsSection>
+    </Section>
   );
 }
 
@@ -293,7 +295,7 @@ function CodeModeSection({
     .find((group) => group.id === CODEMODE)
     ?.tools.find((item) => item.name === CODEMODE);
   return (
-    <SettingsSection
+    <Section
       title="Code mode"
       line="Agents write a short script that calls several tools at once, instead of one call per step."
     >
@@ -312,13 +314,13 @@ function CodeModeSection({
         )}
         <DeclaredRows keys={["codemode.memoryLimit", "codemode.timeout"]} />
       </SettingsGroup>
-    </SettingsSection>
+    </Section>
   );
 }
 
 function ImageSection() {
   return (
-    <SettingsSection
+    <Section
       title="Image generation"
       badge={<ComingSoonBadge />}
       line="A generate_image tool on pi's provider interface: a ChatGPT images model on the Codex sign-in, or OpenRouter and Radius."
@@ -339,7 +341,7 @@ function ImageSection() {
           }
         />
       </SettingsGroup>
-    </SettingsSection>
+    </Section>
   );
 }
 
@@ -365,7 +367,7 @@ function ToolRow({
     ),
     schema: (
       <Detail key="schema" title="Arguments (JSON schema)">
-        <ReadBlock
+        <CopyBlock
           label={`${tool.name} schema`}
           text={JSON.stringify(tool.parameters ?? {}, null, 2)}
         />
@@ -374,7 +376,7 @@ function ToolRow({
     code: <Source key="code" group={group} tool={tool} auto={code} />,
   };
   return (
-    <FoldRow
+    <ListRow
       indent={1}
       title={tool.label}
       titleClassName="w-44 shrink-0"
@@ -393,12 +395,12 @@ function ToolRow({
       muted={!on}
       status={
         group.needsFolder ? (
-          <span
-            title="Needs a project folder"
-            className="text-muted-foreground"
+          <Hint
+            label="Needs a project folder"
+            render={<span className="text-muted-foreground" />}
           >
             <FolderXIcon className="size-3.5" />
-          </span>
+          </Hint>
         ) : undefined
       }
       switchProps={{
@@ -410,7 +412,7 @@ function ToolRow({
       {code
         ? [blocks.schema, blocks.code, blocks.description]
         : [blocks.description, blocks.schema, blocks.code]}
-    </FoldRow>
+    </ListRow>
   );
 }
 
@@ -466,24 +468,27 @@ function Source({
   return (
     <Detail title="Code">
       <div className="flex items-center gap-2 text-xs">
-        <span className="min-w-0 flex-1 truncate" title={origin?.file}>
+        <Hint
+          label={origin?.file}
+          render={<span className="min-w-0 flex-1 truncate" />}
+        >
           {origin?.source ?? group.kind}
           {origin?.file === undefined ? "" : ` · ${origin.file}`}
-        </span>
+        </Hint>
         {hasFile ? (
-          <ControlButton
+          <IconButton
             label={file === undefined ? "Show the code" : "Hide the code"}
             onClick={() => void show()}
           >
             {file === undefined ? <CodeIcon /> : <XIcon />}
-          </ControlButton>
+          </IconButton>
         ) : null}
       </div>
       {error === undefined ? null : (
         <p className="text-xs text-destructive">{error}</p>
       )}
       {file === undefined ? null : (
-        <ReadBlock label={`${tool.name} code`} text={file.text} />
+        <CopyBlock label={`${tool.name} code`} text={file.text} />
       )}
     </Detail>
   );
@@ -522,17 +527,15 @@ function CommandLine() {
       </p>
       <ul className="grid gap-x-6 gap-y-0.5 py-1 pr-2 pl-6.5 sm:grid-cols-2 xl:grid-cols-3">
         {commands.map((command) => (
-          <li
+          <Hint
             key={command.name}
-            title={command.path ?? "Not found on the PATH"}
-            className="flex min-w-0 items-center gap-2 py-1 text-sm"
+            label={command.path ?? "Not found on the PATH"}
+            render={
+              <li className="flex min-w-0 items-center gap-2 py-1 text-sm" />
+            }
           >
-            <span
-              className={
-                command.path === undefined
-                  ? "size-1.5 shrink-0 rounded-full bg-muted-foreground/30"
-                  : "size-1.5 shrink-0 rounded-full bg-success"
-              }
+            <StatusDot
+              tone={command.path === undefined ? "quiet" : "success"}
             />
             <span
               className={
@@ -546,7 +549,7 @@ function CommandLine() {
             <span className="truncate text-xs text-muted-foreground">
               {command.path === undefined ? "not found" : command.for}
             </span>
-          </li>
+          </Hint>
         ))}
       </ul>
     </section>

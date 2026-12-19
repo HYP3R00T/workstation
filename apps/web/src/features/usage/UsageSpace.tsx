@@ -1,15 +1,14 @@
 // Usage, its own space beside Activity: what this machine's agents have spent (UsagePage), and how the routing model's
 // suggestions went. For deciding what to change, such as a cheaper model for a role, not for spending less at any cost.
 import type { RoutingDecision } from "@workstation/protocol";
-import { SettingsGroup, SettingsSection } from "@workstation/ui";
-import { Breadcrumb } from "@/app/Breadcrumb.tsx";
+import { PageHeader, Section, SettingsGroup } from "@workstation/ui";
 import { UsagePage } from "@/features/preferences/UsagePage.tsx";
 import { useFetched } from "@/lib/use-fetched.ts";
 
 export function UsageSpace() {
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <Breadcrumb trail={["Usage"]} />
+      <PageHeader trail={["Usage"]} />
       <div className="min-h-0 flex-1 overflow-y-auto px-6 py-4">
         <div className="mx-auto flex w-full max-w-5xl flex-col gap-8">
           <UsagePage />
@@ -33,7 +32,7 @@ function RoutingSummary() {
     decisions.reduce((sum, decision) => sum + decision.confidence, 0) /
     decisions.length;
   return (
-    <SettingsSection
+    <Section
       title="Routing"
       line={`${decisions.length} suggestions from the routing model, ${Math.round(sure * 100)}% sure on average.`}
     >
@@ -60,6 +59,6 @@ function RoutingSummary() {
             ))}
         </ul>
       </SettingsGroup>
-    </SettingsSection>
+    </Section>
   );
 }

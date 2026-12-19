@@ -1,7 +1,7 @@
 // A project's saved commands: a name and a shell command each, run from the terminal's Run menu or the palette, and
 // listed for the project's agents to build and check their work with. Each row saves when it loses focus.
 import type { SavedCommand } from "@workstation/protocol";
-import { Button, Input } from "@workstation/ui";
+import { Button, Hint, Input } from "@workstation/ui";
 import { PlusIcon, Trash2Icon } from "lucide-react";
 import { useEffect, useState } from "react";
 
@@ -56,19 +56,23 @@ export function SavedCommands({
             onBlur={() => save(rows)}
             className="min-w-0 flex-1 font-mono text-xs"
           />
-          <button
-            type="button"
-            aria-label={`Remove ${row.name || "this command"}`}
-            title="Remove"
-            onClick={() => {
-              const rest = rows.filter((_, at) => at !== index);
-              setRows(rest);
-              save(rest);
-            }}
-            className="flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-muted hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-4"
+          <Hint
+            label="Remove"
+            render={
+              <button
+                type="button"
+                aria-label={`Remove ${row.name || "this command"}`}
+                onClick={() => {
+                  const rest = rows.filter((_, at) => at !== index);
+                  setRows(rest);
+                  save(rest);
+                }}
+                className="flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-muted hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-4"
+              />
+            }
           >
             <Trash2Icon />
-          </button>
+          </Hint>
         </div>
       ))}
       <div>

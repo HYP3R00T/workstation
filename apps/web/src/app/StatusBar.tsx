@@ -4,8 +4,8 @@
 // what matters: a quiet machine says "Nothing running". Over Home's scene it turns translucent. No view toggles: the
 // panes are opened from where they belong (the toolbox from the thread's bar, the terminal from the toolbox).
 import type { UsageSummary, Workspace } from "@workstation/protocol";
-import { cn, Kbd } from "@workstation/ui";
-import { LayoutGridIcon, LoaderCircleIcon } from "lucide-react";
+import { cn, Hint, Kbd, StatusDot, StatusIcon } from "@workstation/ui";
+import { LayoutGridIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { useCommands, useShortcut } from "@/commands/CommandProvider.tsx";
 import { toggleAthenaFloat, useAthenaFloat } from "@/features/athena/float.ts";
@@ -75,12 +75,7 @@ export function StatusBar({
         label={`${machine?.hostname ?? "This computer"}: ${connected ? "connected" : status}`}
         onClick={() => shell.selectActivity("activity")}
       >
-        <span
-          className={cn(
-            "size-1.5 rounded-full",
-            connected ? "bg-success" : "bg-destructive",
-          )}
-        />
+        <StatusDot tone={connected ? "success" : "danger"} />
         {machine?.hostname ?? "This computer"}
       </Segment>
       <Segment
@@ -91,7 +86,7 @@ export function StatusBar({
           "Nothing running"
         ) : (
           <>
-            <LoaderCircleIcon className="size-3 animate-spin text-info" />
+            <StatusIcon status="working" dot />
             {running} running
           </>
         )}
@@ -102,7 +97,7 @@ export function StatusBar({
           className="text-foreground"
           onClick={() => shell.selectActivity("inbox")}
         >
-          <span className="size-1.5 rounded-full bg-warning" />
+          <StatusIcon status="waiting" dot />
           {needsYou} need{needsYou === 1 ? "s" : ""} you
         </Segment>
       )}
@@ -167,13 +162,17 @@ export function StatusBar({
         </Segment>
       )}
       {profile === undefined ? null : (
-        <button
-          type="button"
-          aria-label={`${profile.name}, floating`}
-          aria-pressed={floatOpen}
-          title={`${profile.name}${athenaKey === undefined ? "" : ` (${athenaKey})`}`}
-          onClick={() => toggleAthenaFloat()}
-          className="ml-1 flex h-6 items-center gap-1.5 rounded-md px-1 outline-none hover:bg-foreground/8 focus-visible:ring-2 focus-visible:ring-ring"
+        <Hint
+          label={`${profile.name}${athenaKey === undefined ? "" : ` (${athenaKey})`}`}
+          render={
+            <button
+              type="button"
+              aria-label={`${profile.name}, floating`}
+              aria-pressed={floatOpen}
+              onClick={() => toggleAthenaFloat()}
+              className="ml-1 flex h-6 items-center gap-1.5 rounded-md px-1 outline-none hover:bg-foreground/8 focus-visible:ring-2 focus-visible:ring-ring"
+            />
+          }
         >
           <Avatar
             avatar={profile.avatar}
@@ -183,7 +182,7 @@ export function StatusBar({
           {athenaKey === undefined ? null : (
             <Kbd className="h-4 text-[10px]">{athenaKey}</Kbd>
           )}
-        </button>
+        </Hint>
       )}
     </footer>
   );
@@ -202,17 +201,21 @@ function Segment({
   children: ReactNode;
 }) {
   return (
-    <button
-      type="button"
-      aria-label={label}
-      title={label}
-      onClick={onClick}
-      className={cn(
-        "flex h-6 shrink-0 items-center gap-1.5 rounded-md px-1.5 tabular-nums outline-none hover:bg-foreground/8 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
-        className,
-      )}
+    <Hint
+      label={label}
+      render={
+        <button
+          type="button"
+          aria-label={label}
+          onClick={onClick}
+          className={cn(
+            "flex h-6 shrink-0 items-center gap-1.5 rounded-md px-1.5 tabular-nums outline-none hover:bg-foreground/8 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
+            className,
+          )}
+        />
+      }
     >
       {children}
-    </button>
+    </Hint>
   );
 }

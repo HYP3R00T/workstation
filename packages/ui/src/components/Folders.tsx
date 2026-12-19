@@ -3,8 +3,9 @@
 // dashed drop area with a button to choose. A path can be dropped or pasted onto the area, or picked in the chooser
 // (several at once); paths already listed are ignored. The area has a fixed shape and the list scrolls inside its own
 // height, so neither grows with the number of folders. The area stacks under the list in a narrow container.
-// It has no heading, fold or refresh: the page puts it in a section (FoldSection) and adds what it needs there.
+// It has no heading, fold or refresh: the page puts it in a folding Section and adds what it needs there.
 // A browser gives no path for a folder dragged in from the system, so only a path as text or a file link counts.
+
 import { cn } from "cn";
 import {
   ChevronRightIcon,
@@ -18,8 +19,8 @@ import { Badge } from "../ui/badge.tsx";
 import { Button } from "../ui/button.tsx";
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover.tsx";
 import { Switch } from "../ui/switch.tsx";
-import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip.tsx";
 import { pathsFromDrop } from "./drop-paths.ts";
+import { Hint } from "./Hint.tsx";
 
 /** Only `path` is needed; everything else is optional. */
 export type FolderItem = {
@@ -121,18 +122,18 @@ export function Folders({
           </Badge>
         ))}
         {folder.count === undefined || folder.exists === false ? null : (
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <span className="min-w-6 text-right text-xs text-muted-foreground tabular-nums" />
-              }
-            >
-              {folder.count}
-            </TooltipTrigger>
-            <TooltipContent>
-              {folder.count} {countLabel}
-            </TooltipContent>
-          </Tooltip>
+          <Hint
+            label={
+              <>
+                {folder.count} {countLabel}
+              </>
+            }
+            render={
+              <span className="min-w-6 text-right text-xs text-muted-foreground tabular-nums" />
+            }
+          >
+            {folder.count}
+          </Hint>
         )}
         {folder.actions === undefined ? null : (
           <span className="flex shrink-0 items-center">{folder.actions}</span>
@@ -315,13 +316,15 @@ function MiddlePath({ path, title }: { path: string; title: string }) {
   const head = path.slice(0, cut);
   const tail = path.slice(cut);
   return (
-    <span
-      className="flex min-w-0 flex-1 font-mono text-xs text-muted-foreground"
-      title={title}
+    <Hint
+      label={title}
+      render={
+        <span className="flex min-w-0 flex-1 font-mono text-xs text-muted-foreground" />
+      }
     >
       <span className="min-w-0 truncate">{head}</span>
       <span className="min-w-0 shrink-0 truncate">{tail}</span>
-    </span>
+    </Hint>
   );
 }
 

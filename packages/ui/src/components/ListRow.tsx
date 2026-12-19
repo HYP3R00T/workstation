@@ -1,145 +1,154 @@
-// Unified interactive row with intentional hover-only vs. direct actions, keeping trailing controls vertically aligned.
+// One row of a list: [chevron slot] [icon] name · meta ... [status] [actions] [switch]. The chevron slot is kept for
+// every row, whether it opens or not, so names and switches line up down a list. Give `children` and the row opens.
 import { cn } from "cn";
+import { ChevronRightIcon } from "lucide-react";
 import type { ReactNode } from "react";
-import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip.tsx";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "../ui/collapsible.tsx";
+import { Switch } from "../ui/switch.tsx";
+import { Hint } from "./Hint.tsx";
+
+/** Height of every row, so the lists on the four pages share one rhythm. */
+export const ROW = "h-9";
+
+/** The rows inside a group: one look for every list of switches. */
+export const SWITCH_ROW = "flex h-7 items-center gap-2 pr-1";
 
 /**
- * Compact, background-free icon action for dense list rows (e.g. Delete, Edit).
- * Keeps a styled Tooltip and `aria-label`, while changing only icon color on hover instead of drawing a box.
- */
-export function RowAction({
-  label,
-  destructive = false,
-  onClick,
-  children,
-  className,
-}: {
-  label: string;
-  destructive?: boolean;
-  onClick?: () => void;
-  children: ReactNode;
-  className?: string;
-}) {
-  return (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <button
-            type="button"
-            aria-label={label}
-            onClick={(event) => {
-              event.stopPropagation();
-              onClick?.();
-            }}
-            className={cn(
-              "inline-flex size-5 shrink-0 items-center justify-center rounded-sm bg-transparent text-muted-foreground outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring [&_svg:not([class*='size-'])]:size-3",
-              destructive ? "hover:text-destructive" : "hover:text-foreground",
-              className,
-            )}
-          />
-        }
-      >
-        {children}
-      </TooltipTrigger>
-      <TooltipContent side="top">{label}</TooltipContent>
-    </Tooltip>
-  );
-}
-
-/**
- * Standard list row: leading icon, title/subtitle, optional badges, hover-revealed actions (Edit, Delete),
- * and always-visible direct actions (Switch, status).
+ * One row: [chevron slot] [icon] name · meta ... [status] [actions] [switch]. The chevron slot is there for every row,
+ * whether it opens or not, so names line up. Give `children` to make the row open.
  */
 export function ListRow({
   icon,
   title,
-  subtitle,
-  badges,
-  hoverActions,
+  meta,
+  hint,
+  status,
   actions,
-  selected = false,
-  disabled = false,
-  dense = false,
-  animated = true,
-  onClick,
-  className,
+  trailing,
+  switchProps,
+  muted,
+  label,
+  children,
+  indent = 0,
+  onOpenChange,
+  titleClassName,
 }: {
   icon?: ReactNode;
-  title: string;
-  subtitle?: string;
-  badges?: ReactNode;
-  /** Actions revealed on hover/focus (e.g. Edit, Copy, Delete). */
-  hoverActions?: ReactNode;
-  /** Always-visible direct controls (e.g. Switch, primary action). */
+  title: ReactNode;
+  /** Quiet text after the name (an id, a path). */
+  meta?: ReactNode;
+  /** The row's full description, on hover. */
+  hint?: string | undefined;
+  /** Chips: one or two at most. */
+  status?: ReactNode;
   actions?: ReactNode;
-  selected?: boolean;
-  disabled?: boolean;
-  /** Compact height for dense sidebar lists (`min-h-8 py-1` instead of `min-h-10 py-1.5`). */
-  dense?: boolean;
-  animated?: boolean;
-  onClick?: () => void;
-  className?: string;
+  /** After the actions and before the switch: a kind mark or a count. */
+  trailing?: ReactNode;
+  switchProps?:
+    | {
+        checked: boolean;
+        onChange: (value: boolean) => void;
+        label: string;
+        disabled?: boolean;
+      }
+    | undefined;
+  muted?: boolean | undefined;
+  /** Names the fold button for screen readers. */
+  label?: string;
+  children?: ReactNode;
+  /** Levels of indent, for rows inside a group. */
+  indent?: 0 | 1;
+  /** Told when the row opens or shuts, so heavy content can be built only while open. */
+  onOpenChange?: (open: boolean) => void;
+  /** Gives the name a fixed width, so what follows it lines up down the list. */
+  titleClassName?: string;
 }) {
-  const content = (
+  const head = (
     <>
+      <span className="flex size-4 shrink-0 items-center justify-center text-muted-foreground">
+        {children === undefined ? null : (
+          <ChevronRightIcon className="size-3.5 transition-transform group-data-[panel-open]/trigger:rotate-90" />
+        )}
+      </span>
       {icon === undefined ? null : (
-        <span className="flex shrink-0 items-center text-muted-foreground [&_svg:not([class*='size-'])]:size-4">
+        <span className="flex size-5 shrink-0 items-center justify-center text-muted-foreground [&>svg]:size-4">
           {icon}
         </span>
       )}
-      <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-2">
-          <span className="truncate text-sm font-medium">{title}</span>
-          {badges}
-        </div>
-        {subtitle === undefined ? null : (
-          <p className="truncate text-xs text-muted-foreground">{subtitle}</p>
+      <span
+        className={cn(
+          "min-w-0 truncate text-sm",
+          titleClassName,
+          muted === true && "text-muted-foreground",
         )}
-      </div>
+      >
+        {title}
+      </span>
+      {meta === undefined ? null : (
+        <span className="min-w-0 truncate font-mono text-xs text-muted-foreground">
+          {meta}
+        </span>
+      )}
     </>
   );
-
-  return (
-    <div
-      data-selected={selected || undefined}
-      className={cn(
-        "group/list-row flex items-center gap-2 rounded-md px-2",
-        dense ? "min-h-7 py-0.5" : "min-h-9 gap-2.5 px-2.5 py-1.5",
-        animated && "transition-colors duration-(--motion-duration)",
-        selected
-          ? "bg-muted text-foreground"
-          : "hover:bg-muted/50 text-foreground",
-        disabled && "opacity-50",
-        className,
-      )}
-    >
-      {onClick === undefined ? (
-        <div className="flex min-w-0 flex-1 items-center gap-2.5">
-          {content}
-        </div>
-      ) : (
-        <button
-          type="button"
-          disabled={disabled}
-          onClick={onClick}
-          className="flex min-w-0 flex-1 items-center gap-2.5 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          {content}
-        </button>
-      )}
-      {hoverActions === undefined ? null : (
-        <div
-          className={cn(
-            "flex shrink-0 items-center gap-0.5 opacity-0 group-hover/list-row:opacity-100 group-focus-within/list-row:opacity-100 data-popup-open:opacity-100 [@media(hover:none)]:opacity-100",
-            animated && "transition-opacity duration-(--motion-duration)",
-          )}
-        >
-          {hoverActions}
-        </div>
+  const tail = (
+    <>
+      {status === undefined ? null : (
+        <span className="flex shrink-0 items-center gap-1">{status}</span>
       )}
       {actions === undefined ? null : (
-        <div className="flex shrink-0 items-center gap-1.5">{actions}</div>
+        <span className="flex shrink-0 items-center gap-0.5">{actions}</span>
       )}
-    </div>
+      {trailing}
+      {switchProps === undefined ? null : (
+        <Switch
+          size="sm"
+          aria-label={switchProps.label}
+          disabled={switchProps.disabled === true}
+          checked={switchProps.checked}
+          onCheckedChange={(value) => switchProps.onChange(value)}
+        />
+      )}
+    </>
+  );
+  const line = cn(
+    "group/row flex items-center gap-2 rounded-md px-2 hover:bg-muted/40",
+    ROW,
+    indent === 1 && "ml-6",
+  );
+  if (children === undefined)
+    return (
+      <Hint label={hint} render={<div className={line} />}>
+        <div className="flex min-w-0 flex-1 items-center gap-2">{head}</div>
+        {tail}
+      </Hint>
+    );
+  return (
+    <Collapsible
+      {...(onOpenChange === undefined
+        ? {}
+        : { onOpenChange: (next: boolean) => onOpenChange(next) })}
+      className={cn(
+        "rounded-md has-data-[panel-open]:bg-muted/30",
+        indent === 1 && "ml-6",
+      )}
+    >
+      <Hint label={hint} render={<div className={cn(line, "ml-0")} />}>
+        <CollapsibleTrigger
+          aria-label={label}
+          className="group/trigger flex min-w-0 flex-1 items-center gap-2 self-stretch text-left"
+        >
+          {head}
+        </CollapsibleTrigger>
+        {tail}
+      </Hint>
+      <CollapsibleContent>
+        <div className="flex flex-col gap-3 pr-2 pb-3 pl-8">{children}</div>
+      </CollapsibleContent>
+    </Collapsible>
   );
 }
