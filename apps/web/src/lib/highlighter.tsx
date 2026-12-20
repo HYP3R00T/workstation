@@ -1,5 +1,6 @@
 import type * as React from "react";
 import {
+  createCssVariablesTheme,
   createHighlighterCore,
   type GrammarState,
   type HighlighterCore,
@@ -35,14 +36,19 @@ const aliases: Record<string, keyof typeof languages> = {
   zsh: "bash",
 };
 
+// Code takes its colours from the theme on screen: each kind of token is a CSS variable (--code-token-keyword and the
+// rest, set in index.css from the theme's accent and status colours), so code changes with the theme and accent.
+const THEME = createCssVariablesTheme({
+  name: "workstation",
+  variablePrefix: "--code-",
+  fontStyle: true,
+});
+
 let highlighter: Promise<HighlighterCore> | undefined;
 
 function getHighlighter() {
   highlighter ??= createHighlighterCore({
-    themes: [
-      import("shiki/themes/github-light.mjs"),
-      import("shiki/themes/github-dark.mjs"),
-    ],
+    themes: [THEME],
     langs: [],
     engine: createJavaScriptRegexEngine({ forgiving: true }),
   });
@@ -86,8 +92,7 @@ export async function loadHighlighter(language: string) {
       const tokenize = (text: string) =>
         shiki.codeToTokens(text, {
           lang,
-          themes: { light: "github-light", dark: "github-dark" },
-          defaultColor: false,
+          theme: "workstation",
           grammarState: state,
         }).tokens;
 
@@ -104,8 +109,7 @@ export async function loadHighlighter(language: string) {
             <span
               // biome-ignore lint/suspicious/noArrayIndexKey: a token is its position in the line
               key={index}
-              style={token.htmlStyle as React.CSSProperties}
-              className="text-(--shiki-light) dark:text-(--shiki-dark)"
+              style={tokenStyle(token.color, token.fontStyle)}
             >
               {token.content}
             </span>
@@ -122,4 +126,18 @@ export async function highlightCode(code: string, language: string) {
   const highlighter = await loadHighlighter(language);
 
   return highlighter ? highlighter.highlight(code).lines : null;
+}
+
+/** A token's colour and, from shiki's font style bits, italic, bold or underlined. */
+function tokenStyle(
+  color: string | undefined,
+  fontStyle: number | undefined,
+): React.CSSProperties {
+  const style = fontStyle ?? 0;
+  return {
+    color,
+    ...(style & 1 ? { fontStyle: "italic" } : {}),
+    ...(style & 2 ? { fontWeight: 600 } : {}),
+    ...(style & 4 ? { textDecoration: "underline" } : {}),
+  };
 }

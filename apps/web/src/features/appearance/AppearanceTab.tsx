@@ -1,8 +1,10 @@
-// The Appearance tab, in four sections down the page: Theme (light or dark, the accent and whether a project's colour
-// replaces it, which theme each uses, and your own themes), Fonts (for the interface and for code, or your own),
-// Home (its scene, greeting and whether the app opens there) and Reading and motion (text size, animations, sending,
-// spell check, the message box's hint, and what is coming).
+// The Appearance tab, in four sections down the page, ordered so the preview beside it changes page once: Theme (light
+// or dark, the accent and whether a project's colour replaces it, which theme each uses, and your own themes) and Home
+// screen (its scene and greeting) show on the preview's Home; Fonts (for the interface and for code, or your own) and
+// Behaviour (what opens first, text size, animations, sending, spell check, the message box's hint, and what is
+// coming) show on its Interface page.
 
+import type { Workspace } from "@workstation/protocol";
 import {
   type SettingKey,
   settingDefinition,
@@ -40,14 +42,27 @@ import {
   Trash2Icon,
   UploadIcon,
 } from "lucide-react";
-import { type ReactNode, useRef, useState } from "react";
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useReducer,
+  useRef,
+  useState,
+} from "react";
 import { SettingRow } from "@/features/preferences/SettingRow.tsx";
 import { usePreferences } from "@/features/preferences/use-preferences.tsx";
 import {
   type AppearanceMode,
   activeTheme,
   appearanceFrom,
+  onThemeChange,
 } from "@/lib/theme.ts";
+import {
+  MiniApp,
+  type PreviewPart,
+  tryInPreview,
+} from "./AppearancePreview.tsx";
 import { FontPicker } from "./FontPicker.tsx";
 import { HomeLook } from "./HomeLook.tsx";
 import {
@@ -71,7 +86,17 @@ const MODES: { id: AppearanceMode; label: string; icon: typeof SunIcon }[] = [
   { id: "dark", label: "Dark", icon: MoonIcon },
 ];
 
-export function AppearanceTab({ more }: { more?: ReactNode }) {
+export function AppearanceTab({
+  more,
+  workspace,
+  onPersonalization,
+}: {
+  more?: ReactNode;
+  /** For the greeting's preview: the nickname and the assistant's name. */
+  workspace?: Workspace | undefined;
+  /** Opens Personalization, where the nickname is changed. */
+  onPersonalization?: () => void;
+}) {
   const preferences = usePreferences();
   const appearance = appearanceFrom(preferences.preferences?.values);
   const custom = appearance.custom;
@@ -79,6 +104,16 @@ export function AppearanceTab({ more }: { more?: ReactNode }) {
   const [message, setMessage] = useState<string>();
   const [confirmDelete, setConfirmDelete] = useState<string>();
   const file = useRef<HTMLInputElement>(null);
+  const shown = useShownTheme();
+  const { part, track } = usePartInView();
+  const preview = (
+    <MiniApp
+      theme={shown}
+      part={part}
+      nickname={workspace?.personalization?.nickname}
+      assistant={workspace?.profile.name ?? "Athena"}
+    />
+  );
 
   const saveCustom = (themes: Theme[], also: Record<string, unknown> = {}) =>
     preferences.setMany({ "appearance.customThemes": themes, ...also });
@@ -136,51 +171,65 @@ export function AppearanceTab({ more }: { more?: ReactNode }) {
           {themes.map((theme) => {
             const mine = !BUILTIN_THEMES.includes(theme);
             return (
-              <ChoiceCard
+              <div
                 key={theme.id}
-                name={theme.name}
-                {...(mine ? { detail: "Yours" } : {})}
-                preview={
-                  <ThemePreview theme={withAccent(theme, appearance.accent)} />
+                className="contents"
+                onPointerEnter={() =>
+                  tryInPreview({
+                    theme: withAccent(theme, appearance.accent),
+                  })
                 }
-                chosen={appearance[mode] === theme.id}
-                onChoose={() => void preferences.set(themeKey(mode), theme.id)}
-                actions={
-                  <>
-                    <IconButton
-                      label="Make a copy to edit"
-                      onClick={() => makeCopy(theme)}
-                    >
-                      <CopyIcon />
-                    </IconButton>
-                    {mine ? (
-                      <>
-                        <IconButton
-                          label="Edit"
-                          onClick={() => setEditing(theme)}
-                        >
-                          <PencilIcon />
-                        </IconButton>
-                        <IconButton
-                          label={
-                            confirmDelete === theme.id
-                              ? "Click again to delete"
-                              : "Delete"
-                          }
-                          danger={confirmDelete === theme.id}
-                          onClick={() =>
-                            confirmDelete === theme.id
-                              ? remove(theme)
-                              : setConfirmDelete(theme.id)
-                          }
-                        >
-                          <Trash2Icon />
-                        </IconButton>
-                      </>
-                    ) : null}
-                  </>
-                }
-              />
+                onPointerLeave={() => tryInPreview({})}
+              >
+                <ChoiceCard
+                  name={theme.name}
+                  {...(mine ? { detail: "Yours" } : {})}
+                  preview={
+                    <ThemePreview
+                      theme={withAccent(theme, appearance.accent)}
+                    />
+                  }
+                  chosen={appearance[mode] === theme.id}
+                  onChoose={() =>
+                    void preferences.set(themeKey(mode), theme.id)
+                  }
+                  actions={
+                    <>
+                      <IconButton
+                        label="Make a copy to edit"
+                        onClick={() => makeCopy(theme)}
+                      >
+                        <CopyIcon />
+                      </IconButton>
+                      {mine ? (
+                        <>
+                          <IconButton
+                            label="Edit"
+                            onClick={() => setEditing(theme)}
+                          >
+                            <PencilIcon />
+                          </IconButton>
+                          <IconButton
+                            label={
+                              confirmDelete === theme.id
+                                ? "Click again to delete"
+                                : "Delete"
+                            }
+                            danger={confirmDelete === theme.id}
+                            onClick={() =>
+                              confirmDelete === theme.id
+                                ? remove(theme)
+                                : setConfirmDelete(theme.id)
+                            }
+                          >
+                            <Trash2Icon />
+                          </IconButton>
+                        </>
+                      ) : null}
+                    </>
+                  }
+                />
+              </div>
             );
           })}
         </ChoiceGrid>
@@ -189,146 +238,167 @@ export function AppearanceTab({ more }: { more?: ReactNode }) {
   };
 
   return (
-    <div className="flex flex-col gap-12 py-2">
-      <Section
-        title="Theme"
-        info="Colours for the whole app: light or dark, the accent, and the theme each one uses."
-      >
-        <section className="flex flex-col gap-2">
-          <h4 className="text-sm font-medium">Light or dark</h4>
-          <ToggleGroup
-            variant="segmented"
-            aria-label="Light or dark"
-            value={[appearance.mode]}
-            onValueChange={(next) => {
-              const mode = next[0];
-              if (mode !== undefined)
-                void preferences.set("appearance.theme", mode);
-            }}
+    <div className="grid gap-10 py-2 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,28rem)] 2xl:grid-cols-2">
+      <div className="flex min-w-0 flex-col gap-12">
+        {/* On a narrow window there is no room beside the page: the preview leads it. */}
+        <div className="h-[32rem] lg:hidden">{preview}</div>
+        <div ref={track("theme")} className="flex flex-col gap-4">
+          <Section
+            title="Theme"
+            info="Colours for the whole app: light or dark, the accent, and the theme each one uses."
           >
-            {MODES.map(({ id, label, icon: Icon }) => ({
-              value: id,
-              label,
-              icon: <Icon />,
-            })).map((option) => (
-              <ToggleGroupItem key={option.value} value={option.value}>
-                {option.icon}
-                {option.label}
-              </ToggleGroupItem>
-            ))}
-          </ToggleGroup>
-        </section>
-        <AccentSection
-          accent={appearance.accent}
-          onAccent={(accent) =>
-            void preferences.set("appearance.accent", accent)
-          }
-        />
-        <SettingsGroup>
-          <SettingRowFor settingKey="appearance.projectAccent" />
-        </SettingsGroup>
-        {section("light")}
-        {section("dark")}
-        <section className="flex flex-col gap-2 pt-3">
-          <h4 className="text-sm font-medium">Your themes</h4>
-          <div className="flex flex-wrap gap-2">
-            <IconButton
-              label="Copy the current theme"
-              variant="outline"
-              onClick={() => makeCopy(activeTheme())}
-            >
-              <CopyPlusIcon />
-            </IconButton>
-            <IconButton
-              label="Import a theme"
-              variant="outline"
-              onClick={() => file.current?.click()}
-            >
-              <UploadIcon />
-            </IconButton>
-            <input
-              ref={file}
-              type="file"
-              accept="application/json,.json"
-              className="hidden"
-              onChange={(event) => void onImport(event.target.files)}
+            <section className="flex flex-col gap-2">
+              <h4 className="text-sm font-medium">Light or dark</h4>
+              <ToggleGroup
+                variant="segmented"
+                aria-label="Light or dark"
+                value={[appearance.mode]}
+                onValueChange={(next) => {
+                  const mode = next[0];
+                  if (mode !== undefined)
+                    void preferences.set("appearance.theme", mode);
+                }}
+              >
+                {MODES.map(({ id, label, icon: Icon }) => ({
+                  value: id,
+                  label,
+                  icon: <Icon />,
+                })).map((option) => (
+                  <ToggleGroupItem key={option.value} value={option.value}>
+                    {option.icon}
+                    {option.label}
+                  </ToggleGroupItem>
+                ))}
+              </ToggleGroup>
+            </section>
+            <AccentSection
+              accent={appearance.accent}
+              onAccent={(accent) =>
+                void preferences.set("appearance.accent", accent)
+              }
             />
-          </div>
-          {message !== undefined ? (
-            <p role="status" className="text-xs text-muted-foreground">
-              {message}
-            </p>
-          ) : null}
-        </section>
-      </Section>
-      <Section
-        title="Fonts"
-        info="A handful of fonts that read well, or your own. Font files you upload stay in this browser."
-      >
-        <FontPicker />
-      </Section>
-      <Section
-        title="Home"
-        info="What sits behind Home's question, and how it greets you. Its cards are under Customize on Home."
-      >
-        <HomeLook />
-        <SettingsGroup>
-          <SettingRowFor settingKey="appearance.openAtStart" />
-        </SettingsGroup>
-      </Section>
-      <Section
-        title="Reading and motion"
-        info="How conversations read, how you type, and how much moves on screen."
-      >
-        <SettingsGroup>
-          <ReadingRows />
-          <SettingRowFor settingKey="appearance.sendWith" />
-          <SettingRowFor settingKey="appearance.spellCheck" />
-          <SettingRowFor settingKey="appearance.composerHint" />
-          {more}
-          <ComingSoonRow
-            label="Voice dictation"
-            info="Speak instead of typing. Off by default: tools like Wispr Flow, Handy or Hex already type into any field."
-            about="Local speech to text with Parakeet (downloaded once), or a cloud service with your own key."
-            preview={
-              <ToggleGroup
-                variant="segmented"
-                aria-label="Voice dictation engine"
-                value={["local"]}
-              >
-                {[
-                  { value: "local", label: "Local" },
-                  { value: "cloud", label: "Cloud" },
-                ].map((option) => (
-                  <ToggleGroupItem key={option.value} value={option.value}>
-                    {option.label}
-                  </ToggleGroupItem>
-                ))}
-              </ToggleGroup>
-            }
-          />
-          <ComingSoonRow
-            label="Diff markers"
-            info="Marks for added and removed lines in the coming Changes panel, beside a conversation."
-            preview={
-              <ToggleGroup
-                variant="segmented"
-                aria-label="Diff markers"
-                value={["bars"]}
-              >
-                {[
-                  { value: "bars", label: "Bars" },
-                  { value: "signs", label: "+ and −" },
-                ].map((option) => (
-                  <ToggleGroupItem key={option.value} value={option.value}>
-                    {option.label}
-                  </ToggleGroupItem>
-                ))}
-              </ToggleGroup>
-            }
-          />
-        </SettingsGroup>
-      </Section>
+            <SettingsGroup>
+              <SettingRowFor settingKey="appearance.projectAccent" />
+            </SettingsGroup>
+            {section("light")}
+            {section("dark")}
+            <section className="flex flex-col gap-2 pt-3">
+              <h4 className="text-sm font-medium">Your themes</h4>
+              <div className="flex flex-wrap gap-2">
+                <IconButton
+                  label="Copy the current theme"
+                  variant="outline"
+                  onClick={() => makeCopy(activeTheme())}
+                >
+                  <CopyPlusIcon />
+                </IconButton>
+                <IconButton
+                  label="Import a theme"
+                  variant="outline"
+                  onClick={() => file.current?.click()}
+                >
+                  <UploadIcon />
+                </IconButton>
+                <input
+                  ref={file}
+                  type="file"
+                  accept="application/json,.json"
+                  className="hidden"
+                  onChange={(event) => void onImport(event.target.files)}
+                />
+              </div>
+              {message !== undefined ? (
+                <p role="status" className="text-xs text-muted-foreground">
+                  {message}
+                </p>
+              ) : null}
+            </section>
+          </Section>
+        </div>
+        <div ref={track("home")} className="flex flex-col gap-4">
+          <Section
+            title="Home screen"
+            info="The scene behind Home and the line that greets you. Home's cards are under Customize on Home."
+          >
+            <HomeLook
+              nickname={workspace?.personalization?.nickname}
+              onPersonalization={onPersonalization}
+            />
+          </Section>
+        </div>
+        <div ref={track("fonts")} className="flex flex-col gap-4">
+          <Section
+            title="Fonts"
+            info="A handful of fonts that read well, or your own. Font files you upload stay in this browser."
+          >
+            <FontPicker />
+          </Section>
+        </div>
+        <div ref={track("reading")} className="flex flex-col gap-4">
+          <Section
+            title="Behaviour"
+            info="What opens first, how conversations read, how you type, and how much moves on screen."
+          >
+            <SettingsGroup>
+              <SettingRowFor settingKey="appearance.openAtStart" />
+              <ReadingRows />
+              <SettingRowFor settingKey="appearance.sendWith" />
+              <SettingRowFor settingKey="appearance.spellCheck" />
+              <SettingRowFor settingKey="appearance.composerHint" />
+              {more}
+              <ComingSoonRow
+                label="Voice dictation"
+                info="Speak instead of typing. Off by default: tools like Wispr Flow, Handy or Hex already type into any field."
+                about="Local speech to text with Parakeet (downloaded once), or a cloud service with your own key."
+                preview={
+                  <ToggleGroup
+                    variant="segmented"
+                    aria-label="Voice dictation engine"
+                    value={["local"]}
+                  >
+                    {[
+                      { value: "local", label: "Local" },
+                      { value: "cloud", label: "Cloud" },
+                    ].map((option) => (
+                      <ToggleGroupItem key={option.value} value={option.value}>
+                        {option.label}
+                      </ToggleGroupItem>
+                    ))}
+                  </ToggleGroup>
+                }
+              />
+              <ComingSoonRow
+                label="Diff markers"
+                info="Marks for added and removed lines in the coming Changes panel, beside a conversation."
+                preview={
+                  <ToggleGroup
+                    variant="segmented"
+                    aria-label="Diff markers"
+                    value={["bars"]}
+                  >
+                    {[
+                      { value: "bars", label: "Bars" },
+                      { value: "signs", label: "+ and −" },
+                    ].map((option) => (
+                      <ToggleGroupItem key={option.value} value={option.value}>
+                        {option.label}
+                      </ToggleGroupItem>
+                    ))}
+                  </ToggleGroup>
+                }
+              />
+            </SettingsGroup>
+          </Section>
+        </div>
+      </div>
+      {/* The preview stays in view beside the page and follows the section being read. */}
+      <aside aria-label="Preview" className="hidden lg:block">
+        {/* As tall as the window, so its pages scroll inside it like the real ones. */}
+        {/* Sticks where it starts, below the page's top padding, so it never moves when scrolling begins. */}
+        <div className="sticky top-6 h-[calc(100svh-7.5rem)] min-h-[30rem]">
+          {preview}
+        </div>
+      </aside>
       <ThemeEditor
         theme={editing}
         onSave={save}
@@ -427,7 +497,27 @@ function AccentSection({
       <div>
         <h4 className="text-sm font-medium">Accent colour</h4>
       </div>
-      <div className="flex flex-wrap items-center gap-3">
+      {/* Resting on a colour tries it in the preview, on the theme on screen. */}
+      <div
+        className="flex flex-wrap items-center gap-3"
+        onPointerOver={(event) => {
+          const name = (event.target as Element)
+            .closest("button[aria-label]")
+            ?.getAttribute("aria-label");
+          const choice =
+            name === "Your own colour"
+              ? customColor
+              : choices.find((item) => item.name === name)?.id;
+          if (choice !== undefined && name !== null && name !== undefined)
+            tryInPreview({
+              theme: withAccent(base, choice),
+              label: name.toLowerCase().startsWith("the theme")
+                ? "the theme's own accent"
+                : `${name.toLowerCase()} accent`,
+            });
+        }}
+        onPointerLeave={() => tryInPreview({})}
+      >
         <PickerGroup
           label="Accent colour"
           value={custom ? "custom" : accent}
@@ -469,4 +559,61 @@ function AccentSection({
       </div>
     </section>
   );
+}
+
+/** The theme on screen now, kept current as it changes. */
+function useShownTheme(): Theme {
+  const [, changed] = useReducer((count: number) => count + 1, 0);
+  useEffect(() => onThemeChange(changed), []);
+  return activeTheme();
+}
+
+/** Which section is in the middle band of the window, for the preview to follow; `track` marks each one. */
+function usePartInView() {
+  const [part, setPart] = useState<PreviewPart>("theme");
+  const parts = useRef(new Map<PreviewPart, HTMLElement>());
+  useEffect(() => {
+    const first = parts.current.values().next().value;
+    const scroller = first === undefined ? null : scrollerOf(first);
+    if (scroller === null) return;
+    // The last section whose top has passed the upper third of the page is the one being read; at the very bottom,
+    // the last section, however short.
+    const pick = () => {
+      const view = scroller.getBoundingClientRect();
+      const line = view.top + view.height / 3;
+      const atEnd =
+        scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 4;
+      let found: PreviewPart = "theme";
+      let highest = Number.NEGATIVE_INFINITY;
+      for (const [id, element] of parts.current) {
+        const top = element.getBoundingClientRect().top;
+        if ((atEnd || top <= line) && top > highest) {
+          highest = top;
+          found = id;
+        }
+      }
+      setPart(found);
+    };
+    pick();
+    scroller.addEventListener("scroll", pick, { passive: true });
+    return () => scroller.removeEventListener("scroll", pick);
+  }, []);
+  // Leaving the page while resting on a card leaves nothing tried.
+  useEffect(() => () => tryInPreview({}), []);
+  const track = useCallback(
+    (id: PreviewPart) => (element: HTMLDivElement | null) => {
+      if (element !== null) parts.current.set(id, element);
+    },
+    [],
+  );
+  return { part, track };
+}
+
+/** The nearest element around this one that scrolls. */
+function scrollerOf(element: HTMLElement): HTMLElement | null {
+  for (let at = element.parentElement; at !== null; at = at.parentElement) {
+    const overflow = getComputedStyle(at).overflowY;
+    if (overflow === "auto" || overflow === "scroll") return at;
+  }
+  return null;
 }

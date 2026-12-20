@@ -32,6 +32,14 @@ export function partOfDay(date: Date): string {
   return `${day} ${part}`;
 }
 
+/** The line above Home's greeting, such as "Sunday morning · 4:40 PM". */
+export function dayAndTime(date: Date): string {
+  return `${partOfDay(date)} · ${date.toLocaleTimeString(undefined, {
+    hour: "numeric",
+    minute: "2-digit",
+  })}`;
+}
+
 function useSlot(): Slot {
   const [slot, setSlot] = useState(() => slotOf(new Date()));
   useEffect(() => {

@@ -18,13 +18,15 @@ export const HOME_CARDS = [
 ] as const;
 
 export type CardId = (typeof HOME_CARDS)[number]["id"];
-export type Greeting = "question" | "athena" | "none";
+export type Greeting = "question" | "athena" | "own" | "none";
 export type HomeLayout = {
   hidden: CardId[];
   scene: SceneId;
   greeting: Greeting;
-  /** The owner's name, for the greeting; empty leaves it out. */
-  name: string;
+  /** The owner's own words, for the "own" greeting; {name} stands for their nickname. */
+  words: string;
+  /** Whether the day and time show above the greeting. */
+  clock: boolean;
 };
 
 const SCENE_IDS: readonly SceneId[] = [
@@ -35,7 +37,39 @@ const SCENE_IDS: readonly SceneId[] = [
   "own",
   "none",
 ];
-const GREETINGS: readonly Greeting[] = ["question", "athena", "none"];
+const GREETINGS: readonly Greeting[] = ["question", "athena", "own", "none"];
+
+/** The own greeting before the owner writes one. */
+export const OWN_WORDS = "Good to see you, {name}.";
+
+/**
+ * The line Home greets with, or undefined for none. The name is the nickname from Personalization's About you; when
+ * there is none, the greeting reads without it.
+ */
+export function greetingText(
+  home: HomeLayout,
+  nickname: string | undefined,
+  assistant: string,
+): string | undefined {
+  const name = nickname?.trim() ?? "";
+  const named = name === "" ? "" : `, ${name}`;
+  switch (home.greeting) {
+    case "none":
+      return undefined;
+    case "athena":
+      return `${assistant} is here${named}. What's next?`;
+    case "own": {
+      const words = (home.words.trim() === "" ? OWN_WORDS : home.words)
+        .replaceAll(/,?\s*\{name\}/g, (match) =>
+          name === "" ? "" : match.replace("{name}", name),
+        )
+        .trim();
+      return words === "" ? undefined : words;
+    }
+    default:
+      return `What should we work on${named}?`;
+  }
+}
 
 const KEY = "workstation.home.v2";
 const ALL = HOME_CARDS.map((card) => card.id);
@@ -75,7 +109,8 @@ export function layoutFrom(value: unknown): HomeLayout {
     hidden?: unknown;
     scene?: unknown;
     greeting?: unknown;
-    name?: unknown;
+    words?: unknown;
+    clock?: unknown;
   };
   return {
     hidden:
@@ -88,7 +123,8 @@ export function layoutFrom(value: unknown): HomeLayout {
     greeting: GREETINGS.includes(raw.greeting as Greeting)
       ? (raw.greeting as Greeting)
       : "question",
-    name: typeof raw.name === "string" ? raw.name.slice(0, 60) : "",
+    words: typeof raw.words === "string" ? raw.words.slice(0, 80) : "",
+    clock: raw.clock !== false,
   };
 }
 

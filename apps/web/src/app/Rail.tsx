@@ -17,16 +17,18 @@ import type { ReactNode } from "react";
 import { useShortcut } from "@/commands/CommandProvider.tsx";
 import { Avatar } from "@/features/coordinator/Avatar.tsx";
 import type { CoordinatorControl } from "@/features/coordinator/control.ts";
-import { useHome } from "@/features/home/home.ts";
 import { type Activity, useShell } from "./shell.tsx";
 
 export function Rail({
   coordinator,
   needsYou,
+  nickname = "",
 }: {
   coordinator: CoordinatorControl;
   /** What needs the owner: the Inbox's first tab. */
   needsYou: number;
+  /** The owner's nickname from Personalization, for their avatar. */
+  nickname?: string | undefined;
 }) {
   const shell = useShell();
   const athenaOpen = coordinator.isOpen(shell);
@@ -41,7 +43,7 @@ export function Rail({
     gallery: useShortcut("view.showComponents"),
     preferences: useShortcut("preferences.open"),
   };
-  const home = useHome();
+  const name = nickname.trim();
   const item = (
     activity: Activity,
     label: string,
@@ -103,11 +105,11 @@ export function Rail({
       <div className="flex-1" />
       {item("preferences", "Preferences", <SettingsIcon />)}
       <RailButton
-        label={home.name === "" ? "You" : home.name}
+        label={name === "" ? "You" : name}
         onClick={() => shell.openPreferences("advanced")}
       >
         <span className="grid size-6 place-items-center rounded-full bg-primary text-[11px] font-semibold text-primary-foreground">
-          {(home.name.trim()[0] ?? "Y").toUpperCase()}
+          {(name[0] ?? "Y").toUpperCase()}
         </span>
       </RailButton>
     </nav>

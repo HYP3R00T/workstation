@@ -203,7 +203,12 @@ function pageFor(
 ): ReactNode {
   switch (tab) {
     case "appearance":
-      return <AppearanceTab />;
+      return (
+        <AppearanceTab
+          workspace={workspace}
+          onPersonalization={() => onTab("personalization")}
+        />
+      );
     case "keyboard":
       return <KeyboardTab />;
     case "personalization":

@@ -361,7 +361,13 @@ function Workbench({ conversation }: { conversation: Conversation }) {
   return (
     <CommandProvider userRules={preferences.preferences?.keybindings}>
       <ShellLayout
-        primary={<Rail coordinator={coordinator} needsYou={needsYouCount} />}
+        primary={
+          <Rail
+            coordinator={coordinator}
+            needsYou={needsYouCount}
+            nickname={workspace?.personalization?.nickname}
+          />
+        }
         backdrop={(activity, tab) =>
           activity === "home" && tab === undefined ? (
             <HomeBackdrop />

@@ -70,12 +70,13 @@ import { BranchPicker, GitActivityCard, GitHubCard } from "./git-cards.tsx";
 import {
   type CardId,
   defaultHidden,
+  greetingText,
   HOME_CARDS,
   homeRows,
   setHome,
   useHome,
 } from "./home.ts";
-import { partOfDay, Scene } from "./Scene.tsx";
+import { dayAndTime, Scene } from "./Scene.tsx";
 import { ScenePicker } from "./ScenePicker.tsx";
 
 /** The scene behind Home, for the shell to draw under the rail and status bar. */
@@ -115,14 +116,11 @@ export function HomePage({
   const board =
     workspace === undefined ? undefined : boardOf(workspace, undefined, unread);
   const date = new Date(now);
-  const name = home.name.trim();
-  const athena = workspace?.profile.name ?? "Athena";
-  const question =
-    home.greeting === "none"
-      ? undefined
-      : home.greeting === "athena"
-        ? `${athena} is here${name === "" ? "" : `, ${name}`}. What's next?`
-        : `What should we work on${name === "" ? "" : `, ${name}`}?`;
+  const question = greetingText(
+    home,
+    workspace?.personalization?.nickname,
+    workspace?.profile.name ?? "Athena",
+  );
   const cards: Record<CardId, ReactNode> =
     workspace === undefined || board === undefined
       ? ({} as Record<CardId, ReactNode>)
@@ -192,13 +190,11 @@ export function HomePage({
             </Kbd>
           )}
         </Button>
-        <p className="text-xs text-white/70 drop-shadow">
-          {partOfDay(date)} ·{" "}
-          {date.toLocaleTimeString(undefined, {
-            hour: "numeric",
-            minute: "2-digit",
-          })}
-        </p>
+        {home.clock ? (
+          <p className="text-xs text-white/70 drop-shadow">
+            {dayAndTime(date)}
+          </p>
+        ) : null}
         {question === undefined ? null : (
           <h1 className="text-center text-2xl font-semibold tracking-tight text-white drop-shadow-md sm:text-3xl">
             {question}
@@ -810,7 +806,7 @@ function ComingUp({ now }: { now: number }) {
   );
 }
 
-/** Customize, beside the cards: show or hide each one, and pick the scene. Greeting and name are in Appearance. */
+/** Customize, beside the cards: show or hide each one, and pick the scene. The greeting is in Appearance. */
 function Customize() {
   const home = useHome();
   const shell = useShell();
@@ -888,7 +884,7 @@ function Customize() {
           onClick={() => shell.openPreferences("appearance")}
           className="self-start text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:underline"
         >
-          Greeting, name and your own picture in Appearance
+          Greeting and your own picture in Appearance
         </button>
       </PopoverContent>
     </Popover>

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { homeRows, layoutFrom } from "./home.ts";
+import { greetingText, homeRows, layoutFrom } from "./home.ts";
 
 test("a stored Home layout drops unknown cards and hides Latest results by default", () => {
   assert.deepEqual(layoutFrom({ hidden: ["inbox", "gone", "inbox"] }).hidden, [
@@ -28,6 +28,34 @@ test("the scene and greeting fall back to the city and the question", () => {
   const layout = layoutFrom({ scene: "moon", greeting: 3, name: "Rajesh" });
   assert.equal(layout.scene, "city");
   assert.equal(layout.greeting, "question");
-  assert.equal(layout.name, "Rajesh");
+  assert.equal(layout.clock, true);
   assert.equal(layoutFrom({ scene: "coast" }).scene, "coast");
+});
+
+test("the greeting uses the nickname, and reads without it when there is none", () => {
+  const home = layoutFrom(undefined);
+  assert.equal(
+    greetingText(home, "Raj", "Athena"),
+    "What should we work on, Raj?",
+  );
+  assert.equal(greetingText(home, " ", "Athena"), "What should we work on?");
+  assert.equal(
+    greetingText({ ...home, greeting: "athena" }, "Raj", "Athena"),
+    "Athena is here, Raj. What's next?",
+  );
+  const own = {
+    ...home,
+    greeting: "own" as const,
+    words: "Hey {name}, ready?",
+  };
+  assert.equal(greetingText(own, "Raj", "Athena"), "Hey Raj, ready?");
+  assert.equal(greetingText(own, undefined, "Athena"), "Hey, ready?");
+  assert.equal(
+    greetingText({ ...own, words: "" }, undefined, "Athena"),
+    "Good to see you.",
+  );
+  assert.equal(
+    greetingText({ ...home, greeting: "none" }, "Raj", "Athena"),
+    undefined,
+  );
 });

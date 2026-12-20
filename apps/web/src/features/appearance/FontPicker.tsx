@@ -1,15 +1,11 @@
 // Appearance › Fonts: a card for each interface font and each code font, drawn in that font, and a way to add your
-// own. An uploaded font stays in this browser; its card has a remove button.
-import {
-  ChoiceCard,
-  ChoiceGrid,
-  IconButton,
-  ToggleGroup,
-  ToggleGroupItem,
-} from "@workstation/ui";
+// own as the last card. An uploaded font stays in this browser; its card has a remove button. Resting on a card tries it
+// in the preview beside the page.
+import { ChoiceCard, ChoiceGrid, IconButton } from "@workstation/ui";
 import { Trash2Icon, UploadIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { usePreferences } from "@/features/preferences/use-preferences.tsx";
+import { tryInPreview } from "./AppearancePreview.tsx";
 import {
   DEFAULT_FONT,
   type FontChoice,
@@ -23,60 +19,11 @@ import {
 const KEYS = { ui: "appearance.uiFont", code: "appearance.codeFont" } as const;
 
 export function FontPicker() {
-  const [kind, setKind] = useState<FontKind>("ui");
   const [message, setMessage] = useState<string>();
-  const file = useRef<HTMLInputElement>(null);
-  const preferences = usePreferences();
-  const onFile = async (files: FileList | null) => {
-    const chosen = files?.[0];
-    if (file.current) file.current.value = "";
-    if (chosen === undefined) return;
-    const result = await uploadFont(chosen, kind);
-    if ("problem" in result) return setMessage(result.problem);
-    setMessage(undefined);
-    await preferences.set(KEYS[kind], result.id);
-  };
   return (
     <div className="flex flex-col gap-5">
-      <FontKindGrid kind="ui" />
-      <FontKindGrid kind="code" />
-      <div className="flex flex-wrap items-center gap-3">
-        <ToggleGroup
-          variant="segmented"
-          aria-label="Upload a font for"
-          value={[kind]}
-          onValueChange={(values) => {
-            const next = values[0];
-            if (next !== undefined) setKind(next as FontKind);
-          }}
-        >
-          {[
-            { value: "ui", label: "Interface" },
-            { value: "code", label: "Code" },
-          ].map((option) => (
-            <ToggleGroupItem key={option.value} value={option.value}>
-              {option.label}
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
-        <IconButton
-          label="Upload a font (.woff2, .woff, .ttf or .otf, up to 5 MB)"
-          variant="outline"
-          onClick={() => file.current?.click()}
-        >
-          <UploadIcon />
-        </IconButton>
-        <input
-          ref={file}
-          type="file"
-          accept=".woff2,.woff,.ttf,.otf,font/woff2,font/woff,font/ttf,font/otf"
-          className="hidden"
-          onChange={(event) => void onFile(event.target.files)}
-        />
-        <span className="text-xs text-muted-foreground">
-          It shows up as a card above, for the interface or for code.
-        </span>
-      </div>
+      <FontKindGrid kind="ui" onProblem={setMessage} />
+      <FontKindGrid kind="code" onProblem={setMessage} />
       {message === undefined ? null : (
         <p role="alert" className="text-xs text-destructive">
           {message}
@@ -86,15 +33,33 @@ export function FontPicker() {
   );
 }
 
-function FontKindGrid({ kind }: { kind: FontKind }) {
+function FontKindGrid({
+  kind,
+  onProblem,
+}: {
+  kind: FontKind;
+  onProblem: (problem: string | undefined) => void;
+}) {
   const preferences = usePreferences();
   const fonts = useFonts(kind);
   const key = KEYS[kind];
   const chosen = String(preferences.value(key) ?? DEFAULT_FONT[kind]);
+  const file = useRef<HTMLInputElement>(null);
+  const onFile = async (files: FileList | null) => {
+    const picked = files?.[0];
+    if (file.current) file.current.value = "";
+    if (picked === undefined) return;
+    const result = await uploadFont(picked, kind);
+    if ("problem" in result) return onProblem(result.problem);
+    onProblem(undefined);
+    await preferences.set(key, result.id);
+  };
   // Each card draws in its own font, so the files are loaded while the page is open.
   useEffect(() => {
     for (const font of fonts) preloadFont(font);
   }, [fonts]);
+  // Leaving the page while resting on a card leaves nothing tried.
+  useEffect(() => () => tryInPreview({}), []);
   return (
     <section className="flex flex-col gap-2">
       <h4 className="text-sm font-medium">
@@ -102,39 +67,64 @@ function FontKindGrid({ kind }: { kind: FontKind }) {
       </h4>
       <ChoiceGrid
         label={kind === "ui" ? "Interface font" : "Code font"}
-        min={170}
+        min={150}
       >
         {fonts.map((font) => (
-          <ChoiceCard
+          <div
             key={font.id}
-            name={font.name}
-            {...(font.custom === true ? { detail: "Yours" } : {})}
-            chosen={chosen === font.id}
-            onChoose={() => void preferences.set(key, font.id)}
-            preview={
-              <span className="flex min-h-14 items-center px-1.5">
-                <FontSample font={font} />
-              </span>
-            }
-            {...(font.custom === true
-              ? {
-                  actions: (
-                    <IconButton
-                      danger
-                      label="Remove this font"
-                      onClick={() => {
-                        void removeFont(font.id);
-                        if (chosen === font.id) void preferences.set(key, null);
-                      }}
-                    >
-                      <Trash2Icon />
-                    </IconButton>
-                  ),
-                }
-              : {})}
-          />
+            className="contents"
+            onPointerEnter={() => tryInPreview({ font })}
+            onPointerLeave={() => tryInPreview({})}
+          >
+            <ChoiceCard
+              name={font.name}
+              {...(font.custom === true ? { detail: "Yours" } : {})}
+              chosen={chosen === font.id}
+              onChoose={() => void preferences.set(key, font.id)}
+              preview={
+                <span className="flex min-h-14 items-center px-1.5">
+                  <FontSample font={font} />
+                </span>
+              }
+              {...(font.custom === true
+                ? {
+                    actions: (
+                      <IconButton
+                        danger
+                        label="Remove this font"
+                        onClick={() => {
+                          void removeFont(font.id);
+                          if (chosen === font.id)
+                            void preferences.set(key, null);
+                        }}
+                      >
+                        <Trash2Icon />
+                      </IconButton>
+                    ),
+                  }
+                : {})}
+            />
+          </div>
         ))}
+        <ChoiceCard
+          name="Your own"
+          detail=".woff2, .woff, .ttf, .otf"
+          chosen={false}
+          onChoose={() => file.current?.click()}
+          preview={
+            <span className="grid min-h-14 place-items-center text-muted-foreground">
+              <UploadIcon className="size-4" />
+            </span>
+          }
+        />
       </ChoiceGrid>
+      <input
+        ref={file}
+        type="file"
+        accept=".woff2,.woff,.ttf,.otf,font/woff2,font/woff,font/ttf,font/otf"
+        className="hidden"
+        onChange={(event) => void onFile(event.target.files)}
+      />
     </section>
   );
 }
