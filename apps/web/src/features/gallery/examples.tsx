@@ -24,6 +24,7 @@ import {
   GlyphChoice,
   Hint,
   IconButton,
+  InfoTip,
   Input,
   Label,
   ListRow,
@@ -474,6 +475,27 @@ export function DialogShellExample() {
         </div>
       </DialogShell>
     </Page>
+  );
+}
+
+export function InfoTipExample() {
+  return (
+    <div className="mx-auto flex max-w-md flex-col gap-6 p-6">
+      {/* Beside a heading, in place of a paragraph under it */}
+      <div className="flex items-center gap-1">
+        <h3 className="text-sm font-medium">What every agent is told</h3>
+        <InfoTip label="About this list">
+          Every conversation reads this first.
+        </InfoTip>
+      </div>
+      {/* With a title of its own */}
+      <div className="flex items-center gap-1">
+        <span className="text-sm">Admin mode</span>
+        <InfoTip label="About Admin mode" title="Admin mode">
+          How far the coordinator may change Workstation.
+        </InfoTip>
+      </div>
+    </div>
   );
 }
 

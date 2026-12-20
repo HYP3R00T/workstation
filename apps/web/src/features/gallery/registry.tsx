@@ -9,6 +9,7 @@ import {
   FoldersExample,
   HintExample,
   IconButtonExample,
+  InfoTipExample,
   ListRowExample,
   PageHeaderExample,
   PanelHeaderExample,
@@ -59,6 +60,15 @@ const ENTRIES: readonly GalleryEntry[] = [
     from: "@workstation/ui",
     example: HintExample,
     width: 460,
+  },
+  {
+    id: "info-tip",
+    title: "InfoTip",
+    tier: 2,
+    source: `${UI}/InfoTip.tsx`,
+    from: "@workstation/ui",
+    example: InfoTipExample,
+    width: 420,
   },
   {
     id: "icon-button",
