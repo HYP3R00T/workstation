@@ -140,20 +140,22 @@ export function ModelsPanel({ state }: { state: ProviderState | undefined }) {
           {error}
         </p>
       ) : null}
-      <Tabs
-        value={onProviders ? "providers" : "picker"}
-        onValueChange={(next) => setView(next as View)}
-        className="shrink-0 @3xl/page:hidden"
-      >
-        <TabsList aria-label="Show">
-          <TabsTrigger value="providers" className="px-2.5">
-            Providers
-          </TabsTrigger>
-          <TabsTrigger value="picker" className="px-2.5">
-            Your model picker ({list.length})
-          </TabsTrigger>
-        </TabsList>
-      </Tabs>
+      {/* Only on a narrow page, where one column shows at a time; a wide one shows all three. */}
+      <div className="shrink-0 @3xl/page:hidden">
+        <Tabs
+          value={onProviders ? "providers" : "picker"}
+          onValueChange={(next) => setView(next as View)}
+        >
+          <TabsList aria-label="Show">
+            <TabsTrigger value="providers" className="px-2.5">
+              Providers
+            </TabsTrigger>
+            <TabsTrigger value="picker" className="px-2.5">
+              Your model picker ({list.length})
+            </TabsTrigger>
+          </TabsList>
+        </Tabs>
+      </div>
       {state === undefined ? (
         <p className="text-xs text-muted-foreground">Loading…</p>
       ) : (

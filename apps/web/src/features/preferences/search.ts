@@ -33,7 +33,7 @@ const PAGE_WORDS: Partial<Record<PreferenceTab, string>> = {
     "personalize personalise style tone voice warm friendly efficient professional candid emoji headers lists about me nickname occupation memory",
   coordinator: "assistant profile avatar athena instructions sections",
   providers:
-    "models provider api key sign in login openai anthropic default thinking routing fast answer length verbosity background title retries cache",
+    "models provider api key sign in login openai anthropic default thinking fast answer length verbosity conversation titles naming retries cache",
   agentdefs:
     "agents subagents sub-agents personas persona voice tone avatar workers reviewers explorer egm .claude .agents definitions hash be ask",
   instructions: "prompt system named texts agents.md claude.md",
@@ -150,16 +150,16 @@ export function searchEntries(projects: readonly Project[]): SearchEntry[] {
     where: page.place === "client" ? "This browser" : "Machine",
     words: PAGE_WORDS[page.id] ?? "",
   }));
-  const settings: SearchEntry[] = (
-    SETTINGS as readonly SettingDefinition[]
-  ).map((setting) => ({
-    id: `setting.${setting.key}`,
-    title: setting.title,
-    tab: setting.tab,
-    where: titleOf(setting.tab),
-    words: `${setting.description} ${setting.key.replace(/[.]/g, " ")} ${PAGE_WORDS[setting.tab] ?? ""}`,
-    ...(setting.custom === true ? {} : { setting: setting.key }),
-  }));
+  const settings: SearchEntry[] = (SETTINGS as readonly SettingDefinition[])
+    .filter((setting) => setting.hidden !== true)
+    .map((setting) => ({
+      id: `setting.${setting.key}`,
+      title: setting.title,
+      tab: setting.tab,
+      where: titleOf(setting.tab),
+      words: `${setting.description} ${setting.key.replace(/[.]/g, " ")} ${PAGE_WORDS[setting.tab] ?? ""}`,
+      ...(setting.custom === true ? {} : { setting: setting.key }),
+    }));
   const extras = EXTRAS.map((entry) => ({
     ...entry,
     where: titleOf(entry.tab as PreferenceTab),

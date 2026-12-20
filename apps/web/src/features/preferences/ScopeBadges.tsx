@@ -1,47 +1,27 @@
-// The levels a setting can be set at, and when a change takes effect, as one small info icon beside its title: the
-// detail is a tooltip, not a row of chips on every line.
+// The levels a setting can be set at, and when a change takes effect: extra lines for the setting's info button, under
+// what it does, rather than a second icon or a row of chips on every line.
 import {
   SCOPE_TITLES,
   type SettingApplies,
   type SettingScope,
 } from "@workstation/protocol/settings";
-import { Hint } from "@workstation/ui";
-import { InfoIcon } from "lucide-react";
 
 const APPLIES: Partial<Record<SettingApplies, string>> = {
-  restart: "Takes effect when Core starts",
-  creation: "Applies to new conversations",
+  restart: "Takes effect when Core starts.",
+  creation: "Applies to new conversations.",
 };
 
-export function ScopeBadges({
-  scopes,
-  applies,
-}: {
-  scopes: readonly SettingScope[] | undefined;
-  applies?: SettingApplies | undefined;
-}) {
+export function scopeLines(
+  scopes: readonly SettingScope[] | undefined,
+  applies?: SettingApplies | undefined,
+): string[] {
   const note = applies === undefined ? undefined : APPLIES[applies];
-  const lines = [
+  return [
     ...(scopes === undefined || scopes.length === 0
       ? []
       : [
-          `Can be set for: ${scopes.map((scope) => SCOPE_TITLES[scope]).join(", ")}`,
+          `Can be set for: ${scopes.map((scope) => SCOPE_TITLES[scope]).join(", ")}.`,
         ]),
     ...(note === undefined ? [] : [note]),
   ];
-  if (lines.length === 0) return null;
-  return (
-    <Hint
-      label={lines.map((line) => <p key={line}>{line}</p>)}
-      render={
-        <span
-          role="img"
-          aria-label={lines.join(". ")}
-          className="inline-flex text-muted-foreground"
-        />
-      }
-    >
-      <InfoIcon className="size-3.5" />
-    </Hint>
-  );
 }

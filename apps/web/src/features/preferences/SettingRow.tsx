@@ -10,7 +10,7 @@ import {
   notificationProblem,
 } from "@/features/notifications/use-notifications.ts";
 import { SettingSelect, SettingsRow } from "./layout.tsx";
-import { ScopeBadges } from "./ScopeBadges.tsx";
+import { scopeLines } from "./ScopeBadges.tsx";
 import { usePreferences } from "./use-preferences.tsx";
 
 export function SettingRow({ setting }: { setting: SettingDefinition }) {
@@ -37,7 +37,12 @@ export function SettingRow({ setting }: { setting: SettingDefinition }) {
       data-setting={setting.key}
       label={setting.title}
       htmlFor={id}
-      info={setting.description}
+      info={[
+        setting.description,
+        ...scopeLines(setting.scopes, setting.applies),
+      ]
+        .filter(Boolean)
+        .map((line) => <p key={line}>{line}</p>)}
       hint={
         problem === undefined ? undefined : (
           <span role="alert" className="text-destructive">
@@ -45,7 +50,6 @@ export function SettingRow({ setting }: { setting: SettingDefinition }) {
           </span>
         )
       }
-      badges={<ScopeBadges scopes={setting.scopes} applies={setting.applies} />}
     >
       {setting.type === "boolean" ? (
         <Switch

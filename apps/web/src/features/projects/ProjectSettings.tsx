@@ -149,7 +149,7 @@ export function ProjectSettings({
                 onSave={(name) => patch({ name })}
               />
             </div>
-            <Section title="Folders">
+            <Section foldId="project-folders" title="Folders">
               <AppFolders
                 folders={project.folders.map((path, i) => ({
                   path,

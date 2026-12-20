@@ -29,7 +29,12 @@ export const PREFERENCE_TABS = [
     place: "machine",
     group: "agents",
   },
-  { id: "providers", title: "Models", place: "machine", group: "agents" },
+  {
+    id: "providers",
+    title: "Models & providers",
+    place: "machine",
+    group: "agents",
+  },
   { id: "agentdefs", title: "Agents", place: "machine", group: "agents" },
   {
     id: "instructions",
@@ -104,6 +109,8 @@ type Base = {
   applies?: SettingApplies;
   /** Drawn by its own tab rather than as a plain row. */
   custom?: boolean;
+  /** Kept and read by Core, but not offered in Preferences or its search, such as a feature switched off for now. */
+  hidden?: boolean;
 };
 
 /** Blast-radius tiers for the global coordinator's admin mode, from least to most impact. */
@@ -299,7 +306,7 @@ export const SETTINGS = [
     tab: "providers",
     title: "Conversation titles",
     description:
-      "Empty: a conversation is named after the start of its first message. Otherwise a provider/model, asked once, after the first message, for a short title.",
+      "What names a new conversation: its first message, or a model from your picker asked once for a short title.",
     place: "machine",
     scopes: ["backend"],
     applies: "next-request",
@@ -370,6 +377,8 @@ export const SETTINGS = [
     default: "",
     maxLength: 300,
     custom: true,
+    // Off the Models page since 2026-12-20: coordinators decide where work goes; kept for a later delegation design.
+    hidden: true,
   },
   {
     key: "context.limit",

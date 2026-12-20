@@ -119,6 +119,7 @@ export function SkillsPage() {
         </p>
       )}
       <Section
+        foldId="skills-list"
         title="Skills"
         count={`${skills.filter((skill) => skill.enabled).length}/${skills.length}`}
         countLabel="skills switched on"

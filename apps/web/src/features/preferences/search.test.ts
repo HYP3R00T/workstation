@@ -1,14 +1,24 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { SETTINGS } from "@workstation/protocol/settings";
+import {
+  SETTINGS,
+  type SettingDefinition,
+} from "@workstation/protocol/settings";
 import { search, searchEntries } from "./search.ts";
 
 const entries = searchEntries([
   { id: "p1", name: "Temp", folders: ["/tmp/x"] } as never,
 ]);
 
-test("every declared setting and page can be found by its title", () => {
-  for (const setting of SETTINGS) {
+test("every declared setting and page can be found by its title, and a hidden one cannot", () => {
+  for (const setting of SETTINGS as readonly SettingDefinition[]) {
+    if (setting.hidden === true) {
+      assert.ok(
+        !entries.some((entry) => entry.id === `setting.${setting.key}`),
+        setting.title,
+      );
+      continue;
+    }
     const found = search(entries, setting.title);
     assert.ok(
       found.some((entry) => entry.id === `setting.${setting.key}`),

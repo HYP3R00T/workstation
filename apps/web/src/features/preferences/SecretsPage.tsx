@@ -53,6 +53,7 @@ export function SecretsPage({
   return (
     <div className="flex flex-col gap-10">
       <Section
+        foldId="secrets-list"
         title="Secrets"
         info={
           <>

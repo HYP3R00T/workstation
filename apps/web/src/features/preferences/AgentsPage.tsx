@@ -206,12 +206,10 @@ export function AgentsPage({
           {error}
         </p>
       )}
-      <p className="px-2 text-sm text-muted-foreground">
-        Agents a conversation can hand work to. The routing model reads each
-        description to decide where a message goes.
-      </p>
       <Section
+        foldId="agents-list"
         title="Agents"
+        info="Agents a conversation can hand work to. Coordinators read each description to decide who gets the work."
         count={`${enabledCount}/${found}`}
         countLabel="agents found, and how many are switched on"
       >

@@ -81,7 +81,10 @@ export const NAV_TITLES: Record<
     line: "Style, traits, about you",
   },
   coordinator: { title: "Athena", line: "Name, face, own instructions" },
-  providers: { title: "Models", line: "Sign-ins, defaults, routing" },
+  providers: {
+    title: "Models & providers",
+    line: "Accounts, your models, defaults",
+  },
   agentdefs: { title: "Agents", line: "Built-in and your own" },
   instructions: { title: "Instructions", line: "What every agent is told" },
   skills: { title: "Skills", line: "Reusable instructions" },

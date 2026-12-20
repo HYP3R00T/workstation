@@ -116,6 +116,8 @@ export function AboutPage() {
         </SettingsGroup>
       </Section>
       <Section
+        foldId="licences"
+        startOpen={false}
         title="Open-source licences"
         info="Every package Workstation runs on, and its licence."
       >

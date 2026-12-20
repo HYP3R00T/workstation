@@ -80,6 +80,12 @@ export function ToolsPage() {
 
   const [filter, setFilter] = useState("");
   const needle = filter.trim().toLowerCase();
+  const allGroups = (catalog?.groups ?? []).filter(
+    (group) => group.scope === undefined,
+  );
+  const allTools = allGroups.flatMap((group) => group.tools);
+  const isOn = (tool: ToolInfo) =>
+    (catalog?.defaults[tool.name] ?? tool.enabledByDefault) === true;
   const groups = (catalog?.groups ?? [])
     .filter((group) => group.scope === undefined)
     .map((group) => ({
@@ -130,12 +136,17 @@ export function ToolsPage() {
           <ShortOutput />
         </>
       ) : null}
-      {catalog === undefined
-        ? null
-        : groups.map(({ group, tools }) => {
+      {catalog === undefined ? null : (
+        <Section
+          foldId="tools-list"
+          title="Tools"
+          info="Each is on or off for the whole machine until a project or conversation sets its own. Open a tool to see what it does."
+          count={`${allTools.filter(isOn).length}/${allTools.length}`}
+          countLabel="tools switched on for the machine"
+          className="px-2 pt-6"
+        >
+          {groups.map(({ group, tools }) => {
             const Icon = toolGroupIcon(group.id);
-            const isOn = (tool: ToolInfo) =>
-              (catalog.defaults[tool.name] ?? tool.enabledByDefault) === true;
             return (
               <SwitchGroup
                 key={group.id}
@@ -168,6 +179,8 @@ export function ToolsPage() {
               </SwitchGroup>
             );
           })}
+        </Section>
+      )}
       {needle === "" ? (
         <div className="flex flex-col gap-10 px-2 pt-8">
           <WebSection />
