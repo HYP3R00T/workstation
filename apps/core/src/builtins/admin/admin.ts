@@ -6,6 +6,8 @@
 // docs/discovery/agents-personas-and-project-coordinator.md, section 4.8.
 
 import {
+  type AskAnswer,
+  type AskQuestion,
   type ConversationInfo,
   type CoordinatorProfile,
   type CreateConversation,
@@ -47,6 +49,7 @@ import {
 import { arr, bool, int, obj, oneOf, opt, str } from "../../engine/schema.ts";
 import { AskSignal, type askTool } from "../../tools/ask.ts";
 import type { ToolGroupEntry } from "../../tools/catalog.ts";
+import { readOwnerRequest } from "../../tools/child-agent.ts";
 
 export const ADMIN_TOOLS = [
   "admin_list",
@@ -62,6 +65,7 @@ export const ADMIN_TOOLS = [
   "admin_forget",
   "admin_cleanup",
   "admin_usage",
+  "admin_questions",
 ] as const;
 
 export const isAdminTool = (name: string): boolean =>
@@ -87,6 +91,24 @@ export type AdminOps = {
     from: Provenance,
   ) => Promise<ConversationInfo>;
   openProjectCoordinator?: (projectId: string) => Promise<ConversationInfo>;
+  reportProject?: (
+    conversationId: number,
+    report: ProjectReport,
+  ) => Promise<void>;
+  /** Whether `handoff` is a delegation Athena sent to conversation `conversationId`. */
+  isHandoff?: (conversationId: number, handoff: string) => Promise<boolean>;
+  /** Sets one waiting question aside for later, or reopens it: nothing reaches the waiting work. */
+  saveQuestion?: (
+    conversationId: number,
+    callId: string,
+    saved: boolean,
+  ) => Promise<void>;
+  /** Delivers the owner's answer to one waiting question, once. */
+  answerQuestion?: (
+    conversationId: number,
+    callId: string,
+    answer: AskAnswer,
+  ) => Promise<void>;
   sendMessage?: (
     id: number,
     message: SendMessage,
@@ -113,6 +135,13 @@ export type AdminOps = {
   routingDecisions?: () => Promise<RoutingDecision[]>;
   /** Makes a folder, only inside a folder the owner gave the global coordinator; returns its full path. */
   makeFolder(path: string): Promise<string>;
+};
+
+export type ProjectReport = {
+  outcome: "done" | "blocked";
+  task: string;
+  summary: string;
+  handoff?: string | undefined;
 };
 
 /** Core sets this when it starts. */
@@ -255,9 +284,14 @@ const KINDS = ["conversation", "section", "project"] as const;
 export const adminList = defineTool({
   name: "admin_list",
   description:
-    "List what exists in this Workstation instance that you may manage: conversations (with their ids, titles and project), sections, or projects. A project coordinator sees only its own project.",
+    "List conversations, sections or projects in your scope. With kind projects, name one project to read the coordinator's current state and last status note.",
   parameters: obj({
     kind: oneOf(["conversations", "sections", "projects"]),
+    project: opt(
+      str({
+        description: "With kind projects, the project ID or name to inspect.",
+      }),
+    ),
   }),
   replay: "safe",
   execute: (args, api, context) =>
@@ -265,6 +299,30 @@ export const adminList = defineTool({
       const { workspace, scope } = w;
       const mine = (projectId: string | undefined) =>
         scope.kind === "global" || projectId === scope.projectId;
+      if (args.kind === "projects" && args.project !== undefined) {
+        const project = projectFor(w, args.project);
+        const coordinator = workspace.conversations.find(
+          (item) => item.id === project.coordinator,
+        );
+        const state =
+          coordinator === undefined
+            ? "No coordinator yet."
+            : `Coordinator [conversation:${coordinator.id}] is ${coordinator.waiting ? "waiting for the owner" : coordinator.busy ? "working" : "idle"}.`;
+        const active = workspace.conversations.filter(
+          (item) =>
+            coordinator !== undefined &&
+            item.workerOf === coordinator.id &&
+            item.busy,
+        ).length;
+        return [
+          project.name,
+          state,
+          `${active} active worker${active === 1 ? "" : "s"}.`,
+          project.status === undefined
+            ? "No project status note yet."
+            : `Last project status (${new Date(project.status.at).toISOString()}):\n${project.status.text}`,
+        ].join("\n");
+      }
       if (args.kind === "projects")
         return (
           workspace.projects
@@ -468,7 +526,7 @@ export const adminCreate = defineTool({
 export const adminUpdateProject = defineTool({
   name: "admin_update_project",
   description:
-    "Update a project: rename it, change its icon or color, update its instructions, status note or autoCompaction, or (only the global coordinator) add or remove one of its folders. A project coordinator changes its own project.",
+    "Update a project or its status note. A project coordinator can send Athena a brief update when work is finished or blocked using report. Folder changes are only for the global coordinator.",
   parameters: obj({
     project: opt(
       str({
@@ -494,6 +552,22 @@ export const adminUpdateProject = defineTool({
       str({
         description:
           "The project's status note, rewritten whole: what is done, in progress and blocked, in a few short lines. Empty removes it.",
+      }),
+    ),
+    report: opt(
+      obj({
+        outcome: oneOf(["done", "blocked"]),
+        task: str({ description: "Short name of the specific request." }),
+        summary: str({
+          description:
+            "One short sentence with the result or the blocker and what's needed.",
+        }),
+        handoff: opt(
+          str({
+            description:
+              "Athena handoff ID from the original task, if there is one.",
+          }),
+        ),
       }),
     ),
     addFolder: opt(str({ description: "A folder to add, a full path." })),
@@ -550,8 +624,17 @@ export const adminUpdateProject = defineTool({
         patch.folders = folders;
         done.push(`folders now ${folders.join(", ")}`);
       }
+      if (args.report !== undefined) {
+        if (found.coordinator !== w.caller || ops.reportProject === undefined)
+          throw new Refused(
+            "Only the project's coordinator can send its update to Athena.",
+          );
+        await ops.reportProject(w.caller, args.report);
+        done.push("update delivered to Athena");
+      }
       if (done.length === 0) throw new Refused("Nothing to change.");
-      await ops.updateProject(found.id, patch);
+      if (Object.keys(patch).length > 0)
+        await ops.updateProject(found.id, patch);
       return `Project "${found.name}": ${done.join("; ")}.`;
     }),
 });
@@ -689,6 +772,12 @@ export const adminDelegate = defineTool({
         description: "Optional short title for a new standalone conversation.",
       }),
     ),
+    followUp: opt(
+      str({
+        description:
+          "For a follow-up on earlier project work: the handoff ID that earlier delegation returned. Core checks it went to the same project's coordinator.",
+      }),
+    ),
     // Older tool calls can still carry this argument. Project work always goes to its coordinator.
     target: opt(
       oneOf(["coordinator", "conversation"] as const, {
@@ -725,8 +814,18 @@ export const adminDelegate = defineTool({
           throw new Refused(`No conversation ${args.conversationId}.`);
       }
 
+      // A worker's conversation belongs to its coordinator's project: work about it goes to that coordinator too.
+      const workerParent =
+        referenced?.workerOf === undefined
+          ? undefined
+          : w.workspace.conversations.find(
+              (c) => c.id === referenced?.workerOf,
+            );
       const referencedProject =
-        referenced?.coordinatorOf ?? projectOfSection(w, referenced?.sectionId);
+        referenced?.coordinatorOf ??
+        workerParent?.coordinatorOf ??
+        projectOfSection(w, workerParent?.sectionId) ??
+        projectOfSection(w, referenced?.sectionId);
       const projectName = args.project ?? referencedProject;
       if (projectName !== undefined || args.target === "coordinator") {
         const project = projectFor(w, projectName);
@@ -737,23 +836,47 @@ export const adminDelegate = defineTool({
         if (ops.openProjectCoordinator === undefined)
           throw new Refused("Project delegation is not available here.");
         const coordinator = await ops.openProjectCoordinator(project.id);
-        const message =
+        const task =
           referenced === undefined || referenced.id === coordinator.id
             ? prompt
             : `${prompt}\n\nRelated conversation [conversation:${referenced.id}].`;
+        const followUp = args.followUp?.trim();
+        if (
+          followUp !== undefined &&
+          followUp !== "" &&
+          !(await ops.isHandoff?.(coordinator.id, followUp))
+        )
+          throw new Refused(
+            `Handoff ${followUp} was not sent to ${project.name}'s coordinator. Leave followUp out for new work.`,
+          );
+        const handoff = await api.memo(
+          "project-delegation-message",
+          crypto.randomUUID(),
+          context,
+        );
+        // Core carries the owner's own words beside the handoff as a read-only quote, when they directly precede it.
+        const owner = await readOwnerRequest(api, context);
         await ops.sendMessage(
           coordinator.id,
+          { clientId: handoff, text: task },
           {
-            clientId: await api.memo(
-              "project-delegation-message",
-              crypto.randomUUID(),
-              context,
-            ),
-            text: message,
+            ...from,
+            handoff,
+            ...(followUp === undefined || followUp === ""
+              ? {}
+              : { relatesTo: followUp }),
+            ...(owner?.entryId === undefined
+              ? {}
+              : {
+                  reference: {
+                    conversationId: owner.conversationId,
+                    entryId: owner.entryId,
+                    text: owner.text,
+                  },
+                }),
           },
-          from,
         );
-        return `Delegated to project "${project.name}" coordinator "${coordinator.title}" [conversation:${coordinator.id}].`;
+        return `Delegated to project "${project.name}" coordinator "${coordinator.title}" [conversation:${coordinator.id}]. Handoff ID: ${handoff}. Give the owner a short acknowledgement naming the project; its coordinator posts the result here when it is done or blocked.`;
       }
 
       if (referenced !== undefined) {
@@ -1112,6 +1235,128 @@ export const adminUsage = defineTool({
     }),
 });
 
+/** The owner's words as an answer value: an option by its id or label, yes or no, or the text itself. */
+function answerFrom(
+  question: AskQuestion,
+  raw: string,
+): { value: NonNullable<AskAnswer["value"]> } | { error: string } {
+  const said = raw.trim();
+  const plain = said.toLowerCase();
+  if (said === "") return { error: "Give the owner's answer." };
+  switch (question.kind) {
+    case "text":
+      return { value: said };
+    case "confirm":
+      if (["yes", "y", "true"].includes(plain)) return { value: true };
+      if (["no", "n", "false"].includes(plain)) return { value: false };
+      return { error: "This question takes yes or no." };
+    case "single": {
+      const option = question.options?.find(
+        (item) =>
+          item.id.toLowerCase() === plain || item.label.toLowerCase() === plain,
+      );
+      if (option !== undefined) return { value: option.id };
+      return {
+        error: `Name one option exactly: ${(question.options ?? []).map((item) => `${item.id} (${item.label})`).join(", ")}.`,
+      };
+    }
+    case "multi":
+      return {
+        error: "A question with several picks is answered on its card.",
+      };
+  }
+}
+
+export const adminQuestions = defineTool({
+  name: "admin_questions",
+  description:
+    "The owner's questions from projects and workers, shared with their cards. list: the waiting and saved ones with their keys. save: set one aside when the owner says they will answer later (nothing reaches the work). reopen: bring a saved one back. answer: submit the owner's explicit answer from their current message, only when both the question and the answer are unambiguous; with several plausible questions, list them and let the owner choose. A vague acknowledgement is not an answer. Only for the global coordinator.",
+  parameters: obj({
+    action: oneOf(["list", "save", "reopen", "answer"]),
+    key: opt(str({ description: "save, reopen, answer: the question's key." })),
+    value: opt(
+      str({
+        description:
+          "answer: an option's id or label, yes or no, or the written answer, as the owner gave it.",
+      }),
+    ),
+  }),
+  replay: "safe",
+  execute: async (args, api, context) => {
+    const owner =
+      args.action === "answer"
+        ? await readOwnerRequest(api, context)
+        : undefined;
+    return run(
+      api,
+      context,
+      args.action === "list" ? "read" : "organize",
+      async (w, ops) => {
+        if (w.scope.kind !== "global")
+          throw new Refused("Only the global coordinator handles these.");
+        const open = (w.workspace.questions ?? []).filter(
+          (item) => item.state !== "resolved",
+        );
+        if (args.action === "list") {
+          if (open.length === 0) return "No questions are waiting.";
+          return open
+            .map((item) => {
+              const where = [item.projectName, item.origin.title]
+                .filter((part) => part !== undefined && part !== "")
+                .join(" · ");
+              const choices =
+                item.question.options === undefined
+                  ? item.question.kind === "confirm"
+                    ? " Choices: yes, no."
+                    : ""
+                  : ` Choices: ${item.question.options.map((option) => `${option.id} (${option.label})`).join(", ")}.`;
+              return `${item.key} [${item.state}] ${where}: ${item.title}${choices}`;
+            })
+            .join("\n");
+        }
+        const found = open.find((item) => item.key === args.key?.trim());
+        if (found === undefined) {
+          const resolved = (w.workspace.questions ?? []).find(
+            (item) => item.key === args.key?.trim(),
+          );
+          throw new Refused(
+            resolved === undefined
+              ? "No such question. Use action list for the keys."
+              : "That question is no longer waiting.",
+          );
+        }
+        if (args.action === "save" || args.action === "reopen") {
+          if (ops.saveQuestion === undefined)
+            throw new Refused("Saving questions is not available here.");
+          await ops.saveQuestion(
+            found.conversationId,
+            found.callId,
+            args.action === "save",
+          );
+          return args.action === "save"
+            ? `Saved "${found.title}" for later. Nothing was sent to the work; it stays waiting under Saved questions.`
+            : `Reopened "${found.title}". It waits for an answer.`;
+        }
+        // An answer is the owner's own: it needs their message right before this call, quoted to the waiting work.
+        if (owner === undefined)
+          throw new Refused(
+            "Only the owner's own current message can answer a question. Ask them to answer on the card.",
+          );
+        if (ops.answerQuestion === undefined)
+          throw new Refused("Answering is not available here.");
+        const parsed = answerFrom(found.question, args.value ?? "");
+        if ("error" in parsed) throw new Refused(parsed.error);
+        await ops.answerQuestion(found.conversationId, found.callId, {
+          outcome: "answered",
+          value: parsed.value,
+          note: `Answered in Athena. The owner's words: "${owner.text.slice(0, 500)}"`,
+        });
+        return `Answered "${found.title}". The waiting work resumes with it.`;
+      },
+    );
+  },
+});
+
 export const adminTools = [
   adminList,
   adminRename,
@@ -1126,6 +1371,7 @@ export const adminTools = [
   adminForget,
   adminCleanup,
   adminUsage,
+  adminQuestions,
 ] as const;
 
 /** Off by default and never offered to an ordinary conversation: the host switches it on for the coordinators only. */
@@ -1213,6 +1459,13 @@ export function adminGroup(): ToolGroupEntry {
         label: "Clean up",
         description:
           "Find old conversations by age and project, and archive or delete them, asking before deleting.",
+        enabledByDefault: false,
+      },
+      {
+        name: "admin_questions",
+        label: "Questions",
+        description:
+          "List, save for later, reopen or answer the owner's questions from projects.",
         enabledByDefault: false,
       },
       {

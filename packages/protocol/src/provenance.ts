@@ -44,10 +44,29 @@ export const WakeReason = z.enum([
 ]);
 export type WakeReason = z.infer<typeof WakeReason>;
 
+/**
+ * A read-only quote of an earlier owner input that a message refers to, copied by Core from the stored entry so the
+ * recipient can see the owner's exact words. It is evidence of what the owner said, never a new owner message.
+ */
+export const MessageReference = z.object({
+  /** The conversation the owner wrote in. */
+  conversationId: z.number().int().positive(),
+  /** The owner's entry there. */
+  entryId: z.number().int().positive(),
+  text: z.string(),
+});
+export type MessageReference = z.infer<typeof MessageReference>;
+
 export const Provenance = z.object({
   source: MessageSource,
   trust: MessageTrust,
   wake: WakeReason,
+  /** The handoff ID this message carries, such as an Athena delegation's. Set by Core. */
+  handoff: z.string().optional(),
+  /** An earlier handoff this message follows up, checked by Core to come from the same sender to the same recipient. */
+  relatesTo: z.string().optional(),
+  /** The original owner request this message was made from, quoted read-only. Set by Core, never by a client or model. */
+  reference: MessageReference.optional(),
 });
 export type Provenance = z.infer<typeof Provenance>;
 

@@ -14,7 +14,7 @@ import type {
 } from "@workstation/protocol";
 import { type RunningCore, startCore } from "../../core.ts";
 import { silentLogger } from "../../logging/logger.ts";
-import { allItems, signIn, until } from "../../testing/helpers.ts";
+import { allItems, EventStream, signIn, until } from "../../testing/helpers.ts";
 
 describe("admin tools", () => {
   let base: string;
@@ -59,7 +59,7 @@ describe("admin tools", () => {
   const admin = async (
     conversation: number,
     tool: string,
-    args: Record<string, string | boolean>,
+    args: Record<string, unknown>,
   ): Promise<{ text: string; isError: boolean }> => {
     calls++;
     const before = calls;
@@ -642,6 +642,21 @@ describe("admin tools", () => {
     assert.equal(fromProjectCoord.isError, true);
     assert.match(fromProjectCoord.text, /Only the global coordinator/);
 
+    const note = await admin(alphaCoordinator.id, "admin_update_project", {
+      status: "Blocked on the build logs",
+    });
+    assert.equal(note.isError, false);
+    const status = await admin(global, "admin_list", {
+      kind: "projects",
+      project: alpha.id,
+    });
+    assert.equal(status.isError, false);
+    assert.match(status.text, /Blocked on the build logs/);
+    assert.ok(status.text.includes(`[conversation:${alphaCoordinator.id}]`));
+    assert.ok(
+      (await workspace()).conversations.every((item) => beforeIds.has(item.id)),
+    );
+
     const toProject = await admin(global, "admin_delegate", {
       project: alpha.id,
       title: "Fix build",
@@ -755,6 +770,146 @@ describe("admin tools", () => {
       (c) => c.id === standaloneId,
     );
     assert.equal(standaloneConv?.sectionId, undefined);
+  });
+
+  test("project coordinators post one passive update per Athena handoff outcome", async () => {
+    const global = (await workspace()).coordinator;
+    const task = "short note about verifying the queue";
+    const delegated = await admin(global, "admin_delegate", {
+      project: alpha.id,
+      prompt: task,
+    });
+    assert.equal(delegated.isError, false);
+    const input = await until(async () =>
+      (await allItems(core.url, cookie, 100, alphaCoordinator.id)).find(
+        (item) => item.kind === "user" && item.text.text.startsWith(task),
+      ),
+    );
+    assert.ok(input.kind === "user" && input.clientId);
+    // The handoff ID travels in Core's provenance, with a read-only quote of the owner's words beside it.
+    assert.equal(input.text.text, task);
+    assert.equal(input.from?.handoff, input.clientId);
+    assert.equal(input.from?.trust, "peer");
+    assert.match(input.from?.reference?.text ?? "", /^admin admin_delegate /);
+    assert.equal(input.from?.reference?.conversationId, global);
+    await until(async () => {
+      const current = (await workspace()).conversations.find(
+        (item) => item.id === global,
+      );
+      return current?.busy === false;
+    });
+    const before =
+      (await allItems(core.url, cookie, 100, global)).at(-1)?.id ?? 0;
+    const stream = await EventStream.open(core.url, cookie, global);
+    try {
+      const blocked = {
+        task: "Verify the queue",
+        summary: "Waiting for the test fixture.",
+        outcome: "blocked",
+        handoff: input.clientId,
+      };
+      const sendReport = (
+        report: typeof blocked,
+        sender = alphaCoordinator.id,
+      ) => admin(sender, "admin_update_project", { report });
+      assert.equal((await sendReport(blocked, alphaChat.id)).isError, true);
+      assert.equal(
+        (await sendReport({ ...blocked, handoff: randomUUID() })).isError,
+        true,
+      );
+      assert.equal((await sendReport(blocked)).isError, false);
+      assert.equal((await sendReport(blocked)).isError, false);
+      const done = {
+        ...blocked,
+        outcome: "done",
+        summary: "The queue check passed.",
+      };
+      assert.equal((await sendReport(done)).isError, false);
+      assert.equal((await sendReport(done)).isError, false);
+      assert.equal((await sendReport(blocked)).isError, true);
+      await stream.next(
+        "items",
+        (event) =>
+          event.items.some(
+            (item) =>
+              item.kind === "note" && item.projectUpdate?.outcome === "done",
+          ),
+        30_000,
+      );
+      const updates = (await allItems(core.url, cookie, 100, global)).filter(
+        (item) => item.id > before,
+      );
+      assert.deepEqual(
+        updates.map((item) =>
+          item.kind === "note" ? item.projectUpdate?.outcome : item.kind,
+        ),
+        ["blocked", "done"],
+      );
+    } finally {
+      await stream.close();
+    }
+  });
+
+  test("an Athena-dispatched project waits for the owner and resumes from the original question", async () => {
+    const global = (await workspace()).coordinator;
+    const stream = await EventStream.open(
+      core.url,
+      cookie,
+      alphaCoordinator.id,
+    );
+    try {
+      const sent = await admin(global, "admin_delegate", {
+        project: alpha.id,
+        prompt: "ask me confirm",
+      });
+      assert.equal(sent.isError, false);
+      const waiting = await stream.next(
+        "live",
+        (event) => (event.live.asks?.length ?? 0) > 0,
+        30_000,
+      );
+      const question = waiting.live.asks?.[0];
+      assert.ok(question);
+      const resolved = await request(
+        "POST",
+        `/api/conversations/${alphaCoordinator.id}/answer`,
+        {
+          callId: question.callId,
+          answer: { outcome: "answered", value: true },
+        },
+      );
+      assert.equal(resolved.status, 200);
+      await stream.next(
+        "live",
+        (event) => !event.live.busy,
+        30_000,
+        stream.events.indexOf(waiting),
+      );
+      const project = await allItems(
+        core.url,
+        cookie,
+        100,
+        alphaCoordinator.id,
+      );
+      const handoff = project.findLast(
+        (item) =>
+          item.kind === "user" && item.text.text.startsWith("ask me confirm"),
+      );
+      assert.ok(handoff);
+      assert.ok(
+        project.some(
+          (item) =>
+            item.kind === "toolResult" &&
+            item.callId === question.callId &&
+            item.output.text.includes("answered: Yes"),
+        ),
+      );
+      assert.ok(
+        !project.some((item) => item.id > handoff.id && item.kind === "user"),
+      );
+    } finally {
+      await stream.close();
+    }
   });
 
   test("admin_update_coordinator updates profile/instructions and clears coordinator in full mode", async () => {

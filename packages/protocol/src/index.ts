@@ -59,6 +59,9 @@ export const Item = z.discriminatedUnion("kind", [
     /** `stop`, `toolUse`, `length`, `error` or `aborted`, as the provider reported it. */
     stopReason: z.string(),
     error: z.string().optional(),
+    /** Wall-clock bounds of the Durable run that wrote this entry, when recorded. */
+    workStartedAt: z.number().optional(),
+    workFinishedAt: z.number().optional(),
   }),
   z.object({
     kind: z.literal("toolResult"),
@@ -87,6 +90,18 @@ export const Item = z.discriminatedUnion("kind", [
     id: EntryNumber,
     /** The Durable entry kind, such as `pi.reset` or `pi.compaction`. */
     entryKind: z.string(),
+    /** A short milestone posted by a project coordinator to Athena. */
+    projectUpdate: z
+      .object({
+        project: z.string(),
+        conversationId: z.number().int().positive(),
+        outcome: z.enum(["done", "blocked"]),
+        task: z.string(),
+        summary: z.string(),
+        /** The Athena handoff it reports on, when there was one. */
+        handoff: z.string().optional(),
+      })
+      .optional(),
     text: z.string(),
     /** What the model sees from here on: a compaction's summary, or a reset's handoff note. */
     detail: Text.optional(),
@@ -100,6 +115,12 @@ export const AskOption = z.object({
   id: z.string(),
   label: z.string(),
   reason: z.string().optional(),
+  /**
+   * What choosing it does to the action the question is about: `approve` allows it, `hold` keeps it from running until
+   * a later, explicit approval, `decline` refuses it. Absent: an ordinary choice. A hold or a decline is a real answer,
+   * not the same as setting the question aside.
+   */
+  effect: z.enum(["approve", "hold", "decline"]).optional(),
 });
 export type AskOption = z.infer<typeof AskOption>;
 
@@ -112,8 +133,34 @@ export const AskQuestion = z.object({
   options: z.array(AskOption).optional(),
   /** The owner may write an answer of their own instead of picking. */
   allowOther: z.boolean().optional(),
+  /** The artifact revision an approval is bound to, echoed in the answer so it never covers a later revision. */
+  revision: z.string().optional(),
+  /** Where the owner can look before answering: a conversation, a file, or both. Set by Core where it can. */
+  link: z
+    .object({
+      conversationId: z.number().int().positive().optional(),
+      label: z.string().optional(),
+      path: z.string().optional(),
+    })
+    .optional(),
 });
 export type AskQuestion = z.infer<typeof AskQuestion>;
+
+/** One waiting question: the conversation whose call asks it, and that call. */
+export const QuestionRef = z.object({
+  conversationId: z.number().int().positive(),
+  callId: z.string(),
+});
+export type QuestionRef = z.infer<typeof QuestionRef>;
+
+/** A question's stable key, `<conversationId>:<callId>`: the same in every view that shows it. */
+export function questionKey(ref: QuestionRef): string {
+  return `${ref.conversationId}:${ref.callId}`;
+}
+
+/** `POST /api/conversations/:id/asks/:callId/save`: set the question aside for later (true), or reopen it (false). */
+export const SaveQuestion = z.object({ saved: z.boolean() });
+export type SaveQuestion = z.infer<typeof SaveQuestion>;
 
 /**
  * The owner's reply: an answer (text, an option id, option ids, or yes or no), a decline, or `discuss`: what they
@@ -263,7 +310,16 @@ export const Live = z.object({
   usage: UsageSummary.optional(),
   /** Questions waiting for the owner's answer; the answer waits with them. */
   asks: z
-    .array(z.object({ callId: z.string(), question: AskQuestion }))
+    .array(
+      z.object({
+        callId: z.string(),
+        question: AskQuestion,
+        /** Its `questionKey`, the same as in `Workspace.questions`. */
+        key: z.string().optional(),
+        /** The owner set it aside with Answer later: it still waits, unanswered. */
+        saved: z.boolean().optional(),
+      }),
+    )
     .optional(),
 });
 export type Live = z.infer<typeof Live>;
@@ -629,7 +685,11 @@ export const ConversationInfo = z.object({
   busySince: z.number().optional(),
   /** While busy: it is parked on a question for the owner (`ask_human`, or an admin step waiting for approval). */
   waiting: z.boolean().optional(),
-  /** While waiting: the owner set the question aside for later. It still waits, but no longer counts as needing them. */
+  /**
+   * While waiting: the owner set the question aside for later. It still waits, but no longer counts as needing them.
+   * @deprecated Questions are saved one at a time (`Workspace.questions`); this reads true when every question
+   * waiting here is saved, for clients that predate that.
+   */
   parked: z.boolean().optional(),
   /** Why its last run ended without an answer, until the next run starts. A stop is `stopped` instead. */
   failure: z.string().optional(),
@@ -928,6 +988,60 @@ export const CoreReport = z.object({
 });
 export type CoreReport = z.infer<typeof CoreReport>;
 
+/**
+ * One question for the owner as every view shares it, keyed by `questionKey`. `pending` needs an answer, `saved` was set
+ * aside with Answer later and still waits unanswered, `resolved` was answered, declined, or stopped waiting. Core keeps
+ * every pending and saved question, and the newest resolved ones so a stale card can say what happened.
+ */
+export const QuestionInfo = z.object({
+  key: z.string(),
+  /** The conversation whose call asks it; answers go there with `callId`. */
+  conversationId: ConversationId,
+  callId: z.string(),
+  title: z.string(),
+  /** The whole question, so any view can show the same card. */
+  question: AskQuestion,
+  projectId: z.string().optional(),
+  projectName: z.string().optional(),
+  /** Where the question comes from: the coordinator itself, a worker's open question, or a conversation of its own. */
+  origin: z.object({
+    conversationId: ConversationId,
+    title: z.string(),
+    kind: z.enum(["coordinator", "worker", "conversation"]),
+  }),
+  /** The worker whose wait this answers, when Core linked it; Core delivers the decision there once. */
+  worker: z
+    .object({
+      conversationId: ConversationId,
+      /** The background agent's anchor task, its ID in `agent list`. */
+      anchor: z.number().int().positive(),
+    })
+    .optional(),
+  /** The Athena handoff the work belongs to. */
+  handoff: z.string().optional(),
+  state: z.enum(["pending", "saved", "resolved"]),
+  /** How it was resolved, while `resolved`. */
+  resolution: z
+    .object({
+      outcome: z.enum([
+        "answered",
+        "declined",
+        "discuss",
+        "expired",
+        "superseded",
+      ]),
+      /** The chosen option's label or a short answer. */
+      label: z.string().optional(),
+      at: z.number(),
+      /** The view it was answered from, informational. */
+      via: z.string().optional(),
+    })
+    .optional(),
+  askedAt: z.number(),
+  savedAt: z.number().optional(),
+});
+export type QuestionInfo = z.infer<typeof QuestionInfo>;
+
 export const Workspace = z.object({
   /** The coordinator: one conversation above every project, shown in its own window rather than in the lists. */
   coordinator: ConversationId,
@@ -945,6 +1059,8 @@ export const Workspace = z.object({
   notes: z.array(MemoryNote).optional(),
   /** The owner's personalization, every agent's base; absent while nothing is set. */
   personalization: Personalization.optional(),
+  /** Questions waiting for the owner, saved for later, or recently resolved; absent while there is none. */
+  questions: z.array(QuestionInfo).optional(),
 });
 export type Workspace = z.infer<typeof Workspace>;
 
@@ -1077,7 +1193,10 @@ export const UpdateConversation = z.object({
   pinned: z.boolean().optional(),
   /** Archive (true) or restore (false). A conversation that is answering, or a coordinator, cannot be archived. */
   archived: z.boolean().optional(),
-  /** Set the question it waits on aside for later (true), or bring it back (false). */
+  /**
+   * Set the question it waits on aside for later (true), or bring it back (false).
+   * @deprecated Save or reopen one question with `SaveQuestion`; this applies to every question waiting here.
+   */
   parked: z.boolean().optional(),
   /** The model picker's Fast switch. */
   fast: z.boolean().optional(),

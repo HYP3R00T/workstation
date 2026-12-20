@@ -183,6 +183,14 @@ describe("Core", () => {
       (item) => item.kind === "user" && item.clientId === clientId,
     );
     assert.equal(copies.length, 1);
+    const at = items.findIndex(
+      (item) => item.kind === "user" && item.clientId === clientId,
+    );
+    const reply = items[at + 1];
+    assert.ok(reply?.kind === "assistant");
+    assert.ok(reply.workStartedAt !== undefined);
+    assert.ok(reply.workFinishedAt !== undefined);
+    assert.ok(reply.workFinishedAt >= reply.workStartedAt);
   });
 
   test("pages go back by entry number with no gaps or repeats", async () => {

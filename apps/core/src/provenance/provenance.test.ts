@@ -11,6 +11,7 @@ import {
   type ConversationInfo,
   type Item,
   OWNER_MESSAGE,
+  type Page,
   type Provenance,
   type Workspace,
 } from "@workstation/protocol";
@@ -219,7 +220,7 @@ describe("message provenance", () => {
     );
   });
 
-  test("Core forwards the original owner request separately from the worker's task", async () => {
+  test("Core gives the worker an owner request reference without posting another owner message", async () => {
     const id = await create();
     await request("PUT", `/api/conversations/${id}/tools`, {
       tools: { agent: true },
@@ -241,8 +242,20 @@ describe("message provenance", () => {
     );
     assert.match(
       result.output.text,
-      /from="owner" conversation="\d+" trust="owner" wake="delegation">\nforward owner request: make a local commit\n<\/message>/,
+      /from="system" id="owner-request-reference" conversation="\d+" trust="system" wake="notice">\nforward owner request: make a local commit\n<\/message>/,
     );
+    const child = result.conversationId;
+    assert.ok(child !== undefined);
+    const { body } = await request<Page>(
+      "GET",
+      `/api/agents/${child}/messages`,
+    );
+    const inputs = body.items.filter((item) => item.kind === "user");
+    assert.deepEqual(
+      inputs.map((item) => item.text.text),
+      ["show the envelope in the worker"],
+    );
+    assert.equal(inputs[0]?.from?.trust, "peer");
   });
 
   test("Core refuses to forward a peer request as the owner's approval", async () => {

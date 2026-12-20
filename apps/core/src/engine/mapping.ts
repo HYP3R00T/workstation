@@ -26,6 +26,7 @@ import type {
  * they were the owner's.
  */
 export const USER_ENTRY = "workstation.user";
+export const PROJECT_UPDATE_ENTRY = "workstation.project-update";
 export type UserEntryData = {
   text: string;
   clientId?: string;
@@ -95,6 +96,20 @@ export function toItem(entry: EntryRecord, full = false): Item | undefined {
   switch (entry.kind) {
     case "pi.system":
       return undefined;
+    case PROJECT_UPDATE_ENTRY: {
+      const update = entry.data as Extract<
+        Item,
+        { kind: "note" }
+      >["projectUpdate"];
+      if (update === undefined) break;
+      return {
+        kind: "note",
+        id: entry.id,
+        entryKind: entry.kind,
+        text: update.summary,
+        projectUpdate: update,
+      };
+    }
     case USER_ENTRY: {
       const data = entry.data as UserEntryData | undefined;
       const text =

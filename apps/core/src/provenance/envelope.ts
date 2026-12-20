@@ -49,6 +49,8 @@ export function envelopeOpen(from: Provenance): string {
     ],
     ["trust", from.trust],
     ["wake", from.wake],
+    ["handoff", from.handoff],
+    ["relates-to", from.relatesTo],
   ];
   const text = attributes
     .filter((pair): pair is [string, string] => pair[1] !== undefined)
@@ -62,11 +64,36 @@ export function envelope(from: Provenance, body: string): string {
   return `${envelopeOpen(from)}\n${neutralise(body)}\n</${ENVELOPE_TAG}>`;
 }
 
-const WHOLE = new RegExp(
-  `^<${ENVELOPE_TAG} [^>]*>\\n([\\s\\S]*)\\n</${ENVELOPE_TAG}>$`,
+/**
+ * The read-only quote of the owner's earlier words a message refers to, as a system notice of its own beside it: a
+ * reference the recipient may check, never a new message from the owner. Undefined when the message carries none.
+ */
+export function referenceNotice(from: Provenance): string | undefined {
+  const { reference } = from;
+  if (reference === undefined) return undefined;
+  return envelope(
+    {
+      source: {
+        kind: "system",
+        id: "owner-request-reference",
+        conversationId: reference.conversationId,
+      },
+      trust: "system",
+      wake: "notice",
+    },
+    reference.text,
+  );
+}
+
+// A body is neutralised, so the first closing tag ends the first envelope; notices may follow it.
+const FIRST = new RegExp(
+  `^<${ENVELOPE_TAG} [^>]*>\\n([\\s\\S]*?)\\n</${ENVELOPE_TAG}>(?:\\n<${ENVELOPE_TAG} [\\s\\S]*)?$`,
 );
 
-/** The body of a text that is exactly one envelope, else the text as it is. For the echo model, which repeats the body. */
+/**
+ * The body of a text that is one envelope, or one followed by notices of its own, else the text as it is. For the echo
+ * and stub models, which read the message's body.
+ */
 export function unwrap(text: string): string {
-  return WHOLE.exec(text)?.[1] ?? text;
+  return FIRST.exec(text)?.[1] ?? text;
 }

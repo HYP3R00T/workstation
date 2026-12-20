@@ -57,3 +57,20 @@ test("a user item carries its provenance, and one stored before it still parses"
   const queued = QueuedMessage.parse({ submissionId: 1, text: "hi", from });
   assert.equal(queued.from?.wake, "delegation");
 });
+
+test("provenance carries an optional handoff, follow-up and owner-request quote", () => {
+  const from = {
+    ...provenance({ kind: "agent", name: "Athena" }, "delegation"),
+    handoff: "h-2",
+    relatesTo: "h-1",
+    reference: { conversationId: 1, entryId: 7, text: "fix it" },
+  };
+  assert.deepEqual(Provenance.parse(from), from);
+  assert.equal(
+    Provenance.safeParse({
+      ...from,
+      reference: { conversationId: 1, text: "x" },
+    }).success,
+    false,
+  );
+});

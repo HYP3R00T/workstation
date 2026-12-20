@@ -143,7 +143,8 @@ describe("ask_human", () => {
         outcome: "answered",
         value: "blue",
       });
-      assert.equal(again.status, 404);
+      // The question's record says it was answered: a second answer from a stale card is refused.
+      assert.equal(again.status, 409);
     } finally {
       await stream.close();
     }
@@ -224,7 +225,8 @@ describe("ask_human", () => {
         outcome: "answered",
         value: "too late",
       });
-      assert.equal(late.status, 404);
+      // Stopped, the question is no longer waiting: a late answer is refused.
+      assert.equal(late.status, 409);
     } finally {
       await stream.close();
     }
@@ -431,6 +433,13 @@ describe("ask_human", () => {
       await idle(id);
       const last = await stream.next("live", (e) => !e.live.busy, 30_000);
       assert.equal(last.live.asks?.length ?? 0, 0);
+      const input = (await allItems(core.url, cookie, 100, id)).filter(
+        (item) => item.kind === "user",
+      );
+      assert.deepEqual(
+        input.map((item) => item.text.text),
+        ["ask me twice"],
+      );
     } finally {
       await stream.close();
     }

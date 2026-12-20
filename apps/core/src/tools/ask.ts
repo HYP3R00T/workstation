@@ -3,14 +3,25 @@
 // answer with `harness.signal()`. The design is docs/discovery/approvals-durable-mechanism.md, "Input requests".
 
 import type { AskAnswer, AskQuestion } from "@workstation/protocol";
+import type { Context } from "../engine/chord-context.ts";
 import {
   type ConversationId,
   defineExtension,
   defineSignal,
   defineTool,
+  type ToolExecutionApi,
   type Tx,
 } from "../engine/durable.ts";
-import { arr, bool, obj, oneOf, opt, str, union } from "../engine/schema.ts";
+import {
+  arr,
+  bool,
+  num,
+  obj,
+  oneOf,
+  opt,
+  str,
+  union,
+} from "../engine/schema.ts";
 import type { ToolGroupEntry } from "./catalog.ts";
 
 export const ASK_TOOL = "ask_human";
@@ -43,6 +54,12 @@ const Parameters = obj({
             description: "Your argument for this option, shown under it.",
           }),
         ),
+        effect: opt(
+          oneOf(["approve", "hold", "decline"], {
+            description:
+              "For a question about a protected action: approve lets it run, hold keeps it from running until a later explicit approval, decline refuses it. Leave out for an ordinary choice.",
+          }),
+        ),
       }),
       { description: "The choices, for single and multi." },
     ),
@@ -53,7 +70,57 @@ const Parameters = obj({
         "Let the owner write an answer of their own instead of picking.",
     }),
   ),
+  revision: opt(
+    str({
+      description:
+        "The artifact revision an approval covers, such as a commit or a file hash. The answer then applies to that revision only.",
+    }),
+  ),
+  path: opt(
+    str({
+      description: "A file the owner should look at before answering.",
+    }),
+  ),
+  agent: opt(
+    num({
+      description:
+        "The background agent ID whose reported question this is. Core links the question to that agent's wait and delivers the owner's decision to it once, so do not message it yourself for this decision.",
+    }),
+  ),
 });
+
+/** A coordinator's question linked to the wait of the background agent that reported it. */
+export type WorkerLink = { anchor: number; child: number };
+
+/**
+ * Filled in by the background agents module (which this one cannot import without a cycle): checks that a background
+ * agent of this conversation is waiting on a question, and hands it the owner's decision through its message path.
+ */
+export const workerDecisions: {
+  link: (
+    api: ToolExecutionApi,
+    anchor: number,
+    context: Context,
+  ) => Promise<WorkerLink | string>;
+  forward: (
+    api: ToolExecutionApi,
+    link: WorkerLink,
+    decision: { conversationId: number; text: string },
+    context: Context,
+  ) => Promise<void>;
+} = {
+  link: async () => "Background agents are not available here.",
+  forward: async () => {},
+};
+
+/** The background agent a question's arguments link it to, if any. */
+export function linkedAgent(args: unknown): number | undefined {
+  if (typeof args !== "object" || args === null) return undefined;
+  const agent = (args as Record<string, unknown>).agent;
+  return typeof agent === "number" && Number.isInteger(agent) && agent > 0
+    ? agent
+    : undefined;
+}
 
 /** The question as the model wrote it, or why it cannot be asked. */
 export function parseQuestion(args: unknown): AskQuestion | string {
@@ -74,11 +141,18 @@ export function parseQuestion(args: unknown): AskQuestion | string {
         if (typeof option !== "object" || option === null) return [];
         const o = option as Record<string, unknown>;
         if (typeof o.id !== "string" || typeof o.label !== "string") return [];
+        const effect =
+          o.effect === "approve" ||
+          o.effect === "hold" ||
+          o.effect === "decline"
+            ? (o.effect as "approve" | "hold" | "decline")
+            : undefined;
         return [
           {
             id: o.id,
             label: o.label,
             ...(typeof o.reason === "string" ? { reason: o.reason } : {}),
+            ...(effect === undefined ? {} : { effect }),
           },
         ];
       })
@@ -95,7 +169,28 @@ export function parseQuestion(args: unknown): AskQuestion | string {
     kind,
     ...(options.length > 0 ? { options } : {}),
     ...(a.allowOther === true ? { allowOther: true } : {}),
+    ...(typeof a.revision === "string" && a.revision.trim() !== ""
+      ? { revision: a.revision.trim() }
+      : {}),
+    ...(typeof a.path === "string" && a.path.trim() !== ""
+      ? { link: { path: a.path.trim() } }
+      : {}),
   };
+}
+
+/** The answer in a few words, as the owner gave it: for a card's resolved state and a worker's decision. */
+export function answerSummary(
+  question: AskQuestion,
+  answer: AskAnswer,
+): string {
+  if (answer.outcome === "declined") return "Declined";
+  if (answer.outcome === "discuss") return "Replied in the chat instead";
+  const { value } = answer;
+  const label = (id: string) =>
+    question.options?.find((option) => option.id === id)?.label ?? id;
+  if (typeof value === "boolean") return value ? "Yes" : "No";
+  if (Array.isArray(value)) return value.map(label).join(", ");
+  return question.kind === "text" ? (value ?? "") : label(value ?? "");
 }
 
 /** Why an answer does not fit its question, or undefined when it does. */
@@ -135,7 +230,7 @@ function resultText(question: AskQuestion, answer: AskAnswer): string {
       ? ""
       : `\nTheir note: ${answer.note.trim()}`;
   if (answer.outcome === "declined")
-    return `The person declined to answer.${note}\nDo not ask this again unless they tell you to; go on without it or end your turn.`;
+    return `The person declined.${note}\nDo not take the action this question was about, and do not ask this again unless they tell you to; go on without it or end your turn.`;
   if (answer.outcome === "discuss")
     return `The person did not answer this question: they wrote in the chat instead, and their message reaches you next.${note}\nEnd your turn now; ask again later only if the work still cannot go on without it.`;
   const label = (id: string) => {
@@ -155,11 +250,25 @@ function resultText(question: AskQuestion, answer: AskAnswer): string {
         : question.kind === "single"
           ? label(value ?? "")
           : (value ?? "");
+  const bound =
+    question.revision === undefined
+      ? ""
+      : `\nThis answer covers revision ${question.revision} only: a different revision needs a new question.`;
   if (question.kind === "confirm")
     return value === true
-      ? `The person answered: Yes.${note}\nGo ahead now. Do not ask this again.`
+      ? `The person answered: Yes.${note}${bound}\nGo ahead now. Do not ask this again.`
       : `The person answered: No.${note}\nDo not do it, and do not ask this again.`;
-  return `The person answered: ${said}.${note}\nContinue with the task. Do not ask this again.`;
+  const effects = new Set(
+    (Array.isArray(value) ? value : [value]).flatMap((id) => {
+      const effect = question.options?.find((o) => o.id === id)?.effect;
+      return effect === undefined ? [] : [effect];
+    }),
+  );
+  if (effects.has("decline"))
+    return `The person answered: ${said}.${note}\nThis refuses the action: do not do it, and do not ask this again.`;
+  if (effects.has("hold"))
+    return `The person answered: ${said}.${note}\nThis is a hold, not an approval: do not run the protected action. It may run only after a later, explicit approval of this same action.`;
+  return `The person answered: ${said}.${note}${bound}\nContinue with the task. Do not ask this again.`;
 }
 
 /** A question's identity: kind, title, message and options, so a reworded question counts as new. */
@@ -254,26 +363,61 @@ export const askTool = defineTool({
     const question = parseQuestion(args);
     if (typeof question === "string")
       return { output: [{ type: "text", text: question }], isError: true };
+    // A question a background agent reported is linked to that agent's wait before the owner sees it.
+    const agent = linkedAgent(args);
+    let link: WorkerLink | undefined;
+    if (agent !== undefined) {
+      const remembered = await api.memo<WorkerLink | null>(
+        "worker-link",
+        context,
+      );
+      if (remembered === undefined) {
+        const found = await workerDecisions.link(api, agent, context);
+        if (typeof found === "string")
+          return { output: [{ type: "text", text: found }], isError: true };
+        link = (await api.memo("worker-link", found, context)) ?? found;
+      } else link = remembered ?? undefined;
+    }
     const state = await api.readSignal(AskSignal, "answer", context);
-    if (state?.kind === "value")
+    if (state?.kind === "value") {
+      const answer = state.value as AskAnswer;
+      const text = resultText(question, answer);
+      if (link === undefined || answer.outcome === "discuss")
+        return { output: [{ type: "text", text }] };
+      // The decision goes to the worker that is waiting on it, once: the task key keeps a rerun from sending it again.
+      await workerDecisions.forward(
+        api,
+        link,
+        {
+          conversationId: Number(api.conversationId),
+          text: `${question.title}: ${answerSummary(question, answer)}${answer.note === undefined || answer.note.trim() === "" ? "" : ` (note: ${answer.note.trim()})`}`,
+        },
+        context,
+      );
       return {
         output: [
           {
             type: "text",
-            text: resultText(question, state.value as AskAnswer),
+            text: `${text}\nCore delivered this decision to background agent ${link.anchor}, which resumes with it; its report comes back to you as a message. Do not message it again for this decision.`,
           },
         ],
       };
+    }
     if (state !== undefined)
       return {
         output: [{ type: "text", text: "The question expired unanswered." }],
         isError: true,
       };
     // The same question already answered since the person's last message: answer it from there, without asking again.
-    const earlier = await api.commit(
-      (tx) => answeredBefore(tx, api.conversationId, api.callId, question),
-      context,
-    );
+    // A linked question always asks: its answer has a worker's wait to reach.
+    const earlier =
+      link !== undefined
+        ? undefined
+        : await api.commit(
+            (tx) =>
+              answeredBefore(tx, api.conversationId, api.callId, question),
+            context,
+          );
     if (earlier !== undefined)
       return {
         output: [

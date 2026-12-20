@@ -34,6 +34,7 @@ import type {
   ProjectPaths,
   PromptList,
   Provenance,
+  QuestionInfo,
   ResetRequest,
   RunOverrides,
   SaveAgentDef,
@@ -67,7 +68,7 @@ import type {
   Workspace,
   WorkspaceFolders,
 } from "@workstation/protocol";
-import { OWNER_MESSAGE } from "@workstation/protocol";
+import { OWNER_MESSAGE, questionKey } from "@workstation/protocol";
 import {
   askMessage,
   beInstructions,
@@ -90,6 +91,7 @@ import {
   DEFAULT_ORDER,
   delegation,
   isAdminTool,
+  type ProjectReport,
 } from "../builtins/kernel.ts";
 import {
   clampThinkingLevel,
@@ -102,6 +104,7 @@ import {
   DEFAULT_PAGE_SIZE,
   IDLE_CHANNEL_MS,
   toTaskInfo,
+  type WaitingAsks,
 } from "../engine/channel.ts";
 // Durable's conversations, the workspace that files them into projects and sections, and the clients watching them.
 //
@@ -130,7 +133,12 @@ import { durableVersion } from "../engine/durable-info.ts";
 import { createNodePiImages } from "../engine/durable-pi-images.ts";
 import { openNodeSqliteStorage } from "../engine/durable-sqlite.ts";
 import type { ImageProcessor } from "../engine/durable-tools.ts";
-import { toUsage, USER_ENTRY, type UserEntryData } from "../engine/mapping.ts";
+import {
+  PROJECT_UPDATE_ENTRY,
+  toUsage,
+  USER_ENTRY,
+  type UserEntryData,
+} from "../engine/mapping.ts";
 import { projectFilePath, readProjectFile } from "../files/project-files.ts";
 import { listProjectPaths } from "../files/project-paths.ts";
 import type { Logger } from "../logging/logger.ts";
@@ -151,7 +159,7 @@ import {
   skillText,
 } from "../skills/skills.ts";
 import { AGENT_TOOL } from "../tools/agent.ts";
-import { AskSignal, checkAnswer } from "../tools/ask.ts";
+import { AskSignal, answerSummary, checkAnswer } from "../tools/ask.ts";
 import { ANCHOR_TASK, MESSAGE_TASK } from "../tools/background-agents.ts";
 import { type Checkout, makeCheckout, removeCheckout } from "./checkouts.ts";
 import { takeTurn } from "./folder-lock.ts";
@@ -164,6 +172,8 @@ const SIDE_LACKS: readonly string[] = ["write", "edit"];
 const INBOX_KEEP = 100;
 /** The signal a question for the owner parks on: `ask_human`, and admin steps waiting for approval. */
 const ASK_SIGNAL = "workstation.ask-answer";
+/** How many resolved questions Core keeps, so a stale card can say what happened to its question. */
+const RESOLVED_KEEP = 50;
 
 import type { SecretStore } from "../secrets/store.ts";
 import {
@@ -207,6 +217,7 @@ import {
   projectOf,
   type StoredConversation,
   type StoredInboxItem,
+  type StoredQuestion,
   titleFrom,
   toStored,
   WorkspaceDoc,
@@ -221,6 +232,39 @@ type SwitchKind = "tools" | "skills" | "agents";
 const context: Context = BACKGROUND_CONTEXT;
 
 export { DEFAULT_PAGE_SIZE };
+
+/** The project a conversation works for: its section's, the one it coordinates, or its coordinator's. */
+function projectAround(
+  state: WorkspaceState,
+  conversation: StoredConversation,
+): WorkspaceState["projects"][number] | undefined {
+  const byId = (id: string | undefined) =>
+    id === undefined
+      ? undefined
+      : state.projects.find((project) => project.id === id);
+  if (conversation.coordinatorOf !== undefined)
+    return byId(conversation.coordinatorOf);
+  if (conversation.workerOf !== undefined) {
+    const parent = state.conversations.find(
+      (item) => item.id === conversation.workerOf,
+    );
+    if (parent !== undefined && parent.id !== conversation.id)
+      return projectAround(state, parent);
+  }
+  return projectOf(state, conversation).project;
+}
+
+/** Every unresolved question, and the newest resolved ones. */
+function keepQuestions(questions: StoredQuestion[]): StoredQuestion[] {
+  const resolved = questions
+    .filter((item) => item.resolution !== undefined)
+    .sort((a, b) => (b.resolution?.at ?? 0) - (a.resolution?.at ?? 0))
+    .slice(0, RESOLVED_KEEP);
+  const kept = new Set(resolved.map((item) => item.key));
+  return questions.filter(
+    (item) => item.resolution === undefined || kept.has(item.key),
+  );
+}
 
 /** The storage was written by a newer Pi Durable than this Core runs. Durable cannot read it, so Core stops. */
 export class StorageTooNew extends Error {
@@ -382,6 +426,13 @@ export class ConversationHost {
   #queue: Promise<unknown> = Promise.resolve();
   /** Run once the change being made is stored and published, such as disconnecting a deleted conversation's viewers. */
   #afterPublish: (() => void)[] = [];
+  /** How each question being answered now was answered, by key, until its record says so. */
+  readonly #questionAnswers = new Map<
+    string,
+    NonNullable<QuestionInfo["resolution"]>
+  >();
+  /** Questions whose answer is being delivered now: a second answer meanwhile is refused. */
+  readonly #answering = new Set<string>();
 
   private constructor(
     harness: Harness,
@@ -442,6 +493,11 @@ export class ConversationHost {
       createConversation: (input, from) => this.createConversation(input, from),
       openProjectCoordinator: (projectId) =>
         this.openProjectCoordinator(projectId, {}),
+      reportProject: (id, report) => this.#reportProject(id, report),
+      isHandoff: (id, handoff) => this.#isHandoff(id, handoff),
+      saveQuestion: (id, callId, saved) => this.saveQuestion(id, callId, saved),
+      answerQuestion: (id, callId, answer) =>
+        this.answer(id, { callId, answer }),
       sendMessage: (id, message, from) => this.send(id, message, from),
       senderOf: (id) => this.#senderOf(id),
       clearCoordinator: () => this.clearCoordinator(),
@@ -721,7 +777,16 @@ export class ConversationHost {
       ...(state.personalization === undefined
         ? {}
         : { personalization: state.personalization }),
+      ...this.#questionsShown(state),
     };
+  }
+
+  #questionsShown(state: WorkspaceState): { questions?: QuestionInfo[] } {
+    const questions = (state.questions ?? []).flatMap((item) => {
+      const info = this.#questionInfo(state, item);
+      return info === undefined ? [] : [info];
+    });
+    return questions.length === 0 ? {} : { questions };
   }
 
   /** Tells clients about a new report from Durable. */
@@ -798,10 +863,8 @@ export class ConversationHost {
       this.#tasks = tasks;
       this.#tasksJson = tasksJson;
       this.#publish();
-      if (stopped.length > 0) {
-        void this.#readFailures(stopped);
-        void this.#unpark(stopped);
-      }
+      if (stopped.length > 0) void this.#readFailures(stopped);
+      this.#watchQuestions();
     };
     update(watch.value);
     watch.start(async (call) => {
@@ -1213,6 +1276,92 @@ export class ConversationHost {
     );
   }
 
+  /**
+   * Posts a project coordinator's milestone to Athena's chat as an update entry, without waking her or writing a user
+   * message. One update per request and outcome: a retry or a repeat finds the first, and a blocked update after the
+   * request's completion is refused. A request is Athena's handoff, or the owner's own message to the coordinator.
+   */
+  async #reportProject(id: number, report: ProjectReport): Promise<void> {
+    const project = this.#state.projects.find(
+      (item) => item.coordinator === id,
+    );
+    if (project === undefined)
+      throw new WorkspaceError(
+        403,
+        "Only the current project coordinator can report.",
+      );
+    const oneLine = (value: string, limit: number) =>
+      value.trim().replace(/\s+/g, " ").slice(0, limit);
+    const task = oneLine(report.task, 100);
+    const summary = oneLine(report.summary, 280);
+    if (task === "" || summary === "")
+      throw new WorkspaceError(400, "Give the task and a short update.");
+    const given = report.handoff?.trim() || undefined;
+    if (given !== undefined && !(await this.#isHandoff(id, given)))
+      throw new WorkspaceError(
+        400,
+        "That Athena handoff does not belong to this coordinator.",
+      );
+    // A question waiting on the owner is already the blocked update: its card shows in Athena.
+    if (report.outcome === "blocked") {
+      const workers = new Set(
+        this.#state.conversations
+          .filter((item) => item.workerOf === id)
+          .map((item) => item.id),
+      );
+      const waiting = (this.#state.questions ?? []).some(
+        (item) =>
+          item.resolution === undefined &&
+          (item.conversationId === id ||
+            (item.worker !== undefined &&
+              workers.has(item.worker.conversationId))),
+      );
+      if (waiting)
+        throw new WorkspaceError(
+          409,
+          "A question for the owner is waiting: its card in Athena is the update. Report again when the work is done or blocked on something else.",
+        );
+    }
+    const request =
+      given === undefined ? await this.#currentRequest(id) : undefined;
+    const handoff = given ?? request?.handoff;
+    const key =
+      handoff ??
+      (request === undefined
+        ? JSON.stringify([task.toLowerCase(), summary.toLowerCase()])
+        : `input:${request.entry}`);
+    const origin = this.coordinatorId;
+    const athena = (await this.#channel(origin)).conversation;
+    await athena.commit(async (tx) => {
+      if (
+        report.outcome === "blocked" &&
+        (await tx.submissionByRequest(
+          origin as ConversationId,
+          `project-update:${id}:done:${key}`,
+        )) !== undefined
+      )
+        throw new WorkspaceError(
+          409,
+          "That request already has a completion update.",
+        );
+      await athena.admit(tx, {
+        type: "write",
+        requestId: `project-update:${id}:${report.outcome}:${key}`,
+        entry: {
+          kind: PROJECT_UPDATE_ENTRY,
+          data: {
+            project: project.name,
+            conversationId: id,
+            outcome: report.outcome,
+            task,
+            summary,
+            ...(handoff === undefined ? {} : { handoff }),
+          },
+        },
+      });
+    }, context);
+  }
+
   /** Adds an item to the owner's inbox, unless one with its key is there. The newest hundred are kept. */
   addInbox(
     item: Omit<InboxItem, "id" | "at" | "read"> & { key?: string },
@@ -1259,23 +1408,314 @@ export class ConversationHost {
     });
   }
 
-  /** Brings back the questions set aside in these conversations: they were answered, or their runs ended. */
-  #unpark(ids: readonly number[]): Promise<void> {
-    return this.#change(async (state) => {
+  // ---- Questions for the owner: one record per waiting call, shared by every view (docs/discovery/message-provenance.md)
+
+  /** Keeps a channel open on every conversation that waits on a question, or had one waiting, so the index follows it. */
+  #watchQuestions(): void {
+    const ids = new Set<number>();
+    for (const [id, activity] of this.#activity)
+      if (activity.waiting) ids.add(id);
+    for (const question of this.#state.questions ?? [])
+      if (question.resolution === undefined) ids.add(question.conversationId);
+    for (const id of ids) {
+      if (this.#channels.has(id)) continue;
+      if (!this.#state.conversations.some((item) => item.id === id)) continue;
+      void this.#channel(id).catch((error: unknown) =>
+        this.#log.warn("could not follow a conversation's questions", {
+          error,
+        }),
+      );
+    }
+  }
+
+  /**
+   * The Athena handoff the work in conversation `id` answers now: the newest delegation from Athena since the owner last
+   * wrote there. Worker reports and notices in between keep it.
+   */
+  async #currentHandoff(id: number): Promise<string | undefined> {
+    return (await this.#currentRequest(id))?.handoff;
+  }
+
+  /**
+   * The request conversation `id` works on now: the newest input from the owner or from Athena, with Athena's handoff
+   * ID when it came from her. Worker reports and notices in between keep it.
+   */
+  async #currentRequest(
+    id: number,
+  ): Promise<{ entry: number; handoff?: string } | undefined> {
+    const athena = this.coordinatorId;
+    return this.#harness.commit(async (tx) => {
+      const { items } = await tx.scanEntries(
+        { conversationId: id as ConversationId, order: "descending" },
+        200,
+      );
+      for (const entry of items) {
+        if (entry.kind !== USER_ENTRY) continue;
+        const data = entry.data as UserEntryData | undefined;
+        const from = data?.from;
+        if (from === undefined || from.wake === "owner_message")
+          return { entry: entry.id };
+        if (
+          from.wake === "delegation" &&
+          from.source.kind === "agent" &&
+          from.source.conversationId === athena &&
+          id !== athena
+        ) {
+          const handoff = from.handoff ?? data?.clientId;
+          return handoff === undefined
+            ? { entry: entry.id }
+            : { entry: entry.id, handoff };
+        }
+      }
+      return undefined;
+    }, context);
+  }
+
+  /** Whether `handoff` is a delegation Athena sent to conversation `id`. */
+  async #isHandoff(id: number, handoff: string): Promise<boolean> {
+    const athena = this.coordinatorId;
+    return this.#harness.commit(async (tx) => {
+      const submission = await tx.submissionByRequest(
+        id as ConversationId,
+        handoff,
+      );
+      const entry =
+        submission?.entry === undefined
+          ? undefined
+          : await tx.entry(submission.entry);
+      const from =
+        entry?.kind === USER_ENTRY
+          ? (entry.data as UserEntryData | undefined)?.from
+          : undefined;
+      return (
+        from?.source.kind === "agent" &&
+        from.source.conversationId === athena &&
+        from.wake === "delegation"
+      );
+    }, context);
+  }
+
+  /** Brings the question records of conversation `id` in line with what it waits on now. */
+  async #syncQuestions(id: number, waiting: WaitingAsks): Promise<void> {
+    const known = new Map(
+      (this.#state.questions ?? []).map((item) => [item.key, item]),
+    );
+    const fresh = waiting.asks.filter(
+      (ask) =>
+        !known.has(questionKey({ conversationId: id, callId: ask.callId })),
+    );
+    // A new question linked to a background agent names the worker conversation whose wait it answers.
+    const links = new Map<string, StoredQuestion["worker"]>();
+    for (const ask of fresh) {
+      if (ask.agent === undefined) continue;
+      const task = await this.#harness.commit(
+        (tx) => tx.task(ask.agent as TaskId),
+        context,
+      );
+      const child = (task?.state as { checkpoint?: { child?: unknown } })
+        ?.checkpoint?.child;
       if (
-        !state.conversations.some(
-          (item) => item.parked === true && ids.includes(item.id),
-        )
+        task !== undefined &&
+        Number(task.conversationId) === id &&
+        typeof child === "number"
       )
+        links.set(ask.callId, {
+          conversationId: child,
+          anchor: ask.agent,
+        });
+    }
+    const handoff =
+      fresh.length > 0 ? await this.#currentHandoff(id) : undefined;
+    await this.#change(async (state) => {
+      const stored = state.conversations.find((item) => item.id === id);
+      if (stored === undefined) return { state, result: undefined };
+      const now = Date.now();
+      let changed = false;
+      const questions = [...(state.questions ?? [])];
+      for (const ask of waiting.asks) {
+        const key = questionKey({ conversationId: id, callId: ask.callId });
+        const index = questions.findIndex((item) => item.key === key);
+        if (index >= 0) continue;
+        const worker = links.get(ask.callId);
+        questions.push({
+          key,
+          conversationId: id,
+          callId: ask.callId,
+          question: ask.question,
+          askedAt: now,
+          ...(worker === undefined ? {} : { worker }),
+          ...(handoff === undefined ? {} : { handoff }),
+          // A conversation parked before questions were saved one at a time keeps its question saved.
+          ...(stored.parked === true ? { savedAt: now } : {}),
+        });
+        changed = true;
+      }
+      // A question whose call no longer sleeps was answered, or its run was stopped or replaced.
+      for (const [index, item] of questions.entries()) {
+        if (
+          item.conversationId !== id ||
+          item.resolution !== undefined ||
+          waiting.sleeping.has(item.callId)
+        )
+          continue;
+        const { savedAt: _savedAt, ...rest } = item;
+        questions[index] = {
+          ...rest,
+          resolution: this.#questionAnswers.get(item.key) ?? {
+            outcome: "expired",
+            at: now,
+          },
+        };
+        this.#questionAnswers.delete(item.key);
+        changed = true;
+      }
+      const conversations =
+        stored.parked === true
+          ? state.conversations.map((item) => {
+              if (item.id !== id) return item;
+              const { parked: _parked, ...rest } = item;
+              return rest;
+            })
+          : state.conversations;
+      if (!changed && conversations === state.conversations)
         return { state, result: undefined };
       return {
         state: {
           ...state,
-          conversations: state.conversations.map((item) => {
-            if (item.parked !== true || !ids.includes(item.id)) return item;
-            const { parked: _parked, ...rest } = item;
-            return rest;
-          }),
+          conversations,
+          questions: keepQuestions(questions),
+        },
+        result: undefined,
+      };
+    });
+    const channel = await this.#channels.get(id)?.catch(() => undefined);
+    if (channel !== undefined) this.#releaseChannel(id, channel);
+  }
+
+  /** A stored question as every view shows it. */
+  #questionInfo(
+    state: WorkspaceState,
+    item: StoredQuestion,
+  ): QuestionInfo | undefined {
+    const asker = state.conversations.find(
+      (conversation) => conversation.id === item.conversationId,
+    );
+    if (asker === undefined) return undefined;
+    const project = projectAround(state, asker);
+    const worker =
+      item.worker === undefined
+        ? undefined
+        : state.conversations.find(
+            (conversation) => conversation.id === item.worker?.conversationId,
+          );
+    const origin: QuestionInfo["origin"] =
+      worker !== undefined
+        ? { conversationId: worker.id, title: worker.title, kind: "worker" }
+        : asker.coordinatorOf !== undefined
+          ? {
+              conversationId: asker.id,
+              title: asker.title,
+              kind: "coordinator",
+            }
+          : asker.workerOf !== undefined
+            ? { conversationId: asker.id, title: asker.title, kind: "worker" }
+            : {
+                conversationId: asker.id,
+                title: asker.title,
+                kind: "conversation",
+              };
+    const question =
+      item.question.link?.conversationId !== undefined ||
+      origin.kind !== "worker"
+        ? item.question
+        : {
+            ...item.question,
+            link: {
+              ...item.question.link,
+              conversationId: origin.conversationId,
+              label: origin.title,
+            },
+          };
+    return {
+      key: item.key,
+      conversationId: item.conversationId,
+      callId: item.callId,
+      title: item.question.title,
+      question,
+      ...(project === undefined
+        ? {}
+        : { projectId: project.id, projectName: project.name }),
+      origin,
+      ...(item.worker === undefined ? {} : { worker: item.worker }),
+      ...(item.handoff === undefined ? {} : { handoff: item.handoff }),
+      state:
+        item.resolution !== undefined
+          ? "resolved"
+          : item.savedAt !== undefined
+            ? "saved"
+            : "pending",
+      ...(item.resolution === undefined ? {} : { resolution: item.resolution }),
+      askedAt: item.askedAt,
+      ...(item.savedAt === undefined ? {} : { savedAt: item.savedAt }),
+    };
+  }
+
+  /**
+   * Sets one waiting question aside for later (true) or brings it back (false). Nothing reaches the waiting work: it
+   * stays asleep until an answer comes.
+   */
+  saveQuestion(id: number, callId: string, saved: boolean): Promise<void> {
+    const key = questionKey({ conversationId: id, callId });
+    return this.#change(async (state) => {
+      this.#stored(state, id);
+      const found = (state.questions ?? []).find((item) => item.key === key);
+      if (found === undefined)
+        throw new WorkspaceError(404, "No such question.");
+      if (found.resolution !== undefined)
+        throw new WorkspaceError(409, "That question is no longer waiting.");
+      if ((found.savedAt !== undefined) === saved)
+        return { state, result: undefined };
+      const { savedAt: _savedAt, ...rest } = found;
+      const next: StoredQuestion = saved
+        ? { ...rest, savedAt: Date.now() }
+        : rest;
+      return {
+        state: {
+          ...state,
+          questions: (state.questions ?? []).map((item) =>
+            item.key === key ? next : item,
+          ),
+        },
+        result: undefined,
+      };
+    });
+  }
+
+  /** The waiting questions of conversation `id`, as stored. */
+  #waitingQuestions(state: WorkspaceState, id: number): StoredQuestion[] {
+    return (state.questions ?? []).filter(
+      (item) => item.conversationId === id && item.resolution === undefined,
+    );
+  }
+
+  /** Records how a question was answered, so every view shows it resolved at once. */
+  #resolveQuestion(
+    key: string,
+    resolution: NonNullable<QuestionInfo["resolution"]>,
+  ): Promise<void> {
+    return this.#change(async (state) => {
+      const found = (state.questions ?? []).find((item) => item.key === key);
+      if (found === undefined || found.resolution !== undefined)
+        return { state, result: undefined };
+      const { savedAt: _savedAt, ...rest } = found;
+      return {
+        state: {
+          ...state,
+          questions: keepQuestions(
+            (state.questions ?? []).map((item) =>
+              item.key === key ? { ...rest, resolution } : item,
+            ),
+          ),
         },
         result: undefined,
       };
@@ -1449,11 +1889,20 @@ export class ConversationHost {
         delete conversation.archived;
         delete conversation.archivedAt;
       }
-      if (patch.parked === true) {
-        if (this.#activity.get(id)?.waiting !== true)
+      // The old whole-conversation park saves or reopens each question waiting there.
+      let questions = state.questions;
+      if (patch.parked !== undefined) {
+        const waiting = this.#waitingQuestions(state, id);
+        if (patch.parked && waiting.length === 0)
           throw new WorkspaceError(409, "No question is waiting there.");
-        conversation.parked = true;
-      } else if (patch.parked === false) delete conversation.parked;
+        const now = Date.now();
+        questions = (state.questions ?? []).map((item) => {
+          if (!waiting.includes(item)) return item;
+          const { savedAt: _savedAt, ...rest } = item;
+          return patch.parked ? { ...rest, savedAt: now } : rest;
+        });
+        delete conversation.parked;
+      }
       if (patch.sectionId !== undefined) {
         if (id === this.coordinatorId)
           throw new WorkspaceError(
@@ -1471,6 +1920,7 @@ export class ConversationHost {
         conversations: state.conversations.map((item) =>
           item.id === id ? conversation : item,
         ),
+        questions,
       };
       return { state: next, result: this.#info(next, conversation) };
     });
@@ -1946,14 +2396,19 @@ export class ConversationHost {
       model,
       stored.thinkingLevel ?? defaults.thinkingLevel,
     );
-    const { parked, ...shown } = rest;
+    const { parked: _parked, ...shown } = rest;
     const run = this.#runState(stored.id);
+    // For older clients: parked while every question it waits on is saved for later.
+    const waiting = this.#waitingQuestions(state, stored.id);
+    const parked =
+      run.waiting === true &&
+      waiting.length > 0 &&
+      waiting.every((item) => item.savedAt !== undefined);
     return {
       ...shown,
       busy: this.#busy.has(stored.id),
       ...run,
-      // Parked is about the question it waits on: without one there is nothing set aside.
-      ...(parked === true && run.waiting === true ? { parked: true } : {}),
+      ...(parked ? { parked: true } : {}),
       model,
       thinkingLevel: thinking.level,
       thinkingLevels: thinking.levels,
@@ -3157,7 +3612,11 @@ export class ConversationHost {
         );
         if (conversation === undefined)
           throw new WorkspaceError(404, "No such conversation.");
-        const opened = new Channel(conversation, this.#log);
+        const opened = new Channel(conversation, this.#log, (waiting) => {
+          void this.#syncQuestions(id, waiting).catch((error: unknown) =>
+            this.#log.warn("could not update the questions", { error }),
+          );
+        });
         await opened.open();
         return opened;
       })();
@@ -3183,16 +3642,25 @@ export class ConversationHost {
     return () => {
       unsubscribe();
       ungone();
-      if (channel.clientCount > 0) return;
-      clearTimeout(channel.idleTimer);
-      channel.idleTimer = setTimeout(() => {
-        if (channel.clientCount > 0 || this.#channels.get(id) === undefined)
-          return;
-        this.#channels.delete(id);
-        void channel.close();
-      }, IDLE_CHANNEL_MS);
-      channel.idleTimer.unref?.();
+      this.#releaseChannel(id, channel);
     };
+  }
+
+  /** Closes a channel nobody streams after a while, unless it waits on a question, which the index follows. */
+  #releaseChannel(id: number, channel: Channel): void {
+    if (channel.clientCount > 0 || channel.waitingCount > 0) return;
+    clearTimeout(channel.idleTimer);
+    channel.idleTimer = setTimeout(() => {
+      if (
+        channel.clientCount > 0 ||
+        channel.waitingCount > 0 ||
+        this.#channels.get(id) === undefined
+      )
+        return;
+      this.#channels.delete(id);
+      void channel.close();
+    }, IDLE_CHANNEL_MS);
+    channel.idleTimer.unref?.();
   }
 
   async page(
@@ -3366,11 +3834,29 @@ export class ConversationHost {
       modelText,
       note,
     );
-    // The owner wrote in the chat while a question waited: that is their reply. The question steps aside, the agent's
-    // turn ends, and it reads the message next.
+    // The owner wrote in the chat while a question waited: in a conversation of its own, that is their reply. The
+    // question steps aside, the agent's turn ends, and it reads the message next. A coordinated question (a project
+    // coordinator's, or one a worker waits on) and a saved one stay waiting: only an answer to them settles them.
     if (from.trust === "owner") {
-      const waiting = channel.waitingAsks();
-      for (const ask of waiting)
+      const stored = this.#state.conversations.find((item) => item.id === id);
+      const coordinated =
+        stored?.coordinatorOf !== undefined || stored?.workerOf !== undefined;
+      for (const ask of channel.waitingAsks()) {
+        const key = questionKey({ conversationId: id, callId: ask.callId });
+        const record = (this.#state.questions ?? []).find(
+          (item) => item.key === key,
+        );
+        if (
+          coordinated ||
+          record?.worker !== undefined ||
+          record?.savedAt !== undefined ||
+          this.#answering.has(key)
+        )
+          continue;
+        this.#questionAnswers.set(key, {
+          outcome: "discuss",
+          at: Date.now(),
+        });
         await this.#harness.signal(
           ask.taskId,
           AskSignal,
@@ -3378,7 +3864,7 @@ export class ConversationHost {
           { outcome: "discuss" },
           context,
         );
-      if (waiting.length > 0) await this.#unpark([id]);
+      }
     }
     const named = await this.#change(async (state) => {
       const stored = state.conversations.find((item) => item.id === id);
@@ -3561,35 +4047,66 @@ export class ConversationHost {
 
   /** Delivers the owner's reply to a question the agent is waiting on; the call wakes and the answer goes on. */
   async answer(id: number, request: AnswerAsk): Promise<void> {
-    const channel = await this.#channel(id);
-    const waiting = channel.waitingAsk(request.callId);
-    if (waiting === undefined)
-      throw new WorkspaceError(404, "No question is waiting for that answer.");
-    const problem = checkAnswer(waiting.question, request.answer);
-    if (problem !== undefined) throw new WorkspaceError(400, problem);
-    const { outcome, value, note } = request.answer;
-    const result = await this.#harness.signal(
-      waiting.taskId,
-      AskSignal,
-      "answer",
-      {
-        outcome,
-        ...(value === undefined ? {} : { value }),
-        ...(note === undefined || note.trim() === "" ? {} : { note }),
-      },
-      context,
+    const key = questionKey({ conversationId: id, callId: request.callId });
+    const record = (this.#state.questions ?? []).find(
+      (item) => item.key === key,
     );
-    if (result === "duplicate" || result === "closed")
+    // A card left open elsewhere cannot answer again: the record says the question is settled.
+    if (record?.resolution !== undefined)
       throw new WorkspaceError(
         409,
-        "That question was already answered or stopped.",
+        record.resolution.outcome === "answered" ||
+          record.resolution.outcome === "declined"
+          ? "That question was already answered."
+          : "That question is no longer waiting.",
       );
-    if (result !== "delivered")
-      throw new WorkspaceError(400, `The answer was not taken (${result}).`);
-    this.#log.info(
-      `answered question ${request.callId} in conversation ${id}: ${outcome}`,
-    );
-    await this.#unpark([id]);
+    if (this.#answering.has(key))
+      throw new WorkspaceError(409, "That question is being answered now.");
+    this.#answering.add(key);
+    try {
+      const channel = await this.#channel(id);
+      const waiting = channel.waitingAsk(request.callId);
+      if (waiting === undefined)
+        throw new WorkspaceError(
+          404,
+          "No question is waiting for that answer.",
+        );
+      const problem = checkAnswer(waiting.question, request.answer);
+      if (problem !== undefined) throw new WorkspaceError(400, problem);
+      const { outcome, value, note } = request.answer;
+      const resolution: NonNullable<QuestionInfo["resolution"]> = {
+        outcome,
+        label: answerSummary(waiting.question, request.answer).slice(0, 200),
+        at: Date.now(),
+      };
+      this.#questionAnswers.set(key, resolution);
+      const result = await this.#harness.signal(
+        waiting.taskId,
+        AskSignal,
+        "answer",
+        {
+          outcome,
+          ...(value === undefined ? {} : { value }),
+          ...(note === undefined || note.trim() === "" ? {} : { note }),
+        },
+        context,
+      );
+      if (result !== "delivered") {
+        this.#questionAnswers.delete(key);
+        if (result === "duplicate" || result === "closed")
+          throw new WorkspaceError(
+            409,
+            "That question was already answered or stopped.",
+          );
+        throw new WorkspaceError(400, `The answer was not taken (${result}).`);
+      }
+      this.#log.info(
+        `answered question ${request.callId} in conversation ${id}: ${outcome}`,
+      );
+      await this.#resolveQuestion(key, resolution);
+    } finally {
+      this.#answering.delete(key);
+    }
   }
 
   /** Takes a queued message back before it is placed. False when it was placed or settled meanwhile. */

@@ -38,6 +38,7 @@ import {
   RunOverrides,
   SaveAgentDef,
   SaveNote,
+  SaveQuestion,
   ScheduleWhen,
   SendMessage,
   type ServerEvent,
@@ -1340,6 +1341,18 @@ export function createHandler(options: HttpOptions) {
           query.limit,
         ),
       );
+    }
+    // One question set aside for later, or reopened: nothing reaches the work waiting on it.
+    const saveAsk =
+      /^POST \/api\/conversations\/(\d+)\/asks\/([^/]+)\/save$/.exec(route);
+    if (saveAsk !== null) {
+      const { saved } = parse(SaveQuestion, await readJson(req));
+      await conversation.saveQuestion(
+        Number(saveAsk[1]),
+        decodeURIComponent(saveAsk[2] ?? ""),
+        saved,
+      );
+      return sendJson(res, 200, { ok: true });
     }
     // Durable's other controls on one conversation (docs/discovery/durable-coverage.md).
     const control =

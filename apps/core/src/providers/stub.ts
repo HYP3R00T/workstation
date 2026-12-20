@@ -17,6 +17,9 @@
 // - "run with <agent>: <task>" hands "<task>" to an installed coding agent with the `delegate` tool, as the owner asked;
 // - "delegate unasked: <task>" hands it to "auto" without saying why, as a model might on its own;
 // - "in the background <task>", "wait for agent <id>", "stop agent <id>" and "list agents" use `background_agent`;
+// - "report a question" answers as a worker blocked on a two-choice question; a report "Background agent <id> has
+//   questions" makes a coordinator ask the owner with `ask_human` linked to that agent; "The owner answered the question
+//   you reported. <title>: <choice>" makes the worker finish with "Built the <choice> variant.";
 // - "admin <tool> <json>" calls that admin tool with those arguments;
 // - "schedule tool <json>" calls the `schedule` tool with those arguments;
 // - a message containing "tool" makes it call the `stub_report` tool, which streams a long output slowly, then answer;
@@ -309,6 +312,56 @@ const answer: FauxResponseFactory = (context) => {
       ],
       { stopReason: "toolUse" },
     );
+  // A worker's two-choice question, carried up the chain: the worker reports it, its coordinator asks the owner with
+  // the question linked to that worker's wait, and the owner's decision comes back to the worker as a message.
+  const decided =
+    /\bThe owner answered the question you reported\. [^:\n]*: ([^\n(]+)/.exec(
+      prompt,
+    );
+  if (decided !== null) {
+    const choice = (decided[1] ?? "").trim().toLowerCase();
+    return fauxAssistantMessage(
+      `Outcome: done. Built the ${choice} variant.\nOpen: none.`,
+    );
+  }
+  if (
+    /\breport a question\b/i.test(prompt) &&
+    !/\bin the background\b/i.test(prompt)
+  )
+    return fauxAssistantMessage(
+      "Outcome: blocked.\nOpen: Pick a colour, red or blue?",
+    );
+  const reported = /^Background agent (\d+) has questions\b/.exec(prompt);
+  if (reported !== null)
+    return fauxAssistantMessage(
+      [
+        fauxText("The owner decides this."),
+        fauxToolCall("ask_human", {
+          title: "Pick a colour",
+          message: "The worker builds the variant you pick.",
+          kind: "single",
+          options: [
+            { id: "red", label: "Red", reason: "Builds the red variant." },
+            { id: "blue", label: "Blue", reason: "Builds the blue variant." },
+          ],
+          agent: Number(reported[1]),
+        }),
+      ],
+      { stopReason: "toolUse" },
+    );
+  // An admin call's JSON is data: phrases in it that trigger other routes are part of its arguments.
+  const adminCall = /\badmin (admin_\w+) (\{.*\})/i.exec(prompt);
+  if (adminCall !== null)
+    return fauxAssistantMessage(
+      [
+        fauxText("Changing the instance."),
+        fauxToolCall(
+          adminCall[1] ?? "",
+          JSON.parse(adminCall[2] ?? "{}") as Record<string, string>,
+        ),
+      ],
+      { stopReason: "toolUse" },
+    );
   const background =
     /\bin the background (.+)|\b(wait for|stop) agent (\d+)|\blist agents\b/i.exec(
       prompt,
@@ -363,18 +416,6 @@ const answer: FauxResponseFactory = (context) => {
         fauxToolCall(
           "schedule",
           JSON.parse(scheduleCall[1] ?? "{}") as Record<string, string>,
-        ),
-      ],
-      { stopReason: "toolUse" },
-    );
-  const adminCall = /\badmin (admin_\w+) (\{.*\})/i.exec(prompt);
-  if (adminCall !== null)
-    return fauxAssistantMessage(
-      [
-        fauxText("Changing the instance."),
-        fauxToolCall(
-          adminCall[1] ?? "",
-          JSON.parse(adminCall[2] ?? "{}") as Record<string, string>,
         ),
       ],
       { stopReason: "toolUse" },

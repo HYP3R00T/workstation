@@ -40,8 +40,8 @@ import {
   userEntry,
 } from "../engine/mapping.ts";
 import type { Logger } from "../logging/logger.ts";
-import { envelope } from "../provenance/envelope.ts";
-import { ASK_TOOL, parseQuestion } from "../tools/ask.ts";
+import { envelope, referenceNotice } from "../provenance/envelope.ts";
+import { ASK_TOOL, linkedAgent, parseQuestion } from "../tools/ask.ts";
 
 export const DEFAULT_PAGE_SIZE = 30;
 
@@ -60,6 +60,15 @@ function _sameNames(
   );
 }
 
+/**
+ * The questions a conversation waits on now, for Core's question index: each with the background agent its call links
+ * it to, and every call that is still asleep (a question whose call no longer sleeps is not waiting anymore).
+ */
+export type WaitingAsks = {
+  asks: { callId: string; question: AskQuestion; agent?: number }[];
+  sleeping: ReadonlySet<string>;
+};
+
 /** How long a conversation nobody watches keeps its watch, in case someone comes back to it. */
 export const IDLE_CHANNEL_MS = 60_000;
 
@@ -75,15 +84,30 @@ export class Channel {
   #text: { generation: string; text: string } | undefined;
   /** `ask_human` questions by call ID, read from the assistant entries that made them; the newest few. */
   readonly #questions = new Map<string, AskQuestion>();
+  /** The background agent each of those calls links its question to, when it names one. */
+  readonly #links = new Map<string, number>();
+  /** Told what the conversation waits on whenever that changes, and once when it opens. */
+  readonly #onAsks: ((waiting: WaitingAsks) => void) | undefined;
+  #asksJson = "";
   /** Tool tasks by call ID in the current round, for delivering answers. */
   #toolTasks = new Map<string, TaskId>();
   /** Clients told when the conversation is deleted. */
   readonly #gone = new Set<() => void>();
   idleTimer: ReturnType<typeof setTimeout> | undefined;
 
-  constructor(conversation: Conversation, log: Logger) {
+  constructor(
+    conversation: Conversation,
+    log: Logger,
+    onAsks?: (waiting: WaitingAsks) => void,
+  ) {
     this.#conversation = conversation;
     this.#log = log;
+    this.#onAsks = onAsks;
+  }
+
+  /** How many questions it waits on now: a channel with any stays open for Core's question index. */
+  get waitingCount(): number {
+    return this.#live.asks?.length ?? 0;
   }
 
   get id(): number {
@@ -123,12 +147,51 @@ export class Channel {
           : view.entries.filter((entry) => entry.id > this.#lastEntryId);
       this.#lastEntryId = newest;
       this.#noteQuestions(fresh);
-      const items = fresh
-        .map((entry) => toItem(entry))
-        .filter((item) => item !== undefined);
+      const items = await this.#items(fresh);
       if (items.length > 0) this.#broadcast({ type: "items", items });
     }
     this.#updateLive(view, true);
+  }
+
+  async #items(entries: readonly EntryRecord[], full = false): Promise<Item[]> {
+    const runIds = new Set(
+      entries.flatMap((entry) =>
+        entry.kind === "pi.assistant" && entry.byTaskId !== undefined
+          ? [entry.byTaskId]
+          : [],
+      ),
+    );
+    const runs =
+      runIds.size === 0
+        ? undefined
+        : await this.#conversation.commit(
+            async (tx) =>
+              new Map(
+                await Promise.all(
+                  [...runIds].map(
+                    async (id) => [id, await tx.task(id)] as const,
+                  ),
+                ),
+              ),
+            context,
+          );
+    return entries.flatMap<Item>((entry) => {
+      const item = toItem(entry, full);
+      if (item === undefined) return [];
+      if (item.kind !== "assistant" || entry.byTaskId === undefined)
+        return [item];
+      const run = runs?.get(entry.byTaskId);
+      if (run?.kind !== "pi.generation") return [item];
+      return [
+        {
+          ...item,
+          ...(run.startedAt === undefined
+            ? {}
+            : { workStartedAt: run.startedAt }),
+          ...(run.endedAt === undefined ? {} : { workFinishedAt: run.endedAt }),
+        },
+      ];
+    });
   }
 
   #noteQuestions(entries: readonly EntryRecord[]): void {
@@ -141,8 +204,13 @@ export class Channel {
         const question = parseQuestion(block.arguments);
         if (typeof question === "string") continue;
         this.#questions.set(block.id, question);
-        if (this.#questions.size > 20)
-          this.#questions.delete(this.#questions.keys().next().value ?? "");
+        const agent = linkedAgent(block.arguments);
+        if (agent !== undefined) this.#links.set(block.id, agent);
+        if (this.#questions.size > 20) {
+          const oldest = this.#questions.keys().next().value ?? "";
+          this.#questions.delete(oldest);
+          this.#links.delete(oldest);
+        }
       }
     }
   }
@@ -196,13 +264,36 @@ export class Channel {
         : [];
     });
     // A script's `tools.ask_human(...)` has no assistant entry: its question is the call's own arguments.
+    const nestedLinks = new Map<string, number>();
     for (const nested of liveDoc?.nestedTools ?? []) {
       if (nested.name !== ASK_TOOL || nested.status !== "sleeping") continue;
       const question = parseQuestion(nested.arguments);
-      if (typeof question !== "string")
-        asks.push({ callId: nested.callId, question });
+      if (typeof question === "string") continue;
+      asks.push({ callId: nested.callId, question });
+      const agent = linkedAgent(nested.arguments);
+      if (agent !== undefined) nestedLinks.set(nested.callId, agent);
     }
     if (asks.length > 0) live.asks = asks;
+    if (this.#onAsks !== undefined) {
+      const sleeping = new Set(
+        [...(liveDoc?.tools ?? []), ...(liveDoc?.nestedTools ?? [])].flatMap(
+          (tool) => (tool.status === "sleeping" ? [tool.callId] : []),
+        ),
+      );
+      const waiting: WaitingAsks = {
+        asks: asks.map((ask) => {
+          const agent =
+            this.#links.get(ask.callId) ?? nestedLinks.get(ask.callId);
+          return agent === undefined ? ask : { ...ask, agent };
+        }),
+        sleeping,
+      };
+      const json = JSON.stringify([waiting.asks, [...sleeping].sort()]);
+      if (json !== this.#asksJson) {
+        this.#asksJson = json;
+        this.#onAsks(waiting);
+      }
+    }
     const json = JSON.stringify(live);
     if (json !== this.#liveJson) {
       this.#live = live;
@@ -316,7 +407,7 @@ export class Channel {
 
   /** Up to `limit` items older than entry `before` (the newest when absent), oldest first. */
   async page(before: number | undefined, limit: number): Promise<Page> {
-    const newestFirst: Item[] = [];
+    const newestFirst: EntryRecord[] = [];
     let lowest: number | undefined;
     let cursor: Cursor | undefined;
     let exhausted = false;
@@ -332,14 +423,13 @@ export class Channel {
       );
       for (const entry of page.items) {
         lowest = entry.id;
-        const item = toItem(entry);
-        if (item !== undefined) newestFirst.push(item);
+        if (entry.kind !== "pi.system") newestFirst.push(entry);
         if (newestFirst.length >= limit) break scan;
       }
       cursor = page.next;
       exhausted = cursor === undefined;
     } while (cursor !== undefined);
-    const items = newestFirst.reverse();
+    const items = await this.#items(newestFirst.reverse());
     if (exhausted || lowest === undefined || lowest <= 1) return { items };
     const older = await this.#conversation.entries(
       { maxEntryId: (lowest - 1) as EntryId, order: "descending" },
@@ -418,7 +508,9 @@ export class Channel {
       context,
     );
     const entry = page.items[0];
-    return entry === undefined ? undefined : toItem(entry, true);
+    return entry === undefined
+      ? undefined
+      : (await this.#items([entry], true))[0];
   }
 
   /**
@@ -469,10 +561,10 @@ export class Channel {
     ]
       .filter((part) => part !== "")
       .join("\n\n");
-    const text =
-      after === undefined
-        ? envelope(from, body)
-        : `${envelope(from, body)}\n${after}`;
+    // A quote of the owner's original request travels beside the message as a notice, never inside it.
+    const text = [envelope(from, body), referenceNotice(from), after]
+      .filter((part) => part !== undefined)
+      .join("\n");
     const content: string | (TextContent | ImageContent)[] =
       (message.images?.length ?? 0) > 0
         ? [{ type: "text" as const, text }, ...blocks]

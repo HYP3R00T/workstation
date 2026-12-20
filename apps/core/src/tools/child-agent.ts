@@ -73,24 +73,30 @@ export function agentInput(
 ): { content: string; entry: ReturnType<typeof userEntry> } {
   if (ownerRequest !== undefined) {
     const original = provenance(
-      { kind: "owner", conversationId: ownerRequest.conversationId },
-      "delegation",
+      {
+        kind: "system",
+        id: "owner-request-reference",
+        conversationId: ownerRequest.conversationId,
+      },
+      "notice",
     );
     return {
       content: [
         envelope(from, text),
         envelope(original, ownerRequest.text),
       ].join("\n\n"),
-      entry: userEntry({
-        text: [text, "Original owner request:", ownerRequest.text].join("\n\n"),
-        from,
-      }),
+      entry: userEntry({ text, from }),
     };
   }
   return { content: envelope(from, text), entry: userEntry({ text, from }) };
 }
 
-export type OwnerRequest = { conversationId: number; text: string };
+export type OwnerRequest = {
+  conversationId: number;
+  text: string;
+  /** The owner's entry the text was read from, where there is one. */
+  entryId?: number;
+};
 
 export async function readOwnerRequest(
   api: ToolExecutionApi,
@@ -136,7 +142,11 @@ export function ownerRequestOf(
         typeof data.text !== "string"
       )
         return undefined;
-      return { conversationId: entry.conversationId, text: data.text };
+      return {
+        conversationId: entry.conversationId,
+        text: data.text,
+        entryId: entry.id,
+      };
     }
     if (entry.head === entry.id) return undefined;
   }
