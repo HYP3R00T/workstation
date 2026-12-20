@@ -28,6 +28,7 @@ import {
 import { PreferencesStore } from "./preferences/store.ts";
 import { createEchoProvider } from "./providers/echo.ts";
 import { ProviderHost } from "./providers/host.ts";
+import { prunePicker } from "./providers/picker.ts";
 import { createStubProvider } from "./providers/stub.ts";
 import { SecretStore } from "./secrets/store.ts";
 import {
@@ -220,6 +221,8 @@ export async function startCore(
       setOptions: (change) => opened.setModelOptions(change),
       forget: (providerId) => opened.forgetProvider(providerId),
     });
+    // A picker entry left from a provider disconnected earlier goes now.
+    await prunePicker(preferences, providers);
     scheduler = await Scheduler.open({
       path: home.schedules,
       log,

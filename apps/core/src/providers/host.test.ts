@@ -8,6 +8,7 @@ import type {
   ConversationInfo,
   LoginState,
   ModelInfo,
+  Preferences,
   ProviderState,
   Workspace,
 } from "@workstation/protocol";
@@ -283,7 +284,21 @@ describe("Model providers", () => {
   });
 
   test("a secret answer is never shown back, and disconnecting returns to the stub", async () => {
+    const loaded = (await call("GET", "/api/preferences")).body as Preferences;
+    await call("PATCH", "/api/preferences", {
+      revision: loaded.revision,
+      set: {
+        "models.enabled": [
+          `${FAKE_PROVIDER}/${FAKE_MODEL}`,
+          "other/kept",
+          `${FAKE_PROVIDER}/${FAKE_THINKER}`,
+        ],
+      },
+    });
     await call("DELETE", `/api/providers/${FAKE_PROVIDER}/credential`);
+    // Its models leave the model picker, as does one of a provider never connected.
+    const prefs = (await call("GET", "/api/preferences")).body as Preferences;
+    assert.deepEqual(prefs.values["models.enabled"], []);
     let state = await providers();
     assert.deepEqual(state.model, { provider: "stub", modelId: "stub-1" });
     // Conversations that used it go back to the stub too.

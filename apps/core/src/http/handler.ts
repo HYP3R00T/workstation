@@ -107,6 +107,7 @@ import {
   type PreferencesStore,
 } from "../preferences/store.ts";
 import { ProviderError, type ProviderHost } from "../providers/host.ts";
+import { prunePicker } from "../providers/picker.ts";
 import { SecretError, type SecretStore } from "../secrets/store.ts";
 import { StudioError, type StudioHost } from "../studios/host.ts";
 import type { Rtk } from "../tools/rtk.ts";
@@ -1506,6 +1507,8 @@ export function createHandler(options: HttpOptions) {
       }
       if (method === "DELETE" && action === "credential") {
         await providers.disconnect(id);
+        // The provider's models leave the model picker with it.
+        await prunePicker(preferences, providers);
         return sendJson(res, 200, await providers.state());
       }
     }

@@ -446,7 +446,7 @@ function ModelColumn({
                 <span className="w-28 shrink-0 text-right text-xs text-muted-foreground">
                   Always in your picker
                 </span>
-              ) : (
+              ) : provider.connected === undefined ? null : (
                 <Button
                   variant={added ? "secondary" : "ghost"}
                   size="xs"
