@@ -483,16 +483,29 @@ function Source({ group, tool }: { group: ToolGroup; tool: ToolInfo }) {
 
 type FoundCommand = { name: string; for: string; path?: string };
 
-/** The programs on this machine an agent's shell can find, read once from Core when the page opens. */
+/**
+ * The programs on this machine an agent's shell can find, read from Core when the page opens and again each time
+ * the window comes back into view, so a program installed in a terminal meanwhile shows without a reload.
+ */
 function CommandLine() {
   const [commands, setCommands] = useState<FoundCommand[]>();
   useEffect(() => {
-    void fetch("/api/machine/commands")
-      .then((response) => (response.ok ? response.json() : undefined))
-      .then((body: { commands: FoundCommand[] } | undefined) =>
-        setCommands(body?.commands),
-      )
-      .catch(() => undefined);
+    const read = () => {
+      if (document.visibilityState !== "visible") return;
+      void fetch("/api/machine/commands")
+        .then((response) => (response.ok ? response.json() : undefined))
+        .then((body: { commands: FoundCommand[] } | undefined) => {
+          if (body !== undefined) setCommands(body.commands);
+        })
+        .catch(() => undefined);
+    };
+    read();
+    window.addEventListener("focus", read);
+    document.addEventListener("visibilitychange", read);
+    return () => {
+      window.removeEventListener("focus", read);
+      document.removeEventListener("visibilitychange", read);
+    };
   }, []);
   if (commands === undefined) return null;
   const found = commands.filter((command) => command.path !== undefined);
