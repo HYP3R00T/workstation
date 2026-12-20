@@ -243,8 +243,77 @@ describe("ask_human", () => {
       });
       assert.equal(reply.status, 200);
       const text = await result(id);
-      assert.match(text, /talk this over first/);
+      assert.match(text, /wrote in the chat instead/);
       assert.match(text, /Why do you need this\?/);
+    } finally {
+      await stream.close();
+    }
+  });
+
+  test("a message typed while a question waits sets the question aside and is read next", async () => {
+    const id = await newConversation();
+    const stream = await EventStream.open(core.url, cookie, id);
+    try {
+      await sendTo(id, "ask me text");
+      await waitingAsk(stream);
+      await sendTo(id, "Let us talk about it first.");
+      assert.match(await result(id), /wrote in the chat instead/);
+      await until(
+        async () => {
+          const all = await allItems(core.url, cookie, 100, id);
+          return all.some(
+            (item) =>
+              item.kind === "user" &&
+              JSON.stringify(item).includes("Let us talk about it first."),
+          )
+            ? true
+            : undefined;
+        },
+        30_000,
+        "the owner's message in the transcript",
+      );
+    } finally {
+      await stream.close();
+    }
+  });
+
+  test("a parked question still waits but is marked parked, until it is answered", async () => {
+    const id = await newConversation();
+    const stream = await EventStream.open(core.url, cookie, id);
+    try {
+      const idle = await request("PATCH", `/api/conversations/${id}`, {
+        parked: true,
+      });
+      assert.equal(idle.status, 409);
+      await sendTo(id, "ask me text");
+      const ask = await waitingAsk(stream);
+      // Core learns that the run waits a moment after the question shows.
+      const parked = await until(
+        async () => {
+          const tried = await request<ConversationInfo>(
+            "PATCH",
+            `/api/conversations/${id}`,
+            { parked: true },
+          );
+          return tried.status === 200 ? tried : undefined;
+        },
+        30_000,
+        "the question to be parked",
+      );
+      assert.equal(parked.status, 200);
+      assert.equal(parked.body.parked, true);
+      assert.equal(parked.body.waiting, true);
+      const reply = await answer(id, ask.callId, {
+        outcome: "answered",
+        value: "Here it is.",
+      });
+      assert.equal(reply.status, 200);
+      const after = await request<ConversationInfo>(
+        "PATCH",
+        `/api/conversations/${id}`,
+        { pinned: false },
+      );
+      assert.notEqual(after.body.parked, true);
     } finally {
       await stream.close();
     }
@@ -343,6 +412,29 @@ describe("ask_human", () => {
       await stream.close();
     }
     await idle(id);
+  });
+
+  test("Ask to edit mode is told only to an agent that can change files", async () => {
+    const id = await newConversation();
+    await request("PATCH", `/api/conversations/${id}`, { mode: "ask" });
+    const plain = await request("GET", `/api/conversations/${id}/setup`);
+    assert.match(JSON.stringify(plain.body), /in Ask to edit mode/);
+    // The coordinator has no file or shell tools, so the mode has nothing to say to it.
+    const { coordinator } = (
+      await request<{ coordinator: number }>("GET", "/api/workspace")
+    ).body;
+    await request("PATCH", `/api/conversations/${coordinator}`, {
+      mode: "ask",
+    });
+    const above = await request(
+      "GET",
+      `/api/conversations/${coordinator}/setup`,
+    );
+    assert.equal(above.status, 200);
+    assert.doesNotMatch(JSON.stringify(above.body), /in Ask to edit mode/);
+    await request("PATCH", `/api/conversations/${coordinator}`, {
+      mode: "execute",
+    });
   });
 
   test("a side chat copies the conversation, is told it changes nothing, and leaves the original alone", async () => {

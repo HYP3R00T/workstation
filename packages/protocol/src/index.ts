@@ -123,7 +123,8 @@ export const AskQuestion = z.object({
 export type AskQuestion = z.infer<typeof AskQuestion>;
 
 /**
- * The owner's reply: an answer (text, an option id, option ids, or yes or no), a decline, or "let's discuss it first".
+ * The owner's reply: an answer (text, an option id, option ids, or yes or no), a decline, or `discuss`: what they
+ * wrote in the message box instead of answering, carried in `note`.
  * Sent to `POST /api/conversations/:id/answer` with the call's ID.
  */
 export const AskAnswer = z.object({
@@ -639,6 +640,8 @@ export const ConversationInfo = z.object({
   busySince: z.number().optional(),
   /** While busy: it is parked on a question for the owner (`ask_human`, or an admin step waiting for approval). */
   waiting: z.boolean().optional(),
+  /** While waiting: the owner set the question aside for later. It still waits, but no longer counts as needing them. */
+  parked: z.boolean().optional(),
   /** Why its last run ended without an answer, until the next run starts. A stop is `stopped` instead. */
   failure: z.string().optional(),
   /** Its last run was stopped before it answered, until the next run starts. */
@@ -1087,6 +1090,8 @@ export const UpdateConversation = z.object({
   mode: ConversationMode.optional(),
   /** Archive (true) or restore (false). A conversation that is answering, or a coordinator, cannot be archived. */
   archived: z.boolean().optional(),
+  /** Set the question it waits on aside for later (true), or bring it back (false). */
+  parked: z.boolean().optional(),
   /** The model picker's Fast switch. */
   fast: z.boolean().optional(),
   /** The model picker's Answer length; null: the provider's own. */

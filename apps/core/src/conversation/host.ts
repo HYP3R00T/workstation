@@ -830,7 +830,10 @@ export class ConversationHost {
       this.#tasks = tasks;
       this.#tasksJson = tasksJson;
       this.#publish();
-      if (stopped.length > 0) void this.#readFailures(stopped);
+      if (stopped.length > 0) {
+        void this.#readFailures(stopped);
+        void this.#unpark(stopped);
+      }
     };
     update(watch.value);
     watch.start(async (call) => {
@@ -1296,6 +1299,29 @@ export class ConversationHost {
     });
   }
 
+  /** Brings back the questions set aside in these conversations: they were answered, or their runs ended. */
+  #unpark(ids: readonly number[]): Promise<void> {
+    return this.#change(async (state) => {
+      if (
+        !state.conversations.some(
+          (item) => item.parked === true && ids.includes(item.id),
+        )
+      )
+        return { state, result: undefined };
+      return {
+        state: {
+          ...state,
+          conversations: state.conversations.map((item) => {
+            if (item.parked !== true || !ids.includes(item.id)) return item;
+            const { parked: _parked, ...rest } = item;
+            return rest;
+          }),
+        },
+        result: undefined,
+      };
+    });
+  }
+
   /** Marks a listed conversation as waiting on its delegator's answer, or clears the mark. Others are ignored. */
   #setAsking(id: number, asking: boolean): Promise<void> {
     return this.#change(async (state) => {
@@ -1467,6 +1493,11 @@ export class ConversationHost {
         delete conversation.archived;
         delete conversation.archivedAt;
       }
+      if (patch.parked === true) {
+        if (this.#activity.get(id)?.waiting !== true)
+          throw new WorkspaceError(409, "No question is waiting there.");
+        conversation.parked = true;
+      } else if (patch.parked === false) delete conversation.parked;
       if (patch.sectionId !== undefined) {
         if (id === this.coordinatorId)
           throw new WorkspaceError(
@@ -1959,10 +1990,14 @@ export class ConversationHost {
       model,
       stored.thinkingLevel ?? defaults.thinkingLevel,
     );
+    const { parked, ...shown } = rest;
+    const run = this.#runState(stored.id);
     return {
-      ...rest,
+      ...shown,
       busy: this.#busy.has(stored.id),
-      ...this.#runState(stored.id),
+      ...run,
+      // Parked is about the question it waits on: without one there is nothing set aside.
+      ...(parked === true && run.waiting === true ? { parked: true } : {}),
       model,
       thinkingLevel: thinking.level,
       thinkingLevels: thinking.levels,
@@ -3366,6 +3401,20 @@ export class ConversationHost {
       modelText,
       note,
     );
+    // The owner wrote in the chat while a question waited: that is their reply. The question steps aside, the agent's
+    // turn ends, and it reads the message next.
+    if (from.trust === "owner") {
+      const waiting = channel.waitingAsks();
+      for (const ask of waiting)
+        await this.#harness.signal(
+          ask.taskId,
+          AskSignal,
+          "answer",
+          { outcome: "discuss" },
+          context,
+        );
+      if (waiting.length > 0) await this.#unpark([id]);
+    }
     const named = await this.#change(async (state) => {
       const stored = state.conversations.find((item) => item.id === id);
       if (stored === undefined) return { state, result: undefined };
@@ -3582,6 +3631,7 @@ export class ConversationHost {
     this.#log.info(
       `answered question ${request.callId} in conversation ${id}: ${outcome}`,
     );
+    await this.#unpark([id]);
     if (approvesPlan) {
       await this.updateConversation(id, { mode: "execute" });
       await this.send(

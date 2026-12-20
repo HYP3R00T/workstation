@@ -1,27 +1,32 @@
-// A question the agent asked with `ask_human`, waiting for the owner. The agent waits with it; the answer, a decline
-// or "let's discuss" wakes it. Messages typed meanwhile queue behind the question. A single choice answers on click
-// (or its number key); a multiple choice or a written answer is sent with Answer. A note rides along when opened.
+// A question the agent asked with `ask_human`, waiting for the owner. The agent waits with it; an answer or a decline
+// wakes it, and so does a message typed in the message box, which sets the question aside. A single choice answers on
+// click (or its number key); a multiple choice or a written answer is sent with Answer. The clock parks it: the card
+// folds to one line and stops counting as needing you, while the agent keeps waiting.
 import type { AskAnswer, AskQuestion } from "@workstation/protocol";
-import { Button, cn, Input, Textarea } from "@workstation/ui";
-import { MessageCircleQuestionIcon, StickyNoteIcon } from "lucide-react";
+import { Button, cn, IconButton, Input, Textarea } from "@workstation/ui";
+import { ClockIcon, MessageCircleQuestionIcon } from "lucide-react";
 import { type KeyboardEvent, useState } from "react";
 
 export function AskCard({
   question,
   onAnswer,
   plain = false,
+  parked = false,
+  onPark,
 }: {
   question: AskQuestion;
   /** Without its own card, inside one that already frames it (the Inbox). */
   plain?: boolean;
   /** Resolves to a problem to show, or undefined once Core took the answer. */
   onAnswer: (answer: AskAnswer) => Promise<string | undefined>;
+  /** Set aside for later: shown as one line that opens it again. */
+  parked?: boolean;
+  /** Parks the question (true) or brings it back (false). Without it the card has no clock. */
+  onPark?: (parked: boolean) => void;
 }) {
   const [text, setText] = useState("");
   const [picked, setPicked] = useState<string[]>([]);
   const [other, setOther] = useState("");
-  const [note, setNote] = useState("");
-  const [noteOpen, setNoteOpen] = useState(false);
   const [sending, setSending] = useState(false);
   const [problem, setProblem] = useState<string>();
   const multi = question.kind === "multi";
@@ -29,10 +34,7 @@ export function AskCard({
   const reply = async (answer: AskAnswer) => {
     setSending(true);
     setProblem(undefined);
-    const trimmed = note.trim();
-    const failed = await onAnswer(
-      trimmed === "" ? answer : { ...answer, note: trimmed },
-    );
+    const failed = await onAnswer(answer);
     setSending(false);
     setProblem(failed);
   };
@@ -76,6 +78,23 @@ export function AskCard({
     else if (multi) toggle(option.id);
   };
 
+  if (parked)
+    return (
+      <button
+        type="button"
+        aria-label={`Parked question: ${question.title}. Open it`}
+        title="Open the parked question"
+        onClick={() => onPark?.(false)}
+        className={cn(
+          "flex w-full items-center gap-2 text-left text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
+          !plain && "rounded-xl bg-muted/50 px-4 py-2.5",
+        )}
+      >
+        <ClockIcon aria-hidden className="size-4 shrink-0" />
+        <span className="truncate">{question.title}</span>
+      </button>
+    );
+
   return (
     <section
       aria-label="Question from the agent"
@@ -90,7 +109,7 @@ export function AskCard({
           aria-hidden
           className="mt-0.5 size-4 shrink-0 text-muted-foreground"
         />
-        <div className="flex flex-col gap-1">
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
           <h3 className="font-medium">{question.title}</h3>
           {question.message === undefined ? null : (
             <p className="whitespace-pre-wrap text-sm text-muted-foreground">
@@ -98,6 +117,16 @@ export function AskCard({
             </p>
           )}
         </div>
+        {onPark === undefined ? null : (
+          <IconButton
+            label="Park for later"
+            className="-mt-1 -mr-1 shrink-0 text-muted-foreground"
+            disabled={sending}
+            onClick={() => onPark(true)}
+          >
+            <ClockIcon />
+          </IconButton>
+        )}
       </header>
 
       {question.kind === "text" ? (
@@ -167,16 +196,6 @@ export function AskCard({
         />
       ) : null}
 
-      {noteOpen ? (
-        <Input
-          value={note}
-          onChange={(event) => setNote(event.target.value)}
-          placeholder="A note that goes with your answer"
-          aria-label="Note for the agent"
-          autoFocus
-        />
-      ) : null}
-
       {problem === undefined ? null : (
         <p role="alert" className="text-sm text-destructive">
           {problem}
@@ -215,26 +234,7 @@ export function AskCard({
             Answer
           </Button>
         )}
-        {noteOpen ? null : (
-          <Button
-            size="sm"
-            variant="ghost"
-            disabled={sending}
-            onClick={() => setNoteOpen(true)}
-          >
-            <StickyNoteIcon />
-            Add a note
-          </Button>
-        )}
         <span className="flex-1" />
-        <Button
-          size="sm"
-          variant="ghost"
-          disabled={sending}
-          onClick={() => reply({ outcome: "discuss" })}
-        >
-          Discuss
-        </Button>
         <Button
           size="sm"
           variant="ghost"

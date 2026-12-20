@@ -94,7 +94,10 @@ Fixed on 2026-12-11 after a conversation asked the same yes-or-no question three
 
 - **The answer reads as an instruction.** A yes reads "The person answered: Yes. Go ahead now. Do not ask this again."; a no, "Do not do it, and do not ask this again."; other answers end "Continue with the task. Do not ask this again."
 - **No second ask.** When the model asks a question identical (kind, title, message, options) to one answered since the person's last message, the call returns the earlier answer at once ("You already asked this, and the answer stands.") and the person is not asked. After a new message from the person, or for a reworded question, it asks again.
-- **The description** tells the model to ask only for missing information, choices that are the person's, or destructive or out-of-scope actions, and never to confirm what the person already asked for.
+- **The description** says what the tool does, not when to use it (changed on 2026-12-20, after Athena answered "Hello" with a question card): it pauses work already started until the person answers, and the reply itself is how an agent talks to the person. The shared habits say the same in one line. There is no list of cases.
+- **Ask to edit's rule** is added only for an agent that has a tool that changes files (`write`, `edit` or `bash`). Athena and a project's coordinator never get it.
+- **The card** has Answer and Decline. A message typed in the message box while a question waits sets the question aside (`discuss`): the agent's turn ends and it reads the message next.
+- **Parking.** The clock on the card sets `parked` on the conversation (`PATCH /api/conversations/:id`). The agent keeps waiting, the card folds to one line, and the conversation leaves "needs you" for a quiet "parked" count in the status bar. It comes back when the conversation is opened again, and the mark is dropped when the question is answered or the run ends.
 - **Switched-off tools.** The `tools_off` section lists every tool switched off in the conversation and tells the model to say which it needs instead of pretending to run it.
 - A retry after a failed request replays the stored transcript, answered question included; it never reopens the question.
 

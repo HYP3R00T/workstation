@@ -30,7 +30,12 @@ import {
   defineDoc,
   type JsonObject,
 } from "../engine/durable.ts";
-import { PROFILES, type Profile, renderProfile } from "../profiles/profiles.ts";
+import {
+  allows,
+  PROFILES,
+  type Profile,
+  renderProfile,
+} from "../profiles/profiles.ts";
 import { checkoutNote } from "./checkouts.ts";
 
 /** A conversation as stored: the protocol's, less what Core works out live. */
@@ -429,7 +434,7 @@ export const WORKING_HABITS = [
   "- Do what was asked. Lead your answer with the result, in a few plain sentences.",
   "- Look before you answer: read the file, run the command or search. Never guess about what you have not seen.",
   "- Before you say a change is done, check it with the tests, build or type check that cover it, when the project has them. Say what you checked, and say plainly when you could not.",
-  "- Ask only when a choice is the owner's or something you need is missing. Otherwise make the sensible choice and say which.",
+  "- Your answer is how you talk to the owner: say what you have to say there, questions included, and ending your turn hands them the conversation. Where a choice is yours, make the sensible one and say which.",
   "- These instructions run from general to specific. Where two parts disagree, the later one wins, and the owner's own message wins over all of them.",
 ].join("\n");
 
@@ -636,7 +641,9 @@ export function instructionLayers(
       status,
       project === undefined ? undefined : memoryText(state, project.id),
       conversation?.sideOf === undefined ? undefined : SIDE_CHAT_RULE,
-      conversation?.mode === undefined
+      conversation?.mode === undefined ||
+      // Ask to edit is about changing files: an agent with no tool that changes them has nothing to ask about.
+      (conversation.mode === "ask" && !changesFiles(profile))
         ? undefined
         : MODE_RULES[conversation.mode],
     ]
@@ -652,6 +659,13 @@ const SIDE_CHAT_RULE = [
   "- Answer the owner's questions from what you see: the conversation so far, the files, and commands that only look.",
   "- Do not change files or run commands that change anything; the write and edit tools are off. If the owner wants a change, say what to tell the original conversation.",
 ].join("\n");
+
+/** Whether an agent with this profile may have a tool that changes files or runs commands. */
+function changesFiles(profile: Profile | undefined): boolean {
+  return ["write", "edit", "bash"].some((tool) =>
+    allows(profile, tool, () => undefined),
+  );
+}
 
 /** What each mode asks of the agent, last in its instructions. Execute, the default, asks nothing more. */
 const MODE_RULES: Record<ConversationMode, string> = {

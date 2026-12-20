@@ -57,6 +57,7 @@ import {
 import {
   Fragment,
   type ReactNode,
+  useCallback,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -72,7 +73,7 @@ import { AgentChips } from "@/features/agents/AgentChips.tsx";
 import { loadedSkills } from "@/features/agents/loaded-skills.ts";
 import { useActiveAgent, useAgents } from "@/features/agents/use-agents.ts";
 import { ProjectIcon } from "@/features/conversations/ProjectIcon.tsx";
-import { placeOf } from "@/features/conversations/workspace.ts";
+import { placeOf, workspaceApi } from "@/features/conversations/workspace.ts";
 import { Avatar } from "@/features/coordinator/Avatar.tsx";
 import { FilesContext } from "@/features/files/viewer.tsx";
 import { type Output, outputsOf } from "@/features/panel/outputs.ts";
@@ -303,6 +304,23 @@ export function Chat({
   const oldestId = items[0]?.id;
   const place = placeOf(conversation.workspace, conversation.conversationId);
   const shell = useShell();
+  const conversationId = conversation.conversationId;
+  const park = useCallback(
+    (parked: boolean) => {
+      if (conversationId === undefined) return;
+      parkedHere.current = parked ? conversationId : undefined;
+      void workspaceApi.updateConversation(conversationId, { parked });
+    },
+    [conversationId],
+  );
+  // A parked question opens again when you come back to its conversation: parked on this visit, it stays folded.
+  const parkedHere = useRef<number | undefined>(undefined);
+  const isParked = place.conversation?.parked === true;
+  useEffect(() => {
+    if (conversationId === undefined || !isParked) return;
+    if (parkedHere.current === conversationId) return;
+    void workspaceApi.updateConversation(conversationId, { parked: false });
+  }, [conversationId, isParked]);
   /** The coordinator's own conversation is titled with its name and face. */
   const coordinatorProfile =
     conversation.conversationId !== undefined &&
@@ -554,6 +572,10 @@ export function Chat({
                   live={live}
                   text={text}
                   onAnswer={conversation.answer}
+                  parked={place.conversation?.parked === true}
+                  {...(conversation.conversationId === undefined
+                    ? {}
+                    : { onPark: park })}
                 />
                 {outbox.map((message) => (
                   <Pending key={message.clientId} message={message} />
@@ -635,7 +657,9 @@ export function Chat({
             activeAgent={agentName}
             placeholder={
               live.busy && draft === undefined
-                ? "Steer it while it works…"
+                ? (live.asks?.length ?? 0) > 0
+                  ? "Or reply here instead of answering…"
+                  : "Steer it while it works…"
                 : coordinatorProfile !== undefined
                   ? `Ask ${coordinatorProfile.name} anything about your work…`
                   : place.conversation?.coordinatorOf !== undefined
@@ -1415,6 +1439,8 @@ function LiveView({
   live,
   text,
   onAnswer,
+  parked = false,
+  onPark,
 }: {
   shown: ReadonlySet<string>;
   /** The transcript's last answer already shows its error as a row. */
@@ -1422,6 +1448,9 @@ function LiveView({
   live: Live;
   text: { generation: string; text: string } | undefined;
   onAnswer: (callId: string, answer: AskAnswer) => Promise<string | undefined>;
+  /** The questions were set aside for later. */
+  parked?: boolean;
+  onPark?: (parked: boolean) => void;
 }) {
   const asked = new Set((live.asks ?? []).map((ask) => ask.callId));
   const tools = live.tools.filter(
@@ -1442,6 +1471,8 @@ function LiveView({
           key={ask.callId}
           question={ask.question}
           onAnswer={(answer) => onAnswer(ask.callId, answer)}
+          parked={parked}
+          {...(onPark === undefined ? {} : { onPark })}
         />
       ))}
       {tools.length > 0 ? (

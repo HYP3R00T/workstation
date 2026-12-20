@@ -36,6 +36,7 @@ export function StatusBar({
   conversationId,
   usage,
   studio,
+  onOpen,
 }: {
   status: Status;
   busy: boolean;
@@ -45,6 +46,8 @@ export function StatusBar({
   usage?: UsageSummary | undefined;
   /** The open studio's name, while one is on screen. */
   studio?: string | undefined;
+  /** Opens a conversation: a parked question's, from its count. */
+  onOpen?: (id: number) => void;
 }) {
   const shell = useShell();
   const { run } = useCommands();
@@ -58,6 +61,9 @@ export function StatusBar({
     (item) => runState(item, false).kind === "working",
   ).length;
   const needsYou = useNeedsYouCount(workspace);
+  const parked = conversations.filter(
+    (item) => item.archived !== true && runState(item, false).kind === "parked",
+  );
   const conversation = conversations.find((item) => item.id === conversationId);
   const names = useModelNames(
     conversation === undefined
@@ -99,6 +105,18 @@ export function StatusBar({
         >
           <StatusIcon status="waiting" dot />
           {needsYou} need{needsYou === 1 ? "s" : ""} you
+        </Segment>
+      )}
+      {parked.length === 0 ? null : (
+        <Segment
+          label={`${parked.length} parked: open ${parked.length === 1 ? "it" : "the first"}`}
+          onClick={() => {
+            const first = parked[0];
+            if (first !== undefined) onOpen?.(first.id);
+          }}
+        >
+          <StatusIcon status="parked" dot />
+          {parked.length} parked
         </Segment>
       )}
       {studio === undefined ? null : (

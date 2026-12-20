@@ -10,6 +10,7 @@ import {
   CirclePlayIcon,
   CircleStopIcon,
   CircleXIcon,
+  ClockIcon,
   LoaderCircleIcon,
   type LucideIcon,
 } from "lucide-react";
@@ -18,6 +19,7 @@ import { cn } from "../lib/utils.ts";
 export type Status =
   | "working"
   | "waiting"
+  | "parked"
   | "failed"
   | "new"
   | "stopped"
@@ -62,6 +64,14 @@ export const STATUS: Record<Status, StatusStyle> = {
     text: "text-warning",
     tint: "bg-warning/10",
     solid: "bg-warning text-background",
+  },
+  parked: {
+    label: "Parked",
+    icon: ClockIcon,
+    tone: "quiet",
+    text: "text-muted-foreground",
+    tint: "bg-muted/60",
+    solid: "bg-muted text-muted-foreground",
   },
   failed: {
     label: "Failed",

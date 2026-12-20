@@ -621,6 +621,11 @@ function Workbench({ conversation }: { conversation: Conversation }) {
               workspace={workspace}
               conversationId={conversation.conversationId}
               usage={conversation.live.usage}
+              onOpen={(id) => {
+                closeProjectPage();
+                conversation.select(id);
+                shellRef.current?.selectActivity("conversations");
+              }}
               studio={
                 studioView && studios.view !== undefined
                   ? (studios.loaded[studios.view.studio]?.info.name ??

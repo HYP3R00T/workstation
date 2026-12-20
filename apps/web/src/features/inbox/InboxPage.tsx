@@ -29,7 +29,7 @@ import { AskCard } from "@/features/chat/AskCard.tsx";
 import { useConversation } from "@/features/chat/use-conversation.ts";
 import { failureText } from "@/features/conversations/RunStateMark.tsx";
 import { useUnreadSet } from "@/features/conversations/run-state.ts";
-import { placeOf } from "@/features/conversations/workspace.ts";
+import { placeOf, workspaceApi } from "@/features/conversations/workspace.ts";
 import { boardOf } from "@/features/projects/board.ts";
 import { ago } from "@/features/projects/ProjectBoard.tsx";
 import { useNow } from "@/features/projects/ProjectPage.tsx";
@@ -440,6 +440,11 @@ function Question({
               if (problem === undefined) onDone();
               return problem;
             }}
+            onPark={(parked) =>
+              void workspaceApi.updateConversation(entry.conversationId, {
+                parked,
+              })
+            }
           />
         ))
       )}

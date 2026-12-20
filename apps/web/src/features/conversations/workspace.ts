@@ -86,6 +86,8 @@ export const workspaceApi = {
       pinned?: boolean;
       archived?: boolean;
       mode?: ConversationMode;
+      /** Set the question it waits on aside for later, or bring it back. */
+      parked?: boolean;
     },
   ) => call("PATCH", `/api/conversations/${id}`, patch),
   /** With `files`, its own folder under the Workstation folder goes too. */

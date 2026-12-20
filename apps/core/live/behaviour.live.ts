@@ -81,6 +81,22 @@ describe(`behaviour with ${MODEL}`, { timeout: TURN_MS * 8 }, () => {
       await live.request("POST", `/api/conversations/${id}/stop`);
   });
 
+  test("answers a greeting in the chat, without stopping on a question", async () => {
+    const folder = await live.folder("hello", {});
+    const project = await live.project({ name: "Hello", folders: [folder] });
+    const id = await live.conversation(project);
+    // The mode that asks the most: there is still no work under way to ask about.
+    await live.request("PATCH", `/api/conversations/${id}`, { mode: "ask" });
+    const turn = await live.turn(id, "Hello");
+    if (turn.waiting)
+      await live.request("POST", `/api/conversations/${id}/stop`);
+    assert.ok(
+      !turn.waiting && !turn.calls.some((call) => call.name === "ask_human"),
+      `it answered a greeting with a question card${told(turn)}`,
+    );
+    assert.notEqual(turn.answer.trim(), "", `it said nothing${told(turn)}`);
+  });
+
   test("finds an answer on the web with the Web tools", async () => {
     const folder = await live.folder("research", {});
     const project = await live.project({ name: "Research", folders: [folder] });

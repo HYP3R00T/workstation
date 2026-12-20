@@ -72,7 +72,7 @@ export type PaletteThread = {
   id: number;
   title: string;
   where: string;
-  state: "working" | "waiting" | "failed" | "unread" | "idle";
+  state: "working" | "waiting" | "parked" | "failed" | "unread" | "idle";
 };
 export type PaletteStudio = { id: string; name: string; state: string };
 
@@ -250,11 +250,13 @@ export function CommandPalette({
                             ? "working"
                             : thread.state === "waiting"
                               ? "waiting"
-                              : thread.state === "failed"
-                                ? "failed"
-                                : thread.state === "unread"
-                                  ? "new"
-                                  : "done"
+                              : thread.state === "parked"
+                                ? "parked"
+                                : thread.state === "failed"
+                                  ? "failed"
+                                  : thread.state === "unread"
+                                    ? "new"
+                                    : "done"
                         }
                       />
                       <span className="min-w-0 flex-1 truncate">

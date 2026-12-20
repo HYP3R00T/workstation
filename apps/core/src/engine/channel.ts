@@ -161,6 +161,14 @@ export class Channel {
       : undefined;
   }
 
+  /** The calls waiting on the owner's answer now. */
+  waitingAsks(): { callId: string; taskId: TaskId }[] {
+    return (this.#live.asks ?? []).flatMap((ask) => {
+      const taskId = this.#toolTasks.get(ask.callId);
+      return taskId === undefined ? [] : [{ callId: ask.callId, taskId }];
+    });
+  }
+
   #updateLive(view: ConversationView, broadcast: boolean): void {
     const liveDoc = view.docs["pi.live"] as LiveState | undefined;
     // Model-issued calls and the calls a script made through code mode (`<parent>/<key>`) are both answerable.

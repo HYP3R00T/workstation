@@ -7,6 +7,8 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 export type RunState =
   | { kind: "working"; since: number | undefined }
   | { kind: "waiting" }
+  /** Waiting on a question the owner set aside for later: it does not count as needing them. */
+  | { kind: "parked" }
   | { kind: "failed"; reason: string }
   | { kind: "unread" }
   | { kind: "idle" };
@@ -17,7 +19,7 @@ export function runState(
 ): RunState {
   if (conversation.busy)
     return conversation.waiting === true
-      ? { kind: "waiting" }
+      ? { kind: conversation.parked === true ? "parked" : "waiting" }
       : { kind: "working", since: conversation.busySince };
   // A worker that ended with open questions has still finished: the questions are its delegator's to settle, and only
   // an ask_human of the delegator's waits on the owner. So `asking` never makes a conversation wait here.
@@ -153,6 +155,7 @@ export function statusOf(
   switch (kind) {
     case "working":
     case "waiting":
+    case "parked":
     case "failed":
     case "stopped":
       return kind;

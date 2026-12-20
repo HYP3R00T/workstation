@@ -55,6 +55,8 @@ export type Board = Record<Column, Card[]>;
 function columnOf(card: Card): Column {
   switch (card.state.kind) {
     case "working":
+    // A parked question is still a run under way, only out of "needs you".
+    case "parked":
       return "working";
     case "waiting":
       return "waiting";

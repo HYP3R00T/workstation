@@ -538,6 +538,7 @@ export function HintExample() {
 const STATUSES = [
   "working",
   "waiting",
+  "parked",
   "failed",
   "new",
   "stopped",

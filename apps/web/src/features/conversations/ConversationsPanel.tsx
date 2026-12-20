@@ -643,6 +643,7 @@ function groupOf(state: RunState, updatedAt: number, now: number): Group {
     case "failed":
       return "needs";
     case "working":
+    case "parked":
       return "running";
     case "unread":
       return "review";
@@ -806,6 +807,8 @@ function factOf(
   switch (state.kind) {
     case "waiting":
       return { text: `Asked ${ago(info.updatedAt, now)} ago`, tone: "warning" };
+    case "parked":
+      return { text: "Question parked" };
     case "failed":
       return { text: `Failed: ${failureText(state.reason)}`, tone: "danger" };
     case "working": {

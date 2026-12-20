@@ -137,7 +137,7 @@ function resultText(question: AskQuestion, answer: AskAnswer): string {
   if (answer.outcome === "declined")
     return `The person declined to answer.${note}\nDo not ask this again unless they tell you to; go on without it or end your turn.`;
   if (answer.outcome === "discuss")
-    return `The person wants to talk this over first.${note}\nEnd your turn and discuss it in the chat; ask again only once they agree.`;
+    return `The person did not answer this question: they wrote in the chat instead, and their message reaches you next.${note}\nEnd your turn now; ask again later only if the work still cannot go on without it.`;
   const label = (id: string) => {
     const option = question.options?.find((o) => o.id === id);
     return option === undefined
@@ -246,7 +246,7 @@ export async function answeredBefore(
 export const askTool = defineTool({
   name: ASK_TOOL,
   description:
-    "Ask the person a question and wait for the answer: free text, one or several of your options (give each a reason), or yes or no. Ask only when something you need is missing, a choice is genuinely theirs, or an action is destructive or beyond what they asked. Never ask to confirm what they already asked you to do, and never ask the same question twice: once answered, act on the answer. They can decline or ask to discuss it first.",
+    "Pause work you have already started and hold it until the person answers: free text, one or several of your options (give each a reason), or yes or no. It is for the middle of a task, when the work cannot go on without a decision that is theirs. It is not how you talk to the person: your reply is, and ending your turn hands them the conversation. Once they answer, act on it. They can decline, or reply in the chat instead.",
   parameters: Parameters,
   // The call runs again when the answer arrives, and only reads what was stored.
   replay: "safe",
