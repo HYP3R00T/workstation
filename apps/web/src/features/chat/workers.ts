@@ -69,27 +69,35 @@ export function workersOf(
               : { kind: "done" },
       };
     });
-  const agents: Worker[] = (subagents ?? []).map((agent) => {
-    // A subagent's own tasks run in its child conversation: one parked on a question waits on the owner.
-    const waiting = tasks.some(
-      (task) =>
-        task.conversationId === agent.id &&
-        (task.signals ?? []).some((signal) => signal.startsWith(ASK_SIGNAL)),
-    );
-    return {
-      key: `subagent:${agent.id}`,
-      kind: "subagent",
-      id: agent.id,
-      taskId: agent.taskId,
-      task: agent.task,
-      title: titleOf(agent.task, `Subagent ${agent.id}`),
-      state: !agent.running
-        ? { kind: "done" }
-        : waiting
-          ? { kind: "waiting" }
-          : { kind: "working", since: agent.startedAt },
-    };
-  });
+  // A coordinator's background agent is also a worker conversation: its conversation chip stands for it.
+  const filed = new Set(
+    conversations.map((worker) =>
+      worker.kind === "conversation" ? worker.id : -1,
+    ),
+  );
+  const agents: Worker[] = (subagents ?? [])
+    .filter((agent) => !filed.has(agent.id))
+    .map((agent) => {
+      // A subagent's own tasks run in its child conversation: one parked on a question waits on the owner.
+      const waiting = tasks.some(
+        (task) =>
+          task.conversationId === agent.id &&
+          (task.signals ?? []).some((signal) => signal.startsWith(ASK_SIGNAL)),
+      );
+      return {
+        key: `subagent:${agent.id}`,
+        kind: "subagent",
+        id: agent.id,
+        taskId: agent.taskId,
+        task: agent.task,
+        title: titleOf(agent.task, `Subagent ${agent.id}`),
+        state: !agent.running
+          ? { kind: "done" }
+          : waiting
+            ? { kind: "waiting" }
+            : { kind: "working", since: agent.startedAt },
+      };
+    });
   const names = new Map(
     (delegates?.agents ?? []).map((agent) => [agent.id, agent.label]),
   );

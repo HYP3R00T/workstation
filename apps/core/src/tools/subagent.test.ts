@@ -238,8 +238,28 @@ describe("subagents and the task graph", () => {
     );
     const agent = listed.body.agents.find((item) => item.taskId === agentId);
     assert.equal(agent?.background, true);
-    assert.equal(agent?.running, true);
-    // The tool lists it, then stops it; the anchor and its child end.
+    // It answered, so it no longer runs, though it stays open to a message until it is stopped.
+    assert.equal(agent?.running, false);
+    assert.equal(
+      (await request<Workspace>("GET", "/api/workspace")).body.tasks?.some(
+        (task) => task.id === agentId,
+      ),
+      true,
+    );
+    // The tool lists it as idle, then stops it; the anchor and its child end.
+    await sendTo(id, "list agents");
+    const list = await until(
+      async () =>
+        (await allItems(core.url, cookie, 100, id)).find(
+          (item): item is Extract<Item, { kind: "toolResult" }> =>
+            item.kind === "toolResult" &&
+            item.name === "agent" &&
+            item.output.text.startsWith(`${agentId}:`),
+        ),
+      30_000,
+      "the list",
+    );
+    assert.match(list.output.text, new RegExp(`^${agentId}: idle · `));
     await sendTo(id, `stop agent ${agentId}`);
     await until(
       async () =>

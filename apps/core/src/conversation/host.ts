@@ -152,6 +152,7 @@ import {
 } from "../skills/skills.ts";
 import { AGENT_TOOL } from "../tools/agent.ts";
 import { AskSignal, checkAnswer } from "../tools/ask.ts";
+import { ANCHOR_TASK, MESSAGE_TASK } from "../tools/background-agents.ts";
 import { type Checkout, makeCheckout, removeCheckout } from "./checkouts.ts";
 import { takeTurn } from "./folder-lock.ts";
 import { notesFile, notesFrom, readNotes, writeNotes } from "./notes-file.ts";
@@ -3245,15 +3246,32 @@ export class ConversationHost {
           ? content
           : "";
       const task = live.get(record.owner.taskId);
+      // A background agent's anchor lives until it is stopped, so the agent can be messaged again: it runs only while
+      // one of its messages waits for an answer, and dates from the oldest of those.
+      const messages =
+        task?.kind === ANCHOR_TASK
+          ? this.#tasks.filter(
+              (item) => item.owner === task.id && item.kind === MESSAGE_TASK,
+            )
+          : [];
+      const running =
+        task !== undefined &&
+        (task.kind !== ANCHOR_TASK || messages.length > 0);
+      const busySince =
+        messages.length === 0
+          ? undefined
+          : Math.min(...messages.map((item) => item.since ?? Date.now()));
       // A worker is filed in the workspace with its start; any other child is dated only while it runs.
       const started =
+        busySince ??
         this.#state.conversations.find((item) => item.id === record.id)
-          ?.createdAt ?? task?.since;
+          ?.createdAt ??
+        task?.since;
       agents.push({
         id: record.id,
         taskId: record.owner.taskId,
         task: text.slice(0, 300),
-        running: task !== undefined,
+        running,
         background: task?.background ?? false,
         ...(started === undefined ? {} : { startedAt: started }),
       });

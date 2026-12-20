@@ -146,19 +146,26 @@ export const AgentMessage = defineTask<
       const waited = await runtime.readSignal(AgentWaited, "waited", context);
       if (waited?.kind === "value") {
         const waiter = waited.value.taskId as TaskId;
+        // The waiting call takes the answer while it lives: the signal wakes it, or, past its deadline, its next look
+        // finds this task ended. A call that is gone (failed, stopped) gets nothing, so the parent gets the report.
+        let taken = false;
         await runtime.commit(async (tx) => {
+          taken = false;
+          const call = await tx.task(waiter);
+          if (call === undefined || !live(call)) return undefined;
           await tx.signal(
             waiter,
             AgentAnswered,
             `answer-${runtime.taskId}`,
             {},
           );
+          taken = true;
           return {
             status: "terminal",
             outcome: { status: "completed", result: text },
           };
         }, context);
-        return;
+        if (taken) return;
       }
       {
         const parent = await runtime.conversation(
@@ -409,20 +416,42 @@ export const backgroundAgentTool = defineTool({
       }
       case "wait": {
         // Parks until every pending message's answer is in: each reporter wakes the call, and it looks again
-        // every minute in case one answered just before it asked.
-        const park = (waiting: number[]) => ({
+        // every minute in case one answered just before it asked. A key serves one sleep: one that woke the call, or
+        // that a deadline expired, cannot be slept on again, so a later park lists only keys no sleep has used yet.
+        const park = (waiting: number[], fresh: number[] = waiting) => ({
           kind: "sleep" as const,
           until: api.now() + WAIT_RECHECK_MS,
-          signals: waiting.map((id) => AgentAnswered.key(`answer-${id}`)),
+          ...(fresh.length === 0
+            ? {}
+            : {
+                signals: fresh.map((id) => AgentAnswered.key(`answer-${id}`)),
+              }),
           checkpoint: { waiting },
         });
         const waiting = (api.checkpoint as { waiting?: number[] } | undefined)
           ?.waiting;
         if (waiting !== undefined) {
+          const pending: number[] = [];
+          for (const id of waiting) {
+            const done = await api.getTask(id as TaskId, context);
+            if (done !== undefined && live(done)) pending.push(id);
+          }
+          if (pending.length > 0) {
+            const fresh: number[] = [];
+            for (const id of pending)
+              if (
+                (await api.readSignal(
+                  AgentAnswered,
+                  `answer-${id}`,
+                  context,
+                )) === undefined
+              )
+                fresh.push(id);
+            return park(waiting, fresh);
+          }
           const answers: string[] = [];
           for (const id of waiting) {
             const done = await api.getTask(id as TaskId, context);
-            if (done !== undefined && live(done)) return park(waiting);
             const outcome = (
               done?.state as { outcome?: { status: string; result?: unknown } }
             )?.outcome;
@@ -471,11 +500,30 @@ export const backgroundAgentTool = defineTool({
       case "list": {
         const all = await anchors();
         if (all.length === 0) return reply("No background agents.");
+        // Running while a message is still out; idle once it answered, and still open to the next message.
+        const busy = await api.commit(
+          async (tx) =>
+            new Set(
+              (
+                await tx.scanTasks(
+                  {
+                    conversationId: api.conversationId,
+                    kind: MESSAGE_TASK,
+                    order: "descending",
+                  },
+                  200,
+                )
+              ).items
+                .filter(live)
+                .map((task) => (task.input as MessageInput).anchor),
+            ),
+          context,
+        );
         return reply(
           all
             .map(
               (task) =>
-                `${task.id}: ${live(task) ? "running" : "ended"} · ${(task.input as { task: string }).task.slice(0, 120)}`,
+                `${task.id}: ${!live(task) ? "ended" : busy.has(Number(task.id)) ? "running" : "idle"} · ${(task.input as { task: string }).task.slice(0, 120)}`,
             )
             .join("\n"),
         );

@@ -145,3 +145,24 @@ test("subagents wait when their own task is parked on a question; runs say who r
     "Read the docs",
   );
 });
+
+test("a background agent filed as a worker conversation gets one chip, the conversation's", () => {
+  const found = workersOf(
+    1,
+    workspace([conversation({ id: 9, title: "Worker", workerOf: 1 })]),
+    [
+      {
+        id: 9,
+        taskId: 30,
+        task: "Worker",
+        running: true,
+        background: true,
+      },
+    ],
+    undefined,
+  );
+  assert.deepEqual(
+    found.map((worker) => [worker.key, worker.state.kind]),
+    [["conversation:9", "done"]],
+  );
+});
