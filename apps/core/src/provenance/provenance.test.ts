@@ -199,14 +199,14 @@ describe("message provenance", () => {
   test("a subagent gets its task as its parent's peer request", async () => {
     const id = await create();
     await request("PUT", `/api/conversations/${id}/tools`, {
-      tools: { subagent: true },
+      tools: { agent: true },
     });
     await sendTo(id, "delegate show the envelope as a child");
     const result = await until(
       async () =>
         (await allItems(core.url, cookie, 100, id)).find(
           (item): item is Extract<Item, { kind: "toolResult" }> =>
-            item.kind === "toolResult" && item.name === "subagent",
+            item.kind === "toolResult" && item.name === "agent",
         ),
       30_000,
       "the subagent's result",
@@ -222,7 +222,7 @@ describe("message provenance", () => {
   test("a background agent's report reaches its parent as a peer's worker report", async () => {
     const id = await create();
     await request("PUT", `/api/conversations/${id}/tools`, {
-      tools: { background_agent: true },
+      tools: { agent: true },
     });
     await sendTo(id, "in the background give a short note on owls");
     const report = await until(

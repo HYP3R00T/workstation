@@ -171,9 +171,10 @@ describe("finding skills", () => {
     assert.match(listed.text ?? "", /- humanizer: The project's own version/);
     assert.doesNotMatch(listed.text ?? "", /manual/);
     assert.doesNotMatch(listed.text ?? "", /Make prose/);
-    // A window so small that only one skill fits.
-    const tight = skillsList(resolved, 2_000);
-    assert.deepEqual(tight.dropped, ["nested"]);
+    // A window so small that not every skill fits: the last ones are dropped, and the list says how many.
+    const tight = skillsList(resolved, 300);
+    assert.ok(tight.dropped.length > 0);
+    assert.match(tight.text ?? "", /more skills? (is|are) not listed/);
   });
 
   test("folder files come from the folder up to the repository's root, broadest first", async () => {

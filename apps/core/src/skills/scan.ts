@@ -55,13 +55,30 @@ const NAME = /^[a-z0-9][a-z0-9._-]{0,63}$/i;
 
 const tokens = (chars: number) => Math.ceil(chars / 4);
 
-/** One skill's line in the skills list, as `skillsSection` writes it. */
+/** A skill's description in the list is cut to this length: the list is in every prompt, the file holds the rest. */
+export const LISTING_MAX = 200;
+
+/** `text` on one line, cut to `max` characters. */
+export function oneLine(text: string, max = LISTING_MAX): string {
+  const line = text.replace(/\s+/g, " ").trim();
+  return line.length <= max ? line : `${line.slice(0, max - 1).trimEnd()}…`;
+}
+
+/**
+ * One skill's line in the skills list, as `skillsList` writes it under its folder's heading: the name and what it is
+ * for. The file is `<name>/SKILL.md` in that folder; a skill whose folder has another name says so.
+ */
 export function listingLine(
   skill: Pick<SkillInfo, "name" | "description" | "path">,
   description = skill.description,
 ): string {
-  return `- ${skill.name}: ${description.replace(/\s+/g, " ").trim()} (${skill.path})`;
+  const folder = basename(dirname(skill.path));
+  return `- ${skill.name}: ${oneLine(description)}${folder === skill.name ? "" : ` (in ${folder}/)`}`;
 }
+
+/** The folder a skill's own folder is in: the heading its line goes under. */
+export const listingRoot = (skill: Pick<SkillInfo, "path">): string =>
+  dirname(dirname(skill.path));
 
 /** The folders a project folder's skills come from: the folder and each parent up to the repository's root. */
 export async function projectDirs(

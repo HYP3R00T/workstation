@@ -582,6 +582,8 @@ export const Project = z.object({
   isolation: z.boolean().optional(),
   /** The mode its new conversations start in; absent is no mode (as the machine's). */
   mode: ConversationMode.optional(),
+  /** The agent its new conversations start as, by name; absent follows the machine's. `none` starts them as none. */
+  startAs: z.string().optional(),
   /** Commands the owner saved for this project, run in the terminal with one click. */
   commands: z.array(SavedCommand).optional(),
   /** The coordinator's note of where the project stands: done, in progress, blocked. New workers read it. */
@@ -984,6 +986,7 @@ export const UpdateProject = z.object({
   thinkingLevel: z.string().min(1).nullable().optional(),
   autoCompaction: z.boolean().nullable().optional(),
   mode: ConversationMode.nullable().optional(),
+  startAs: z.string().min(1).max(64).nullable().optional(),
   compaction: z
     .object({
       reserveTokens: z.number().int().positive().nullable().optional(),
@@ -1379,7 +1382,9 @@ export const ToolState = ToolInfo.extend({
 export type ToolState = z.infer<typeof ToolState>;
 
 /**
- * One part of a conversation's instructions. "workstation" is fixed; the rest are the owner's own, changed with
+ * One part of a conversation's instructions, in the order the agent gets them. "workstation" (the base), "profile"
+ * (who the agent is here, from its profile's file), "place" (the project, section and folders) and "state" (what
+ * changes while it runs) are Core's own; the rest are the owner's, changed with
  * `PUT /api/instructions` (everyone), `PATCH /api/coordinator`, `PATCH /api/projects/:id`, `PATCH /api/sections/:id`
  * or `PATCH /api/conversations/:id`, each with `{ instructions }`.
  */
@@ -1388,14 +1393,17 @@ export const InstructionLayer = z.object({
     "workstation",
     "personal",
     "everyone",
+    "profile",
     "coordinator",
+    "place",
     "project",
     "section",
     "conversation",
+    "state",
   ]),
   /** The project's, section's or conversation's ID, for the levels that have one. */
   id: z.string().optional(),
-  /** The project's or section's name. */
+  /** The project's, section's or profile's name. */
   name: z.string().optional(),
   text: z.string(),
 });

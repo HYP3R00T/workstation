@@ -4,8 +4,10 @@
 // and the owner's `.claude/agents`, and the `agents` folders of plugins found under `~/.claude/plugins`. A file
 // without a `name` is documentation, as in Claude Code; a later definition with a name already taken is listed as
 // shadowed. The design note is docs/discovery/agents-registry-and-modes.md.
+
 import { readdir, readFile, realpath, stat } from "node:fs/promises";
 import { basename, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import type {
   AgentDef,
   AgentDefRole,
@@ -81,6 +83,11 @@ async function pluginRoots(userHome: string): Promise<AgentRoot[]> {
   return roots;
 }
 
+/** The folder Workstation's own profiles are in: Athena, the coordinator, the worker and the coding agents. */
+export const BUILTIN_AGENTS = fileURLToPath(
+  new URL("../profiles/", import.meta.url),
+).replace(/\/$/, "");
+
 /** The folder the owner's own agents are written to, and read from first after a project's. */
 export const userAgentsFolder = (userHome: string): string =>
   join(userHome, ".agents", "agents");
@@ -149,9 +156,21 @@ export async function agentRoots(options: {
     });
   const hidden = new Set(options.hidden ?? []);
   const removed = new Set(options.removed ?? []);
-  return roots
-    .filter((root) => !removed.has(root.path))
-    .map((root) => (hidden.has(root.path) ? { ...root, hidden: true } : root));
+  return [
+    ...roots
+      .filter((root) => !removed.has(root.path))
+      .map((root) =>
+        hidden.has(root.path) ? { ...root, hidden: true } : root,
+      ),
+    // Workstation's own profiles come last, so a file of the same name in any folder above replaces one.
+    {
+      path: BUILTIN_AGENTS,
+      scope: "builtin" as const,
+      label: "Workstation",
+      editable: false,
+      extra: false,
+    },
+  ];
 }
 
 /** The `.md` files under a root, one level of subfolders deep (Claude Code reads them recursively; this stops early). */
@@ -226,6 +245,12 @@ async function readAgent(
     ...(listOf(parsed.fields.tools) === undefined
       ? {}
       : { tools: listOf(parsed.fields.tools) as string[] }),
+    ...(listOf(parsed.fields.disallowedTools) === undefined
+      ? {}
+      : { disallowedTools: listOf(parsed.fields.disallowedTools) as string[] }),
+    ...(listOf(parsed.fields.on) === undefined
+      ? {}
+      : { on: listOf(parsed.fields.on) as string[] }),
     ...(parsed.fields.model === undefined
       ? {}
       : { model: parsed.fields.model.trim() }),
@@ -240,6 +265,15 @@ async function readAgent(
     ...(field("color") === undefined
       ? {}
       : { color: field("color") as string }),
+    ...(listOf(parsed.fields.agents) === undefined
+      ? {}
+      : { agents: listOf(parsed.fields.agents) as string[] }),
+    ...(field("workers") === undefined
+      ? {}
+      : { workers: field("workers") as string }),
+    ...(field("runs_on") === undefined
+      ? {}
+      : { runsOn: field("runs_on") as string }),
     ...(listOf(parsed.fields.backends) === undefined
       ? {}
       : { backends: listOf(parsed.fields.backends) as string[] }),
@@ -286,6 +320,8 @@ export async function scanAgents(
       }
       agents.push(agent);
     }
+    // Workstation's own folder is not one the owner manages, so it is not listed among the folders.
+    if (root.scope === "builtin") continue;
     rootInfo.push({
       path: root.path,
       scope: root.scope,

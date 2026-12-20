@@ -210,12 +210,16 @@ function pageFor(
       return <PersonalizationPage workspace={workspace} />;
     case "coordinator":
       return (
-        <CoordinatorPreferences profile={coordinator} workspace={workspace} />
+        <CoordinatorPreferences
+          profile={coordinator}
+          workspace={workspace}
+          onTab={onTab}
+        />
       );
     case "providers":
       return <ModelsPage state={providers} />;
     case "agentdefs":
-      return <AgentsPage state={providers} />;
+      return <AgentsPage state={providers} onTab={onTab} />;
     case "instructions":
       return <InstructionsPage onTab={onTab} />;
     case "skills":

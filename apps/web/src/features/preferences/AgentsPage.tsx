@@ -1,6 +1,6 @@
 // Preferences › Agents: the named agents Core found (`.agents/agents`, and the read-only `.claude` and plugin folders
 // Advanced can switch off) with a switch for each, for every new conversation. Typing `#name` makes a conversation one;
-// skills and the `subagent` tool start one as a child. Files in `~/.agents/agents` can be written, copied into and
+// skills and the `agent` tool start one as a child. Files in `~/.agents/agents` can be written, copied into and
 // removed here; the rest are read-only. Folders can be added, and the delegation order sits below. A new or edited agent
 // opens in AgentEditor (a form, or the raw file). Project switches live on the project's settings page. The design notes
 // are docs/discovery/agents-registry-and-modes.md and settings-pages-redesign.md.
@@ -10,15 +10,15 @@ import type {
   DelegationState,
   ProviderState,
 } from "@workstation/protocol";
+import type { PreferenceTab } from "@workstation/protocol/settings";
 import {
   Badge,
-  Button,
   CodeBlock,
   CodeBlockActions,
   CodeBlockContent,
   CodeBlockCopyButton,
-  ComingSoonBadge,
   ComingSoonRow,
+  cn,
   Hint,
   IconButton,
   InputGroup,
@@ -27,21 +27,20 @@ import {
   InputGroupInput,
   ListRow,
   onePerPath,
+  ReorderGrip,
   Section,
   SettingSelect,
-  SettingsGroup,
   SettingsRow,
+  useReorder,
 } from "@workstation/ui";
 import {
-  ArrowDownIcon,
-  ArrowUpIcon,
   CopyPlusIcon,
-  GripVerticalIcon,
   PencilIcon,
   PlusIcon,
   RefreshCwIcon,
   RotateCcwIcon,
   SearchIcon,
+  SquareArrowOutUpRightIcon,
   Trash2Icon,
   XIcon,
 } from "lucide-react";
@@ -49,6 +48,7 @@ import { useCallback, useEffect, useState } from "react";
 import { AppFolders } from "@/components/AppFolders.tsx";
 import { AgentFace } from "@/features/agents/AgentFace.tsx";
 import { ModelSelect } from "@/features/models/ModelSelect.tsx";
+import { startChoices } from "@/features/projects/ProjectSettings.tsx";
 import { call } from "@/lib/api.ts";
 import {
   AgentEditor,
@@ -63,6 +63,7 @@ const SCOPES: Record<AgentState["scope"], string> = {
   user: "Yours",
   plugin: "Plugin",
   custom: "Added",
+  builtin: "Workstation",
 };
 
 /** A definition's file as text, rebuilt from its fields. */
@@ -85,6 +86,15 @@ export function agentText(agent: AgentState): string {
       ? []
       : [`backends: ${agent.backends.join(", ")}`]),
     ...(agent.maxTurns === undefined ? [] : [`maxTurns: ${agent.maxTurns}`]),
+    ...(agent.disallowedTools === undefined
+      ? []
+      : [`disallowedTools: ${agent.disallowedTools.join(", ")}`]),
+    ...(agent.on === undefined ? [] : [`on: ${agent.on.join(", ")}`]),
+    ...(agent.agents === undefined
+      ? []
+      : [`agents: ${agent.agents.join(", ")}`]),
+    ...(agent.workers === undefined ? [] : [`workers: ${agent.workers}`]),
+    ...(agent.runsOn === undefined ? [] : [`runs_on: ${agent.runsOn}`]),
     "---",
     "",
     agent.instructions,
@@ -101,9 +111,12 @@ const formOf = (agent: AgentState): AgentForm => {
 
 export function AgentsPage({
   state,
+  onTab,
 }: {
   /** The providers, for the model choices. */
   state: ProviderState | undefined;
+  /** Opens another Preferences page: Athena's, from her profile. */
+  onTab: (tab: PreferenceTab) => void;
 }) {
   const [catalog, setCatalog] = useState<AgentDefCatalog>();
   const [error, setError] = useState<string>();
@@ -138,13 +151,17 @@ export function AgentsPage({
   };
 
   const needle = filter.trim().toLowerCase();
-  const all = catalog?.agents ?? [];
-  const agents = all.filter(
-    (agent) =>
-      needle === "" ||
-      agent.name.toLowerCase().includes(needle) ||
-      agent.description.toLowerCase().includes(needle),
+  const everything = catalog?.agents ?? [];
+  const matches = (agent: AgentState) =>
+    needle === "" ||
+    agent.name.toLowerCase().includes(needle) ||
+    agent.description.toLowerCase().includes(needle);
+  // Workstation's own profiles are one list, the agents found on the machine another.
+  const builtin = everything.filter(
+    (agent) => agent.scope === "builtin" && matches(agent),
   );
+  const all = everything.filter((agent) => agent.scope !== "builtin");
+  const agents = all.filter(matches);
   const roots = (catalog?.roots ?? []).filter(
     (root) => root.exists || root.scope === "user" || root.custom,
   );
@@ -207,12 +224,56 @@ export function AgentsPage({
         </p>
       )}
       <Section
+        foldId="agents-builtin"
+        title="Workstation's own"
+        info="The profiles Workstation gives a conversation by what it is: Athena, a project's coordinator, a worker, and the coding agents on this machine. Copy one to change it: your file of the same name replaces it."
+        count={builtin.length}
+        countLabel="profiles"
+      >
+        {builtin.map((agent) => (
+          <AgentRow
+            key={agent.path}
+            agent={agent}
+            providers={state}
+            onModel={() => undefined}
+            onEdit={() => undefined}
+            onCopy={() =>
+              setEditing({ form: formOf(agent), existing: undefined })
+            }
+            onToggle={() => undefined}
+            onRemove={() => undefined}
+            {...(agent.name === "athena"
+              ? { onAthena: () => onTab("coordinator") }
+              : {})}
+          />
+        ))}
+      </Section>
+      <Section
         foldId="agents-list"
-        title="Agents"
-        info="Agents a conversation can hand work to. Coordinators read each description to decide who gets the work."
+        title="Your agents"
+        info="Agents found on this machine. Type #name to make a conversation one, or let a conversation hand work to one. Coordinators read each description to decide who gets the work."
         count={`${enabledCount}/${found}`}
         countLabel="agents found, and how many are switched on"
       >
+        <SettingsRow
+          label="New conversations start as"
+          info="The agent every new conversation starts as, unless its project says otherwise. It is a starting point: type #name in a conversation to change it, or # alone to drop it."
+        >
+          <SettingSelect
+            label="New conversations start as"
+            value={catalog?.startAs ?? "none"}
+            items={[
+              { value: "none", label: "No agent" },
+              ...startChoices(catalog, catalog?.startAs),
+            ]}
+            onChange={(value) =>
+              void run("PUT", "/api/agent-defs/switches", {
+                agents: {},
+                startAs: value === "none" ? null : value,
+              })
+            }
+          />
+        </SettingsRow>
         {catalog !== undefined && agents.length === 0 ? (
           <p className="px-2 text-xs text-muted-foreground">No agents found.</p>
         ) : null}
@@ -292,24 +353,6 @@ export function AgentsPage({
         />
       </Section>
       <DelegationOrder />
-      <Section
-        title="Team presets"
-        badge={<ComingSoonBadge />}
-        info="A saved lead model plus its team, picked in one click from the model picker."
-      >
-        <SettingsGroup>
-          <ComingSoonRow
-            label="Presets"
-            info="Such as a lead on one model, reviews on another, workers on Codex."
-            preview={
-              <Button variant="outline" size="sm">
-                <PlusIcon />
-                New preset
-              </Button>
-            }
-          />
-        </SettingsGroup>
-      </Section>
     </div>
   );
 }
@@ -322,6 +365,7 @@ function AgentRow({
   onCopy,
   onRemove,
   onToggle,
+  onAthena,
 }: {
   agent: AgentState;
   providers: ProviderState | undefined;
@@ -330,7 +374,10 @@ function AgentRow({
   onCopy: () => void;
   onRemove: () => void;
   onToggle: (value: boolean) => void;
+  /** Opens Athena's own page, from her profile. */
+  onAthena?: () => void;
 }) {
+  const own = agent.scope === "builtin";
   const usable = agent.status === "ok";
   const mine = agent.editable && agent.scope === "user";
   return (
@@ -371,7 +418,11 @@ function AgentRow({
                 />
               }
             >
-              {agent.status === "problem" ? "Problem" : "Shadowed"}
+              {agent.status === "problem"
+                ? "Problem"
+                : own
+                  ? "Replaced by yours"
+                  : "Shadowed"}
             </Hint>
           )}
         </>
@@ -391,20 +442,38 @@ function AgentRow({
             </IconButton>
           </>
         ) : (
-          <IconButton
-            label={`Copy ${agent.name} to ~/.agents/agents`}
-            onClick={onCopy}
-          >
-            <CopyPlusIcon />
-          </IconButton>
+          <>
+            {onAthena === undefined ? null : (
+              <IconButton
+                label="Athena's name, face and your instructions for her"
+                onClick={onAthena}
+              >
+                <SquareArrowOutUpRightIcon />
+              </IconButton>
+            )}
+            <IconButton
+              label={
+                own
+                  ? `Copy ${agent.name} to ~/.agents/agents to change it`
+                  : `Copy ${agent.name} to ~/.agents/agents`
+              }
+              onClick={onCopy}
+            >
+              <CopyPlusIcon />
+            </IconButton>
+          </>
         )
       }
-      switchProps={{
-        checked: agent.enabled && usable,
-        disabled: !usable,
-        onChange: onToggle,
-        label: `${agent.name} in new conversations`,
-      }}
+      {...(own
+        ? {}
+        : {
+            switchProps: {
+              checked: agent.enabled && usable,
+              disabled: !usable,
+              onChange: onToggle,
+              label: `${agent.name} in new conversations`,
+            },
+          })}
     >
       <p className="text-xs text-foreground/80">{agent.description}</p>
       <dl className="grid grid-cols-[6rem_1fr] gap-x-2 gap-y-1 text-xs text-muted-foreground">
@@ -415,13 +484,50 @@ function AgentRow({
         <dt>Model</dt>
         <dd>{agent.model ?? "Same as the conversation"}</dd>
         <dt>Tools</dt>
-        <dd>{agent.tools?.join(", ") ?? "All the caller has"}</dd>
-        <dt>Mode</dt>
         <dd>
-          {agent.mode === "ask"
-            ? "Ask: #name runs it as a subagent"
-            : "Be: #name makes the conversation this agent"}
+          {agent.tools?.join(", ") ??
+            (own ? "Whatever is switched on" : "All the caller has")}
         </dd>
+        {agent.disallowedTools === undefined ? null : (
+          <>
+            <dt>Never has</dt>
+            <dd>{agent.disallowedTools.join(", ")}</dd>
+          </>
+        )}
+        {agent.on === undefined ? null : (
+          <>
+            <dt>On by default</dt>
+            <dd>{agent.on.join(", ")}</dd>
+          </>
+        )}
+        {agent.agents === undefined ? null : (
+          <>
+            <dt>Lists agents</dt>
+            <dd>{agent.agents.join(", ")}</dd>
+          </>
+        )}
+        {agent.workers === undefined ? null : (
+          <>
+            <dt>Workers run as</dt>
+            <dd>{agent.workers}</dd>
+          </>
+        )}
+        {agent.runsOn === undefined ? null : (
+          <>
+            <dt>Runs on</dt>
+            <dd>{agent.runsOn}</dd>
+          </>
+        )}
+        {own ? null : (
+          <>
+            <dt>Mode</dt>
+            <dd>
+              {agent.mode === "ask"
+                ? "Ask: #name runs it as a subagent"
+                : "Be: #name makes the conversation this agent"}
+            </dd>
+          </>
+        )}
         {agent.tone === undefined ? null : (
           <>
             <dt>Tone</dt>
@@ -484,11 +590,10 @@ function AgentRow({
   );
 }
 
-/** Where delegated work goes: the built-in sub-agent and the coding agents on this machine, in the owner's order. */
+/** Where delegated work goes: the built-in worker and the coding agents on this machine, in the owner's order. */
 function DelegationOrder() {
   const [state, setState] = useState<DelegationState>();
   const [error, setError] = useState<string>();
-  const [dragging, setDragging] = useState<number>();
   useEffect(() => {
     let current = true;
     void fetch("/api/delegation")
@@ -511,102 +616,89 @@ function DelegationOrder() {
     if (response?.ok) setState((await response.json()) as DelegationState);
     else setError("The order was not saved.");
   };
-  if (state === undefined) return null;
-  const place = (from: number, to: number) => {
+  const reorder = useReorder(state?.order.length ?? 0, (from, to) => {
+    if (state === undefined) return;
     const order = [...state.order];
     const [item] = order.splice(from, 1);
-    if (item === undefined || to < 0 || to >= state.order.length) return;
+    if (item === undefined) return;
     order.splice(to, 0, item);
+    // Shown in the new order at once; Core's answer then confirms it.
+    setState({ ...state, order });
     void save(order);
-  };
-  const move = (index: number, by: -1 | 1) => place(index, index + by);
+  });
+  if (state === undefined) return null;
   const label = (backend: string) =>
     state.backends.find((b) => b.backend === backend)?.label ?? backend;
   return (
     <Section
       title="Delegation"
-      count={state.order.length}
-      countLabel="backends"
+      info="Delegated work goes to the first one that is on and has tokens left. Drag a grip, or use its arrow keys, to change the order."
     >
-      <p className="px-2 pb-1 text-xs text-muted-foreground">
-        Delegated work goes to the first one that is on and has tokens left.
-        Drag to reorder.
-      </p>
       {error === undefined ? null : (
         <span role="alert" className="px-2 text-xs text-destructive">
           {error}
         </span>
       )}
-      {state.order.map((item, index) => {
-        const info = state.backends.find((b) => b.backend === item.backend);
-        const out = info?.exhaustedUntil !== undefined;
-        return (
-          // biome-ignore lint/a11y/noStaticElementInteractions: a drop target; the grip beside has keyboard moves
-          <div
-            key={item.backend}
-            draggable
-            onDragStart={() => setDragging(index)}
-            onDragEnd={() => setDragging(undefined)}
-            onDragOver={(event) => event.preventDefault()}
-            onDrop={(event) => {
-              event.preventDefault();
-              if (dragging !== undefined && dragging !== index)
-                place(dragging, index);
-              setDragging(undefined);
-            }}
-            className={dragging === index ? "opacity-50" : undefined}
-          >
-            <ListRow
-              icon={<GripVerticalIcon aria-hidden className="cursor-grab" />}
-              title={label(item.backend)}
-              muted={!item.enabled}
-              status={
-                <>
-                  {info?.found === false ? (
-                    <Badge variant="secondary">Not installed</Badge>
-                  ) : null}
-                  {out ? (
-                    <Hint
-                      label={info?.reason}
-                      render={<Badge variant="destructive" />}
-                    >
-                      Out of tokens
-                    </Hint>
-                  ) : null}
-                </>
-              }
-              actions={
-                <>
-                  <IconButton
-                    label={`Move ${label(item.backend)} up`}
-                    disabled={index === 0}
-                    onClick={() => move(index, -1)}
-                  >
-                    <ArrowUpIcon />
-                  </IconButton>
-                  <IconButton
-                    label={`Move ${label(item.backend)} down`}
-                    disabled={index === state.order.length - 1}
-                    onClick={() => move(index, 1)}
-                  >
-                    <ArrowDownIcon />
-                  </IconButton>
-                </>
-              }
-              switchProps={{
-                checked: item.enabled,
-                onChange: (checked) =>
-                  void save(
-                    state.order.map((entry, at) =>
-                      at === index ? { ...entry, enabled: checked } : entry,
+      <div
+        ref={(node) => {
+          reorder.listRef.current = node;
+        }}
+        className="flex flex-col"
+      >
+        {reorder.order().map((index) => {
+          const item = state.order[index];
+          if (item === undefined) return null;
+          const info = state.backends.find((b) => b.backend === item.backend);
+          const out = info?.exhaustedUntil !== undefined;
+          return (
+            <div
+              key={item.backend}
+              data-reorder-row={index}
+              className={cn(
+                "rounded-lg",
+                reorder.dragging === index && "bg-muted/60 shadow-sm",
+              )}
+            >
+              <ListRow
+                icon={
+                  <ReorderGrip
+                    reorder={reorder}
+                    index={index}
+                    name={label(item.backend)}
+                  />
+                }
+                title={label(item.backend)}
+                muted={!item.enabled}
+                status={
+                  <>
+                    {info?.found === false ? (
+                      <Badge variant="secondary">Not installed</Badge>
+                    ) : null}
+                    {out ? (
+                      <Hint
+                        label={info?.reason}
+                        render={<Badge variant="destructive" />}
+                      >
+                        Out of tokens
+                      </Hint>
+                    ) : null}
+                  </>
+                }
+                switchProps={{
+                  checked: item.enabled,
+                  onChange: (checked) =>
+                    void save(
+                      state.order.map((entry, at) =>
+                        at === index ? { ...entry, enabled: checked } : entry,
+                      ),
                     ),
-                  ),
-                label: `Use ${label(item.backend)}`,
-              }}
-            />
-          </div>
-        );
-      })}
+                  label: `Use ${label(item.backend)}`,
+                }}
+              />
+            </div>
+          );
+        })}
+      </div>
     </Section>
   );
 }

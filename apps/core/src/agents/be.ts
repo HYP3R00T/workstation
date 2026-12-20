@@ -51,10 +51,10 @@ export function beInstructions(
     .join("\n\n");
 }
 
-/** The message the model gets for `#name text` when the agent runs as a child: it hands the text to `subagent`. */
+/** The message the model gets for `#name text` when the agent runs as a child: it hands the text to the `agent` tool. */
 export function askMessage(name: string, text: string): string {
   return [
-    `Hand this to the "${name}" agent: call the subagent tool with agent "${name}" and the whole request below as the task, then give me its answer.`,
+    `Hand this to the "${name}" agent: call the agent tool with agent "${name}" and the whole request below as the task, then give me its answer.`,
     "",
     text,
   ].join("\n");

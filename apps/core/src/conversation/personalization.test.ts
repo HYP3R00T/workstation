@@ -52,3 +52,16 @@ test("the coordinator's old tone carries over as the style", () => {
     "the profile keeps no tone of its own",
   );
 });
+
+test("switches stored for the three earlier delegation tools carry over to agent", () => {
+  const state = fromStored({
+    coordinator: null,
+    projects: [],
+    sections: [],
+    conversations: [],
+    model: null,
+    thinkingLevel: null,
+    tools: { subagent: false, delegate: true, read: true },
+  });
+  assert.deepEqual(state.tools, { read: true, agent: true });
+});

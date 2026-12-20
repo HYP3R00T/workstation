@@ -15,7 +15,7 @@ import { isShowcase, showcaseSteps, showcaseTurns } from "./showcase.ts";
 
 describe("the UI showcase steps", () => {
   test("every element is there, once, in order", () => {
-    const ids = showcaseSteps(new Set(["write", "subagent"])).map(
+    const ids = showcaseSteps(new Set(["write", "agent"])).map(
       (step) => step.id,
     );
     assert.deepEqual(ids, [
@@ -50,7 +50,7 @@ describe("the UI showcase steps", () => {
   });
 
   test("only the last step ends the run, and each asks for one question kind", () => {
-    const steps = showcaseSteps(new Set(["write", "subagent"]));
+    const steps = showcaseSteps(new Set(["write", "agent"]));
     assert.equal(steps.at(-1)?.call, undefined);
     const kinds = steps
       .filter((step) => step.call?.name === "ask_human")
@@ -59,7 +59,7 @@ describe("the UI showcase steps", () => {
   });
 
   test("steps that call nothing share a turn with the next one that does", () => {
-    const turns = showcaseTurns(new Set(["write", "subagent"]));
+    const turns = showcaseTurns(new Set(["write", "agent"]));
     // Every turn but the last ends in a tool call, so the run goes on to the next.
     for (const turn of turns.slice(0, -1)) assert.ok(turn.call !== undefined);
     assert.equal(turns.at(-1)?.call, undefined);

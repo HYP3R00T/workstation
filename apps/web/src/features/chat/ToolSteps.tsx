@@ -29,6 +29,7 @@ import { studioCard, useStudios } from "@/features/studios/runtime.ts";
 import { StudioToolCard } from "@/features/studios/StudioToolCard.tsx";
 import { ADMIN_STEPS, AdminCard } from "./AdminCard.tsx";
 import { DelegateCard } from "./DelegateCard.tsx";
+import { handoffKind } from "./delegate-args.ts";
 
 /** One tool call with what came back, when it has. */
 export type ToolStep = {
@@ -54,12 +55,16 @@ export type ToolStep = {
   more?: ReactNode;
 };
 
-/** The tools that hand a task to another agent. */
-export const HANDOFFS = new Set(["delegate", "subagent", ...ADMIN_STEPS]);
+/** Whether a step hands a task to another agent, or changes the instance for the owner to see. */
+const isHandoff = (step: Pick<ToolStep, "name" | "arguments">): boolean =>
+  ADMIN_STEPS.has(step.name) ||
+  handoffKind(step.name, step.arguments?.text) !== undefined;
 
 /** A step drawn as a card of its own, never folded away: a hand-off, or a studio tool its studio draws. */
-export function isCardStep(name: string): boolean {
-  return HANDOFFS.has(name) || studioCard(name) !== undefined;
+export function isCardStep(
+  step: Pick<ToolStep, "name" | "arguments">,
+): boolean {
+  return isHandoff(step) || studioCard(step.name) !== undefined;
 }
 
 const BODY = "ml-0 border-l-0 pl-6";
@@ -109,10 +114,10 @@ function ToolStepsLines({
   flat?: boolean;
 }) {
   const { loaded } = useStudios();
-  const card = (name: string) =>
-    HANDOFFS.has(name) || studioCard(name, loaded) !== undefined;
+  const card = (step: ToolStep) =>
+    isHandoff(step) || studioCard(step.name, loaded) !== undefined;
   // A task handed to another agent is a card of its own, never folded into "N steps"; so is a studio's own card.
-  if (steps.some((step) => card(step.name))) {
+  if (steps.some(card)) {
     const parts: ReactNode[] = [];
     let run: ToolStep[] = [];
     const flush = () => {
@@ -121,13 +126,13 @@ function ToolStepsLines({
       run = [];
     };
     for (const step of steps) {
-      if (!card(step.name)) {
+      if (!card(step)) {
         run.push(step);
         continue;
       }
       flush();
       parts.push(
-        !HANDOFFS.has(step.name) ? (
+        !isHandoff(step) ? (
           <StudioToolCard
             key={step.callId}
             step={step}
@@ -233,7 +238,7 @@ function ToolStepLine({ step }: { step: ToolStep }) {
           </TraceLine>
         </TraceCollapsibleTrigger>
         <TraceCollapsibleContent className={`${BODY} gap-2.5`}>
-          {step.name === "delegate" ? (
+          {handoffKind(step.name, step.arguments?.text) === "outside" ? (
             <DelegateCallActions
               callId={step.callId}
               running={step.running === true}

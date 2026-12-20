@@ -1,5 +1,7 @@
 # Memory approach: search over conversations, not a maintained memory
 
+> **Superseded in part (2026-12-20).** A project coordinator's notes are a file, `notes.md`, in the project's Workstation folder. See [Primitives](primitives.md).
+
 How Workstation should remember things, and why we are leaning away from a maintained memory layer. It follows from [Memory and agent handoff](memory-and-agent-handoff.md), [Project knowledge and the Elephant Goldfish model](project-knowledge-egm.md) and [Where the service keeps its data](storage-locations.md). Written 2026-12-09. Nothing here is final: the owner is still working out what is practical.
 
 ## What the owner said

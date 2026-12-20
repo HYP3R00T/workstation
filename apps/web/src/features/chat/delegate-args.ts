@@ -1,4 +1,5 @@
-// What a `delegate` call was asked, read from its arguments, which may be cut short, and from its output.
+// What a call that hands work to another agent was asked, read from its arguments, which may be cut short, and from
+// its output. The tool is `agent`; `subagent` and `delegate` are its names in conversations from before 2026-12-20.
 
 /** A string field of JSON that may be cut off: its value so far, or undefined when the key is not there. */
 function field(json: string, key: string): string | undefined {
@@ -11,6 +12,26 @@ function field(json: string, key: string): string | undefined {
   } catch {
     return match[1];
   }
+}
+
+/** The coding agents installed as programs, and "auto" for the owner's order of them. */
+const OUTSIDE = new Set(["claude-code", "codex", "antigravity", "auto"]);
+
+/**
+ * How a tool call hands work over: to a coding agent on this machine (`outside`), to a child conversation (`child`),
+ * or not at all (any other tool, and the agent tool's message, wait, stop and list).
+ */
+export function handoffKind(
+  name: string,
+  json: string | undefined,
+): "outside" | "child" | undefined {
+  if (name === "delegate") return "outside";
+  if (name === "subagent") return "child";
+  if (name !== "agent") return undefined;
+  const action = json === undefined ? undefined : field(json, "action");
+  if (action !== undefined && action !== "start") return undefined;
+  const agent = json === undefined ? undefined : field(json, "agent");
+  return agent !== undefined && OUTSIDE.has(agent) ? "outside" : "child";
 }
 
 /**

@@ -14,7 +14,7 @@ import {
 
 export { checkoutNote };
 
-import { prompts } from "../prompts/registry.ts";
+import { PROFILES, renderProfile } from "../profiles/profiles.ts";
 import { agentIntro } from "./be.ts";
 import { agentLine } from "./scan.ts";
 
@@ -23,12 +23,20 @@ export const agentDefs: {
   /** The agents switched on for a conversation, nearest definition first. */
   lookup: (conversationId: number) => Promise<AgentDef[]>;
   /**
-   * What a conversation's workers run with, when that differs from a copy of its own agent: a project coordinator's
-   * workers get the project's ordinary tools and instructions, not the coordinator's. Undefined means a plain copy.
+   * Whether a conversation's prompt lists the agents it can start: its profile's `agents`. "none" for a plain
+   * conversation, which starts an agent by a name the owner or a skill gave.
+   */
+  listed: (conversationId: number) => "none" | "all" | readonly string[];
+  /**
+   * What a child of this conversation runs with: its instructions, composed for a worker in the same place playing
+   * `role`, and, when its parent keeps its own switches for its workers (a project's coordinator), its tools.
+   * Without `tools` the child has a copy of its parent's. Undefined when Core does not know the conversation.
    */
   worker: (
     conversationId: number,
-  ) => { tools: ToolRegistration[]; instructions: string } | undefined;
+    role?: string,
+    checkout?: Checkout,
+  ) => { tools?: ToolRegistration[]; instructions: string } | undefined;
   /**
    * A worker's own git checkout, when the conversation starting it isolates its workers (a project coordinator whose
    * project asks for it, in a git repository); `key` names the start, so a rerun gets the same one.
@@ -39,6 +47,7 @@ export const agentDefs: {
   ) => Promise<Checkout | undefined>;
 } = {
   lookup: async () => [],
+  listed: () => "none",
   worker: () => undefined,
   checkout: async () => undefined,
 };
@@ -62,7 +71,7 @@ export function findAgent(
   return {
     error:
       usable.length === 0
-        ? `No agent is called "${name}": none are defined. Leave agent out to use a plain subagent.`
+        ? `No agent is called "${name}": none are defined. Leave agent out to use a plain worker.`
         : `No agent is called "${name}". Agents: ${usable.map((def) => def.name).join(", ")}.`,
   };
 }
@@ -88,15 +97,15 @@ export function agentsList(
     size += line.length + 1;
   }
   return [
-    "Agents you can start by name with the subagent tool's `agent` argument (or background_agent's); each plays its role on the task you give it:",
+    "Agents you can start by name with the agent tool's `agent` argument; each plays its role on the task you give it:",
     "",
     ...lines,
   ].join("\n");
 }
 
 /**
- * Configures a new child: `childChange`, then after the instructions it would run with anyway, the role of the agent
- * it plays and the worker contract, so the first message stays the bare task.
+ * Configures a new child: a copy of its parent's agent without the tools in `remove`, with the instructions of a
+ * worker in the same place, playing `role` when given. The first message stays the bare task.
  */
 export async function configureChild(
   tx: Tx,
@@ -106,39 +115,34 @@ export async function configureChild(
   role?: string,
   checkout?: Checkout,
 ): Promise<void> {
-  const change = childChange(parentId, remove);
+  const cwd = checkout === undefined ? {} : { cwd: checkout.path };
+  const worker = agentDefs.worker(parentId, role, checkout);
+  if (worker !== undefined)
+    return configure(tx, childId, {
+      tools:
+        worker.tools === undefined
+          ? { remove }
+          : worker.tools.filter(
+              (tool) => !remove.some((gone) => gone.name === tool.name),
+            ),
+      ...cwd,
+      instructions: worker.instructions,
+    });
+  // A parent Core's workspace does not know (the tools tried on their own): its instructions, then the worker's.
   const inherited =
-    change.instructions ??
-    (await tx.doc(AgentDoc, parentId as ConversationId)).instructions ??
-    "";
-  // Every child is a worker, and knows it: the contract comes last, after any role it plays.
+    (await tx.doc(AgentDoc, parentId as ConversationId)).instructions ?? "";
   return configure(tx, childId, {
-    ...change,
-    ...(checkout === undefined ? {} : { cwd: checkout.path }),
+    tools: { remove },
+    ...cwd,
     instructions: [
       inherited,
       checkout === undefined ? "" : checkoutNote(checkout),
       role ?? "",
-      prompts.text("worker.contract"),
+      renderProfile(PROFILES.worker, {}),
     ]
       .filter((part) => part.trim() !== "")
       .join("\n\n"),
   });
-}
-
-/** How a child differs from a copy of its parent's agent: without the tools that start or ask, and for a coordinator's workers, with the project's ordinary tools and instructions. */
-export function childChange(
-  parentId: number,
-  remove: readonly ToolRegistration[],
-): Parameters<typeof configure>[2] {
-  const worker = agentDefs.worker(parentId);
-  if (worker === undefined) return { tools: { remove } };
-  return {
-    tools: worker.tools.filter(
-      (tool) => !remove.some((gone) => gone.name === tool.name),
-    ),
-    instructions: worker.instructions,
-  };
 }
 
 /**

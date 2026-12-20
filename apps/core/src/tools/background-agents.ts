@@ -1,4 +1,5 @@
-// Background agents, after Durable's example 22: `background_agent` spawns a child conversation that keeps working
+// Background agents, one of the three ways the `agent` tool (agent.ts) runs a task, after Durable's example 22: it
+// spawns a child conversation that keeps working
 // while this one goes on, then messages it, waits for it, stops it, or lists them. Each child is owned by a background
 // anchor task, so the parent's Stop and idle waits never reach it; Stop on the anchor (the Agents panel, or the tool's
 // `stop`) ends it and its child. Each message is a background reporter task owned by the anchor: it sends the message,
@@ -62,7 +63,7 @@ const AgentAnswered = defineSignal({
 });
 /** What a report with open questions ends with: how the delegator answers. */
 const ANSWER_HOW =
-  "It is waiting on you. Answer it with background_agent's message action, or ask the owner with ask_human first when the decision is theirs.";
+  "It is waiting on you. Answer it with the agent tool's message action, or ask the owner with ask_human first when the decision is theirs.";
 /** A waiting call looks again this often, in case an answer came just before it asked. */
 const WAIT_RECHECK_MS = 60_000;
 
@@ -311,6 +312,7 @@ const childOf = (task: AnyTask): number | undefined => {
   return checkpoint?.child;
 };
 
+/** Not offered to the model by this name: `agent` calls its `execute` with its own call. */
 export const backgroundAgentTool = defineTool({
   name: BACKGROUND_TOOL,
   description:

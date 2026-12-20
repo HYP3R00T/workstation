@@ -348,7 +348,7 @@ describe("projects, sections and conversations", () => {
       after.conversations.find((item) => item.id === after.coordinator)?.title,
       "Athena",
     );
-    const instructions = coordinatorInstructions(after.profile);
+    const instructions = coordinatorInstructions({ profile: after.profile });
     assert.match(instructions, /You are Athena/);
     assert.match(instructions, /Prefer bullet points/);
     assert.match(instructions, /## Instructions\nPrefer bullet points/);
@@ -356,7 +356,9 @@ describe("projects, sections and conversations", () => {
     await request("PATCH", "/api/coordinator", {
       sections: [{ id: "x1", title: "Projects", text: "Workstation first." }],
     });
-    const sectioned = coordinatorInstructions((await workspace()).profile);
+    const sectioned = coordinatorInstructions({
+      profile: (await workspace()).profile,
+    });
     assert.match(sectioned, /## Projects\nWorkstation first\./);
     // Personalization is every conversation's base, the coordinator's too.
     await request("PATCH", "/api/personalization", {

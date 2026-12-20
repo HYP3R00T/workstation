@@ -1,11 +1,11 @@
-// `subagent`: the agent hands a self-contained task to a child conversation and gets its answer back. The child is
-// owned by the call, so Stop on the parent stops it too, and the call parks on Durable's `SubmissionSettled` signal
-// while the child works, so it holds no process and survives a restart. Durable's README, "Abort and Subagents".
+// A worker in the foreground, one of the three ways the `agent` tool (agent.ts) runs a task: the agent hands a
+// self-contained task to a child conversation and gets its answer back. The child is owned by the call, so Stop on the
+// parent stops it too, and the call parks on Durable's `SubmissionSettled` signal while the child works, so it holds
+// no process and survives a restart. Durable's README, "Abort and Subagents".
 
 import {
   agentDefs,
   agentRole,
-  agentsList,
   branchLine,
   findAgent,
   workers,
@@ -13,21 +13,13 @@ import {
 import { adminTools } from "../builtins/kernel.ts";
 import { endTurn } from "../conversation/folder-lock.ts";
 import {
-  defineExtension,
   defineTool,
   SubmissionSettled,
-  section,
   type ToolRegistration,
 } from "../engine/durable.ts";
 import { obj, opt, str } from "../engine/schema.ts";
+import { agentTool } from "./agent.ts";
 import { askTool } from "./ask.ts";
-import {
-  AgentMessage,
-  Anchor,
-  BACKGROUND_TOOL,
-  backgroundAgentTool,
-} from "./background-agents.ts";
-import type { ToolGroupEntry } from "./catalog.ts";
 import {
   type AnswerMessage,
   agentInput,
@@ -44,12 +36,12 @@ export type SubagentDetails = { conversationId: number };
 
 /** The tools a child is left without: those that start more agents or ask the owner. */
 export const withoutStarters = (): readonly ToolRegistration[] => [
-  subagentTool,
+  agentTool,
   askTool,
-  backgroundAgentTool,
   ...adminTools,
 ];
 
+/** Not offered to the model by this name: `agent` calls its `execute` with its own call. */
 export const subagentTool = defineTool({
   name: SUBAGENT_TOOL,
   description:
@@ -157,46 +149,3 @@ export const subagentTool = defineTool({
     return { kind: "sleep", signals: [SubmissionSettled.key("answered")] };
   },
 });
-
-/** Subagents as a group. Off by default: each one is a whole answer from the model, paid for. */
-export function subagentGroup(): ToolGroupEntry {
-  return {
-    id: "agents",
-    name: "Subagents",
-    description: "Hand a task to a fresh agent and use its answer.",
-    kind: "builtin",
-    needsFolder: false,
-    tools: [
-      {
-        name: SUBAGENT_TOOL,
-        label: "Subagent",
-        description:
-          "Run a task in a child conversation and return its answer.",
-        enabledByDefault: false,
-      },
-      {
-        name: BACKGROUND_TOOL,
-        label: "Background agents",
-        description:
-          "Start agents that work while the conversation goes on; message, wait for or stop them.",
-        enabledByDefault: false,
-      },
-    ],
-    extension: defineExtension({
-      name: "workstation-subagents",
-      tools: [subagentTool, backgroundAgentTool],
-      tasks: [Anchor, AgentMessage],
-      sections: [
-        section("agents", async (input) => {
-          const canStart = input.agent.tools.some(
-            (tool) =>
-              tool.name === SUBAGENT_TOOL || tool.name === BACKGROUND_TOOL,
-          );
-          if (!canStart) return undefined;
-          return agentsList(await agentDefs.lookup(input.conversationId));
-        }),
-      ],
-    }),
-    registrations: [subagentTool, backgroundAgentTool],
-  };
-}

@@ -1,10 +1,12 @@
 // Agent definitions as Core serves them: scans for a folder, kept for a moment, and the owner's own files in
 // `~/.agents/agents`, which is the only place the app writes.
+
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import type { SaveAgentDef } from "@workstation/protocol";
 import { WorkspaceError } from "../conversation/workspace.ts";
+import { replaceProfiles } from "../profiles/profiles.ts";
 import { parseFrontmatter } from "../skills/frontmatter.ts";
 import {
   type AgentScan,
@@ -52,7 +54,18 @@ export class AgentService {
       custom,
       hidden,
       removed,
-    }).then(scanAgents);
+    })
+      .then(scanAgents)
+      .then((found) => {
+        // A file of the owner's own with a built-in profile's name replaces it.
+        replaceProfiles(
+          found.agents.filter(
+            (agent) =>
+              agent.scope === "user" && agent.editable && agent.status === "ok",
+          ),
+        );
+        return found;
+      });
     this.#scans.set(key, { at: now, scan });
     if (this.#scans.size > 50)
       for (const [name, value] of this.#scans)

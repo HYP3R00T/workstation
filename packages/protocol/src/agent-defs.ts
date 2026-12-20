@@ -1,11 +1,20 @@
 // Agent definitions: the named agents Core found on the machine, in the Markdown-with-frontmatter format Claude Code
-// and plugins such as egm use. The owner types `#name` to become one (Be); skills and the `subagent` tool start one as a
+// and plugins such as egm use. The owner types `#name` to become one (Be); skills and the `agent` tool start one as a
 // child (Ask). The design notes are docs/discovery/agents-registry-and-modes.md and
 // docs/discovery/agents-personas-and-project-coordinator.md.
 import { z } from "zod";
 
-/** Where a definition was found: a project's folders, the owner's own folders, or a plugin on the machine. */
-export const AgentDefScope = z.enum(["project", "user", "plugin", "custom"]);
+/**
+ * Where a definition was found: a project's folders, the owner's own folders, a plugin on the machine, a folder the
+ * owner added, or Workstation itself (`builtin`: Athena, the coordinator, the worker and the coding agents).
+ */
+export const AgentDefScope = z.enum([
+  "project",
+  "user",
+  "plugin",
+  "custom",
+  "builtin",
+]);
 export type AgentDefScope = z.infer<typeof AgentDefScope>;
 
 /** The kinds of agent: a worker does a task and answers; a coordinator only starts and merges workers. */
@@ -33,6 +42,10 @@ export const AgentDef = z.object({
   role: AgentDefRole,
   /** Tool names the agent is limited to; absent means every tool the caller has. */
   tools: z.array(z.string()).optional(),
+  /** Tools (or tool groups) it never has, from `disallowedTools:`. */
+  disallowedTools: z.array(z.string()).optional(),
+  /** Tools (or tool groups) switched on for it without a switch, from `on:`. */
+  on: z.array(z.string()).optional(),
   /** `sonnet`, `inherit`, or a full model ID, as written. */
   model: z.string().optional(),
   /** Skills it preloads. */
@@ -45,6 +58,15 @@ export const AgentDef = z.object({
   avatar: z.string().optional(),
   /** A colour name from the project colours; shown in the header. */
   color: z.string().optional(),
+  /**
+   * Who it may start, from `agents:`: `["all"]` puts every agent found in its prompt, names put those, and absent or
+   * `["none"]` puts none (it still starts an agent by a name it is given).
+   */
+  agents: z.array(z.string()).optional(),
+  /** The profile its children run as, from `workers:`. */
+  workers: z.string().optional(),
+  /** An outside program that does its work in place of a model, from `runs_on:`, such as `claude-code`. */
+  runsOn: z.string().optional(),
   /** Backends in the order to try them, from `backends:`. */
   backends: z.array(z.string()).optional(),
   maxTurns: z.number().int().positive().optional(),
@@ -99,6 +121,8 @@ export const AgentDefCatalog = z.object({
   roots: z.array(AgentDefRoot),
   /** Switches for new conversations, by agent name. */
   defaults: z.record(z.string(), z.boolean()),
+  /** The agent new conversations start as on this machine, by name; absent is none. */
+  startAs: z.string().optional(),
   /** How many built-in folders the owner removed, which Restore brings back. */
   removedRoots: z.number().int().nonnegative().optional(),
 });
@@ -110,6 +134,8 @@ export type AgentDefCatalog = z.infer<typeof AgentDefCatalog>;
  */
 export const SetAgents = z.object({
   agents: z.record(z.string(), z.boolean().nullable()),
+  /** Only for the defaults: the agent new conversations start as; `null` is none. */
+  startAs: z.string().min(1).max(64).nullable().optional(),
 });
 export type SetAgents = z.infer<typeof SetAgents>;
 

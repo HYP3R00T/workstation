@@ -1,4 +1,4 @@
-// A task handed to another agent, as a card in the conversation: who took it (a Workstation sub-agent, or a coding
+// A task handed to another agent, as a card in the conversation: who took it (a Workstation agent, or a coding
 // agent installed here such as Claude Code), the task, whether it is still working and what it is doing, how long it
 // took, and the icons that copy the command or open its session in a terminal. It opens to the agent's output.
 
@@ -25,7 +25,7 @@ import {
 } from "@/features/panel/DelegateSession.tsx";
 import { requestAgent } from "@/features/panel/open-agent.ts";
 import { openToolbox } from "@/features/panel/Toolbox.tsx";
-import { agentInOutput, delegateArgs } from "./delegate-args.ts";
+import { agentInOutput, delegateArgs, handoffKind } from "./delegate-args.ts";
 import type { ToolStep } from "./ToolSteps.tsx";
 
 const AGENTS: Record<string, string> = {
@@ -57,7 +57,7 @@ function lastLine(output: string | undefined): string | undefined {
 }
 
 export function DelegateCard({ step }: { step: ToolStep }) {
-  const external = step.name === "delegate";
+  const external = handoffKind(step.name, step.arguments?.text) === "outside";
   const shell = useShell();
   const running = step.running === true;
   const failed = step.result?.isError === true;
@@ -66,7 +66,9 @@ export function DelegateCard({ step }: { step: ToolStep }) {
   const run = found?.run;
   const asked = delegateArgs(step.arguments?.text);
   const label = !external
-    ? "Workstation sub-agent"
+    ? asked.agent === undefined
+      ? "Workstation agent"
+      : asked.agent
     : (AGENTS[
         run?.agent ??
           (asked.agent === undefined || asked.agent === "auto"

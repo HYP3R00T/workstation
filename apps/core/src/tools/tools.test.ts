@@ -114,14 +114,14 @@ describe("tools and a conversation's setup", () => {
     await rm(home, { recursive: true, force: true });
   });
 
-  test("lists the groups, with folder tools off until switched on", async () => {
+  test("lists the groups, with files and shell on in a project folder", async () => {
     const catalog = (await request<ToolCatalog>("GET", "/api/tools")).body;
     const ids = catalog.groups.map((group) => group.id);
     for (const id of ["files", "commands", "stub"]) assert.ok(ids.includes(id));
     const current = await setup(conversation.id);
     assert.equal(current.folder, folder);
-    assert.equal(tool(current, "read")?.enabled, false);
-    assert.equal(tool(current, "bash")?.enabled, false);
+    assert.equal(tool(current, "read")?.enabled, true);
+    assert.equal(tool(current, "bash")?.enabled, true);
     assert.equal(tool(current, "stub_report")?.enabled, false);
     assert.match(current.instructions, /project "Site"/);
     assert.equal(current.context.used, undefined);
@@ -129,6 +129,9 @@ describe("tools and a conversation's setup", () => {
   });
 
   test("a switched-off tool cannot run; switched on, it reads the project's file", async () => {
+    await request("PUT", `/api/conversations/${conversation.id}/tools`, {
+      tools: { read: false },
+    });
     const refused = await ask(conversation.id, "read the file notes.txt");
     assert.doesNotMatch(refused, /heron/);
 
@@ -148,10 +151,10 @@ describe("tools and a conversation's setup", () => {
 
   test("a conversation's switch wins over its project's, and null goes back to it", async () => {
     await request("PUT", `/api/projects/${project.id}/tools`, {
-      tools: { bash: true, read: false },
+      tools: { bash: false, read: false },
     });
     let current = await setup(conversation.id);
-    assert.equal(tool(current, "bash")?.enabled, true);
+    assert.equal(tool(current, "bash")?.enabled, false);
     assert.equal(tool(current, "bash")?.source, "project");
     assert.equal(tool(current, "read")?.enabled, true);
 
@@ -209,21 +212,23 @@ describe("tools and a conversation's setup", () => {
         ["workstation", current.layers[0]?.text],
         ["personal", ""],
         ["everyone", "Answer in British English."],
+        ["place", current.layers[3]?.text],
         ["project", "Prefer small pull requests."],
         ["section", ""],
         ["conversation", "Call the owner Captain."],
+        ["state", ""],
       ],
     );
     assert.match(
       current.instructions,
-      /British English\.\n\nPrefer small pull requests\.\n\nCall the owner Captain\.$/,
+      /British English\.\n\nThis conversation is in the project "Site"[\s\S]*\n\nPrefer small pull requests\.\n\nCall the owner Captain\.$/,
     );
     const prompt = await ask(conversation.id, "Show the system prompt");
     assert.match(prompt, /Call the owner Captain/);
     assert.match(prompt, /British English/);
     // The model is told which tools are switched off, so it says what it needs instead of pretending.
     assert.match(prompt, /switched off in this conversation/);
-    assert.match(prompt, /- read: .*\n/);
+    assert.match(prompt, /- Files \(read\): /);
 
     await request("PATCH", `/api/conversations/${conversation.id}`, {
       instructions: "",

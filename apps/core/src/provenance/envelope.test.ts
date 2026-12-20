@@ -159,7 +159,7 @@ test("queued messages carry their provenance", () => {
 });
 
 test("the global coordinator is told the envelope rules and that its delegations are a peer's requests", () => {
-  const text = coordinatorInstructions(DEFAULT_PROFILE);
+  const text = coordinatorInstructions({ profile: DEFAULT_PROFILE });
   assert.ok(text.includes(MESSAGES_RULE));
   assert.match(
     text,

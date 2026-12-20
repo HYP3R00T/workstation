@@ -134,6 +134,12 @@ import { toUsage, USER_ENTRY, type UserEntryData } from "../engine/mapping.ts";
 import { projectFilePath, readProjectFile } from "../files/project-files.ts";
 import { listProjectPaths } from "../files/project-paths.ts";
 import type { Logger } from "../logging/logger.ts";
+import {
+  allows,
+  expandTools,
+  type Profile,
+  startsOf,
+} from "../profiles/profiles.ts";
 import { prompts } from "../prompts/registry.ts";
 import { createStubToolGroup } from "../providers/stub.ts";
 import { folderFilesSection } from "../skills/folder-files.ts";
@@ -149,9 +155,11 @@ import {
   skillsList,
   skillText,
 } from "../skills/skills.ts";
+import { AGENT_TOOL } from "../tools/agent.ts";
 import { AskSignal, checkAnswer } from "../tools/ask.ts";
 import { type Checkout, makeCheckout, removeCheckout } from "./checkouts.ts";
 import { takeTurn } from "./folder-lock.ts";
+import { notesFile, notesFrom, readNotes, writeNotes } from "./notes-file.ts";
 
 /** The tools a conversation in Plan mode goes without: those that write files. */
 const PLAN_LACKS: readonly string[] = ["write", "edit"];
@@ -160,9 +168,6 @@ const PLAN_LACKS: readonly string[] = ["write", "edit"];
 const PLAN_APPROVED =
   "The owner approved your plan. This conversation is now in Execute mode and your file tools are back: carry the plan out, check the result, and report.";
 
-/** Whether the global coordinator goes without this tool. */
-const coordinatorLacks = (name: string) =>
-  (GLOBAL_COORDINATOR_WITHOUT as readonly string[]).includes(name);
 /** How many inbox items Core keeps. */
 const INBOX_KEEP = 100;
 /** The signal a question for the owner parks on: `ask_human`, and admin steps waiting for approval. */
@@ -196,27 +201,26 @@ import {
 } from "./routing.ts";
 import { rootChoices, SkillsAdmin } from "./skills-admin.ts";
 import {
+  BASE,
   checkFolders,
   compactionFor,
   folderFor,
   fromStored,
   GENERAL,
-  GLOBAL_COORDINATOR_WITHOUT,
   instructionLayers,
   instructionsFor,
   type ModelOptionValues,
   newId,
-  PROJECT_COORDINATOR_TOOLS,
+  profileOf,
   projectOf,
   type StoredConversation,
   type StoredInboxItem,
   titleFrom,
   toStored,
-  WORKSTATION,
   WorkspaceDoc,
   WorkspaceError,
   type WorkspaceState,
-  workerInstructions,
+  workerDraft,
 } from "./workspace.ts";
 
 /** What can be switched on or off at the three levels. */
@@ -358,6 +362,8 @@ export class ConversationHost {
   readonly #tools: ToolCatalog;
   readonly #secrets: SecretStore | undefined;
   readonly #workstationFolder: (() => string) | undefined;
+  /** Who each conversation that has become an agent lists in its prompt, from that agent's file. */
+  readonly #activeLists = new Map<number, Profile["agents"]>();
   readonly #skills: SkillService;
   readonly #skillsAdmin: SkillsAdmin;
   readonly #agentsAdmin: AgentsAdmin;
@@ -501,9 +507,38 @@ export class ConversationHost {
         outcome: report.outcome,
       });
     delegation.order = () => this.#state.delegationOrder ?? DEFAULT_ORDER;
-    agentDefs.worker = (id) => {
+    agentDefs.listed = (id) =>
+      profileOf(
+        this.#state,
+        this.#state.conversations.find((item) => item.id === id),
+      )?.agents ??
+      // The agent a conversation has become says who it lists, as a profile does.
+      this.#activeLists.get(id) ??
+      "none";
+    // The owner's own files may replace Workstation's profiles: read them before the first answer.
+    void this.#agents.scan(undefined).catch(() => undefined);
+    this.#tools.never = (id) => {
       const stored = this.#state.conversations.find((item) => item.id === id);
-      if (stored?.coordinatorOf === undefined) return undefined;
+      const profile = profileOf(this.#state, stored);
+      if (profile === undefined) return new Set();
+      return new Set(
+        this.#tools.groups
+          .flatMap((group) => group.tools.map((tool) => tool.name))
+          .filter((name) => !allows(profile, name, this.#tools.groupTools)),
+      );
+    };
+    agentDefs.worker = (id, role, checkout) => {
+      const stored = this.#state.conversations.find((item) => item.id === id);
+      if (stored === undefined) return undefined;
+      const draft: StoredConversation = {
+        ...workerDraft(stored),
+        ...(checkout === undefined ? {} : { checkout }),
+      };
+      const instructions = this.#instructions(this.#state, draft, role);
+      // A plain conversation's child has a copy of its tools. One whose profile has workers keeps its own switches
+      // for them: they get what is switched on there, not what it has itself.
+      if (profileOf(this.#state, stored)?.workers === undefined)
+        return { instructions };
       return {
         tools: this.#tools
           .enabled(
@@ -511,13 +546,12 @@ export class ConversationHost {
               projectId: projectOf(this.#state, stored).project?.id,
               defaults: this.#state.tools,
               project: projectOf(this.#state, stored).project?.tools,
-              // The switches set on the coordinator are for its workers: its own tools are fixed.
               conversation: stored.tools,
             },
             folderFor(this.#state, stored) !== undefined,
           )
           .filter((tool) => !isAdminTool(tool.name)),
-        instructions: workerInstructions(this.#state, stored),
+        instructions,
       };
     };
     agentDefs.lookup = async (id) => {
@@ -945,6 +979,7 @@ export class ConversationHost {
         "thinkingLevel",
         "autoCompaction",
         "mode",
+        "startAs",
       ] as const) {
         const value = patch[key];
         if (value === null) delete project[key];
@@ -1101,6 +1136,17 @@ export class ConversationHost {
         ...(state.modelOptions?.answerLength === undefined
           ? {}
           : { answerLength: state.modelOptions.answerLength }),
+        // It starts as the agent its project names, or else the machine's: a starting point the owner can change
+        // with #name between messages.
+        ...(() => {
+          const startAs =
+            projectOf(state, {
+              sectionId: input.sectionId,
+            } as StoredConversation).project?.startAs ?? state.startAs;
+          return startAs === undefined || startAs === "none"
+            ? {}
+            : { agent: startAs };
+        })(),
         // A thread starts in its project's mode, when the project has one.
         ...(() => {
           const mode = projectOf(state, {
@@ -1279,10 +1325,11 @@ export class ConversationHost {
   ): Promise<void> {
     return this.#change(async (state) => {
       const parent = state.conversations.find((item) => item.id === parentId);
+      // A child becomes a worker conversation in the lists when its parent coordinates: Athena, or a profile with workers.
       const isCoordinator =
         parent !== undefined &&
         (parent.id === this.coordinatorId ||
-          parent.coordinatorOf !== undefined);
+          profileOf(state, parent)?.workers !== undefined);
       if (
         !isCoordinator ||
         state.conversations.some((item) => item.id === childId)
@@ -1494,9 +1541,13 @@ export class ConversationHost {
     });
   }
 
-  /** Keeps a note for Athena (`global`) or a project's coordinator; it is in their instructions from the next answer. */
-  remember(scope: string, text: string): Promise<MemoryNote> {
-    return this.#change(async (state) => {
+  /**
+   * Keeps a note for Athena (`global`) or a project's coordinator; it is in their instructions from the next answer.
+   * A project's notes are a file in its Workstation folder, which this writes.
+   */
+  async remember(scope: string, text: string): Promise<MemoryNote> {
+    await this.#readNotes(scope);
+    const note = await this.#change(async (state) => {
       if (scope !== "global" && !state.projects.some((p) => p.id === scope))
         throw new WorkspaceError(404, "No such project.");
       const note: MemoryNote = {
@@ -1510,11 +1561,14 @@ export class ConversationHost {
         result: note,
       };
     });
+    await this.#writeNotes(scope);
+    return note;
   }
 
   /** Rewrites a note's text. */
-  editNote(id: string, text: string): Promise<MemoryNote> {
-    return this.#change(async (state) => {
+  async editNote(id: string, text: string): Promise<MemoryNote> {
+    await this.#readNotes(this.#noteScope(id));
+    const note = await this.#change(async (state) => {
       const found = (state.notes ?? []).find((note) => note.id === id);
       if (found === undefined) throw new WorkspaceError(404, "No such note.");
       const note = { ...found, text: text.trim(), at: Date.now() };
@@ -1528,11 +1582,14 @@ export class ConversationHost {
         result: note,
       };
     });
+    await this.#writeNotes(note.scope);
+    return note;
   }
 
   /** Drops a note; `scope` limits it to one coordinator's own. */
-  forget(id: string, scope?: string): Promise<MemoryNote> {
-    return this.#change(async (state) => {
+  async forget(id: string, scope?: string): Promise<MemoryNote> {
+    await this.#readNotes(scope ?? this.#noteScope(id));
+    const gone = await this.#change(async (state) => {
       const found = (state.notes ?? []).find(
         (note) =>
           note.id === id && (scope === undefined || note.scope === scope),
@@ -1544,6 +1601,79 @@ export class ConversationHost {
         result: found,
       };
     });
+    await this.#writeNotes(gone.scope);
+    return gone;
+  }
+
+  #noteScope(id: string): string | undefined {
+    return (this.#state.notes ?? []).find((note) => note.id === id)?.scope;
+  }
+
+  /** The project whose notes file a scope names; Athena's own notes (`global`) are not a file. */
+  #notesOf(
+    scope: string | undefined,
+  ): { path: string; name: string } | undefined {
+    if (scope === undefined || this.#workstationFolder === undefined)
+      return undefined;
+    const project = this.#state.projects.find((item) => item.id === scope);
+    return project === undefined
+      ? undefined
+      : { path: notesFile(this.#root(), project.name), name: project.name };
+  }
+
+  /**
+   * Takes a project's notes from its file, which the owner may have edited, into Core's copy. With no file yet (notes
+   * kept before 2026-12-20, or a renamed project) the copy is written out instead. A file that cannot be read leaves
+   * the copy as it is.
+   */
+  async #readNotes(scope: string | undefined): Promise<void> {
+    const file = this.#notesOf(scope);
+    if (file === undefined || scope === undefined) return;
+    let texts: string[] | undefined;
+    try {
+      texts = await readNotes(file.path);
+    } catch (error) {
+      this.#log.warn(`could not read ${file.path}`, { error });
+      return;
+    }
+    if (texts === undefined) {
+      if ((this.#state.notes ?? []).some((note) => note.scope === scope))
+        await this.#writeNotes(scope);
+      return;
+    }
+    const read = texts;
+    await this.#change(async (state) => {
+      const all = state.notes ?? [];
+      const next = notesFrom(
+        all.filter((note) => note.scope === scope),
+        read,
+        scope,
+        () => randomUUID().slice(0, 8),
+        Date.now(),
+      );
+      if (next === undefined) return { state, result: undefined };
+      const notes = [...all.filter((note) => note.scope !== scope), ...next];
+      return {
+        state: { ...state, notes: notes.length === 0 ? undefined : notes },
+        result: undefined,
+      };
+    });
+  }
+
+  /** Writes a project's notes file from Core's copy. With no notes and no file, none is made. */
+  async #writeNotes(scope: string): Promise<void> {
+    const file = this.#notesOf(scope);
+    if (file === undefined) return;
+    const texts = (this.#state.notes ?? [])
+      .filter((note) => note.scope === scope)
+      .map((note) => note.text);
+    try {
+      if (texts.length === 0 && (await readNotes(file.path)) === undefined)
+        return;
+      await writeNotes(file.path, file.name, texts);
+    } catch (error) {
+      this.#log.warn(`could not write ${file.path}`, { error });
+    }
   }
 
   /** Changes the coordinator's name, look or instructions; it uses them from its next answer. */
@@ -1933,11 +2063,16 @@ export class ConversationHost {
   }
 
   /** A conversation's instructions, with the names of the owner's secrets. */
-  #instructions(state: WorkspaceState, conversation: StoredConversation) {
+  #instructions(
+    state: WorkspaceState,
+    conversation: StoredConversation,
+    role?: string,
+  ) {
     const text = instructionsFor(
       state,
       conversation,
       this.#folderNote(state, conversation),
+      role,
     );
     const names =
       this.#secrets?.names(projectOf(state, conversation).project?.id) ?? [];
@@ -1983,10 +2118,11 @@ export class ConversationHost {
   }
 
   /**
-   * Which admin tools are on for a conversation. The coordinators have them by default (the project's own setting for
-   * its coordinator, then the conversation's, can switch them off); any other conversation in a project has them only
-   * when switched on for that conversation alone; none else is offered them. The machine's and the project's tool
-   * switches never turn them on for an ordinary conversation.
+   * Which admin tools are on for a conversation. A profile that switches them on has them by default (Athena, and a
+   * project's coordinator, where the project's own setting and then the conversation's can switch them off); a
+   * profile that leaves them out never has them (a worker); any other conversation in a project has them only when
+   * switched on for that conversation alone; none else is offered them. The machine's and the project's tool switches
+   * never turn them on for an ordinary conversation.
    */
   #adminSwitches(
     state: WorkspaceState,
@@ -1999,18 +2135,34 @@ export class ConversationHost {
     );
     const all = (on: boolean) =>
       Object.fromEntries(ADMIN_TOOLS.map((name) => [name, on]));
-    if (conversation.workerOf !== undefined) return all(false);
-    if (conversation.id === this.coordinatorId) return { ...all(true), ...own };
-    if (conversation.coordinatorOf !== undefined) {
-      const project = Object.fromEntries(
-        Object.entries(
-          projectOf(state, conversation).project?.tools ?? {},
-        ).filter(([name]) => isAdminTool(name)),
+    const profile = profileOf(state, conversation);
+    if (ADMIN_TOOLS.every((name) => !this.#allows(profile, name)))
+      return all(false);
+    const project = projectOf(state, conversation).project;
+    if (this.#profileOn(profile).has(ADMIN_TOOLS[0] as string)) {
+      const projects = Object.fromEntries(
+        Object.entries(project?.tools ?? {}).filter(([name]) =>
+          isAdminTool(name),
+        ),
       );
-      return { ...all(true), ...project, ...own };
+      return { ...all(true), ...projects, ...own };
     }
-    if (projectOf(state, conversation).project === undefined) return all(false);
+    if (project === undefined) return all(false);
     return { ...all(false), ...own };
+  }
+
+  /** Whether a profile may have a tool at all. */
+  #allows(profile: Profile | undefined, name: string): boolean {
+    return allows(profile, name, this.#tools.groupTools);
+  }
+
+  /** The tools a profile switches on for itself, by name. */
+  #profileOn(profile: Profile | undefined): Set<string> {
+    return new Set(
+      (profile?.on ?? []).flatMap(
+        (name) => this.#tools.groupTools(name) ?? [name],
+      ),
+    );
   }
 
   /** The switch levels with the admin tools taken out of every level and put back as `#adminSwitches` says. */
@@ -2033,57 +2185,44 @@ export class ConversationHost {
     };
   }
 
-  /** The tools a conversation's agent gets. A project coordinator gets only the delegation tools, whatever the switches say. */
+  /**
+   * The tools a conversation's agent gets: what is switched on for it, within what its profile allows. A profile
+   * switches its own tools on (a coordinator's delegation tools), and one with workers keeps its conversation's
+   * switches for them, so they do not apply to itself. A worker follows the switches of the conversation that
+   * started it.
+   */
   #toolsFor(state: WorkspaceState, conversation: StoredConversation) {
     const levels = this.#levelsFor(state, conversation);
     const hasFolder = folderFor(state, conversation) !== undefined;
-    // A worker has what the coordinator that started it has switched on for workers, and neither admin nor delegation
-    // tools of its own: its answer goes back to the coordinator.
-    if (conversation.workerOf !== undefined) {
-      const parent = state.conversations.find(
-        (item) => item.id === conversation.workerOf,
-      );
-      return this.#tools
-        .enabled(
-          {
-            ...levels,
-            conversation: { ...parent?.tools, ...conversation.tools },
-          },
-          hasFolder,
-        )
-        .filter(
-          (tool) =>
-            !isAdminTool(tool.name) &&
-            !["subagent", "background_agent", "ask_human"].includes(tool.name),
-        );
-    }
-    if (conversation.id === this.coordinatorId)
-      return this.#tools
-        .enabled(levels, hasFolder)
-        .filter((tool) => !coordinatorLacks(tool.name));
-    // Planning changes nothing, so the tools that write files are off; the plan's approval brings them back.
-    if (conversation.coordinatorOf === undefined)
-      return this.#tools
-        .enabled(levels, hasFolder)
+    const profile = profileOf(state, conversation);
+    const admin = Object.fromEntries(
+      Object.entries(levels.conversation).filter(([name]) => isAdminTool(name)),
+    );
+    const parent =
+      conversation.workerOf === undefined
+        ? undefined
+        : state.conversations.find((item) => item.id === conversation.workerOf);
+    const on = Object.fromEntries(
+      [...this.#profileOn(profile)]
+        .filter((name) => !isAdminTool(name))
+        .map((name) => [name, true]),
+    );
+    const own =
+      profile?.workers !== undefined
+        ? { ...on, ...admin }
+        : { ...on, ...parent?.tools, ...levels.conversation };
+    return (
+      this.#tools
+        .enabled({ ...levels, conversation: own }, hasFolder)
+        .filter((tool) => this.#allows(profile, tool.name))
+        // Planning changes nothing, so the tools that write files are off; the plan's approval brings them back.
         .filter(
           (tool) =>
             (conversation.mode !== "plan" &&
               conversation.sideOf === undefined) ||
             !PLAN_LACKS.includes(tool.name),
-        );
-    const forced: Record<string, boolean> = Object.fromEntries(
-      PROJECT_COORDINATOR_TOOLS.map((name) => [name, true]),
+        )
     );
-    return this.#tools
-      .enabled(
-        { ...levels, conversation: { ...levels.conversation, ...forced } },
-        hasFolder,
-      )
-      .filter((tool) =>
-        [...PROJECT_COORDINATOR_TOOLS, ...ADMIN_TOOLS].some(
-          (name) => name === tool.name,
-        ),
-      );
   }
 
   /**
@@ -2340,11 +2479,11 @@ export class ConversationHost {
       const state = this.#state;
       const stored = this.#stored(state, id);
       if (
-        !this.#toolsFor(state, stored).some((tool) => tool.name === "subagent")
+        !this.#toolsFor(state, stored).some((tool) => tool.name === AGENT_TOOL)
       )
         throw new WorkspaceError(
           409,
-          `${command.name} runs as a subagent, and subagents are switched off here.`,
+          `${command.name} runs as a child agent, and the agent tool is switched off here.`,
         );
       if (command.rest === "" && !withImages)
         throw new WorkspaceError(
@@ -2375,7 +2514,10 @@ export class ConversationHost {
       }
     | undefined
   > {
-    if (stored.agent === undefined) return undefined;
+    if (stored.agent === undefined) {
+      this.#activeLists.delete(stored.id);
+      return undefined;
+    }
     const state = this.#state;
     const scan = await this.#agents.scan(folderFor(state, stored));
     const def = switchedOn(
@@ -2391,13 +2533,44 @@ export class ConversationHost {
       if (found !== undefined)
         model = { provider: found.provider, modelId: found.id };
     }
+    // Its tools, as a profile's: only those it lists, never those it rules out, and those it switches on are on
+    // (where they can run here) whatever the conversation's switches say.
+    const narrowed = narrowTools(
+      def.tools,
+      this.#toolsFor(state, stored),
+      (name) => this.#tools.has(name),
+    );
+    const never = expandTools(def.disallowedTools, this.#tools.groupTools);
+    const wanted = expandTools(def.on, this.#tools.groupTools);
+    const added =
+      wanted.size === 0
+        ? []
+        : this.#tools
+            .enabled(
+              {
+                conversation: Object.fromEntries(
+                  [...wanted].map((name) => [name, true]),
+                ),
+                projectId: projectOf(state, stored).project?.id,
+              },
+              folderFor(state, stored) !== undefined,
+            )
+            .filter(
+              (tool) =>
+                wanted.has(tool.name) &&
+                !narrowed.tools.some((have) => have.name === tool.name),
+            );
+    this.#activeLists.set(stored.id, startsOf(def.agents));
     return {
       def,
       model,
       modelMissing: wants && model === undefined,
-      tools: narrowTools(def.tools, this.#toolsFor(state, stored), (name) =>
-        this.#tools.has(name),
-      ),
+      tools: {
+        ...narrowed,
+        tools: [...narrowed.tools, ...added].filter(
+          (tool) => !never.has(tool.name),
+        ),
+      },
     };
   }
 
@@ -2587,6 +2760,7 @@ export class ConversationHost {
       ),
       roots: scan.roots,
       defaults: state.agents ?? {},
+      ...(state.startAs === undefined ? {} : { startAs: state.startAs }),
       removedRoots: (state.removedAgentRoots ?? []).length,
     };
   }
@@ -2687,11 +2861,17 @@ export class ConversationHost {
         throw new WorkspaceError(400, `"${name}" is not an agent name.`);
   }
 
-  setDefaultAgents(change: SetAgents): Promise<AgentDefCatalog> {
+  async setDefaultAgents(change: SetAgents): Promise<AgentDefCatalog> {
     this.#checkAgents(change);
-    return this.#setDefaultSwitches("agents", change.agents).then(() =>
-      this.agentCatalog(),
-    );
+    await this.#setDefaultSwitches("agents", change.agents);
+    if (change.startAs !== undefined) {
+      const startAs = change.startAs ?? undefined;
+      await this.#change(async (state) => ({
+        state: { ...state, startAs },
+        result: undefined,
+      }));
+    }
+    return this.agentCatalog();
   }
 
   setProjectAgents(id: string, change: SetAgents): Promise<Project> {
@@ -2766,7 +2946,7 @@ export class ConversationHost {
 
   promptList(): PromptList {
     return {
-      workstation: WORKSTATION,
+      workstation: BASE,
       everyone: this.#state.instructions ?? "",
     };
   }
@@ -2833,16 +3013,12 @@ export class ConversationHost {
             group.projectId === projectOf(state, stored).project?.id,
         )
         .map((group) => {
-          // A coordinator's fixed set: the tools it never has are shown off, with why.
+          // What its profile leaves out is shown off, with why.
+          const profile = profileOf(state, stored);
           const lacks =
-            stored.id === this.coordinatorId
-              ? coordinatorLacks
-              : stored.coordinatorOf !== undefined
-                ? (name: string) =>
-                    ![...PROJECT_COORDINATOR_TOOLS, ...ADMIN_TOOLS].some(
-                      (kept) => kept === name,
-                    )
-                : undefined;
+            profile === undefined
+              ? undefined
+              : (name: string) => !this.#allows(profile, name);
           if (lacks !== undefined && group.scope === undefined)
             return {
               ...group,
@@ -2851,7 +3027,10 @@ export class ConversationHost {
                   ? {
                       ...tool,
                       enabled: false,
-                      unavailable: "Not for a coordinator: it delegates",
+                      unavailable:
+                        profile?.workers === undefined
+                          ? `Not for ${profile?.name === "athena" ? "the coordinator" : `a ${profile?.name}`}`
+                          : "Not for a coordinator: it delegates",
                     }
                   : tool,
               ),
@@ -2950,6 +3129,11 @@ export class ConversationHost {
 
   /** Brings a conversation's stored agent in line with the workspace before it answers. */
   async #prepare(conversation: Conversation): Promise<void> {
+    // The project's notes are a file the owner may have edited since the last answer.
+    await this.#readNotes(
+      projectOf(this.#state, this.#stored(this.#state, conversation.id)).project
+        ?.id,
+    );
     const stored = this.#stored(this.#state, conversation.id);
     const want = await this.#withActiveAgent(
       stored,

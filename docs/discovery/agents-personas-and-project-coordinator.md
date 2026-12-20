@@ -1,5 +1,7 @@
 # Agents, personas and the project coordinator
 
+> **Superseded in part (2026-12-20).** Athena, the coordinator and the worker are profile files, and `subagent`, `background_agent` and `delegate` are one `agent` tool. See [Primitives](primitives.md).
+>
 > **Update 2026-12-12 (built):** parts of sections 4.1 and 4.2 are replaced by [Agents: one registry in `.agents`, and Be versus Ask](agents-registry-and-modes.md): one word (agent, no separate persona kind), agents stored in the shared `.agents/agents` folder, and `#name` meaning Be.
 
 A plan, not a build. Asked by Rajesh on 2026-12-12: a place that lists the sub-agents we have so skills can use them, as egm.dev ships skills together with the agents they need; personas for agents (Athena, a project coordinator); a project coordinator that opens as the project's default conversation and only delegates; and an order of preference for where delegated work goes. Researched on the same day from egm.dev and its plugin files on this machine, Claude Code's docs (sub-agents, skills, agents overview, Projects) and the repo. Nothing was built or committed. **Recommended** marks the option this document suggests; section 7 lists what Rajesh still decides.

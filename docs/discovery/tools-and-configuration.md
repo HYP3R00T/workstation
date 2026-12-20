@@ -1,5 +1,7 @@
 # Tools and configuration
 
+> **Superseded in part (2026-12-20).** Files and shell are on by default in a project folder, the three delegation tools are one `agent` tool, and the instruction layers have a new order. See [Primitives](primitives.md).
+>
 > **Superseded in part (2026-12-13).** Core no longer has `list_files`, `search_files`, `load_skill`, `schedule_reminder`, checks after edits, the review step, prompt overrides, tool description or rule overrides, or the Hooks settings page. Skills load by reading their `SKILL.md`. See [Engine seam and layers](engine-seam-and-layers.md). The text below is kept as the record of what was decided then.
 
 How Workstation offers tools to its agents, how the owner switches them on and off, and how agents installed on the machine (Codex, Claude Code, Gemini CLI, Antigravity) can later become tools. Built on 2026-12-11; the adapter part is a proposal.

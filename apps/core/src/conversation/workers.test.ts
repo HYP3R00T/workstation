@@ -168,7 +168,7 @@ describe("worker conversations", () => {
       })
     ).body;
     await request("PUT", `/api/conversations/${ordinary.id}/tools`, {
-      tools: { subagent: true },
+      tools: { agent: true },
     });
     await send(ordinary.id, "delegate something");
     await new Promise((resolve) => setTimeout(resolve, 1500));
@@ -202,7 +202,7 @@ describe("worker conversations", () => {
   test("the global coordinator's workers are cleared with it", async () => {
     const global = (await workspace()).coordinator;
     await request("PUT", `/api/conversations/${global}/tools`, {
-      tools: { subagent: true },
+      tools: { agent: true },
     });
     await send(global, "delegate tidy the notes");
     const worker = await until(

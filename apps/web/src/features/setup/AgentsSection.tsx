@@ -12,7 +12,10 @@ export function AgentsSection({
   agents: readonly AgentState[];
   onChange: (agents: SetAgents["agents"]) => void;
 }) {
-  const usable = agents.filter((agent) => agent.status === "ok");
+  // Workstation's own profiles are not switched: a conversation has one by what it is.
+  const usable = agents.filter(
+    (agent) => agent.status === "ok" && agent.scope !== "builtin",
+  );
   const on = usable.filter((agent) => agent.enabled).length;
   return (
     <SetupSection

@@ -16,7 +16,7 @@ export const PROMPT_DEFAULTS = [
     id: "skills.preface",
     title: "Skills list",
     where: "Above the list of skills in the system prompt.",
-    text: "Skills are folders of instructions for particular tasks. When a task matches a skill's description, read its SKILL.md with the read tool before you start, and follow it. Paths in a skill are relative to its folder.",
+    text: "Skills are folders of instructions for particular tasks, listed below under the folder they are in. When a task matches a skill's description, read `<skill>/SKILL.md` in that folder with the read tool before you start, and follow it. Paths in a skill are relative to its own folder.",
   },
   {
     id: "compaction.instructions",
@@ -35,25 +35,10 @@ export const PROMPT_DEFAULTS = [
   {
     id: "subagent.preface",
     title: "Subagent task preface",
-    where: "Put before the task the agent hands to a subagent.",
+    where:
+      "Put before the task the agent hands to another agent with the agent tool.",
     text: "",
     variables: ["task"],
-  },
-  {
-    id: "worker.contract",
-    title: "Worker contract",
-    where:
-      "Added to the instructions of every agent another agent starts (subagents, background agents, a coordinator's workers).",
-    text: [
-      "You are a worker: another agent started you with a task and reads only your final answer. You cannot ask the owner, and nobody sees your work until you finish.",
-      "Do the task as far as you can on your own. When a decision is not yours to make, or you need something only the agent that started you can give, stop and say so under Open instead of guessing.",
-      "Before you report a change as done, check it: run the tests, build or type check that cover what you changed, when the project has them, and reread your changes for mistakes and leftovers. A change you could not check is partly done, not done, unless it needs no check (say why).",
-      "End your final answer with this report, each label at the start of its own line:",
-      "Outcome: done, partly done, or blocked, and in one line why.",
-      "Changed: what you changed (files, or commands with lasting effects), or nothing.",
-      "Verified: each check you ran and its result, or not verified and why.",
-      "Open: each question or decision for the agent that started you, or none.",
-    ].join("\n"),
   },
   {
     id: "title.prompt",

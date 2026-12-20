@@ -1,5 +1,5 @@
-// `delegate`: hands a task to a coding agent installed on the machine (Antigravity, Codex, Claude Code) and returns
-// its answer. The agent runs in the conversation's folder through its own non-interactive mode, its progress streams
+// A coding agent installed on the machine (Antigravity, Codex, Claude Code), one of the three ways the `agent` tool
+// (tools/agent.ts) runs a task: it hands the task to the program and returns its answer. The agent runs in the conversation's folder through its own non-interactive mode, its progress streams
 // into the tool call's output, and Stop on the call kills its process group. Its own group, "Other agents", is off by
 // default, like the folder tools: the agent acts with its own permissions, which Workstation can narrow only through
 // the agent's flags (see each adapter). The design note is docs/discovery/tools-and-configuration.md.
@@ -12,9 +12,8 @@ import type {
 } from "@workstation/protocol";
 import { agentDefs, checkoutNote } from "../../agents/use.ts";
 import { endTurn } from "../../conversation/folder-lock.ts";
-import { defineExtension, defineTool } from "../../engine/durable.ts";
+import { defineTool } from "../../engine/durable.ts";
 import { obj, oneOf, opt, str } from "../../engine/schema.ts";
-import type { ToolGroupEntry } from "../../tools/catalog.ts";
 import { ADAPTERS, adapterFor, childEnv, findProgram } from "./discover.ts";
 import {
   AUTO,
@@ -30,6 +29,11 @@ import { addRun, setLaunch, updateRun } from "./runs.ts";
 import { accountFor, terminalCommand } from "./terminal.ts";
 
 export const DELEGATE_TOOL = "delegate";
+
+/** The IDs `agent` takes for a coding agent. */
+export const ADAPTER_IDS: readonly string[] = ADAPTERS.map(
+  (adapter) => adapter.id,
+);
 
 /** A task shorter than this, with no stated reason, goes to the built-in worker instead. */
 const SMALL_TASK = 700;
@@ -81,6 +85,20 @@ function describe(): string {
   ].join("\n");
 }
 
+/** The coding agents Workstation can run, by ID, and whether each is installed here. */
+export function installedAgents(): {
+  id: string;
+  label: string;
+  installed: boolean;
+}[] {
+  return ADAPTERS.map((adapter) => ({
+    id: adapter.id,
+    label: adapter.label,
+    installed: findProgram(adapter.binaries) !== undefined,
+  }));
+}
+
+/** Not offered to the model by this name: `agent` calls its `execute` with its own call. */
 export const delegateTool = defineTool({
   name: DELEGATE_TOOL,
   get description() {
@@ -118,7 +136,7 @@ export const delegateTool = defineTool({
         .find((entry) => entry.backend === args.agent);
       if (item !== undefined && !item.enabled)
         return refuse(
-          `${args.agent} is switched off in the owner's delegation order. Use the built-in subagent or an agent that is on.`,
+          `${args.agent} is switched off in the owner's delegation order. Use the built-in worker (no agent named) or an agent that is on.`,
         );
     }
     if (
@@ -127,7 +145,7 @@ export const delegateTool = defineTool({
       args.task.length < SMALL_TASK
     )
       return refuse(
-        "This looks like a small task. Do it with the built-in subagent, or yourself. Call delegate again with `why` only if the owner named this agent or the task is large.",
+        "This looks like a small task. Do it with the built-in worker (the agent tool with no agent named), or yourself. Name a coding agent again with `why` only if the owner named it or the task is large.",
       );
     const attempt = async (agentId: string): Promise<Out> => {
       const adapter = adapterFor(agentId);
@@ -266,7 +284,7 @@ export const delegateTool = defineTool({
       ].filter((fact) => fact !== undefined);
       const heading = `${adapter.label} ${ok ? "finished" : "failed"}${facts.length === 0 ? "" : ` (${facts.join(", ")})`}.`;
       const why = blocked
-        ? `\n\nIt could not do the task: ${failedTools.length} of its commands were refused by its own permission or sandbox checks (${failedTools.slice(0, 2).join("; ")}). Nothing was changed by it that you can rely on. Do the task with another agent, or with the built-in subagent, which runs with this conversation's tools.`
+        ? `\n\nIt could not do the task: ${failedTools.length} of its commands were refused by its own permission or sandbox checks (${failedTools.slice(0, 2).join("; ")}). Nothing was changed by it that you can rely on. Do the task with another agent, or with the built-in worker (no agent named), which runs with this conversation's tools.`
         : noReport
           ? "\n\nIt ended without a report. Treat the task as not done."
           : "";
@@ -361,29 +379,3 @@ export const delegateTool = defineTool({
     }
   },
 });
-
-/** "Other agents": the delegate tool. Off by default, and needs a folder for the agent to work in. */
-export function delegateGroup(): ToolGroupEntry {
-  return {
-    id: "delegate",
-    name: "Other agents",
-    description:
-      "Hand a task to a coding agent installed on this machine: Antigravity, Codex or Claude Code.",
-    kind: "agent",
-    needsFolder: true,
-    tools: [
-      {
-        name: DELEGATE_TOOL,
-        label: "Delegate",
-        description:
-          "Run a task with an installed coding agent and return its answer.",
-        enabledByDefault: false,
-      },
-    ],
-    extension: defineExtension({
-      name: "workstation-delegate",
-      tools: [delegateTool],
-    }),
-    registrations: [delegateTool],
-  };
-}

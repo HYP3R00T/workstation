@@ -91,8 +91,9 @@ export function ProjectToolsSkills({ project }: { project: Project }) {
   const skillList = (skills?.skills ?? []).filter(switchable);
   const skillOn = (skill: (typeof skillList)[number]) =>
     project.skills?.[skill.name] ?? skill.enabled;
+  // Workstation's own profiles are not switched: a conversation has one by what it is.
   const agentList = (agents?.agents ?? []).filter(
-    (agent) => agent.status === "ok",
+    (agent) => agent.status === "ok" && agent.scope !== "builtin",
   );
   const agentOn = (agent: (typeof agentList)[number]) =>
     project.agents?.[agent.name] ?? agent.enabled;

@@ -23,11 +23,14 @@ import {
   type ImageProcessor,
 } from "../engine/durable-tools.ts";
 import { createSecretsExtension } from "../secrets/mask.ts";
+import { agentsGroup } from "./agent.ts";
 import { askGroup } from "./ask.ts";
-import { subagentGroup } from "./subagent.ts";
+import { switchAt } from "./switches.ts";
 
 /** A group with its code. Later an "agent" group wraps another agent installed on the machine; see the design note. */
 export type ToolGroupEntry = ToolGroup & {
+  /** Never named in the list of switched-off tools: the owner does not switch it on from a conversation. */
+  unlisted?: boolean;
   extension: Extension;
   registrations: readonly ToolRegistration[];
 };
@@ -50,6 +53,11 @@ export class ToolCatalog {
   readonly support: readonly Extension[];
   readonly #byName = new Map<string, ToolGroupEntry>();
   #registry: Registry | undefined;
+  /**
+   * The tools a conversation can never be given, whatever is switched on: those its profile leaves out. Core sets
+   * this; the default knows no profiles.
+   */
+  never: (conversationId: number) => ReadonlySet<string> = () => new Set();
 
   constructor(
     groups: readonly ToolGroupEntry[],
@@ -106,24 +114,40 @@ export class ToolCatalog {
   }
 
   /**
-   * Tells the model which tools exist but are not offered here, so it says what it needs instead of pretending to use
-   * them or asking the person to confirm something it cannot do. Helpers of a group (code mode's) are left out.
+   * Tells the model which tools exist but are switched off here, so it says what it needs instead of pretending to use
+   * them or asking the person to confirm something it cannot do. One line per group, and only what the owner can
+   * switch on in this conversation: a group marked `unlisted` (the coordinators' admin tools, tool search), a studio's
+   * outside its project, and the tools this conversation's profile leaves out are not mentioned. Helpers of a group
+   * (code mode's) are left out.
    */
   #switchedOffExtension(): Extension {
     return defineExtension({
       name: "workstation-switched-off",
       sections: [
         section("tools_off", (input) => {
-          // A studio's tools belong to its project: elsewhere they are not mentioned at all.
-          const listed = this.#groups
-            .filter((group) => group.projectId === undefined)
-            .flatMap((group) => group.tools);
           const offered = new Set(input.agent.tools.map((tool) => tool.name));
-          const off = listed.filter((tool) => !offered.has(tool.name));
-          if (off.length === 0) return undefined;
+          const never = this.never(Number(input.conversationId));
+          const lines = this.#groups
+            // A studio's tools belong to its project: elsewhere they are not mentioned at all.
+            .filter(
+              (group) =>
+                group.projectId === undefined &&
+                group.unlisted !== true &&
+                group.scope !== "coordinators",
+            )
+            .flatMap((group) => {
+              const off = group.tools.filter(
+                (tool) => !offered.has(tool.name) && !never.has(tool.name),
+              );
+              if (off.length === 0) return [];
+              return [
+                `- ${group.name} (${off.map((tool) => tool.name).join(", ")}): ${group.description}`,
+              ];
+            });
+          if (lines.length === 0) return undefined;
           return [
             "These tools exist but are switched off in this conversation, so you cannot call them:",
-            ...off.map((tool) => `- ${tool.name}: ${tool.description}`),
+            ...lines,
             "If the task needs one, say which and stop: the person can switch it on in the sidebar under Tools. Never claim to have run a tool you were not given.",
           ].join("\n");
         }),
@@ -135,40 +159,41 @@ export class ToolCatalog {
     return this.#byName.has(name);
   }
 
+  /** The tool names of the group with this ID, as a profile's tool list names a whole group; undefined when none has it. */
+  groupTools = (id: string): readonly string[] | undefined =>
+    this.#groups
+      .find((group) => group.id === id)
+      ?.tools.map((tool) => tool.name);
+
   /** Each tool's switch, and the level that set it. A conversation's own wins, then its project's, then the defaults. */
   resolve(
     levels: ToolLevels,
     hasFolder: boolean,
   ): (Omit<ToolGroup, "tools"> & { tools: ToolState[] })[] {
-    return this.groups.map(({ extension, registrations, ...group }) => ({
-      ...group,
-      tools: group.tools.map((tool) => {
-        let enabled = tool.enabledByDefault;
-        let source: ToolSource = "tool";
-        for (const [level, switches] of [
-          ["defaults", levels.defaults],
-          ["project", levels.project],
-          ["conversation", levels.conversation],
-        ] as const) {
-          const value = switches?.[tool.name];
-          if (value !== undefined) {
-            enabled = value;
-            source = level;
-          }
-        }
-        return {
-          ...tool,
-          enabled,
-          source,
-          ...(group.projectId !== undefined &&
-          group.projectId !== levels.projectId
-            ? { unavailable: "Only in its studio's project" }
-            : group.needsFolder && !hasFolder
-              ? { unavailable: "Needs a project folder" }
-              : {}),
-        };
+    return this.groups.map(
+      ({ extension, registrations, unlisted, ...group }) => ({
+        ...group,
+        tools: group.tools.map((tool) => {
+          const { enabled, source } = switchAt<ToolSource>(
+            tool.name,
+            levels,
+            tool.enabledByDefault,
+            "tool",
+          );
+          return {
+            ...tool,
+            enabled,
+            source,
+            ...(group.projectId !== undefined &&
+            group.projectId !== levels.projectId
+              ? { unavailable: "Only in its studio's project" }
+              : group.needsFolder && !hasFolder
+                ? { unavailable: "Needs a project folder" }
+                : {}),
+          };
+        }),
       }),
-    }));
+    );
   }
 
   /** The tools a conversation's agent gets: switched on and able to run there, in catalog order. */
@@ -206,9 +231,9 @@ export function applySwitches(
 }
 
 /**
- * Files and commands, on Durable's own `read`, `write`, `edit` and `bash`. They run in the conversation's folder.
- * Every one starts off: until approvals exist nothing asks before a tool runs, and `read` can reach any file the owner
- * can, so the owner switches them on where they want them.
+ * Files and commands, on Durable's own `read`, `write`, `edit` and `bash`. They run in the conversation's folder, and
+ * are on wherever a conversation has one: a tool that is switched on is allowed, and the agent asks with `ask_human`
+ * where a decision is the owner's. The defaults, a project or a conversation can switch them off.
  */
 function folderGroups(
   images: ImageProcessor | undefined,
@@ -244,19 +269,19 @@ function folderGroups(
           name: read.name,
           label: "Read",
           description: "Read a file or an image.",
-          enabledByDefault: false,
+          enabledByDefault: true,
         },
         {
           name: write.name,
           label: "Write",
           description: "Create or replace a file.",
-          enabledByDefault: false,
+          enabledByDefault: true,
         },
         {
           name: edit.name,
           label: "Edit",
           description: "Change parts of a file.",
-          enabledByDefault: false,
+          enabledByDefault: true,
         },
       ],
       extension: {
@@ -276,7 +301,7 @@ function folderGroups(
           name: bash.name,
           label: "Shell",
           description: "Run a command and read its output.",
-          enabledByDefault: false,
+          enabledByDefault: true,
         },
       ],
       extension: { name: "workstation-commands", tools: [bash] },
@@ -297,6 +322,8 @@ function durableGroups(
   const searchTools = search.tools ?? [];
   groups.push({
     id: "tool-search",
+    // Nothing is marked deferred until a connector brings tools, so the model is not told about it.
+    unlisted: true,
     name: "Tool search",
     description: "Find and load tools kept out of the prompt until needed.",
     kind: "builtin",
@@ -372,7 +399,7 @@ export function createToolCatalog(
     [
       ...folderGroups(options.images, options.secrets, options.shorten),
       askGroup(),
-      subagentGroup(),
+      agentsGroup(),
       ...BUILTINS.map((builtin) => builtin.group()),
       ...durableGroups(options.codemode),
       ...extra,

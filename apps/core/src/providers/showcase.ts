@@ -225,19 +225,19 @@ export function showcaseSteps(offered: ReadonlySet<string>): ShowcaseStep[] {
       },
     });
   steps.push(
-    has("subagent")
+    has("agent")
       ? {
           id: "subagent",
-          tool: "subagent",
-          text: "## 6. Handing work over\n\nA subagent:",
+          tool: "agent",
+          text: "## 6. Handing work over\n\nAnother agent:",
           call: {
-            name: "subagent",
+            name: "agent",
             arguments: { task: "Say hello in one short sentence." },
           },
         }
       : {
           id: "subagent",
-          text: "## 6. Handing work over\n\nThe subagent card needs the Subagents tools, which are off here. Switch them on in the Tools sidebar and run this again to see it.",
+          text: "## 6. Handing work over\n\nThe agent card needs the Agents tool, which is off here. Switch it on in the Tools sidebar and run this again to see it.",
         },
     {
       id: "long",

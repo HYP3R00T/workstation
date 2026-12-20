@@ -3,7 +3,14 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import {
+  appendFile,
+  mkdir,
+  mkdtemp,
+  readFile,
+  rm,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
@@ -138,18 +145,18 @@ describe("project coordinator", () => {
       (await request<Workspace>("GET", "/api/workspace")).body as Workspace
     ).coordinator;
     await request("PUT", `/api/conversations/${id}/tools`, {
-      tools: { write: true, edit: true, bash: true, subagent: true },
+      tools: { write: true, edit: true, bash: true, agent: true },
     });
     await request("POST", `/api/conversations/${id}/messages`, {
       clientId: randomUUID(),
       text: "list your tools",
     });
-    const tools = await lastAnswer(id, /subagent:/);
+    const tools = await lastAnswer(id, /^agent:/m);
     const names = tools
       .split("\n")
       .filter((line) => /^[a-z_]+: /.test(line))
       .map((line) => line.split(":")[0]);
-    assert.ok(names.includes("subagent"));
+    assert.ok(names.includes("agent"));
     for (const gone of ["bash", "write", "edit"])
       assert.ok(!names.includes(gone), gone);
   });
@@ -168,13 +175,12 @@ describe("project coordinator", () => {
       clientId: randomUUID(),
       text: "list your tools",
     });
-    const tools = await lastAnswer(id, /subagent:/);
+    const tools = await lastAnswer(id, /^agent:/m);
     const names = tools
       .split("\n")
       .filter((line) => /^[a-z_]+: /.test(line))
       .map((line) => line.split(":")[0]);
-    assert.ok(names.includes("subagent"));
-    assert.ok(names.includes("background_agent"));
+    assert.ok(names.includes("agent"));
     assert.ok(names.includes("read"));
     assert.ok(!names.includes("write") && !names.includes("bash"));
     assert.deepEqual(
@@ -182,9 +188,7 @@ describe("project coordinator", () => {
         (name) =>
           ![
             "read",
-            "subagent",
-            "background_agent",
-            "delegate",
+            "agent",
             "ask_human",
             "admin_list",
             "admin_rename",
@@ -226,7 +230,7 @@ describe("project coordinator", () => {
       async () =>
         (await allItems(core.url, cookie, 100, id)).find(
           (item): item is Extract<Item, { kind: "toolResult" }> =>
-            item.kind === "toolResult" && item.name === "subagent",
+            item.kind === "toolResult" && item.name === "agent",
         ),
       30_000,
       "the worker's result",
@@ -255,7 +259,7 @@ describe("project coordinator", () => {
     )?.coordinator as number;
   const workerPrompt = async (id: number) => {
     const before = (await allItems(core.url, cookie, 100, id)).filter(
-      (item) => item.kind === "toolResult" && item.name === "subagent",
+      (item) => item.kind === "toolResult" && item.name === "agent",
     ).length;
     await request("POST", `/api/conversations/${id}/messages`, {
       clientId: randomUUID(),
@@ -265,7 +269,7 @@ describe("project coordinator", () => {
       async () =>
         (await allItems(core.url, cookie, 100, id)).filter(
           (item): item is Extract<Item, { kind: "toolResult" }> =>
-            item.kind === "toolResult" && item.name === "subagent",
+            item.kind === "toolResult" && item.name === "agent",
         )[before],
       30_000,
       "the worker's result",
@@ -379,5 +383,46 @@ describe("project coordinator", () => {
     });
     assert.equal(made.status, 201);
     assert.equal(made.body.coordinatorOf, undefined);
+  });
+
+  test("its notes are a file in the project's Workstation folder, and the owner's edits to it are read", async () => {
+    const file = join(
+      base,
+      "home",
+      "Workstation",
+      "projects",
+      "site",
+      "notes.md",
+    );
+    const kept = await request<{ id: string }>("POST", "/api/notes", {
+      scope: project.id,
+      text: "The owner likes herons.",
+    });
+    assert.equal(kept.status, 200);
+    assert.match(await readFile(file, "utf8"), /^- The owner likes herons\.$/m);
+    // The owner adds a note by hand: the next answer in the project has both, and so does the workspace.
+    await appendFile(file, "- Deploys go out on Fridays.\n");
+    const id = (
+      await request<Workspace>("GET", "/api/workspace")
+    ).body.projects.find((item) => item.id === project.id)
+      ?.coordinator as number;
+    await request("POST", `/api/conversations/${id}/messages`, {
+      clientId: randomUUID(),
+      text: "show the instructions about notes this project",
+    });
+    const prompt = await lastAnswer(id, /Deploys go out on Fridays/);
+    assert.match(prompt, /The owner likes herons\./);
+    const notes =
+      (await request<Workspace>("GET", "/api/workspace")).body.notes ?? [];
+    assert.deepEqual(
+      notes.map((note) => note.text),
+      ["The owner likes herons.", "Deploys go out on Fridays."],
+    );
+    // The first note kept its ID; dropping it rewrites the file without it.
+    assert.equal(notes[0]?.id, kept.body.id);
+    await request("DELETE", `/api/notes/${kept.body.id}`);
+    const after = await readFile(file, "utf8");
+    assert.doesNotMatch(after, /herons/);
+    assert.match(after, /^- Deploys go out on Fridays\.$/m);
   });
 });

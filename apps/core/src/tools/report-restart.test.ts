@@ -45,7 +45,7 @@ test("a background agent's report reaches its parent after Core restarts mid-run
       ).json()) as ConversationInfo
     ).id;
     await request("PUT", `/api/conversations/${id}/tools`, {
-      tools: { background_agent: true },
+      tools: { agent: true },
     });
     await request("POST", `/api/conversations/${id}/messages`, {
       clientId: randomUUID(),
@@ -55,8 +55,7 @@ test("a background agent's report reaches its parent after Core restarts mid-run
     await until(
       async () =>
         (await allItems(core.url, cookie, 100, id)).some(
-          (item) =>
-            item.kind === "toolResult" && item.name === "background_agent",
+          (item) => item.kind === "toolResult" && item.name === "agent",
         )
           ? true
           : undefined,

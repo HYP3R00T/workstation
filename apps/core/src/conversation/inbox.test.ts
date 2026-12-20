@@ -55,7 +55,7 @@ test("a background agent's report lands in the inbox, and reading marks it read"
       await request<ConversationInfo>("POST", "/api/conversations", {})
     ).id;
     await request("PUT", `/api/conversations/${id}/tools`, {
-      tools: { background_agent: true },
+      tools: { agent: true },
     });
     await request("POST", `/api/conversations/${id}/messages`, {
       clientId: randomUUID(),

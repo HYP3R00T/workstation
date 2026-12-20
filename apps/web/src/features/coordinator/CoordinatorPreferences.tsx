@@ -13,7 +13,7 @@ import {
   type UpdateCoordinator,
   type Workspace,
 } from "@workstation/protocol";
-import type { AdminMode } from "@workstation/protocol/settings";
+import type { AdminMode, PreferenceTab } from "@workstation/protocol/settings";
 import {
   Button,
   Collapsible,
@@ -34,6 +34,7 @@ import {
   ChevronRightIcon,
   EraserIcon,
   PlusIcon,
+  SquareArrowOutUpRightIcon,
   Trash2Icon,
   UserRoundPenIcon,
 } from "lucide-react";
@@ -122,20 +123,25 @@ const ADMIN_MODE_OPTIONS: {
 export function CoordinatorPreferences({
   profile,
   workspace,
+  onTab,
 }: {
   profile: CoordinatorProfile | undefined;
   workspace?: Workspace | undefined;
+  /** Opens another Preferences page: the Agents page, where her profile is. */
+  onTab?: ((tab: PreferenceTab) => void) | undefined;
 }) {
   if (profile === undefined) return null;
-  return <ProfileForm profile={profile} workspace={workspace} />;
+  return <ProfileForm profile={profile} workspace={workspace} onTab={onTab} />;
 }
 
 function ProfileForm({
   profile,
   workspace,
+  onTab,
 }: {
   profile: CoordinatorProfile;
   workspace: Workspace | undefined;
+  onTab: ((tab: PreferenceTab) => void) | undefined;
 }) {
   const [name, setName] = useState(profile.name);
   useEffect(() => setName(profile.name), [profile.name]);
@@ -232,6 +238,19 @@ function ProfileForm({
           </p>
         ) : null}
         <SettingsGroup>
+          {onTab === undefined ? null : (
+            <SettingsRow
+              label="Profile"
+              info="Athena is a profile, like the coordinator and the worker: the file says who she is and which tools she has. Her name, face and your instructions on this page fill it in. To change the rest, copy the profile on the Agents page: your file replaces it."
+            >
+              <IconButton
+                label="Open Athena's profile on the Agents page"
+                onClick={() => onTab("agentdefs")}
+              >
+                <SquareArrowOutUpRightIcon />
+              </IconButton>
+            </SettingsRow>
+          )}
           <SettingsRow
             label="Admin mode"
             info="Sets the maximum blast radius for the global coordinator."

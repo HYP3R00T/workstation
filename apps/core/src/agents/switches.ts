@@ -2,6 +2,7 @@
 // the conversation; a found, usable agent is on unless a level switches it off. The design note is
 // docs/discovery/agents-registry-and-modes.md, section 1.
 import type { AgentDef, AgentSource, AgentState } from "@workstation/protocol";
+import { switchAt } from "../tools/switches.ts";
 
 /** Agent switches by name, one level of them. */
 export type AgentSwitches = Readonly<Record<string, boolean>>;
@@ -17,24 +18,24 @@ export function resolveAgents(
   levels: AgentLevels,
 ): AgentState[] {
   return agents.map((agent) => {
-    let enabled = agent.status === "ok";
-    let source: AgentSource = "agent";
-    if (agent.status === "ok")
-      for (const [level, switches] of [
-        ["defaults", levels.defaults],
-        ["project", levels.project],
-        ["conversation", levels.conversation],
-      ] as const) {
-        const value = switches?.[agent.name];
-        if (value !== undefined) {
-          enabled = value;
-          source = level;
-        }
-      }
+    // An agent that cannot be used has no switch.
+    const { enabled, source } = switchAt<AgentSource>(
+      agent.name,
+      agent.status === "ok" ? levels : {},
+      agent.status === "ok",
+      "agent",
+    );
     return { ...agent, enabled, source };
   });
 }
 
 /** The agents that are found, usable and switched on. */
+/**
+ * The agents a conversation can become or start by name: found, usable, switched on, and not one of Workstation's
+ * own profiles, which Core gives a conversation by what it is (Athena, a coordinator, a worker).
+ */
 export const switchedOn = (agents: readonly AgentState[]): AgentState[] =>
-  agents.filter((agent) => agent.enabled && agent.status === "ok");
+  agents.filter(
+    (agent) =>
+      agent.enabled && agent.status === "ok" && agent.scope !== "builtin",
+  );

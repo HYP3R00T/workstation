@@ -50,6 +50,16 @@ export type AgentForm = {
   avatar: string;
   color: string;
   maxTurns: string;
+  /** Tools it never has, whatever is switched on. */
+  disallowedTools: string[] | undefined;
+  /** Tools switched on for it without a switch. */
+  on: string[] | undefined;
+  /** Who its prompt lists: empty (none), `all`, or names separated by commas. */
+  agents: string;
+  /** The profile its children run as. */
+  workers: string;
+  /** A coding agent on this machine that does its work. */
+  runsOn: string;
   /** Lines of the frontmatter the form has no field for, kept as written. */
   extra: [string, string][];
 };
@@ -65,6 +75,11 @@ const KNOWN = [
   "avatar",
   "color",
   "maxTurns",
+  "disallowedTools",
+  "on",
+  "agents",
+  "workers",
+  "runs_on",
 ];
 
 export const NEW_AGENT: AgentForm = {
@@ -79,6 +94,11 @@ export const NEW_AGENT: AgentForm = {
   avatar: "",
   color: "",
   maxTurns: "",
+  disallowedTools: undefined,
+  on: undefined,
+  agents: "",
+  workers: "",
+  runsOn: "",
   extra: [],
 };
 
@@ -129,6 +149,11 @@ export function parseAgent(text: string): AgentForm | string {
     avatar: fields.get("avatar") ?? "",
     color: fields.get("color") ?? "",
     maxTurns: fields.get("maxTurns") ?? "",
+    disallowedTools: list(fields.get("disallowedTools") ?? ""),
+    on: list(fields.get("on") ?? ""),
+    agents: (list(fields.get("agents") ?? "") ?? []).join(", "),
+    workers: fields.get("workers") ?? "",
+    runsOn: fields.get("runs_on") ?? "",
     extra,
   };
 }
@@ -151,6 +176,11 @@ export function agentFile(form: AgentForm): string {
     ...line("avatar", form.avatar),
     ...line("color", form.color),
     ...line("maxTurns", form.maxTurns),
+    ...line("disallowedTools", form.disallowedTools?.join(", ")),
+    ...line("on", form.on?.join(", ")),
+    ...line("agents", form.agents),
+    ...line("workers", form.workers),
+    ...line("runs_on", form.runsOn),
     ...form.extra.map(([key, value]) => `${key}: ${value}`),
     "---",
     "",
@@ -236,6 +266,15 @@ export function AgentEditor({
     onClose();
   };
 
+  const toolGroups = (tools?.groups ?? [])
+    .filter((group) => group.scope === undefined)
+    .map((group) => ({
+      title: group.name,
+      items: group.tools.map((tool) => ({
+        value: tool.name,
+        label: tool.label,
+      })),
+    }));
   const toolNames = new Set(
     tools?.groups.flatMap((group) => group.tools.map((tool) => tool.name)),
   );
@@ -349,15 +388,7 @@ export function AgentEditor({
             wide
           >
             <Chips
-              groups={(tools?.groups ?? [])
-                .filter((group) => group.scope === undefined)
-                .map((group) => ({
-                  title: group.name,
-                  items: group.tools.map((tool) => ({
-                    value: tool.name,
-                    label: tool.label,
-                  })),
-                }))}
+              groups={toolGroups}
               value={form.tools}
               onChange={(next) => set({ tools: next })}
               foreign={(form.tools ?? []).filter(
@@ -371,7 +402,8 @@ export function AgentEditor({
               <ChevronRightIcon className="size-3.5 text-muted-foreground transition-transform group-data-[panel-open]/trigger:rotate-90" />
               Optional settings
               <span className="text-xs font-normal text-muted-foreground">
-                model, mode, tone, face, skills, turns
+                model, mode, tone, face, skills, turns, tool limits, who it
+                starts
               </span>
             </CollapsibleTrigger>
             <CollapsibleContent>
@@ -464,6 +496,71 @@ export function AgentEditor({
                       onChange={(event) => set({ tone: event.target.value })}
                     />
                   </div>
+                </Field>
+                <Field
+                  label="Never has"
+                  tag="Optional"
+                  hint="Tools it never gets, even where they are switched on. Default: none."
+                  wide
+                >
+                  <Chips
+                    groups={toolGroups}
+                    value={form.disallowedTools}
+                    onChange={(next) => set({ disallowedTools: next })}
+                    foreign={(form.disallowedTools ?? []).filter(
+                      (name) => !toolNames.has(name),
+                    )}
+                    label="Never has"
+                  />
+                </Field>
+                <Field
+                  label="On by default"
+                  tag="Optional"
+                  hint="Tools that are on for it without a switch, where they can run. Default: none."
+                  wide
+                >
+                  <Chips
+                    groups={toolGroups}
+                    value={form.on}
+                    onChange={(next) => set({ on: next })}
+                    foreign={(form.on ?? []).filter(
+                      (name) => !toolNames.has(name),
+                    )}
+                    label="On by default"
+                  />
+                </Field>
+                <Field
+                  label="Lists agents"
+                  tag="Optional"
+                  hint="Which agents its prompt lists to choose from: all, or names separated by commas. Default: none; it can still start one by a name it is given."
+                >
+                  <Input
+                    value={form.agents}
+                    placeholder="None"
+                    onChange={(event) => set({ agents: event.target.value })}
+                  />
+                </Field>
+                <Field
+                  label="Workers run as"
+                  tag="Optional"
+                  hint="The profile the agents it starts run as, such as worker. Read only when this file replaces Athena or the coordinator."
+                >
+                  <Input
+                    value={form.workers}
+                    placeholder="The same as itself"
+                    onChange={(event) => set({ workers: event.target.value })}
+                  />
+                </Field>
+                <Field
+                  label="Runs on"
+                  tag="Optional"
+                  hint="A coding agent on this machine that does its work when it runs as a child: claude-code, codex or antigravity. Its instructions go before the task."
+                >
+                  <Input
+                    value={form.runsOn}
+                    placeholder="A model, as usual"
+                    onChange={(event) => set({ runsOn: event.target.value })}
+                  />
                 </Field>
                 <Field
                   label="Max turns"

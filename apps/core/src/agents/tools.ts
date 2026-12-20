@@ -15,6 +15,10 @@ export const CLAUDE_TOOLS: Readonly<Record<string, readonly string[]>> = {
   edit: ["edit"],
   multiedit: ["edit"],
   bash: ["bash"],
+  // The three tools `agent` replaced on 2026-12-20, which agent files written before then may still name.
+  subagent: ["agent"],
+  background_agent: ["agent"],
+  delegate: ["agent"],
 };
 
 /** A name from an agent file as the tool names it stands for here; none when it is not a tool this app has. */

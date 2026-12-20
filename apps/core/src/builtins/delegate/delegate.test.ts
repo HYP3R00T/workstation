@@ -171,7 +171,7 @@ describe("delegate through Core", () => {
   const results = async (): Promise<Extract<Item, { kind: "toolResult" }>[]> =>
     (await allItems(core.url, cookie, 50, conversation.id)).filter(
       (item): item is Extract<Item, { kind: "toolResult" }> =>
-        item.kind === "toolResult" && item.name === "delegate",
+        item.kind === "toolResult" && item.name === "agent",
     );
   const send = (text: string) =>
     request("POST", `/api/conversations/${conversation.id}/messages`, {
@@ -234,7 +234,7 @@ describe("delegate through Core", () => {
     assert.equal(refused.isError, true);
 
     await request("PUT", `/api/conversations/${conversation.id}/tools`, {
-      tools: { delegate: true },
+      tools: { agent: true },
     });
     await send("run with codex: say hi");
     const answered = await until(

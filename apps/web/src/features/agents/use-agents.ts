@@ -37,7 +37,12 @@ export function useAgents(
         if (!current || body === undefined) return;
         setAgents(
           body.agents
-            .filter((agent) => agent.status === "ok" && agent.enabled)
+            .filter(
+              (agent) =>
+                agent.status === "ok" &&
+                agent.enabled &&
+                agent.scope !== "builtin",
+            )
             .map(({ name, description, mode, avatar, color }) => ({
               name,
               description,

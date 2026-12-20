@@ -872,7 +872,7 @@ function AgentTurn({
       parts.push({
         key: `steps-${run[0]?.callId}`,
         // A task handed to another agent stays in view as its own card; the rest is work to fold away.
-        ...(run.some((step) => isCardStep(step.name)) ? {} : { work: run }),
+        ...(run.some((step) => isCardStep(step)) ? {} : { work: run }),
         render: (flat) => <ToolSteps steps={run} flat={flat} />,
       });
       steps = [];

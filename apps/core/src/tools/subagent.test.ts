@@ -43,7 +43,7 @@ describe("subagents and the task graph", () => {
       await request<ConversationInfo>("POST", "/api/conversations", {})
     ).body.id;
     const switched = await request("PUT", `/api/conversations/${id}/tools`, {
-      tools: { subagent: true },
+      tools: { agent: true },
     });
     assert.equal(switched.status, 200);
     return id;
@@ -58,7 +58,7 @@ describe("subagents and the task graph", () => {
       async () =>
         (await allItems(core.url, cookie, 100, id)).find(
           (item): item is Extract<Item, { kind: "toolResult" }> =>
-            item.kind === "toolResult" && item.name === "subagent",
+            item.kind === "toolResult" && item.name === "agent",
         ),
       30_000,
       "the subagent's result",
@@ -203,7 +203,7 @@ describe("subagents and the task graph", () => {
       await request<ConversationInfo>("POST", "/api/conversations", {})
     ).body.id;
     await request("PUT", `/api/conversations/${id}/tools`, {
-      tools: { background_agent: true },
+      tools: { agent: true },
     });
     await sendTo(id, "in the background give a short note on owls");
     // Its answer comes back to the parent as a message, and the parent answers it.
@@ -269,7 +269,7 @@ describe("subagents and the task graph", () => {
       await request<ConversationInfo>("POST", "/api/conversations", {})
     ).body.id;
     await request("PUT", `/api/conversations/${id}/tools`, {
-      tools: { background_agent: true },
+      tools: { agent: true },
     });
     await sendTo(id, "in the background fail with an error");
     const reported = await until(
@@ -294,14 +294,14 @@ describe("subagents and the task graph", () => {
       await request<ConversationInfo>("POST", "/api/conversations", {})
     ).body.id;
     await request("PUT", `/api/conversations/${id}/tools`, {
-      tools: { background_agent: true },
+      tools: { agent: true },
     });
     await sendTo(id, "in the background write a long essay");
     const started = await until(
       async () =>
         (await allItems(core.url, cookie, 100, id)).find(
           (item): item is Extract<Item, { kind: "toolResult" }> =>
-            item.kind === "toolResult" && item.name === "background_agent",
+            item.kind === "toolResult" && item.name === "agent",
         ),
       30_000,
       "the spawn",
@@ -314,7 +314,7 @@ describe("subagents and the task graph", () => {
       async () =>
         (await allItems(core.url, cookie, 100, id)).filter(
           (item): item is Extract<Item, { kind: "toolResult" }> =>
-            item.kind === "toolResult" && item.name === "background_agent",
+            item.kind === "toolResult" && item.name === "agent",
         )[1],
       30_000,
       "the wait",

@@ -78,7 +78,7 @@ describe("delegation order through Core", () => {
   const delegateResults = async () =>
     (await allItems(core.url, cookie, 100, conversation.id)).filter(
       (item): item is Extract<Item, { kind: "toolResult" }> =>
-        item.kind === "toolResult" && item.name === "delegate",
+        item.kind === "toolResult" && item.name === "agent",
     );
   const send = (id: number, text: string) =>
     request("POST", `/api/conversations/${id}/messages`, {
@@ -132,7 +132,7 @@ describe("delegation order through Core", () => {
       })
     ).body;
     await request("PUT", `/api/conversations/${conversation.id}/tools`, {
-      tools: { delegate: true },
+      tools: { agent: true },
     });
   });
   after(async () => {
@@ -237,8 +237,10 @@ describe("delegation order through Core", () => {
       30_000,
       "the prompt",
     );
+    // A coordinator chooses who does the work, so its prompt has the agents list.
+    assert.match(prompt, /Agents you can start by name/);
     assert.match(prompt, /1\. Codex/);
-    assert.match(prompt, /2\. the built-in sub-agent/);
+    assert.match(prompt, /2\. the built-in worker/);
     assert.doesNotMatch(prompt, /\d\. Claude Code/);
   });
 });

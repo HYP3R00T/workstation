@@ -1,5 +1,6 @@
-// Preferences › Instructions: every place text reaches a model, in the order the model sees it. Workstation's own
-// texts are fixed; the owner's own instructions are edited here and in the setup sidebar.
+// Preferences › Instructions: every place text reaches a model, in the order the model sees it: what is found and
+// listed for each request, then the five parts of the instructions (base, you, profile, place, state). Workstation's
+// own texts are fixed; the owner's are edited here or on the page a row jumps to. See docs/discovery/primitives.md.
 import type { PromptList } from "@workstation/protocol";
 import type { PreferenceTab } from "@workstation/protocol/settings";
 import {
@@ -54,26 +55,10 @@ export function InstructionsPage({
           {error}
         </p>
       )}
-      <Section title="In every request">
-        <Row
-          kind="view"
-          title="Code mode's tool list"
-          setBy="Workstation"
-          where="While code mode is on: the tools its scripts can call, written for each request."
-        >
-          <Note>
-            Written for each request from the tools the scripts can call. It
-            cannot be replaced.
-          </Note>
-        </Row>
-        <Row
-          kind="view"
-          title="Skills list"
-          setBy="Found in files"
-          where="While read is on: each skill's name, description and path. The model reads a skill's SKILL.md to use it."
-        >
-          {jump("skills", "Choose skills")}
-        </Row>
+      <Section
+        title="Found and listed"
+        info="Read from files and switches for each request. These come first in the prompt."
+      >
         <Row
           kind="view"
           title="Folder files"
@@ -87,10 +72,50 @@ export function InstructionsPage({
           </Note>
         </Row>
         <Row
-          kind="view"
-          title="Workstation"
+          kind="jump"
+          title="Skills list"
+          setBy="Found in files"
+          where="While read is on: one line per skill, under its folder. The model reads a skill's SKILL.md to use it."
+        >
+          {jump("skills", "Choose skills")}
+        </Row>
+        <Row
+          kind="jump"
+          title="Agents list"
+          setBy="Found in files"
+          where="Only for a profile that lists agents, such as a project's coordinator."
+        >
+          {jump("agentdefs", "Open Agents")}
+        </Row>
+        <Row
+          kind="jump"
+          title="Tools that are switched off"
           setBy="Workstation"
-          where="Where the conversation runs, then its project, section and folders."
+          where="One line per group, so the agent says what it needs instead of pretending."
+        >
+          {jump("tools", "Open Tools")}
+        </Row>
+        <Row
+          kind="view"
+          title="Code mode's tool list"
+          setBy="Workstation"
+          where="While code mode is on: the tools its scripts can call, written for each request."
+        >
+          <Note>
+            Written for each request from the tools the scripts can call. It
+            cannot be replaced.
+          </Note>
+        </Row>
+      </Section>
+      <Section
+        title="Instructions"
+        info="In this order, general before specific. Where two parts disagree, the later one wins."
+      >
+        <Row
+          kind="view"
+          title="1. Base"
+          setBy="Workstation"
+          where="The same for every agent: what Workstation is, how to work, how to read a message."
         >
           {list === undefined ? null : (
             <p className="rounded-md bg-muted/50 p-3 text-xs leading-relaxed whitespace-pre-wrap">
@@ -99,10 +124,18 @@ export function InstructionsPage({
           )}
         </Row>
         <Row
-          kind="edit"
-          title="Your instructions for every conversation"
+          kind="jump"
+          title="2. You: personalization"
           setBy="You"
-          where="Every conversation gets these, the coordinator too."
+          where="Your style, traits and what agents should know about you."
+        >
+          {jump("personalization", "Open Personalization")}
+        </Row>
+        <Row
+          kind="edit"
+          title="2. You: for every conversation"
+          setBy="You"
+          where="Every conversation gets these, Athena too."
         >
           {list === undefined ? null : (
             <Everyone text={list.everyone} onSaved={read} />
@@ -110,15 +143,34 @@ export function InstructionsPage({
         </Row>
         <Row
           kind="jump"
-          title="Coordinator, project, section and conversation"
+          title="3. Profile"
+          setBy="Found in files"
+          where="Who the agent is here: Athena, a coordinator, a worker, or an agent of yours. A plain conversation has none."
+        >
+          {jump("agentdefs", "Open Agents")}
+        </Row>
+        <Row
+          kind="view"
+          title="4. Place"
           setBy="You"
-          where="Each conversation's own layers."
+          where="The project and its folders, then the project's, section's and conversation's own instructions."
         >
           <Note>
-            Edited in the setup sidebar's Instructions section, on the
-            coordinator's page and in the project dialog.
+            Edited on the project's settings page and in a conversation's setup
+            sidebar, under Instructions.
           </Note>
-          {jump("coordinator", "Open the coordinator's page")}
+        </Row>
+        <Row
+          kind="view"
+          title="5. State"
+          setBy="Workstation"
+          where="What changes as work goes on: the project's status note and notes, and the mode's rule."
+        >
+          <Note>
+            Written by Workstation from the project's status note, its notes
+            file and the conversation's mode. A conversation's setup sidebar
+            shows the whole prompt it was last sent.
+          </Note>
         </Row>
       </Section>
     </div>

@@ -50,11 +50,23 @@ export function partsOf(setup: ConversationSetup): Part[] {
       label: skill.name,
       tokens: skill.listingTokens,
     }));
+  // The parts of the instructions, in the order the agent reads them.
+  const LEVELS: Record<string, string> = {
+    workstation: "base",
+    personal: "personalization",
+    everyone: "every conversation",
+    coordinator: "your instructions for it",
+    place: "project and folders",
+    state: "status, notes and mode",
+  };
   const layers = setup.layers
     .filter((layer) => layer.text.trim() !== "")
     .map((layer) => ({
-      key: `${layer.level}:${layer.id ?? ""}`,
-      label: layer.name ?? layer.level,
+      key: `${layer.level}:${layer.id ?? layer.name ?? ""}`,
+      label:
+        layer.level === "profile"
+          ? `profile: ${layer.name ?? ""}`
+          : (layer.name ?? LEVELS[layer.level] ?? layer.level),
       tokens: Math.ceil(layer.text.length / 4),
     }));
   const files = (setup.folderFiles ?? []).map((file) => ({

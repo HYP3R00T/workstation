@@ -4,6 +4,7 @@
 // and skill switches. Each choice either follows the machine's ("Machine (…)") or is set for the project,
 // with a reset.
 import type {
+  AgentDefCatalog,
   ProviderState,
   UpdateProject,
   Workspace,
@@ -66,6 +67,20 @@ export function ProjectSettings({
   const [confirm, setConfirm] = useState<ConfirmSpec>();
   const [error, setError] = useState<string>();
   const preferences = usePreferences();
+  // The agents a conversation can start as, and the machine's choice, for "Start as".
+  const [agentDefs, setAgentDefs] = useState<AgentDefCatalog>();
+  useEffect(() => {
+    let current = true;
+    void fetch("/api/agent-defs")
+      .then((response) => (response.ok ? response.json() : undefined))
+      .then((body: AgentDefCatalog | undefined) => {
+        if (current) setAgentDefs(body);
+      })
+      .catch(() => undefined);
+    return () => {
+      current = false;
+    };
+  }, []);
   const patch = (change: UpdateProject) => {
     if (project === undefined) return;
     setError(undefined);
@@ -225,6 +240,21 @@ export function ProjectSettings({
                 }}
               />
             </SettingsRow>
+            <SettingsRow
+              label="Start as"
+              info="The agent a new conversation here starts as. It is a starting point: type #name in a conversation to change it, or # alone to drop it."
+            >
+              <Choice
+                label="Start as"
+                value={project.startAs}
+                machine={agentDefs?.startAs ?? "No agent"}
+                options={[
+                  { value: "none", label: "No agent" },
+                  ...startChoices(agentDefs, project.startAs),
+                ]}
+                onChange={(value) => patch({ startAs: value })}
+              />
+            </SettingsRow>
             <SettingsRow label="Thinking">
               <Choice
                 label="Thinking"
@@ -349,6 +379,26 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
 }
 
 /** A select whose first choice follows the machine's value. */
+/** The agents a new conversation can start as: usable, switched on, and not ones that only run as a child. */
+export function startChoices(
+  catalog: AgentDefCatalog | undefined,
+  current: string | undefined,
+): { value: string; label: string }[] {
+  const names = (catalog?.agents ?? [])
+    .filter(
+      (agent) =>
+        agent.scope !== "builtin" &&
+        agent.status === "ok" &&
+        agent.enabled &&
+        agent.mode !== "ask",
+    )
+    .map((agent) => agent.name);
+  // A choice whose agent is gone stays in the list, so it can be seen and changed.
+  if (current !== undefined && current !== "none" && !names.includes(current))
+    names.push(current);
+  return names.map((name) => ({ value: name, label: name }));
+}
+
 function Choice({
   label,
   value,

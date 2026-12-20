@@ -9,6 +9,7 @@ import type {
   AgentDefCatalog,
   ConversationInfo,
   Item,
+  Workspace,
 } from "@workstation/protocol";
 import { startCore } from "../core.ts";
 import { silentLogger } from "../logging/logger.ts";
@@ -26,6 +27,9 @@ async function write(path: string, text: string): Promise<void> {
   await mkdir(join(path, ".."), { recursive: true });
   await writeFile(path, text);
 }
+
+/** Not one of Workstation's own profiles, which every scan ends with. */
+const notBuiltin = (agent: { scope: string }) => agent.scope !== "builtin";
 
 describe("agent definitions", () => {
   let dir: string;
@@ -97,6 +101,8 @@ describe("agent definitions", () => {
         ["Project .claude", true],
         ["Claude Code", true],
         ["egm", true],
+        // Workstation's own profiles are read last, so any file above with the same name replaces one.
+        ["Workstation", false],
       ],
     );
     const { agents, roots: info } = await scanAgents(roots);
@@ -151,6 +157,7 @@ describe("agent definitions", () => {
     );
     const names = async (sources: { claude?: boolean; plugins?: boolean }) =>
       (await scanAgents(await agentRoots({ userHome: home, sources }))).agents
+        .filter(notBuiltin)
         .map((a) => a.name)
         .sort();
     assert.deepEqual(await names({}), ["claude-one", "own", "plugin-one"]);
@@ -173,14 +180,20 @@ describe("agent definitions", () => {
     const scan = async (hidden: string[]) =>
       scanAgents(await agentRoots({ userHome: home, custom: [extra], hidden }));
     const shown = await scan([]);
-    assert.deepEqual(shown.agents.map((a) => a.name).sort(), ["added", "own"]);
+    assert.deepEqual(
+      shown.agents
+        .filter(notBuiltin)
+        .map((a) => a.name)
+        .sort(),
+      ["added", "own"],
+    );
     const added = shown.roots.find((root) => root.path === extra);
     assert.equal(added?.custom, true);
     assert.equal(added?.active, true);
     assert.equal(added?.scope, "custom");
     const hidden = await scan([extra]);
     assert.deepEqual(
-      hidden.agents.map((a) => a.name),
+      hidden.agents.filter(notBuiltin).map((a) => a.name),
       ["own"],
     );
     const off = hidden.roots.find((root) => root.path === extra);
@@ -201,7 +214,7 @@ describe("agent definitions", () => {
     assert.ok(before.roots.some((root) => root.path === claude));
     const after = await scan([claude]);
     assert.ok(!after.roots.some((root) => root.path === claude));
-    assert.deepEqual(after.agents, []);
+    assert.deepEqual(after.agents.filter(notBuiltin), []);
   });
 
   test("three levels of switches decide which agents are on", () => {
@@ -252,7 +265,7 @@ describe("agent definitions", () => {
 
   test("the hand-over names the agent and keeps the whole request", () => {
     const text = askMessage("reviewer", "Check the notes.\nAll of them.");
-    assert.match(text, /call the subagent tool with agent "reviewer"/);
+    assert.match(text, /call the agent tool with agent "reviewer"/);
     assert.ok(text.endsWith("Check the notes.\nAll of them."));
   });
 
@@ -334,7 +347,21 @@ describe("agent definitions through Core", () => {
         return { status: response.status, body: (await response.json()) as T };
       };
       const first = await request<AgentDefCatalog>("GET", "/api/agent-defs");
-      assert.equal(first.body.agents.length, 1);
+      // Workstation's own profiles are listed after the owner's, read-only.
+      assert.deepEqual(
+        first.body.agents
+          .filter((a) => a.scope === "builtin")
+          .map((a) => a.name),
+        [
+          "antigravity",
+          "athena",
+          "claude-code",
+          "codex",
+          "coordinator",
+          "worker",
+        ],
+      );
+      assert.equal(first.body.agents.filter(notBuiltin).length, 1);
       assert.equal(first.body.agents[0]?.name, "explorer");
       assert.equal(first.body.agents[0]?.editable, false);
       const bad = await request<{ error: string }>("PUT", "/api/agent-defs", {
@@ -347,7 +374,10 @@ describe("agent definitions through Core", () => {
         text: agent("mine", "My own."),
       });
       assert.deepEqual(
-        saved.body.agents.map((a) => [a.name, a.editable]).sort(),
+        saved.body.agents
+          .filter(notBuiltin)
+          .map((a) => [a.name, a.editable])
+          .sort(),
         [
           ["explorer", false],
           ["mine", true],
@@ -363,7 +393,7 @@ describe("agent definitions through Core", () => {
         "/api/agent-defs?name=mine",
       );
       assert.deepEqual(
-        gone.body.agents.map((a) => a.name),
+        gone.body.agents.filter(notBuiltin).map((a) => a.name),
         ["explorer"],
       );
     } finally {
@@ -374,7 +404,7 @@ describe("agent definitions through Core", () => {
 });
 
 describe("using agents", () => {
-  test("subagent plays a named agent, the prompt lists agents, and a fork skill points at its agent", async () => {
+  test("the agent tool plays a named agent, a plain prompt lists none, and a fork skill points at its agent", async () => {
     const base = await mkdtemp(join(tmpdir(), "ws-agents-use-"));
     const userHome = join(base, "home");
     await write(
@@ -419,7 +449,7 @@ describe("using agents", () => {
         await request<ConversationInfo>("POST", "/api/conversations", {})
       ).body.id;
       await request("PUT", `/api/conversations/${id}/tools`, {
-        tools: { subagent: true },
+        tools: { agent: true },
       });
       const send = (text: string) =>
         request("POST", `/api/conversations/${id}/messages`, {
@@ -431,7 +461,7 @@ describe("using agents", () => {
           async () => {
             const found = (await allItems(core.url, cookie, 100, id)).filter(
               (item): item is Extract<Item, { kind: "toolResult" }> =>
-                item.kind === "toolResult" && item.name === "subagent",
+                item.kind === "toolResult" && item.name === "agent",
             );
             return found.length === 0 ? undefined : found;
           },
@@ -446,7 +476,9 @@ describe("using agents", () => {
       assert.equal(typeof first?.conversationId, "number");
       // The agent's instructions are in the child's system instructions, not in its first message (which is the bare
       // task, as above): the stub answers "show the instructions" with that part of the prompt it was given.
-      await send("delegate to reviewer: show the instructions");
+      await send(
+        "delegate to reviewer: show the instructions about reviewer agent",
+      );
       const system = await until(
         async () =>
           (await results()).find((item) =>
@@ -467,7 +499,8 @@ describe("using agents", () => {
         refused.output.text,
         /No agent is called "nobody"\. Agents: reviewer\./,
       );
-      // The prompt lists the agents.
+      // A plain conversation's prompt does not list the agents: it starts one by a name it is given. (A coordinator's
+      // does, which the delegation order's tests read.)
       await send("show the system prompt");
       const prompt = await until(
         async () => {
@@ -475,12 +508,12 @@ describe("using agents", () => {
             .filter((item) => item.kind === "assistant")
             .at(-1);
           const text = last === undefined ? "" : assistantText(last);
-          return /Agents you can start/.test(text) ? text : undefined;
+          return /You run inside Workstation/.test(text) ? text : undefined;
         },
         30_000,
         "the prompt",
       );
-      assert.match(prompt, /- reviewer: Checks notes\./);
+      assert.doesNotMatch(prompt, /Agents you can start/);
       const skills = await request<{
         skills: { name: string; fork?: boolean; agent?: string }[];
       }>("GET", "/api/skills");
@@ -552,7 +585,9 @@ describe("switches through Core", () => {
       },
       async ({ request }) => {
         const names = (catalog: AgentDefCatalog) =>
-          catalog.agents.filter((a) => a.enabled).map((a) => a.name);
+          catalog.agents
+            .filter((a) => a.enabled && notBuiltin(a))
+            .map((a) => a.name);
         const first = await request<AgentDefCatalog>("GET", "/api/agent-defs");
         assert.deepEqual(names(first.body), ["critic", "writer"]);
         const off = await request<AgentDefCatalog>(
@@ -602,9 +637,96 @@ describe("#name through Core", () => {
       "Checks notes.",
       "mode: ask\n",
     ),
+    "home/.agents/agents/boxed.md": agent(
+      "boxed",
+      "Works without a shell.",
+      "disallowedTools: bash\non: stub_report\n",
+    ),
     "home/.agents/skills/helper/SKILL.md":
       "---\nname: helper\ndescription: Helps.\n---\n\nHelper steps go here.\n",
   };
+
+  test("an agent a conversation becomes never has what it rules out, and has what it switches on", async () => {
+    await withCore(files, async ({ core, cookie, request }) => {
+      const project = (
+        await request<{ id: string; sections?: unknown }>(
+          "POST",
+          "/api/projects",
+          { name: "Box", folders: [core.home.root] },
+        )
+      ).body;
+      const workspace = (await request<Workspace>("GET", "/api/workspace"))
+        .body;
+      const sectionId = workspace.sections.find(
+        (section) => section.projectId === project.id,
+      )?.id;
+      const id = (
+        await request<ConversationInfo>("POST", "/api/conversations", {
+          sectionId,
+        })
+      ).body.id;
+      const ask = async (text: string) => {
+        const before = (await allItems(core.url, cookie, 100, id)).filter(
+          (item) => item.kind === "assistant",
+        ).length;
+        await request("POST", `/api/conversations/${id}/messages`, {
+          clientId: randomUUID(),
+          text,
+        });
+        return until(
+          async () => {
+            const items = (await allItems(core.url, cookie, 100, id)).filter(
+              (item) => item.kind === "assistant",
+            );
+            return items.length > before
+              ? assistantText(items.at(-1) as Item)
+              : undefined;
+          },
+          30_000,
+          "the answer",
+        );
+      };
+      // In a project folder the shell is on by default, and the test tool is off.
+      const plain = await ask("list your tools");
+      assert.match(plain, /^bash:/m);
+      assert.doesNotMatch(plain, /^stub_report:/m);
+      await ask("#boxed a short note");
+      const boxed = await ask("list your tools");
+      assert.doesNotMatch(boxed, /^bash:/m);
+      assert.match(boxed, /^stub_report:/m);
+      assert.match(boxed, /^read:/m);
+    });
+  });
+
+  test("a new conversation starts as the agent the machine names, until that is cleared", async () => {
+    await withCore(files, async ({ request }) => {
+      const set = await request<AgentDefCatalog>(
+        "PUT",
+        "/api/agent-defs/switches",
+        { agents: {}, startAs: "critic" },
+      );
+      assert.equal(set.body.startAs, "critic");
+      const made = async () => {
+        const id = (
+          await request<ConversationInfo>("POST", "/api/conversations", {})
+        ).body.id;
+        return (
+          await request<{ agent: ActiveAgent | null }>(
+            "GET",
+            `/api/conversations/${id}/agent`,
+          )
+        ).body.agent;
+      };
+      assert.equal((await made())?.name, "critic");
+      const cleared = await request<AgentDefCatalog>(
+        "PUT",
+        "/api/agent-defs/switches",
+        { agents: {}, startAs: null },
+      );
+      assert.equal(cleared.body.startAs, undefined);
+      assert.equal(await made(), null);
+    });
+  });
 
   test("Be: the agent stays until changed, its instructions are added and the text goes without #name", async () => {
     await withCore(files, async ({ core, cookie, request }) => {
@@ -612,7 +734,7 @@ describe("#name through Core", () => {
         await request<ConversationInfo>("POST", "/api/conversations", {})
       ).body.id;
       await request("PUT", `/api/conversations/${id}/tools`, {
-        tools: { subagent: true },
+        tools: { agent: true, bash: false },
       });
       const last = async () => {
         const items = await allItems(core.url, cookie, 100, id);
@@ -669,7 +791,7 @@ describe("#name through Core", () => {
       assert.match(prompt, /Helper steps go here\./);
       // Its tools only narrow the conversation's.
       const tools = await send("list your tools");
-      assert.match(tools, /subagent/);
+      assert.match(tools, /^agent:/m);
       assert.doesNotMatch(tools, /ask_human/);
       // A lone # drops it.
       const cleared = await request<{ agent: ActiveAgent | null }>(
@@ -761,7 +883,7 @@ describe("#name through Core", () => {
       assert.equal(off.status, 409);
       assert.equal((await post("#reviewer")).status, 409);
       await request("PUT", `/api/conversations/${id}/tools`, {
-        tools: { subagent: true },
+        tools: { agent: true },
       });
       assert.equal((await post("#reviewer")).status, 400);
       // The stub model reads the task in the hand-over and starts the named agent, so the child's answer comes back.
@@ -773,7 +895,7 @@ describe("#name through Core", () => {
         async () =>
           (await allItems(core.url, cookie, 100, id)).find(
             (item): item is Extract<Item, { kind: "toolResult" }> =>
-              item.kind === "toolResult" && item.name === "subagent",
+              item.kind === "toolResult" && item.name === "agent",
           ),
         30_000,
         "the subagent's result",

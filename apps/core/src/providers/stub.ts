@@ -28,7 +28,8 @@
 // - a message with images gets "I see <n> images." and its text back;
 // - a message containing "short" gets a one-line answer;
 // - a message starting "show the envelope" gets back the message exactly as the model got it, in Core's provenance envelope;
-// - "show the instructions" gets back only the agent's instructions section of that prompt;
+// - "show the instructions" gets back only the agent's instructions section of that prompt, and "show the
+//   instructions about <words>" only its paragraphs that have those words (answers are cut when long);
 // - a message containing "system prompt" gets back the instructions the model was given, so they can be checked;
 // - anything else gets a long answer, streamed at `tokensPerSecond`.
 
@@ -317,9 +318,9 @@ const answer: FauxResponseFactory = (context) => {
       [
         fauxText("Using a background agent."),
         fauxToolCall(
-          "background_agent",
+          "agent",
           background[1] !== undefined
-            ? { action: "spawn", task: background[1] }
+            ? { task: background[1], background: true }
             : background[2] !== undefined
               ? {
                   action:
@@ -336,7 +337,7 @@ const answer: FauxResponseFactory = (context) => {
     return fauxAssistantMessage(
       [
         fauxText("Handing that to another agent."),
-        fauxToolCall("delegate", { agent: "auto", task: unasked[1] ?? "" }),
+        fauxToolCall("agent", { agent: "auto", task: unasked[1] ?? "" }),
       ],
       { stopReason: "toolUse" },
     );
@@ -345,7 +346,7 @@ const answer: FauxResponseFactory = (context) => {
     return fauxAssistantMessage(
       [
         fauxText("Handing that to another agent."),
-        fauxToolCall("delegate", {
+        fauxToolCall("agent", {
           agent: external[1] ?? "",
           task: external[2] ?? "",
           // The owner named the agent, which is what lets a short task through.
@@ -383,7 +384,7 @@ const answer: FauxResponseFactory = (context) => {
     return fauxAssistantMessage(
       [
         fauxText("Handing that to a named agent."),
-        fauxToolCall("subagent", {
+        fauxToolCall("agent", {
           agent: toAgent[1] ?? "",
           task: toAgent[2] ?? "",
         }),
@@ -394,8 +395,8 @@ const answer: FauxResponseFactory = (context) => {
   if (delegate !== null)
     return fauxAssistantMessage(
       [
-        fauxText("Handing that to a subagent."),
-        fauxToolCall("subagent", { task: delegate[1] ?? "" }),
+        fauxText("Handing that to an agent."),
+        fauxToolCall("agent", { task: delegate[1] ?? "" }),
       ],
       { stopReason: "toolUse" },
     );
@@ -456,6 +457,16 @@ const answer: FauxResponseFactory = (context) => {
         .map((tool) => `${tool.name}: ${tool.description}`)
         .join("\n") || "No tools.",
     );
+  const about = /\bshow the instructions about (.+)/i.exec(prompt);
+  if (about !== null) {
+    const word = (about[1] ?? "").trim().toLowerCase();
+    return fauxAssistantMessage(
+      instructionsText(context.messages)
+        .split("\n\n")
+        .filter((part) => part.toLowerCase().includes(word))
+        .join("\n\n") || "Nothing about that.",
+    );
+  }
   if (/\bshow the instructions\b/i.test(prompt))
     return fauxAssistantMessage(instructionsText(context.messages));
   if (/\bsystem prompt\b/i.test(prompt))

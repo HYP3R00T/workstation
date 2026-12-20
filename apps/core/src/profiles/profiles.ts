@@ -1,0 +1,220 @@
+// Profiles: the named bundles a conversation runs as. A profile is an agent file (Markdown with frontmatter, the
+// format `.agents/agents` uses) that says who the agent is, which tools it has, who it may start and what its
+// children run as. Athena, a project's coordinator and a worker are the profiles in this folder; nothing else in
+// Core knows what they are told or which tools they get. A persona the owner picks with `#name` is the same kind of
+// file, found on the machine (src/agents). The design note is docs/discovery/primitives.md.
+import { readFileSync } from "node:fs";
+import { listOf } from "../agents/scan.ts";
+import { parseFrontmatter } from "../skills/frontmatter.ts";
+
+export type Profile = {
+  name: string;
+  description: string;
+  /** The only tools it may have, by tool name or tool group ID; absent means whatever is switched on. */
+  tools?: readonly string[];
+  /** Tools (or groups) it never has, whatever is switched on. */
+  disallowedTools?: readonly string[];
+  /** Tools (or groups) switched on for it unless its own switches say otherwise. */
+  on?: readonly string[];
+  /** Who it may start: nobody's list in its prompt ("none"), every agent found ("all"), or these names. */
+  agents: "none" | "all" | readonly string[];
+  /** The profile its children run as. A profile with workers keeps its own switches for them. */
+  workers?: string;
+  /** An outside program that does the work in place of a model, such as `claude-code`. */
+  runsOn?: string;
+  /** Its instructions, with `{variables}`. */
+  body: string;
+};
+
+/** What a profile's file says, or undefined when it is not a profile (no frontmatter, or no name). */
+export function parseProfile(text: string): Profile | undefined {
+  const parsed = parseFrontmatter(text);
+  const name = parsed?.fields.name?.trim();
+  if (parsed === undefined || name === undefined || name === "")
+    return undefined;
+  const list = (key: string) => listOf(parsed.fields[key]);
+  const agents = list("agents");
+  const one = (key: string) => {
+    const value = parsed.fields[key]?.trim();
+    return value === undefined || value === "" ? undefined : value;
+  };
+  const tools = list("tools");
+  const disallowed = list("disallowedTools");
+  const on = list("on");
+  const workers = one("workers");
+  const runsOn = one("runs_on");
+  return {
+    name,
+    description: parsed.fields.description?.trim() ?? "",
+    ...(tools === undefined ? {} : { tools }),
+    ...(disallowed === undefined ? {} : { disallowedTools: disallowed }),
+    ...(on === undefined ? {} : { on }),
+    agents: startsOf(agents),
+    ...(workers === undefined ? {} : { workers }),
+    ...(runsOn === undefined ? {} : { runsOn }),
+    body: parsed.body.trim(),
+  };
+}
+
+/** An `agents:` line as who may be started: `all`, `none` (also when absent), or the names. */
+export function startsOf(
+  agents: readonly string[] | undefined,
+): Profile["agents"] {
+  if (agents === undefined || agents.length === 0) return "none";
+  if (agents.length === 1 && agents[0] === "all") return "all";
+  if (agents.length === 1 && agents[0] === "none") return "none";
+  return agents;
+}
+
+const load = (file: string): Profile => {
+  const profile = parseProfile(
+    readFileSync(new URL(file, import.meta.url), "utf8"),
+  );
+  if (profile === undefined) throw new Error(`${file} is not a profile.`);
+  return profile;
+};
+
+/** The profiles that ship with Core, by name. */
+const BUILTIN = {
+  athena: load("./athena.md"),
+  coordinator: load("./coordinator.md"),
+  worker: load("./worker.md"),
+  "claude-code": load("./claude-code.md"),
+  codex: load("./codex.md"),
+  antigravity: load("./antigravity.md"),
+} satisfies Record<string, Profile>;
+
+export type ProfileName = keyof typeof BUILTIN;
+
+/** The owner's own files that replace a built-in profile, by name. */
+let replaced: ReadonlyMap<string, Profile> = new Map();
+
+/**
+ * Takes the owner's agent files that have a built-in profile's name: each replaces that profile from now on. Core
+ * calls this whenever it has read the owner's agents folder.
+ */
+export function replaceProfiles(
+  files: readonly {
+    name: string;
+    description: string;
+    instructions: string;
+    tools?: readonly string[] | undefined;
+    disallowedTools?: readonly string[] | undefined;
+    on?: readonly string[] | undefined;
+    agents?: readonly string[] | undefined;
+    workers?: string | undefined;
+    runsOn?: string | undefined;
+  }[],
+): void {
+  replaced = new Map(
+    files
+      .filter((file) => file.name in BUILTIN)
+      .map((file) => [
+        file.name,
+        {
+          name: file.name,
+          description: file.description,
+          ...(file.tools === undefined ? {} : { tools: file.tools }),
+          ...(file.disallowedTools === undefined
+            ? {}
+            : { disallowedTools: file.disallowedTools }),
+          ...(file.on === undefined ? {} : { on: file.on }),
+          agents: startsOf(file.agents),
+          ...(file.workers === undefined ? {} : { workers: file.workers }),
+          ...(file.runsOn === undefined ? {} : { runsOn: file.runsOn }),
+          body: file.instructions,
+        },
+      ]),
+  );
+}
+
+const current = (name: ProfileName): Profile =>
+  replaced.get(name) ?? BUILTIN[name];
+
+/** The profiles a conversation can run as by what it is: Core's own, or the owner's file of the same name. */
+export const PROFILES = {
+  get athena(): Profile {
+    return current("athena");
+  },
+  get coordinator(): Profile {
+    return current("coordinator");
+  },
+  get worker(): Profile {
+    return current("worker");
+  },
+  get "claude-code"(): Profile {
+    return current("claude-code");
+  },
+  get codex(): Profile {
+    return current("codex");
+  },
+  get antigravity(): Profile {
+    return current("antigravity");
+  },
+};
+
+/** The file a built-in profile is written in, for whoever wants to read it. */
+export const profileFile = (name: ProfileName): string =>
+  new URL(`./${name}.md`, import.meta.url).pathname;
+
+/** The built-in profiles that run on an outside program, by that program's ID. */
+export const OUTSIDE: ReadonlyMap<string, Profile> = new Map(
+  Object.values(BUILTIN)
+    .filter((profile: Profile) => profile.runsOn !== undefined)
+    .map((profile) => [profile.runsOn as string, profile]),
+);
+
+/**
+ * A profile's instructions with its variables filled in. `{name}` takes the variable's value; one that is not given
+ * stays as written. A line that starts with `{if name}` is kept, without that mark, only when the variable is set and
+ * not empty.
+ */
+export function renderProfile(
+  profile: Pick<Profile, "body">,
+  variables: Readonly<Record<string, string | undefined>>,
+): string {
+  const has = (name: string) => (variables[name] ?? "") !== "";
+  return profile.body
+    .split("\n")
+    .flatMap((line) => {
+      const condition = /^\s*\{if ([a-z][a-z0-9_.]*)\}\s?/.exec(line);
+      if (condition === null) return [line];
+      return has(condition[1] ?? "") ? [line.slice(condition[0].length)] : [];
+    })
+    .join("\n")
+    .replace(/\{([a-z][a-z0-9_.]*)\}/g, (whole, name: string) =>
+      Object.hasOwn(variables, name) ? (variables[name] ?? "") : whole,
+    )
+    .trim();
+}
+
+/**
+ * The tool names a profile's list stands for: a tool's own name, or every tool of a group named by its ID.
+ * `groupTools` gives a group's tools, or undefined when the name is not a group.
+ */
+export function expandTools(
+  names: readonly string[] | undefined,
+  groupTools: (id: string) => readonly string[] | undefined,
+): Set<string> {
+  const out = new Set<string>();
+  for (const name of names ?? []) {
+    const group = groupTools(name);
+    if (group === undefined) out.add(name);
+    else for (const tool of group) out.add(tool);
+  }
+  return out;
+}
+
+/** Whether a profile may have a tool at all: in its `tools` when it has that list, and not in `disallowedTools`. */
+export function allows(
+  profile: Profile | undefined,
+  tool: string,
+  groupTools: (id: string) => readonly string[] | undefined,
+): boolean {
+  if (profile === undefined) return true;
+  if (expandTools(profile.disallowedTools, groupTools).has(tool)) return false;
+  return (
+    profile.tools === undefined ||
+    expandTools(profile.tools, groupTools).has(tool)
+  );
+}
