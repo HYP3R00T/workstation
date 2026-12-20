@@ -1099,30 +1099,32 @@ function ProjectTree({
   const sections = workspace.sections.filter(
     (section) => section.projectId === project.id,
   );
+  const first = sections[0];
+  // Where a conversation is listed: its own section, or for a worker of the coordinator outside this project's
+  // sections, the first one.
+  const homeOf = (item: ConversationInfo) =>
+    item.workerOf !== undefined &&
+    !sections.some((section) => section.id === item.sectionId)
+      ? first?.id
+      : item.sectionId;
+  // The coordinator's workers sit in the same list as the owner's own conversations, ordered and limited the same way.
   const inSection = (section: Section) =>
     workspace.conversations
       // The project's coordinator is the project row itself, never a row of the list.
       .filter(
         (item) =>
-          item.sectionId === section.id &&
           item.coordinatorOf === undefined &&
-          item.workerOf === undefined &&
-          item.pinned !== true,
+          item.pinned !== true &&
+          (item.workerOf === undefined ||
+            (project.coordinator !== undefined &&
+              item.workerOf === project.coordinator)) &&
+          homeOf(item) === section.id,
       )
       .sort((a, b) => b.createdAt - a.createdAt);
   const count = sections.reduce(
     (total, section) => total + inSection(section).length,
     0,
   );
-  const first = sections[0];
-  const workers = workspace.conversations
-    .filter(
-      (item) =>
-        project.coordinator !== undefined &&
-        item.workerOf === project.coordinator &&
-        item.pinned !== true,
-    )
-    .sort((a, b) => b.createdAt - a.createdAt);
   const coordinatorSelected =
     project.coordinator !== undefined && project.coordinator === selectedId;
   const page = useProjectPage();
@@ -1189,7 +1191,7 @@ function ProjectTree({
       />
       <CollapsibleContent>
         <div className="pb-1">
-          {count > 0 || workers.length > 0 || first === undefined ? null : (
+          {count > 0 || first === undefined ? null : (
             <Row
               inset={NAME_X}
               icon={<SquarePenIcon />}
@@ -1219,14 +1221,6 @@ function ProjectTree({
               />
             ))
           )}
-          <ConversationList
-            conversations={workers}
-            workspace={workspace}
-            selectedId={selectedId}
-            actions={actions}
-            inset={WORKER_X}
-            limit={SHORT_LIST}
-          />
           <ArchivedList
             conversations={archived}
             workspace={workspace}
@@ -1321,11 +1315,10 @@ function SectionTree({
 
 /**
  * Where a project's conversations start, in pixels: exactly the project's name, so each one's first letter sits right
- * under the project's (its icon starts 12 in, is 16 wide and 8 apart from the name). There are only these two tiers, so
- * the workers a coordinator started sit at the same place.
+ * under the project's (its icon starts 12 in, is 16 wide and 8 apart from the name). The workers a coordinator started
+ * are in the same list, at the same place.
  */
 const NAME_X = 36;
-const WORKER_X = NAME_X;
 /** A conversation's status icon and the gap after it: the icon sits under the project's, its title under the name. */
 const ICON_STEP = 24;
 

@@ -607,7 +607,7 @@ export const ConversationInfo = z.object({
   sectionId: z.string().optional(),
   /** The project this conversation coordinates: it only delegates to workers. */
   coordinatorOf: z.string().optional(),
-  /** The coordinator conversation that delegated this one: a worker, listed under it, not among ordinary conversations. */
+  /** The coordinator conversation that delegated this one: a worker, listed in its project among the ordinary conversations. */
   workerOf: z.number().int().optional(),
   /** The conversation whose agent last handed it work (the coordinator's `admin_delegate`), for that one's worker tray. */
   delegatedBy: z.number().int().optional(),
