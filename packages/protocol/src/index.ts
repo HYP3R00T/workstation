@@ -683,7 +683,7 @@ export type ConversationInfo = z.infer<typeof ConversationInfo>;
 export const CoordinatorAvatar = z.string().trim().min(1).max(40);
 export type CoordinatorAvatar = z.infer<typeof CoordinatorAvatar>;
 
-/** How the coordinator talks, like ChatGPT's base styles. "default" adds nothing to its instructions. */
+/** A tone the coordinator had before Personalization took it over; read only to carry an old choice across. */
 export const CoordinatorTone = z.enum([
   "default",
   "concise",
@@ -692,17 +692,160 @@ export const CoordinatorTone = z.enum([
 ]);
 export type CoordinatorTone = z.infer<typeof CoordinatorTone>;
 
-/** The coordinator's personality: the name it answers to, how it looks, and the owner's instructions. */
+/** How every agent talks, like ChatGPT's base styles. "default" adds nothing. */
+export const PersonalStyle = z.enum([
+  "default",
+  "efficient",
+  "friendly",
+  "professional",
+  "candid",
+]);
+export type PersonalStyle = z.infer<typeof PersonalStyle>;
+
+/** Each style's words, as every agent reads them. */
+export const STYLE_TEXT: Record<PersonalStyle, string> = {
+  default: "",
+  efficient:
+    "Keep answers short and to the point. Lead with the answer, skip preamble and small talk, and give detail only when asked.",
+  friendly:
+    "Talk in a warm, relaxed way. Short sentences; encourage without gushing, and never fill silence.",
+  professional:
+    "Talk in a precise, professional and measured way. Complete sentences, no slang and no jokes.",
+  candid:
+    "Be direct. Say plainly what you think, including disagreement and what will not work, and give your reasons.",
+};
+
+/** A trait turned up or down from the style's own; "default" leaves it to the style. */
+export const TraitLevel = z.enum(["less", "default", "more"]);
+export type TraitLevel = z.infer<typeof TraitLevel>;
+
+export const PERSONAL_TRAITS = [
+  {
+    id: "warmth",
+    title: "Warm",
+    more: "Be warm and personal.",
+    less: "Keep warmth to a minimum: plain and neutral.",
+  },
+  {
+    id: "enthusiasm",
+    title: "Enthusiastic",
+    more: "Show enthusiasm where it fits.",
+    less: "Stay calm and understated; no exclamation marks.",
+  },
+  {
+    id: "structure",
+    title: "Headers and lists",
+    more: "Use headers and lists to organise longer answers.",
+    less: "Write in paragraphs; use headers and lists only when the content is a list.",
+  },
+  {
+    id: "emoji",
+    title: "Emoji",
+    more: "Use emoji now and then.",
+    less: "Never use emoji.",
+  },
+] as const;
+export type PersonalTrait = (typeof PERSONAL_TRAITS)[number]["id"];
+
+/** The owner's personalization: the base every conversation, coordinator and agent starts from. */
+export const Personalization = z.object({
+  style: PersonalStyle.optional(),
+  traits: z
+    .object({
+      warmth: TraitLevel.optional(),
+      enthusiasm: TraitLevel.optional(),
+      structure: TraitLevel.optional(),
+      emoji: TraitLevel.optional(),
+    })
+    .optional(),
+  /** What agents call the owner. */
+  nickname: z.string().max(60).optional(),
+  occupation: z.string().max(120).optional(),
+  /** Anything else the owner wants every agent to know about them. */
+  about: z.string().max(5000).optional(),
+});
+export type Personalization = z.infer<typeof Personalization>;
+
+/** `PATCH /api/personalization`: the fields to change; an empty text removes it. */
+export const UpdatePersonalization = Personalization;
+export type UpdatePersonalization = z.infer<typeof UpdatePersonalization>;
+
+/** Personalization as sections every agent reads; an empty one is left out of the merge. */
+export function personalSections(
+  personal: Personalization | undefined,
+): { id: string; title: string; text: string }[] {
+  const traits = PERSONAL_TRAITS.flatMap((trait) => {
+    const level = personal?.traits?.[trait.id];
+    return level === "more"
+      ? [trait.more]
+      : level === "less"
+        ? [trait.less]
+        : [];
+  });
+  const style = STYLE_TEXT[personal?.style ?? "default"];
+  const you = [
+    personal?.nickname ? `Call the owner ${personal.nickname}.` : "",
+    personal?.occupation ? `They work as: ${personal.occupation}.` : "",
+    personal?.about ?? "",
+  ].filter((line) => line.trim() !== "");
+  return [
+    {
+      id: "style",
+      title: "How to talk",
+      text: [style, ...traits].filter(Boolean).join("\n"),
+    },
+    { id: "you", title: "About the owner", text: you.join("\n") },
+  ];
+}
+
+/** Sections merged into one text, each under its title. */
+export function mergeSections(
+  sections: readonly { title: string; text: string }[],
+): string {
+  return sections
+    .filter((section) => section.text.trim() !== "")
+    .map((section) => `## ${section.title}\n${section.text.trim()}`)
+    .join("\n\n");
+}
+
+/** A section of the owner's own instructions for the coordinator, with a title of its own. */
+export const InstructionSection = z.object({
+  id: z.string().trim().min(1).max(40),
+  title: z.string().trim().min(1, "Give the section a title.").max(80),
+  text: z.string().max(20_000),
+});
+export type InstructionSection = z.infer<typeof InstructionSection>;
+
+/** The coordinator's personality: the name it answers to, how it looks, and the owner's instructions in sections. */
 export const CoordinatorProfile = z.object({
   name: z.string(),
   avatar: CoordinatorAvatar,
   color: ProjectColor,
-  /** How it talks; absent is "default". */
-  tone: CoordinatorTone.optional(),
-  /** Added to its instructions after its name. */
+  /** The owner's general instructions for it; the coordinator may rewrite these itself. */
   instructions: z.string().optional(),
+  /** Sections the owner added, in order. */
+  sections: z.array(InstructionSection).optional(),
 });
 export type CoordinatorProfile = z.infer<typeof CoordinatorProfile>;
+
+/** The coordinator's own instruction sections, on top of Personalization; an empty one is left out of the merge. */
+export function coordinatorSections(
+  profile: CoordinatorProfile,
+): { id: string; title: string; text: string }[] {
+  return [
+    {
+      id: "instructions",
+      title: "Instructions",
+      text: profile.instructions ?? "",
+    },
+    ...(profile.sections ?? []),
+  ];
+}
+
+/** The coordinator's own sections merged into the one text it is given. */
+export function mergeCoordinatorSections(profile: CoordinatorProfile): string {
+  return mergeSections(coordinatorSections(profile));
+}
 
 /**
  * A note a coordinator keeps between conversations: Athena's own (`scope` "global") or a project coordinator's (the
@@ -806,6 +949,8 @@ export const Workspace = z.object({
   inbox: z.array(InboxItem).optional(),
   /** What the coordinators remember, oldest first; absent while there is none. */
   notes: z.array(MemoryNote).optional(),
+  /** The owner's personalization, every agent's base; absent while nothing is set. */
+  personalization: Personalization.optional(),
 });
 export type Workspace = z.infer<typeof Workspace>;
 
@@ -901,13 +1046,13 @@ export const CreateConversation = z.object({
 });
 export type CreateConversation = z.infer<typeof CreateConversation>;
 
-/** `PATCH /api/coordinator`: its name, look, tone or instructions. */
+/** `PATCH /api/coordinator`: its name, look or instructions. */
 export const UpdateCoordinator = z.object({
   name: z.string().trim().min(1, "Give it a name.").max(40).optional(),
   avatar: CoordinatorAvatar.optional(),
   color: ProjectColor.optional(),
-  tone: CoordinatorTone.optional(),
   instructions: Instructions.optional(),
+  sections: z.array(InstructionSection).max(20).optional(),
 });
 export type UpdateCoordinator = z.infer<typeof UpdateCoordinator>;
 
@@ -1241,6 +1386,7 @@ export type ToolState = z.infer<typeof ToolState>;
 export const InstructionLayer = z.object({
   level: z.enum([
     "workstation",
+    "personal",
     "everyone",
     "coordinator",
     "project",

@@ -35,6 +35,7 @@ import {
 import { CoordinatorPreferences } from "@/features/coordinator/CoordinatorPreferences.tsx";
 import { MachineTabs } from "@/features/machines/MachineTabs.tsx";
 import { usePreferenceMachine } from "@/features/machines/preference-machine.ts";
+import { PersonalizationPage } from "@/features/personalization/PersonalizationPage.tsx";
 import { AboutPage } from "./AboutPage.tsx";
 import { AgentsPage } from "./AgentsPage.tsx";
 import { ConversationsPage } from "./ConversationsPage.tsx";
@@ -205,6 +206,8 @@ function pageFor(
       return <AppearanceTab />;
     case "keyboard":
       return <KeyboardTab />;
+    case "personalization":
+      return <PersonalizationPage workspace={workspace} />;
     case "coordinator":
       return (
         <CoordinatorPreferences profile={coordinator} workspace={workspace} />

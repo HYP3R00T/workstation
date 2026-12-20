@@ -16,6 +16,12 @@ export const PREFERENCE_TABS = [
     group: "client",
   },
   { id: "keyboard", title: "Shortcuts", place: "client", group: "client" },
+  {
+    id: "personalization",
+    title: "Personalization",
+    place: "machine",
+    group: "agents",
+  },
   /** Shown under the coordinator's own name. */
   {
     id: "coordinator",

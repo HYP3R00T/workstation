@@ -62,6 +62,7 @@ import {
   ThinkingChoice,
   UpdateConversation,
   UpdateCoordinator,
+  UpdatePersonalization,
   UpdateProject,
   UpdateSchedule,
   UpdateSection,
@@ -594,6 +595,14 @@ export function createHandler(options: HttpOptions) {
     if (route === "GET /api/events") return events(req, res, url, session);
     if (route === "GET /api/workspace") {
       return sendJson(res, 200, conversation.workspace());
+    }
+    if (route === "PATCH /api/personalization") {
+      const patch = parse(UpdatePersonalization, await readJson(req));
+      return sendJson(
+        res,
+        200,
+        await conversation.updatePersonalization(patch),
+      );
     }
     if (route === "PATCH /api/coordinator") {
       const patch = parse(UpdateCoordinator, await readJson(req));

@@ -338,7 +338,6 @@ describe("projects, sections and conversations", () => {
       name: "Athena",
       avatar: "prism",
       color: "teal",
-      tone: "concise",
       instructions: "Prefer bullet points.",
     });
     assert.equal(changed.status, 200);
@@ -352,7 +351,35 @@ describe("projects, sections and conversations", () => {
     const instructions = coordinatorInstructions(after.profile);
     assert.match(instructions, /You are Athena/);
     assert.match(instructions, /Prefer bullet points/);
-    assert.match(instructions, /short and to the point/);
+    assert.match(instructions, /## Instructions\nPrefer bullet points/);
+    // Added sections follow, each under its title.
+    await request("PATCH", "/api/coordinator", {
+      sections: [{ id: "x1", title: "Projects", text: "Workstation first." }],
+    });
+    const sectioned = coordinatorInstructions((await workspace()).profile);
+    assert.match(sectioned, /## Projects\nWorkstation first\./);
+    // Personalization is every conversation's base, the coordinator's too.
+    await request("PATCH", "/api/personalization", {
+      style: "efficient",
+      traits: { emoji: "less" },
+      nickname: "Raj",
+      about: "I work late.",
+    });
+    const personal = (await workspace()).personalization;
+    assert.equal(personal?.style, "efficient");
+    await request("PATCH", "/api/personalization", {
+      traits: { emoji: "default" },
+      about: "",
+    });
+    assert.deepEqual((await workspace()).personalization, {
+      style: "efficient",
+      nickname: "Raj",
+    });
+    await request("PATCH", "/api/personalization", {
+      style: "default",
+      nickname: "",
+    });
+    assert.equal((await workspace()).personalization, undefined);
     const blank = await request<{ error: string }>(
       "PATCH",
       "/api/coordinator",
@@ -363,6 +390,7 @@ describe("projects, sections and conversations", () => {
     assert.equal(blank.status, 400);
     await request("PATCH", "/api/coordinator", {
       ...DEFAULT_PROFILE,
+      sections: [],
       instructions: "",
     });
   });
@@ -404,6 +432,7 @@ describe("projects, sections and conversations", () => {
     assert.doesNotMatch(renamed, /Athena/);
     await request("PATCH", "/api/coordinator", {
       ...DEFAULT_PROFILE,
+      sections: [],
       instructions: "",
     });
 

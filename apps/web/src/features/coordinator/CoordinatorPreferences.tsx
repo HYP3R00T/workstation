@@ -1,18 +1,24 @@
-// The coordinator's own Preferences page: who it is (avatar and name, one compact block), how it talks, and the owner's
-// instructions for it. Changes save as they are made, like the rest of Preferences; clearing its conversation is the
-// destructive icon at the top right. Its colour is not its own: the app's accent colour is global.
-import type {
-  CoordinatorProfile,
-  CoordinatorTone,
-  UpdateCoordinator,
-  Workspace,
+// The coordinator's own Preferences page, in two halves. On the left, who it is (avatar and name), its Admin mode, its
+// folders and tools. On the right, what it is told: first the owner's Personalization, which every agent reads and is
+// changed on its own page, then the owner's instructions for it alone, as sections it reads merged into one. Changes
+// save as they are made, like the rest of Preferences; clearing its conversation is the destructive icon at the top.
+// Its colour is not its own: the app's accent colour is global.
+import {
+  type CoordinatorProfile,
+  type InstructionSection,
+  mergeCoordinatorSections,
+  mergeSections,
+  type Personalization,
+  personalSections,
+  type UpdateCoordinator,
+  type Workspace,
 } from "@workstation/protocol";
 import type { AdminMode } from "@workstation/protocol/settings";
 import {
+  Button,
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
-  ComingSoonRow,
   GlyphChoice,
   Hint,
   IconButton,
@@ -21,18 +27,30 @@ import {
   PickerGroup,
   SettingsGroup,
   SettingsRow,
-  Textarea,
   ToggleGroup,
   ToggleGroupItem,
 } from "@workstation/ui";
-import { ChevronRightIcon, EraserIcon } from "lucide-react";
-import { useState } from "react";
+import {
+  ChevronRightIcon,
+  EraserIcon,
+  PlusIcon,
+  Trash2Icon,
+  UserRoundPenIcon,
+} from "lucide-react";
+import { useEffect, useState } from "react";
+import { useShell } from "@/app/shell.tsx";
 import {
   ConfirmDialog,
   type ConfirmSpec,
 } from "@/features/conversations/WorkspaceDialogs.tsx";
 import { workspaceApi } from "@/features/conversations/workspace.ts";
-import { Notes } from "@/features/memory/Notes.tsx";
+import {
+  Part,
+  Said,
+  Told,
+  useDraft,
+  Words,
+} from "@/features/personalization/parts.tsx";
 import { usePreferences } from "@/features/preferences/use-preferences.tsx";
 import { AthenaTools } from "./AthenaTools.tsx";
 import { AVATAR_SEEDS, Avatar } from "./Avatar.tsx";
@@ -101,19 +119,6 @@ const ADMIN_MODE_OPTIONS: {
   },
 ];
 
-export const TONE_OPTIONS: { value: CoordinatorTone; label: string }[] = [
-  { value: "default", label: "Plain" },
-  { value: "concise", label: "Brief" },
-  { value: "friendly", label: "Warm" },
-  { value: "formal", label: "Formal" },
-];
-export const TONE_LINES: Record<CoordinatorTone, string> = {
-  default: "Says what is needed, in ordinary sentences.",
-  concise: "Short answers, no small talk.",
-  friendly: "Short sentences, says good morning, never fills silence.",
-  formal: "Complete sentences, measured, no jokes.",
-};
-
 export function CoordinatorPreferences({
   profile,
   workspace,
@@ -122,13 +127,7 @@ export function CoordinatorPreferences({
   workspace?: Workspace | undefined;
 }) {
   if (profile === undefined) return null;
-  return (
-    <ProfileForm
-      key={JSON.stringify(profile)}
-      profile={profile}
-      workspace={workspace}
-    />
-  );
+  return <ProfileForm profile={profile} workspace={workspace} />;
 }
 
 function ProfileForm({
@@ -139,7 +138,7 @@ function ProfileForm({
   workspace: Workspace | undefined;
 }) {
   const [name, setName] = useState(profile.name);
-  const [instructions, setInstructions] = useState(profile.instructions ?? "");
+  useEffect(() => setName(profile.name), [profile.name]);
   const [problem, setProblem] = useState<string>();
   const [confirm, setConfirm] = useState<ConfirmSpec>();
   const save = async (patch: UpdateCoordinator) => {
@@ -150,10 +149,6 @@ function ProfileForm({
     if (next === "") setName(profile.name);
     else if (next !== profile.name) void save({ name: next });
   };
-  const saveInstructions = () => {
-    if (instructions !== (profile.instructions ?? ""))
-      void save({ instructions });
-  };
   const preferences = usePreferences();
   const adminMode =
     (preferences.value("coordinator.adminMode") as AdminMode | undefined) ??
@@ -162,201 +157,292 @@ function ProfileForm({
     ADMIN_MODE_OPTIONS.find((item) => item.value === adminMode) ??
     ADMIN_MODE_OPTIONS[4];
   return (
-    <div className="grid gap-6">
-      <div className="flex items-center gap-3">
-        <Avatar
-          avatar={profile.avatar}
-          color={profile.color}
-          className="size-12 shrink-0"
-        />
-        <div className="grid min-w-0 max-w-sm flex-1 gap-1">
-          <Label htmlFor="coordinator-name" className="sr-only">
-            Name
-          </Label>
-          <Input
-            id="coordinator-name"
-            value={name}
-            maxLength={40}
-            className="h-9 text-base font-medium"
-            onChange={(event) => setName(event.target.value)}
-            onBlur={saveName}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") event.currentTarget.blur();
-            }}
+    <div className="grid items-start gap-8 lg:grid-cols-2">
+      <div className="grid min-w-0 gap-6">
+        <div className="flex items-center gap-3">
+          <Avatar
+            avatar={profile.avatar}
+            color={profile.color}
+            className="size-12 shrink-0"
           />
-        </div>
-        <div className="flex-1" />
-        <IconButton
-          danger
-          label={`Clear ${profile.name}'s conversation`}
-          onClick={() =>
-            setConfirm({
-              title: `Clear ${profile.name}'s conversation?`,
-              description: "It starts over with no messages.",
-              confirm: "Clear",
-              run: workspaceApi.clearCoordinator,
-            })
-          }
-        >
-          <EraserIcon />
-        </IconButton>
-      </div>
-      <div className="grid gap-2">
-        <Label>Avatar</Label>
-        <PickerGroup
-          label="Avatar"
-          value={profile.avatar}
-          onChange={(next) => void save({ avatar: next })}
-        >
-          {[
-            ...(AVATAR_SEEDS.some((seed) => seed === profile.avatar)
-              ? []
-              : [profile.avatar]),
-            ...AVATAR_SEEDS,
-          ].map((avatar) => (
-            <GlyphChoice
-              key={avatar}
-              value={avatar}
-              name={avatar}
-              chosen={avatar === profile.avatar}
-              large
-            >
-              <Avatar
-                avatar={avatar}
-                color={profile.color}
-                className="size-9"
-              />
-            </GlyphChoice>
-          ))}
-        </PickerGroup>
-      </div>
-      <div className="grid gap-2">
-        <Label>How {profile.name} talks to you</Label>
-        <ToggleGroup
-          variant="segmented"
-          aria-label="Tone"
-          value={[profile.tone ?? "default"]}
-          onValueChange={(next) => {
-            const tone = next[0];
-            if (tone !== undefined) void save({ tone });
-          }}
-          className="self-start"
-        >
-          {TONE_OPTIONS.map((option) => (
-            <ToggleGroupItem key={option.value} value={option.value}>
-              {option.label}
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
-        <p className="text-xs text-muted-foreground">
-          {TONE_LINES[profile.tone ?? "default"]}
-        </p>
-      </div>
-      <div className="grid gap-2">
-        <Label htmlFor="coordinator-instructions">Instructions</Label>
-        <p className="text-xs leading-relaxed text-muted-foreground">
-          Defaults to a neutral voice without assuming gender. Add personality,
-          tone, or routing preferences here (for example, how to delegate
-          project vs. standalone tasks).
-        </p>
-        <Textarea
-          id="coordinator-instructions"
-          value={instructions}
-          maxLength={20_000}
-          rows={8}
-          placeholder="What to focus on, personality or tone, and how to handle or delegate work"
-          onChange={(event) => setInstructions(event.target.value)}
-          onBlur={saveInstructions}
-        />
-      </div>
-      {problem !== undefined ? (
-        <p role="alert" className="text-sm text-destructive">
-          {problem}
-        </p>
-      ) : null}
-      <SettingsGroup>
-        <SettingsRow
-          label="Admin mode"
-          hint="Sets the maximum blast radius for the global coordinator."
-          wide
-        >
-          <ToggleGroup
-            variant="segmented"
-            aria-label="Admin mode"
-            value={[adminMode]}
-            onValueChange={(values) => {
-              const next = values[0];
-              if (next !== undefined)
-                void preferences.set("coordinator.adminMode", next);
-            }}
+          <div className="grid min-w-0 max-w-sm flex-1 gap-1">
+            <Label htmlFor="coordinator-name" className="sr-only">
+              Name
+            </Label>
+            <Input
+              id="coordinator-name"
+              value={name}
+              maxLength={40}
+              className="h-9 text-base font-medium"
+              onChange={(event) => setName(event.target.value)}
+              onBlur={saveName}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") event.currentTarget.blur();
+              }}
+            />
+          </div>
+          <div className="flex-1" />
+          <IconButton
+            danger
+            label={`Clear ${profile.name}'s conversation`}
+            onClick={() =>
+              setConfirm({
+                title: `Clear ${profile.name}'s conversation?`,
+                description: "It starts over with no messages.",
+                confirm: "Clear",
+                run: workspaceApi.clearCoordinator,
+              })
+            }
           >
-            {ADMIN_MODE_OPTIONS.map((option) => (
-              <Hint
-                key={option.value}
-                label={option.hint}
-                render={<ToggleGroupItem value={option.value} />}
-              >
-                {option.label}
-              </Hint>
-            ))}
-          </ToggleGroup>
-        </SettingsRow>
-        <Collapsible>
-          <CollapsibleTrigger className="group/admin-details flex w-full items-center gap-2 px-4 py-2.5 text-left text-xs text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
-            <ChevronRightIcon className="size-3.5 shrink-0 transition-transform duration-(--motion-duration) group-data-[panel-open]/admin-details:rotate-90" />
-            <span className="font-medium text-foreground/85">
-              {selectedMode?.label}
-            </span>
-            <span className="truncate">— {selectedMode?.hint}</span>
-          </CollapsibleTrigger>
-          <CollapsibleContent>
-            {selectedMode === undefined ? null : (
-              <dl className="grid gap-2 border-t border-border/50 bg-muted/20 px-4 py-3 text-xs">
-                <div className="grid grid-cols-[4.5rem_1fr] gap-2">
-                  <dt className="font-medium text-foreground/85">Allows</dt>
-                  <dd className="text-muted-foreground">
-                    {selectedMode.allows}
-                  </dd>
-                </div>
-                <div className="grid grid-cols-[4.5rem_1fr] gap-2">
-                  <dt className="font-medium text-foreground/85">Blocks</dt>
-                  <dd className="text-muted-foreground">
-                    {selectedMode.blocks}
-                  </dd>
-                </div>
-                <div className="grid grid-cols-[4.5rem_1fr] gap-2">
-                  <dt className="font-medium text-foreground/85">Best for</dt>
-                  <dd className="text-muted-foreground">
-                    {selectedMode.bestFor}
-                  </dd>
-                </div>
-              </dl>
-            )}
-          </CollapsibleContent>
-        </Collapsible>
-      </SettingsGroup>
-      <div className="grid gap-2">
-        <Label>What {profile.name} remembers</Label>
-        <p className="text-xs text-muted-foreground">
-          Notes {profile.name} keeps between conversations. They are in every
-          answer; rewrite or remove any. Facts about you live here too.
-        </p>
-        <div className="rounded-xl bg-card p-2">
-          <Notes
-            workspace={workspace}
-            scope="global"
-            empty={`Nothing yet. ${profile.name} keeps notes as they learn how you work.`}
-          />
+            <EraserIcon />
+          </IconButton>
         </div>
+        <div className="grid gap-2">
+          <Label>Avatar</Label>
+          <PickerGroup
+            label="Avatar"
+            value={profile.avatar}
+            onChange={(next) => void save({ avatar: next })}
+          >
+            {[
+              ...(AVATAR_SEEDS.some((seed) => seed === profile.avatar)
+                ? []
+                : [profile.avatar]),
+              ...AVATAR_SEEDS,
+            ].map((avatar) => (
+              <GlyphChoice
+                key={avatar}
+                value={avatar}
+                name={avatar}
+                chosen={avatar === profile.avatar}
+                large
+              >
+                <Avatar
+                  avatar={avatar}
+                  color={profile.color}
+                  className="size-9"
+                />
+              </GlyphChoice>
+            ))}
+          </PickerGroup>
+        </div>
+        {problem !== undefined ? (
+          <p role="alert" className="text-sm text-destructive">
+            {problem}
+          </p>
+        ) : null}
         <SettingsGroup>
-          <ComingSoonRow
-            label="How memory works"
-            hint="Which notes are kept, what gets forgotten, and what project coordinators remember. Still being decided."
-          />
+          <SettingsRow
+            label="Admin mode"
+            hint="Sets the maximum blast radius for the global coordinator."
+            wide
+          >
+            <ToggleGroup
+              variant="segmented"
+              aria-label="Admin mode"
+              value={[adminMode]}
+              onValueChange={(values) => {
+                const next = values[0];
+                if (next !== undefined)
+                  void preferences.set("coordinator.adminMode", next);
+              }}
+            >
+              {ADMIN_MODE_OPTIONS.map((option) => (
+                <Hint
+                  key={option.value}
+                  label={option.hint}
+                  render={<ToggleGroupItem value={option.value} />}
+                >
+                  {option.label}
+                </Hint>
+              ))}
+            </ToggleGroup>
+          </SettingsRow>
+          <Collapsible>
+            <CollapsibleTrigger className="group/admin-details flex w-full items-center gap-2 px-4 py-2.5 text-left text-xs text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
+              <ChevronRightIcon className="size-3.5 shrink-0 transition-transform duration-(--motion-duration) group-data-[panel-open]/admin-details:rotate-90" />
+              <span className="font-medium text-foreground/85">
+                {selectedMode?.label}
+              </span>
+              <span className="truncate">— {selectedMode?.hint}</span>
+            </CollapsibleTrigger>
+            <CollapsibleContent>
+              {selectedMode === undefined ? null : (
+                <dl className="grid gap-2 bg-muted/20 px-4 py-3 text-xs">
+                  {(
+                    [
+                      ["Allows", selectedMode.allows],
+                      ["Blocks", selectedMode.blocks],
+                      ["Best for", selectedMode.bestFor],
+                    ] as const
+                  ).map(([term, text]) => (
+                    <div
+                      key={term}
+                      className="grid grid-cols-[4.5rem_1fr] gap-2"
+                    >
+                      <dt className="font-medium text-foreground/85">{term}</dt>
+                      <dd className="text-muted-foreground">{text}</dd>
+                    </div>
+                  ))}
+                </dl>
+              )}
+            </CollapsibleContent>
+          </Collapsible>
         </SettingsGroup>
+        <AthenaTools name={profile.name} />
       </div>
-      <AthenaTools name={profile.name} />
+      <Instructions
+        profile={profile}
+        personal={workspace?.personalization}
+        save={save}
+      />
       <ConfirmDialog spec={confirm} onClose={() => setConfirm(undefined)} />
     </div>
+  );
+}
+
+/**
+ * The right half: what the coordinator is told. Personalization first, as every agent reads it (changed on its own
+ * page), then the owner's instructions for it alone, each section saved when the cursor leaves it, then all of it
+ * merged as it reads it. Each box keeps what is being typed while another section saves.
+ */
+function Instructions({
+  profile,
+  personal,
+  save,
+}: {
+  profile: CoordinatorProfile;
+  personal: Personalization | undefined;
+  save: (patch: UpdateCoordinator) => Promise<void>;
+}) {
+  const shell = useShell();
+  const sections = profile.sections ?? [];
+  const base = personalSections(personal);
+  const change = (id: string, patch: Partial<InstructionSection>) =>
+    void save({
+      sections: sections.map((item) =>
+        item.id === id ? { ...item, ...patch } : item,
+      ),
+    });
+  const merged = [mergeSections(base), mergeCoordinatorSections(profile)]
+    .filter(Boolean)
+    .join("\n\n");
+  return (
+    <Told
+      title={`What ${profile.name} is told`}
+      info={`Read top to bottom as one text: your Personalization, then what is only for ${profile.name}.`}
+      text={merged}
+    >
+      {base.map((section) => (
+        <Part
+          key={section.id}
+          quiet
+          title={section.title}
+          action={
+            <IconButton
+              label="Change in Personalization"
+              onClick={() => shell.openPreferences("personalization")}
+            >
+              <UserRoundPenIcon />
+            </IconButton>
+          }
+        >
+          <Said
+            text={section.text}
+            empty={section.id === "style" ? "Default voice." : "Nothing yet."}
+          />
+        </Part>
+      ))}
+      <Part title="Instructions">
+        <Words
+          label="Instructions"
+          saved={profile.instructions ?? ""}
+          placeholder={`What ${profile.name} should focus on, and how to handle or delegate work`}
+          onSave={(instructions) => void save({ instructions })}
+        />
+      </Part>
+      {sections.map((section) => (
+        <Part
+          key={section.id}
+          title={
+            <Title
+              saved={section.title}
+              onSave={(title) => change(section.id, { title })}
+            />
+          }
+          action={
+            <IconButton
+              danger
+              label={`Remove ${section.title}`}
+              onClick={() =>
+                void save({
+                  sections: sections.filter((item) => item.id !== section.id),
+                })
+              }
+            >
+              <Trash2Icon />
+            </IconButton>
+          }
+        >
+          <Words
+            label={section.title}
+            saved={section.text}
+            placeholder="What it should know or do"
+            onSave={(text) => change(section.id, { text })}
+          />
+        </Part>
+      ))}
+      <Button
+        variant="ghost"
+        size="sm"
+        className="self-start"
+        disabled={sections.length >= 20}
+        onClick={() =>
+          void save({
+            sections: [
+              ...sections,
+              {
+                id: crypto.randomUUID().slice(0, 8),
+                title: "New section",
+                text: "",
+              },
+            ],
+          })
+        }
+      >
+        <PlusIcon />
+        Add a section
+      </Button>
+    </Told>
+  );
+}
+
+/** An added section's title, saved when the cursor leaves it; an empty one goes back to what it was. */
+function Title({
+  saved,
+  onSave,
+}: {
+  saved: string;
+  onSave: (title: string) => void;
+}) {
+  const { draft, setDraft, focus, blur } = useDraft(saved);
+  return (
+    <input
+      aria-label="Section title"
+      value={draft}
+      maxLength={80}
+      onFocus={focus}
+      onChange={(event) => setDraft(event.target.value)}
+      onBlur={() => {
+        blur();
+        const title = draft.trim();
+        if (title === "") setDraft(saved);
+        else if (title !== saved) onSave(title);
+      }}
+      onKeyDown={(event) => {
+        if (event.key === "Enter") event.currentTarget.blur();
+      }}
+      className="w-full min-w-0 bg-transparent text-sm font-medium outline-none"
+    />
   );
 }

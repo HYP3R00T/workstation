@@ -207,6 +207,7 @@ describe("tools and a conversation's setup", () => {
       current.layers.map((layer) => [layer.level, layer.text]),
       [
         ["workstation", current.layers[0]?.text],
+        ["personal", ""],
         ["everyone", "Answer in British English."],
         ["project", "Prefer small pull requests."],
         ["section", ""],

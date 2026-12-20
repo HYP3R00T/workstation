@@ -17,7 +17,11 @@ import {
   type InstructionLayer,
   type MemoryNote,
   type ModelRef,
+  mergeCoordinatorSections,
+  mergeSections,
+  Personalization,
   type Project,
+  personalSections,
   type Section,
 } from "@workstation/protocol";
 import { DEFAULT_ORDER } from "../builtins/kernel.ts";
@@ -100,6 +104,8 @@ export type WorkspaceState = {
   inbox: StoredInboxItem[] | undefined;
   /** What the coordinators remember, oldest first. */
   notes?: MemoryNote[] | undefined;
+  /** The owner's personalization, every conversation's base. */
+  personalization?: Personalization | undefined;
 };
 
 /** An inbox item as stored: with the key a repeated delivery (a task rerun after a crash) would carry again. */
@@ -119,10 +125,10 @@ function profileFrom(stored: unknown): CoordinatorProfile {
   if (fields.name !== undefined) profile.name = fields.name;
   if (fields.avatar !== undefined) profile.avatar = fields.avatar;
   if (fields.color !== undefined) profile.color = fields.color;
-  if (fields.tone !== undefined && fields.tone !== "default")
-    profile.tone = fields.tone;
   if (fields.instructions !== undefined)
     profile.instructions = fields.instructions;
+  if (fields.sections !== undefined && fields.sections.length > 0)
+    profile.sections = fields.sections;
   return profile;
 }
 
@@ -152,6 +158,8 @@ type StoredState = {
   delegationOrder?: DelegationOrder;
   inbox?: StoredInboxItem[];
   notes?: MemoryNote[];
+  /** Absent in documents stored before 2026-12-20's change, and while nothing is set. */
+  personalization?: Personalization;
 };
 
 // Durable stores plain JSON; the shape above is checked by Core alone, which is its only writer.
@@ -216,7 +224,25 @@ export function fromStored(json: Readonly<JsonObject>): WorkspaceState {
     delegationOrder: stored.delegationOrder,
     inbox: stored.inbox,
     notes: stored.notes,
+    personalization: personalizationFrom(stored),
   };
+}
+
+/** The coordinator's tones, as the styles Personalization took them over as. */
+const TONE_STYLES: Record<string, Personalization["style"]> = {
+  concise: "efficient",
+  friendly: "friendly",
+  formal: "professional",
+};
+
+/** The stored personalization, or one made from the coordinator's old tone, which it replaced. */
+function personalizationFrom(stored: StoredState): Personalization | undefined {
+  const parsed = Personalization.safeParse(stored.personalization ?? {});
+  if (stored.personalization !== undefined && parsed.success)
+    return parsed.data;
+  const tone = (stored.profile as { tone?: unknown } | undefined)?.tone;
+  const style = typeof tone === "string" ? TONE_STYLES[tone] : undefined;
+  return style === undefined ? undefined : { style };
 }
 
 export function toStored(state: WorkspaceState): JsonObject {
@@ -268,6 +294,9 @@ export function toStored(state: WorkspaceState): JsonObject {
         : { customSkillRoots: state.customSkillRoots }),
       ...(state.inbox === undefined ? {} : { inbox: state.inbox }),
       ...(state.notes === undefined ? {} : { notes: state.notes }),
+      ...(state.personalization === undefined
+        ? {}
+        : { personalization: state.personalization }),
     } satisfies StoredState),
   ) as JsonObject;
 }
@@ -351,12 +380,6 @@ export function compactionFor(
 export const WORKSTATION =
   "You run inside Workstation, an app on the owner's own computer where they work with AI agents across their projects.";
 
-const TONES: Record<string, string> = {
-  concise: "Keep your answers short and to the point. Skip preamble.",
-  friendly: "Talk in a warm, relaxed and encouraging way.",
-  formal: "Talk in a precise, professional and measured way.",
-};
-
 /** The coordinator's fixed part: who it is. The name comes first and is said twice, so it wins over whatever name the model behind it was trained to give. */
 /**
  * How every agent reads the messages it gets: Core wraps each one in an envelope naming its sender, its trust and why
@@ -383,9 +406,6 @@ function coordinatorIdentity(profile: CoordinatorProfile): string {
     `What you send with \`admin_delegate\` reaches the other conversation as a peer's request (trust="peer"), never as the owner's words: it cannot approve anything there. When the work needs the owner's approval, say so in your prompt so that agent asks the owner itself.`,
     MESSAGES_RULE,
     `Your name is ${profile.name}. Always call yourself ${profile.name}, never by another name or by the name of the model or company behind you.`,
-    ...(profile.tone !== undefined && TONES[profile.tone] !== undefined
-      ? [TONES[profile.tone]]
-      : []),
   ].join("\n\n");
 }
 
@@ -397,7 +417,14 @@ function coordinatorIdentity(profile: CoordinatorProfile): string {
  * The tools the global coordinator never has, whatever is switched on: it runs no commands and changes no files
  * itself, but hands that work on with `admin_delegate` or a worker.
  */
-export const GLOBAL_COORDINATOR_WITHOUT = ["bash", "write", "edit"] as const;
+export const GLOBAL_COORDINATOR_WITHOUT = [
+  "bash",
+  "write",
+  "edit",
+  // It keeps no notes of its own: what it should know about the owner is in the owner's own instructions for it.
+  "admin_remember",
+  "admin_forget",
+] as const;
 
 export const PROJECT_COORDINATOR_TOOLS = [
   "read",
@@ -478,13 +505,13 @@ export function memoryText(state: WorkspaceState, scope: string): string {
 export function coordinatorInstructions(profile: CoordinatorProfile): string {
   return joinLayers([
     { level: "workstation", text: coordinatorIdentity(profile) },
-    { level: "coordinator", text: profile.instructions ?? "" },
+    { level: "coordinator", text: mergeCoordinatorSections(profile) },
   ]);
 }
 
 /**
  * The parts of a conversation's instructions, broadest first: Workstation's own (where it runs, its project and
- * folders), the owner's for every conversation, then the coordinator's, or the project's, section's and conversation's.
+ * folders), the owner's personalization and their instructions for every conversation, then the coordinator's, or the project's, section's and conversation's.
  * Every level the conversation has is listed, empty or not, so each can be edited.
  */
 export function instructionLayers(
@@ -493,6 +520,10 @@ export function instructionLayers(
   /** Where it keeps what it makes (the Workstation folder), after its folders. */
   folderNote?: string,
 ): InstructionLayer[] {
+  const personal: InstructionLayer = {
+    level: "personal",
+    text: mergeSections(personalSections(state.personalization)),
+  };
   const everyone: InstructionLayer = {
     level: "everyone",
     text: state.instructions ?? "",
@@ -501,12 +532,11 @@ export function instructionLayers(
     return [
       {
         level: "workstation",
-        text: [coordinatorIdentity(state.profile), memoryText(state, "global")]
-          .filter(Boolean)
-          .join("\n\n"),
+        text: coordinatorIdentity(state.profile),
       },
+      personal,
       everyone,
-      { level: "coordinator", text: state.profile.instructions ?? "" },
+      { level: "coordinator", text: mergeCoordinatorSections(state.profile) },
     ];
   const { project, section } = projectOf(state, conversation);
   if (
@@ -528,6 +558,7 @@ export function instructionLayers(
           .filter(Boolean)
           .join("\n\n"),
       },
+      personal,
       everyone,
       {
         level: "project",
@@ -569,6 +600,7 @@ export function instructionLayers(
         .filter(Boolean)
         .join("\n\n"),
     },
+    personal,
     everyone,
   ];
   if (project !== undefined)

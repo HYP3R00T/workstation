@@ -2,18 +2,18 @@
 // they talk), then light or dark and the picture on Home. Every step changes the real setting at once, so the preview
 // beside it is the app as it will be; all of it can be changed later in Preferences. Shown until it is finished or
 // skipped, once per browser.
-import type { CoordinatorProfile } from "@workstation/protocol";
+import type { CoordinatorProfile, PersonalStyle } from "@workstation/protocol";
 import { Button, Input, ToggleGroup, ToggleGroupItem } from "@workstation/ui";
 import { ArrowRightIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { workspaceApi } from "@/features/conversations/workspace.ts";
 import { AVATAR_SEEDS, Avatar } from "@/features/coordinator/Avatar.tsx";
-import {
-  TONE_LINES,
-  TONE_OPTIONS,
-} from "@/features/coordinator/CoordinatorPreferences.tsx";
 import { setHome, useHome } from "@/features/home/home.ts";
 import { SCENES, Scene } from "@/features/home/Scene.tsx";
+import {
+  STYLE_OPTIONS,
+  savePersonalization,
+} from "@/features/personalization/PersonalizationPage.tsx";
 import { usePreferences } from "@/features/preferences/use-preferences.tsx";
 import { createStore } from "@/lib/store.ts";
 
@@ -48,6 +48,7 @@ export function Welcome({
   const [step, setStep] = useState(0);
   const [you, setYou] = useState(home.name);
   const [name, setName] = useState(profile?.name ?? "Athena");
+  const [style, setStyle] = useState<PersonalStyle>("default");
   const mode =
     (preferences.value("appearance.theme") as string | undefined) ?? "system";
   const steps = 3;
@@ -159,26 +160,31 @@ export function Welcome({
                     ))}
                   </div>
                 </Field>
-                <Field label="How they talk to you">
+                <Field label="How agents talk to you">
                   <ToggleGroup
                     variant="segmented"
-                    aria-label="Tone"
-                    value={[profile.tone ?? "default"]}
+                    aria-label="Style"
+                    value={[style]}
                     onValueChange={(next) => {
-                      const tone = next[0];
-                      if (tone !== undefined)
-                        void workspaceApi.updateCoordinator({ tone });
+                      const picked = next[0];
+                      if (picked === undefined) return;
+                      setStyle(picked);
+                      void savePersonalization({ style: picked });
                     }}
                     className="self-start"
                   >
-                    {TONE_OPTIONS.map((option) => (
+                    {STYLE_OPTIONS.map((option) => (
                       <ToggleGroupItem key={option.value} value={option.value}>
                         {option.label}
                       </ToggleGroupItem>
                     ))}
                   </ToggleGroup>
                   <p className="text-xs text-muted-foreground">
-                    {TONE_LINES[profile.tone ?? "default"]}
+                    {
+                      STYLE_OPTIONS.find((option) => option.value === style)
+                        ?.line
+                    }{" "}
+                    For every agent; Personalization in Preferences has more.
                   </p>
                 </Field>
               </>

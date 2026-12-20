@@ -29,7 +29,9 @@ const PAGE_WORDS: Partial<Record<PreferenceTab, string>> = {
     "theme colour color accent dark light font fonts typeface look spell check send enter start home dictation voice",
   keyboard: "keys shortcuts hotkeys bindings",
   notifications: "notify alerts desktop badge tab title count",
-  coordinator: "assistant profile avatar memory athena",
+  personalization:
+    "personalize personalise style tone voice warm friendly efficient professional candid emoji headers lists about me nickname occupation memory",
+  coordinator: "assistant profile avatar athena instructions sections",
   providers:
     "models provider api key sign in login openai anthropic default thinking routing fast answer length verbosity background title retries cache",
   agentdefs:

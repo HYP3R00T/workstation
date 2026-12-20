@@ -184,7 +184,7 @@ describe("admin tools", () => {
     assert.doesNotMatch(projects.text, /Beta|Gamma/);
   });
 
-  test("coordinators keep their own notes, and the owner edits and drops them", async () => {
+  test("project coordinators keep their own notes, the owner edits and drops them, and Athena keeps none", async () => {
     const global = (await workspace()).coordinator;
     const kept = await admin(alphaCoordinator.id, "admin_remember", {
       text: "The owner wants tests before a merge.",
@@ -194,31 +194,34 @@ describe("admin tools", () => {
       (note) => note.text === "The owner wants tests before a merge.",
     );
     assert.equal(mine?.scope, alpha.id);
-    await admin(global, "admin_remember", { text: "Mornings are for review." });
-    const athena = (await workspace()).notes?.find(
-      (note) => note.scope === "global",
-    );
-    assert.ok(athena);
-    // A project coordinator cannot drop Athena's note.
-    const refused = await admin(alphaCoordinator.id, "admin_forget", {
-      id: athena.id,
+    // Athena's notes are her owner's instructions for her instead.
+    const athena = await admin(global, "admin_remember", {
+      text: "Mornings are for review.",
+    });
+    assert.equal(athena.isError, true);
+    // Another project's coordinator cannot drop Alpha's note.
+    const betaCoordinator = (
+      await request<ConversationInfo>(
+        "POST",
+        `/api/projects/${beta.id}/coordinator`,
+        {},
+      )
+    ).body;
+    const refused = await admin(betaCoordinator.id, "admin_forget", {
+      id: mine?.id ?? "",
     });
     assert.equal(refused.isError, true);
     const edited = await request<{ text: string }>(
       "PATCH",
-      `/api/notes/${athena.id}`,
-      { text: "Afternoons are for review." },
+      `/api/notes/${mine?.id}`,
+      { text: "The owner wants tests before every merge." },
     );
-    assert.equal(edited.body.text, "Afternoons are for review.");
+    assert.equal(edited.body.text, "The owner wants tests before every merge.");
     assert.equal(
       (await request("DELETE", `/api/notes/${mine?.id}`)).status,
       200,
     );
-    const left = (await workspace()).notes ?? [];
-    assert.deepEqual(
-      left.map((note) => note.text),
-      ["Afternoons are for review."],
-    );
+    assert.deepEqual((await workspace()).notes ?? [], []);
   });
 
   test("a project's default mode is where its new threads start", async () => {

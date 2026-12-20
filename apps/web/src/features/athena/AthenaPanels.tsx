@@ -16,7 +16,6 @@ import type { ReactNode } from "react";
 import { useShell } from "@/app/shell.tsx";
 import { ProjectIcon } from "@/features/conversations/ProjectIcon.tsx";
 import { Avatar } from "@/features/coordinator/Avatar.tsx";
-import { Notes } from "@/features/memory/Notes.tsx";
 import { openProjectPage } from "@/features/projects/project-page.ts";
 import { useSchedules } from "@/features/schedules/use-schedules.ts";
 import { useStudios } from "@/features/studios/runtime.ts";
@@ -213,12 +212,6 @@ export function AthenaKeeps({
           fact="Tools and sources"
           onClick={() => shell.openPreferences("tools")}
         />
-        <li className="flex flex-col gap-1 pt-4">
-          <h3 className="px-1.5 text-xs text-muted-foreground">
-            What {name === "Athena" ? "she" : name} remembers
-          </h3>
-          <Notes workspace={workspace} scope="global" compact />
-        </li>
       </ul>
     </div>
   );

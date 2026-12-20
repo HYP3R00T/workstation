@@ -29,6 +29,7 @@ import type {
   ModelRef,
   OpenCoordinator,
   Page,
+  Personalization,
   Project,
   ProjectPaths,
   PromptList,
@@ -57,6 +58,7 @@ import type {
   ToolSourceFile,
   UpdateConversation,
   UpdateCoordinator,
+  UpdatePersonalization,
   UpdateProject,
   UpdateSection,
   Usage,
@@ -714,6 +716,9 @@ export class ConversationHost {
       ...(state.notes === undefined || state.notes.length === 0
         ? {}
         : { notes: state.notes }),
+      ...(state.personalization === undefined
+        ? {}
+        : { personalization: state.personalization }),
     };
   }
 
@@ -1548,13 +1553,13 @@ export class ConversationHost {
       if (patch.name !== undefined) profile.name = patch.name;
       if (patch.avatar !== undefined) profile.avatar = patch.avatar;
       if (patch.color !== undefined) profile.color = patch.color;
-      if (patch.tone !== undefined) {
-        if (patch.tone === "default") delete profile.tone;
-        else profile.tone = patch.tone;
-      }
       if (patch.instructions !== undefined) {
         if (patch.instructions.trim() === "") delete profile.instructions;
         else profile.instructions = patch.instructions;
+      }
+      if (patch.sections !== undefined) {
+        if (patch.sections.length === 0) delete profile.sections;
+        else profile.sections = patch.sections;
       }
       return {
         state: {
@@ -2897,6 +2902,39 @@ export class ConversationHost {
       instructions: this.#instructions(state, stored),
       layers: instructionLayers(state, stored, this.#folderNote(state, stored)),
     };
+  }
+
+  /** Changes the owner's personalization, every conversation's base: a field given replaces it, empty text removes it. */
+  updatePersonalization(
+    patch: UpdatePersonalization,
+  ): Promise<Personalization> {
+    return this.#change(async (state) => {
+      const next: Personalization = { ...state.personalization };
+      if (patch.style !== undefined) {
+        if (patch.style === "default") delete next.style;
+        else next.style = patch.style;
+      }
+      if (patch.traits !== undefined) {
+        const traits = { ...next.traits, ...patch.traits };
+        for (const key of Object.keys(traits) as (keyof typeof traits)[])
+          if (traits[key] === "default") delete traits[key];
+        if (Object.keys(traits).length === 0) delete next.traits;
+        else next.traits = traits;
+      }
+      for (const key of ["nickname", "occupation", "about"] as const) {
+        const value = patch[key];
+        if (value === undefined) continue;
+        if (value.trim() === "") delete next[key];
+        else next[key] = value;
+      }
+      return {
+        state: {
+          ...state,
+          personalization: Object.keys(next).length === 0 ? undefined : next,
+        },
+        result: next,
+      };
+    });
   }
 
   /** Sets the owner's instructions for every conversation; empty removes them. */

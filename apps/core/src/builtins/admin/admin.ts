@@ -840,8 +840,10 @@ export const adminRemember = defineTool({
   replay: "safe",
   execute: (args, api, context) =>
     run(api, context, "read", async (w, ops) => {
-      if (ops.remember === undefined)
-        throw new Refused("Notes are not available here.");
+      if (ops.remember === undefined || w.scope.kind === "global")
+        throw new Refused(
+          "Notes are not available here: what you should know about the owner is in their instructions for you.",
+        );
       const text = args.text.trim();
       if (text === "") throw new Refused("Write the note.");
       if (text.length > 2000)
