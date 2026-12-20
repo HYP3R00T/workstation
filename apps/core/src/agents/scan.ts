@@ -251,6 +251,9 @@ async function readAgent(
     ...(listOf(parsed.fields.on) === undefined
       ? {}
       : { on: listOf(parsed.fields.on) as string[] }),
+    ...(listOf(parsed.fields.off) === undefined
+      ? {}
+      : { off: listOf(parsed.fields.off) as string[] }),
     ...(parsed.fields.model === undefined
       ? {}
       : { model: parsed.fields.model.trim() }),

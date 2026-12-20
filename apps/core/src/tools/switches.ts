@@ -9,6 +9,8 @@ export type Switches = Readonly<Record<string, boolean>>;
 export type SwitchLevels = {
   defaults?: Switches | undefined;
   project?: Switches | undefined;
+  /** What the conversation's profile switches on or off by default: above the project, below its own switches. */
+  profile?: Switches | undefined;
   conversation?: Switches | undefined;
 };
 
@@ -20,11 +22,18 @@ export function switchAt<Source extends string>(
   source: Source,
 ): {
   enabled: boolean;
+  // A profile level is given only for tools, whose own source type names it.
   source: Source | "defaults" | "project" | "conversation";
 } {
-  for (const level of ["conversation", "project", "defaults"] as const) {
+  for (const level of [
+    "conversation",
+    "profile",
+    "project",
+    "defaults",
+  ] as const) {
     const value = levels[level]?.[name];
-    if (value !== undefined) return { enabled: value, source: level };
+    if (value !== undefined)
+      return { enabled: value, source: level as Source | "defaults" };
   }
   return { enabled: own, source };
 }

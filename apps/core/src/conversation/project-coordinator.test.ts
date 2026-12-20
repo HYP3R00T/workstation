@@ -161,7 +161,7 @@ describe("project coordinator", () => {
       assert.ok(!names.includes(gone), gone);
   });
 
-  test("it has delegation tools and read, never write or bash, and is told it does no work", async () => {
+  test("its own switches give it any tool, and it is told it does no work", async () => {
     const id = (await request<Project>("GET", "/api/workspace").then(
       (found) =>
         (found.body as unknown as Workspace).projects.find(
@@ -180,33 +180,11 @@ describe("project coordinator", () => {
       .split("\n")
       .filter((line) => /^[a-z_]+: /.test(line))
       .map((line) => line.split(":")[0]);
+    // Its delegation tools are on by default; nothing is locked out, so what the owner switches on is there too.
     assert.ok(names.includes("agent"));
+    assert.ok(names.includes("ask_human"));
     assert.ok(names.includes("read"));
-    assert.ok(!names.includes("write") && !names.includes("bash"));
-    assert.deepEqual(
-      names.filter(
-        (name) =>
-          ![
-            "read",
-            "agent",
-            "ask_human",
-            "admin_list",
-            "admin_rename",
-            "admin_delete",
-            "admin_create",
-            "admin_update_project",
-            "admin_get_settings",
-            "admin_set_setting",
-            "admin_delegate",
-            "admin_update_coordinator",
-            "admin_remember",
-            "admin_forget",
-            "admin_cleanup",
-            "admin_usage",
-          ].includes(name ?? ""),
-      ),
-      [],
-    );
+    assert.ok(names.includes("write") && names.includes("bash"));
     await request("POST", `/api/conversations/${id}/messages`, {
       clientId: randomUUID(),
       text: "show the system prompt",
@@ -214,7 +192,6 @@ describe("project coordinator", () => {
     const prompt = await lastAnswer(id, /You do no work yourself/);
     assert.match(prompt, /coordinator of the project "Site"/);
     assert.match(prompt, /Always say heron\./);
-    assert.match(prompt, /read a file in the project folder/);
   });
 
   test("its workers get the project's instructions, not the coordinator's", async () => {

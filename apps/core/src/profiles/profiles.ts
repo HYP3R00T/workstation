@@ -10,12 +10,13 @@ import { parseFrontmatter } from "../skills/frontmatter.ts";
 export type Profile = {
   name: string;
   description: string;
-  /** The only tools it may have, by tool name or tool group ID; absent means whatever is switched on. */
-  tools?: readonly string[];
-  /** Tools (or groups) it never has, whatever is switched on. */
-  disallowedTools?: readonly string[];
   /** Tools (or groups) switched on for it unless its own switches say otherwise. */
   on?: readonly string[];
+  /**
+   * Tools (or groups) switched off for it unless its own switches say otherwise. A default, never a limit: the owner
+   * can switch any of them on for the conversation. `disallowedTools:` in a file means the same.
+   */
+  off?: readonly string[];
   /** Who it may start: nobody's list in its prompt ("none"), every agent found ("all"), or these names. */
   agents: "none" | "all" | readonly string[];
   /** The profile its children run as. A profile with workers keeps its own switches for them. */
@@ -38,17 +39,15 @@ export function parseProfile(text: string): Profile | undefined {
     const value = parsed.fields[key]?.trim();
     return value === undefined || value === "" ? undefined : value;
   };
-  const tools = list("tools");
-  const disallowed = list("disallowedTools");
+  const off = [...(list("off") ?? []), ...(list("disallowedTools") ?? [])];
   const on = list("on");
   const workers = one("workers");
   const runsOn = one("runs_on");
   return {
     name,
     description: parsed.fields.description?.trim() ?? "",
-    ...(tools === undefined ? {} : { tools }),
-    ...(disallowed === undefined ? {} : { disallowedTools: disallowed }),
     ...(on === undefined ? {} : { on }),
+    ...(off.length === 0 ? {} : { off }),
     agents: startsOf(agents),
     ...(workers === undefined ? {} : { workers }),
     ...(runsOn === undefined ? {} : { runsOn }),
@@ -98,9 +97,9 @@ export function replaceProfiles(
     name: string;
     description: string;
     instructions: string;
-    tools?: readonly string[] | undefined;
     disallowedTools?: readonly string[] | undefined;
     on?: readonly string[] | undefined;
+    off?: readonly string[] | undefined;
     agents?: readonly string[] | undefined;
     workers?: string | undefined;
     runsOn?: string | undefined;
@@ -114,11 +113,11 @@ export function replaceProfiles(
         {
           name: file.name,
           description: file.description,
-          ...(file.tools === undefined ? {} : { tools: file.tools }),
-          ...(file.disallowedTools === undefined
-            ? {}
-            : { disallowedTools: file.disallowedTools }),
           ...(file.on === undefined ? {} : { on: file.on }),
+          ...(() => {
+            const off = [...(file.off ?? []), ...(file.disallowedTools ?? [])];
+            return off.length === 0 ? {} : { off };
+          })(),
           agents: startsOf(file.agents),
           ...(file.workers === undefined ? {} : { workers: file.workers }),
           ...(file.runsOn === undefined ? {} : { runsOn: file.runsOn }),
@@ -203,18 +202,4 @@ export function expandTools(
     else for (const tool of group) out.add(tool);
   }
   return out;
-}
-
-/** Whether a profile may have a tool at all: in its `tools` when it has that list, and not in `disallowedTools`. */
-export function allows(
-  profile: Profile | undefined,
-  tool: string,
-  groupTools: (id: string) => readonly string[] | undefined,
-): boolean {
-  if (profile === undefined) return true;
-  if (expandTools(profile.disallowedTools, groupTools).has(tool)) return false;
-  return (
-    profile.tools === undefined ||
-    expandTools(profile.tools, groupTools).has(tool)
-  );
 }

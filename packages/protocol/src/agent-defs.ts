@@ -46,6 +46,8 @@ export const AgentDef = z.object({
   disallowedTools: z.array(z.string()).optional(),
   /** Tools (or tool groups) switched on for it without a switch, from `on:`. */
   on: z.array(z.string()).optional(),
+  /** Tools (or tool groups) switched off for it by default, from `off:`; the owner's switch still wins. */
+  off: z.array(z.string()).optional(),
   /** `sonnet`, `inherit`, or a full model ID, as written. */
   model: z.string().optional(),
   /** Skills it preloads. */

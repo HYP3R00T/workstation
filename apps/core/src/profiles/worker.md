@@ -2,7 +2,7 @@
 
 name: worker
 description: An agent another agent started with one task. Works alone, checks its work, and ends with a report.
-disallowedTools: agent, ask_human, admin
+off: agent, ask_human, admin
 agents: none
 ---
 

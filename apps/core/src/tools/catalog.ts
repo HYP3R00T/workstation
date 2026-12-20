@@ -42,6 +42,8 @@ export type ToolSwitches = Readonly<Record<string, boolean>>;
 export type ToolLevels = {
   defaults?: ToolSwitches | undefined;
   project?: ToolSwitches | undefined;
+  /** Its profile's defaults (Athena's tools that start off): its own switches still win. */
+  profile?: ToolSwitches | undefined;
   conversation?: ToolSwitches | undefined;
   /** The conversation's project, for groups offered only in one project (a studio's). */
   projectId?: string | undefined;
@@ -53,12 +55,6 @@ export class ToolCatalog {
   readonly support: readonly Extension[];
   readonly #byName = new Map<string, ToolGroupEntry>();
   #registry: Registry | undefined;
-  /**
-   * The tools a conversation can never be given, whatever is switched on: those its profile leaves out. Core sets
-   * this; the default knows no profiles.
-   */
-  never: (conversationId: number) => ReadonlySet<string> = () => new Set();
-
   constructor(
     groups: readonly ToolGroupEntry[],
     support: readonly Extension[] = [],
@@ -126,7 +122,6 @@ export class ToolCatalog {
       sections: [
         section("tools_off", (input) => {
           const offered = new Set(input.agent.tools.map((tool) => tool.name));
-          const never = this.never(Number(input.conversationId));
           const lines = this.#groups
             // A studio's tools belong to its project: elsewhere they are not mentioned at all.
             .filter(
@@ -136,9 +131,7 @@ export class ToolCatalog {
                 group.scope !== "coordinators",
             )
             .flatMap((group) => {
-              const off = group.tools.filter(
-                (tool) => !offered.has(tool.name) && !never.has(tool.name),
-              );
+              const off = group.tools.filter((tool) => !offered.has(tool.name));
               if (off.length === 0) return [];
               return [
                 `- ${group.name} (${off.map((tool) => tool.name).join(", ")}): ${group.description}`,

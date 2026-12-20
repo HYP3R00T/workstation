@@ -39,7 +39,7 @@ Then the instructions, composed by `instructionLayers` in `apps/core/src/convers
 
 Durable stores each section and sends again only the ones that changed, so the order matters for reading (later wins) more than for cost.
 
-Two trims keep the fixed part small. The skills list is grouped under each skills folder, with one line per skill (`- name: description`, cut to 200 characters); when it is over its budget the descriptions are cut to 100, then the last skills are dropped and the list says how many. The note on switched-off tools has one line per group, and leaves out tools the profile can never have and groups only coordinators get.
+Two trims keep the fixed part small. The skills list is grouped under each skills folder, with one line per skill (`- name: description`, cut to 200 characters); when it is over its budget the descriptions are cut to 100, then the last skills are dropped and the list says how many. The note on switched-off tools has one line per group, and leaves out groups only coordinators get. No profile locks a tool out (2026-12-20): a profile's `on` and `off` are defaults, and every agent can be given any tool.
 
 ## Profile files
 
@@ -47,11 +47,11 @@ Frontmatter, beyond `name` and `description`:
 
 | Field             | Meaning                                                                                                                            |
 | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `tools`           | The only tools it may have. A group's ID (`admin`) stands for all of that group's tools. Absent means any.                         |
-| `disallowedTools` | Tools it never has, whatever the switches say.                                                                                     |
-| `on`              | Tools that are on for it without a switch.                                                                                         |
+| `on`              | Tools that start on for it. The conversation's own switch still wins.                                                              |
+| `off`             | Tools that start off for it, such as Athena's file and shell tools. A default, never a lock: the conversation's switch wins.       |
+| `disallowedTools` | Read as `off` in a profile (changed 2026-12-20: no tool is locked out of Athena or a worker).                                      |
 | `agents`          | Which agents its prompt lists: `none`, `all`, or names. Any conversation can still start an agent by a name it is given.           |
-| `workers`         | The profile its children get. A profile with this keeps its conversation's tool switches for its workers, not for itself.          |
+| `workers`         | The profile its children get. Its children start from a copy of its own tool switches.                                             |
 | `runs_on`         | A coding agent installed on the machine (`claude-code`, `codex`, `antigravity`) that does the work, with the body before the task. |
 
 The body takes `{variables}` (`{name}`, `{project.name}`, `{delegation.order}`, `{rules.delete}`) and lines that start with `{if project.review}` or `{if project.isolation}`, which are kept only when that is on.

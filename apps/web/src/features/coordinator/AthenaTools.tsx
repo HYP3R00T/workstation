@@ -1,7 +1,7 @@
 // The global coordinator's tools, on its own Preferences page: every tool it can have, in the Tools page's groups, each
 // with a switch for this conversation alone. The whole list folds; a row is a tool's name and opens to what it does and
-// its arguments. The admin tools (the coordinator's own) are on by default; the rest follow
-// the machine's switches on the Tools page until one is set here. A tool that cannot run here, such as the file tools
+// its arguments. The admin tools (the coordinator's own) are on by default, and the file and shell tools and notes
+// start off; the rest follow the machine's switches on the Tools page. Every one can be switched here. A tool that cannot run here, such as the file tools
 // in a conversation with no folder, says so on its row. A project's coordinator has the admin and delegation tools for
 // its project only, and other conversations can switch the admin tools on for themselves, off by default.
 import type { ConversationSetup, ToolCatalog } from "@workstation/protocol";

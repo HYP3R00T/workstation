@@ -1282,11 +1282,15 @@ export type ErrorBody = z.infer<typeof ErrorBody>;
 export const ToolKind = z.enum(["builtin", "agent", "studio"]);
 export type ToolKind = z.infer<typeof ToolKind>;
 
-/** Where a tool's switch was last set: the tool's own default, the defaults for new conversations, the project, or the conversation. */
+/**
+ * Where a tool's switch was last set: the tool's own default, the defaults for new conversations, the project, the
+ * conversation's profile (a default, such as Athena's file tools starting off), or the conversation.
+ */
 export const ToolSource = z.enum([
   "tool",
   "defaults",
   "project",
+  "profile",
   "conversation",
 ]);
 export type ToolSource = z.infer<typeof ToolSource>;

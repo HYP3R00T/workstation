@@ -186,6 +186,27 @@ describe("tools and a conversation's setup", () => {
     assert.equal(unknown.status, 404);
   });
 
+  test("the coordinator's tools that start off can each be switched on", async () => {
+    const workspace = (await request<Workspace>("GET", "/api/workspace")).body;
+    await request("PUT", "/api/tools", { tools: { bash: true } });
+    // Off by default for the coordinator, whatever the machine's switch says, and never locked.
+    let current = await setup(workspace.coordinator);
+    assert.equal(tool(current, "bash")?.enabled, false);
+    assert.equal(tool(current, "admin_remember")?.enabled, false);
+    assert.doesNotMatch(tool(current, "bash")?.unavailable ?? "", /Not for/);
+    await request("PUT", `/api/conversations/${workspace.coordinator}/tools`, {
+      tools: { bash: true, admin_remember: true },
+    });
+    current = await setup(workspace.coordinator);
+    assert.equal(tool(current, "bash")?.enabled, true);
+    assert.equal(tool(current, "admin_remember")?.enabled, true);
+    await request("PUT", `/api/conversations/${workspace.coordinator}/tools`, {
+      tools: { bash: null, admin_remember: null },
+    });
+    current = await setup(workspace.coordinator);
+    assert.equal(tool(current, "bash")?.enabled, false);
+  });
+
   test("shows where the context goes", async () => {
     const current = await setup(conversation.id);
     const { used, parts } = current.context;

@@ -134,12 +134,7 @@ import { toUsage, USER_ENTRY, type UserEntryData } from "../engine/mapping.ts";
 import { projectFilePath, readProjectFile } from "../files/project-files.ts";
 import { listProjectPaths } from "../files/project-paths.ts";
 import type { Logger } from "../logging/logger.ts";
-import {
-  allows,
-  expandTools,
-  type Profile,
-  startsOf,
-} from "../profiles/profiles.ts";
+import { expandTools, type Profile, startsOf } from "../profiles/profiles.ts";
 import { prompts } from "../prompts/registry.ts";
 import { createStubToolGroup } from "../providers/stub.ts";
 import { folderFilesSection } from "../skills/folder-files.ts";
@@ -513,16 +508,6 @@ export class ConversationHost {
       "none";
     // The owner's own files may replace Workstation's profiles: read them before the first answer.
     void this.#agents.scan(undefined).catch(() => undefined);
-    this.#tools.never = (id) => {
-      const stored = this.#state.conversations.find((item) => item.id === id);
-      const profile = profileOf(this.#state, stored);
-      if (profile === undefined) return new Set();
-      return new Set(
-        this.#tools.groups
-          .flatMap((group) => group.tools.map((tool) => tool.name))
-          .filter((name) => !allows(profile, name, this.#tools.groupTools)),
-      );
-    };
     agentDefs.worker = (id, role, checkout) => {
       const stored = this.#state.conversations.find((item) => item.id === id);
       if (stored === undefined) return undefined;
@@ -531,24 +516,8 @@ export class ConversationHost {
         ...(checkout === undefined ? {} : { checkout }),
       };
       const instructions = this.#instructions(this.#state, draft, role);
-      // A plain conversation's child has a copy of its tools. One whose profile has workers keeps its own switches
-      // for them: they get what is switched on there, not what it has itself.
-      if (profileOf(this.#state, stored)?.workers === undefined)
-        return { instructions };
-      return {
-        tools: this.#tools
-          .enabled(
-            {
-              projectId: projectOf(this.#state, stored).project?.id,
-              defaults: this.#state.tools,
-              project: projectOf(this.#state, stored).project?.tools,
-              conversation: stored.tools,
-            },
-            folderFor(this.#state, stored) !== undefined,
-          )
-          .filter((tool) => !isAdminTool(tool.name)),
-        instructions,
-      };
+      // A child has a copy of its parent's tools, Core's own and a coordinator's alike.
+      return { instructions };
     };
     agentDefs.lookup = async (id) => {
       const stored = this.#state.conversations.find((item) => item.id === id);
@@ -2155,30 +2124,49 @@ export class ConversationHost {
     const all = (on: boolean) =>
       Object.fromEntries(ADMIN_TOOLS.map((name) => [name, on]));
     const profile = profileOf(state, conversation);
-    if (ADMIN_TOOLS.every((name) => !this.#allows(profile, name)))
-      return all(false);
     const project = projectOf(state, conversation).project;
+    const off = Object.fromEntries(
+      [...this.#profileOff(profile)]
+        .filter((name) => isAdminTool(name))
+        .map((name) => [name, false]),
+    );
     if (this.#profileOn(profile).has(ADMIN_TOOLS[0] as string)) {
       const projects = Object.fromEntries(
         Object.entries(project?.tools ?? {}).filter(([name]) =>
           isAdminTool(name),
         ),
       );
-      return { ...all(true), ...projects, ...own };
+      return { ...all(true), ...off, ...projects, ...own };
     }
     if (project === undefined) return all(false);
     return { ...all(false), ...own };
-  }
-
-  /** Whether a profile may have a tool at all. */
-  #allows(profile: Profile | undefined, name: string): boolean {
-    return allows(profile, name, this.#tools.groupTools);
   }
 
   /** The tools a profile switches on for itself, by name. */
   #profileOn(profile: Profile | undefined): Set<string> {
     return new Set(
       (profile?.on ?? []).flatMap(
+        (name) => this.#tools.groupTools(name) ?? [name],
+      ),
+    );
+  }
+
+  /** A profile's defaults as switches: what it switches on, then what it switches off. */
+  #profileDefaults(profile: Profile | undefined): Record<string, boolean> {
+    return {
+      ...Object.fromEntries(
+        [...this.#profileOn(profile)].map((name) => [name, true]),
+      ),
+      ...Object.fromEntries(
+        [...this.#profileOff(profile)].map((name) => [name, false]),
+      ),
+    };
+  }
+
+  /** The tools a profile switches off for itself by default, by name. */
+  #profileOff(profile: Profile | undefined): Set<string> {
+    return new Set(
+      (profile?.off ?? []).flatMap(
         (name) => this.#tools.groupTools(name) ?? [name],
       ),
     );
@@ -2193,10 +2181,12 @@ export class ConversationHost {
             Object.entries(switches).filter(([name]) => !isAdminTool(name)),
           );
     const levels = this.#toolLevels(state, conversation);
+    const profile = profileOf(state, conversation);
     return {
       projectId: projectOf(state, conversation).project?.id,
       defaults: strip(levels.defaults),
       project: strip(levels.project),
+      profile: strip(this.#profileDefaults(profile)),
       conversation: {
         ...strip(levels.conversation),
         ...this.#adminSwitches(state, conversation),
@@ -2205,35 +2195,29 @@ export class ConversationHost {
   }
 
   /**
-   * The tools a conversation's agent gets: what is switched on for it, within what its profile allows. A profile
-   * switches its own tools on (a coordinator's delegation tools), and one with workers keeps its conversation's
-   * switches for them, so they do not apply to itself. A worker follows the switches of the conversation that
-   * started it.
+   * The tools a conversation's agent gets: what is switched on for it. A profile only sets defaults (a coordinator's
+   * delegation tools on, Athena's file tools off), and the conversation's own switches win. A worker starts from the
+   * switches of the conversation that started it.
    */
   #toolsFor(state: WorkspaceState, conversation: StoredConversation) {
     const levels = this.#levelsFor(state, conversation);
     const hasFolder = folderFor(state, conversation) !== undefined;
     const profile = profileOf(state, conversation);
-    const admin = Object.fromEntries(
-      Object.entries(levels.conversation).filter(([name]) => isAdminTool(name)),
-    );
     const parent =
       conversation.workerOf === undefined
         ? undefined
         : state.conversations.find((item) => item.id === conversation.workerOf);
-    const on = Object.fromEntries(
-      [...this.#profileOn(profile)]
-        .filter((name) => !isAdminTool(name))
-        .map((name) => [name, true]),
+    const defaults = this.#profileDefaults(profile);
+    // A worker starts with a copy of its parent's switches, except where its profile sets a default.
+    const inherited = Object.fromEntries(
+      Object.entries(parent?.tools ?? {}).filter(
+        ([name]) => !(name in defaults),
+      ),
     );
-    const own =
-      profile?.workers !== undefined
-        ? { ...on, ...admin }
-        : { ...on, ...parent?.tools, ...levels.conversation };
+    const own = { ...inherited, ...levels.conversation };
     return (
       this.#tools
         .enabled({ ...levels, conversation: own }, hasFolder)
-        .filter((tool) => this.#allows(profile, tool.name))
         // A side chat changes nothing, so the tools that write files are off.
         .filter(
           (tool) =>
@@ -3031,28 +3015,6 @@ export class ConversationHost {
             group.projectId === projectOf(state, stored).project?.id,
         )
         .map((group) => {
-          // What its profile leaves out is shown off, with why.
-          const profile = profileOf(state, stored);
-          const lacks =
-            profile === undefined
-              ? undefined
-              : (name: string) => !this.#allows(profile, name);
-          if (lacks !== undefined && group.scope === undefined)
-            return {
-              ...group,
-              tools: group.tools.map((tool) =>
-                lacks(tool.name)
-                  ? {
-                      ...tool,
-                      enabled: false,
-                      unavailable:
-                        profile?.workers === undefined
-                          ? `Not for ${profile?.name === "athena" ? "the coordinator" : `a ${profile?.name}`}`
-                          : "Not for a coordinator: it delegates",
-                    }
-                  : tool,
-              ),
-            };
           if (group.scope === undefined) return group;
           const why =
             stored.workerOf !== undefined
