@@ -16,7 +16,6 @@ import { ImageIcon, PencilIcon, Trash2Icon } from "lucide-react";
 import { useRef, useState } from "react";
 import {
   type Greeting,
-  greetingText,
   OWN_WORDS,
   setHome,
   useHome,
@@ -29,7 +28,7 @@ import {
   useOwnPicture,
 } from "@/features/home/own-picture.ts";
 import { slotOf } from "@/features/home/pixel-scene.ts";
-import { dayAndTime, Scene, type SceneId } from "@/features/home/Scene.tsx";
+import type { SceneId } from "@/features/home/Scene.tsx";
 import { ScenePicker } from "@/features/home/ScenePicker.tsx";
 
 const SLOT_NAMES = {

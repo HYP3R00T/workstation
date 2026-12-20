@@ -356,7 +356,10 @@ function Workbench({ conversation }: { conversation: Conversation }) {
     localStorage.setItem("workstation.studio.chat", String(open));
   }, []);
   const needsYouCount = useNeedsYouCount(workspace);
-  const welcomeDue = useWelcomeDue();
+  // null until the workspace arrives, so a set-up owner never sees Welcome flash.
+  const welcomeDue = useWelcomeDue(
+    workspace === undefined ? null : workspace.personalization?.nickname,
+  );
   /** The shell, for callbacks made outside it (Home's composer, Inbox and Activity). */
   const shellRef = useRef<Shell | undefined>(undefined);
   return (
@@ -560,7 +563,10 @@ function Workbench({ conversation }: { conversation: Conversation }) {
             />
             <StudiosHost conversation={conversation} />
             {welcomeDue && workspace !== undefined ? (
-              <Welcome profile={workspace.profile} />
+              <Welcome
+                profile={workspace.profile}
+                nickname={workspace.personalization?.nickname}
+              />
             ) : null}
             <CommandPalette
               threads={(workspace?.conversations ?? [])

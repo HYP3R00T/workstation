@@ -25,12 +25,15 @@ export function finishWelcome(): void {
   done.set(true);
 }
 
-/** Whether to show it: not yet finished here, and no name for you yet (someone who set things up never sees it). */
-export function useWelcomeDue(): boolean {
+/**
+ * Whether to show it: not yet finished here, and no nickname for you yet (someone who set things up never sees it).
+ * Undefined while the workspace loads.
+ */
+export function useWelcomeDue(nickname: string | undefined | null): boolean {
   const finished = done.use();
-  const home = useHome();
   // Once it has begun it stays until finished, though its first step gives you a name.
-  if (!finished && home.name === "") begun = true;
+  if (!finished && nickname !== null && (nickname ?? "").trim() === "")
+    begun = true;
   return !finished && begun;
 }
 let begun = false;
@@ -40,20 +43,24 @@ const FACES = AVATAR_SEEDS.slice(0, 5);
 
 export function Welcome({
   profile,
+  nickname,
 }: {
   profile: CoordinatorProfile | undefined;
+  /** Your nickname from Personalization, which this asks for first. */
+  nickname: string | undefined;
 }) {
   const home = useHome();
   const preferences = usePreferences();
   const [step, setStep] = useState(0);
-  const [you, setYou] = useState(home.name);
+  const [you, setYou] = useState(nickname ?? "");
   const [name, setName] = useState(profile?.name ?? "Athena");
   const [style, setStyle] = useState<PersonalStyle>("default");
   const mode =
     (preferences.value("appearance.theme") as string | undefined) ?? "system";
   const steps = 3;
   const next = async () => {
-    if (step === 0) setHome({ ...home, name: you.trim() });
+    if (step === 0 && you.trim() !== (nickname ?? ""))
+      await savePersonalization({ nickname: you.trim() });
     if (step === 1 && name.trim() !== "" && name.trim() !== profile?.name)
       await workspaceApi.updateCoordinator({ name: name.trim() });
     if (step === steps - 1) finishWelcome();

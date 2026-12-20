@@ -28,7 +28,7 @@ const PAGE_WORDS: Partial<Record<PreferenceTab, string>> = {
   appearance:
     "theme colour color accent dark light font fonts typeface look spell check send enter start home dictation voice",
   keyboard: "keys shortcuts hotkeys bindings",
-  notifications: "notify alerts desktop badge tab title count",
+  application: "notifications notify alerts desktop badge tab title count",
   personalization:
     "personalize personalise style tone voice warm friendly efficient professional candid emoji headers lists about me nickname occupation memory",
   coordinator: "assistant profile avatar athena instructions sections",
