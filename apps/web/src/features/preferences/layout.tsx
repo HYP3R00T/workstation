@@ -8,7 +8,7 @@ import type { ReactNode } from "react";
 
 export const PAGE_WIDTH: Record<PreferenceTab, "narrow" | "wide"> = {
   appearance: "wide",
-  notifications: "narrow",
+  application: "narrow",
   keyboard: "wide",
   personalization: "wide",
   coordinator: "wide",

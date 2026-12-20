@@ -63,6 +63,7 @@ import {
 } from "@/features/models/QuickPicks.tsx";
 import { settingOf } from "@/features/models/ThinkingPicker.tsx";
 import { HistoryHost } from "@/features/navigation/HistoryHost.tsx";
+import { useKeepAwake } from "@/features/notifications/keep-awake.ts";
 import { useNotifications } from "@/features/notifications/use-notifications.ts";
 import { CommandPalette } from "@/features/palette/CommandPalette.tsx";
 import { ShortcutSheet } from "@/features/palette/ShortcutSheet.tsx";
@@ -211,6 +212,7 @@ function Workbench({ conversation }: { conversation: Conversation }) {
   const [quickPick, setQuickPick] = useState<QuickPick>();
   const workspace = conversation.workspace;
   useNotifications(workspace?.conversations);
+  useKeepAwake(workspace?.conversations);
   useReadInbox(workspace?.inbox, conversation.selected);
   const board = useProjectPage();
   // Inside a project, its icon colour is the accent, unless Appearance says otherwise.

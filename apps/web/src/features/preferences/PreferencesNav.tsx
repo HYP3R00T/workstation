@@ -7,6 +7,7 @@ import {
   PREFERENCE_GROUPS,
   PREFERENCE_TABS,
   type PreferenceTab,
+  SUB_PAGES,
 } from "@workstation/protocol/settings";
 import {
   Button,
@@ -19,7 +20,6 @@ import {
   InputGroupInput,
 } from "@workstation/ui";
 import {
-  BellIcon,
   BotIcon,
   ChevronRightIcon,
   FolderIcon,
@@ -27,6 +27,7 @@ import {
   InfoIcon,
   KeyboardIcon,
   KeyRoundIcon,
+  LaptopIcon,
   LayoutGridIcon,
   MessagesSquareIcon,
   PaletteIcon,
@@ -52,7 +53,7 @@ import {
 
 export const TAB_ICONS: Record<PreferenceTab, typeof PaletteIcon> = {
   appearance: PaletteIcon,
-  notifications: BellIcon,
+  application: LaptopIcon,
   keyboard: KeyboardIcon,
   personalization: UserRoundPenIcon,
   coordinator: SparklesIcon,
@@ -74,7 +75,10 @@ export const NAV_TITLES: Record<
   { title: string; line: string }
 > = {
   appearance: { title: "Appearance", line: "Themes, fonts, scenes, reading" },
-  notifications: { title: "Notifications", line: "What reaches you, and how" },
+  application: {
+    title: "Application",
+    line: "Notifications, screen, about",
+  },
   keyboard: { title: "Shortcuts", line: "Every command and its keys" },
   personalization: {
     title: "Personalization",
@@ -193,7 +197,11 @@ export function PreferencesNav({
     return (
       <button
         type="button"
-        aria-current={tab === id ? "page" : undefined}
+        aria-current={
+          tab === id || (tab !== undefined && SUB_PAGES[tab] === id)
+            ? "page"
+            : undefined
+        }
         onClick={() => onTab(id)}
         className="flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left outline-none hover:bg-sidebar-accent/60 focus-visible:ring-2 focus-visible:ring-sidebar-ring aria-[current=page]:bg-sidebar-accent"
       >
@@ -286,11 +294,12 @@ export function PreferencesNav({
         >
           {PREFERENCE_GROUPS.map((group) => (
             <Group key={group.id} place={group.id} title={group.title}>
-              {PREFERENCE_TABS.filter((item) => item.group === group.id).map(
-                (item) => (
-                  <li key={item.id}>{button(item.id)}</li>
-                ),
-              )}
+              {PREFERENCE_TABS.filter(
+                (item) =>
+                  item.group === group.id && SUB_PAGES[item.id] === undefined,
+              ).map((item) => (
+                <li key={item.id}>{button(item.id)}</li>
+              ))}
             </Group>
           ))}
           {projects.length === 0 ? null : (

@@ -9,9 +9,10 @@ import { checkTheme, validAccent } from "./themes.ts";
  */
 export const PREFERENCE_TABS = [
   { id: "appearance", title: "Appearance", place: "client", group: "client" },
+  /** The app itself: notifications, the screen while agents work, and About. */
   {
-    id: "notifications",
-    title: "Notifications",
+    id: "application",
+    title: "Application",
     place: "client",
     group: "client",
   },
@@ -54,8 +55,15 @@ export const PREFERENCE_TABS = [
   { id: "advanced", title: "General", place: "machine", group: "machine" },
   { id: "secrets", title: "Secrets", place: "machine", group: "machine" },
   { id: "studios", title: "Studios", place: "machine", group: "machine" },
+  /** A sub-page of Application, not listed in the nav; machine-wide, since it names Core's version. */
   { id: "about", title: "About", place: "machine", group: "machine" },
 ] as const;
+/** Pages reached from another page instead of the nav, by the page they open from. */
+export const SUB_PAGES: Partial<
+  Record<string, (typeof PREFERENCE_TABS)[number]["id"]>
+> = {
+  about: "application",
+};
 /** The nav's groups, by what the person is doing: this browser, shaping the agents, or running this machine. */
 export const PREFERENCE_GROUPS = [
   { id: "client", title: "This browser" },
@@ -140,7 +148,7 @@ export type SettingDefinition =
 export const SETTINGS = [
   {
     key: "notifications.desktop",
-    tab: "notifications",
+    tab: "application",
     title: "Desktop notifications",
     description:
       "When this tab is in the background and a conversation asks you something, fails or finishes. Clicking one opens it.",
@@ -150,13 +158,23 @@ export const SETTINGS = [
   },
   {
     key: "notifications.tabCount",
-    tab: "notifications",
+    tab: "application",
     title: "Count in the tab title",
     description:
       'Shows how many conversations wait on you or failed, as in "(2) Workstation".',
     place: "client",
     type: "boolean",
     default: true,
+  },
+  {
+    key: "application.keepAwake",
+    tab: "application",
+    title: "Keep the screen awake",
+    description:
+      "While an agent works, the screen stays on. It holds only while this tab is visible.",
+    place: "client",
+    type: "boolean",
+    default: false,
   },
   {
     key: "appearance.theme",

@@ -1,6 +1,6 @@
 // Tells you about conversations while you look elsewhere: a desktop notification when one asks you something, fails
 // or finishes while this tab is hidden, and a count in the tab title of what waits on you or failed. Both follow the
-// Notifications preferences.
+// notification settings on the Application page.
 import type { ConversationInfo } from "@workstation/protocol";
 import { useEffect, useRef } from "react";
 import { usePreferences } from "@/features/preferences/use-preferences.tsx";

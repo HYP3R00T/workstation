@@ -11,6 +11,7 @@ import {
   type PreferenceTab,
   SETTINGS,
   type SettingDefinition,
+  SUB_PAGES,
 } from "@workstation/protocol/settings";
 import {
   Hint,
@@ -38,6 +39,7 @@ import { usePreferenceMachine } from "@/features/machines/preference-machine.ts"
 import { PersonalizationPage } from "@/features/personalization/PersonalizationPage.tsx";
 import { AboutPage } from "./AboutPage.tsx";
 import { AgentsPage } from "./AgentsPage.tsx";
+import { ApplicationPage } from "./ApplicationPage.tsx";
 import { ConversationsPage } from "./ConversationsPage.tsx";
 import { GeneralPage } from "./GeneralPage.tsx";
 import { InstructionsPage } from "./InstructionsPage.tsx";
@@ -77,6 +79,11 @@ export function PreferencesPage({
   );
   const body = pageFor(tab, { onTab, providers, coordinator, workspace });
   const current = PREFERENCE_TABS.find((item) => item.id === tab);
+  // A sub-page, such as About, names the page it opens from, which leads back.
+  const parent = SUB_PAGES[tab];
+  const listed = PREFERENCE_TABS.filter(
+    (item) => SUB_PAGES[item.id] === undefined || item.id === tab,
+  );
   return (
     <section aria-label="Preferences" className="flex h-full min-h-0 flex-col">
       <div className="flex h-11 shrink-0 items-center gap-2 pr-2 pl-4 max-[900px]:pl-2">
@@ -95,6 +102,20 @@ export function PreferencesPage({
         <span className="text-sm text-muted-foreground/60 max-[900px]:hidden">
           /
         </span>
+        {parent === undefined ? null : (
+          <>
+            <button
+              type="button"
+              onClick={() => onTab(parent)}
+              className="text-sm text-muted-foreground hover:text-foreground max-[900px]:hidden"
+            >
+              {NAV_TITLES[parent]?.title}
+            </button>
+            <span className="text-sm text-muted-foreground/60 max-[900px]:hidden">
+              /
+            </span>
+          </>
+        )}
         <h1 className="truncate text-sm font-medium max-[900px]:sr-only">
           {tab === "coordinator"
             ? (coordinator?.name ?? current?.title)
@@ -140,7 +161,7 @@ export function PreferencesPage({
             />
           ) : null}
           <Select
-            items={PREFERENCE_TABS.map((item) => ({
+            items={listed.map((item) => ({
               value: item.id,
               label:
                 item.id === "coordinator"
@@ -160,7 +181,7 @@ export function PreferencesPage({
               <SelectValue />
             </SelectTrigger>
             <SelectContent align="end">
-              {PREFERENCE_TABS.map((item) => (
+              {listed.map((item) => (
                 <SelectItem key={item.id} value={item.id}>
                   {item.id === "coordinator"
                     ? (coordinator?.name ?? item.title)
@@ -209,6 +230,8 @@ function pageFor(
           onPersonalization={() => onTab("personalization")}
         />
       );
+    case "application":
+      return <ApplicationPage onTab={onTab} />;
     case "keyboard":
       return <KeyboardTab />;
     case "personalization":
