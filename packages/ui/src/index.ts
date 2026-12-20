@@ -13,6 +13,7 @@ export * from "./components/ListRow.tsx";
 export * from "./components/PageHeader.tsx";
 export * from "./components/PanelHeader.tsx";
 export * from "./components/pickers.tsx";
+export * from "./components/Reorder.tsx";
 export * from "./components/Section.tsx";
 export * from "./components/SettingsRow.tsx";
 export * from "./components/StatusIcon.tsx";

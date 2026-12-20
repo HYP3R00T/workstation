@@ -21,27 +21,22 @@ import {
   Hint,
   IconButton,
   Input,
+  ReorderGrip,
   Tabs,
   TabsList,
   TabsTrigger,
+  useReorder,
 } from "@workstation/ui";
 import {
   ArrowLeftIcon,
   CheckIcon,
   ExternalLinkIcon,
   GiftIcon,
-  GripVerticalIcon,
   PlusIcon,
   UnplugIcon,
   XIcon,
 } from "lucide-react";
-import {
-  type FormEvent,
-  type ReactNode,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
+import { type FormEvent, type ReactNode, useEffect, useState } from "react";
 import { usePreferences } from "@/features/preferences/use-preferences.tsx";
 import { call } from "../../lib/api.ts";
 import { ProviderLogo } from "./ProviderLogo.tsx";
@@ -494,27 +489,13 @@ function PickerColumn({
   className: string;
 }) {
   const [list, setList] = usePickerList();
-  /** The row being dragged by its grip, and where it would land. Pointer events, so touch works too. */
-  const [drag, setDrag] = useState<{ from: number; to: number }>();
-  const listRef = useRef<HTMLOListElement>(null);
   const byId = new Map(state.providers.map((p) => [p.id, p]));
-  const move = (from: number, to: number) => {
-    if (to < 0 || to >= list.length || from === to) return;
+  const reorder = useReorder(list.length, (from, to) => {
     const next = [...list];
     const [item] = next.splice(from, 1);
     next.splice(to, 0, item as string);
     setList(next);
-  };
-  /** The row under a height on the screen, or the nearest end. */
-  const rowAt = (y: number): number | undefined => {
-    const rows = listRef.current?.querySelectorAll("[data-picker-row]");
-    if (rows === undefined || rows.length === 0) return undefined;
-    let index = 0;
-    for (const [at, row] of [...rows].entries()) {
-      if (y >= row.getBoundingClientRect().top) index = at;
-    }
-    return index;
-  };
+  });
   return (
     <aside
       aria-label="Your model picker"
@@ -527,11 +508,14 @@ function PickerColumn({
         </p>
       ) : null}
       <ol
-        ref={listRef}
+        ref={(node) => {
+          reorder.listRef.current = node;
+        }}
         aria-label="Model picker order"
         className="relative -mx-2 flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-2"
       >
-        {list.map((ref, index) => {
+        {reorder.order().map((index) => {
+          const ref = list[index] as string;
           const { provider: providerId, modelId } = splitRef(ref);
           const provider = byId.get(providerId);
           const usable = provider?.connected !== undefined;
@@ -541,53 +525,19 @@ function PickerColumn({
           return (
             <li
               key={ref}
-              data-picker-row={index}
+              data-reorder-row={index}
               className={`group flex items-center gap-2 rounded-lg py-1.5 pr-1 pl-1 ${
-                drag?.from === index
-                  ? "opacity-40"
-                  : drag !== undefined && drag.to === index
-                    ? "bg-background"
-                    : "hover:bg-background/70"
+                reorder.dragging === index
+                  ? "bg-background shadow-sm"
+                  : "hover:bg-background/70"
               }`}
             >
-              <Hint
-                label="Drag to reorder"
-                render={
-                  <Button
-                    variant="ghost"
-                    size="icon-xs"
-                    aria-label={`Move ${modelId}: drag, or press the up and down arrows`}
-                    className="cursor-grab touch-none text-muted-foreground/50 group-hover:text-muted-foreground hover:bg-transparent active:translate-y-0 active:cursor-grabbing"
-                    onKeyDown={(event) => {
-                      if (
-                        event.key === "ArrowUp" ||
-                        event.key === "ArrowDown"
-                      ) {
-                        event.preventDefault();
-                        move(index, index + (event.key === "ArrowUp" ? -1 : 1));
-                      }
-                    }}
-                    onPointerDown={(event) => {
-                      event.currentTarget.setPointerCapture(event.pointerId);
-                      setDrag({ from: index, to: index });
-                    }}
-                    onPointerMove={(event) => {
-                      if (drag === undefined) return;
-                      const to = rowAt(event.clientY);
-                      if (to !== undefined && to !== drag.to) {
-                        setDrag({ ...drag, to });
-                      }
-                    }}
-                    onPointerUp={() => {
-                      if (drag !== undefined) move(drag.from, drag.to);
-                      setDrag(undefined);
-                    }}
-                    onPointerCancel={() => setDrag(undefined)}
-                  />
-                }
-              >
-                <GripVerticalIcon aria-hidden="true" className="size-3.5" />
-              </Hint>
+              <ReorderGrip
+                reorder={reorder}
+                index={index}
+                name={modelId}
+                className="text-muted-foreground/50 group-hover:text-muted-foreground"
+              />
               <Hint
                 label={ref}
                 render={<span className="min-w-0 flex-1 leading-snug" />}
