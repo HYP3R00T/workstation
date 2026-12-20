@@ -1,0 +1,94 @@
+import type { Provenance } from "@workstation/protocol";
+import {
+  Trace,
+  TraceCollapsible,
+  TraceCollapsibleContent,
+  TraceCollapsibleTrigger,
+  TraceIcon,
+  TraceLine,
+  TraceTitle,
+} from "@workstation/ui";
+import {
+  BotIcon,
+  CalendarClockIcon,
+  CpuIcon,
+  LayoutGridIcon,
+} from "lucide-react";
+import type { ReactNode } from "react";
+import { Markdown } from "./Markdown.tsx";
+
+/** Agent-to-agent and system inputs stay available in the activity trace. */
+export function ActivityMessage({
+  text,
+  from,
+  children,
+}: {
+  text: string;
+  from: Provenance;
+  children?: ReactNode;
+}) {
+  const { source, wake } = from;
+  const Icon =
+    source.kind === "agent"
+      ? BotIcon
+      : source.kind === "schedule"
+        ? CalendarClockIcon
+        : source.kind === "studio"
+          ? LayoutGridIcon
+          : CpuIcon;
+  const sender = source.name ?? "an agent";
+  // Named for who actually sent it: a handoff is the sender's, never the owner's.
+  const label =
+    wake === "worker_report"
+      ? `Report from ${sender}`
+      : wake === "delegation"
+        ? `Delegated by ${sender}`
+        : source.kind === "schedule"
+          ? `Scheduled input${source.name ? ` · ${source.name}` : ""}`
+          : source.kind === "studio"
+            ? `Studio input${source.name ? ` · ${source.name}` : ""}`
+            : `Workstation input${source.name ? ` · ${source.name}` : ""}`;
+  return (
+    <Trace>
+      <TraceCollapsible>
+        <TraceCollapsibleTrigger>
+          <TraceLine className="text-xs">
+            <TraceIcon>
+              <Icon className="size-3.5" />
+            </TraceIcon>
+            <TraceTitle className="truncate font-normal text-muted-foreground">
+              {label}
+              {from.relatesTo === undefined ? "" : " · follow-up"}
+            </TraceTitle>
+          </TraceLine>
+        </TraceCollapsibleTrigger>
+        <TraceCollapsibleContent className="ml-0 flex flex-col gap-2 border-l-0 pl-6 text-sm">
+          <Markdown text={text} />
+          {children}
+          {from.reference === undefined ? null : (
+            // A read-only quote Core copied from the owner's stored message: evidence, not a new message from them.
+            <figure className="flex flex-col gap-1 rounded-lg bg-muted/50 px-3 py-2">
+              <figcaption className="text-xs text-muted-foreground">
+                The owner's original request
+              </figcaption>
+              <blockquote className="whitespace-pre-wrap text-sm">
+                {from.reference.text}
+              </blockquote>
+            </figure>
+          )}
+          {from.handoff === undefined ? null : (
+            <p className="text-xs text-muted-foreground">
+              Handoff <code className="font-mono">{from.handoff}</code>
+              {from.relatesTo === undefined ? null : (
+                <>
+                  {" "}
+                  follows <code className="font-mono">{from.relatesTo}</code>
+                </>
+              )}
+            </p>
+          )}
+        </TraceCollapsibleContent>
+      </TraceCollapsible>
+    </Trace>
+  );
+}

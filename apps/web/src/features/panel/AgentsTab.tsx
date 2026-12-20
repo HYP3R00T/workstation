@@ -14,9 +14,8 @@ import type {
 import { cn, Hint, IconButton, StatusIcon } from "@workstation/ui";
 import { ArrowLeftIcon, CheckIcon, SquareIcon } from "lucide-react";
 import { useEffect, useState } from "react";
+import { ActivityMessage } from "@/features/chat/ActivityMessage.tsx";
 import { Markdown } from "@/features/chat/Markdown.tsx";
-import { MessageFrom } from "@/features/chat/MessageFrom.tsx";
-import { TaskCard } from "@/features/chat/TaskCard.tsx";
 import { ToolSteps } from "@/features/chat/ToolSteps.tsx";
 import { useDelegates } from "@/features/panel/DelegateRuns.tsx";
 import { DelegateSessionActions } from "@/features/panel/DelegateSession.tsx";
@@ -375,13 +374,22 @@ function AgentTranscript({
           {problem}
         </p>
       )}
-      {(items ?? []).map((item, index) => {
-        if (item.kind === "user" && index === 0)
-          return <TaskCard key={item.id} text={item.text.text} />;
+      {(items ?? []).map((item) => {
+        if (
+          item.kind === "user" &&
+          item.from !== undefined &&
+          item.from.trust !== "owner"
+        )
+          return (
+            <ActivityMessage
+              key={item.id}
+              text={item.text.text}
+              from={item.from}
+            />
+          );
         if (item.kind === "user")
           return (
             <div key={item.id} className="flex flex-col items-start gap-1">
-              <MessageFrom from={item.from} />
               <div className="rounded-lg bg-muted px-3 py-2 whitespace-pre-wrap">
                 {item.text.text}
               </div>

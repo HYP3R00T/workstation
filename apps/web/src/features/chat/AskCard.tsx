@@ -1,31 +1,42 @@
-// A question the agent asked with `ask_human`, waiting for the owner. The agent waits with it; an answer or a decline
-// wakes it, and so does a message typed in the message box, which sets the question aside. A single choice answers on
-// click (or its number key); a multiple choice or a written answer is sent with Answer. The clock parks it: the card
-// folds to one line and stops counting as needing you, while the agent keeps waiting.
-import type { AskAnswer, AskQuestion } from "@workstation/protocol";
+// A question for the owner, asked with `ask_human`. The agent waits with it; only an explicit answer wakes it. Picking
+// an option (by click, or its number key; Y or N for yes or no) only selects it: Submit sends it, so a stray click or key
+// never commits a consequential choice. Answer later sets the one question aside: it still waits, nothing reaches the
+// work, and Reopen brings it back. In a conversation of its own, a message typed instead of an answer also sets it aside.
+import type { AskAnswer, AskOption, AskQuestion } from "@workstation/protocol";
 import { Button, cn, IconButton, Input, Textarea } from "@workstation/ui";
 import { ClockIcon, MessageCircleQuestionIcon } from "lucide-react";
-import { type KeyboardEvent, useState } from "react";
+import { type KeyboardEvent, type ReactNode, useState } from "react";
+
+/** What choosing an option does to the action the question is about, in words for the card. */
+const EFFECT_TEXT: Record<NonNullable<AskOption["effect"]>, string> = {
+  approve: "Approves it",
+  hold: "Holds it: nothing runs until you approve later",
+  decline: "Declines it",
+};
 
 export function AskCard({
   question,
   onAnswer,
   plain = false,
-  parked = false,
-  onPark,
+  saved = false,
+  onSave,
+  context,
 }: {
   question: AskQuestion;
   /** Without its own card, inside one that already frames it (the Inbox). */
   plain?: boolean;
   /** Resolves to a problem to show, or undefined once Core took the answer. */
   onAnswer: (answer: AskAnswer) => Promise<string | undefined>;
-  /** Set aside for later: shown as one line that opens it again. */
-  parked?: boolean;
-  /** Parks the question (true) or brings it back (false). Without it the card has no clock. */
-  onPark?: (parked: boolean) => void;
+  /** Set aside for later: shown as one line that reopens it. */
+  saved?: boolean;
+  /** Saves the question for later (true) or reopens it (false). Without it the card has no Answer later. */
+  onSave?: (saved: boolean) => void;
+  /** Where the question comes from (project, task, a link), above its title. */
+  context?: ReactNode;
 }) {
   const [text, setText] = useState("");
   const [picked, setPicked] = useState<string[]>([]);
+  const [yes, setYes] = useState<boolean>();
   const [other, setOther] = useState("");
   const [sending, setSending] = useState(false);
   const [problem, setProblem] = useState<string>();
@@ -40,6 +51,7 @@ export function AskCard({
   };
   const choice = (): AskAnswer["value"] | undefined => {
     if (question.kind === "text") return text.trim() || undefined;
+    if (question.kind === "confirm") return yes;
     const own = other.trim();
     if (multi) {
       const all = own === "" ? picked : [...picked, own];
@@ -49,14 +61,21 @@ export function AskCard({
   };
   const value = choice();
   const options = question.options ?? [];
-  const toggle = (id: string) =>
+  const pick = (id: string) => {
+    setOther("");
     setPicked((current) =>
-      current.includes(id)
-        ? current.filter((item) => item !== id)
-        : [...current, id],
+      multi
+        ? current.includes(id)
+          ? current.filter((item) => item !== id)
+          : [...current, id]
+        : [id],
     );
-  // 1 to 9 pick an option (answering a single choice, ticking a multiple one), and Y or N answer a confirm, unless
-  // the key is typed into a box.
+  };
+  const submit = () => {
+    if (value !== undefined && !sending)
+      void reply({ outcome: "answered", value });
+  };
+  // 1 to 9 pick an option and Y or N pick yes or no, unless the key is typed into a box. Picking never sends.
   const onKey = (event: KeyboardEvent<HTMLElement>) => {
     if (sending || event.altKey || event.ctrlKey || event.metaKey) return;
     const target = event.target as HTMLElement;
@@ -65,7 +84,7 @@ export function AskCard({
       const key = event.key.toLowerCase();
       if (key === "y" || key === "n") {
         event.preventDefault();
-        void reply({ outcome: "answered", value: key === "y" });
+        setYes(key === "y");
       }
       return;
     }
@@ -73,31 +92,33 @@ export function AskCard({
     const option = Number.isInteger(n) && n >= 1 ? options[n - 1] : undefined;
     if (option === undefined) return;
     event.preventDefault();
-    if (question.kind === "single")
-      void reply({ outcome: "answered", value: option.id });
-    else if (multi) toggle(option.id);
+    pick(option.id);
   };
 
-  if (parked)
+  if (saved)
     return (
-      <button
-        type="button"
-        aria-label={`Parked question: ${question.title}. Open it`}
-        title="Open the parked question"
-        onClick={() => onPark?.(false)}
+      <div
         className={cn(
-          "flex w-full items-center gap-2 text-left text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
-          !plain && "rounded-xl bg-muted/50 px-4 py-2.5",
+          "flex w-full items-center gap-2 text-sm text-muted-foreground",
+          !plain && "rounded-xl bg-muted/50 px-4 py-2",
         )}
       >
         <ClockIcon aria-hidden className="size-4 shrink-0" />
-        <span className="truncate">{question.title}</span>
-      </button>
+        <span className="min-w-0 flex-1 truncate">
+          Saved for later: {question.title}
+        </span>
+        {onSave === undefined ? null : (
+          <Button size="sm" variant="ghost" onClick={() => onSave(false)}>
+            Reopen
+          </Button>
+        )}
+      </div>
     );
 
+  const picked1 = (id: string) => picked.includes(id);
   return (
     <section
-      aria-label="Question from the agent"
+      aria-label={`Question: ${question.title}`}
       className={cn(
         "flex flex-col gap-3",
         !plain && "rounded-xl bg-muted/50 p-4",
@@ -110,19 +131,28 @@ export function AskCard({
           className="mt-0.5 size-4 shrink-0 text-muted-foreground"
         />
         <div className="flex min-w-0 flex-1 flex-col gap-1">
+          {context === undefined ? null : (
+            <div className="text-xs text-muted-foreground">{context}</div>
+          )}
           <h3 className="font-medium">{question.title}</h3>
           {question.message === undefined ? null : (
             <p className="whitespace-pre-wrap text-sm text-muted-foreground">
               {question.message}
             </p>
           )}
+          {question.revision === undefined ? null : (
+            <p className="text-xs text-muted-foreground">
+              An approval covers revision{" "}
+              <code className="font-mono">{question.revision}</code> only.
+            </p>
+          )}
         </div>
-        {onPark === undefined ? null : (
+        {onSave === undefined ? null : (
           <IconButton
-            label="Park for later"
+            label="Answer later"
             className="-mt-1 -mr-1 shrink-0 text-muted-foreground"
             disabled={sending}
-            onClick={() => onPark(true)}
+            onClick={() => onSave(true)}
           >
             <ClockIcon />
           </IconButton>
@@ -139,44 +169,55 @@ export function AskCard({
         />
       ) : null}
 
-      {question.kind === "single" ? (
-        <fieldset className="flex flex-col gap-1">
-          <legend className="sr-only">Pick one</legend>
-          {options.map((option, index) => (
+      {question.kind === "confirm" ? (
+        <fieldset className="flex gap-1" aria-label="Yes or no">
+          {[true, false].map((option) => (
             <button
-              key={option.id}
+              key={String(option)}
               type="button"
+              aria-pressed={yes === option}
               disabled={sending}
-              onClick={() =>
-                void reply({ outcome: "answered", value: option.id })
-              }
-              className="flex items-start gap-2.5 rounded-lg bg-background/60 px-3 py-2 text-left outline-none hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+              onClick={() => setYes(option)}
+              className={cn(
+                "flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm outline-none hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50",
+                yes === option
+                  ? "bg-accent text-accent-foreground"
+                  : "bg-background/60",
+              )}
             >
-              <Key n={index} />
-              <OptionText label={option.label} reason={option.reason} />
+              <kbd className="grid size-5 place-items-center rounded bg-muted font-sans text-[11px] text-muted-foreground">
+                {option ? "Y" : "N"}
+              </kbd>
+              {option ? "Yes" : "No"}
             </button>
           ))}
         </fieldset>
       ) : null}
 
-      {multi ? (
+      {question.kind === "single" || multi ? (
         <fieldset className="flex flex-col gap-1">
-          <legend className="sr-only">Pick any</legend>
+          <legend className="sr-only">{multi ? "Pick any" : "Pick one"}</legend>
           {options.map((option, index) => (
-            <label
+            <button
               key={option.id}
-              className="flex cursor-pointer items-start gap-2.5 rounded-lg px-3 py-2 hover:bg-muted"
+              type="button"
+              aria-pressed={picked1(option.id)}
+              disabled={sending}
+              onClick={() => pick(option.id)}
+              className={cn(
+                "flex items-start gap-2.5 rounded-lg px-3 py-2 text-left outline-none hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50",
+                picked1(option.id)
+                  ? "bg-accent text-accent-foreground"
+                  : "bg-background/60",
+              )}
             >
-              <input
-                type="checkbox"
-                className="mt-1 accent-primary"
-                checked={picked.includes(option.id)}
-                onChange={() => toggle(option.id)}
-              />
-              <OptionText label={option.label} reason={option.reason} />
-              <span className="flex-1" />
               <Key n={index} />
-            </label>
+              <OptionText
+                label={option.label}
+                reason={option.reason}
+                effect={option.effect}
+              />
+            </button>
           ))}
         </fieldset>
       ) : null}
@@ -184,14 +225,16 @@ export function AskCard({
       {(question.kind === "single" || multi) && question.allowOther ? (
         <Input
           value={other}
-          onChange={(event) => setOther(event.target.value)}
+          onChange={(event) => {
+            setOther(event.target.value);
+            if (!multi) setPicked([]);
+          }}
           placeholder={
             multi ? "Another answer too" : "Or write your own answer"
           }
           aria-label="Another answer"
           onKeyDown={(event) => {
-            if (event.key === "Enter" && value !== undefined)
-              void reply({ outcome: "answered", value });
+            if (event.key === "Enter") submit();
           }}
         />
       ) : null}
@@ -203,42 +246,19 @@ export function AskCard({
       )}
 
       <div className="flex flex-wrap items-center gap-2">
-        {question.kind === "confirm" ? (
-          <>
-            <Button
-              size="sm"
-              disabled={sending}
-              onClick={() => reply({ outcome: "answered", value: true })}
-            >
-              Yes
-            </Button>
-            <Button
-              size="sm"
-              variant="secondary"
-              disabled={sending}
-              onClick={() => reply({ outcome: "answered", value: false })}
-            >
-              No
-            </Button>
-          </>
-        ) : question.kind === "single" && other.trim() === "" ? null : (
-          <Button
-            size="sm"
-            disabled={sending || value === undefined}
-            onClick={() =>
-              value === undefined
-                ? undefined
-                : reply({ outcome: "answered", value })
-            }
-          >
-            Answer
-          </Button>
-        )}
+        <Button
+          size="sm"
+          disabled={sending || value === undefined}
+          onClick={submit}
+        >
+          Submit
+        </Button>
         <span className="flex-1" />
         <Button
           size="sm"
           variant="ghost"
           disabled={sending}
+          title="Refuse what the question asks about"
           onClick={() => reply({ outcome: "declined" })}
         >
           Decline
@@ -261,15 +281,22 @@ function Key({ n }: { n: number }) {
 function OptionText({
   label,
   reason,
+  effect,
 }: {
   label: string;
   reason?: string | undefined;
+  effect?: AskOption["effect"] | undefined;
 }) {
   return (
     <span className="flex min-w-0 flex-col">
       <span className="text-sm">{label}</span>
       {reason === undefined ? null : (
         <span className="text-xs text-muted-foreground">{reason}</span>
+      )}
+      {effect === undefined ? null : (
+        <span className="text-xs text-muted-foreground">
+          {EFFECT_TEXT[effect]}
+        </span>
       )}
     </span>
   );

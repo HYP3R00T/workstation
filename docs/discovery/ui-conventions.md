@@ -79,7 +79,7 @@ Every theme meets WCAG AA: 4.5:1 for text (including the muted level, errors and
 ## What changed on each screen (2026-12-11)
 
 - **Message box.** Send, Stop, Steer, Queue and Continue are icon buttons; a steer/queue icon switch while the agent works; waiting messages above the box with an icon and ×.
-- **Transcript.** Jump to the latest is a round arrow; the loose Continue button is gone.
+- **Transcript.** The owner's messages and the agent's final replies stay open. Each turn groups handoffs, worker reports, tools and interrupted attempts into one expandable activity row. The row shows live status and recorded run time when available. Questions that need an answer stay visible as cards. Jump to the latest is a round arrow.
 - **Conversation list.** Plain "Conversations" title instead of small capitals; section headings at the secondary level; "Project settings" in a project's menu.
 - **Right sidebar.** A status header; one-line summaries on folded sections; secondary-level section titles; Context's breakdown moved to the panel behind an icon; Revert is an icon.
 - **Panel.** Icon tabs, with the open one named; secondary-level headings.

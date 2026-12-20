@@ -1,5 +1,6 @@
 // Reading the workspace (projects, sections, conversations) and changing it through Core.
 import type {
+  AskAnswer,
   ConversationInfo,
   CreateProject,
   Project,
@@ -88,6 +89,19 @@ export const workspaceApi = {
       parked?: boolean;
     },
   ) => call("PATCH", `/api/conversations/${id}`, patch),
+  /** Sets one waiting question aside for later (true), or reopens it (false); nothing reaches the waiting work. */
+  saveQuestion: (conversationId: number, callId: string, saved: boolean) =>
+    call(
+      "POST",
+      `/api/conversations/${conversationId}/asks/${encodeURIComponent(callId)}/save`,
+      { saved },
+    ),
+  /** Answers one question, from any view that shows it: the answer goes to the call that asked it, once. */
+  answerQuestion: (conversationId: number, callId: string, answer: AskAnswer) =>
+    call("POST", `/api/conversations/${conversationId}/answer`, {
+      callId,
+      answer,
+    }),
   /** With `files`, its own folder under the Workstation folder goes too. */
   deleteConversation: (id: number, files = false) =>
     call("DELETE", `/api/conversations/${id}${files ? "?files=1" : ""}`),

@@ -8,7 +8,6 @@ import type {
   ImageAttachment,
   Item,
   Live,
-  Provenance,
   Text,
   Workspace,
 } from "@workstation/protocol";
@@ -82,24 +81,30 @@ import { openProjectPage } from "@/features/projects/project-page.ts";
 import { useSkills } from "@/features/setup/use-skills.ts";
 import { openSide } from "@/features/tabs/tabs.ts";
 import { call } from "@/lib/api.ts";
+import { ActivityMessage } from "./ActivityMessage.tsx";
 import { AskCard } from "./AskCard.tsx";
 import { Composer } from "./Composer.tsx";
 import { ErrorGroupRow } from "./ErrorGroupRow.tsx";
 import { answeredAfter, type ErrorEntry, groupErrors } from "./error-groups.ts";
 import { Markdown } from "./Markdown.tsx";
-import { MessageFrom } from "./MessageFrom.tsx";
 import {
   MarkedText,
   SkillNamesProvider,
   useAgentNames,
   useSkillNames,
 } from "./mentions.tsx";
-import { TaskCard } from "./TaskCard.tsx";
+import { AthenaQuestions, WorkerQuestions } from "./SharedQuestions.tsx";
 import { TitleControls } from "./TitleControls.tsx";
-import { isCardStep, type ToolStep, ToolSteps } from "./ToolSteps.tsx";
+import { type ToolStep, ToolSteps } from "./ToolSteps.tsx";
 import type { Outgoing, useConversation } from "./use-conversation.ts";
 import { WorkerTray } from "./WorkerTray.tsx";
-import { foldWork } from "./work-groups.ts";
+import {
+  elapsedWork,
+  finalAnswer,
+  splitActivity,
+  turns,
+  workTime,
+} from "./work-groups.ts";
 
 type Conversation = ReturnType<typeof useConversation>;
 
@@ -174,10 +179,6 @@ export function Chat({
     onOpen !== undefined &&
     placeOf(conversation.workspace, conversation.conversationId).conversation
       ?.coordinatorOf === undefined;
-  // A worker's first message is the task its coordinator handed over: a card, not a bubble.
-  const isWorker =
-    placeOf(conversation.workspace, conversation.conversationId).conversation
-      ?.workerOf !== undefined;
   const branch = (at: number, edited?: string) => {
     if (onOpen === undefined || !canBranch) return;
     setProblem(undefined);
@@ -305,22 +306,21 @@ export function Chat({
   const place = placeOf(conversation.workspace, conversation.conversationId);
   const shell = useShell();
   const conversationId = conversation.conversationId;
-  const park = useCallback(
-    (parked: boolean) => {
+  // Each question waiting here is saved or reopened on its own, and stays as the owner left it across visits.
+  const saveQuestion = useCallback(
+    (callId: string, saved: boolean) => {
       if (conversationId === undefined) return;
-      parkedHere.current = parked ? conversationId : undefined;
-      void workspaceApi.updateConversation(conversationId, { parked });
+      void workspaceApi.saveQuestion(conversationId, callId, saved);
     },
     [conversationId],
   );
-  // A parked question opens again when you come back to its conversation: parked on this visit, it stays folded.
-  const parkedHere = useRef<number | undefined>(undefined);
-  const isParked = place.conversation?.parked === true;
-  useEffect(() => {
-    if (conversationId === undefined || !isParked) return;
-    if (parkedHere.current === conversationId) return;
-    void workspaceApi.updateConversation(conversationId, { parked: false });
-  }, [conversationId, isParked]);
+  const savedHere = new Set(
+    (conversation.workspace?.questions ?? []).flatMap((item) =>
+      item.conversationId === conversationId && item.state === "saved"
+        ? [item.callId]
+        : [],
+    ),
+  );
   /** The coordinator's own conversation is titled with its name and face. */
   const coordinatorProfile =
     conversation.conversationId !== undefined &&
@@ -385,6 +385,9 @@ export function Chat({
 
   const allTurns = turns(items);
   const lastTurn = allTurns.at(-1);
+  const activeTools = live.tools.filter(
+    (tool) => !live.asks?.some((ask) => ask.callId === tool.callId),
+  );
 
   return (
     <FilesContext.Provider value={conversation.conversationId}>
@@ -526,7 +529,16 @@ export function Chat({
                     <Fragment key={turn.items[0]?.id}>
                       <AgentTurn
                         items={turn.items}
-                        liveTools={live.tools}
+                        liveTools={turn === lastTurn ? activeTools : []}
+                        working={turn === lastTurn && live.busy}
+                        startedAt={
+                          turn === lastTurn
+                            ? place.conversation?.busySince
+                            : undefined
+                        }
+                        waiting={
+                          turn === lastTurn && (live.asks?.length ?? 0) > 0
+                        }
                         {...(turn === lastTurn &&
                         live.failure !== undefined &&
                         !live.busy &&
@@ -554,17 +566,22 @@ export function Chat({
                       item={turn.item}
                       conversationId={conversation.conversationId}
                       loadFull={loadFull}
-                      task={
-                        isWorker &&
-                        before === undefined &&
-                        turn.item.id === items[0]?.id
-                      }
+                      {...(onOpen === undefined ? {} : { onOpen })}
                       {...(!canBranch || live.busy ? {} : { onBranch: branch })}
                     />
                   ),
                 )}
+                {live.busy && lastTurn?.kind !== "agent" ? (
+                  <AgentTurn
+                    items={[]}
+                    liveTools={activeTools}
+                    working
+                    startedAt={place.conversation?.busySince}
+                    waiting={(live.asks?.length ?? 0) > 0}
+                    loadFull={loadFull}
+                  />
+                ) : null}
                 <LiveView
-                  shown={shownCalls(items)}
                   errorShown={
                     items.findLast((item) => item.kind === "assistant")
                       ?.error !== undefined
@@ -572,10 +589,10 @@ export function Chat({
                   live={live}
                   text={text}
                   onAnswer={conversation.answer}
-                  parked={place.conversation?.parked === true}
+                  saved={savedHere}
                   {...(conversation.conversationId === undefined
                     ? {}
-                    : { onPark: park })}
+                    : { onSave: saveQuestion })}
                 />
                 {outbox.map((message) => (
                   <Pending key={message.clientId} message={message} />
@@ -615,6 +632,19 @@ export function Chat({
               </Hint>
             ) : null}
           </div>
+          {coordinatorProfile === undefined ? null : (
+            <AthenaQuestions
+              workspace={conversation.workspace}
+              {...(onOpen === undefined ? {} : { onOpen })}
+            />
+          )}
+          {draft === undefined && conversation.conversationId !== undefined ? (
+            <WorkerQuestions
+              workspace={conversation.workspace}
+              conversationId={conversation.conversationId}
+              {...(onOpen === undefined ? {} : { onOpen })}
+            />
+          ) : null}
           <QueuedMessages
             queued={live.queued}
             onWithdraw={(id) => report(conversation.withdraw(id))}
@@ -658,7 +688,11 @@ export function Chat({
             placeholder={
               live.busy && draft === undefined
                 ? (live.asks?.length ?? 0) > 0
-                  ? "Or reply here instead of answering…"
+                  ? // A project's question waits for its answer: a message here waits its turn and settles nothing.
+                    place.conversation?.coordinatorOf !== undefined ||
+                    place.conversation?.workerOf !== undefined
+                    ? "Message it; the question keeps waiting for your answer…"
+                    : "Or reply here instead of answering…"
                   : "Steer it while it works…"
                 : coordinatorProfile !== undefined
                   ? `Ask ${coordinatorProfile.name} anything about your work…`
@@ -725,47 +759,51 @@ function ItemView({
   conversationId,
   loadFull,
   onBranch,
-  task,
+  onOpen,
 }: {
   item: Item;
-  /** The first message of a worker: the task, collapsed, as Markdown. */
-  task?: boolean;
   /** For the images a message carries. */
   conversationId?: number | undefined;
   loadFull: (id: number) => Promise<void>;
   /** Fork at this item; with text, edit this user message in a fork. Absent while the agent works. */
   onBranch?: (at: number, edited?: string) => void;
+  onOpen?: (id: number) => void;
 }) {
   switch (item.kind) {
-    case "user":
-      if (task === true) return <TaskCard text={item.text.text} />;
-      if (item.images !== undefined && conversationId !== undefined)
+    case "user": {
+      const urls =
+        item.images === undefined || conversationId === undefined
+          ? []
+          : Array.from(
+              { length: item.images },
+              (_, n) =>
+                `/api/conversations/${conversationId}/messages/${item.id}/images/${n}`,
+            );
+      if (item.from !== undefined && item.from.trust !== "owner")
+        return (
+          <ActivityMessage text={item.text.text} from={item.from}>
+            {urls.length > 0 ? <MessageImages urls={urls} /> : null}
+            <More text={item.text} onMore={() => loadFull(item.id)} />
+          </ActivityMessage>
+        );
+      if (urls.length > 0)
         return (
           <div className="flex flex-col items-end gap-1">
-            <MessageFrom from={item.from} />
-            <MessageImages
-              urls={Array.from(
-                { length: item.images },
-                (_, n) =>
-                  `/api/conversations/${conversationId}/messages/${item.id}/images/${n}`,
-              )}
-            />
+            <MessageImages urls={urls} />
             {item.text.text === "" ? null : (
               <UserMessage text={item.text.text} />
             )}
           </div>
         );
-      // Only the owner's own messages can be edited; another sender's stay as they came.
-      return onBranch === undefined ||
-        item.text.truncated ||
-        (item.from !== undefined && item.from.trust !== "owner") ? (
-        <UserMessage text={item.text.text} from={item.from} />
+      return onBranch === undefined || item.text.truncated ? (
+        <UserMessage text={item.text.text} />
       ) : (
         <EditableUserMessage
           text={item.text.text}
           onEdit={(edited) => onBranch(item.id, edited)}
         />
       );
+    }
     case "assistant":
     case "toolResult":
       return (
@@ -776,6 +814,35 @@ function ItemView({
         />
       );
     case "note":
+      if (item.projectUpdate !== undefined) {
+        const { project, outcome, task, summary, conversationId } =
+          item.projectUpdate;
+        return (
+          <div className="flex flex-col gap-1 border-l-2 border-border pl-3">
+            <div className="flex items-center gap-2 text-xs text-muted-foreground">
+              <StatusIcon
+                status={outcome === "blocked" ? "waiting" : "done"}
+                dot
+              />
+              {onOpen === undefined ? (
+                project
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => onOpen(conversationId)}
+                  className="rounded-sm text-foreground outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  {project}
+                </button>
+              )}
+              <span>{outcome === "blocked" ? "Blocked" : "Done"}</span>
+            </div>
+            <p className="text-sm">
+              <strong>{task}</strong> · {summary}
+            </p>
+          </div>
+        );
+      }
       return item.detail === undefined ? (
         <p className="text-center text-xs text-muted-foreground">{item.text}</p>
       ) : (
@@ -813,28 +880,13 @@ function AgentMessage({ children }: { children: ReactNode }) {
   );
 }
 
-type Turn = { kind: "agent"; items: Item[] } | { kind: "item"; item: Item };
-
-/** The transcript in turns: everything the agent did between two of your messages is one turn. */
-function turns(items: readonly Item[]): Turn[] {
-  const out: Turn[] = [];
-  for (const item of items) {
-    const last = out.at(-1);
-    if (item.kind === "assistant" || item.kind === "toolResult") {
-      if (last?.kind === "agent") last.items.push(item);
-      else out.push({ kind: "agent", items: [item] });
-    } else out.push({ kind: "item", item });
-  }
-  return out;
-}
-
-/**
- * One turn of the agent's: its words and thoughts in order, each run of tool calls (paired with their results) folded
- * into one line, and under it the turn's actions.
- */
+/** Group a reply's activity so the conversation shows the result and one place to inspect the work. */
 function AgentTurn({
   items,
   liveTools = [],
+  working = false,
+  waiting = false,
+  startedAt,
   loadFull,
   onBranch,
   onRetry,
@@ -844,9 +896,13 @@ function AgentTurn({
   onRetry?: () => void;
   /** Calls under way now: a call already in the transcript shows its progress from here. */
   liveTools?: Live["tools"];
+  working?: boolean;
+  waiting?: boolean;
+  startedAt?: number | undefined;
   loadFull: (id: number) => Promise<void>;
   onBranch?: (at: number, edited?: string) => void;
 }) {
+  const answer = working ? undefined : finalAnswer(items);
   const results = new Map<string, Extract<Item, { kind: "toolResult" }>>();
   for (const item of items)
     if (item.kind === "toolResult") results.set(item.callId, item);
@@ -895,8 +951,7 @@ function AgentTurn({
       const run = steps;
       parts.push({
         key: `steps-${run[0]?.callId}`,
-        // A task handed to another agent stays in view as its own card; the rest is work to fold away.
-        ...(run.some((step) => isCardStep(step)) ? {} : { work: run }),
+        work: run,
         render: (flat) => <ToolSteps steps={run} flat={flat} />,
       });
       steps = [];
@@ -950,6 +1005,19 @@ function AgentTurn({
         steps.push(stepOf(item.callId, item.name, undefined));
       continue;
     }
+    if (item.kind === "user" && item.from !== undefined) {
+      flush();
+      const from = item.from;
+      parts.push({
+        key: `activity-${item.id}`,
+        render: () => (
+          <ActivityMessage text={item.text.text} from={from}>
+            <More text={item.text} onMore={() => loadFull(item.id)} />
+          </ActivityMessage>
+        ),
+      });
+      continue;
+    }
     if (item.kind !== "assistant") continue;
     item.blocks.forEach((block, index) => {
       const key = `${item.id}-${index}`;
@@ -964,6 +1032,7 @@ function AgentTurn({
         flush();
         parts.push({
           key,
+          answer: item.id === answer?.id,
           render: () => (
             <div>
               <Markdown text={block.text.text} />
@@ -994,25 +1063,41 @@ function AgentTurn({
       failures.push({ id: item.id, error: item.error });
     }
   }
+  for (const tool of liveTools)
+    if (!called.has(tool.callId) && !results.has(tool.callId))
+      steps.push(stepOf(tool.callId, tool.name, undefined));
   flush();
-  // Actions go under a turn that ended in an answer, not under one still calling tools.
-  const answer = items.findLast(
-    (item) => item.kind === "assistant" && item.stopReason !== "toolUse",
-  );
-  const words = items
-    .flatMap((item) =>
-      item.kind === "assistant"
-        ? item.blocks.flatMap((block) =>
-            block.type === "text" ? [block.text.text] : [],
-          )
-        : [],
-    )
-    .join("\n\n")
-    .trim();
+  const { activity, reply } = splitActivity(parts);
+  const words =
+    answer?.blocks
+      .flatMap((block) => (block.type === "text" ? [block.text.text] : []))
+      .join("\n\n") ?? "";
+  const last = items.findLast((item) => item.kind === "assistant");
+  const status = waiting
+    ? "Waiting for your answer"
+    : working
+      ? "Working"
+      : answer !== undefined
+        ? "Worked"
+        : last?.stopReason === "aborted"
+          ? "Stopped"
+          : last?.error !== undefined
+            ? "Needs attention"
+            : "Activity";
   return (
     <Message className="group/turn flex-col">
       <MessageContent className="gap-3 text-(length:--chat-text)">
-        {folded(parts)}
+        {activity.length > 0 || working ? (
+          <WorkGroup
+            parts={activity}
+            took={elapsedWork(items)}
+            status={status}
+            startedAt={startedAt}
+          />
+        ) : null}
+        {reply.map((part) => (
+          <div key={part.key}>{part.render(false)}</div>
+        ))}
       </MessageContent>
       {answer === undefined ? null : (
         <MessageFooter className="-mt-1 -ml-1.5 gap-0.5 px-0">
@@ -1032,74 +1117,82 @@ function AgentTurn({
   );
 }
 
-/** One piece of a turn: what it draws, and, when it is work (a thought or tool calls) rather than words, its steps. */
 type Part = {
   key: string;
+  answer?: boolean;
   work?: ToolStep[];
   render: (flat: boolean) => ReactNode;
 };
 
-/** The turn's parts, with each run of work between two pieces of words folded into one row. */
-function folded(parts: readonly Part[]): ReactNode[] {
-  return foldWork(parts).map((item) =>
-    item.kind === "group" ? (
-      <WorkGroup key={`work-${item.parts[0]?.key}`} parts={item.parts} />
-    ) : (
-      <div key={item.part.key}>{item.part.render(false)}</div>
-    ),
-  );
-}
-
-/**
- * Thoughts and tool calls between two pieces of words, as one row: what it took, opening to each step, which opens
- * to its own detail. It is open while a call runs.
- */
-function WorkGroup({ parts }: { parts: readonly Part[] }) {
-  const steps = parts.flatMap((part) => part.work ?? []);
-  const running = steps.some((step) => step.running);
-  const failed = steps.filter((step) => step.result?.isError).length;
-  const took = steps.reduce(
-    (total, step) => total + (step.result?.durationMs ?? 0),
-    0,
+function WorkGroup({
+  parts,
+  took,
+  status,
+  startedAt,
+}: {
+  parts: readonly Part[];
+  took: number | undefined;
+  status: string;
+  startedAt?: number | undefined;
+}) {
+  const current = parts
+    .flatMap((part) => part.work ?? [])
+    .findLast((step) => step.running);
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    if (status !== "Working" || startedAt === undefined) return;
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [status, startedAt]);
+  const title =
+    status === "Worked" && took !== undefined
+      ? `Worked for ${workTime(took)}`
+      : status === "Working" &&
+          startedAt !== undefined &&
+          now - startedAt >= 1000
+        ? `Working for ${workTime(now - startedAt)}`
+        : status;
+  const line = (
+    <TraceLine>
+      <TraceIcon>
+        {status === "Working" ? (
+          <Spinner className="size-3.5" />
+        ) : (
+          <ListTreeIcon className="size-3.5" />
+        )}
+      </TraceIcon>
+      <TraceTitle
+        title={
+          status === "Worked" && took !== undefined
+            ? "Elapsed run time, including waits within the run"
+            : undefined
+        }
+      >
+        {title}
+      </TraceTitle>
+      {current === undefined || status !== "Working" ? null : (
+        <span className="truncate text-muted-foreground">
+          {current.name === "admin_delegate"
+            ? "Handing off to the project"
+            : "Using tools"}
+        </span>
+      )}
+    </TraceLine>
   );
   return (
     <Trace>
-      <TraceCollapsible>
-        <TraceCollapsibleTrigger>
-          <TraceLine status={running ? "running" : undefined}>
-            <TraceIcon>
-              {running ? (
-                <Spinner className="size-3.5" />
-              ) : (
-                <ListTreeIcon className="size-3.5" />
-              )}
-            </TraceIcon>
-            <TraceTitle>
-              {running ? "Working" : took < 1000 ? "Worked" : "Worked for"}
-            </TraceTitle>
-            {took < 1000 || running ? null : (
-              <span className="text-muted-foreground tabular-nums">
-                {took < 60_000
-                  ? `${Math.round(took / 1000)} s`
-                  : `${Math.floor(took / 60_000)} min ${Math.round((took % 60_000) / 1000)} s`}
-              </span>
-            )}
-            {steps.length === 0 ? null : (
-              <span className="text-muted-foreground tabular-nums">
-                · {steps.length} step{steps.length === 1 ? "" : "s"}
-              </span>
-            )}
-            {failed > 0 ? (
-              <span className="text-destructive">{failed} failed</span>
-            ) : null}
-          </TraceLine>
-        </TraceCollapsibleTrigger>
-        <TraceCollapsibleContent className={`${TRACE_BODY} gap-1.5`}>
-          {parts.map((part) => (
-            <div key={part.key}>{part.render(true)}</div>
-          ))}
-        </TraceCollapsibleContent>
-      </TraceCollapsible>
+      {parts.length === 0 ? (
+        line
+      ) : (
+        <TraceCollapsible>
+          <TraceCollapsibleTrigger>{line}</TraceCollapsibleTrigger>
+          <TraceCollapsibleContent className={`${TRACE_BODY} gap-1.5`}>
+            {parts.map((part) => (
+              <div key={part.key}>{part.render(true)}</div>
+            ))}
+          </TraceCollapsibleContent>
+        </TraceCollapsible>
+      )}
     </Trace>
   );
 }
@@ -1192,14 +1285,11 @@ function UserMessage({
   text,
   note,
   action,
-  from,
 }: {
   text: string;
   note?: string;
   /** An icon button just left of the bubble, such as Edit. */
   action?: ReactNode;
-  /** Who sent it, when Core knows; a chip shows anyone but the owner. */
-  from?: Provenance | undefined;
 }) {
   const skillNames = useSkillNames();
   const agentNames = useAgentNames();
@@ -1234,15 +1324,7 @@ function UserMessage({
     );
   return (
     <Message align="end" className="group flex-col items-end gap-1">
-      {from !== undefined && from.trust !== "owner" ? (
-        // The sender's chip sits just above the bubble; Message lays its children out in a row.
-        <div className="flex w-full flex-col items-end gap-1">
-          <MessageFrom from={from} />
-          {row}
-        </div>
-      ) : (
-        row
-      )}
+      {row}
       {note !== undefined ? <MessageFooter>{note}</MessageFooter> : null}
     </Message>
   );
@@ -1363,14 +1445,6 @@ function More({ text, onMore }: { text: Text; onMore: () => void }) {
   );
 }
 
-function TypingDots() {
-  return (
-    <span role="status" className="shimmer text-sm text-muted-foreground">
-      Thinking…
-    </span>
-  );
-}
-
 /** Messages waiting to go in, just above the box: steering ones join the work, queued ones wait for the answer. */
 function QueuedMessages({
   queued,
@@ -1379,13 +1453,16 @@ function QueuedMessages({
   queued: Live["queued"];
   onWithdraw: (submissionId: number) => void;
 }) {
-  if (queued.length === 0) return null;
+  const ownerQueue = queued.filter(
+    (item) => item.from === undefined || item.from.trust === "owner",
+  );
+  if (ownerQueue.length === 0) return null;
   return (
     <ul
       aria-label="Waiting to be sent"
       className="mx-auto mb-1.5 flex w-full max-w-3xl flex-col gap-1 px-4"
     >
-      {queued.map((item) => (
+      {ownerQueue.map((item) => (
         <li
           key={item.submissionId}
           className="flex h-9 items-center gap-2.5 rounded-xl bg-muted/60 pr-1 pl-3 text-sm"
@@ -1423,39 +1500,23 @@ function QueuedMessages({
   );
 }
 
-/** The tool calls the transcript shows already. */
-function shownCalls(items: readonly Item[]): Set<string> {
-  const ids = new Set<string>();
-  for (const item of items)
-    if (item.kind === "assistant")
-      for (const block of item.blocks)
-        if (block.type === "toolCall") ids.add(block.callId);
-  return ids;
-}
-
 function LiveView({
-  shown,
   errorShown,
   live,
   text,
   onAnswer,
-  parked = false,
-  onPark,
+  saved,
+  onSave,
 }: {
-  shown: ReadonlySet<string>;
   /** The transcript's last answer already shows its error as a row. */
   errorShown: boolean;
   live: Live;
   text: { generation: string; text: string } | undefined;
   onAnswer: (callId: string, answer: AskAnswer) => Promise<string | undefined>;
-  /** The questions were set aside for later. */
-  parked?: boolean;
-  onPark?: (parked: boolean) => void;
+  /** The calls whose questions were set aside for later. */
+  saved: ReadonlySet<string>;
+  onSave?: (callId: string, saved: boolean) => void;
 }) {
-  const asked = new Set((live.asks ?? []).map((ask) => ask.callId));
-  const tools = live.tools.filter(
-    (tool) => !asked.has(tool.callId) && !shown.has(tool.callId),
-  );
   const [now, setNow] = useState(Date.now());
   const retryAt = live.generation?.retryAt;
   useEffect(() => {
@@ -1471,40 +1532,19 @@ function LiveView({
           key={ask.callId}
           question={ask.question}
           onAnswer={(answer) => onAnswer(ask.callId, answer)}
-          parked={parked}
-          {...(onPark === undefined ? {} : { onPark })}
+          saved={saved.has(ask.callId)}
+          {...(onSave === undefined
+            ? {}
+            : { onSave: (next: boolean) => onSave(ask.callId, next) })}
         />
       ))}
-      {tools.length > 0 ? (
+      {live.generation !== undefined &&
+      ((text?.text.length ?? 0) > 0 || retryAt !== undefined) ? (
         <AgentMessage>
-          <ToolSteps
-            steps={tools.map((tool) => ({
-              callId: tool.callId,
-              name: tool.name,
-              running: tool.status === "running",
-              ...(tool.output === undefined
-                ? {}
-                : {
-                    result: {
-                      isError: false,
-                      output: {
-                        ...tool.output,
-                        text: `${tool.output.truncated ? "…" : ""}${tool.output.text}`,
-                      },
-                    },
-                  }),
-            }))}
-          />
-        </AgentMessage>
-      ) : null}
-      {live.generation !== undefined ? (
-        <AgentMessage>
-          {text !== undefined && text.text.length > 0 ? (
+          {text === undefined || text.text === "" ? null : (
             <div className="streaming">
               <Markdown text={text.text} />
             </div>
-          ) : (
-            <TypingDots />
           )}
           {retryAt !== undefined ? (
             <Notice tone="warning">

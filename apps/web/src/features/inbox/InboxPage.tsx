@@ -413,6 +413,13 @@ function Question({
     "workstation.outbox.inbox",
   );
   const asks = conversation.live.asks ?? [];
+  const saved = new Set(
+    (conversation.workspace?.questions ?? []).flatMap((item) =>
+      item.conversationId === entry.conversationId && item.state === "saved"
+        ? [item.callId]
+        : [],
+    ),
+  );
   return (
     <div className="flex flex-col gap-3 rounded-xl bg-card p-5 shadow-sm">
       <div className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -440,10 +447,13 @@ function Question({
               if (problem === undefined) onDone();
               return problem;
             }}
-            onPark={(parked) =>
-              void workspaceApi.updateConversation(entry.conversationId, {
-                parked,
-              })
+            saved={saved.has(ask.callId)}
+            onSave={(next) =>
+              void workspaceApi.saveQuestion(
+                entry.conversationId,
+                ask.callId,
+                next,
+              )
             }
           />
         ))

@@ -71,6 +71,7 @@ An ordered list of backends: `workstation` (a built-in agent on a Pi model), `cl
 - **Cheap by default.** Its model and thinking level are separate settings, low by default, as in Claude Projects; workers use the agent's own model.
 - **Visibility.** Workers appear under the coordinator in the Agents tab (running, done, needs you), the project row shows a dot when one waits, and the transcript of any worker opens read-only.
 - **Global handoff.** Athena sends project requests through `admin_delegate`. Core opens or reuses the project's coordinator, including when the request references a conversation in that project. The project coordinator decides how to handle the work. Athena can start a standalone conversation for work outside projects.
+- **Return path.** The project coordinator publishes a short finished or blocked report with `admin_update_project`. Core records the update in Athena's transcript without starting a new model turn and deduplicates each outcome by handoff ID. Live project questions appear above Athena's composer and the answer settles the original project tool call.
 
 ### 4.6 Where it appears in the UI
 
