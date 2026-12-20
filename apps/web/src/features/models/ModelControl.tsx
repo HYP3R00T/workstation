@@ -24,7 +24,7 @@ import { useId, useState } from "react";
 import { usePreferences } from "@/features/preferences/use-preferences.tsx";
 import { type Choice, pickerChoices } from "./ModelPicker.tsx";
 import { useModelNames, useProviderModels } from "./model-names.ts";
-import { ProviderLogo } from "./ProviderLogo.tsx";
+import { ModelLogo, ProviderLogo } from "./ProviderLogo.tsx";
 import {
   chooseModel,
   chooseOptions,
@@ -220,9 +220,10 @@ export function ModelControl({
           />
         }
       >
-        <ProviderLogo
+        <ModelLogo
           provider={state.model.provider}
-          name={current?.providerName ?? state.model.provider}
+          providerName={current?.providerName ?? state.model.provider}
+          modelId={state.model.modelId}
           className="size-3.5"
         />
         <span className="truncate font-medium">{name}</span>
@@ -443,6 +444,12 @@ function ProviderGroup({
                     : "text-muted-foreground hover:text-foreground",
                 )}
               >
+                <ModelLogo
+                  provider={id}
+                  providerName={name}
+                  modelId={row.modelId}
+                  className="size-3.5"
+                />
                 <span className="min-w-0 flex-1 truncate">{row.name}</span>
                 {chosen ? <CheckIcon className="size-3.5" /> : null}
               </button>

@@ -39,7 +39,7 @@ import {
 import { type FormEvent, type ReactNode, useEffect, useState } from "react";
 import { usePreferences } from "@/features/preferences/use-preferences.tsx";
 import { call } from "../../lib/api.ts";
-import { ProviderLogo } from "./ProviderLogo.tsx";
+import { ModelLogo, ProviderLogo } from "./ProviderLogo.tsx";
 
 /** "Echo" or "OpenAI · gpt-5.6-sol", for the header. */
 const SELECTED_KEY = "workstation.providers.selected";
@@ -433,6 +433,11 @@ function ModelColumn({
                 <li className="flex min-h-9 items-center gap-3 rounded-md px-2 hover:bg-muted/60" />
               }
             >
+              <ModelLogo
+                provider={provider.id}
+                providerName={provider.name}
+                modelId={model.id}
+              />
               <span className="min-w-0 flex-1 truncate">{model.name}</span>
               <span className="hidden shrink-0 gap-1 @lg/models:flex">
                 {model.free && !freeOnly ? <Trait>Free</Trait> : null}
