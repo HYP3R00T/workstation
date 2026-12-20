@@ -522,7 +522,7 @@ function UsageCard() {
       ) : (
         <button
           type="button"
-          onClick={() => shell.selectActivity("activity")}
+          onClick={() => shell.selectActivity("usage")}
           className="flex flex-col items-start gap-1 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <span className="text-2xl font-semibold tabular-nums">
