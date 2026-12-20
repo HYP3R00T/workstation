@@ -23,14 +23,14 @@ import { usePreferences } from "./use-preferences.tsx";
 export function GeneralPage() {
   return (
     <div className="flex flex-col gap-10 py-2">
-      <Section title="Folders" line="Where Workstation keeps what it makes.">
+      <Section title="Folders" info="Where Workstation keeps what it makes.">
         <SettingsGroup>
           <WorkstationFolder />
         </SettingsGroup>
       </Section>
       <Section
         title="Open in"
-        line={`For Open in terminal and Open in editor on projects and conversations. Found on this machine${onCoreMachine() ? "" : "; greyed out here, because this browser is on another device"}.`}
+        info={`Used by Open in terminal and Open in editor. Found on this machine${onCoreMachine() ? "" : "; greyed out here, because this browser is on another device"}.`}
       >
         <SettingsGroup>
           <OpenInRow kind="terminal" />
@@ -39,7 +39,7 @@ export function GeneralPage() {
       </Section>
       <Section
         title="Signed-in browsers"
-        line="Browsers and devices signed in to this Core."
+        info="Browsers and devices signed in to this Core."
       >
         <SettingsGroup className="py-1">
           <AccountPanel />
@@ -49,11 +49,11 @@ export function GeneralPage() {
         <SettingsGroup>
           <ComingSoonRow
             label="Machines"
-            hint="Rename this machine and see how to connect to it."
+            info="Rename this machine and see how to connect to it."
           />
           <ComingSoonRow
             label="Connect another device"
-            hint="The address to use, such as a Tailscale name, and a sign-in link or QR code."
+            info="The address to use, such as a Tailscale name, and a sign-in link or QR code."
             preview={
               <Button variant="outline" size="sm">
                 <QrCodeIcon />
@@ -63,7 +63,7 @@ export function GeneralPage() {
           />
           <ComingSoonRow
             label="Proxy"
-            hint="Until then, Core follows the standard HTTPS_PROXY variable."
+            info="Until then, Core follows the standard HTTPS_PROXY variable."
             preview={
               <Input
                 aria-label="Proxy"
@@ -74,7 +74,7 @@ export function GeneralPage() {
           />
           <ComingSoonRow
             label="Co-Authored-By line"
-            hint="Adds the model that did the work to agents' commit messages. On by default."
+            info="Adds the model that did the work to agents' commit messages. On by default."
             preview={<Switch aria-label="Co-Authored-By line" checked />}
           />
         </SettingsGroup>
@@ -99,7 +99,7 @@ function WorkstationFolder() {
       data-setting="workstation.folder"
       label="Workstation folder"
       htmlFor="setting-workstation.folder"
-      hint="Projects made without a folder get projects/<name>/ here. Each conversation outside a project gets conversations/<title>-<id>/ with outputs/ and scratch/. Agents' working files for repository projects go to projects/<name>/scratch/, never into the repository."
+      info="Holds new projects, loose conversations' outputs, and agents' scratch files. Never inside your repositories."
     >
       <Input
         id="setting-workstation.folder"
@@ -157,15 +157,19 @@ function OpenInRow({ kind }: { kind: "terminal" | "editor" }) {
     <SettingsRow
       data-setting={key}
       label={label}
-      hint={
-        found.length === 0 && apps !== undefined
-          ? kind === "terminal"
-            ? "No terminal app was found on this machine's PATH."
-            : "No editor was found on this machine's PATH."
-          : kind === "terminal"
-            ? "Opened by Open in terminal."
-            : "Opened by Open in editor. Editors that run in a terminal open in the terminal above."
+      info={
+        kind === "terminal"
+          ? "Opened by Open in terminal."
+          : "Opened by Open in editor. Editors that run in a terminal open in the terminal above."
       }
+      {...(found.length === 0 && apps !== undefined
+        ? {
+            hint:
+              kind === "terminal"
+                ? "No terminal app was found on this machine's PATH."
+                : "No editor was found on this machine's PATH.",
+          }
+        : {})}
     >
       <SettingSelect
         label={label}

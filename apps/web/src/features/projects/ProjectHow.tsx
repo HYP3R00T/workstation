@@ -70,7 +70,7 @@ export function ProjectHow({
       <h3 className="text-sm font-semibold">How it runs</h3>
       <SettingsRow
         label="Coordinator model"
-        hint="Used for delegating. Threads choose their own."
+        info="Used for delegating. Threads choose their own."
       >
         {coordinator === undefined ? (
           <span className="text-xs text-muted-foreground">
@@ -99,7 +99,7 @@ export function ProjectHow({
       </SettingsRow>
       <SettingsRow
         label="Default thread mode"
-        hint="How much freedom new threads start with."
+        info="How much freedom new threads start with."
       >
         <ToggleGroup
           variant="segmented"
@@ -148,7 +148,7 @@ export function ProjectHow({
       ) : null}
       <SettingsRow
         label="Studios"
-        hint="Studios this project can open, and their data folders."
+        info="Studios this project can open, and their data folders."
       >
         {here.length === 0 ? (
           <span className="text-xs text-muted-foreground">None</span>
@@ -170,7 +170,7 @@ export function ProjectHow({
       </SettingsRow>
       <SettingsRow
         label="Agent guides"
-        hint="Read first by every agent in this project."
+        info="Read first by every agent in this project."
       >
         <span className="font-mono text-xs text-muted-foreground">
           {guides === undefined

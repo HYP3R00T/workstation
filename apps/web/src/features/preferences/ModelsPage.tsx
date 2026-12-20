@@ -29,7 +29,7 @@ export function ModelsPage({ state }: { state: ProviderState | undefined }) {
     <div className="flex flex-col gap-10 py-2">
       <Section
         title="Defaults"
-        line="What a new conversation starts with, instead of whatever you used last."
+        info="What a new conversation starts with, instead of whatever you used last."
       >
         <SettingsGroup>
           <DefaultModel state={state} />
@@ -39,7 +39,7 @@ export function ModelsPage({ state }: { state: ProviderState | undefined }) {
       </Section>
       <Section
         title="Routing"
-        line="Before a coordinator starts on your message, a small decision model suggests where it goes. Off: the coordinator reads everything and decides itself."
+        info="A small model suggests where your message goes before the coordinator starts. Off: the coordinator decides."
       >
         <SettingsGroup>
           <RoutingRows />
@@ -47,7 +47,7 @@ export function ModelsPage({ state }: { state: ProviderState | undefined }) {
       </Section>
       <Section
         title="In the model picker"
-        line="Each provider shows only the controls it really has. They are picked in the conversation, not here."
+        info="Each provider shows only the controls it really has. They are picked in the conversation, not here."
       >
         <SettingsGroup>
           <PickerControls state={state} />
@@ -55,18 +55,18 @@ export function ModelsPage({ state }: { state: ProviderState | undefined }) {
       </Section>
       <Section
         title="Providers"
-        line="Sign in with a subscription or add an API key, then choose which models show in your picker."
+        info="Sign in with a subscription or add an API key, then choose which models show in your picker."
       >
         <div className="h-[38rem] min-h-0">
           <ModelsPanel state={state} />
         </div>
       </Section>
-      <Section title="Requests" line="How Core talks to providers.">
+      <Section title="Requests" info="How Core talks to providers.">
         <SettingsGroup>
           <DeclaredRows keys={["agent.retries"]} />
           <ComingSoonRow
             label="Prompt cache length"
-            hint="For API-key providers: keep the cache 5 minutes or 1 hour. Subscriptions decide this themselves."
+            info="For API-key providers: keep the cache 5 minutes or 1 hour. Subscriptions decide this themselves."
             preview={
               <ToggleGroup
                 variant="segmented"
@@ -98,7 +98,7 @@ function DefaultModel({ state }: { state: ProviderState | undefined }) {
       data-setting="models.defaultModel"
       label="Model"
       htmlFor="default-model"
-      hint="Only models in your picker, from providers you're signed in to. Empty: the one you used last."
+      info="Only models in your picker, from providers you're signed in to. Empty: the one you used last."
     >
       <ModelSelect
         id="default-model"
@@ -120,7 +120,7 @@ function DefaultThinking() {
     <SettingsRow
       data-setting={setting.key}
       label={setting.title}
-      hint="How hard a new conversation's model thinks before answering. A model that cannot go that high uses its highest."
+      info="How hard a new conversation's model thinks before answering. A model that cannot go that high uses its highest."
       wide
     >
       <ToggleGroup
@@ -150,7 +150,7 @@ function BackgroundModel({ state }: { state: ProviderState | undefined }) {
       data-setting="chat.titleModel"
       label="Background models"
       htmlFor="title-model"
-      hint="A cheap model for conversation titles, asked once after the first message. None: a conversation is named after the start of its first message."
+      info="A cheap model that names conversations. None: the first message names it."
     >
       <ModelSelect
         id="title-model"
@@ -186,11 +186,10 @@ function RoutingRows() {
       <SettingsRow
         data-setting="routing.model"
         label="Routing model"
-        hint={
-          routing !== undefined && routing.models.length === 0
-            ? "No decision models are available from your providers yet."
-            : "Each decision is saved, so Usage can show how often it was right."
-        }
+        info="Each decision is saved, so Usage can show how often it was right."
+        {...(routing !== undefined && routing.models.length === 0
+          ? { hint: "No decision models from your providers yet." }
+          : {})}
       >
         <SettingSelect
           label="Routing model"
@@ -240,7 +239,7 @@ function PickerControls({ state }: { state: ProviderState | undefined }) {
     <SettingsRow
       key={provider.id}
       label={provider.name}
-      hint={
+      info={
         CONTROLS[provider.id] === undefined
           ? "Thinking, where the model thinks. Nothing else to set for this sign-in."
           : provider.id === "openai-codex"

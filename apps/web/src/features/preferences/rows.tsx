@@ -74,7 +74,7 @@ export function SliderSetting({
     <SettingsRow
       data-setting={setting.key}
       label={setting.title}
-      hint={setting.description}
+      info={setting.description}
       wide
     >
       <StepSlider

@@ -1,4 +1,5 @@
-// The rows of a settings page in a SettingsGroup card. One setting: its name and hint on the left, then one control column of a fixed width, so all controls on a page
+// The rows of a settings page in a SettingsGroup card. One setting: its name (with an info button when `info` explains
+// it) and a hint for what is true now on the left, then one control column of a fixed width, so all controls on a page
 // share one right edge. SettingSelect fills that column with a choice from a list. ComingSoonBadge and ComingSoonRow
 // stand for a setting agreed but not built yet: greyed out, with a badge saying what it will do.
 import { cn } from "cn";
@@ -12,6 +13,7 @@ import {
   SelectValue,
 } from "../ui/select.tsx";
 import { Hint } from "./Hint.tsx";
+import { InfoTip } from "./InfoTip.tsx";
 
 /** The one width of every control in a settings row. */
 export const CONTROL_WIDTH = "w-52";
@@ -20,6 +22,7 @@ export function SettingsRow({
   label,
   htmlFor,
   hint,
+  info,
   badges,
   indent = false,
   disabled = false,
@@ -29,7 +32,10 @@ export function SettingsRow({
 }: {
   label: string;
   htmlFor?: string;
+  /** What is true now, shown under the name: a problem, a count, what was found. */
   hint?: ReactNode;
+  /** What the setting does, behind an info button beside the name. */
+  info?: ReactNode;
   badges?: ReactNode;
   /** A row that belongs to the one above it. */
   indent?: boolean;
@@ -56,6 +62,9 @@ export function SettingsRow({
           <label htmlFor={htmlFor} className="text-sm font-medium">
             {label}
           </label>
+          {info === undefined || info === "" ? null : (
+            <InfoTip label={`About ${label}`}>{info}</InfoTip>
+          )}
           {badges}
         </div>
         {hint === undefined || hint === "" ? null : (
@@ -153,13 +162,16 @@ export function ComingSoonBadge({ about }: { about?: string }) {
 export function ComingSoonRow({
   label,
   hint,
+  info,
   about,
   preview,
   wide,
 }: {
   label: string;
-  hint: ReactNode;
-  /** What it will do, for the badge's tooltip; the hint when left out. */
+  hint?: ReactNode;
+  /** What it will do, behind an info button beside the name. */
+  info?: ReactNode;
+  /** More on what it will do, for the badge's tooltip. */
   about?: string;
   /** The control it will have, drawn greyed out and unusable. */
   preview?: ReactNode;
@@ -169,17 +181,10 @@ export function ComingSoonRow({
     <SettingsRow
       label={label}
       hint={hint}
+      info={info}
       disabled
       {...(wide === undefined ? {} : { wide })}
-      badges={
-        <ComingSoonBadge
-          {...(about !== undefined
-            ? { about }
-            : typeof hint === "string"
-              ? { about: hint }
-              : {})}
-        />
-      }
+      badges={<ComingSoonBadge {...(about === undefined ? {} : { about })} />}
     >
       {preview}
     </SettingsRow>

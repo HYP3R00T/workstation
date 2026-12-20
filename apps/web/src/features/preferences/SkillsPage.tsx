@@ -120,7 +120,7 @@ export function SkillsPage() {
       )}
       <Section
         title="Skills"
-        count={`${skills.filter((skill) => skill.enabled).length} of ${skills.length} on`}
+        count={`${skills.filter((skill) => skill.enabled).length}/${skills.length}`}
         countLabel="skills switched on"
       >
         {catalog !== undefined && skills.length === 0 ? (
@@ -165,7 +165,7 @@ export function SkillsPage() {
       <Section
         foldId="skills"
         title="Folders"
-        count={`${roots.filter((root) => root.active).length} of ${roots.length}`}
+        count={`${roots.filter((root) => root.active).length}/${roots.length}`}
         countLabel="Folders that are read"
         actions={
           <>

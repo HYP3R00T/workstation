@@ -37,16 +37,12 @@ export function SettingRow({ setting }: { setting: SettingDefinition }) {
       data-setting={setting.key}
       label={setting.title}
       htmlFor={id}
+      info={setting.description}
       hint={
-        problem === undefined ? (
-          setting.description
-        ) : (
-          <>
-            {setting.description}{" "}
-            <span role="alert" className="text-destructive">
-              {problem}
-            </span>
-          </>
+        problem === undefined ? undefined : (
+          <span role="alert" className="text-destructive">
+            {problem}
+          </span>
         )
       }
       badges={<ScopeBadges scopes={setting.scopes} applies={setting.applies} />}

@@ -1,8 +1,7 @@
 // Preferences › Tools: the programs an agent's bash can find and rtk's shorter output; every tool Core offers, by group, each with a switch for whether it is on for the whole machine.
 // That is the default every project and conversation inherits until it sets its own. Groups fold; a tool row is its name
-// and its switch, and opens to the description the model gets (editable, the owner's own replaces it everywhere), the
-// JSON schema of its arguments, how Durable runs it, and its code (read-only). A three-way view toggle sets what the
-// closed row shows and which block opens first: names, names with descriptions, or the code first. Below the groups:
+// and its switch, and opens to the description the model gets, the JSON schema of its arguments, and its code
+// (read-only). Below the groups:
 // the web tools, code mode's settings, image generation (coming), and the limits Durable fixes.
 import type {
   ToolCatalog,
@@ -32,14 +31,10 @@ import {
   StatusDot,
   Switch,
   SwitchGroup,
-  ToggleGroup,
-  ToggleGroupItem,
 } from "@workstation/ui";
 import {
-  AlignLeftIcon,
   CodeIcon,
   FolderXIcon,
-  ListIcon,
   RefreshCwIcon,
   SearchIcon,
   TerminalSquareIcon,
@@ -51,13 +46,6 @@ import { useFetched } from "@/lib/use-fetched.ts";
 import { DeclaredRows, Fact } from "./rows.tsx";
 
 type RtkStatus = { found: boolean; version?: string; problem?: string };
-
-type View = "names" | "descriptions" | "code";
-const VIEW_KEY = "workstation.tools-view";
-const storedView = (): View => {
-  const value = localStorage.getItem(VIEW_KEY);
-  return value === "descriptions" || value === "code" ? value : "names";
-};
 
 export function ToolsPage() {
   const [catalog, setCatalog] = useState<ToolCatalog>();
@@ -90,12 +78,7 @@ export function ToolsPage() {
     );
   }, []);
 
-  const [view, setViewState] = useState<View>(storedView);
   const [filter, setFilter] = useState("");
-  const setView = (next: View) => {
-    setViewState(next);
-    localStorage.setItem(VIEW_KEY, next);
-  };
   const needle = filter.trim().toLowerCase();
   const groups = (catalog?.groups ?? [])
     .filter((group) => group.scope === undefined)
@@ -135,41 +118,6 @@ export function ToolsPage() {
             </InputGroupAddon>
           )}
         </InputGroup>
-        <ToggleGroup
-          variant="segmented"
-          aria-label="What a tool row shows"
-          value={[view]}
-          onValueChange={(next) => {
-            if (next[0] !== undefined) setView(next[0]);
-          }}
-        >
-          {[
-            { value: "names", label: "Names only", icon: <ListIcon /> },
-            {
-              value: "descriptions",
-              label: "Names with descriptions",
-              icon: <AlignLeftIcon />,
-            },
-            {
-              value: "code",
-              label: "Code and schema first",
-              icon: <CodeIcon />,
-            },
-          ].map((option) => (
-            <Hint
-              key={option.value}
-              label={option.label}
-              render={
-                <ToggleGroupItem
-                  value={option.value}
-                  aria-label={option.label}
-                />
-              }
-            >
-              {option.icon}
-            </Hint>
-          ))}
-        </ToggleGroup>
       </div>
       {error === undefined ? null : (
         <p role="alert" className="px-2 text-xs text-destructive">
@@ -211,7 +159,6 @@ export function ToolsPage() {
                     key={tool.name}
                     group={group}
                     tool={tool}
-                    view={view}
                     on={isOn(tool)}
                     onSwitch={(on) =>
                       put("/api/tools", { tools: { [tool.name]: on } })
@@ -231,7 +178,7 @@ export function ToolsPage() {
           <ImageSection />
           <Section
             title="Fixed by Durable"
-            line="How every tool's results are kept in bounds; these cannot be changed."
+            info="How every tool's results are kept in bounds; these cannot be changed."
           >
             <SettingsGroup>
               <Fact title="Fit images">
@@ -302,7 +249,7 @@ function WebSection() {
   return (
     <Section
       title="Web"
-      line="web_fetch and web_search, for when the Web group is on."
+      info="web_fetch and web_search, for when the Web group is on."
     >
       <SettingsGroup>
         <Fact
@@ -315,7 +262,7 @@ function WebSection() {
         </Fact>
         <ComingSoonRow
           label="Allowed and blocked sites"
-          hint="Sites the web tools may or may not open. Later also for a headless browser tool."
+          info="Sites the web tools may or may not open. Later also for a headless browser tool."
           preview={
             <Button variant="outline" size="sm">
               Edit list
@@ -341,13 +288,13 @@ function CodeModeSection({
   return (
     <Section
       title="Code mode"
-      line="Agents write a short script that calls several tools at once, instead of one call per step."
+      info="Agents write a short script that calls several tools at once, instead of one call per step."
     >
       <SettingsGroup>
         {tool === undefined || catalog === undefined ? null : (
           <SettingsRow
             label="On in new conversations"
-            hint="A conversation's menu can change this for it alone."
+            info="A conversation's menu can change this for it alone."
           >
             <Switch
               aria-label="Code mode in new conversations"
@@ -367,12 +314,12 @@ function ImageSection() {
     <Section
       title="Image generation"
       badge={<ComingSoonBadge />}
-      line="A generate_image tool on pi's provider interface: a ChatGPT images model on the Codex sign-in, or OpenRouter and Radius."
+      info="A generate_image tool, through your Codex sign-in, OpenRouter or Radius."
     >
       <SettingsGroup>
         <ComingSoonRow
           label="Make images with"
-          hint="Pictures go into the conversation's outputs folder. On the Codex sign-in it uses your Codex limits."
+          info="Pictures go into the conversation's outputs folder. On the Codex sign-in it uses your Codex limits."
           preview={
             <SettingSelect
               label="Make images with"
@@ -392,17 +339,14 @@ function ImageSection() {
 function ToolRow({
   group,
   tool,
-  view,
   on,
   onSwitch,
 }: {
   group: ToolGroup;
   tool: ToolInfo;
-  view: View;
   on: boolean;
   onSwitch: (on: boolean) => Promise<void>;
 }) {
-  const code = view === "code";
   const blocks = {
     description: (
       <Detail key="description" title="What it does">
@@ -424,24 +368,14 @@ function ToolRow({
         </CodeBlock>
       </Detail>
     ),
-    code: <Source key="code" group={group} tool={tool} auto={code} />,
+    code: <Source key="code" group={group} tool={tool} />,
   };
   return (
     <ListRow
       indent={1}
       title={tool.label}
       titleClassName="w-44 shrink-0"
-      meta={
-        view === "descriptions" ? (
-          <span className="font-sans">
-            <span className="font-mono">{tool.name}</span>
-            <span className="px-2">·</span>
-            {tool.description}
-          </span>
-        ) : (
-          tool.name
-        )
-      }
+      meta={tool.name}
       label={`${tool.label} details`}
       muted={!on}
       status={
@@ -460,9 +394,7 @@ function ToolRow({
         label: `${tool.label} on the machine`,
       }}
     >
-      {code
-        ? [blocks.schema, blocks.code, blocks.description]
-        : [blocks.description, blocks.schema, blocks.code]}
+      {[blocks.description, blocks.schema, blocks.code]}
     </ListRow>
   );
 }
@@ -482,31 +414,12 @@ function Detail({
   );
 }
 
-/** Where the code is; its text is read once the row asks for it (at once in the code view), read-only. */
-function Source({
-  group,
-  tool,
-  auto,
-}: {
-  group: ToolGroup;
-  tool: ToolInfo;
-  auto: boolean;
-}) {
+/** Where the code is; its text is read when asked for, read-only. */
+function Source({ group, tool }: { group: ToolGroup; tool: ToolInfo }) {
   const [file, setFile] = useState<ToolSourceFile>();
   const [error, setError] = useState<string>();
   const origin = tool.origin;
   const hasFile = origin?.file !== undefined;
-  // biome-ignore lint/correctness/useExhaustiveDependencies: read once when the view asks for it
-  useEffect(() => {
-    if (!auto || !hasFile || file !== undefined) return;
-    void fetch(`/api/tools/source?name=${encodeURIComponent(tool.name)}`)
-      .then((response) => (response.ok ? response.json() : undefined))
-      .then((body: ToolSourceFile | undefined) => {
-        if (body === undefined) setError("Core cannot show this tool's code.");
-        else setFile(body);
-      })
-      .catch(() => setError("Core cannot show this tool's code."));
-  }, [auto, hasFile, tool.name]);
   const show = async () => {
     if (file !== undefined) return setFile(undefined);
     setError(undefined);

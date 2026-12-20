@@ -192,7 +192,7 @@ export function AppearanceTab({ more }: { more?: ReactNode }) {
     <div className="flex flex-col gap-12 py-2">
       <Section
         title="Theme"
-        line="Colours for the whole app: light or dark, the accent, and the theme each one uses."
+        info="Colours for the whole app: light or dark, the accent, and the theme each one uses."
       >
         <section className="flex flex-col gap-2">
           <h4 className="text-sm font-medium">Light or dark</h4>
@@ -263,13 +263,13 @@ export function AppearanceTab({ more }: { more?: ReactNode }) {
       </Section>
       <Section
         title="Fonts"
-        line="A handful of fonts that read well, or your own. Font files you upload stay in this browser."
+        info="A handful of fonts that read well, or your own. Font files you upload stay in this browser."
       >
         <FontPicker />
       </Section>
       <Section
         title="Home"
-        line="What sits behind Home's question, and how it greets you. Its cards are under Customize on Home."
+        info="What sits behind Home's question, and how it greets you. Its cards are under Customize on Home."
       >
         <HomeLook />
         <SettingsGroup>
@@ -278,7 +278,7 @@ export function AppearanceTab({ more }: { more?: ReactNode }) {
       </Section>
       <Section
         title="Reading and motion"
-        line="How conversations read, how you type, and how much moves on screen."
+        info="How conversations read, how you type, and how much moves on screen."
       >
         <SettingsGroup>
           <ReadingRows />
@@ -288,7 +288,7 @@ export function AppearanceTab({ more }: { more?: ReactNode }) {
           {more}
           <ComingSoonRow
             label="Voice dictation"
-            hint="Speak instead of typing. Off by default: tools like Wispr Flow, Handy or Hex already type into any field."
+            info="Speak instead of typing. Off by default: tools like Wispr Flow, Handy or Hex already type into any field."
             about="Local speech to text with Parakeet (downloaded once), or a cloud service with your own key."
             preview={
               <ToggleGroup
@@ -309,7 +309,7 @@ export function AppearanceTab({ more }: { more?: ReactNode }) {
           />
           <ComingSoonRow
             label="Diff markers"
-            hint="Marks for added and removed lines in the coming Changes panel, beside a conversation."
+            info="Marks for added and removed lines in the coming Changes panel, beside a conversation."
             preview={
               <ToggleGroup
                 variant="segmented"
@@ -343,7 +343,7 @@ function ReadingRows() {
   const reading = useReading();
   return (
     <>
-      <SettingsRow label="Chat text size" hint="Messages and the message box.">
+      <SettingsRow label="Chat text size" info="Messages and the message box.">
         <ToggleGroup
           variant="segmented"
           aria-label="Chat text size"
@@ -366,7 +366,7 @@ function ReadingRows() {
       </SettingsRow>
       <SettingsRow
         label="Animations"
-        hint="Spinners, the face's eyes, panels sliding, the scene's fade."
+        info="Spinners, the face's eyes, panels sliding, the scene's fade."
       >
         <ToggleGroup
           variant="segmented"

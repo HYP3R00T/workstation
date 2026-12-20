@@ -78,7 +78,7 @@ export function AboutPage() {
       </Section>
       <Section
         title="Built on pi"
-        line={
+        info={
           <>
             Workstation's agents, sessions and tools run on pi by Mario Zechner
             and Earendil Works: pi-ai for the models, pi-durable for
@@ -117,7 +117,7 @@ export function AboutPage() {
       </Section>
       <Section
         title="Open-source licences"
-        line="Every package Core and the app run on, and its licence, read from this checkout's installed packages when you open the list."
+        info="Every package Workstation runs on, and its licence."
       >
         <Licences />
       </Section>

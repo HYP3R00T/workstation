@@ -212,11 +212,7 @@ export function AgentsPage({
       </p>
       <Section
         title="Agents"
-        count={
-          enabledCount === found
-            ? `${found} agents`
-            : `${enabledCount} of ${found} on`
-        }
+        count={`${enabledCount}/${found}`}
         countLabel="agents found, and how many are switched on"
       >
         {catalog !== undefined && agents.length === 0 ? (
@@ -256,7 +252,7 @@ export function AgentsPage({
       <Section
         foldId="agents"
         title="Folders"
-        count={`${roots.filter((root) => root.active).length} of ${roots.length}`}
+        count={`${roots.filter((root) => root.active).length}/${roots.length}`}
         countLabel="Folders that are read"
         actions={
           <>
@@ -301,12 +297,12 @@ export function AgentsPage({
       <Section
         title="Team presets"
         badge={<ComingSoonBadge />}
-        line="A saved lead model plus its team, picked in one click from the model picker."
+        info="A saved lead model plus its team, picked in one click from the model picker."
       >
         <SettingsGroup>
           <ComingSoonRow
             label="Presets"
-            hint="Such as a lead on one model, reviews on another, workers on Codex."
+            info="Such as a lead on one model, reviews on another, workers on Codex."
             preview={
               <Button variant="outline" size="sm">
                 <PlusIcon />
@@ -451,7 +447,7 @@ function AgentRow({
         <div className="flex flex-col gap-1">
           <SettingsRow
             label="Model"
-            hint="Only models in your picker, from providers you're signed in to. Empty: the same as the conversation."
+            info="Only models in your picker, from providers you're signed in to. Empty: the same as the conversation."
           >
             <ModelSelect
               label={`${agent.name} model`}
@@ -463,7 +459,7 @@ function AgentRow({
           </SettingsRow>
           <ComingSoonRow
             label="Check work with"
-            hint="An advisor model it asks before big decisions and before saying it is done."
+            info="An advisor model it asks before big decisions and before saying it is done."
             preview={
               <SettingSelect
                 label="Check work with"

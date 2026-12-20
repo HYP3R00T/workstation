@@ -16,6 +16,7 @@ import {
   GlyphChoice,
   Hint,
   IconButton,
+  InfoTip,
   Input,
   PickerGroup,
   Textarea,
@@ -594,8 +595,9 @@ function Field({
 }) {
   return (
     <div className={cn("flex flex-col gap-1.5", wide && "col-span-full")}>
-      <div className="flex items-baseline gap-2">
+      <div className="flex items-center gap-1.5">
         <span className="text-sm font-medium">{label}</span>
+        <InfoTip label={`About ${label}`}>{hint}</InfoTip>
         <span
           className={cn(
             "text-xs",
@@ -606,14 +608,9 @@ function Field({
         </span>
       </div>
       {children}
-      <p
-        className={cn(
-          "text-xs",
-          problem === undefined ? "text-muted-foreground" : "text-destructive",
-        )}
-      >
-        {problem ?? hint}
-      </p>
+      {problem === undefined ? null : (
+        <p className="text-xs text-destructive">{problem}</p>
+      )}
     </div>
   );
 }

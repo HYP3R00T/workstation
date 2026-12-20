@@ -45,7 +45,7 @@ export function ConversationsPage({
     <div className="flex flex-col gap-10 py-2">
       <Section
         title="Answers"
-        line="How long an agent may keep going, and what happens to messages you send while it works."
+        info="How long an agent may keep going, and what happens to messages you send while it works."
       >
         <SettingsGroup>
           <DeclaredRows
@@ -60,7 +60,7 @@ export function ConversationsPage({
       </Section>
       <Section
         title="Context"
-        line="How much of the model's window a conversation uses, and when older messages become a summary."
+        info="How much of the model's window a conversation uses, and when older messages become a summary."
       >
         <SettingsGroup>
           <SliderSetting
@@ -104,7 +104,7 @@ export function ConversationsPage({
       </Section>
       <Section
         title="Archive"
-        line="Nothing is archived on its own. Archive or delete from any conversation list, or ask Athena to clean up."
+        info="Nothing is archived on its own. Archive or delete from any conversation list, or ask Athena to clean up."
       >
         <SettingsGroup>
           {archiveDays === undefined ? null : (

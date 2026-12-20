@@ -198,7 +198,7 @@ export function FoldersExample() {
       <Section
         foldId="gallery-folders"
         title="Folders"
-        count={`${folders.filter((f) => f.active !== false).length} of ${folders.length}`}
+        count={`${folders.filter((f) => f.active !== false).length}/${folders.length}`}
         actions={
           <>
             <IconButton
@@ -627,7 +627,7 @@ export function SectionExample() {
       <Section
         title="Folders"
         foldId="gallery-section"
-        count="2 of 3"
+        count="2/3"
         countLabel="Folders that are read"
         actions={
           <IconButton label="Add a folder">
@@ -651,7 +651,7 @@ export function SettingsRowExample() {
       <SettingsGroup>
         <SettingsRow
           label="Summarize automatically"
-          hint="Older messages become a summary when the context fills up"
+          info="Older messages become a summary when the context fills up"
         >
           <Switch
             aria-label="Summarize automatically"
@@ -661,7 +661,7 @@ export function SettingsRowExample() {
         </SettingsRow>
         <SettingsRow
           label="Retries"
-          hint="How often a failed request is tried again"
+          info="How often a failed request is tried again"
           badges={<Badge variant="success">Recommended</Badge>}
         >
           <SettingSelect
@@ -676,7 +676,7 @@ export function SettingsRowExample() {
         </SettingsRow>
         <ComingSoonRow
           label="Voice dictation"
-          hint="Speak instead of typing"
+          info="Speak instead of typing"
           about="Local speech to text, or a cloud service with your own key."
           preview={
             <ToggleGroup

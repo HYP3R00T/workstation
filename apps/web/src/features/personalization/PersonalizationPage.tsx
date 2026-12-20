@@ -156,7 +156,7 @@ export function PersonalizationPage({
         <SettingsGroup>
           <ComingSoonRow
             label="Memory"
-            hint="Agents remembering you between conversations."
+            info="Agents remembering you between conversations."
           />
         </SettingsGroup>
       </div>

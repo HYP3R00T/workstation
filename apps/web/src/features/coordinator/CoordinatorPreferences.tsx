@@ -234,7 +234,7 @@ function ProfileForm({
         <SettingsGroup>
           <SettingsRow
             label="Admin mode"
-            hint="Sets the maximum blast radius for the global coordinator."
+            info="Sets the maximum blast radius for the global coordinator."
             wide
           >
             <ToggleGroup

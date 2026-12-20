@@ -54,7 +54,7 @@ export function SecretsPage({
     <div className="flex flex-col gap-10">
       <Section
         title="Secrets"
-        line={
+        info={
           <>
             Tokens and keys your agents use by name, such as{" "}
             <code className="font-mono text-xs">$GITHUB_TOKEN</code> in a
@@ -77,12 +77,12 @@ export function SecretsPage({
       <Section
         title="Hide personal data from models"
         badge={<ComingSoonBadge />}
-        line="Names, emails and IDs are swapped for placeholders before anything reaches a model, and swapped back in the answer."
+        info="Names, emails and IDs become placeholders before reaching a model."
       >
         <SettingsGroup>
           <ComingSoonRow
             label="Hide personal data"
-            hint="Off until it is built: models see what you send."
+            info="Off until it is built: models see what you send."
             preview={<Switch aria-label="Hide personal data" />}
           />
         </SettingsGroup>
@@ -211,7 +211,7 @@ function ProjectSecrets({
   return (
     <Section
       title="Projects with their own"
-      line="Set on each project's page. With the same name, the project's value wins in its conversations."
+      info="Set on each project's page. With the same name, the project's value wins in its conversations."
     >
       {found === undefined ? null : found.length === 0 ? (
         <p className="text-sm text-muted-foreground">

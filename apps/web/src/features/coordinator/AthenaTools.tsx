@@ -1,5 +1,6 @@
 // The global coordinator's tools, on its own Preferences page: every tool it can have, in the Tools page's groups, each
-// with a switch for this conversation alone. The admin tools (the coordinator's own) are on by default; the rest follow
+// with a switch for this conversation alone. The whole list folds; a row is a tool's name and opens to what it does and
+// its arguments. The admin tools (the coordinator's own) are on by default; the rest follow
 // the machine's switches on the Tools page until one is set here. A tool that cannot run here, such as the file tools
 // in a conversation with no folder, says so on its row. A project's coordinator has the admin and delegation tools for
 // its project only, and other conversations can switch the admin tools on for themselves, off by default.
@@ -15,21 +16,12 @@ import {
   onePerPath,
   Section,
   SwitchGroup,
-  ToggleGroup,
-  ToggleGroupItem,
 } from "@workstation/ui";
-import { AlignLeftIcon, CodeIcon, FolderXIcon, ListIcon } from "lucide-react";
+import { FolderXIcon } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { AppFolders } from "@/components/AppFolders.tsx";
 import { toolGroupIcon } from "@/features/setup/tool-icons.ts";
 import { call } from "@/lib/api.ts";
-
-type View = "names" | "descriptions" | "code";
-const VIEW_KEY = "workstation.athena-tools-view";
-const storedView = (): View => {
-  const value = localStorage.getItem(VIEW_KEY);
-  return value === "descriptions" || value === "code" ? value : "names";
-};
 
 export function AthenaTools({ name }: { name: string }) {
   const [catalog, setCatalog] = useState<ToolCatalog>();
@@ -54,11 +46,6 @@ export function AthenaTools({ name }: { name: string }) {
     setFolders(result.folders ?? []);
     if (coordinator !== undefined) void load(coordinator);
     return undefined;
-  };
-  const [view, setViewState] = useState<View>(storedView);
-  const setView = (next: View) => {
-    setViewState(next);
-    localStorage.setItem(VIEW_KEY, next);
   };
   const load = useCallback(async (id: number) => {
     const response = await fetch(`/api/conversations/${id}/setup`).catch(
@@ -111,46 +98,11 @@ export function AthenaTools({ name }: { name: string }) {
         />
       </Section>
       <Section
+        foldId="athena-tools"
         title="Tools"
-        count={`${all.filter((tool) => tool.enabled).length} of ${all.length} on`}
+        info="Open a tool to see what it does and its arguments."
+        count={`${all.filter((tool) => tool.enabled).length}/${all.length}`}
         countLabel={`${name}'s tools that are switched on`}
-        actions={
-          <ToggleGroup
-            variant="segmented"
-            aria-label="What a tool row shows"
-            value={[view]}
-            onValueChange={(next) => {
-              if (next[0] !== undefined) setView(next[0]);
-            }}
-          >
-            {[
-              { value: "names", label: "Names only", icon: <ListIcon /> },
-              {
-                value: "descriptions",
-                label: "Names with descriptions",
-                icon: <AlignLeftIcon />,
-              },
-              {
-                value: "code",
-                label: "Argument schema first",
-                icon: <CodeIcon />,
-              },
-            ].map((option) => (
-              <Hint
-                key={option.value}
-                label={option.label}
-                render={
-                  <ToggleGroupItem
-                    value={option.value}
-                    aria-label={option.label}
-                  />
-                }
-              >
-                {option.icon}
-              </Hint>
-            ))}
-          </ToggleGroup>
-        }
       >
         {setup.groups.map((group) => {
           const Icon = toolGroupIcon(group.id);
@@ -204,17 +156,7 @@ export function AthenaTools({ name }: { name: string }) {
                     titleClassName="w-44 shrink-0"
                     label={`${tool.label} details`}
                     muted={!tool.enabled}
-                    meta={
-                      view === "descriptions" ? (
-                        <span className="font-sans">
-                          <span className="font-mono">{tool.name}</span>
-                          <span className="px-2">·</span>
-                          {tool.description}
-                        </span>
-                      ) : (
-                        tool.name
-                      )
-                    }
+                    meta={tool.name}
                     status={
                       tool.unavailable === undefined ? undefined : (
                         <Hint
@@ -232,9 +174,7 @@ export function AthenaTools({ name }: { name: string }) {
                       label: `${tool.label} for ${name}`,
                     }}
                   >
-                    {view === "code"
-                      ? [schema, description]
-                      : [description, schema]}
+                    {[description, schema]}
                   </ListRow>
                 );
               })}

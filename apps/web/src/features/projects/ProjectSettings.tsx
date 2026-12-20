@@ -270,7 +270,7 @@ export function ProjectSettings({
             <SettingsRow
               label="Review changes"
               htmlFor={`${project.id}-review`}
-              hint="The coordinator has a second worker review each change before it reports it done."
+              info="The coordinator has a second worker review each change before it reports it done."
             >
               <Switch
                 id={`${project.id}-review`}
@@ -281,7 +281,7 @@ export function ProjectSettings({
             <SettingsRow
               label="Own checkout for each worker"
               htmlFor={`${project.id}-isolation`}
-              hint="Each worker works in its own git checkout, on a branch of its own, so two never change the same files. In a folder outside git, workers take turns instead."
+              info="Each worker gets its own git checkout and branch. Outside git, workers take turns."
             >
               <Switch
                 id={`${project.id}-isolation`}
@@ -294,7 +294,7 @@ export function ProjectSettings({
           <Group title="Sandbox">
             <ComingSoonRow
               label="Run commands in a sandbox"
-              hint="Commands could write only in this project's folders, enforced by the operating system through nono, with bubblewrap where nono is missing."
+              info="Commands could write only in this project's folders, enforced by the system."
               preview={<Switch aria-label="Run commands in a sandbox" />}
             />
           </Group>
