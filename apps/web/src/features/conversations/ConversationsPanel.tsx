@@ -1093,7 +1093,7 @@ function ProjectTree({
   selectedId: number | undefined;
   actions: Actions;
 }) {
-  // Kept across visits; only the arrow and "Collapse all projects" change it, never opening the project's page.
+  // Kept across visits; only the arrow and "Collapse all projects" change it, never opening the coordinator or the dashboard.
   const open = useProjectOpen(project.id);
   const setOpen = (next: boolean) => setProjectOpen(project.id, next);
   const sections = workspace.sections.filter(
@@ -1125,9 +1125,13 @@ function ProjectTree({
     (total, section) => total + inSection(section).length,
     0,
   );
-  const coordinatorSelected =
-    project.coordinator !== undefined && project.coordinator === selectedId;
   const page = useProjectPage();
+  // The row is the project's coordinator: selected while that conversation is on screen, not under a project page.
+  const coordinatorSelected =
+    page === undefined &&
+    project.coordinator !== undefined &&
+    project.coordinator === selectedId;
+  const dashboardOpen = page?.projectId === project.id;
   return (
     <Collapsible open={open} onOpenChange={setOpen}>
       <Row
@@ -1160,32 +1164,33 @@ function ProjectTree({
           </Hint>
         }
         label={project.name}
-        title={`${project.name}\n${project.folders.join("\n")}`}
+        title={`Open the ${project.name} coordinator\n${project.folders.join("\n")}`}
         strong
-        selected={page?.projectId === project.id}
-        onOpen={() => openProjectPage(project.id, "overview")}
+        selected={coordinatorSelected}
+        // Opens the project's coordinator, making it the first time.
+        onOpen={() => actions.openCoordinator(project)}
         contextOnly
         menu={projectMenu(project, sections, count, actions)}
         aside={
           <Hint
-            label="Coordinator"
+            label="Dashboard"
             render={
               <button
                 type="button"
-                aria-label={`Open the ${project.name} coordinator`}
-                aria-current={coordinatorSelected ? "page" : undefined}
-                onClick={() => actions.openCoordinator(project)}
+                aria-label={`Open the ${project.name} dashboard`}
+                aria-current={dashboardOpen ? "page" : undefined}
+                onClick={() => openProjectPage(project.id, "overview")}
                 className={cn(
                   "grid size-6 place-items-center rounded-md outline-none hover:bg-sidebar-accent-foreground/10 focus-visible:ring-2 focus-visible:ring-sidebar-ring",
-                  // Shown on hover only, unless the coordinator is open: one robot per project row was clutter.
-                  coordinatorSelected
+                  // Shown on hover only, unless the dashboard is open: one icon per project row was clutter.
+                  dashboardOpen
                     ? "bg-sidebar-accent-foreground/10 text-foreground"
                     : "text-muted-foreground opacity-0 transition-opacity duration-(--motion-duration) group-hover/row:opacity-100 hover:text-foreground focus-visible:opacity-100 pointer-coarse:opacity-100",
                 )}
               />
             }
           >
-            <BotIcon className="size-4" />
+            <LayoutDashboardIcon className="size-4" />
           </Hint>
         }
       />
