@@ -1,35 +1,27 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { layoutFrom } from "./home.ts";
+import { homeRows, layoutFrom } from "./home.ts";
 
-test("a stored Home layout keeps its order, drops unknown cards and adds new ones", () => {
-  const layout = layoutFrom({
-    order: ["projects", "gone", "working", "working"],
-    hidden: ["inbox", "gone"],
-  });
-  // A missing card goes after the card it follows by default.
-  assert.deepEqual(layout.order, [
-    "projects",
-    "git",
-    "pulls",
-    "issues",
-    "machine",
-    "studios",
+test("a stored Home layout drops unknown cards and hides Latest results by default", () => {
+  assert.deepEqual(layoutFrom({ hidden: ["inbox", "gone", "inbox"] }).hidden, [
     "inbox",
-    "schedules",
-    "results",
-    "working",
-    "usage",
   ]);
-  // A layout stored before the git cards existed gets them after Projects.
-  assert.deepEqual(
-    layoutFrom({
-      order: ["working", "usage", "projects", "studios", "machine", "inbox"],
-    }).order.slice(0, 7),
-    ["working", "usage", "projects", "git", "pulls", "issues", "studios"],
-  );
-  assert.deepEqual(layout.hidden, ["inbox"]);
   assert.deepEqual(layoutFrom(undefined).hidden, ["results"]);
+});
+
+test("Home's rows keep their places and close up around a hidden card", () => {
+  assert.deepEqual(homeRows(["results"]), [
+    [["working"], ["usage", "projects"]],
+    [["git"], ["pulls"], ["issues"]],
+    [["studios"], ["machine"]],
+    [["inbox"], ["schedules"]],
+  ]);
+  // Hiding Issues leaves Git activity and Pull requests sharing their row.
+  assert.deepEqual(homeRows(["issues"])[1], [["git"], ["pulls"]]);
+  // Without Working now, Usage and Projects sit side by side.
+  assert.deepEqual(homeRows(["working"])[0], [["usage"], ["projects"]]);
+  // A row with every card hidden goes.
+  assert.equal(homeRows(["inbox", "schedules", "results"]).length, 3);
 });
 
 test("the scene and greeting fall back to the city and the question", () => {

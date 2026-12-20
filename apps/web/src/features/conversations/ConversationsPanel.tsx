@@ -1,6 +1,6 @@
 // The secondary sidebar's threads. By default it shows one project at a time, chosen from its header: the project's
 // coordinator first, then its threads grouped by urgency (Needs you, Running, Review, Done this week), each row's
-// second line the one fact you would open it to learn. "Loose chats" lists the chats outside every project the same
+// second line the one fact you would open it to learn. "No project" lists the chats outside every project the same
 // way, and "All projects" shows every project's tree. Every row has the same menu twice: from its "…" button, and on
 // right-click.
 import type {
@@ -518,7 +518,7 @@ function ListHeader({
 }) {
   const project = workspace.projects.find((item) => item.id === focus);
   const title =
-    project?.name ?? (focus === LOOSE ? "Loose chats" : "All projects");
+    project?.name ?? (focus === LOOSE ? "No project" : "All projects");
   const button =
     "grid size-7 place-items-center rounded-md text-muted-foreground outline-none hover:bg-sidebar-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring [&_svg]:size-4";
   return (
@@ -557,7 +557,7 @@ function ListHeader({
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={() => onFocus(LOOSE)}>
               <MessageCircleIcon />
-              <span className="flex-1">Loose chats</span>
+              <span className="flex-1">No project</span>
               {focus === LOOSE ? <CheckIcon /> : null}
             </DropdownMenuItem>
             <DropdownMenuItem onClick={() => onFocus(ALL)}>
@@ -706,7 +706,7 @@ function FocusedThreads({
   return (
     <nav
       aria-label={
-        project === undefined ? "Loose chats" : `${project.name} threads`
+        project === undefined ? "No project" : `${project.name} threads`
       }
       className="min-h-0 flex-1 overflow-y-auto pb-2"
     >
@@ -730,7 +730,7 @@ function FocusedThreads({
           {words !== ""
             ? "No thread has that in its title."
             : project === undefined
-              ? "No loose chats. A chat started from Home with Anywhere lands here."
+              ? "No chats outside a project. A chat started from Home with No project lands here."
               : "No threads yet. Tell the coordinator what you need, or start one with +."}
         </p>
       ) : null}

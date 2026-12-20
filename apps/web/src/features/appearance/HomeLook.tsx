@@ -2,14 +2,12 @@
 // own picture, or none), and the greeting with your name. The cards below the fold stay in Home's own Customize.
 import {
   Button,
-  ChoiceCard,
-  ChoiceGrid,
   IconButton,
   Input,
   ToggleGroup,
   ToggleGroupItem,
 } from "@workstation/ui";
-import { ImageIcon, ImageOffIcon, ImageUpIcon, Trash2Icon } from "lucide-react";
+import { ImageIcon, Trash2Icon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { setHome, useHome } from "@/features/home/home.ts";
 import {
@@ -19,8 +17,9 @@ import {
   setOwnPicture,
   useOwnPicture,
 } from "@/features/home/own-picture.ts";
-import { type Place, slotOf } from "@/features/home/pixel-scene.ts";
-import { PixelPlace, SCENES, type SceneId } from "@/features/home/Scene.tsx";
+import { slotOf } from "@/features/home/pixel-scene.ts";
+import type { SceneId } from "@/features/home/Scene.tsx";
+import { ScenePicker } from "@/features/home/ScenePicker.tsx";
 
 const SLOT_NAMES = {
   dawn: "dawn",
@@ -60,47 +59,7 @@ export function HomeLook() {
           The places change through eight looks from dawn to night with your
           clock. It's {SLOT_NAMES[slot]} now.
         </p>
-        <ChoiceGrid label="Home scene" min={130}>
-          {SCENES.map((scene) => (
-            <ChoiceCard
-              key={scene.id}
-              name={scene.title}
-              chosen={home.scene === scene.id}
-              onChoose={() =>
-                scene.id === "own" && own === undefined
-                  ? file.current?.click()
-                  : choose(scene.id)
-              }
-              preview={
-                <span className="block aspect-video overflow-hidden rounded-lg bg-muted">
-                  {scene.id === "own" ? (
-                    own === undefined ? (
-                      <span className="grid size-full place-items-center text-muted-foreground">
-                        <ImageUpIcon className="size-5" />
-                      </span>
-                    ) : (
-                      <img
-                        src={own}
-                        alt=""
-                        className="size-full object-cover"
-                      />
-                    )
-                  ) : scene.id === "none" ? (
-                    <span className="grid size-full place-items-center bg-card text-muted-foreground">
-                      <ImageOffIcon className="size-5" />
-                    </span>
-                  ) : (
-                    <PixelPlace
-                      place={scene.id as Place}
-                      slot={slot}
-                      className="size-full object-cover"
-                    />
-                  )}
-                </span>
-              }
-            />
-          ))}
-        </ChoiceGrid>
+        <ScenePicker min={130} onUpload={() => file.current?.click()} />
         <div className="flex flex-wrap items-center gap-2 pt-1">
           <Button
             variant="outline"

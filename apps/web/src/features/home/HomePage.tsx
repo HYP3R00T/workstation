@@ -1,8 +1,8 @@
 // Home: the front door. It answers one question, shows only what waits on you, and keeps everything else below the
 // fold until you want it. The scene behind it (drawn by the shell, under the rail and status bar) is lit by the real
-// time of day. The composer sits on the horizon: "Anywhere" starts a loose chat, a project hands the message to that
+// time of day. The composer sits on the horizon: "No project" starts a chat outside any project, a project hands the message to that
 // project's coordinator. At most three pills say what waits on you; each opens the screen where you decide. Below the
-// fold, the cards are yours: Customize turns them on and off, orders them, and picks the scene and the greeting.
+// fold, the cards are yours: Customize shows or hides each one, and picks the scene.
 import type {
   ImageAttachment,
   ProviderState,
@@ -21,13 +21,16 @@ import {
   Hint,
   IconButton,
   Kbd,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+  Separator,
   StatusDot,
   StatusIcon,
   Switch,
 } from "@workstation/ui";
 import {
   ActivityIcon,
-  ArrowDownIcon,
   ArrowUpIcon,
   ChevronDownIcon,
   ClockIcon,
@@ -40,7 +43,7 @@ import {
   SearchIcon,
   SlidersHorizontalIcon,
 } from "lucide-react";
-import { type ReactNode, useRef, useState } from "react";
+import { type CSSProperties, type ReactNode, useRef, useState } from "react";
 import { useShell } from "@/app/shell.tsx";
 import { useCommands, useShortcut } from "@/commands/CommandProvider.tsx";
 import { type Attached, readImage } from "@/features/chat/Composer.tsx";
@@ -64,8 +67,16 @@ import { useSchedules } from "@/features/schedules/use-schedules.ts";
 import { openStudio, useStudios } from "@/features/studios/runtime.ts";
 import { Card, Quiet } from "./card.tsx";
 import { BranchPicker, GitActivityCard, GitHubCard } from "./git-cards.tsx";
-import { type CardId, HOME_CARDS, setHome, useHome } from "./home.ts";
+import {
+  type CardId,
+  defaultHidden,
+  HOME_CARDS,
+  homeRows,
+  setHome,
+  useHome,
+} from "./home.ts";
 import { partOfDay, Scene } from "./Scene.tsx";
+import { ScenePicker } from "./ScenePicker.tsx";
 
 /** The scene behind Home, for the shell to draw under the rail and status bar. */
 export function HomeBackdrop() {
@@ -99,7 +110,6 @@ export function HomePage({
   const unread = useUnreadSet();
   const now = useNow(30_000);
   const home = useHome();
-  const [customizing, setCustomizing] = useState(false);
   const { run } = useCommands();
   const paletteKey = useShortcut("palette.show");
   const board =
@@ -158,7 +168,7 @@ export function HomePage({
             />
           ),
         };
-  const shown = home.order.filter((id) => !home.hidden.includes(id));
+  const rows = homeRows(home.hidden);
   const waiting =
     board === undefined ? [] : [...board.waiting, ...board.failed].slice(0, 3);
   return (
@@ -233,51 +243,40 @@ export function HomePage({
           </ul>
         )}
       </section>
-      <div className="mx-auto flex w-full max-w-[54rem] flex-col gap-3 px-6 pb-10">
+      <div className="mx-auto flex flex-col gap-3 px-6 pb-10 lg:w-2/3">
         <div className="flex justify-end">
-          <Button
-            variant="ghost"
-            size="sm"
-            aria-pressed={customizing}
-            onClick={() => setCustomizing((value) => !value)}
-          >
-            <SlidersHorizontalIcon />
-            Customize
-          </Button>
+          <Customize />
         </div>
-        {customizing ? <Customize /> : null}
         {workspace === undefined ? (
           <p className="text-sm text-muted-foreground">Reading…</p>
-        ) : shown.length === 0 ? null : (
-          // A bento: six columns on a wide screen, each card a third or half of a row, Working now two rows tall. Cells
-          // in a row stretch to its tallest, and each card fills its cell, so a row reads as one height.
-          <div className="grid min-w-0 grid-flow-row-dense grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-6">
-            {shown.map((id) => (
-              <div key={id} className={cn("min-w-0", SPANS[id])}>
-                {cards[id]}
-              </div>
-            ))}
-          </div>
+        ) : (
+          // Fixed rows: each card keeps its place, and the cards left in a row share it evenly. A column may stack
+          // cards (Usage over Projects, beside Working now); cells in a row stretch to its tallest.
+          rows.map((row) => (
+            <div
+              key={row.flat().join()}
+              className="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-[repeat(var(--columns),minmax(0,1fr))]"
+              style={{ "--columns": row.length } as CSSProperties}
+            >
+              {row.map((column) => (
+                <div
+                  key={column.join()}
+                  className="flex min-w-0 flex-col gap-3 *:flex-1"
+                >
+                  {column.map((id) => (
+                    <div key={id} className="min-w-0">
+                      {cards[id]}
+                    </div>
+                  ))}
+                </div>
+              ))}
+            </div>
+          ))
         )}
       </div>
     </div>
   );
 }
-
-/** How much of the six-column row each card takes on a wide screen. */
-const SPANS: Record<CardId, string> = {
-  working: "lg:col-span-3 lg:row-span-2",
-  usage: "lg:col-span-3",
-  projects: "lg:col-span-3",
-  git: "lg:col-span-2",
-  pulls: "lg:col-span-2",
-  issues: "lg:col-span-2",
-  machine: "lg:col-span-3",
-  studios: "lg:col-span-3",
-  inbox: "lg:col-span-3",
-  schedules: "lg:col-span-3",
-  results: "lg:col-span-3",
-};
 
 /** The composer on the horizon: a message and where it goes. */
 function HomeComposer({
@@ -375,10 +374,7 @@ function HomeComposer({
           </div>
         )}
         <div className="flex items-center gap-1">
-          <IconButton
-            label="Add images"
-            onClick={() => picker.current?.click()}
-          >
+          <IconButton label="Add" onClick={() => picker.current?.click()}>
             <PlusIcon />
           </IconButton>
           <input
@@ -410,7 +406,7 @@ function HomeComposer({
               ) : (
                 <ProjectIcon icon={project.icon} color={project.color} />
               )}
-              {project?.name ?? "Anywhere"}
+              {project?.name ?? "No project"}
               <ChevronDownIcon />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" className="min-w-48">
@@ -419,7 +415,7 @@ function HomeComposer({
               </DropdownMenuGroup>
               <DropdownMenuItem onClick={() => setProjectId(undefined)}>
                 <FolderIcon />
-                Anywhere: a loose chat
+                No project
               </DropdownMenuItem>
               {(workspace?.projects.length ?? 0) === 0 ? null : (
                 <DropdownMenuSeparator />
@@ -814,82 +810,87 @@ function ComingUp({ now }: { now: number }) {
   );
 }
 
-/** Customize lives where you look: the cards, the scene, the greeting and your name, changed in place. */
+/** Customize, beside the cards: show or hide each one, and pick the scene. Greeting and name are in Appearance. */
 function Customize() {
   const home = useHome();
   const shell = useShell();
-  const move = (id: CardId, step: -1 | 1) => {
-    const order = [...home.order];
-    const at = order.indexOf(id);
-    const to = at + step;
-    if (to < 0 || to >= order.length) return;
-    [order[at], order[to]] = [order[to] as CardId, id];
-    setHome({ ...home, order });
-  };
   return (
-    <section
-      aria-label="Customize Home"
-      className="grid gap-6 rounded-xl bg-muted/50 p-4 md:grid-cols-2"
-    >
-      <div className="flex flex-col gap-1">
-        <h2 className="pb-1 text-xs font-medium text-muted-foreground">
-          Cards
-        </h2>
-        {home.order.map((id, index) => {
-          const card = HOME_CARDS.find((item) => item.id === id);
-          if (card === undefined) return null;
-          const on = !home.hidden.includes(id);
-          return (
-            <div key={id} className="flex items-center gap-3 py-0.5 text-sm">
-              <Switch
-                checked={on}
-                aria-label={`Show ${card.title}`}
-                onCheckedChange={(next) =>
-                  setHome({
-                    ...home,
-                    hidden: next
-                      ? home.hidden.filter((item) => item !== id)
-                      : [...home.hidden, id],
-                  })
-                }
-              />
-              <span className={cn("flex-1", !on && "text-muted-foreground")}>
-                {card.title}
-              </span>
-              <IconButton
-                label={`Move ${card.title} up`}
-                disabled={index === 0}
-                onClick={() => move(id, -1)}
+    <Popover>
+      <PopoverTrigger render={<Button variant="ghost" size="sm" />}>
+        <SlidersHorizontalIcon />
+        Customize
+      </PopoverTrigger>
+      <PopoverContent
+        align="end"
+        sideOffset={8}
+        // It opens below the button and stays there, sliding along instead of jumping above it.
+        collisionAvoidance={{ side: "none", align: "shift" }}
+        aria-label="Customize Home"
+        className="max-h-(--available-height) w-[22rem] gap-3 overflow-y-auto rounded-xl bg-popover/85 p-3 shadow-2xl shadow-black/40 ring-white/10 backdrop-blur-xl"
+      >
+        <div className="flex items-center">
+          <h2 className="flex-1 text-xs font-medium text-muted-foreground">
+            Cards
+          </h2>
+          <Button
+            variant="ghost"
+            size="xs"
+            disabled={home.hidden.join() === defaultHidden().join()}
+            onClick={() => setHome({ ...home, hidden: defaultHidden() })}
+          >
+            Reset
+          </Button>
+        </div>
+        <div className="-mt-1 grid grid-cols-2 gap-x-4">
+          {HOME_CARDS.map((card) => {
+            const on = !home.hidden.includes(card.id);
+            return (
+              <div
+                key={card.id}
+                className="flex h-7 min-w-0 items-center gap-2 text-[13px]"
               >
-                <ArrowUpIcon />
-              </IconButton>
-              <IconButton
-                label={`Move ${card.title} down`}
-                disabled={index === home.order.length - 1}
-                onClick={() => move(id, 1)}
-              >
-                <ArrowDownIcon />
-              </IconButton>
-            </div>
-          );
-        })}
-      </div>
-      <div className="flex flex-col items-start gap-2">
-        <h2 className="text-xs font-medium text-muted-foreground">
-          Scene and greeting
-        </h2>
-        <p className="text-sm text-muted-foreground">
-          The picture behind the question, the greeting and your name are in
-          Appearance.
-        </p>
-        <Button
-          variant="outline"
-          size="sm"
+                <span
+                  className={cn(
+                    "min-w-0 flex-1 truncate",
+                    !on && "text-muted-foreground",
+                  )}
+                >
+                  {card.title}
+                </span>
+                <Switch
+                  size="sm"
+                  checked={on}
+                  aria-label={`Show ${card.title}`}
+                  onCheckedChange={(next) =>
+                    setHome({
+                      ...home,
+                      hidden: next
+                        ? home.hidden.filter((item) => item !== card.id)
+                        : [...home.hidden, card.id],
+                    })
+                  }
+                />
+              </div>
+            );
+          })}
+        </div>
+        <Separator className="bg-foreground/10" />
+        <div className="flex flex-col gap-2">
+          <h2 className="text-xs font-medium text-muted-foreground">Scene</h2>
+          <ScenePicker
+            compact
+            min={0}
+            onUpload={() => shell.openPreferences("appearance")}
+          />
+        </div>
+        <button
+          type="button"
           onClick={() => shell.openPreferences("appearance")}
+          className="self-start text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:underline"
         >
-          Open Appearance
-        </Button>
-      </div>
-    </section>
+          Greeting, name and your own picture in Appearance
+        </button>
+      </PopoverContent>
+    </Popover>
   );
 }

@@ -1,5 +1,5 @@
-// Home's choices, kept in this browser: which cards show below the fold and in what order, the scene, and the
-// greeting.
+// Home's choices, kept in this browser: which cards show below the fold, the scene, and the greeting. The cards keep
+// fixed places in fixed rows; hiding one lets the others in its row share the space.
 import { useSyncExternalStore } from "react";
 import type { SceneId } from "./Scene.tsx";
 
@@ -20,7 +20,6 @@ export const HOME_CARDS = [
 export type CardId = (typeof HOME_CARDS)[number]["id"];
 export type Greeting = "question" | "athena" | "none";
 export type HomeLayout = {
-  order: CardId[];
   hidden: CardId[];
   scene: SceneId;
   greeting: Greeting;
@@ -40,32 +39,49 @@ const GREETINGS: readonly Greeting[] = ["question", "athena", "none"];
 
 const KEY = "workstation.home.v2";
 const ALL = HOME_CARDS.map((card) => card.id);
+const DEFAULT_HIDDEN: CardId[] = ["results"];
 
-/** A stored layout made whole: unknown cards dropped, new ones placed after the card they follow by default. */
+/**
+ * Home's rows, top to bottom. Each row is its columns, and each column a stack of cards: Working now stands tall on
+ * the left with Usage and Projects stacked beside it.
+ */
+const ROWS: CardId[][][] = [
+  [["working"], ["usage", "projects"]],
+  [["git"], ["pulls"], ["issues"]],
+  [["studios"], ["machine"]],
+  [["inbox"], ["schedules"]],
+  [["results"]],
+];
+
+/** The rows with the hidden cards taken out: an empty column or row goes, and a lone stack spreads into columns. */
+export function homeRows(hidden: readonly CardId[]): CardId[][][] {
+  return ROWS.map((row) => {
+    const columns = row
+      .map((column) => column.filter((id) => !hidden.includes(id)))
+      .filter((column) => column.length > 0);
+    return columns.length === 1
+      ? (columns[0] ?? []).map((id) => [id])
+      : columns;
+  }).filter((row) => row.length > 0);
+}
+
+/** A stored layout made whole: unknown cards dropped. */
 export function layoutFrom(value: unknown): HomeLayout {
   const known = (list: unknown): CardId[] =>
     Array.isArray(list)
       ? list.filter((id): id is CardId => ALL.includes(id as CardId))
       : [];
   const raw = (value ?? {}) as {
-    order?: unknown;
     hidden?: unknown;
     scene?: unknown;
     greeting?: unknown;
     name?: unknown;
   };
-  const order = [...new Set(known(raw.order))];
-  for (const [index, id] of ALL.entries()) {
-    if (order.includes(id)) continue;
-    const before = ALL.slice(0, index).findLast((other) =>
-      order.includes(other),
-    );
-    order.splice(before === undefined ? 0 : order.indexOf(before) + 1, 0, id);
-  }
   return {
-    order,
     hidden:
-      raw.hidden === undefined ? ["results"] : [...new Set(known(raw.hidden))],
+      raw.hidden === undefined
+        ? [...DEFAULT_HIDDEN]
+        : [...new Set(known(raw.hidden))],
     scene: SCENE_IDS.includes(raw.scene as SceneId)
       ? (raw.scene as SceneId)
       : "city",
@@ -86,6 +102,11 @@ function read(): HomeLayout {
 
 let layout = read();
 const listeners = new Set<() => void>();
+
+/** The cards Home shows when nothing was changed. */
+export function defaultHidden(): CardId[] {
+  return [...DEFAULT_HIDDEN];
+}
 
 export function setHome(next: HomeLayout): void {
   layout = layoutFrom(next);
