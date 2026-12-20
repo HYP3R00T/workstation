@@ -6,13 +6,14 @@ import {
   IconButton,
   Input,
   Kbd,
-  SegmentedControl,
   Table,
   TableBody,
   TableCell,
   TableHead,
   TableHeader,
   TableRow,
+  ToggleGroup,
+  ToggleGroupItem,
 } from "@workstation/ui";
 import { PencilIcon, PlusIcon, RotateCcwIcon, Trash2Icon } from "lucide-react";
 import { type KeyboardEvent, useState } from "react";
@@ -110,16 +111,24 @@ export function KeyboardTab() {
           aria-label="Search commands or keys"
           className="min-w-60 flex-1"
         />
-        <SegmentedControl
-          label="Show"
-          value={show}
-          onChange={setShow}
-          options={[
+        <ToggleGroup
+          variant="segmented"
+          aria-label="Show"
+          value={[show]}
+          onValueChange={(next) => {
+            if (next[0] !== undefined) setShow(next[0]);
+          }}
+        >
+          {[
             { value: "all", label: "All" },
             { value: "changed", label: `Changed by you ${changed.size}` },
             { value: "conflicts", label: `Conflicts ${clashing.size}` },
-          ]}
-        />
+          ].map((option) => (
+            <ToggleGroupItem key={option.value} value={option.value}>
+              {option.label}
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
       </div>
       {preferences.error !== undefined ? (
         <p role="alert" className="text-xs text-destructive">

@@ -6,7 +6,7 @@ import {
   Hint,
   IconButton,
   Popover,
-  PopoverCard,
+  PopoverContent,
   PopoverTrigger,
 } from "@workstation/ui";
 import { ListTreeIcon, SquareIcon } from "lucide-react";
@@ -148,7 +148,7 @@ export function TasksButton({
         <ListTreeIcon className="size-3.5" />
         <span className="tabular-nums">{tasks.length}</span>
       </PopoverTrigger>
-      <PopoverCard mode="menu" side="top" align="start" className="w-80 gap-2">
+      <PopoverContent side="top" align="start" className="w-80 gap-2 p-2">
         {problem === undefined ? null : (
           <p role="alert" className="px-1 text-xs text-destructive">
             {problem}
@@ -172,7 +172,7 @@ export function TasksButton({
             </ul>
           </section>
         ))}
-      </PopoverCard>
+      </PopoverContent>
     </Popover>
   );
 }

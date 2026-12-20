@@ -6,7 +6,11 @@ import type { Schedule, Workspace } from "@workstation/protocol";
 import {
   Button,
   cn,
-  EmptyState,
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
   Hint,
   PageHeader,
   StatusIcon,
@@ -168,11 +172,18 @@ export function SchedulesPage({
             ))}
           </section>
           {schedules.length === 0 && store.schedules !== undefined ? (
-            <EmptyState
-              icon={<ClockIcon />}
-              title="No schedules"
-              description="Make one with New schedule, or ask an agent to run something on a schedule."
-            />
+            <Empty>
+              <EmptyHeader>
+                <EmptyMedia variant="icon">
+                  <ClockIcon />
+                </EmptyMedia>
+                <EmptyTitle>No schedules</EmptyTitle>
+                <EmptyDescription>
+                  Make one with New schedule, or ask an agent to run something
+                  on a schedule.
+                </EmptyDescription>
+              </EmptyHeader>
+            </Empty>
           ) : (
             <ul className="flex flex-col overflow-hidden rounded-xl bg-card">
               {schedules.map((schedule, order) => {

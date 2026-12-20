@@ -4,12 +4,20 @@
 import type { AboutInfo, Licence, UpdateCheck } from "@workstation/protocol";
 import {
   Button,
-  FilterBox,
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
   Section,
   SettingsGroup,
   SettingsRow,
 } from "@workstation/ui";
-import { ExternalLinkIcon, RefreshCwIcon } from "lucide-react";
+import {
+  ExternalLinkIcon,
+  RefreshCwIcon,
+  SearchIcon,
+  XIcon,
+} from "lucide-react";
 import { version as reactVersion, useState } from "react";
 import { Logo } from "@/components/Logo.tsx";
 import { useFetched } from "@/lib/use-fetched.ts";
@@ -211,7 +219,28 @@ function Licences() {
       : [];
   return (
     <div className="flex flex-col gap-3">
-      <FilterBox label="Find a package" value={filter} onChange={setFilter} />
+      <InputGroup className="h-7 w-44">
+        <InputGroupAddon>
+          <SearchIcon />
+        </InputGroupAddon>
+        <InputGroupInput
+          aria-label="Find a package"
+          placeholder="Filter"
+          value={filter}
+          onChange={(event) => setFilter(event.target.value)}
+        />
+        {filter === "" ? null : (
+          <InputGroupAddon align="inline-end">
+            <InputGroupButton
+              size="icon-xs"
+              aria-label="Clear filter"
+              onClick={() => setFilter("")}
+            >
+              <XIcon />
+            </InputGroupButton>
+          </InputGroupAddon>
+        )}
+      </InputGroup>
       {list === undefined ? (
         <p className="text-sm text-muted-foreground">Reading…</p>
       ) : typeof list === "string" ? (

@@ -8,7 +8,11 @@ import {
   Button,
   ComingSoonBadge,
   ComingSoonRow,
-  EmptyState,
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
   IconButton,
   Input,
   Section,
@@ -133,16 +137,19 @@ export function SecretsList({
         </p>
       )}
       {secrets === undefined ? null : secrets.length === 0 ? (
-        <EmptyState
-          size="tile"
-          icon={<KeyRoundIcon />}
-          title="No secrets yet"
-          description={
-            project === undefined
-              ? "Add one above; agents see its name, never its value."
-              : "Add one above for this project's conversations only."
-          }
-        />
+        <Empty className="flex-none px-4 py-6">
+          <EmptyHeader>
+            <EmptyMedia variant="icon" className="size-8 [&_svg]:size-4">
+              <KeyRoundIcon />
+            </EmptyMedia>
+            <EmptyTitle>No secrets yet</EmptyTitle>
+            <EmptyDescription>
+              {project === undefined
+                ? "Add one above; agents see its name, never its value."
+                : "Add one above for this project's conversations only."}
+            </EmptyDescription>
+          </EmptyHeader>
+        </Empty>
       ) : (
         <SettingsGroup>
           {secrets.map((secret) => (

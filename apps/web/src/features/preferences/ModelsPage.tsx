@@ -6,10 +6,11 @@ import { settingDefinition } from "@workstation/protocol/settings";
 import {
   ComingSoonRow,
   Section,
-  SegmentedControl,
   SettingSelect,
   SettingsGroup,
   SettingsRow,
+  ToggleGroup,
+  ToggleGroupItem,
 } from "@workstation/ui";
 import { ModelSelect } from "@/features/models/ModelSelect.tsx";
 import { ModelsPanel } from "@/features/models/ModelsPanel.tsx";
@@ -67,16 +68,21 @@ export function ModelsPage({ state }: { state: ProviderState | undefined }) {
             label="Prompt cache length"
             hint="For API-key providers: keep the cache 5 minutes or 1 hour. Subscriptions decide this themselves."
             preview={
-              <SegmentedControl
-                label="Prompt cache length"
-                value="short"
-                options={[
+              <ToggleGroup
+                variant="segmented"
+                aria-label="Prompt cache length"
+                value={["short"]}
+              >
+                {[
                   { value: "short", label: "Short" },
                   { value: "long", label: "Long" },
                   { value: "off", label: "Off" },
-                ]}
-                onChange={() => undefined}
-              />
+                ].map((option) => (
+                  <ToggleGroupItem key={option.value} value={option.value}>
+                    {option.label}
+                  </ToggleGroupItem>
+                ))}
+              </ToggleGroup>
             }
           />
         </SettingsGroup>
@@ -117,14 +123,22 @@ function DefaultThinking() {
       hint="How hard a new conversation's model thinks before answering. A model that cannot go that high uses its highest."
       wide
     >
-      <SegmentedControl
-        label="Default thinking"
-        value={String(preferences.value("models.defaultThinking"))}
-        options={setting.options}
-        onChange={(next) =>
-          void preferences.set("models.defaultThinking", next)
-        }
-      />
+      <ToggleGroup
+        variant="segmented"
+        aria-label="Default thinking"
+        value={[String(preferences.value("models.defaultThinking"))]}
+        onValueChange={(values) => {
+          const next = values[0];
+          if (next !== undefined)
+            void preferences.set("models.defaultThinking", next);
+        }}
+      >
+        {setting.options.map((option) => (
+          <ToggleGroupItem key={option.value} value={option.value}>
+            {option.label}
+          </ToggleGroupItem>
+        ))}
+      </ToggleGroup>
     </SettingsRow>
   );
 }

@@ -4,7 +4,8 @@ import {
   ChoiceCard,
   ChoiceGrid,
   IconButton,
-  SegmentedControl,
+  ToggleGroup,
+  ToggleGroupItem,
 } from "@workstation/ui";
 import { Trash2Icon, UploadIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -40,15 +41,24 @@ export function FontPicker() {
       <FontKindGrid kind="ui" />
       <FontKindGrid kind="code" />
       <div className="flex flex-wrap items-center gap-3">
-        <SegmentedControl
-          label="Upload a font for"
-          value={kind}
-          options={[
+        <ToggleGroup
+          variant="segmented"
+          aria-label="Upload a font for"
+          value={[kind]}
+          onValueChange={(values) => {
+            const next = values[0];
+            if (next !== undefined) setKind(next as FontKind);
+          }}
+        >
+          {[
             { value: "ui", label: "Interface" },
             { value: "code", label: "Code" },
-          ]}
-          onChange={(next) => setKind(next as FontKind)}
-        />
+          ].map((option) => (
+            <ToggleGroupItem key={option.value} value={option.value}>
+              {option.label}
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
         <IconButton
           label="Upload a font (.woff2, .woff, .ttf or .otf, up to 5 MB)"
           variant="outline"

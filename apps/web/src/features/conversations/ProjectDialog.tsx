@@ -16,7 +16,7 @@ import {
   Label,
   PickerGroup,
   Popover,
-  PopoverCard,
+  PopoverContent,
   PopoverTrigger,
   Section,
   Textarea,
@@ -239,7 +239,7 @@ export function IconPicker({
       >
         <ProjectIcon icon={icon} color={color} />
       </PopoverTrigger>
-      <PopoverCard align="start" className="w-72">
+      <PopoverContent align="start" className="w-72 gap-3 p-3">
         <div className="flex gap-1" role="tablist" aria-label="Kind of icon">
           {(["icons", "emoji"] as const).map((kind) => (
             <Button
@@ -329,7 +329,7 @@ export function IconPicker({
             </div>
           </>
         )}
-      </PopoverCard>
+      </PopoverContent>
     </Popover>
   );
 }

@@ -3,7 +3,11 @@
 // switching one on says so. The design note is docs/discovery/studio-plugins.md.
 import type { StudioInfo } from "@workstation/protocol";
 import {
-  EmptyState,
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
   Hint,
   IconButton,
   SettingsGroup,
@@ -49,11 +53,15 @@ export function StudiosPage() {
         </p>
       )}
       {list.studios.length === 0 ? (
-        <EmptyState
-          icon={<LayoutGridIcon />}
-          title="No studios found"
-          description={`Put a studio folder in ${list.home}, or add a folder that holds studios below.`}
-        />
+        <Empty>
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <LayoutGridIcon />
+            </EmptyMedia>
+            <EmptyTitle>No studios found</EmptyTitle>
+            <EmptyDescription>{`Put a studio folder in ${list.home}, or add a folder that holds studios below.`}</EmptyDescription>
+          </EmptyHeader>
+        </Empty>
       ) : (
         <SettingsGroup>
           {list.studios.map((studio) => (

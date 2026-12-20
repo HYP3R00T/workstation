@@ -1,7 +1,14 @@
 // The component list in the secondary sidebar: choosing one shows it in the main area. The registry gives the order,
 // building blocks first and then complete components, each alphabetical.
 
-import { Button, FilterBox } from "@workstation/ui";
+import {
+  Button,
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+} from "@workstation/ui";
+import { SearchIcon, XIcon } from "lucide-react";
 import { useState } from "react";
 import { GALLERY, TIERS } from "./registry.tsx";
 import { selectComponent, useSelectedComponent } from "./selection.ts";
@@ -23,12 +30,28 @@ export function GalleryNav({ onChoose }: { onChoose?: () => void }) {
             {GALLERY.length}
           </span>
         </h2>
-        <FilterBox
-          value={filter}
-          onChange={setFilter}
-          label="Filter components"
-          className="w-full"
-        />
+        <InputGroup className="h-7 w-full">
+          <InputGroupAddon>
+            <SearchIcon />
+          </InputGroupAddon>
+          <InputGroupInput
+            aria-label="Filter components"
+            placeholder="Filter"
+            value={filter}
+            onChange={(event) => setFilter(event.target.value)}
+          />
+          {filter === "" ? null : (
+            <InputGroupAddon align="inline-end">
+              <InputGroupButton
+                size="icon-xs"
+                aria-label="Clear filter"
+                onClick={() => setFilter("")}
+              >
+                <XIcon />
+              </InputGroupButton>
+            </InputGroupAddon>
+          )}
+        </InputGroup>
       </div>
       <nav
         aria-label="Components"

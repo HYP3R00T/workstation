@@ -5,7 +5,11 @@ import type { TaskInfo, Workspace } from "@workstation/protocol";
 import {
   Button,
   cn,
-  EmptyState,
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
   IconButton,
   PageHeader,
   StatusIcon,
@@ -239,11 +243,18 @@ function Resources({
         </p>
       )}
       {groups.length === 0 ? (
-        <EmptyState
-          icon={<ActivityIcon />}
-          title="Nothing running"
-          description="Answers, tool calls, subagents and reminders show here while they run, each with Stop."
-        />
+        <Empty>
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <ActivityIcon />
+            </EmptyMedia>
+            <EmptyTitle>Nothing running</EmptyTitle>
+            <EmptyDescription>
+              Answers, tool calls, subagents and reminders show here while they
+              run, each with Stop.
+            </EmptyDescription>
+          </EmptyHeader>
+        </Empty>
       ) : (
         <ul className="flex flex-col gap-3">
           {groups.map(([conversationId, list]) => {
@@ -341,11 +352,18 @@ function Errors({
   const [problem, setProblem] = useState<string>();
   if (reports.length === 0)
     return (
-      <EmptyState
-        icon={<TriangleAlertIcon />}
-        title="No errors"
-        description="When Core handles a failure without failing a call, such as a hook that threw, it shows here."
-      />
+      <Empty>
+        <EmptyHeader>
+          <EmptyMedia variant="icon">
+            <TriangleAlertIcon />
+          </EmptyMedia>
+          <EmptyTitle>No errors</EmptyTitle>
+          <EmptyDescription>
+            When Core handles a failure without failing a call, such as a hook
+            that threw, it shows here.
+          </EmptyDescription>
+        </EmptyHeader>
+      </Empty>
     );
   return (
     <div className="flex flex-col gap-3">

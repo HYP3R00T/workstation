@@ -11,17 +11,22 @@ import type {
   ProviderState,
 } from "@workstation/protocol";
 import {
+  Badge,
   Button,
-  Chip,
+  CodeBlock,
+  CodeBlockActions,
+  CodeBlockContent,
+  CodeBlockCopyButton,
   ComingSoonBadge,
   ComingSoonRow,
-  CopyBlock,
-  FilterBox,
   Hint,
   IconButton,
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
   ListRow,
   onePerPath,
-  PageBar,
   Section,
   SettingSelect,
   SettingsGroup,
@@ -36,7 +41,9 @@ import {
   PlusIcon,
   RefreshCwIcon,
   RotateCcwIcon,
+  SearchIcon,
   Trash2Icon,
+  XIcon,
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { AppFolders } from "@/components/AppFolders.tsx";
@@ -164,15 +171,36 @@ export function AgentsPage({
     );
   return (
     <div className="flex flex-col gap-6 py-2">
-      <PageBar>
-        <FilterBox value={filter} onChange={setFilter} label="Filter agents" />
+      <div className="flex h-9 items-center justify-end gap-1 pb-1">
+        <InputGroup className="h-7 w-44">
+          <InputGroupAddon>
+            <SearchIcon />
+          </InputGroupAddon>
+          <InputGroupInput
+            aria-label="Filter agents"
+            placeholder="Filter"
+            value={filter}
+            onChange={(event) => setFilter(event.target.value)}
+          />
+          {filter === "" ? null : (
+            <InputGroupAddon align="inline-end">
+              <InputGroupButton
+                size="icon-xs"
+                aria-label="Clear filter"
+                onClick={() => setFilter("")}
+              >
+                <XIcon />
+              </InputGroupButton>
+            </InputGroupAddon>
+          )}
+        </InputGroup>
         <IconButton
           label="New agent"
           onClick={() => setEditing({ form: NEW_AGENT, existing: undefined })}
         >
           <PlusIcon />
         </IconButton>
-      </PageBar>
+      </div>
       {error === undefined ? null : (
         <p role="alert" className="px-2 text-xs text-destructive">
           {error}
@@ -320,22 +348,37 @@ function AgentRow({
       muted={!usable}
       status={
         <>
-          <Chip hint={agent.label}>{SCOPES[agent.scope]}</Chip>
+          <Hint label={agent.label} render={<Badge variant="secondary" />}>
+            {SCOPES[agent.scope]}
+          </Hint>
           {agent.mode === "ask" ? (
-            <Chip hint="Always runs as a subagent">Ask</Chip>
+            <Hint
+              label="Always runs as a subagent"
+              render={<Badge variant="secondary" />}
+            >
+              Ask
+            </Hint>
           ) : null}
-          {agent.role === "coordinator" ? <Chip>Coordinator</Chip> : null}
+          {agent.role === "coordinator" ? (
+            <Badge variant="secondary">Coordinator</Badge>
+          ) : null}
           {usable ? null : (
-            <Chip
-              tone={agent.status === "problem" ? "danger" : "muted"}
-              hint={
+            <Hint
+              label={
                 agent.status === "problem"
                   ? agent.problem
                   : `Shadowed by ${agent.shadowedBy}`
               }
+              render={
+                <Badge
+                  variant={
+                    agent.status === "problem" ? "destructive" : "secondary"
+                  }
+                />
+              }
             >
               {agent.status === "problem" ? "Problem" : "Shadowed"}
-            </Chip>
+            </Hint>
           )}
         </>
       }
@@ -432,10 +475,17 @@ function AgentRow({
           />
         </div>
       ) : null}
-      <CopyBlock
-        label={`${agent.name} instructions`}
-        text={agent.instructions}
-      />
+      <CodeBlock size="sm" aria-label={`${agent.name} instructions`}>
+        <CodeBlockActions>
+          <CodeBlockCopyButton
+            value={agent.instructions}
+            aria-label={`Copy ${agent.name} instructions`}
+          />
+        </CodeBlockActions>
+        <CodeBlockContent wrap className="max-h-80 text-xs">
+          {agent.instructions}
+        </CodeBlockContent>
+      </CodeBlock>
     </ListRow>
   );
 }
@@ -518,11 +568,16 @@ function DelegationOrder() {
               muted={!item.enabled}
               status={
                 <>
-                  {info?.found === false ? <Chip>Not installed</Chip> : null}
+                  {info?.found === false ? (
+                    <Badge variant="secondary">Not installed</Badge>
+                  ) : null}
                   {out ? (
-                    <Chip tone="danger" hint={info?.reason}>
+                    <Hint
+                      label={info?.reason}
+                      render={<Badge variant="destructive" />}
+                    >
                       Out of tokens
-                    </Chip>
+                    </Hint>
                   ) : null}
                 </>
               }

@@ -7,7 +7,7 @@ import type {
   ProviderState,
   Workspace,
 } from "@workstation/protocol";
-import { SegmentedControl } from "@workstation/ui";
+import { ToggleGroup, ToggleGroupItem } from "@workstation/ui";
 import { LayoutGridIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useShell } from "@/app/shell.tsx";
@@ -101,21 +101,29 @@ export function ProjectHow({
         label="Default thread mode"
         hint="How much freedom new threads start with."
       >
-        <SegmentedControl
-          label="Default thread mode"
-          value={project.mode ?? NONE}
-          options={[
+        <ToggleGroup
+          variant="segmented"
+          aria-label="Default thread mode"
+          value={[project.mode ?? NONE]}
+          onValueChange={(next) => {
+            const value = next[0];
+            if (value !== undefined)
+              void workspaceApi.updateProject(project.id, {
+                mode: value === NONE ? null : (value as ConversationMode),
+              });
+          }}
+        >
+          {[
             { value: "plan", label: "Plan" },
             { value: "ask", label: "Ask" },
             { value: "execute", label: "Execute" },
             { value: NONE, label: "None" },
-          ]}
-          onChange={(value) =>
-            void workspaceApi.updateProject(project.id, {
-              mode: value === NONE ? null : (value as ConversationMode),
-            })
-          }
-        />
+          ].map((option) => (
+            <ToggleGroupItem key={option.value} value={option.value}>
+              {option.label}
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
       </SettingsRow>
       <SettingsRow
         label="Memory"

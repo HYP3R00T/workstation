@@ -4,21 +4,21 @@
 import {
   Badge,
   Button,
-  Chip,
   ChoiceCard,
   ChoiceGrid,
+  CodeBlock,
+  CodeBlockActions,
+  CodeBlockContent,
+  CodeBlockCopyButton,
   ColorChoice,
   ComingSoonBadge,
   ComingSoonRow,
-  CopyBlock,
   cn,
   Dialog,
   DialogContent,
   DialogHeader,
   DialogShell,
   DialogTitle,
-  EmptyState,
-  FilterBox,
   type FolderItem,
   Folders,
   GlyphChoice,
@@ -27,64 +27,38 @@ import {
   Input,
   Label,
   ListRow,
-  PageBar,
   PageHeader,
   PanelHeader,
   PickerGroup,
-  Popover,
-  PopoverCard,
-  PopoverTrigger,
-  RecommendedMark,
   Section,
-  SegmentedControl,
   SettingSelect,
   SettingsGroup,
   SettingsRow,
   StatusDot,
   StatusIcon,
-  StepSlider,
   Switch,
   SwitchGroup,
+  ToggleGroup,
+  ToggleGroupItem,
 } from "@workstation/ui";
 import {
-  AlignLeftIcon,
   BotIcon,
-  ClockIcon,
-  CodeIcon,
   CopyIcon,
   FileTextIcon,
   FolderIcon,
-  GitBranchIcon,
-  InboxIcon,
   LaptopIcon,
-  ListIcon,
-  MessageSquareIcon,
-  MonitorIcon,
-  MoonIcon,
   PanelRightIcon,
   PencilIcon,
   PlusIcon,
   RefreshCwIcon,
   RotateCcwIcon,
-  SlidersHorizontalIcon,
   SquarePenIcon,
-  SunIcon,
   Trash2Icon,
   UploadIcon,
   WrenchIcon,
   XIcon,
 } from "lucide-react";
 import { type ReactNode, useState } from "react";
-
-/** The steps of a context limit, for the StepSlider. */
-const CONTEXT_STEPS = [
-  { value: "64000", label: "64K" },
-  { value: "128000", label: "128K" },
-  { value: "200000", label: "200K" },
-  { value: "400000", label: "400K" },
-  { value: "1000000", label: "1M" },
-  { value: "0", label: "Whole window" },
-];
 
 /** The preview's surface: the component in the middle, or full width for the ones that fill a page. */
 function Page({
@@ -289,6 +263,9 @@ export function FoldersExample() {
   );
 }
 
+const RELEASE_NOTES =
+  "Write the notes from the commits since the last tag.\nGroup them by area.";
+
 export function ListRowExample() {
   const [on, setOn] = useState(true);
   return (
@@ -298,7 +275,7 @@ export function ListRowExample() {
           icon={<BotIcon />}
           title="Reviewer"
           meta="reviewer"
-          status={<Chip>Built in</Chip>}
+          status={<Badge variant="secondary">Built in</Badge>}
           switchProps={{
             checked: true,
             onChange: () => undefined,
@@ -309,7 +286,7 @@ export function ListRowExample() {
           icon={<FileTextIcon />}
           title="Release notes"
           meta="release-notes"
-          status={<Chip tone="accent">Project</Chip>}
+          status={<Badge variant="outline">Project</Badge>}
           actions={
             <IconButton label="Remove">
               <Trash2Icon />
@@ -319,12 +296,17 @@ export function ListRowExample() {
           label="Release notes details"
           muted={!on}
         >
-          <CopyBlock
-            label="Release notes text"
-            text={
-              "Write the notes from the commits since the last tag.\nGroup them by area."
-            }
-          />
+          <CodeBlock size="sm" aria-label="Release notes text">
+            <CodeBlockActions>
+              <CodeBlockCopyButton
+                value={RELEASE_NOTES}
+                aria-label="Copy release notes text"
+              />
+            </CodeBlockActions>
+            <CodeBlockContent wrap className="text-xs">
+              {RELEASE_NOTES}
+            </CodeBlockContent>
+          </CodeBlock>
         </ListRow>
       </div>
     </Page>
@@ -364,36 +346,6 @@ export function SwitchGroupExample() {
           />
         ))}
       </SwitchGroup>
-    </Page>
-  );
-}
-
-export function PageBarExample() {
-  const [query, setQuery] = useState("");
-  const [view, setView] = useState<"names" | "descriptions" | "code">("names");
-  return (
-    <Page>
-      <PageBar count={12} countLabel="12 skills">
-        <FilterBox value={query} onChange={setQuery} label="Filter skills" />
-        <SegmentedControl
-          iconOnly
-          label="What a row shows"
-          value={view}
-          onChange={setView}
-          options={[
-            { value: "names", label: "Names only", icon: <ListIcon /> },
-            {
-              value: "descriptions",
-              label: "Names with descriptions",
-              icon: <AlignLeftIcon />,
-            },
-            { value: "code", label: "Schema first", icon: <CodeIcon /> },
-          ]}
-        />
-        <IconButton label="Refresh">
-          <RefreshCwIcon />
-        </IconButton>
-      </PageBar>
     </Page>
   );
 }
@@ -501,64 +453,6 @@ export function PanelHeaderExample() {
   );
 }
 
-export function SegmentedControlExample() {
-  const [mode, setMode] = useState<"system" | "light" | "dark">("system");
-  const [motion, setMotion] = useState<"full" | "reduced">("full");
-  const [when, setWhen] = useState<"repeat" | "once">("repeat");
-  const [view, setView] = useState<"form" | "file">("form");
-  return (
-    <div className="mx-auto flex max-w-md flex-col gap-6 p-6">
-      {/* With icons */}
-      <SegmentedControl
-        label="Light or dark"
-        value={mode}
-        onChange={setMode}
-        options={[
-          { value: "system", label: "System", icon: <MonitorIcon /> },
-          { value: "light", label: "Light", icon: <SunIcon /> },
-          { value: "dark", label: "Dark", icon: <MoonIcon /> },
-        ]}
-      />
-      {/* In a settings row */}
-      <div className="flex h-14 items-center gap-2 rounded-lg bg-muted/40 px-3">
-        <Bar className="w-24 bg-foreground/15" />
-        <span className="ml-auto">
-          <SegmentedControl
-            label="Animations"
-            value={motion}
-            onChange={setMotion}
-            options={[
-              { value: "full", label: "Full" },
-              { value: "reduced", label: "Reduced" },
-            ]}
-          />
-        </span>
-      </div>
-      {/* Full width, in a form */}
-      <SegmentedControl
-        label="Schedule"
-        fullWidth
-        value={when}
-        onChange={setWhen}
-        options={[
-          { value: "repeat", label: "Repeat", icon: <RefreshCwIcon /> },
-          { value: "once", label: "Once", icon: <ClockIcon /> },
-        ]}
-      />
-      {/* Icons only, as a view switch */}
-      <SegmentedControl
-        iconOnly
-        label="Editor view"
-        value={view}
-        onChange={setView}
-        options={[
-          { value: "form", label: "Form", icon: <SlidersHorizontalIcon /> },
-          { value: "file", label: "Raw file", icon: <CodeIcon /> },
-        ]}
-      />
-    </div>
-  );
-}
 export function DialogShellExample() {
   const [open, setOpen] = useState(false);
   return (
@@ -579,38 +473,6 @@ export function DialogShellExample() {
           <Input id="dialog-shell-name" defaultValue="Workstation" />
         </div>
       </DialogShell>
-    </Page>
-  );
-}
-
-export function PopoverCardExample() {
-  return (
-    <Page center>
-      <Popover>
-        <PopoverTrigger render={<Button variant="outline" />}>
-          Open
-        </PopoverTrigger>
-        <PopoverCard
-          mode="card"
-          title="Model"
-          actions={
-            <IconButton label="Reset">
-              <RotateCcwIcon />
-            </IconButton>
-          }
-        >
-          <SegmentedControl
-            label="Thinking"
-            value="medium"
-            onChange={() => undefined}
-            options={[
-              { value: "low", label: "Low" },
-              { value: "medium", label: "Medium" },
-              { value: "high", label: "High" },
-            ]}
-          />
-        </PopoverCard>
-      </Popover>
     </Page>
   );
 }
@@ -722,70 +584,6 @@ export function StatusIconExample() {
     </div>
   );
 }
-export function FilterBoxExample() {
-  const [filter, setFilter] = useState("");
-  return (
-    <Page center>
-      <FilterBox value={filter} onChange={setFilter} label="Filter" />
-    </Page>
-  );
-}
-
-export function ChipExample() {
-  return (
-    <Page center>
-      <div className="flex flex-wrap items-center gap-1.5">
-        <Chip>Built in</Chip>
-        <Chip tone="accent">Project</Chip>
-        <Chip tone="success">clean</Chip>
-        <Chip tone="warning">3 changed</Chip>
-        <Chip tone="danger" hint="The file could not be read">
-          Broken
-        </Chip>
-        <Chip>
-          <GitBranchIcon />
-          main
-        </Chip>
-      </div>
-    </Page>
-  );
-}
-
-export function CopyBlockExample() {
-  return (
-    <Page>
-      <CopyBlock
-        label="Prompt"
-        text={
-          "Write the notes from the commits since the last tag.\nGroup them by area."
-        }
-      />
-    </Page>
-  );
-}
-
-export function EmptyStateExample() {
-  return (
-    <div className="grid gap-6 p-6 sm:grid-cols-2">
-      <div className="flex min-h-60 flex-col rounded-lg bg-muted/30">
-        <EmptyState
-          icon={<MessageSquareIcon />}
-          title="No conversation open"
-          action={
-            <Button size="sm" variant="outline">
-              <PlusIcon />
-              New
-            </Button>
-          }
-        />
-      </div>
-      <div className="self-start rounded-lg bg-muted/30">
-        <EmptyState size="tile" icon={<InboxIcon />} title="Nothing here" />
-      </div>
-    </div>
-  );
-}
-
 export function SectionExample() {
   return (
     <Page>
@@ -842,7 +640,7 @@ export function SettingsRowExample() {
         <SettingsRow
           label="Retries"
           hint="How often a failed request is tried again"
-          badges={<RecommendedMark>Recommended</RecommendedMark>}
+          badges={<Badge variant="success">Recommended</Badge>}
         >
           <SettingSelect
             label="Retries"
@@ -859,51 +657,22 @@ export function SettingsRowExample() {
           hint="Speak instead of typing"
           about="Local speech to text, or a cloud service with your own key."
           preview={
-            <SegmentedControl
-              label="Voice dictation engine"
-              value="local"
-              options={[
+            <ToggleGroup
+              variant="segmented"
+              aria-label="Voice dictation engine"
+              value={["local"]}
+            >
+              {[
                 { value: "local", label: "Local" },
                 { value: "cloud", label: "Cloud" },
-              ]}
-              onChange={() => undefined}
-            />
+              ].map((option) => (
+                <ToggleGroupItem key={option.value} value={option.value}>
+                  {option.label}
+                </ToggleGroupItem>
+              ))}
+            </ToggleGroup>
           }
         />
-      </SettingsGroup>
-    </Page>
-  );
-}
-
-export function StepSliderExample() {
-  const [limit, setLimit] = useState("200000");
-  const [at, setAt] = useState("85");
-  return (
-    <Page>
-      <SettingsGroup>
-        <SettingsRow label="Context limit" wide>
-          <StepSlider
-            label="Context limit"
-            steps={CONTEXT_STEPS}
-            value={limit}
-            onChange={setLimit}
-            recommended={["200000"]}
-            ticks={["64000", "200000", "1000000"]}
-          />
-        </SettingsRow>
-        <SettingsRow label="Summarize at" wide>
-          <StepSlider
-            label="Summarize at"
-            steps={["50", "60", "70", "80", "85", "90", "95"].map((value) => ({
-              value,
-              label: `${value}%`,
-            }))}
-            value={at}
-            onChange={setAt}
-            recommended={["80", "85", "90"]}
-            recommendedText="Recommended: 80–90%"
-          />
-        </SettingsRow>
       </SettingsGroup>
     </Page>
   );

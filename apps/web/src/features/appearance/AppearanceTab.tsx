@@ -25,9 +25,10 @@ import {
   IconButton,
   PickerGroup,
   Section,
-  SegmentedControl,
   SettingsGroup,
   SettingsRow,
+  ToggleGroup,
+  ToggleGroupItem,
 } from "@workstation/ui";
 import {
   CopyIcon,
@@ -195,16 +196,27 @@ export function AppearanceTab({ more }: { more?: ReactNode }) {
       >
         <section className="flex flex-col gap-2">
           <h4 className="text-sm font-medium">Light or dark</h4>
-          <SegmentedControl
-            label="Light or dark"
-            value={appearance.mode}
-            onChange={(mode) => void preferences.set("appearance.theme", mode)}
-            options={MODES.map(({ id, label, icon: Icon }) => ({
+          <ToggleGroup
+            variant="segmented"
+            aria-label="Light or dark"
+            value={[appearance.mode]}
+            onValueChange={(next) => {
+              const mode = next[0];
+              if (mode !== undefined)
+                void preferences.set("appearance.theme", mode);
+            }}
+          >
+            {MODES.map(({ id, label, icon: Icon }) => ({
               value: id,
               label,
               icon: <Icon />,
-            }))}
-          />
+            })).map((option) => (
+              <ToggleGroupItem key={option.value} value={option.value}>
+                {option.icon}
+                {option.label}
+              </ToggleGroupItem>
+            ))}
+          </ToggleGroup>
         </section>
         <AccentSection
           accent={appearance.accent}
@@ -279,30 +291,40 @@ export function AppearanceTab({ more }: { more?: ReactNode }) {
             hint="Speak instead of typing. Off by default: tools like Wispr Flow, Handy or Hex already type into any field."
             about="Local speech to text with Parakeet (downloaded once), or a cloud service with your own key."
             preview={
-              <SegmentedControl
-                label="Voice dictation engine"
-                value="local"
-                options={[
+              <ToggleGroup
+                variant="segmented"
+                aria-label="Voice dictation engine"
+                value={["local"]}
+              >
+                {[
                   { value: "local", label: "Local" },
                   { value: "cloud", label: "Cloud" },
-                ]}
-                onChange={() => undefined}
-              />
+                ].map((option) => (
+                  <ToggleGroupItem key={option.value} value={option.value}>
+                    {option.label}
+                  </ToggleGroupItem>
+                ))}
+              </ToggleGroup>
             }
           />
           <ComingSoonRow
             label="Diff markers"
             hint="Marks for added and removed lines in the coming Changes panel, beside a conversation."
             preview={
-              <SegmentedControl
-                label="Diff markers"
-                value="bars"
-                options={[
+              <ToggleGroup
+                variant="segmented"
+                aria-label="Diff markers"
+                value={["bars"]}
+              >
+                {[
                   { value: "bars", label: "Bars" },
                   { value: "signs", label: "+ and −" },
-                ]}
-                onChange={() => undefined}
-              />
+                ].map((option) => (
+                  <ToggleGroupItem key={option.value} value={option.value}>
+                    {option.label}
+                  </ToggleGroupItem>
+                ))}
+              </ToggleGroup>
             }
           />
         </SettingsGroup>
@@ -322,31 +344,48 @@ function ReadingRows() {
   return (
     <>
       <SettingsRow label="Chat text size" hint="Messages and the message box.">
-        <SegmentedControl
-          label="Chat text size"
-          value={String(reading.textSize)}
-          options={TEXT_SIZES.map((size) => ({
+        <ToggleGroup
+          variant="segmented"
+          aria-label="Chat text size"
+          value={[String(reading.textSize)]}
+          onValueChange={(next) => {
+            const size = next[0];
+            if (size !== undefined)
+              setReading({ textSize: Number(size) as TextSize });
+          }}
+        >
+          {TEXT_SIZES.map((size) => ({
             value: String(size),
             label: String(size),
-          }))}
-          onChange={(size) =>
-            setReading({ textSize: Number(size) as TextSize })
-          }
-        />
+          })).map((option) => (
+            <ToggleGroupItem key={option.value} value={option.value}>
+              {option.label}
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
       </SettingsRow>
       <SettingsRow
         label="Animations"
         hint="Spinners, the face's eyes, panels sliding, the scene's fade."
       >
-        <SegmentedControl
-          label="Animations"
-          value={reading.motion}
-          options={[
+        <ToggleGroup
+          variant="segmented"
+          aria-label="Animations"
+          value={[reading.motion]}
+          onValueChange={(next) => {
+            const motion = next[0];
+            if (motion !== undefined) setReading({ motion: motion as Motion });
+          }}
+        >
+          {[
             { value: "full", label: "Full" },
             { value: "reduced", label: "Reduced" },
-          ]}
-          onChange={(motion) => setReading({ motion: motion as Motion })}
-        />
+          ].map((option) => (
+            <ToggleGroupItem key={option.value} value={option.value}>
+              {option.label}
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
       </SettingsRow>
     </>
   );

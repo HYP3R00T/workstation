@@ -8,10 +8,11 @@ import {
   Button,
   cn,
   Popover,
-  PopoverCard,
+  PopoverContent,
   PopoverTrigger,
-  SegmentedControl,
   Switch,
+  ToggleGroup,
+  ToggleGroupItem,
 } from "@workstation/ui";
 import {
   CheckIcon,
@@ -232,12 +233,11 @@ export function ModelControl({
         ) : null}
         <ChevronDownIcon className="-mr-0.5 size-3.5 text-muted-foreground" />
       </PopoverTrigger>
-      <PopoverCard
-        mode="menu"
+      <PopoverContent
         side="top"
         align="end"
         sideOffset={8}
-        className="w-72"
+        className="w-72 gap-0 p-1"
       >
         <div className="flex max-h-[22rem] flex-col overflow-y-auto">
           {groups.map((group) => (
@@ -271,7 +271,7 @@ export function ModelControl({
             />
           </div>
         ) : null}
-      </PopoverCard>
+      </PopoverContent>
     </Popover>
   );
 }
@@ -311,21 +311,29 @@ function ProviderControls({
       {controls.answerLength ? (
         <div className="flex flex-col gap-1.5">
           <span className="text-sm">Answer length</span>
-          <SegmentedControl
-            label="Answer length"
-            value={state.answerLength ?? "medium"}
-            options={[
+          <ToggleGroup
+            variant="segmented"
+            aria-label="Answer length"
+            value={[state.answerLength ?? "medium"]}
+            onValueChange={(values) => {
+              const next = values[0];
+              if (next !== undefined)
+                void chooseOptions(
+                  { answerLength: next as AnswerLength },
+                  conversation,
+                );
+            }}
+          >
+            {[
               { value: "low", label: "Short" },
               { value: "medium", label: "Medium" },
               { value: "high", label: "Long" },
-            ]}
-            onChange={(next) =>
-              void chooseOptions(
-                { answerLength: next as AnswerLength },
-                conversation,
-              )
-            }
-          />
+            ].map((option) => (
+              <ToggleGroupItem key={option.value} value={option.value}>
+                {option.label}
+              </ToggleGroupItem>
+            ))}
+          </ToggleGroup>
         </div>
       ) : null}
     </div>

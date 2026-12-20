@@ -7,7 +7,7 @@ import {
   cn,
   Hint,
   Popover,
-  PopoverCard,
+  PopoverContent,
   PopoverTrigger,
 } from "@workstation/ui";
 import { ListTreeIcon, ShrinkIcon } from "lucide-react";
@@ -176,7 +176,12 @@ export function ContextMeter({
         </svg>
         {percent}%
       </PopoverTrigger>
-      <PopoverCard side="top" align="end" className="w-72 gap-2">
+      <PopoverContent
+        side="top"
+        align="end"
+        sideOffset={8}
+        className="w-72 gap-2 p-3"
+      >
         <div className="flex items-baseline justify-between text-xs">
           <span className="font-semibold">Context</span>
           <span className="text-muted-foreground tabular-nums">
@@ -226,7 +231,7 @@ export function ContextMeter({
             Breakdown
           </Button>
         </div>
-      </PopoverCard>
+      </PopoverContent>
     </Popover>
   );
 }

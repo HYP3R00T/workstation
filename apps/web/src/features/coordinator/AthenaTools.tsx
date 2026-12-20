@@ -5,13 +5,18 @@
 // its project only, and other conversations can switch the admin tools on for themselves, off by default.
 import type { ConversationSetup, ToolCatalog } from "@workstation/protocol";
 import {
-  Chip,
-  CopyBlock,
+  Badge,
+  CodeBlock,
+  CodeBlockActions,
+  CodeBlockContent,
+  CodeBlockCopyButton,
+  Hint,
   ListRow,
   onePerPath,
   Section,
-  SegmentedControl,
   SwitchGroup,
+  ToggleGroup,
+  ToggleGroupItem,
 } from "@workstation/ui";
 import { AlignLeftIcon, CodeIcon, FolderXIcon, ListIcon } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
@@ -110,12 +115,15 @@ export function AthenaTools({ name }: { name: string }) {
         count={`${all.filter((tool) => tool.enabled).length} of ${all.length} on`}
         countLabel={`${name}'s tools that are switched on`}
         actions={
-          <SegmentedControl
-            iconOnly
-            label="What a tool row shows"
-            value={view}
-            onChange={setView}
-            options={[
+          <ToggleGroup
+            variant="segmented"
+            aria-label="What a tool row shows"
+            value={[view]}
+            onValueChange={(next) => {
+              if (next[0] !== undefined) setView(next[0]);
+            }}
+          >
+            {[
               { value: "names", label: "Names only", icon: <ListIcon /> },
               {
                 value: "descriptions",
@@ -127,8 +135,21 @@ export function AthenaTools({ name }: { name: string }) {
                 label: "Argument schema first",
                 icon: <CodeIcon />,
               },
-            ]}
-          />
+            ].map((option) => (
+              <Hint
+                key={option.value}
+                label={option.label}
+                render={
+                  <ToggleGroupItem
+                    value={option.value}
+                    aria-label={option.label}
+                  />
+                }
+              >
+                {option.icon}
+              </Hint>
+            ))}
+          </ToggleGroup>
         }
       >
         {setup.groups.map((group) => {
@@ -154,11 +175,21 @@ export function AthenaTools({ name }: { name: string }) {
               {group.tools.map((tool) => {
                 const info = details(tool.name);
                 const schema = (
-                  <CopyBlock
+                  <CodeBlock
                     key="schema"
-                    label={`${tool.name} schema`}
-                    text={JSON.stringify(info?.parameters ?? {}, null, 2)}
-                  />
+                    size="sm"
+                    aria-label={`${tool.name} schema`}
+                  >
+                    <CodeBlockActions>
+                      <CodeBlockCopyButton
+                        value={JSON.stringify(info?.parameters ?? {}, null, 2)}
+                        aria-label={`Copy ${tool.name} schema`}
+                      />
+                    </CodeBlockActions>
+                    <CodeBlockContent wrap className="max-h-80 text-xs">
+                      {JSON.stringify(info?.parameters ?? {}, null, 2)}
+                    </CodeBlockContent>
+                  </CodeBlock>
                 );
                 const description = (
                   <p key="description" className="text-xs text-foreground/80">
@@ -186,10 +217,13 @@ export function AthenaTools({ name }: { name: string }) {
                     }
                     status={
                       tool.unavailable === undefined ? undefined : (
-                        <Chip hint={tool.unavailable}>
+                        <Hint
+                          label={tool.unavailable}
+                          render={<Badge variant="secondary" />}
+                        >
                           <FolderXIcon className="mr-1 size-3" />
                           Cannot run here
-                        </Chip>
+                        </Hint>
                       )
                     }
                     switchProps={{

@@ -6,7 +6,8 @@ import {
   ChoiceGrid,
   IconButton,
   Input,
-  SegmentedControl,
+  ToggleGroup,
+  ToggleGroupItem,
 } from "@workstation/ui";
 import { ImageIcon, ImageOffIcon, ImageUpIcon, Trash2Icon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -143,16 +144,25 @@ export function HomeLook() {
       <div className="grid gap-6 md:grid-cols-2">
         <div className="flex flex-col gap-2">
           <h4 className="text-sm font-medium">Greeting</h4>
-          <SegmentedControl
-            label="Greeting"
-            value={home.greeting}
-            options={[
+          <ToggleGroup
+            variant="segmented"
+            aria-label="Greeting"
+            value={[home.greeting]}
+            onValueChange={(next) => {
+              const greeting = next[0];
+              if (greeting !== undefined) setHome({ ...home, greeting });
+            }}
+          >
+            {[
               { value: "question", label: "Question" },
               { value: "athena", label: "Assistant" },
               { value: "none", label: "None" },
-            ]}
-            onChange={(greeting) => setHome({ ...home, greeting })}
-          />
+            ].map((option) => (
+              <ToggleGroupItem key={option.value} value={option.value}>
+                {option.label}
+              </ToggleGroupItem>
+            ))}
+          </ToggleGroup>
         </div>
         <div className="flex flex-col gap-2">
           <label htmlFor="home-name" className="text-sm font-medium">

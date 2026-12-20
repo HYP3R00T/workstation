@@ -6,7 +6,9 @@ import type { ConversationInfo, Workspace } from "@workstation/protocol";
 import type { PreferenceTab } from "@workstation/protocol/settings";
 import { settingDefinition } from "@workstation/protocol/settings";
 import {
-  EmptyState,
+  Empty,
+  EmptyHeader,
+  EmptyTitle,
   IconButton,
   Section,
   SettingsGroup,
@@ -164,7 +166,11 @@ function Archived({ workspace }: { workspace: Workspace | undefined }) {
       </Fact>
       {open ? (
         archived.length === 0 ? (
-          <EmptyState title="Nothing archived" />
+          <Empty>
+            <EmptyHeader>
+              <EmptyTitle>Nothing archived</EmptyTitle>
+            </EmptyHeader>
+          </Empty>
         ) : (
           <ul aria-label="Archived conversations" className="px-2 pb-2">
             {archived.map((item) => {

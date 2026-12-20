@@ -9,7 +9,7 @@ import type {
   UsageSummary,
   Workspace,
 } from "@workstation/protocol";
-import { Chip, cn, IconButton, PanelHeader } from "@workstation/ui";
+import { Badge, cn, IconButton, PanelHeader } from "@workstation/ui";
 import {
   ActivityIcon,
   BotIcon,
@@ -444,18 +444,18 @@ function CoordinatorPanel({
           </span>
           {repository === undefined ? null : (
             <span className="flex flex-wrap gap-1.5 text-xs">
-              <Chip>
+              <Badge variant="secondary">
                 <GitBranchIcon className="size-3" />
                 {repository.branch ?? "detached"}
-              </Chip>
+              </Badge>
               {repository.ahead === 0 ? null : (
-                <Chip>{repository.ahead} ahead</Chip>
+                <Badge variant="secondary">{repository.ahead} ahead</Badge>
               )}
-              <Chip tone={repository.changes === 0 ? "success" : "warning"}>
+              <Badge variant={repository.changes === 0 ? "success" : "warning"}>
                 {repository.changes === 0
                   ? "clean"
                   : `${repository.changes} changed`}
-              </Chip>
+              </Badge>
             </span>
           )}
         </button>

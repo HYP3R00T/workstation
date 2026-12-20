@@ -9,7 +9,12 @@ import type {
 import {
   Button,
   cn,
-  EmptyState,
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
   Hint,
   PageHeader,
   STATUS,
@@ -324,12 +329,17 @@ export function NeedsYou({
       description="Questions to answer and work that failed."
     >
       {cards.length === 0 ? (
-        <EmptyState
-          size="tile"
-          icon={<CircleCheckIcon />}
-          title="Nothing needs you"
-          description="No questions are waiting and nothing failed."
-        />
+        <Empty className="flex-none px-4 py-6">
+          <EmptyHeader>
+            <EmptyMedia variant="icon" className="size-8 [&_svg]:size-4">
+              <CircleCheckIcon />
+            </EmptyMedia>
+            <EmptyTitle>Nothing needs you</EmptyTitle>
+            <EmptyDescription>
+              No questions are waiting and nothing failed.
+            </EmptyDescription>
+          </EmptyHeader>
+        </Empty>
       ) : (
         <ul className="flex flex-col gap-1.5">
           {cards.map((card) => (
@@ -373,20 +383,26 @@ export function LatestResults({
       description="The latest conversations to finish, with the start of their answer."
     >
       {recent.length === 0 ? (
-        <EmptyState
-          size="tile"
-          icon={<MessageSquareIcon />}
-          title="No results yet"
-          description="Conversations that finish show here, with the start of their answer."
-          action={
-            onNew === undefined ? undefined : (
+        <Empty className="flex-none px-4 py-6">
+          <EmptyHeader>
+            <EmptyMedia variant="icon" className="size-8 [&_svg]:size-4">
+              <MessageSquareIcon />
+            </EmptyMedia>
+            <EmptyTitle>No results yet</EmptyTitle>
+            <EmptyDescription>
+              Conversations that finish show here, with the start of their
+              answer.
+            </EmptyDescription>
+          </EmptyHeader>
+          <EmptyContent>
+            {onNew === undefined ? undefined : (
               <Button variant="secondary" size="sm" onClick={onNew}>
                 <SquarePenIcon />
                 New conversation
               </Button>
-            )
-          }
-        />
+            )}
+          </EmptyContent>
+        </Empty>
       ) : (
         <ul className="flex flex-col gap-1.5">
           {recent.map((card) => {
@@ -475,12 +491,17 @@ function Repositories({ projectId, now }: { projectId: string; now: number }) {
       ) : found === undefined ? (
         <p className="text-sm text-muted-foreground">Reading…</p>
       ) : found.length === 0 ? (
-        <EmptyState
-          size="tile"
-          icon={<GitBranchIcon />}
-          title="No repository"
-          description="None of this project's folders is a git repository."
-        />
+        <Empty className="flex-none px-4 py-6">
+          <EmptyHeader>
+            <EmptyMedia variant="icon" className="size-8 [&_svg]:size-4">
+              <GitBranchIcon />
+            </EmptyMedia>
+            <EmptyTitle>No repository</EmptyTitle>
+            <EmptyDescription>
+              None of this project's folders is a git repository.
+            </EmptyDescription>
+          </EmptyHeader>
+        </Empty>
       ) : (
         found.map((repository) => (
           <div key={repository.folder} className="flex flex-col gap-2">
@@ -595,12 +616,17 @@ function ComingUp({
       {store.schedules === undefined ? (
         <p className="text-sm text-muted-foreground">Reading…</p>
       ) : mine.length === 0 ? (
-        <EmptyState
-          size="tile"
-          icon={<ClockIcon />}
-          title="Nothing scheduled"
-          description="Schedules that send work to this project show here."
-        />
+        <Empty className="flex-none px-4 py-6">
+          <EmptyHeader>
+            <EmptyMedia variant="icon" className="size-8 [&_svg]:size-4">
+              <ClockIcon />
+            </EmptyMedia>
+            <EmptyTitle>Nothing scheduled</EmptyTitle>
+            <EmptyDescription>
+              Schedules that send work to this project show here.
+            </EmptyDescription>
+          </EmptyHeader>
+        </Empty>
       ) : (
         <ul className="flex flex-col gap-1">
           {mine.map((schedule) => (

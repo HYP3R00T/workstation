@@ -16,7 +16,7 @@ import {
   Hint,
   IconButton,
   Popover,
-  PopoverCard,
+  PopoverContent,
   PopoverTrigger,
 } from "@workstation/ui";
 import {
@@ -124,7 +124,7 @@ export function StartContext({
             </span>
             <ChevronDownIcon className="size-3 opacity-60" />
           </PopoverTrigger>
-          <PopoverCard mode="menu" align="start" className="w-64">
+          <PopoverContent align="start" className="w-64 gap-0 p-1">
             {/* biome-ignore lint/a11y/noNoninteractiveElementToInteractiveRole: a list of options is the ARIA listbox pattern */}
             <ul className="max-h-64 overflow-y-auto" role="listbox">
               {projects.map((item) => (
@@ -169,7 +169,7 @@ export function StartContext({
                 ) : null}
               </button>
             </div>
-          </PopoverCard>
+          </PopoverContent>
         </Popover>
       </div>
       <MoreMenu

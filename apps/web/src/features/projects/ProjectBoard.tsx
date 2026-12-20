@@ -2,7 +2,15 @@
 // new result, done), each in its state's colour, moving as the work changes. A card opens its conversation; a waiting
 // one offers Answer and a failed one Retry. Empty columns stay narrow so the busy ones get the room.
 import type { Page } from "@workstation/protocol";
-import { Button, cn, EmptyState, STATUS, StatusIcon } from "@workstation/ui";
+import {
+  Button,
+  cn,
+  Empty,
+  EmptyHeader,
+  EmptyTitle,
+  STATUS,
+  StatusIcon,
+} from "@workstation/ui";
 import { RotateCwIcon, SquareIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import {
@@ -77,11 +85,13 @@ export function ProjectBoard({
               </span>
             </h2>
             {empty ? (
-              <EmptyState
-                size="tile"
-                title={column.empty}
-                className="px-2 py-4 [&>p]:font-normal [&>p]:text-muted-foreground"
-              />
+              <Empty className="flex-none px-2 py-4">
+                <EmptyHeader>
+                  <EmptyTitle className="font-normal text-muted-foreground">
+                    {column.empty}
+                  </EmptyTitle>
+                </EmptyHeader>
+              </Empty>
             ) : (
               <ul className="flex flex-col gap-1.5">
                 {cards.map((card) => (

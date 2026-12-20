@@ -3,7 +3,7 @@
 // beside it is the app as it will be; all of it can be changed later in Preferences. Shown until it is finished or
 // skipped, once per browser.
 import type { CoordinatorProfile } from "@workstation/protocol";
-import { Button, Input, SegmentedControl } from "@workstation/ui";
+import { Button, Input, ToggleGroup, ToggleGroupItem } from "@workstation/ui";
 import { ArrowRightIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { workspaceApi } from "@/features/conversations/workspace.ts";
@@ -160,15 +160,23 @@ export function Welcome({
                   </div>
                 </Field>
                 <Field label="How they talk to you">
-                  <SegmentedControl
+                  <ToggleGroup
+                    variant="segmented"
+                    aria-label="Tone"
+                    value={[profile.tone ?? "default"]}
+                    onValueChange={(next) => {
+                      const tone = next[0];
+                      if (tone !== undefined)
+                        void workspaceApi.updateCoordinator({ tone });
+                    }}
                     className="self-start"
-                    label="Tone"
-                    value={profile.tone ?? "default"}
-                    options={TONE_OPTIONS}
-                    onChange={(tone) =>
-                      void workspaceApi.updateCoordinator({ tone })
-                    }
-                  />
+                  >
+                    {TONE_OPTIONS.map((option) => (
+                      <ToggleGroupItem key={option.value} value={option.value}>
+                        {option.label}
+                      </ToggleGroupItem>
+                    ))}
+                  </ToggleGroup>
                   <p className="text-xs text-muted-foreground">
                     {TONE_LINES[profile.tone ?? "default"]}
                   </p>
@@ -183,31 +191,48 @@ export function Welcome({
               line="Light or dark, and the picture behind Home. It is lit by the real sun and moon."
             />
             <Field label="Light or dark">
-              <SegmentedControl
+              <ToggleGroup
+                variant="segmented"
+                aria-label="Light or dark"
+                value={[mode === "light" || mode === "dark" ? mode : "system"]}
+                onValueChange={(values) => {
+                  const next = values[0];
+                  if (next !== undefined)
+                    void preferences.set("appearance.theme", next);
+                }}
                 className="self-start"
-                label="Light or dark"
-                value={mode === "light" || mode === "dark" ? mode : "system"}
-                options={[
+              >
+                {[
                   { value: "system", label: "Same as the system" },
                   { value: "light", label: "Light" },
                   { value: "dark", label: "Dark" },
-                ]}
-                onChange={(next) =>
-                  void preferences.set("appearance.theme", next)
-                }
-              />
+                ].map((option) => (
+                  <ToggleGroupItem key={option.value} value={option.value}>
+                    {option.label}
+                  </ToggleGroupItem>
+                ))}
+              </ToggleGroup>
             </Field>
             <Field label="Home's picture">
-              <SegmentedControl
+              <ToggleGroup
+                variant="segmented"
+                aria-label="Scene"
+                value={[home.scene]}
+                onValueChange={(next) => {
+                  const scene = next[0];
+                  if (scene !== undefined) setHome({ ...home, scene });
+                }}
                 className="self-start"
-                label="Scene"
-                value={home.scene}
-                options={SCENES.map((scene) => ({
+              >
+                {SCENES.map((scene) => ({
                   value: scene.id,
                   label: scene.title,
-                }))}
-                onChange={(scene) => setHome({ ...home, scene })}
-              />
+                })).map((option) => (
+                  <ToggleGroupItem key={option.value} value={option.value}>
+                    {option.label}
+                  </ToggleGroupItem>
+                ))}
+              </ToggleGroup>
             </Field>
           </>
         )}

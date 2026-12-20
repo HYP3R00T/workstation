@@ -2,7 +2,15 @@
 // and a schedule's run each land in a conversation; choosing one opens it there and marks it read.
 
 import type { InboxItem, Workspace } from "@workstation/protocol";
-import { cn, EmptyState, IconButton } from "@workstation/ui";
+import {
+  cn,
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+  IconButton,
+} from "@workstation/ui";
 import {
   BotIcon,
   CheckCheckIcon,
@@ -73,12 +81,18 @@ export function InboxPanel({
         )}
       </div>
       {items.length === 0 ? (
-        <EmptyState
-          icon={<InboxIcon />}
-          title="Nothing here yet"
-          description="Reports from workers and the runs of your schedules show up here as they arrive."
-          className="pb-24"
-        />
+        <Empty className="pb-24">
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <InboxIcon />
+            </EmptyMedia>
+            <EmptyTitle>Nothing here yet</EmptyTitle>
+            <EmptyDescription>
+              Reports from workers and the runs of your schedules show up here
+              as they arrive.
+            </EmptyDescription>
+          </EmptyHeader>
+        </Empty>
       ) : (
         <ul className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-1.5 pb-3">
           {items.map((item) => {

@@ -18,8 +18,9 @@ import {
   IconButton,
   Input,
   PickerGroup,
-  SegmentedControl,
   Textarea,
+  ToggleGroup,
+  ToggleGroupItem,
 } from "@workstation/ui";
 import { cn } from "cn";
 import {
@@ -259,16 +260,32 @@ export function AgentEditor({
             #{form.name.trim()}
           </span>
         )}
-        <SegmentedControl
-          iconOnly
-          label="Editor view"
-          value={view}
-          onChange={switchTo}
-          options={[
+        <ToggleGroup
+          variant="segmented"
+          aria-label="Editor view"
+          value={[view]}
+          onValueChange={(next) => {
+            if (next[0] !== undefined) switchTo(next[0]);
+          }}
+        >
+          {[
             { value: "form", label: "Form", icon: <SlidersHorizontalIcon /> },
             { value: "file", label: "Raw file", icon: <FileCodeIcon /> },
-          ]}
-        />
+          ].map((option) => (
+            <Hint
+              key={option.value}
+              label={option.label}
+              render={
+                <ToggleGroupItem
+                  value={option.value}
+                  aria-label={option.label}
+                />
+              }
+            >
+              {option.icon}
+            </Hint>
+          ))}
+        </ToggleGroup>
         <Button size="sm" onClick={() => void save()}>
           Save
         </Button>
@@ -363,11 +380,16 @@ export function AgentEditor({
                   tag="Optional"
                   hint="Default: #name makes the conversation this agent, and delegation runs it as a subagent."
                 >
-                  <SegmentedControl
-                    label="Mode"
-                    value={form.mode}
-                    onChange={(mode) => set({ mode })}
-                    options={[
+                  <ToggleGroup
+                    variant="segmented"
+                    aria-label="Mode"
+                    value={[form.mode]}
+                    onValueChange={(next) => {
+                      const mode = next[0];
+                      if (mode !== undefined) set({ mode });
+                    }}
+                  >
+                    {[
                       {
                         value: "",
                         label: "Default",
@@ -383,8 +405,16 @@ export function AgentEditor({
                         label: "Ask",
                         hint: "Always runs as a subagent that reports back",
                       },
-                    ]}
-                  />
+                    ].map((option) => (
+                      <Hint
+                        key={option.value}
+                        label={option.hint}
+                        render={<ToggleGroupItem value={option.value} />}
+                      >
+                        {option.label}
+                      </Hint>
+                    ))}
+                  </ToggleGroup>
                 </Field>
                 <Field
                   label="Model"
@@ -405,15 +435,27 @@ export function AgentEditor({
                   hint="How it speaks. Pick one or write your own."
                 >
                   <div className="flex items-center gap-2">
-                    <SegmentedControl
-                      label="Tone"
-                      value={form.tone}
-                      onChange={(tone) => set({ tone })}
-                      options={TONES.map((tone) => ({
+                    <ToggleGroup
+                      variant="segmented"
+                      aria-label="Tone"
+                      value={[form.tone]}
+                      onValueChange={(next) => {
+                        const tone = next[0];
+                        if (tone !== undefined) set({ tone });
+                      }}
+                    >
+                      {TONES.map((tone) => ({
                         value: tone,
                         label: `${tone[0]?.toUpperCase() ?? ""}${tone.slice(1)}`,
-                      }))}
-                    />
+                      })).map((option) => (
+                        <ToggleGroupItem
+                          key={option.value}
+                          value={option.value}
+                        >
+                          {option.label}
+                        </ToggleGroupItem>
+                      ))}
+                    </ToggleGroup>
                     <Input
                       aria-label="Tone in your own words"
                       value={form.tone}

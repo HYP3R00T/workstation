@@ -6,7 +6,7 @@ import {
   Hint,
   IconButton,
   Popover,
-  PopoverCard,
+  PopoverContent,
   PopoverTrigger,
 } from "@workstation/ui";
 import { BrushCleaningIcon, TriangleAlertIcon } from "lucide-react";
@@ -56,7 +56,7 @@ export function ReportsButton({
         <TriangleAlertIcon className="size-3.5" />
         <span className="tabular-nums">{reports.length}</span>
       </PopoverTrigger>
-      <PopoverCard mode="menu" side="top" align="start" className="w-96 gap-2">
+      <PopoverContent side="top" align="start" className="w-96 gap-2 p-2">
         <ul className="flex max-h-80 flex-col gap-2 overflow-y-auto">
           {reports.map((report) => {
             const where =
@@ -97,7 +97,7 @@ export function ReportsButton({
         >
           <BrushCleaningIcon />
         </IconButton>
-      </PopoverCard>
+      </PopoverContent>
     </Popover>
   );
 }

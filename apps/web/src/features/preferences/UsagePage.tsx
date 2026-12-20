@@ -3,7 +3,11 @@
 // differs.
 import type { Usage, UsageBreakdown } from "@workstation/protocol";
 import {
-  EmptyState,
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
   Hint,
   IconButton,
   Section,
@@ -43,11 +47,17 @@ export function UsagePage() {
   const total = data.summary.total;
   if (total.totalTokens === 0)
     return (
-      <EmptyState
-        icon={<CoinsIcon />}
-        title="Nothing spent yet"
-        description="What your agents spend shows here once they answer."
-      />
+      <Empty>
+        <EmptyHeader>
+          <EmptyMedia variant="icon">
+            <CoinsIcon />
+          </EmptyMedia>
+          <EmptyTitle>Nothing spent yet</EmptyTitle>
+          <EmptyDescription>
+            What your agents spend shows here once they answer.
+          </EmptyDescription>
+        </EmptyHeader>
+      </Empty>
     );
   const priced = total.cost > 0;
   const by = measure(priced);

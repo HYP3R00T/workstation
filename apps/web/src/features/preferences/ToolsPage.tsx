@@ -12,22 +12,28 @@ import type {
 } from "@workstation/protocol";
 import {
   Button,
+  CodeBlock,
+  CodeBlockActions,
+  CodeBlockContent,
+  CodeBlockCopyButton,
   ComingSoonBadge,
   ComingSoonRow,
-  CopyBlock,
-  FilterBox,
   Hint,
   IconButton,
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
   ListRow,
-  PageBar,
   Section,
-  SegmentedControl,
   SettingSelect,
   SettingsGroup,
   SettingsRow,
   StatusDot,
   Switch,
   SwitchGroup,
+  ToggleGroup,
+  ToggleGroupItem,
 } from "@workstation/ui";
 import {
   AlignLeftIcon,
@@ -35,6 +41,7 @@ import {
   FolderXIcon,
   ListIcon,
   RefreshCwIcon,
+  SearchIcon,
   TerminalSquareIcon,
   XIcon,
 } from "lucide-react";
@@ -105,14 +112,38 @@ export function ToolsPage() {
 
   return (
     <div className="flex flex-col py-2">
-      <PageBar>
-        <FilterBox value={filter} onChange={setFilter} label="Filter tools" />
-        <SegmentedControl
-          iconOnly
-          label="What a tool row shows"
-          value={view}
-          onChange={setView}
-          options={[
+      <div className="flex h-9 items-center justify-end gap-1 pb-1">
+        <InputGroup className="h-7 w-44">
+          <InputGroupAddon>
+            <SearchIcon />
+          </InputGroupAddon>
+          <InputGroupInput
+            aria-label="Filter tools"
+            placeholder="Filter"
+            value={filter}
+            onChange={(event) => setFilter(event.target.value)}
+          />
+          {filter === "" ? null : (
+            <InputGroupAddon align="inline-end">
+              <InputGroupButton
+                size="icon-xs"
+                aria-label="Clear filter"
+                onClick={() => setFilter("")}
+              >
+                <XIcon />
+              </InputGroupButton>
+            </InputGroupAddon>
+          )}
+        </InputGroup>
+        <ToggleGroup
+          variant="segmented"
+          aria-label="What a tool row shows"
+          value={[view]}
+          onValueChange={(next) => {
+            if (next[0] !== undefined) setView(next[0]);
+          }}
+        >
+          {[
             { value: "names", label: "Names only", icon: <ListIcon /> },
             {
               value: "descriptions",
@@ -124,9 +155,22 @@ export function ToolsPage() {
               label: "Code and schema first",
               icon: <CodeIcon />,
             },
-          ]}
-        />
-      </PageBar>
+          ].map((option) => (
+            <Hint
+              key={option.value}
+              label={option.label}
+              render={
+                <ToggleGroupItem
+                  value={option.value}
+                  aria-label={option.label}
+                />
+              }
+            >
+              {option.icon}
+            </Hint>
+          ))}
+        </ToggleGroup>
+      </div>
       {error === undefined ? null : (
         <p role="alert" className="px-2 text-xs text-destructive">
           {error}
@@ -367,10 +411,17 @@ function ToolRow({
     ),
     schema: (
       <Detail key="schema" title="Arguments (JSON schema)">
-        <CopyBlock
-          label={`${tool.name} schema`}
-          text={JSON.stringify(tool.parameters ?? {}, null, 2)}
-        />
+        <CodeBlock size="sm" aria-label={`${tool.name} schema`}>
+          <CodeBlockActions>
+            <CodeBlockCopyButton
+              value={JSON.stringify(tool.parameters ?? {}, null, 2)}
+              aria-label={`Copy ${tool.name} schema`}
+            />
+          </CodeBlockActions>
+          <CodeBlockContent wrap className="max-h-80 text-xs">
+            {JSON.stringify(tool.parameters ?? {}, null, 2)}
+          </CodeBlockContent>
+        </CodeBlock>
       </Detail>
     ),
     code: <Source key="code" group={group} tool={tool} auto={code} />,
@@ -488,7 +539,17 @@ function Source({
         <p className="text-xs text-destructive">{error}</p>
       )}
       {file === undefined ? null : (
-        <CopyBlock label={`${tool.name} code`} text={file.text} />
+        <CodeBlock size="sm" aria-label={`${tool.name} code`}>
+          <CodeBlockActions>
+            <CodeBlockCopyButton
+              value={file.text}
+              aria-label={`Copy ${tool.name} code`}
+            />
+          </CodeBlockActions>
+          <CodeBlockContent wrap className="max-h-80 text-xs">
+            {file.text}
+          </CodeBlockContent>
+        </CodeBlock>
       )}
     </Detail>
   );

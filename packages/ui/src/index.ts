@@ -1,28 +1,20 @@
 // The package's one public entry: everything a consumer imports comes from "@workstation/ui". The primitives are the
 // shadcn/ui ones (ui/), the components built on them are in components/. Add a file, add a line here.
 
-export * from "./components/Chip.tsx";
 export * from "./components/ChoiceCard.tsx";
-export * from "./components/CopyBlock.tsx";
 export * from "./components/DialogShell.tsx";
 export * from "./components/drop-paths.ts";
-export * from "./components/EmptyState.tsx";
 export * from "./components/ErrorBoundary.tsx";
-export * from "./components/FilterBox.tsx";
 export * from "./components/Folders.tsx";
 export * from "./components/Hint.tsx";
 export * from "./components/IconButton.tsx";
 export * from "./components/ListRow.tsx";
-export * from "./components/PageBar.tsx";
 export * from "./components/PageHeader.tsx";
 export * from "./components/PanelHeader.tsx";
-export * from "./components/PopoverCard.tsx";
 export * from "./components/pickers.tsx";
 export * from "./components/Section.tsx";
-export * from "./components/SegmentedControl.tsx";
 export * from "./components/SettingsRow.tsx";
 export * from "./components/StatusIcon.tsx";
-export * from "./components/StepSlider.tsx";
 export * from "./components/SwitchGroup.tsx";
 export * from "./components/use-folded.ts";
 export * from "./hooks/use-mobile.ts";
@@ -36,6 +28,7 @@ export * from "./ui/command.tsx";
 export * from "./ui/context-menu.tsx";
 export * from "./ui/dialog.tsx";
 export * from "./ui/dropdown-menu.tsx";
+export * from "./ui/empty.tsx";
 export * from "./ui/input.tsx";
 export * from "./ui/input-group.tsx";
 export * from "./ui/kbd.tsx";

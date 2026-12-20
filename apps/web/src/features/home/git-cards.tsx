@@ -13,7 +13,7 @@ import {
   Hint,
   Input,
   Popover,
-  PopoverCard,
+  PopoverContent,
   PopoverTrigger,
 } from "@workstation/ui";
 import {
@@ -300,12 +300,11 @@ export function BranchPicker({ projectId }: { projectId: string }) {
         <GitBranchIcon />
         <span className="truncate">{value.current ?? "detached"}</span>
       </PopoverTrigger>
-      <PopoverCard
-        mode="menu"
+      <PopoverContent
         side="bottom"
         align="start"
         sideOffset={8}
-        className="w-80"
+        className="w-80 gap-0 p-1"
       >
         <Input
           autoFocus
@@ -332,7 +331,7 @@ export function BranchPicker({ projectId }: { projectId: string }) {
             switching.
           </p>
         ) : null}
-      </PopoverCard>
+      </PopoverContent>
     </Popover>
   );
 }

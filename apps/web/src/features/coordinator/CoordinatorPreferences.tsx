@@ -14,14 +14,16 @@ import {
   CollapsibleTrigger,
   ComingSoonRow,
   GlyphChoice,
+  Hint,
   IconButton,
   Input,
   Label,
   PickerGroup,
-  SegmentedControl,
   SettingsGroup,
   SettingsRow,
   Textarea,
+  ToggleGroup,
+  ToggleGroupItem,
 } from "@workstation/ui";
 import { ChevronRightIcon, EraserIcon } from "lucide-react";
 import { useState } from "react";
@@ -230,13 +232,22 @@ function ProfileForm({
       </div>
       <div className="grid gap-2">
         <Label>How {profile.name} talks to you</Label>
-        <SegmentedControl
+        <ToggleGroup
+          variant="segmented"
+          aria-label="Tone"
+          value={[profile.tone ?? "default"]}
+          onValueChange={(next) => {
+            const tone = next[0];
+            if (tone !== undefined) void save({ tone });
+          }}
           className="self-start"
-          label="Tone"
-          value={profile.tone ?? "default"}
-          options={TONE_OPTIONS}
-          onChange={(tone) => void save({ tone })}
-        />
+        >
+          {TONE_OPTIONS.map((option) => (
+            <ToggleGroupItem key={option.value} value={option.value}>
+              {option.label}
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
         <p className="text-xs text-muted-foreground">
           {TONE_LINES[profile.tone ?? "default"]}
         </p>
@@ -269,14 +280,26 @@ function ProfileForm({
           hint="Sets the maximum blast radius for the global coordinator."
           wide
         >
-          <SegmentedControl
-            label="Admin mode"
-            value={adminMode}
-            onChange={(next) =>
-              void preferences.set("coordinator.adminMode", next)
-            }
-            options={ADMIN_MODE_OPTIONS}
-          />
+          <ToggleGroup
+            variant="segmented"
+            aria-label="Admin mode"
+            value={[adminMode]}
+            onValueChange={(values) => {
+              const next = values[0];
+              if (next !== undefined)
+                void preferences.set("coordinator.adminMode", next);
+            }}
+          >
+            {ADMIN_MODE_OPTIONS.map((option) => (
+              <Hint
+                key={option.value}
+                label={option.hint}
+                render={<ToggleGroupItem value={option.value} />}
+              >
+                {option.label}
+              </Hint>
+            ))}
+          </ToggleGroup>
         </SettingsRow>
         <Collapsible>
           <CollapsibleTrigger className="group/admin-details flex w-full items-center gap-2 px-4 py-2.5 text-left text-xs text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">

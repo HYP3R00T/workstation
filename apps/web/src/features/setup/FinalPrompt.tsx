@@ -9,7 +9,8 @@ import {
   DialogHeader,
   DialogTitle,
   IconButton,
-  SegmentedControl,
+  ToggleGroup,
+  ToggleGroupItem,
 } from "@workstation/ui";
 import {
   CheckIcon,
@@ -99,12 +100,16 @@ export function FinalPromptButton({ id }: { id: number }) {
             <div className="flex items-center justify-between gap-3">
               <DialogTitle>System prompt</DialogTitle>
               <div className="flex shrink-0 items-center gap-1.5">
-                <SegmentedControl
-                  label="Prompt view"
+                <ToggleGroup
+                  variant="segmented"
+                  aria-label="Prompt view"
+                  value={[view]}
+                  onValueChange={(next) => {
+                    if (next[0] !== undefined) setView(next[0]);
+                  }}
                   className="shrink-0"
-                  value={view}
-                  onChange={setView}
-                  options={[
+                >
+                  {[
                     {
                       value: "preview",
                       label: "Preview",
@@ -115,8 +120,13 @@ export function FinalPromptButton({ id }: { id: number }) {
                       label: "Source",
                       icon: <Code2Icon className="size-3.5" />,
                     },
-                  ]}
-                />
+                  ].map((option) => (
+                    <ToggleGroupItem key={option.value} value={option.value}>
+                      {option.icon}
+                      {option.label}
+                    </ToggleGroupItem>
+                  ))}
+                </ToggleGroup>
                 <DialogClose
                   render={<IconButton className="size-7" label="Close" />}
                 >

@@ -5,7 +5,11 @@
 import type { StudioScreenProps } from "@workstation/studio-api";
 import {
   cn,
-  EmptyState,
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
   ErrorBoundary,
   Hint,
   PageHeader,
@@ -26,12 +30,15 @@ export function StudioMain({
   const screen = studio?.screens.find((item) => item.id === view?.screen);
   if (view === undefined || studio === undefined || screen === undefined)
     return (
-      <EmptyState
-        icon={<LayoutGridIcon />}
-        title={studio?.error ?? "Choose a screen"}
-        description="A studio's screens open here."
-        className="h-full"
-      />
+      <Empty className="h-full">
+        <EmptyHeader>
+          <EmptyMedia variant="icon">
+            <LayoutGridIcon />
+          </EmptyMedia>
+          <EmptyTitle>{studio?.error ?? "Choose a screen"}</EmptyTitle>
+          <EmptyDescription>A studio's screens open here.</EmptyDescription>
+        </EmptyHeader>
+      </Empty>
     );
   return (
     <div className="flex h-full min-h-0 flex-col">

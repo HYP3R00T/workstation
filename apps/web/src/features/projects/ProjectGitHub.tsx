@@ -5,7 +5,15 @@ import type {
   ProjectGitHub as GitHubList,
   ProjectGitHubItem,
 } from "@workstation/protocol";
-import { Chip, EmptyState, IconButton } from "@workstation/ui";
+import {
+  Badge,
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+  IconButton,
+} from "@workstation/ui";
 import {
   CircleDotIcon,
   ExternalLinkIcon,
@@ -18,11 +26,11 @@ import { useFetched } from "@/lib/use-fetched.ts";
 
 const CHECKS: Record<
   NonNullable<ProjectGitHubItem["checks"]>,
-  { text: string; tone: "accent" | "danger" | "muted" }
+  { text: string; tone: "outline" | "destructive" | "secondary" }
 > = {
-  passing: { text: "Checks passing", tone: "accent" },
-  failing: { text: "Checks failing", tone: "danger" },
-  pending: { text: "Checks running", tone: "muted" },
+  passing: { text: "Checks passing", tone: "outline" },
+  failing: { text: "Checks failing", tone: "destructive" },
+  pending: { text: "Checks running", tone: "secondary" },
 };
 
 const REVIEW: Record<NonNullable<ProjectGitHubItem["review"]>, string> = {
@@ -55,12 +63,15 @@ export function ProjectGitHub({
     );
   if (value.items.length === 0)
     return (
-      <EmptyState
-        size="tile"
-        icon={<GitPullRequestIcon />}
-        title="Nothing open"
-        description={`No open pull requests or issues on ${value.repository ?? "this repository"}.`}
-      />
+      <Empty className="flex-none px-4 py-6">
+        <EmptyHeader>
+          <EmptyMedia variant="icon" className="size-8 [&_svg]:size-4">
+            <GitPullRequestIcon />
+          </EmptyMedia>
+          <EmptyTitle>Nothing open</EmptyTitle>
+          <EmptyDescription>{`No open pull requests or issues on ${value.repository ?? "this repository"}.`}</EmptyDescription>
+        </EmptyHeader>
+      </Empty>
     );
   const now = Date.now();
   return (
@@ -94,15 +105,17 @@ export function ProjectGitHub({
             </span>
           </span>
           {item.checks === undefined ? null : (
-            <Chip tone={CHECKS[item.checks].tone}>
+            <Badge variant={CHECKS[item.checks].tone}>
               {CHECKS[item.checks].text}
-            </Chip>
+            </Badge>
           )}
           {item.review === undefined ? null : (
-            <Chip>{REVIEW[item.review]}</Chip>
+            <Badge variant="secondary">{REVIEW[item.review]}</Badge>
           )}
           {item.labels?.slice(0, 2).map((label) => (
-            <Chip key={label}>{label}</Chip>
+            <Badge key={label} variant="secondary">
+              {label}
+            </Badge>
           ))}
           <IconButton
             label="Open on GitHub"

@@ -8,16 +8,18 @@ import type {
   SkillState,
 } from "@workstation/protocol";
 import {
-  Chip,
+  Badge,
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
-  FilterBox,
   Hint,
   IconButton,
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
   ListRow,
   onePerPath,
-  PageBar,
   Section,
   SwitchGroup,
 } from "@workstation/ui";
@@ -29,7 +31,9 @@ import {
   FolderOpenIcon,
   RefreshCwIcon,
   RotateCcwIcon,
+  SearchIcon,
   SquareArrowOutUpRightIcon,
+  XIcon,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AppFolders } from "@/components/AppFolders.tsx";
@@ -85,9 +89,30 @@ export function SkillsPage() {
   };
   return (
     <div className="flex flex-col gap-6 py-2">
-      <PageBar>
-        <FilterBox value={filter} onChange={setFilter} label="Filter skills" />
-      </PageBar>
+      <div className="flex h-9 items-center justify-end gap-1 pb-1">
+        <InputGroup className="h-7 w-44">
+          <InputGroupAddon>
+            <SearchIcon />
+          </InputGroupAddon>
+          <InputGroupInput
+            aria-label="Filter skills"
+            placeholder="Filter"
+            value={filter}
+            onChange={(event) => setFilter(event.target.value)}
+          />
+          {filter === "" ? null : (
+            <InputGroupAddon align="inline-end">
+              <InputGroupButton
+                size="icon-xs"
+                aria-label="Clear filter"
+                onClick={() => setFilter("")}
+              >
+                <XIcon />
+              </InputGroupButton>
+            </InputGroupAddon>
+          )}
+        </InputGroup>
+      </div>
       {error === undefined ? null : (
         <p role="alert" className="px-2 text-xs text-destructive">
           {error}
@@ -208,16 +233,22 @@ function SkillRow({
       onOpenChange={setOpen}
       status={
         why === undefined ? undefined : (
-          <Chip
-            tone={skill.status === "problem" ? "danger" : "muted"}
-            hint={why}
+          <Hint
+            label={why}
+            render={
+              <Badge
+                variant={
+                  skill.status === "problem" ? "destructive" : "secondary"
+                }
+              />
+            }
           >
             {skill.status === "problem"
               ? "Problem"
               : skill.status === "shadowed"
                 ? "Shadowed"
                 : "Manual"}
-          </Chip>
+          </Hint>
         )
       }
       switchProps={{

@@ -3,7 +3,15 @@
 // "Show or hide the panel" open it. A file or a subagent's transcript, when opened, takes the whole panel with a back
 // arrow. The design note is docs/discovery/scopes-and-settings.md, section 6.
 import type { Item, Workspace } from "@workstation/protocol";
-import { EmptyState, IconButton, PanelHeader } from "@workstation/ui";
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+  IconButton,
+  PanelHeader,
+} from "@workstation/ui";
 import { MessageSquareIcon, PanelRightOpenIcon, XIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useShell } from "@/app/shell.tsx";
@@ -92,10 +100,14 @@ export function WorkPanel({
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div ref={body} className="flex min-h-full flex-col px-3 pb-3">
           {conversationId === undefined ? (
-            <EmptyState
-              icon={<MessageSquareIcon />}
-              title="No conversation open"
-            />
+            <Empty>
+              <EmptyHeader>
+                <EmptyMedia variant="icon">
+                  <MessageSquareIcon />
+                </EmptyMedia>
+                <EmptyTitle>No conversation open</EmptyTitle>
+              </EmptyHeader>
+            </Empty>
           ) : file !== undefined ? (
             <FileViewer
               conversationId={conversationId}
@@ -117,14 +129,22 @@ export function WorkPanel({
                   onFocus={setFocused}
                 />
               </div>
-              <EmptyState
-                icon={<PanelRightOpenIcon />}
-                title="Nothing here yet"
-                description="Files this conversation writes or reads, and the agents it starts, show here."
+              <Empty
                 className={
                   focused ? "hidden" : "hidden peer-[:not(:has(section))]:flex"
                 }
-              />
+              >
+                <EmptyHeader>
+                  <EmptyMedia variant="icon">
+                    <PanelRightOpenIcon />
+                  </EmptyMedia>
+                  <EmptyTitle>Nothing here yet</EmptyTitle>
+                  <EmptyDescription>
+                    Files this conversation writes or reads, and the agents it
+                    starts, show here.
+                  </EmptyDescription>
+                </EmptyHeader>
+              </Empty>
             </>
           )}
         </div>

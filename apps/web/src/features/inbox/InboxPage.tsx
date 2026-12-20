@@ -6,12 +6,17 @@ import type { InboxItem, Workspace } from "@workstation/protocol";
 import {
   Button,
   cn,
-  EmptyState,
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
   Hint,
   Kbd,
   PageHeader,
-  SegmentedControl,
   StatusIcon,
+  ToggleGroup,
+  ToggleGroupItem,
 } from "@workstation/ui";
 import {
   CheckCheckIcon,
@@ -185,23 +190,31 @@ export function InboxList({ workspace }: { workspace: Workspace | undefined }) {
             </Hint>
           )}
         </div>
-        <SegmentedControl
-          label="Show"
-          value={tab}
-          options={[
+        <ToggleGroup
+          variant="segmented"
+          aria-label="Show"
+          value={[tab]}
+          onValueChange={(values) => {
+            const next = values[0];
+            if (next === undefined) return;
+            tabStore.set(next);
+            chosenStore.set(undefined);
+          }}
+          className="self-start"
+        >
+          {[
             {
               value: "needs",
               label: `Needs you${entries.needs.length === 0 ? "" : ` ${entries.needs.length}`}`,
             },
             { value: "today", label: "Done today" },
             { value: "all", label: "All" },
-          ]}
-          onChange={(next) => {
-            tabStore.set(next);
-            chosenStore.set(undefined);
-          }}
-          className="self-start"
-        />
+          ].map((option) => (
+            <ToggleGroupItem key={option.value} value={option.value}>
+              {option.label}
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
         {list.length === 0 ? (
@@ -304,11 +317,20 @@ export function InboxPage({
     return (
       <div className="flex h-full min-h-0 flex-col">
         <PageHeader trail={["Inbox"]} />
-        <EmptyState
-          icon={<InboxIcon />}
-          title={tab === "needs" ? "Nothing needs you" : "Nothing here"}
-          description="Questions, failures and reports land here, so you answer them in one place without opening each thread."
-        />
+        <Empty>
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <InboxIcon />
+            </EmptyMedia>
+            <EmptyTitle>
+              {tab === "needs" ? "Nothing needs you" : "Nothing here"}
+            </EmptyTitle>
+            <EmptyDescription>
+              Questions, failures and reports land here, so you answer them in
+              one place without opening each thread.
+            </EmptyDescription>
+          </EmptyHeader>
+        </Empty>
       </div>
     );
   return (

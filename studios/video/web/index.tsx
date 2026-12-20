@@ -10,7 +10,12 @@ import {
   Badge,
   Button,
   DialogShell,
-  EmptyState,
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
   Hint,
   IconButton,
   Input,
@@ -132,12 +137,21 @@ function LibraryView({ library }: { library: Library }) {
         </IconButton>
       </header>
       {library.videos.length === 0 ? (
-        <EmptyState
-          icon={<FilmIcon />}
-          title="No videos yet"
-          description="Add a video, pin notes to its moments, and the agent makes the next version."
-          action={<Button onClick={() => setAdding(true)}>Add a video</Button>}
-        />
+        <Empty>
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <FilmIcon />
+            </EmptyMedia>
+            <EmptyTitle>No videos yet</EmptyTitle>
+            <EmptyDescription>
+              Add a video, pin notes to its moments, and the agent makes the
+              next version.
+            </EmptyDescription>
+          </EmptyHeader>
+          <EmptyContent>
+            <Button onClick={() => setAdding(true)}>Add a video</Button>
+          </EmptyContent>
+        </Empty>
       ) : (
         <ul className="flex flex-col gap-1 px-4 pb-6">
           {library.videos.map((video) => {
@@ -510,11 +524,17 @@ function Videos({ params }: StudioScreenProps) {
       : library.videos.find((item) => item.id === params.video);
   if (params.video !== undefined && video === undefined)
     return (
-      <EmptyState
-        icon={<FilmIcon />}
-        title="That video is gone"
-        action={<Button onClick={() => ctx.open("videos")}>All videos</Button>}
-      />
+      <Empty>
+        <EmptyHeader>
+          <EmptyMedia variant="icon">
+            <FilmIcon />
+          </EmptyMedia>
+          <EmptyTitle>That video is gone</EmptyTitle>
+        </EmptyHeader>
+        <EmptyContent>
+          <Button onClick={() => ctx.open("videos")}>All videos</Button>
+        </EmptyContent>
+      </Empty>
     );
   return video === undefined ? (
     <LibraryView library={library} />
