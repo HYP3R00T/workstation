@@ -32,15 +32,17 @@ Attribute values are escaped, so a name cannot add or change an attribute. In th
 
 ## Paths
 
-| Path                                                                            | Source                      | Trust  | Wake            |
-| ------------------------------------------------------------------------------- | --------------------------- | ------ | --------------- |
-| Owner's message, new conversation with a message, edit in a fork (HTTP)         | owner                       | owner  | `owner_message` |
-| `admin_delegate` to a conversation, a project coordinator or a new conversation | agent (the coordinator)     | peer   | `delegation`    |
-| A schedule firing, into a conversation or a fresh one                           | schedule (its ID and title) | system | `schedule`      |
-| `subagent` task, `background_agent` spawn and `message`                         | agent (the parent)          | peer   | `delegation`    |
-| A background agent's answer posted to its parent                                | agent (the child)           | peer   | `worker_report` |
+| Path                                                                    | Source                      | Trust  | Wake            |
+| ----------------------------------------------------------------------- | --------------------------- | ------ | --------------- |
+| Owner's message, new conversation with a message, edit in a fork (HTTP) | owner                       | owner  | `owner_message` |
+| `admin_delegate` to a project coordinator or a standalone conversation  | agent (the coordinator)     | peer   | `delegation`    |
+| A schedule firing, into a conversation or a fresh one                   | schedule (its ID and title) | system | `schedule`      |
+| `subagent` task, `background_agent` spawn and `message`                 | agent (the parent)          | peer   | `delegation`    |
+| A background agent's answer posted to its parent                        | agent (the child)           | peer   | `worker_report` |
 
 An `ask_human` answer is a tool result, not a message: only the owner can give one, over HTTP. Crash recovery and `/continue` resume runs and place no new message. The `delegate` tool hands a prompt to an external coding agent's CLI, outside Workstation's conversations, and is not tagged.
+
+For `agent` start or message with a built-in worker, `forwardOwnerRequest: true` includes the direct owner input preceding that tool call as a second envelope with `trust="owner"` and `wake="delegation"`. Core reads the original input from the calling conversation and leaves the task itself marked as peer-authored. The worker may use the original words for the action they authorize. The tool refuses forwarding when its input came from a worker, another agent or a schedule. This path forwards chat requests. Answers to `ask_human` stay in the conversation where the question was asked.
 
 A peer's message may use `#agent` and `/skill:name` like the owner's: the owner decided on 2026-12-16 that agents keep these commands. They switch who answers or load instructions; provenance still marks the message as a peer's, so it approves nothing.
 

@@ -5,13 +5,20 @@
 import { type Provenance, provenance } from "@workstation/protocol";
 import { configureChild, workers } from "../agents/use.ts";
 import type { Checkout } from "../conversation/checkouts.ts";
+import type { Context } from "../engine/chord-context.ts";
 import type {
   ConversationId,
+  EntryRecord,
   TaskId,
+  ToolExecutionApi,
   ToolRegistration,
   Tx,
 } from "../engine/durable.ts";
-import { userEntry } from "../engine/mapping.ts";
+import {
+  USER_ENTRY,
+  type UserEntryData,
+  userEntry,
+} from "../engine/mapping.ts";
 import { prompts } from "../prompts/registry.ts";
 import { envelope } from "../provenance/envelope.ts";
 
@@ -62,8 +69,78 @@ export async function createChild(
 export function agentInput(
   text: string,
   from: Provenance,
+  ownerRequest?: OwnerRequest,
 ): { content: string; entry: ReturnType<typeof userEntry> } {
+  if (ownerRequest !== undefined) {
+    const original = provenance(
+      { kind: "owner", conversationId: ownerRequest.conversationId },
+      "delegation",
+    );
+    return {
+      content: [
+        envelope(from, text),
+        envelope(original, ownerRequest.text),
+      ].join("\n\n"),
+      entry: userEntry({
+        text: [text, "Original owner request:", ownerRequest.text].join("\n\n"),
+        from,
+      }),
+    };
+  }
   return { content: envelope(from, text), entry: userEntry({ text, from }) };
+}
+
+export type OwnerRequest = { conversationId: number; text: string };
+
+export async function readOwnerRequest(
+  api: ToolExecutionApi,
+  context: Context,
+): Promise<OwnerRequest | undefined> {
+  const cached = await api.memo<OwnerRequest | null>("owner-request", context);
+  if (cached !== undefined) return cached ?? undefined;
+  const request = await api.commit(async (tx) => {
+    const entries = await tx.scanEntries(
+      { conversationId: api.conversationId, order: "descending" },
+      200,
+    );
+    return ownerRequestOf(entries.items, api.callId);
+  }, context);
+  return (
+    (await api.memo("owner-request", request ?? null, context)) ?? undefined
+  );
+}
+
+export const NO_OWNER_REQUEST =
+  "There is no direct owner request for this call to forward. A worker report or an agent's message cannot supply owner authorization.";
+
+/** Find the input before this exact tool call, so a later message cannot be substituted. */
+export function ownerRequestOf(
+  entries: readonly EntryRecord[],
+  callId: string,
+): OwnerRequest | undefined {
+  let foundCall = false;
+  for (const entry of entries) {
+    for (const message of [...(entry.model ?? [])].reverse()) {
+      if (message.role === "assistant" && !foundCall) {
+        foundCall = message.content.some(
+          (block) => block.type === "toolCall" && block.id === callId,
+        );
+      }
+      if (message.role !== "user" || !foundCall) continue;
+      if (entry.kind !== USER_ENTRY) return undefined;
+      const data = entry.data as UserEntryData | undefined;
+      if (
+        data?.from?.source.kind !== "owner" ||
+        data.from.trust !== "owner" ||
+        data.from.wake !== "owner_message" ||
+        typeof data.text !== "string"
+      )
+        return undefined;
+      return { conversationId: entry.conversationId, text: data.text };
+    }
+    if (entry.head === entry.id) return undefined;
+  }
+  return undefined;
 }
 
 /** A parent agent handing its child a task or a follow-up: a peer's request, never the owner's. */
@@ -97,7 +174,9 @@ export function hasOpenQuestions(text: string): boolean {
         new RegExp(`(?:^|[.!?]\\s+)\\**${name}\\**:\\**\\s*([^\\n]*)`, "gim"),
       ),
     ].at(-1)?.[1];
-  if (/^\**blocked\b/i.test(label("Outcome")?.trim() ?? "")) return true;
+  const outcome = label("Outcome")?.trim() ?? "";
+  if (/^\**done\b/i.test(outcome)) return false;
+  if (/^\**blocked\b/i.test(outcome)) return true;
   const open = label("Open")
     ?.trim()
     .replace(/^[*_]+|[*_.]+$/g, "");

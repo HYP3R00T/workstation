@@ -86,6 +86,7 @@ export type AdminOps = {
     input: CreateConversation,
     from: Provenance,
   ) => Promise<ConversationInfo>;
+  openProjectCoordinator?: (projectId: string) => Promise<ConversationInfo>;
   sendMessage?: (
     id: number,
     message: SendMessage,
@@ -666,7 +667,7 @@ export const adminSetSetting = defineTool({
 export const adminDelegate = defineTool({
   name: "admin_delegate",
   description:
-    "Delegate work to a project (its coordinator or a new conversation in that project) or to a non-project conversation, or send a follow-up to an existing conversation. Only for the global coordinator.",
+    "Hand project work to that project's coordinator, which decides how to handle it. Name the project when the work belongs to one. For work outside all projects, name an existing standalone conversation or leave both destinations out to create one. Only for the global coordinator.",
   parameters: obj({
     prompt: str({
       description: "Clear task or message for the delegated conversation.",
@@ -679,23 +680,28 @@ export const adminDelegate = defineTool({
     ),
     conversationId: opt(
       str({
-        description: "Optional existing conversation id to continue.",
+        description:
+          "Existing standalone conversation to continue, or a project conversation to reference for its coordinator.",
       }),
     ),
     title: opt(
       str({
-        description:
-          "Optional short title when creating a new delegated conversation.",
+        description: "Optional short title for a new standalone conversation.",
       }),
     ),
-    target: opt(oneOf(["coordinator", "conversation"] as const)),
+    // Older tool calls can still carry this argument. Project work always goes to its coordinator.
+    target: opt(
+      oneOf(["coordinator", "conversation"] as const, {
+        description: "Legacy option. The project determines the coordinator.",
+      }),
+    ),
   }),
   replay: "safe",
   execute: (args, api, context) =>
     run(api, context, "organize", async (w, ops) => {
       if (w.scope.kind !== "global")
         throw new Refused("Only the global coordinator can delegate work.");
-      if (ops.createConversation === undefined || ops.sendMessage === undefined)
+      if (ops.sendMessage === undefined)
         throw new Refused("Delegation is not available here.");
       const prompt = args.prompt.trim();
       if (prompt === "") throw new Refused("Give a prompt to delegate.");
@@ -708,56 +714,59 @@ export const adminDelegate = defineTool({
         "delegation",
       );
 
+      let referenced: ConversationInfo | undefined;
       if (args.conversationId !== undefined) {
         const id = Number(args.conversationId.trim());
-        const conv =
+        referenced =
           Number.isInteger(id) && id > 0
             ? w.workspace.conversations.find((c) => c.id === id)
             : undefined;
-        if (conv === undefined || conv.id === w.caller)
+        if (referenced === undefined || referenced.id === w.caller)
           throw new Refused(`No conversation ${args.conversationId}.`);
-        await ops.sendMessage(
-          conv.id,
-          { clientId: crypto.randomUUID(), text: prompt },
-          from,
-        );
-        return `Sent to conversation "${conv.title}" [conversation:${conv.id}].`;
       }
 
-      if (args.project !== undefined) {
-        const proj = projectFor(w, args.project);
-        if (args.target === "coordinator") {
-          const coord = w.workspace.conversations.find(
-            (c) => c.coordinatorOf === proj.id,
+      const referencedProject =
+        referenced?.coordinatorOf ?? projectOfSection(w, referenced?.sectionId);
+      const projectName = args.project ?? referencedProject;
+      if (projectName !== undefined || args.target === "coordinator") {
+        const project = projectFor(w, projectName);
+        if (referenced !== undefined && referencedProject !== project.id)
+          throw new Refused(
+            "The referenced conversation is outside that project.",
           );
-          if (coord === undefined)
-            throw new Refused(
-              `Project "${proj.name}" has no coordinator conversation.`,
-            );
-          await ops.sendMessage(
-            coord.id,
-            { clientId: crypto.randomUUID(), text: prompt },
-            from,
-          );
-          return `Delegated to project "${proj.name}" coordinator "${coord.title}" [conversation:${coord.id}].`;
-        }
-        const section = w.workspace.sections.find(
-          (s) => s.projectId === proj.id,
-        );
-        if (section === undefined)
-          throw new Refused(`Project "${proj.name}" has no sections yet.`);
-        const title = args.title?.trim();
-        const created = await ops.createConversation(
+        if (ops.openProjectCoordinator === undefined)
+          throw new Refused("Project delegation is not available here.");
+        const coordinator = await ops.openProjectCoordinator(project.id);
+        const message =
+          referenced === undefined || referenced.id === coordinator.id
+            ? prompt
+            : `${prompt}\n\nRelated conversation [conversation:${referenced.id}].`;
+        await ops.sendMessage(
+          coordinator.id,
           {
-            sectionId: section.id,
-            ...(title ? { title } : {}),
-            message: { clientId: crypto.randomUUID(), text: prompt },
+            clientId: await api.memo(
+              "project-delegation-message",
+              crypto.randomUUID(),
+              context,
+            ),
+            text: message,
           },
           from,
         );
-        return `Delegated to new conversation "${created.title}" in project "${proj.name}" [conversation:${created.id}].`;
+        return `Delegated to project "${project.name}" coordinator "${coordinator.title}" [conversation:${coordinator.id}].`;
       }
 
+      if (referenced !== undefined) {
+        await ops.sendMessage(
+          referenced.id,
+          { clientId: crypto.randomUUID(), text: prompt },
+          from,
+        );
+        return `Sent to conversation "${referenced.title}" [conversation:${referenced.id}].`;
+      }
+
+      if (ops.createConversation === undefined)
+        throw new Refused("Standalone delegation is not available here.");
       const title = args.title?.trim();
       const created = await ops.createConversation(
         {
@@ -1177,7 +1186,7 @@ export function adminGroup(): ToolGroupEntry {
         name: "admin_delegate",
         label: "Delegate",
         description:
-          "Delegate work to a project conversation or non-project conversation.",
+          "Hand project work to its coordinator, or send standalone work to a conversation.",
         enabledByDefault: false,
       },
       {

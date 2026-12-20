@@ -379,6 +379,17 @@ const answer: FauxResponseFactory = (context) => {
       ],
       { stopReason: "toolUse" },
     );
+  const forward = /^forward owner request\b/i.test(prompt);
+  if (forward)
+    return fauxAssistantMessage(
+      [
+        fauxToolCall("agent", {
+          task: "show the envelope in the worker",
+          forwardOwnerRequest: true,
+        }),
+      ],
+      { stopReason: "toolUse" },
+    );
   const toAgent = /\bdelegate to ([\w.-]+): (.+)/i.exec(prompt);
   if (toAgent !== null)
     return fauxAssistantMessage(

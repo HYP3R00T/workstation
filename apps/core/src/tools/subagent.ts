@@ -17,7 +17,7 @@ import {
   SubmissionSettled,
   type ToolRegistration,
 } from "../engine/durable.ts";
-import { obj, opt, str } from "../engine/schema.ts";
+import { bool, obj, opt, str } from "../engine/schema.ts";
 import { agentTool } from "./agent.ts";
 import { askTool } from "./ask.ts";
 import {
@@ -25,6 +25,8 @@ import {
   agentInput,
   createChild,
   fromParent,
+  NO_OWNER_REQUEST,
+  readOwnerRequest,
   reportOf,
   withPreface,
 } from "./child-agent.ts";
@@ -48,6 +50,7 @@ export const subagentTool = defineTool({
     "Hand a self-contained task to a subagent, a fresh agent with your tools and none of this conversation, and get its final answer back. Describe the task completely: the subagent sees only what you write.",
   parameters: obj({
     task: str({ description: "The whole task, with everything needed." }),
+    forwardOwnerRequest: opt(bool()),
     agent: opt(
       str({
         description:
@@ -110,6 +113,14 @@ export const subagentTool = defineTool({
         output: [{ type: "text", text: "The subagent never answered." }],
         isError: true,
       };
+    const ownerRequest = args.forwardOwnerRequest
+      ? await readOwnerRequest(api, context)
+      : undefined;
+    if (args.forwardOwnerRequest && ownerRequest === undefined)
+      return {
+        output: [{ type: "text", text: NO_OWNER_REQUEST }],
+        isError: true,
+      };
     const checkout = await agentDefs.checkout(
       api.conversationId,
       String(api.taskId),
@@ -140,7 +151,11 @@ export const subagentTool = defineTool({
     await handle.submit(
       {
         type: "input",
-        ...agentInput(withPreface(task), fromParent(api.conversationId)),
+        ...agentInput(
+          withPreface(task),
+          fromParent(api.conversationId),
+          ownerRequest,
+        ),
         requestId: `subagent:${api.taskId}`,
         notify: { taskId: api.taskId, key: "answered" },
       },

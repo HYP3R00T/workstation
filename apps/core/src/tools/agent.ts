@@ -24,6 +24,7 @@ import {
 } from "../engine/durable.ts";
 import { bool, num, obj, oneOf, opt, str } from "../engine/schema.ts";
 import {
+  AgentJoin,
   AgentMessage,
   Anchor,
   backgroundAgentTool,
@@ -58,7 +59,8 @@ function describe(): string {
     "Hand a self-contained task to another agent and get its final answer back. It sees none of this conversation: describe the task completely.",
     "action start (the default): with no `agent`, a fresh agent with your tools does the task. Give `agent` a name from the agents folders (the agents list, or a name a skill gives) to have it play that role. Set `background` to go on while it works: its answer then comes back to you as a message.",
     `A coding agent installed on this machine takes the task when \`agent\` is one of: ${programs.join(", ")}, or "auto" for the owner's order of them. It runs in this conversation's folder with its own tools and permissions and cannot ask questions; its own permission checks can refuse commands, so an answer that says commands were refused, or no answer, means the task is not done. Use one only when the person asks for it, a skill is written for it, or the task is big enough (a multi-file change, a long investigation) to repay its start-up; say which in \`why\`. \`mode\` "read-only" (default) lets it read and answer, "edit" lets it change files. Its result ends with a shell command that opens its session in a terminal, and \`session\` continues an earlier one.`,
-    "action message: send a background agent one more message (`steer` changes what it is doing now). wait: wait for a background agent's pending answers and get them here. stop: end one. list: this conversation's background agents.",
+    "action message: queue a background agent's next message (`steer` changes what it is doing now). A successful start or send acknowledges a request, not its execution. Prefer the worker report for the next dependent step. wait: wait for pending answers and get them here. stop: end one. list: this conversation's background agents.",
+    "Set forwardOwnerRequest for a built-in worker if the owner's current request explicitly authorizes the delegated action. Core forwards the exact owner text with its provenance; task and message text remain peer advice.",
   ].join("\n");
 }
 
@@ -89,6 +91,12 @@ export const agentTool = defineTool({
     ),
     text: opt(str({ description: "message: what to send." })),
     steer: opt(bool({ description: "message: change what it is doing now." })),
+    forwardOwnerRequest: opt(
+      bool({
+        description:
+          "start or message: include the current direct owner request when it authorizes this built-in worker's task.",
+      }),
+    ),
     mode: opt(oneOf(["read-only", "edit"])),
     session: opt(
       str({
@@ -114,6 +122,9 @@ export const agentTool = defineTool({
           ...(args.id === undefined ? {} : { id: args.id }),
           ...(args.text === undefined ? {} : { text: args.text }),
           ...(args.steer === undefined ? {} : { steer: args.steer }),
+          ...(args.forwardOwnerRequest !== true
+            ? {}
+            : { forwardOwnerRequest: true }),
         },
         api as never,
         context,
@@ -141,6 +152,10 @@ export const agentTool = defineTool({
       }
     }
     if (outside !== undefined) {
+      if (args.forwardOwnerRequest === true)
+        return refuse(
+          "Use a built-in worker to forward authenticated owner text.",
+        );
       // A coding agent may already have changed files: after a crash it is not started again.
       if ((await api.memo<boolean>("outside-started", context)) === true)
         return refuse(
@@ -165,12 +180,21 @@ export const agentTool = defineTool({
           action: "spawn",
           task,
           ...(args.agent === undefined ? {} : { agent: args.agent }),
+          ...(args.forwardOwnerRequest !== true
+            ? {}
+            : { forwardOwnerRequest: true }),
         },
         api as never,
         context,
       );
     return subagentTool.execute(
-      { task, ...(args.agent === undefined ? {} : { agent: args.agent }) },
+      {
+        task,
+        ...(args.agent === undefined ? {} : { agent: args.agent }),
+        ...(args.forwardOwnerRequest !== true
+          ? {}
+          : { forwardOwnerRequest: true }),
+      },
       api as never,
       context,
     );
@@ -198,7 +222,7 @@ export function agentsGroup(): ToolGroupEntry {
     extension: defineExtension({
       name: "workstation-subagents",
       tools: [agentTool],
-      tasks: [Anchor, AgentMessage],
+      tasks: [Anchor, AgentMessage, AgentJoin],
       sections: [
         // Only a profile that asks for it gets the list (a coordinator, whose whole job is choosing who does the
         // work). Anyone else starts an agent by a name the owner or a skill gave, which Core resolves.

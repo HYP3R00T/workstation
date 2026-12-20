@@ -63,12 +63,13 @@ test("a long error is cut to one short line", () => {
   assert.ok(!report.text.includes("\n"));
 });
 
-test("open questions: Open names something, or the outcome is blocked", () => {
+test("a completed report with an advisory follow-up does not block the worker", () => {
   const report = (open: string, outcome = "done") =>
     `Did it.\n\nOutcome: ${outcome}\nChanged: nothing\nVerified: not verified\nOpen: ${open}`;
   assert.equal(hasOpenQuestions(report("none")), false);
   assert.equal(hasOpenQuestions(report("None.")), false);
-  assert.equal(hasOpenQuestions(report("Which colour, blue or green?")), true);
+  assert.equal(hasOpenQuestions(report("Consider faster tests later.")), false);
+  assert.equal(hasOpenQuestions(report("Which colour?", "partly done")), true);
   assert.equal(hasOpenQuestions(report("none", "blocked, no access")), true);
   assert.equal(hasOpenQuestions("**Open:** keep the old API?"), true);
   assert.equal(hasOpenQuestions("**Open:** none"), false);
@@ -81,7 +82,7 @@ test("open questions: Open names something, or the outcome is blocked", () => {
   assert.equal(
     reportOf(
       { status: "done" },
-      { content: [{ type: "text", text: report("why?") }] },
+      { content: [{ type: "text", text: report("why?", "blocked") }] },
       true,
     ).asks,
     true,

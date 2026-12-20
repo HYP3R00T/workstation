@@ -642,34 +642,105 @@ describe("admin tools", () => {
     assert.equal(fromProjectCoord.isError, true);
     assert.match(fromProjectCoord.text, /Only the global coordinator/);
 
-    // Global coordinator delegates to a project (creates a new project conversation).
     const toProject = await admin(global, "admin_delegate", {
       project: alpha.id,
       title: "Fix build",
       prompt: "Investigate the failing build",
     });
     assert.equal(toProject.isError, false);
-    assert.match(toProject.text, /\[conversation:\d+\]/);
-    const projectConvId = Number(
-      toProject.text.match(/\[conversation:(\d+)\]/)?.[1],
-    );
-    assert.equal(beforeIds.has(projectConvId), false);
-    const createdInProject = (await workspace()).conversations.find(
-      (c) => c.id === projectConvId,
-    );
-    assert.equal(createdInProject?.sectionId, await section(alpha));
+    assert.ok(toProject.text.includes(`[conversation:${alphaCoordinator.id}]`));
 
-    // Global coordinator delegates to a project's coordinator.
-    const toProjCoord = await admin(global, "admin_delegate", {
-      project: alpha.id,
-      target: "coordinator",
-      prompt: "Summarize project status",
+    // An older model may ask for a new conversation. Project work still reaches its coordinator.
+    const legacyTarget = await admin(global, "admin_delegate", {
+      project: alpha.name,
+      target: "conversation",
+      prompt: "Check the build logs too",
     });
-    assert.equal(toProjCoord.isError, false);
-    assert.match(
-      toProjCoord.text,
-      new RegExp(`\\[conversation:${alphaCoordinator.id}\\]`),
+    assert.equal(legacyTarget.isError, false);
+    assert.ok(
+      legacyTarget.text.includes(`[conversation:${alphaCoordinator.id}]`),
     );
+    assert.ok(
+      (await workspace()).conversations.every((item) => beforeIds.has(item.id)),
+    );
+
+    // A follow-up naming a project conversation reaches its coordinator with the reference.
+    const viaConversation = await admin(global, "admin_delegate", {
+      conversationId: String(alphaChat.id),
+      prompt: "Follow up on this",
+    });
+    assert.equal(viaConversation.isError, false);
+    assert.ok(
+      viaConversation.text.includes(`[conversation:${alphaCoordinator.id}]`),
+    );
+    const received = await until(async () =>
+      (await allItems(core.url, cookie, 100, alphaCoordinator.id)).find(
+        (item) =>
+          item.kind === "user" &&
+          item.text.text.startsWith("Follow up on this"),
+      ),
+    );
+    assert.ok(received.kind === "user");
+    assert.ok(received.text.text.includes(`[conversation:${alphaChat.id}]`));
+    assert.equal(received.from?.source.conversationId, global);
+    assert.equal(received.from?.trust, "peer");
+    assert.equal(received.from?.wake, "delegation");
+    assert.ok(
+      !(await allItems(core.url, cookie, 100, alphaChat.id)).some(
+        (item) =>
+          item.kind === "user" &&
+          item.text.text.startsWith("Follow up on this"),
+      ),
+    );
+
+    const conflict = await admin(global, "admin_delegate", {
+      project: beta.id,
+      conversationId: String(alphaChat.id),
+      prompt: "This request has conflicting destinations",
+    });
+    assert.equal(conflict.isError, true);
+    assert.match(conflict.text, /outside that project/);
+
+    // First handoff opens the coordinator of a project that has none yet.
+    const fresh = (
+      await request<Project>("POST", "/api/projects", {
+        name: "New project",
+        folders: [],
+      })
+    ).body;
+    assert.equal(fresh.coordinator, undefined);
+    const first = await admin(global, "admin_delegate", {
+      project: fresh.id,
+      prompt: "Take the first request",
+    });
+    assert.equal(first.isError, false);
+    const opened = await workspace();
+    const coordinatorId = opened.projects.find(
+      (p) => p.id === fresh.id,
+    )?.coordinator;
+    assert.ok(coordinatorId !== undefined);
+    assert.ok(first.text.includes(`[conversation:${coordinatorId}]`));
+    const freshSection = await section(fresh);
+    assert.deepEqual(
+      opened.conversations
+        .filter((item) => item.sectionId === freshSection)
+        .map((item) => item.id),
+      [coordinatorId],
+    );
+
+    // The project coordinator can delegate the handoff to one of its own workers.
+    const work = await admin(global, "admin_delegate", {
+      project: fresh.id,
+      prompt: "delegate a short note on the build",
+    });
+    assert.equal(work.isError, false);
+    assert.ok(work.text.includes(`[conversation:${coordinatorId}]`));
+    const worker = await until(async () =>
+      (await workspace()).conversations.find(
+        (item) => item.workerOf === coordinatorId,
+      ),
+    );
+    assert.equal(worker.sectionId, freshSection);
 
     // Global coordinator delegates standalone work (no project).
     const standalone = await admin(global, "admin_delegate", {

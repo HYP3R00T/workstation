@@ -330,6 +330,15 @@ describe("subagents and the task graph", () => {
       /Background agent (\d+)/.exec(started.output.text)?.[1],
     );
     await sendTo(id, `wait for agent ${agentId}`);
+    const join = await until(async () =>
+      (await request<Workspace>("GET", "/api/workspace")).body.tasks?.find(
+        (task) =>
+          task.conversationId === id &&
+          task.kind === "workstation.agent-join" &&
+          task.status === "waiting",
+      ),
+    );
+    assert.equal(join.until, undefined, "waiting has no deadline");
     const waited = await until(
       async () =>
         (await allItems(core.url, cookie, 100, id)).filter(
@@ -355,6 +364,38 @@ describe("subagents and the task graph", () => {
           /^Background agent \d+ answered/.test(item.text.text),
       ),
     );
+    await request("POST", `/api/tasks/${agentId}/stop`);
+  });
+
+  test("stopping a wait leaves the background worker running and delivers its report", async () => {
+    const id = await withSubagents();
+    await sendTo(id, "in the background write a long essay");
+    const started = await subagentResult(id);
+    const agentId = Number(
+      /Background agent (\d+)/.exec(started.output.text)?.[1],
+    );
+    await sendTo(id, `wait for agent ${agentId}`);
+    const waiter = await until(
+      async () =>
+        (await request<Workspace>("GET", "/api/workspace")).body.tasks?.find(
+          (task) =>
+            task.conversationId === id &&
+            task.kind === "workstation.agent-join" &&
+            task.status === "waiting",
+        )?.owner,
+    );
+    assert.equal(
+      (await request("POST", `/api/tasks/${waiter}/stop`)).status,
+      200,
+    );
+    const report = await until(async () =>
+      (await allItems(core.url, cookie, 100, id)).find(
+        (item) =>
+          item.kind === "user" &&
+          item.text.text.startsWith(`Background agent ${agentId} answered:`),
+      ),
+    );
+    assert.equal(report.kind === "user" && report.from?.wake, "worker_report");
     await request("POST", `/api/tasks/${agentId}/stop`);
   });
 });

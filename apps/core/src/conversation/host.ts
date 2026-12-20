@@ -440,6 +440,8 @@ export class ConversationHost {
             setSetting: options.admin.setSetting,
           }),
       createConversation: (input, from) => this.createConversation(input, from),
+      openProjectCoordinator: (projectId) =>
+        this.openProjectCoordinator(projectId, {}),
       sendMessage: (id, message, from) => this.send(id, message, from),
       senderOf: (id) => this.#senderOf(id),
       clearCoordinator: () => this.clearCoordinator(),

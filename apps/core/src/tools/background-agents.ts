@@ -34,6 +34,10 @@ import {
   createChild,
   fromChild,
   fromParent,
+  hasOpenQuestions,
+  NO_OWNER_REQUEST,
+  type OwnerRequest,
+  readOwnerRequest,
   reportOf,
   withPreface,
 } from "./child-agent.ts";
@@ -49,30 +53,55 @@ const AgentStop = defineSignal({
   version: 1,
   schema: obj({}),
 });
-/** Tells a reporter that the call `taskId` waits for its answer, so it wakes that call instead of posting it. */
+/** Tells a reporter which call will collect its result instead of receiving a follow-up. */
 const AgentWaited = defineSignal({
   name: "workstation.agent-waited",
   version: 1,
   schema: obj({ taskId: num() }),
 });
-/** Wakes a waiting call: one reporter's answer is in. */
-const AgentAnswered = defineSignal({
-  name: "workstation.agent-answered",
-  version: 1,
-  schema: obj({}),
-});
 /** What a report with open questions ends with: how the delegator answers. */
 const ANSWER_HOW =
   "It is waiting on you. Answer it with the agent tool's message action, or ask the owner with ask_human first when the decision is theirs.";
-/** A waiting call looks again this often, in case an answer came just before it asked. */
-const WAIT_RECHECK_MS = 60_000;
 
 type MessageInput = {
   anchor: number;
   child: number;
   text: string;
   mode: "steer" | "followUp";
+  ownerRequest?: OwnerRequest;
 };
+
+/** A tool can only park on its own tasks. This task joins the reporters without taking ownership of them. */
+export const AgentJoin = defineTask<
+  { reporters: number[] },
+  { phase: "join" },
+  null
+>({
+  name: "workstation.agent-join",
+  version: 1,
+  initial: () => ({ phase: "join" }),
+  phases: {
+    join: (task, runtime, context) =>
+      runtime.commit(() => {
+        if (task.state.wake?.reason === "tasks")
+          return {
+            status: "terminal",
+            outcome: { status: "completed", result: null },
+          };
+        return {
+          status: "waiting",
+          checkpoint: { phase: "join" },
+          on: task.input.reporters.map((id) => id as TaskId),
+          policy: "allSettled",
+        };
+      }, context),
+  },
+  abort: (_task, runtime, context) =>
+    runtime.commit(
+      () => ({ status: "terminal", outcome: { status: "aborted" } }),
+      context,
+    ),
+});
 
 /** One message to a child, and its answer reported back. The result is the answer's text. */
 export const AgentMessage = defineTask<
@@ -103,7 +132,11 @@ export const AgentMessage = defineTask<
       await child.submit(
         {
           type: "input",
-          ...agentInput(task.input.text, fromParent(runtime.conversationId)),
+          ...agentInput(
+            task.input.text,
+            fromParent(runtime.conversationId),
+            task.input.ownerRequest,
+          ),
           requestId: `agent-message:${runtime.taskId}`,
           whenBusy: task.input.mode,
           notify: { taskId: runtime.taskId, key: "answered" },
@@ -142,23 +175,24 @@ export const AgentMessage = defineTask<
       endTurn(String(task.input.anchor));
       const body = `${report.text}${branchLine(task.input.child)}`;
       const text = report.asks ? `${body}\n\n${ANSWER_HOW}` : body;
-      await workers.asking(task.input.child, report.asks);
+      // An aborted submission that never reached the child is not another failed run.
+      const cancelledBeforeStart =
+        record?.type === "input" &&
+        record.status === "unanswered" &&
+        record.reason === "aborted" &&
+        record.entry === undefined;
+      if (!cancelledBeforeStart)
+        await workers.asking(task.input.child, report.asks);
       const waited = await runtime.readSignal(AgentWaited, "waited", context);
       if (waited?.kind === "value") {
         const waiter = waited.value.taskId as TaskId;
-        // The waiting call takes the answer while it lives: the signal wakes it, or, past its deadline, its next look
-        // finds this task ended. A call that is gone (failed, stopped) gets nothing, so the parent gets the report.
+        // A live waiter collects the reporter's terminal outcome. A failed or stopped waiter leaves the report to the parent.
         let taken = false;
         await runtime.commit(async (tx) => {
           taken = false;
           const call = await tx.task(waiter);
-          if (call === undefined || !live(call)) return undefined;
-          await tx.signal(
-            waiter,
-            AgentAnswered,
-            `answer-${runtime.taskId}`,
-            {},
-          );
+          if (call === undefined || !live(call) || call.abortRequested)
+            return undefined;
           taken = true;
           return {
             status: "terminal",
@@ -167,11 +201,27 @@ export const AgentMessage = defineTask<
         }, context);
         if (taken) return;
       }
-      {
+      if (!cancelledBeforeStart) {
+        // Steered inputs answered by one generation share an answer entry and should report only once.
+        const legacyKey = `agent-report:${runtime.taskId}`;
+        const key =
+          record?.type === "input" && record.status === "done"
+            ? `agent-answer:${task.input.child}:${record.answer}`
+            : legacyKey;
         const parent = await runtime.conversation(
           runtime.conversationId,
           context,
         );
+        let requestId = key;
+        if (key !== legacyKey)
+          await runtime.commit(async (tx) => {
+            const previous = await tx.submissionByRequest(
+              runtime.conversationId,
+              legacyKey,
+            );
+            requestId = previous === undefined ? key : legacyKey;
+            return undefined;
+          }, context);
         await parent?.submit(
           {
             type: "input",
@@ -179,23 +229,23 @@ export const AgentMessage = defineTask<
               `Background agent ${task.input.anchor} ${report.failed ? "stopped without finishing" : report.asks ? "has questions" : "answered"}:\n\n${text}`,
               fromChild(task.input.child),
             ),
-            requestId: `agent-report:${runtime.taskId}`,
+            requestId,
             whenBusy: "followUp",
           },
           context,
         );
+        await workers.reported({
+          key: requestId,
+          parentId: runtime.conversationId,
+          childId: task.input.child,
+          text: report.text,
+          outcome: report.failed
+            ? "stopped"
+            : report.asks
+              ? "questions"
+              : "answered",
+        });
       }
-      await workers.reported({
-        key: `agent-report:${runtime.taskId}`,
-        parentId: runtime.conversationId,
-        childId: task.input.child,
-        text: report.text,
-        outcome: report.failed
-          ? "stopped"
-          : report.asks
-            ? "questions"
-            : "answered",
-      });
       await runtime.commit(
         () => ({
           status: "terminal",
@@ -232,7 +282,7 @@ async function endChild(
 
 /** Owns one background agent's child conversation, from its spawn until it is stopped. */
 export const Anchor = defineTask<
-  { task: string; role?: string },
+  { task: string; role?: string; ownerRequest?: OwnerRequest },
   AnchorState,
   null
 >({
@@ -264,6 +314,9 @@ export const Anchor = defineTask<
             child: child,
             text: withPreface(task.input.task),
             mode: "followUp" as const,
+            ...(task.input.ownerRequest === undefined
+              ? {}
+              : { ownerRequest: task.input.ownerRequest }),
           },
           { ownership: { kind: "task", taskId: runtime.taskId } },
         );
@@ -336,24 +389,21 @@ export const backgroundAgentTool = defineTool({
     id: opt(num({ description: "message, wait, stop: the agent's ID." })),
     text: opt(str({ description: "message: what to send." })),
     steer: opt(bool({ description: "message: change what it is doing now." })),
+    forwardOwnerRequest: opt(bool()),
   }),
   replay: "safe",
   async execute(args, api, context) {
-    const anchors = () =>
-      api.commit(
-        async (tx) =>
-          (
-            await tx.scanTasks(
-              {
-                conversationId: api.conversationId,
-                kind: ANCHOR_TASK,
-                order: "descending",
-              },
-              50,
-            )
-          ).items,
-        context,
-      );
+    const ownerRequest =
+      args.forwardOwnerRequest === true &&
+      (args.action === "spawn" || args.action === "message")
+        ? await readOwnerRequest(api, context)
+        : undefined;
+    if (
+      args.forwardOwnerRequest === true &&
+      (args.action === "spawn" || args.action === "message") &&
+      ownerRequest === undefined
+    )
+      return reply(NO_OWNER_REQUEST, true);
     const anchorOf = async (id: number | undefined) => {
       if (id === undefined) return undefined;
       const found = await api.getTask(id as TaskId, context);
@@ -378,7 +428,11 @@ export const backgroundAgentTool = defineTool({
         }
         const id = await api.createTask(
           Anchor,
-          { task: args.task, ...(role === undefined ? {} : { role }) },
+          {
+            task: args.task,
+            ...(role === undefined ? {} : { role }),
+            ...(ownerRequest === undefined ? {} : { ownerRequest }),
+          },
           {
             ownership: { kind: "conversation" },
             background: true,
@@ -387,7 +441,7 @@ export const backgroundAgentTool = defineTool({
           context,
         );
         return reply(
-          `Background agent ${id} started. Its answer comes back to you as a message; wait gets it here instead.`,
+          `Background agent ${id} queued. Its answer comes back to you as a message; wait gets it here instead.`,
         );
       }
       case "message": {
@@ -406,51 +460,38 @@ export const backgroundAgentTool = defineTool({
             mode: (args.steer === true
               ? "steer"
               : "followUp") as MessageInput["mode"],
+            ...(ownerRequest === undefined ? {} : { ownerRequest }),
           },
           { ownership: { kind: "task", taskId: anchor.id }, key: "message" },
           context,
         );
         return reply(
-          `Sent to background agent ${anchor.id}. Its answer comes back to you as a message.`,
+          `Queued a message for background agent ${anchor.id}. Delivery and execution are separate; its answer comes back to you as a message.`,
         );
       }
       case "wait": {
-        // Parks until every pending message's answer is in: each reporter wakes the call, and it looks again
-        // every minute in case one answered just before it asked. A key serves one sleep: one that woke the call, or
-        // that a deadline expired, cannot be slept on again, so a later park lists only keys no sleep has used yet.
-        const park = (waiting: number[], fresh: number[] = waiting) => ({
-          kind: "sleep" as const,
-          until: api.now() + WAIT_RECHECK_MS,
-          ...(fresh.length === 0
-            ? {}
-            : {
-                signals: fresh.map((id) => AgentAnswered.key(`answer-${id}`)),
-              }),
-          checkpoint: { waiting },
-        });
-        const waiting = (api.checkpoint as { waiting?: number[] } | undefined)
-          ?.waiting;
-        if (waiting !== undefined) {
-          const pending: number[] = [];
-          for (const id of waiting) {
-            const done = await api.getTask(id as TaskId, context);
-            if (done !== undefined && live(done)) pending.push(id);
-          }
-          if (pending.length > 0) {
-            const fresh: number[] = [];
-            for (const id of pending)
-              if (
-                (await api.readSignal(
-                  AgentAnswered,
-                  `answer-${id}`,
-                  context,
-                )) === undefined
-              )
-                fresh.push(id);
-            return park(waiting, fresh);
-          }
+        const checkpoint = api.checkpoint as
+          | { waiting: number[]; joined?: boolean }
+          | undefined;
+        const join = async (waiting: number[]) => {
+          const joinTask = await api.createTask(
+            AgentJoin,
+            { reporters: waiting },
+            { ownership: { kind: "task", taskId: api.taskId }, key: "join" },
+            context,
+          );
+          return {
+            kind: "wait" as const,
+            on: [joinTask],
+            policy: "allSettled" as const,
+            checkpoint: { waiting, joined: true },
+          };
+        };
+        if (checkpoint !== undefined) {
+          // A wait already parked by an older Core can switch to the task join on its next wake.
+          if (!checkpoint.joined) return join(checkpoint.waiting);
           const answers: string[] = [];
-          for (const id of waiting) {
+          for (const id of checkpoint.waiting) {
             const done = await api.getTask(id as TaskId, context);
             const outcome = (
               done?.state as { outcome?: { status: string; result?: unknown } }
@@ -485,7 +526,7 @@ export const backgroundAgentTool = defineTool({
         }, context);
         if (pending.length === 0)
           return reply(`Background agent ${anchor.id} has nothing pending.`);
-        return park(pending);
+        return join(pending);
       }
       case "stop": {
         const anchor = await anchorOf(args.id);
@@ -498,34 +539,67 @@ export const backgroundAgentTool = defineTool({
         return reply(`Background agent ${anchor.id} is stopping.`);
       }
       case "list": {
-        const all = await anchors();
-        if (all.length === 0) return reply("No background agents.");
-        // Running while a message is still out; idle once it answered, and still open to the next message.
-        const busy = await api.commit(
-          async (tx) =>
-            new Set(
-              (
-                await tx.scanTasks(
-                  {
-                    conversationId: api.conversationId,
-                    kind: MESSAGE_TASK,
-                    order: "descending",
-                  },
-                  200,
-                )
-              ).items
-                .filter(live)
-                .map((task) => (task.input as MessageInput).anchor),
-            ),
-          context,
-        );
+        const list = await api.commit(async (tx) => {
+          const anchors = await tx.scanTasks(
+            {
+              conversationId: api.conversationId,
+              kind: ANCHOR_TASK,
+              order: "descending",
+            },
+            50,
+          );
+          const reporters = await tx.scanTasks(
+            {
+              conversationId: api.conversationId,
+              kind: MESSAGE_TASK,
+              order: "descending",
+            },
+            200,
+          );
+          const active = new Map<number, { queued: number; running: number }>();
+          const blocked = new Map<number, boolean>();
+          for (const reporter of reporters.items) {
+            const { anchor, child } = reporter.input as MessageInput;
+            if (reporter.state.status === "terminal") {
+              if (!blocked.has(anchor)) {
+                const result = reporter.state.outcome;
+                blocked.set(
+                  anchor,
+                  result.status === "completed" &&
+                    typeof result.result === "string" &&
+                    hasOpenQuestions(result.result),
+                );
+              }
+              continue;
+            }
+            if (!live(reporter)) continue;
+            const counts = active.get(anchor) ?? { queued: 0, running: 0 };
+            const submission = await tx.submissionByRequest(
+              child as ConversationId,
+              `agent-message:${reporter.id}`,
+            );
+            if (submission?.status === "placed") counts.running++;
+            else if (submission === undefined || submission.status === "queued")
+              counts.queued++;
+            active.set(anchor, counts);
+          }
+          return anchors.items.map((anchor) => {
+            const { queued, running } = active.get(Number(anchor.id)) ?? {
+              queued: 0,
+              running: 0,
+            };
+            let status = "idle";
+            if (!live(anchor)) status = "ended";
+            else if (running > 0)
+              status = queued > 0 ? `running (${queued} queued)` : "running";
+            else if (queued > 0 || childOf(anchor) === undefined)
+              status = "queued";
+            else if (blocked.get(Number(anchor.id))) status = "blocked";
+            return `${anchor.id}: ${status} · ${(anchor.input as { task: string }).task.slice(0, 120)}`;
+          });
+        }, context);
         return reply(
-          all
-            .map(
-              (task) =>
-                `${task.id}: ${!live(task) ? "ended" : busy.has(Number(task.id)) ? "running" : "idle"} · ${(task.input as { task: string }).task.slice(0, 120)}`,
-            )
-            .join("\n"),
+          list.length === 0 ? "No background agents." : list.join("\n"),
         );
       }
     }
