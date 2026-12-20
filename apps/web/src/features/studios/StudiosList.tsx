@@ -157,6 +157,7 @@ export function StudiosList() {
               <Group key={title} title={title}>
                 {items.map((studio) => {
                   const screen = loaded[studio.id]?.screens[0];
+                  const problem = studio.error ?? loaded[studio.id]?.error;
                   const state = studioState(studio);
                   return (
                     <li key={studio.id}>
@@ -180,8 +181,15 @@ export function StudiosList() {
                         </span>
                         <span className="flex min-w-0 flex-col">
                           <span className="truncate">{studio.name}</span>
-                          <span className="truncate text-xs text-muted-foreground">
-                            {studio.error ?? studio.description}
+                          <span
+                            className={cn(
+                              "truncate text-xs",
+                              problem === undefined
+                                ? "text-muted-foreground"
+                                : "text-destructive",
+                            )}
+                          >
+                            {problem ?? studio.description}
                           </span>
                         </span>
                       </button>

@@ -1,6 +1,6 @@
 // The studios, as a gallery: each one a card with its cover, what it is for, and whether it is awake. A studio that is
 // on opens full-bleed; one that is off turns on in Preferences, where new ones are found.
-import { Button, PageHeader, StatusIcon } from "@workstation/ui";
+import { Button, cn, PageHeader, StatusIcon } from "@workstation/ui";
 import { DownloadIcon, LayoutGridIcon, SettingsIcon } from "lucide-react";
 import { useEffect } from "react";
 import { useShell } from "@/app/shell.tsx";
@@ -44,6 +44,8 @@ export function StudiosGallery() {
             ) : null}
             {studios.map((studio) => {
               const screen = loaded[studio.id]?.screens[0];
+              // Core may run a studio whose screens then fail in this window: say so on the card.
+              const problem = studio.error ?? loaded[studio.id]?.error;
               const awake = studio.enabled && studio.running;
               const state = !studio.enabled
                 ? "off"
@@ -83,15 +85,24 @@ export function StudiosGallery() {
                       <h2 className="truncate text-sm font-medium">
                         {studio.name}
                       </h2>
-                      <p className="line-clamp-2 text-xs text-muted-foreground">
-                        {studio.error ?? studio.description}
+                      <p
+                        className={cn(
+                          "line-clamp-2 text-xs",
+                          problem === undefined
+                            ? "text-muted-foreground"
+                            : "text-destructive",
+                        )}
+                      >
+                        {problem ?? studio.description}
                       </p>
                       <p className="mt-auto truncate pt-2 text-xs text-muted-foreground/80">
                         v{studio.version} ·{" "}
                         {!studio.enabled
                           ? "off, turn it on in Preferences"
                           : screen === undefined
-                            ? "no screens built"
+                            ? problem === undefined
+                              ? "no screens built"
+                              : "its screens did not load"
                             : (studio.folder.split("/").at(-1) ?? studio.id)}
                       </p>
                     </div>
