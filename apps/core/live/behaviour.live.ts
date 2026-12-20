@@ -85,8 +85,6 @@ describe(`behaviour with ${MODEL}`, { timeout: TURN_MS * 8 }, () => {
     const folder = await live.folder("hello", {});
     const project = await live.project({ name: "Hello", folders: [folder] });
     const id = await live.conversation(project);
-    // The mode that asks the most: there is still no work under way to ask about.
-    await live.request("PATCH", `/api/conversations/${id}`, { mode: "ask" });
     const turn = await live.turn(id, "Hello");
     if (turn.waiting)
       await live.request("POST", `/api/conversations/${id}/stop`);

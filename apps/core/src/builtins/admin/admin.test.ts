@@ -224,15 +224,6 @@ describe("admin tools", () => {
     assert.deepEqual((await workspace()).notes ?? [], []);
   });
 
-  test("a project's default mode is where its new threads start", async () => {
-    await request("PATCH", `/api/projects/${beta.id}`, { mode: "ask" });
-    const asked = await make(beta, "Starts asking");
-    assert.equal(asked.mode, "ask");
-    await request("PATCH", `/api/projects/${beta.id}`, { mode: null });
-    const plain = await make(beta, "Starts plain");
-    assert.equal(plain.mode, undefined);
-  });
-
   test("a project coordinator cannot reach outside its project", async () => {
     const other = await make(beta, "Beta safe");
     const otherSection = await section(beta);

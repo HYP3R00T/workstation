@@ -67,7 +67,7 @@ import type {
   Workspace,
   WorkspaceFolders,
 } from "@workstation/protocol";
-import { OWNER_MESSAGE, provenance } from "@workstation/protocol";
+import { OWNER_MESSAGE } from "@workstation/protocol";
 import {
   askMessage,
   beInstructions,
@@ -161,12 +161,8 @@ import { type Checkout, makeCheckout, removeCheckout } from "./checkouts.ts";
 import { takeTurn } from "./folder-lock.ts";
 import { notesFile, notesFrom, readNotes, writeNotes } from "./notes-file.ts";
 
-/** The tools a conversation in Plan mode goes without: those that write files. */
-const PLAN_LACKS: readonly string[] = ["write", "edit"];
-
-/** What Core tells an agent whose plan the owner approved. */
-const PLAN_APPROVED =
-  "The owner approved your plan. This conversation is now in Execute mode and your file tools are back: carry the plan out, check the result, and report.";
+/** The tools a side chat goes without: those that write files. */
+const SIDE_LACKS: readonly string[] = ["write", "edit"];
 
 /** How many inbox items Core keeps. */
 const INBOX_KEEP = 100;
@@ -981,7 +977,6 @@ export class ConversationHost {
         "model",
         "thinkingLevel",
         "autoCompaction",
-        "mode",
         "startAs",
       ] as const) {
         const value = patch[key];
@@ -1149,13 +1144,6 @@ export class ConversationHost {
           return startAs === undefined || startAs === "none"
             ? {}
             : { agent: startAs };
-        })(),
-        // A thread starts in its project's mode, when the project has one.
-        ...(() => {
-          const mode = projectOf(state, {
-            sectionId: input.sectionId,
-          } as StoredConversation).project?.mode;
-          return mode === undefined ? {} : { mode };
         })(),
       };
       const conversation = await this.#harness.createConversation(
@@ -1472,10 +1460,6 @@ export class ConversationHost {
       if (patch.answerLength === null) delete conversation.answerLength;
       else if (patch.answerLength !== undefined)
         conversation.answerLength = patch.answerLength;
-      if (patch.mode !== undefined) {
-        if (patch.mode === "execute") delete conversation.mode;
-        else conversation.mode = patch.mode;
-      }
       if (patch.archived === true) {
         if (
           id === this.coordinatorId ||
@@ -2250,12 +2234,11 @@ export class ConversationHost {
       this.#tools
         .enabled({ ...levels, conversation: own }, hasFolder)
         .filter((tool) => this.#allows(profile, tool.name))
-        // Planning changes nothing, so the tools that write files are off; the plan's approval brings them back.
+        // A side chat changes nothing, so the tools that write files are off.
         .filter(
           (tool) =>
-            (conversation.mode !== "plan" &&
-              conversation.sideOf === undefined) ||
-            !PLAN_LACKS.includes(tool.name),
+            conversation.sideOf === undefined ||
+            !SIDE_LACKS.includes(tool.name),
         )
     );
   }
@@ -3603,13 +3586,6 @@ export class ConversationHost {
     const problem = checkAnswer(waiting.question, request.answer);
     if (problem !== undefined) throw new WorkspaceError(400, problem);
     const { outcome, value, note } = request.answer;
-    // Approving the plan of a conversation in Plan mode moves it to Execute, and starts the work once the agent's
-    // turn ends: its file tools come back only in a new turn.
-    const approvesPlan =
-      this.#stored(this.#state, id).mode === "plan" &&
-      waiting.question.kind === "confirm" &&
-      outcome === "answered" &&
-      value === true;
     const result = await this.#harness.signal(
       waiting.taskId,
       AskSignal,
@@ -3632,14 +3608,6 @@ export class ConversationHost {
       `answered question ${request.callId} in conversation ${id}: ${outcome}`,
     );
     await this.#unpark([id]);
-    if (approvesPlan) {
-      await this.updateConversation(id, { mode: "execute" });
-      await this.send(
-        id,
-        { clientId: randomUUID(), text: PLAN_APPROVED },
-        provenance({ kind: "system" }, "notice"),
-      );
-    }
   }
 
   /** Takes a queued message back before it is placed. False when it was placed or settled meanwhile. */
@@ -3782,7 +3750,7 @@ export class ConversationHost {
               context,
             );
       const now = Date.now();
-      const { sideOf: _sideOf, mode: _mode, ...rest } = parent;
+      const { sideOf: _sideOf, ...rest } = parent;
       const stored: StoredConversation = {
         ...rest,
         id: conversation.id,
@@ -3793,11 +3761,7 @@ export class ConversationHost {
         titled: true,
         createdAt: now,
         updatedAt: now,
-        ...(input.side === true
-          ? { sideOf: id }
-          : parent.mode === undefined
-            ? {}
-            : { mode: parent.mode }),
+        ...(input.side === true ? { sideOf: id } : {}),
       };
       this.#log.info(
         `forked conversation ${id} at entry ${at ?? "start"} into ${conversation.id}`,

@@ -95,13 +95,6 @@ export const Item = z.discriminatedUnion("kind", [
 export type Item = z.infer<typeof Item>;
 
 /** One choice in a question, with the agent's argument for it. */
-/**
- * How a conversation goes about its work. `plan`: it looks and plans, changes nothing, and asks the owner to approve the
- * plan; approved, the conversation moves to `execute`. `ask`: it asks before each change. `execute` (the default): it
- * works on its own, asking only where a decision is the owner's.
- */
-export const ConversationMode = z.enum(["plan", "ask", "execute"]);
-export type ConversationMode = z.infer<typeof ConversationMode>;
 
 export const AskOption = z.object({
   id: z.string(),
@@ -581,8 +574,6 @@ export const Project = z.object({
   review: z.boolean().optional(),
   /** Each worker works in its own git checkout on its own branch, so two workers never change the same files. */
   isolation: z.boolean().optional(),
-  /** The mode its new conversations start in; absent is no mode (as the machine's). */
-  mode: ConversationMode.optional(),
   /** The agent its new conversations start as, by name; absent follows the machine's. `none` starts them as none. */
   startAs: z.string().optional(),
   /** Commands the owner saved for this project, run in the terminal with one click. */
@@ -622,8 +613,6 @@ export const ConversationInfo = z.object({
   delegatedBy: z.number().int().optional(),
   /** Pinned by the owner: listed under Pinned above the projects. */
   pinned: z.boolean().optional(),
-  /** How it works; absent is `execute`. */
-  mode: ConversationMode.optional(),
   /** A side chat beside this conversation: it answers about the work there and changes nothing. */
   sideOf: z.number().int().positive().optional(),
   /** Archived by the owner: left out of the lists and the Board until restored, or until new work is sent to it. */
@@ -988,7 +977,6 @@ export const UpdateProject = z.object({
   model: ModelRef.nullable().optional(),
   thinkingLevel: z.string().min(1).nullable().optional(),
   autoCompaction: z.boolean().nullable().optional(),
-  mode: ConversationMode.nullable().optional(),
   startAs: z.string().min(1).max(64).nullable().optional(),
   compaction: z
     .object({
@@ -1087,7 +1075,6 @@ export const UpdateConversation = z.object({
   instructions: Instructions.optional(),
   sectionId: z.string().min(1).nullable().optional(),
   pinned: z.boolean().optional(),
-  mode: ConversationMode.optional(),
   /** Archive (true) or restore (false). A conversation that is answering, or a coordinator, cannot be archived. */
   archived: z.boolean().optional(),
   /** Set the question it waits on aside for later (true), or bring it back (false). */

@@ -164,12 +164,12 @@ export function InstructionsPage({
           kind="view"
           title="5. State"
           setBy="Workstation"
-          where="What changes as work goes on: the project's status note and notes, and the mode's rule."
+          where="What changes as work goes on: the project's status note and notes."
         >
           <Note>
-            Written by Workstation from the project's status note, its notes
-            file and the conversation's mode. A conversation's setup sidebar
-            shows the whole prompt it was last sent.
+            Written by Workstation from the project's status note and its notes
+            file. A conversation's setup sidebar shows the whole prompt it was
+            last sent.
           </Note>
         </Row>
       </Section>

@@ -9,7 +9,6 @@ import { dirname, isAbsolute, join, resolve } from "node:path";
 import {
   type AnswerLength,
   type ConversationInfo,
-  type ConversationMode,
   CoordinatorProfile,
   type DelegationOrder,
   type FolderListing,
@@ -30,12 +29,7 @@ import {
   defineDoc,
   type JsonObject,
 } from "../engine/durable.ts";
-import {
-  allows,
-  PROFILES,
-  type Profile,
-  renderProfile,
-} from "../profiles/profiles.ts";
+import { PROFILES, type Profile, renderProfile } from "../profiles/profiles.ts";
 import { checkoutNote } from "./checkouts.ts";
 
 /** A conversation as stored: the protocol's, less what Core works out live. */
@@ -215,7 +209,12 @@ export function fromStored(json: Readonly<JsonObject>): WorkspaceState {
     coordinator: stored.coordinator ?? undefined,
     // Projects stored before 2026-12-10's change had one `folder` and no icon.
     projects: stored.projects.map((project) => {
-      const { folder, ...rest } = project as Project & { folder?: string };
+      // Projects and conversations stored before 2026-12-20 could carry a `mode` (Plan, Ask to edit): dropped.
+      const {
+        folder,
+        mode: _mode,
+        ...rest
+      } = project as Project & { folder?: string; mode?: string };
       return {
         ...rest,
         ...(rest.tools === undefined ? {} : { tools: agentSwitch(rest.tools) }),
@@ -226,19 +225,23 @@ export function fromStored(json: Readonly<JsonObject>): WorkspaceState {
     }),
     sections: [...stored.sections],
     // Conversations stored before 2026-12-10's change all used the one shared model: each keeps it as its own.
-    conversations: stored.conversations.map((conversation) => ({
-      ...conversation,
-      ...(conversation.tools === undefined
-        ? {}
-        : { tools: agentSwitch(conversation.tools) }),
-      ...(conversation.model === undefined && stored.model !== null
-        ? { model: stored.model }
-        : {}),
-      ...(conversation.thinkingLevel === undefined &&
-      stored.thinkingLevel !== null
-        ? { thinkingLevel: stored.thinkingLevel }
-        : {}),
-    })),
+    conversations: stored.conversations.map((withMode) => {
+      const { mode: _mode, ...conversation } =
+        withMode as StoredConversation & { mode?: string };
+      return {
+        ...conversation,
+        ...(conversation.tools === undefined
+          ? {}
+          : { tools: agentSwitch(conversation.tools) }),
+        ...(conversation.model === undefined && stored.model !== null
+          ? { model: stored.model }
+          : {}),
+        ...(conversation.thinkingLevel === undefined &&
+        stored.thinkingLevel !== null
+          ? { thinkingLevel: stored.thinkingLevel }
+          : {}),
+      };
+    }),
     model: stored.model ?? undefined,
     thinkingLevel: stored.thinkingLevel ?? undefined,
     modelOptions: stored.modelOptions,
@@ -542,7 +545,7 @@ export function coordinatorInstructions(state: ProfileState): string {
  * 3. Profile: who the agent is here (Athena, a coordinator, a worker), from its file. A plain conversation has none.
  * 4. Place: the project and section, its folders and saved commands, then the project's, section's and
  *    conversation's own instructions.
- * 5. State: what changes while the conversation runs (the project's status note and notes, a side chat or mode rule).
+ * 5. State: what changes while the conversation runs (the project's status note and notes, or a side chat's rule).
  *
  * Every level the conversation has is listed, empty or not, so each can be edited. `role` is the agent a new worker
  * plays, which goes with its profile.
@@ -641,11 +644,6 @@ export function instructionLayers(
       status,
       project === undefined ? undefined : memoryText(state, project.id),
       conversation?.sideOf === undefined ? undefined : SIDE_CHAT_RULE,
-      conversation?.mode === undefined ||
-      // Ask to edit is about changing files: an agent with no tool that changes them has nothing to ask about.
-      (conversation.mode === "ask" && !changesFiles(profile))
-        ? undefined
-        : MODE_RULES[conversation.mode],
     ]
       .filter(Boolean)
       .join("\n\n"),
@@ -660,31 +658,6 @@ const SIDE_CHAT_RULE = [
   "- Do not change files or run commands that change anything; the write and edit tools are off. If the owner wants a change, say what to tell the original conversation.",
 ].join("\n");
 
-/** Whether an agent with this profile may have a tool that changes files or runs commands. */
-function changesFiles(profile: Profile | undefined): boolean {
-  return ["write", "edit", "bash"].some((tool) =>
-    allows(profile, tool, () => undefined),
-  );
-}
-
-/** What each mode asks of the agent, last in its instructions. Execute, the default, asks nothing more. */
-const MODE_RULES: Record<ConversationMode, string> = {
-  plan: [
-    "This conversation is in Plan mode: the owner wants a plan before anything changes.",
-    "- Look as much as you need: read files, search, and run commands that only look (tests, builds into a temporary place, git status and log). Do not change files, install anything or run commands that change state. The write and edit tools are off.",
-    "- Then write the plan: the steps in order, the files each one touches, how you will check the result, and what you are unsure of or need decided.",
-    '- Then ask the owner to approve it with ask_human, a yes-or-no (confirm) question such as "Carry out this plan?". Put open decisions in their own questions first.',
-    "- After you ask, end your turn. If the owner approves, Workstation switches the conversation to Execute and tells you to start; if not, revise the plan with what they said.",
-  ].join("\n"),
-  ask: [
-    "This conversation is in Ask to edit mode: the owner approves each change before you make it.",
-    "- Reading, searching and commands that only look need no approval.",
-    "- Before you write or edit a file, or run a command that changes anything (installs, moves, deletes, commits, network calls that send), ask with ask_human as a yes-or-no (confirm) question that names exactly what will change: each file and what you will change in it, or the command and what it does. One question may cover a batch of related changes.",
-    "- If the owner declines, do not make that change; ask what they want instead.",
-  ].join("\n"),
-  execute: "",
-};
-
 /**
  * The conversation a child of `parent` would be before it exists: in the same place, started by it. Its profile is
  * the one its parent's profile names for its workers, which today is always the worker.
@@ -694,7 +667,6 @@ export function workerDraft(parent: StoredConversation): StoredConversation {
     coordinatorOf: _coordinatorOf,
     instructions: _own,
     agent: _agent,
-    mode: _mode,
     sideOf: _sideOf,
     ...plain
   } = parent;

@@ -32,7 +32,6 @@ import { ThemePicker } from "@/features/appearance/ThemePicker.tsx";
 import { AthenaFloat } from "@/features/athena/AthenaFloat.tsx";
 import { AthenaKeeps, AthenaList } from "@/features/athena/AthenaPanels.tsx";
 import { Chat } from "@/features/chat/Chat.tsx";
-import { ModeControl } from "@/features/chat/ModeControl.tsx";
 import { StartContext } from "@/features/chat/StartContext.tsx";
 import { useConversation } from "@/features/chat/use-conversation.ts";
 import { ConversationsPanel } from "@/features/conversations/ConversationsPanel.tsx";
@@ -963,15 +962,10 @@ function ComposerControls({
     (item) => item.id === id,
   );
   return (
-    <>
-      {info === undefined ? null : (
-        <ModeControl conversation={info.id} mode={info.mode} />
-      )}
-      <ModelControl
-        state={settingOf(conversation.providers, info)}
-        conversation={info?.id}
-      />
-    </>
+    <ModelControl
+      state={settingOf(conversation.providers, info)}
+      conversation={info?.id}
+    />
   );
 }
 
