@@ -36,6 +36,7 @@ import {
 import {
   ADMIN_MODES,
   type AdminMode,
+  DEFAULT_ADMIN_MODE,
   SETTINGS,
   type SettingDefinition,
   settingDefinition,
@@ -227,7 +228,7 @@ async function run(
   if (ops === undefined || scope === undefined)
     return refusal("Admin tools are only for a coordinator.");
   if (scope.kind === "global") {
-    let current = ops.adminMode?.() ?? "full";
+    let current = ops.adminMode?.() ?? DEFAULT_ADMIN_MODE;
     if (current === "off" || modeRank(current) < modeRank(required)) {
       // Park like `ask_human`: the owner decides on a card, and a yes switches the mode so this same call goes on.
       const state = await api.readSignal(AskSignal, "answer", context);
@@ -733,7 +734,7 @@ export const adminSetSetting = defineTool({
         );
       const parsed = parseSettingInput(setting, args.value);
       if (key === "coordinator.adminMode") {
-        const current = ops.adminMode?.() ?? "full";
+        const current = ops.adminMode?.() ?? DEFAULT_ADMIN_MODE;
         const effective = (parsed ?? setting.default) as AdminMode;
         if (modeRank(effective) > modeRank(current))
           throw new Refused(

@@ -130,6 +130,8 @@ export const ADMIN_MODES = [
   "full",
 ] as const;
 export type AdminMode = (typeof ADMIN_MODES)[number];
+/** The Admin mode a fresh install starts in: organize work, but leave settings and admin actions to the owner. */
+export const DEFAULT_ADMIN_MODE: AdminMode = "organize";
 
 export type SettingDefinition =
   | (Base & { type: "boolean"; default: boolean })
@@ -735,7 +737,7 @@ export const SETTINGS = [
     scopes: ["backend"],
     applies: "live",
     type: "enum",
-    default: "full",
+    default: DEFAULT_ADMIN_MODE,
     options: [
       { value: "off", label: "Off" },
       { value: "read", label: "Inspect" },

@@ -13,7 +13,11 @@ import {
   type UpdateCoordinator,
   type Workspace,
 } from "@workstation/protocol";
-import type { AdminMode, PreferenceTab } from "@workstation/protocol/settings";
+import {
+  type AdminMode,
+  DEFAULT_ADMIN_MODE,
+  type PreferenceTab,
+} from "@workstation/protocol/settings";
 import {
   Button,
   Collapsible,
@@ -158,10 +162,10 @@ function ProfileForm({
   const preferences = usePreferences();
   const adminMode =
     (preferences.value("coordinator.adminMode") as AdminMode | undefined) ??
-    "full";
+    DEFAULT_ADMIN_MODE;
   const selectedMode =
     ADMIN_MODE_OPTIONS.find((item) => item.value === adminMode) ??
-    ADMIN_MODE_OPTIONS[4];
+    ADMIN_MODE_OPTIONS.find((item) => item.value === DEFAULT_ADMIN_MODE);
   return (
     <div className="grid items-start gap-8 lg:grid-cols-2">
       <div className="grid min-w-0 gap-6">

@@ -6,7 +6,10 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import type { AdminMode } from "@workstation/protocol/settings";
+import {
+  type AdminMode,
+  DEFAULT_ADMIN_MODE,
+} from "@workstation/protocol/settings";
 import { Auth } from "./auth/auth.ts";
 import { admin } from "./builtins/admin/admin.ts";
 import { Scheduler, scheduleItem, scheduling } from "./builtins/kernel.ts";
@@ -172,7 +175,7 @@ export async function startCore(
         mode: () =>
           (preferences.value("coordinator.adminMode") as
             | AdminMode
-            | undefined) ?? "full",
+            | undefined) ?? DEFAULT_ADMIN_MODE,
         getSettings: () => preferences.get().values,
         setSetting: async (key, value) => {
           await preferences.patch({

@@ -12,6 +12,7 @@ import type {
   Project,
   Workspace,
 } from "@workstation/protocol";
+import { settingValue } from "@workstation/protocol/settings";
 import { type RunningCore, startCore } from "../../core.ts";
 import { silentLogger } from "../../logging/logger.ts";
 import { allItems, EventStream, signIn, until } from "../../testing/helpers.ts";
@@ -26,6 +27,7 @@ describe("admin tools", () => {
   let alphaChat: ConversationInfo;
   let betaChat: ConversationInfo;
   let calls = 0;
+  let initialAdminMode: unknown;
 
   const request = async <T>(
     method: string,
@@ -108,6 +110,17 @@ describe("admin tools", () => {
       log: silentLogger,
     });
     cookie = await signIn(core.url, core.home.token);
+    // A fresh install starts in Organize; most tests below exercise every tier, so they run in Full.
+    const fresh = await request<{
+      revision: string;
+      values?: Record<string, unknown>;
+    }>("GET", "/api/preferences");
+    initialAdminMode = fresh.body.values?.["coordinator.adminMode"];
+    const full = await request("PATCH", "/api/preferences", {
+      revision: fresh.body.revision,
+      set: { "coordinator.adminMode": "full" },
+    });
+    assert.equal(full.status, 200);
     alpha = (
       await request<Project>("POST", "/api/projects", {
         name: "Alpha",
@@ -133,6 +146,18 @@ describe("admin tools", () => {
   after(async () => {
     await core.close();
     await rm(base, { recursive: true, force: true });
+  });
+
+  test("a fresh install starts the global coordinator in Organize", () => {
+    assert.equal(
+      settingValue(
+        initialAdminMode === undefined
+          ? {}
+          : { "coordinator.adminMode": initialAdminMode },
+        "coordinator.adminMode",
+      ),
+      "organize",
+    );
   });
 
   test("the global coordinator renames, creates and deletes across projects", async () => {
