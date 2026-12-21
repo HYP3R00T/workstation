@@ -16,6 +16,7 @@ import {
   CreateSchedule,
   CreateSection,
   CreateTerminal,
+  DecideProposal,
   type ErrorBody,
   ForkConversation,
   LoginAnswer,
@@ -1184,6 +1185,15 @@ export function createHandler(options: HttpOptions) {
       const { ids } = parse(MarkInboxRead, await readJson(req));
       await conversation.markInboxRead(ids);
       return sendJson(res, 200, { ok: true });
+    }
+    const proposal = /^POST \/api\/proposals\/([A-Za-z0-9-]+)$/.exec(route);
+    if (proposal !== null) {
+      const { decision } = parse(DecideProposal, await readJson(req));
+      return sendJson(
+        res,
+        200,
+        await conversation.decideProposal(proposal[1] as string, decision),
+      );
     }
     const work = /^PATCH \/api\/work\/([A-Za-z0-9-]+)$/.exec(route);
     if (work !== null) {

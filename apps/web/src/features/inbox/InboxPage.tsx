@@ -4,6 +4,7 @@
 // and where it stands. Keys: J and K move, 1 to 9 answer, E marks it done, Enter opens the thread.
 import type {
   InboxItem,
+  Proposal,
   QuestionInfo,
   WorkItem,
   Workspace,
@@ -41,7 +42,7 @@ import { ago } from "@/features/projects/ProjectBoard.tsx";
 import { useNow } from "@/features/projects/ProjectPage.tsx";
 import { createStore } from "@/lib/store.ts";
 import { KindIcon, SAYS } from "./InboxPanel.tsx";
-import { markInboxRead, updateWork } from "./inbox.ts";
+import { decideProposal, markInboxRead, updateWork } from "./inbox.ts";
 
 type Tab = "needs" | "today" | "all" | "work";
 
@@ -63,13 +64,22 @@ export type Entry = {
   from: string;
   line: string;
   at: number;
-  kind: "question" | "error" | "report" | "schedule" | "studio" | "work";
+  kind:
+    | "question"
+    | "error"
+    | "report"
+    | "schedule"
+    | "studio"
+    | "work"
+    | "proposal";
   unread: boolean;
   item?: InboxItem;
   /** A question Core holds for a worker (no live call carries it): the card answers this one. */
   question?: QuestionInfo;
   /** A row of the work ledger. */
   work?: WorkItem;
+  /** A change an agent proposed, for the owner to approve or reject. */
+  proposal?: Proposal;
 };
 
 const tabStore = createStore<Tab>("needs");
@@ -137,6 +147,24 @@ export function useEntries(workspace: Workspace | undefined) {
         }),
       ),
     ];
+    const proposals = (workspace.proposals ?? [])
+      .filter((item) => item.state === "pending")
+      .map(
+        (item): Entry => ({
+          key: `p${item.id}`,
+          conversationId: item.conversationId ?? workspace.coordinator,
+          title:
+            item.note === undefined
+              ? `Change ${item.target.split("/").at(-1) ?? item.target}`
+              : `${item.note.action === "add" ? "Keep" : "Drop"} a note`,
+          from: "Proposal",
+          line: item.reason,
+          at: item.createdAt,
+          kind: "proposal",
+          unread: true,
+          proposal: item,
+        }),
+      );
     const arrived = (workspace.inbox ?? []).map(
       (item): Entry => ({
         key: `i${item.id}`,
@@ -166,6 +194,7 @@ export function useEntries(workspace: Workspace | undefined) {
     return {
       needs: [
         ...needs,
+        ...proposals,
         ...arrived.filter(
           (entry) =>
             entry.unread &&
@@ -335,6 +364,7 @@ export function InboxList({ workspace }: { workspace: Workspace | undefined }) {
 }
 
 function EntryIcon({ entry }: { entry: Entry }) {
+  if (entry.proposal !== undefined) return <StatusIcon status="waiting" />;
   if (entry.item !== undefined) return <KindIcon item={entry.item} />;
   if (entry.work !== undefined)
     return <StatusIcon status={WORK_STATUS[entry.work.state]} />;
@@ -420,7 +450,14 @@ export function InboxPage({
       />
       <div className="min-h-0 flex-1 overflow-y-auto px-6 py-6">
         <div className="mx-auto flex w-full max-w-2xl flex-col gap-4">
-          {chosen.kind === "question" ? (
+          {chosen.proposal !== undefined ? (
+            <ProposalCard
+              key={chosen.key}
+              proposal={chosen.proposal}
+              now={now}
+              onDone={() => done(chosen)}
+            />
+          ) : chosen.kind === "question" ? (
             <Question
               key={chosen.key}
               entry={chosen}
@@ -464,6 +501,64 @@ export function InboxPage({
             <Keys keys={["↵"]} label="open thread" />
           </p>
         </div>
+      </div>
+    </div>
+  );
+}
+
+/** A proposed change: what it changes and why, approved or rejected here. Approving applies it at once. */
+function ProposalCard({
+  proposal,
+  now,
+  onDone,
+}: {
+  proposal: Proposal;
+  now: number;
+  onDone: () => void;
+}) {
+  const decide = (decision: "approve" | "reject") =>
+    void decideProposal(proposal.id, decision).then(onDone);
+  return (
+    <div className="flex flex-col gap-3 rounded-xl bg-card p-4">
+      <div className="flex items-center gap-2 text-sm">
+        <StatusIcon status="waiting" />
+        <span className="font-medium">
+          {proposal.note === undefined
+            ? `Edit ${proposal.target}`
+            : `${proposal.note.action === "add" ? "Keep" : "Drop"} a note`}
+        </span>
+        <span className="ml-auto text-xs text-muted-foreground">
+          {ago(proposal.createdAt, now)}
+        </span>
+      </div>
+      <p className="text-sm text-muted-foreground">{proposal.reason}</p>
+      {proposal.note !== undefined ? (
+        <pre className="rounded-lg bg-muted p-3 text-xs whitespace-pre-wrap">
+          {`${proposal.note.action === "add" ? "+" : "−"} ${proposal.note.text}`}
+        </pre>
+      ) : (
+        <div className="flex flex-col gap-1">
+          <span className="truncate text-xs text-muted-foreground">
+            {proposal.target}
+          </span>
+          {proposal.before === undefined || proposal.before === "" ? null : (
+            <pre className="rounded-lg bg-destructive/10 p-3 text-xs whitespace-pre-wrap">
+              {proposal.before}
+            </pre>
+          )}
+          <pre className="rounded-lg bg-success/10 p-3 text-xs whitespace-pre-wrap">
+            {proposal.after ?? ""}
+          </pre>
+        </div>
+      )}
+      <div className="flex gap-2 pt-1">
+        <Button size="sm" onClick={() => decide("approve")}>
+          <CheckIcon />
+          Approve
+        </Button>
+        <Button size="sm" variant="ghost" onClick={() => decide("reject")}>
+          Reject
+        </Button>
       </div>
     </div>
   );

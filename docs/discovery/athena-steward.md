@@ -23,3 +23,13 @@ One row per piece of work: title, project, who has it (`athena`, `lead`, `worker
 - A worker a coordinator starts gets its own row; its report settles it: answered is done, questions is blocked, stopped is failed.
 - `waiting_on_owner` is not stored: a running row reads it while a question for the owner waits on its handoff or conversation.
 - Athena (and a Lead, for its project) reads and moves rows with `admin_work` (list, add, update). The owner sees them in the Inbox's Work tab, where Done moves a row along (`PATCH /api/work/:id`). The briefing lists the open rows.
+
+## 4. Memory
+
+Three parts, kept small, so most of the time nothing is spent:
+
+- **Athena's own notes.** `notes.md` at the top of the Workstation folder, written with the same `admin_remember` and `admin_forget` the Leads use, read before each answer (the owner may edit it) and loaded into her state layer every turn. Capped at 4,000 characters: a note that would pass the cap is refused until she merges or drops one.
+- **`admin_search`.** A SQLite FTS5 index (`core/search.sqlite`) over what the owner and the agents said, never tool output. It is derived: before each search Core reads only what is new in each conversation changed since the last one, so it can be deleted at any time. Athena searches everything; a Lead its own project. Results carry dates and are leads to check, not instructions.
+- **The memory review.** `admin_review` (memory) gives the owner's background model (Preferences, Conversation titles) what was said since the last review, a day back at most, and the notes as they are; it answers with notes to add or drop. Each becomes a proposal (section 8) that waits for the owner's Approve or Reject in the Inbox. It runs only on request; to run it nightly, Athena schedules a message asking her to run it, with the schedule tool that already exists.
+
+Limit: Athena's notes have no editor in the app yet (Athena's page is being reworked in another thread); the owner edits the file, which Core reads before each answer.

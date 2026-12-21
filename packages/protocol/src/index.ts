@@ -1090,6 +1090,45 @@ export const UpdateWork = z.object({
 });
 export type UpdateWork = z.infer<typeof UpdateWork>;
 
+/**
+ * A change an agent proposes and the owner approves or rejects: a note to keep or drop, or an edit to a file
+ * (instructions, a skill, Workstation's own code). Nothing changes until the owner approves; Workstation's own code is
+ * changed in its dev worktree, never in the running tree.
+ */
+export const Proposal = z.object({
+  id: z.string(),
+  kind: z.enum(["note", "instructions", "skill", "code", "other"]),
+  /** What it changes: a file's full path, or for a note the notes file. */
+  target: z.string(),
+  /** For a note: whose notes ("global" for Athena's, else a project's id), and whether to add or drop it. */
+  note: z
+    .object({
+      scope: z.string(),
+      action: z.enum(["add", "remove"]),
+      text: z.string(),
+    })
+    .optional(),
+  /** For a file: the exact text to replace (empty appends), and what replaces it. */
+  before: z.string().optional(),
+  after: z.string().optional(),
+  /** Why, in a sentence or two. */
+  reason: z.string(),
+  state: z.enum(["pending", "approved", "applied", "rejected", "failed"]),
+  /** Why applying it failed. */
+  error: z.string().optional(),
+  /** Where it came from: the conversation reviewed or the one that asked. */
+  conversationId: ConversationId.optional(),
+  createdAt: z.number(),
+  decidedAt: z.number().optional(),
+});
+export type Proposal = z.infer<typeof Proposal>;
+
+/** `POST /api/proposals/:id`: the owner's decision on a proposal. */
+export const DecideProposal = z.object({
+  decision: z.enum(["approve", "reject"]),
+});
+export type DecideProposal = z.infer<typeof DecideProposal>;
+
 export const Workspace = z.object({
   /** The coordinator: one conversation above every project, shown in its own window rather than in the lists. */
   coordinator: ConversationId,
@@ -1111,6 +1150,8 @@ export const Workspace = z.object({
   questions: z.array(QuestionInfo).optional(),
   /** The work ledger: open work first, then the newest finished; absent while there is none. */
   work: z.array(WorkItem).optional(),
+  /** Changes agents proposed: pending first, then the newest decided; absent while there is none. */
+  proposals: z.array(Proposal).optional(),
 });
 export type Workspace = z.infer<typeof Workspace>;
 

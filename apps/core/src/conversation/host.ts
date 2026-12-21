@@ -34,6 +34,7 @@ import type {
   Project,
   ProjectPaths,
   PromptList,
+  Proposal,
   Provenance,
   QuestionInfo,
   ResetRequest,
@@ -188,7 +189,21 @@ import {
 import { type BriefingWork, briefing } from "./briefing.ts";
 import { type Checkout, makeCheckout, removeCheckout } from "./checkouts.ts";
 import { takeTurn } from "./folder-lock.ts";
-import { notesFile, notesFrom, readNotes, writeNotes } from "./notes-file.ts";
+import {
+  ATHENA_NOTES_LIMIT,
+  athenaNotesFile,
+  notesFile,
+  notesFrom,
+  readNotes,
+  writeNotes,
+} from "./notes-file.ts";
+import {
+  applyEdit,
+  parseSuggestions,
+  putProposal,
+  samePending,
+} from "./proposals.ts";
+import { type SearchHit, SearchIndex } from "./search.ts";
 import { putWork, workByHandoff, workTitle, workView } from "./work.ts";
 
 /** The tools a side chat goes without: those that write files. */
@@ -441,6 +456,8 @@ export class ConversationHost {
   /** Why each conversation's last run ended without an answer, read from Durable when it stops being busy. */
   readonly #failures = new Map<number, string>();
   #reports = new Reports();
+  /** The index over past conversations, for `admin_search`; derived, and rebuilt when deleted. */
+  #search: SearchIndex | undefined;
   /** Fits images sent in messages to the model. */
   #images: ImageProcessor | undefined;
   /** The task graph as clients see it, and its JSON, to publish only changes. */
@@ -542,6 +559,10 @@ export class ConversationHost {
       usage: () => this.usageBreakdown(),
       routingDecisions: () => this.routingDecisions(),
       work: () => this.workspace().work ?? [],
+      proposals: () => this.#state.proposals ?? [],
+      reviewMemory: () => this.reviewMemory(),
+      search: (query, projectId, limit) =>
+        this.searchConversations(query, { projectId, limit }),
       recordWork: (input) => this.recordWork(input),
       updateWork: (id, patch, projectId) =>
         this.updateWork(id, patch, projectId),
@@ -771,6 +792,9 @@ export class ConversationHost {
       created = host;
       host.#reports = reports;
       host.#images = images;
+      host.#search = new SearchIndex(
+        join(dirname(options.storagePath), "search.sqlite"),
+      );
       await host.#watchBusy();
       void host.#readFailures(
         host.#state.conversations
@@ -820,7 +844,210 @@ export class ConversationHost {
         : { personalization: state.personalization }),
       ...this.#questionsShown(state),
       ...this.#workShown(state),
+      ...this.#proposalsShown(state),
     };
+  }
+
+  #proposalsShown(state: WorkspaceState): { proposals?: Proposal[] } {
+    return state.proposals === undefined || state.proposals.length === 0
+      ? {}
+      : { proposals: state.proposals };
+  }
+
+  // ---- Proposals (proposals.ts): changes agents suggest, which the owner approves or rejects
+
+  /** Adds a pending proposal, unless the same one is pending already. */
+  propose(
+    input: Omit<Proposal, "id" | "state" | "createdAt" | "decidedAt" | "error">,
+  ): Promise<Proposal | undefined> {
+    return this.#change(async (state) => {
+      const list = state.proposals ?? [];
+      if (samePending(list, input)) return { state, result: undefined };
+      const item: Proposal = {
+        ...input,
+        id: newId().slice(0, 8),
+        state: "pending",
+        createdAt: Date.now(),
+      };
+      return {
+        state: { ...state, proposals: putProposal(list, item) },
+        result: item,
+      };
+    });
+  }
+
+  /** The owner's decision: approving applies the change at once, and a failure is kept with its reason. */
+  async decideProposal(
+    id: string,
+    decision: "approve" | "reject",
+  ): Promise<Proposal> {
+    const found = (this.#state.proposals ?? []).find((item) => item.id === id);
+    if (found === undefined) throw new WorkspaceError(404, "No such proposal.");
+    if (found.state !== "pending")
+      throw new WorkspaceError(409, `That proposal is already ${found.state}.`);
+    let next: Proposal = { ...found, decidedAt: Date.now() };
+    if (decision === "reject") next = { ...next, state: "rejected" };
+    else
+      try {
+        await this.#applyProposal(found);
+        next = { ...next, state: "applied" };
+      } catch (error) {
+        next = {
+          ...next,
+          state: "failed",
+          error: error instanceof Error ? error.message : String(error),
+        };
+      }
+    return this.#change(async (state) => ({
+      state: {
+        ...state,
+        proposals: putProposal(state.proposals ?? [], next),
+      },
+      result: next,
+    }));
+  }
+
+  async #applyProposal(proposal: Proposal): Promise<void> {
+    if (proposal.note !== undefined) {
+      const { scope, action, text } = proposal.note;
+      if (action === "add") {
+        await this.remember(scope, text);
+        return;
+      }
+      await this.#readNotes(scope);
+      const note = (this.#state.notes ?? []).find(
+        (item) => item.scope === scope && item.text === text.trim(),
+      );
+      if (note === undefined) throw new Error("That note is no longer there.");
+      await this.forget(note.id, scope);
+      return;
+    }
+    await applyEdit(
+      await this.#proposalTarget(proposal),
+      proposal.before ?? "",
+      proposal.after ?? "",
+    );
+  }
+
+  /** Where a file proposal is applied: its own path. */
+  async #proposalTarget(proposal: Proposal): Promise<string> {
+    return proposal.target;
+  }
+
+  /** The owner's cheap background model (Preferences, Conversation titles), or undefined when none is chosen. */
+  #backgroundModel() {
+    const ref = this.#titleModel().trim();
+    const slash = ref.indexOf("/");
+    if (slash <= 0) return undefined;
+    return this.#models.getModel(ref.slice(0, slash), ref.slice(slash + 1));
+  }
+
+  /** Asks the background model one question and returns its text. */
+  async #askBackground(system: string, text: string): Promise<string> {
+    const model = this.#backgroundModel();
+    if (model === undefined)
+      throw new WorkspaceError(
+        409,
+        "Choose a background model first: Preferences, Models, Conversation titles.",
+      );
+    const answer = await this.#models.completeSimple(
+      model,
+      {
+        systemPrompt: system,
+        messages: [{ role: "user", content: text, timestamp: Date.now() }],
+      },
+      { maxTokens: 2000, signal: AbortSignal.timeout(120_000) },
+    );
+    if (answer.stopReason === "error")
+      throw new WorkspaceError(
+        502,
+        `The background model failed: ${answer.errorMessage ?? "no reason given"}`,
+      );
+    return answer.content
+      .map((part) => (part.type === "text" ? part.text : ""))
+      .join("");
+  }
+
+  /**
+   * The memory review: the background model reads what was said since the last review (a day back at most, the first
+   * time) and the notes as they are, and proposes notes to add or drop. Returns the proposals it made.
+   */
+  async reviewMemory(): Promise<Proposal[]> {
+    const index = this.#search;
+    if (index === undefined) return [];
+    const now = Date.now();
+    const since = Math.max(
+      this.#state.reviewedAt ?? 0,
+      now - 24 * 60 * 60 * 1000,
+    );
+    await this.searchConversations("", {});
+    const state = this.#state;
+    const titles = new Map(
+      state.conversations.map((item) => [item.id, item.title]),
+    );
+    const lines = index.recent(since, new Set(titles.keys()), 30_000);
+    await this.#readNotes("global");
+    for (const project of state.projects) await this.#readNotes(project.id);
+    const notes = this.#state.notes ?? [];
+    const scopeName = (scope: string) =>
+      scope === "global"
+        ? "global"
+        : (state.projects.find((item) => item.id === scope)?.name ?? scope);
+    const input = [
+      "Notes now:",
+      ...(notes.length === 0
+        ? ["(none)"]
+        : notes.map((note) => `- [${scopeName(note.scope)}] ${note.text}`)),
+      "",
+      `Projects: ${state.projects.map((item) => item.name).join(", ") || "(none)"}`,
+      "",
+      "Conversations since the last review:",
+      ...(lines.length === 0
+        ? ["(nothing new)"]
+        : lines.map(
+            (line) =>
+              `[${titles.get(line.conversationId) ?? line.conversationId}] ${line.role === "user" ? "Message" : "Agent"}: ${line.text}`,
+          )),
+    ].join("\n");
+    const made: Proposal[] = [];
+    if (lines.length > 0) {
+      const answer = await this.#askBackground(
+        prompts.text("review.memory"),
+        input,
+      );
+      for (const item of parseSuggestions(answer).slice(0, 8)) {
+        const text = item.text?.trim() ?? "";
+        const action = item.action === "remove" ? "remove" : "add";
+        const raw = item.scope?.trim() ?? "global";
+        const project = state.projects.find(
+          (p) => p.id === raw || p.name.toLowerCase() === raw.toLowerCase(),
+        );
+        const scope = project?.id ?? "global";
+        if (text === "" || text.length > 600) continue;
+        if (
+          action === "remove" &&
+          !notes.some((note) => note.scope === scope && note.text === text)
+        )
+          continue;
+        const target =
+          scope === "global"
+            ? athenaNotesFile(this.#root())
+            : notesFile(this.#root(), project?.name ?? scope);
+        const proposal = await this.propose({
+          kind: "note",
+          target,
+          note: { scope, action, text },
+          reason:
+            item.reason?.trim().slice(0, 300) || "From the memory review.",
+        });
+        if (proposal !== undefined) made.push(proposal);
+      }
+    }
+    await this.#change(async (current) => ({
+      state: { ...current, reviewedAt: now },
+      result: undefined,
+    }));
+    return made;
   }
 
   /** The ledger as the screens show it: rows with a question waiting for the owner read `waiting_on_owner`. */
@@ -2381,6 +2608,14 @@ export class ConversationHost {
     const note = await this.#change(async (state) => {
       if (scope !== "global" && !state.projects.some((p) => p.id === scope))
         throw new WorkspaceError(404, "No such project.");
+      const used = (state.notes ?? [])
+        .filter((item) => item.scope === "global")
+        .reduce((sum, item) => sum + item.text.length + 3, 0);
+      if (scope === "global" && used + text.trim().length > ATHENA_NOTES_LIMIT)
+        throw new WorkspaceError(
+          409,
+          `Athena's notes are full (${ATHENA_NOTES_LIMIT} characters): forget or merge one first.`,
+        );
       const note: MemoryNote = {
         id: randomUUID().slice(0, 8),
         scope,
@@ -2440,12 +2675,18 @@ export class ConversationHost {
     return (this.#state.notes ?? []).find((note) => note.id === id)?.scope;
   }
 
-  /** The project whose notes file a scope names; Athena's own notes (`global`) are not a file. */
+  /** The notes file a scope names: a project's, or Athena's own (`global`) at the top of the Workstation folder. */
   #notesOf(
     scope: string | undefined,
-  ): { path: string; name: string } | undefined {
+  ): { path: string; name: string; about?: string } | undefined {
     if (scope === undefined || this.#workstationFolder === undefined)
       return undefined;
+    if (scope === "global")
+      return {
+        path: athenaNotesFile(this.#root()),
+        name: this.#state.profile.name,
+        about: "What Athena keeps between conversations, loaded on every turn.",
+      };
     const project = this.#state.projects.find((item) => item.id === scope);
     return project === undefined
       ? undefined
@@ -2501,7 +2742,7 @@ export class ConversationHost {
     try {
       if (texts.length === 0 && (await readNotes(file.path)) === undefined)
         return;
-      await writeNotes(file.path, file.name, texts);
+      await writeNotes(file.path, file.name, texts, file.about);
     } catch (error) {
       this.#log.warn(`could not write ${file.path}`, { error });
     }
@@ -4005,10 +4246,12 @@ export class ConversationHost {
 
   /** Brings a conversation's stored agent in line with the workspace before it answers. */
   async #prepare(conversation: Conversation): Promise<void> {
-    // The project's notes are a file the owner may have edited since the last answer.
+    // The notes are a file the owner may have edited since the last answer: the project's, or Athena's own.
     await this.#readNotes(
-      projectOf(this.#state, this.#stored(this.#state, conversation.id)).project
-        ?.id,
+      conversation.id === this.coordinatorId
+        ? "global"
+        : projectOf(this.#state, this.#stored(this.#state, conversation.id))
+            .project?.id,
     );
     const stored = this.#stored(this.#state, conversation.id);
     const want = await this.#withActiveAgent(
@@ -4858,7 +5101,52 @@ export class ConversationHost {
       await (await channel.catch(() => undefined))?.close();
     this.#channels.clear();
     await this.#queue;
+    this.#search?.close();
     await this.#harness.close(context);
+  }
+
+  /**
+   * Searches what was said in past conversations: every conversation, or one project's (its coordinator, workers and
+   * other conversations). The index catches up on what is new first.
+   */
+  async searchConversations(
+    query: string,
+    options: { projectId?: string | undefined; limit?: number } = {},
+  ): Promise<(SearchHit & { title: string; project?: string })[]> {
+    const index = this.#search;
+    if (index === undefined) return [];
+    const state = this.#state;
+    const inScope = state.conversations.filter(
+      (item) =>
+        options.projectId === undefined ||
+        (item.coordinatorOf ?? projectOf(state, item).project?.id) ===
+          options.projectId,
+    );
+    await index.update(inScope, async (id, after, limit) => {
+      const channel = await this.#channel(id);
+      try {
+        return await channel.transcript(after, limit);
+      } finally {
+        this.#releaseChannel(id, channel);
+      }
+    });
+    const byId = new Map(inScope.map((item) => [item.id, item]));
+    return index
+      .search(query, new Set(byId.keys()), options.limit ?? 10)
+      .map((hit) => {
+        const conversation = byId.get(hit.conversationId);
+        const project =
+          conversation === undefined
+            ? undefined
+            : (state.projects.find(
+                (item) => item.id === conversation.coordinatorOf,
+              ) ?? projectOf(state, conversation).project);
+        return {
+          ...hit,
+          title: conversation?.title ?? `conversation ${hit.conversationId}`,
+          ...(project === undefined ? {} : { project: project.name }),
+        };
+      });
   }
 }
 

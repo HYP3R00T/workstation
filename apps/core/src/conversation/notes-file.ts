@@ -8,6 +8,14 @@ import { dirname, join } from "node:path";
 import type { MemoryNote } from "@workstation/protocol";
 import { folderName } from "./folders.ts";
 
+/** The most Athena's own notes may hold, in characters: they are in her prompt on every turn. */
+export const ATHENA_NOTES_LIMIT = 4000;
+
+/** Where Athena's own notes are kept: `notes.md` at the top of the Workstation folder. */
+export function athenaNotesFile(root: string): string {
+  return join(root, "notes.md");
+}
+
 /** Where a project's notes are kept. */
 export function notesFile(root: string, projectName: string): string {
   return join(root, "projects", folderName(projectName, "project"), "notes.md");
@@ -17,11 +25,12 @@ export function notesFile(root: string, projectName: string): string {
 export function renderNotes(
   projectName: string,
   texts: readonly string[],
+  about = "What this project's coordinator keeps between conversations.",
 ): string {
   return [
     `# Notes: ${projectName}`,
     "",
-    "What this project's coordinator keeps between conversations. One note per bullet; edit or delete them freely.",
+    `${about} One note per bullet; edit or delete them freely.`,
     "",
     ...texts.map(
       (text) =>
@@ -67,10 +76,11 @@ export async function writeNotes(
   path: string,
   projectName: string,
   texts: readonly string[],
+  about?: string,
 ): Promise<void> {
   await mkdir(dirname(path), { recursive: true });
   const temporary = `${path}.${process.pid}.tmp`;
-  await writeFile(temporary, renderNotes(projectName, texts), "utf8");
+  await writeFile(temporary, renderNotes(projectName, texts, about), "utf8");
   await rename(temporary, path);
 }
 

@@ -21,6 +21,7 @@ import {
   mergeSections,
   Personalization,
   type Project,
+  type Proposal,
   personalSections,
   type QuestionInfo,
   type Section,
@@ -115,6 +116,10 @@ export type WorkspaceState = {
   questions?: StoredQuestion[] | undefined;
   /** The work ledger (work.ts): open rows, then the newest finished. */
   work?: WorkItem[] | undefined;
+  /** Changes agents proposed for the owner to approve (proposals.ts). */
+  proposals?: Proposal[] | undefined;
+  /** When the last memory review read up to. */
+  reviewedAt?: number | undefined;
 };
 
 /**
@@ -194,6 +199,8 @@ type StoredState = {
   questions?: StoredQuestion[];
   /** Absent in documents stored before 2026-12-21's work ledger, and while it is empty. */
   work?: WorkItem[];
+  proposals?: Proposal[];
+  reviewedAt?: number;
 };
 
 // Durable stores plain JSON; the shape above is checked by Core alone, which is its only writer.
@@ -296,6 +303,8 @@ export function fromStored(json: Readonly<JsonObject>): WorkspaceState {
     personalization: personalizationFrom(stored),
     questions: stored.questions,
     work: stored.work,
+    proposals: stored.proposals,
+    reviewedAt: stored.reviewedAt,
   };
 }
 
@@ -375,6 +384,12 @@ export function toStored(state: WorkspaceState): JsonObject {
       ...(state.work === undefined || state.work.length === 0
         ? {}
         : { work: state.work }),
+      ...(state.proposals === undefined || state.proposals.length === 0
+        ? {}
+        : { proposals: state.proposals }),
+      ...(state.reviewedAt === undefined
+        ? {}
+        : { reviewedAt: state.reviewedAt }),
     } satisfies StoredState),
   ) as JsonObject;
 }
@@ -555,7 +570,11 @@ function profileVariables(
 export function memoryText(state: WorkspaceState, scope: string): string {
   const notes = (state.notes ?? []).filter((note) => note.scope === scope);
   if (notes.length === 0) return "";
-  return `Notes this project's coordinator keeps between conversations, each with its ID:\n${notes.map((note) => `- [${note.id}] ${note.text}`).join("\n")}`;
+  const head =
+    scope === "global"
+      ? "Your own notes (notes.md in the Workstation folder), kept between conversations, each with its ID:"
+      : "Notes this project's coordinator keeps between conversations, each with its ID:";
+  return `${head}\n${notes.map((note) => `- [${note.id}] ${note.text}`).join("\n")}`;
 }
 
 /** A profile's own instructions for one conversation: its file, with the variables filled in. */
@@ -689,7 +708,11 @@ export function instructionLayers(
     level: "state",
     text: [
       status,
-      project === undefined ? undefined : memoryText(state, project.id),
+      project === undefined
+        ? profile === PROFILES.athena
+          ? memoryText(state, "global")
+          : undefined
+        : memoryText(state, project.id),
       conversation?.sideOf === undefined ? undefined : SIDE_CHAT_RULE,
       briefing,
     ]

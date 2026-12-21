@@ -1,7 +1,12 @@
-// The inbox's calls: marking items read, and moving a work ledger row along. The items come with the workspace.
+// The inbox's calls: marking items read, deciding proposals, and moving a work ledger row along. The items come with the workspace.
 import type { UpdateWork } from "@workstation/protocol";
 import { useEffect } from "react";
 import { call } from "@/lib/api.ts";
+
+/** The owner's decision on a proposed change: approving applies it. */
+export function decideProposal(id: string, decision: "approve" | "reject") {
+  return call("POST", `/api/proposals/${id}`, { decision });
+}
 
 /** Moves a row of the work ledger along, from the Inbox's Work tab. */
 export function updateWork(id: string, patch: UpdateWork) {

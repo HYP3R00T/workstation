@@ -209,7 +209,7 @@ describe("admin tools", () => {
     assert.doesNotMatch(projects.text, /Beta|Gamma/);
   });
 
-  test("project coordinators keep their own notes, the owner edits and drops them, and Athena keeps none", async () => {
+  test("project coordinators keep their own notes, the owner edits and drops them, and Athena keeps her own", async () => {
     const global = (await workspace()).coordinator;
     const kept = await admin(alphaCoordinator.id, "admin_remember", {
       text: "The owner wants tests before a merge.",
@@ -219,11 +219,17 @@ describe("admin tools", () => {
       (note) => note.text === "The owner wants tests before a merge.",
     );
     assert.equal(mine?.scope, alpha.id);
-    // Athena's notes are her owner's instructions for her instead.
+    // Athena keeps her own notes, apart from any project's.
     const athena = await admin(global, "admin_remember", {
       text: "Mornings are for review.",
     });
-    assert.equal(athena.isError, true);
+    assert.equal(athena.isError, false);
+    assert.equal(
+      (await workspace()).notes?.find(
+        (note) => note.text === "Mornings are for review.",
+      )?.scope,
+      "global",
+    );
     // Another project's coordinator cannot drop Alpha's note.
     const betaCoordinator = (
       await request<ConversationInfo>(
@@ -246,7 +252,12 @@ describe("admin tools", () => {
       (await request("DELETE", `/api/notes/${mine?.id}`)).status,
       200,
     );
-    assert.deepEqual((await workspace()).notes ?? [], []);
+    assert.deepEqual(
+      ((await workspace()).notes ?? []).filter(
+        (note) => note.scope !== "global",
+      ),
+      [],
+    );
   });
 
   test("a project coordinator cannot reach outside its project", async () => {

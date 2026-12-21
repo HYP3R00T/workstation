@@ -499,6 +499,54 @@ export class Channel {
     };
   }
 
+  /**
+   * What the person and the agent said after entry `after`, oldest first, whole: user messages and answer text, no
+   * tool calls, tool output or thinking. For the conversation search index.
+   */
+  async transcript(
+    after: number,
+    limit: number,
+  ): Promise<
+    {
+      id: number;
+      role: "user" | "assistant";
+      text: string;
+      at: number | undefined;
+    }[]
+  > {
+    const page = await this.#conversation.entries(
+      { minEntryId: (after + 1) as EntryId, order: "ascending" },
+      limit,
+      undefined,
+      context,
+    );
+    return page.items.flatMap((entry) => {
+      const item = toItem(entry, true);
+      const message = entry.model?.[0] as { timestamp?: number } | undefined;
+      const at = message?.timestamp;
+      const text =
+        item?.kind === "user"
+          ? item.text.text
+          : item?.kind === "assistant"
+            ? item.blocks
+                .flatMap((block) =>
+                  block.type === "text" ? [block.text.text] : [],
+                )
+                .join("\n")
+            : "";
+      // An entry with nothing to index still moves the index past it.
+      return [
+        {
+          id: entry.id,
+          role:
+            item?.kind === "user" ? ("user" as const) : ("assistant" as const),
+          text: text.trim(),
+          at,
+        },
+      ];
+    });
+  }
+
   /** One item with its texts whole, for "show full output". */
   async item(id: number): Promise<Item | undefined> {
     const page = await this.#conversation.entries(

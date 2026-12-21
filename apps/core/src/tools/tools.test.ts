@@ -187,14 +187,14 @@ describe("tools and a conversation's setup", () => {
     // Off by default for the coordinator, whatever the machine's switch says, and never locked.
     let current = await setup(workspace.coordinator);
     assert.equal(tool(current, "write")?.enabled, false);
-    assert.equal(tool(current, "admin_remember")?.enabled, false);
+    assert.equal(tool(current, "admin_remember")?.enabled, true);
     assert.doesNotMatch(tool(current, "write")?.unavailable ?? "", /Not for/);
     await request("PUT", `/api/conversations/${workspace.coordinator}/tools`, {
-      tools: { write: true, admin_remember: true },
+      tools: { write: true, admin_remember: false },
     });
     current = await setup(workspace.coordinator);
     assert.equal(tool(current, "write")?.enabled, true);
-    assert.equal(tool(current, "admin_remember")?.enabled, true);
+    assert.equal(tool(current, "admin_remember")?.enabled, false);
     await request("PUT", `/api/conversations/${workspace.coordinator}/tools`, {
       tools: { write: null, admin_remember: null },
     });

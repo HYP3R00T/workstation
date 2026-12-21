@@ -92,7 +92,7 @@ The coordinator has no file tools, so it writes the file only through `admin_rem
 
 ## Kept as they are
 
-- The `admin_*` tools, 15 since `admin_work` (2026-12-21). One code-mode interface would be smaller, but only pays off if Athena does bulk work.
+- The `admin_*` tools, 17 since `admin_work`, `admin_search` and `admin_review` (2026-12-21). One code-mode interface would be smaller, but only pays off if Athena does bulk work.
 - Code mode stays a switch of its own, and tool search stays out of the switched-off note.
 - Personalization and the instructions for every conversation stay two stores, read one after the other.
 - A project coordinator's persona is still chosen when the coordinator is first opened, and cannot be changed afterwards from the settings.

@@ -257,6 +257,10 @@ const answer: FauxResponseFactory = (context) => {
       "There is nothing for the stub model to answer.",
     );
   const prompt = textOf(last);
+  // "reply with: <text>" answers with that text (the last such line): a scripted answer for passes that read
+  // conversations.
+  const reply = [...prompt.matchAll(/\breply with: (.+)$/gim)].at(-1);
+  if (reply !== undefined) return fauxAssistantMessage(reply[1] ?? "");
   const pictures = Array.isArray(last.content)
     ? last.content.filter((block) => block.type === "image").length
     : 0;
