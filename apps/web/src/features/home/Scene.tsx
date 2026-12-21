@@ -114,23 +114,30 @@ export function Scene({ scene }: { scene: SceneId }) {
   if (shown.slot !== slot) setShown({ slot, before: shown.slot });
   return (
     <div className="relative size-full overflow-hidden" aria-hidden>
-      {scene === "sand" ? (
-        <img src={SAND_PICTURE} alt="" className={COVER} />
-      ) : scene === "own" ? (
-        own === undefined ? null : (
-          <img src={own} alt="" className={COVER} />
-        )
-      ) : scene === "none" ? null : (
-        <>
-          <PixelPlace place={scene} slot={shown.before} className={COVER} />
-          <PixelPlace
-            key={shown.slot}
-            place={scene}
-            slot={shown.slot}
-            className={COVER}
-            fade={shown.before !== shown.slot}
-          />
-        </>
+      {/* Softly out of focus and a little dimmed, so the greeting and the box over it read; a little larger, so the
+          blurred edges stay outside. */}
+      <div className="absolute -inset-3 blur-[3px]">
+        {scene === "sand" ? (
+          <img src={SAND_PICTURE} alt="" className={COVER} />
+        ) : scene === "own" ? (
+          own === undefined ? null : (
+            <img src={own} alt="" className={COVER} />
+          )
+        ) : scene === "none" ? null : (
+          <>
+            <PixelPlace place={scene} slot={shown.before} className={COVER} />
+            <PixelPlace
+              key={shown.slot}
+              place={scene}
+              slot={shown.slot}
+              className={COVER}
+              fade={shown.before !== shown.slot}
+            />
+          </>
+        )}
+      </div>
+      {scene === "none" ? null : (
+        <div className="absolute inset-0 bg-background/20" />
       )}
       {/* The bottom fades into the page, so the cards below sit on calm ground. */}
       <div className="absolute inset-x-0 bottom-0 h-24 bg-linear-to-b from-transparent to-background" />
