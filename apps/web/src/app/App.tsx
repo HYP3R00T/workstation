@@ -29,8 +29,6 @@ import {
 } from "@/features/activity/ActivityPage.tsx";
 import { DEFAULT_FONT, useAppliedFonts } from "@/features/appearance/fonts.ts";
 import { ThemePicker } from "@/features/appearance/ThemePicker.tsx";
-import { AthenaFloat } from "@/features/athena/AthenaFloat.tsx";
-import { AthenaKeeps, AthenaList } from "@/features/athena/AthenaPanels.tsx";
 import { Chat } from "@/features/chat/Chat.tsx";
 import { StartContext } from "@/features/chat/StartContext.tsx";
 import { useConversation } from "@/features/chat/use-conversation.ts";
@@ -84,11 +82,14 @@ import { ProjectPage } from "@/features/projects/ProjectPage.tsx";
 import { ProjectSettings } from "@/features/projects/ProjectSettings.tsx";
 import {
   closeProjectPage,
-  openProjectPage,
   useProjectPage,
 } from "@/features/projects/project-page.ts";
 import { SchedulesPage } from "@/features/schedules/SchedulesPage.tsx";
+import { ContextMeter } from "@/features/setup/ContextMeter.tsx";
 import type { SetupTarget } from "@/features/setup/SetupPanel.tsx";
+import { Pane } from "@/features/split/pane.tsx";
+import { SidePane } from "@/features/split/SidePane.tsx";
+import { openSide, sideNow, useSide } from "@/features/split/split.ts";
 import {
   openStudio,
   refreshStudios,
@@ -98,18 +99,6 @@ import {
 import { StudioMain } from "@/features/studios/StudioMain.tsx";
 import { StudiosGallery } from "@/features/studios/StudiosGallery.tsx";
 import { StudiosList } from "@/features/studios/StudiosList.tsx";
-import { SidePane } from "@/features/tabs/SidePane.tsx";
-import { TabStrip } from "@/features/tabs/TabStrip.tsx";
-import {
-  addTab,
-  closeTab,
-  tabs as currentTabs,
-  keepTabs,
-  neighbour,
-  openSide,
-  type Tabs,
-  useTabs,
-} from "@/features/tabs/tabs.ts";
 import { runInTerminal } from "@/features/terminal/panel.ts";
 import { WithTerminal } from "@/features/terminal/WithTerminal.tsx";
 import { UsageSpace } from "@/features/usage/UsageSpace.tsx";
@@ -230,80 +219,70 @@ function Workbench({ conversation }: { conversation: Conversation }) {
     [values, accentProject],
   );
   const studios = useStudios();
-  /** A project page to show again once the conversation under it is back, when leaving the coordinator. */
-  const reopenBoard = useRef<typeof board>(undefined);
+  const side = useSide();
   // Opening a conversation from anywhere (a card, the palette) leaves the board.
   // biome-ignore lint/correctness/useExhaustiveDependencies: a change of conversation is the reason
-  useEffect(() => {
-    const again = reopenBoard.current;
-    reopenBoard.current = undefined;
-    if (again === undefined) closeProjectPage();
-    else openProjectPage(again.projectId, again.tab);
-  }, [conversation.selected]);
-  /** Where the owner was before opening the coordinator, to go back to. */
-  const beforeCoordinator = useRef<{
-    selected: number | undefined;
-    draftSection: string | undefined;
-    activity: Activity;
-    tab: PreferenceTab | undefined;
-    board: typeof board;
-  }>(undefined);
-  const coordinatorShown = (shell: Shell) =>
-    workspace !== undefined &&
-    conversation.selected === workspace.coordinator &&
-    shell.preferencesTab === undefined &&
-    shell.activity !== "schedules" &&
-    shell.activity !== "gallery" &&
-    shell.activity !== "home" &&
-    shell.activity !== "activity" &&
-    shell.activity !== "usage" &&
-    shell.activity !== "inbox" &&
-    shell.activity !== "studios" &&
-    board === undefined;
+  useEffect(() => closeProjectPage(), [conversation.selected]);
+  /** Shows the conversation area, leaving a page (Preferences, a project's page, another area) that hides it. */
+  const showConversations = (shell: Shell) => {
+    closeProjectPage();
+    shell.closePreferences();
+    if (shell.activity !== "conversations" && shell.activity !== "machines")
+      shell.selectActivity("conversations");
+  };
+  // Athena is a conversation like any other, pinned at the top of the Projects list.
   const coordinator: CoordinatorControl = {
-    profile: workspace?.profile,
-    isOpen: coordinatorShown,
-    leave: (shell) => {
-      const before = beforeCoordinator.current;
-      beforeCoordinator.current = undefined;
-      if (
-        before?.selected !== undefined &&
-        before.selected !== workspace?.coordinator
-      )
-        conversation.select(before.selected);
-      else conversation.startDraft(before?.draftSection);
-      if (!shell.isOpen("secondary")) shell.toggle("secondary");
-    },
-    toggle: (shell) => {
+    open: (shell) => {
       if (workspace === undefined) return;
-      if (coordinatorShown(shell)) {
-        const before = beforeCoordinator.current;
-        beforeCoordinator.current = undefined;
-        if (before === undefined) return;
-        reopenBoard.current = before.board;
-        if (before.selected !== undefined) conversation.select(before.selected);
-        else conversation.startDraft(before.draftSection);
-        if (before.tab !== undefined) shell.openPreferences(before.tab);
-        else if (before.activity !== shell.activity)
-          shell.selectActivity(before.activity);
-        return;
-      }
-      beforeCoordinator.current = {
-        selected: conversation.selected,
-        draftSection: conversation.draftSection,
-        activity: shell.activity,
-        tab: shell.preferencesTab,
-        board,
-      };
-      closeProjectPage();
-      // Schedules, Components and Preferences show no conversation: the coordinator opens under Conversations.
-      if (shell.activity !== "conversations" && shell.activity !== "machines")
-        shell.selectActivity("conversations");
+      showConversations(shell);
       conversation.select(workspace.coordinator);
     },
+    openSide: (shell) => {
+      if (workspace === undefined) return;
+      if (sideNow() === workspace.coordinator) {
+        openSide(undefined);
+        return;
+      }
+      const main = conversation.selected;
+      // Nothing to sit beside (a new conversation, or she is the one on screen): she opens in the main pane.
+      if (main === undefined || main === workspace.coordinator) {
+        coordinator.open(shell);
+        return;
+      }
+      showConversations(shell);
+      openSide(workspace.coordinator);
+    },
   };
+  const toolbox = (
+    <Toolbox
+      conversationId={conversation.conversationId}
+      workspace={workspace}
+      items={conversation.items}
+      setup={setupTarget(conversation)}
+      usage={conversation.live.usage}
+      onSideChat={
+        conversation.conversationId === undefined
+          ? undefined
+          : () =>
+              void conversation.fork("side").then((result) => {
+                if ("id" in result) openSide(result.id);
+              })
+      }
+      onFork={
+        conversation.items.length === 0
+          ? undefined
+          : () => {
+              const last = conversation.items.at(-1);
+              if (last === undefined) return;
+              void conversation.fork(last.id).then((result) => {
+                if ("id" in result) conversation.selectStarted(result.id);
+              });
+            }
+      }
+    />
+  );
   const chat = (
-    <TabbedMain conversation={conversation}>
+    <SplitView conversation={conversation} toolbox={toolbox}>
       <Chat
         conversation={conversation}
         onOpen={conversation.selectStarted}
@@ -343,7 +322,7 @@ function Workbench({ conversation }: { conversation: Conversation }) {
             }
           : {})}
       />
-    </TabbedMain>
+    </SplitView>
   );
   const studioView =
     studios.view !== undefined &&
@@ -367,7 +346,6 @@ function Workbench({ conversation }: { conversation: Conversation }) {
       <ShellLayout
         primary={
           <Rail
-            coordinator={coordinator}
             needsYou={needsYouCount}
             nickname={workspace?.personalization?.nickname}
           />
@@ -500,50 +478,18 @@ function Workbench({ conversation }: { conversation: Conversation }) {
         hideRight={
           conversation.conversationId === undefined ||
           board !== undefined ||
-          studioView
+          studioView ||
+          // In a split, each pane has its toolbox inside it.
+          (side !== undefined && side !== conversation.selected)
         }
-        right={
-          <ErrorBoundary where="sidebar">
-            {workspace !== undefined &&
-            conversation.selected === workspace.coordinator ? (
-              <AthenaKeeps workspace={workspace} />
-            ) : (
-              <Toolbox
-                conversationId={conversation.conversationId}
-                workspace={workspace}
-                items={conversation.items}
-                setup={setupTarget(conversation)}
-                usage={conversation.live.usage}
-                onSideChat={
-                  conversation.conversationId === undefined
-                    ? undefined
-                    : () =>
-                        void conversation.fork("side").then((result) => {
-                          if ("id" in result) openSide(result.id);
-                        })
-                }
-                onFork={
-                  conversation.items.length === 0
-                    ? undefined
-                    : () => {
-                        const last = conversation.items.at(-1);
-                        if (last === undefined) return;
-                        void conversation.fork(last.id).then((result) => {
-                          if ("id" in result)
-                            conversation.selectStarted(result.id);
-                        });
-                      }
-                }
-              />
-            )}
-          </ErrorBoundary>
-        }
+        right={<ErrorBoundary where="sidebar">{toolbox}</ErrorBoundary>}
         statusBar={
           <>
             <AppCommands
               onSelectTheme={openThemePicker}
               onQuickPick={setQuickPick}
-              onToggleCoordinator={coordinator.toggle}
+              onOpenCoordinator={coordinator.open}
+              onOpenCoordinatorSide={coordinator.openSide}
               {...(workspace === undefined
                 ? {}
                 : { coordinatorName: workspace.profile.name })}
@@ -603,29 +549,10 @@ function Workbench({ conversation }: { conversation: Conversation }) {
             />
             <ShortcutSheet />
             <ThemePicker open={themePicker} onOpenChange={setThemePicker} />
-            <AthenaFloat
-              workspace={workspace}
-              sees={(shell) =>
-                seesText(shell, workspace, conversation, board, studios)
-              }
-              onOpenFull={() => {
-                if (shellRef.current !== undefined)
-                  coordinator.toggle(shellRef.current);
-              }}
-              composerControls={(other) => (
-                <ComposerControls
-                  conversation={other}
-                  id={workspace?.coordinator}
-                />
-              )}
-            />
             <ShellRef target={shellRef} />
             <StatusBar
               status={conversation.status}
-              busy={conversation.live.busy}
               workspace={workspace}
-              conversationId={conversation.conversationId}
-              usage={conversation.live.usage}
               onOpen={(id) => {
                 closeProjectPage();
                 conversation.select(id);
@@ -668,17 +595,6 @@ function Secondary({
         />
       );
     case "conversations":
-      if (
-        conversation.workspace !== undefined &&
-        conversation.selected === conversation.workspace.coordinator &&
-        board === undefined
-      )
-        return (
-          <AthenaList
-            workspace={conversation.workspace}
-            busy={conversation.live.busy}
-          />
-        );
       return (
         <ConversationsPanel
           machineName={LOCAL_MACHINE.name}
@@ -827,133 +743,98 @@ function terminalFolder(
   return placeOf(workspace, id).project?.folders[0];
 }
 
-/** Whether a conversation shows beside `shown`. */
-function sideOpen(tabs: Tabs, shown: number | undefined): boolean {
-  return tabs.side !== undefined && tabs.side !== shown;
-}
-
 /**
- * The main conversation under its tabs, with a second conversation beside it when one is open to the side (not on a
- * narrow window). Opening a conversation adds its tab.
+ * The main conversation, with a second one beside it when one is open to the side (not on a narrow window). Each pane
+ * is a whole conversation: its title bar, its close button, its message box and its toolbox.
  */
-function TabbedMain({
+function SplitView({
   conversation,
+  toolbox,
   children,
 }: {
   conversation: Conversation;
+  /** The main conversation's toolbox, inside its pane while split. */
+  toolbox: ReactNode;
   children: ReactNode;
 }) {
   const shell = useShell();
-  const tabs = useTabs();
+  const side = useSide();
   const shown = conversation.selected;
-  const previous = useRef<number | undefined>(undefined);
+  /** The conversation shown before this one, which Mod+\ opens beside it. */
+  const before = useRef<number | undefined>(undefined);
+  const current = useRef<number | undefined>(undefined);
   useEffect(() => {
-    if (shown === undefined) return;
-    addTab(shown, previous.current);
-    previous.current = shown;
+    if (shown === undefined || shown === current.current) return;
+    before.current = current.current;
+    current.current = shown;
   }, [shown]);
   const workspace = conversation.workspace;
+  // A side conversation that was deleted closes its pane.
   useEffect(() => {
-    if (workspace === undefined) return;
-    const ids = new Set(workspace.conversations.map((item) => item.id));
-    keepTabs((id) => ids.has(id));
-  }, [workspace]);
+    if (
+      workspace !== undefined &&
+      side !== undefined &&
+      !workspace.conversations.some((item) => item.id === side)
+    )
+      openSide(undefined);
+  }, [workspace, side]);
+  const [focused, setFocused] = useState<"main" | "side">("main");
   const select = conversation.select;
-  const startDraft = conversation.startDraft;
   const commands = useMemo<Command[]>(
     () => [
       {
-        id: "view.nextTab",
-        title: "Show the next tab",
-        category: "View",
-        keys: [{ key: "Mod+Alt+ArrowRight" }],
-        worksWhileTyping: true,
-        run: () => {
-          const next = neighbour(previous.current, 1);
-          if (next !== undefined) select(next);
-        },
-      },
-      {
-        id: "view.previousTab",
-        title: "Show the previous tab",
-        category: "View",
-        keys: [{ key: "Mod+Alt+ArrowLeft" }],
-        worksWhileTyping: true,
-        run: () => {
-          const next = neighbour(previous.current, -1);
-          if (next !== undefined) select(next);
-        },
-      },
-      {
-        id: "view.closeTab",
-        title: "Close this tab",
-        category: "View",
-        keys: [{ key: "Mod+Alt+W" }],
-        worksWhileTyping: true,
-        run: () => {
-          const current = previous.current;
-          if (current === undefined) return;
-          const next = closeTab(current);
-          if (next === undefined) startDraft(undefined);
-          else select(next);
-        },
-      },
-      {
         id: "view.toggleSidePane",
         keywords: "split pane two conversations side by side",
-        title: "Open a tab to the side, or close the side pane",
+        title:
+          "Open the previous conversation to the side, or close the side pane",
         category: "View",
         keys: [{ key: "Mod+\\" }],
         worksWhileTyping: true,
         run: () => {
-          const now = currentTabs();
-          openSide(
-            now.side !== undefined
-              ? undefined
-              : now.open.find((id) => id !== previous.current),
-          );
+          if (sideNow() !== undefined) openSide(undefined);
+          else if (
+            before.current !== undefined &&
+            before.current !== current.current
+          )
+            openSide(before.current);
         },
       },
     ],
-    [select, startDraft],
+    [],
   );
   useRegisterCommands(commands);
-  const side = sideOpen(tabs, shown) && !shell.narrow ? tabs.side : undefined;
+  const closeMain = useCallback(() => {
+    const other = sideNow();
+    openSide(undefined);
+    if (other !== undefined) select(other);
+  }, [select]);
+  if (side === undefined || side === shown || shell.narrow)
+    return <div className="h-full min-h-0">{children}</div>;
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      <TabStrip
-        workspace={workspace}
-        shown={shown}
-        onShow={select}
-        onNothingLeft={() => startDraft(undefined)}
-      />
-      {side === undefined ? (
-        <div className="min-h-0 flex-1">{children}</div>
-      ) : (
-        <ResizablePanelGroup
-          orientation="horizontal"
-          className="min-h-0 flex-1"
+    <ResizablePanelGroup orientation="horizontal" className="h-full min-h-0">
+      <ResizablePanel id="main" minSize="360px">
+        <Pane
+          toolbox={toolbox}
+          focused={focused === "main"}
+          onFocus={() => setFocused("main")}
+          onClose={closeMain}
         >
-          <ResizablePanel id="main" minSize="320px">
-            <div className="flex h-full min-w-0 flex-col">{children}</div>
-          </ResizablePanel>
-          <ResizableHandle className="w-px bg-border/50" />
-          <ResizablePanel id="side" minSize="320px">
-            <SidePane
-              key={side}
-              id={side}
-              onMakeMain={(id) => {
-                openSide(shown);
-                select(id);
-              }}
-              composerControls={(other) => (
-                <ComposerControls conversation={other} id={side} />
-              )}
-            />
-          </ResizablePanel>
-        </ResizablePanelGroup>
-      )}
-    </div>
+          {children}
+        </Pane>
+      </ResizablePanel>
+      <ResizableHandle className="w-px bg-border/50" />
+      <ResizablePanel id="side" minSize="360px">
+        <SidePane
+          key={side}
+          id={side}
+          focused={focused === "side"}
+          onFocus={() => setFocused("side")}
+          composerControls={(other) => (
+            <ComposerControls conversation={other} id={side} />
+          )}
+        />
+      </ResizablePanel>
+    </ResizablePanelGroup>
   );
 }
 
@@ -961,17 +842,26 @@ function ComposerControls({
   conversation,
   id,
 }: {
-  conversation: Pick<Conversation, "workspace" | "providers">;
+  conversation: Pick<Conversation, "workspace" | "providers" | "live">;
   id: number | undefined;
 }) {
   const info = conversation.workspace?.conversations.find(
     (item) => item.id === id,
   );
   return (
-    <ModelControl
-      state={settingOf(conversation.providers, info)}
-      conversation={info?.id}
-    />
+    <>
+      {info === undefined ? null : (
+        <ContextMeter
+          conversationId={info.id}
+          busy={conversation.live.busy}
+          usage={conversation.live.usage}
+        />
+      )}
+      <ModelControl
+        state={settingOf(conversation.providers, info)}
+        conversation={info?.id}
+      />
+    </>
   );
 }
 
@@ -1134,38 +1024,6 @@ function ModelQuickPicks({
 function ShellRef({ target }: { target: { current: Shell | undefined } }) {
   target.current = useShell();
   return null;
-}
-
-/** What is on screen behind Athena's floating panel, in a few words. */
-function seesText(
-  shell: Shell,
-  workspace: Workspace | undefined,
-  conversation: Conversation,
-  board: ReturnType<typeof useProjectPage>,
-  studios: ReturnType<typeof useStudios>,
-): string {
-  const PAGES: Partial<Record<Activity, string>> = {
-    home: "Home",
-    inbox: "the Inbox",
-    activity: "Activity",
-    usage: "Usage",
-    schedules: "Schedules",
-    gallery: "the component gallery",
-  };
-  if (shell.preferencesTab !== undefined) return "Preferences";
-  const page = PAGES[shell.activity];
-  if (page !== undefined) return page;
-  if (shell.activity === "studios")
-    return studios.view === undefined
-      ? "the studios"
-      : (studios.loaded[studios.view.studio]?.info.name ?? "a studio");
-  if (board !== undefined)
-    return `${workspace?.projects.find((item) => item.id === board.projectId)?.name ?? "a project"}'s page`;
-  const info = workspace?.conversations.find(
-    (item) => item.id === conversation.conversationId,
-  );
-  if (info !== undefined) return `"${info.title}"`;
-  return "Home";
 }
 
 /**

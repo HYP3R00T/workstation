@@ -1,4 +1,4 @@
-// The rail: the app's spine, icons only, 52px. Home, Athena, Projects, Studios, Inbox, Activity, Schedules and (for now)
+// The rail: the app's spine, icons only, 52px. Home, Projects, Studios, Inbox, Activity, Schedules and (for now)
 // Components, with Preferences and you at the bottom. The Inbox carries the count of what needs you; the area on screen is marked. It keeps
 // its own solid surface everywhere, Home's scene included, so its icons read the same on every page and in every theme.
 import { cn, Hint } from "@workstation/ui";
@@ -15,26 +15,20 @@ import {
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { useShortcut } from "@/commands/CommandProvider.tsx";
-import { Avatar } from "@/features/coordinator/Avatar.tsx";
-import type { CoordinatorControl } from "@/features/coordinator/control.ts";
 import { type Activity, useShell } from "./shell.tsx";
 
 export function Rail({
-  coordinator,
   needsYou,
   nickname = "",
 }: {
-  coordinator: CoordinatorControl;
   /** What needs the owner: the Inbox's first tab. */
   needsYou: number;
   /** The owner's nickname from Personalization, for their avatar. */
   nickname?: string | undefined;
 }) {
   const shell = useShell();
-  const athenaOpen = coordinator.isOpen(shell);
-  const keys: Partial<Record<Activity | "athena", string | undefined>> = {
+  const keys: Partial<Record<Activity, string | undefined>> = {
     home: useShortcut("view.showHome"),
-    athena: useShortcut("coordinator.toggle"),
     conversations: useShortcut("view.showConversations"),
     studios: useShortcut("view.showStudios"),
     inbox: useShortcut("view.showInbox"),
@@ -54,16 +48,9 @@ export function Rail({
       key={activity}
       label={label}
       shortcut={keys[activity]}
-      active={shell.activity === activity && !athenaOpen}
+      active={shell.activity === activity}
       badge={badge}
-      onClick={() => {
-        // Athena shows under Projects' place: Projects leaves her for the project's threads rather than hiding the list.
-        if (athenaOpen && activity === "conversations") {
-          coordinator.leave(shell);
-          return;
-        }
-        shell.toggleActivity(activity);
-      }}
+      onClick={() => shell.toggleActivity(activity)}
     >
       {icon}
     </RailButton>
@@ -75,20 +62,6 @@ export function Rail({
       className="relative z-10 flex w-[52px] shrink-0 flex-col items-center gap-1 border-border/70 border-r bg-sidebar py-2"
     >
       {item("home", "Home", <HomeIcon />)}
-      {coordinator.profile === undefined ? null : (
-        <RailButton
-          label={coordinator.profile.name}
-          shortcut={keys.athena}
-          active={athenaOpen}
-          onClick={() => coordinator.toggle(shell)}
-        >
-          <Avatar
-            avatar={coordinator.profile.avatar}
-            color={coordinator.profile.color}
-            className="size-5"
-          />
-        </RailButton>
-      )}
       {item("conversations", "Projects", <FolderIcon />)}
       {item("studios", "Studios", <LayoutGridIcon />)}
       {item(

@@ -1,4 +1,4 @@
-// A thread's toolbox, in the right panel: a toolbox, not a dashboard. "Open" lists what sits beside the work (its files,
+// A thread's toolbox, beside it (the right panel, or inside its pane in a split): a toolbox, not a dashboard. "Open" lists what sits beside the work (its files,
 // its changes, git, a terminal, its processes, its sub-agents, its setup), each row saying what is inside before you
 // click; a row opens its view in the same panel, with a way back. "Start" makes a side chat or a fork in one click.
 import type {
@@ -25,7 +25,7 @@ import {
   XIcon,
 } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
-import { type Shell, useShell } from "@/app/shell.tsx";
+import { useShell } from "@/app/shell.tsx";
 import { ProjectIcon } from "@/features/conversations/ProjectIcon.tsx";
 import { runState, useUnreadSet } from "@/features/conversations/run-state.ts";
 import { placeOf } from "@/features/conversations/workspace.ts";
@@ -37,24 +37,16 @@ import {
 import { Notes } from "@/features/memory/Notes.tsx";
 import { openProjectSettings } from "@/features/projects/open.ts";
 import { SetupPanel, type SetupTarget } from "@/features/setup/SetupPanel.tsx";
+import { type ToolboxView, useToolbox } from "@/features/split/pane.tsx";
 import { useStudios } from "@/features/studios/runtime.ts";
 import { toggleTerminal, useTerminalOpen } from "@/features/terminal/panel.ts";
-import { createStore } from "@/lib/store.ts";
 import { AgentsTab } from "./AgentsTab.tsx";
 import { OutputsTab } from "./OutputsTab.tsx";
 import { outputsOf } from "./outputs.ts";
 import { SourcesTab } from "./SourcesTab.tsx";
 import { sourcesOf } from "./sources.ts";
 
-type View = "files" | "review" | "git" | "agents" | "setup";
-
-const viewStore = createStore<View | undefined>(undefined);
-
-/** Opens the toolbox beside the thread at view `view` (a file to read, a sub-agent's transcript). */
-export function openToolbox(shell: Shell, view: View): void {
-  viewStore.set(view);
-  if (!shell.isOpen("right")) shell.toggle("right");
-}
+type View = ToolboxView;
 
 export function Toolbox({
   conversationId,
@@ -74,8 +66,9 @@ export function Toolbox({
   onFork: (() => void) | undefined;
 }) {
   const shell = useShell();
-  const view = viewStore.use();
-  const setView = viewStore.set;
+  const toolbox = useToolbox();
+  const view = toolbox.view;
+  const setView = toolbox.setView;
   const viewed = useViewedFile();
   const file =
     viewed !== undefined && viewed.conversationId === conversationId
@@ -87,7 +80,7 @@ export function Toolbox({
   const repository = useRepository(project?.id);
   // A new thread starts on the toolbox.
   // biome-ignore lint/correctness/useExhaustiveDependencies: the thread is the reason
-  useEffect(() => viewStore.set(undefined), [conversationId]);
+  useEffect(() => setView(undefined), [conversationId]);
   const outputs = outputsOf(items);
   const sources = sourcesOf(items);
   const workers =
@@ -100,7 +93,7 @@ export function Toolbox({
     workspace?.tasks?.filter((task) => task.conversationId === conversationId)
       .length ?? 0;
   const close = (
-    <IconButton label="Close the toolbox" onClick={() => shell.close("right")}>
+    <IconButton label="Close the toolbox" onClick={() => toolbox.toggle(false)}>
       <XIcon />
     </IconButton>
   );

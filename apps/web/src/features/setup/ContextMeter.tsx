@@ -1,4 +1,4 @@
-// The status bar's context meter: a small ring and the percentage of the model's context window the open conversation
+// A conversation's context meter, by its message box: a small ring and the percentage of the model's context window it
 // has used. A click opens a popover with the numbers, what it has spent, Compact now and a way to the full breakdown
 // in the panel. It is grey with room to spare, amber from 60% and red from 85%, when compaction starts to matter.
 import type { ConversationSetup, UsageSummary } from "@workstation/protocol";
@@ -12,7 +12,7 @@ import {
 } from "@workstation/ui";
 import { ListTreeIcon, ShrinkIcon } from "lucide-react";
 import { useEffect, useState } from "react";
-import { useShell } from "@/app/shell.tsx";
+import { useToolbox } from "@/features/split/pane.tsx";
 import {
   ContextBar,
   ContextRows,
@@ -52,7 +52,7 @@ export function ContextMeter({
   busy: boolean;
   usage: UsageSummary | undefined;
 }) {
-  const shell = useShell();
+  const toolbox = useToolbox();
   const [setup, setSetup] = useState<ConversationSetup>();
   const [open, setOpen] = useState(false);
   const [compacting, setCompacting] = useState(false);
@@ -107,7 +107,7 @@ export function ContextMeter({
     } catch {
       // Keep existing state.
     }
-    if (!shell.isOpen("right")) shell.toggle("right");
+    toolbox.toggle(true);
     requestAnimationFrame(() =>
       document
         .querySelector('#sidebar-right [aria-label="Context"]')

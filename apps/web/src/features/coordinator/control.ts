@@ -1,14 +1,10 @@
-// The coordinator opens in the main area like any conversation; its launchers in the rail and the command palette
-// only need to know who it is, whether it is showing, and how to open it or go back.
-import type { CoordinatorProfile } from "@workstation/protocol";
+// Athena opens like any conversation; the command palette's launchers only need to know how to open her, in the main
+// pane or beside it.
 import type { Shell } from "@/app/shell.tsx";
 
 export type CoordinatorControl = {
-  profile: CoordinatorProfile | undefined;
-  /** Whether the main area shows the coordinator now. */
-  isOpen: (shell: Shell) => boolean;
-  /** Opens the coordinator, or, when it is showing, goes back to what was open before. */
-  toggle: (shell: Shell) => void;
-  /** Leaves the coordinator for what was open before it, staying under Projects. */
-  leave: (shell: Shell) => void;
+  /** Opens the coordinator in the main pane. */
+  open: (shell: Shell) => void;
+  /** Opens the coordinator beside the conversation in the main pane (in it when there is none), or closes it there. */
+  openSide: (shell: Shell) => void;
 };

@@ -18,13 +18,12 @@ import {
   SquareTerminalIcon,
 } from "lucide-react";
 import { useState } from "react";
-import { useShell } from "@/app/shell.tsx";
 import {
   DelegateSessionActions,
   useDelegateRun,
 } from "@/features/panel/DelegateSession.tsx";
 import { requestAgent } from "@/features/panel/open-agent.ts";
-import { openToolbox } from "@/features/panel/Toolbox.tsx";
+import { useOpenToolbox } from "@/features/split/pane.tsx";
 import { agentInOutput, delegateArgs, handoffKind } from "./delegate-args.ts";
 import type { ToolStep } from "./ToolSteps.tsx";
 
@@ -58,7 +57,7 @@ function lastLine(output: string | undefined): string | undefined {
 
 export function DelegateCard({ step }: { step: ToolStep }) {
   const external = handoffKind(step.name, step.arguments?.text) === "outside";
-  const shell = useShell();
+  const openToolbox = useOpenToolbox();
   const running = step.running === true;
   const failed = step.result?.isError === true;
   const [open, setOpen] = useState(failed);
@@ -104,7 +103,7 @@ export function DelegateCard({ step }: { step: ToolStep }) {
             label="Open in the panel"
             onClick={() => {
               requestAgent(asked.task ?? "", step.result?.conversationId);
-              openToolbox(shell, "agents");
+              openToolbox("agents");
             }}
           >
             <PanelRightOpenIcon />

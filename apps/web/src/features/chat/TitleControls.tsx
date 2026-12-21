@@ -1,5 +1,6 @@
-// The one control at the right end of a thread's title bar: the toolbox beside the work (files, review, git, terminal,
-// processes, sub-agents, setup, and a side chat or fork). The board and overview live in the list's header.
+// The controls at the right end of a thread's title bar: the toolbox beside the work (files, review, git, terminal,
+// processes, sub-agents, setup, and a side chat or fork), and in a split, a button that closes the pane. The board and
+// overview live in the list's header.
 import type { Project, Workspace } from "@workstation/protocol";
 import {
   Button,
@@ -11,11 +12,11 @@ import {
   DropdownMenuTrigger,
   IconButton,
 } from "@workstation/ui";
-import { FolderInputIcon, PanelRightIcon } from "lucide-react";
-import { useShell } from "@/app/shell.tsx";
+import { FolderInputIcon, PanelRightIcon, XIcon } from "lucide-react";
 import { useShortcut } from "@/commands/CommandProvider.tsx";
 import { ProjectIcon } from "@/features/conversations/ProjectIcon.tsx";
 import { workspaceApi } from "@/features/conversations/workspace.ts";
+import { usePaneClose, useToolbox } from "@/features/split/pane.tsx";
 
 export function TitleControls({
   move,
@@ -25,9 +26,10 @@ export function TitleControls({
   /** A loose chat: the projects it can move into. */
   move?: { workspace: Workspace; conversationId: number } | undefined;
 }) {
-  const shell = useShell();
+  const toolbox = useToolbox();
+  const close = usePaneClose();
   const key = useShortcut("view.toggleRightPanel");
-  const open = shell.isOpen("right");
+  const open = toolbox.open;
   return (
     <span className="ml-auto flex shrink-0 items-center gap-0.5">
       {move === undefined ? null : <MoveToProject {...move} />}
@@ -37,10 +39,15 @@ export function TitleControls({
         side="bottom"
         aria-pressed={open}
         className={open ? "text-foreground" : undefined}
-        onClick={() => shell.toggle("right")}
+        onClick={() => toolbox.toggle()}
       >
         <PanelRightIcon />
       </IconButton>
+      {close === undefined ? null : (
+        <IconButton label="Close" side="bottom" onClick={close}>
+          <XIcon />
+        </IconButton>
+      )}
     </span>
   );
 }

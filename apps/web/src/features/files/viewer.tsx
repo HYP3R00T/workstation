@@ -22,9 +22,8 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { useShell } from "@/app/shell.tsx";
 import { Markdown, MarkdownCode } from "@/features/chat/Markdown.tsx";
-import { openToolbox } from "@/features/panel/Toolbox.tsx";
+import { useOpenToolbox } from "@/features/split/pane.tsx";
 import { type FileKind, kindOf, languageOf, nameOf } from "./kinds.ts";
 
 /** The conversation whose project folder a path in a reply is relative to. */
@@ -58,11 +57,11 @@ export const showFile = (conversationId: number, path: string) =>
 /** Opens a file of the current conversation's project in the panel; undefined outside a conversation. */
 export function useOpenFile(): ((path: string) => void) | undefined {
   const conversationId = useContext(FilesContext);
-  const shell = useShell();
+  const openToolbox = useOpenToolbox();
   if (conversationId === undefined) return undefined;
   return (path) => {
     set({ conversationId, path });
-    openToolbox(shell, "files");
+    openToolbox("files");
   };
 }
 

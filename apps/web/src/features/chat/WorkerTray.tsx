@@ -25,7 +25,7 @@ import {
 } from "@/features/conversations/RunStateMark.tsx";
 import { useDelegates } from "@/features/panel/DelegateRuns.tsx";
 import { requestAgent } from "@/features/panel/open-agent.ts";
-import { openToolbox } from "@/features/panel/Toolbox.tsx";
+import { useOpenToolbox } from "@/features/split/pane.tsx";
 import { call } from "@/lib/api.ts";
 import { type Worker, type WorkerState, workersOf } from "./workers.ts";
 
@@ -79,6 +79,7 @@ export function WorkerTray({
   onOpen?: (id: number) => void;
 }) {
   const shell = useShell();
+  const openToolbox = useOpenToolbox();
   const subagents = useSubagents(conversationId, workspace);
   const delegates = useDelegates(conversationId, workspace?.tasks ?? []);
   const all = workersOf(conversationId, workspace, subagents, delegates);
@@ -145,7 +146,7 @@ export function WorkerTray({
       return;
     }
     if (worker.kind === "subagent") requestAgent(worker.task, worker.id);
-    openToolbox(shell, "agents");
+    openToolbox("agents");
   };
   const stopAll = () => {
     setProblem(undefined);

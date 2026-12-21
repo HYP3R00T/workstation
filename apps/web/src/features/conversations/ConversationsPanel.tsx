@@ -43,6 +43,7 @@ import {
   CheckIcon,
   ChevronDownIcon,
   ChevronRightIcon,
+  Columns2Icon,
   EllipsisIcon,
   EraserIcon,
   FolderPlusIcon,
@@ -58,13 +59,21 @@ import {
   SquarePenIcon,
   Trash2Icon,
 } from "lucide-react";
-import { type ReactNode, useEffect, useMemo, useState } from "react";
+import {
+  type MouseEvent,
+  type ReactNode,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
+import { Avatar } from "@/features/coordinator/Avatar.tsx";
 import { openProjectSettings } from "@/features/projects/open.ts";
 import { ago } from "@/features/projects/ProjectBoard.tsx";
 import {
   openProjectPage,
   useProjectPage,
 } from "@/features/projects/project-page.ts";
+import { openSide } from "@/features/split/split.ts";
 import { ProjectDialog } from "./ProjectDialog.tsx";
 import { ProjectIcon } from "./ProjectIcon.tsx";
 import {
@@ -90,9 +99,10 @@ import {
 import { placeOf, workspaceApi } from "./workspace.ts";
 
 type Actions = {
-  open: (id: number) => void;
-  /** Opens a project's coordinator conversation, making it the first time. */
-  openCoordinator: (project: Project) => void;
+  /** Shows a conversation, in the main pane or, with `side`, beside it. */
+  open: (id: number, side?: boolean) => void;
+  /** Opens a project's coordinator conversation, making it the first time; with `side`, beside the main pane. */
+  openCoordinator: (project: Project, side?: boolean) => void;
   /** In a section, or outside every project when undefined. */
   newConversation: (section: Section | undefined) => void;
   /** Opens the project dialog: a new project when undefined. */
@@ -163,10 +173,12 @@ export function ConversationsPanel({
     all?.conversations.filter((item) => item.archived === true) ?? [];
 
   const actions: Actions = {
-    open: onSelect,
-    openCoordinator: (project) =>
+    open: (id, side) => (side === true ? openSide(id) : onSelect(id)),
+    openCoordinator: (project, side) =>
       void workspaceApi.openProjectCoordinator(project.id).then((result) => {
-        if ("id" in result) onSelect(result.id);
+        if (!("id" in result)) return;
+        if (side === true) openSide(result.id);
+        else onSelect(result.id);
       }),
     newConversation: (section) => onNew(section?.id),
     editProject: (project) => setProjectDialog({ project }),
@@ -303,6 +315,11 @@ export function ConversationsPanel({
           search={search}
           onSearch={setSearch}
         />
+        <AthenaRow
+          workspace={workspace}
+          selected={showing && selectedId === workspace.coordinator}
+          actions={actions}
+        />
         <FocusedThreads
           workspace={workspace}
           focus={focus}
@@ -343,6 +360,13 @@ export function ConversationsPanel({
           onNew={() => actions.newConversation(here)}
           search={undefined}
           onSearch={undefined}
+        />
+      )}
+      {workspace === undefined ? null : (
+        <AthenaRow
+          workspace={workspace}
+          selected={showing && selectedId === workspace.coordinator}
+          actions={actions}
         />
       )}
       <nav
@@ -487,6 +511,45 @@ export function ConversationsPanel({
       />
       <FormDialog spec={form} onClose={() => setForm(undefined)} />
       <ConfirmDialog spec={confirm} onClose={() => setConfirm(undefined)} />
+    </div>
+  );
+}
+
+/** Athena, above every project: a conversation like the others, opened from here, beside another or in place of it. */
+function AthenaRow({
+  workspace,
+  selected,
+  actions,
+}: {
+  workspace: Workspace;
+  selected: boolean;
+  actions: Actions;
+}) {
+  const profile = workspace.profile;
+  return (
+    <div className="pt-1 pb-1">
+      <Row
+        icon={
+          <Avatar
+            avatar={profile.avatar}
+            color={profile.color}
+            className="size-4"
+          />
+        }
+        label={profile.name}
+        strong
+        selected={selected}
+        onOpen={(event) => actions.open(workspace.coordinator, event.altKey)}
+        contextOnly
+        menu={[
+          {
+            kind: "item",
+            label: "Open to the side",
+            icon: <Columns2Icon />,
+            run: () => actions.open(workspace.coordinator, true),
+          },
+        ]}
+      />
     </div>
   );
 }
@@ -716,7 +779,7 @@ function FocusedThreads({
           icon={<BotIcon />}
           label="Coordinator"
           selected={coordinatorSelected}
-          onOpen={() => actions.openCoordinator(project)}
+          onOpen={(event) => actions.openCoordinator(project, event.altKey)}
           contextOnly
           menu={projectMenu(
             project,
@@ -869,7 +932,7 @@ function ThreadRow({
       <button
         type="button"
         aria-current={selected ? "page" : undefined}
-        onClick={() => actions.open(info.id)}
+        onClick={(event) => actions.open(info.id, event.altKey)}
         className="flex min-w-0 flex-1 items-start gap-2 rounded-lg py-1.5 pr-8 pl-2.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
       >
         <span className="mt-0.5 flex">
@@ -997,6 +1060,12 @@ function projectMenu(
   const first = sections[0];
   return [
     { kind: "label", label: project.name },
+    {
+      kind: "item",
+      label: "Open to the side",
+      icon: <Columns2Icon />,
+      run: () => actions.openCoordinator(project, true),
+    },
     {
       kind: "item",
       label: "Overview",
@@ -1168,7 +1237,7 @@ function ProjectTree({
         strong
         selected={coordinatorSelected}
         // Opens the project's coordinator, making it the first time.
-        onOpen={() => actions.openCoordinator(project)}
+        onOpen={(event) => actions.openCoordinator(project, event.altKey)}
         contextOnly
         menu={projectMenu(project, sections, count, actions)}
         aside={
@@ -1394,7 +1463,7 @@ function ConversationList({
                 : {})}
               selected={conversation.id === selectedId}
               {...mark}
-              onOpen={() => actions.open(conversation.id)}
+              onOpen={(event) => actions.open(conversation.id, event.altKey)}
               menuLabel={`${conversation.title} options`}
               menu={conversationMenu(
                 conversation,
@@ -1524,6 +1593,11 @@ function conversationMenu(
   if (conversation.sectionId !== undefined)
     places.push({ id: null, label: "No project" });
   return [
+    {
+      kind: "item",
+      label: "Open to the side",
+      run: () => actions.open(conversation.id, true),
+    },
     ...(selected && !isUnread
       ? []
       : [
@@ -1627,7 +1701,7 @@ function conversationMenu(
 type TriggerProps = {
   className: string;
   style?: { paddingLeft: number };
-  onClick?: () => void;
+  onClick?: (event: MouseEvent) => void;
   title?: string;
   "aria-current"?: "page";
   "aria-expanded"?: boolean;
@@ -1681,7 +1755,8 @@ function Row({
   trailing?: ReactNode;
   /** Quiet text after the label, such as the project a pinned conversation belongs to. */
   note?: string;
-  onOpen?: () => void;
+  /** A click on the row; Alt+click on a conversation's row opens it to the side. */
+  onOpen?: (event: MouseEvent) => void;
   /** A small button shown on hover, before the menu: what it does and its action. */
   add?: { label: string; run: () => void };
   menu?: Entry[];

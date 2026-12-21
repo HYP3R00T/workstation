@@ -7,7 +7,6 @@ import {
 } from "@/commands/CommandProvider.tsx";
 import type { Choice, Command } from "@/commands/registry.ts";
 import { signOut } from "@/features/account/sign-out.ts";
-import { toggleAthenaFloat } from "@/features/athena/float.ts";
 import type { QuickPick } from "@/features/models/QuickPicks.tsx";
 import { openShortcutSheet } from "@/features/palette/ShortcutSheet.tsx";
 import { usePreferences } from "@/features/preferences/use-preferences.tsx";
@@ -35,12 +34,14 @@ const preferencesRef: {
 export function AppCommands({
   onSelectTheme,
   onQuickPick,
-  onToggleCoordinator,
+  onOpenCoordinator,
+  onOpenCoordinatorSide,
   coordinatorName = "the coordinator",
 }: {
   onSelectTheme: () => void;
   onQuickPick: (pick: QuickPick) => void;
-  onToggleCoordinator: (shell: Shell) => void;
+  onOpenCoordinator: (shell: Shell) => void;
+  onOpenCoordinatorSide: (shell: Shell) => void;
   /** The coordinator's own name, for its command. */
   coordinatorName?: string;
 }) {
@@ -69,13 +70,25 @@ export function AppCommands({
       {
         id: "coordinator.toggle",
         keywords: "assistant chat agent panel",
-        title: `Open ${coordinatorName}, or go back`,
+        title: `Open ${coordinatorName}`,
         category: "General",
         keys: [{ key: "Mod+I" }],
         worksWhileTyping: true,
         run: () => {
           if (shellRef.current !== undefined)
-            onToggleCoordinator(shellRef.current);
+            onOpenCoordinator(shellRef.current);
+        },
+      },
+      {
+        id: "coordinator.openSide",
+        keywords: "assistant split pane beside side by side",
+        title: `Open ${coordinatorName} beside what is on screen`,
+        category: "General",
+        keys: [{ key: "Mod+J" }],
+        worksWhileTyping: true,
+        run: () => {
+          if (shellRef.current !== undefined)
+            onOpenCoordinatorSide(shellRef.current);
         },
       },
       {
@@ -162,15 +175,6 @@ export function AppCommands({
         category: "View",
         worksWhileTyping: true,
         run: () => shellRef.current?.toggleActivity("gallery"),
-      },
-      {
-        id: "athena.float",
-        keywords: "assistant coordinator floating ask quick",
-        title: `Ask ${coordinatorName}, floating over this screen`,
-        category: "General",
-        keys: [{ key: "Mod+J" }],
-        worksWhileTyping: true,
-        run: () => toggleAthenaFloat(),
       },
       {
         id: "view.toggleSecondarySidebar",
@@ -330,7 +334,8 @@ export function AppCommands({
       setPaletteOpen,
       onSelectTheme,
       onQuickPick,
-      onToggleCoordinator,
+      onOpenCoordinator,
+      onOpenCoordinatorSide,
       coordinatorName,
     ],
   );

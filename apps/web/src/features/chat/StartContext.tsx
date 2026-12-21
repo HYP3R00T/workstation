@@ -31,11 +31,11 @@ import {
   XIcon,
 } from "lucide-react";
 import { useState } from "react";
-import { useShell } from "@/app/shell.tsx";
 import { ProjectDialog } from "@/features/conversations/ProjectDialog.tsx";
 import { ProjectIcon } from "@/features/conversations/ProjectIcon.tsx";
 import { knownMachines, LOCAL_MACHINE } from "@/features/machines/machines.ts";
 import { openProjectSettings } from "@/features/projects/open.ts";
+import { useToolbox } from "@/features/split/pane.tsx";
 
 const CHIP = "h-7 gap-1.5 px-2 text-xs font-normal text-muted-foreground";
 
@@ -235,11 +235,9 @@ function MoreMenu({
   sections: Section[];
   onSection: (sectionId: string | undefined) => void;
 }) {
-  const shell = useShell();
+  const toolbox = useToolbox();
   // The setup sidebar lists the tools and skills this conversation starts with, over its project's.
-  const showSetup = () => {
-    if (!shell.isOpen("right")) shell.toggle("right");
-  };
+  const showSetup = () => toolbox.toggle(true);
   return (
     <DropdownMenu>
       <DropdownMenuTrigger

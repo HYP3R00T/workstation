@@ -63,7 +63,6 @@ import {
   useRef,
   useState,
 } from "react";
-import { useShell } from "@/app/shell.tsx";
 import { useRegisterCommands } from "@/commands/CommandProvider.tsx";
 import type { Command } from "@/commands/registry.ts";
 import { Logo } from "@/components/Logo.tsx";
@@ -76,10 +75,10 @@ import { placeOf, workspaceApi } from "@/features/conversations/workspace.ts";
 import { Avatar } from "@/features/coordinator/Avatar.tsx";
 import { FilesContext } from "@/features/files/viewer.tsx";
 import { type Output, outputsOf } from "@/features/panel/outputs.ts";
-import { openToolbox } from "@/features/panel/Toolbox.tsx";
 import { openProjectPage } from "@/features/projects/project-page.ts";
 import { useSkills } from "@/features/setup/use-skills.ts";
-import { openSide } from "@/features/tabs/tabs.ts";
+import { useOpenToolbox } from "@/features/split/pane.tsx";
+import { openSide } from "@/features/split/split.ts";
 import { call } from "@/lib/api.ts";
 import { ActivityMessage } from "./ActivityMessage.tsx";
 import { AskCard } from "./AskCard.tsx";
@@ -304,7 +303,7 @@ export function Chat({
   const heightBeforeOlder = useRef<number | undefined>(undefined);
   const oldestId = items[0]?.id;
   const place = placeOf(conversation.workspace, conversation.conversationId);
-  const shell = useShell();
+  const openToolbox = useOpenToolbox();
   const conversationId = conversation.conversationId;
   // Each question waiting here is saved or reopened on its own, and stays as the owner left it across visits.
   const saveQuestion = useCallback(
@@ -556,7 +555,7 @@ export function Chat({
                       {turn === lastTurn && live.busy ? null : (
                         <ChangeCard
                           files={outputsOf(turn.items)}
-                          onReview={() => openToolbox(shell, "review")}
+                          onReview={() => openToolbox("review")}
                         />
                       )}
                     </Fragment>
