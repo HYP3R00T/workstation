@@ -183,11 +183,22 @@ export const workers: {
     text: string;
     outcome: "answered" | "questions" | "stopped";
   }) => Promise<void>;
+  /**
+   * Grades a child's finished answer against its tool calls (src/conversation/grade.ts) and records the outcome on its
+   * work row. `retry` is what to send it back with, when the grade failed and it was not sent back already; `note` is
+   * Core's line for the parent when the final answer still failed.
+   */
+  grade: (
+    childId: number,
+    text: string,
+    retried: boolean,
+  ) => Promise<{ retry?: string; note?: string } | undefined>;
 } = {
   register: async () => {},
   outsideRun: async () => {},
   checkoutOf: () => undefined,
   reported: async () => {},
+  grade: async () => undefined,
   asking: async () => {},
   senderOf: (conversationId) => ({ kind: "agent", conversationId }),
 };

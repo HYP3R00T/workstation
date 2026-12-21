@@ -110,7 +110,8 @@ export const AgentJoin = defineTask<
 /** One message to a child, and its answer reported back. The result is the answer's text. */
 export const AgentMessage = defineTask<
   MessageInput,
-  { phase: "send" } | { phase: "report" },
+  // `retried`: Core sent the child back once because its report failed the grade; its second answer is final.
+  { phase: "send" } | { phase: "report"; retried?: boolean },
   string
 >({
   name: MESSAGE_TASK,
@@ -157,9 +158,12 @@ export const AgentMessage = defineTask<
       );
     },
     report: async (task, runtime, context) => {
+      const retried =
+        (task.state.checkpoint as { retried?: boolean } | undefined)
+          ?.retried === true;
       const settled = await runtime.readSignal(
         SubmissionSettled,
-        "answered",
+        retried ? "retried" : "answered",
         context,
       );
       const record = settled?.kind === "value" ? settled.value : undefined;
@@ -174,7 +178,42 @@ export const AgentMessage = defineTask<
           return undefined;
         }, context);
       }
-      const report = reportOf(record, message, true);
+      let report = reportOf(record, message, true);
+      // Core grades a finished answer against the child's tool calls. A failed grade sends it back once, with the
+      // failure named; the second answer goes to the parent, with Core's note when it still fails.
+      const grade =
+        report.failed || report.asks
+          ? undefined
+          : await workers.grade(task.input.child, report.text, retried);
+      if (grade?.retry !== undefined && !retried) {
+        const child = await runtime.conversation(
+          task.input.child as ConversationId,
+          context,
+        );
+        if (child !== undefined) {
+          await child.submit(
+            {
+              type: "input",
+              ...agentInput(grade.retry, fromParent(runtime.conversationId)),
+              requestId: `agent-retry:${runtime.taskId}`,
+              whenBusy: "followUp",
+              notify: { taskId: runtime.taskId, key: "retried" },
+            },
+            context,
+          );
+          await runtime.commit(
+            () => ({
+              status: "sleeping",
+              checkpoint: { phase: "report", retried: true },
+              signals: [SubmissionSettled.key("retried")],
+            }),
+            context,
+          );
+          return;
+        }
+      }
+      if (grade?.note !== undefined)
+        report = { ...report, text: `${report.text}\n\n${grade.note}` };
       // A worker taking turns for a folder outside git lets the next one start.
       endTurn(String(task.input.anchor));
       const body = `${report.text}${branchLine(task.input.child)}`;

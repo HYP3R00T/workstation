@@ -70,6 +70,7 @@ import type {
   UsageBreakdown,
   UsageSummary,
   WorkItem,
+  WorkOutcome,
   Workspace,
   WorkspaceFolders,
 } from "@workstation/protocol";
@@ -117,6 +118,7 @@ import {
   Channel,
   DEFAULT_PAGE_SIZE,
   IDLE_CHANNEL_MS,
+  toolRuns,
   toTaskInfo,
   type WaitingAsks,
 } from "../engine/channel.ts";
@@ -231,6 +233,7 @@ import {
   WORKSTATION_REPO,
 } from "./dev.ts";
 import { takeTurn } from "./folder-lock.ts";
+import { gradeReport, retryMessage } from "./grade.ts";
 import {
   ATHENA_NOTES_LIMIT,
   athenaNotesFile,
@@ -690,6 +693,8 @@ export class ConversationHost {
     workers.senderOf = (id) => this.#senderOf(id);
     workers.asking = (id, asking) => this.#setAsking(id, asking);
     workerDecisions.hold = (question) => this.#holdQuestion(question);
+    workers.grade = (childId, text, retried) =>
+      this.#grade(childId, text, retried);
     workers.reported = async (report) => {
       await this.#settleWork(
         (row) => row.conversationId === report.childId,
@@ -1441,6 +1446,54 @@ export class ConversationHost {
         result: undefined,
       };
     });
+  }
+
+  /**
+   * Grades a worker's finished answer against its tool calls. A first failure sends it back (`retry`); otherwise the
+   * outcome goes on its open work row before the report settles it: good, ok when it needed the retry or changed files
+   * without a check, failed when the retry still failed.
+   */
+  async #grade(
+    childId: number,
+    text: string,
+    retried: boolean,
+  ): Promise<{ retry?: string; note?: string } | undefined> {
+    // Read through the harness, not the child's Channel: this runs inside the reporter task, where opening one waits.
+    const child = await this.#harness.conversation(
+      childId as ConversationId,
+      context,
+    );
+    const runs =
+      child === undefined
+        ? undefined
+        : await toolRuns(child).catch(() => undefined);
+    if (runs === undefined) return undefined;
+    const grade = gradeReport(text, runs);
+    const failed = grade.failures.length > 0;
+    if (failed && !retried) return { retry: retryMessage(grade) };
+    const outcome: WorkOutcome | undefined = failed
+      ? "failed"
+      : retried || grade.unchecked
+        ? "ok"
+        : undefined;
+    if (outcome !== undefined)
+      await this.#change(async (state) => {
+        const work = state.work ?? [];
+        const row = work.find(
+          (item) =>
+            item.conversationId === childId &&
+            item.state !== "done" &&
+            item.state !== "failed",
+        );
+        if (row === undefined) return { state, result: undefined };
+        return {
+          state: { ...state, work: putWork(work, { ...row, outcome }) },
+          result: undefined,
+        };
+      });
+    return failed
+      ? { note: `Core's check, after one retry: ${grade.failures.join(" ")}` }
+      : undefined;
   }
 
   /** The model, thinking level and tokens of the conversation that did a piece of work. */
