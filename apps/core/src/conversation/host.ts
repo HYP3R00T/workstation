@@ -3842,6 +3842,55 @@ export class ConversationHost {
     });
   }
 
+  /**
+   * A real provider is connected and new conversations no longer start on the built-in model: conversations and
+   * projects still set to it move to the default model, so the built-in one answers nowhere once a sign-in exists.
+   */
+  leaveBuiltin(): Promise<number> {
+    return this.#change(async (state) => {
+      const builtin = this.#defaultModel;
+      const same = (ref: ModelRef | undefined) =>
+        ref?.provider === builtin.provider && ref.modelId === builtin.modelId;
+      const defaults = this.#defaults(state);
+      const moving = state.conversations.filter((item) => same(item.model));
+      const projects = state.projects.filter((item) => same(item.model));
+      if (
+        same(defaults.model) ||
+        (moving.length === 0 && projects.length === 0)
+      )
+        return { state, result: 0 };
+      const level = this.#thinking(
+        defaults.model,
+        defaults.thinkingLevel,
+      ).level;
+      const answerLength = state.modelOptions?.answerLength;
+      this.#log.info(
+        `${moving.length} conversation(s) moved off the built-in model to ${defaults.model.provider}/${defaults.model.modelId}`,
+      );
+      return {
+        state: {
+          ...state,
+          conversations: state.conversations.map((item) =>
+            same(item.model)
+              ? {
+                  ...item,
+                  model: defaults.model,
+                  thinkingLevel: level,
+                  ...(answerLength === undefined ? {} : { answerLength }),
+                }
+              : item,
+          ),
+          projects: state.projects.map((item) => {
+            if (!same(item.model)) return item;
+            const { model: _model, thinkingLevel: _level, ...rest } = item;
+            return rest;
+          }),
+        },
+        result: moving.length,
+      };
+    });
+  }
+
   /** A provider was disconnected: conversations that used it go back to the built-in model. */
   forgetProvider(providerId: string): Promise<void> {
     return this.#change(async (state) => {

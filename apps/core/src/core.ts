@@ -6,6 +6,7 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import type { ProviderState } from "@workstation/protocol";
 import {
   type AdminMode,
   DEFAULT_ADMIN_MODE,
@@ -31,7 +32,7 @@ import { Updates } from "./machine/about.ts";
 import { PreferencesStore } from "./preferences/store.ts";
 import { createEchoProvider } from "./providers/echo.ts";
 import { ProviderHost } from "./providers/host.ts";
-import { prunePicker, seedPicker } from "./providers/picker.ts";
+import { prunePicker, seedPicker, startingChoice } from "./providers/picker.ts";
 import { createStubProvider } from "./providers/stub.ts";
 import { SecretStore } from "./secrets/store.ts";
 import {
@@ -263,25 +264,84 @@ export async function startCore(
     });
     // A picker entry left from a provider disconnected earlier goes now.
     await prunePicker(preferences, providers);
-    // A provider connected from now on starts with a few of its models in the picker.
+    // A provider connected from now on starts with a few of its models in the picker, and once any real provider is
+    // connected the built-in echo model stops answering: new conversations start on the picker's first model.
     {
       let connected: Set<string> | undefined;
       const store = preferences;
       const host = providers;
+      const leaveBuiltin = async (state: ProviderState, added: string[]) => {
+        await chooseOffBuiltin(state, added);
+        // Conversations (Athena's too) and projects still set to the built-in model follow the new default.
+        await opened.leaveBuiltin();
+      };
+      const chooseOffBuiltin = async (
+        state: ProviderState,
+        added: string[],
+      ) => {
+        const builtin =
+          state.model.provider === state.defaultModel.provider &&
+          state.model.modelId === state.defaultModel.modelId;
+        if (!builtin) return;
+        // The owner's preferred start for the provider just signed in to (picker.ts), else the picker's first model.
+        for (const id of added) {
+          const choice = startingChoice(
+            id,
+            host.modelsOf(id).map((model) => model.id),
+          );
+          if (choice === undefined) continue;
+          await host.chooseModel({ provider: id, modelId: choice.modelId });
+          await host.chooseThinking(choice.thinking).catch(() => undefined);
+          if (choice.answerLength !== undefined)
+            await host
+              .chooseOptions({ answerLength: choice.answerLength })
+              .catch(() => undefined);
+          return;
+        }
+        const enabled = store.value("models.enabled");
+        const first = (Array.isArray(enabled) ? enabled : []).find(
+          (ref): ref is string =>
+            typeof ref === "string" &&
+            state.providers.some(
+              (provider) =>
+                !provider.builtin &&
+                provider.connected !== undefined &&
+                ref.startsWith(`${provider.id}/`),
+            ),
+        );
+        if (first === undefined) return;
+        const slash = first.indexOf("/");
+        await host.chooseModel({
+          provider: first.slice(0, slash),
+          modelId: first.slice(slash + 1),
+        });
+      };
       await host.subscribe((state) => {
         const now = new Set(
           state.providers
-            .filter((provider) => provider.connected !== undefined)
+            .filter(
+              (provider) =>
+                !provider.builtin && provider.connected !== undefined,
+            )
             .map((provider) => provider.id),
         );
         const before = connected;
         connected = now;
-        if (before === undefined) return;
-        for (const id of now)
-          if (!before.has(id))
-            void seedPicker(store, host, id).catch((error: unknown) =>
-              log.warn(`could not add ${id}'s models to the picker`, { error }),
-            );
+        const added = [...now].filter(
+          (id) => before !== undefined && !before.has(id),
+        );
+        if (now.size === 0) return;
+        void (async () => {
+          for (const id of added) await seedPicker(store, host, id);
+          await leaveBuiltin(
+            added.length > 0 ? await host.state() : state,
+            added,
+          );
+        })().catch((error: unknown) =>
+          log.warn("could not set up the newly connected provider's models", {
+            error,
+          }),
+        );
       });
     }
     scheduler = await Scheduler.open({

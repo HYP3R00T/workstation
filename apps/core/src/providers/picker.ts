@@ -109,3 +109,37 @@ export async function seedPicker(
     set: { "models.enabled": [...list, ...starters] },
   });
 }
+
+/** How new conversations start after a provider's first sign-in: its model, the effort, and for OpenAI short answers. */
+export type StartingChoice = {
+  modelId: string;
+  thinking: string;
+  answerLength?: "low";
+};
+
+/**
+ * The owner's preferred start for a provider (his call, 2026-12-21): OpenAI's newest Terra at low effort with short
+ * answers; Anthropic's newest Sonnet at low effort. Undefined for any other provider.
+ */
+export function startingChoice(
+  provider: string,
+  ids: readonly string[],
+): StartingChoice | undefined {
+  const newest = (family: RegExp) => {
+    let best: string | undefined;
+    for (const id of ids)
+      if (family.test(id) && (best === undefined || newer(id, best))) best = id;
+    return best;
+  };
+  if (provider === "openai" || provider === "openai-codex") {
+    const modelId = newest(/^gpt-[\d.]+-terra$/);
+    return modelId === undefined
+      ? undefined
+      : { modelId, thinking: "low", answerLength: "low" };
+  }
+  if (provider === "anthropic") {
+    const modelId = newest(/^claude-sonnet-[\d-]+$/);
+    return modelId === undefined ? undefined : { modelId, thinking: "low" };
+  }
+  return undefined;
+}
