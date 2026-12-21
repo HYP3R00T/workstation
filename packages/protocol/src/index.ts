@@ -2048,6 +2048,10 @@ export const AboutInfo = z.object({
   node: z.string(),
   /** pi's version (pi-ai, pi-durable and pi-codemode move together). */
   pi: z.string(),
+  /** The owner's folder Core uses now. */
+  folder: z.string().optional(),
+  /** The owner's folder the next start will use: differs from `folder` after Preferences › General moved it. */
+  nextFolder: z.string().optional(),
 });
 export type AboutInfo = z.infer<typeof AboutInfo>;
 

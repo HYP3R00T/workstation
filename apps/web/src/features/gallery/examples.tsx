@@ -28,6 +28,7 @@ import {
   Input,
   Label,
   ListRow,
+  Onboarding,
   PageHeader,
   PanelHeader,
   PickerGroup,
@@ -41,6 +42,7 @@ import {
   SwitchGroup,
   ToggleGroup,
   ToggleGroupItem,
+  useOnboardingStep,
 } from "@workstation/ui";
 import {
   BotIcon,
@@ -727,5 +729,73 @@ export function ChoiceCardExample() {
         ))}
       </ChoiceGrid>
     </Page>
+  );
+}
+
+/** A step's body that keeps Continue off until a name is typed. */
+function SampleNameStep() {
+  const [name, setName] = useState("");
+  useOnboardingStep({ ready: name.trim() !== "" });
+  return (
+    <Input
+      aria-label="Your name"
+      value={name}
+      placeholder="Your first name"
+      onChange={(event) => setName(event.target.value)}
+    />
+  );
+}
+
+export function OnboardingExample() {
+  const [round, setRound] = useState(0);
+  return (
+    <div className="relative h-[30rem] overflow-hidden">
+      <Onboarding
+        key={round}
+        className="absolute"
+        onFinish={() => setRound(round + 1)}
+        onSkipAll={() => setRound(round + 1)}
+        aside={({ at, steps }) => (
+          <div className="grid h-full place-items-center text-sm text-muted-foreground">
+            {steps[at]?.label}
+          </div>
+        )}
+        steps={[
+          {
+            id: "name",
+            label: "Your name",
+            title: "What should we call you?",
+            body: <SampleNameStep />,
+          },
+          {
+            id: "theme",
+            label: "The look",
+            title: "Make it yours.",
+            line: "One short line, when it helps.",
+            info: "Longer explanations go behind this button.",
+            optional: true,
+            body: (
+              <ToggleGroup
+                variant="segmented"
+                aria-label="Light or dark"
+                defaultValue={["system"]}
+                className="self-start"
+              >
+                <ToggleGroupItem value="system">System</ToggleGroupItem>
+                <ToggleGroupItem value="light">Light</ToggleGroupItem>
+                <ToggleGroupItem value="dark">Dark</ToggleGroupItem>
+              </ToggleGroup>
+            ),
+          },
+          {
+            id: "hidden",
+            label: "Left out",
+            title: "Left out",
+            when: false,
+            body: null,
+          },
+        ]}
+      />
+    </div>
   );
 }

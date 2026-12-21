@@ -103,7 +103,7 @@ export function HomeLook({
               label="Remove your picture"
               onClick={() => {
                 void clearOwnPicture();
-                if (home.scene === "own") choose("city");
+                if (home.scene === "own") choose("sand");
               }}
             >
               <Trash2Icon />

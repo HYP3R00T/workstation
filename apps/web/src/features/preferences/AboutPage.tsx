@@ -117,6 +117,35 @@ export function AboutPage() {
         </SettingsGroup>
       </Section>
       <Section
+        title="Photography"
+        info="Free to use under the Unsplash License; credited with thanks."
+      >
+        <SettingsGroup>
+          <Fact
+            title="Sand, Home's default picture"
+            action={
+              <Button
+                variant="outline"
+                size="sm"
+                nativeButton={false}
+                render={
+                  <a
+                    href="https://unsplash.com/photos/RCAhiGJsUUE"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  />
+                }
+              >
+                <ExternalLinkIcon />
+                Unsplash
+              </Button>
+            }
+          >
+            Black sand at Karekare, New Zealand, by Adrien Olichon.
+          </Fact>
+        </SettingsGroup>
+      </Section>
+      <Section
         foldId="licences"
         startOpen={false}
         title="Open-source licences"

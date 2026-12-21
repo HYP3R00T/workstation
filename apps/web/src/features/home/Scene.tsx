@@ -1,13 +1,18 @@
 // Home's scene: a pixel-art place shown in the look for the part of the day, one of eight from dawn to night, fading
 // into the next as the clock moves on. "Your own" shows one picture the owner uploaded, the same at every hour. The
-// places are drawn in code (pixel-scene.ts); the picture is kept in this browser (own-picture.ts).
+// places are drawn in code (pixel-scene.ts); the picture is kept in this browser (own-picture.ts). "Sand", the default,
+// is a photo that ships with the app (sand.webp).
 import { useEffect, useRef, useState } from "react";
 import { useOwnPicture } from "./own-picture.ts";
 import { drawPlace, type Place, type Slot, slotOf } from "./pixel-scene.ts";
 
-export type SceneId = Place | "own" | "none";
+export type SceneId = Place | "sand" | "own" | "none";
+
+/** Workstation's own photo: black sand at Karekare, New Zealand, by Adrien Olichon on Unsplash (credited in About). */
+export const SAND_PICTURE = new URL("./sand.webp", import.meta.url).href;
 
 export const SCENES: { id: SceneId; title: string }[] = [
+  { id: "sand", title: "Sand" },
   { id: "city", title: "City" },
   { id: "mountains", title: "Mountains" },
   { id: "coast", title: "Coast" },
@@ -109,7 +114,9 @@ export function Scene({ scene }: { scene: SceneId }) {
   if (shown.slot !== slot) setShown({ slot, before: shown.slot });
   return (
     <div className="relative size-full overflow-hidden" aria-hidden>
-      {scene === "own" ? (
+      {scene === "sand" ? (
+        <img src={SAND_PICTURE} alt="" className={COVER} />
+      ) : scene === "own" ? (
         own === undefined ? null : (
           <img src={own} alt="" className={COVER} />
         )

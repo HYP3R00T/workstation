@@ -127,6 +127,8 @@ export type HttpOptions = {
   updates: Updates;
   /** The machine folder, and its logs, for the update script. */
   machineHome: string;
+  /** The owner's folder Core uses now, and the one its next start will use (they differ after a move, until a restart). */
+  folders?: () => Promise<{ folder: string; nextFolder: string }>;
   logs: string;
   /** The folder of the built web app, or undefined when another server (Vite) serves it. */
   webDist: string | undefined;
@@ -1225,7 +1227,10 @@ export function createHandler(options: HttpOptions) {
     }
     // The machine's load for the status bar: CPU from the one-minute load average, memory in use.
     if (route === "GET /api/about")
-      return sendJson(res, 200, await aboutInfo());
+      return sendJson(res, 200, {
+        ...(await aboutInfo()),
+        ...(options.folders === undefined ? {} : await options.folders()),
+      });
     // Updates: the last check (the status bar's), a check now, and Update now, which runs apart from Core.
     if (route === "GET /api/about/updates")
       return sendJson(res, 200, await options.updates.state());

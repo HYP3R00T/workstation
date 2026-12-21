@@ -11,6 +11,7 @@ import {
   IconButtonExample,
   InfoTipExample,
   ListRowExample,
+  OnboardingExample,
   PageHeaderExample,
   PanelHeaderExample,
   PickersExample,
@@ -43,6 +44,14 @@ export const TIERS = [
 const UI = "components";
 
 const ENTRIES: readonly GalleryEntry[] = [
+  {
+    id: "onboarding",
+    title: "Onboarding",
+    tier: 3,
+    source: `${UI}/Onboarding.tsx`,
+    from: "@workstation/ui",
+    example: OnboardingExample,
+  },
   {
     id: "pickers",
     title: "ColorChoice & GlyphChoice",

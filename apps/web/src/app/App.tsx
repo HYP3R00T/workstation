@@ -62,6 +62,7 @@ import { settingOf } from "@/features/models/ThinkingPicker.tsx";
 import { HistoryHost } from "@/features/navigation/HistoryHost.tsx";
 import { useKeepAwake } from "@/features/notifications/keep-awake.ts";
 import { useNotifications } from "@/features/notifications/use-notifications.ts";
+import { FirstRun, useFirstRunDue } from "@/features/onboarding/FirstRun.tsx";
 import { CommandPalette } from "@/features/palette/CommandPalette.tsx";
 import { ShortcutSheet } from "@/features/palette/ShortcutSheet.tsx";
 import { Toolbox } from "@/features/panel/Toolbox.tsx";
@@ -102,7 +103,6 @@ import { StudiosList } from "@/features/studios/StudiosList.tsx";
 import { runInTerminal } from "@/features/terminal/panel.ts";
 import { WithTerminal } from "@/features/terminal/WithTerminal.tsx";
 import { UsageSpace } from "@/features/usage/UsageSpace.tsx";
-import { useWelcomeDue, Welcome } from "@/features/welcome/Welcome.tsx";
 import { appearanceFrom, setAppearance } from "@/lib/theme.ts";
 import { AppCommands, quickPickChoices } from "./commands.ts";
 import { Rail } from "./Rail.tsx";
@@ -335,9 +335,9 @@ function Workbench({ conversation }: { conversation: Conversation }) {
     localStorage.setItem("workstation.studio.chat", String(open));
   }, []);
   const needsYouCount = useNeedsYouCount(workspace);
-  // null until the workspace arrives, so a set-up owner never sees Welcome flash.
-  const welcomeDue = useWelcomeDue(
-    workspace === undefined ? null : workspace.personalization?.nickname,
+  // Not until Core's preferences and the workspace arrive, so a set-up owner never sees it flash.
+  const firstRunDue = useFirstRunDue(
+    conversation.preferences !== undefined && workspace !== undefined,
   );
   /** The shell, for callbacks made outside it (Home's composer, Inbox and Activity). */
   const shellRef = useRef<Shell | undefined>(undefined);
@@ -508,10 +508,12 @@ function Workbench({ conversation }: { conversation: Conversation }) {
               startDraft={conversation.startDraft}
             />
             <StudiosHost conversation={conversation} />
-            {welcomeDue && workspace !== undefined ? (
-              <Welcome
+            {firstRunDue && workspace !== undefined ? (
+              <FirstRun
                 profile={workspace.profile}
                 nickname={workspace.personalization?.nickname}
+                style={workspace.personalization?.style}
+                providers={conversation.providers}
               />
             ) : null}
             <CommandPalette

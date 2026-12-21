@@ -31,7 +31,7 @@ import { Updates } from "./machine/about.ts";
 import { PreferencesStore } from "./preferences/store.ts";
 import { createEchoProvider } from "./providers/echo.ts";
 import { ProviderHost } from "./providers/host.ts";
-import { prunePicker } from "./providers/picker.ts";
+import { prunePicker, seedPicker } from "./providers/picker.ts";
 import { createStubProvider } from "./providers/stub.ts";
 import { SecretStore } from "./secrets/store.ts";
 import {
@@ -263,6 +263,27 @@ export async function startCore(
     });
     // A picker entry left from a provider disconnected earlier goes now.
     await prunePicker(preferences, providers);
+    // A provider connected from now on starts with a few of its models in the picker.
+    {
+      let connected: Set<string> | undefined;
+      const store = preferences;
+      const host = providers;
+      await host.subscribe((state) => {
+        const now = new Set(
+          state.providers
+            .filter((provider) => provider.connected !== undefined)
+            .map((provider) => provider.id),
+        );
+        const before = connected;
+        connected = now;
+        if (before === undefined) return;
+        for (const id of now)
+          if (!before.has(id))
+            void seedPicker(store, host, id).catch((error: unknown) =>
+              log.warn(`could not add ${id}'s models to the picker`, { error }),
+            );
+      });
+    }
     scheduler = await Scheduler.open({
       path: data.schedules,
       log,
@@ -337,6 +358,16 @@ export async function startCore(
     const handler = createHandler({
       updates,
       machineHome: home.root,
+      folders: async () => ({
+        folder: data.root,
+        nextFolder: (
+          await resolveDataFolder(
+            home,
+            userHome,
+            options.data ?? process.env.WORKSTATION_DATA,
+          )
+        ).root,
+      }),
       logs: home.logs,
       studios,
       usageDays,

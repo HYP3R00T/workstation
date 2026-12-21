@@ -525,6 +525,20 @@ export const SETTINGS = [
     custom: true,
   },
   {
+    key: "onboarding.done",
+    tab: "advanced",
+    title: "Onboarding finished",
+    description:
+      "Whether this computer's first-run questions were answered or skipped. Off: they show the next time Workstation opens.",
+    place: "machine",
+    local: true,
+    scopes: ["backend"],
+    applies: "live",
+    type: "boolean",
+    default: false,
+    hidden: true,
+  },
+  {
     key: "openIn.terminal",
     tab: "advanced",
     title: "Terminal",
