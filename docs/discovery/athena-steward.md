@@ -55,7 +55,7 @@ Core now stops gracefully on SIGTERM and SIGUSR2: no new turns start (a message 
 1. The merge happens in a temporary worktree; a conflict stops there.
 2. The checks run there: `pnpm install --frozen-lockfile`, `pnpm -r typecheck`, `pnpm -r test`, the web build. A failure stops with the tail of its output.
 3. The main folder's branch is fast-forwarded to the checked merge (`--ff-only`, never forced; refused if it would overwrite uncommitted changes).
-4. Core restarts gracefully. Under `node --watch` the script touches the entry file, so the watcher restarts it; otherwise it sends SIGTERM and starts the same command again, with the cwd and environment read from `/proc`. The health check wants a new process, HTTP up, and `GET /api/workspace` with the conversations.
+4. Core restarts gracefully. Under `node --watch` the script touches the entry file, so the watcher restarts it; otherwise it sends SIGTERM and starts the same command again, with the cwd and environment read from `/proc`. The health check wants a new process, HTTP up, and `GET /api/workspace` with the conversations, signed in as the `ws` client is (section 9).
 5. If Core is not healthy within four minutes, the branch moves back (`git reset --keep`, local only) and Core restarts again.
 
 Each run appends a line to `<home>/core/merges.jsonl` and settles the ledger row it was given. One merge runs at a time (`core/merge.lock`).
@@ -79,3 +79,9 @@ The improvement review is the memory review's twin for the agents' own instructi
 When it runs is the Athena preference **Improvement proposals**: Off (the default), After each piece of work (when a ledger row ends done or failed, over that row's conversations), or Nightly (between 2 and 5 at night, once, over the day's conversations). Athena can run it at any time with `admin_review` (improvements). Code: `reviewImprovements` and `#proposalTarget` in the host, `commitInDev` in `conversation/dev.ts`, the prompt "review.improvements" in the prompt registry.
 
 Tested: `dev.test.ts` runs the review against a scratch repository with the stub as background model, approves the proposal and checks the dev worktree's file and commit, and that the main folder is unchanged. Limit: the review sees the three profiles only, not skills or project notes, and it cannot propose code changes; a code change goes through a Lead and the dev worktree like any other work.
+
+## 9. `ws`, Workstation in a terminal
+
+`mise run ws` talks with Athena from a terminal; `mise run ws -- "where are we?"` sends one message, prints the answer and leaves; `--conversation <id>` (`-c`) opens another conversation. It finds the running Core through the discovery file, signs in with the owner token the way a browser does (a one-time link exchanged for a session cookie, signed out at the end), and reads the conversation's event stream: the answer streams as it is written, a tool call shows as a dim `▸ name` line, and a question becomes a prompt (yes or no, numbered options, or a written answer; an empty answer leaves it in the Inbox). Sending one message answers only what it raises: questions already waiting stay in the Inbox. Code: `apps/core/src/cli/client.ts` (the sign-in and event stream, shared with `scripts/merge-dev.ts`) and `apps/core/src/cli/ws.ts`.
+
+Tried against a scratch Core with the stub model: a one-line answer, a long streamed answer printed whole, a confirm question answered from the prompt (the agent got "Yes"), a choice question left for later, and the interactive loop. Limit: it shows text answers, tool names and questions, not tool output, images or the work ledger; Ctrl-D in the interactive loop leaves without waiting for an answer still being written.

@@ -9,6 +9,7 @@
     "start": "node src/main.ts",
     "dev": "node --watch src/main.ts --dev",
     "login-link": "node src/cli/login-link.ts",
+    "ws": "node src/cli/ws.ts",
     "typecheck": "tsc",
     "test": "node --test",
     "test:live": "node --test --test-concurrency=1 \"live/*.live.ts\""

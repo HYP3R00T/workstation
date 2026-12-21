@@ -31,6 +31,7 @@ import {
 import { homedir, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
+import { connect } from "../apps/core/src/cli/client.ts";
 
 const DEV_BRANCH = "athena/dev";
 
@@ -206,17 +207,20 @@ async function healthy(before: Running): Promise<string | undefined> {
       continue;
     }
     try {
-      const token = readFileSync(join(home, "core", "token"), "utf8").trim();
-      const response = await fetch(`${now.url}/api/workspace`, {
-        headers: { authorization: `Bearer ${token}` },
-      });
-      if (!response.ok) {
-        last = `GET /api/workspace answered ${response.status}.`;
-        continue;
+      const client = await connect(home);
+      try {
+        const { status, body } = await client.request<{
+          conversations?: unknown;
+        }>("GET", "/api/workspace");
+        if (status !== 200) {
+          last = `GET /api/workspace answered ${status}.`;
+          continue;
+        }
+        if (Array.isArray(body?.conversations)) return undefined;
+        last = "The workspace came back without conversations.";
+      } finally {
+        await client.close();
       }
-      const workspace = (await response.json()) as { conversations?: unknown };
-      if (Array.isArray(workspace.conversations)) return undefined;
-      last = "The workspace came back without conversations.";
     } catch (error) {
       last = `Core did not answer: ${error instanceof Error ? error.message : String(error)}`;
     }
@@ -230,18 +234,16 @@ async function settle(outcome: Outcome): Promise<void> {
   const core = runningCore();
   if (core === undefined) return;
   try {
-    const token = readFileSync(join(home, "core", "token"), "utf8").trim();
-    await fetch(`${core.url}/api/work/${encodeURIComponent(values.work)}`, {
-      method: "PATCH",
-      headers: {
-        authorization: `Bearer ${token}`,
-        "content-type": "application/json",
-      },
-      body: JSON.stringify({
+    const client = await connect(home);
+    await client.request(
+      "PATCH",
+      `/api/work/${encodeURIComponent(values.work)}`,
+      {
         state: outcome.ok ? "done" : "failed",
         result: `${outcome.step}: ${outcome.detail}`.slice(0, 2000),
-      }),
-    });
+      },
+    );
+    await client.close();
   } catch {
     // The report file has it.
   }

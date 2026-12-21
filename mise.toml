@@ -62,6 +62,10 @@ description = "Build the web UI, then run Core serving it"
 depends = ["build"]
 run = "pnpm --filter @workstation/core start"
 
+[tasks.ws]
+description = "Talk with Athena in the terminal: streams answers, asks her questions as prompts"
+run = "pnpm --silent --filter @workstation/core run ws"
+
 [tasks.login]
 description = "Print a one-time login link for the running Core"
 run = "pnpm --silent --filter @workstation/core run login-link"
