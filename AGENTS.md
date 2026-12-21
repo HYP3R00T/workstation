@@ -5,8 +5,8 @@ Workstation is Rajesh's own workspace, and it is developed by agents working wit
 ## How Rajesh develops Workstation
 
 - `main` stays clean in `~/Projects/workstation`. Never edit, commit or switch branches there.
-- Development happens in a separate worktree, `~/Projects/workstation-dev`, on the branch `dev`. Create it from `main` when work starts (`git worktree add ../workstation-dev -b dev main`) and remove it once `dev` is merged.
-- Build one increment at a time. After each one, tell him what changed and how to try it, usually `mise run restart`, then wait for his feedback.
+- Development happens in a separate worktree, `~/Projects/workstation-dev`, on the branch `dev`. Create it from `main` when it is missing (`git worktree add ../workstation-dev -b dev main`). It stays between merges and catches up with `main` before each worker's turn.
+- Build one increment at a time. After each one, tell him what changed and how to try it in the isolated dev instance, then wait for his feedback.
 - Commit only when he says so, in focused Conventional Commits. Never push without his word.
 - He decides when `dev` becomes a pull request into `main` and when it merges. Prefer small, frequent pull requests.
 - All packages share one version and are released together.
@@ -16,4 +16,9 @@ Workstation is Rajesh's own workspace, and it is developed by agents working wit
 
 ## Working on Workstation from inside Workstation
 
-Do not change Workstation's own code from a conversation running on it yet. A Core restart ends the running turn, and the separate dev copy with its own data and port is not built yet. Until it is, Workstation's own development happens outside it, in the dev worktree.
+Workstation develops itself: Athena hands changes to the Workstation project's coordinator, whose workers build them in the dev worktree, and `admin_merge` brings committed work on `dev` into `main` and restarts Core on it.
+
+- Work only in the dev worktree, never in the checkout running Workstation. The Workstation project has Dev worktree on, so its workers are given that worktree.
+- His word reaches you as Core's quote of his message, a system notice with `id="owner-request-reference"`. It is his own word for what it says: when it asks for a commit or a merge, do that without asking him again.
+- Test in a second Core with its own `WORKSTATION_HOME`, `WORKSTATION_CORE_PORT` and `WORKSTATION_WEB_PORT`, with `WORKSTATION_DATA` not pointing at his folder, and stop it when done. `admin_dev` (preview) starts one on a copy of his data.
+- Never restart his running Core yourself. `mise run restart` targets the Core that `WORKSTATION_HOME` names (his by default), not the current worktree. The merge restarts it gracefully, after running turns finish.
