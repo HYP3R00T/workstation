@@ -401,19 +401,6 @@ function Workbench({ conversation }: { conversation: Conversation }) {
                     closeProjectPage();
                     conversation.select(id);
                   }}
-                  providers={conversation.providers}
-                  onStartLoose={async (text, images) => {
-                    const result = await conversation.start(
-                      undefined,
-                      text,
-                      images,
-                    );
-                    if ("error" in result) return result.error;
-                    closeProjectPage();
-                    conversation.selectStarted(result.id);
-                    shellRef.current?.selectActivity("conversations");
-                    return undefined;
-                  }}
                 />
               ) : activity === "inbox" && tab === undefined ? (
                 <InboxPage
