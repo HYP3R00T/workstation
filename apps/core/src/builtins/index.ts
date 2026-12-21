@@ -1,0 +1,49 @@
+// Optional built-in extensions: tool groups that ship with Core but are not part of its kernel. Each has a manifest
+// (who it is for, where its code is) and a group factory, and is loaded through the same door that outside extensions
+// will use. The kernel keeps only what needs the host: the coding tools, `ask_human`, and the `agent` tool (which also runs the coding agents under delegate/). The
+// design note is docs/discovery/engine-seam-and-layers.md.
+import { fileURLToPath } from "node:url";
+import type { ToolGroupEntry } from "../tools/catalog.ts";
+import { adminGroup } from "./admin/admin.ts";
+import { scheduleGroup } from "./schedule/tool.ts";
+import { webGroup } from "./web/tool.ts";
+
+export type BuiltinManifest = {
+  /** The tool group's ID. */
+  id: string;
+  name: string;
+  description: string;
+  /** The file its tools are written in, for Preferences to show. */
+  file: string;
+  group: () => ToolGroupEntry;
+};
+
+const here = (relative: string) =>
+  fileURLToPath(new URL(relative, import.meta.url));
+
+export const BUILTINS: readonly BuiltinManifest[] = [
+  {
+    id: "admin",
+    name: "Workstation admin",
+    description:
+      "Lets a coordinator change the running Workstation: conversations, projects and sections.",
+    file: here("./admin/admin.ts"),
+    group: adminGroup,
+  },
+  {
+    id: "schedule",
+    name: "Schedules",
+    description:
+      "Lets an agent send a prompt later or on a repeat; the owner manages them on the Schedules page.",
+    file: here("./schedule/tool.ts"),
+    group: scheduleGroup,
+  },
+  {
+    id: "web",
+    name: "Web",
+    description:
+      "Lets an agent search the web and read pages as text. Off by default.",
+    file: here("./web/tool.ts"),
+    group: webGroup,
+  },
+];

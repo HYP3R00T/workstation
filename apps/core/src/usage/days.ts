@@ -1,0 +1,126 @@
+// Tokens and cost per day. Durable keeps only running totals, so Core looks at the total now and then and books what
+// it grew by to the day it grew: days before Core first looked are unknown, not zero. Kept owner-only beside Core's
+// other files, at most a year of days.
+import { readFile } from "node:fs/promises";
+import type { UsageDay } from "@workstation/protocol";
+import { writePrivateFile } from "../storage/home.ts";
+
+type Totals = { tokens: number; cost: number };
+type Stored = {
+  /** The running total when Core last looked. */
+  last?: Totals;
+  /** When Core first looked: days before it are unknown. */
+  since?: string;
+  days: Record<string, Totals>;
+};
+
+const KEEP_DAYS = 366;
+
+/** The local date, as YYYY-MM-DD. */
+export function dayOf(time: number): string {
+  const date = new Date(time);
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+/** Books the growth from `last` to `now` to `day`; a total that shrank (a store reset) starts over from it. */
+export function book(stored: Stored, now: Totals, day: string): Stored {
+  const last = stored.last;
+  const since = stored.since ?? day;
+  if (last === undefined || now.tokens < last.tokens || now.cost < last.cost)
+    return { ...stored, since, last: now };
+  const grew = {
+    tokens: now.tokens - last.tokens,
+    cost: now.cost - last.cost,
+  };
+  if (grew.tokens === 0 && grew.cost === 0) return { ...stored, since };
+  const before = stored.days[day] ?? { tokens: 0, cost: 0 };
+  const days = {
+    ...stored.days,
+    [day]: {
+      tokens: before.tokens + grew.tokens,
+      cost: before.cost + grew.cost,
+    },
+  };
+  const kept = Object.keys(days).sort().slice(-KEEP_DAYS);
+  return {
+    since,
+    last: now,
+    days: Object.fromEntries(kept.map((key) => [key, days[key] as Totals])),
+  };
+}
+
+export class UsageDays {
+  readonly #file: string;
+  readonly #total: () => Promise<Totals>;
+  #stored: Stored = { days: {} };
+  #timer: NodeJS.Timeout | undefined;
+  #queue: Promise<void> = Promise.resolve();
+
+  private constructor(file: string, total: () => Promise<Totals>) {
+    this.#file = file;
+    this.#total = total;
+  }
+
+  static async open(
+    file: string,
+    total: () => Promise<Totals>,
+    every = 60_000,
+  ): Promise<UsageDays> {
+    const days = new UsageDays(file, total);
+    try {
+      const raw = JSON.parse(await readFile(file, "utf8")) as Partial<Stored>;
+      days.#stored = {
+        days: raw.days ?? {},
+        ...(raw.last === undefined ? {} : { last: raw.last }),
+        ...(raw.since === undefined ? {} : { since: raw.since }),
+      };
+    } catch {
+      // No file yet, or a broken one: start counting from now.
+    }
+    await days.look();
+    days.#timer = setInterval(() => void days.look(), every);
+    days.#timer.unref();
+    return days;
+  }
+
+  /** Reads the running total and books its growth to today. */
+  look(now = Date.now()): Promise<void> {
+    this.#queue = this.#queue.then(async () => {
+      const total = await this.#total().catch(() => undefined);
+      if (total === undefined) return;
+      const next = book(this.#stored, total, dayOf(now));
+      if (JSON.stringify(next) === JSON.stringify(this.#stored)) return;
+      this.#stored = next;
+      await writePrivateFile(this.#file, `${JSON.stringify(next)}\n`).catch(
+        () => {},
+      );
+    });
+    return this.#queue;
+  }
+
+  /** The last `count` days, oldest first, today last; a day before Core first looked has no numbers. */
+  async list(count: number, now = Date.now()): Promise<UsageDay[]> {
+    await this.look(now);
+    const since = this.#stored.since;
+    const out: UsageDay[] = [];
+    for (let back = count - 1; back >= 0; back--) {
+      const date = new Date(now);
+      date.setDate(date.getDate() - back);
+      const day = dayOf(date.getTime());
+      const known = since !== undefined && day >= since;
+      const spent = this.#stored.days[day];
+      out.push({
+        date: day,
+        ...(known
+          ? { tokens: spent?.tokens ?? 0, cost: spent?.cost ?? 0 }
+          : {}),
+      });
+    }
+    return out;
+  }
+
+  close(): void {
+    if (this.#timer !== undefined) clearInterval(this.#timer);
+  }
+}

@@ -1,0 +1,170 @@
+// Open in terminal / Open in editor: the terminal apps and editors found on Core's PATH, and starting one in a folder.
+// Each app is started directly with its arguments (no shell parses them), detached, so it outlives the request and Core.
+// An editor that runs inside a terminal (Neovim, Helix) is started in the chosen terminal.
+import { spawn } from "node:child_process";
+import { stat } from "node:fs/promises";
+import { findCommands } from "./commands.ts";
+
+export type OpenApp = {
+  id: string;
+  name: string;
+  /** Runs inside a terminal app. */
+  inTerminal?: boolean;
+};
+
+type Launch = {
+  /** The arguments that open `folder`. */
+  open: (folder: string) => string[];
+  /** The arguments that run `command` in `folder`, for a terminal. */
+  run?: (folder: string, command: readonly string[]) => string[];
+};
+
+const TERMINALS: readonly (OpenApp & Launch)[] = [
+  {
+    id: "ghostty",
+    name: "Ghostty",
+    open: (folder) => [`--working-directory=${folder}`],
+    run: (folder, command) => [
+      `--working-directory=${folder}`,
+      "-e",
+      ...command,
+    ],
+  },
+  {
+    id: "kitty",
+    name: "kitty",
+    open: (folder) => ["--directory", folder],
+    run: (folder, command) => ["--directory", folder, ...command],
+  },
+  {
+    id: "alacritty",
+    name: "Alacritty",
+    open: (folder) => ["--working-directory", folder],
+    run: (folder, command) => ["--working-directory", folder, "-e", ...command],
+  },
+  {
+    id: "foot",
+    name: "foot",
+    open: (folder) => [`--working-directory=${folder}`],
+    run: (folder, command) => [`--working-directory=${folder}`, ...command],
+  },
+  {
+    id: "wezterm",
+    name: "WezTerm",
+    open: (folder) => ["start", "--cwd", folder],
+    run: (folder, command) => ["start", "--cwd", folder, "--", ...command],
+  },
+  {
+    id: "gnome-terminal",
+    name: "GNOME Terminal",
+    open: (folder) => [`--working-directory=${folder}`],
+    run: (folder, command) => [
+      `--working-directory=${folder}`,
+      "--",
+      ...command,
+    ],
+  },
+  {
+    id: "konsole",
+    name: "Konsole",
+    open: (folder) => ["--workdir", folder],
+    run: (folder, command) => ["--workdir", folder, "-e", ...command],
+  },
+];
+
+const EDITORS: readonly (OpenApp & Launch)[] = [
+  { id: "code", name: "VS Code", open: (folder) => [folder] },
+  { id: "cursor", name: "Cursor", open: (folder) => [folder] },
+  { id: "zed", name: "Zed", open: (folder) => [folder] },
+  { id: "codium", name: "VSCodium", open: (folder) => [folder] },
+  { id: "subl", name: "Sublime Text", open: (folder) => [folder] },
+  { id: "nvim", name: "Neovim", inTerminal: true, open: () => ["."] },
+  { id: "hx", name: "Helix", inTerminal: true, open: () => ["."] },
+];
+
+export type OpenInApps = { terminals: OpenApp[]; editors: OpenApp[] };
+
+export class OpenInError extends Error {
+  readonly status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+
+const listing = ({ id, name, inTerminal }: OpenApp): OpenApp => ({
+  id,
+  name,
+  ...(inTerminal === true ? { inTerminal } : {}),
+});
+
+/** The terminal apps and editors on Core's PATH, in the order above. */
+export async function findOpenInApps(): Promise<OpenInApps> {
+  const found = async (apps: readonly (OpenApp & Launch)[]) => {
+    const looked = await findCommands(
+      apps.map((app) => ({ name: app.id, for: app.name })),
+    );
+    return apps
+      .filter((_, index) => looked[index]?.path !== undefined)
+      .map(listing);
+  };
+  const [terminals, editors] = await Promise.all([
+    found(TERMINALS),
+    found(EDITORS),
+  ]);
+  return { terminals, editors };
+}
+
+/**
+ * Opens `folder` in the terminal or editor `app` (an id from `findOpenInApps`), or the first one found when `app` is
+ * empty. `terminal` is the terminal a terminal editor runs in.
+ */
+export async function openIn(
+  kind: "terminal" | "editor",
+  folder: string,
+  app: string,
+  terminal: string,
+): Promise<OpenApp> {
+  const found = await stat(folder).catch(() => undefined);
+  if (found === undefined || !found.isDirectory())
+    throw new OpenInError(400, `There is no folder at ${folder}.`);
+  const apps = await findOpenInApps();
+  const choose = (list: OpenApp[], wanted: string) =>
+    list.find((item) => item.id === wanted) ?? list[0];
+  const terminalApp = choose(apps.terminals, terminal);
+  if (kind === "terminal") {
+    if (terminalApp === undefined)
+      throw new OpenInError(404, "No terminal app was found on this machine.");
+    const launch = TERMINALS.find((item) => item.id === terminalApp.id);
+    start(terminalApp.id, launch?.open(folder) ?? [], folder);
+    return terminalApp;
+  }
+  const editor = choose(apps.editors, app);
+  if (editor === undefined)
+    throw new OpenInError(404, "No editor was found on this machine.");
+  const launch = EDITORS.find((item) => item.id === editor.id);
+  const args = launch?.open(folder) ?? [folder];
+  if (editor.inTerminal !== true) {
+    start(editor.id, args, folder);
+    return editor;
+  }
+  const host = TERMINALS.find((item) => item.id === terminalApp?.id);
+  if (host?.run === undefined)
+    throw new OpenInError(
+      404,
+      `${editor.name} runs in a terminal, and no terminal app was found.`,
+    );
+  start(host.id, host.run(folder, [editor.id, ...args]), folder);
+  return editor;
+}
+
+function start(program: string, args: readonly string[], cwd: string): void {
+  const child = spawn(program, args, {
+    cwd,
+    detached: true,
+    stdio: "ignore",
+    windowsHide: true,
+  });
+  child.on("error", () => undefined);
+  child.unref();
+}

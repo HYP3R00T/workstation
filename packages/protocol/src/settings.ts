@@ -1,0 +1,866 @@
+// Every preference, declared once. Core validates writes against these declarations and the web app draws the
+// Preferences page from them. This file has no dependencies beyond ./themes.ts, so the web app can import it
+// without Zod.
+import { checkTheme, validAccent } from "./themes.ts";
+
+/**
+ * The Preferences categories, in order. `client` ones are about this client (a browser, later the desktop app)
+ * and stay in it; `machine` ones are about one machine's Core and are stored there, so each machine has its own.
+ */
+export const PREFERENCE_TABS = [
+  { id: "appearance", title: "Appearance", place: "client", group: "client" },
+  /** The app itself: notifications, the screen while agents work, and About. */
+  {
+    id: "application",
+    title: "Application",
+    place: "client",
+    group: "client",
+  },
+  { id: "keyboard", title: "Shortcuts", place: "client", group: "client" },
+  {
+    id: "personalization",
+    title: "Personalization",
+    place: "machine",
+    group: "agents",
+  },
+  /** Shown under the coordinator's own name. */
+  {
+    id: "coordinator",
+    title: "Coordinator",
+    place: "machine",
+    group: "agents",
+  },
+  {
+    id: "providers",
+    title: "Models & providers",
+    place: "machine",
+    group: "agents",
+  },
+  { id: "agentdefs", title: "Agents", place: "machine", group: "agents" },
+  {
+    id: "instructions",
+    title: "Instructions",
+    place: "machine",
+    group: "agents",
+  },
+  { id: "skills", title: "Skills", place: "machine", group: "agents" },
+  { id: "tools", title: "Tools", place: "machine", group: "agents" },
+  {
+    id: "conversations",
+    title: "Conversations",
+    place: "machine",
+    group: "agents",
+  },
+  /** "advanced" is the General page of the machine. */
+  { id: "advanced", title: "General", place: "machine", group: "machine" },
+  { id: "secrets", title: "Secrets", place: "machine", group: "machine" },
+  { id: "studios", title: "Studios", place: "machine", group: "machine" },
+  /** A sub-page of Application, not listed in the nav; machine-wide, since it names Core's version. */
+  { id: "about", title: "About", place: "machine", group: "machine" },
+] as const;
+/** Pages reached from another page instead of the nav, by the page they open from. */
+export const SUB_PAGES: Partial<
+  Record<string, (typeof PREFERENCE_TABS)[number]["id"]>
+> = {
+  about: "application",
+};
+/** The nav's groups, by what the person is doing: this browser, shaping the agents, or running this machine. */
+export const PREFERENCE_GROUPS = [
+  { id: "client", title: "This browser" },
+  { id: "agents", title: "Agents" },
+  { id: "machine", title: "Machine" },
+] as const;
+export type PreferenceTab = (typeof PREFERENCE_TABS)[number]["id"];
+
+/**
+ * Where a setting lives. `client` settings are about one client (a browser, later the desktop app): they stay in
+ * it and never reach Core, so two browsers can look different. `machine` settings are about one machine's Core:
+ * that Core keeps them, with revision checks, and each machine has its own. Narrower scopes (a studio, a
+ * conversation) are planned within each.
+ */
+export type SettingPlace = "client" | "machine";
+
+/**
+ * How far a setting reaches, widest first (docs/discovery/scopes-and-settings.md). Run, turn and tool-call settings are
+ * rules declared at a wider level that apply at that moment, not stores of their own.
+ */
+export type SettingScope =
+  | "storage"
+  | "backend"
+  | "project"
+  | "conversation"
+  | "run"
+  | "turn"
+  | "call";
+export const SCOPE_TITLES: Record<SettingScope, string> = {
+  storage: "Storage",
+  backend: "Machine",
+  project: "Project",
+  conversation: "Conversation",
+  run: "Each answer",
+  turn: "Each request",
+  call: "Each tool call",
+};
+
+/** When a change takes effect. */
+export type SettingApplies = "live" | "next-request" | "restart" | "creation";
+
+type Base = {
+  key: string;
+  tab: PreferenceTab;
+  title: string;
+  description: string;
+  place: SettingPlace;
+  /** The levels that may set it, and the moments it applies to; absent: the machine (or this client) alone. */
+  scopes?: readonly SettingScope[];
+  /** When a change takes effect; absent: at once. */
+  applies?: SettingApplies;
+  /** Drawn by its own tab rather than as a plain row. */
+  custom?: boolean;
+  /** Kept and read by Core, but not offered in Preferences or its search, such as a feature switched off for now. */
+  hidden?: boolean;
+};
+
+/** Blast-radius tiers for the global coordinator's admin mode, from least to most impact. */
+export const ADMIN_MODES = [
+  "off",
+  "read",
+  "organize",
+  "settings",
+  "full",
+] as const;
+export type AdminMode = (typeof ADMIN_MODES)[number];
+/** The Admin mode a fresh install starts in: organize work, but leave settings and admin actions to the owner. */
+export const DEFAULT_ADMIN_MODE: AdminMode = "organize";
+
+export type SettingDefinition =
+  | (Base & { type: "boolean"; default: boolean })
+  | (Base & {
+      type: "enum";
+      default: string;
+      options: readonly { value: string; label: string }[];
+    })
+  | (Base & { type: "stringList"; default: readonly string[] })
+  | (Base & { type: "string"; default: string; maxLength: number })
+  /** "theme", an accent from ACCENTS or "#rrggbb"; checked with validAccent from ./themes.ts. */
+  | (Base & { type: "accent"; default: "theme" })
+  /** Custom themes; checked with checkTheme from ./themes.ts. */
+  | (Base & { type: "themes"; default: readonly [] });
+
+export const SETTINGS = [
+  {
+    key: "notifications.desktop",
+    tab: "application",
+    title: "Desktop notifications",
+    description:
+      "When this tab is in the background and a conversation asks you something, fails or finishes. Clicking one opens it.",
+    place: "client",
+    type: "boolean",
+    default: false,
+  },
+  {
+    key: "notifications.tabCount",
+    tab: "application",
+    title: "Count in the tab title",
+    description:
+      'Shows how many conversations wait on you or failed, as in "(2) Workstation".',
+    place: "client",
+    type: "boolean",
+    default: true,
+  },
+  {
+    key: "application.keepAwake",
+    tab: "application",
+    title: "Keep the screen awake",
+    description:
+      "While an agent works, the screen stays on. It holds only while this tab is visible.",
+    place: "client",
+    type: "boolean",
+    default: false,
+  },
+  {
+    key: "appearance.theme",
+    tab: "appearance",
+    title: "Light or dark",
+    description:
+      "Always light, always dark, or the same as your system, each with its own theme.",
+    place: "client",
+    type: "enum",
+    default: "system",
+    options: [
+      { value: "system", label: "Same as the system" },
+      { value: "light", label: "Light" },
+      { value: "dark", label: "Dark" },
+    ],
+    custom: true,
+  },
+  {
+    key: "appearance.composerHint",
+    tab: "appearance",
+    title: "Hint under the message box",
+    description:
+      "While the box is empty: how to send, and the symbols that open commands, agents, skills and files.",
+    place: "client",
+    type: "boolean",
+    default: true,
+    custom: true,
+  },
+  {
+    key: "appearance.projectAccent",
+    tab: "appearance",
+    title: "Use project colours as accent",
+    description:
+      "Inside a project, its icon colour becomes the accent: buttons, links, focus rings. Off: the accent above everywhere.",
+    place: "client",
+    type: "boolean",
+    default: true,
+    custom: true,
+  },
+  {
+    key: "appearance.uiFont",
+    tab: "appearance",
+    title: "Interface font",
+    description: "The font of menus, lists and messages.",
+    place: "client",
+    type: "string",
+    default: "geist",
+    maxLength: 100,
+    custom: true,
+  },
+  {
+    key: "appearance.codeFont",
+    tab: "appearance",
+    title: "Code font",
+    description: "The font of code, commands and paths.",
+    place: "client",
+    type: "string",
+    default: "geist-mono",
+    maxLength: 100,
+    custom: true,
+  },
+  {
+    key: "appearance.openAtStart",
+    tab: "appearance",
+    title: "Open at start",
+    description:
+      "What this browser shows when Workstation opens without an address: Home, or the place you were last.",
+    place: "client",
+    type: "enum",
+    default: "home",
+    options: [
+      { value: "home", label: "Home" },
+      { value: "last", label: "Where I left off" },
+    ],
+    custom: true,
+  },
+  {
+    key: "appearance.sendWith",
+    tab: "appearance",
+    title: "Send with",
+    description: "The other one adds a new line.",
+    place: "client",
+    type: "enum",
+    default: "enter",
+    options: [
+      { value: "enter", label: "Enter" },
+      { value: "mod-enter", label: "Ctrl+Enter" },
+    ],
+    custom: true,
+  },
+  {
+    key: "appearance.spellCheck",
+    tab: "appearance",
+    title: "Spell check",
+    description:
+      "Underlines misspellings while you type. Inline code, code blocks and chips are never checked.",
+    place: "client",
+    type: "boolean",
+    default: false,
+    custom: true,
+  },
+  {
+    key: "appearance.lightTheme",
+    tab: "appearance",
+    title: "Light theme",
+    description: "The theme used when the window is light.",
+    place: "client",
+    type: "string",
+    default: "workstation-light",
+    maxLength: 100,
+    custom: true,
+  },
+  {
+    key: "appearance.darkTheme",
+    tab: "appearance",
+    title: "Dark theme",
+    description: "The theme used when the window is dark.",
+    place: "client",
+    type: "string",
+    default: "workstation-dark",
+    maxLength: 100,
+    custom: true,
+  },
+  {
+    key: "appearance.accent",
+    tab: "appearance",
+    title: "Accent colour",
+    description:
+      "The colour of buttons, selections and focus rings, on every theme.",
+    place: "client",
+    type: "accent",
+    default: "theme",
+    custom: true,
+  },
+  {
+    key: "appearance.customThemes",
+    tab: "appearance",
+    title: "Your themes",
+    description: "Themes you made, duplicated or imported.",
+    place: "client",
+    type: "themes",
+    default: [],
+    custom: true,
+  },
+  {
+    key: "chat.titleModel",
+    tab: "providers",
+    title: "Conversation titles",
+    description:
+      "What names a new conversation: its first message, or a model from your picker asked once for a short title.",
+    place: "machine",
+    scopes: ["backend"],
+    applies: "next-request",
+    type: "string",
+    default: "",
+    maxLength: 300,
+    custom: true,
+  },
+  {
+    key: "models.enabled",
+    tab: "providers",
+    title: "Models in the model picker",
+    description:
+      "The models the model picker offers, as provider/model, in the order it lists them. Connecting a provider adds none of them.",
+    place: "machine",
+    scopes: ["backend"],
+    applies: "live",
+    type: "stringList",
+    default: [],
+    custom: true,
+  },
+  {
+    key: "models.ladder",
+    tab: "providers",
+    title: "Cheapest model that holds",
+    description:
+      "A coordinator's worker starts on the cheapest model in your picker that has done its kind of work well lately (at least 3 pieces in 30 days, 80% good or ok), and moves one model up when Core's check of its report fails. Off: workers use their coordinator's model.",
+    place: "machine",
+    scopes: ["backend"],
+    applies: "live",
+    type: "boolean",
+    default: false,
+  },
+  {
+    key: "models.defaultModel",
+    tab: "providers",
+    title: "Model",
+    description:
+      "What a new conversation starts with, as provider/model. Empty: the one you used last.",
+    place: "machine",
+    scopes: ["backend"],
+    applies: "creation",
+    type: "string",
+    default: "",
+    maxLength: 300,
+    custom: true,
+  },
+  {
+    key: "models.defaultThinking",
+    tab: "providers",
+    title: "Thinking",
+    description:
+      "How hard a new conversation's model thinks before answering. Same as last: the level you used last.",
+    place: "machine",
+    scopes: ["backend"],
+    applies: "creation",
+    type: "enum",
+    default: "last",
+    options: [
+      { value: "last", label: "Same as last" },
+      { value: "off", label: "Off" },
+      { value: "minimal", label: "Minimal" },
+      { value: "low", label: "Low" },
+      { value: "medium", label: "Medium" },
+      { value: "high", label: "High" },
+      { value: "xhigh", label: "Max" },
+    ],
+    custom: true,
+  },
+  {
+    key: "routing.model",
+    tab: "providers",
+    title: "Routing model",
+    description:
+      "A small decision model, as provider/model, that reads your message before a coordinator starts and suggests where it goes: handle it there, hand it to one of your agents, or ask you first. Empty: off, the coordinator decides alone.",
+    place: "machine",
+    scopes: ["backend"],
+    applies: "next-request",
+    type: "string",
+    default: "",
+    maxLength: 300,
+    custom: true,
+    // Off the Models page since 2026-12-20: coordinators decide where work goes; kept for a later delegation design.
+    hidden: true,
+  },
+  {
+    key: "context.limit",
+    tab: "conversations",
+    title: "Context limit",
+    description:
+      "The most a conversation keeps before older messages are summarized, up to the model's own window. Bigger costs more per message and answers get slower.",
+    place: "machine",
+    scopes: ["backend"],
+    applies: "next-request",
+    type: "enum",
+    default: "200000",
+    options: [
+      { value: "32000", label: "32K" },
+      { value: "64000", label: "64K" },
+      { value: "128000", label: "128K" },
+      { value: "200000", label: "200K" },
+      { value: "272000", label: "272K" },
+      { value: "400000", label: "400K" },
+      { value: "500000", label: "500K" },
+      { value: "1000000", label: "1M" },
+      { value: "0", label: "Whole window" },
+    ],
+    custom: true,
+  },
+  {
+    key: "context.summarizeAt",
+    tab: "conversations",
+    title: "Summarize at",
+    description:
+      "When a conversation reaches this much of its limit, older messages are summarized so it can go on.",
+    place: "machine",
+    scopes: ["backend"],
+    applies: "next-request",
+    type: "enum",
+    default: "85",
+    options: [
+      { value: "50", label: "50%" },
+      { value: "60", label: "60%" },
+      { value: "70", label: "70%" },
+      { value: "75", label: "75%" },
+      { value: "80", label: "80%" },
+      { value: "85", label: "85%" },
+      { value: "90", label: "90%" },
+      { value: "95", label: "95%" },
+    ],
+    custom: true,
+  },
+  {
+    key: "conversations.archiveDays",
+    tab: "conversations",
+    title: "Delete archived conversations after",
+    description:
+      "Counted from the day each was archived. Their own folders in the Workstation folder stay: deleting one by hand offers to remove its folder.",
+    place: "machine",
+    scopes: ["backend"],
+    applies: "live",
+    type: "enum",
+    default: "30",
+    options: [
+      { value: "7", label: "7 days" },
+      { value: "14", label: "14 days" },
+      { value: "30", label: "30 days" },
+      { value: "90", label: "90 days" },
+      { value: "0", label: "Never" },
+    ],
+    custom: true,
+  },
+  {
+    key: "agents.external",
+    tab: "agentdefs",
+    title: "Use external agents",
+    description:
+      "Lets agents hand work to the coding agents installed here (Claude Code, Codex, Antigravity), in the delegation order. Off: only Workstation's own agents work, and none is told about the others.",
+    place: "machine",
+    scopes: ["backend"],
+    applies: "live",
+    type: "boolean",
+    default: false,
+  },
+  {
+    key: "tools.shortOutput",
+    tab: "tools",
+    title: "Shorter command output",
+    description:
+      "Runs agents' commands through rtk, so test runs, logs and listings come back trimmed. Applies only while rtk is installed.",
+    place: "machine",
+    scopes: ["backend"],
+    applies: "next-request",
+    type: "boolean",
+    default: true,
+    custom: true,
+  },
+  {
+    key: "workstation.folder",
+    tab: "advanced",
+    title: "Workstation folder",
+    description:
+      "Projects without a folder of their own get projects/<name>/ here, and each conversation outside a project gets conversations/<title>-<id>/ with outputs and scratch. Agents' scratch files for repository projects go to projects/<name>/scratch/, never into the repository.",
+    place: "machine",
+    scopes: ["backend"],
+    applies: "creation",
+    type: "string",
+    default: "~/Workstation",
+    maxLength: 500,
+    custom: true,
+  },
+  {
+    key: "openIn.terminal",
+    tab: "advanced",
+    title: "Terminal",
+    description: "Opened by Open in terminal. Empty: the first one found.",
+    place: "machine",
+    scopes: ["backend"],
+    applies: "live",
+    type: "string",
+    default: "",
+    maxLength: 100,
+    custom: true,
+  },
+  {
+    key: "openIn.editor",
+    tab: "advanced",
+    title: "Editor",
+    description: "Opened by Open in editor. Empty: the first one found.",
+    place: "machine",
+    scopes: ["backend"],
+    applies: "live",
+    type: "string",
+    default: "",
+    maxLength: 100,
+    custom: true,
+  },
+  {
+    key: "agent.autoCompaction",
+    tab: "conversations",
+    title: "Summarize older messages automatically",
+    description:
+      "When a conversation's context fills up, older messages are summarized so it can go on. /compact works either way. A conversation's menu can change this for it alone.",
+    place: "machine",
+    scopes: ["backend", "conversation"],
+    applies: "next-request",
+    type: "boolean",
+    default: true,
+  },
+  {
+    key: "agent.compactionKeepRecent",
+    tab: "conversations",
+    title: "Recent messages kept word for word",
+    description:
+      "About this much of the latest context stays as it was; older messages become the summary.",
+    place: "machine",
+    scopes: ["backend", "conversation", "turn"],
+    applies: "next-request",
+    type: "enum",
+    default: "20000",
+    options: [
+      { value: "10000", label: "10K tokens" },
+      { value: "20000", label: "20K tokens" },
+      { value: "40000", label: "40K tokens" },
+      { value: "80000", label: "80K tokens" },
+    ],
+  },
+  {
+    key: "agent.compactionBackground",
+    tab: "conversations",
+    title: "Summarize ahead in the background",
+    description:
+      "Starts a summary this far before the limit while the conversation goes on, so it rarely has to wait.",
+    place: "machine",
+    scopes: ["backend", "conversation", "turn"],
+    applies: "next-request",
+    type: "enum",
+    default: "32768",
+    options: [
+      { value: "0", label: "Off" },
+      { value: "16384", label: "16K tokens" },
+      { value: "32768", label: "32K tokens" },
+      { value: "65536", label: "64K tokens" },
+    ],
+  },
+  {
+    key: "codemode.memoryLimit",
+    tab: "tools",
+    title: "Memory per script",
+    description: "A script that needs more fails with out of memory.",
+    place: "machine",
+    scopes: ["backend", "call"],
+    applies: "restart",
+    custom: true,
+    type: "enum",
+    default: "256",
+    options: [
+      { value: "64", label: "64 MB" },
+      { value: "128", label: "128 MB" },
+      { value: "256", label: "256 MB" },
+      { value: "512", label: "512 MB" },
+      { value: "1024", label: "1 GB" },
+    ],
+  },
+  {
+    key: "codemode.timeout",
+    tab: "tools",
+    title: "Time per script",
+    description: "Including the tools it calls; a script can ask for its own.",
+    place: "machine",
+    scopes: ["backend", "call"],
+    applies: "restart",
+    custom: true,
+    type: "enum",
+    default: "300",
+    options: [
+      { value: "60", label: "1 minute" },
+      { value: "300", label: "5 minutes" },
+      { value: "900", label: "15 minutes" },
+      { value: "1800", label: "30 minutes" },
+      { value: "0", label: "No limit" },
+    ],
+  },
+  {
+    key: "agent.maxTurns",
+    tab: "conversations",
+    title: "Tool steps per answer",
+    description:
+      "How many rounds of tool calls one answer may take before it stops. A conversation's menu can change this for it alone.",
+    place: "machine",
+    scopes: ["backend", "conversation", "run"],
+    applies: "next-request",
+    type: "enum",
+    default: "0",
+    options: [
+      { value: "0", label: "No limit" },
+      { value: "10", label: "10" },
+      { value: "25", label: "25" },
+      { value: "50", label: "50" },
+      { value: "100", label: "100" },
+      { value: "250", label: "250" },
+    ],
+  },
+  {
+    key: "agent.retries",
+    tab: "providers",
+    title: "Retries after a model error",
+    description:
+      "How often a failed request to the model is tried again, waiting longer each time, before the answer fails.",
+    place: "machine",
+    scopes: ["backend", "turn"],
+    applies: "next-request",
+    type: "enum",
+    default: "3",
+    custom: true,
+    options: [
+      { value: "0", label: "None" },
+      { value: "1", label: "1" },
+      { value: "3", label: "3" },
+      { value: "5", label: "5" },
+      { value: "10", label: "10" },
+    ],
+  },
+  {
+    key: "engine.overrides",
+    tab: "advanced",
+    title: "Engine overrides",
+    description:
+      'Durable settings as JSON, passed on as they are, such as {"retry":{"baseDelayMs":2000},"stream":{"timeoutMs":60000},"restartLimit":5}. Core does not read them: Durable names and checks them. Empty keeps Durable\'s own values; invalid JSON is ignored.',
+    place: "machine",
+    scopes: ["backend"],
+    applies: "next-request",
+    type: "string",
+    default: "",
+    maxLength: 4000,
+  },
+  {
+    key: "queue.steering",
+    tab: "conversations",
+    title: "Steering messages",
+    description:
+      "Messages sent to steer while the agent works: one at each pause, or all together.",
+    place: "machine",
+    scopes: ["backend", "run"],
+    applies: "next-request",
+    type: "enum",
+    default: "default",
+    options: [
+      { value: "default", label: "Durable's default" },
+      { value: "one-at-a-time", label: "One at a time" },
+      { value: "all", label: "All together" },
+    ],
+  },
+  {
+    key: "queue.followUp",
+    tab: "conversations",
+    title: "Queued messages",
+    description:
+      "Messages sent while the agent works, given after its answer: one at a time, or all together.",
+    place: "machine",
+    scopes: ["backend", "run"],
+    applies: "next-request",
+    type: "enum",
+    default: "default",
+    options: [
+      { value: "default", label: "Durable's default" },
+      { value: "one-at-a-time", label: "One at a time" },
+      { value: "all", label: "All together" },
+    ],
+  },
+  {
+    key: "queue.afterFailedRun",
+    tab: "conversations",
+    title: "After an answer fails",
+    description: "What happens to the messages queued behind it.",
+    place: "machine",
+    scopes: ["backend", "run"],
+    applies: "next-request",
+    type: "enum",
+    default: "default",
+    options: [
+      { value: "default", label: "Durable's default" },
+      { value: "keep", label: "Keep them queued" },
+      { value: "continue", label: "Go on with them" },
+      { value: "withdraw", label: "Withdraw them" },
+    ],
+  },
+  {
+    key: "logging.level",
+    tab: "advanced",
+    title: "Log level",
+    description: "Core's log, in ~/.workstation/logs.",
+    place: "machine",
+    scopes: ["backend"],
+    applies: "live",
+    type: "enum",
+    default: "info",
+    options: [
+      { value: "error", label: "Error" },
+      { value: "warn", label: "Warning" },
+      { value: "info", label: "Info" },
+      { value: "debug", label: "Debug" },
+    ],
+  },
+  {
+    key: "coordinator.adminMode",
+    tab: "coordinator",
+    title: "Admin mode",
+    description:
+      "How much of the running Workstation the global coordinator may inspect or change, by blast radius.",
+    place: "machine",
+    scopes: ["backend"],
+    applies: "live",
+    type: "enum",
+    default: DEFAULT_ADMIN_MODE,
+    options: [
+      { value: "off", label: "Off" },
+      { value: "read", label: "Inspect" },
+      { value: "organize", label: "Organize" },
+      { value: "settings", label: "Settings" },
+      { value: "full", label: "Full" },
+    ],
+    custom: true,
+  },
+  {
+    key: "coordinator.learning",
+    tab: "coordinator",
+    title: "Learn after each turn",
+    description:
+      "After the coordinator or a Lead answers, the background model (Conversation titles) reads the turn and keeps facts worth remembering as notes at once; each waits in the Inbox, where you keep or revert it. Dropping a note waits for your approval.",
+    place: "machine",
+    scopes: ["backend"],
+    applies: "live",
+    type: "boolean",
+    default: true,
+  },
+  {
+    key: "coordinator.improvements",
+    tab: "coordinator",
+    title: "Improvement proposals",
+    description:
+      "The background model (Conversation titles) reads finished work and suggests small edits to the agents' instructions. An edit to the coordinator's or a Lead's own files is made at once and waits in the Inbox, where you keep or revert it; an edit to Workstation's code waits for your approval, in its dev worktree.",
+    place: "machine",
+    scopes: ["backend"],
+    applies: "live",
+    type: "enum",
+    default: "both",
+    options: [
+      { value: "off", label: "Off" },
+      { value: "after-work", label: "After each piece of work" },
+      { value: "nightly", label: "Nightly" },
+      { value: "both", label: "After each piece of work and nightly" },
+    ],
+  },
+] as const satisfies readonly SettingDefinition[];
+
+export type SettingKey = (typeof SETTINGS)[number]["key"];
+
+export function settingDefinition(key: string): SettingDefinition | undefined {
+  return (SETTINGS as readonly SettingDefinition[]).find(
+    (setting) => setting.key === key,
+  );
+}
+
+/** A setting's value, or its default when it is not set. */
+export function settingValue(
+  values: Readonly<Record<string, unknown>>,
+  key: SettingKey,
+): unknown {
+  return key in values ? values[key] : settingDefinition(key)?.default;
+}
+
+/** The settings that live in one place. */
+export function settingsIn(place: SettingPlace): SettingDefinition[] {
+  return (SETTINGS as readonly SettingDefinition[]).filter(
+    (setting) => setting.place === place,
+  );
+}
+
+/** Whether a value is valid for a setting. Core checks writes with it; clients check what they read back. */
+export function validSettingValue(
+  setting: SettingDefinition,
+  value: unknown,
+): boolean {
+  switch (setting.type) {
+    case "boolean":
+      return typeof value === "boolean";
+    case "enum":
+      return setting.options.some((option) => option.value === value);
+    case "stringList":
+      return (
+        Array.isArray(value) &&
+        value.length <= 2000 &&
+        value.every(
+          (item) =>
+            typeof item === "string" && item.length > 0 && item.length <= 300,
+        )
+      );
+    case "string":
+      return (
+        typeof value === "string" &&
+        value.length > 0 &&
+        value.length <= setting.maxLength
+      );
+    case "accent":
+      return validAccent(value);
+    case "themes": {
+      if (!Array.isArray(value) || value.length > 100) return false;
+      const ids = new Set<string>();
+      for (const theme of value) {
+        if (typeof checkTheme(theme) !== "object") return false;
+        ids.add((theme as { id: string }).id);
+      }
+      return ids.size === value.length;
+    }
+  }
+}

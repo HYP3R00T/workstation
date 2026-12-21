@@ -1,0 +1,291 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "@fontsource-variable/geist";
+
+/* The classes the shared components use must be generated too. */
+@import "@workstation/ui/styles.css";
+
+@import "@workstation/ui/theme.css";
+
+:root {
+  /* One duration and easing for things that open, close and slide: sidebars, collapsible lists. */
+  --motion-duration: 180ms;
+  --motion-ease: cubic-bezier(0.2, 0, 0, 1);
+  color-scheme: light dark;
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.145 0 0);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.145 0 0);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.145 0 0);
+  --primary: oklch(0.205 0 0);
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.97 0 0);
+  --secondary-foreground: oklch(0.205 0 0);
+  --muted: oklch(0.97 0 0);
+  --muted-foreground: oklch(0.556 0 0);
+  --accent: oklch(0.97 0 0);
+  --accent-foreground: oklch(0.205 0 0);
+  --destructive: oklch(0.577 0.245 27.325);
+  --success: #15803d;
+  --warning: #b45309;
+  --info: #2563eb;
+  --review: oklch(0.55 0.2 293);
+  --border: oklch(0.922 0 0);
+  --input: oklch(0.922 0 0);
+  --ring: oklch(0.708 0 0);
+  --chart-1: oklch(0.87 0 0);
+  --chart-2: oklch(0.556 0 0);
+  --chart-3: oklch(0.439 0 0);
+  --chart-4: oklch(0.371 0 0);
+  --chart-5: oklch(0.269 0 0);
+  --chart-6: oklch(0.5 0 0);
+  --radius: 0.45rem;
+  --app-font: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
+  /* Until Appearance's code font loads: the system's. */
+  --app-mono-font: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --sidebar: oklch(0.985 0 0);
+  --sidebar-foreground: oklch(0.145 0 0);
+  --sidebar-primary: oklch(0.205 0 0);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.97 0 0);
+  --sidebar-accent-foreground: oklch(0.205 0 0);
+  --sidebar-border: oklch(0.922 0 0);
+  --sidebar-ring: oklch(0.708 0 0);
+}
+
+.dark {
+  --background: oklch(0.145 0 0);
+  --foreground: oklch(0.985 0 0);
+  --card: oklch(0.205 0 0);
+  --card-foreground: oklch(0.985 0 0);
+  --popover: oklch(0.205 0 0);
+  --popover-foreground: oklch(0.985 0 0);
+  --primary: oklch(0.922 0 0);
+  --primary-foreground: oklch(0.205 0 0);
+  --secondary: oklch(0.269 0 0);
+  --secondary-foreground: oklch(0.985 0 0);
+  --muted: oklch(0.269 0 0);
+  --muted-foreground: oklch(0.708 0 0);
+  --accent: oklch(0.269 0 0);
+  --accent-foreground: oklch(0.985 0 0);
+  --destructive: oklch(0.704 0.191 22.216);
+  --success: #4ade80;
+  --warning: #fbbf24;
+  --info: #60a5fa;
+  --review: oklch(0.72 0.15 293);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 15%);
+  --ring: oklch(0.556 0 0);
+  --chart-1: oklch(0.87 0 0);
+  --chart-2: oklch(0.556 0 0);
+  --chart-3: oklch(0.439 0 0);
+  --chart-4: oklch(0.371 0 0);
+  --chart-5: oklch(0.269 0 0);
+  --chart-6: oklch(0.5 0 0);
+  --sidebar: oklch(0.205 0 0);
+  --sidebar-foreground: oklch(0.985 0 0);
+  --sidebar-primary: oklch(0.488 0.243 264.376);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.269 0 0);
+  --sidebar-accent-foreground: oklch(0.985 0 0);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-ring: oklch(0.556 0 0);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  html {
+    @apply font-sans;
+    scrollbar-color: color-mix(in oklab, var(--foreground) 22%, transparent)
+      transparent;
+    scrollbar-width: thin;
+  }
+  *::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  *::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  *::-webkit-scrollbar-thumb {
+    background-color: color-mix(in oklab, var(--foreground) 18%, transparent);
+    border: 2px solid transparent;
+    background-clip: content-box;
+    border-radius: 9999px;
+  }
+  *::-webkit-scrollbar-thumb:hover {
+    background-color: color-mix(in oklab, var(--foreground) 32%, transparent);
+  }
+}
+
+/* The agent's answers: a readable rhythm for Markdown without a typography plugin. */
+.prose-chat {
+  font-size: 15px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+.prose-chat > :first-child {
+  margin-top: 0;
+}
+.prose-chat > :last-child {
+  margin-bottom: 0;
+}
+.prose-chat p,
+.prose-chat ul,
+.prose-chat ol,
+.prose-chat blockquote,
+.prose-chat table {
+  margin: 0.75em 0;
+}
+.prose-chat h1,
+.prose-chat h2,
+.prose-chat h3,
+.prose-chat h4 {
+  margin: 1.3em 0 0.5em;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.prose-chat h1 {
+  font-size: 1.35em;
+}
+.prose-chat h2 {
+  font-size: 1.2em;
+}
+.prose-chat h3 {
+  font-size: 1.05em;
+}
+.prose-chat ul {
+  list-style: disc;
+  padding-left: 1.4em;
+}
+.prose-chat ol {
+  list-style: decimal;
+  padding-left: 1.4em;
+}
+.prose-chat li + li {
+  margin-top: 0.25em;
+}
+.prose-chat blockquote {
+  border-left: 3px solid var(--border);
+  padding-left: 0.9em;
+  color: var(--muted-foreground);
+}
+.prose-chat table {
+  display: block;
+  overflow-x: auto;
+  border-collapse: collapse;
+  font-size: 0.92em;
+}
+.prose-chat th,
+.prose-chat td {
+  border: 1px solid var(--border);
+  padding: 0.35em 0.7em;
+  text-align: left;
+}
+.prose-chat th {
+  background: var(--muted);
+  font-weight: 600;
+}
+.prose-chat hr {
+  margin: 1.5em 0;
+  border-color: var(--border);
+}
+
+/*
+ * Highlighted code takes the theme's colours (lib/highlighter.tsx): keywords the accent, strings success, numbers and
+ * constants warning, functions info, comments the muted text. Set again wherever a theme's tokens are set on an
+ * element, such as Appearance's preview, so a theme tried there colours its code too.
+ */
+:root,
+[data-theme-scope] {
+  --code-foreground: var(--foreground);
+  --code-background: transparent;
+  --code-token-keyword: var(--primary);
+  --code-token-function: var(--info);
+  --code-token-string: var(--success);
+  --code-token-string-expression: var(--success);
+  --code-token-constant: var(--warning);
+  --code-token-parameter: var(--foreground);
+  --code-token-comment: var(--muted-foreground);
+  --code-token-punctuation: color-mix(
+    in oklab,
+    var(--foreground) 62%,
+    transparent
+  );
+  --code-token-link: var(--primary);
+  --code-token-inserted: var(--success);
+  --code-token-deleted: var(--destructive);
+  --code-token-changed: var(--warning);
+  --code-ansi-black: var(--muted-foreground);
+  --code-ansi-red: var(--destructive);
+  --code-ansi-green: var(--success);
+  --code-ansi-yellow: var(--warning);
+  --code-ansi-blue: var(--info);
+  --code-ansi-magenta: var(--primary);
+  --code-ansi-cyan: var(--info);
+  --code-ansi-white: var(--foreground);
+  --code-ansi-bright-black: var(--muted-foreground);
+  --code-ansi-bright-red: var(--destructive);
+  --code-ansi-bright-green: var(--success);
+  --code-ansi-bright-yellow: var(--warning);
+  --code-ansi-bright-blue: var(--info);
+  --code-ansi-bright-magenta: var(--primary);
+  --code-ansi-bright-cyan: var(--info);
+  --code-ansi-bright-white: var(--foreground);
+}
+
+/* A caret after the text the agent is writing. */
+.streaming .prose-chat > :last-child::after {
+  content: "";
+  display: inline-block;
+  width: 0.45em;
+  height: 1.05em;
+  margin-left: 0.15em;
+  vertical-align: text-bottom;
+  border-radius: 1px;
+  background: currentColor;
+  opacity: 0.5;
+  animation: caret-blink 1s steps(2, start) infinite;
+}
+@keyframes caret-blink {
+  to {
+    visibility: hidden;
+  }
+}
+
+/* Selected text takes a tint of the accent, as the rest of the accent's places do. */
+::selection {
+  background-color: color-mix(in oklab, var(--primary) 30%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-duration: 0ms;
+  }
+}
+
+:root {
+  --chat-text: 15px;
+}
+
+/* Motion set to Reduced in Appearance: panels and spinners stop moving, whatever the system says. */
+:root[data-motion="reduced"] {
+  --motion-duration: 0ms;
+}
+:root[data-motion="reduced"] *,
+:root[data-motion="reduced"] *::before,
+:root[data-motion="reduced"] *::after {
+  /* biome-ignore lint/complexity/noImportantStyles: must win over every animation utility */
+  animation-duration: 0.001ms !important;
+  /* biome-ignore lint/complexity/noImportantStyles: must win over every animation utility */
+  animation-iteration-count: 1 !important;
+  /* biome-ignore lint/complexity/noImportantStyles: must win over every animation utility */
+  transition-duration: 0.001ms !important;
+}

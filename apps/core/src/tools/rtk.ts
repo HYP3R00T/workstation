@@ -1,0 +1,79 @@
+// Shorter command output through rtk (https://github.com/rtk-ai/rtk), when it is installed and the owner left
+// Tools › Shorter command output on: before `bash` runs a command, `rtk rewrite` names the rtk form of it, such as
+// `git status` → `rtk git status`, which prints the same facts in fewer tokens. rtk decides what it can rewrite; a
+// command it does not know, or anything that fails, runs unchanged. rtk's own approval rules play no part: Workstation
+// has no per-command approvals, so both of its rewrite answers (0 and 3) are taken.
+import { execFile } from "node:child_process";
+
+/** How long a rewrite may take before the command runs unchanged. */
+const REWRITE_TIMEOUT_MS = 1500;
+
+export type RtkStatus = {
+  /** rtk runs from Core's PATH. */
+  found: boolean;
+  /** Its version, as `rtk --version` prints it. */
+  version?: string;
+  /** Why it does not run, when the program is there but fails, such as a mise shim with no version chosen. */
+  problem?: string;
+};
+
+function run(
+  args: readonly string[],
+  timeout: number,
+): Promise<{ code: number; stdout: string; stderr: string }> {
+  return new Promise((resolve) => {
+    execFile(
+      "rtk",
+      args,
+      { timeout, encoding: "utf8", windowsHide: true },
+      (error, stdout, stderr) => {
+        const code =
+          error === null
+            ? 0
+            : typeof (error as { code?: unknown }).code === "number"
+              ? ((error as { code: number }).code as number)
+              : -1;
+        resolve({ code, stdout, stderr });
+      },
+    );
+  });
+}
+
+/** Checks rtk once, then keeps the answer until `refresh`. */
+export class Rtk {
+  #status: Promise<RtkStatus> | undefined;
+
+  status(): Promise<RtkStatus> {
+    this.#status ??= this.#probe();
+    return this.#status;
+  }
+
+  refresh(): Promise<RtkStatus> {
+    this.#status = undefined;
+    return this.status();
+  }
+
+  async #probe(): Promise<RtkStatus> {
+    const result = await run(["--version"], 3000);
+    if (result.code === 0)
+      return { found: true, version: result.stdout.trim() };
+    if (result.code === -1 && result.stderr === "") return { found: false };
+    const line = `${result.stderr}\n${result.stdout}`
+      .split("\n")
+      .map((item) => item.trim())
+      .find((item) => item !== "");
+    return {
+      found: false,
+      ...(line === undefined ? {} : { problem: line.slice(0, 300) }),
+    };
+  }
+
+  /** The rtk form of `command`, or undefined to run it as it is. */
+  async rewrite(command: string): Promise<string | undefined> {
+    if (!(await this.status()).found) return undefined;
+    const result = await run(["rewrite", "--", command], REWRITE_TIMEOUT_MS);
+    if (result.code !== 0 && result.code !== 3) return undefined;
+    const rewritten = result.stdout.trim();
+    return rewritten === "" || rewritten === command ? undefined : rewritten;
+  }
+}

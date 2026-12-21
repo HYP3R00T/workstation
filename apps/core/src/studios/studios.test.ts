@@ -1,0 +1,304 @@
+// The studio loader in a running Core: switching a studio on makes its project and runs its Core part; its routes,
+// storage, events, tool, conversations and screens work; a change reloads it; a broken change keeps the last good one.
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { after, before, describe, test } from "node:test";
+import { fileURLToPath } from "node:url";
+import type {
+  ConversationInfo,
+  ConversationSetup,
+  Item,
+  StudioInfo,
+  StudioList,
+  ToolCatalog,
+  Workspace,
+} from "@workstation/protocol";
+import { type RunningCore, startCore } from "../core.ts";
+import { silentLogger } from "../logging/logger.ts";
+import { allItems, signIn, until } from "../testing/helpers.ts";
+
+const FIXTURE = fileURLToPath(new URL("./fixtures/hello", import.meta.url));
+
+describe("studios in a running Core", () => {
+  let base: string;
+  let folder: string;
+  let core: RunningCore;
+  let cookie: string;
+
+  const request = async <T>(method: string, path: string, body?: unknown) => {
+    const response = await fetch(`${core.url}${path}`, {
+      method,
+      headers: {
+        cookie,
+        origin: core.url,
+        ...(body === undefined ? {} : { "content-type": "application/json" }),
+      },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+    const text = await response.text();
+    return {
+      status: response.status,
+      body: (response.headers.get("content-type")?.includes("json")
+        ? JSON.parse(text)
+        : text) as T,
+    };
+  };
+
+  before(async () => {
+    base = await mkdtemp(join(tmpdir(), "ws-studios-"));
+    folder = join(base, "mine", "hello");
+    await cp(FIXTURE, folder, { recursive: true });
+    core = await startCore({
+      scripted: true,
+      home: join(base, "data"),
+      port: 0,
+      stubTokensPerSecond: 0,
+      stubToolLineDelayMs: 0,
+      log: silentLogger,
+      picker: null,
+      userHome: join(base, "home"),
+      watchStudios: false,
+    });
+    cookie = await signIn(core.url, core.home.token);
+  });
+
+  after(async () => {
+    await core.close();
+    await rm(base, { recursive: true, force: true });
+  });
+
+  test("a studio found in an extra folder starts when switched on, with a project of its own", async () => {
+    const listed = await request<StudioList>("PUT", "/api/studio-folders", {
+      folders: [join(base, "mine")],
+    });
+    const found = listed.body.studios.find((item) => item.id === "hello");
+    assert.equal(found?.enabled, false);
+    assert.equal(found?.running, false);
+    const on = await request<StudioInfo>("PUT", "/api/studios/hello", {
+      enabled: true,
+    });
+    assert.equal(on.status, 200);
+    assert.equal(on.body.running, true, on.body.error);
+    assert.equal(on.body.webVersion, 1, on.body.error);
+    const workspace = (await request<Workspace>("GET", "/api/workspace")).body;
+    const project = workspace.projects.find((item) => item.studio === "hello");
+    assert.equal(project?.id, on.body.projectId);
+    assert.deepEqual(project?.folders, [folder]);
+  });
+
+  test("its routes keep data in its storage, and its screens are built with the app's shared modules", async () => {
+    assert.deepEqual(
+      (await request("GET", "/api/studios/hello/api/count")).body,
+      {
+        count: 0,
+        greeting: "Hello",
+      },
+    );
+    assert.deepEqual(
+      (await request("POST", "/api/studios/hello/api/count")).body,
+      { count: 1 },
+    );
+    const data = join(base, "data", "studio-data", "hello", "count.json");
+    assert.equal(JSON.parse(await readFile(data, "utf8")), 1);
+    assert.equal(
+      (await request("GET", "/api/studios/hello/api/nothing")).status,
+      404,
+    );
+    const web = await request<string>("GET", "/api/studios/hello/web.js");
+    assert.match(web.body, /__workstationStudio_hello/);
+    assert.match(web.body, /__workstationShared\["react"\]/);
+    assert.doesNotMatch(web.body, /function useState/);
+    const css = await request<string>("GET", "/api/studios/hello/web.css");
+    assert.match(css.body, /\.text-2xl\b/);
+    assert.match(css.body, /\.tabular-nums\b/);
+  });
+
+  test("media in its project's folders is sent in the ranges a player asks for", async () => {
+    const media = join(base, "media");
+    await mkdir(media, { recursive: true });
+    await writeFile(
+      join(media, "clip.mp4"),
+      Buffer.from(Array.from({ length: 1000 }, (_, i) => i % 256)),
+    );
+    await writeFile(join(media, "notes.txt"), "not media");
+    const workspace = (await request<Workspace>("GET", "/api/workspace")).body;
+    const project = workspace.projects.find((item) => item.studio === "hello");
+    assert.ok(project);
+    await request("PATCH", `/api/projects/${project.id}`, {
+      folders: [...project.folders, media],
+    });
+    const url = (path: string) =>
+      `${core.url}/api/files/media?${new URLSearchParams({ project: project.id, path })}`;
+    const whole = await fetch(url(join(media, "clip.mp4")), {
+      headers: { cookie },
+    });
+    assert.equal(whole.status, 200);
+    assert.equal(whole.headers.get("content-type"), "video/mp4");
+    assert.equal(whole.headers.get("accept-ranges"), "bytes");
+    assert.equal((await whole.arrayBuffer()).byteLength, 1000);
+    const part = await fetch(url(join(media, "clip.mp4")), {
+      headers: { cookie, range: "bytes=10-19" },
+    });
+    assert.equal(part.status, 206);
+    assert.equal(part.headers.get("content-range"), "bytes 10-19/1000");
+    assert.deepEqual(
+      [...new Uint8Array(await part.arrayBuffer())],
+      [10, 11, 12, 13, 14, 15, 16, 17, 18, 19],
+    );
+    const tail = await fetch(url(join(media, "clip.mp4")), {
+      headers: { cookie, range: "bytes=-5" },
+    });
+    assert.equal(tail.headers.get("content-range"), "bytes 995-999/1000");
+    await tail.arrayBuffer();
+    const past = await fetch(url(join(media, "clip.mp4")), {
+      headers: { cookie, range: "bytes=1000-" },
+    });
+    assert.equal(past.status, 416);
+    const text = await fetch(url(join(media, "notes.txt")), {
+      headers: { cookie },
+    });
+    assert.equal(text.status, 415);
+    await text.text();
+    const outside = await fetch(url("/etc/hostname"), { headers: { cookie } });
+    assert.equal(outside.status, 404);
+    await outside.text();
+  });
+
+  test("its tool is offered only in its project's conversations", async () => {
+    const studio = (await request<StudioInfo>("GET", "/api/studios/hello"))
+      .body;
+    const tools = (await request<ToolCatalog>("GET", "/api/tools")).body;
+    const group = tools.groups.find((item) => item.id === "studio:hello");
+    assert.equal(group?.projectId, studio.projectId);
+    assert.deepEqual(
+      group?.tools.map((tool) => tool.name),
+      ["hello_greet"],
+    );
+    const workspace = (await request<Workspace>("GET", "/api/workspace")).body;
+    const section = workspace.sections.find(
+      (item) => item.projectId === studio.projectId,
+    );
+    const id = (
+      await request<ConversationInfo>("POST", "/api/conversations", {
+        sectionId: section?.id,
+        message: {
+          clientId: randomUUID(),
+          text: 'call the tool hello_greet {"name":"Ada"}',
+        },
+      })
+    ).body.id;
+    const result = await until(
+      async () =>
+        (await allItems(core.url, cookie, 100, id)).find(
+          (item): item is Extract<Item, { kind: "toolResult" }> =>
+            item.kind === "toolResult" && item.name === "hello_greet",
+        )?.output.text,
+      30_000,
+      "the greeting",
+    );
+    assert.equal(result, "Hello, Ada!");
+    const elsewhere = (
+      await request<ConversationInfo>("POST", "/api/conversations", {})
+    ).body.id;
+    const setup = await request<ConversationSetup>(
+      "GET",
+      `/api/conversations/${elsewhere}/setup`,
+    );
+    assert.equal(
+      setup.body.groups.some((item) => item.id === "studio:hello"),
+      false,
+    );
+  });
+
+  test("its conversations are found again by key, and its messages come from the studio", async () => {
+    const first = (
+      await request<{ id: number }>("POST", "/api/studios/hello/api/ask", {
+        key: "ep1",
+        text: "short hello",
+      })
+    ).body;
+    const again = (
+      await request<{ id: number }>("POST", "/api/studios/hello/api/ask", {
+        key: "ep1",
+        text: "short again",
+      })
+    ).body;
+    assert.equal(again.id, first.id);
+    const other = (
+      await request<{ id: number }>("POST", "/api/studios/hello/api/ask", {
+        key: "ep2",
+        text: "short other",
+      })
+    ).body;
+    assert.notEqual(other.id, first.id);
+    const items = await until(
+      async () => {
+        const all = await allItems(core.url, cookie, 100, first.id);
+        return all.filter((item) => item.kind === "user").length >= 2
+          ? all
+          : undefined;
+      },
+      30_000,
+      "both messages",
+    );
+    const user = items.find(
+      (item): item is Extract<Item, { kind: "user" }> => item.kind === "user",
+    );
+    assert.equal(user?.from?.source.kind, "studio");
+    assert.equal(user?.from?.trust, "system");
+    const listed = (
+      await request<{ key: string }[]>(
+        "GET",
+        "/api/studios/hello/api/conversations",
+      )
+    ).body;
+    assert.deepEqual(listed.map((item) => item.key).sort(), ["ep1", "ep2"]);
+  });
+
+  test("a change reloads it, a broken change keeps the last good one, and switching off takes it all back", async () => {
+    const index = join(folder, "core", "greeting.ts");
+    await writeFile(index, 'export const GREETING = "Hi";\n');
+    let info = (await request<StudioInfo>("POST", "/api/studios/hello/reload"))
+      .body;
+    assert.equal(info.error, undefined);
+    assert.equal(
+      (
+        await request<{ greeting: string }>(
+          "GET",
+          "/api/studios/hello/api/count",
+        )
+      ).body.greeting,
+      "Hi",
+    );
+    await writeFile(index, "export const GREETING = ;\n");
+    info = (await request<StudioInfo>("POST", "/api/studios/hello/reload"))
+      .body;
+    assert.match(info.error ?? "", /did not load/);
+    assert.equal(info.running, true);
+    assert.equal(
+      (
+        await request<{ greeting: string }>(
+          "GET",
+          "/api/studios/hello/api/count",
+        )
+      ).body.greeting,
+      "Hi",
+    );
+    const off = (
+      await request<StudioInfo>("PUT", "/api/studios/hello", { enabled: false })
+    ).body;
+    assert.equal(off.running, false);
+    assert.equal(
+      (await request("GET", "/api/studios/hello/api/count")).status,
+      404,
+    );
+    const tools = (await request<ToolCatalog>("GET", "/api/tools")).body;
+    assert.equal(
+      tools.groups.some((item) => item.id === "studio:hello"),
+      false,
+    );
+  });
+});

@@ -1,0 +1,31 @@
+// One icon per tool group, used wherever groups are listed (ui-conventions.md, canonical icons).
+
+import {
+  BotIcon,
+  BracesIcon,
+  FlaskConicalIcon,
+  FolderOpenIcon,
+  type LucideIcon,
+  MessageCircleQuestionIcon,
+  SearchIcon,
+  SquareTerminalIcon,
+  UsersIcon,
+  WrenchIcon,
+} from "lucide-react";
+import { SkillIcon } from "@/components/icons.ts";
+
+const ICONS: Record<string, LucideIcon> = {
+  files: FolderOpenIcon,
+  commands: SquareTerminalIcon,
+  ask: MessageCircleQuestionIcon,
+  agents: BotIcon,
+  delegate: UsersIcon,
+  "tool-search": SearchIcon,
+  codemode: BracesIcon,
+  skills: SkillIcon,
+  stub: FlaskConicalIcon,
+};
+
+/** The icon of a tool group by its id; a wrench for groups without their own. */
+export const toolGroupIcon = (id: string): LucideIcon =>
+  ICONS[id] ?? WrenchIcon;

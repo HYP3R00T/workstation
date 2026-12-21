@@ -1,0 +1,64 @@
+// An agent file's `tools`, as this app has them. A file written for Claude Code names Read, Grep, Glob, Write, Edit and
+// Bash; those map to the tools Workstation offers. A name that maps to nothing is ignored and shown as a warning on the
+// agent. An agent's tools only narrow the conversation's: a tool that is switched off stays off.
+import type { AgentToolProblem } from "@workstation/protocol";
+
+/**
+ * Claude Code's tool names, lower-cased, and ours. Grep and Glob only read files here, so they map to `read`: a
+ * read-only agent must not be given the shell to search with.
+ */
+export const CLAUDE_TOOLS: Readonly<Record<string, readonly string[]>> = {
+  read: ["read"],
+  grep: ["read"],
+  glob: ["read"],
+  write: ["write"],
+  edit: ["edit"],
+  multiedit: ["edit"],
+  bash: ["bash"],
+  // The three tools `agent` replaced on 2026-12-20, which agent files written before then may still name.
+  subagent: ["agent"],
+  background_agent: ["agent"],
+  delegate: ["agent"],
+};
+
+/** A name from an agent file as the tool names it stands for here; none when it is not a tool this app has. */
+export function mapToolName(
+  name: string,
+  has: (tool: string) => boolean,
+): string[] {
+  const own = name.trim();
+  if (has(own)) return [own];
+  const mapped = CLAUDE_TOOLS[own.toLowerCase()] ?? [];
+  return mapped.filter(has);
+}
+
+/**
+ * The tools an agent leaves a conversation with: those of `available` it lists, by our names or Claude's. With no
+ * list the conversation's own stay. `problems` lists each named tool the agent cannot have: `off` when it is a tool
+ * here that the conversation has switched off, `unknown` when it is not one.
+ */
+export function narrowTools<T extends { name: string }>(
+  listed: readonly string[] | undefined,
+  available: readonly T[],
+  exists: (tool: string) => boolean,
+): { tools: T[]; problems: AgentToolProblem[] } {
+  if (listed === undefined) return { tools: [...available], problems: [] };
+  const allowed = new Set<string>();
+  const problems: AgentToolProblem[] = [];
+  for (const name of listed) {
+    const mapped = mapToolName(name, exists);
+    if (mapped.length === 0) {
+      problems.push({ name, problem: "unknown" });
+      continue;
+    }
+    const on = mapped.filter((tool) =>
+      available.some((item) => item.name === tool),
+    );
+    for (const tool of on) allowed.add(tool);
+    if (on.length === 0) problems.push({ name, problem: "off" });
+  }
+  return {
+    tools: available.filter((tool) => allowed.has(tool.name)),
+    problems,
+  };
+}

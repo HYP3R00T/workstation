@@ -1,0 +1,28 @@
+{
+  "name": "@workstation/protocol",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Messages between Core and its clients, as Zod schemas",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./settings": "./src/settings.ts",
+    "./themes": "./src/themes.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "typescript": "catalog:"
+  },
+  "sideEffects": false,
+  "files": [
+    "src"
+  ]
+}

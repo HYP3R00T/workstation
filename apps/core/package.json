@@ -1,0 +1,38 @@
+{
+  "name": "@workstation/core",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Core, the background service",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "start": "node src/main.ts",
+    "dev": "node --watch src/main.ts --dev",
+    "login-link": "node src/cli/login-link.ts",
+    "ws": "node src/cli/ws.ts",
+    "typecheck": "tsc",
+    "test": "node --test",
+    "test:live": "node --test --test-concurrency=1 \"live/*.live.ts\""
+  },
+  "dependencies": {
+    "@earendil-works/chord": "1.8.0",
+    "@earendil-works/pi-ai": "1.8.0",
+    "@earendil-works/pi-codemode": "1.8.0",
+    "@earendil-works/pi-durable": "1.8.0",
+    "@earendil-works/pi-schema": "1.8.0",
+    "@tailwindcss/node": "4.3.5",
+    "@tailwindcss/oxide": "4.3.5",
+    "@workstation/protocol": "workspace:*",
+    "@workstation/studio-api": "workspace:*",
+    "@workstation/ui": "workspace:*",
+    "node-pty": "^1.1.0",
+    "pino": "^10.4.0",
+    "rolldown": "1.4.0",
+    "tailwindcss": "4.3.5",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "typescript": "catalog:"
+  }
+}

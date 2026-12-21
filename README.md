@@ -1,3 +1,5 @@
+<img src="docs/assets/logo.svg" alt="Workstation logo" width="64" height="64">
+
 # Workstation
 
 A personal agentic workspace that hosts agents and studios.

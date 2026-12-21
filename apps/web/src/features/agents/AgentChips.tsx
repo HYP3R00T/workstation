@@ -1,0 +1,169 @@
+// The chips at the right of a conversation's header: the agent it has become (its face, with a small warning when a
+// tool or model the agent lists is missing) and one chip for each skill loaded so far. Icon-first: the words are in the
+// tooltips and labels. The face opens a menu to be the conversation itself again. The design note is
+// docs/discovery/agents-registry-and-modes.md, section 5.
+import type { ActiveAgent } from "@workstation/protocol";
+import {
+  cn,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  Hint,
+} from "@workstation/ui";
+import { TriangleAlertIcon, UserRoundXIcon } from "lucide-react";
+import { useState } from "react";
+import { SkillIcon } from "@/components/icons.ts";
+import { AgentFace } from "./AgentFace.tsx";
+
+/** At most this many skill chips are drawn one by one; the rest share a count. */
+const MAX_SKILL_CHIPS = 4;
+
+/** What an agent lacks here, one line each, for its tooltip and label. */
+export function agentProblems(agent: ActiveAgent): string[] {
+  if (agent.missing === true)
+    return [
+      `${agent.name} is not found or is switched off here; this conversation runs as itself.`,
+    ];
+  return [
+    ...agent.toolProblems.map((tool) =>
+      tool.problem === "off"
+        ? `Tool ${tool.name} is switched off here.`
+        : `Tool ${tool.name} is not a tool Workstation has; ignored.`,
+    ),
+    ...(agent.modelMissing === true
+      ? [
+          `Model ${agent.model ?? ""} is not available; the conversation's own model is used.`,
+        ]
+      : []),
+  ];
+}
+
+export function AgentChips({
+  agent,
+  skills,
+  onDrop,
+}: {
+  agent: ActiveAgent | undefined;
+  /** The skills loaded so far, first use first, with what each does. */
+  skills: readonly { name: string; description: string }[];
+  /** Makes the conversation itself again. */
+  onDrop: () => void;
+}) {
+  const shown = skills.slice(0, MAX_SKILL_CHIPS);
+  const rest = skills.slice(MAX_SKILL_CHIPS);
+  if (agent === undefined && skills.length === 0) return null;
+  return (
+    <div className="ml-auto flex shrink-0 items-center gap-1">
+      {shown.map((skill) => (
+        <Hint
+          key={skill.name}
+          label={
+            <>
+              <p className="font-medium">{skill.name}</p>
+              {skill.description === "" ? null : (
+                <p className="opacity-80">{skill.description}</p>
+              )}
+            </>
+          }
+          side="bottom"
+          render={
+            <span
+              role="img"
+              aria-label={`Skill ${skill.name}`}
+              className={SKILL_CHIP}
+            />
+          }
+        >
+          <SkillIcon className="size-3.5" />
+        </Hint>
+      ))}
+      {rest.length === 0 ? null : (
+        <Hint
+          label={rest.map((skill) => <p key={skill.name}>{skill.name}</p>)}
+          side="bottom"
+          render={
+            <span
+              role="img"
+              aria-label={`${rest.length} more skills: ${rest.map((skill) => skill.name).join(", ")}`}
+              className={cn(
+                SKILL_CHIP,
+                "w-auto px-1.5 text-[11px] tabular-nums",
+              )}
+            />
+          }
+        >
+          +{rest.length}
+        </Hint>
+      )}
+      {agent === undefined ? null : <AgentChip agent={agent} onDrop={onDrop} />}
+    </div>
+  );
+}
+
+const SKILL_CHIP =
+  "inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-muted text-foreground";
+
+function AgentChip({
+  agent,
+  onDrop,
+}: {
+  agent: ActiveAgent;
+  onDrop: () => void;
+}) {
+  const problems = agentProblems(agent);
+  const missing = agent.missing === true;
+  const [menuOpen, setMenuOpen] = useState(false);
+  return (
+    <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
+      <Hint
+        disabled={menuOpen}
+        label={
+          <>
+            <p className="font-medium">{agent.name}</p>
+            {agent.description === "" ? null : (
+              <p className="opacity-80">{agent.description}</p>
+            )}
+            {problems.map((problem) => (
+              <p key={problem} className="mt-1">
+                {problem}
+              </p>
+            ))}
+          </>
+        }
+        side="bottom"
+        render={
+          <DropdownMenuTrigger
+            render={
+              <button
+                type="button"
+                aria-label={[`Agent ${agent.name}`, ...problems].join(". ")}
+                className="relative grid size-7 shrink-0 place-items-center rounded-full outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
+              />
+            }
+          />
+        }
+      >
+        <AgentFace
+          agent={agent}
+          className={cn("size-5", missing && "opacity-40 grayscale")}
+        />
+        {problems.length === 0 ? null : (
+          <span className="absolute -right-0.5 -bottom-0.5 grid size-3.5 place-items-center rounded-full bg-background">
+            <TriangleAlertIcon
+              aria-hidden
+              className="size-3 fill-current text-warning"
+              strokeWidth={2.5}
+            />
+          </span>
+        )}
+      </Hint>
+      <DropdownMenuContent align="end" className="min-w-44">
+        <DropdownMenuItem onClick={onDrop}>
+          <UserRoundXIcon />
+          Be yourself again
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}

@@ -1,0 +1,258 @@
+// Who may use Core's web address.
+//
+// - The owner token is a random secret in `core/token`, readable only by the owner. Programs that can read it, such as
+//   `mise run login`, prove they are the owner by sending it as a bearer token. It is never a browser cookie.
+// - A login link carries a one-time code: single use, valid for five minutes. Opening it gives that browser its own
+//   session, an HttpOnly cookie. Core keeps only a hash of each session, so the sessions file grants nothing if read.
+// - Sign-in attempts are rate limited.
+import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import { writePrivateFile } from "../storage/home.ts";
+
+export const SESSION_COOKIE = "workstation_session";
+export const LOGIN_CODE_TTL_MS = 5 * 60 * 1000;
+export const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+
+const secret = (): string => randomBytes(32).toString("base64url");
+const hash = (value: string): string =>
+  createHash("sha256").update(value).digest("hex");
+
+export async function loadOrCreateToken(path: string): Promise<string> {
+  try {
+    const token = (await readFile(path, "utf8")).trim();
+    if (token.length >= 32) return token;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+  }
+  const token = secret();
+  await writePrivateFile(path, `${token}\n`);
+  return token;
+}
+
+/** Allows `limit` events per `windowMs`, counted together for every caller: Core has one user, on one machine. */
+export class RateLimit {
+  readonly #times: number[] = [];
+  readonly #limit: number;
+  readonly #windowMs: number;
+  readonly #now: () => number;
+
+  constructor(limit: number, windowMs: number, now: () => number = Date.now) {
+    this.#limit = limit;
+    this.#windowMs = windowMs;
+    this.#now = now;
+  }
+
+  /** Counts one attempt; false when over the limit. */
+  take(): boolean {
+    const now = this.#now();
+    while (
+      this.#times.length > 0 &&
+      (this.#times[0] ?? 0) <= now - this.#windowMs
+    )
+      this.#times.shift();
+    if (this.#times.length >= this.#limit) return false;
+    this.#times.push(now);
+    return true;
+  }
+}
+
+type StoredSession = {
+  /** Public, harmless ID, for listing and revoking. The secret is never stored. */
+  id: string;
+  createdAt: number;
+  expiresAt: number;
+  lastSeenAt: number;
+  /** What the browser said it was, for the list of signed-in browsers. */
+  client: string;
+};
+
+export type SessionInfo = Readonly<StoredSession>;
+
+/** Why a login code did not sign in. */
+export type LoginFailure = "invalid" | "expired" | "used";
+
+type StoredCode = { expiresAt: number; used: boolean };
+
+/** How often a session's "last seen" time is written to disk at most. */
+const LAST_SEEN_SAVE_MS = 60_000;
+
+export class Auth {
+  /** Codes are kept for a while after use or expiry, so a second click can say why it failed. */
+  readonly #codes = new Map<string, StoredCode>();
+  readonly #sessions = new Map<string, StoredSession>();
+  readonly #token: string;
+  readonly #sessionsPath: string;
+  readonly #now: () => number;
+  #saveTimer: ReturnType<typeof setTimeout> | undefined;
+  #saving: Promise<void> = Promise.resolve();
+  readonly signIn: RateLimit;
+
+  private constructor(token: string, sessionsPath: string, now: () => number) {
+    this.#token = token;
+    this.#sessionsPath = sessionsPath;
+    this.#now = now;
+    this.signIn = new RateLimit(10, 60_000, now);
+  }
+
+  static async open(options: {
+    tokenPath: string;
+    sessionsPath: string;
+    now?: () => number;
+  }): Promise<Auth> {
+    const auth = new Auth(
+      await loadOrCreateToken(options.tokenPath),
+      options.sessionsPath,
+      options.now ?? Date.now,
+    );
+    await auth.#loadSessions();
+    return auth;
+  }
+
+  isOwnerToken(candidate: string | undefined): boolean {
+    if (candidate === undefined) return false;
+    const a = Buffer.from(candidate);
+    const b = Buffer.from(this.#token);
+    return a.length === b.length && timingSafeEqual(a, b);
+  }
+
+  /** A new one-time login code. */
+  issueCode(): { code: string; expiresAt: number } {
+    const now = this.#now();
+    for (const [key, stored] of this.#codes) {
+      if (stored.expiresAt + LOGIN_CODE_TTL_MS <= now) this.#codes.delete(key);
+    }
+    const code = secret();
+    const expiresAt = now + LOGIN_CODE_TTL_MS;
+    this.#codes.set(hash(code), { expiresAt, used: false });
+    return { code, expiresAt };
+  }
+
+  /** Spends a login code and starts a session for `client`. */
+  async redeem(
+    code: string,
+    client = "unknown browser",
+  ): Promise<
+    | { ok: true; session: string; id: string; expiresAt: number }
+    | { ok: false; reason: LoginFailure }
+  > {
+    const stored = this.#codes.get(hash(code));
+    if (stored === undefined) return { ok: false, reason: "invalid" };
+    if (stored.used) return { ok: false, reason: "used" };
+    if (stored.expiresAt <= this.#now())
+      return { ok: false, reason: "expired" };
+    stored.used = true;
+    const session = secret();
+    const now = this.#now();
+    const info: StoredSession = {
+      id: randomBytes(8).toString("hex"),
+      createdAt: now,
+      expiresAt: now + SESSION_TTL_MS,
+      lastSeenAt: now,
+      client: client.slice(0, 300),
+    };
+    this.#sessions.set(hash(session), info);
+    await this.#saveSessions();
+    return { ok: true, session, id: info.id, expiresAt: info.expiresAt };
+  }
+
+  /** The session a cookie names, if it is valid. Marks it as seen now. */
+  session(secret: string | undefined): SessionInfo | undefined {
+    if (secret === undefined || secret === "") return undefined;
+    const stored = this.#sessions.get(hash(secret));
+    if (stored === undefined || stored.expiresAt <= this.#now())
+      return undefined;
+    stored.lastSeenAt = this.#now();
+    this.#saveSoon();
+    return stored;
+  }
+
+  isSession(secret: string | undefined): boolean {
+    return this.session(secret) !== undefined;
+  }
+
+  /** Every valid session, newest first. */
+  list(): SessionInfo[] {
+    const now = this.#now();
+    return [...this.#sessions.values()]
+      .filter((stored) => stored.expiresAt > now)
+      .sort((a, b) => b.createdAt - a.createdAt);
+  }
+
+  /** Ends a session by its public ID. False when there is none. */
+  async revoke(id: string): Promise<boolean> {
+    for (const [key, stored] of this.#sessions) {
+      if (stored.id !== id) continue;
+      this.#sessions.delete(key);
+      await this.#saveSessions();
+      return true;
+    }
+    return false;
+  }
+
+  /** Writes pending "last seen" times now; called on shutdown. */
+  async flush(): Promise<void> {
+    if (this.#saveTimer === undefined) return;
+    clearTimeout(this.#saveTimer);
+    this.#saveTimer = undefined;
+    await this.#saveSessions();
+  }
+
+  #saveSoon(): void {
+    if (this.#saveTimer !== undefined) return;
+    this.#saveTimer = setTimeout(() => {
+      this.#saveTimer = undefined;
+      void this.#saveSessions().catch(() => {});
+    }, LAST_SEEN_SAVE_MS);
+    this.#saveTimer.unref();
+  }
+
+  async #loadSessions(): Promise<void> {
+    let text: string;
+    try {
+      text = await readFile(this.#sessionsPath, "utf8");
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") return;
+      throw error;
+    }
+    const stored = JSON.parse(text) as Record<string, Partial<StoredSession>>;
+    const now = this.#now();
+    for (const [key, session] of Object.entries(stored)) {
+      if ((session.expiresAt ?? 0) <= now) continue;
+      const createdAt = session.createdAt ?? now;
+      this.#sessions.set(key, {
+        id: session.id ?? randomBytes(8).toString("hex"),
+        createdAt,
+        expiresAt: session.expiresAt ?? now,
+        lastSeenAt: session.lastSeenAt ?? createdAt,
+        client: session.client ?? "unknown browser",
+      });
+    }
+  }
+
+  /** Writes the sessions file; writes run one after another, each with the newest state. */
+  #saveSessions(): Promise<void> {
+    const run = this.#saving.then(() =>
+      writePrivateFile(
+        this.#sessionsPath,
+        `${JSON.stringify(Object.fromEntries(this.#sessions), null, 2)}\n`,
+      ),
+    );
+    this.#saving = run.catch(() => {});
+    return run;
+  }
+}
+
+/** Reads one cookie from a `Cookie` header. */
+export function readCookie(
+  header: string | undefined,
+  name: string,
+): string | undefined {
+  if (header === undefined) return undefined;
+  for (const part of header.split(";")) {
+    const index = part.indexOf("=");
+    if (index === -1) continue;
+    if (part.slice(0, index).trim() === name)
+      return part.slice(index + 1).trim();
+  }
+  return undefined;
+}

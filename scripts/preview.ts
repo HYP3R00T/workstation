@@ -1,0 +1,272 @@
+// A preview of Workstation from its dev worktree: a second Core, serving the dev worktree's web app, on its own port,
+// with a copy of the owner's data home, so the owner can try a change with their real projects and sign-ins before it
+// is merged. It never runs against the live home. Athena runs it with admin_dev; the owner can too:
+//
+//   node scripts/preview.ts start [--tree <checkout>] [--port 7531]   (default: the dev worktree, else this checkout)
+//   node scripts/preview.ts stop
+//   node scripts/preview.ts status
+//
+// The copy is `<home>-preview` (`~/.workstation-preview`), owner-only, made fresh on each start: Core's files, its
+// SQLite stores copied consistently (VACUUM INTO), without the lock, the discovery file, the logs or the schedules
+// (so the preview never repeats the owner's scheduled work), and with interrupted turns left alone. Project folders
+// are the owner's real ones: what a preview agent changes there is real. Prints one JSON line.
+import { execFileSync, spawn } from "node:child_process";
+import {
+  chmodSync,
+  cpSync,
+  existsSync,
+  mkdirSync,
+  openSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { homedir } from "node:os";
+import { basename, dirname, join, resolve } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { parseArgs } from "node:util";
+import { workstationRoot } from "../apps/core/src/conversation/folders.ts";
+
+const { positionals, values } = parseArgs({
+  allowPositionals: true,
+  options: {
+    tree: { type: "string" },
+    port: { type: "string", default: "7531" },
+    home: { type: "string" },
+  },
+});
+const action = positionals[0] ?? "status";
+const live = resolve(
+  values.home ??
+    process.env.WORKSTATION_HOME ??
+    join(homedir(), ".workstation"),
+);
+const preview = `${live}-preview`;
+const stateFile = join(preview, "preview.json");
+
+type State = { pid: number; port: number; tree: string; startedAt: string };
+
+const say = (value: Record<string, unknown>) =>
+  console.log(JSON.stringify(value));
+
+function readState(): State | undefined {
+  try {
+    return JSON.parse(readFileSync(stateFile, "utf8")) as State;
+  } catch {
+    return undefined;
+  }
+}
+
+const alive = (pid: number) => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+async function stop(): Promise<boolean> {
+  const state = readState();
+  if (state === undefined || !alive(state.pid)) {
+    rmSync(stateFile, { force: true });
+    return false;
+  }
+  // The preview runs in a process group of its own: stop all of it.
+  try {
+    process.kill(-state.pid, "SIGTERM");
+  } catch {
+    process.kill(state.pid, "SIGTERM");
+  }
+  for (let waited = 0; waited < 100 && alive(state.pid); waited++)
+    await new Promise((done) => setTimeout(done, 100));
+  if (alive(state.pid)) process.kill(-state.pid, "SIGKILL");
+  rmSync(stateFile, { force: true });
+  return true;
+}
+
+/** The dev worktree beside the repository this script is in. */
+function defaultTree(): string {
+  const here = dirname(new URL(import.meta.url).pathname);
+  const common = execFileSync(
+    "git",
+    ["-C", here, "rev-parse", "--path-format=absolute", "--git-common-dir"],
+    { encoding: "utf8" },
+  ).trim();
+  const top = dirname(common);
+  // The dev worktree when there is one, otherwise the checkout itself.
+  const dev = join(dirname(top), `${basename(top)}-dev`);
+  return existsSync(join(dev, ".git")) ? dev : top;
+}
+
+/** A fresh owner-only copy of the live home, for the preview. */
+function snapshot(): void {
+  rmSync(preview, { recursive: true, force: true });
+  mkdirSync(join(preview, "core"), { recursive: true, mode: 0o700 });
+  chmodSync(preview, 0o700);
+  const core = join(live, "core");
+  const skip = new Set(["core.lock", "schedules.json"]);
+  for (const name of existsSync(core) ? readdirSync(core) : []) {
+    if (
+      skip.has(name) ||
+      name.startsWith("core.lock") ||
+      name.startsWith("backup-") ||
+      /\.(sqlite-wal|sqlite-shm|tmp)$/.test(name)
+    )
+      continue;
+    const from = join(core, name);
+    const to = join(preview, "core", name);
+    if (name.endsWith(".sqlite")) {
+      // A consistent copy of a database another process is writing.
+      const db = new DatabaseSync(from, { readOnly: true });
+      try {
+        db.exec(`VACUUM INTO '${to.replaceAll("'", "''")}'`);
+      } finally {
+        db.close();
+      }
+    } else cpSync(from, to, { recursive: true });
+  }
+  for (const folder of ["studios", "studio-data"])
+    if (existsSync(join(live, folder)))
+      cpSync(join(live, folder), join(preview, folder), { recursive: true });
+  // The Workstation folder the owner chose stays theirs: the preview keeps its own inside the copy.
+  const prefs = join(preview, "core", "preferences.json");
+  let chosen = "";
+  if (existsSync(prefs)) {
+    const stored = JSON.parse(readFileSync(prefs, "utf8")) as {
+      values?: Record<string, unknown>;
+    };
+    chosen = String(stored.values?.["workstation.folder"] ?? "");
+    if (stored.values !== undefined) delete stored.values["workstation.folder"];
+    writeFileSync(prefs, `${JSON.stringify(stored, null, 2)}\n`, {
+      mode: 0o600,
+    });
+  }
+  // Athena's folder and the projects' notes and lead files come along; the rest of the Workstation folder stays.
+  const ownerHome =
+    values.home === undefined && process.env.WORKSTATION_HOME === undefined
+      ? homedir()
+      : join(live, "user");
+  const from = workstationRoot(chosen, ownerHome);
+  const to = workstationRoot("", join(preview, "user"));
+  const notes = ["notes.md", "coordinator"];
+  if (existsSync(join(from, "projects")))
+    for (const project of readdirSync(join(from, "projects")))
+      notes.push(
+        join("projects", project, "notes.md"),
+        join("projects", project, "lead.md"),
+      );
+  for (const note of notes)
+    if (existsSync(join(from, note))) {
+      mkdirSync(dirname(join(to, note)), { recursive: true });
+      cpSync(join(from, note), join(to, note), { recursive: true });
+    }
+  execFileSync("chmod", ["-R", "go-rwx", preview]);
+}
+
+function run(command: string, args: string[], cwd: string): void {
+  execFileSync(command, args, {
+    cwd,
+    stdio: ["ignore", "ignore", "pipe"],
+    timeout: 15 * 60 * 1000,
+  });
+}
+
+async function start(): Promise<void> {
+  const tree = resolve(values.tree ?? defaultTree());
+  const port = Number(values.port);
+  if (resolve(preview) === live)
+    throw new Error("The preview home is the live home.");
+  if (!existsSync(join(tree, "apps", "core", "src", "main.ts")))
+    throw new Error(`No Workstation checkout at ${tree}.`);
+  await stop();
+  snapshot();
+  // The dev worktree has only what git tracks: install and build there.
+  run("pnpm", ["install", "--frozen-lockfile", "--prefer-offline"], tree);
+  run("pnpm", ["--filter", "@workstation/web", "build"], tree);
+  const log = openSync(join(preview, "preview.log"), "a", 0o600);
+  const child = spawn(
+    process.execPath,
+    [join(tree, "apps", "core", "src", "main.ts"), "--port", String(port)],
+    {
+      cwd: tree,
+      detached: true,
+      stdio: ["ignore", log, log],
+      env: {
+        ...process.env,
+        WORKSTATION_HOME: preview,
+        WORKSTATION_CORE_PORT: String(port),
+        WORKSTATION_NO_RESUME: "1",
+      },
+    },
+  );
+  child.unref();
+  const state: State = {
+    pid: child.pid ?? 0,
+    port,
+    tree,
+    startedAt: new Date().toISOString(),
+  };
+  writeFileSync(stateFile, `${JSON.stringify(state)}\n`, { mode: 0o600 });
+  const discovery = join(preview, "core.json");
+  for (let waited = 0; waited < 600 && !existsSync(discovery); waited++) {
+    if (!alive(state.pid))
+      throw new Error(
+        `The preview stopped while starting; see ${join(preview, "preview.log")}.`,
+      );
+    await new Promise((done) => setTimeout(done, 100));
+  }
+  const { url } = JSON.parse(readFileSync(discovery, "utf8")) as {
+    url: string;
+  };
+  say({
+    ok: true,
+    url,
+    login: await loginLink(url),
+    pid: state.pid,
+    tree,
+    home: preview,
+  });
+}
+
+/** A one-time sign-in link for the preview, from its own owner token. */
+async function loginLink(url: string): Promise<string | undefined> {
+  const token = readFileSync(join(preview, "core", "token"), "utf8").trim();
+  const response = await fetch(`${url}/api/login-links`, {
+    method: "POST",
+    headers: { authorization: `Bearer ${token}` },
+  });
+  if (!response.ok) return undefined;
+  return ((await response.json()) as { url: string }).url;
+}
+
+try {
+  if (action === "start") await start();
+  else if (action === "stop") say({ ok: true, stopped: await stop() });
+  else {
+    const state = readState();
+    const running = state !== undefined && alive(state.pid);
+    say({
+      ok: true,
+      running,
+      ...(running && state !== undefined
+        ? {
+            url: `http://127.0.0.1:${state.port}`,
+            login: await loginLink(`http://127.0.0.1:${state.port}`).catch(
+              () => undefined,
+            ),
+            tree: state.tree,
+            startedAt: state.startedAt,
+          }
+        : {}),
+      home: preview,
+    });
+  }
+} catch (error) {
+  say({
+    ok: false,
+    error: error instanceof Error ? error.message : String(error),
+  });
+  process.exitCode = 1;
+}

@@ -14,11 +14,55 @@ Run commands from the repository root with mise activated. Mise resolves the too
     mise trust mise.toml
     mise install
     prek install
+    mise run install
     ```
 
 The Bash shell-entry hook also registers missing Git hooks when mise is activated.
 
+## Tasks
+
+Mise tasks are the front door. Run `mise tasks` to list them.
+
+- `mise run install` installs the pnpm workspace dependencies.
+- `mise run server` starts Core and the web UI together, with each line labelled `[core]` or `[web]`. Ctrl+C stops both. Core prints a one-time login link: open it to sign in.
+- `mise run server:core` starts Core alone, at <http://127.0.0.1:7431>, and restarts it when a file changes.
+- `mise run server:web` starts the web UI dev server alone, at <http://127.0.0.1:5173>. It passes `/api` and `/login` to Core.
+- `mise run start` builds the web UI, then runs Core serving it at <http://127.0.0.1:7431>.
+- `mise run login` prints a fresh login link for the running Core.
+- `mise run check` runs every prek hook, type-checks, tests and builds.
+- `mise run typecheck`, `mise run test`, `mise run lint` and `mise run build` run one step each.
+
+Core keeps its data in `~/.workstation`. Set `WORKSTATION_HOME` to use another folder, and `WORKSTATION_CORE_PORT` and `WORKSTATION_WEB_PORT` to use other ports, for example to run a second copy beside the first. Only one Core runs per data folder. How Core, its protocol and the chat page work is in [First slice](discovery/first-slice-protocol.md).
+
+## Workspace
+
+A single pnpm workspace holds `apps/*`, `packages/*` and `studios/*`. Mise pins Node and pnpm. Versions shared by more than one package go in the `catalog` of [`pnpm-workspace.yaml`](../pnpm-workspace.yaml). Node packages extend [`tsconfig.base.json`](../tsconfig.base.json) and run their TypeScript directly with Node's type stripping.
+
+## Web UI
+
+Build every control in `apps/web` from the shadcn/ui components in `packages/ui/src/ui` (imported as `@workstation/ui/ui/button.tsx`). When a control is missing there, add it with the official CLI from `apps/web`, for example `pnpm dlx shadcn@latest add select`, before reaching for a native element or a hand-made one. A native element stays only where shadcn/ui has nothing like it, such as the colour well and the hidden file input in the theme editor.
+
+For the chat, follow shadcn/ui's [AI Elements](https://ui.shadcn.com/docs/ai-elements) patterns, which are built from the same components (Message, Bubble, Trace, Code Block, Input Group). They have no package of their own: add the components each pattern's page names with the same CLI.
+
+When no component fits, as with a panel or a card, style it only with the theme's Tailwind variables (`bg-background`, `bg-muted`, `text-muted-foreground`, `bg-primary`, `text-destructive`, the `sidebar-*` set and the like). Do not use a fixed colour such as `bg-white` or `text-emerald-500`, because only the variables follow the user's theme.
+
+Borders belong only to the two big boxes, the primary sidebar and the main area. Inside them, group things with spacing, soft fills and the hover and selected fills. Give every area a heading and a plain sentence that says what it is for.
+
+## Shared components and the gallery
+
+Components built on the shadcn/ui primitives that more than one place uses (IconButton, Folders, the settings rows and the like) live in `packages/ui/src/components`, and the primitives in `packages/ui/src/ui`. Import them by the package name, `import { Folders } from "@workstation/ui"`: the package's `exports` map is its public surface (`.` for the components and primitives, `./styles.css` for the Tailwind sources, `./sources` for the gallery's Code tab), and nothing reaches into its files by path. A consumer's CSS does `@import "@workstation/ui/styles.css";` instead of a relative `@source`. Apps and packages talk to each other only through package names resolved by the pnpm workspace (`workspace:*`), never by relative path. `@workstation/ui` is agnostic to this project: it imports only itself, its own npm dependencies and Node, never `@workstation/protocol`, Core or the app (`packages/ui/src/independence.test.ts` fails if it does). A component that knows about the app (Core's API types, the chat, the folder chooser that asks Core) stays in `apps/web` and hands its data to the generic component through props; `AppFolders` is `Folders` with the app's chooser plugged in. Folders are listed, added (chooser, dropped or pasted path), switched and removed through one component, `Folders` (pages use `AppFolders`), which has no heading or fold; a page puts it in a folding `Section` and adds refresh or restore there. Do not write a second one. A wrapper that only adds a class name to a primitive does not belong in the package.
+
+The Components item in the primary sidebar opens the gallery (`apps/web/src/features/gallery`): every shared component with an example, a resizable preview and its source. To add one, write its example in `examples.tsx` and add one entry to `registry.tsx`.
+
+### Publishing `@workstation/ui` later
+
+Today the package is private and its `exports` point at TypeScript source, which the workspace's Vite and TypeScript read directly. To publish it: add a build (for example `tsdown` or `tsc` to `dist/` with `.d.ts` files and compiled CSS), point `exports` at `dist` (keep `./styles.css`, with its `@source` pointing at the shipped files or the CSS precompiled), drop `private`, give it a real version, and list `react` and `react-dom` as peers (already done). A consumer installs the package plus Tailwind, imports `@workstation/ui/styles.css` after `@import "tailwindcss"`, and defines the shadcn theme tokens. `./sources` is Vite-only and is not part of the published surface. `@workstation/protocol` follows the same steps, with `zod` as its only dependency.
+
 ## Checks by file type
+
+### JavaScript and TypeScript
+
+Run `biome check <paths>` for lint and formatting, and `mise run typecheck` for types.
 
 ### Markdown
 
@@ -42,9 +86,9 @@ Run `shellcheck scripts/*.sh` to lint the Bash scripts.
 
 ## Hooks and CI
 
-- [`prek.toml`](../prek.toml) defines the hook suite, including file hygiene, private-key detection, and syntax checks. Prek manages Commitizen in an isolated environment to enforce Conventional Commits.
+- [`prek.toml`](../prek.toml) defines the hook suite, including file hygiene, private-key detection, secret scanning with gitleaks, and syntax checks. Type-checking and tests are not git hooks: run them with `mise run check`. Prek manages Commitizen in an isolated environment to enforce Conventional Commits.
 - Run `prek run --all-files` to check tracked files. Use `prek run --files <paths>` to include untracked files. Some hooks fix whitespace or line endings. Review any edits and rerun the checks.
-- GitHub Actions runs the same all-files check on pull requests and pushes to `main`.
+- GitHub Actions runs the same all-files check with the official prek action on pull requests and pushes to `main`.
 
 ## Documentation
 

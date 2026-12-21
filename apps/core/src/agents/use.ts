@@ -1,0 +1,204 @@
+// Using agent definitions: the lookup Core installs so tools can find a conversation's agents, the prompt's agents
+// list, and how an agent's instructions reach the child that plays it. The design note is
+// docs/discovery/agents-personas-and-project-coordinator.md, section 4.3.
+
+import type { AgentDef, MessageSource } from "@workstation/protocol";
+import { type Checkout, checkoutNote } from "../conversation/checkouts.ts";
+import {
+  AgentDoc,
+  type ConversationId,
+  configure,
+  type ToolRegistration,
+  type Tx,
+} from "../engine/durable.ts";
+
+export { checkoutNote };
+
+import { PROFILES, renderProfile } from "../profiles/profiles.ts";
+import { agentIntro } from "./be.ts";
+import { agentLine } from "./scan.ts";
+
+/** Core sets this when it starts; the default knows no agents, so tools work without it (tests of other parts). */
+export const agentDefs: {
+  /** The agents switched on for a conversation, nearest definition first. */
+  lookup: (conversationId: number) => Promise<AgentDef[]>;
+  /**
+   * Whether a conversation's prompt lists the agents it can start: its profile's `agents`. "none" for a plain
+   * conversation, which starts an agent by a name the owner or a skill gave.
+   */
+  listed: (conversationId: number) => "none" | "all" | readonly string[];
+  /**
+   * What a child of this conversation runs with: its instructions, composed for a worker in the same place playing
+   * `role`, and, when its parent keeps its own switches for its workers (a project's coordinator), its tools.
+   * Without `tools` the child has a copy of its parent's. Undefined when Core does not know the conversation.
+   */
+  worker: (
+    conversationId: number,
+    role?: string,
+    checkout?: Checkout,
+  ) => { tools?: ToolRegistration[]; instructions: string } | undefined;
+  /**
+   * The project's dev worktree, when the conversation starting the worker uses one (a project coordinator whose project
+   * has it on, in a git repository). `key` names the start: the worker holds the worktree's turn until it ends.
+   */
+  checkout: (
+    conversationId: number,
+    key: string,
+  ) => Promise<Checkout | undefined>;
+} = {
+  lookup: async () => [],
+  listed: () => "none",
+  worker: () => undefined,
+  checkout: async () => undefined,
+};
+
+/** The line a worker's report ends with when it worked in the dev worktree. */
+export function branchLine(childId: number): string {
+  const checkout = workers.checkoutOf(childId);
+  return checkout === undefined
+    ? ""
+    : `\n\nIts work is on the branch ${checkout.branch}, in the dev worktree at ${checkout.path}.`;
+}
+
+/** An agent by name among the usable ones, or why not. */
+export function findAgent(
+  defs: readonly AgentDef[],
+  name: string,
+): { agent: AgentDef } | { error: string } {
+  const usable = defs.filter((def) => def.status === "ok");
+  const agent = usable.find((def) => def.name === name);
+  if (agent !== undefined) return { agent };
+  return {
+    error:
+      usable.length === 0
+        ? `No agent is called "${name}": none are defined. Leave agent out to use a plain worker.`
+        : `No agent is called "${name}". Agents: ${usable.map((def) => def.name).join(", ")}.`,
+  };
+}
+
+/** What the child plays: the agent's instructions, which go in its system prompt, not in its first message. */
+export function agentRole(agent: AgentDef): string {
+  return agentIntro(agent);
+}
+
+/** The agents list for the prompt, within a budget of characters; undefined when there are none. */
+export function agentsList(
+  defs: readonly AgentDef[],
+  budget = 6000,
+): string | undefined {
+  const usable = defs.filter((def) => def.status === "ok");
+  if (usable.length === 0) return undefined;
+  const lines: string[] = [];
+  let size = 0;
+  for (const def of usable) {
+    const line = agentLine(def);
+    if (size + line.length + 1 > budget) break;
+    lines.push(line);
+    size += line.length + 1;
+  }
+  return [
+    "Agents you can start by name with the agent tool's `agent` argument; each plays its role on the task you give it:",
+    "",
+    ...lines,
+  ].join("\n");
+}
+
+/**
+ * Configures a new child: a copy of its parent's agent without the tools in `remove`, with the instructions of a
+ * worker in the same place, playing `role` when given. The first message stays the bare task.
+ */
+export async function configureChild(
+  tx: Tx,
+  parentId: number,
+  childId: ConversationId,
+  remove: readonly ToolRegistration[],
+  role?: string,
+  checkout?: Checkout,
+): Promise<void> {
+  const cwd = checkout === undefined ? {} : { cwd: checkout.path };
+  const worker = agentDefs.worker(parentId, role, checkout);
+  if (worker !== undefined)
+    return configure(tx, childId, {
+      tools:
+        worker.tools === undefined
+          ? { remove }
+          : worker.tools.filter(
+              (tool) => !remove.some((gone) => gone.name === tool.name),
+            ),
+      ...cwd,
+      instructions: worker.instructions,
+    });
+  // A parent Core's workspace does not know (the tools tried on their own): its instructions, then the worker's.
+  const inherited =
+    (await tx.doc(AgentDoc, parentId as ConversationId)).instructions ?? "";
+  return configure(tx, childId, {
+    tools: { remove },
+    ...cwd,
+    instructions: [
+      inherited,
+      checkout === undefined ? "" : checkoutNote(checkout),
+      role ?? "",
+      renderProfile(PROFILES.worker, {}),
+    ]
+      .filter((part) => part.trim() !== "")
+      .join("\n\n"),
+  });
+}
+
+/**
+ * Core sets `register` so a child a coordinator starts becomes a worker conversation: filed under the coordinator,
+ * listed in the sidebar, openable and steerable. A call from anything but a coordinator is ignored.
+ */
+export const workers: {
+  register: (
+    parentId: number,
+    childId: number,
+    task: string,
+    checkout?: Checkout,
+  ) => Promise<void>;
+  /** Who the agent in a conversation is, for the messages it sends a child or a parent. Core names it. */
+  senderOf: (conversationId: number) => MessageSource;
+  /** The dev worktree the worker works in, if its project has one. */
+  checkoutOf: (conversationId: number) => Checkout | undefined;
+  /** Marks a worker conversation as waiting on its delegator's answer, or not. Others are ignored. */
+  asking: (conversationId: number, asking: boolean) => Promise<void>;
+  /**
+   * Keeps a coding agent's session in the work ledger: one row per session, made when the session starts and moved
+   * along by each run that continues it. Core sets it; elsewhere it does nothing.
+   */
+  outsideRun: (run: {
+    conversationId: number;
+    agent: string;
+    sessionId: string;
+    cwd: string;
+    task: string;
+    state: "running" | "done" | "failed";
+    result?: string;
+  }) => Promise<void>;
+  /** Puts a report a child posted to its parent in the owner's inbox; `key` keeps a rerun from adding it twice. */
+  reported: (report: {
+    key: string;
+    parentId: number;
+    childId: number;
+    text: string;
+    outcome: "answered" | "questions" | "stopped";
+  }) => Promise<void>;
+  /**
+   * Grades a child's finished answer against its tool calls (src/conversation/grade.ts) and records the outcome on its
+   * work row. `retry` is what to send it back with, when the grade failed and it was not sent back already; `note` is
+   * Core's line for the parent when the final answer still failed.
+   */
+  grade: (
+    childId: number,
+    text: string,
+    retried: boolean,
+  ) => Promise<{ retry?: string; note?: string } | undefined>;
+} = {
+  register: async () => {},
+  outsideRun: async () => {},
+  checkoutOf: () => undefined,
+  reported: async () => {},
+  grade: async () => undefined,
+  asking: async () => {},
+  senderOf: (conversationId) => ({ kind: "agent", conversationId }),
+};
