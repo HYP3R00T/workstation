@@ -490,6 +490,13 @@ export function InfoTipExample() {
           Every conversation reads this first.
         </InfoTip>
       </div>
+      {/* An unbroken value inside the card */}
+      <div className="flex items-center gap-1">
+        <span className="text-sm">Long value</span>
+        <InfoTip label="About the long value">
+          {"/a-very-long-folder-name".repeat(12)}
+        </InfoTip>
+      </div>
       {/* With a title of its own */}
       <div className="flex items-center gap-1">
         <span className="text-sm">Admin mode</span>
@@ -524,6 +531,16 @@ export function HintExample() {
           ~/Projects/workstation/apps/web/src/features
         </Hint>
       </div>
+      {/* An unbroken path, including multiple folders and a shortcut */}
+      <Hint
+        label={`${"/a-very-long-folder-name".repeat(12)}\n/another/folder`}
+        shortcut="Ctrl+K"
+        render={
+          <span className="self-start rounded-full bg-muted/60 px-2.5 py-0.5 text-xs" />
+        }
+      >
+        Long paths
+      </Hint>
       {/* Several lines */}
       <Hint
         label={"main\n3 commits not pushed\n1 to pull"}

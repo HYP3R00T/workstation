@@ -48,7 +48,7 @@ export function Hint({
         side={side}
         className="flex items-center gap-2 whitespace-pre-line"
       >
-        <span>{label}</span>
+        <span className="min-w-0 wrap-anywhere">{label}</span>
         {shortcut === undefined ? null : <Kbd>{shortcut}</Kbd>}
       </TooltipContent>
     </Tooltip>
