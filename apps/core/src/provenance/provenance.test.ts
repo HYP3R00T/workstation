@@ -3,7 +3,7 @@
 // conversation and to a new one), a schedule, a subagent's task and a background agent's report.
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
@@ -12,6 +12,7 @@ import {
   type Item,
   OWNER_MESSAGE,
   type Page,
+  type Project,
   type Provenance,
   type Workspace,
 } from "@workstation/protocol";
@@ -281,6 +282,46 @@ describe("message provenance", () => {
     );
     assert.equal(result.isError, true);
     assert.match(result.output.text, /no direct owner request/);
+  });
+
+  test("a project coordinator passes on the owner's words Athena's handoff quoted", async () => {
+    const folder = join(home, "two-hops");
+    await mkdir(folder, { recursive: true });
+    const project = (
+      await request<Project>("POST", "/api/projects", {
+        name: "Two hops",
+        folders: [folder],
+      })
+    ).body;
+    const coordinator = (
+      await request<ConversationInfo>(
+        "POST",
+        `/api/projects/${project.id}/coordinator`,
+        {},
+      )
+    ).body.id;
+    const asked = `admin admin_delegate ${JSON.stringify({
+      project: project.id,
+      prompt: "forward owner request: commit dev",
+    })}`;
+    await sendTo((await workspace()).coordinator, asked);
+    const result = await until(
+      async () =>
+        (await allItems(core.url, cookie, 100, coordinator)).find(
+          (item): item is Extract<Item, { kind: "toolResult" }> =>
+            item.kind === "toolResult" && item.name === "agent",
+        ),
+      30_000,
+      "the coordinator's forwarded request",
+    );
+    // Core's quote of the owner, not the coordinator's or Athena's words, reaches the worker as the owner's request.
+    assert.equal(result.isError, false, result.output.text);
+    assert.ok(
+      result.output.text.includes(
+        `id="owner-request-reference" conversation="${(await workspace()).coordinator}" trust="system" wake="notice">\n${asked}\n</message>`,
+      ),
+      result.output.text,
+    );
   });
 
   test("a background agent's report reaches its parent as a peer's worker report", async () => {

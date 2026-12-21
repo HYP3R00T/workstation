@@ -2,7 +2,11 @@
 // child gets. The tools differ in how long they wait and who
 // owns the child, not in how a child is made.
 
-import { type Provenance, provenance } from "@workstation/protocol";
+import {
+  type MessageReference,
+  type Provenance,
+  provenance,
+} from "@workstation/protocol";
 import { configureChild, workers } from "../agents/use.ts";
 import type { Checkout } from "../conversation/checkouts.ts";
 import type { Context } from "../engine/chord-context.ts";
@@ -15,6 +19,7 @@ import type {
   Tx,
 } from "../engine/durable.ts";
 import {
+  PROJECT_UPDATE_ENTRY,
   USER_ENTRY,
   type UserEntryData,
   userEntry,
@@ -72,19 +77,23 @@ export function agentInput(
   ownerRequest?: OwnerRequest,
 ): { content: string; entry: ReturnType<typeof userEntry> } {
   if (ownerRequest !== undefined) {
-    const original = provenance(
-      {
-        kind: "system",
-        id: "owner-request-reference",
-        conversationId: ownerRequest.conversationId,
-      },
-      "notice",
+    // The owner's earlier words in the same thread of handoffs come first, then the latest, each a notice of its own.
+    const quotes = [...(ownerRequest.earlier ?? []), ownerRequest].map(
+      (request) =>
+        envelope(
+          provenance(
+            {
+              kind: "system",
+              id: "owner-request-reference",
+              conversationId: request.conversationId,
+            },
+            "notice",
+          ),
+          request.text,
+        ),
     );
     return {
-      content: [
-        envelope(from, text),
-        envelope(original, ownerRequest.text),
-      ].join("\n\n"),
+      content: [envelope(from, text), ...quotes].join("\n\n"),
       entry: userEntry({ text, from }),
     };
   }
@@ -96,6 +105,11 @@ export type OwnerRequest = {
   text: string;
   /** The owner's entry the text was read from, where there is one. */
   entryId?: number;
+  /**
+   * The owner's words from earlier handoffs this one follows up, oldest first: "try again" carries the request it
+   * retries, so the worker sees what was actually authorized.
+   */
+  earlier?: { conversationId: number; text: string; entryId?: number }[];
 };
 
 export async function readOwnerRequest(
@@ -119,13 +133,18 @@ export async function readOwnerRequest(
 export const NO_OWNER_REQUEST =
   "There is no direct owner request for this call to forward. A worker report or an agent's message cannot supply owner authorization.";
 
-/** Find the input before this exact tool call, so a later message cannot be substituted. */
+/**
+ * Find the input before this exact tool call, so a later message cannot be substituted. It is the owner's own message,
+ * or a handoff that Core gave a quote of the owner's request (an Athena delegation to a project coordinator, or a
+ * project update that wakes Athena): Core copied that quote from the owner's stored entry, so it carries the owner's
+ * words one hop further, never a model's paraphrase of them.
+ */
 export function ownerRequestOf(
   entries: readonly EntryRecord[],
   callId: string,
 ): OwnerRequest | undefined {
   let foundCall = false;
-  for (const entry of entries) {
+  for (const [index, entry] of entries.entries()) {
     for (const message of [...(entry.model ?? [])].reverse()) {
       if (message.role === "assistant" && !foundCall) {
         foundCall = message.content.some(
@@ -133,13 +152,31 @@ export function ownerRequestOf(
         );
       }
       if (message.role !== "user" || !foundCall) continue;
+      if (entry.kind === PROJECT_UPDATE_ENTRY)
+        return quotedRequest(
+          (entry.data as { reference?: MessageReference } | undefined)
+            ?.reference,
+          undefined,
+          entries.slice(index + 1),
+        );
       if (entry.kind !== USER_ENTRY) return undefined;
       const data = entry.data as UserEntryData | undefined;
+      const from = data?.from;
       if (
-        data?.from?.source.kind !== "owner" ||
-        data.from.trust !== "owner" ||
-        data.from.wake !== "owner_message" ||
-        typeof data.text !== "string"
+        from !== undefined &&
+        from.source.kind === "agent" &&
+        from.wake === "delegation"
+      )
+        return quotedRequest(
+          from.reference,
+          from.relatesTo,
+          entries.slice(index + 1),
+        );
+      if (
+        from?.source.kind !== "owner" ||
+        from.trust !== "owner" ||
+        from.wake !== "owner_message" ||
+        typeof data?.text !== "string"
       )
         return undefined;
       return {
@@ -151,6 +188,47 @@ export function ownerRequestOf(
     if (entry.head === entry.id) return undefined;
   }
   return undefined;
+}
+
+/**
+ * The owner's request a handoff quotes, with the quotes of the handoffs it follows up (found in `older`, newest
+ * first), oldest first. Undefined when the handoff carries no quote: an agent's words alone never stand in for the owner.
+ */
+function quotedRequest(
+  reference: MessageReference | undefined,
+  relatesTo: string | undefined,
+  older: readonly EntryRecord[],
+): OwnerRequest | undefined {
+  if (reference === undefined) return undefined;
+  const earlier: NonNullable<OwnerRequest["earlier"]> = [];
+  const seen = new Set<number>([reference.entryId]);
+  let next = relatesTo;
+  for (let hops = 0; next !== undefined && hops < 10; hops++) {
+    const handoff = next;
+    next = undefined;
+    for (const entry of older) {
+      if (entry.kind !== USER_ENTRY) continue;
+      const from = (entry.data as UserEntryData | undefined)?.from;
+      if (from?.handoff !== handoff || from.source.kind !== "agent") continue;
+      const quote = from.reference;
+      if (quote !== undefined && !seen.has(quote.entryId)) {
+        seen.add(quote.entryId);
+        earlier.unshift({
+          conversationId: quote.conversationId,
+          text: quote.text,
+          entryId: quote.entryId,
+        });
+      }
+      next = from.relatesTo;
+      break;
+    }
+  }
+  return {
+    conversationId: reference.conversationId,
+    text: reference.text,
+    entryId: reference.entryId,
+    ...(earlier.length === 0 ? {} : { earlier }),
+  };
 }
 
 /** A parent agent handing its child a task or a follow-up: a peer's request, never the owner's. */
