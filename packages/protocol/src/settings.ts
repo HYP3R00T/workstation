@@ -747,6 +747,23 @@ export const SETTINGS = [
     ],
     custom: true,
   },
+  {
+    key: "coordinator.improvements",
+    tab: "coordinator",
+    title: "Improvement proposals",
+    description:
+      "The background model (Conversation titles) reads finished work and proposes small edits to the agents' instructions, for you to approve in the Inbox. Workstation's own files change in its dev worktree.",
+    place: "machine",
+    scopes: ["backend"],
+    applies: "live",
+    type: "enum",
+    default: "off",
+    options: [
+      { value: "off", label: "Off" },
+      { value: "after-work", label: "After each piece of work" },
+      { value: "nightly", label: "Nightly" },
+    ],
+  },
 ] as const satisfies readonly SettingDefinition[];
 
 export type SettingKey = (typeof SETTINGS)[number]["key"];

@@ -80,6 +80,7 @@ export type Suggested = {
   action?: string;
   text?: string;
   target?: string;
+  file?: string;
   before?: string;
   after?: string;
   reason?: string;

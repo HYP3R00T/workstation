@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { mkdir, stat } from "node:fs/promises";
+import { mkdir, readFile, stat } from "node:fs/promises";
 import {
   basename,
   dirname,
@@ -193,7 +193,12 @@ import {
   removeCheckout,
   syncDev,
 } from "./checkouts.ts";
-import { devAction, mergeAction } from "./dev.ts";
+import {
+  commitInDev,
+  devAction,
+  mergeAction,
+  WORKSTATION_REPO,
+} from "./dev.ts";
 import { takeTurn } from "./folder-lock.ts";
 import {
   ATHENA_NOTES_LIMIT,
@@ -386,6 +391,10 @@ export type ConversationOptions = {
   stubToolLineDelayMs: number;
   /** The model that names conversations, as provider/model; empty to name them after their first message. */
   titleModel?: () => string;
+  /** When to run the improvement review: "off", "after-work" or "nightly" (Preferences, Athena). */
+  improvements?: () => string;
+  /** Workstation's own repository, whose files proposals change in its dev worktree; this one unless given (tests). */
+  workstationRepo?: string;
   /**
    * What a new conversation starts with when Preferences set it: a provider/model and a thinking level ("last": the
    * level used last). Read at every use; an empty or unknown model keeps the one used last.
@@ -440,6 +449,8 @@ export class ConversationHost {
   readonly #defaultModel: ModelRef;
   readonly #models: Models;
   readonly #titleModel: () => string;
+  readonly #improvements: () => string;
+  readonly #repo: string;
   readonly #newConversation: () => { model: string; thinking: string };
   readonly #routingModel: () => string;
   readonly #routingLog: RoutingLog | undefined;
@@ -461,6 +472,21 @@ export class ConversationHost {
   #activity = new Map<number, { since: number; waiting: boolean }>();
   /** Set while Core stops gracefully: no new turns start. */
   #draining = false;
+  /** Checks every half hour whether the nightly improvement review is due (between 2 and 5 at night, once a day). */
+  readonly #nightly = setInterval(
+    () => {
+      if (this.#improvements() !== "nightly" || this.#draining) return;
+      const now = new Date();
+      if (now.getHours() < 2 || now.getHours() >= 5) return;
+      const tonight = new Date(now);
+      tonight.setHours(2, 0, 0, 0);
+      if ((this.#state.improvedAt ?? 0) >= tonight.getTime()) return;
+      void this.reviewImprovements().catch((error: unknown) =>
+        this.#log.warn(`improvement review: ${String(error)}`),
+      );
+    },
+    30 * 60 * 1000,
+  ).unref();
   /** Why each conversation's last run ended without an answer, read from Durable when it stops being busy. */
   readonly #failures = new Map<number, string>();
   #reports = new Reports();
@@ -568,6 +594,7 @@ export class ConversationHost {
       work: () => this.workspace().work ?? [],
       proposals: () => this.#state.proposals ?? [],
       reviewMemory: () => this.reviewMemory(),
+      reviewImprovements: () => this.reviewImprovements(),
       dev: (action) => devAction(action, home),
       merge: (request) => mergeAction(request, home),
       search: (query, projectId, limit) =>
@@ -666,6 +693,8 @@ export class ConversationHost {
     this.#defaultModel = options.defaultModel;
     this.#models = options.models;
     this.#titleModel = options.titleModel ?? (() => "");
+    this.#improvements = options.improvements ?? (() => "off");
+    this.#repo = options.workstationRepo ?? WORKSTATION_REPO;
     this.#newConversation =
       options.newConversation ?? (() => ({ model: "", thinking: "last" }));
     this.#routingModel = options.routingModel ?? (() => "");
@@ -937,16 +966,107 @@ export class ConversationHost {
       await this.forget(note.id, scope);
       return;
     }
-    await applyEdit(
-      await this.#proposalTarget(proposal),
-      proposal.before ?? "",
-      proposal.after ?? "",
-    );
+    const target = await this.#proposalTarget(proposal);
+    await applyEdit(target, proposal.before ?? "", proposal.after ?? "");
+    // A change to Workstation's own files is a commit on the dev branch, which a merge then carries.
+    if (target !== proposal.target)
+      await commitInDev(
+        this.#repo,
+        target,
+        `Proposal ${proposal.id}: ${proposal.reason}`.slice(0, 200),
+      );
   }
 
-  /** Where a file proposal is applied: its own path. */
+  /** Where a file proposal is applied: Workstation's own files in its dev worktree, any other file in place. */
   async #proposalTarget(proposal: Proposal): Promise<string> {
-    return proposal.target;
+    const inside = relative(this.#repo, proposal.target);
+    if (inside.startsWith("..") || isAbsolute(inside)) return proposal.target;
+    const dev = await devWorktree(this.#repo);
+    if (dev === undefined)
+      throw new Error("Workstation has no dev worktree to change.");
+    return join(dev.path, inside);
+  }
+
+  /**
+   * The improvement review: the background model reads finished work (one ledger row's conversation, or everything
+   * since the last review for the nightly one) with the agents' instruction files, and proposes small edits for the
+   * owner to approve. Returns the proposals it made.
+   */
+  async reviewImprovements(row?: WorkItem): Promise<Proposal[]> {
+    const index = this.#search;
+    if (index === undefined) return [];
+    const now = Date.now();
+    await this.searchConversations("", {});
+    const state = this.#state;
+    const since =
+      row?.createdAt ??
+      Math.max(state.improvedAt ?? 0, now - 24 * 60 * 60 * 1000);
+    const ids =
+      row === undefined
+        ? state.conversations.map((item) => item.id)
+        : [row.conversationId, row.requestedBy].filter(
+            (id): id is number => id !== undefined,
+          );
+    const titles = new Map(
+      state.conversations.map((item) => [item.id, item.title]),
+    );
+    const lines = index.recent(since, new Set(ids), 30_000);
+    const made: Proposal[] = [];
+    const dev = await devWorktree(this.#repo);
+    if (lines.length > 0 && dev !== undefined) {
+      const files = new Map<string, { target: string; text: string }>();
+      for (const name of ["athena.md", "coordinator.md", "worker.md"]) {
+        const rel = join("apps", "core", "src", "profiles", name);
+        const text = await readFile(join(dev.path, rel), "utf8").catch(
+          () => undefined,
+        );
+        if (text !== undefined)
+          files.set(name, { target: join(this.#repo, rel), text });
+      }
+      const input = [
+        ...[...files].map(
+          ([name, file]) => `File ${name}:\n<<<\n${file.text}\n>>>`,
+        ),
+        "",
+        row === undefined
+          ? "Conversations since the last review:"
+          : `The work: ${row.title} (${row.state}${row.result === undefined ? "" : `: ${row.result}`})`,
+        ...lines.map(
+          (line) =>
+            `[${titles.get(line.conversationId) ?? line.conversationId}] ${line.role === "user" ? "Message" : "Agent"}: ${line.text}`,
+        ),
+      ].join("\n");
+      const answer = await this.#askBackground(
+        prompts.text("review.improvements"),
+        input,
+      );
+      for (const item of parseSuggestions(answer).slice(0, 3)) {
+        const file = files.get(item.file?.trim() ?? "");
+        const before = item.before ?? "";
+        const after = item.after ?? "";
+        if (file === undefined || before === "" || before === after) continue;
+        // Only an edit that applies: its passage is in the file once.
+        if (file.text.split(before).length !== 2) continue;
+        const proposal = await this.propose({
+          kind: "instructions",
+          target: file.target,
+          before,
+          after,
+          reason:
+            item.reason?.trim().slice(0, 300) || "From the improvement review.",
+          ...(row?.conversationId === undefined
+            ? {}
+            : { conversationId: row.conversationId }),
+        });
+        if (proposal !== undefined) made.push(proposal);
+      }
+    }
+    if (row === undefined)
+      await this.#change(async (current) => ({
+        state: { ...current, improvedAt: now },
+        result: undefined,
+      }));
+    return made;
   }
 
   /** The owner's cheap background model (Preferences, Conversation titles), or undefined when none is chosen. */
@@ -1220,6 +1340,15 @@ export class ConversationHost {
         result: line.length > 400 ? `${line.slice(0, 399)}…` : line,
         updatedAt: Date.now(),
       };
+      if (
+        (next === "done" || next === "failed") &&
+        this.#improvements() === "after-work"
+      )
+        setTimeout(() => {
+          void this.reviewImprovements(item).catch((error: unknown) =>
+            this.#log.warn(`improvement review: ${String(error)}`),
+          );
+        }, 0);
       return {
         state: { ...state, work: putWork(work, item) },
         result: undefined,
@@ -5168,6 +5297,7 @@ export class ConversationHost {
   }
 
   async close(): Promise<void> {
+    clearInterval(this.#nightly);
     this.#workspaceClients.clear();
     await this.#graph?.stop();
     for (const channel of this.#channels.values())

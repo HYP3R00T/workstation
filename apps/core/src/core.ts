@@ -79,6 +79,8 @@ export type CoreOptions = {
   userHome?: string;
   /** Continue turns the last process left unfinished. On unless false (a preview on a copy of the data). */
   resume?: boolean;
+  /** Workstation's own repository, for proposals to its files; the one Core runs from unless given (tests). */
+  workstationRepo?: string;
 };
 
 export type Discovery = {
@@ -169,6 +171,8 @@ export async function startCore(
       defaultModel: providers.defaultModel,
       stubToolLineDelayMs: options.stubToolLineDelayMs ?? 15,
       titleModel: () => preferences.value("chat.titleModel") as string,
+      improvements: () =>
+        String(preferences.value("coordinator.improvements") ?? "off"),
       routingModel: () => String(preferences.value("routing.model") ?? ""),
       routingLog: new RoutingLog(home.routing),
       newConversation: () => ({
@@ -218,6 +222,9 @@ export async function startCore(
       workstationHome: home.root,
       ...(options.userHome === undefined ? {} : { userHome: options.userHome }),
       ...(options.resume === false ? { resume: false } : {}),
+      ...(options.workstationRepo === undefined
+        ? {}
+        : { workstationRepo: options.workstationRepo }),
     });
     const opened = conversation;
     providers.attach({

@@ -4,7 +4,7 @@
 import { execFile, spawn } from "node:child_process";
 import { openSync } from "node:fs";
 import { mkdir, readFile } from "node:fs/promises";
-import { join } from "node:path";
+import { isAbsolute, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { devState, devWorktree, syncDev } from "./checkouts.ts";
@@ -225,4 +225,30 @@ export function mergeAction(
     return scheduleMerge(home, request.at ?? "", request.work);
   if (request.action === "cancel") return cancelMerge(request.unit ?? "");
   return mergeList(home);
+}
+
+/** Commits one file in the dev worktree, so a merge carries it; the rest of the worktree is left as it is. */
+export async function commitInDev(
+  repo: string,
+  path: string,
+  message: string,
+): Promise<void> {
+  const dev = await devWorktree(repo);
+  if (dev === undefined) return;
+  const inside = relative(dev.path, path);
+  if (inside.startsWith("..") || isAbsolute(inside)) return;
+  await run("git", ["-C", dev.path, "add", "--", inside]);
+  await run("git", [
+    "-C",
+    dev.path,
+    "-c",
+    "user.name=Workstation",
+    "-c",
+    "user.email=workstation@localhost",
+    "commit",
+    "-m",
+    message,
+    "--",
+    inside,
+  ]);
 }

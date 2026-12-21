@@ -71,3 +71,11 @@ A coding agent (Claude Code, Codex, Antigravity) already continued its own sessi
 Tested: the delegate test with a fake `codex` checks the row (session, state, result, conversation).
 
 Not built: a coding agent's session as a conversation of its own that the owner types into. It needs either a provider whose "model" is the CLI (each message sent with `--resume`, its output streamed as the answer), which needs the conversation's folder in the provider call, or a relay worker that pays a model call per message. The runs still show as the calling conversation's tool calls, with the command that opens the session in a terminal.
+
+## 8. Improvement proposals
+
+The improvement review is the memory review's twin for the agents' own instructions. The background model reads finished work with `athena.md`, `coordinator.md` and `worker.md` in full (as they are in the dev worktree) and proposes at most three small edits, each a passage copied from a file and its replacement, with the reason. Core keeps an edit only if its passage is in the file exactly once. Each is a proposal in the Inbox (kind `instructions`), shown as before and after; approving one applies it in Workstation's dev worktree, never in the folder Core runs from, and commits it there ("Proposal <id>: <reason>"), so the next merge carries it. A proposal to a file outside Workstation's repository is still applied in place.
+
+When it runs is the Athena preference **Improvement proposals**: Off (the default), After each piece of work (when a ledger row ends done or failed, over that row's conversations), or Nightly (between 2 and 5 at night, once, over the day's conversations). Athena can run it at any time with `admin_review` (improvements). Code: `reviewImprovements` and `#proposalTarget` in the host, `commitInDev` in `conversation/dev.ts`, the prompt "review.improvements" in the prompt registry.
+
+Tested: `dev.test.ts` runs the review against a scratch repository with the stub as background model, approves the proposal and checks the dev worktree's file and commit, and that the main folder is unchanged. Limit: the review sees the three profiles only, not skills or project notes, and it cannot propose code changes; a code change goes through a Lead and the dev worktree like any other work.

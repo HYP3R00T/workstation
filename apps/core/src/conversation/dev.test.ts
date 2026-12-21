@@ -74,3 +74,87 @@ test("a draining Core starts no new turns", async () => {
     await s.close();
   }
 });
+
+test("the improvement review proposes an edit to an agent's instructions, and approving commits it in the dev worktree", async () => {
+  const { execFileSync } = await import("node:child_process");
+  const { mkdtemp, readFile, rm, writeFile } = await import("node:fs/promises");
+  const { tmpdir } = await import("node:os");
+  const root = await mkdtemp(join(tmpdir(), "ws-improve-"));
+  const repo = join(root, "workstation");
+  const profiles = join(repo, "apps", "core", "src", "profiles");
+  await mkdir(profiles, { recursive: true });
+  await writeFile(join(profiles, "coordinator.md"), "# Lead\n\nOld rule.\n");
+  const git = (cwd: string, ...args: string[]) =>
+    execFileSync("git", ["-C", cwd, ...args], { encoding: "utf8" }).trim();
+  git(repo, "init", "-q", "-b", "main");
+  git(repo, "-c", "user.name=t", "-c", "user.email=t@t", "add", "-A");
+  git(
+    repo,
+    "-c",
+    "user.name=t",
+    "-c",
+    "user.email=t@t",
+    "commit",
+    "-qm",
+    "init",
+  );
+  const s = await scriptedCore({ adminMode: "full", workstationRepo: repo });
+  try {
+    const prefs = await s.request<{ revision: string }>(
+      "GET",
+      "/api/preferences",
+    );
+    await s.request("PATCH", "/api/preferences", {
+      revision: prefs.body.revision,
+      set: { "chat.titleModel": "stub/stub-1" },
+    });
+    const { allItems, signIn, until } = await import("../testing/helpers.ts");
+    const loose = (
+      await s.request<ConversationInfo>("POST", "/api/conversations", {
+        message: {
+          clientId: randomUUID(),
+          text: 'The Lead forgot again. reply with: [{"file": "coordinator.md", "before": "Old rule.", "after": "New rule.", "reason": "It kept forgetting."}]',
+        },
+      })
+    ).body;
+    const cookie = await signIn(s.core.url, s.core.home.token);
+    await until(async () =>
+      (await allItems(s.core.url, cookie, 20, loose.id)).some(
+        (item) => item.kind === "assistant",
+      )
+        ? true
+        : undefined,
+    );
+    const athena = (await s.workspace()).coordinator;
+    const reviewed = await s.tool(athena, "admin_review", {
+      action: "improvements",
+    });
+    assert.match(reviewed.text, /proposed 1 change/);
+    const proposal = (await s.workspace()).proposals?.[0];
+    assert.equal(proposal?.kind, "instructions");
+    assert.equal(proposal?.target, join(profiles, "coordinator.md"));
+    const decided = await s.request<{ state: string; error?: string }>(
+      "POST",
+      `/api/proposals/${proposal?.id}`,
+      { decision: "approve" },
+    );
+    assert.equal(decided.body.state, "applied", decided.body.error);
+    const dev = join(root, "workstation-dev");
+    assert.match(
+      await readFile(
+        join(dev, "apps", "core", "src", "profiles", "coordinator.md"),
+        "utf8",
+      ),
+      /New rule\./,
+    );
+    assert.match(git(dev, "log", "-1", "--format=%s"), /^Proposal /);
+    // The folder Workstation runs from is unchanged until a merge.
+    assert.match(
+      await readFile(join(profiles, "coordinator.md"), "utf8"),
+      /Old rule\./,
+    );
+  } finally {
+    await s.close();
+    await rm(root, { recursive: true, force: true });
+  }
+});
