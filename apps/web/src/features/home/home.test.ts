@@ -24,9 +24,9 @@ test("Home's rows keep their places and close up around a hidden card", () => {
   assert.equal(homeRows(["inbox", "schedules", "results"]).length, 3);
 });
 
-test("the scene and greeting fall back to the city and the question", () => {
+test("the scene and greeting fall back to the sand and the question", () => {
   const layout = layoutFrom({ scene: "moon", greeting: 3, name: "Rajesh" });
-  assert.equal(layout.scene, "city");
+  assert.equal(layout.scene, "sand");
   assert.equal(layout.greeting, "question");
   assert.equal(layout.clock, true);
   assert.equal(layoutFrom({ scene: "coast" }).scene, "coast");

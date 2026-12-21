@@ -30,6 +30,7 @@ export type HomeLayout = {
 };
 
 const SCENE_IDS: readonly SceneId[] = [
+  "sand",
   "city",
   "mountains",
   "hills",
@@ -119,7 +120,7 @@ export function layoutFrom(value: unknown): HomeLayout {
         : [...new Set(known(raw.hidden))],
     scene: SCENE_IDS.includes(raw.scene as SceneId)
       ? (raw.scene as SceneId)
-      : "city",
+      : "sand",
     greeting: GREETINGS.includes(raw.greeting as Greeting)
       ? (raw.greeting as Greeting)
       : "question",

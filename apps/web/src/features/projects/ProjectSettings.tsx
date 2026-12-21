@@ -315,7 +315,7 @@ export function ProjectSettings({
               <SettingsRow
                 label="Dev worktree"
                 htmlFor={`${project.id}-isolation`}
-                info="Workers change code in one dev worktree beside the project's folder, on the branch athena/dev, taking turns; the folder you work in is never changed. Outside git, workers take turns in the folder."
+                info="Workers change code in one dev worktree beside the project's folder, on the branch dev, taking turns; the folder you work in is never changed. Outside git, workers take turns in the folder."
               >
                 <Switch
                   id={`${project.id}-isolation`}

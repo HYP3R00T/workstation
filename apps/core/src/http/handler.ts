@@ -103,7 +103,7 @@ import type { NativePicker } from "../files/native-picker.ts";
 import type { PathOpener } from "../files/open-path.ts";
 import { TerminalError, type Terminals } from "../files/terminals.ts";
 import type { Logger } from "../logging/logger.ts";
-import { aboutInfo, checkForUpdates, listLicences } from "../machine/about.ts";
+import { aboutInfo, listLicences, type Updates } from "../machine/about.ts";
 import { findCommands } from "../machine/commands.ts";
 import { findOpenInApps, OpenInError, openIn } from "../machine/open-in.ts";
 import {
@@ -123,6 +123,13 @@ export type HttpOptions = {
   providers: ProviderHost;
   preferences: PreferencesStore;
   scheduler: Scheduler;
+  /** Update checks and Update now. */
+  updates: Updates;
+  /** The machine folder, and its logs, for the update script. */
+  machineHome: string;
+  /** The owner's folder Core uses now, and the one its next start will use (they differ after a move, until a restart). */
+  folders?: () => Promise<{ folder: string; nextFolder: string }>;
+  logs: string;
   /** The folder of the built web app, or undefined when another server (Vite) serves it. */
   webDist: string | undefined;
   /** Origins allowed to call Core: its own, and the web dev server's in development. */
@@ -1220,9 +1227,21 @@ export function createHandler(options: HttpOptions) {
     }
     // The machine's load for the status bar: CPU from the one-minute load average, memory in use.
     if (route === "GET /api/about")
-      return sendJson(res, 200, await aboutInfo());
+      return sendJson(res, 200, {
+        ...(await aboutInfo()),
+        ...(options.folders === undefined ? {} : await options.folders()),
+      });
+    // Updates: the last check (the status bar's), a check now, and Update now, which runs apart from Core.
+    if (route === "GET /api/about/updates")
+      return sendJson(res, 200, await options.updates.state());
     if (route === "POST /api/about/updates")
-      return sendJson(res, 200, await checkForUpdates());
+      return sendJson(res, 200, await options.updates.check());
+    if (route === "POST /api/about/update")
+      return sendJson(
+        res,
+        202,
+        await options.updates.run(options.machineHome, options.logs),
+      );
     if (route === "GET /api/licences")
       return sendJson(res, 200, { licences: await listLicences() });
     if (route === "GET /api/open-in")

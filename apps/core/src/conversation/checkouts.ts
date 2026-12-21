@@ -1,4 +1,4 @@
-// The dev worktree: one persistent git worktree beside a project's repository, on its own branch (`athena/dev`), where
+// The dev worktree: one persistent git worktree beside a project's repository, on its own branch (`dev`), where
 // agents make every change. The owner's tree stays as it is: two trees, never one per worker. Workers in the same
 // project take turns in it (folder-lock.ts), and it is synced from the main tree's branch before new work when it has
 // nothing uncommitted. A change reaches the main tree only by a merge (scripts/merge-dev.ts). The design note is
@@ -14,7 +14,7 @@ const run = promisify(execFile);
 export type Checkout = { path: string; branch: string };
 
 /** The dev worktree's branch, the same in every repository. */
-export const DEV_BRANCH = "athena/dev";
+export const DEV_BRANCH = "dev";
 
 async function git(cwd: string, args: readonly string[]): Promise<string> {
   const { stdout } = await run("git", ["-C", cwd, ...args], {

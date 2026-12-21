@@ -1,5 +1,5 @@
 // Preferences › About: which Workstation this is (the page's own version, and Core's with its commit), whether the
-// checkout's branch has newer commits upstream, credit to pi, what the app is built with, and the licence of every
+// checkout's branch has newer commits upstream and Update now, credit to pi, what the app is built with, and the licence of every
 // package Core and the app run on.
 import type { AboutInfo, Licence, UpdateCheck } from "@workstation/protocol";
 import {
@@ -13,6 +13,7 @@ import {
   SettingsRow,
 } from "@workstation/ui";
 import {
+  ArrowUpCircleIcon,
   ExternalLinkIcon,
   RefreshCwIcon,
   SearchIcon,
@@ -71,7 +72,7 @@ export function AboutPage() {
           >
             {about === undefined
               ? "Asking Core…"
-              : `On branch ${about.branch ?? "unknown"}, Node ${about.node}. To restart it, stop and start it where it runs.`}
+              : `On branch ${about.branch ?? "unknown"}, Node ${about.node}. To restart it gracefully, run mise run restart.`}
           </Fact>
           <Updates />
         </SettingsGroup>
@@ -116,6 +117,35 @@ export function AboutPage() {
         </SettingsGroup>
       </Section>
       <Section
+        title="Photography"
+        info="Free to use under the Unsplash License; credited with thanks."
+      >
+        <SettingsGroup>
+          <Fact
+            title="Sand, Home's default picture"
+            action={
+              <Button
+                variant="outline"
+                size="sm"
+                nativeButton={false}
+                render={
+                  <a
+                    href="https://unsplash.com/photos/RCAhiGJsUUE"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  />
+                }
+              >
+                <ExternalLinkIcon />
+                Unsplash
+              </Button>
+            }
+          >
+            Black sand at Karekare, New Zealand, by Adrien Olichon.
+          </Fact>
+        </SettingsGroup>
+      </Section>
+      <Section
         foldId="licences"
         startOpen={false}
         title="Open-source licences"
@@ -133,15 +163,24 @@ function Mono({ children }: { children: string }) {
   );
 }
 
-/** Asks Core whether the checkout's branch is behind its remote; it fetches nothing and changes nothing. */
+/**
+ * Whether the checkout's branch is behind its remote (Core asks every few hours; Check asks now), and Update now: Core
+ * snapshots the conversations, moves the checkout forward, installs, builds and restarts, and puts everything back if
+ * it does not come back healthy. The page reconnects by itself after the restart.
+ */
 function Updates() {
+  const fetched = useFetched<UpdateCheck>("/api/about/updates", 5000);
   const [check, setCheck] = useState<UpdateCheck>();
   const [busy, setBusy] = useState(false);
-  const run = async () => {
+  const shown =
+    check !== undefined && check.at > (fetched.value?.at ?? 0)
+      ? { ...fetched.value, ...check }
+      : fetched.value;
+  const ask = async (path: string) => {
     setBusy(true);
-    const response = await fetch("/api/about/updates", {
-      method: "POST",
-    }).catch(() => undefined);
+    const response = await fetch(path, { method: "POST" }).catch(
+      () => undefined,
+    );
     setBusy(false);
     if (response?.ok === true) setCheck((await response.json()) as UpdateCheck);
     else
@@ -150,31 +189,50 @@ function Updates() {
         status: "unknown",
         message: "Core did not answer.",
       });
+    fetched.reload();
   };
-  const text =
-    check === undefined
-      ? "Updating stays git pull in your checkout; this only tells you."
-      : check.status === "current"
-        ? `Up to date with ${check.upstream ?? "its remote"}.`
-        : check.status === "behind"
-          ? `Newer commits on ${check.upstream ?? "its remote"}${check.latest === undefined ? "" : ` (${check.latest})`}: run git pull in your checkout.`
-          : (check.message ?? "Could not tell.");
+  const running = shown?.running === true;
+  const last = shown?.last;
+  const text = running
+    ? "Updating: Core restarts when the new version is ready, and goes back if it is not healthy."
+    : shown === undefined || shown.at === 0
+      ? "Not checked yet."
+      : shown.status === "current"
+        ? `Up to date with ${shown.upstream ?? "its remote"}.`
+        : shown.status === "behind"
+          ? `A newer version is on ${shown.upstream ?? "its remote"}${shown.latest === undefined ? "" : ` (${shown.latest})`}.`
+          : (shown.message ?? "Could not tell.");
   return (
     <Fact
       title="Updates"
       action={
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={busy}
-          onClick={() => void run()}
-        >
-          <RefreshCwIcon className={busy ? "animate-spin" : undefined} />
-          Check for updates
-        </Button>
+        <span className="inline-flex items-center gap-1">
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={busy || running}
+            onClick={() => void ask("/api/about/updates")}
+          >
+            <RefreshCwIcon className={busy ? "animate-spin" : undefined} />
+            Check
+          </Button>
+          {shown?.status === "behind" || running ? (
+            <Button
+              size="sm"
+              disabled={busy || running}
+              onClick={() => void ask("/api/about/update")}
+            >
+              <ArrowUpCircleIcon />
+              {running ? "Updating" : "Update now"}
+            </Button>
+          ) : null}
+        </span>
       }
     >
       {text}
+      {last === undefined || running
+        ? null
+        : ` Last update ${new Date(last.at).toLocaleString()}: ${last.ok ? "" : "failed. "}${last.detail}`}
     </Fact>
   );
 }

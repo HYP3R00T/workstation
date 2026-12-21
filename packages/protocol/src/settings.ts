@@ -119,6 +119,11 @@ type Base = {
   custom?: boolean;
   /** Kept and read by Core, but not offered in Preferences or its search, such as a feature switched off for now. */
   hidden?: boolean;
+  /**
+   * A machine setting that belongs to this computer alone (a path, a program here): Core keeps it in the machine folder
+   * (`~/.workstation`), never in the owner's own folder, so it does not travel when that folder is copied or cloned.
+   */
+  local?: boolean;
 };
 
 /** Blast-radius tiers for the global coordinator's admin mode, from least to most impact. */
@@ -509,14 +514,29 @@ export const SETTINGS = [
     tab: "advanced",
     title: "Workstation folder",
     description:
-      "Projects without a folder of their own get projects/<name>/ here, and each conversation outside a project gets conversations/<title>-<id>/ with outputs and scratch. Agents' scratch files for repository projects go to projects/<name>/scratch/, never into the repository.",
+      "Your own folder: the coordinator's files, projects, conversations' outputs, settings, setup notes and the conversation store. Name it and keep it anywhere, track it with git or back it up; this computer only remembers where it is. WORKSTATION_DATA overrides it. Takes effect when Core restarts.",
     place: "machine",
+    local: true,
     scopes: ["backend"],
-    applies: "creation",
+    applies: "restart",
     type: "string",
     default: "~/Workstation",
     maxLength: 500,
     custom: true,
+  },
+  {
+    key: "onboarding.done",
+    tab: "advanced",
+    title: "Onboarding finished",
+    description:
+      "Whether this computer's first-run questions were answered or skipped. Off: they show the next time Workstation opens.",
+    place: "machine",
+    local: true,
+    scopes: ["backend"],
+    applies: "live",
+    type: "boolean",
+    default: false,
+    hidden: true,
   },
   {
     key: "openIn.terminal",
@@ -524,6 +544,7 @@ export const SETTINGS = [
     title: "Terminal",
     description: "Opened by Open in terminal. Empty: the first one found.",
     place: "machine",
+    local: true,
     scopes: ["backend"],
     applies: "live",
     type: "string",
@@ -537,6 +558,7 @@ export const SETTINGS = [
     title: "Editor",
     description: "Opened by Open in editor. Empty: the first one found.",
     place: "machine",
+    local: true,
     scopes: ["backend"],
     applies: "live",
     type: "string",

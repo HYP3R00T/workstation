@@ -571,6 +571,11 @@ function profileVariables(
   return {
     name: state.profile.name,
     "coordinator.folder": state.profile.folder,
+    // The owner's folder, which holds hers.
+    "owner.folder":
+      state.profile.folder === undefined
+        ? undefined
+        : dirname(state.profile.folder),
     "project.name": project?.name,
     "project.review": project?.review === true ? "on" : undefined,
     "project.isolation": project?.isolation === true ? "on" : undefined,

@@ -101,7 +101,7 @@ describe("studios in a running Core", () => {
       (await request("POST", "/api/studios/hello/api/count")).body,
       { count: 1 },
     );
-    const data = join(base, "data", "studio-data", "hello", "count.json");
+    const data = join(core.data.studioData, "hello", "count.json");
     assert.equal(JSON.parse(await readFile(data, "utf8")), 1);
     assert.equal(
       (await request("GET", "/api/studios/hello/api/nothing")).status,

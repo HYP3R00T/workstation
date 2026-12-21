@@ -163,7 +163,7 @@ describe("Model providers", () => {
         provider: FAKE_PROVIDER,
         modelId: FAKE_MODEL,
       });
-      // A new conversation starts with the chosen model; the coordinator keeps its own.
+      // A new conversation starts with the chosen model, and the coordinator leaves the built-in one for it too.
       const created = (
         await call("POST", "/api/conversations", {
           message: { clientId: randomUUID(), text: "hello fake" },
@@ -182,13 +182,19 @@ describe("Model providers", () => {
         "the fake model's answer",
       );
       assert.ok(answered);
-      const workspace = (await call("GET", "/api/workspace")).body as Workspace;
-      assert.equal(
-        workspace.conversations.find(
-          (item) => item.id === workspace.coordinator,
-        )?.model.provider,
-        "stub",
+      const coordinatorModel = await until(
+        async () => {
+          const workspace = (await call("GET", "/api/workspace"))
+            .body as Workspace;
+          const model = workspace.conversations.find(
+            (item) => item.id === workspace.coordinator,
+          )?.model.provider;
+          return model === FAKE_PROVIDER ? model : undefined;
+        },
+        5_000,
+        "the coordinator on the signed-in model",
       );
+      assert.equal(coordinatorModel, FAKE_PROVIDER);
     } finally {
       await events.close();
     }

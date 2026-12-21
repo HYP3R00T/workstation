@@ -5,7 +5,7 @@ import { ImageOffIcon, ImageUpIcon } from "lucide-react";
 import { setHome, useHome } from "./home.ts";
 import { useOwnPicture } from "./own-picture.ts";
 import { type Place, slotOf } from "./pixel-scene.ts";
-import { PixelPlace, SCENES } from "./Scene.tsx";
+import { PixelPlace, SAND_PICTURE, SCENES } from "./Scene.tsx";
 
 export function ScenePicker({
   min,
@@ -27,7 +27,9 @@ export function ScenePicker({
       ? onUpload()
       : setHome({ ...home, scene: id });
   const thumbnail = (id: (typeof SCENES)[number]["id"]) =>
-    id === "own" ? (
+    id === "sand" ? (
+      <img src={SAND_PICTURE} alt="" className="size-full object-cover" />
+    ) : id === "own" ? (
       own === undefined ? (
         <span className="grid size-full place-items-center text-muted-foreground">
           <ImageUpIcon className="size-4" />

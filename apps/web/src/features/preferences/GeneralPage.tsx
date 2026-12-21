@@ -88,7 +88,7 @@ export function GeneralPage() {
   );
 }
 
-/** The Workstation folder: typed, saved when the box loses focus with a changed value. */
+/** The owner's folder: typed, saved when the box loses focus with a changed value; used from the next start. */
 function WorkstationFolder() {
   const preferences = usePreferences();
   const value = String(preferences.value("workstation.folder") ?? "");
@@ -99,7 +99,7 @@ function WorkstationFolder() {
       data-setting="workstation.folder"
       label="Workstation folder"
       htmlFor="setting-workstation.folder"
-      info="Holds new projects, loose conversations' outputs, and agents' scratch files. Never inside your repositories."
+      info="Your own folder: the coordinator's files, projects, outputs, settings, setup notes and conversations. Name it and keep it anywhere; track it with git or back it up. Only this computer remembers where it is. Takes effect when Core restarts."
     >
       <Input
         id="setting-workstation.folder"

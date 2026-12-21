@@ -45,7 +45,11 @@ import { ModelLogo, ProviderLogo } from "./ProviderLogo.tsx";
 const SELECTED_KEY = "workstation.providers.selected";
 const FREE_ONLY_KEY = "workstation.providers.freeOnly";
 
-type Run = (method: string, path: string, body?: unknown) => Promise<boolean>;
+export type Run = (
+  method: string,
+  path: string,
+  body?: unknown,
+) => Promise<boolean>;
 
 function splitRef(ref: string): { provider: string; modelId: string } {
   const slash = ref.indexOf("/");
@@ -582,7 +586,7 @@ const STATUS_TEXT: Record<LoginState["status"], string> = {
 };
 
 /** The sign-in in progress, or how the last one ended, as a dialog over the page until it is dismissed. */
-function LoginDialog({
+export function LoginDialog({
   login,
   provider,
   run,

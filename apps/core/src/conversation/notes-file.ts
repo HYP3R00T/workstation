@@ -11,7 +11,7 @@ import { folderName } from "./folders.ts";
 /** The most Athena's own notes may hold, in characters: they are in her prompt on every turn. */
 export const ATHENA_NOTES_LIMIT = 4000;
 
-/** Where Athena's own notes are kept: `notes.md` in her folder (`coordinator/` in the Workstation folder). */
+/** Where Athena's own notes are kept: `notes.md` in her folder (`coordinator/` in the owner's folder). */
 export function athenaNotesFile(root: string): string {
   return join(root, "coordinator", "notes.md");
 }

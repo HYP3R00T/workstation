@@ -1,23 +1,12 @@
 // Home: the front door. It answers one question, shows only what waits on you, and keeps everything else below the
 // fold until you want it. The scene behind it (drawn by the shell, under the rail and status bar) is lit by the real
-// time of day. The composer sits on the horizon: "No project" starts a chat outside any project, a project hands the message to that
-// project's coordinator. At most three pills say what waits on you; each opens the screen where you decide. Below the
+// time of day. The composer sits on the horizon and talks only to Athena: Enter hands her the message and
+// opens her conversation. At most three pills say what waits on you; each opens the screen where you decide. Below the
 // fold, the cards are yours: Customize shows or hides each one, and picks the scene.
-import type {
-  ImageAttachment,
-  ProviderState,
-  Workspace,
-} from "@workstation/protocol";
+import type { Workspace } from "@workstation/protocol";
 import {
   Button,
   cn,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
   Hint,
   IconButton,
   Kbd,
@@ -32,7 +21,6 @@ import {
 import {
   ActivityIcon,
   ArrowUpIcon,
-  ChevronDownIcon,
   ClockIcon,
   CpuIcon,
   FolderIcon,
@@ -43,21 +31,25 @@ import {
   SearchIcon,
   SlidersHorizontalIcon,
 } from "lucide-react";
-import { type CSSProperties, type ReactNode, useRef, useState } from "react";
+import {
+  type CSSProperties,
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { useShell } from "@/app/shell.tsx";
 import { useCommands, useShortcut } from "@/commands/CommandProvider.tsx";
 import { type Attached, readImage } from "@/features/chat/Composer.tsx";
 import { ProjectIcon } from "@/features/conversations/ProjectIcon.tsx";
 import { elapsed, useUnreadSet } from "@/features/conversations/run-state.ts";
-import { placeOf, workspaceApi } from "@/features/conversations/workspace.ts";
+import { placeOf } from "@/features/conversations/workspace.ts";
 import { chooseEntry, useEntries } from "@/features/inbox/InboxPage.tsx";
 import {
   gigabytes,
   useMachine,
   useUsageTotal,
 } from "@/features/machines/use-machine.ts";
-import { ModelControl } from "@/features/models/ModelControl.tsx";
-import { settingOf } from "@/features/models/ThinkingPicker.tsx";
 import { type Board, boardOf } from "@/features/projects/board.ts";
 import { ago } from "@/features/projects/ProjectBoard.tsx";
 import { LatestResults, useNow } from "@/features/projects/ProjectPage.tsx";
@@ -66,7 +58,7 @@ import { nextText } from "@/features/schedules/form.ts";
 import { useSchedules } from "@/features/schedules/use-schedules.ts";
 import { openStudio, useStudios } from "@/features/studios/runtime.ts";
 import { Card, Quiet } from "./card.tsx";
-import { BranchPicker, GitActivityCard, GitHubCard } from "./git-cards.tsx";
+import { GitActivityCard, GitHubCard } from "./git-cards.tsx";
 import {
   type CardId,
   defaultHidden,
@@ -89,18 +81,9 @@ export function HomeBackdrop() {
 export function HomePage({
   workspace,
   onOpen: open,
-  onStartLoose,
-  providers,
 }: {
   workspace: Workspace | undefined;
   onOpen: (id: number) => void;
-  /** Starts a conversation outside every project; a problem to show, or undefined when it started. */
-  onStartLoose: (
-    text: string,
-    images: readonly ImageAttachment[],
-  ) => Promise<string | undefined>;
-  /** Models and the defaults new conversations start with. */
-  providers?: ProviderState | undefined;
 }) {
   // What Home opens shows under Projects.
   const shell = useShell();
@@ -115,7 +98,7 @@ export function HomePage({
   const paletteKey = useShortcut("palette.show");
   const board =
     workspace === undefined ? undefined : boardOf(workspace, undefined, unread);
-  const date = new Date(now);
+  const date = useClock();
   const question = greetingText(
     home,
     workspace?.personalization?.nickname,
@@ -200,12 +183,7 @@ export function HomePage({
             {question}
           </h1>
         )}
-        <HomeComposer
-          workspace={workspace}
-          onStartLoose={onStartLoose}
-          providers={providers}
-          onOpen={onOpen}
-        />
+        <HomeComposer workspace={workspace} onOpen={onOpen} />
         {waiting.length === 0 ? null : (
           <ul
             aria-label="Waiting on you"
@@ -274,71 +252,53 @@ export function HomePage({
   );
 }
 
-/** The composer on the horizon: a message and where it goes. */
+/** The composer on the horizon: a message to Athena. Enter hands it to her and opens her conversation. */
 function HomeComposer({
   workspace,
-  onStartLoose,
   onOpen,
-  providers,
 }: {
   workspace: Workspace | undefined;
-  onStartLoose: (
-    text: string,
-    images: readonly ImageAttachment[],
-  ) => Promise<string | undefined>;
   onOpen: (id: number) => void;
-  providers: ProviderState | undefined;
 }) {
   const [text, setText] = useState("");
   const [images, setImages] = useState<Attached[]>([]);
   const picker = useRef<HTMLInputElement>(null);
-  const [projectId, setProjectId] = useState<string>();
   const [sending, setSending] = useState(false);
   const [problem, setProblem] = useState<string>();
-  const project = workspace?.projects.find((item) => item.id === projectId);
+  const coordinator = workspace?.coordinator;
+  const name = workspace?.profile.name ?? "Athena";
   const send = async () => {
     const message = text.trim();
-    if (message === "" || sending) return;
+    if (message === "" || sending || coordinator === undefined) return;
     setSending(true);
     setProblem(undefined);
-    let failed: string | undefined;
     const attached = images.map(({ mimeType, data }) => ({ mimeType, data }));
-    if (project === undefined) failed = await onStartLoose(message, attached);
-    else {
-      // A project's work goes to its coordinator, which decides who does it.
-      const opened = await workspaceApi.openProjectCoordinator(project.id);
-      if ("id" in opened) {
-        const response = await fetch(
-          `/api/conversations/${opened.id}/messages`,
-          {
-            method: "POST",
-            headers: { "content-type": "application/json" },
-            body: JSON.stringify({
-              clientId: crypto.randomUUID(),
-              text: message,
-              ...(attached.length === 0 ? {} : { images: attached }),
-            }),
-          },
-        ).catch(() => undefined);
-        if (response?.ok === true) onOpen(opened.id);
-        else failed = "Core did not take the message.";
-      } else failed = opened.problem;
-    }
+    const response = await fetch(`/api/conversations/${coordinator}/messages`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        clientId: crypto.randomUUID(),
+        text: message,
+        ...(attached.length === 0 ? {} : { images: attached }),
+      }),
+    }).catch(() => undefined);
     setSending(false);
-    if (failed === undefined) {
-      setText("");
-      setImages([]);
+    if (response?.ok !== true) {
+      setProblem("Core did not take the message.");
+      return;
     }
-    setProblem(failed);
+    setText("");
+    setImages([]);
+    onOpen(coordinator);
   };
   return (
     <div className="w-full max-w-2xl">
       <div className="rounded-2xl bg-background/80 p-2 shadow-2xl ring-1 ring-white/10 backdrop-blur-xl">
         <textarea
-          aria-label="Message"
+          aria-label={`Message ${name}`}
           rows={2}
           value={text}
-          placeholder="Describe a task, ask Athena, or open a studio…"
+          placeholder={`Ask ${name}…`}
           onChange={(event) => setText(event.target.value)}
           onKeyDown={(event) => {
             if (event.key === "Enter" && !event.shiftKey) {
@@ -346,7 +306,7 @@ function HomeComposer({
               void send();
             }
           }}
-          className="block w-full resize-none bg-transparent px-2 py-1.5 text-sm outline-none placeholder:text-muted-foreground"
+          className="block max-h-[40svh] min-h-14 w-full resize-none bg-transparent px-2 py-1.5 text-sm outline-none field-sizing-content placeholder:text-muted-foreground"
         />
         {images.length === 0 ? null : (
           <div className="flex flex-wrap gap-1.5 px-2 pb-1.5">
@@ -391,52 +351,14 @@ function HomeComposer({
               setImages((current) => [...current, ...read]);
             }}
           />
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              render={
-                <Button variant="ghost" size="xs" className="font-normal" />
-              }
-            >
-              {project === undefined ? (
-                <FolderIcon />
-              ) : (
-                <ProjectIcon icon={project.icon} color={project.color} />
-              )}
-              {project?.name ?? "No project"}
-              <ChevronDownIcon />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="min-w-48">
-              <DropdownMenuGroup>
-                <DropdownMenuLabel>Where it goes</DropdownMenuLabel>
-              </DropdownMenuGroup>
-              <DropdownMenuItem onClick={() => setProjectId(undefined)}>
-                <FolderIcon />
-                No project
-              </DropdownMenuItem>
-              {(workspace?.projects.length ?? 0) === 0 ? null : (
-                <DropdownMenuSeparator />
-              )}
-              {workspace?.projects.map((item) => (
-                <DropdownMenuItem
-                  key={item.id}
-                  onClick={() => setProjectId(item.id)}
-                >
-                  <ProjectIcon icon={item.icon} color={item.color} />
-                  {item.name}
-                </DropdownMenuItem>
-              ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
-          {project === undefined ? null : (
-            <BranchPicker key={project.id} projectId={project.id} />
-          )}
           <span className="flex-1" />
-          <ModelControl state={settingOf(providers, undefined)} />
           <Button
             size="icon-sm"
             className="rounded-full"
             aria-label="Send"
-            disabled={text.trim() === "" || sending}
+            disabled={
+              text.trim() === "" || sending || coordinator === undefined
+            }
             onClick={() => void send()}
           >
             <ArrowUpIcon />
@@ -889,4 +811,35 @@ function Customize() {
       </PopoverContent>
     </Popover>
   );
+}
+
+/**
+ * The time for the line above the greeting: read again on each new minute, timed to the minute's start, and when the
+ * page comes back into view (a hidden tab's timers are slowed), so it matches the device's clock. One render a minute.
+ */
+function useClock(): Date {
+  const [date, setDate] = useState(() => new Date());
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout>;
+    const tick = () => {
+      const now = new Date();
+      setDate(now);
+      timer = setTimeout(
+        tick,
+        60_000 - (now.getSeconds() * 1000 + now.getMilliseconds()) + 50,
+      );
+    };
+    const onShow = () => {
+      if (document.visibilityState !== "visible") return;
+      clearTimeout(timer);
+      tick();
+    };
+    tick();
+    document.addEventListener("visibilitychange", onShow);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onShow);
+    };
+  }, []);
+  return date;
 }

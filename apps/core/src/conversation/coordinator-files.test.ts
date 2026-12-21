@@ -1,7 +1,7 @@
 // The global coordinator's folder: made once from what Core kept, read before she answers, edited by her own tool,
 // committed on every change; and a project Lead's lead.md, read after its profile.
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -16,7 +16,6 @@ import { scriptedCore } from "../testing/scripted-core.ts";
 import {
   applyEdit,
   builtinOperating,
-  commitFolder,
   coordinatorFile,
   coordinatorFolder,
   editablePath,
@@ -26,13 +25,6 @@ import {
   parsePersona,
   renderPersona,
 } from "./coordinator-files.ts";
-
-const commits = (folder: string): string[] =>
-  execFileSync("git", ["-C", folder, "log", "--format=%s"], {
-    encoding: "utf8",
-  })
-    .trim()
-    .split("\n");
 
 test("persona.md round-trips her name, instructions and sections", () => {
   const profile = {
@@ -79,10 +71,9 @@ test("only her own files can be edited, and a passage must be there once", () =>
   );
 });
 
-test("the folder is made once from what Core kept, and never overwritten", async () => {
+test("the folder is made once, never overwritten, and is no git repository of its own", async () => {
   const root = await mkdtemp(join(tmpdir(), "ws-coordinator-"));
   try {
-    await writeFile(join(root, "notes.md"), "# Notes\n\n- Old fact.\n");
     const profile = {
       name: "Athena",
       avatar: "Briar",
@@ -98,12 +89,7 @@ test("the folder is made once from what Core kept, and never overwritten", async
       await readFile(coordinatorFile(root, "operating"), "utf8"),
       builtinOperating(),
     );
-    assert.match(
-      await readFile(coordinatorFile(root, "notes"), "utf8"),
-      /Old fact/,
-    );
-    assert.equal(await commitFolder(coordinatorFolder(root), "Set up"), true);
-    assert.equal(await commitFolder(coordinatorFolder(root), "Nothing"), false);
+    assert.equal(coordinatorFolder(root), join(root, "coordinator"));
     await writeFile(
       coordinatorFile(root, "persona"),
       "---\nname: Athena\n---\nMine.\n",
@@ -115,8 +101,7 @@ test("the folder is made once from what Core kept, and never overwritten", async
       await readFile(coordinatorFile(root, "persona"), "utf8"),
       "---\nname: Athena\n---\nMine.\n",
     );
-    assert.equal(await commitFolder(coordinatorFolder(root), "Mine"), true);
-    assert.deepEqual(commits(coordinatorFolder(root)), ["Mine", "Set up"]);
+    assert.equal(existsSync(join(coordinatorFolder(root), ".git")), false);
   } finally {
     await rm(root, { recursive: true, force: true });
   }
@@ -135,19 +120,12 @@ test("an untouched operating.md follows the built-in one; an edited one waits fo
       JSON.stringify({ operating: hashOf(text) }),
     );
   try {
-    assert.equal(
-      await ensureCoordinatorFolder(root, { profile }),
-      "Set up from what Workstation kept",
-    );
-    assert.equal(await ensureCoordinatorFolder(root, { profile }), undefined);
+    await ensureCoordinatorFolder(root, { profile });
     // Made from an older built-in file and never changed: it follows.
     await writeFile(coordinatorFile(root, "operating"), "old");
     await seed("old");
     assert.equal(await operatingOutdated(root), true);
-    assert.match(
-      (await ensureCoordinatorFolder(root, { profile })) ?? "",
-      /follows/,
-    );
+    await ensureCoordinatorFolder(root, { profile });
     assert.equal(
       await readFile(coordinatorFile(root, "operating"), "utf8"),
       builtinOperating(),
@@ -170,7 +148,7 @@ test("an untouched operating.md follows the built-in one; an edited one waits fo
 test("she reads her files before each answer, edits them herself, and a Lead reads lead.md after its profile", async () => {
   const s = await scriptedCore({ adminMode: "full" });
   try {
-    const root = join(s.core.home.root, "user", "Workstation");
+    const root = s.core.data.root;
     const folder = coordinatorFolder(root);
     const athena = (await s.workspace()).coordinator;
     const setup = async (id: number) =>
@@ -181,7 +159,7 @@ test("she reads her files before each answer, edits them herself, and a Lead rea
         )
       ).body;
 
-    // The page's fields write persona.md, and the change is committed.
+    // The page's fields write persona.md.
     await s.request("PATCH", "/api/coordinator", {
       instructions: "Answer in haiku.",
     });
@@ -189,9 +167,8 @@ test("she reads her files before each answer, edits them herself, and a Lead rea
       await readFile(coordinatorFile(root, "persona"), "utf8"),
       /Answer in haiku\./,
     );
-    assert.equal(commits(folder)[0], "Changed on her page");
 
-    // An edit in an editor applies from her next answer, and is committed as such.
+    // An edit in an editor applies from her next answer.
     await writeFile(
       coordinatorFile(root, "persona"),
       "---\nname: Nova\n---\n\n## Instructions\n\nAnswer in limericks.\n",
@@ -201,9 +178,8 @@ test("she reads her files before each answer, edits them herself, and a Lead rea
     assert.equal(after.profile.name, "Nova");
     assert.equal(after.profile.instructions, "Answer in limericks.");
     assert.match((await setup(athena)).instructions, /Answer in limericks\./);
-    assert.ok(commits(folder).includes("Edited outside Workstation"));
 
-    // She changes how she works with her own tool; it is in her prompt and in history.
+    // She changes how she works with her own tool; it is in her prompt.
     const changed = await s.tool(athena, "admin_update_coordinator", {
       file: "operating",
       replace: "Do quick looks yourself",
@@ -214,7 +190,6 @@ test("she reads her files before each answer, edits them herself, and a Lead rea
       (await setup(athena)).instructions,
       /Do short quick looks yourself/,
     );
-    assert.match(commits(folder)[0] ?? "", /changed operating\.md/);
     const outside = await s.tool(athena, "admin_update_coordinator", {
       file: "../projects/x/lead.md",
       write: "no",

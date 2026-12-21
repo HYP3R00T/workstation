@@ -1,10 +1,17 @@
 // Preferences › About: which Workstation this is (its version and the commit of its checkout), whether the checkout's
-// branch has newer commits on its remote, and the open-source packages it is built from with their licences. Nothing
-// here changes the checkout: updating stays `git pull`, done by the owner.
-import { execFile } from "node:child_process";
-import { readFileSync } from "node:fs";
+// branch has newer commits on its remote, and the open-source packages it is built from with their licences. Checking
+// changes nothing; Update now runs cli/update.ts apart from Core, which moves the checkout forward safely.
+import { execFile, spawn } from "node:child_process";
+import { existsSync, openSync, readFileSync } from "node:fs";
+import { mkdir, readFile } from "node:fs/promises";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { AboutInfo, Licence, UpdateCheck } from "@workstation/protocol";
+import type {
+  AboutInfo,
+  Licence,
+  UpdateCheck,
+  UpdateOutcome,
+} from "@workstation/protocol";
 import { durableVersion } from "../engine/durable-info.ts";
 
 /** The repository's root folder: Core runs from its checkout. */
@@ -87,6 +94,94 @@ export async function checkForUpdates(): Promise<UpdateCheck> {
   );
   if (known !== undefined) return { at, status: "current", upstream };
   return { at, status: "behind", upstream, latest: latest.slice(0, 7) };
+}
+
+/** How often Core asks the remote on its own: the status bar shows when there is an update. */
+const CHECK_EVERY_MS = 6 * 60 * 60 * 1000;
+
+/** The last check, an update running, and the last update's outcome; for the status bar and About. */
+export class Updates {
+  readonly #core: string;
+  #last: UpdateCheck | undefined;
+  #timer: NodeJS.Timeout | undefined;
+
+  /** `core` is the machine folder's `core/`, where the update script keeps its lock and outcomes. */
+  constructor(core: string) {
+    this.#core = core;
+  }
+
+  /** Checks now and then every few hours, quietly. */
+  start(): void {
+    void this.check();
+    this.#timer = setInterval(() => void this.check(), CHECK_EVERY_MS);
+    this.#timer.unref();
+  }
+
+  close(): void {
+    if (this.#timer !== undefined) clearInterval(this.#timer);
+  }
+
+  async check(): Promise<UpdateCheck> {
+    this.#last = await checkForUpdates();
+    return this.state();
+  }
+
+  /** The last check with what is happening now. */
+  async state(): Promise<UpdateCheck> {
+    const base = this.#last ?? {
+      at: 0,
+      status: "unknown" as const,
+      message: "Not checked yet.",
+    };
+    const last = await lastOutcome(join(this.#core, "updates.jsonl"));
+    return {
+      ...base,
+      running: running(join(this.#core, "update.lock")),
+      ...(last === undefined ? {} : { last }),
+    };
+  }
+
+  /** Starts cli/update.ts apart from Core, which it restarts; its output goes to the logs. */
+  async run(home: string, logs: string): Promise<UpdateCheck> {
+    if (!running(join(this.#core, "update.lock"))) {
+      await mkdir(logs, { recursive: true });
+      const log = openSync(join(logs, "update.log"), "a", 0o600);
+      spawn(
+        process.execPath,
+        [join(ROOT, "apps", "core", "src", "cli", "update.ts"), "--home", home],
+        { cwd: ROOT, detached: true, stdio: ["ignore", log, log] },
+      ).unref();
+    }
+    return { ...(await this.state()), running: true };
+  }
+}
+
+function running(lock: string): boolean {
+  if (!existsSync(lock)) return false;
+  try {
+    process.kill(Number(readFileSync(lock, "utf8")), 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function lastOutcome(path: string): Promise<UpdateOutcome | undefined> {
+  const line = (await readFile(path, "utf8").catch(() => ""))
+    .trim()
+    .split("\n")
+    .at(-1);
+  if (line === undefined || line === "") return undefined;
+  try {
+    const item = JSON.parse(line) as {
+      endedAt: string;
+      ok: boolean;
+      detail: string;
+    };
+    return { at: item.endedAt, ok: item.ok, detail: item.detail };
+  } catch {
+    return undefined;
+  }
 }
 
 let licences: Promise<Licence[]> | undefined;

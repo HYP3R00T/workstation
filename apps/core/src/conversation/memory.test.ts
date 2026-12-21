@@ -71,13 +71,7 @@ test("Athena keeps her own notes, searches conversations, and the review propose
       text: "The owner reviews merges in the evening.",
     });
     assert.equal(noted.isError, false);
-    const notesPath = join(
-      s.core.home.root,
-      "user",
-      "Workstation",
-      "coordinator",
-      "notes.md",
-    );
+    const notesPath = join(s.core.data.root, "coordinator", "notes.md");
     assert.match(
       await readFile(notesPath, "utf8"),
       /^- The owner reviews merges in the evening\.$/m,
@@ -201,13 +195,7 @@ test("after the coordinator's turn, a fact is kept at once and waits in the Inbo
     assert.equal(learned.auto, true);
     assert.equal(learned.decidedAt, undefined);
     assert.equal(learned.conversationId, athena);
-    const notesPath = join(
-      s.core.home.root,
-      "user",
-      "Workstation",
-      "coordinator",
-      "notes.md",
-    );
+    const notesPath = join(s.core.data.root, "coordinator", "notes.md");
     assert.match(await readFile(notesPath, "utf8"), /The owner drinks coffee/);
     const reverted = await s.request<Proposal>(
       "POST",

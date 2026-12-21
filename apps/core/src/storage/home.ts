@@ -1,8 +1,18 @@
-// Where Core keeps its files: `~/.workstation` (or `WORKSTATION_HOME`), with Core's own data in `core/`.
+// Where Core keeps its files. Two folders, split by whether a file goes with the owner or stays with this computer:
+//
+//   The machine folder, `~/.workstation` (or `WORKSTATION_HOME`), Core's own data in `core/`: sign-ins, the owner
+//   token, browser sessions, this install's ID, the secrets key, settings that only make sense here, the search index,
+//   logs, usage counts and installed studios. Fixed in place; losing it costs sign-ins, never the owner's work.
+//
+//   The owner's folder (`resolveDataFolder`, `~/Workstation` unless moved): the coordinator's files, projects, conversations'
+//   outputs, settings, setup notes and the conversation store. Any name, anywhere, theirs to track with git or back up.
+//   See docs/discovery/data-folder.md.
+//
 // Everything is owner-only: folders 0700, files 0600.
-import { chmod, mkdir, open, rename, rm } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import { chmod, mkdir, open, readFile, rename, rm } from "node:fs/promises";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { isAbsolute, join, resolve } from "node:path";
 
 export type Home = {
   /** `~/.workstation` */
@@ -13,8 +23,6 @@ export type Home = {
   readonly discovery: string;
   /** Held locked while a Core runs. */
   readonly lock: string;
-  /** Durable's storage. */
-  readonly durable: string;
   /** The owner token. */
   readonly token: string;
   /** Hashes of the signed-in browser sessions. */
@@ -26,17 +34,16 @@ export type Home = {
   readonly secretsKey: string;
   /** The stable ID of this install, which some provider sign-ins ask for. */
   readonly deviceId: string;
-  /** The owner's preferences and key rules. */
-  readonly preferences: string;
-  /** The owner's schedules and an agent's. */
-  readonly schedules: string;
+  /** A random ID for this install that the owner's folder may record; never sent anywhere. */
+  readonly computerId: string;
+  /** Settings that belong to this computer alone (`local` ones), where the owner's folder is among them. */
+  readonly localPreferences: string;
+  /** The conversation search index, rebuilt from the conversations when missing. */
+  readonly search: string;
   /** Core's log files. */
   readonly logs: string;
-  /** Installed and personal studios, one folder each; and their data, kept apart from their code. */
+  /** Installed and personal studios' code, one folder each. */
   readonly studios: string;
-  readonly studioData: string;
-  /** Which studios are switched on, and the extra folders Core looks in for studios. */
-  readonly studioConfig: string;
   /** Tokens and cost per day, counted from the running total. */
   readonly usageDays: string;
   /** The routing model's decisions, one JSON line each. */
@@ -52,22 +59,179 @@ export function resolveHome(
     core,
     discovery: join(root, "core.json"),
     lock: join(core, "core.lock"),
-    durable: join(core, "durable.sqlite"),
     token: join(core, "token"),
     sessions: join(core, "sessions.json"),
     credentials: join(core, "credentials.json"),
     secrets: join(core, "secrets.json"),
     secretsKey: join(core, "secrets.key"),
     deviceId: join(core, "device-id"),
-    preferences: join(core, "preferences.json"),
-    schedules: join(core, "schedules.json"),
+    computerId: join(core, "computer-id"),
+    localPreferences: join(core, "preferences.json"),
+    search: join(core, "search.sqlite"),
     logs: join(root, "logs"),
     studios: join(root, "studios"),
-    studioData: join(root, "studio-data"),
-    studioConfig: join(core, "studios.json"),
     usageDays: join(core, "usage-days.json"),
     routing: join(core, "routing.jsonl"),
   };
+}
+
+/** The owner's folder: everything of theirs, laid out the same wherever it lives. */
+export type DataFolder = {
+  readonly root: string;
+  /** `workstation.json`: marks the folder as Workstation's and records its layout version. */
+  readonly marker: string;
+  /** `settings/`: the owner's preferences, schedules and studios. */
+  readonly settings: string;
+  readonly preferences: string;
+  readonly schedules: string;
+  readonly studioConfig: string;
+  /** `setup/`: what a new computer needs, for the owner and Athena to check. */
+  readonly setup: string;
+  /** `studios/`: each studio's data, kept apart from its code. */
+  readonly studioData: string;
+  /** `state/`: the live conversation store, not for git; back it up as a snapshot. */
+  readonly state: string;
+  readonly durable: string;
+};
+
+/** The layout `workstation.json` records; a later layout raises it. */
+export const DATA_LAYOUT = 1;
+export const DEFAULT_DATA_FOLDER = "~/Workstation";
+export const LOCAL_FOLDER_SETTING = "workstation.folder";
+
+export function dataFolderAt(root: string): DataFolder {
+  const settings = join(root, "settings");
+  const state = join(root, "state");
+  return {
+    root,
+    marker: join(root, "workstation.json"),
+    settings,
+    preferences: join(settings, "preferences.json"),
+    schedules: join(settings, "schedules.json"),
+    studioConfig: join(settings, "studios.json"),
+    setup: join(root, "setup"),
+    studioData: join(root, "studios"),
+    state,
+    durable: join(state, "durable.sqlite"),
+  };
+}
+
+/** `~` expanded against `userHome`; a relative or empty path means the default. */
+export function expandFolder(value: string, userHome: string): string {
+  const text = value.trim() === "" ? DEFAULT_DATA_FOLDER : value.trim();
+  const expanded =
+    text === "~" || text.startsWith("~/")
+      ? `${userHome}${text.slice(1)}`
+      : text;
+  return isAbsolute(expanded)
+    ? resolve(expanded)
+    : resolve(userHome, DEFAULT_DATA_FOLDER.slice(2));
+}
+
+/**
+ * Where the owner's folder is: `WORKSTATION_DATA`, else the machine's own setting (Preferences › General), else
+ * `~/Workstation` under `userHome`.
+ */
+export async function resolveDataFolder(
+  home: Home,
+  userHome: string,
+  env: string | undefined = process.env.WORKSTATION_DATA,
+): Promise<DataFolder> {
+  if (env !== undefined && env.trim() !== "")
+    return dataFolderAt(expandFolder(env, userHome));
+  let chosen = "";
+  try {
+    const stored = JSON.parse(
+      await readFile(home.localPreferences, "utf8"),
+    ) as {
+      values?: Record<string, unknown>;
+    };
+    const value = stored.values?.[LOCAL_FOLDER_SETTING];
+    if (typeof value === "string") chosen = value;
+  } catch {
+    // No setting yet: the default.
+  }
+  return dataFolderAt(expandFolder(chosen, userHome));
+}
+
+const GITIGNORE = `# Written by Workstation. The live conversation store changes on every turn: back it up as a snapshot
+# (setup/README.md), never commit it.
+state/
+# Build caches and scratch files.
+.build/
+scratch/
+`;
+
+const SETUP_README = `# Setup
+
+What a new computer needs before Workstation works as it did here. Athena reads this folder when she finds herself on a computer she has not seen, checks each item and asks the owner for what she cannot do herself.
+
+- Sign in to model providers again: sign-ins never leave the computer they were made on.
+- Clone the repositories the projects use, with \`gh repo clone\`, into the folders the projects name.
+- List here anything else this computer needs (tools, timers, backups), and keep their scripts in scripts/.
+
+The conversation store is state/durable.sqlite. Copy it while Core is stopped, or snapshot it with \`sqlite3 state/durable.sqlite "VACUUM INTO 'durable-backup.sqlite'"\`. It opens only with the Pi Durable version that wrote it or a newer one.
+`;
+
+/** Makes the owner's folder and its parts when missing; files already there are left alone. */
+export async function prepareDataFolder(data: DataFolder): Promise<void> {
+  for (const dir of [data.root, data.settings, data.setup, data.state])
+    await mkdir(dir, { recursive: true, mode: 0o700 });
+  await chmod(data.state, 0o700);
+  await writeIfMissing(
+    data.marker,
+    `${JSON.stringify({ layout: DATA_LAYOUT }, null, 2)}\n`,
+  );
+  await writeIfMissing(join(data.root, ".gitignore"), GITIGNORE);
+  await writeIfMissing(join(data.setup, "README.md"), SETUP_README);
+}
+
+/**
+ * Records this computer in the owner's folder's `workstation.json`, and says whether the folder has been used on
+ * another computer before but not on this one: a new or reinstalled computer, whose setup Athena should check.
+ */
+export async function noteComputer(
+  home: Home,
+  data: DataFolder,
+): Promise<boolean> {
+  let id = (await readFile(home.computerId, "utf8").catch(() => "")).trim();
+  if (id === "") {
+    id = randomUUID();
+    await writePrivateFile(home.computerId, `${id}\n`);
+  }
+  let marker: Record<string, unknown> = {};
+  try {
+    marker = JSON.parse(await readFile(data.marker, "utf8")) as Record<
+      string,
+      unknown
+    >;
+  } catch {
+    // A missing or broken marker is written again.
+  }
+  const computers = Array.isArray(marker.computers)
+    ? marker.computers.filter(
+        (item): item is string => typeof item === "string",
+      )
+    : [];
+  if (computers.includes(id)) return false;
+  await writePrivateFile(
+    data.marker,
+    `${JSON.stringify({ layout: DATA_LAYOUT, ...marker, computers: [...computers, id] }, null, 2)}\n`,
+  );
+  return computers.length > 0;
+}
+
+async function writeIfMissing(path: string, content: string): Promise<void> {
+  try {
+    const handle = await open(path, "wx", 0o600);
+    try {
+      await handle.writeFile(content);
+    } finally {
+      await handle.close();
+    }
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+  }
 }
 
 /** Create the folders if missing and make sure they are owner-only. */

@@ -212,7 +212,6 @@ import {
 } from "./checkouts.ts";
 import {
   applyEdit as applyFileEdit,
-  commitFolder,
   coordinatorFile,
   coordinatorFolder,
   editablePath,
@@ -428,6 +427,10 @@ export type ConversationOptions = {
   codemode?: { memoryLimitBytes?: number; timeoutMs?: number };
   /** The SQLite file Durable keeps everything in. */
   storagePath: string;
+  /** The search index's SQLite file; beside the storage unless given. */
+  searchPath?: string;
+  /** The owner's folder was used on another computer, never on this one: Athena is told to check its setup/. */
+  newComputer?: boolean;
   /** Every provider and its auth; see providers.ts. */
   models: Models;
   /** The model a new conversation starts with. */
@@ -458,7 +461,7 @@ export type ConversationOptions = {
   /** Where the routing model's decisions are kept. */
   routingLog?: RoutingLog;
   log: Logger;
-  /** Workstation's data folder, whose `skills` folder holds the owner's Workstation skills. */
+  /** The owner's folder, whose `skills` folder holds the owner's Workstation skills. */
   workstationHome?: string;
   /** The owner's home folder, where skills are looked for; the real one unless given (tests). */
   userHome?: string;
@@ -515,6 +518,7 @@ export class ConversationHost {
   readonly #tools: ToolCatalog;
   readonly #secrets: SecretStore | undefined;
   readonly #workstationFolder: (() => string) | undefined;
+  readonly #newComputer: boolean;
   /** Who each conversation that has become an agent lists in its prompt, from that agent's file. */
   readonly #activeLists = new Map<number, Profile["agents"]>();
   readonly #skills: SkillService;
@@ -580,6 +584,7 @@ export class ConversationHost {
     this.#state = state;
     this.#secrets = options.secrets;
     this.#workstationFolder = options.workstationFolder;
+    this.#newComputer = options.newComputer === true;
     const home =
       options.workstationHome ?? dirname(dirname(options.storagePath));
     this.#skills = new SkillService({
@@ -635,13 +640,8 @@ export class ConversationHost {
       sendMessage: (id, message, from) => this.send(id, message, from),
       senderOf: (id) => this.#senderOf(id),
       clearCoordinator: () => this.clearCoordinator(),
-      updateCoordinator: (patch) =>
-        this.updateCoordinator(
-          patch,
-          `${this.#state.profile.name}: changed herself`,
-        ),
-      editCoordinatorFile: (file, edit) =>
-        this.editCoordinatorFile(file, edit, this.#state.profile.name),
+      updateCoordinator: (patch) => this.updateCoordinator(patch),
+      editCoordinatorFile: (file, edit) => this.editCoordinatorFile(file, edit),
       editLead: (projectId, edit) => this.editLead(projectId, edit),
       remember: (scope, text) => this.remember(scope, text),
       forget: (id, scope) => this.forget(id, scope),
@@ -907,7 +907,8 @@ export class ConversationHost {
       host.#reports = reports;
       host.#images = images;
       host.#search = new SearchIndex(
-        join(dirname(options.storagePath), "search.sqlite"),
+        options.searchPath ??
+          join(dirname(options.storagePath), "search.sqlite"),
       );
       await host.#syncCoordinator();
       await host.#watchBusy();
@@ -1067,15 +1068,10 @@ export class ConversationHost {
       throw new Error("An appended passage is not taken back here.");
     if (undo) await applyEdit(target, after, before);
     else await applyEdit(target, before, after);
-    // The coordinator's folder keeps its history: the change is a commit there, and her copy is read again.
+    // A change in her folder is read again; its history is the owner's own git, if they track the folder.
     const folder = coordinatorFolder(this.#root());
-    if (!relative(folder, target).startsWith("..")) {
-      await commitFolder(
-        folder,
-        `${undo ? "Reverted" : "Learned"}: ${proposal.reason}`.slice(0, 200),
-      );
+    if (!relative(folder, target).startsWith(".."))
       await this.#syncCoordinator();
-    }
     // A change to Workstation's own files is a commit on the dev branch, which a merge then carries.
     if (target !== proposal.target)
       await commitInDev(
@@ -3303,8 +3299,6 @@ export class ConversationHost {
       if (texts.length === 0 && (await readNotes(file.path)) === undefined)
         return;
       await writeNotes(file.path, file.name, texts, file.about);
-      if (scope === "global")
-        await commitFolder(coordinatorFolder(this.#root()), "Notes changed");
     } catch (error) {
       this.#log.warn(`could not write ${file.path}`, { error });
     }
@@ -3312,11 +3306,10 @@ export class ConversationHost {
 
   /**
    * Changes the coordinator's name, look or instructions; it uses them from its next answer. Her name and instructions
-   * are persona.md and how she works is operating.md, in her folder: this writes them and commits the change there.
+   * are persona.md and how she works is operating.md, in her folder: this writes them.
    */
   async updateCoordinator(
     patch: UpdateCoordinator,
-    message = "Changed on her page",
   ): Promise<CoordinatorProfile> {
     if (
       patch.operating !== undefined &&
@@ -3365,7 +3358,6 @@ export class ConversationHost {
             ? patch.operating
             : `${patch.operating}\n`,
         );
-      await commitFolder(coordinatorFolder(root), message);
     } catch (error) {
       this.#log.warn("could not write the coordinator's files", { error });
     }
@@ -3377,11 +3369,7 @@ export class ConversationHost {
    * Changes one of the coordinator's own files: `persona`, `operating` or `topics/<name>.md`, whole or one passage.
    * Returns the file's path. Her prompt has the change from her next answer.
    */
-  async editCoordinatorFile(
-    file: string,
-    edit: FileEdit,
-    by: string,
-  ): Promise<string> {
+  async editCoordinatorFile(file: string, edit: FileEdit): Promise<string> {
     if (this.#workstationFolder === undefined)
       throw new WorkspaceError(409, "There is no Workstation folder here.");
     const root = this.#root();
@@ -3407,10 +3395,6 @@ export class ConversationHost {
         "operating.md needs its frontmatter, with a name, before the instructions.",
       );
     await writeText(path, next);
-    await commitFolder(
-      coordinatorFolder(root),
-      `${by}: changed ${path.slice(coordinatorFolder(root).length + 1)}`,
-    );
     await this.#syncCoordinator();
     return path;
   }
@@ -3443,19 +3427,15 @@ export class ConversationHost {
 
   /**
    * Brings Core's copy of the coordinator in line with her folder, which anyone may have edited: makes the folder the
-   * first time (from what Core kept before), commits what changed since, and reads persona.md and operating.md.
+   * first time (from what Core kept before) and reads persona.md and operating.md.
    */
   async #syncCoordinator(): Promise<void> {
     if (this.#workstationFolder === undefined) return;
     const root = this.#root();
     try {
-      const made = await ensureCoordinatorFolder(root, {
+      await ensureCoordinatorFolder(root, {
         profile: this.#state.profile,
       });
-      await commitFolder(
-        coordinatorFolder(root),
-        made ?? "Edited outside Workstation",
-      );
       const persona = await readText(coordinatorFile(root, "persona"));
       const operating = await readText(coordinatorFile(root, "operating"));
       setOperating(operating);
@@ -3862,6 +3842,55 @@ export class ConversationHost {
     });
   }
 
+  /**
+   * A real provider is connected and new conversations no longer start on the built-in model: conversations and
+   * projects still set to it move to the default model, so the built-in one answers nowhere once a sign-in exists.
+   */
+  leaveBuiltin(): Promise<number> {
+    return this.#change(async (state) => {
+      const builtin = this.#defaultModel;
+      const same = (ref: ModelRef | undefined) =>
+        ref?.provider === builtin.provider && ref.modelId === builtin.modelId;
+      const defaults = this.#defaults(state);
+      const moving = state.conversations.filter((item) => same(item.model));
+      const projects = state.projects.filter((item) => same(item.model));
+      if (
+        same(defaults.model) ||
+        (moving.length === 0 && projects.length === 0)
+      )
+        return { state, result: 0 };
+      const level = this.#thinking(
+        defaults.model,
+        defaults.thinkingLevel,
+      ).level;
+      const answerLength = state.modelOptions?.answerLength;
+      this.#log.info(
+        `${moving.length} conversation(s) moved off the built-in model to ${defaults.model.provider}/${defaults.model.modelId}`,
+      );
+      return {
+        state: {
+          ...state,
+          conversations: state.conversations.map((item) =>
+            same(item.model)
+              ? {
+                  ...item,
+                  model: defaults.model,
+                  thinkingLevel: level,
+                  ...(answerLength === undefined ? {} : { answerLength }),
+                }
+              : item,
+          ),
+          projects: state.projects.map((item) => {
+            if (!same(item.model)) return item;
+            const { model: _model, thinkingLevel: _level, ...rest } = item;
+            return rest;
+          }),
+        },
+        result: moving.length,
+      };
+    });
+  }
+
   /** A provider was disconnected: conversations that used it go back to the built-in model. */
   forgetProvider(providerId: string): Promise<void> {
     return this.#change(async (state) => {
@@ -3923,7 +3952,13 @@ export class ConversationHost {
     if (profile !== PROFILES.athena && profile !== PROFILES.coordinator)
       return undefined;
     const workspace = { ...this.workspace(), projects: state.projects };
-    return (
+    const setup =
+      this.#newComputer &&
+      profile === PROFILES.athena &&
+      this.#workstationFolder !== undefined
+        ? `This computer is new to the owner's folder (${this.#root()}): it was used on another one before. Read setup/README.md there, check each item on this computer, do what you can, and ask the owner for the rest, sign-ins always.`
+        : undefined;
+    const text =
       briefing(workspace, {
         caller: conversation.id,
         projectId: conversation.coordinatorOf,
@@ -3938,8 +3973,8 @@ export class ConversationHost {
             Date.now(),
           ),
         ),
-      }) || undefined
-    );
+      }) || undefined;
+    return [setup, text].filter(Boolean).join("\n\n") || undefined;
   }
 
   /** The folder a conversation works in; Athena without folders of her own works in the Workstation folder. */
