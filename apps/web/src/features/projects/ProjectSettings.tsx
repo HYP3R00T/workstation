@@ -309,9 +309,9 @@ export function ProjectSettings({
               />
             </SettingsRow>
             <SettingsRow
-              label="Own checkout for each worker"
+              label="Dev worktree"
               htmlFor={`${project.id}-isolation`}
-              info="Each worker gets its own git checkout and branch. Outside git, workers take turns."
+              info="Workers change code in one dev worktree beside the project's folder, on the branch athena/dev, taking turns; the folder you work in is never changed. Outside git, workers take turns in the folder."
             >
               <Switch
                 id={`${project.id}-isolation`}

@@ -769,7 +769,7 @@ export function folderFor(
   state: WorkspaceState,
   conversation: StoredConversation | undefined,
 ): string | undefined {
-  // A worker with its own checkout works there, not in the project's folder.
+  // A worker given the dev worktree works there, not in the project's folder.
   if (conversation?.checkout !== undefined) return conversation.checkout.path;
   const project = projectOf(state, conversation).project;
   if (project !== undefined) return project.folders[0];

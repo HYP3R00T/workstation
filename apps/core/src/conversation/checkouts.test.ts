@@ -1,4 +1,4 @@
-// A worker's own checkout: a git worktree on a branch of its own, made once per start and removed only when clean.
+// The dev worktree: one per repository, beside its main tree on `athena/dev`, synced from the main branch when clean.
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { access, mkdtemp, rm, writeFile } from "node:fs/promises";
@@ -6,7 +6,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { promisify } from "node:util";
-import { makeCheckout, removeCheckout } from "./checkouts.ts";
+import {
+  DEV_BRANCH,
+  devState,
+  devWorktree,
+  removeCheckout,
+  syncDev,
+} from "./checkouts.ts";
 
 const run = promisify(execFile);
 const git = (cwd: string, ...args: string[]) =>
@@ -17,47 +23,48 @@ const exists = (path: string) =>
     () => false,
   );
 
-test("a checkout is made on its own branch, once, and removed when clean", async () => {
-  const base = await mkdtemp(join(tmpdir(), "workstation-checkout-test-"));
+test("the dev worktree is made once beside the repository, synced when clean, and never removed", async () => {
+  const base = await mkdtemp(join(tmpdir(), "workstation-dev-test-"));
   try {
     const repo = join(base, "repo");
-    await run("git", ["init", "-q", repo]);
+    await run("git", ["init", "-q", "-b", "main", repo]);
     await writeFile(join(repo, "a.txt"), "a\n");
     await git(repo, "add", ".");
     await git(repo, "commit", "-qm", "first");
-    const made = await makeCheckout(repo, join(base, "checkouts"), "task:7");
-    assert.ok(made);
-    assert.equal(made.branch, "workstation/worker-task-7");
-    assert.ok(await exists(join(made.path, "a.txt")));
-    const branch = (await git(made.path, "branch", "--show-current")).stdout;
-    assert.equal(branch.trim(), made.branch);
-    // The same start gets the same checkout.
-    assert.deepEqual(
-      await makeCheckout(repo, join(base, "checkouts"), "task:7"),
-      made,
-    );
-    // Uncommitted work keeps it; once committed, it goes and its branch stays.
-    await writeFile(join(made.path, "b.txt"), "b\n");
-    assert.equal(await removeCheckout(made), false);
-    assert.ok(await exists(made.path));
-    await git(made.path, "add", ".");
-    await git(made.path, "commit", "-qm", "work");
-    assert.equal(await removeCheckout(made), true);
-    assert.equal(await exists(made.path), false);
-    const branches = (await git(repo, "branch", "--list", made.branch)).stdout;
-    assert.match(branches, /workstation\/worker-task-7/);
+    const dev = await devWorktree(join(repo));
+    assert.deepEqual(dev, { path: join(base, "repo-dev"), branch: DEV_BRANCH });
+    assert.ok(await exists(join(base, "repo-dev", "a.txt")));
+    // Asked from inside the dev worktree, it is the same one.
+    assert.deepEqual(await devWorktree(join(base, "repo-dev")), dev);
+
+    // The main branch moves on; a clean dev worktree takes it.
+    await writeFile(join(repo, "b.txt"), "b\n");
+    await git(repo, "add", ".");
+    await git(repo, "commit", "-qm", "second");
+    assert.equal((await devState(dev))?.behind, 1);
+    assert.match(await syncDev(dev), /Synced 1 commit from main/);
+    assert.ok(await exists(join(base, "repo-dev", "b.txt")));
+
+    // Uncommitted work stops a sync.
+    await writeFile(join(repo, "c.txt"), "c\n");
+    await git(repo, "add", ".");
+    await git(repo, "commit", "-qm", "third");
+    await writeFile(join(base, "repo-dev", "wip.txt"), "wip\n");
+    assert.match(await syncDev(dev), /Not synced: 1 uncommitted change/);
+    assert.equal(await removeCheckout(dev), false);
+    assert.ok(await exists(dev.path));
   } finally {
     await rm(base, { recursive: true, force: true });
   }
 });
 
 test("a folder outside git, or a repository without a commit, gets none", async () => {
-  const base = await mkdtemp(join(tmpdir(), "workstation-checkout-test-"));
+  const base = await mkdtemp(join(tmpdir(), "workstation-dev-test-"));
   try {
-    assert.equal(await makeCheckout(base, join(base, "c"), "1"), undefined);
+    assert.equal(await devWorktree(base), undefined);
     const empty = join(base, "empty");
     await run("git", ["init", "-q", empty]);
-    assert.equal(await makeCheckout(empty, join(base, "c"), "2"), undefined);
+    assert.equal(await devWorktree(empty), undefined);
   } finally {
     await rm(base, { recursive: true, force: true });
   }

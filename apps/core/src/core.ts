@@ -77,6 +77,8 @@ export type CoreOptions = {
   opener?: PathOpener | null;
   /** The home folder skills are looked for in; the owner's own unless given (tests). */
   userHome?: string;
+  /** Continue turns the last process left unfinished. On unless false (a preview on a copy of the data). */
+  resume?: boolean;
 };
 
 export type Discovery = {
@@ -213,6 +215,7 @@ export async function startCore(
       log,
       workstationHome: home.root,
       ...(options.userHome === undefined ? {} : { userHome: options.userHome }),
+      ...(options.resume === false ? { resume: false } : {}),
     });
     const opened = conversation;
     providers.attach({

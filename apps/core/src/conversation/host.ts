@@ -187,7 +187,13 @@ import {
   MESSAGE_TASK,
 } from "../tools/background-agents.ts";
 import { type BriefingWork, briefing } from "./briefing.ts";
-import { type Checkout, makeCheckout, removeCheckout } from "./checkouts.ts";
+import {
+  type Checkout,
+  devWorktree,
+  removeCheckout,
+  syncDev,
+} from "./checkouts.ts";
+import { devAction } from "./dev.ts";
 import { takeTurn } from "./folder-lock.ts";
 import {
   ATHENA_NOTES_LIMIT,
@@ -384,6 +390,8 @@ export type ConversationOptions = {
    * What a new conversation starts with when Preferences set it: a provider/model and a thinking level ("last": the
    * level used last). Read at every use; an empty or unknown model keeps the one used last.
    */
+  /** Continue turns the last process left unfinished; on unless false (a preview on a copy of the data). */
+  resume?: boolean;
   newConversation?: () => { model: string; thinking: string };
   /** The routing model as provider/model, empty for none; read at every message to a coordinator. */
   routingModel?: () => string;
@@ -445,8 +453,6 @@ export class ConversationHost {
   readonly #skillsAdmin: SkillsAdmin;
   readonly #agentsAdmin: AgentsAdmin;
   readonly #agents: AgentService;
-  /** Where workers' own checkouts are made, one folder per project. */
-  readonly #checkouts: string;
   #state: WorkspaceState;
   readonly #channels = new Map<number, Promise<Channel>>();
   readonly #workspaceClients = new Set<WorkspaceClient>();
@@ -490,7 +496,6 @@ export class ConversationHost {
     this.#workstationFolder = options.workstationFolder;
     const home =
       options.workstationHome ?? dirname(dirname(options.storagePath));
-    this.#checkouts = join(home, "checkouts");
     this.#skills = new SkillService({
       ...(options.userHome === undefined ? {} : { userHome: options.userHome }),
       workstationHome: home,
@@ -561,6 +566,7 @@ export class ConversationHost {
       work: () => this.workspace().work ?? [],
       proposals: () => this.#state.proposals ?? [],
       reviewMemory: () => this.reviewMemory(),
+      dev: (action) => devAction(action, home),
       search: (query, projectId, limit) =>
         this.searchConversations(query, { projectId, limit }),
       recordWork: (input) => this.recordWork(input),
@@ -581,13 +587,18 @@ export class ConversationHost {
       );
       const folder = project?.folders[0];
       if (project?.isolation !== true || folder === undefined) return undefined;
-      const made = await makeCheckout(
-        folder,
-        join(this.#checkouts, project.id),
-        key,
-      );
-      if (made !== undefined) return made;
-      // Outside git there is no checkout to give: the project's workers take turns in its folder instead.
+      const dev = await devWorktree(folder);
+      if (dev !== undefined) {
+        // One dev worktree per repository: its workers take turns in it, and each turn starts from the main branch's
+        // latest commits when nothing is left uncommitted.
+        await takeTurn(dev.path, key);
+        const synced = await syncDev(dev).catch(() => "");
+        this.#log.info(
+          `project ${project.id}: dev worktree ${dev.path}: ${synced}`,
+        );
+        return dev;
+      }
+      // Outside git there is no worktree to give: the project's workers take turns in its folder instead.
       this.#log.info(
         `project ${project.id}: ${folder} is not a git repository with a commit, so its workers take turns`,
       );
@@ -802,7 +813,7 @@ export class ConversationHost {
           .filter((id) => !host.#busy.has(id)),
       );
       // Continue whatever the last process left unfinished, such as an answer a crash cut off.
-      harness.resume();
+      if (options.resume !== false) harness.resume();
       return host;
     } catch (error) {
       await harness?.close(context).catch(() => {});
@@ -2843,7 +2854,8 @@ export class ConversationHost {
           void removeConversationFolder(root, folder).catch(() => false);
         });
       }
-      // A worker's checkout goes with it when nothing in it is uncommitted; its branch stays either way.
+      // A worker's own checkout from before the dev worktree goes with it when nothing in it is uncommitted; the dev
+      // worktree and every branch stay.
       const checkout = stored.checkout;
       if (checkout !== undefined)
         this.#afterPublish.push(() => {

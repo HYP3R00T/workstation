@@ -1,5 +1,5 @@
-// Turns for a folder outside git: when a project gives each worker its own checkout but its folder has no git to make
-// one, its workers take turns instead. A worker waits before it starts until the one ahead of it ends. The turns are
+// Turns for a folder: workers of one project take turns in its dev worktree, or in its folder when it has no git to make
+// one. A worker waits before it starts until the one ahead of it ends. The turns are
 // kept in memory: after Core restarts, the workers that resume start at once.
 
 /** How long a worker waits for its turn before it starts anyway, in case the one ahead never says it ended. */

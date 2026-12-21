@@ -38,8 +38,8 @@ export const agentDefs: {
     checkout?: Checkout,
   ) => { tools?: ToolRegistration[]; instructions: string } | undefined;
   /**
-   * A worker's own git checkout, when the conversation starting it isolates its workers (a project coordinator whose
-   * project asks for it, in a git repository); `key` names the start, so a rerun gets the same one.
+   * The project's dev worktree, when the conversation starting the worker uses one (a project coordinator whose project
+   * has it on, in a git repository). `key` names the start: the worker holds the worktree's turn until it ends.
    */
   checkout: (
     conversationId: number,
@@ -52,12 +52,12 @@ export const agentDefs: {
   checkout: async () => undefined,
 };
 
-/** The line a worker's report ends with when it worked in its own checkout. */
+/** The line a worker's report ends with when it worked in the dev worktree. */
 export function branchLine(childId: number): string {
   const checkout = workers.checkoutOf(childId);
   return checkout === undefined
     ? ""
-    : `\n\nIts work is on the branch ${checkout.branch}, in its own checkout at ${checkout.path}.`;
+    : `\n\nIts work is on the branch ${checkout.branch}, in the dev worktree at ${checkout.path}.`;
 }
 
 /** An agent by name among the usable ones, or why not. */
@@ -158,7 +158,7 @@ export const workers: {
   ) => Promise<void>;
   /** Who the agent in a conversation is, for the messages it sends a child or a parent. Core names it. */
   senderOf: (conversationId: number) => MessageSource;
-  /** The worker's own checkout, if it has one. */
+  /** The dev worktree the worker works in, if its project has one. */
   checkoutOf: (conversationId: number) => Checkout | undefined;
   /** Marks a worker conversation as waiting on its delegator's answer, or not. Others are ignored. */
   asking: (conversationId: number, asking: boolean) => Promise<void>;

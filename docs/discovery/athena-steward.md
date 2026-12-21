@@ -33,3 +33,15 @@ Three parts, kept small, so most of the time nothing is spent:
 - **The memory review.** `admin_review` (memory) gives the owner's background model (Preferences, Conversation titles) what was said since the last review, a day back at most, and the notes as they are; it answers with notes to add or drop. Each becomes a proposal (section 8) that waits for the owner's Approve or Reject in the Inbox. It runs only on request; to run it nightly, Athena schedules a message asking her to run it, with the schedule tool that already exists.
 
 Limit: Athena's notes have no editor in the app yet (Athena's page is being reworked in another thread); the owner edits the file, which Core reads before each answer.
+
+## 5. One dev worktree, and a preview
+
+The per-worker checkouts are gone. A project with Dev worktree on (the switch formerly "Own checkout for each worker", `isolation`) has one worktree per repository, beside its folder: `<folder>-dev`, on the branch `athena/dev`, made from the main tree's commit the first time and reused after. Its workers take turns there with the folder lock, and each turn first merges the main branch's new commits in when nothing is uncommitted (a conflict is undone and logged). The folder the owner works in is never changed; merging back happens only when the owner asks (section 6). Outside git, workers take turns in the folder as before. Code: `conversation/checkouts.ts` and the `agentDefs.checkout` hook in the host. Old per-worker checkouts are still removed with their conversation; the dev worktree never is.
+
+Athena reaches Workstation's own dev worktree with `admin_dev` (global only): `status` (ahead, behind, uncommitted, preview), `sync`, `preview`, `stop_preview` (`conversation/dev.ts`). The preview is `scripts/preview.ts`, which the owner can run too:
+
+- It copies the live home to `<home>-preview` (`~/.workstation-preview`), owner-only, fresh each start: Core's files, its SQLite stores through `VACUUM INTO` (consistent while the live Core writes), Athena's and the projects' notes; not the lock, the logs, backups or `schedules.json`, so the preview never repeats scheduled work. It drops the chosen Workstation folder, so the preview's agents write their notes and scratch in the copy.
+- It installs and builds the web app in the dev worktree, then starts Core from it detached on port 7531 with `WORKSTATION_NO_RESUME=1`, so turns the live Core left unfinished are not continued twice. It prints the address and a one-time sign-in link; `stop` stops its process group, `status` says whether it runs.
+- It refuses a preview home equal to the live one. Project folders are the owner's real ones: an agent working in the preview changes real files.
+
+Tested: `checkouts.test.ts` and the dev worktree test in `project-coordinator.test.ts`; a preview of a scratch home started from `../workstation-dev`, served the app, and stopped. Limit: the preview shares the owner's real project folders and provider sign-ins by design.

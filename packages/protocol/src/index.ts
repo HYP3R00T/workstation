@@ -628,7 +628,7 @@ export const Project = z.object({
   coordinator: z.number().int().optional(),
   /** A worker's changes are reviewed by a second worker before the coordinator reports them. */
   review: z.boolean().optional(),
-  /** Each worker works in its own git checkout on its own branch, so two workers never change the same files. */
+  /** Workers change code in one dev worktree beside the project's folder (branch athena/dev), taking turns there. */
   isolation: z.boolean().optional(),
   /** The agent its new conversations start as, by name; absent follows the machine's. `none` starts them as none. */
   startAs: z.string().optional(),
@@ -697,7 +697,7 @@ export const ConversationInfo = z.object({
   stopped: z.boolean().optional(),
   /** A worker whose last report left questions for the agent that started it, until it is sent more work. */
   asking: z.boolean().optional(),
-  /** A worker's own git checkout and branch, when its project isolates workers. */
+  /** The dev worktree and branch a worker works in, when its project has Dev worktree on. */
   checkout: z.object({ path: z.string(), branch: z.string() }).optional(),
   /**
    * A conversation outside every project: its own folder under the Workstation folder, with `outputs/` and `scratch/`.

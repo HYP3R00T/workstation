@@ -162,7 +162,7 @@ export const delegateTool = defineTool({
           isError: true,
         };
       const mode = (args.mode ?? "read-only") as DelegateMode;
-      // An agent that may change files works in its own checkout when the project isolates workers. A resumed session
+      // An agent that may change files works in the project's dev worktree when the project uses one. A resumed session
       // stays where it was.
       const checkout =
         mode === "read-only" || args.session !== undefined
@@ -295,7 +295,7 @@ export const delegateTool = defineTool({
       const branch =
         checkout === undefined
           ? ""
-          : `\n\nIt worked in its own checkout at ${checkout.path}, on the branch ${checkout.branch}.`;
+          : `\n\nIt worked in the dev worktree at ${checkout.path}, on the branch ${checkout.branch}.`;
       const resume =
         outcome.sessionId === undefined
           ? ""

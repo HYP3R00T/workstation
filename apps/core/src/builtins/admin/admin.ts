@@ -74,6 +74,7 @@ export const ADMIN_TOOLS = [
   "admin_work",
   "admin_search",
   "admin_review",
+  "admin_dev",
 ] as const;
 
 export const isAdminTool = (name: string): boolean =>
@@ -160,6 +161,10 @@ export type AdminOps = {
       snippet: string;
     }[]
   >;
+  /** One action on Workstation's own dev worktree (conversation/dev.ts). */
+  dev?: (
+    action: "status" | "sync" | "preview" | "stop_preview",
+  ) => Promise<string>;
   /** The work ledger as the screens show it. */
   work?: () => WorkItem[];
   recordWork?: (input: {
@@ -1593,6 +1598,31 @@ export const adminReview = defineTool({
     ),
 });
 
+export const adminDev = defineTool({
+  name: "admin_dev",
+  description:
+    "Workstation's own dev worktree: one checkout beside Workstation's folder, on the branch athena/dev, where changes to Workstation are made and tested; the folder the owner runs from is never changed. status says where it stands. sync brings the main branch's new commits in (only when nothing is uncommitted). preview starts a second Core from the dev worktree on its own port, with a copy of the owner's data, and returns its address and a one-time sign-in link: share it only when the owner asks to try the change. It takes minutes the first time (install and build). stop_preview stops it.",
+  parameters: obj({
+    action: oneOf(["status", "sync", "preview", "stop_preview"] as const),
+  }),
+  replay: "unsafe",
+  execute: (args, api, context) =>
+    run(
+      api,
+      context,
+      args.action === "status" ? "read" : "organize",
+      async (w, ops) => {
+        if (w.scope.kind !== "global")
+          throw new Refused(
+            "Only the global coordinator works on Workstation itself.",
+          );
+        if (ops.dev === undefined)
+          throw new Refused("The dev worktree is not available here.");
+        return ops.dev(args.action);
+      },
+    ),
+});
+
 export const adminTools = [
   adminList,
   adminRename,
@@ -1611,6 +1641,7 @@ export const adminTools = [
   adminWork,
   adminSearch,
   adminReview,
+  adminDev,
 ] as const;
 
 /** Off by default and never offered to an ordinary conversation: the host switches it on for the coordinators only. */
@@ -1726,6 +1757,13 @@ export function adminGroup(): ToolGroupEntry {
         label: "Review and proposals",
         description:
           "Run the memory review, and list the changes proposed for the owner to approve.",
+        enabledByDefault: false,
+      },
+      {
+        name: "admin_dev",
+        label: "Dev worktree",
+        description:
+          "Workstation's own dev worktree: where it stands, sync it from the main branch, and start or stop a preview of it.",
         enabledByDefault: false,
       },
       {

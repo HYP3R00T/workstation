@@ -303,7 +303,7 @@ describe("project coordinator", () => {
     assert.equal(cleared.body.review, undefined);
   });
 
-  test("with isolation on, a worker gets its own checkout and its report names the branch", async () => {
+  test("with the dev worktree on, a worker works there and its report names the branch", async () => {
     const git = (...args: string[]) =>
       run("git", [
         "-C",
@@ -318,7 +318,7 @@ describe("project coordinator", () => {
     await request("PATCH", `/api/projects/${project.id}`, { isolation: true });
     const before = await coordinatorOf();
     for (const _ of [1, 2])
-      assert.doesNotMatch(await workerPrompt(before), /own git checkout/);
+      assert.doesNotMatch(await workerPrompt(before), /dev worktree/);
     await run("git", ["init", "-q", folder]);
     await git("add", ".");
     await git("commit", "-qm", "first", "--allow-empty");
@@ -326,9 +326,9 @@ describe("project coordinator", () => {
     try {
       const id = await coordinatorOf();
       const report = await workerPrompt(id);
-      assert.match(report, /You work in your own git checkout at /);
+      assert.match(report, /You work in the project's dev worktree at /);
       const branch =
-        /Its work is on the branch (\S+), in its own checkout at (.+)\./.exec(
+        /Its work is on the branch (\S+), in the dev worktree at (.+)\./.exec(
           report,
         );
       assert.ok(branch, report.slice(-400));

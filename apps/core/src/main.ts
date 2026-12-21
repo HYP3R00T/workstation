@@ -29,6 +29,8 @@ try {
     port,
     scripted,
     stubTokensPerSecond: tokensPerSecond,
+    // A preview (scripts/preview.ts) runs on a copy of the owner's data: it leaves interrupted turns alone.
+    resume: process.env.WORKSTATION_NO_RESUME !== "1",
     ...(webOrigin === undefined
       ? { webDist: fileURLToPath(new URL("../../web/dist", import.meta.url)) }
       : { webOrigin }),
