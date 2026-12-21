@@ -1,7 +1,7 @@
 // Usage: what this machine's agents have spent, from Core's ledger. Totals, then by project, by model, the
-// conversations that spent most, and by tool. Cost is what the providers' price lists say; a subscription's real cost
+// work ledger's last week by kind and model, the conversations that spent most, and by tool. Cost is what the providers' price lists say; a subscription's real cost
 // differs.
-import type { Usage, UsageBreakdown } from "@workstation/protocol";
+import type { OutcomeRow, Usage, UsageBreakdown } from "@workstation/protocol";
 import {
   Empty,
   EmptyDescription,
@@ -108,6 +108,14 @@ export function UsagePage() {
           mono
         />
       </Section>
+      {data.outcomes === undefined ? null : (
+        <Section
+          title="Work, last 7 days"
+          info="Each finished piece of work in the ledger, by kind and the model that did it: good, ok, redo (the same task came back within a day) or failed."
+        >
+          <Outcomes rows={data.outcomes} />
+        </Section>
+      )}
       <Section title="Conversations that spent most">
         <Bars
           rows={data.conversations.map((row) => ({
@@ -131,6 +139,56 @@ export function UsagePage() {
         </Section>
       )}
     </div>
+  );
+}
+
+const OUTCOME_FILL = {
+  good: "bg-success",
+  ok: "bg-success/45",
+  redo: "bg-warning",
+  failed: "bg-destructive",
+} as const;
+
+/** One row per kind and model: how many, and a bar split by how they went. */
+function Outcomes({ rows }: { rows: OutcomeRow[] }) {
+  return (
+    <SettingsGroup>
+      {rows.map((row) => (
+        <div
+          key={`${row.kind} ${row.model}`}
+          className="flex flex-col gap-1.5 px-4 py-2.5 text-sm"
+        >
+          <div className="flex items-baseline gap-3">
+            <span className="w-20 shrink-0 capitalize">{row.kind}</span>
+            <span className="min-w-0 flex-1 truncate font-mono text-xs">
+              {row.model}
+            </span>
+            <Hint
+              label={(["good", "ok", "redo", "failed"] as const)
+                .filter((key) => row[key] > 0)
+                .map((key) => `${row[key]} ${key}`)
+                .join(", ")}
+              render={
+                <span className="shrink-0 text-xs text-muted-foreground tabular-nums" />
+              }
+            >
+              {row.count} · {shortCount(row.tokens)} tokens
+            </Hint>
+          </div>
+          <div className="flex h-1 overflow-hidden rounded-full bg-foreground/[0.06]">
+            {(["good", "ok", "redo", "failed"] as const).map((key) =>
+              row[key] === 0 ? null : (
+                <div
+                  key={key}
+                  className={`h-full ${OUTCOME_FILL[key]}`}
+                  style={{ width: `${(row[key] / row.count) * 100}%` }}
+                />
+              ),
+            )}
+          </div>
+        </div>
+      ))}
+    </SettingsGroup>
   );
 }
 

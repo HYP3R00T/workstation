@@ -8,10 +8,66 @@ import type {
   ConversationInfo,
   Project,
   QuestionInfo,
+  UsageBreakdown,
   WorkItem,
 } from "@workstation/protocol";
 import { scriptedCore } from "../testing/scripted-core.ts";
-import { putWork, workView } from "./work.ts";
+import {
+  markRedo,
+  outcomeRollup,
+  putWork,
+  rollupLine,
+  sameTask,
+  workKind,
+  workView,
+} from "./work.ts";
+
+test("a row's kind comes from its words, and the same task within a day marks the first a redo", () => {
+  assert.equal(workKind("Fix the flaky login test"), "bug");
+  assert.equal(workKind("Investigate why sync is slow"), "research");
+  assert.equal(workKind("Add dark mode to settings"), "build");
+  assert.equal(workKind("Plan the offsite"), "other");
+  assert.ok(sameTask("Fix the build on main", "fix the build on main!"));
+  assert.ok(!sameTask("Fix the build", "Write the release notes"));
+  const day = 24 * 60 * 60 * 1000;
+  const first: WorkItem = {
+    ...row("a", "done", 0),
+    title: "Fix the build",
+    outcome: "good",
+  };
+  const later: WorkItem = { ...row("b", "running", 1), title: "Fix the build" };
+  assert.equal(markRedo([first], later, day - 1)[0]?.outcome, "redo");
+  assert.equal(markRedo([first], later, day + 1)[0]?.outcome, "good");
+  const rows = outcomeRollup(
+    [
+      { ...first, kind: "bug", model: "a/x", tokens: 10 },
+      { ...first, id: "c", kind: "bug", model: "a/x", outcome: "redo" },
+      {
+        ...first,
+        id: "d",
+        kind: "build",
+        model: "a/y",
+        state: "failed",
+        outcome: "failed",
+      },
+    ],
+    1,
+  );
+  assert.deepEqual(rows[0], {
+    kind: "bug",
+    model: "a/x",
+    count: 2,
+    good: 1,
+    ok: 0,
+    redo: 1,
+    failed: 0,
+    tokens: 10,
+  });
+  assert.equal(
+    rollupLine(rows),
+    "Last 7 days of work, by kind and model: bug on a/x: 2 (1 good, 1 redo); build on a/y: 1 (1 failed).",
+  );
+});
 
 const row = (id: string, state: WorkItem["state"], at: number): WorkItem => ({
   id,
@@ -110,6 +166,26 @@ test("delegation makes a row, the coordinator's report settles it, and admin_wor
     work = (await s.workspace()).work ?? [];
     assert.equal(work[0]?.state, "done");
     assert.match(work[0]?.result ?? "", /The build passes again/);
+    // The row records what it was, who did it on which model, and how it went.
+    assert.equal(work[0]?.kind, "bug");
+    assert.equal(work[0]?.outcome, "good");
+    assert.match(work[0]?.model ?? "", /\//);
+    assert.equal(typeof work[0]?.tokens, "number");
+    // The same task back within a day: the first try was a redo.
+    const again = await s.tool(athena, "admin_delegate", {
+      project: alpha.id,
+      prompt: "Fix the build",
+    });
+    assert.equal(again.isError, false);
+    const firstId = work[0]?.id;
+    work = (await s.workspace()).work ?? [];
+    assert.equal(work.find((item) => item.id === firstId)?.outcome, "redo");
+    const usage = await s.request<UsageBreakdown>(
+      "GET",
+      "/api/usage/breakdown",
+    );
+    assert.equal(usage.body.outcomes?.[0]?.kind, "bug");
+    assert.equal(usage.body.outcomes?.[0]?.redo, 1);
 
     const added = await s.tool(athena, "admin_work", {
       action: "add",
@@ -118,8 +194,12 @@ test("delegation makes a row, the coordinator's report settles it, and admin_wor
     assert.match(added.text, /Added \[work:([0-9a-f]{8})\]/);
     const id = /\[work:([0-9a-f]{8})\]/.exec(added.text)?.[1];
     const listed = await s.tool(athena, "admin_work", { action: "list" });
-    assert.match(listed.text, /Write the release notes \| queued \| athena/);
-    assert.doesNotMatch(listed.text, /Fix the build/);
+    assert.match(
+      listed.text,
+      /Write the release notes \| queued \| build \| athena/,
+    );
+    // Open rows only: the finished first try is left out, the second one is running.
+    assert.doesNotMatch(listed.text, /Fix the build \| done/);
     const moved = await s.tool(athena, "admin_work", {
       action: "update",
       id: `[work:${id}]`,
@@ -144,7 +224,10 @@ test("delegation makes a row, the coordinator's report settles it, and admin_wor
       "GET",
       `/api/conversations/${athena}/setup`,
     );
-    assert.doesNotMatch(setup.body.layers.at(-1)?.text ?? "", /Open work/);
+    assert.match(
+      setup.body.layers.at(-1)?.text ?? "",
+      /Last 7 days of work, by kind and model: .*bug on stub\/stub-1: 1 \(1 redo\)/,
+    );
   } finally {
     await s.close();
   }

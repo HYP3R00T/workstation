@@ -246,7 +246,17 @@ import {
   samePending,
 } from "./proposals.ts";
 import { type SearchHit, SearchIndex } from "./search.ts";
-import { putWork, workByHandoff, workTitle, workView } from "./work.ts";
+import {
+  markRedo,
+  outcomeOf,
+  outcomeRollup,
+  putWork,
+  rollupLine,
+  workByHandoff,
+  workKind,
+  workTitle,
+  workView,
+} from "./work.ts";
 
 /** The tools a side chat goes without: those that write files. */
 const SIDE_LACKS: readonly string[] = ["write", "edit"];
@@ -1257,6 +1267,7 @@ export class ConversationHost {
     handoff?: string | undefined;
     followUp?: string | undefined;
     result?: string | undefined;
+    kind?: WorkItem["kind"];
   }): Promise<WorkItem> {
     return this.#change(async (state) => {
       const work = state.work ?? [];
@@ -1302,10 +1313,20 @@ export class ConversationHost {
               ...(input.handoff === undefined
                 ? {}
                 : { handoffs: [input.handoff] }),
+              kind: input.kind ?? workKind(input.title),
               createdAt: now,
               updatedAt: now,
             };
-      return { state: { ...state, work: putWork(work, item) }, result: item };
+      return {
+        state: {
+          ...state,
+          work: putWork(
+            earlier === undefined ? markRedo(work, item, now) : work,
+            item,
+          ),
+        },
+        result: item,
+      };
     });
   }
 
@@ -1331,6 +1352,8 @@ export class ConversationHost {
           conversationId: run.conversationId,
           requestedBy: run.conversationId,
           session: { agent: run.agent, id: run.sessionId, cwd: run.cwd },
+          kind: workKind(run.task),
+          model: run.agent,
           createdAt: now,
         }),
         state: run.state,
@@ -1362,6 +1385,8 @@ export class ConversationHost {
         ...row,
         ...(patch.state === undefined ? {} : { state: patch.state }),
         ...(patch.title === undefined ? {} : { title: workTitle(patch.title) }),
+        ...(patch.kind === undefined ? {} : { kind: patch.kind }),
+        ...(patch.outcome === undefined ? {} : { outcome: patch.outcome }),
         ...(patch.result === undefined
           ? {}
           : { result: patch.result.trim().slice(0, 2000) }),
@@ -1371,24 +1396,35 @@ export class ConversationHost {
     });
   }
 
-  /** Moves the open row a conversation (or one of its handoffs) does to `next`, if there is one. */
-  #settleWork(
+  /**
+   * Moves the open row a conversation (or one of its handoffs) does to `next`, if there is one. A row that ends takes
+   * the model, thinking level and tokens of the conversation that did it, and its outcome.
+   */
+  async #settleWork(
     match: (row: WorkItem) => boolean,
     next: WorkItem["state"],
     result: string,
   ): Promise<void> {
+    const open = (item: WorkItem) =>
+      item.state !== "done" && item.state !== "failed" && match(item);
+    const found = (this.#state.work ?? []).find(open);
+    const ends = next === "done" || next === "failed";
+    const spent =
+      ends && found?.conversationId !== undefined
+        ? await this.#doneBy(found.conversationId)
+        : {};
     return this.#change(async (state) => {
       const work = state.work ?? [];
-      const row = work.find(
-        (item) =>
-          item.state !== "done" && item.state !== "failed" && match(item),
-      );
+      const row = work.find(open);
       if (row === undefined) return { state, result: undefined };
       const line = result.replace(/\s+/g, " ").trim();
+      const outcome = ends ? outcomeOf(row, next) : undefined;
       const item: WorkItem = {
         ...row,
+        ...(row.id === found?.id ? spent : {}),
         state: next,
         result: line.length > 400 ? `${line.slice(0, 399)}…` : line,
+        ...(outcome === undefined ? {} : { outcome }),
         updatedAt: Date.now(),
       };
       if (
@@ -1405,6 +1441,26 @@ export class ConversationHost {
         result: undefined,
       };
     });
+  }
+
+  /** The model, thinking level and tokens of the conversation that did a piece of work. */
+  async #doneBy(
+    id: number,
+  ): Promise<Pick<WorkItem, "model" | "thinking" | "tokens">> {
+    const stored = this.#state.conversations.find((item) => item.id === id);
+    if (stored === undefined) return {};
+    const ref = stored.model ?? this.#state.model;
+    const thinking = stored.thinkingLevel ?? this.#state.thinkingLevel;
+    const spent = toUsage(
+      await this.#harness
+        .snapshot(UsageDoc, id as ConversationId, context)
+        .catch(() => undefined),
+    );
+    return {
+      ...(ref === undefined ? {} : { model: `${ref.provider}/${ref.modelId}` }),
+      ...(thinking === undefined ? {} : { thinking }),
+      ...(spent === undefined ? {} : { tokens: spent.total.totalTokens }),
+    };
   }
 
   #questionsShown(state: WorkspaceState): { questions?: QuestionInfo[] } {
@@ -2639,6 +2695,7 @@ export class ConversationHost {
         conversationId: childId,
         requestedBy: parent.id,
         state: "running",
+        kind: workKind(task),
         createdAt: now,
         updatedAt: now,
       };
@@ -2646,7 +2703,7 @@ export class ConversationHost {
         state: {
           ...state,
           conversations: [...state.conversations, worker],
-          work: putWork(state.work ?? [], row),
+          work: putWork(markRedo(state.work ?? [], row, now), row),
         },
         result: undefined,
       };
@@ -3612,6 +3669,16 @@ export class ConversationHost {
         caller: conversation.id,
         projectId: conversation.coordinatorOf,
         work: this.#workItems(),
+        outcomes: rollupLine(
+          outcomeRollup(
+            (state.work ?? []).filter(
+              (row) =>
+                conversation.coordinatorOf === undefined ||
+                row.projectId === conversation.coordinatorOf,
+            ),
+            Date.now(),
+          ),
+        ),
       }) || undefined
     );
   }
@@ -5697,6 +5764,7 @@ export class ConversationHost {
   /** The store's spend by project, and the conversations that spent most. */
   async usageBreakdown(): Promise<UsageBreakdown> {
     const state = this.#state;
+    const outcomes = outcomeRollup(state.work ?? [], Date.now());
     const summary = await this.usage();
     const projects = new Map<
       string,
@@ -5762,6 +5830,7 @@ export class ConversationHost {
     conversations.sort((a, b) => weight(b.usage) - weight(a.usage));
     return {
       summary,
+      ...(outcomes.length === 0 ? {} : { outcomes }),
       projects: rows,
       conversations: conversations.slice(0, 25),
     };

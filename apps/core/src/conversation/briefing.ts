@@ -39,6 +39,8 @@ export function briefing(
     caller: number;
     projectId?: string | undefined;
     work?: readonly BriefingWork[];
+    /** The work ledger's weekly rollup by kind and model, in a line (work.ts). */
+    outcomes?: string;
     now?: number;
   },
 ): string {
@@ -133,6 +135,9 @@ export function briefing(
           ),
       );
   }
+
+  if (options.outcomes !== undefined && options.outcomes !== "")
+    lines.push(options.outcomes);
 
   if (lines.length === 0) return "";
   const head =

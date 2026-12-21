@@ -232,8 +232,30 @@ export type UsageSummary = z.infer<typeof UsageSummary>;
  * `GET /api/usage/breakdown`: the store's spend, split by project (conversations in none, and deleted ones, apart) and
  * the conversations that spent most.
  */
+/** What sort of work a ledger row is. */
+export const WorkKind = z.enum(["build", "bug", "research", "other"]);
+export type WorkKind = z.infer<typeof WorkKind>;
+/** How a ledger row's work went. */
+export const WorkOutcome = z.enum(["good", "ok", "redo", "failed"]);
+export type WorkOutcome = z.infer<typeof WorkOutcome>;
+
+/** One line of the outcome rollup: a kind of work done on one model, and how it went. */
+export const OutcomeRow = z.object({
+  kind: WorkKind,
+  model: z.string(),
+  count: z.number().int().nonnegative(),
+  good: z.number().int().nonnegative(),
+  ok: z.number().int().nonnegative(),
+  redo: z.number().int().nonnegative(),
+  failed: z.number().int().nonnegative(),
+  tokens: z.number().int().nonnegative(),
+});
+export type OutcomeRow = z.infer<typeof OutcomeRow>;
+
 export const UsageBreakdown = z.object({
   summary: UsageSummary,
+  /** The work ledger's last seven days, by kind of work and model. */
+  outcomes: z.array(OutcomeRow).optional(),
   projects: z.array(
     z.object({
       /** Absent for conversations in no project, and for deleted conversations (`deleted`). */
@@ -1089,6 +1111,15 @@ export const WorkItem = z.object({
   session: z
     .object({ agent: z.string(), id: z.string(), cwd: z.string() })
     .optional(),
+  /** What sort of work it is, guessed from its title when it was made; Athena or the owner can correct it. */
+  kind: WorkKind.optional(),
+  /** The model that did it (`provider/model`) and its thinking level, as the doing conversation had them. */
+  model: z.string().optional(),
+  thinking: z.string().optional(),
+  /** Tokens the doing conversation spent, when it ended. */
+  tokens: z.number().int().nonnegative().optional(),
+  /** How it went: good, ok, redo (the same task came back within a day) or failed. */
+  outcome: WorkOutcome.optional(),
   createdAt: z.number(),
   updatedAt: z.number(),
 });
@@ -1097,6 +1128,8 @@ export type WorkItem = z.infer<typeof WorkItem>;
 /** `PATCH /api/work/:id`: the owner moves a row along or notes its result. */
 export const UpdateWork = z.object({
   state: WorkState.optional(),
+  kind: WorkKind.optional(),
+  outcome: WorkOutcome.optional(),
   result: z.string().max(2000).optional(),
   title: z.string().trim().min(1).max(200).optional(),
 });

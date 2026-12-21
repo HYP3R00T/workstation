@@ -34,6 +34,8 @@ import {
   type UsageBreakdown,
   type UsageDay,
   type WorkItem,
+  WorkKind,
+  WorkOutcome,
   WorkState,
   type Workspace,
 } from "@workstation/protocol";
@@ -197,6 +199,7 @@ export type AdminOps = {
     handoff?: string | undefined;
     followUp?: string | undefined;
     result?: string | undefined;
+    kind?: WorkItem["kind"];
   }) => Promise<WorkItem>;
   updateWork?: (
     id: string,
@@ -1510,6 +1513,18 @@ export const adminWork = defineTool({
         description: "With add or update, the result or why it is blocked.",
       }),
     ),
+    kind: opt(
+      oneOf(WorkKind.options, {
+        description:
+          "With add or update, what sort of work it is (guessed from the title when not given).",
+      }),
+    ),
+    outcome: opt(
+      oneOf(WorkOutcome.options, {
+        description:
+          "With update, how a finished row went: good, ok, redo or failed.",
+      }),
+    ),
     all: opt(bool({ description: "With list, include finished rows." })),
   }),
   replay: "safe",
@@ -1534,6 +1549,7 @@ export const adminWork = defineTool({
             requestedBy: w.caller,
             state: args.state ?? "queued",
             result: args.result,
+            ...(args.kind === undefined ? {} : { kind: args.kind }),
           });
           if (row === undefined) throw new Refused("Adding is not available.");
           return `Added [work:${row.id}] ${row.title} (${row.state}).`;
@@ -1541,13 +1557,20 @@ export const adminWork = defineTool({
         if (args.action === "update") {
           const id = (args.id ?? "").trim().replace(/^\[?work:|\]$/g, "");
           if (id === "") throw new Refused("Give the row's id.");
-          if (args.state === undefined && args.result === undefined)
-            throw new Refused("Give a state or a result.");
+          if (
+            args.state === undefined &&
+            args.result === undefined &&
+            args.kind === undefined &&
+            args.outcome === undefined
+          )
+            throw new Refused("Give a state, result, kind or outcome.");
           const row = await ops.updateWork?.(
             id,
             {
               ...(args.state === undefined ? {} : { state: args.state }),
               ...(args.result === undefined ? {} : { result: args.result }),
+              ...(args.kind === undefined ? {} : { kind: args.kind }),
+              ...(args.outcome === undefined ? {} : { outcome: args.outcome }),
             },
             own,
           );
@@ -1574,7 +1597,7 @@ export const adminWork = defineTool({
         return rows
           .map(
             (row) =>
-              `[work:${row.id}] ${row.title} | ${row.state.replaceAll("_", " ")} | ${row.owner}${row.conversationId === undefined ? "" : ` [conversation:${row.conversationId}]`}${name(row.projectId) === undefined ? "" : ` | ${name(row.projectId)}`} | updated ${new Date(row.updatedAt).toISOString()}${row.session === undefined ? "" : `\n  ${row.session.agent} session ${row.session.id} in ${row.session.cwd}: continue it with the agent tool, agent ${row.session.agent}, session ${row.session.id}`}${row.result === undefined ? "" : `\n  ${row.result}`}`,
+              `[work:${row.id}] ${row.title} | ${row.state.replaceAll("_", " ")}${row.outcome === undefined ? "" : ` (${row.outcome})`}${row.kind === undefined ? "" : ` | ${row.kind}`}${row.model === undefined ? "" : ` on ${row.model}`} | ${row.owner}${row.conversationId === undefined ? "" : ` [conversation:${row.conversationId}]`}${name(row.projectId) === undefined ? "" : ` | ${name(row.projectId)}`} | updated ${new Date(row.updatedAt).toISOString()}${row.session === undefined ? "" : `\n  ${row.session.agent} session ${row.session.id} in ${row.session.cwd}: continue it with the agent tool, agent ${row.session.agent}, session ${row.session.id}`}${row.result === undefined ? "" : `\n  ${row.result}`}`,
           )
           .join("\n");
       },
