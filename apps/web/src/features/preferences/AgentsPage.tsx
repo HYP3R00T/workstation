@@ -30,6 +30,7 @@ import {
   ReorderGrip,
   Section,
   SettingSelect,
+  SettingsGroup,
   SettingsRow,
   useReorder,
 } from "@workstation/ui";
@@ -57,6 +58,7 @@ import {
   NEW_AGENT,
   parseAgent,
 } from "./AgentEditor.tsx";
+import { DeclaredRows } from "./rows.tsx";
 
 const SCOPES: Record<AgentState["scope"], string> = {
   project: "Project",
@@ -634,6 +636,9 @@ function DelegationOrder() {
       title="Delegation"
       info="Delegated work goes to the first one that is on and has tokens left. Drag a grip, or use its arrow keys, to change the order."
     >
+      <SettingsGroup>
+        <DeclaredRows keys={["agents.external"]} />
+      </SettingsGroup>
       {error === undefined ? null : (
         <span role="alert" className="px-2 text-xs text-destructive">
           {error}

@@ -116,6 +116,15 @@ describe("delegation order through Core", () => {
       picker: null,
     });
     cookie = await signIn(core.url, core.home.token);
+    // These tests use the coding agents, which are off until the owner allows external agents.
+    const prefs = await request<{ revision: string }>(
+      "GET",
+      "/api/preferences",
+    );
+    await request("PATCH", "/api/preferences", {
+      revision: prefs.body.revision,
+      set: { "agents.external": true },
+    });
     project = (
       await request<Project>("POST", "/api/projects", {
         name: "Site",
@@ -244,14 +253,14 @@ describe("delegation order through Core", () => {
     assert.doesNotMatch(prompt, /\d\. Claude Code/);
   });
 
-  test("with every coding agent switched off, no prompt mentions them", async () => {
-    await request("PUT", "/api/delegation", {
-      order: [
-        { backend: "workstation", enabled: true },
-        { backend: "codex", enabled: false },
-        { backend: "claude-code", enabled: false },
-        { backend: "antigravity", enabled: false },
-      ],
+  test("with external agents off, no prompt mentions them and none can be used", async () => {
+    const prefs = await request<{ revision: string }>(
+      "GET",
+      "/api/preferences",
+    );
+    await request("PATCH", "/api/preferences", {
+      revision: prefs.body.revision,
+      set: { "agents.external": false },
     });
     const opened = (
       await request<ConversationInfo>(

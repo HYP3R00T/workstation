@@ -20,6 +20,7 @@ import type {
   CreateConversation,
   CreateProject,
   CreateSection,
+  DelegationOrder,
   DelegationState,
   FinalPrompt,
   ForkConversation,
@@ -94,6 +95,7 @@ import {
   admin,
   DEFAULT_ORDER,
   delegation,
+  effectiveOrder,
   isAdminTool,
   type ProjectReport,
 } from "../builtins/kernel.ts";
@@ -391,6 +393,8 @@ export type ConversationOptions = {
   stubToolLineDelayMs: number;
   /** The model that names conversations, as provider/model; empty to name them after their first message. */
   titleModel?: () => string;
+  /** Whether agents may hand work to the coding agents installed here (Preferences, Agents); off unless given. */
+  externalAgents?: () => boolean;
   /** When to run the improvement review: "off", "after-work" or "nightly" (Preferences, Athena). */
   improvements?: () => string;
   /** Workstation's own repository, whose files proposals change in its dev worktree; this one unless given (tests). */
@@ -450,6 +454,7 @@ export class ConversationHost {
   readonly #models: Models;
   readonly #titleModel: () => string;
   readonly #improvements: () => string;
+  readonly #externalAgents: () => boolean;
   readonly #repo: string;
   readonly #newConversation: () => { model: string; thinking: string };
   readonly #routingModel: () => string;
@@ -660,7 +665,7 @@ export class ConversationHost {
         outcome: report.outcome,
       });
     };
-    delegation.order = () => this.#state.delegationOrder ?? DEFAULT_ORDER;
+    delegation.order = () => this.#delegationOrder();
     agentDefs.listed = (id) =>
       profileOf(
         this.#state,
@@ -694,6 +699,7 @@ export class ConversationHost {
     this.#models = options.models;
     this.#titleModel = options.titleModel ?? (() => "");
     this.#improvements = options.improvements ?? (() => "off");
+    this.#externalAgents = options.externalAgents ?? (() => false);
     this.#repo = options.workstationRepo ?? WORKSTATION_REPO;
     this.#newConversation =
       options.newConversation ?? (() => ({ model: "", thinking: "last" }));
@@ -975,6 +981,14 @@ export class ConversationHost {
         target,
         `Proposal ${proposal.id}: ${proposal.reason}`.slice(0, 200),
       );
+  }
+
+  /** The delegation order as it applies now: the owner's, with the coding agents off unless external agents are on. */
+  #delegationOrder(): DelegationOrder {
+    return effectiveOrder(
+      this.#state.delegationOrder ?? DEFAULT_ORDER,
+      this.#externalAgents(),
+    );
   }
 
   /** Where a file proposal is applied: Workstation's own files in its dev worktree, any other file in place. */
@@ -3330,7 +3344,7 @@ export class ConversationHost {
     role?: string,
   ) {
     const text = instructionsFor(
-      state,
+      { ...state, delegationOrder: this.#delegationOrder() },
       conversation,
       this.#folderNote(state, conversation),
       role,
@@ -4371,7 +4385,7 @@ export class ConversationHost {
       folderFiles: found?.folderFiles ?? [],
       instructions: this.#instructions(state, stored),
       layers: instructionLayers(
-        state,
+        { ...state, delegationOrder: this.#delegationOrder() },
         stored,
         this.#folderNote(state, stored),
         undefined,

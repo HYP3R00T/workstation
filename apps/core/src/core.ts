@@ -171,6 +171,7 @@ export async function startCore(
       defaultModel: providers.defaultModel,
       stubToolLineDelayMs: options.stubToolLineDelayMs ?? 15,
       titleModel: () => preferences.value("chat.titleModel") as string,
+      externalAgents: () => preferences.value("agents.external") === true,
       improvements: () =>
         String(preferences.value("coordinator.improvements") ?? "off"),
       routingModel: () => String(preferences.value("routing.model") ?? ""),

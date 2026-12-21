@@ -16,7 +16,19 @@ export const DEFAULT_ORDER: DelegationOrder = [
   { backend: "antigravity", enabled: true },
 ];
 
-/** Core sets this from the stored order. */
+/** The order as it applies: with external agents off (Preferences, Agents), only Workstation's own worker is on. */
+export function effectiveOrder(
+  order: DelegationOrder,
+  external: boolean,
+): DelegationOrder {
+  return external
+    ? order
+    : order.map((item) =>
+        item.backend === "workstation" ? item : { ...item, enabled: false },
+      );
+}
+
+/** Core sets this from the stored order and the external-agents switch. */
 export const delegation: { order: () => DelegationOrder } = {
   order: () => DEFAULT_ORDER,
 };

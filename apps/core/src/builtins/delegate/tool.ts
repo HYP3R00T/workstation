@@ -136,7 +136,7 @@ export const delegateTool = defineTool({
         .find((entry) => entry.backend === args.agent);
       if (item !== undefined && !item.enabled)
         return refuse(
-          `${args.agent} is switched off in the owner's delegation order. Use the built-in worker (no agent named) or an agent that is on.`,
+          `${args.agent} is switched off: the owner allows external agents in Preferences, Agents, and orders them there. Use the built-in worker (no agent named).`,
         );
     }
     if (

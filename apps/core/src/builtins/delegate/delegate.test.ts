@@ -198,6 +198,15 @@ describe("delegate through Core", () => {
       log: silentLogger,
     });
     cookie = await signIn(core.url, core.home.token);
+    // These tests use the coding agents, which are off until the owner allows external agents.
+    const prefs = await request<{ revision: string }>(
+      "GET",
+      "/api/preferences",
+    );
+    await request("PATCH", "/api/preferences", {
+      revision: prefs.body.revision,
+      set: { "agents.external": true },
+    });
     const project = (
       await request<Project>("POST", "/api/projects", {
         name: "Site",

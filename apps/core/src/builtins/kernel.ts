@@ -15,6 +15,7 @@ export {
   clearExhausted,
   DEFAULT_ORDER,
   delegation,
+  effectiveOrder,
   exhaustedInfo,
   vendorOrder,
 } from "./delegate/order.ts";
