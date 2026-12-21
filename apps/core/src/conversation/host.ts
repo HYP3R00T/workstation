@@ -76,6 +76,7 @@ import type {
 } from "@workstation/protocol";
 import {
   type InstructionLayer,
+  type MessageReference,
   OWNER_MESSAGE,
   type PromptPreview,
   type PromptPreviewRequest,
@@ -2283,6 +2284,12 @@ export class ConversationHost {
     );
     const origin = this.coordinatorId;
     const athena = (await this.#channel(origin)).conversation;
+    // The owner's request the handoff quoted travels back with the update, so Athena can carry it into the next step
+    // (a merge after a commit) without asking the owner again.
+    const reference =
+      handoff === undefined
+        ? undefined
+        : await this.#handoffReference(id, handoff);
     await athena.commit(async (tx) => {
       if (
         report.outcome === "blocked" &&
@@ -2295,9 +2302,13 @@ export class ConversationHost {
           409,
           "That request already has a completion update.",
         );
+      // The update wakes Athena: she follows the work on (the next step the owner asked for, or the result told in her
+      // own words), rather than leaving it for the owner to notice. Busy, it waits for her current turn to end.
       await athena.admit(tx, {
-        type: "write",
+        type: "input",
         requestId: `project-update:${id}:${report.outcome}:${key}`,
+        whenBusy: "followUp",
+        onAbort: "keep",
         entry: {
           kind: PROJECT_UPDATE_ENTRY,
           data: {
@@ -2307,28 +2318,22 @@ export class ConversationHost {
             task,
             summary,
             ...(handoff === undefined ? {} : { handoff }),
+            ...(reference === undefined ? {} : { reference }),
           },
-          // Athena reads the update on her next turn, so a follow-up about it has the result; no turn starts now.
-          model: [
-            {
-              role: "user",
-              content: envelope(
-                {
-                  source: {
-                    kind: "agent",
-                    name: `${project.name} coordinator`,
-                    conversationId: id,
-                  },
-                  trust: "peer",
-                  wake: "worker_report",
-                  ...(handoff === undefined ? {} : { handoff }),
-                },
-                `Project update from ${project.name}, ${report.outcome}: ${task}. ${summary}\nThe owner sees this update already; mention it only when it bears on what they ask next.`,
-              ),
-              timestamp: Date.now(),
-            },
-          ],
         },
+        content: envelope(
+          {
+            source: {
+              kind: "agent",
+              name: `${project.name} coordinator`,
+              conversationId: id,
+            },
+            trust: "peer",
+            wake: "worker_report",
+            ...(handoff === undefined ? {} : { handoff }),
+          },
+          `Project update from ${project.name}, ${report.outcome}: ${task}. ${summary}\n${report.outcome === "done" ? "The owner sees this card, not the details. If what the owner asked for has a next step that is yours (a merge, a follow-up handoff), take it now. Otherwise tell the owner the result in a few sentences, with what they can try, and check the coordinator's conversation when the summary is not enough." : "The owner sees this card. Work around the blocker if you can (another route, a follow-up handoff with what was missing); tell the owner only what you cannot settle yourself."}`,
+        ),
       });
     }, context);
   }
@@ -2439,6 +2444,26 @@ export class ConversationHost {
         }
       }
       return undefined;
+    }, context);
+  }
+
+  /** The quote of the owner's request Core attached to Athena's handoff `handoff` to conversation `id`, if any. */
+  async #handoffReference(
+    id: number,
+    handoff: string,
+  ): Promise<MessageReference | undefined> {
+    return this.#harness.commit(async (tx) => {
+      const submission = await tx.submissionByRequest(
+        id as ConversationId,
+        handoff,
+      );
+      const entry =
+        submission?.entry === undefined
+          ? undefined
+          : await tx.entry(submission.entry);
+      return entry?.kind === USER_ENTRY
+        ? (entry.data as UserEntryData | undefined)?.from?.reference
+        : undefined;
     }, context);
   }
 

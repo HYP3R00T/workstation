@@ -1716,7 +1716,7 @@ export const adminDev = defineTool({
 export const adminMerge = defineTool({
   name: "admin_merge",
   description:
-    "Only when a dev worktree exists (status of admin_dev): merge Workstation's dev branch (dev) into the branch the owner runs, with scripts/merge-dev.ts: it merges in a temporary worktree, runs the checks, fast-forwards only if they pass, restarts Core gracefully (running turns finish first) and moves back if Core does not come back healthy. The outcome lands in the work ledger. Use it only when the owner asks for a merge: now and schedule ask them to confirm first. schedule takes `at`, a local time YYYY-MM-DD HH:MM. list shows scheduled merges and the last outcomes; cancel takes the timer's name from list.",
+    "Only when a dev worktree exists (status of admin_dev): merge Workstation's dev branch (dev) into the branch the owner runs, with scripts/merge-dev.ts: it merges in a temporary worktree, runs the checks, fast-forwards only if they pass, restarts Core gracefully (running turns finish first) and moves back if Core does not come back healthy. The outcome lands in the work ledger. Use it only when the owner asks for a merge, in this turn's message or in the request whose result this turn follows up; with neither in hand, now and schedule ask them to confirm on a card first. schedule takes `at`, a local time YYYY-MM-DD HH:MM. list shows scheduled merges and the last outcomes; cancel takes the timer's name from list.",
   parameters: obj({
     action: oneOf(["now", "schedule", "list", "cancel"] as const),
     at: opt(
@@ -1740,15 +1740,23 @@ export const adminMerge = defineTool({
         return refusal(
           `Blocked by Admin mode ("${mode}"): merging needs "organize" or higher.`,
         );
-      // A merge restarts Core with new code: the owner confirms each one on a card, whatever the Admin mode.
-      const state = await api.readSignal(AskSignal, "answer", context);
-      if (state === undefined)
-        return { kind: "sleep" as const, signals: [AskSignal.key("answer")] };
-      const answer = state.kind === "value" ? state.value : undefined;
-      if (answer?.outcome !== "answered" || answer.value !== true)
-        return refusal(
-          "The owner did not confirm the merge. Do not ask again unless they tell you to.",
-        );
+      // A merge restarts Core with new code. When the owner's own request is in hand (their message, or Core's quote of
+      // it on the handoff whose result this turn follows up), that request is the go-ahead; otherwise the owner
+      // confirms on a card, whatever the Admin mode.
+      const owner = await readOwnerRequest(api, context);
+      if (owner === undefined) {
+        const state = await api.readSignal(AskSignal, "answer", context);
+        if (state === undefined)
+          return {
+            kind: "sleep" as const,
+            signals: [AskSignal.key("answer")],
+          };
+        const answer = state.kind === "value" ? state.value : undefined;
+        if (answer?.outcome !== "answered" || answer.value !== true)
+          return refusal(
+            "The owner did not confirm the merge. Do not ask again unless they tell you to.",
+          );
+      }
     }
     return run(api, context, "organize", async (w, ops) => {
       if (ops.merge === undefined)
