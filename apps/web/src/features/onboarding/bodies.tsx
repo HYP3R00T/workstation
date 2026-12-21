@@ -169,10 +169,10 @@ export function FolderBody() {
   );
 }
 
-/** The sign-ins offered up front, by subscription: Claude, and ChatGPT shown as OpenAI. Everything else is in More options. */
+/** The sign-ins offered up front, by subscription: Anthropic, and OpenAI's Sign in with ChatGPT. The rest is in More options. */
 const MAIN_SIGN_INS = [
   { provider: "anthropic", name: "Anthropic" },
-  { provider: "openai-codex", name: "OpenAI" },
+  { provider: "openai", name: "OpenAI" },
 ];
 
 /**
@@ -232,10 +232,7 @@ export function ModelsBody({ state }: { state: ProviderState | undefined }) {
             key={provider}
             className="flex min-h-12 items-center gap-3 rounded-lg bg-muted/50 px-3"
           >
-            <ProviderLogo
-              provider={provider === "openai-codex" ? "openai" : provider}
-              name={name}
-            />
+            <ProviderLogo provider={provider} name={name} />
             <span className="min-w-0 flex-1 truncate text-sm">{name}</span>
             {info.connected !== undefined ? (
               <CheckIcon
