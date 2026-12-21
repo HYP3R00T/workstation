@@ -1519,7 +1519,7 @@ export const adminWork = defineTool({
         return rows
           .map(
             (row) =>
-              `[work:${row.id}] ${row.title} | ${row.state.replaceAll("_", " ")} | ${row.owner}${row.conversationId === undefined ? "" : ` [conversation:${row.conversationId}]`}${name(row.projectId) === undefined ? "" : ` | ${name(row.projectId)}`} | updated ${new Date(row.updatedAt).toISOString()}${row.result === undefined ? "" : `\n  ${row.result}`}`,
+              `[work:${row.id}] ${row.title} | ${row.state.replaceAll("_", " ")} | ${row.owner}${row.conversationId === undefined ? "" : ` [conversation:${row.conversationId}]`}${name(row.projectId) === undefined ? "" : ` | ${name(row.projectId)}`} | updated ${new Date(row.updatedAt).toISOString()}${row.session === undefined ? "" : `\n  ${row.session.agent} session ${row.session.id} in ${row.session.cwd}: continue it with the agent tool, agent ${row.session.agent}, session ${row.session.id}`}${row.result === undefined ? "" : `\n  ${row.result}`}`,
           )
           .join("\n");
       },

@@ -10,7 +10,7 @@ import type {
   DelegateEvent,
   DelegateMode,
 } from "@workstation/protocol";
-import { agentDefs, checkoutNote } from "../../agents/use.ts";
+import { agentDefs, checkoutNote, workers } from "../../agents/use.ts";
 import { endTurn } from "../../conversation/folder-lock.ts";
 import { defineTool } from "../../engine/durable.ts";
 import { obj, oneOf, opt, str } from "../../engine/schema.ts";
@@ -81,7 +81,7 @@ function describe(): string {
     ...lines,
     "Use it only when the person asks for another agent, or a skill says it is written for one, or the task is big enough (a multi-file change, a long investigation) that a coding agent adds value. Do not use it for small tasks such as a few git or shell commands, reading a file, or running a skill: do those yourself or with the built-in subagent. The person sees every delegation, and it runs with that agent's own tools and permissions; its own permission checks can refuse commands, and it cannot ask. An answer that says commands were refused, or no answer, means the task is not done.",
     "Its result ends with a shell command that opens the agent's session in a terminal: pass it on when the person may want to look at or continue that session.",
-    'mode "read-only" (default) lets it read and answer; "edit" lets it change files in the folder. Pass `session` from an earlier result to continue that agent\'s session.',
+    'mode "read-only" (default) lets it read and answer; "edit" lets it change files in the folder. Pass `session` from an earlier result to continue that agent\'s session: it remembers the work so far. The work ledger keeps every session (admin_work list), so it can be continued later, after a restart too.',
   ].join("\n");
 }
 
@@ -201,6 +201,22 @@ export const delegateTool = defineTool({
 
       // Tool calls the agent made that failed, so a run that ends with no report can say why.
       const failedTools: string[] = [];
+      // The session goes in the work ledger as soon as the agent names it, so it outlives this call and Core.
+      let sessionId = args.session;
+      const ledger = (state: "running" | "done" | "failed", result?: string) =>
+        sessionId === undefined
+          ? Promise.resolve()
+          : workers
+              .outsideRun({
+                conversationId: api.conversationId,
+                agent: adapter.id,
+                sessionId,
+                cwd,
+                task: args.task,
+                state,
+                ...(result === undefined ? {} : { result }),
+              })
+              .catch(() => undefined);
       const outcome = await runDelegate({
         program,
         args: adapter.args({
@@ -218,6 +234,8 @@ export const delegateTool = defineTool({
         signal: context.abortSignal,
         onEvent: (event) => {
           if (event.type === "session") {
+            sessionId = event.sessionId;
+            void ledger("running");
             updateRun(runId, {
               sessionId: event.sessionId,
               terminalCommand: terminalCommand({
@@ -266,6 +284,11 @@ export const delegateTool = defineTool({
         endedAt: Date.now(),
         ...(outcome.usage === undefined ? {} : { usage: outcome.usage }),
       });
+      await ledger(
+        ok ? "done" : "failed",
+        outcome.text.trim().replace(/\s+/g, " ").slice(0, 300) ||
+          (outcome.stopped ? "Stopped." : "Ended without a report."),
+      );
       // Stopped by the person: the call ends as Durable's abort, as `bash` does.
       if (outcome.stopped && context.abortSignal?.aborted)
         throw new Error("Stopped.");

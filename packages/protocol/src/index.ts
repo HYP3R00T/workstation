@@ -1077,6 +1077,10 @@ export const WorkItem = z.object({
   result: z.string().optional(),
   /** The Athena handoffs it carries: the first delegation and its follow-ups. */
   handoffs: z.array(z.string()).optional(),
+  /** A coding agent's own session (Claude Code, Codex, Antigravity): continued with the agent tool's `session`. */
+  session: z
+    .object({ agent: z.string(), id: z.string(), cwd: z.string() })
+    .optional(),
   createdAt: z.number(),
   updatedAt: z.number(),
 });

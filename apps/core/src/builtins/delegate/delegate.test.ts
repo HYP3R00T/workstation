@@ -259,6 +259,14 @@ describe("delegate through Core", () => {
     assert.equal(codexInfo?.found, true);
     assert.equal(list.runs[0]?.status, "done");
     assert.equal(list.runs[0]?.sessionId, "fake-thread");
+    // The session is kept in the work ledger, so it can be continued after this call and after a restart.
+    const ledger = (await request<Workspace>("GET", "/api/workspace")).body
+      .work;
+    const row = ledger?.find((item) => item.session?.id === "fake-thread");
+    assert.equal(row?.state, "done");
+    assert.equal(row?.session?.agent, "codex");
+    assert.equal(row?.conversationId, conversation.id);
+    assert.match(row?.result ?? "", /fake answer to say hi/);
     // The command that opens the session in a terminal: in the result, on the run, and found by the call's ID.
     const command = `cd ${folder} && ${join(home, "bin", "codex")} resume fake-thread`;
     assert.equal(list.runs[0]?.terminalCommand, command);

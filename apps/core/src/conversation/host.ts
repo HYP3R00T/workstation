@@ -578,6 +578,7 @@ export class ConversationHost {
     };
     workers.register = (parentId, childId, task, checkout) =>
       this.#registerWorker(parentId, childId, task, checkout);
+    workers.outsideRun = (run) => this.#outsideRun(run);
     workers.checkoutOf = (id) =>
       this.#state.conversations.find((item) => item.id === id)?.checkout;
     agentDefs.checkout = async (parentId, key) => {
@@ -1134,6 +1135,41 @@ export class ConversationHost {
               updatedAt: now,
             };
       return { state: { ...state, work: putWork(work, item) }, result: item };
+    });
+  }
+
+  /** A coding agent's session in the ledger: its row made on the first run, moved along by every later one. */
+  #outsideRun(run: Parameters<typeof workers.outsideRun>[0]): Promise<void> {
+    return this.#change(async (state) => {
+      const work = state.work ?? [];
+      const now = Date.now();
+      const earlier = work.find((item) => item.session?.id === run.sessionId);
+      const caller = state.conversations.find(
+        (item) => item.id === run.conversationId,
+      );
+      const projectId =
+        caller === undefined
+          ? undefined
+          : (caller.coordinatorOf ?? projectOf(state, caller).project?.id);
+      const item: WorkItem = {
+        ...(earlier ?? {
+          id: newId().slice(0, 8),
+          title: workTitle(`${run.agent}: ${run.task}`),
+          owner: "worker" as const,
+          ...(projectId === undefined ? {} : { projectId }),
+          conversationId: run.conversationId,
+          requestedBy: run.conversationId,
+          session: { agent: run.agent, id: run.sessionId, cwd: run.cwd },
+          createdAt: now,
+        }),
+        state: run.state,
+        ...(run.result === undefined ? {} : { result: run.result }),
+        updatedAt: now,
+      };
+      return {
+        state: { ...state, work: putWork(work, item) },
+        result: undefined,
+      };
     });
   }
 
