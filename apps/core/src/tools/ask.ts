@@ -84,7 +84,7 @@ const Parameters = obj({
   agent: opt(
     num({
       description:
-        "The background agent ID whose reported question this is. Core links the question to that agent's wait and delivers the owner's decision to it once, so do not message it yourself for this decision.",
+        "The background agent ID whose reported question this is. Core links the question to that agent's wait and delivers the owner's decision to it once, so do not message it yourself for this decision. A linked question does not pause you: the call returns at once and you go on.",
     }),
   ),
 });
@@ -92,9 +92,14 @@ const Parameters = obj({
 /** A coordinator's question linked to the wait of the background agent that reported it. */
 export type WorkerLink = { anchor: number; child: number };
 
+/** How Core took a linked question: held without a wait, still waiting (asked before questions stopped waiting), or refused. */
+export type HeldQuestion = "held" | "waiting" | { refused: string };
+
 /**
  * Filled in by the background agents module (which this one cannot import without a cycle): checks that a background
  * agent of this conversation is waiting on a question, and hands it the owner's decision through its message path.
+ * `hold` is filled in by the conversation host: it keeps a linked question for the owner without the asking call
+ * waiting on it, so the coordinator goes on working, and delivers the answer to the worker itself.
  */
 export const workerDecisions: {
   link: (
@@ -108,9 +113,16 @@ export const workerDecisions: {
     decision: { conversationId: number; text: string },
     context: Context,
   ) => Promise<void>;
+  hold: (question: {
+    conversationId: number;
+    callId: string;
+    question: AskQuestion;
+    link: WorkerLink;
+  }) => Promise<HeldQuestion>;
 } = {
   link: async () => "Background agents are not available here.",
   forward: async () => {},
+  hold: async () => "waiting",
 };
 
 /** The background agent a question's arguments link it to, if any. */
@@ -193,6 +205,44 @@ export function answerSummary(
   return question.kind === "text" ? (value ?? "") : label(value ?? "");
 }
 
+/** The effect of the options an answer picked: approve, hold or decline, as the question marked them. */
+function effectsOf(
+  question: AskQuestion,
+  answer: AskAnswer,
+): Set<"approve" | "hold" | "decline"> {
+  const { value } = answer;
+  return new Set(
+    (Array.isArray(value) ? value : [value]).flatMap((id) => {
+      const effect = question.options?.find((o) => o.id === id)?.effect;
+      return effect === undefined ? [] : [effect];
+    }),
+  );
+}
+
+/**
+ * The owner's decision as the worker waiting on it reads it: the question, the answer in a few words, their note, and
+ * what the answer means when it does not approve, so a hold or a refusal is never read as a go-ahead.
+ */
+export function decisionText(question: AskQuestion, answer: AskAnswer): string {
+  const note =
+    answer.note === undefined || answer.note.trim() === ""
+      ? ""
+      : ` (note: ${answer.note.trim()})`;
+  const said = `${question.title}: ${answerSummary(question, answer)}${note}`;
+  const effects = effectsOf(question, answer);
+  const meaning =
+    answer.outcome === "declined" || effects.has("decline")
+      ? "This refuses the action: do not do it."
+      : effects.has("hold")
+        ? "This is a hold, not an approval: do not run the protected action. It may run only after a later, explicit approval of this same action."
+        : question.kind === "confirm" && answer.value === false
+          ? "The answer is no: do not do it."
+          : question.revision !== undefined
+            ? `This answer covers revision ${question.revision} only: a different revision needs a new decision.`
+            : undefined;
+  return meaning === undefined ? said : `${said}\n${meaning}`;
+}
+
 /** Why an answer does not fit its question, or undefined when it does. */
 export function checkAnswer(
   question: AskQuestion,
@@ -258,12 +308,7 @@ function resultText(question: AskQuestion, answer: AskAnswer): string {
     return value === true
       ? `The person answered: Yes.${note}${bound}\nGo ahead now. Do not ask this again.`
       : `The person answered: No.${note}\nDo not do it, and do not ask this again.`;
-  const effects = new Set(
-    (Array.isArray(value) ? value : [value]).flatMap((id) => {
-      const effect = question.options?.find((o) => o.id === id)?.effect;
-      return effect === undefined ? [] : [effect];
-    }),
-  );
+  const effects = effectsOf(question, answer);
   if (effects.has("decline"))
     return `The person answered: ${said}.${note}\nThis refuses the action: do not do it, and do not ask this again.`;
   if (effects.has("hold"))
@@ -390,7 +435,7 @@ export const askTool = defineTool({
         link,
         {
           conversationId: Number(api.conversationId),
-          text: `${question.title}: ${answerSummary(question, answer)}${answer.note === undefined || answer.note.trim() === "" ? "" : ` (note: ${answer.note.trim()})`}`,
+          text: decisionText(question, answer),
         },
         context,
       );
@@ -408,16 +453,36 @@ export const askTool = defineTool({
         output: [{ type: "text", text: "The question expired unanswered." }],
         isError: true,
       };
+    // A linked question does not hold the coordinator: Core keeps it for the owner and hands the answer to the worker,
+    // so the coordinator's own work, Athena's handoffs and other workers' reports go on meanwhile.
+    if (link !== undefined) {
+      const held = await workerDecisions.hold({
+        conversationId: Number(api.conversationId),
+        callId: api.callId,
+        question,
+        link,
+      });
+      if (typeof held === "object")
+        return {
+          output: [{ type: "text", text: held.refused }],
+          isError: true,
+        };
+      if (held === "held")
+        return {
+          output: [
+            {
+              type: "text",
+              text: `Asked the owner: the question card waits in Athena and in this project, and you do not wait on it. When they answer, Core delivers the decision to background agent ${link.anchor} once, and its report comes back to you as a message. Do not message it about this decision, and do not ask this again. Go on with other work, or end your turn.`,
+            },
+          ],
+        };
+      return { kind: "sleep", signals: [AskSignal.key("answer")] };
+    }
     // The same question already answered since the person's last message: answer it from there, without asking again.
-    // A linked question always asks: its answer has a worker's wait to reach.
-    const earlier =
-      link !== undefined
-        ? undefined
-        : await api.commit(
-            (tx) =>
-              answeredBefore(tx, api.conversationId, api.callId, question),
-            context,
-          );
+    const earlier = await api.commit(
+      (tx) => answeredBefore(tx, api.conversationId, api.callId, question),
+      context,
+    );
     if (earlier !== undefined)
       return {
         output: [

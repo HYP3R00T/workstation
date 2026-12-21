@@ -71,6 +71,8 @@ type MessageInput = {
   text: string;
   mode: "steer" | "followUp";
   ownerRequest?: OwnerRequest;
+  /** The owner's question this message delivers the decision of, by its key: one delivery per question. */
+  decision?: string;
 };
 
 /** A tool can only park on its own tasks. This task joins the reporters without taking ownership of them. */
@@ -660,20 +662,38 @@ workerDecisions.link = async (api, anchorId, context) => {
   return { anchor: anchorId, child };
 };
 
+/**
+ * The message that hands a worker the owner's decision on the question it reported, from the coordinator that asked
+ * it. `key` names the question, so Core can tell whether the decision was already sent.
+ */
+export function decisionMessage(
+  link: { anchor: number; child: number },
+  decision: { conversationId: number; text: string },
+  key?: string,
+): MessageInput {
+  return {
+    anchor: link.anchor,
+    child: link.child,
+    text: `The owner answered the question you reported. ${decision.text}\nContinue from here within that decision.`,
+    mode: "followUp",
+    // Core's own record of the owner's answer, which only the owner can give: the worker may rely on it.
+    ownerRequest: {
+      conversationId: decision.conversationId,
+      text: `The owner's answer on Workstation's question card. ${decision.text}`,
+    },
+    ...(key === undefined ? {} : { decision: key }),
+  };
+}
+
+/** Whether a background agent still runs: its anchor task is live. */
+export function agentLive(task: AnyTask | undefined): boolean {
+  return task?.kind === ANCHOR_TASK && live(task);
+}
+
 workerDecisions.forward = async (api, link, decision, context) => {
   await api.createTask(
     AgentMessage,
-    {
-      anchor: link.anchor,
-      child: link.child,
-      text: `The owner answered the question you reported. ${decision.text}\nContinue from here within that decision.`,
-      mode: "followUp" as const,
-      // Core's own record of the owner's answer, which only the owner can give: the worker may rely on it.
-      ownerRequest: {
-        conversationId: decision.conversationId,
-        text: `The owner's answer on Workstation's question card. ${decision.text}`,
-      },
-    },
+    decisionMessage(link, decision),
     {
       ownership: { kind: "task", taskId: link.anchor as TaskId },
       key: "decision",

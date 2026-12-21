@@ -27,6 +27,8 @@ import type {
  */
 export const USER_ENTRY = "workstation.user";
 export const PROJECT_UPDATE_ENTRY = "workstation.project-update";
+/** A passive notice in a coordinator's conversation: the owner answered a question it asked for a worker. */
+export const QUESTION_ANSWER_ENTRY = "workstation.question-answer";
 export type UserEntryData = {
   text: string;
   clientId?: string;
@@ -109,6 +111,11 @@ export function toItem(entry: EntryRecord, full = false): Item | undefined {
         text: update.summary,
         projectUpdate: update,
       };
+    }
+    case QUESTION_ANSWER_ENTRY: {
+      const text = (entry.data as { text?: unknown } | undefined)?.text;
+      if (typeof text !== "string") break;
+      return { kind: "note", id: entry.id, entryKind: entry.kind, text };
     }
     case USER_ENTRY: {
       const data = entry.data as UserEntryData | undefined;

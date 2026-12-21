@@ -845,6 +845,36 @@ describe("admin tools", () => {
         ),
         ["blocked", "done"],
       );
+      // Athena's model reads the updates on her next turn: none started for them.
+      await request("POST", `/api/conversations/${global}/messages`, {
+        clientId: randomUUID(),
+        text: "which project updates do you see",
+      });
+      const seen = await until(
+        async () =>
+          (await allItems(core.url, cookie, 100, global)).find(
+            (item) =>
+              item.kind === "assistant" &&
+              item.blocks.some(
+                (block) =>
+                  block.type === "text" && block.text.text.startsWith("I see"),
+              ),
+          ),
+        30_000,
+        "Athena's answer",
+      );
+      assert.ok(seen.kind === "assistant");
+      const said = seen.blocks
+        .map((block) => (block.type === "text" ? block.text.text : ""))
+        .join("");
+      assert.match(
+        said,
+        /Project update from Alpha, blocked: Verify the queue/,
+      );
+      assert.match(
+        said,
+        /Project update from Alpha, done: Verify the queue\. The queue check passed\./,
+      );
     } finally {
       await stream.close();
     }

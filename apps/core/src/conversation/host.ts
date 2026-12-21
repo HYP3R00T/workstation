@@ -12,6 +12,7 @@ import type {
   ActiveAgent,
   AgentDefCatalog,
   AnswerAsk,
+  AskQuestion,
   CompactRequest,
   ConversationInfo,
   ConversationSetup,
@@ -135,6 +136,7 @@ import { openNodeSqliteStorage } from "../engine/durable-sqlite.ts";
 import type { ImageProcessor } from "../engine/durable-tools.ts";
 import {
   PROJECT_UPDATE_ENTRY,
+  QUESTION_ANSWER_ENTRY,
   toUsage,
   USER_ENTRY,
   type UserEntryData,
@@ -144,6 +146,7 @@ import { listProjectPaths } from "../files/project-paths.ts";
 import type { Logger } from "../logging/logger.ts";
 import { expandTools, type Profile, startsOf } from "../profiles/profiles.ts";
 import { prompts } from "../prompts/registry.ts";
+import { envelope } from "../provenance/envelope.ts";
 import { createStubToolGroup } from "../providers/stub.ts";
 import { folderFilesSection } from "../skills/folder-files.ts";
 import { SkillService } from "../skills/service.ts";
@@ -159,8 +162,22 @@ import {
   skillText,
 } from "../skills/skills.ts";
 import { AGENT_TOOL } from "../tools/agent.ts";
-import { AskSignal, answerSummary, checkAnswer } from "../tools/ask.ts";
-import { ANCHOR_TASK, MESSAGE_TASK } from "../tools/background-agents.ts";
+import {
+  AskSignal,
+  answerSummary,
+  checkAnswer,
+  decisionText,
+  type HeldQuestion,
+  type WorkerLink,
+  workerDecisions,
+} from "../tools/ask.ts";
+import {
+  AgentMessage,
+  ANCHOR_TASK,
+  agentLive,
+  decisionMessage,
+  MESSAGE_TASK,
+} from "../tools/background-agents.ts";
 import { type Checkout, makeCheckout, removeCheckout } from "./checkouts.ts";
 import { takeTurn } from "./folder-lock.ts";
 import { notesFile, notesFrom, readNotes, writeNotes } from "./notes-file.ts";
@@ -545,6 +562,7 @@ export class ConversationHost {
     };
     workers.senderOf = (id) => this.#senderOf(id);
     workers.asking = (id, asking) => this.#setAsking(id, asking);
+    workerDecisions.hold = (question) => this.#holdQuestion(question);
     workers.reported = (report) =>
       this.addInbox({
         key: report.key,
@@ -865,6 +883,11 @@ export class ConversationHost {
       this.#publish();
       if (stopped.length > 0) void this.#readFailures(stopped);
       this.#watchQuestions();
+      void this.#expireOrphaned(live).catch((error: unknown) =>
+        this.#log.warn("could not settle questions of stopped workers", {
+          error,
+        }),
+      );
     };
     update(watch.value);
     watch.start(async (call) => {
@@ -1357,6 +1380,26 @@ export class ConversationHost {
             summary,
             ...(handoff === undefined ? {} : { handoff }),
           },
+          // Athena reads the update on her next turn, so a follow-up about it has the result; no turn starts now.
+          model: [
+            {
+              role: "user",
+              content: envelope(
+                {
+                  source: {
+                    kind: "agent",
+                    name: `${project.name} coordinator`,
+                    conversationId: id,
+                  },
+                  trust: "peer",
+                  wake: "worker_report",
+                  ...(handoff === undefined ? {} : { handoff }),
+                },
+                `Project update from ${project.name}, ${report.outcome}: ${task}. ${summary}\nThe owner sees this update already; mention it only when it bears on what they ask next.`,
+              ),
+              timestamp: Date.now(),
+            },
+          ],
         },
       });
     }, context);
@@ -1555,6 +1598,7 @@ export class ConversationHost {
         if (
           item.conversationId !== id ||
           item.resolution !== undefined ||
+          item.detached === true ||
           waiting.sleeping.has(item.callId)
         )
           continue;
@@ -1648,6 +1692,7 @@ export class ConversationHost {
       origin,
       ...(item.worker === undefined ? {} : { worker: item.worker }),
       ...(item.handoff === undefined ? {} : { handoff: item.handoff }),
+      ...(item.detached === true ? { detached: true } : {}),
       state:
         item.resolution !== undefined
           ? "resolved"
@@ -1658,6 +1703,179 @@ export class ConversationHost {
       askedAt: item.askedAt,
       ...(item.savedAt === undefined ? {} : { savedAt: item.savedAt }),
     };
+  }
+
+  /**
+   * Keeps a coordinator's question for a waiting worker without the coordinator's call waiting on it: the coordinator
+   * goes on, and `answer()` hands the decision to the worker. One open question per worker wait: a second card for the
+   * same worker is refused, so one answer cannot resume it twice. A question stored before this (asked by a call that
+   * still sleeps on it) keeps waiting the old way.
+   */
+  async #holdQuestion(asked: {
+    conversationId: number;
+    callId: string;
+    question: AskQuestion;
+    link: WorkerLink;
+  }): Promise<HeldQuestion> {
+    const id = asked.conversationId;
+    const key = questionKey({ conversationId: id, callId: asked.callId });
+    const handoff = await this.#currentHandoff(id);
+    return this.#change<HeldQuestion>(async (state) => {
+      const questions = state.questions ?? [];
+      const known = questions.find((item) => item.key === key);
+      if (known !== undefined)
+        return {
+          state,
+          result: known.detached === true ? "held" : "waiting",
+        };
+      const open = questions.find(
+        (item) =>
+          item.conversationId === id &&
+          item.resolution === undefined &&
+          item.worker?.anchor === asked.link.anchor,
+      );
+      if (open !== undefined)
+        return {
+          state,
+          result: {
+            refused: `Background agent ${asked.link.anchor} already has a question waiting for the owner: "${open.question.title}". One decision answers its wait, so this one was not asked.`,
+          },
+        };
+      if (!state.conversations.some((item) => item.id === id))
+        return {
+          state,
+          result: { refused: "This conversation is gone." },
+        };
+      const stored: StoredQuestion = {
+        key,
+        conversationId: id,
+        callId: asked.callId,
+        question: asked.question,
+        worker: {
+          conversationId: asked.link.child,
+          anchor: asked.link.anchor,
+        },
+        detached: true,
+        askedAt: Date.now(),
+        ...(handoff === undefined ? {} : { handoff }),
+      };
+      return {
+        state: { ...state, questions: keepQuestions([...questions, stored]) },
+        result: "held",
+      };
+    });
+  }
+
+  /** A held question whose worker stopped has nothing left to answer: it is settled as no longer waiting. */
+  async #expireOrphaned(live: ReadonlySet<number>): Promise<void> {
+    const orphaned = (this.#state.questions ?? []).filter(
+      (item) =>
+        item.detached === true &&
+        item.resolution === undefined &&
+        item.worker !== undefined &&
+        !live.has(item.worker.anchor) &&
+        !this.#answering.has(item.key),
+    );
+    for (const item of orphaned)
+      await this.#resolveQuestion(item.key, {
+        outcome: "expired",
+        at: Date.now(),
+      });
+  }
+
+  /**
+   * Answers a held question: hands the decision to the worker that waits on it, once, and tells the coordinator in a
+   * passive notice. A rerun after a crash finds the delivery it already made and does not send it again.
+   */
+  async #answerHeld(record: StoredQuestion, request: AnswerAsk): Promise<void> {
+    const problem = checkAnswer(record.question, request.answer);
+    if (problem !== undefined) throw new WorkspaceError(400, problem);
+    if (request.answer.outcome === "discuss")
+      throw new WorkspaceError(
+        400,
+        "Answer the question on its card: this one has a worker waiting on it.",
+      );
+    const worker = record.worker;
+    if (worker === undefined)
+      throw new WorkspaceError(404, "No question is waiting for that answer.");
+    const id = record.conversationId;
+    const resolution: NonNullable<QuestionInfo["resolution"]> = {
+      outcome: request.answer.outcome,
+      label: answerSummary(record.question, request.answer).slice(0, 200),
+      at: Date.now(),
+    };
+    const text = decisionText(record.question, request.answer);
+    const channel = await this.#channel(id);
+    let gone = false;
+    await channel.conversation.commit(async (tx) => {
+      const anchor = await tx.task(worker.anchor as TaskId);
+      const sent = await tx.scanTasks(
+        { conversationId: id as ConversationId, kind: MESSAGE_TASK },
+        200,
+      );
+      if (
+        sent.items.some(
+          (task) =>
+            (task.input as { decision?: string } | undefined)?.decision ===
+            record.key,
+        )
+      )
+        return undefined;
+      if (!agentLive(anchor)) {
+        gone = true;
+        return undefined;
+      }
+      // The coordinator reads the decision on its next turn without one starting now.
+      await channel.conversation.admit(tx, {
+        type: "write",
+        requestId: `question-answer:${record.key}`,
+        entry: {
+          kind: QUESTION_ANSWER_ENTRY,
+          data: {
+            text: `The owner answered "${record.question.title}": ${resolution.label ?? ""}. Core sent the decision to background agent ${worker.anchor}.`,
+          },
+          model: [
+            {
+              role: "user",
+              content: envelope(
+                {
+                  source: { kind: "system", id: "question-answer" },
+                  trust: "system",
+                  wake: "notice",
+                },
+                `The owner answered the question you asked for background agent ${worker.anchor}. ${text}\nCore sent this decision to that agent; its report comes back to you.`,
+              ),
+              timestamp: Date.now(),
+            },
+          ],
+        },
+      });
+      // After the notice: admitting reads tables, which a transaction cannot do after its first write.
+      await tx.createTask(
+        AgentMessage,
+        decisionMessage(
+          { anchor: worker.anchor, child: worker.conversationId },
+          { conversationId: id, text },
+          record.key,
+        ),
+        { ownership: { kind: "task", taskId: worker.anchor as TaskId } },
+      );
+      return undefined;
+    }, context);
+    if (gone) {
+      await this.#resolveQuestion(record.key, {
+        outcome: "expired",
+        at: Date.now(),
+      });
+      throw new WorkspaceError(
+        409,
+        "That question is no longer waiting: its worker stopped.",
+      );
+    }
+    this.#log.info(
+      `answered held question ${record.callId} in conversation ${id}: ${request.answer.outcome}`,
+    );
+    await this.#resolveQuestion(record.key, resolution);
   }
 
   /**
@@ -4064,6 +4282,10 @@ export class ConversationHost {
       throw new WorkspaceError(409, "That question is being answered now.");
     this.#answering.add(key);
     try {
+      if (record?.detached === true) {
+        await this.#answerHeld(record, request);
+        return;
+      }
       const channel = await this.#channel(id);
       const waiting = channel.waitingAsk(request.callId);
       if (waiting === undefined)

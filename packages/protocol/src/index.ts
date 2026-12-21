@@ -1019,6 +1019,11 @@ export const QuestionInfo = z.object({
     .optional(),
   /** The Athena handoff the work belongs to. */
   handoff: z.string().optional(),
+  /**
+   * The asking call did not wait on it: the coordinator goes on working, and Core hands the answer to `worker`. Its
+   * card shows from this record in the asker's conversation too, since no live call carries it.
+   */
+  detached: z.boolean().optional(),
   state: z.enum(["pending", "saved", "resolved"]),
   /** How it was resolved, while `resolved`. */
   resolution: z

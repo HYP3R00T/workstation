@@ -1,6 +1,7 @@
 // The owner's questions as one shared decision: a worker's open question reaches the owner through its coordinator,
-// linked to that worker's wait; it can be saved for later and reopened without anything reaching the work, survives a
-// restart, is not settled by unrelated chat, and its answer resumes the worker once. A conversation of its own keeps the
+// linked to that worker's wait, without pausing the coordinator; it can be saved for later and reopened without
+// anything reaching the work, survives a restart, is not settled by unrelated chat, and its answer resumes the worker
+// once. A conversation of its own keeps the
 // old behaviour, where a message typed instead of an answer sets the question aside.
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -18,6 +19,7 @@ import type {
 import { type RunningCore, startCore } from "../core.ts";
 import { silentLogger } from "../logging/logger.ts";
 import { allItems, signIn, until } from "../testing/helpers.ts";
+import { decisionText } from "./ask.ts";
 
 describe("shared questions", () => {
   let base: string;
@@ -119,24 +121,65 @@ describe("shared questions", () => {
     assert.ok(asked.worker !== undefined);
     const workerId = asked.worker.conversationId;
     assert.equal(asked.question.link?.conversationId, workerId);
+    // Core holds it: the coordinator's call returned at once.
+    assert.equal(asked.detached, true);
     const workerBefore = await allItems(core.url, cookie, 100, workerId);
 
     // Answer later: saved, and nothing reaches the waiting work.
     assert.equal((await save(asked, true)).status, 200);
     const saved = await question((item) => item.key === asked.key);
     assert.equal(saved.state, "saved");
+    await until(async () => {
+      const listed = (await workspace()).conversations.find(
+        (item) => item.id === coordinator.id,
+      );
+      return listed?.busy === false ? listed : undefined;
+    }, 30_000);
     const listed = (await workspace()).conversations.find(
       (item) => item.id === coordinator.id,
     );
-    assert.equal(listed?.waiting, true);
-    assert.equal(listed?.parked, true);
+    assert.notEqual(listed?.waiting, true, "the coordinator is not paused");
 
-    // Unrelated chat in the project neither answers nor replaces the decision.
+    // Unrelated chat in the project neither answers nor replaces the decision, and the coordinator answers it now.
+    const lunchMark =
+      (await allItems(core.url, cookie, 100, coordinator.id)).at(-1)?.id ?? 0;
     await sendTo(coordinator.id, "short unrelated question about lunch");
-    await new Promise((resolve) => setTimeout(resolve, 500));
+    await until(
+      async () =>
+        (await allItems(core.url, cookie, 100, coordinator.id)).find(
+          (item) => item.kind === "assistant" && item.id > lunchMark + 1,
+        ),
+      30_000,
+      "the coordinator's reply while the question is saved",
+    );
     assert.equal(
       (await question((item) => item.key === asked.key)).state,
       "saved",
+    );
+
+    // A second card for the same waiting worker is refused: one answer must not resume it twice.
+    await sendTo(
+      coordinator.id,
+      `call the tool ask_human ${JSON.stringify({ title: "Second colour", kind: "confirm", agent: asked.worker.anchor })}`,
+    );
+    const refused = await until(
+      async () =>
+        (await allItems(core.url, cookie, 100, coordinator.id)).findLast(
+          (item) =>
+            item.kind === "toolResult" &&
+            item.name === "ask_human" &&
+            item.isError,
+        ),
+      30_000,
+      "the refused second question",
+    );
+    assert.ok(refused.kind === "toolResult");
+    assert.match(refused.output.text, /already has a question waiting/);
+    assert.equal(
+      (await workspace()).questions?.filter(
+        (item) => item.worker?.anchor === asked.worker?.anchor,
+      ).length,
+      1,
     );
 
     // A restart keeps it saved and waiting.
@@ -198,6 +241,14 @@ describe("shared questions", () => {
     assert.ok(decision?.kind === "user");
     assert.equal(decision.from?.trust, "peer");
     assert.equal(decision.from?.source.conversationId, coordinator.id);
+    // The coordinator gets a passive note of the decision.
+    const note = (await allItems(core.url, cookie, 100, coordinator.id)).find(
+      (item) =>
+        item.kind === "note" &&
+        item.entryKind === "workstation.question-answer",
+    );
+    assert.ok(note?.kind === "note");
+    assert.match(note.text, /Pick a colour.*Red/);
 
     // A second answer, from a stale card, is refused and wakes nothing.
     const again = await answer(coordinator.id, asked.callId, "blue");
@@ -211,21 +262,22 @@ describe("shared questions", () => {
         ),
     );
     assert.equal(decisions.length, 1);
-    // The owner messages are the two the owner sent (the unrelated one waited its turn): the card's answer wrote none.
+    // The owner messages are the ones the owner sent: the card's answer wrote none.
     const owner = await until(async () => {
       const found = ownerMessages(
         await allItems(core.url, cookie, 100, coordinator.id),
       );
-      return found.length >= 2 ? found : undefined;
+      return found.length >= 3 ? found : undefined;
     });
     assert.deepEqual(
       owner.map((item) => (item.kind === "user" ? item.text.text : "")),
       [
         "in the background report a question",
         "short unrelated question about lunch",
+        `call the tool ask_human ${JSON.stringify({ title: "Second colour", kind: "confirm", agent: asked.worker.anchor })}`,
       ],
     );
-    assert.equal(ownerBefore, 1);
+    assert.equal(ownerBefore, 3);
   });
 
   test("Athena saves a question when the owner answers later, answers it when they say so, and routes a worker reference to its coordinator", async () => {
@@ -321,6 +373,104 @@ describe("shared questions", () => {
     assert.equal(handed.from?.wake, "delegation");
     assert.equal(handed.from?.source.conversationId, athena);
     assert.ok(handed.from?.handoff !== undefined);
+  });
+
+  test("Athena's handoff runs in the coordinator while a worker's question waits, and a stopped worker's question expires", async () => {
+    const athena = (await workspace()).coordinator;
+    await sendTo(coordinator.id, "in the background report a question");
+    const asked = await question(
+      (item) =>
+        item.title === "Pick a colour" &&
+        item.state === "pending" &&
+        item.conversationId === coordinator.id,
+      "the worker's question",
+    );
+    assert.equal((await save(asked, true)).status, 200);
+    await until(async () => {
+      const found = (await workspace()).conversations.find(
+        (item) => item.id === coordinator.id,
+      );
+      return found?.busy === false;
+    }, 30_000);
+
+    // New work from Athena starts a run in the coordinator, instead of queueing behind the saved question.
+    const task = "short new task while a question waits";
+    await sendTo(
+      athena,
+      `admin admin_delegate ${JSON.stringify({ project: project.id, prompt: task })}`,
+    );
+    const handed = await until(
+      async () =>
+        (await allItems(core.url, cookie, 100, coordinator.id)).find(
+          (item) => item.kind === "user" && item.text.text.startsWith(task),
+        ),
+      30_000,
+      "the handoff in the coordinator",
+    );
+    await until(
+      async () =>
+        (await allItems(core.url, cookie, 100, coordinator.id)).find(
+          (item) => item.kind === "assistant" && item.id > handed.id,
+        ),
+      30_000,
+      "the coordinator's run on the handoff",
+    );
+    assert.equal(
+      (await question((item) => item.key === asked.key)).state,
+      "saved",
+    );
+
+    // Stopping the worker leaves nothing to answer: the question says so, and a late answer is refused.
+    const anchor = asked.worker?.anchor;
+    assert.ok(anchor !== undefined);
+    assert.equal(
+      (await request("POST", `/api/tasks/${anchor}/stop`, {})).status,
+      200,
+    );
+    const expired = await question(
+      (item) => item.key === asked.key && item.state === "resolved",
+      "the stopped worker's question",
+    );
+    assert.equal(expired.resolution?.outcome, "expired");
+    assert.equal(
+      (await answer(coordinator.id, asked.callId, "red")).status,
+      409,
+    );
+  });
+
+  test("a hold or a refusal reaches the worker as no approval", () => {
+    const question = {
+      title: "Deploy the build",
+      kind: "single" as const,
+      options: [
+        { id: "go", label: "Deploy", effect: "approve" as const },
+        { id: "wait", label: "Hold until I approve", effect: "hold" as const },
+        { id: "no", label: "Do not deploy", effect: "decline" as const },
+      ],
+      revision: "abc123",
+    };
+    const hold = decisionText(question, { outcome: "answered", value: "wait" });
+    assert.match(hold, /^Deploy the build: Hold until I approve\n/);
+    assert.match(hold, /not an approval: do not run the protected action/);
+    assert.match(
+      decisionText(question, { outcome: "answered", value: "no" }),
+      /refuses the action: do not do it/,
+    );
+    assert.match(
+      decisionText(question, { outcome: "declined" }),
+      /refuses the action/,
+    );
+    assert.match(
+      decisionText(question, { outcome: "answered", value: "go" }),
+      /covers revision abc123 only/,
+    );
+    assert.match(
+      decisionText(
+        { title: "Go on?", kind: "confirm" },
+        { outcome: "answered", value: false, note: "not today" },
+      ),
+      /^Go on\?: No \(note: not today\)\nThe answer is no/,
+    );
   });
 
   test("a question cannot be linked to an agent that is not waiting on one", async () => {

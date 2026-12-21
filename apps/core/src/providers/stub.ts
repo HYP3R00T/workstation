@@ -20,6 +20,7 @@
 // - "report a question" answers as a worker blocked on a two-choice question; a report "Background agent <id> has
 //   questions" makes a coordinator ask the owner with `ask_human` linked to that agent; "The owner answered the question
 //   you reported. <title>: <choice>" makes the worker finish with "Built the <choice> variant.";
+// - "which project updates do you see" lists the project updates in its context;
 // - "admin <tool> <json>" calls that admin tool with those arguments;
 // - "schedule tool <json>" calls the `schedule` tool with those arguments;
 // - a message containing "tool" makes it call the `stub_report` tool, which streams a long output slowly, then answer;
@@ -312,6 +313,19 @@ const answer: FauxResponseFactory = (context) => {
       ],
       { stopReason: "toolUse" },
     );
+  // "which project updates do you see": the project updates in the context, so a test can tell what reached the model.
+  if (/\bwhich project updates do you see\b/i.test(prompt)) {
+    const seen = context.messages.flatMap((message) => {
+      if (message.role !== "user") return [];
+      const found = /Project update from [^\n]*/.exec(textOf(message));
+      return found === null ? [] : [found[0]];
+    });
+    return fauxAssistantMessage(
+      seen.length === 0
+        ? "I see no project updates."
+        : `I see: ${seen.join(" | ")}`,
+    );
+  }
   // A worker's two-choice question, carried up the chain: the worker reports it, its coordinator asks the owner with
   // the question linked to that worker's wait, and the owner's decision comes back to the worker as a message.
   const decided =

@@ -130,6 +130,8 @@ export type StoredQuestion = {
   /** Set aside with Answer later. */
   savedAt?: number;
   resolution?: QuestionInfo["resolution"];
+  /** Held by Core: the asking call returned at once, and Core delivers the answer to `worker` itself. */
+  detached?: boolean;
 };
 
 /** An inbox item as stored: with the key a repeated delivery (a task rerun after a crash) would carry again. */
