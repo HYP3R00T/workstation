@@ -99,11 +99,14 @@ export function toItem(entry: EntryRecord, full = false): Item | undefined {
     case "pi.system":
       return undefined;
     case PROJECT_UPDATE_ENTRY: {
-      const update = entry.data as Extract<
-        Item,
-        { kind: "note" }
-      >["projectUpdate"];
-      if (update === undefined) break;
+      const data = entry.data as
+        | (NonNullable<Extract<Item, { kind: "note" }>["projectUpdate"]> & {
+            reference?: unknown;
+          })
+        | undefined;
+      if (data === undefined) break;
+      // The owner's quote rides along for Athena's next step; the transcript shows the update alone.
+      const { reference: _reference, ...update } = data;
       return {
         kind: "note",
         id: entry.id,

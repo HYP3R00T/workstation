@@ -808,7 +808,7 @@ describe("admin tools", () => {
     assert.equal(standaloneConv?.sectionId, undefined);
   });
 
-  test("project coordinators post one passive update per Athena handoff outcome", async () => {
+  test("project coordinators post one update per Athena handoff outcome, and each wakes Athena", async () => {
     const global = (await workspace()).coordinator;
     const task = "short note about verifying the queue";
     const delegated = await admin(global, "admin_delegate", {
@@ -863,25 +863,33 @@ describe("admin tools", () => {
       assert.equal((await sendReport(done)).isError, false);
       assert.equal((await sendReport(done)).isError, false);
       assert.equal((await sendReport(blocked)).isError, true);
-      await stream.next(
-        "items",
-        (event) =>
-          event.items.some(
-            (item) =>
-              item.kind === "note" && item.projectUpdate?.outcome === "done",
-          ),
+      // Each update starts a turn of Athena's, so she follows the work on instead of waiting for the owner to ask.
+      const updates = await until(
+        async () => {
+          const all = (await allItems(core.url, cookie, 100, global)).filter(
+            (item) => item.id > before,
+          );
+          return all.filter((item) => item.kind === "assistant").length >= 2
+            ? all
+            : undefined;
+        },
         30_000,
-      );
-      const updates = (await allItems(core.url, cookie, 100, global)).filter(
-        (item) => item.id > before,
+        "Athena's answers to both updates",
       );
       assert.deepEqual(
         updates.map((item) =>
           item.kind === "note" ? item.projectUpdate?.outcome : item.kind,
         ),
-        ["blocked", "done"],
+        ["blocked", "assistant", "done", "assistant"],
       );
-      // Athena's model reads the updates on her next turn: none started for them.
+      // The owner's quote rides with the update for Athena's next step, never into the transcript item.
+      const note = updates.find((item) => item.kind === "note");
+      assert.ok(note?.kind === "note");
+      assert.equal(
+        (note.projectUpdate as Record<string, unknown> | undefined)?.reference,
+        undefined,
+      );
+      // Her later turns still see every update.
       await request("POST", `/api/conversations/${global}/messages`, {
         clientId: randomUUID(),
         text: "which project updates do you see",
