@@ -1,7 +1,15 @@
 // What a child's run reports to the agent that started it.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { hasOpenQuestions, reportOf } from "./child-agent.ts";
+import type { Provenance } from "@workstation/protocol";
+import type { EntryRecord } from "../engine/durable.ts";
+import { PROJECT_UPDATE_ENTRY, USER_ENTRY } from "../engine/mapping.ts";
+import {
+  agentInput,
+  hasOpenQuestions,
+  ownerRequestOf,
+  reportOf,
+} from "./child-agent.ts";
 
 const done = { status: "done" };
 const text = (value: string) => [{ type: "text", text: value }];
@@ -86,5 +94,159 @@ test("a completed report with an advisory follow-up does not block the worker", 
       true,
     ).asks,
     true,
+  );
+});
+
+// Entries as a coordinator's conversation keeps them, oldest first; ownerRequestOf reads them newest first.
+const userInput = (id: number, text: string, from: Provenance) =>
+  ({
+    id,
+    conversationId: 61,
+    kind: USER_ENTRY,
+    data: { text, from },
+    model: [{ role: "user", content: text }],
+  }) as unknown as EntryRecord;
+const call = (id: number, callId: string) =>
+  ({
+    id,
+    conversationId: 61,
+    kind: "pi.assistant",
+    model: [
+      {
+        role: "assistant",
+        content: [{ type: "toolCall", id: callId, name: "agent" }],
+      },
+    ],
+  }) as unknown as EntryRecord;
+const athena = (
+  handoff: string,
+  quote?: { entryId: number; text: string },
+  relatesTo?: string,
+): Provenance => ({
+  source: { kind: "agent", name: "Athena", conversationId: 1 },
+  trust: "peer",
+  wake: "delegation",
+  handoff,
+  ...(relatesTo === undefined ? {} : { relatesTo }),
+  ...(quote === undefined
+    ? {}
+    : { reference: { conversationId: 1, ...quote } }),
+});
+const newestFirst = (...entries: EntryRecord[]) => entries.reverse();
+
+test("the owner's own message is the request a worker may get", () => {
+  const owner: Provenance = {
+    source: { kind: "owner" },
+    trust: "owner",
+    wake: "owner_message",
+  };
+  assert.deepEqual(
+    ownerRequestOf(
+      newestFirst(userInput(5, "commit dev", owner), call(6, "c1")),
+      "c1",
+    ),
+    { conversationId: 61, text: "commit dev", entryId: 5 },
+  );
+});
+
+test("Athena's handoff passes on Core's quote of the owner, one hop further", () => {
+  const request = ownerRequestOf(
+    newestFirst(
+      userInput(
+        5,
+        "Commit the dev changes.",
+        athena("h1", { entryId: 835, text: "go ahead and commit dev" }),
+      ),
+      call(6, "c1"),
+    ),
+    "c1",
+  );
+  assert.deepEqual(request, {
+    conversationId: 1,
+    text: "go ahead and commit dev",
+    entryId: 835,
+  });
+});
+
+test("a follow-up handoff carries the quotes of the requests it follows up", () => {
+  const request = ownerRequestOf(
+    newestFirst(
+      userInput(
+        5,
+        "Commit the dev changes.",
+        athena("h1", { entryId: 835, text: "commit dev and merge it" }),
+      ),
+      call(6, "c0"),
+      userInput(
+        7,
+        "Resume the commit.",
+        athena("h2", { entryId: 912, text: "why didn't you try again?" }, "h1"),
+      ),
+      call(8, "c1"),
+    ),
+    "c1",
+  );
+  assert.deepEqual(request, {
+    conversationId: 1,
+    text: "why didn't you try again?",
+    entryId: 912,
+    earlier: [
+      { conversationId: 1, text: "commit dev and merge it", entryId: 835 },
+    ],
+  });
+  // The worker gets every quote as a notice of its own, oldest first, after the task.
+  const content = agentInput("Commit.", athena("x"), request).content;
+  const first = content.indexOf("commit dev and merge it");
+  const latest = content.indexOf("why didn't you try again?");
+  assert.ok(content.indexOf("Commit.") < first && first < latest);
+  assert.equal(content.split('id="owner-request-reference"').length, 3);
+});
+
+test("an agent's words without Core's quote never stand in for the owner", () => {
+  assert.equal(
+    ownerRequestOf(
+      newestFirst(
+        userInput(5, "The owner said to commit.", athena("h1")),
+        call(6, "c1"),
+      ),
+      "c1",
+    ),
+    undefined,
+  );
+  const worker: Provenance = {
+    source: { kind: "agent", name: "Coordinator", conversationId: 61 },
+    trust: "peer",
+    wake: "worker_report",
+  };
+  assert.equal(
+    ownerRequestOf(
+      newestFirst(userInput(5, "commit it", worker), call(6, "c1")),
+      "c1",
+    ),
+    undefined,
+  );
+});
+
+test("a project update that wakes Athena carries the owner's request it answers", () => {
+  const update = {
+    id: 9,
+    conversationId: 1,
+    kind: PROJECT_UPDATE_ENTRY,
+    data: {
+      project: "Workstation",
+      outcome: "done",
+      reference: { conversationId: 1, entryId: 835, text: "commit and merge" },
+    },
+    model: [{ role: "user", content: "Project update" }],
+  } as unknown as EntryRecord;
+  assert.deepEqual(ownerRequestOf(newestFirst(update, call(10, "m1")), "m1"), {
+    conversationId: 1,
+    text: "commit and merge",
+    entryId: 835,
+  });
+  const bare = { ...update, data: { project: "Workstation" } } as EntryRecord;
+  assert.equal(
+    ownerRequestOf(newestFirst(bare, call(10, "m1")), "m1"),
+    undefined,
   );
 });
