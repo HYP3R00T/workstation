@@ -9,3 +9,7 @@ Each section says what was built, where, and its limits. The parts reuse what ex
 Core adds a short "State now" block to Athena's prompt and to each project coordinator's (a Lead), last in the state layer, before every answer. It is built from what Core holds, with no model call: each project with its coordinator's state and status note, what is running or waiting on the owner, the open work in the ledger, questions waiting for the owner and the unread Inbox. A Lead gets the same for its own project, without the Inbox. It is capped at 2,000 characters and cut with a note when longer.
 
 Code: `apps/core/src/conversation/briefing.ts`, passed into `instructionLayers` (`workspace.ts`) by the host. Durable resends only the changed section, and the briefing is last, so the parts before it stay cached.
+
+## 2. Small actions
+
+Athena and Leads now have `read` and `bash` on by default; `write` and `edit` start off. All four stay switchable per conversation, as every tool is. The prompt rule, in `athena.md` and `coordinator.md`: do quick looks yourself (read a file, `rg`, `git status`, a log); hand off anything long-running or anything that changes files or state. Athena without folders of her own now works in the Workstation folder (`~/Workstation`), so her file and shell tools have somewhere to run.

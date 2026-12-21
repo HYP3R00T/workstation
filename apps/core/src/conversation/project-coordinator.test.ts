@@ -140,28 +140,32 @@ describe("project coordinator", () => {
     }
   });
 
-  test("the global coordinator never has bash, write or edit, even switched on", async () => {
+  test("the global coordinator looks with read and bash; write and edit start off but can be switched on", async () => {
     const id = (
       (await request<Workspace>("GET", "/api/workspace")).body as Workspace
     ).coordinator;
+    const names = async () => {
+      await request("POST", `/api/conversations/${id}/messages`, {
+        clientId: randomUUID(),
+        text: "list your tools",
+      });
+      const tools = await lastAnswer(id, /^agent:|^admin_list:/m);
+      return tools
+        .split("\n")
+        .filter((line) => /^[a-z_]+: /.test(line))
+        .map((line) => line.split(":")[0]);
+    };
+    const before = await names();
+    assert.ok(before.includes("read") && before.includes("bash"));
+    for (const off of ["write", "edit"]) assert.ok(!before.includes(off), off);
     await request("PUT", `/api/conversations/${id}/tools`, {
-      tools: { write: true, edit: true, bash: true, agent: true },
+      tools: { write: true, agent: true },
     });
-    await request("POST", `/api/conversations/${id}/messages`, {
-      clientId: randomUUID(),
-      text: "list your tools",
-    });
-    const tools = await lastAnswer(id, /^agent:/m);
-    const names = tools
-      .split("\n")
-      .filter((line) => /^[a-z_]+: /.test(line))
-      .map((line) => line.split(":")[0]);
-    assert.ok(names.includes("agent"));
-    for (const gone of ["bash", "write", "edit"])
-      assert.ok(!names.includes(gone), gone);
+    const after = await names();
+    assert.ok(after.includes("write") && after.includes("agent"));
   });
 
-  test("its own switches give it any tool, and it is told it does no work", async () => {
+  test("its own switches give it any tool, and it is told to hand off the work", async () => {
     const id = (await request<Project>("GET", "/api/workspace").then(
       (found) =>
         (found.body as unknown as Workspace).projects.find(
@@ -189,7 +193,7 @@ describe("project coordinator", () => {
       clientId: randomUUID(),
       text: "show the system prompt",
     });
-    const prompt = await lastAnswer(id, /You do no work yourself/);
+    const prompt = await lastAnswer(id, /You hand off the work/);
     assert.match(prompt, /coordinator of the project "Site"/);
     assert.match(prompt, /Always say heron\./);
   });
@@ -221,7 +225,7 @@ describe("project coordinator", () => {
       )
     ).body.output.text;
     assert.match(full, /Always say heron\./);
-    assert.doesNotMatch(full, /You do no work yourself/);
+    assert.doesNotMatch(full, /You hand off the work/);
     // The switches set on the coordinator reach its workers: read, write and bash were switched on there.
     assert.doesNotMatch(full, /- read: Read a file/);
     assert.doesNotMatch(full, /- bash: Run a command/);

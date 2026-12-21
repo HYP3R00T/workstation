@@ -2774,6 +2774,20 @@ export class ConversationHost {
     );
   }
 
+  /** The folder a conversation works in; Athena without folders of her own works in the Workstation folder. */
+  #folderOf(
+    state: WorkspaceState,
+    conversation: StoredConversation,
+  ): string | undefined {
+    return (
+      folderFor(state, conversation) ??
+      (conversation.id === state.coordinator &&
+      this.#workstationFolder !== undefined
+        ? this.#root()
+        : undefined)
+    );
+  }
+
   /** Where a conversation keeps what it makes: its own folder's outputs/ and scratch/, or its project's scratch folder. */
   #folderNote(
     state: WorkspaceState,
@@ -2804,7 +2818,7 @@ export class ConversationHost {
         model,
         conversation.thinkingLevel ?? defaults.thinkingLevel,
       ).level,
-      cwd: folderFor(state, conversation) ?? null,
+      cwd: this.#folderOf(state, conversation) ?? null,
       instructions: this.#instructions(state, conversation),
       tools: this.#toolsFor(state, conversation),
       ...this.#runFor(state, conversation),
@@ -2907,7 +2921,7 @@ export class ConversationHost {
    */
   #toolsFor(state: WorkspaceState, conversation: StoredConversation) {
     const levels = this.#levelsFor(state, conversation);
-    const hasFolder = folderFor(state, conversation) !== undefined;
+    const hasFolder = this.#folderOf(state, conversation) !== undefined;
     const profile = profileOf(state, conversation);
     const parent =
       conversation.workerOf === undefined
@@ -3672,7 +3686,7 @@ export class ConversationHost {
   async setup(id: number): Promise<ConversationSetup> {
     const state = this.#state;
     const stored = this.#stored(state, id);
-    const folder = folderFor(state, stored);
+    const folder = this.#folderOf(state, stored);
     const agent = this.#agentFor(state, stored);
     const limit = this.#models.getModel(
       agent.model.provider,

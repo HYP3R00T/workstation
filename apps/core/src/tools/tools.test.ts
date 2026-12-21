@@ -166,17 +166,12 @@ describe("tools and a conversation's setup", () => {
     assert.equal(tool(current, "read")?.source, "project");
   });
 
-  test("folder tools are unavailable outside projects, and unknown tools are refused", async () => {
+  test("the global coordinator works in the Workstation folder, and unknown tools are refused", async () => {
     const workspace = (await request<Workspace>("GET", "/api/workspace")).body;
-    await request("PUT", "/api/tools", { tools: { read: true } });
     const coordinator = await setup(workspace.coordinator);
     assert.equal(tool(coordinator, "read")?.enabled, true);
-    assert.equal(tool(coordinator, "read")?.source, "defaults");
-    assert.equal(
-      tool(coordinator, "read")?.unavailable,
-      "Needs a project folder",
-    );
-    assert.equal(coordinator.folder, undefined);
+    assert.equal(tool(coordinator, "read")?.unavailable, undefined);
+    assert.ok(coordinator.folder !== undefined);
 
     const unknown = await request(
       "PUT",
@@ -188,23 +183,23 @@ describe("tools and a conversation's setup", () => {
 
   test("the coordinator's tools that start off can each be switched on", async () => {
     const workspace = (await request<Workspace>("GET", "/api/workspace")).body;
-    await request("PUT", "/api/tools", { tools: { bash: true } });
+    await request("PUT", "/api/tools", { tools: { write: true } });
     // Off by default for the coordinator, whatever the machine's switch says, and never locked.
     let current = await setup(workspace.coordinator);
-    assert.equal(tool(current, "bash")?.enabled, false);
+    assert.equal(tool(current, "write")?.enabled, false);
     assert.equal(tool(current, "admin_remember")?.enabled, false);
-    assert.doesNotMatch(tool(current, "bash")?.unavailable ?? "", /Not for/);
+    assert.doesNotMatch(tool(current, "write")?.unavailable ?? "", /Not for/);
     await request("PUT", `/api/conversations/${workspace.coordinator}/tools`, {
-      tools: { bash: true, admin_remember: true },
+      tools: { write: true, admin_remember: true },
     });
     current = await setup(workspace.coordinator);
-    assert.equal(tool(current, "bash")?.enabled, true);
+    assert.equal(tool(current, "write")?.enabled, true);
     assert.equal(tool(current, "admin_remember")?.enabled, true);
     await request("PUT", `/api/conversations/${workspace.coordinator}/tools`, {
-      tools: { bash: null, admin_remember: null },
+      tools: { write: null, admin_remember: null },
     });
     current = await setup(workspace.coordinator);
-    assert.equal(tool(current, "bash")?.enabled, false);
+    assert.equal(tool(current, "write")?.enabled, false);
   });
 
   test("shows where the context goes", async () => {
