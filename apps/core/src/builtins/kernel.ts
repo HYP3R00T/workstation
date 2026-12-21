@@ -16,6 +16,7 @@ export {
   DEFAULT_ORDER,
   delegation,
   exhaustedInfo,
+  vendorOrder,
 } from "./delegate/order.ts";
 export { launchOf, runByCall, runById, runsOf } from "./delegate/runs.ts";
 export { canOpenTerminal, openTerminal } from "./delegate/terminal.ts";

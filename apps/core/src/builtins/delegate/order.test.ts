@@ -243,4 +243,41 @@ describe("delegation order through Core", () => {
     assert.match(prompt, /2\. the built-in worker/);
     assert.doesNotMatch(prompt, /\d\. Claude Code/);
   });
+
+  test("with every coding agent switched off, no prompt mentions them", async () => {
+    await request("PUT", "/api/delegation", {
+      order: [
+        { backend: "workstation", enabled: true },
+        { backend: "codex", enabled: false },
+        { backend: "claude-code", enabled: false },
+        { backend: "antigravity", enabled: false },
+      ],
+    });
+    const opened = (
+      await request<ConversationInfo>(
+        "POST",
+        `/api/projects/${project.id}/coordinator`,
+        {},
+      )
+    ).body;
+    await send(opened.id, "show the system prompt again");
+    const prompt = await until(
+      async () => {
+        const last = (await allItems(core.url, cookie, 100, opened.id))
+          .filter((item) => item.kind === "assistant")
+          .at(-1);
+        const text = last === undefined ? "" : assistantText(last);
+        return /Hand every task to the built-in worker/.test(text)
+          ? text
+          : undefined;
+      },
+      30_000,
+      "the prompt",
+    );
+    assert.doesNotMatch(prompt, /Claude Code|Codex|Antigravity|coding agent/);
+    await send(conversation.id, "run with codex: refused now");
+    const refused = await nth(5);
+    assert.equal(refused.isError, true);
+    assert.match(refused.output.text, /switched off/);
+  });
 });

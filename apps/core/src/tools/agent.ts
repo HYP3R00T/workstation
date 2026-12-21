@@ -8,13 +8,14 @@
 // background-agents.ts (an anchor task owns it, so the conversation goes on) and builtins/delegate (an outside
 // program's process). This file only chooses between them. The design note is docs/discovery/primitives.md.
 
-import type { AgentDef } from "@workstation/protocol";
+import type { AgentDef, DelegateAgentId } from "@workstation/protocol";
 import { agentDefs, agentRole, agentsList, findAgent } from "../agents/use.ts";
 import {
   ADAPTER_IDS,
   AUTO,
   delegateTool,
   installedAgents,
+  vendorOrder,
 } from "../builtins/kernel.ts";
 import {
   defineExtension,
@@ -51,14 +52,22 @@ const refuse = (text: string): ToolExecutionResult => ({
 });
 
 function describe(): string {
-  const programs = installedAgents().map(
-    (item) =>
-      `${item.id} (${item.label}${item.installed ? "" : ", not installed here"})`,
-  );
+  const on = new Set(vendorOrder());
+  const programs = installedAgents()
+    .filter((item) => on.has(item.id as DelegateAgentId))
+    .map(
+      (item) =>
+        `${item.id} (${item.label}${item.installed ? "" : ", not installed here"})`,
+    );
   return [
     "Hand a self-contained task to another agent and get its final answer back. It sees none of this conversation: describe the task completely.",
     "action start (the default): with no `agent`, a fresh agent with your tools does the task. Give `agent` a name from the agents folders (the agents list, or a name a skill gives) to have it play that role. Set `background` to go on while it works: its answer then comes back to you as a message.",
-    `A coding agent installed on this machine takes the task when \`agent\` is one of: ${programs.join(", ")}, or "auto" for the owner's order of them. It runs in this conversation's folder with its own tools and permissions and cannot ask questions; its own permission checks can refuse commands, so an answer that says commands were refused, or no answer, means the task is not done. Use one only when the person asks for it, a skill is written for it, or the task is big enough (a multi-file change, a long investigation) to repay its start-up; say which in \`why\`. \`mode\` "read-only" (default) lets it read and answer, "edit" lets it change files. Its result ends with a shell command that opens its session in a terminal, and \`session\` continues an earlier one.`,
+    // Coding agents the owner switched off in the delegation order are not offered at all.
+    ...(programs.length === 0
+      ? []
+      : [
+          `A coding agent installed on this machine takes the task when \`agent\` is one of: ${programs.join(", ")}, or "auto" for the owner's order of them. It runs in this conversation's folder with its own tools and permissions and cannot ask questions; its own permission checks can refuse commands, so an answer that says commands were refused, or no answer, means the task is not done. Use one only when the person asks for it, a skill is written for it, or the task is big enough (a multi-file change, a long investigation) to repay its start-up; say which in \`why\`. \`mode\` "read-only" (default) lets it read and answer, "edit" lets it change files. Its result ends with a shell command that opens its session in a terminal, and \`session\` continues an earlier one.`,
+        ]),
     "action message: queue a background agent's next message (`steer` changes what it is doing now). A successful start or send acknowledges a request, not its execution. Prefer the worker report for the next dependent step. wait: wait for pending answers and get them here. stop: end one. list: this conversation's background agents.",
     "Set forwardOwnerRequest for a built-in worker if the owner's current request explicitly authorizes the delegated action. Core attaches a reference to the exact earlier owner input as a system notice. The delegated message comes from you.",
   ].join("\n");

@@ -525,6 +525,9 @@ function orderRule(order: DelegationOrder | undefined): string {
   const on = (order ?? DEFAULT_ORDER).filter((item) => item.enabled);
   if (on.length === 0)
     return "The owner switched every delegation backend off: tell them instead of starting work.";
+  // Only Workstation's own worker: coding agents go unmentioned, so nobody reaches for one.
+  if (on.every((item) => item.backend === "workstation"))
+    return "Hand every task to the built-in worker (the agent tool with no agent named).";
   return [
     "Delegation order, the owner's: send each task to the first of these that is available, and move to the next when one fails because it is out of tokens, rate limited or not signed in:",
     ...on.map(
@@ -569,6 +572,11 @@ function profileVariables(
     "project.review": project?.review === true ? "on" : undefined,
     "project.isolation": project?.isolation === true ? "on" : undefined,
     "delegation.order": orderRule(state.delegationOrder),
+    "delegation.outside": (state.delegationOrder ?? DEFAULT_ORDER).some(
+      (item) => item.enabled && item.backend !== "workstation",
+    )
+      ? "on"
+      : undefined,
     "rules.delete": DELETE_RULE,
   };
 }
