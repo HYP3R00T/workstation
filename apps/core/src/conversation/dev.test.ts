@@ -1,6 +1,7 @@
 // Athena's work on Workstation itself: who may merge, what a merge asks the owner, and Core's graceful stop.
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+import { existsSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -75,7 +76,7 @@ test("a draining Core starts no new turns", async () => {
   }
 });
 
-test("the improvement review proposes an edit to an agent's instructions, and approving commits it in the dev worktree", async () => {
+test("the improvement review proposes an edit to an agent's instructions, and approving applies it in place, uncommitted, with no dev worktree", async () => {
   const { execFileSync } = await import("node:child_process");
   const { mkdtemp, readFile, rm, writeFile } = await import("node:fs/promises");
   const { tmpdir } = await import("node:os");
@@ -139,20 +140,14 @@ test("the improvement review proposes an edit to an agent's instructions, and ap
       { decision: "approve" },
     );
     assert.equal(decided.body.state, "applied", decided.body.error);
-    const dev = join(root, "workstation-dev");
-    assert.match(
-      await readFile(
-        join(dev, "apps", "core", "src", "profiles", "coordinator.md"),
-        "utf8",
-      ),
-      /New rule\./,
-    );
-    assert.match(git(dev, "log", "-1", "--format=%s"), /^Proposal /);
-    // The folder Workstation runs from is unchanged until a merge.
+    // No dev worktree: the change is in the folder itself, uncommitted, and none was made.
     assert.match(
       await readFile(join(profiles, "coordinator.md"), "utf8"),
-      /Old rule\./,
+      /New rule\./,
     );
+    assert.equal(git(repo, "log", "-1", "--format=%s"), "init");
+    assert.match(git(repo, "status", "--short"), /coordinator\.md/);
+    assert.equal(existsSync(join(root, "workstation-dev")), false);
   } finally {
     await s.close();
     await rm(root, { recursive: true, force: true });

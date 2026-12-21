@@ -192,6 +192,7 @@ import { type BriefingWork, briefing } from "./briefing.ts";
 import {
   type Checkout,
   devWorktree,
+  existingDevWorktree,
   removeCheckout,
   syncDev,
 } from "./checkouts.ts";
@@ -995,10 +996,9 @@ export class ConversationHost {
   async #proposalTarget(proposal: Proposal): Promise<string> {
     const inside = relative(this.#repo, proposal.target);
     if (inside.startsWith("..") || isAbsolute(inside)) return proposal.target;
-    const dev = await devWorktree(this.#repo);
-    if (dev === undefined)
-      throw new Error("Workstation has no dev worktree to change.");
-    return join(dev.path, inside);
+    // Without a dev worktree the change is made in the checkout itself, left uncommitted for the owner.
+    const dev = await existingDevWorktree(this.#repo);
+    return dev === undefined ? proposal.target : join(dev.path, inside);
   }
 
   /**
@@ -1026,12 +1026,13 @@ export class ConversationHost {
     );
     const lines = index.recent(since, new Set(ids), 30_000);
     const made: Proposal[] = [];
-    const dev = await devWorktree(this.#repo);
-    if (lines.length > 0 && dev !== undefined) {
+    const dev = await existingDevWorktree(this.#repo);
+    const tree = dev?.path ?? this.#repo;
+    if (lines.length > 0) {
       const files = new Map<string, { target: string; text: string }>();
       for (const name of ["athena.md", "coordinator.md", "worker.md"]) {
         const rel = join("apps", "core", "src", "profiles", name);
-        const text = await readFile(join(dev.path, rel), "utf8").catch(
+        const text = await readFile(join(tree, rel), "utf8").catch(
           () => undefined,
         );
         if (text !== undefined)

@@ -259,6 +259,16 @@ async function merge(): Promise<Outcome> {
       detail: `The main folder is on ${main}, not a main branch.`,
     };
   const from = git(top, ["rev-parse", "HEAD"]);
+  try {
+    git(top, ["rev-parse", "--verify", "--quiet", `refs/heads/${DEV_BRANCH}`]);
+  } catch {
+    return {
+      ok: false,
+      step: "start",
+      detail: `There is no ${DEV_BRANCH} branch to merge.`,
+      from,
+    };
+  }
   const ahead = Number(
     git(top, ["rev-list", "--count", `${main}..${DEV_BRANCH}`]),
   );

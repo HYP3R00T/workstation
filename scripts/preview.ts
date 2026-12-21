@@ -2,7 +2,7 @@
 // with a copy of the owner's data home, so the owner can try a change with their real projects and sign-ins before it
 // is merged. It never runs against the live home. Athena runs it with admin_dev; the owner can too:
 //
-//   node scripts/preview.ts start [--tree <dev worktree>] [--port 7531]
+//   node scripts/preview.ts start [--tree <checkout>] [--port 7531]   (default: the dev worktree, else this checkout)
 //   node scripts/preview.ts stop
 //   node scripts/preview.ts status
 //
@@ -95,7 +95,9 @@ function defaultTree(): string {
     { encoding: "utf8" },
   ).trim();
   const top = dirname(common);
-  return join(dirname(top), `${basename(top)}-dev`);
+  // The dev worktree when there is one, otherwise the checkout itself.
+  const dev = join(dirname(top), `${basename(top)}-dev`);
+  return existsSync(join(dev, ".git")) ? dev : top;
 }
 
 /** A fresh owner-only copy of the live home, for the preview. */

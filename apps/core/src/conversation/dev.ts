@@ -1,13 +1,21 @@
 // Workstation's own dev worktree, as Athena works on it with admin_dev: where it stands, bringing the main branch's
-// new commits in, and a preview of it (scripts/preview.ts): a second Core from the dev worktree, on its own port, with a
-// copy of the owner's data home. And merging it back with admin_merge (scripts/merge-dev.ts), now or at a set time.
+// new commits in, and a preview (scripts/preview.ts): a second Core, on its own port, with a copy of the owner's data
+// home, from the dev worktree or, without one, from the main checkout. And merging it back with admin_merge
+// (scripts/merge-dev.ts), now or at a set time. Nothing here makes a dev worktree: only a project with Dev worktree on
+// does, for its workers. Without one, development happens on the main checkout's branch.
 import { execFile, spawn } from "node:child_process";
 import { openSync } from "node:fs";
 import { mkdir, readFile } from "node:fs/promises";
 import { isAbsolute, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import { devState, devWorktree, syncDev } from "./checkouts.ts";
+import {
+  DEV_BRANCH,
+  devState,
+  existingDevWorktree,
+  mainTree,
+  syncDev,
+} from "./checkouts.ts";
 
 const run = promisify(execFile);
 
@@ -47,32 +55,32 @@ export async function devAction(
   action: DevAction,
   home: string,
 ): Promise<string> {
-  const dev = await devWorktree(WORKSTATION_REPO);
-  if (dev === undefined)
-    return "Workstation's folder is not a git repository with a commit: there is no dev worktree.";
-  if (action === "sync") return syncDev(dev);
+  const dev = await existingDevWorktree(WORKSTATION_REPO);
+  const none = `No dev worktree: development happens in ${WORKSTATION_REPO}${(await mainTree(WORKSTATION_REPO)) === undefined ? "" : `, on its checked-out branch`}.`;
+  if (action === "sync") return dev === undefined ? none : syncDev(dev);
   if (action === "stop_preview") {
     const result = await preview(["stop"], home);
     return result.stopped === true
       ? "Preview stopped."
       : "No preview was running.";
   }
+  const tree = dev?.path ?? WORKSTATION_REPO;
   if (action === "preview") {
-    const result = await preview(["start", "--tree", dev.path], home);
+    const result = await preview(["start", "--tree", tree], home);
     if (result.ok !== true)
       return `The preview did not start: ${String(result.error)}`;
     return [
-      `Preview running at ${String(result.url)} from ${dev.path}, on a copy of the data in ${String(result.home)}.`,
+      `Preview running at ${String(result.url)} from ${tree}, on a copy of the data in ${String(result.home)}.`,
       result.login === undefined
         ? "No sign-in link: the owner can run `mise run login` against it."
         : `One-time sign-in link for the owner (5 minutes): ${String(result.login)}`,
       "Project folders are the owner's real ones: what is done in them from the preview is real. Stop it with stop_preview.",
     ].join("\n");
   }
-  const state = await devState(dev);
+  const state = dev === undefined ? undefined : await devState(dev);
   const running = await preview(["status"], home).catch(() => ({}));
   return [
-    `Dev worktree ${dev.path} on ${dev.branch}.`,
+    dev === undefined ? none : `Dev worktree ${dev.path} on ${dev.branch}.`,
     state === undefined
       ? ""
       : `${state.ahead} commit${state.ahead === 1 ? "" : "s"} ahead of ${state.main}, ${state.behind} behind, ${state.uncommitted} uncommitted change${state.uncommitted === 1 ? "" : "s"}.`,
@@ -82,6 +90,21 @@ export async function devAction(
   ]
     .filter(Boolean)
     .join("\n");
+}
+
+/** Whether there is a dev branch to merge. */
+async function hasDevBranch(repo: string): Promise<boolean> {
+  return run("git", [
+    "-C",
+    repo,
+    "rev-parse",
+    "--verify",
+    "--quiet",
+    `refs/heads/${DEV_BRANCH}`,
+  ]).then(
+    () => true,
+    () => false,
+  );
 }
 
 const MERGE_UNIT = "workstation-merge";
@@ -216,10 +239,15 @@ export type MergeRequest = {
 };
 
 /** One admin_merge action. */
-export function mergeAction(
+export async function mergeAction(
   request: MergeRequest,
   home: string,
 ): Promise<string> {
+  if (
+    (request.action === "now" || request.action === "schedule") &&
+    !(await hasDevBranch(WORKSTATION_REPO))
+  )
+    return `There is no ${DEV_BRANCH} branch to merge: development happens directly in ${WORKSTATION_REPO}.`;
   if (request.action === "now") return mergeNow(home, request.work);
   if (request.action === "schedule")
     return scheduleMerge(home, request.at ?? "", request.work);
@@ -233,7 +261,7 @@ export async function commitInDev(
   path: string,
   message: string,
 ): Promise<void> {
-  const dev = await devWorktree(repo);
+  const dev = await existingDevWorktree(repo);
   if (dev === undefined) return;
   const inside = relative(dev.path, path);
   if (inside.startsWith("..") || isAbsolute(inside)) return;

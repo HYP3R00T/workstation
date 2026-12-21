@@ -35,6 +35,7 @@ import {
 } from "../engine/durable.ts";
 import { PROFILES, type Profile, renderProfile } from "../profiles/profiles.ts";
 import { checkoutNote } from "./checkouts.ts";
+import { WORKSTATION_REPO } from "./dev.ts";
 
 /** A conversation as stored: the protocol's, less what Core works out live. */
 export type StoredConversation = Omit<
@@ -559,7 +560,7 @@ export function profileOf(
 
 /** What a profile's variables are read from. */
 type ProfileState = Pick<WorkspaceState, "profile"> &
-  Partial<Pick<WorkspaceState, "delegationOrder">>;
+  Partial<Pick<WorkspaceState, "delegationOrder" | "projects">>;
 
 /** What a profile's `{variables}` stand for in one conversation. */
 function profileVariables(
@@ -578,6 +579,16 @@ function profileVariables(
       ? "on"
       : undefined,
     "rules.delete": DELETE_RULE,
+    // Workstation's own project works in a dev worktree: Athena routes changes to Workstation through it.
+    "workstation.dev": (state.projects ?? []).some(
+      (item) =>
+        item.isolation === true &&
+        item.folders.some(
+          (folder) => resolve(folder) === resolve(WORKSTATION_REPO),
+        ),
+    )
+      ? "on"
+      : undefined,
   };
 }
 

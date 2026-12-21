@@ -1615,7 +1615,7 @@ export const adminReview = defineTool({
 export const adminDev = defineTool({
   name: "admin_dev",
   description:
-    "Workstation's own dev worktree: one checkout beside Workstation's folder, on the branch athena/dev, where changes to Workstation are made and tested; the folder the owner runs from is never changed. status says where it stands. sync brings the main branch's new commits in (only when nothing is uncommitted). preview starts a second Core from the dev worktree on its own port, with a copy of the owner's data, and returns its address and a one-time sign-in link: share it only when the owner asks to try the change. It takes minutes the first time (install and build). stop_preview stops it.",
+    "Workstation's development: status says whether there is a dev worktree (a checkout beside Workstation's folder on athena/dev, made only by a project with Dev worktree on) and where it stands; without one, development happens in Workstation's folder. sync brings the main branch's new commits into the dev worktree (only when nothing is uncommitted). preview starts a second Core on its own port, from the dev worktree or else Workstation's folder, with a copy of the owner's data, and returns its address and a one-time sign-in link: share it only when the owner asks to try a change. It takes minutes the first time (install and build). stop_preview stops it. This tool never makes a dev worktree.",
   parameters: obj({
     action: oneOf(["status", "sync", "preview", "stop_preview"] as const),
   }),
@@ -1640,7 +1640,7 @@ export const adminDev = defineTool({
 export const adminMerge = defineTool({
   name: "admin_merge",
   description:
-    "Merge Workstation's dev branch (athena/dev) into the branch the owner runs, with scripts/merge-dev.ts: it merges in a temporary worktree, runs the checks, fast-forwards only if they pass, restarts Core gracefully (running turns finish first) and moves back if Core does not come back healthy. The outcome lands in the work ledger. Use it only when the owner asks for a merge: now and schedule ask them to confirm first. schedule takes `at`, a local time YYYY-MM-DD HH:MM. list shows scheduled merges and the last outcomes; cancel takes the timer's name from list.",
+    "Only when a dev worktree exists (status of admin_dev): merge Workstation's dev branch (athena/dev) into the branch the owner runs, with scripts/merge-dev.ts: it merges in a temporary worktree, runs the checks, fast-forwards only if they pass, restarts Core gracefully (running turns finish first) and moves back if Core does not come back healthy. The outcome lands in the work ledger. Use it only when the owner asks for a merge: now and schedule ask them to confirm first. schedule takes `at`, a local time YYYY-MM-DD HH:MM. list shows scheduled merges and the last outcomes; cancel takes the timer's name from list.",
   parameters: obj({
     action: oneOf(["now", "schedule", "list", "cancel"] as const),
     at: opt(

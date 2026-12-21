@@ -166,7 +166,7 @@ export const OUTSIDE: ReadonlyMap<string, Profile> = new Map(
 /**
  * A profile's instructions with its variables filled in. `{name}` takes the variable's value; one that is not given
  * stays as written. A line that starts with `{if name}` is kept, without that mark, only when the variable is set and
- * not empty.
+ * not empty; one that starts with `{if !name}` only when it is not.
  */
 export function renderProfile(
   profile: Pick<Profile, "body">,
@@ -176,9 +176,10 @@ export function renderProfile(
   return profile.body
     .split("\n")
     .flatMap((line) => {
-      const condition = /^\s*\{if ([a-z][a-z0-9_.]*)\}\s?/.exec(line);
+      const condition = /^\s*\{if (!?)([a-z][a-z0-9_.]*)\}\s?/.exec(line);
       if (condition === null) return [line];
-      return has(condition[1] ?? "") ? [line.slice(condition[0].length)] : [];
+      const keep = has(condition[2] ?? "") !== (condition[1] === "!");
+      return keep ? [line.slice(condition[0].length)] : [];
     })
     .join("\n")
     .replace(/\{([a-z][a-z0-9_.]*)\}/g, (whole, name: string) =>

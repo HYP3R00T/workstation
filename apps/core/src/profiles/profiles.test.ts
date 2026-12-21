@@ -42,3 +42,9 @@ test("the owner's file with a built-in profile's name replaces it, and only then
   }
   assert.ok(PROFILES.worker.off?.includes("ask_human"));
 });
+
+test("a line under {if !name} is kept only when that is not set", () => {
+  const body = "{if !a}- Without a.\n{if a}- With a.";
+  assert.equal(renderProfile({ body }, {}), "- Without a.");
+  assert.equal(renderProfile({ body }, { a: "on" }), "- With a.");
+});
