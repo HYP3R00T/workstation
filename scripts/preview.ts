@@ -6,9 +6,10 @@
 //   node scripts/preview.ts stop
 //   node scripts/preview.ts status
 //
-// The copy is `<home>-preview` (`~/.workstation-preview`), owner-only, made fresh on each start: Core's files, its
-// SQLite stores copied consistently (VACUUM INTO), without the lock, the discovery file, the logs or the schedules
-// (so the preview never repeats the owner's scheduled work), and with interrupted turns left alone. Project folders
+// The copy is `<home>-preview` (`~/.workstation-preview`), owner-only, made fresh on each start: the machine folder's
+// files and the owner's folder (at `user/Workstation` inside the copy), the conversation store copied consistently
+// (VACUUM INTO), without the locks, the discovery file, the logs or the schedules (so the preview never repeats the
+// owner's scheduled work), and with interrupted turns left alone. Project folders
 // are the owner's real ones: what a preview agent changes there is real. Prints one JSON line.
 import { execFileSync, spawn } from "node:child_process";
 import {
@@ -26,7 +27,11 @@ import { homedir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { parseArgs } from "node:util";
-import { workstationRoot } from "../apps/core/src/conversation/folders.ts";
+import {
+  dataFolderAt,
+  resolveDataFolder,
+  resolveHome,
+} from "../apps/core/src/storage/home.ts";
 
 const { positionals, values } = parseArgs({
   allowPositionals: true,
@@ -100,68 +105,79 @@ function defaultTree(): string {
   return existsSync(join(dev, ".git")) ? dev : top;
 }
 
-/** A fresh owner-only copy of the live home, for the preview. */
-function snapshot(): void {
+/** A consistent copy of a database another process is writing. */
+function copyDatabase(from: string, to: string): void {
+  const db = new DatabaseSync(from, { readOnly: true });
+  try {
+    db.exec(`VACUUM INTO '${to.replaceAll("'", "''")}'`);
+  } finally {
+    db.close();
+  }
+}
+
+/** A fresh owner-only copy of the live machine folder and the owner's folder, for the preview. */
+async function snapshot(): Promise<void> {
   rmSync(preview, { recursive: true, force: true });
   mkdirSync(join(preview, "core"), { recursive: true, mode: 0o700 });
   chmodSync(preview, 0o700);
+  // The machine folder: sign-ins and the rest, without the lock or anything stale.
   const core = join(live, "core");
-  const skip = new Set(["core.lock", "schedules.json"]);
   for (const name of existsSync(core) ? readdirSync(core) : []) {
     if (
-      skip.has(name) ||
       name.startsWith("core.lock") ||
-      name.startsWith("backup-") ||
+      name === "search.sqlite" ||
       /\.(sqlite-wal|sqlite-shm|tmp)$/.test(name)
     )
       continue;
-    const from = join(core, name);
-    const to = join(preview, "core", name);
-    if (name.endsWith(".sqlite")) {
-      // A consistent copy of a database another process is writing.
-      const db = new DatabaseSync(from, { readOnly: true });
-      try {
-        db.exec(`VACUUM INTO '${to.replaceAll("'", "''")}'`);
-      } finally {
-        db.close();
-      }
-    } else cpSync(from, to, { recursive: true });
+    cpSync(join(core, name), join(preview, "core", name), { recursive: true });
   }
-  for (const folder of ["studios", "studio-data"])
-    if (existsSync(join(live, folder)))
-      cpSync(join(live, folder), join(preview, folder), { recursive: true });
-  // The Workstation folder the owner chose stays theirs: the preview keeps its own inside the copy.
-  const prefs = join(preview, "core", "preferences.json");
-  let chosen = "";
-  if (existsSync(prefs)) {
-    const stored = JSON.parse(readFileSync(prefs, "utf8")) as {
-      values?: Record<string, unknown>;
-    };
-    chosen = String(stored.values?.["workstation.folder"] ?? "");
-    if (stored.values !== undefined) delete stored.values["workstation.folder"];
-    writeFileSync(prefs, `${JSON.stringify(stored, null, 2)}\n`, {
-      mode: 0o600,
+  if (existsSync(join(live, "studios")))
+    cpSync(join(live, "studios"), join(preview, "studios"), {
+      recursive: true,
     });
-  }
-  // Athena's folder and the projects' notes and lead files come along; the rest of the Workstation folder stays.
+  // The owner's folder stays theirs: the preview keeps its own copy, at the default place inside the copied home.
   const ownerHome =
     values.home === undefined && process.env.WORKSTATION_HOME === undefined
       ? homedir()
       : join(live, "user");
-  const from = workstationRoot(chosen, ownerHome);
-  const to = workstationRoot("", join(preview, "user"));
-  const notes = ["notes.md", "coordinator"];
+  const from = (await resolveDataFolder(resolveHome(live), ownerHome)).root;
+  const local = join(preview, "core", "preferences.json");
+  if (existsSync(local)) {
+    const stored = JSON.parse(readFileSync(local, "utf8")) as {
+      values?: Record<string, unknown>;
+    };
+    if (stored.values !== undefined) delete stored.values["workstation.folder"];
+    writeFileSync(local, `${JSON.stringify(stored, null, 2)}\n`, {
+      mode: 0o600,
+    });
+  }
+  const to = dataFolderAt(join(preview, "user", "Workstation"));
+  // Athena's folder, settings without the schedules (the preview never repeats the owner's scheduled work), setup,
+  // studios' data, the projects' notes and lead files, and the conversation store.
+  const parts = [
+    "workstation.json",
+    "coordinator",
+    "settings",
+    "setup",
+    "studios",
+  ];
   if (existsSync(join(from, "projects")))
     for (const project of readdirSync(join(from, "projects")))
-      notes.push(
+      parts.push(
         join("projects", project, "notes.md"),
         join("projects", project, "lead.md"),
       );
-  for (const note of notes)
-    if (existsSync(join(from, note))) {
-      mkdirSync(dirname(join(to, note)), { recursive: true });
-      cpSync(join(from, note), join(to, note), { recursive: true });
+  for (const part of parts)
+    if (existsSync(join(from, part))) {
+      mkdirSync(dirname(join(to.root, part)), { recursive: true });
+      cpSync(join(from, part), join(to.root, part), { recursive: true });
     }
+  rmSync(to.schedules, { force: true });
+  const durable = join(from, "state", "durable.sqlite");
+  if (existsSync(durable)) {
+    mkdirSync(to.state, { recursive: true });
+    copyDatabase(durable, to.durable);
+  }
   execFileSync("chmod", ["-R", "go-rwx", preview]);
 }
 
@@ -181,7 +197,7 @@ async function start(): Promise<void> {
   if (!existsSync(join(tree, "apps", "core", "src", "main.ts")))
     throw new Error(`No Workstation checkout at ${tree}.`);
   await stop();
-  snapshot();
+  await snapshot();
   // The dev worktree has only what git tracks: install and build there.
   run("pnpm", ["install", "--frozen-lockfile", "--prefer-offline"], tree);
   run("pnpm", ["--filter", "@workstation/web", "build"], tree);
@@ -196,6 +212,7 @@ async function start(): Promise<void> {
       env: {
         ...process.env,
         WORKSTATION_HOME: preview,
+        WORKSTATION_DATA: "",
         WORKSTATION_CORE_PORT: String(port),
         WORKSTATION_NO_RESUME: "1",
       },

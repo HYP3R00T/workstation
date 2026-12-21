@@ -4,9 +4,9 @@
 // It changes with what matters: a quiet machine says "Nothing running". Over Home's scene it turns translucent. No
 // view toggles: the panes are opened from where they belong (the toolbox from the thread's bar, the terminal from the
 // toolbox).
-import type { Workspace } from "@workstation/protocol";
+import type { UpdateCheck, Workspace } from "@workstation/protocol";
 import { cn, Hint, StatusDot, StatusIcon } from "@workstation/ui";
-import { LayoutGridIcon } from "lucide-react";
+import { ArrowUpCircleIcon, LayoutGridIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import type { Status } from "@/features/chat/use-conversation.ts";
 import { runState } from "@/features/conversations/run-state.ts";
@@ -17,6 +17,7 @@ import {
   useUsageDays,
   useUsageTotal,
 } from "@/features/machines/use-machine.ts";
+import { useFetched } from "@/lib/use-fetched.ts";
 import { useShell } from "./shell.tsx";
 
 const compact = new Intl.NumberFormat(undefined, {
@@ -50,6 +51,11 @@ export function StatusBar({
     (item) => item.archived !== true && runState(item, false).kind === "parked",
   );
   const connected = status === "live";
+  // Core checks for an update every few hours; this reads its last answer now and then.
+  const update = useFetched<UpdateCheck>(
+    "/api/about/updates",
+    10 * 60 * 1000,
+  ).value;
   return (
     <footer
       // The same solid surface as the rail, so the two frame the page together; a hairline marks where they meet it.
@@ -107,6 +113,22 @@ export function StatusBar({
         </Segment>
       )}
       <div className="flex-1" />
+      {update?.status === "behind" || update?.running === true ? (
+        <Segment
+          label={
+            update.running === true
+              ? "Updating Workstation"
+              : "An update is ready: open About"
+          }
+          className="text-foreground"
+          onClick={() => shell.openPreferences("about")}
+        >
+          <ArrowUpCircleIcon
+            className={cn("size-3", update.running === true && "animate-pulse")}
+          />
+          {update.running === true ? "Updating" : "Update"}
+        </Segment>
+      ) : null}
       {today?.tokens !== undefined ? (
         <Segment
           label="Tokens spent on this machine today"

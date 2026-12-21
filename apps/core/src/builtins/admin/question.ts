@@ -33,7 +33,7 @@ export function adminQuestion(
     return {
       title: "Merge the dev worktree into Workstation?",
       message:
-        "Athena's changes on athena/dev get merged after the checks pass, and Core restarts on them; it moves back if Core does not come back healthy. Say yes to merge, now or at the time Athena named.",
+        "Athena's changes on dev get merged after the checks pass, and Core restarts on them; it moves back if Core does not come back healthy. Say yes to merge, now or at the time Athena named.",
       kind: "confirm",
     };
   const required =

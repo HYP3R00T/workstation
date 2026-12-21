@@ -64,8 +64,8 @@ describe("Preferences", () => {
         "preferences",
         (event) => event.preferences.revision === saved.body.revision,
       );
-      assert.equal((await stat(core.home.preferences)).mode & 0o777, 0o600);
-      assert.match(await readFile(core.home.preferences, "utf8"), /debug/);
+      assert.equal((await stat(core.data.preferences)).mode & 0o777, 0o600);
+      assert.match(await readFile(core.data.preferences, "utf8"), /debug/);
     } finally {
       await events.close();
     }

@@ -20,10 +20,10 @@ Settings are declared once in `packages/protocol/src/settings.ts`, with a key, t
 
 There are two places, and the owner chose on 2026-12-10 that themes and key bindings stay strictly in each browser:
 
-| Place     | Kept by                                                                    | Settings now                                                                                                          |
-| --------- | -------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| `client`  | this browser (localStorage), never sent to Core                            | light or dark, the light and dark themes, custom themes, key rules, send with Enter, sidebar sizes and which are open |
-| `machine` | that machine's Core, in `~/.workstation/core/preferences.json`, owner-only | the models the model picker offers, in order; the log level; later studios and memory                                 |
+| Place     | Kept by                                                                                                                                                                                     | Settings now                                                                                                          |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `client`  | this browser (localStorage), never sent to Core                                                                                                                                             | light or dark, the light and dark themes, custom themes, key rules, send with Enter, sidebar sizes and which are open |
+| `machine` | that machine's Core, in the owner's folder's `settings/preferences.json` (settings marked `local` in `~/.workstation/core/preferences.json`, see [Your folder](data-folder.md)), owner-only | the models the model picker offers, in order; the log level; later studios and memory                                 |
 
 A new browser starts from the defaults; themes move between browsers by export and import. Nothing is shared across all machines yet: that needs one machine to copy from, and is not built.
 

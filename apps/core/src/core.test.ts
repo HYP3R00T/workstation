@@ -55,13 +55,13 @@ describe("Core", () => {
   });
 
   test("keeps its data owner-only", async () => {
-    for (const path of [core.home.root, core.home.core]) {
+    for (const path of [core.home.root, core.home.core, core.data.state]) {
       assert.equal((await stat(path)).mode & 0o777, 0o700, path);
     }
     for (const path of [
       core.home.token,
       core.home.discovery,
-      core.home.durable,
+      core.data.durable,
     ]) {
       assert.equal((await stat(path)).mode & 0o777, 0o600, path);
     }

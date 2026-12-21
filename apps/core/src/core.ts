@@ -13,7 +13,6 @@ import {
 import { Auth } from "./auth/auth.ts";
 import { admin } from "./builtins/admin/admin.ts";
 import { Scheduler, scheduleItem, scheduling } from "./builtins/kernel.ts";
-import { workstationRoot } from "./conversation/folders.ts";
 import { harnessSettingsFrom } from "./conversation/harness-settings.ts";
 import { ConversationHost } from "./conversation/host.ts";
 import { RoutingLog } from "./conversation/routing.ts";
@@ -28,6 +27,7 @@ import {
   type LogLevel,
   silentLogger,
 } from "./logging/logger.ts";
+import { Updates } from "./machine/about.ts";
 import { PreferencesStore } from "./preferences/store.ts";
 import { createEchoProvider } from "./providers/echo.ts";
 import { ProviderHost } from "./providers/host.ts";
@@ -35,9 +35,13 @@ import { prunePicker } from "./providers/picker.ts";
 import { createStubProvider } from "./providers/stub.ts";
 import { SecretStore } from "./secrets/store.ts";
 import {
+  type DataFolder,
   type Home,
+  noteComputer,
+  prepareDataFolder,
   prepareHome,
   removeFile,
+  resolveDataFolder,
   resolveHome,
   writePrivateFile,
 } from "./storage/home.ts";
@@ -51,8 +55,10 @@ export const DEFAULT_PORT = 7431;
 export const HOST = "127.0.0.1";
 
 export type CoreOptions = {
-  /** `~/.workstation` unless given (or `WORKSTATION_HOME`). */
+  /** The machine folder: `~/.workstation` unless given (or `WORKSTATION_HOME`). */
   home?: string;
+  /** The owner's folder, over `WORKSTATION_DATA` and the machine's setting. */
+  data?: string;
   /** Reload a studio when its files change. On unless false. */
   watchStudios?: boolean;
   /** 0 picks a free port. */
@@ -93,6 +99,7 @@ export type Discovery = {
 export type RunningCore = {
   readonly url: string;
   readonly home: Home;
+  readonly data: DataFolder;
   /** A fresh one-time login link. */
   loginLink(): string;
   /** Stops new turns and waits for running ones to end, at most `timeoutMs`; returns those still running. */
@@ -107,7 +114,20 @@ export async function startCore(
   // Everything Core creates, Durable's storage included, is owner-only.
   process.umask(0o077);
   await prepareHome(home);
+  // A Core with a machine folder of its own (tests, a second instance) keeps the owner's folder inside it too.
+  const userHome =
+    options.userHome ??
+    (options.home === undefined && process.env.WORKSTATION_HOME === undefined
+      ? homedir()
+      : join(home.root, "user"));
+  const data = await resolveDataFolder(
+    home,
+    userHome,
+    options.data ?? process.env.WORKSTATION_DATA,
+  );
   const lock = acquireLock(home.lock);
+  // One Core per owner's folder too: two machine folders may name the same one.
+  let dataLock: ReturnType<typeof acquireLock> | undefined;
   let conversation: ConversationHost | undefined;
   let scheduler: Scheduler | undefined;
   let studioHost: StudioHost | undefined;
@@ -120,7 +140,13 @@ export async function startCore(
       tokenPath: home.token,
       sessionsPath: home.sessions,
     });
-    const preferences = await PreferencesStore.open(home.preferences);
+    await prepareDataFolder(data);
+    dataLock = acquireLock(join(data.state, "core.lock"));
+    const newComputer = await noteComputer(home, data);
+    const preferences = await PreferencesStore.open(
+      data.preferences,
+      home.localPreferences,
+    );
     log =
       options.log ??
       createLogger({
@@ -132,7 +158,7 @@ export async function startCore(
     unsubscribeLevel = preferences.subscribe(() =>
       logger.setLevel(preferences.value("logging.level") as LogLevel),
     );
-    logger.info("starting", { home: home.root });
+    logger.info("starting", { home: home.root, data: data.root });
     providers = await ProviderHost.open({
       credentialsPath: home.credentials,
       deviceIdPath: home.deviceId,
@@ -152,21 +178,14 @@ export async function startCore(
     const rtk = new Rtk();
     conversation = await ConversationHost.open({
       secrets,
-      // A Core with a home of its own (tests, a second instance) keeps the Workstation folder inside that home too.
-      workstationFolder: () =>
-        workstationRoot(
-          String(preferences.value("workstation.folder") ?? ""),
-          options.userHome ??
-            (options.home === undefined &&
-            process.env.WORKSTATION_HOME === undefined
-              ? homedir()
-              : join(home.root, "user")),
-        ),
+      workstationFolder: () => data.root,
       shorten: (command) =>
         preferences.value("tools.shortOutput") === false
           ? Promise.resolve(undefined)
           : rtk.rewrite(command),
-      storagePath: home.durable,
+      storagePath: data.durable,
+      searchPath: home.search,
+      newComputer,
       models: providers.models,
       defaultModel: providers.defaultModel,
       stubToolLineDelayMs: options.stubToolLineDelayMs ?? 15,
@@ -225,7 +244,7 @@ export async function startCore(
           Number.POSITIVE_INFINITY,
       },
       log,
-      workstationHome: home.root,
+      workstationHome: data.root,
       ...(options.userHome === undefined ? {} : { userHome: options.userHome }),
       ...(options.resume === false ? { resume: false } : {}),
       ...(options.workstationRepo === undefined
@@ -245,7 +264,7 @@ export async function startCore(
     // A picker entry left from a provider disconnected earlier goes now.
     await prunePicker(preferences, providers);
     scheduler = await Scheduler.open({
-      path: home.schedules,
+      path: data.schedules,
       log,
       runner: {
         send: async (id, text, from) => {
@@ -290,11 +309,11 @@ export async function startCore(
         : [...own, options.webOrigin];
     };
     const publicUrl = () => options.webOrigin ?? url;
-    await clearBuilds(home.studioData);
+    await clearBuilds(data.studioData);
     const studios = await StudioHost.open({
       home: home.studios,
-      data: home.studioData,
-      config: home.studioConfig,
+      data: data.studioData,
+      config: data.studioConfig,
       conversations: opened,
       log,
       ...(options.watchStudios === false ? { watch: false } : {}),
@@ -308,7 +327,17 @@ export async function startCore(
     if (admin.ops !== undefined)
       admin.ops.usageDays = (count) => usageDays.list(count);
     const terminals = new Terminals();
+    const updates = new Updates(home.core);
+    // Only the owner's own Core asks the remote on its own; tests and previews, with a machine folder of their own, never.
+    if (
+      options.home === undefined &&
+      process.env.WORKSTATION_HOME === undefined
+    )
+      updates.start();
     const handler = createHandler({
+      updates,
+      machineHome: home.root,
+      logs: home.logs,
       studios,
       usageDays,
       terminals,
@@ -370,6 +399,7 @@ export async function startCore(
     return {
       url,
       home,
+      data,
       loginLink: () => `${publicUrl()}/login?code=${auth.issueCode().code}`,
       drain: async (timeoutMs) => {
         // Scheduled messages wait for the next Core: none starts while this one drains.
@@ -380,6 +410,7 @@ export async function startCore(
       close: () => {
         closing ??= (async () => {
           clearInterval(archiveSweep);
+          updates.close();
           await terminals.closeAll();
           usageDays.close();
           http.closeAllConnections();
@@ -391,6 +422,7 @@ export async function startCore(
           await opened.close();
           await auth.flush();
           await removeFile(home.discovery);
+          dataLock?.release();
           lock.release();
           unsubscribeLevel();
           logger.info("stopped");
@@ -406,6 +438,7 @@ export async function startCore(
     scheduling.scheduler = undefined;
     providers?.close();
     await conversation?.close().catch(() => {});
+    dataLock?.release();
     lock.release();
     unsubscribeLevel();
     log.error("failed to start", { error });

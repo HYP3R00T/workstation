@@ -10,6 +10,8 @@
     "dev": "node --watch src/main.ts --dev",
     "login-link": "node src/cli/login-link.ts",
     "ws": "node src/cli/ws.ts",
+    "restart": "node src/cli/restart.ts",
+    "update": "node src/cli/update.ts",
     "typecheck": "tsc",
     "test": "node --test",
     "test:live": "node --test --test-concurrency=1 \"live/*.live.ts\""

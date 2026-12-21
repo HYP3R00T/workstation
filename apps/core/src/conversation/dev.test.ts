@@ -154,13 +154,12 @@ test("the improvement review proposes an edit to an agent's instructions, and ap
   }
 });
 
-test("the improvement review changes the coordinator's own files at once, committed there, and rejecting reverts it", async () => {
+test("the improvement review changes the coordinator's own files at once, and rejecting reverts it", async () => {
   const s = await scriptedCore({ adminMode: "full" });
   try {
     const { readFile } = await import("node:fs/promises");
-    const { execFileSync } = await import("node:child_process");
     const { allItems, signIn, until } = await import("../testing/helpers.ts");
-    const folder = join(s.core.home.root, "user", "Workstation", "coordinator");
+    const folder = join(s.core.data.root, "coordinator");
     const operating = join(folder, "operating.md");
     const line =
       (await readFile(operating, "utf8"))
@@ -199,11 +198,6 @@ test("the improvement review changes the coordinator's own files at once, commit
     assert.equal(made?.state, "applied", made?.error);
     assert.equal(made?.auto, true);
     assert.match(await readFile(operating, "utf8"), / Learned\./);
-    const log = () =>
-      execFileSync("git", ["-C", folder, "log", "-1", "--format=%s"], {
-        encoding: "utf8",
-      }).trim();
-    assert.equal(log(), "Learned: It kept asking.");
     const reverted = await s.request<{ state: string; error?: string }>(
       "POST",
       `/api/proposals/${made?.id}`,
@@ -211,7 +205,6 @@ test("the improvement review changes the coordinator's own files at once, commit
     );
     assert.equal(reverted.body.state, "reverted", reverted.body.error);
     assert.doesNotMatch(await readFile(operating, "utf8"), / Learned\./);
-    assert.equal(log(), "Reverted: It kept asking.");
   } finally {
     await s.close();
   }

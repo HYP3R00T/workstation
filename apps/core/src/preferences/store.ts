@@ -1,5 +1,7 @@
 // This machine's preferences (settings of place `machine`: providers' models, the log level and so on), kept by
-// Core in `core/preferences.json`. Every write names the revision it was based on; a write based on an older one
+// Core in the owner's folder, `settings/preferences.json`, so they travel with it. Settings marked `local` (where that
+// folder is, which editor opens files) belong to this computer and are kept apart, in the machine folder's
+// `core/preferences.json`; the two read as one. Every write names the revision it was based on; a write based on an older one
 // is refused, so two browsers cannot silently overwrite each other's changes.
 //
 // Client settings (theme, key rules, how the message box sends) live in each client and are refused here. Until
@@ -86,22 +88,40 @@ function foldFavorites(values: unknown): unknown {
   };
 }
 
+function isLocal(key: string): boolean {
+  return settingDefinition(key)?.local === true;
+}
+
+async function readIfThere(path: string): Promise<string | undefined> {
+  return readFile(path, "utf8").catch((error: unknown) => {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
+    throw error;
+  });
+}
+
 export class PreferencesStore {
   readonly #path: string;
+  readonly #localPath: string | undefined;
   #stored: Stored;
   readonly #listeners = new Set<(preferences: Preferences) => void>();
   #queue: Promise<unknown> = Promise.resolve();
 
-  private constructor(path: string, stored: Stored) {
+  private constructor(
+    path: string,
+    localPath: string | undefined,
+    stored: Stored,
+  ) {
     this.#path = path;
+    this.#localPath = localPath;
     this.#stored = stored;
   }
 
-  static async open(path: string): Promise<PreferencesStore> {
-    const text = await readFile(path, "utf8").catch((error: unknown) => {
-      if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
-      throw error;
-    });
+  /** `localPath`, when given, keeps the `local` settings apart from the rest. */
+  static async open(
+    path: string,
+    localPath?: string,
+  ): Promise<PreferencesStore> {
+    const text = await readIfThere(path);
     const stored: Stored = { values: {} };
     if (text !== undefined) {
       const parsed = JSON.parse(text) as {
@@ -131,7 +151,22 @@ export class PreferencesStore {
         stored.earlierClient = earlier;
       }
     }
-    return new PreferencesStore(path, stored);
+    if (localPath !== undefined) {
+      const local = await readIfThere(localPath);
+      const values =
+        local === undefined
+          ? {}
+          : validIn(
+              "machine",
+              (JSON.parse(local) as { values?: unknown }).values,
+            );
+      // Each kind is read from its own file only.
+      for (const key of Object.keys(stored.values))
+        if (isLocal(key)) delete stored.values[key];
+      for (const [key, value] of Object.entries(values))
+        if (isLocal(key)) stored.values[key] = value;
+    }
+    return new PreferencesStore(path, localPath, stored);
   }
 
   get(): Preferences {
@@ -199,7 +234,23 @@ export class PreferencesStore {
       next.values[key] = value;
     }
     this.#stored = next;
-    await writePrivateFile(this.#path, `${JSON.stringify(next, null, 2)}\n`);
+    if (this.#localPath === undefined) {
+      await writePrivateFile(this.#path, `${JSON.stringify(next, null, 2)}\n`);
+    } else {
+      const shared: Stored = { ...next, values: {} };
+      const local: Record<string, unknown> = {};
+      for (const [key, value] of Object.entries(next.values))
+        if (isLocal(key)) local[key] = value;
+        else shared.values[key] = value;
+      await writePrivateFile(
+        this.#path,
+        `${JSON.stringify(shared, null, 2)}\n`,
+      );
+      await writePrivateFile(
+        this.#localPath,
+        `${JSON.stringify({ values: local }, null, 2)}\n`,
+      );
+    }
     const current = this.get();
     for (const listener of this.#listeners) listener(current);
     return current;

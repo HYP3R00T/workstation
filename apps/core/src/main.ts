@@ -36,7 +36,7 @@ try {
       : { webOrigin }),
   });
   console.log(
-    `core: listening on ${core.url} (pid ${process.pid}, data in ${core.home.core})`,
+    `core: listening on ${core.url} (pid ${process.pid}; your folder ${core.data.root}, this machine's in ${core.home.root})`,
   );
   console.log(
     `core: open this one-time login link within 5 minutes: ${core.loginLink()}`,

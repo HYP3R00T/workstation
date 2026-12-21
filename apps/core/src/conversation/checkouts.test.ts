@@ -1,4 +1,4 @@
-// The dev worktree: one per repository, beside its main tree on `athena/dev`, synced from the main branch when clean.
+// The dev worktree: one per repository, beside its main tree on `dev`, synced from the main branch when clean.
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { access, mkdtemp, rm, writeFile } from "node:fs/promises";

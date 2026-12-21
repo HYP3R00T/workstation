@@ -1,4 +1,4 @@
-// The global coordinator's own folder, `coordinator/` in the Workstation folder: the hand-written parts of who she is,
+// The global coordinator's own folder, `coordinator/` in the owner's folder (named for the role, so renaming her changes nothing on disk): the hand-written parts of who she is,
 // kept as files the owner can open, edit and version, and that Workstation's upgrades never overwrite.
 //
 //   persona.md     her name (frontmatter) and her voice, personality and focus, one `## ` section each
@@ -6,15 +6,13 @@
 //   notes.md       the facts she keeps, one bullet each, in her prompt on every turn (src/conversation/notes-file.ts)
 //   topics/*.md    details she reads when a task needs them
 //
-// The folder is a git repository: Core commits every change, its own and anyone else's, so each edit has history and
-// can be reverted. The files are the truth; Core keeps a copy in the workspace and reads them before she answers.
+// The folder is part of the owner's folder, which they may track with git as one repository; Core makes no commits of
+// its own. The files are the truth; Core keeps a copy in the workspace and reads them before she answers.
 // A project's Lead has one such file, `lead.md` beside the project's notes. See docs/discovery/coordinator-files.md.
-import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { mkdir, readFile, rename, stat, writeFile } from "node:fs/promises";
 import { dirname, join, relative, resolve, sep } from "node:path";
-import { promisify } from "node:util";
 import type {
   CoordinatorProfile,
   InstructionSection,
@@ -23,9 +21,7 @@ import { profileFile } from "../profiles/profiles.ts";
 import { parseFrontmatter } from "../skills/frontmatter.ts";
 import { folderName } from "./folders.ts";
 
-const run = promisify(execFile);
-
-/** Her folder in the Workstation folder. */
+/** Her folder in the owner's folder. */
 export function coordinatorFolder(root: string): string {
   return join(root, "coordinator");
 }
@@ -193,61 +189,6 @@ export function applyEdit(text: string, edit: FileEdit): string {
   );
 }
 
-// ---- Git
-
-/** One git command at a time per folder, so two commits never race for the index. */
-const queues = new Map<string, Promise<unknown>>();
-
-function serial<T>(folder: string, work: () => Promise<T>): Promise<T> {
-  const before = queues.get(folder) ?? Promise.resolve();
-  const next = before.then(work, work);
-  queues.set(
-    folder,
-    next.catch(() => {}),
-  );
-  return next;
-}
-
-const git = (folder: string, args: readonly string[]) =>
-  run(
-    "git",
-    [
-      "-C",
-      folder,
-      "-c",
-      "user.name=Workstation",
-      "-c",
-      "user.email=workstation@localhost",
-      "-c",
-      "commit.gpgsign=false",
-      ...args,
-    ],
-    { timeout: 15_000 },
-  );
-
-/**
- * Commits whatever changed in the folder with a one-line message; returns whether it made a commit. Makes the folder a
- * repository first when it is not one. Never throws: a machine without git keeps the files without history.
- */
-export function commitFolder(
-  folder: string,
-  message: string,
-): Promise<boolean> {
-  return serial(folder, async () => {
-    try {
-      if (!(await exists(join(folder, ".git"))))
-        await git(folder, ["init", "-q"]);
-      const { stdout } = await git(folder, ["status", "--porcelain"]);
-      if (stdout.trim() === "") return false;
-      await git(folder, ["add", "-A"]);
-      await git(folder, ["commit", "-q", "--no-verify", "-m", message]);
-      return true;
-    } catch {
-      return false;
-    }
-  });
-}
-
 // ---- Setting the folder up
 
 export type Seed = {
@@ -255,24 +196,21 @@ export type Seed = {
 };
 
 /**
- * Makes her folder when it is missing, once, from what Core kept before (2026-12-21): persona.md from her name and
- * the owner's instructions for her, operating.md from the built-in profile, notes.md moved from the top of the
- * Workstation folder, and topics/. A file that is already there is left alone, so this can run on every start; the
- * one exception is an operating.md nobody has changed since it was made, which follows the built-in file when that
- * changes. Returns what it did, as a commit message, or undefined when it did nothing.
+ * Makes her folder and its files when missing: persona.md from her name and the owner's instructions for her,
+ * operating.md from the built-in profile, and topics/. A file that is already there is left alone, so this can run on
+ * every start; the one exception is an operating.md nobody has changed since it was made, which follows the built-in
+ * file when that changes.
  */
 export async function ensureCoordinatorFolder(
   root: string,
   seed: Seed,
-): Promise<string | undefined> {
+): Promise<void> {
   const folder = coordinatorFolder(root);
-  const fresh = !(await exists(folder));
   await mkdir(join(folder, "topics"), { recursive: true });
   const persona = coordinatorFile(root, "persona");
   if (!(await exists(persona)))
     await writeText(persona, renderPersona(seed.profile));
   const operating = coordinatorFile(root, "operating");
-  let followed = false;
   const current = await readText(operating);
   if (current === undefined) {
     const shipped = builtinOperating();
@@ -286,22 +224,14 @@ export async function ensureCoordinatorFolder(
       seeded !== hashOf(builtinOperating())
     ) {
       await resetOperating(root);
-      followed = true;
     }
   }
-  const notes = coordinatorFile(root, "notes");
-  const oldNotes = join(root, "notes.md");
-  if (!(await exists(notes)) && (await exists(oldNotes)))
-    await rename(oldNotes, notes);
   const topics = join(folder, "topics", "README.md");
   if (!(await exists(topics)))
     await writeText(
       topics,
       "# Topics\n\nOne file per subject, read when a task needs it: details too long for notes.md.\n",
     );
-  if (fresh) return "Set up from what Workstation kept";
-  if (followed) return "operating.md follows Workstation's new version";
-  return undefined;
 }
 
 /** The hash of the built-in operating file operating.md was made from, when Core recorded one. */
@@ -328,7 +258,7 @@ export async function operatingOutdated(root: string): Promise<boolean> {
   return seeded !== undefined && seeded !== hashOf(builtinOperating());
 }
 
-/** Replaces operating.md with the built-in file as it ships now; the old one stays in the folder's history. */
+/** Replaces operating.md with the built-in file as it ships now; the old one stays in the owner's git history, if any. */
 export async function resetOperating(root: string): Promise<void> {
   const shipped = builtinOperating();
   await writeText(coordinatorFile(root, "operating"), shipped);

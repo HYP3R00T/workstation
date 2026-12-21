@@ -311,7 +311,7 @@ function ProfileForm({
         <SettingsGroup>
           <SettingsRow
             label="Folder"
-            info={`${profile.folder ?? "Her folder"}: persona.md, operating.md, notes.md and topics/. Edit them anywhere; every change is committed there, so any edit can be undone.`}
+            info={`${profile.folder ?? "Her folder"}: persona.md, operating.md, notes.md and topics/. Edit them anywhere. They are part of your own folder: track it with git to keep their history.`}
           >
             <OpenIn folder={profile.folder} />
           </SettingsRow>
@@ -471,8 +471,8 @@ function Instructions({
             <span className="inline-flex items-center gap-0.5">
               <InfoTip label="Workstation's version changed">
                 Workstation's built-in version changed since this file was made.
-                Replace it with the new one; yours stays in the folder's
-                history.
+                Replace it with the new one; yours stays in your git history if
+                you track your folder.
               </InfoTip>
               <IconButton
                 label="Replace with Workstation's new version"
