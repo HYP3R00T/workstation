@@ -2,7 +2,7 @@
 // place. A question shows its options there and the answer goes straight to the thread, which keeps running; a
 // failure or a report says what happened and opens its thread. Keys: J and K move, 1 to 9 answer, E marks it done,
 // Enter opens the thread.
-import type { InboxItem, Workspace } from "@workstation/protocol";
+import type { InboxItem, QuestionInfo, Workspace } from "@workstation/protocol";
 import {
   Button,
   cn,
@@ -50,6 +50,8 @@ export type Entry = {
   kind: "question" | "error" | "report" | "schedule" | "studio";
   unread: boolean;
   item?: InboxItem;
+  /** A question Core holds for a worker (no live call carries it): the card answers this one. */
+  question?: QuestionInfo;
 };
 
 const tabStore = createStore<Tab>("needs");
@@ -81,6 +83,24 @@ export function useEntries(workspace: Workspace | undefined) {
           kind: "question",
           unread: true,
         }),
+      ),
+      // A question a coordinator asked for a worker leaves the coordinator working, so its run does not wait on it.
+      ...(workspace.questions ?? []).flatMap((info): Entry[] =>
+        info.detached === true && info.state !== "resolved"
+          ? [
+              {
+                key: `q${info.key}`,
+                conversationId: info.conversationId,
+                title: info.title,
+                from: where(info.conversationId),
+                line: "Waiting on your answer",
+                at: info.askedAt,
+                kind: "question",
+                unread: true,
+                question: info,
+              },
+            ]
+          : [],
       ),
       ...board.failed.map(
         (card): Entry => ({
@@ -412,7 +432,11 @@ function Question({
     entry.conversationId,
     "workstation.outbox.inbox",
   );
-  const asks = conversation.live.asks ?? [];
+  const held = entry.question;
+  const asks =
+    held === undefined
+      ? (conversation.live.asks ?? [])
+      : [{ callId: held.callId, question: held.question }];
   const saved = new Set(
     (conversation.workspace?.questions ?? []).flatMap((item) =>
       item.conversationId === entry.conversationId && item.state === "saved"
@@ -443,11 +467,22 @@ function Question({
             key={ask.callId}
             question={ask.question}
             onAnswer={async (answer) => {
-              const problem = await conversation.answer(ask.callId, answer);
+              const problem =
+                held === undefined
+                  ? await conversation.answer(ask.callId, answer)
+                  : await workspaceApi.answerQuestion(
+                      held.conversationId,
+                      held.callId,
+                      answer,
+                    );
               if (problem === undefined) onDone();
               return problem;
             }}
-            saved={saved.has(ask.callId)}
+            saved={
+              held === undefined
+                ? saved.has(ask.callId)
+                : held.state === "saved"
+            }
             onSave={(next) =>
               void workspaceApi.saveQuestion(
                 entry.conversationId,

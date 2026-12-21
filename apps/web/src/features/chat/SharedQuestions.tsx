@@ -212,7 +212,10 @@ function SavedQuestions({
   );
 }
 
-/** In a worker's conversation: the question its coordinator asked the owner for it, answered here or anywhere else. */
+/**
+ * In a worker's conversation: the question its coordinator asked the owner for it, answered here or anywhere else. In
+ * the coordinator's: the questions it asked for its workers without waiting on them, which no live call carries.
+ */
 export function WorkerQuestions({
   workspace,
   conversationId,
@@ -225,7 +228,8 @@ export function WorkerQuestions({
   const now = useNow(15_000);
   const linked = (workspace?.questions ?? []).filter(
     (item) =>
-      item.worker?.conversationId === conversationId &&
+      (item.worker?.conversationId === conversationId ||
+        (item.detached === true && item.conversationId === conversationId)) &&
       (item.state !== "resolved" || recentlySettled(item, now)),
   );
   if (linked.length === 0) return null;
