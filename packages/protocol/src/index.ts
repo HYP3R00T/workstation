@@ -1047,6 +1047,49 @@ export const QuestionInfo = z.object({
 });
 export type QuestionInfo = z.infer<typeof QuestionInfo>;
 
+/** Where a piece of work in the ledger stands. `waiting_on_owner` is worked out from the questions waiting for the owner. */
+export const WorkState = z.enum([
+  "queued",
+  "running",
+  "waiting_on_owner",
+  "blocked",
+  "done",
+  "failed",
+]);
+export type WorkState = z.infer<typeof WorkState>;
+
+/**
+ * One piece of work in the ledger: what Athena handed to a project, a worker a coordinator started, or something
+ * Athena or the owner tracks by hand. Delegation makes rows; reports, questions and workers ending move them along.
+ */
+export const WorkItem = z.object({
+  id: z.string(),
+  title: z.string(),
+  projectId: z.string().optional(),
+  /** Who has it: Athena, a project's coordinator, a worker, or the owner. */
+  owner: z.enum(["athena", "lead", "worker", "owner"]),
+  /** The conversation doing it, to open. */
+  conversationId: ConversationId.optional(),
+  /** The conversation that asked for it. */
+  requestedBy: ConversationId.optional(),
+  state: WorkState,
+  /** The result, or why it is blocked or failed, in a line or two. */
+  result: z.string().optional(),
+  /** The Athena handoffs it carries: the first delegation and its follow-ups. */
+  handoffs: z.array(z.string()).optional(),
+  createdAt: z.number(),
+  updatedAt: z.number(),
+});
+export type WorkItem = z.infer<typeof WorkItem>;
+
+/** `PATCH /api/work/:id`: the owner moves a row along or notes its result. */
+export const UpdateWork = z.object({
+  state: WorkState.optional(),
+  result: z.string().max(2000).optional(),
+  title: z.string().trim().min(1).max(200).optional(),
+});
+export type UpdateWork = z.infer<typeof UpdateWork>;
+
 export const Workspace = z.object({
   /** The coordinator: one conversation above every project, shown in its own window rather than in the lists. */
   coordinator: ConversationId,
@@ -1066,6 +1109,8 @@ export const Workspace = z.object({
   personalization: Personalization.optional(),
   /** Questions waiting for the owner, saved for later, or recently resolved; absent while there is none. */
   questions: z.array(QuestionInfo).optional(),
+  /** The work ledger: open work first, then the newest finished; absent while there is none. */
+  work: z.array(WorkItem).optional(),
 });
 export type Workspace = z.infer<typeof Workspace>;
 

@@ -67,6 +67,7 @@ import {
   UpdateProject,
   UpdateSchedule,
   UpdateSection,
+  UpdateWork,
 } from "@workstation/protocol";
 import { z } from "zod";
 import {
@@ -1183,6 +1184,15 @@ export function createHandler(options: HttpOptions) {
       const { ids } = parse(MarkInboxRead, await readJson(req));
       await conversation.markInboxRead(ids);
       return sendJson(res, 200, { ok: true });
+    }
+    const work = /^PATCH \/api\/work\/([A-Za-z0-9-]+)$/.exec(route);
+    if (work !== null) {
+      const patch = parse(UpdateWork, await readJson(req));
+      return sendJson(
+        res,
+        200,
+        await conversation.updateWork(work[1] as string, patch),
+      );
     }
     if (route === "DELETE /api/reports") {
       conversation.clearReports();

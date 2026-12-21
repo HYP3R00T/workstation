@@ -28,9 +28,12 @@ import {
   type UpdateCoordinator,
   type UpdateProject,
   type UpdateSection,
+  type UpdateWork,
   type Usage,
   type UsageBreakdown,
   type UsageDay,
+  type WorkItem,
+  WorkState,
   type Workspace,
 } from "@workstation/protocol";
 import {
@@ -67,6 +70,7 @@ export const ADMIN_TOOLS = [
   "admin_cleanup",
   "admin_usage",
   "admin_questions",
+  "admin_work",
 ] as const;
 
 export const isAdminTool = (name: string): boolean =>
@@ -134,6 +138,24 @@ export type AdminOps = {
   usage?: () => Promise<UsageBreakdown>;
   usageDays?: (count: number) => Promise<UsageDay[]>;
   routingDecisions?: () => Promise<RoutingDecision[]>;
+  /** The work ledger as the screens show it. */
+  work?: () => WorkItem[];
+  recordWork?: (input: {
+    title: string;
+    owner: WorkItem["owner"];
+    projectId?: string | undefined;
+    conversationId?: number | undefined;
+    requestedBy?: number | undefined;
+    state?: WorkItem["state"];
+    handoff?: string | undefined;
+    followUp?: string | undefined;
+    result?: string | undefined;
+  }) => Promise<WorkItem>;
+  updateWork?: (
+    id: string,
+    patch: UpdateWork,
+    projectId?: string,
+  ) => Promise<WorkItem>;
   /** Makes a folder, only inside a folder the owner gave the global coordinator; returns its full path. */
   makeFolder(path: string): Promise<string>;
 };
@@ -877,7 +899,16 @@ export const adminDelegate = defineTool({
                 }),
           },
         );
-        return `Delegated to project "${project.name}" coordinator "${coordinator.title}" [conversation:${coordinator.id}]. Handoff ID: ${handoff}. Give the owner a short acknowledgement naming the project; its coordinator posts the result here when it is done or blocked.`;
+        const row = await ops.recordWork?.({
+          title: prompt,
+          owner: "lead",
+          projectId: project.id,
+          conversationId: coordinator.id,
+          requestedBy: w.caller,
+          handoff,
+          ...(followUp === undefined || followUp === "" ? {} : { followUp }),
+        });
+        return `Delegated to project "${project.name}" coordinator "${coordinator.title}" [conversation:${coordinator.id}]${row === undefined ? "" : ` as [work:${row.id}]`}. Handoff ID: ${handoff}. Give the owner a short acknowledgement naming the project; its coordinator posts the result here when it is done or blocked.`;
       }
 
       if (referenced !== undefined) {
@@ -899,7 +930,13 @@ export const adminDelegate = defineTool({
         },
         from,
       );
-      return `Delegated to new conversation "${created.title}" [conversation:${created.id}].`;
+      const row = await ops.recordWork?.({
+        title: prompt,
+        owner: "worker",
+        conversationId: created.id,
+        requestedBy: w.caller,
+      });
+      return `Delegated to new conversation "${created.title}" [conversation:${created.id}]${row === undefined ? "" : ` as [work:${row.id}]`}.`;
     }),
 });
 
@@ -1358,6 +1395,104 @@ export const adminQuestions = defineTool({
   },
 });
 
+export const adminWork = defineTool({
+  name: "admin_work",
+  description:
+    "The work ledger: one row per piece of work, who has it and where it stands. Delegation, workers, reports and questions keep it current on their own. Use list to see it; add to track something by hand (a backlog item, or work the owner does); update to move a row along or record its result. A project's coordinator sees and changes its own project's rows only.",
+  parameters: obj({
+    action: oneOf(["list", "add", "update"] as const),
+    state: opt(
+      oneOf(WorkState.options, {
+        description:
+          "With list, only rows in this state (open rows by default). With add or update, the row's state.",
+      }),
+    ),
+    id: opt(str({ description: "With update, the row's id, as [work:id]." })),
+    title: opt(str({ description: "With add, what the work is." })),
+    project: opt(
+      str({ description: "With add or list, a project id or name." }),
+    ),
+    owner: opt(
+      oneOf(["athena", "lead", "worker", "owner"] as const, {
+        description: "With add, who has it. Default athena.",
+      }),
+    ),
+    result: opt(
+      str({
+        description: "With add or update, the result or why it is blocked.",
+      }),
+    ),
+    all: opt(bool({ description: "With list, include finished rows." })),
+  }),
+  replay: "safe",
+  execute: (args, api, context) =>
+    run(
+      api,
+      context,
+      args.action === "list" ? "read" : "organize",
+      async (w, ops) => {
+        if (ops.work === undefined)
+          throw new Refused("The work ledger is not available here.");
+        const own = w.scope.kind === "project" ? w.scope.projectId : undefined;
+        if (args.action === "add") {
+          const title = args.title?.trim() ?? "";
+          if (title === "") throw new Refused("Say what the work is.");
+          const projectId =
+            args.project === undefined ? own : projectFor(w, args.project).id;
+          const row = await ops.recordWork?.({
+            title,
+            owner: args.owner ?? (own === undefined ? "athena" : "lead"),
+            projectId,
+            requestedBy: w.caller,
+            state: args.state ?? "queued",
+            result: args.result,
+          });
+          if (row === undefined) throw new Refused("Adding is not available.");
+          return `Added [work:${row.id}] ${row.title} (${row.state}).`;
+        }
+        if (args.action === "update") {
+          const id = (args.id ?? "").trim().replace(/^\[?work:|\]$/g, "");
+          if (id === "") throw new Refused("Give the row's id.");
+          if (args.state === undefined && args.result === undefined)
+            throw new Refused("Give a state or a result.");
+          const row = await ops.updateWork?.(
+            id,
+            {
+              ...(args.state === undefined ? {} : { state: args.state }),
+              ...(args.result === undefined ? {} : { result: args.result }),
+            },
+            own,
+          );
+          if (row === undefined)
+            throw new Refused("Updating is not available.");
+          return `[work:${row.id}] is ${row.state.replaceAll("_", " ")}.`;
+        }
+        const projectId =
+          args.project === undefined ? own : projectFor(w, args.project).id;
+        const rows = ops
+          .work()
+          .filter(
+            (row) =>
+              (projectId === undefined || row.projectId === projectId) &&
+              (args.state !== undefined
+                ? row.state === args.state
+                : args.all === true ||
+                  (row.state !== "done" && row.state !== "failed")),
+          )
+          .slice(0, 60);
+        if (rows.length === 0) return "No work in the ledger matches.";
+        const name = (id: string | undefined) =>
+          w.workspace.projects.find((item) => item.id === id)?.name;
+        return rows
+          .map(
+            (row) =>
+              `[work:${row.id}] ${row.title} | ${row.state.replaceAll("_", " ")} | ${row.owner}${row.conversationId === undefined ? "" : ` [conversation:${row.conversationId}]`}${name(row.projectId) === undefined ? "" : ` | ${name(row.projectId)}`} | updated ${new Date(row.updatedAt).toISOString()}${row.result === undefined ? "" : `\n  ${row.result}`}`,
+          )
+          .join("\n");
+      },
+    ),
+});
+
 export const adminTools = [
   adminList,
   adminRename,
@@ -1373,6 +1508,7 @@ export const adminTools = [
   adminCleanup,
   adminUsage,
   adminQuestions,
+  adminWork,
 ] as const;
 
 /** Off by default and never offered to an ordinary conversation: the host switches it on for the coordinators only. */
@@ -1467,6 +1603,13 @@ export function adminGroup(): ToolGroupEntry {
         label: "Questions",
         description:
           "List, save for later, reopen or answer the owner's questions from projects.",
+        enabledByDefault: false,
+      },
+      {
+        name: "admin_work",
+        label: "Work ledger",
+        description:
+          "List the work handed out and where it stands, add a row by hand, or move one along.",
         enabledByDefault: false,
       },
       {

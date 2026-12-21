@@ -1,6 +1,12 @@
-// The inbox's one call: marking items read. The items themselves come with the workspace.
+// The inbox's calls: marking items read, and moving a work ledger row along. The items come with the workspace.
+import type { UpdateWork } from "@workstation/protocol";
 import { useEffect } from "react";
 import { call } from "@/lib/api.ts";
+
+/** Moves a row of the work ledger along, from the Inbox's Work tab. */
+export function updateWork(id: string, patch: UpdateWork) {
+  return call("PATCH", `/api/work/${id}`, patch);
+}
 
 /** Marks these inbox items read, or all of them. */
 export function markInboxRead(ids?: number[]) {

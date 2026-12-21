@@ -1,8 +1,13 @@
 // The Inbox: a list in the side column (Needs you, Done today, All) and the chosen item in the main area, answered in
 // place. A question shows its options there and the answer goes straight to the thread, which keeps running; a
-// failure or a report says what happened and opens its thread. Keys: J and K move, 1 to 9 answer, E marks it done,
-// Enter opens the thread.
-import type { InboxItem, QuestionInfo, Workspace } from "@workstation/protocol";
+// failure or a report says what happened and opens its thread. The Work tab is the work ledger: what was handed out
+// and where it stands. Keys: J and K move, 1 to 9 answer, E marks it done, Enter opens the thread.
+import type {
+  InboxItem,
+  QuestionInfo,
+  WorkItem,
+  Workspace,
+} from "@workstation/protocol";
 import {
   Button,
   cn,
@@ -14,6 +19,7 @@ import {
   Hint,
   Kbd,
   PageHeader,
+  type Status,
   StatusIcon,
   ToggleGroup,
   ToggleGroupItem,
@@ -35,9 +41,19 @@ import { ago } from "@/features/projects/ProjectBoard.tsx";
 import { useNow } from "@/features/projects/ProjectPage.tsx";
 import { createStore } from "@/lib/store.ts";
 import { KindIcon, SAYS } from "./InboxPanel.tsx";
-import { markInboxRead } from "./inbox.ts";
+import { markInboxRead, updateWork } from "./inbox.ts";
 
-type Tab = "needs" | "today" | "all";
+type Tab = "needs" | "today" | "all" | "work";
+
+/** How each ledger state reads, and its icon. */
+const WORK_STATUS: Record<WorkItem["state"], Status> = {
+  queued: "new",
+  running: "working",
+  waiting_on_owner: "waiting",
+  blocked: "parked",
+  done: "done",
+  failed: "failed",
+};
 
 export type Entry = {
   key: string;
@@ -47,11 +63,13 @@ export type Entry = {
   from: string;
   line: string;
   at: number;
-  kind: "question" | "error" | "report" | "schedule" | "studio";
+  kind: "question" | "error" | "report" | "schedule" | "studio" | "work";
   unread: boolean;
   item?: InboxItem;
   /** A question Core holds for a worker (no live call carries it): the card answers this one. */
   question?: QuestionInfo;
+  /** A row of the work ledger. */
+  work?: WorkItem;
 };
 
 const tabStore = createStore<Tab>("needs");
@@ -67,7 +85,8 @@ export function useEntries(workspace: Workspace | undefined) {
   const now = useNow(30_000);
   const unreadSet = useUnreadSet();
   const entries = useMemo<Record<Tab, Entry[]>>(() => {
-    if (workspace === undefined) return { needs: [], today: [], all: [] };
+    if (workspace === undefined)
+      return { needs: [], today: [], all: [], work: [] };
     const board = boardOf(workspace, undefined, unreadSet);
     const where = (id: number) =>
       placeOf(workspace, id).project?.name ?? "Loose";
@@ -160,6 +179,22 @@ export function useEntries(workspace: Workspace | undefined) {
           entry.kind !== "error",
       ),
       all: arrived,
+      work: (workspace.work ?? []).map(
+        (row): Entry => ({
+          key: `w${row.id}`,
+          conversationId:
+            row.conversationId ?? row.requestedBy ?? workspace.coordinator,
+          title: row.title,
+          from:
+            workspace.projects.find((project) => project.id === row.projectId)
+              ?.name ?? "Loose",
+          line: row.result ?? row.state.replaceAll("_", " "),
+          at: row.updatedAt,
+          kind: "work",
+          unread: row.state !== "done" && row.state !== "failed",
+          work: row,
+        }),
+      ),
     };
   }, [workspace, unreadSet, now]);
   return { entries, now };
@@ -189,6 +224,7 @@ export function InboxList({ workspace }: { workspace: Workspace | undefined }) {
   const list = entries[tab];
   const chosen = useChosen(list);
   const unread = (workspace?.inbox ?? []).filter((item) => item.read !== true);
+  const openWork = entries.work.filter((entry) => entry.unread).length;
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex shrink-0 flex-col gap-2 px-2 pt-2 pb-2">
@@ -229,6 +265,10 @@ export function InboxList({ workspace }: { workspace: Workspace | undefined }) {
             },
             { value: "today", label: "Done today" },
             { value: "all", label: "All" },
+            {
+              value: "work",
+              label: `Work${openWork === 0 ? "" : ` ${openWork}`}`,
+            },
           ].map((option) => (
             <ToggleGroupItem key={option.value} value={option.value}>
               {option.label}
@@ -243,7 +283,9 @@ export function InboxList({ workspace }: { workspace: Workspace | undefined }) {
               ? "Nothing needs you."
               : tab === "today"
                 ? "Nothing finished today yet."
-                : "Nothing arrived yet."}
+                : tab === "work"
+                  ? "No work handed out yet."
+                  : "Nothing arrived yet."}
           </p>
         ) : (
           <ul className="flex flex-col gap-px">
@@ -276,7 +318,11 @@ export function InboxList({ workspace }: { workspace: Workspace | undefined }) {
                           : "text-muted-foreground",
                     )}
                   >
-                    {entry.from} · {entry.kind} · {ago(entry.at, now)}
+                    {entry.from} ·{" "}
+                    {entry.work === undefined
+                      ? entry.kind
+                      : entry.work.state.replaceAll("_", " ")}{" "}
+                    · {ago(entry.at, now)}
                   </span>
                 </button>
               </li>
@@ -290,6 +336,8 @@ export function InboxList({ workspace }: { workspace: Workspace | undefined }) {
 
 function EntryIcon({ entry }: { entry: Entry }) {
   if (entry.item !== undefined) return <KindIcon item={entry.item} />;
+  if (entry.work !== undefined)
+    return <StatusIcon status={WORK_STATUS[entry.work.state]} />;
   return <StatusIcon status={entry.kind === "error" ? "failed" : "waiting"} />;
 }
 
@@ -308,6 +356,8 @@ export function InboxPage({
   const index = chosen === undefined ? -1 : list.indexOf(chosen);
   const done = (entry: Entry) => {
     if (entry.item !== undefined) void markInboxRead([entry.item.id]);
+    if (entry.work !== undefined && entry.unread)
+      void updateWork(entry.work.id, { state: "done" });
     const next = list[index + 1] ?? list[index - 1];
     chosenStore.set(next?.key);
   };
@@ -393,7 +443,8 @@ export function InboxPage({
                 <Button size="sm" onClick={() => onOpen(chosen.conversationId)}>
                   Open thread
                 </Button>
-                {chosen.item === undefined || !chosen.unread ? null : (
+                {(chosen.item === undefined && chosen.work === undefined) ||
+                !chosen.unread ? null : (
                   <Button
                     size="sm"
                     variant="ghost"

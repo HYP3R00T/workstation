@@ -63,9 +63,11 @@ import type {
   UpdatePersonalization,
   UpdateProject,
   UpdateSection,
+  UpdateWork,
   Usage,
   UsageBreakdown,
   UsageSummary,
+  WorkItem,
   Workspace,
   WorkspaceFolders,
 } from "@workstation/protocol";
@@ -187,6 +189,7 @@ import { type BriefingWork, briefing } from "./briefing.ts";
 import { type Checkout, makeCheckout, removeCheckout } from "./checkouts.ts";
 import { takeTurn } from "./folder-lock.ts";
 import { notesFile, notesFrom, readNotes, writeNotes } from "./notes-file.ts";
+import { putWork, workByHandoff, workTitle, workView } from "./work.ts";
 
 /** The tools a side chat goes without: those that write files. */
 const SIDE_LACKS: readonly string[] = ["write", "edit"];
@@ -538,6 +541,10 @@ export class ConversationHost {
       makeFolder: (path) => this.#makeWorkspaceFolder(path),
       usage: () => this.usageBreakdown(),
       routingDecisions: () => this.routingDecisions(),
+      work: () => this.workspace().work ?? [],
+      recordWork: (input) => this.recordWork(input),
+      updateWork: (id, patch, projectId) =>
+        this.updateWork(id, patch, projectId),
     };
     workers.register = (parentId, childId, task, checkout) =>
       this.#registerWorker(parentId, childId, task, checkout);
@@ -569,8 +576,17 @@ export class ConversationHost {
     workers.senderOf = (id) => this.#senderOf(id);
     workers.asking = (id, asking) => this.#setAsking(id, asking);
     workerDecisions.hold = (question) => this.#holdQuestion(question);
-    workers.reported = (report) =>
-      this.addInbox({
+    workers.reported = async (report) => {
+      await this.#settleWork(
+        (row) => row.conversationId === report.childId,
+        report.outcome === "answered"
+          ? "done"
+          : report.outcome === "questions"
+            ? "blocked"
+            : "failed",
+        report.text,
+      );
+      await this.addInbox({
         key: report.key,
         kind: "worker_report",
         conversationId: report.parentId,
@@ -580,6 +596,7 @@ export class ConversationHost {
         text: report.text,
         outcome: report.outcome,
       });
+    };
     delegation.order = () => this.#state.delegationOrder ?? DEFAULT_ORDER;
     agentDefs.listed = (id) =>
       profileOf(
@@ -802,7 +819,135 @@ export class ConversationHost {
         ? {}
         : { personalization: state.personalization }),
       ...this.#questionsShown(state),
+      ...this.#workShown(state),
     };
+  }
+
+  /** The ledger as the screens show it: rows with a question waiting for the owner read `waiting_on_owner`. */
+  #workShown(state: WorkspaceState): { work?: WorkItem[] } {
+    if (state.work === undefined || state.work.length === 0) return {};
+    return {
+      work: workView(state.work, this.#questionsShown(state).questions ?? []),
+    };
+  }
+
+  // ---- The work ledger (work.ts)
+
+  /** Adds a row to the ledger, or with `handoff` of a follow-up, moves the earlier row back to running. */
+  recordWork(input: {
+    title: string;
+    owner: WorkItem["owner"];
+    projectId?: string | undefined;
+    conversationId?: number | undefined;
+    requestedBy?: number | undefined;
+    state?: WorkItem["state"];
+    handoff?: string | undefined;
+    followUp?: string | undefined;
+    result?: string | undefined;
+  }): Promise<WorkItem> {
+    return this.#change(async (state) => {
+      const work = state.work ?? [];
+      // A replayed delegation carries the same handoff: its row is already there.
+      const same =
+        input.handoff === undefined
+          ? undefined
+          : workByHandoff(work, input.handoff);
+      if (same !== undefined) return { state, result: same };
+      const now = Date.now();
+      const earlier =
+        input.followUp === undefined
+          ? undefined
+          : workByHandoff(work, input.followUp);
+      const item: WorkItem =
+        earlier !== undefined
+          ? {
+              ...earlier,
+              state: input.state ?? "running",
+              handoffs: [
+                ...(earlier.handoffs ?? []),
+                ...(input.handoff === undefined ? [] : [input.handoff]),
+              ],
+              updatedAt: now,
+            }
+          : {
+              id: newId().slice(0, 8),
+              title: workTitle(input.title),
+              owner: input.owner,
+              ...(input.projectId === undefined
+                ? {}
+                : { projectId: input.projectId }),
+              ...(input.conversationId === undefined
+                ? {}
+                : { conversationId: input.conversationId }),
+              ...(input.requestedBy === undefined
+                ? {}
+                : { requestedBy: input.requestedBy }),
+              state: input.state ?? "running",
+              ...(input.result === undefined || input.result.trim() === ""
+                ? {}
+                : { result: input.result.trim() }),
+              ...(input.handoff === undefined
+                ? {}
+                : { handoffs: [input.handoff] }),
+              createdAt: now,
+              updatedAt: now,
+            };
+      return { state: { ...state, work: putWork(work, item) }, result: item };
+    });
+  }
+
+  /** Changes one row: its state, result or title. `projectId` limits it to one project's rows. */
+  updateWork(
+    id: string,
+    patch: UpdateWork,
+    projectId?: string,
+  ): Promise<WorkItem> {
+    return this.#change(async (state) => {
+      const work = state.work ?? [];
+      const row = work.find((item) => item.id === id.trim());
+      if (
+        row === undefined ||
+        (projectId !== undefined && row.projectId !== projectId)
+      )
+        throw new WorkspaceError(404, `No work ${id} in the ledger.`);
+      const item: WorkItem = {
+        ...row,
+        ...(patch.state === undefined ? {} : { state: patch.state }),
+        ...(patch.title === undefined ? {} : { title: workTitle(patch.title) }),
+        ...(patch.result === undefined
+          ? {}
+          : { result: patch.result.trim().slice(0, 2000) }),
+        updatedAt: Date.now(),
+      };
+      return { state: { ...state, work: putWork(work, item) }, result: item };
+    });
+  }
+
+  /** Moves the open row a conversation (or one of its handoffs) does to `next`, if there is one. */
+  #settleWork(
+    match: (row: WorkItem) => boolean,
+    next: WorkItem["state"],
+    result: string,
+  ): Promise<void> {
+    return this.#change(async (state) => {
+      const work = state.work ?? [];
+      const row = work.find(
+        (item) =>
+          item.state !== "done" && item.state !== "failed" && match(item),
+      );
+      if (row === undefined) return { state, result: undefined };
+      const line = result.replace(/\s+/g, " ").trim();
+      const item: WorkItem = {
+        ...row,
+        state: next,
+        result: line.length > 400 ? `${line.slice(0, 399)}…` : line,
+        updatedAt: Date.now(),
+      };
+      return {
+        state: { ...state, work: putWork(work, item) },
+        result: undefined,
+      };
+    });
   }
 
   #questionsShown(state: WorkspaceState): { questions?: QuestionInfo[] } {
@@ -1359,6 +1504,14 @@ export class ConversationHost {
       (request === undefined
         ? JSON.stringify([task.toLowerCase(), summary.toLowerCase()])
         : `input:${request.entry}`);
+    await this.#settleWork(
+      (row) =>
+        handoff !== undefined
+          ? row.handoffs?.includes(handoff) === true
+          : row.owner === "lead" && row.conversationId === id,
+      report.outcome === "done" ? "done" : "blocked",
+      `${task}: ${summary}`,
+    );
     const origin = this.coordinatorId;
     const athena = (await this.#channel(origin)).conversation;
     await athena.commit(async (tx) => {
@@ -2005,8 +2158,25 @@ export class ConversationHost {
           : { thinkingLevel: parent.thinkingLevel }),
       };
       this.#log.info(`worker ${childId} under ${parent.id}`);
+      const projectId =
+        parent.coordinatorOf ?? projectOf(state, parent).project?.id;
+      const row: WorkItem = {
+        id: newId().slice(0, 8),
+        title: workTitle(task),
+        owner: "worker",
+        ...(projectId === undefined ? {} : { projectId }),
+        conversationId: childId,
+        requestedBy: parent.id,
+        state: "running",
+        createdAt: now,
+        updatedAt: now,
+      };
       return {
-        state: { ...state, conversations: [...state.conversations, worker] },
+        state: {
+          ...state,
+          conversations: [...state.conversations, worker],
+          work: putWork(state.work ?? [], row),
+        },
         result: undefined,
       };
     });
@@ -2753,7 +2923,7 @@ export class ConversationHost {
 
   /** The work ledger's rows, for the briefing. */
   #workItems(): BriefingWork[] {
-    return [];
+    return this.#workShown(this.#state).work ?? [];
   }
 
   /** Core's briefing for Athena and a project's coordinator; undefined for any other conversation. */

@@ -24,6 +24,7 @@ import {
   personalSections,
   type QuestionInfo,
   type Section,
+  type WorkItem,
 } from "@workstation/protocol";
 import { DEFAULT_ORDER } from "../builtins/kernel.ts";
 import {
@@ -112,6 +113,8 @@ export type WorkspaceState = {
   personalization?: Personalization | undefined;
   /** Questions for the owner: every waiting one, with its saved state, and the newest resolved ones. */
   questions?: StoredQuestion[] | undefined;
+  /** The work ledger (work.ts): open rows, then the newest finished. */
+  work?: WorkItem[] | undefined;
 };
 
 /**
@@ -189,6 +192,8 @@ type StoredState = {
   personalization?: Personalization;
   /** Absent in documents stored before 2026-12-21's change, and while no question was asked. */
   questions?: StoredQuestion[];
+  /** Absent in documents stored before 2026-12-21's work ledger, and while it is empty. */
+  work?: WorkItem[];
 };
 
 // Durable stores plain JSON; the shape above is checked by Core alone, which is its only writer.
@@ -290,6 +295,7 @@ export function fromStored(json: Readonly<JsonObject>): WorkspaceState {
     notes: stored.notes,
     personalization: personalizationFrom(stored),
     questions: stored.questions,
+    work: stored.work,
   };
 }
 
@@ -366,6 +372,9 @@ export function toStored(state: WorkspaceState): JsonObject {
       ...(state.questions === undefined || state.questions.length === 0
         ? {}
         : { questions: state.questions }),
+      ...(state.work === undefined || state.work.length === 0
+        ? {}
+        : { work: state.work }),
     } satisfies StoredState),
   ) as JsonObject;
 }
