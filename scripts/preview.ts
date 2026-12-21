@@ -143,21 +143,24 @@ function snapshot(): void {
       mode: 0o600,
     });
   }
-  // Athena's and the projects' notes come along; the rest of the Workstation folder stays where it is.
+  // Athena's folder and the projects' notes and lead files come along; the rest of the Workstation folder stays.
   const ownerHome =
     values.home === undefined && process.env.WORKSTATION_HOME === undefined
       ? homedir()
       : join(live, "user");
   const from = workstationRoot(chosen, ownerHome);
   const to = workstationRoot("", join(preview, "user"));
-  const notes = ["notes.md"];
+  const notes = ["notes.md", "coordinator"];
   if (existsSync(join(from, "projects")))
     for (const project of readdirSync(join(from, "projects")))
-      notes.push(join("projects", project, "notes.md"));
+      notes.push(
+        join("projects", project, "notes.md"),
+        join("projects", project, "lead.md"),
+      );
   for (const note of notes)
     if (existsSync(join(from, note))) {
       mkdirSync(dirname(join(to, note)), { recursive: true });
-      cpSync(join(from, note), join(to, note));
+      cpSync(join(from, note), join(to, note), { recursive: true });
     }
   execFileSync("chmod", ["-R", "go-rwx", preview]);
 }

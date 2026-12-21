@@ -127,8 +127,32 @@ export function replaceProfiles(
   );
 }
 
+/** The global coordinator's operating.md (src/conversation/coordinator-files.ts), which stands in for athena.md. */
+let operating: Profile | undefined;
+
+/**
+ * Takes the text of the global coordinator's operating.md, or undefined when there is none or it is not a profile:
+ * from then on it is her profile, unless the owner's agents folder has an `athena` file, which still wins.
+ */
+export function setOperating(text: string | undefined): void {
+  const next = text === undefined ? undefined : parseProfile(text);
+  if (next === undefined) {
+    operating = undefined;
+    return;
+  }
+  // The same text keeps the same object, so `profile === PROFILES.athena` holds across reads.
+  if (
+    operating !== undefined &&
+    JSON.stringify(operating) === JSON.stringify(next)
+  )
+    return;
+  operating = next;
+}
+
 const current = (name: ProfileName): Profile =>
-  replaced.get(name) ?? BUILTIN[name];
+  replaced.get(name) ??
+  (name === "athena" ? operating : undefined) ??
+  BUILTIN[name];
 
 /** The profiles a conversation can run as by what it is: Core's own, or the owner's file of the same name. */
 export const PROFILES = {

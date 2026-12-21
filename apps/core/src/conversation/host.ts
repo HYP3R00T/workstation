@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { mkdir, readFile, stat } from "node:fs/promises";
+import { mkdir, readFile, rm, stat } from "node:fs/promises";
 import {
   basename,
   dirname,
@@ -153,6 +153,8 @@ import {
   expandTools,
   PROFILES,
   type Profile,
+  parseProfile,
+  setOperating,
   startsOf,
 } from "../profiles/profiles.ts";
 import { prompts } from "../prompts/registry.ts";
@@ -196,6 +198,22 @@ import {
   removeCheckout,
   syncDev,
 } from "./checkouts.ts";
+import {
+  applyEdit as applyFileEdit,
+  commitFolder,
+  coordinatorFile,
+  coordinatorFolder,
+  editablePath,
+  ensureCoordinatorFolder,
+  type FileEdit,
+  leadFile,
+  operatingOutdated,
+  parsePersona,
+  readText,
+  renderPersona,
+  resetOperating,
+  writeText,
+} from "./coordinator-files.ts";
 import {
   commitInDev,
   devAction,
@@ -583,7 +601,14 @@ export class ConversationHost {
       sendMessage: (id, message, from) => this.send(id, message, from),
       senderOf: (id) => this.#senderOf(id),
       clearCoordinator: () => this.clearCoordinator(),
-      updateCoordinator: (patch) => this.updateCoordinator(patch),
+      updateCoordinator: (patch) =>
+        this.updateCoordinator(
+          patch,
+          `${this.#state.profile.name}: changed herself`,
+        ),
+      editCoordinatorFile: (file, edit) =>
+        this.editCoordinatorFile(file, edit, this.#state.profile.name),
+      editLead: (projectId, edit) => this.editLead(projectId, edit),
       remember: (scope, text) => this.remember(scope, text),
       forget: (id, scope) => this.forget(id, scope),
       updateConversation: (id, patch) => this.updateConversation(id, patch),
@@ -846,6 +871,7 @@ export class ConversationHost {
       host.#search = new SearchIndex(
         join(dirname(options.storagePath), "search.sqlite"),
       );
+      await host.#syncCoordinator();
       await host.#watchBusy();
       void host.#readFailures(
         host.#state.conversations
@@ -1602,6 +1628,12 @@ export class ConversationHost {
         if (text === "") delete project.status;
         else project.status = { text, at: Date.now() };
       }
+      if (patch.lead !== undefined) {
+        const text = patch.lead.trim();
+        if (text === "") delete project.lead;
+        else project.lead = text;
+        await this.#writeLead(project.name, text);
+      }
       // The project's own run choices: `null` goes back to the machine's.
       for (const key of [
         "model",
@@ -1635,6 +1667,14 @@ export class ConversationHost {
         result: project,
       };
     });
+  }
+
+  /** Writes a Lead's lead.md; empty text removes the file. */
+  async #writeLead(projectName: string, text: string): Promise<void> {
+    if (this.#workstationFolder === undefined) return;
+    const path = leadFile(this.#root(), projectName);
+    if (text === "") await rm(path, { force: true });
+    else await writeText(path, `${text}\n`);
   }
 
   /** Deletes a project with its sections and conversations. Its folder is left alone. */
@@ -2879,7 +2919,7 @@ export class ConversationHost {
       return {
         path: athenaNotesFile(this.#root()),
         name: this.#state.profile.name,
-        about: "What Athena keeps between conversations, loaded on every turn.",
+        about: `What ${this.#state.profile.name} keeps between conversations, loaded on every turn: one fact per line, details in topics/.`,
       };
     const project = this.#state.projects.find((item) => item.id === scope);
     return project === undefined
@@ -2937,14 +2977,30 @@ export class ConversationHost {
       if (texts.length === 0 && (await readNotes(file.path)) === undefined)
         return;
       await writeNotes(file.path, file.name, texts, file.about);
+      if (scope === "global")
+        await commitFolder(coordinatorFolder(this.#root()), "Notes changed");
     } catch (error) {
       this.#log.warn(`could not write ${file.path}`, { error });
     }
   }
 
-  /** Changes the coordinator's name, look or instructions; it uses them from its next answer. */
-  updateCoordinator(patch: UpdateCoordinator): Promise<CoordinatorProfile> {
-    return this.#change(async (state) => {
+  /**
+   * Changes the coordinator's name, look or instructions; it uses them from its next answer. Her name and instructions
+   * are persona.md and how she works is operating.md, in her folder: this writes them and commits the change there.
+   */
+  async updateCoordinator(
+    patch: UpdateCoordinator,
+    message = "Changed on her page",
+  ): Promise<CoordinatorProfile> {
+    if (
+      patch.operating !== undefined &&
+      parseProfile(patch.operating) === undefined
+    )
+      throw new WorkspaceError(
+        400,
+        "operating.md needs its frontmatter, with a name, before the instructions.",
+      );
+    const profile = await this.#change(async (state) => {
       const profile: CoordinatorProfile = { ...state.profile };
       if (patch.name !== undefined) profile.name = patch.name;
       if (patch.avatar !== undefined) profile.avatar = patch.avatar;
@@ -2958,19 +3014,167 @@ export class ConversationHost {
         else profile.sections = patch.sections;
       }
       return {
-        state: {
-          ...state,
-          profile,
-          // The coordinator's title follows its name.
-          conversations: state.conversations.map((item) =>
-            item.id === state.coordinator
-              ? { ...item, title: profile.name }
-              : item,
-          ),
-        },
+        state: withProfile(state, profile),
         result: profile,
       };
     });
+    if (this.#workstationFolder === undefined) return profile;
+    const root = this.#root();
+    try {
+      await ensureCoordinatorFolder(root, { profile });
+      if (
+        patch.name !== undefined ||
+        patch.instructions !== undefined ||
+        patch.sections !== undefined
+      )
+        await writeText(
+          coordinatorFile(root, "persona"),
+          renderPersona(profile),
+        );
+      if (patch.resetOperating === true) await resetOperating(root);
+      else if (patch.operating !== undefined)
+        await writeText(
+          coordinatorFile(root, "operating"),
+          patch.operating.endsWith("\n")
+            ? patch.operating
+            : `${patch.operating}\n`,
+        );
+      await commitFolder(coordinatorFolder(root), message);
+    } catch (error) {
+      this.#log.warn("could not write the coordinator's files", { error });
+    }
+    await this.#syncCoordinator();
+    return this.#state.profile;
+  }
+
+  /**
+   * Changes one of the coordinator's own files: `persona`, `operating` or `topics/<name>.md`, whole or one passage.
+   * Returns the file's path. Her prompt has the change from her next answer.
+   */
+  async editCoordinatorFile(
+    file: string,
+    edit: FileEdit,
+    by: string,
+  ): Promise<string> {
+    if (this.#workstationFolder === undefined)
+      throw new WorkspaceError(409, "There is no Workstation folder here.");
+    const root = this.#root();
+    const path = editablePath(root, file);
+    if (path === undefined)
+      throw new WorkspaceError(
+        400,
+        'Name "persona", "operating" or "topics/<name>.md"; notes change with admin_remember and admin_forget.',
+      );
+    await ensureCoordinatorFolder(root, { profile: this.#state.profile });
+    let next: string;
+    try {
+      next = applyFileEdit((await readText(path)) ?? "", edit);
+    } catch (error) {
+      throw new WorkspaceError(400, (error as Error).message);
+    }
+    if (
+      path === coordinatorFile(root, "operating") &&
+      parseProfile(next) === undefined
+    )
+      throw new WorkspaceError(
+        400,
+        "operating.md needs its frontmatter, with a name, before the instructions.",
+      );
+    await writeText(path, next);
+    await commitFolder(
+      coordinatorFolder(root),
+      `${by}: changed ${path.slice(coordinatorFolder(root).length + 1)}`,
+    );
+    await this.#syncCoordinator();
+    return path;
+  }
+
+  /** Changes a project Lead's lead.md, whole or one passage; empty removes it. Returns the file's path. */
+  async editLead(projectId: string, edit: FileEdit): Promise<string> {
+    if (this.#workstationFolder === undefined)
+      throw new WorkspaceError(409, "There is no Workstation folder here.");
+    const project = this.#project(this.#state, projectId);
+    const path = leadFile(this.#root(), project.name);
+    let next: string;
+    try {
+      next = applyFileEdit((await readText(path)) ?? "", edit);
+    } catch (error) {
+      throw new WorkspaceError(400, (error as Error).message);
+    }
+    await this.updateProject(projectId, { lead: next });
+    return path;
+  }
+
+  /**
+   * Brings Core's copy of the coordinator in line with her folder, which anyone may have edited: makes the folder the
+   * first time (from what Core kept before), commits what changed since, and reads persona.md and operating.md.
+   */
+  async #syncCoordinator(): Promise<void> {
+    if (this.#workstationFolder === undefined) return;
+    const root = this.#root();
+    try {
+      await ensureCoordinatorFolder(root, { profile: this.#state.profile });
+      await commitFolder(coordinatorFolder(root), "Edited outside Workstation");
+      const persona = await readText(coordinatorFile(root, "persona"));
+      const operating = await readText(coordinatorFile(root, "operating"));
+      setOperating(operating);
+      const outdated = await operatingOutdated(root);
+      await this.#change(async (state) => {
+        const parsed =
+          persona === undefined
+            ? undefined
+            : parsePersona(persona, state.profile.sections ?? []);
+        const next: CoordinatorProfile = {
+          ...state.profile,
+          folder: coordinatorFolder(root),
+        };
+        if (parsed !== undefined) {
+          if (parsed.name !== undefined) next.name = parsed.name;
+          if (parsed.instructions === "") delete next.instructions;
+          else next.instructions = parsed.instructions;
+          if (parsed.sections.length === 0) delete next.sections;
+          else next.sections = parsed.sections;
+        }
+        if (operating === undefined) delete next.operating;
+        else next.operating = operating;
+        if (outdated) next.operatingOutdated = true;
+        else delete next.operatingOutdated;
+        if (JSON.stringify(next) === JSON.stringify(state.profile))
+          return { state, result: undefined };
+        return { state: withProfile(state, next), result: undefined };
+      });
+    } catch (error) {
+      this.#log.warn("could not read the coordinator's folder", { error });
+    }
+  }
+
+  /** Takes a project Lead's lead.md, which the owner may have edited, into Core's copy. */
+  async #readLead(projectId: string): Promise<void> {
+    if (this.#workstationFolder === undefined) return;
+    const project = this.#state.projects.find((item) => item.id === projectId);
+    if (project === undefined) return;
+    let text: string | undefined;
+    try {
+      text = (await readText(leadFile(this.#root(), project.name)))?.trim();
+    } catch (error) {
+      this.#log.warn("could not read lead.md", { error });
+      return;
+    }
+    const lead = text === undefined || text === "" ? undefined : text;
+    if (lead === project.lead) return;
+    await this.#change(async (state) => ({
+      state: {
+        ...state,
+        projects: state.projects.map((item) => {
+          if (item.id !== projectId) return item;
+          const next = { ...item };
+          if (lead === undefined) delete next.lead;
+          else next.lead = lead;
+          return next;
+        }),
+      },
+      result: undefined,
+    }));
   }
 
   /**
@@ -4441,7 +4645,11 @@ export class ConversationHost {
 
   /** Brings a conversation's stored agent in line with the workspace before it answers. */
   async #prepare(conversation: Conversation): Promise<void> {
-    // The notes are a file the owner may have edited since the last answer: the project's, or Athena's own.
+    // The notes are a file the owner may have edited since the last answer: the project's, or Athena's own. So are
+    // her persona and operating files, and a Lead's lead.md.
+    if (conversation.id === this.coordinatorId) await this.#syncCoordinator();
+    const leadOf = this.#stored(this.#state, conversation.id)?.coordinatorOf;
+    if (leadOf !== undefined) await this.#readLead(leadOf);
     await this.#readNotes(
       conversation.id === this.coordinatorId
         ? "global"
@@ -5398,5 +5606,21 @@ function subtractUsage(a: Usage, b: Usage): Usage {
     cacheWrite: less(a.cacheWrite, b.cacheWrite),
     totalTokens: less(a.totalTokens, b.totalTokens),
     cost: less(a.cost, b.cost),
+  };
+}
+
+/** The workspace with the coordinator's new profile; her conversation's title follows her name. */
+function withProfile(
+  state: WorkspaceState,
+  profile: CoordinatorProfile,
+): WorkspaceState {
+  return {
+    ...state,
+    profile,
+    conversations: state.conversations.map((item) =>
+      item.id === state.coordinator && item.title !== profile.name
+        ? { ...item, title: profile.name }
+        : item,
+    ),
   };
 }

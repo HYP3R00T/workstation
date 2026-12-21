@@ -71,7 +71,13 @@ test("Athena keeps her own notes, searches conversations, and the review propose
       text: "The owner reviews merges in the evening.",
     });
     assert.equal(noted.isError, false);
-    const notesPath = join(s.core.home.root, "user", "Workstation", "notes.md");
+    const notesPath = join(
+      s.core.home.root,
+      "user",
+      "Workstation",
+      "coordinator",
+      "notes.md",
+    );
     assert.match(
       await readFile(notesPath, "utf8"),
       /^- The owner reviews merges in the evening\.$/m,

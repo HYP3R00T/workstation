@@ -333,7 +333,15 @@ describe("projects, sections and conversations", () => {
 
   test("the coordinator has a name, look and instructions the owner can change", async () => {
     const current = await workspace();
-    assert.deepEqual(current.profile, DEFAULT_PROFILE);
+    // Her folder's copy (persona.md, operating.md) comes along with what Core keeps.
+    assert.deepEqual(
+      {
+        name: current.profile.name,
+        avatar: current.profile.avatar,
+        color: current.profile.color,
+      },
+      DEFAULT_PROFILE,
+    );
     const changed = await request("PATCH", "/api/coordinator", {
       name: "Athena",
       avatar: "prism",

@@ -14,6 +14,7 @@ import {
   ComingSoonRow,
   Hint,
   IconButton,
+  InfoTip,
   Input,
   Section,
   Switch,
@@ -351,6 +352,13 @@ export function ProjectSettings({
               multiline
               onSave={(instructions) => patch({ instructions })}
             />
+            <TextSetting
+              label="For the Lead only"
+              info="lead.md beside the project's notes in the Workstation folder: how its Lead runs this project, read after its profile. The Lead can change it when you ask."
+              value={project.lead ?? ""}
+              multiline
+              onSave={(lead) => patch({ lead })}
+            />
           </Group>
 
           <ProjectToolsSkills project={project} />
@@ -428,6 +436,7 @@ function Choice({
 /** Text saved when the field loses focus, if it changed. Empty removes it. */
 function TextSetting({
   label,
+  info,
   value,
   placeholder,
   multiline = false,
@@ -435,6 +444,8 @@ function TextSetting({
   onSave,
 }: {
   label: string;
+  /** A line or two behind an info button beside the label. */
+  info?: string;
   value: string;
   placeholder?: string;
   multiline?: boolean;
@@ -449,7 +460,12 @@ function TextSetting({
   };
   return (
     <div className="flex flex-col gap-1.5 text-sm">
-      <label htmlFor={id}>{label}</label>
+      <span className="inline-flex items-center gap-1">
+        <label htmlFor={id}>{label}</label>
+        {info === undefined ? null : (
+          <InfoTip label={`About ${label}`}>{info}</InfoTip>
+        )}
+      </span>
       {multiline ? (
         <Textarea
           id={id}

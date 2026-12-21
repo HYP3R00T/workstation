@@ -636,6 +636,8 @@ export const Project = z.object({
   commands: z.array(SavedCommand).optional(),
   /** The coordinator's note of where the project stands: done, in progress, blocked. New workers read it. */
   status: z.object({ text: z.string(), at: z.number() }).optional(),
+  /** The Lead's own operating instructions: lead.md beside the project's notes, read after its profile. */
+  lead: z.string().optional(),
   /** The studio this project belongs to: its folder comes first, and the studio's conversations are here. */
   studio: z.string().optional(),
   createdAt: z.number(),
@@ -879,6 +881,12 @@ export const CoordinatorProfile = z.object({
   instructions: z.string().optional(),
   /** Sections the owner added, in order. */
   sections: z.array(InstructionSection).optional(),
+  /** Her folder (`coordinator/` in the Workstation folder), where persona.md, operating.md, notes.md and topics/ live. */
+  folder: z.string().optional(),
+  /** operating.md as it is now: how she works, frontmatter and all. */
+  operating: z.string().optional(),
+  /** Set when Workstation's built-in operating file changed since operating.md was made from it. */
+  operatingOutdated: z.boolean().optional(),
 });
 export type CoordinatorProfile = z.infer<typeof CoordinatorProfile>;
 
@@ -1202,6 +1210,8 @@ export const UpdateProject = z.object({
   commands: z.array(SavedCommand).max(50).optional(),
   /** The status note's new text; empty removes it. */
   status: z.string().max(4000).optional(),
+  /** The Lead's own operating instructions (lead.md beside the project's notes); empty removes the file. */
+  lead: z.string().max(50_000).optional(),
 });
 export type UpdateProject = z.infer<typeof UpdateProject>;
 
@@ -1258,6 +1268,10 @@ export const UpdateCoordinator = z.object({
   color: ProjectColor.optional(),
   instructions: Instructions.optional(),
   sections: z.array(InstructionSection).max(20).optional(),
+  /** operating.md's new text, whole. */
+  operating: z.string().max(100_000).optional(),
+  /** Replace operating.md with the built-in file as it ships now; the old one stays in the folder's history. */
+  resetOperating: z.literal(true).optional(),
 });
 export type UpdateCoordinator = z.infer<typeof UpdateCoordinator>;
 

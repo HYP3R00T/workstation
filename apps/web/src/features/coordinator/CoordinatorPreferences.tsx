@@ -26,6 +26,7 @@ import {
   GlyphChoice,
   Hint,
   IconButton,
+  InfoTip,
   Input,
   Label,
   PickerGroup,
@@ -38,12 +39,14 @@ import {
   ChevronRightIcon,
   EraserIcon,
   PlusIcon,
+  RefreshCwIcon,
   SquareArrowOutUpRightIcon,
   Trash2Icon,
   UserRoundPenIcon,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useShell } from "@/app/shell.tsx";
+import { OpenIn } from "@/components/OpenIn.tsx";
 import {
   ConfirmDialog,
   type ConfirmSpec,
@@ -312,6 +315,14 @@ function ProfileForm({
             </CollapsibleContent>
           </Collapsible>
         </SettingsGroup>
+        <SettingsGroup>
+          <SettingsRow
+            label="Folder"
+            info={`${profile.folder ?? "Her folder"}: persona.md, operating.md, notes.md and topics/. Edit them anywhere; every change is committed there, so any edit can be undone.`}
+          >
+            <OpenIn folder={profile.folder} />
+          </SettingsRow>
+        </SettingsGroup>
         <AthenaTools name={profile.name} />
       </div>
       <Instructions
@@ -436,6 +447,41 @@ function Instructions({
         <PlusIcon />
         Add a section
       </Button>
+      <Part
+        title={
+          <span className="inline-flex items-center gap-1">
+            How {profile.name} works
+            <InfoTip label="About operating.md">
+              operating.md in her folder: her profile, frontmatter and all.
+              Workstation's updates never overwrite it.
+            </InfoTip>
+          </span>
+        }
+        action={
+          profile.operatingOutdated === true ? (
+            <span className="inline-flex items-center gap-0.5">
+              <InfoTip label="Workstation's version changed">
+                Workstation's built-in version changed since this file was made.
+                Replace it with the new one; yours stays in the folder's
+                history.
+              </InfoTip>
+              <IconButton
+                label="Replace with Workstation's new version"
+                onClick={() => void save({ resetOperating: true })}
+              >
+                <RefreshCwIcon />
+              </IconButton>
+            </span>
+          ) : undefined
+        }
+      >
+        <Words
+          label="operating.md"
+          saved={profile.operating ?? ""}
+          placeholder="How she works"
+          onSave={(operating) => void save({ operating })}
+        />
+      </Part>
     </Told>
   );
 }

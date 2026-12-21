@@ -36,6 +36,7 @@ import {
 import { PROFILES, type Profile, renderProfile } from "../profiles/profiles.ts";
 import { checkoutNote } from "./checkouts.ts";
 import { WORKSTATION_REPO } from "./dev.ts";
+import { ATHENA_NOTES_LIMIT } from "./notes-file.ts";
 
 /** A conversation as stored: the protocol's, less what Core works out live. */
 export type StoredConversation = Omit<
@@ -569,6 +570,7 @@ function profileVariables(
 ): Record<string, string | undefined> {
   return {
     name: state.profile.name,
+    "coordinator.folder": state.profile.folder,
     "project.name": project?.name,
     "project.review": project?.review === true ? "on" : undefined,
     "project.isolation": project?.isolation === true ? "on" : undefined,
@@ -598,9 +600,14 @@ export function memoryText(state: WorkspaceState, scope: string): string {
   if (notes.length === 0) return "";
   const head =
     scope === "global"
-      ? "Your own notes (notes.md in the Workstation folder), kept between conversations, each with its ID:"
+      ? "Your own notes (notes.md in your folder), kept between conversations, each with its ID:"
       : "Notes this project's coordinator keeps between conversations, each with its ID:";
-  return `${head}\n${notes.map((note) => `- [${note.id}] ${note.text}`).join("\n")}`;
+  const used = notes.reduce((sum, note) => sum + note.text.length + 3, 0);
+  const full =
+    scope === "global" && used >= ATHENA_NOTES_LIMIT * 0.8
+      ? `\n\nYour notes hold ${used} of ${ATHENA_NOTES_LIMIT} characters: merge or drop some, or move details into topics/, before adding more.`
+      : "";
+  return `${head}\n${notes.map((note) => `- [${note.id}] ${note.text}`).join("\n")}${full}`;
 }
 
 /** A profile's own instructions for one conversation: its file, with the variables filled in. */
@@ -667,6 +674,13 @@ export function instructionLayers(
     });
   if (role !== undefined && role.trim() !== "")
     layers.push({ level: "profile", name: "role", text: role });
+  // A project's Lead reads its own lead.md after its profile: how it runs this project.
+  if (
+    conversation?.coordinatorOf !== undefined &&
+    profile === PROFILES.coordinator &&
+    project?.lead !== undefined
+  )
+    layers.push({ level: "profile", name: "lead", text: project.lead });
   // The owner's own words for Athena, which they edit as her instructions.
   if (profile === PROFILES.athena)
     layers.push({

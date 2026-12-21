@@ -128,6 +128,16 @@ export type AdminOps = {
   senderOf?: (conversationId: number) => MessageSource;
   clearCoordinator?: () => Promise<ConversationInfo>;
   updateCoordinator?: (patch: UpdateCoordinator) => Promise<CoordinatorProfile>;
+  /** Changes one of the global coordinator's own files (`persona`, `operating`, `topics/<name>.md`); returns its path. */
+  editCoordinatorFile?: (
+    file: string,
+    edit: { write: string } | { replace: string; with: string },
+  ) => Promise<string>;
+  /** Changes a project Lead's lead.md; returns its path. */
+  editLead?: (
+    projectId: string,
+    edit: { write: string } | { replace: string; with: string },
+  ) => Promise<string>;
   /** Keeps or drops one of the caller's own notes; `scope` is "global" or its project's id. */
   remember?: (scope: string, text: string) => Promise<{ id: string }>;
   forget?: (id: string, scope: string) => Promise<unknown>;
@@ -980,16 +990,30 @@ export const adminDelegate = defineTool({
 export const adminUpdateCoordinator = defineTool({
   name: "admin_update_coordinator",
   description:
-    "Update the global coordinator's own name, instructions, or color (requires 'settings' mode), or clear its conversation (requires 'full' mode). Only for the global coordinator.",
+    "Change yourself. The global coordinator: its name, color, or one of its own files in its folder (persona: who you are and your voice; operating: how you work; topics/<name>.md: details read when needed), or clear its conversation (needs 'full' mode). A project's Lead: its own lead.md (file \"lead\"), how it runs this project. Write a file whole with `write`, or change one passage with `replace` and `with`. Change these files only when the owner asks; every change is kept in history and can be undone.",
   parameters: obj({
     name: opt(str({ description: "New name for the coordinator." })),
     instructions: opt(
       str({
         description:
-          "New instructions (personality, tone, focus, routing rules). Pass empty string to clear.",
+          "New general instructions (the Instructions section of persona.md). Pass empty string to clear.",
       }),
     ),
     color: opt(str({ description: COLOR_HINT })),
+    file: opt(
+      str({
+        description:
+          'The file to change: "persona", "operating" or "topics/<name>.md" (global coordinator), or "lead" (a project\'s Lead).',
+      }),
+    ),
+    write: opt(str({ description: "The file's whole new text." })),
+    replace: opt(
+      str({
+        description:
+          "A passage copied exactly from the file, there once, to replace with `with`.",
+      }),
+    ),
+    with: opt(str({ description: "What replaces `replace`." })),
     clear: opt(
       bool({
         description:
@@ -1000,8 +1024,37 @@ export const adminUpdateCoordinator = defineTool({
   replay: "safe",
   execute: (args, api, context) =>
     run(api, context, args.clear ? "full" : "settings", async (w, ops) => {
+      const file = args.file?.trim();
+      const edit =
+        args.write !== undefined
+          ? { write: args.write }
+          : args.replace !== undefined
+            ? { replace: args.replace, with: args.with ?? "" }
+            : undefined;
+      if (file !== undefined && file !== "") {
+        if (edit === undefined)
+          throw new Refused("Give `write`, or `replace` with `with`.");
+        if (w.scope.kind === "project") {
+          if (file !== "lead" && file !== "lead.md")
+            throw new Refused('A Lead changes only its own file: "lead".');
+          if (ops.editLead === undefined)
+            throw new Refused("Lead files are not available here.");
+          const path = await ops.editLead(w.scope.projectId, edit);
+          return `Changed ${path}. It applies from your next answer.`;
+        }
+        if (ops.editCoordinatorFile === undefined)
+          throw new Refused("Coordinator files are not available here.");
+        try {
+          const path = await ops.editCoordinatorFile(file, edit);
+          return `Changed ${path}; the change is committed in your folder's history. It applies from your next answer.`;
+        } catch (error) {
+          throw new Refused((error as Error).message);
+        }
+      }
       if (w.scope.kind !== "global")
-        throw new Refused("Only the global coordinator can update itself.");
+        throw new Refused(
+          'Only the global coordinator can update itself; a Lead changes its file "lead".',
+        );
       if (args.clear) {
         if (ops.clearCoordinator === undefined)
           throw new Refused("Coordinator clear is not available here.");
@@ -1790,7 +1843,7 @@ export function adminGroup(): ToolGroupEntry {
         name: "admin_update_coordinator",
         label: "Update coordinator",
         description:
-          "Rename, update instructions/color, or clear the global coordinator conversation.",
+          "Change the coordinator's own name, color and files (persona, operating, topics; a Lead's lead.md), or clear the global coordinator conversation.",
         enabledByDefault: false,
       },
       {
