@@ -93,6 +93,8 @@ export type RunningCore = {
   readonly home: Home;
   /** A fresh one-time login link. */
   loginLink(): string;
+  /** Stops new turns and waits for running ones to end, at most `timeoutMs`; returns those still running. */
+  drain(timeoutMs: number): Promise<number[]>;
   close(): Promise<void>;
 };
 
@@ -356,6 +358,12 @@ export async function startCore(
       url,
       home,
       loginLink: () => `${publicUrl()}/login?code=${auth.issueCode().code}`,
+      drain: async (timeoutMs) => {
+        // Scheduled messages wait for the next Core: none starts while this one drains.
+        await runningScheduler.close();
+        scheduling.scheduler = undefined;
+        return opened.drain(timeoutMs);
+      },
       close: () => {
         closing ??= (async () => {
           clearInterval(archiveSweep);

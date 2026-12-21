@@ -29,6 +29,13 @@ export function adminQuestion(
   toolName: string,
   clear?: boolean,
 ): AskQuestion | undefined {
+  if (toolName === "admin_merge")
+    return {
+      title: "Merge the dev worktree into Workstation?",
+      message:
+        "Athena's changes on athena/dev get merged after the checks pass, and Core restarts on them; it moves back if Core does not come back healthy. Say yes to merge, now or at the time Athena named.",
+      kind: "confirm",
+    };
   const required =
     toolName === "admin_update_coordinator" && clear === true
       ? "full"

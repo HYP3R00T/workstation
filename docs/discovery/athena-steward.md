@@ -45,3 +45,21 @@ Athena reaches Workstation's own dev worktree with `admin_dev` (global only): `s
 - It refuses a preview home equal to the live one. Project folders are the owner's real ones: an agent working in the preview changes real files.
 
 Tested: `checkouts.test.ts` and the dev worktree test in `project-coordinator.test.ts`; a preview of a scratch home started from `../workstation-dev`, served the app, and stopped. Limit: the preview shares the owner's real project folders and provider sign-ins by design.
+
+## 6. Graceful restart and the merge
+
+Core now stops gracefully on SIGTERM and SIGUSR2: no new turns start (a message gets 503, "restarting"), scheduled messages wait, and running turns get up to `WORKSTATION_DRAIN_SECONDS` (90) to end; a turn waiting on the owner's answer does not hold it up. A turn still running then is cut off and continues on the next start, as Durable already did after a crash. A second signal, or Ctrl-C, stops at once. `node --watch` sends SIGTERM and waits for the exit, so the development restarts on save no longer cut turns off (checked with a small watched script); in exchange, a save while a turn runs restarts Core up to 90 seconds later. Code: `drain` in the host and `RunningCore`, the signals in `main.ts`.
+
+`scripts/merge-dev.ts` merges `athena/dev` into the branch the main folder has checked out:
+
+1. The merge happens in a temporary worktree; a conflict stops there.
+2. The checks run there: `pnpm install --frozen-lockfile`, `pnpm -r typecheck`, `pnpm -r test`, the web build. A failure stops with the tail of its output.
+3. The main folder's branch is fast-forwarded to the checked merge (`--ff-only`, never forced; refused if it would overwrite uncommitted changes).
+4. Core restarts gracefully. Under `node --watch` the script touches the entry file, so the watcher restarts it; otherwise it sends SIGTERM and starts the same command again, with the cwd and environment read from `/proc`. The health check wants a new process, HTTP up, and `GET /api/workspace` with the conversations.
+5. If Core is not healthy within four minutes, the branch moves back (`git reset --keep`, local only) and Core restarts again.
+
+Each run appends a line to `<home>/core/merges.jsonl` and settles the ledger row it was given. One merge runs at a time (`core/merge.lock`).
+
+Athena runs it with `admin_merge`: `now` (the script starts detached, so it outlives the restart), `schedule` at a local `YYYY-MM-DD HH:MM` (a `systemd-run --user --on-calendar` timer named `workstation-merge-<time>`; `at` where systemd is missing), `list` (timers and the last outcomes) and `cancel`. `now` and `schedule` always put a confirm card to the owner, whatever the Admin mode, and need Organize or higher; each makes a ledger row the script settles. The tool is for the global coordinator only.
+
+Tested: `dev.test.ts` (who may merge, the time format, the confirm question, a draining Core refusing a message). The script was run against a scratch repository with a fake Core: a clean merge under `node --watch` restarted it healthy; failing tests stopped before the fast-forward; an unhealthy restart (not watched) moved the branch back and restarted it healthy. A systemd timer was scheduled, listed and cancelled. Not done: an admin command to drain without a merge, since under `node --watch` a Core that exits does not come back by itself.

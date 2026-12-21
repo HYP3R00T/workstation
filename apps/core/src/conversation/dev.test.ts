@@ -1,0 +1,76 @@
+// Athena's work on Workstation itself: who may merge, what a merge asks the owner, and Core's graceful stop.
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { mkdir } from "node:fs/promises";
+import { join } from "node:path";
+import { test } from "node:test";
+import type { ConversationInfo, Project } from "@workstation/protocol";
+import { adminQuestion } from "../builtins/kernel.ts";
+import { scriptedCore } from "../testing/scripted-core.ts";
+
+test("a merge asks the owner to confirm it, whatever the Admin mode", () => {
+  const question = adminQuestion("admin_merge");
+  assert.equal(question?.kind, "confirm");
+  assert.match(question?.title ?? "", /Merge the dev worktree/);
+});
+
+test("only Athena merges, with a time she can read, and she lists merges without asking", async () => {
+  const s = await scriptedCore({ adminMode: "full" });
+  try {
+    await mkdir(join(s.base, "alpha"));
+    const alpha = (
+      await s.request<Project>("POST", "/api/projects", {
+        name: "Alpha",
+        folders: [join(s.base, "alpha")],
+      })
+    ).body;
+    const lead = (
+      await s.request<ConversationInfo>(
+        "POST",
+        `/api/projects/${alpha.id}/coordinator`,
+        {},
+      )
+    ).body;
+    const athena = (await s.workspace()).coordinator;
+
+    const fromLead = await s.tool(lead.id, "admin_merge", { action: "now" });
+    assert.equal(fromLead.isError, true);
+    assert.match(fromLead.text, /Only the global coordinator/);
+    const devFromLead = await s.tool(lead.id, "admin_dev", {
+      action: "status",
+    });
+    assert.equal(devFromLead.isError, true);
+
+    const vague = await s.tool(athena, "admin_merge", {
+      action: "schedule",
+      at: "tonight",
+    });
+    assert.equal(vague.isError, true);
+    assert.match(vague.text, /YYYY-MM-DD HH:MM/);
+
+    const listed = await s.tool(athena, "admin_merge", { action: "list" });
+    assert.equal(listed.isError, false);
+    assert.match(listed.text, /No merges yet\./);
+  } finally {
+    await s.close();
+  }
+});
+
+test("a draining Core starts no new turns", async () => {
+  const s = await scriptedCore();
+  try {
+    const conversation = (
+      await s.request<ConversationInfo>("POST", "/api/conversations", {})
+    ).body;
+    assert.deepEqual(await s.core.drain(1000), []);
+    const sent = await s.request<{ error: string }>(
+      "POST",
+      `/api/conversations/${conversation.id}/messages`,
+      { clientId: randomUUID(), text: "hello" },
+    );
+    assert.equal(sent.status, 503);
+    assert.match(sent.body.error, /restarting/);
+  } finally {
+    await s.close();
+  }
+});

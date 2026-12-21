@@ -46,8 +46,26 @@ try {
     console.log(`core: ${signal}, stopping`);
     void core.close().then(() => process.exit(0));
   };
+  // SIGTERM (node --watch, systemd, scripts/merge-dev.ts) and SIGUSR2 stop gracefully: no new turns, running ones get
+  // up to WORKSTATION_DRAIN_SECONDS (90) to end; one still running then continues when Core starts again. A second
+  // signal, or Ctrl-C, stops at once.
+  const drainMs = Number(process.env.WORKSTATION_DRAIN_SECONDS ?? 90) * 1000;
+  let draining = false;
+  const drain = (signal: string) => {
+    if (draining) return stop(signal);
+    draining = true;
+    console.log(`core: ${signal}, finishing running turns before stopping`);
+    void core.drain(drainMs).then((left) => {
+      if (left.length > 0)
+        console.log(
+          `core: ${left.length} turn${left.length === 1 ? "" : "s"} still running, continued on the next start`,
+        );
+      stop(signal);
+    });
+  };
   process.once("SIGINT", () => stop("SIGINT"));
-  process.once("SIGTERM", () => stop("SIGTERM"));
+  process.on("SIGTERM", () => drain("SIGTERM"));
+  process.on("SIGUSR2", () => drain("SIGUSR2"));
 } catch (error) {
   if (error instanceof CoreAlreadyRunning || error instanceof StorageTooNew) {
     console.error(`core: ${error.message}`);

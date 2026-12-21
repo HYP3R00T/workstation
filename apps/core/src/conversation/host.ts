@@ -193,7 +193,7 @@ import {
   removeCheckout,
   syncDev,
 } from "./checkouts.ts";
-import { devAction } from "./dev.ts";
+import { devAction, mergeAction } from "./dev.ts";
 import { takeTurn } from "./folder-lock.ts";
 import {
   ATHENA_NOTES_LIMIT,
@@ -459,6 +459,8 @@ export class ConversationHost {
   #busy = new Set<number>();
   /** Busy conversations' state for the lists: when their work started and whether it waits on the owner. */
   #activity = new Map<number, { since: number; waiting: boolean }>();
+  /** Set while Core stops gracefully: no new turns start. */
+  #draining = false;
   /** Why each conversation's last run ended without an answer, read from Durable when it stops being busy. */
   readonly #failures = new Map<number, string>();
   #reports = new Reports();
@@ -567,6 +569,7 @@ export class ConversationHost {
       proposals: () => this.#state.proposals ?? [],
       reviewMemory: () => this.reviewMemory(),
       dev: (action) => devAction(action, home),
+      merge: (request) => mergeAction(request, home),
       search: (query, projectId, limit) =>
         this.searchConversations(query, { projectId, limit }),
       recordWork: (input) => this.recordWork(input),
@@ -4501,6 +4504,11 @@ export class ConversationHost {
     message: SendMessage,
     from: Provenance,
   ): Promise<SendResult> {
+    if (this.#draining)
+      throw new WorkspaceError(
+        503,
+        "Workstation is restarting: send this again in a minute.",
+      );
     const channel = await this.#channel(id);
     // `#name text` becomes that agent (Be) or hands the text to it as a child (Ask); the model never sees the `#name`.
     const hash = await this.#hashCommand(id, message);
@@ -5104,6 +5112,23 @@ export class ConversationHost {
         tools: {},
       }
     );
+  }
+
+  /**
+   * Stops starting new turns and waits until every turn has ended or waits on the owner, at most `timeoutMs`. A turn
+   * still running then is cut off by the close that follows and continues when Core starts again. Returns the
+   * conversations that were still running.
+   */
+  async drain(timeoutMs: number): Promise<number[]> {
+    this.#draining = true;
+    const deadline = Date.now() + timeoutMs;
+    const running = () =>
+      [...this.#activity]
+        .filter(([, activity]) => !activity.waiting)
+        .map(([id]) => id);
+    while (running().length > 0 && Date.now() < deadline)
+      await new Promise((done) => setTimeout(done, 250));
+    return running();
   }
 
   async close(): Promise<void> {

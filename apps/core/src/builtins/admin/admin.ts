@@ -75,6 +75,7 @@ export const ADMIN_TOOLS = [
   "admin_search",
   "admin_review",
   "admin_dev",
+  "admin_merge",
 ] as const;
 
 export const isAdminTool = (name: string): boolean =>
@@ -165,6 +166,13 @@ export type AdminOps = {
   dev?: (
     action: "status" | "sync" | "preview" | "stop_preview",
   ) => Promise<string>;
+  /** Merges Workstation's dev branch back, now or later, or lists and cancels scheduled merges (conversation/dev.ts). */
+  merge?: (request: {
+    action: "now" | "schedule" | "list" | "cancel";
+    at?: string | undefined;
+    unit?: string | undefined;
+    work?: string | undefined;
+  }) => Promise<string>;
   /** The work ledger as the screens show it. */
   work?: () => WorkItem[];
   recordWork?: (input: {
@@ -1623,6 +1631,72 @@ export const adminDev = defineTool({
     ),
 });
 
+export const adminMerge = defineTool({
+  name: "admin_merge",
+  description:
+    "Merge Workstation's dev branch (athena/dev) into the branch the owner runs, with scripts/merge-dev.ts: it merges in a temporary worktree, runs the checks, fast-forwards only if they pass, restarts Core gracefully (running turns finish first) and moves back if Core does not come back healthy. The outcome lands in the work ledger. Use it only when the owner asks for a merge: now and schedule ask them to confirm first. schedule takes `at`, a local time YYYY-MM-DD HH:MM. list shows scheduled merges and the last outcomes; cancel takes the timer's name from list.",
+  parameters: obj({
+    action: oneOf(["now", "schedule", "list", "cancel"] as const),
+    at: opt(
+      str({ description: "With schedule: local time, YYYY-MM-DD HH:MM." }),
+    ),
+    unit: opt(str({ description: "With cancel: the timer's name from list." })),
+  }),
+  replay: "unsafe",
+  execute: async (args, api, context) => {
+    const ops = admin.ops;
+    if (ops?.scopeOf(api.conversationId)?.kind !== "global")
+      return refusal("Only the global coordinator merges Workstation.");
+    if (args.action === "now" || args.action === "schedule") {
+      if (
+        args.action === "schedule" &&
+        !/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(args.at?.trim() ?? "")
+      )
+        return refusal("Give `at` as YYYY-MM-DD HH:MM, local time.");
+      const mode = ops.adminMode?.() ?? DEFAULT_ADMIN_MODE;
+      if (mode === "off" || modeRank(mode) < modeRank("organize"))
+        return refusal(
+          `Blocked by Admin mode ("${mode}"): merging needs "organize" or higher.`,
+        );
+      // A merge restarts Core with new code: the owner confirms each one on a card, whatever the Admin mode.
+      const state = await api.readSignal(AskSignal, "answer", context);
+      if (state === undefined)
+        return { kind: "sleep" as const, signals: [AskSignal.key("answer")] };
+      const answer = state.kind === "value" ? state.value : undefined;
+      if (answer?.outcome !== "answered" || answer.value !== true)
+        return refusal(
+          "The owner did not confirm the merge. Do not ask again unless they tell you to.",
+        );
+    }
+    return run(api, context, "organize", async (w, ops) => {
+      if (ops.merge === undefined)
+        throw new Refused("Merging is not available here.");
+      let work: string | undefined;
+      if (
+        (args.action === "now" || args.action === "schedule") &&
+        ops.recordWork !== undefined
+      )
+        work = (
+          await ops.recordWork({
+            title:
+              args.action === "now"
+                ? "Merge athena/dev"
+                : `Merge athena/dev at ${args.at?.trim()}`,
+            owner: "athena",
+            requestedBy: w.caller,
+            state: args.action === "now" ? "running" : "queued",
+          })
+        ).id;
+      return ops.merge({
+        action: args.action,
+        at: args.at,
+        unit: args.unit,
+        work,
+      });
+    });
+  },
+});
+
 export const adminTools = [
   adminList,
   adminRename,
@@ -1642,6 +1716,7 @@ export const adminTools = [
   adminSearch,
   adminReview,
   adminDev,
+  adminMerge,
 ] as const;
 
 /** Off by default and never offered to an ordinary conversation: the host switches it on for the coordinators only. */
@@ -1764,6 +1839,13 @@ export function adminGroup(): ToolGroupEntry {
         label: "Dev worktree",
         description:
           "Workstation's own dev worktree: where it stands, sync it from the main branch, and start or stop a preview of it.",
+        enabledByDefault: false,
+      },
+      {
+        name: "admin_merge",
+        label: "Merge the dev worktree",
+        description:
+          "Merge Workstation's dev branch into the branch you run, now or at a set time, after you confirm: checks first, a graceful restart, and a move back if Core does not come back healthy.",
         enabledByDefault: false,
       },
       {
