@@ -234,6 +234,7 @@ import {
 } from "./dev.ts";
 import { takeTurn } from "./folder-lock.ts";
 import { gradeReport, retryMessage } from "./grade.ts";
+import { nextRung, type Rung, rungsOf, startingRung } from "./ladder.ts";
 import {
   ATHENA_NOTES_LIMIT,
   athenaNotesFile,
@@ -439,6 +440,8 @@ export type ConversationOptions = {
   externalAgents?: () => boolean;
   /** When to run the improvement review: "off", "after-work" or "nightly" (Preferences, Athena). */
   improvements?: () => string;
+  /** The picker's models when the model ladder is on (Preferences, Models & providers), else undefined. */
+  modelLadder?: () => readonly string[] | undefined;
   /** Workstation's own repository, whose files proposals change in its dev worktree; this one unless given (tests). */
   workstationRepo?: string;
   /**
@@ -496,6 +499,7 @@ export class ConversationHost {
   readonly #models: Models;
   readonly #titleModel: () => string;
   readonly #improvements: () => string;
+  readonly #modelLadder: () => readonly string[] | undefined;
   readonly #externalAgents: () => boolean;
   readonly #repo: string;
   readonly #newConversation: () => { model: string; thinking: string };
@@ -750,6 +754,7 @@ export class ConversationHost {
     this.#models = options.models;
     this.#titleModel = options.titleModel ?? (() => "");
     this.#improvements = options.improvements ?? (() => "off");
+    this.#modelLadder = options.modelLadder ?? (() => undefined);
     this.#externalAgents = options.externalAgents ?? (() => false);
     this.#repo = options.workstationRepo ?? WORKSTATION_REPO;
     this.#newConversation =
@@ -1448,6 +1453,41 @@ export class ConversationHost {
     });
   }
 
+  /** The model ladder's rungs, cheapest first, when it is on: the picker's models Core can find, with their price. */
+  #rungs(): Rung[] | undefined {
+    const picker = this.#modelLadder();
+    if (picker === undefined) return undefined;
+    return rungsOf(
+      picker.flatMap((ref) => {
+        const slash = ref.indexOf("/");
+        const model =
+          slash > 0
+            ? this.#models.getModel(ref.slice(0, slash), ref.slice(slash + 1))
+            : undefined;
+        return model === undefined
+          ? []
+          : [{ ref, cost: model.cost.input + model.cost.output }];
+      }),
+    );
+  }
+
+  /** Moves a worker one rung up the model ladder, when it is on and there is a rung above. */
+  async #climb(childId: number): Promise<void> {
+    const rungs = this.#rungs();
+    const stored = this.#state.conversations.find(
+      (item) => item.id === childId,
+    );
+    if (rungs === undefined || stored?.workerOf === undefined) return;
+    const model = stored.model ?? this.#defaults(this.#state).model;
+    const up = nextRung(rungs, `${model.provider}/${model.modelId}`);
+    if (up === undefined) return;
+    const slash = up.indexOf("/");
+    await this.setConversationModel(childId, {
+      provider: up.slice(0, slash),
+      modelId: up.slice(slash + 1),
+    });
+  }
+
   /**
    * Grades a worker's finished answer against its tool calls. A first failure sends it back (`retry`); otherwise the
    * outcome goes on its open work row before the report settles it: good, ok when it needed the retry or changed files
@@ -1470,7 +1510,10 @@ export class ConversationHost {
     if (runs === undefined) return undefined;
     const grade = gradeReport(text, runs);
     const failed = grade.failures.length > 0;
-    if (failed && !retried) return { retry: retryMessage(grade) };
+    if (failed && !retried) {
+      await this.#climb(childId);
+      return { retry: retryMessage(grade) };
+    }
     const outcome: WorkOutcome | undefined = failed
       ? "failed"
       : retried || grade.unchecked
@@ -2706,6 +2749,7 @@ export class ConversationHost {
     task: string,
     checkout?: Checkout,
   ): Promise<void> {
+    const rungs = this.#rungs();
     return this.#change(async (state) => {
       const parent = state.conversations.find((item) => item.id === parentId);
       // A child becomes a worker conversation in the lists when its parent coordinates: Athena, or a profile with workers.
@@ -2737,6 +2781,24 @@ export class ConversationHost {
           ? {}
           : { thinkingLevel: parent.thinkingLevel }),
       };
+      const kind = workKind(task);
+      // The model ladder: the cheapest model the ledger shows holding this kind of work, else the parent's.
+      if (rungs !== undefined) {
+        const from = `${worker.model?.provider}/${worker.model?.modelId}`;
+        const start = startingRung(rungs, state.work ?? [], kind, from, now);
+        if (start !== from) {
+          const slash = start.indexOf("/");
+          worker.model = {
+            provider: start.slice(0, slash),
+            modelId: start.slice(slash + 1),
+          };
+          worker.thinkingLevel = this.#thinking(
+            worker.model,
+            worker.thinkingLevel ?? "off",
+          ).level;
+          this.#log.info(`worker ${childId} starts on ${start} for ${kind}`);
+        }
+      }
       this.#log.info(`worker ${childId} under ${parent.id}`);
       const projectId =
         parent.coordinatorOf ?? projectOf(state, parent).project?.id;
@@ -2748,7 +2810,7 @@ export class ConversationHost {
         conversationId: childId,
         requestedBy: parent.id,
         state: "running",
-        kind: workKind(task),
+        kind,
         createdAt: now,
         updatedAt: now,
       };

@@ -174,6 +174,10 @@ export async function startCore(
       externalAgents: () => preferences.value("agents.external") === true,
       improvements: () =>
         String(preferences.value("coordinator.improvements") ?? "off"),
+      modelLadder: () =>
+        preferences.value("models.ladder") === true
+          ? (preferences.value("models.enabled") as string[] | undefined)
+          : undefined,
       routingModel: () => String(preferences.value("routing.model") ?? ""),
       routingLog: new RoutingLog(home.routing),
       newConversation: () => ({

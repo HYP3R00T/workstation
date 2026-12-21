@@ -349,6 +349,18 @@ export const SETTINGS = [
     custom: true,
   },
   {
+    key: "models.ladder",
+    tab: "providers",
+    title: "Cheapest model that holds",
+    description:
+      "A coordinator's worker starts on the cheapest model in your picker that has done its kind of work well lately (at least 3 pieces in 30 days, 80% good or ok), and moves one model up when Core's check of its report fails. Off: workers use their coordinator's model.",
+    place: "machine",
+    scopes: ["backend"],
+    applies: "live",
+    type: "boolean",
+    default: false,
+  },
+  {
     key: "models.defaultModel",
     tab: "providers",
     title: "Model",
