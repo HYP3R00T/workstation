@@ -132,6 +132,8 @@ export type HttpOptions = {
   logs: string;
   /** The folder of the built web app, or undefined when another server (Vite) serves it. */
   webDist: string | undefined;
+  /** The session cookie's name: its own per Core port, so two Cores on one host keep separate sign-ins. */
+  sessionCookie?: () => string;
   /** Origins allowed to call Core: its own, and the web dev server's in development. */
   origins: () => readonly string[];
   /** Where login links point: Core itself, or the web dev server that proxies to it. */
@@ -263,10 +265,12 @@ export function createHandler(options: HttpOptions) {
     streams.delete(sessionId);
   };
 
+  const cookieName = () => options.sessionCookie?.() ?? SESSION_COOKIE;
   const sessionOf = (req: IncomingMessage): SessionInfo | undefined =>
-    auth.session(readCookie(req.headers.cookie, SESSION_COOKIE));
+    auth.session(readCookie(req.headers.cookie, cookieName()));
 
-  const clearCookie = `${SESSION_COOKIE}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0`;
+  const clearCookie = () =>
+    `${cookieName()}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0`;
 
   async function login(
     req: IncomingMessage,
@@ -292,7 +296,7 @@ export function createHandler(options: HttpOptions) {
     res.writeHead(303, {
       location: "/",
       "cache-control": "no-store",
-      "set-cookie": `${SESSION_COOKIE}=${result.session}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${maxAge}`,
+      "set-cookie": `${cookieName()}=${result.session}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${maxAge}`,
     });
     res.end();
     log.info(`signed in browser session ${result.id}`);
@@ -581,7 +585,7 @@ export function createHandler(options: HttpOptions) {
     if (route === "POST /api/logout") {
       await auth.revoke(session.id);
       closeStreams(session.id);
-      res.setHeader("set-cookie", clearCookie);
+      res.setHeader("set-cookie", clearCookie());
       log.info(`signed out browser session ${session.id}`);
       return sendJson(res, 200, { ok: true });
     }
@@ -600,7 +604,7 @@ export function createHandler(options: HttpOptions) {
         return sendError(res, 404, "No such session.");
       }
       closeStreams(id);
-      if (id === session.id) res.setHeader("set-cookie", clearCookie);
+      if (id === session.id) res.setHeader("set-cookie", clearCookie());
       log.info(`revoked browser session ${id}`);
       return sendJson(res, 200, { ok: true });
     }

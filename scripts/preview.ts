@@ -2,7 +2,8 @@
 // with a copy of the owner's data home, so the owner can try a change with their real projects and sign-ins before it
 // is merged. It never runs against the live home. Athena runs it with admin_dev; the owner can too:
 //
-//   node scripts/preview.ts start [--tree <checkout>] [--port 7531]   (default: the dev worktree, else this checkout)
+//   node scripts/preview.ts start [--tree <checkout>] [--port 7531]   (default: the dev worktree, else this checkout;
+//                                                                     the first free port from 7531 unless --port)
 //   node scripts/preview.ts stop
 //   node scripts/preview.ts status
 //
@@ -23,6 +24,7 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
+import { createServer } from "node:net";
 import { homedir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -37,7 +39,7 @@ const { positionals, values } = parseArgs({
   allowPositionals: true,
   options: {
     tree: { type: "string" },
-    port: { type: "string", default: "7531" },
+    port: { type: "string" },
     home: { type: "string" },
   },
 });
@@ -181,6 +183,38 @@ async function snapshot(): Promise<void> {
   execFileSync("chmod", ["-R", "go-rwx", preview]);
 }
 
+/** Whether nothing listens on `port` at Core's address. */
+function portFree(port: number): Promise<boolean> {
+  return new Promise((done) => {
+    const probe = createServer();
+    probe.once("error", () => done(false));
+    probe.listen(port, "127.0.0.1", () => probe.close(() => done(true)));
+  });
+}
+
+/**
+ * The port to start on, checked before anything is copied or built: the one asked for, which must be free, else the
+ * first free one from 7531. Something else on the port (an older preview with another home, a test Core) would make the
+ * new Core exit after its snapshot had already replaced the last one.
+ */
+async function choosePort(running: State | undefined): Promise<number> {
+  const free = async (port: number) =>
+    (running !== undefined && alive(running.pid) && running.port === port) ||
+    (await portFree(port));
+  if (values.port !== undefined) {
+    const port = Number(values.port);
+    if (!Number.isInteger(port) || port <= 0)
+      throw new Error(`Not a port: ${values.port}.`);
+    if (!(await free(port)))
+      throw new Error(
+        `Port ${port} is in use by another program; stop it or leave --port out to take a free one.`,
+      );
+    return port;
+  }
+  for (let port = 7531; port < 7551; port++) if (await free(port)) return port;
+  throw new Error("No free port between 7531 and 7550.");
+}
+
 function run(command: string, args: string[], cwd: string): void {
   execFileSync(command, args, {
     cwd,
@@ -191,11 +225,16 @@ function run(command: string, args: string[], cwd: string): void {
 
 async function start(): Promise<void> {
   const tree = resolve(values.tree ?? defaultTree());
-  const port = Number(values.port);
   if (resolve(preview) === live)
     throw new Error("The preview home is the live home.");
+  if (!existsSync(join(live, "core")))
+    throw new Error(
+      `${live} is not a Workstation machine folder (no core/ inside): pass the machine home, such as ~/.workstation.`,
+    );
   if (!existsSync(join(tree, "apps", "core", "src", "main.ts")))
     throw new Error(`No Workstation checkout at ${tree}.`);
+  // Chosen before the old preview stops, so a refusal leaves it running; its own port counts as free.
+  const port = await choosePort(readState());
   await stop();
   await snapshot();
   // The dev worktree has only what git tracks: install and build there.

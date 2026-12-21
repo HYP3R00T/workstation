@@ -3,7 +3,14 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { Auth, LOGIN_CODE_TTL_MS, RateLimit, readCookie } from "./auth.ts";
+import {
+  Auth,
+  LOGIN_CODE_TTL_MS,
+  RateLimit,
+  readCookie,
+  SESSION_COOKIE,
+  sessionCookieName,
+} from "./auth.ts";
 
 test("the rate limit allows a few attempts a minute", () => {
   let now = 0;
@@ -86,4 +93,12 @@ test("readCookie finds one cookie among several", () => {
     "xyz",
   );
   assert.equal(readCookie("a=1", "workstation_session"), undefined);
+});
+
+test("each machine folder gets a session cookie name of its own", () => {
+  const live = "/home/me/.workstation";
+  assert.equal(sessionCookieName(live, live), SESSION_COOKIE);
+  const preview = sessionCookieName("/home/me/.workstation-preview", live);
+  assert.match(preview, /^workstation_session_[0-9a-f]{12}$/);
+  assert.notEqual(preview, sessionCookieName("/tmp/other", live));
 });

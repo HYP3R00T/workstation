@@ -463,6 +463,11 @@ export type ConversationOptions = {
   log: Logger;
   /** The owner's folder, whose `skills` folder holds the owner's Workstation skills. */
   workstationHome?: string;
+  /**
+   * This computer's own folder (`~/.workstation`): its discovery file, logs and sign-ins. The preview copies it and the
+   * merge restarts the Core it names, so it must never be the owner's folder.
+   */
+  machineHome?: string;
   /** The owner's home folder, where skills are looked for; the real one unless given (tests). */
   userHome?: string;
   /** Admin mode and machine settings access for the global coordinator. */
@@ -587,6 +592,7 @@ export class ConversationHost {
     this.#newComputer = options.newComputer === true;
     const home =
       options.workstationHome ?? dirname(dirname(options.storagePath));
+    const machineHome = options.machineHome ?? home;
     this.#skills = new SkillService({
       ...(options.userHome === undefined ? {} : { userHome: options.userHome }),
       workstationHome: home,
@@ -660,8 +666,8 @@ export class ConversationHost {
       proposals: () => this.#state.proposals ?? [],
       reviewMemory: () => this.reviewMemory(),
       reviewImprovements: () => this.reviewImprovements(),
-      dev: (action) => devAction(action, home),
-      merge: (request) => mergeAction(request, home),
+      dev: (action) => devAction(action, machineHome),
+      merge: (request) => mergeAction(request, machineHome),
       search: (query, projectId, limit) =>
         this.searchConversations(query, { projectId, limit }),
       recordWork: (input) => this.recordWork(input),

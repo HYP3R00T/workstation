@@ -5,13 +5,13 @@ import { existsSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import type { ProviderState } from "@workstation/protocol";
 import {
   type AdminMode,
   DEFAULT_ADMIN_MODE,
 } from "@workstation/protocol/settings";
-import { Auth } from "./auth/auth.ts";
+import { Auth, sessionCookieName } from "./auth/auth.ts";
 import { admin } from "./builtins/admin/admin.ts";
 import { Scheduler, scheduleItem, scheduling } from "./builtins/kernel.ts";
 import { harnessSettingsFrom } from "./conversation/harness-settings.ts";
@@ -246,6 +246,7 @@ export async function startCore(
       },
       log,
       workstationHome: data.root,
+      machineHome: home.root,
       ...(options.userHome === undefined ? {} : { userHome: options.userHome }),
       ...(options.resume === false ? { resume: false } : {}),
       ...(options.workstationRepo === undefined
@@ -442,6 +443,11 @@ export async function startCore(
       webDist,
       origins,
       publicUrl,
+      sessionCookie: () =>
+        sessionCookieName(
+          resolve(home.root),
+          resolve(homedir(), ".workstation"),
+        ),
       log,
       picker:
         options.picker === undefined

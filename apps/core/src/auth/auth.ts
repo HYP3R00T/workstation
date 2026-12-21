@@ -10,6 +10,19 @@ import { readFile } from "node:fs/promises";
 import { writePrivateFile } from "../storage/home.ts";
 
 export const SESSION_COOKIE = "workstation_session";
+
+/**
+ * The session cookie's name for a Core whose machine folder is `home`. Browsers keep cookies per host, not per port,
+ * so a second Core on the same host (a preview, a test copy) needs a name of its own, or signing in to it replaces the
+ * first one's sign-in. Sessions belong to the machine folder, so the name follows it: the default folder keeps the
+ * plain name (existing sign-ins stay valid), any other gets a short hash of its path.
+ */
+export function sessionCookieName(home: string, defaultHome: string): string {
+  return home === defaultHome
+    ? SESSION_COOKIE
+    : `${SESSION_COOKIE}_${hash(home).slice(0, 12)}`;
+}
+
 export const LOGIN_CODE_TTL_MS = 5 * 60 * 1000;
 export const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
