@@ -21,6 +21,8 @@ import {
   coordinatorFolder,
   editablePath,
   ensureCoordinatorFolder,
+  hashOf,
+  operatingOutdated,
   parsePersona,
   renderPersona,
 } from "./coordinator-files.ts";
@@ -115,6 +117,51 @@ test("the folder is made once from what Core kept, and never overwritten", async
     );
     assert.equal(await commitFolder(coordinatorFolder(root), "Mine"), true);
     assert.deepEqual(commits(coordinatorFolder(root)), ["Mine", "Set up"]);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("an untouched operating.md follows the built-in one; an edited one waits for the owner", async () => {
+  const root = await mkdtemp(join(tmpdir(), "ws-coordinator-"));
+  const profile = {
+    name: "Athena",
+    avatar: "Briar",
+    color: "default" as const,
+  };
+  const seed = (text: string) =>
+    writeFile(
+      join(coordinatorFolder(root), ".workstation.json"),
+      JSON.stringify({ operating: hashOf(text) }),
+    );
+  try {
+    assert.equal(
+      await ensureCoordinatorFolder(root, { profile }),
+      "Set up from what Workstation kept",
+    );
+    assert.equal(await ensureCoordinatorFolder(root, { profile }), undefined);
+    // Made from an older built-in file and never changed: it follows.
+    await writeFile(coordinatorFile(root, "operating"), "old");
+    await seed("old");
+    assert.equal(await operatingOutdated(root), true);
+    assert.match(
+      (await ensureCoordinatorFolder(root, { profile })) ?? "",
+      /follows/,
+    );
+    assert.equal(
+      await readFile(coordinatorFile(root, "operating"), "utf8"),
+      builtinOperating(),
+    );
+    assert.equal(await operatingOutdated(root), false);
+    // Changed by the owner: it stays, and the page says the built-in one moved on.
+    await writeFile(coordinatorFile(root, "operating"), "mine");
+    await seed("old");
+    await ensureCoordinatorFolder(root, { profile });
+    assert.equal(
+      await readFile(coordinatorFile(root, "operating"), "utf8"),
+      "mine",
+    );
+    assert.equal(await operatingOutdated(root), true);
   } finally {
     await rm(root, { recursive: true, force: true });
   }

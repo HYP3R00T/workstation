@@ -149,6 +149,22 @@ export function setOperating(text: string | undefined): void {
   operating = next;
 }
 
+/**
+ * Runs `work` with `text` standing in for operating.md, then puts the real one back; for a preview of an unsaved
+ * change. `work` must not await, so nothing else runs with the stand-in.
+ */
+export function withOperating<T>(text: string | undefined, work: () => T): T {
+  if (text === undefined) return work();
+  const real = operating;
+  const stand = parseProfile(text);
+  if (stand !== undefined) operating = stand;
+  try {
+    return work();
+  } finally {
+    operating = real;
+  }
+}
+
 const current = (name: ProfileName): Profile =>
   replaced.get(name) ??
   (name === "athena" ? operating : undefined) ??

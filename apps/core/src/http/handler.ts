@@ -34,6 +34,7 @@ import {
   type PickerInfo,
   PreferencesPatch,
   type ProjectRepositories,
+  PromptPreviewRequest,
   RenameSecret,
   ResetRequest,
   RunOverrides,
@@ -611,6 +612,10 @@ export function createHandler(options: HttpOptions) {
     if (route === "PATCH /api/coordinator") {
       const patch = parse(UpdateCoordinator, await readJson(req));
       return sendJson(res, 200, await conversation.updateCoordinator(patch));
+    }
+    if (route === "POST /api/prompt-preview") {
+      const input = parse(PromptPreviewRequest, await readJson(req));
+      return sendJson(res, 200, await conversation.promptPreview(input));
     }
     if (route === "POST /api/notes") {
       const input = parse(SaveNote, await readJson(req));
@@ -1235,6 +1240,8 @@ export function createHandler(options: HttpOptions) {
           ...(item.folder === undefined ? [] : [item.folder]),
           ...(item.checkout === undefined ? [] : [item.checkout.path]),
         ]),
+        // The coordinator's own folder and each project's in the Workstation folder (notes.md, lead.md).
+        ...conversation.ownFolders(),
       ]);
       if (!known.has(folder))
         return sendError(

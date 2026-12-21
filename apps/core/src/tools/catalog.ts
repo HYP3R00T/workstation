@@ -120,32 +120,38 @@ export class ToolCatalog {
     return defineExtension({
       name: "workstation-switched-off",
       sections: [
-        section("tools_off", (input) => {
-          const offered = new Set(input.agent.tools.map((tool) => tool.name));
-          const lines = this.#groups
-            // A studio's tools belong to its project: elsewhere they are not mentioned at all.
-            .filter(
-              (group) =>
-                group.projectId === undefined &&
-                group.unlisted !== true &&
-                group.scope !== "coordinators",
-            )
-            .flatMap((group) => {
-              const off = group.tools.filter((tool) => !offered.has(tool.name));
-              if (off.length === 0) return [];
-              return [
-                `- ${group.name} (${off.map((tool) => tool.name).join(", ")}): ${group.description}`,
-              ];
-            });
-          if (lines.length === 0) return undefined;
-          return [
-            "These tools exist but are switched off in this conversation, so you cannot call them:",
-            ...lines,
-            "If the task needs one, say which and stop: the person can switch it on in the sidebar under Tools. Never claim to have run a tool you were not given.",
-          ].join("\n");
-        }),
+        section("tools_off", (input) =>
+          this.switchedOffNote(
+            new Set(input.agent.tools.map((tool) => tool.name)),
+          ),
+        ),
       ],
     });
+  }
+
+  /** The note on switched-off tools for a conversation offered `offered`, as its prompt gets it; undefined for none. */
+  switchedOffNote(offered: ReadonlySet<string>): string | undefined {
+    const lines = this.#groups
+      // A studio's tools belong to its project: elsewhere they are not mentioned at all.
+      .filter(
+        (group) =>
+          group.projectId === undefined &&
+          group.unlisted !== true &&
+          group.scope !== "coordinators",
+      )
+      .flatMap((group) => {
+        const off = group.tools.filter((tool) => !offered.has(tool.name));
+        if (off.length === 0) return [];
+        return [
+          `- ${group.name} (${off.map((tool) => tool.name).join(", ")}): ${group.description}`,
+        ];
+      });
+    if (lines.length === 0) return undefined;
+    return [
+      "These tools exist but are switched off in this conversation, so you cannot call them:",
+      ...lines,
+      "If the task needs one, say which and stop: the person can switch it on in the sidebar under Tools. Never claim to have run a tool you were not given.",
+    ].join("\n");
   }
 
   has(name: string): boolean {

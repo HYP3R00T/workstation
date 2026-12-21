@@ -1,17 +1,14 @@
-// The coordinator's own Preferences page, in two halves. On the left, who it is (avatar and name), its Admin mode, its
-// folders and tools. On the right, what it is told: first the owner's Personalization, which every agent reads and is
-// changed on its own page, then the owner's instructions for it alone, as sections it reads merged into one. Changes
-// save as they are made, like the rest of Preferences; clearing its conversation is the destructive icon at the top.
+// The coordinator's own Preferences page, in two halves. On the left, its settings: who it is (avatar and name), its
+// Admin mode, its folder, its persona and operating text (files in that folder), its workspace folders and tools. On the
+// right, the whole prompt it receives, assembled live, which follows what is typed on the left before it is saved.
+// Changes save as they are made, like the rest of Preferences; clearing its conversation is the destructive icon at the
+// top.
 // Its colour is not its own: the app's accent colour is global.
-import {
-  type CoordinatorProfile,
-  type InstructionSection,
-  mergeCoordinatorSections,
-  mergeSections,
-  type Personalization,
-  personalSections,
-  type UpdateCoordinator,
-  type Workspace,
+import type {
+  CoordinatorProfile,
+  InstructionSection,
+  UpdateCoordinator,
+  Workspace,
 } from "@workstation/protocol";
 import {
   type AdminMode,
@@ -42,24 +39,17 @@ import {
   RefreshCwIcon,
   SquareArrowOutUpRightIcon,
   Trash2Icon,
-  UserRoundPenIcon,
 } from "lucide-react";
 import { useEffect, useState } from "react";
-import { useShell } from "@/app/shell.tsx";
 import { OpenIn } from "@/components/OpenIn.tsx";
 import {
   ConfirmDialog,
   type ConfirmSpec,
 } from "@/features/conversations/WorkspaceDialogs.tsx";
 import { workspaceApi } from "@/features/conversations/workspace.ts";
-import {
-  Part,
-  Said,
-  Told,
-  useDraft,
-  Words,
-} from "@/features/personalization/parts.tsx";
+import { Part, useDraft, Words } from "@/features/personalization/parts.tsx";
 import { usePreferences } from "@/features/preferences/use-preferences.tsx";
+import { PromptView } from "@/features/setup/PromptView.tsx";
 import { AthenaTools } from "./AthenaTools.tsx";
 import { AVATAR_SEEDS, Avatar } from "./Avatar.tsx";
 
@@ -154,6 +144,8 @@ function ProfileForm({
   useEffect(() => setName(profile.name), [profile.name]);
   const [problem, setProblem] = useState<string>();
   const [confirm, setConfirm] = useState<ConfirmSpec>();
+  const [draft, setDraft] = useState<Draft>({});
+  const [revision, setRevision] = useState(0);
   const save = async (patch: UpdateCoordinator) => {
     setProblem(await workspaceApi.updateCoordinator(patch));
   };
@@ -323,76 +315,79 @@ function ProfileForm({
             <OpenIn folder={profile.folder} />
           </SettingsRow>
         </SettingsGroup>
-        <AthenaTools name={profile.name} />
+        <Instructions profile={profile} save={save} onDraft={setDraft} />
+        <AthenaTools
+          name={profile.name}
+          onChange={() => setRevision((count) => count + 1)}
+        />
       </div>
-      <Instructions
-        profile={profile}
-        personal={workspace?.personalization}
-        save={save}
+      <PromptView
+        name={profile.name}
+        target="coordinator"
+        draft={draft}
+        refresh={[
+          profile,
+          workspace?.projects,
+          workspace?.personalization,
+          revision,
+        ]}
       />
       <ConfirmDialog spec={confirm} onClose={() => setConfirm(undefined)} />
     </div>
   );
 }
 
+/** Unsaved words on the left, which the prompt on the right shows as they are typed. */
+type Draft = {
+  instructions?: string;
+  sections?: InstructionSection[];
+  operating?: string;
+};
+
 /**
- * The right half: what the coordinator is told. Personalization first, as every agent reads it (changed on its own
- * page), then the owner's instructions for it alone, each section saved when the cursor leaves it, then all of it
- * merged as it reads it. Each box keeps what is being typed while another section saves.
+ * Her own words, on the left under her settings: persona.md (her general instructions and the sections the owner
+ * added) and operating.md (how she works). Each box saves when the cursor leaves it, and reports what is typed so the
+ * prompt on the right follows.
  */
 function Instructions({
   profile,
-  personal,
   save,
+  onDraft,
 }: {
   profile: CoordinatorProfile;
-  personal: Personalization | undefined;
   save: (patch: UpdateCoordinator) => Promise<void>;
+  onDraft: (change: (draft: Draft) => Draft) => void;
 }) {
-  const shell = useShell();
   const sections = profile.sections ?? [];
-  const base = personalSections(personal);
-  const change = (id: string, patch: Partial<InstructionSection>) =>
+  const change = (id: string, patch: Partial<InstructionSection>) => {
+    onDraft(({ sections: _gone, ...rest }) => rest);
     void save({
       sections: sections.map((item) =>
         item.id === id ? { ...item, ...patch } : item,
       ),
     });
-  const merged = [mergeSections(base), mergeCoordinatorSections(profile)]
-    .filter(Boolean)
-    .join("\n\n");
+  };
   return (
-    <Told
-      title={`What ${profile.name} is told`}
-      info={`Read top to bottom as one text: your Personalization, then what is only for ${profile.name}.`}
-      text={merged}
-    >
-      {base.map((section) => (
-        <Part
-          key={section.id}
-          quiet
-          title={section.title}
-          action={
-            <IconButton
-              label="Change in Personalization"
-              onClick={() => shell.openPreferences("personalization")}
-            >
-              <UserRoundPenIcon />
-            </IconButton>
-          }
-        >
-          <Said
-            text={section.text}
-            empty={section.id === "style" ? "Default voice." : "Nothing yet."}
-          />
-        </Part>
-      ))}
+    <div className="grid min-w-0 gap-3">
+      <div className="flex h-7 items-center gap-1">
+        <h3 className="text-sm font-medium">{profile.name}'s persona</h3>
+        <InfoTip label="About her persona">
+          persona.md in her folder: her voice, personality and focus. Each
+          section is a "## " heading in the file.
+        </InfoTip>
+      </div>
       <Part title="Instructions">
         <Words
           label="Instructions"
           saved={profile.instructions ?? ""}
           placeholder={`What ${profile.name} should focus on, and how to handle or delegate work`}
-          onSave={(instructions) => void save({ instructions })}
+          onDraft={(instructions) =>
+            onDraft((draft) => ({ ...draft, instructions }))
+          }
+          onSave={(instructions) => {
+            onDraft(({ instructions: _gone, ...rest }) => rest);
+            void save({ instructions });
+          }}
         />
       </Part>
       {sections.map((section) => (
@@ -422,6 +417,14 @@ function Instructions({
             label={section.title}
             saved={section.text}
             placeholder="What it should know or do"
+            onDraft={(text) =>
+              onDraft((draft) => ({
+                ...draft,
+                sections: (draft.sections ?? sections).map((item) =>
+                  item.id === section.id ? { ...item, text } : item,
+                ),
+              }))
+            }
             onSave={(text) => change(section.id, { text })}
           />
         </Part>
@@ -479,10 +482,14 @@ function Instructions({
           label="operating.md"
           saved={profile.operating ?? ""}
           placeholder="How she works"
-          onSave={(operating) => void save({ operating })}
+          onDraft={(operating) => onDraft((draft) => ({ ...draft, operating }))}
+          onSave={(operating) => {
+            onDraft(({ operating: _gone, ...rest }) => rest);
+            void save({ operating });
+          }}
         />
       </Part>
-    </Told>
+    </div>
   );
 }
 

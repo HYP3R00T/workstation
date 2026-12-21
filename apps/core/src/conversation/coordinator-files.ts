@@ -257,22 +257,37 @@ export type Seed = {
 /**
  * Makes her folder when it is missing, once, from what Core kept before (2026-12-21): persona.md from her name and
  * the owner's instructions for her, operating.md from the built-in profile, notes.md moved from the top of the
- * Workstation folder, and an empty topics/. A file that is already there is left alone, so this can run on every start.
+ * Workstation folder, and topics/. A file that is already there is left alone, so this can run on every start; the
+ * one exception is an operating.md nobody has changed since it was made, which follows the built-in file when that
+ * changes. Returns what it did, as a commit message, or undefined when it did nothing.
  */
 export async function ensureCoordinatorFolder(
   root: string,
   seed: Seed,
-): Promise<void> {
+): Promise<string | undefined> {
   const folder = coordinatorFolder(root);
+  const fresh = !(await exists(folder));
   await mkdir(join(folder, "topics"), { recursive: true });
   const persona = coordinatorFile(root, "persona");
   if (!(await exists(persona)))
     await writeText(persona, renderPersona(seed.profile));
   const operating = coordinatorFile(root, "operating");
-  if (!(await exists(operating))) {
+  let followed = false;
+  const current = await readText(operating);
+  if (current === undefined) {
     const shipped = builtinOperating();
     await writeText(operating, shipped);
     await writeSeed(root, hashOf(shipped));
+  } else {
+    const seeded = await seedOf(root);
+    if (
+      seeded !== undefined &&
+      hashOf(current) === seeded &&
+      seeded !== hashOf(builtinOperating())
+    ) {
+      await resetOperating(root);
+      followed = true;
+    }
   }
   const notes = coordinatorFile(root, "notes");
   const oldNotes = join(root, "notes.md");
@@ -284,6 +299,20 @@ export async function ensureCoordinatorFolder(
       topics,
       "# Topics\n\nOne file per subject, read when a task needs it: details too long for notes.md.\n",
     );
+  if (fresh) return "Set up from what Workstation kept";
+  if (followed) return "operating.md follows Workstation's new version";
+  return undefined;
+}
+
+/** The hash of the built-in operating file operating.md was made from, when Core recorded one. */
+async function seedOf(root: string): Promise<string | undefined> {
+  const text = await readText(join(coordinatorFolder(root), SEED_FILE));
+  if (text === undefined) return undefined;
+  try {
+    return (JSON.parse(text) as { operating?: string }).operating;
+  } catch {
+    return undefined;
+  }
 }
 
 async function writeSeed(root: string, operating: string): Promise<void> {
@@ -295,14 +324,8 @@ async function writeSeed(root: string, operating: string): Promise<void> {
 
 /** Whether the built-in operating file changed since operating.md was made from it. */
 export async function operatingOutdated(root: string): Promise<boolean> {
-  const text = await readText(join(coordinatorFolder(root), SEED_FILE));
-  if (text === undefined) return false;
-  try {
-    const seeded = (JSON.parse(text) as { operating?: string }).operating;
-    return seeded !== undefined && seeded !== hashOf(builtinOperating());
-  } catch {
-    return false;
-  }
+  const seeded = await seedOf(root);
+  return seeded !== undefined && seeded !== hashOf(builtinOperating());
 }
 
 /** Replaces operating.md with the built-in file as it ships now; the old one stays in the folder's history. */

@@ -23,7 +23,14 @@ import { AppFolders } from "@/components/AppFolders.tsx";
 import { toolGroupIcon } from "@/features/setup/tool-icons.ts";
 import { call } from "@/lib/api.ts";
 
-export function AthenaTools({ name }: { name: string }) {
+export function AthenaTools({
+  name,
+  onChange,
+}: {
+  name: string;
+  /** After a switch is saved, for whatever shows what she receives. */
+  onChange?: () => void;
+}) {
   const [catalog, setCatalog] = useState<ToolCatalog>();
   const [coordinator, setCoordinator] = useState<number>();
   const [setup, setSetup] = useState<ConversationSetup>();
@@ -77,7 +84,10 @@ export function AthenaTools({ name }: { name: string }) {
       tools,
     }).then((failed) => {
       if (failed !== undefined) setError(failed);
-      else void load(coordinator);
+      else {
+        void load(coordinator);
+        onChange?.();
+      }
     });
   };
   const all = setup.groups.flatMap((group) => group.tools);

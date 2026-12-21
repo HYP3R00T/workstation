@@ -39,6 +39,8 @@ Then the instructions, composed by `instructionLayers` in `apps/core/src/convers
 
 Durable stores each section and sends again only the ones that changed, so the order matters for reading (later wins) more than for cost.
 
+The coordinator's page and each project's settings page show this whole prompt live, on the right half (2026-12-21): `POST /api/prompt-preview` with a target (`coordinator` or `{ lead: projectId }`) and the page's unsaved edits runs the same `instructionLayers`, tool switches, skills list, agents list and switched-off note a turn uses, and returns each part in order with its source (a file to open, a page, `code` or `live`), its tokens, every tool with the switch that decided it, and how an owner's message arrives in its envelope. The conversation's System prompt dialog uses the same labels (`promptLabel` in the protocol). Pi's own base text is not shown: Durable adds it and Core cannot read it before a turn.
+
 Two trims keep the fixed part small. The skills list is grouped under each skills folder, with one line per skill (`- name: description`, cut to 200 characters); when it is over its budget the descriptions are cut to 100, then the last skills are dropped and the list says how many. The note on switched-off tools has one line per group, and leaves out groups only coordinators get. No profile locks a tool out (2026-12-20): a profile's `on` and `off` are defaults, and every agent can be given any tool.
 
 ## Profile files

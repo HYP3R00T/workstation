@@ -76,11 +76,14 @@ export function Words({
   saved,
   placeholder,
   onSave,
+  onDraft,
 }: {
   label: string;
   saved: string;
   placeholder: string;
   onSave: (text: string) => void;
+  /** What is being typed, before it is saved. */
+  onDraft?: (text: string) => void;
 }) {
   const { draft, setDraft, focus, blur } = useDraft(saved);
   return (
@@ -90,7 +93,10 @@ export function Words({
       maxLength={20_000}
       placeholder={placeholder}
       onFocus={focus}
-      onChange={(event) => setDraft(event.target.value)}
+      onChange={(event) => {
+        setDraft(event.target.value);
+        onDraft?.(event.target.value);
+      }}
       onBlur={() => {
         blur();
         if (draft !== saved) onSave(draft);

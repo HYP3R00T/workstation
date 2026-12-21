@@ -1,6 +1,9 @@
 // "System prompt": the system prompt a conversation was last sent, section by section in the order the model got them,
 // and the tools it was offered then. Read-only; it is what Durable stored, so every layer can be traced.
-import type { FinalPrompt as FinalPromptBody } from "@workstation/protocol";
+import {
+  type FinalPrompt as FinalPromptBody,
+  promptLabel,
+} from "@workstation/protocol";
 import {
   Dialog,
   DialogClose,
@@ -23,24 +26,8 @@ import {
 import { useState } from "react";
 import { Markdown } from "@/features/chat/Markdown.tsx";
 
-const SECTION_LABELS: Record<string, string> = {
-  workstation: "Identity & Role",
-  coordinator: "Coordinator",
-  machine: "Machine instructions",
-  project: "Project",
-  conversation: "Conversation",
-  folder: "Folder instructions",
-  skills: "Skills",
-  agents: "Agents",
-  instructions: "Instructions",
-};
-
-function labelFor(key: string): string {
-  return (
-    SECTION_LABELS[key] ??
-    key.replace(/[-_]/g, " ").replace(/\b\w/g, (char) => char.toUpperCase())
-  );
-}
+/** The same labels as the live prompt on the coordinator's and a Lead's settings pages. */
+const labelFor = promptLabel;
 
 function CopyTextButton({ text }: { text: string }) {
   const [copied, setCopied] = useState(false);

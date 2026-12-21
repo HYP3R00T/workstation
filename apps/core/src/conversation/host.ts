@@ -73,7 +73,15 @@ import type {
   Workspace,
   WorkspaceFolders,
 } from "@workstation/protocol";
-import { OWNER_MESSAGE, questionKey } from "@workstation/protocol";
+import {
+  type InstructionLayer,
+  OWNER_MESSAGE,
+  type PromptPreview,
+  type PromptPreviewRequest,
+  type PromptSegment,
+  promptLabel,
+  questionKey,
+} from "@workstation/protocol";
 import {
   askMessage,
   beInstructions,
@@ -88,7 +96,7 @@ import {
   switchedOn,
 } from "../agents/switches.ts";
 import { narrowTools } from "../agents/tools.ts";
-import { agentDefs, findAgent, workers } from "../agents/use.ts";
+import { agentDefs, agentsList, findAgent, workers } from "../agents/use.ts";
 import { voiceText } from "../agents/voice.ts";
 import {
   ADMIN_TOOLS,
@@ -154,8 +162,10 @@ import {
   PROFILES,
   type Profile,
   parseProfile,
+  profileFile,
   setOperating,
   startsOf,
+  withOperating,
 } from "../profiles/profiles.ts";
 import { prompts } from "../prompts/registry.ts";
 import { envelope } from "../provenance/envelope.ts";
@@ -3089,6 +3099,16 @@ export class ConversationHost {
     return path;
   }
 
+  /** The folders Core keeps for the agents in the Workstation folder: the coordinator's, and each project's. */
+  ownFolders(): string[] {
+    if (this.#workstationFolder === undefined) return [];
+    const root = this.#root();
+    return [
+      coordinatorFolder(root),
+      ...this.#state.projects.map((item) => dirname(leadFile(root, item.name))),
+    ];
+  }
+
   /** Changes a project Lead's lead.md, whole or one passage; empty removes it. Returns the file's path. */
   async editLead(projectId: string, edit: FileEdit): Promise<string> {
     if (this.#workstationFolder === undefined)
@@ -3113,8 +3133,13 @@ export class ConversationHost {
     if (this.#workstationFolder === undefined) return;
     const root = this.#root();
     try {
-      await ensureCoordinatorFolder(root, { profile: this.#state.profile });
-      await commitFolder(coordinatorFolder(root), "Edited outside Workstation");
+      const made = await ensureCoordinatorFolder(root, {
+        profile: this.#state.profile,
+      });
+      await commitFolder(
+        coordinatorFolder(root),
+        made ?? "Edited outside Workstation",
+      );
       const persona = await readText(coordinatorFile(root, "persona"));
       const operating = await readText(coordinatorFile(root, "operating"));
       setOperating(operating);
@@ -3555,10 +3580,17 @@ export class ConversationHost {
       role,
       role === undefined ? this.#briefing(state, conversation) : undefined,
     );
-    const names =
-      this.#secrets?.names(projectOf(state, conversation).project?.id) ?? [];
-    if (names.length === 0) return text;
-    return `${text}\n\nSecrets the owner saved, set in bash's environment by name: ${names.map((name) => `$${name}`).join(", ")}. Use them by name in commands (such as \`curl -H "Authorization: Bearer $${names[0]}"\`); never print, echo or write their values. Tool results show any value that slips out as [secret NAME].`;
+    const secrets = this.#secretsNote(
+      projectOf(state, conversation).project?.id,
+    );
+    return secrets === undefined ? text : `${text}\n\n${secrets}`;
+  }
+
+  /** The line on the secrets a conversation's bash has, last in its instructions; undefined when there are none. */
+  #secretsNote(projectId: string | undefined): string | undefined {
+    const names = this.#secrets?.names(projectId) ?? [];
+    if (names.length === 0) return undefined;
+    return `Secrets the owner saved, set in bash's environment by name: ${names.map((name) => `$${name}`).join(", ")}. Use them by name in commands (such as \`curl -H "Authorization: Bearer $${names[0]}"\`); never print, echo or write their values. Tool results show any value that slips out as [secret NAME].`;
   }
 
   /** The work ledger's rows, for the briefing. */
@@ -4492,6 +4524,284 @@ export class ConversationHost {
     };
   }
 
+  /** Each tool's switch for a conversation, and the level that set it, in the Tools page's groups. */
+  #toolGroups(state: WorkspaceState, stored: StoredConversation) {
+    const folder = this.#folderOf(state, stored);
+    return (
+      this.#tools
+        .resolve(this.#levelsFor(state, stored), folder !== undefined)
+        // A studio's tools are listed only in its own project.
+        .filter(
+          (group) =>
+            group.projectId === undefined ||
+            group.projectId === projectOf(state, stored).project?.id,
+        )
+        // The admin tools: switches like any, except that outside a project and for workers they cannot be used.
+        .map((group) => {
+          if (group.scope === undefined) return group;
+          const why =
+            stored.workerOf !== undefined
+              ? "Not for workers"
+              : stored.id !== this.coordinatorId &&
+                  projectOf(state, stored).project === undefined
+                ? "Needs a project"
+                : undefined;
+          if (why === undefined) return group;
+          return {
+            ...group,
+            tools: group.tools.map((tool) => ({
+              ...tool,
+              enabled: false,
+              unavailable: why,
+            })),
+          };
+        })
+    );
+  }
+
+  /**
+   * What the coordinator or a project's Lead would be sent now, with `draft`'s unsaved changes applied: every part of
+   * the system prompt in order, with where it comes from, and every tool with the switch that decided it. It runs the
+   * same functions a real turn does (instructionLayers, the tool switches, the skills, agents and switched-off
+   * sections), so what it shows is what the model gets.
+   */
+  async promptPreview(request: PromptPreviewRequest): Promise<PromptPreview> {
+    const draft = request.draft ?? {};
+    let state: WorkspaceState = this.#state;
+    let stored: StoredConversation;
+    if (request.target === "coordinator") {
+      stored = this.#stored(state, this.coordinatorId);
+    } else {
+      const project = this.#project(state, request.target.lead);
+      const existing =
+        project.coordinator === undefined
+          ? undefined
+          : state.conversations.find((item) => item.id === project.coordinator);
+      const section = state.sections.find(
+        (item) => item.projectId === project.id,
+      );
+      stored = existing ?? {
+        id: 0,
+        ...(section === undefined ? {} : { sectionId: section.id }),
+        coordinatorOf: project.id,
+        title: "Coordinator",
+        titled: true,
+        createdAt: 0,
+        updatedAt: 0,
+      };
+    }
+    // The draft, on a copy of the workspace.
+    if (draft.instructions !== undefined || draft.sections !== undefined) {
+      const profile = { ...state.profile };
+      if (draft.instructions !== undefined)
+        profile.instructions = draft.instructions;
+      if (draft.sections !== undefined) profile.sections = draft.sections;
+      state = { ...state, profile };
+    }
+    const projectId =
+      stored.coordinatorOf ?? projectOf(state, stored).project?.id;
+    if (
+      projectId !== undefined &&
+      (draft.projectInstructions !== undefined || draft.lead !== undefined)
+    )
+      state = {
+        ...state,
+        projects: state.projects.map((item) => {
+          if (item.id !== projectId) return item;
+          const next = { ...item };
+          if (draft.projectInstructions !== undefined)
+            next.instructions = draft.projectInstructions;
+          if (draft.lead !== undefined) {
+            if (draft.lead.trim() === "") delete next.lead;
+            else next.lead = draft.lead.trim();
+          }
+          return next;
+        }),
+      };
+    if (draft.tools !== undefined)
+      stored = { ...stored, tools: { ...stored.tools, ...draft.tools } };
+    // operating.md stands in for her profile while the parts are worked out; nothing awaits in between.
+    const worked = withOperating(
+      request.target === "coordinator" ? draft.operating : undefined,
+      () => ({
+        layers: instructionLayers(
+          { ...state, delegationOrder: this.#delegationOrder() },
+          stored,
+          this.#folderNote(state, stored),
+          undefined,
+          this.#briefing(state, stored),
+        ),
+        groups: this.#toolGroups(state, stored),
+        profile: profileOf(state, stored),
+      }),
+    );
+    const offered = new Set(
+      worked.groups.flatMap((group) =>
+        group.tools
+          .filter((tool) => tool.enabled && tool.unavailable === undefined)
+          .map((tool) => tool.name),
+      ),
+    );
+    const folder = this.#folderOf(state, stored);
+    const agent = this.#agentFor(state, stored);
+    const window = this.#models.getModel(
+      agent.model.provider,
+      agent.model.modelId,
+    )?.contextWindow;
+    const found =
+      stored.id === 0 ? undefined : await this.conversationSkills(stored.id);
+    const segment = (
+      level: string,
+      text: string | undefined,
+      source: string,
+      extra: { label?: string; path?: string } = {},
+    ): PromptSegment[] =>
+      text === undefined || text.trim() === ""
+        ? []
+        : [
+            {
+              level,
+              label: extra.label ?? promptLabel(level),
+              source,
+              ...(extra.path === undefined ? {} : { path: extra.path }),
+              text: text.trim(),
+              tokens: tokens(text.trim().length),
+            },
+          ];
+    // The sections Durable sends before the instructions, in the order the extensions add them.
+    const listed = worked.profile?.agents ?? "none";
+    const agents =
+      offered.has(AGENT_TOOL) && listed !== "none"
+        ? agentsList(
+            switchedOn(
+              resolveAgents(
+                (await this.#agents.scan(folder)).agents,
+                this.#agentLevels(state, stored),
+              ),
+            ).filter((def) => listed === "all" || listed.includes(def.name)),
+          )
+        : undefined;
+    const sections = [
+      ...segment(
+        "folder_files",
+        folderFilesSection(found?.folderFiles ?? []),
+        "The folder's AGENTS.md and CLAUDE.md",
+      ),
+      ...segment(
+        "skills",
+        offered.has(READ_TOOL) && found !== undefined
+          ? skillsList(found.skills, window).text
+          : undefined,
+        "The skills folders",
+      ),
+      ...segment("agents", agents, "The agents folders"),
+      ...segment(
+        "tools_off",
+        this.#tools.switchedOffNote(offered),
+        "The tool switches",
+      ),
+    ];
+    const root =
+      this.#workstationFolder === undefined ? undefined : this.#root();
+    const sourceOf = (
+      layer: InstructionLayer,
+    ): { source: string; path?: string; label?: string } => {
+      switch (layer.level) {
+        case "workstation":
+          return { source: "code" };
+        case "personal":
+          return { source: "Personalization" };
+        case "everyone":
+          return { source: "Preferences, Instructions" };
+        case "coordinator":
+          return root === undefined
+            ? { source: "Her page" }
+            : {
+                source: coordinatorFile(root, "persona"),
+                path: coordinatorFile(root, "persona"),
+              };
+        case "profile": {
+          if (layer.name === "lead" && root !== undefined) {
+            const project = state.projects.find(
+              (item) => item.id === projectId,
+            );
+            const path =
+              project === undefined ? undefined : leadFile(root, project.name);
+            return {
+              source: path ?? "lead.md",
+              ...(path === undefined ? {} : { path }),
+              label: "Lead (lead.md)",
+            };
+          }
+          if (layer.name === "role") return { source: "code", label: "Role" };
+          const operating =
+            root !== undefined &&
+            worked.profile === PROFILES.athena &&
+            this.#state.profile.operating !== undefined
+              ? coordinatorFile(root, "operating")
+              : undefined;
+          const builtin =
+            layer.name !== undefined && layer.name in PROFILES
+              ? profileFile(layer.name as keyof typeof PROFILES)
+              : undefined;
+          return {
+            source: operating ?? builtin ?? "code",
+            ...(operating === undefined ? {} : { path: operating }),
+            label: `Profile: ${layer.name ?? ""}`,
+          };
+        }
+        case "place":
+          return { source: "code" };
+        case "project":
+          return {
+            source: "Project settings",
+            label: `Project: ${layer.name ?? ""}`,
+          };
+        case "section":
+          return {
+            source: "Section settings",
+            label: `Section: ${layer.name ?? ""}`,
+          };
+        case "conversation":
+          return { source: "The conversation's instructions" };
+        case "state":
+          return { source: "live" };
+        default:
+          return { source: "code" };
+      }
+    };
+    const layers = worked.layers.flatMap((layer) => {
+      const where = sourceOf(layer);
+      return segment(layer.level, layer.text, where.source, {
+        ...(where.label === undefined ? {} : { label: where.label }),
+        ...(where.path === undefined ? {} : { path: where.path }),
+      });
+    });
+    const secrets = segment(
+      "secrets",
+      this.#secretsNote(projectId),
+      "Preferences, Secrets",
+    );
+    const segments = [...sections, ...layers, ...secrets];
+    return {
+      segments,
+      tools: worked.groups.flatMap((group) =>
+        group.tools.map((tool) => ({
+          name: tool.name,
+          label: tool.label,
+          group: group.name,
+          enabled: tool.enabled && tool.unavailable === undefined,
+          source: tool.source,
+          ...(tool.unavailable === undefined
+            ? {}
+            : { unavailable: tool.unavailable }),
+        })),
+      ),
+      message: envelope(OWNER_MESSAGE, "Where are we on the release?"),
+      tokens: segments.reduce((sum, item) => sum + item.tokens, 0),
+    };
+  }
+
   /** What a conversation runs with: its tools, its folder, how full its context is, and its instructions. */
   async setup(id: number): Promise<ConversationSetup> {
     const state = this.#state;
@@ -4535,34 +4845,7 @@ export class ConversationHost {
         ? tokens(scan.messageChars)
         : Math.max(0, used - systemTotal - tools);
     return {
-      // The admin tools: switches like any, except that outside a project and for workers they cannot be used.
-      groups: this.#tools
-        .resolve(this.#levelsFor(state, stored), folder !== undefined)
-        // A studio's tools are listed only in its own project.
-        .filter(
-          (group) =>
-            group.projectId === undefined ||
-            group.projectId === projectOf(state, stored).project?.id,
-        )
-        .map((group) => {
-          if (group.scope === undefined) return group;
-          const why =
-            stored.workerOf !== undefined
-              ? "Not for workers"
-              : stored.id !== this.coordinatorId &&
-                  projectOf(state, stored).project === undefined
-                ? "Needs a project"
-                : undefined;
-          if (why === undefined) return group;
-          return {
-            ...group,
-            tools: group.tools.map((tool) => ({
-              ...tool,
-              enabled: false,
-              unavailable: why,
-            })),
-          };
-        }),
+      groups: this.#toolGroups(state, stored),
       ...(folder === undefined ? {} : { folder }),
       context: {
         ...(used === undefined ? {} : { used }),
