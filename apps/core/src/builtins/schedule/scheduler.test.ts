@@ -17,11 +17,15 @@ describe("scheduler", () => {
   let broken: boolean;
   /** Who each sent prompt was from, in order. */
   let froms: Provenance[] = [];
+  /** Settles at the next send. */
+  let sending: Promise<void> = Promise.resolve();
+  let onSend = (): void => {};
   const runner: ScheduleRunner = {
     send: async (id, text, from) => {
       if (broken) throw new Error("No such conversation.");
       sent.push({ to: id, text });
       froms.push(from);
+      onSend();
       return { queued: busy };
     },
     start: async (sectionId, text, _title, from) => {
@@ -48,6 +52,9 @@ describe("scheduler", () => {
     froms = [];
     busy = false;
     broken = false;
+    sending = new Promise((resolve) => {
+      onSend = resolve;
+    });
     return join(dir, `${name}.json`);
   };
 
@@ -125,12 +132,12 @@ describe("scheduler", () => {
       when: { kind: "once", at: T0 },
       where: { kind: "conversation", conversationId: 9 },
     });
-    // A one-off due now fires from the timer; wait for it.
-    for (let i = 0; i < 50 && sent.length === 0; i++)
-      await new Promise((resolve) => setTimeout(resolve, 10));
+    // A one-off due now fires from the timer: wait for the send itself, then for the run to finish (close waits for a
+    // run in progress), however long a loaded machine takes.
+    await sending;
+    await scheduler.close();
     assert.deepEqual(sent, [{ to: 9, text: "ping" }]);
     assert.equal(scheduler.list()[0]?.lastStatus, "queued");
-    await scheduler.close();
   });
 
   test("a failed run is recorded and a repeating schedule goes on", async () => {
@@ -240,5 +247,35 @@ describe("scheduler", () => {
       wake: "schedule",
     });
     await again.close();
+  });
+
+  test("changes and a timer's run that save at once all reach the file", async () => {
+    const path = await reset("together");
+    const scheduler = await open(path);
+    await scheduler.start();
+    // Due now, so the timer runs while the creates below are still saving.
+    await scheduler.create({
+      prompt: "due",
+      when: { kind: "once", at: T0 },
+      where: { kind: "conversation", conversationId: 1 },
+    });
+    const made = await Promise.all(
+      Array.from({ length: 8 }, (_, index) =>
+        scheduler.create({
+          prompt: `later ${index}`,
+          when: { kind: "every", amount: 1, unit: "hours" },
+          where: { kind: "fresh" },
+        }),
+      ),
+    );
+    await sending;
+    await scheduler.close();
+    const saved = JSON.parse(await readFile(path, "utf8")) as {
+      schedules: { id: string; done?: boolean }[];
+    };
+    assert.equal(saved.schedules.length, 9);
+    for (const item of made)
+      assert.ok(saved.schedules.some((found) => found.id === item.id));
+    assert.equal(saved.schedules[0]?.done, true);
   });
 });

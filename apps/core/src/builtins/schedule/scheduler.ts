@@ -119,6 +119,7 @@ export class Scheduler {
   #items: Schedule[] = [];
   #timer: NodeJS.Timeout | undefined;
   #chain: Promise<unknown> = Promise.resolve();
+  #saving: Promise<void> = Promise.resolve();
   #closed = false;
   #started = false;
 
@@ -157,11 +158,21 @@ export class Scheduler {
     }
   }
 
-  async #save(): Promise<void> {
-    await writePrivateFile(
-      this.#path,
-      `${JSON.stringify({ schedules: this.#items }, null, 2)}\n`,
-    );
+  /**
+   * Writes the file, one write at a time: a change and a timer's run can both save at once, and two writes through the
+   * same temporary file would trip over each other. Each write takes the schedules as they are when its turn comes.
+   */
+  #save(): Promise<void> {
+    const write = this.#saving
+      .catch(() => {})
+      .then(() =>
+        writePrivateFile(
+          this.#path,
+          `${JSON.stringify({ schedules: this.#items }, null, 2)}\n`,
+        ),
+      );
+    this.#saving = write;
+    return write;
   }
 
   /**
