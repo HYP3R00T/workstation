@@ -13,6 +13,8 @@ import { type IPty, spawn } from "node-pty";
 const KEEP_BYTES = 256 * 1024;
 /** At most this many shells at once. */
 export const MOST_TERMINALS = 16;
+/** How long a shell has to end after the hang-up before it is killed outright. */
+const HANGUP_GRACE_MS = 1_000;
 
 export type TerminalEvent =
   | { type: "output"; data: string }
@@ -23,6 +25,8 @@ type Shell = {
   pty: IPty;
   kept: string;
   listeners: Set<(event: TerminalEvent) => void>;
+  /** Settles once the shell's process has ended. */
+  exited: Promise<void>;
 };
 
 export class TerminalError extends Error {
@@ -75,6 +79,7 @@ export class Terminals {
       cwd,
       env,
     });
+    let ended = (): void => {};
     const shell: Shell = {
       info: {
         id,
@@ -86,6 +91,9 @@ export class Terminals {
       pty,
       kept: "",
       listeners: new Set(),
+      exited: new Promise<void>((resolve) => {
+        ended = resolve;
+      }),
     };
     pty.onData((data) => {
       shell.kept = (shell.kept + data).slice(-KEEP_BYTES);
@@ -96,6 +104,7 @@ export class Terminals {
       shell.info = { ...shell.info, exitCode };
       for (const listener of shell.listeners)
         listener({ type: "exit", exitCode });
+      ended();
     });
     this.#shells.set(id, shell);
     // Typed as the first line: the shell reads it once its start-up files have run.
@@ -123,16 +132,30 @@ export class Terminals {
     if (shell.info.exitCode === undefined) shell.pty.resize(cols, rows);
   }
 
-  /** Ends a shell and forgets it. */
-  close(id: string): void {
+  /**
+   * Ends a shell and forgets it at once; the promise settles when its process has ended. An interactive shell can
+   * live through the hang-up (one that arrives while it runs a command is sometimes lost), and a live one keeps
+   * Core's process from exiting, so a shell still there after a grace period is killed outright.
+   */
+  close(id: string): Promise<void> {
     const shell = this.#get(id);
-    if (shell.info.exitCode === undefined) shell.pty.kill();
     shell.listeners.clear();
     this.#shells.delete(id);
+    if (shell.info.exitCode !== undefined) return Promise.resolve();
+    shell.pty.kill("SIGHUP");
+    const kill = setTimeout(() => {
+      try {
+        shell.pty.kill("SIGKILL");
+      } catch {
+        // Already gone.
+      }
+    }, HANGUP_GRACE_MS);
+    return shell.exited.finally(() => clearTimeout(kill));
   }
 
-  closeAll(): void {
-    for (const id of [...this.#shells.keys()]) this.close(id);
+  /** Ends every shell; settles when all their processes have ended. */
+  async closeAll(): Promise<void> {
+    await Promise.all([...this.#shells.keys()].map((id) => this.close(id)));
   }
 
   #get(id: string): Shell {

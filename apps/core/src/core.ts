@@ -380,7 +380,7 @@ export async function startCore(
       close: () => {
         closing ??= (async () => {
           clearInterval(archiveSweep);
-          terminals.closeAll();
+          await terminals.closeAll();
           usageDays.close();
           http.closeAllConnections();
           await new Promise<void>((resolve) => http.close(() => resolve()));
