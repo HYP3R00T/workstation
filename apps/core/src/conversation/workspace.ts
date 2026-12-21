@@ -580,7 +580,8 @@ export function coordinatorInstructions(state: ProfileState): string {
  * 3. Profile: who the agent is here (Athena, a coordinator, a worker), from its file. A plain conversation has none.
  * 4. Place: the project and section, its folders and saved commands, then the project's, section's and
  *    conversation's own instructions.
- * 5. State: what changes while the conversation runs (the project's status note and notes, or a side chat's rule).
+ * 5. State: what changes while the conversation runs (the project's status note and notes, or a side chat's rule),
+ *    and last a coordinator's briefing.
  *
  * Every level the conversation has is listed, empty or not, so each can be edited. `role` is the agent a new worker
  * plays, which goes with its profile.
@@ -591,6 +592,8 @@ export function instructionLayers(
   /** Where it keeps what it makes (the Workstation folder), after its folders. */
   folderNote?: string,
   role?: string,
+  /** Core's briefing for a coordinator (src/conversation/briefing.ts), last of all. */
+  briefing?: string,
 ): InstructionLayer[] {
   const { project, section } = projectOf(state, conversation);
   const profile = profileOf(state, conversation);
@@ -679,6 +682,7 @@ export function instructionLayers(
       status,
       project === undefined ? undefined : memoryText(state, project.id),
       conversation?.sideOf === undefined ? undefined : SIDE_CHAT_RULE,
+      briefing,
     ]
       .filter(Boolean)
       .join("\n\n"),
@@ -721,8 +725,11 @@ export function instructionsFor(
   conversation: StoredConversation | undefined,
   folderNote?: string,
   role?: string,
+  briefing?: string,
 ): string {
-  return joinLayers(instructionLayers(state, conversation, folderNote, role));
+  return joinLayers(
+    instructionLayers(state, conversation, folderNote, role, briefing),
+  );
 }
 
 /** The folder a conversation starts in: its project's first. */

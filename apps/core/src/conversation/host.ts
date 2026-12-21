@@ -144,7 +144,12 @@ import {
 import { projectFilePath, readProjectFile } from "../files/project-files.ts";
 import { listProjectPaths } from "../files/project-paths.ts";
 import type { Logger } from "../logging/logger.ts";
-import { expandTools, type Profile, startsOf } from "../profiles/profiles.ts";
+import {
+  expandTools,
+  PROFILES,
+  type Profile,
+  startsOf,
+} from "../profiles/profiles.ts";
 import { prompts } from "../prompts/registry.ts";
 import { envelope } from "../provenance/envelope.ts";
 import { createStubToolGroup } from "../providers/stub.ts";
@@ -178,6 +183,7 @@ import {
   decisionMessage,
   MESSAGE_TASK,
 } from "../tools/background-agents.ts";
+import { type BriefingWork, briefing } from "./briefing.ts";
 import { type Checkout, makeCheckout, removeCheckout } from "./checkouts.ts";
 import { takeTurn } from "./folder-lock.ts";
 import { notesFile, notesFrom, readNotes, writeNotes } from "./notes-file.ts";
@@ -2737,11 +2743,35 @@ export class ConversationHost {
       conversation,
       this.#folderNote(state, conversation),
       role,
+      role === undefined ? this.#briefing(state, conversation) : undefined,
     );
     const names =
       this.#secrets?.names(projectOf(state, conversation).project?.id) ?? [];
     if (names.length === 0) return text;
     return `${text}\n\nSecrets the owner saved, set in bash's environment by name: ${names.map((name) => `$${name}`).join(", ")}. Use them by name in commands (such as \`curl -H "Authorization: Bearer $${names[0]}"\`); never print, echo or write their values. Tool results show any value that slips out as [secret NAME].`;
+  }
+
+  /** The work ledger's rows, for the briefing. */
+  #workItems(): BriefingWork[] {
+    return [];
+  }
+
+  /** Core's briefing for Athena and a project's coordinator; undefined for any other conversation. */
+  #briefing(
+    state: WorkspaceState,
+    conversation: StoredConversation,
+  ): string | undefined {
+    const profile = profileOf(state, conversation);
+    if (profile !== PROFILES.athena && profile !== PROFILES.coordinator)
+      return undefined;
+    const workspace = { ...this.workspace(), projects: state.projects };
+    return (
+      briefing(workspace, {
+        caller: conversation.id,
+        projectId: conversation.coordinatorOf,
+        work: this.#workItems(),
+      }) || undefined
+    );
   }
 
   /** Where a conversation keeps what it makes: its own folder's outputs/ and scratch/, or its project's scratch folder. */
@@ -3735,7 +3765,13 @@ export class ConversationHost {
       ),
       folderFiles: found?.folderFiles ?? [],
       instructions: this.#instructions(state, stored),
-      layers: instructionLayers(state, stored, this.#folderNote(state, stored)),
+      layers: instructionLayers(
+        state,
+        stored,
+        this.#folderNote(state, stored),
+        undefined,
+        this.#briefing(state, stored),
+      ),
     };
   }
 

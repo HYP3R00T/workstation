@@ -1,0 +1,11 @@
+# Athena as steward
+
+What Workstation borrows from Delilah (Rajesh's brother's agent, Claude Code wrapped in a persona, memory, hooks and tmux) so that Athena can run the owner's system: know where everything stands, do small things herself, hand work out and follow it, remember, improve herself, and change Workstation's own code without breaking the running one. Decided by Rajesh on 2026-12-21 ("give her the capability, give her the mechanism... all the bells and whistles"). We keep our own loop on pi, any provider; we borrow the structure, not the wrapper.
+
+Each section says what was built, where, and its limits. The parts reuse what exists: admin tools, the schedule builtin, reports, questions, the Inbox, the folder lock and Durable.
+
+## 1. A briefing every turn
+
+Core adds a short "State now" block to Athena's prompt and to each project coordinator's (a Lead), last in the state layer, before every answer. It is built from what Core holds, with no model call: each project with its coordinator's state and status note, what is running or waiting on the owner, the open work in the ledger, questions waiting for the owner and the unread Inbox. A Lead gets the same for its own project, without the Inbox. It is capped at 2,000 characters and cut with a note when longer.
+
+Code: `apps/core/src/conversation/briefing.ts`, passed into `instructionLayers` (`workspace.ts`) by the host. Durable resends only the changed section, and the briefing is last, so the parts before it stay cached.
