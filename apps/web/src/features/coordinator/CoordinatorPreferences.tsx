@@ -48,6 +48,7 @@ import {
 } from "@/features/conversations/WorkspaceDialogs.tsx";
 import { workspaceApi } from "@/features/conversations/workspace.ts";
 import { Part, useDraft, Words } from "@/features/personalization/parts.tsx";
+import { DeclaredRows } from "@/features/preferences/rows.tsx";
 import { usePreferences } from "@/features/preferences/use-preferences.tsx";
 import { PromptView } from "@/features/setup/PromptView.tsx";
 import { AthenaTools } from "./AthenaTools.tsx";
@@ -314,6 +315,11 @@ function ProfileForm({
           >
             <OpenIn folder={profile.folder} />
           </SettingsRow>
+        </SettingsGroup>
+        <SettingsGroup>
+          <DeclaredRows
+            keys={["coordinator.learning", "coordinator.improvements"]}
+          />
         </SettingsGroup>
         <Instructions profile={profile} save={save} onDraft={setDraft} />
         <AthenaTools

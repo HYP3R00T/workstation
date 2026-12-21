@@ -172,3 +172,54 @@ test("Athena keeps her own notes, searches conversations, and the review propose
     await s.close();
   }
 });
+
+test("after the coordinator's turn, a fact is kept at once and waits in the Inbox, where rejecting reverts it", async () => {
+  const s = await scriptedCore();
+  try {
+    const athena = (await s.workspace()).coordinator;
+    const prefs = await s.request<{ revision: string }>(
+      "GET",
+      "/api/preferences",
+    );
+    await s.request("PATCH", "/api/preferences", {
+      revision: prefs.body.revision,
+      set: { "chat.titleModel": "stub/stub-1" },
+    });
+    // The stub answers the "reply with" line, and the background model reading the turn answers it too.
+    await s.request("POST", `/api/conversations/${athena}/messages`, {
+      clientId: randomUUID(),
+      text: 'reply with: [{"scope": "global", "action": "add", "text": "The owner drinks coffee.", "reason": "They said so."}]',
+    });
+    const learned = await until(
+      async () =>
+        (await s.workspace()).proposals?.find(
+          (item) => item.state === "applied",
+        ),
+      30_000,
+      "the learned note",
+    );
+    assert.equal(learned.auto, true);
+    assert.equal(learned.decidedAt, undefined);
+    assert.equal(learned.conversationId, athena);
+    const notesPath = join(
+      s.core.home.root,
+      "user",
+      "Workstation",
+      "coordinator",
+      "notes.md",
+    );
+    assert.match(await readFile(notesPath, "utf8"), /The owner drinks coffee/);
+    const reverted = await s.request<Proposal>(
+      "POST",
+      `/api/proposals/${learned.id}`,
+      { decision: "reject" },
+    );
+    assert.equal(reverted.body.state, "reverted");
+    assert.doesNotMatch(
+      await readFile(notesPath, "utf8"),
+      /The owner drinks coffee/,
+    );
+  } finally {
+    await s.close();
+  }
+});

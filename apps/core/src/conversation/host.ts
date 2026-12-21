@@ -440,6 +440,8 @@ export type ConversationOptions = {
   externalAgents?: () => boolean;
   /** When to run the improvement review: "off", "after-work" or "nightly" (Preferences, Athena). */
   improvements?: () => string;
+  /** Whether the background model reads each coordinator or Lead turn and keeps notes from it (Preferences, coordinator). */
+  learning?: () => boolean;
   /** The picker's models when the model ladder is on (Preferences, Models & providers), else undefined. */
   modelLadder?: () => readonly string[] | undefined;
   /** Workstation's own repository, whose files proposals change in its dev worktree; this one unless given (tests). */
@@ -500,6 +502,10 @@ export class ConversationHost {
   readonly #titleModel: () => string;
   readonly #improvements: () => string;
   readonly #modelLadder: () => readonly string[] | undefined;
+  readonly #learning: () => boolean;
+  /** When each coordinator or Lead conversation was last read for notes, and those being read now. */
+  readonly #learnedAt = new Map<number, number>();
+  readonly #learning_ = new Set<number>();
   readonly #externalAgents: () => boolean;
   readonly #repo: string;
   readonly #newConversation: () => { model: string; thinking: string };
@@ -526,7 +532,8 @@ export class ConversationHost {
   /** Checks every half hour whether the nightly improvement review is due (between 2 and 5 at night, once a day). */
   readonly #nightly = setInterval(
     () => {
-      if (this.#improvements() !== "nightly" || this.#draining) return;
+      if (!["nightly", "both"].includes(this.#improvements()) || this.#draining)
+        return;
       const now = new Date();
       if (now.getHours() < 2 || now.getHours() >= 5) return;
       const tonight = new Date(now);
@@ -755,6 +762,7 @@ export class ConversationHost {
     this.#titleModel = options.titleModel ?? (() => "");
     this.#improvements = options.improvements ?? (() => "off");
     this.#modelLadder = options.modelLadder ?? (() => undefined);
+    this.#learning = options.learning ?? (() => false);
     this.#externalAgents = options.externalAgents ?? (() => false);
     this.#repo = options.workstationRepo ?? WORKSTATION_REPO;
     this.#newConversation =
@@ -990,10 +998,27 @@ export class ConversationHost {
   ): Promise<Proposal> {
     const found = (this.#state.proposals ?? []).find((item) => item.id === id);
     if (found === undefined) throw new WorkspaceError(404, "No such proposal.");
-    if (found.state !== "pending")
+    // A change Core made itself waits for the owner too: keeping it changes nothing, rejecting it reverts it.
+    const made =
+      found.auto === true &&
+      found.state === "applied" &&
+      found.decidedAt === undefined;
+    if (found.state !== "pending" && !made)
       throw new WorkspaceError(409, `That proposal is already ${found.state}.`);
     let next: Proposal = { ...found, decidedAt: Date.now() };
-    if (decision === "reject") next = { ...next, state: "rejected" };
+    if (made) {
+      if (decision === "reject")
+        try {
+          await this.#applyProposal(found, true);
+          next = { ...next, state: "reverted" };
+        } catch (error) {
+          next = {
+            ...next,
+            state: "failed",
+            error: `Could not revert: ${error instanceof Error ? error.message : String(error)}`,
+          };
+        }
+    } else if (decision === "reject") next = { ...next, state: "rejected" };
     else
       try {
         await this.#applyProposal(found);
@@ -1014,9 +1039,15 @@ export class ConversationHost {
     }));
   }
 
-  async #applyProposal(proposal: Proposal): Promise<void> {
+  /** Makes a proposal's change, or with `undo` takes it back: a note dropped again, an edit swapped back. */
+  async #applyProposal(proposal: Proposal, undo = false): Promise<void> {
     if (proposal.note !== undefined) {
-      const { scope, action, text } = proposal.note;
+      const { scope, text } = proposal.note;
+      const action = undo
+        ? proposal.note.action === "add"
+          ? "remove"
+          : "add"
+        : proposal.note.action;
       if (action === "add") {
         await this.remember(scope, text);
         return;
@@ -1030,7 +1061,21 @@ export class ConversationHost {
       return;
     }
     const target = await this.#proposalTarget(proposal);
-    await applyEdit(target, proposal.before ?? "", proposal.after ?? "");
+    const before = proposal.before ?? "";
+    const after = proposal.after ?? "";
+    if (undo && before === "")
+      throw new Error("An appended passage is not taken back here.");
+    if (undo) await applyEdit(target, after, before);
+    else await applyEdit(target, before, after);
+    // The coordinator's folder keeps its history: the change is a commit there, and her copy is read again.
+    const folder = coordinatorFolder(this.#root());
+    if (!relative(folder, target).startsWith("..")) {
+      await commitFolder(
+        folder,
+        `${undo ? "Reverted" : "Learned"}: ${proposal.reason}`.slice(0, 200),
+      );
+      await this.#syncCoordinator();
+    }
     // A change to Workstation's own files is a commit on the dev branch, which a merge then carries.
     if (target !== proposal.target)
       await commitInDev(
@@ -1055,6 +1100,56 @@ export class ConversationHost {
     // Without a dev worktree the change is made in the checkout itself, left uncommitted for the owner.
     const dev = await existingDevWorktree(this.#repo);
     return dev === undefined ? proposal.target : join(dev.path, inside);
+  }
+
+  /**
+   * Makes a change at once and keeps it as a proposal the owner may revert from the Inbox. Returns it, or undefined
+   * when the same change is pending already.
+   */
+  async #applyNow(
+    input: Omit<
+      Proposal,
+      "id" | "state" | "createdAt" | "decidedAt" | "error" | "auto"
+    >,
+  ): Promise<Proposal | undefined> {
+    const made = await this.propose({ ...input, auto: true });
+    if (made === undefined) return undefined;
+    let next: Proposal;
+    try {
+      await this.#applyProposal(made);
+      next = { ...made, state: "applied" };
+    } catch (error) {
+      next = {
+        ...made,
+        state: "failed",
+        decidedAt: Date.now(),
+        error: error instanceof Error ? error.message : String(error),
+      };
+    }
+    return this.#change(async (state) => ({
+      state: { ...state, proposals: putProposal(state.proposals ?? [], next) },
+      result: next,
+    }));
+  }
+
+  /** After a coordinator or Lead turn: the background model reads it and keeps what is worth remembering. */
+  #learnFrom(id: number): void {
+    const stored = this.#state.conversations.find((item) => item.id === id);
+    const lead = stored?.coordinatorOf;
+    if (
+      !this.#learning() ||
+      this.#draining ||
+      this.#learning_.has(id) ||
+      this.#backgroundModel() === undefined ||
+      (id !== this.coordinatorId && lead === undefined)
+    )
+      return;
+    this.#learning_.add(id);
+    void this.reviewMemory({ conversationId: id, scope: lead })
+      .catch((error: unknown) =>
+        this.#log.warn(`learning from conversation ${id}: ${String(error)}`),
+      )
+      .finally(() => this.#learning_.delete(id));
   }
 
   /**
@@ -1094,6 +1189,27 @@ export class ConversationHost {
         if (text !== undefined)
           files.set(name, { target: join(this.#repo, rel), text });
       }
+      // Her own files and the Lead's, which Core changes at once (the owner can revert from the Inbox).
+      const own: [string, string][] = [];
+      if (this.#workstationFolder !== undefined) {
+        const root = this.#root();
+        own.push(
+          ["persona.md", coordinatorFile(root, "persona")],
+          ["operating.md", coordinatorFile(root, "operating")],
+        );
+        const project = state.projects.find(
+          (item) => item.id === row?.projectId,
+        );
+        if (project !== undefined)
+          own.push(["lead.md", leadFile(root, project.name)]);
+      }
+      const owned = new Set<string>();
+      for (const [name, target] of own) {
+        const text = await readText(target);
+        if (text === undefined) continue;
+        files.set(name, { target, text });
+        owned.add(target);
+      }
       const input = [
         ...[...files].map(
           ([name, file]) => `File ${name}:\n<<<\n${file.text}\n>>>`,
@@ -1118,8 +1234,8 @@ export class ConversationHost {
         if (file === undefined || before === "" || before === after) continue;
         // Only an edit that applies: its passage is in the file once.
         if (file.text.split(before).length !== 2) continue;
-        const proposal = await this.propose({
-          kind: "instructions",
+        const change = {
+          kind: "instructions" as const,
           target: file.target,
           before,
           after,
@@ -1128,7 +1244,10 @@ export class ConversationHost {
           ...(row?.conversationId === undefined
             ? {}
             : { conversationId: row.conversationId }),
-        });
+        };
+        const proposal = owned.has(file.target)
+          ? await this.#applyNow(change)
+          : await this.propose(change);
         if (proposal !== undefined) made.push(proposal);
       }
     }
@@ -1178,20 +1297,33 @@ export class ConversationHost {
    * The memory review: the background model reads what was said since the last review (a day back at most, the first
    * time) and the notes as they are, and proposes notes to add or drop. Returns the proposals it made.
    */
-  async reviewMemory(): Promise<Proposal[]> {
+  async reviewMemory(
+    only:
+      | { conversationId: number; scope: string | undefined }
+      | undefined = undefined,
+  ): Promise<Proposal[]> {
     const index = this.#search;
     if (index === undefined) return [];
     const now = Date.now();
-    const since = Math.max(
-      this.#state.reviewedAt ?? 0,
-      now - 24 * 60 * 60 * 1000,
-    );
+    // One conversation's turn (after it, see #learnFrom): what it said since it was last read, an hour back at most.
+    const since =
+      only === undefined
+        ? Math.max(this.#state.reviewedAt ?? 0, now - 24 * 60 * 60 * 1000)
+        : Math.max(
+            this.#learnedAt.get(only.conversationId) ?? 0,
+            now - 60 * 60 * 1000,
+          );
     await this.searchConversations("", {});
     const state = this.#state;
     const titles = new Map(
       state.conversations.map((item) => [item.id, item.title]),
     );
-    const lines = index.recent(since, new Set(titles.keys()), 30_000);
+    const lines = index.recent(
+      since,
+      new Set(only === undefined ? titles.keys() : [only.conversationId]),
+      30_000,
+    );
+    if (only !== undefined) this.#learnedAt.set(only.conversationId, now);
     await this.#readNotes("global");
     for (const project of state.projects) await this.#readNotes(project.id);
     const notes = this.#state.notes ?? [];
@@ -1223,12 +1355,14 @@ export class ConversationHost {
       );
       for (const item of parseSuggestions(answer).slice(0, 8)) {
         const text = item.text?.trim() ?? "";
-        const action = item.action === "remove" ? "remove" : "add";
+        const action: "add" | "remove" =
+          item.action === "remove" ? "remove" : "add";
         const raw = item.scope?.trim() ?? "global";
         const project = state.projects.find(
           (p) => p.id === raw || p.name.toLowerCase() === raw.toLowerCase(),
         );
-        const scope = project?.id ?? "global";
+        // A Lead keeps notes for its own project only.
+        const scope = only?.scope ?? project?.id ?? "global";
         if (text === "" || text.length > 600) continue;
         if (
           action === "remove" &&
@@ -1239,20 +1373,29 @@ export class ConversationHost {
           scope === "global"
             ? athenaNotesFile(this.#root())
             : notesFile(this.#root(), project?.name ?? scope);
-        const proposal = await this.propose({
-          kind: "note",
+        const change = {
+          kind: "note" as const,
           target,
           note: { scope, action, text },
           reason:
             item.reason?.trim().slice(0, 300) || "From the memory review.",
-        });
+          ...(only === undefined
+            ? {}
+            : { conversationId: only.conversationId }),
+        };
+        // After a turn, a fact is kept at once; dropping a note always waits for the owner.
+        const proposal =
+          only !== undefined && action === "add"
+            ? await this.#applyNow(change)
+            : await this.propose(change);
         if (proposal !== undefined) made.push(proposal);
       }
     }
-    await this.#change(async (current) => ({
-      state: { ...current, reviewedAt: now },
-      result: undefined,
-    }));
+    if (only === undefined)
+      await this.#change(async (current) => ({
+        state: { ...current, reviewedAt: now },
+        result: undefined,
+      }));
     return made;
   }
 
@@ -1439,7 +1582,7 @@ export class ConversationHost {
       };
       if (
         (next === "done" || next === "failed") &&
-        this.#improvements() === "after-work"
+        ["after-work", "both"].includes(this.#improvements())
       )
         setTimeout(() => {
           void this.reviewImprovements(item).catch((error: unknown) =>
@@ -1642,6 +1785,7 @@ export class ConversationHost {
       this.#tasksJson = tasksJson;
       this.#publish();
       if (stopped.length > 0) void this.#readFailures(stopped);
+      for (const id of stopped) this.#learnFrom(id);
       this.#watchQuestions();
       void this.#expireOrphaned(live).catch((error: unknown) =>
         this.#log.warn("could not settle questions of stopped workers", {

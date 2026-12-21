@@ -1158,7 +1158,19 @@ export const Proposal = z.object({
   after: z.string().optional(),
   /** Why, in a sentence or two. */
   reason: z.string(),
-  state: z.enum(["pending", "approved", "applied", "rejected", "failed"]),
+  state: z.enum([
+    "pending",
+    "approved",
+    "applied",
+    "rejected",
+    "failed",
+    "reverted",
+  ]),
+  /**
+   * Applied by Core without asking: a note learned after a turn, or an edit to the coordinator's or a Lead's own files.
+   * It waits in the Inbox until the owner keeps it (approve) or reverts it (reject); `decidedAt` is set then.
+   */
+  auto: z.literal(true).optional(),
   /** Why applying it failed. */
   error: z.string().optional(),
   /** Where it came from: the conversation reviewed or the one that asked. */

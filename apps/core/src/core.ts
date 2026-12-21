@@ -174,6 +174,7 @@ export async function startCore(
       externalAgents: () => preferences.value("agents.external") === true,
       improvements: () =>
         String(preferences.value("coordinator.improvements") ?? "off"),
+      learning: () => preferences.value("coordinator.learning") !== false,
       modelLadder: () =>
         preferences.value("models.ladder") === true
           ? (preferences.value("models.enabled") as string[] | undefined)

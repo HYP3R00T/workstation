@@ -30,6 +30,7 @@ import {
   CheckIcon,
   ExternalLinkIcon,
   InboxIcon,
+  Undo2Icon,
 } from "lucide-react";
 import { useEffect, useMemo } from "react";
 import { AskCard } from "@/features/chat/AskCard.tsx";
@@ -148,15 +149,18 @@ export function useEntries(workspace: Workspace | undefined) {
       ),
     ];
     const proposals = (workspace.proposals ?? [])
-      .filter((item) => item.state === "pending")
+      .filter(
+        (item) =>
+          item.state === "pending" ||
+          (item.auto === true &&
+            item.state === "applied" &&
+            item.decidedAt === undefined),
+      )
       .map(
         (item): Entry => ({
           key: `p${item.id}`,
           conversationId: item.conversationId ?? workspace.coordinator,
-          title:
-            item.note === undefined
-              ? `Change ${item.target.split("/").at(-1) ?? item.target}`
-              : `${item.note.action === "add" ? "Keep" : "Drop"} a note`,
+          title: proposalTitle(item),
           from: "Proposal",
           line: item.reason,
           at: item.createdAt,
@@ -364,7 +368,10 @@ export function InboxList({ workspace }: { workspace: Workspace | undefined }) {
 }
 
 function EntryIcon({ entry }: { entry: Entry }) {
-  if (entry.proposal !== undefined) return <StatusIcon status="waiting" />;
+  if (entry.proposal !== undefined)
+    return (
+      <StatusIcon status={entry.proposal.auto === true ? "done" : "waiting"} />
+    );
   if (entry.item !== undefined) return <KindIcon item={entry.item} />;
   if (entry.work !== undefined)
     return <StatusIcon status={WORK_STATUS[entry.work.state]} />;
@@ -506,7 +513,19 @@ export function InboxPage({
   );
 }
 
-/** A proposed change: what it changes and why, approved or rejected here. Approving applies it at once. */
+/** What a proposal does, in a few words; one Core already made says so. */
+function proposalTitle(proposal: Proposal): string {
+  const made = proposal.auto === true;
+  if (proposal.note === undefined)
+    return `${made ? "Changed" : "Change"} ${proposal.target.split("/").at(-1) ?? proposal.target}`;
+  if (proposal.note.action === "remove") return "Drop a note";
+  return made ? "Learned a note" : "Keep a note";
+}
+
+/**
+ * A proposed change: what it changes and why, approved or rejected here. Approving applies it at once. One Core made
+ * already (`auto`) is kept or reverted instead.
+ */
 function ProposalCard({
   proposal,
   now,
@@ -518,15 +537,12 @@ function ProposalCard({
 }) {
   const decide = (decision: "approve" | "reject") =>
     void decideProposal(proposal.id, decision).then(onDone);
+  const made = proposal.auto === true;
   return (
     <div className="flex flex-col gap-3 rounded-xl bg-card p-4">
       <div className="flex items-center gap-2 text-sm">
-        <StatusIcon status="waiting" />
-        <span className="font-medium">
-          {proposal.note === undefined
-            ? `Edit ${proposal.target}`
-            : `${proposal.note.action === "add" ? "Keep" : "Drop"} a note`}
-        </span>
+        <StatusIcon status={made ? "done" : "waiting"} />
+        <span className="font-medium">{proposalTitle(proposal)}</span>
         <span className="ml-auto text-xs text-muted-foreground">
           {ago(proposal.createdAt, now)}
         </span>
@@ -554,10 +570,11 @@ function ProposalCard({
       <div className="flex gap-2 pt-1">
         <Button size="sm" onClick={() => decide("approve")}>
           <CheckIcon />
-          Approve
+          {made ? "Keep" : "Approve"}
         </Button>
         <Button size="sm" variant="ghost" onClick={() => decide("reject")}>
-          Reject
+          {made ? <Undo2Icon /> : null}
+          {made ? "Revert" : "Reject"}
         </Button>
       </div>
     </div>

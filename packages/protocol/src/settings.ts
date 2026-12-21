@@ -772,20 +772,33 @@ export const SETTINGS = [
     custom: true,
   },
   {
+    key: "coordinator.learning",
+    tab: "coordinator",
+    title: "Learn after each turn",
+    description:
+      "After the coordinator or a Lead answers, the background model (Conversation titles) reads the turn and keeps facts worth remembering as notes at once; each waits in the Inbox, where you keep or revert it. Dropping a note waits for your approval.",
+    place: "machine",
+    scopes: ["backend"],
+    applies: "live",
+    type: "boolean",
+    default: true,
+  },
+  {
     key: "coordinator.improvements",
     tab: "coordinator",
     title: "Improvement proposals",
     description:
-      "The background model (Conversation titles) reads finished work and proposes small edits to the agents' instructions, for you to approve in the Inbox. Workstation's own files change in its dev worktree.",
+      "The background model (Conversation titles) reads finished work and suggests small edits to the agents' instructions. An edit to the coordinator's or a Lead's own files is made at once and waits in the Inbox, where you keep or revert it; an edit to Workstation's code waits for your approval, in its dev worktree.",
     place: "machine",
     scopes: ["backend"],
     applies: "live",
     type: "enum",
-    default: "off",
+    default: "both",
     options: [
       { value: "off", label: "Off" },
       { value: "after-work", label: "After each piece of work" },
       { value: "nightly", label: "Nightly" },
+      { value: "both", label: "After each piece of work and nightly" },
     ],
   },
 ] as const satisfies readonly SettingDefinition[];
