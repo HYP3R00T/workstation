@@ -10,7 +10,7 @@
 // its own. The files are the truth; Core keeps a copy in the workspace and reads them before she answers.
 // A project's Lead has one such file, `lead.md` beside the project's notes. See docs/discovery/coordinator-files.md.
 import { execFile } from "node:child_process";
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import {
   mkdir,
@@ -155,12 +155,35 @@ export async function readText(path: string): Promise<string | undefined> {
   }
 }
 
-/** Writes a file whole, through a temporary one so a reader never sees half of it. */
+/** Writes a file whole, through a temporary one of its own so a reader never sees half of it. */
 export async function writeText(path: string, text: string): Promise<void> {
   await mkdir(dirname(path), { recursive: true });
-  const temporary = `${path}.${process.pid}.tmp`;
+  const temporary = `${path}.${randomUUID()}.tmp`;
   await writeFile(temporary, text, "utf8");
   await rename(temporary, path);
+}
+
+const editing = new Map<string, Promise<unknown>>();
+
+/**
+ * Changes a file with `change` and writes the result, one change to a file at a time, so parallel edits each read
+ * what the one before wrote. Returns the new text; a throw from `change` leaves the file as it was.
+ */
+export function editText(
+  path: string,
+  change: (text: string) => string,
+): Promise<string> {
+  const run = (editing.get(path) ?? Promise.resolve()).then(async () => {
+    const next = change((await readText(path)) ?? "");
+    await writeText(path, next);
+    return next;
+  });
+  const settled = run.catch(() => {});
+  editing.set(path, settled);
+  void settled.then(() => {
+    if (editing.get(path) === settled) editing.delete(path);
+  });
+  return run;
 }
 
 /**

@@ -217,6 +217,7 @@ import {
   coordinatorFile,
   coordinatorFolder,
   editablePath,
+  editText,
   ensureCoordinatorFolder,
   type FileEdit,
   leadFile,
@@ -3945,21 +3946,23 @@ export class ConversationHost {
         'Name "persona", "operating" or "topics/<name>.md"; notes change with admin_remember and admin_forget.',
       );
     await ensureCoordinatorFolder(root, { profile: this.#state.profile });
-    let next: string;
-    try {
-      next = applyFileEdit((await readText(path)) ?? "", edit);
-    } catch (error) {
-      throw new WorkspaceError(400, (error as Error).message);
-    }
-    if (
-      path === coordinatorFile(root, "operating") &&
-      parseProfile(next) === undefined
-    )
-      throw new WorkspaceError(
-        400,
-        "operating.md needs its frontmatter, with a name, before the instructions.",
-      );
-    await writeText(path, next);
+    await editText(path, (text) => {
+      let next: string;
+      try {
+        next = applyFileEdit(text, edit);
+      } catch (error) {
+        throw new WorkspaceError(400, (error as Error).message);
+      }
+      if (
+        path === coordinatorFile(root, "operating") &&
+        parseProfile(next) === undefined
+      )
+        throw new WorkspaceError(
+          400,
+          "operating.md needs its frontmatter, with a name, before the instructions.",
+        );
+      return next;
+    });
     await this.#syncCoordinator();
     return path;
   }

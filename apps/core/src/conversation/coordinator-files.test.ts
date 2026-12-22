@@ -2,7 +2,14 @@
 // committed on every change; and a project Lead's lead.md, read after its profile.
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import {
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  rm,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -19,11 +26,13 @@ import {
   coordinatorFile,
   coordinatorFolder,
   editablePath,
+  editText,
   ensureCoordinatorFolder,
   hashOf,
   operatingOutdated,
   parsePersona,
   renderPersona,
+  writeText,
 } from "./coordinator-files.ts";
 
 test("persona.md round-trips her name, instructions and sections", () => {
@@ -311,4 +320,24 @@ test("she reads her files before each answer, edits them herself, and a Lead rea
     setOperating(undefined);
     await s.close();
   }
+});
+
+test("parallel writes and edits of one file all land", async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), "ws-coordinator-write-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const path = join(dir, "operating.md");
+  // Whole writes at once: each through its own temporary file, so none finds another's renamed away.
+  await Promise.all(["a", "b", "c"].map((text) => writeText(path, text)));
+  assert.match(await readFile(path, "utf8"), /^[abc]$/);
+  // Passage edits at once: each reads the file the one before it wrote, so none is lost.
+  await writeText(path, "one\ntwo\nthree\n");
+  await Promise.all(
+    ["one", "two", "three"].map((word) =>
+      editText(path, (text) =>
+        applyEdit(text, { replace: word, with: word.toUpperCase() }),
+      ),
+    ),
+  );
+  assert.equal(await readFile(path, "utf8"), "ONE\nTWO\nTHREE\n");
+  assert.deepEqual(await readdir(dir), ["operating.md"]);
 });

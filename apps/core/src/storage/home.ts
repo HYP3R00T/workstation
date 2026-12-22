@@ -255,7 +255,7 @@ export async function writePrivateFile(
   path: string,
   content: string,
 ): Promise<void> {
-  const temp = `${path}.${process.pid}.tmp`;
+  const temp = `${path}.${randomUUID()}.tmp`;
   const handle = await open(temp, "w", 0o600);
   try {
     await handle.writeFile(content);
