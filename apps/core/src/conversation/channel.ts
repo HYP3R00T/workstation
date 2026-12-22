@@ -36,12 +36,8 @@ import {
 } from "../engine/mapping.ts";
 import type { Logger } from "../logging/logger.ts";
 import { envelope, referenceNotice } from "../provenance/envelope.ts";
-import {
-  ASK_TOOL,
-  HOOK_ASK,
-  linkedAgent,
-  parseQuestion,
-} from "../tools/ask.ts";
+import { ASK_TOOL, HOOK_ASK, linkedAgent } from "../tools/ask.ts";
+import { parseQuestion } from "../tools/ask-check.ts";
 
 const DEFAULT_PAGE_SIZE = 30;
 
@@ -562,6 +558,24 @@ export class Channel {
         },
       ];
     });
+  }
+
+  /** Every item with its texts whole, oldest first. */
+  async everything(): Promise<Item[]> {
+    const items: Item[] = [];
+    let after = 0;
+    for (;;) {
+      const page = await this.#conversation.entries(
+        { minEntryId: (after + 1) as EntryId, order: "ascending" },
+        200,
+        undefined,
+        context,
+      );
+      const last = page.items.at(-1);
+      if (last === undefined) return items;
+      items.push(...(await this.#items(page.items, true)));
+      after = last.id;
+    }
   }
 
   /** One item with its texts whole, for "show full output". */

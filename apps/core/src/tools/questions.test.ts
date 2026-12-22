@@ -19,7 +19,7 @@ import type {
 import { type RunningCore, startCore } from "../core.ts";
 import { silentLogger } from "../logging/logger.ts";
 import { allItems, client, signIn, until } from "../testing/helpers.ts";
-import { decisionText } from "./ask.ts";
+import { decisionText } from "./ask-check.ts";
 
 describe("shared questions", () => {
   let base: string;

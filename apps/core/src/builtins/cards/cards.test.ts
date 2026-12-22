@@ -8,7 +8,7 @@ import {
   type ScriptedCore,
   scriptedCore,
 } from "../../testing/scripted-core.ts";
-import { checkAnswer, parseQuestion } from "../../tools/ask.ts";
+import { checkAnswer, parseQuestion } from "../../tools/ask-check.ts";
 
 let s: ScriptedCore;
 let id: number;

@@ -19,12 +19,14 @@ import {
 import {
   AskSignal,
   answerKey,
-  answerSummary,
-  checkAnswer,
-  decisionText,
   type HeldQuestion,
   type WorkerLink,
 } from "../../tools/ask.ts";
+import {
+  answerSummary,
+  checkAnswer,
+  decisionText,
+} from "../../tools/ask-check.ts";
 import type { WaitingAsks } from "../channel.ts";
 import {
   type StoredQuestion,
