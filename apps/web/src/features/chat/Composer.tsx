@@ -19,6 +19,7 @@ import {
 } from "react";
 import { useCommands } from "@/commands/CommandProvider.tsx";
 import { FolderChooser } from "@/components/FolderChooser.tsx";
+import { dropSelection, useSelection } from "@/features/studios/selection.ts";
 import { read } from "@/lib/api.ts";
 import type { AgentRef } from "@/state/agents.ts";
 import { usePreferences } from "@/state/preferences.tsx";
@@ -95,6 +96,7 @@ export function Composer({
   const [dismissed, setDismissed] = useState<number>();
   const [paths, setPaths] = useState<ProjectPaths>();
   const [focused, setFocused] = useState(false);
+  const selection = useSelection();
   const preferences = usePreferences();
   const showHint = preferences.value("appearance.composerHint") !== false;
   // Appearance › Send with: Enter, or Ctrl+Enter (Cmd on a Mac) with Enter adding a line.
@@ -314,16 +316,19 @@ export function Composer({
       void switchAgent(lonely === "" ? null : lonely);
       return;
     }
-    const carried: Attachments | undefined = holds
-      ? {
-          images: attached.map(({ mimeType, data }) => ({ mimeType, data })),
-          files: files.map(({ name, data }) => ({ name, data })),
-        }
-      : undefined;
+    const carried: Attachments | undefined =
+      holds || selection !== undefined
+        ? {
+            images: attached.map(({ mimeType, data }) => ({ mimeType, data })),
+            files: files.map(({ name, data }) => ({ name, data })),
+            ...(selection === undefined ? {} : { selection }),
+          }
+        : undefined;
     onSend(text, how === "steer" && busy ? "steer" : undefined, carried);
     setDraft("");
     setAttached([]);
     setFiles([]);
+    dropSelection();
     setProblem(undefined);
   };
   const lastEscape = useRef(0);
@@ -451,6 +456,8 @@ export function Composer({
           <AttachedRow
             images={attached}
             files={files}
+            selection={selection}
+            onRemoveSelection={dropSelection}
             onRemoveImage={(index) =>
               setAttached((current) => current.filter((_, at) => at !== index))
             }

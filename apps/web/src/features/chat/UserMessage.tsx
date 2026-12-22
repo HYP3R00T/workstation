@@ -1,5 +1,6 @@
 // The owner's message in the transcript, with its pictures, and editing it into a new conversation.
 
+import type { StudioSelection } from "@workstation/protocol";
 import {
   Bubble,
   BubbleContent,
@@ -12,6 +13,7 @@ import {
 import { PencilIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { FileChip } from "@/features/files/FileChip.tsx";
+import { SelectionChip } from "@/features/studios/SelectionChip.tsx";
 import { CopyAction } from "./AgentTurn.tsx";
 import type { Outgoing } from "./conversation-state.ts";
 import { MessageImages } from "./MessageImages.tsx";
@@ -128,13 +130,14 @@ export function UserMessage({
 
 export function Pending({ message }: { message: Outgoing }) {
   const note = message.state === "sending" ? "Sending…" : "Sent";
-  const { images = [], files = [] } = message.attachments ?? {};
+  const { images = [], files = [], selection } = message.attachments ?? {};
   return (
     <Carried
       urls={images.map(
         (image) => `data:${image.mimeType};base64,${image.data}`,
       )}
       files={files.map((file) => file.name)}
+      selection={selection}
     >
       <UserMessage text={message.text || " "} note={note} />
     </Carried>
@@ -145,15 +148,19 @@ export function Pending({ message }: { message: Outgoing }) {
 export function Carried({
   urls,
   files,
+  selection,
   children,
 }: {
   urls: readonly string[];
   files: readonly string[];
+  selection?: StudioSelection | undefined;
   children: ReactNode;
 }) {
-  if (urls.length + files.length === 0) return children;
+  if (urls.length + files.length === 0 && selection === undefined)
+    return children;
   return (
     <div className="flex flex-col items-end gap-1">
+      {selection === undefined ? null : <SelectionChip selection={selection} />}
       {urls.length === 0 ? null : <MessageImages urls={urls} />}
       {files.length === 0 ? null : (
         <div className="flex max-w-[85%] flex-wrap justify-end gap-2">

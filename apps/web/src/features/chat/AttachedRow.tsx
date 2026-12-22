@@ -1,25 +1,38 @@
 // The images and files that will go with the message, above its text.
 
+import type { StudioSelection } from "@workstation/protocol";
 import { InputGroupAddon } from "@workstation/ui";
 import { XIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { FileChip } from "@/features/files/FileChip.tsx";
+import { SelectionChip } from "@/features/studios/SelectionChip.tsx";
 import type { Attached, AttachedFile } from "./composer-images.ts";
 
 export function AttachedRow({
   images,
   files,
+  selection,
+  onRemoveSelection,
   onRemoveImage,
   onRemoveFile,
 }: {
   images: readonly Attached[];
   files: readonly AttachedFile[];
+  /** What is selected in the studio beside the chat. */
+  selection: StudioSelection | undefined;
+  onRemoveSelection: () => void;
   onRemoveImage: (index: number) => void;
   onRemoveFile: (index: number) => void;
 }) {
-  if (images.length + files.length === 0) return null;
+  if (images.length + files.length === 0 && selection === undefined)
+    return null;
   return (
     <InputGroupAddon align="block-start" className="flex-wrap gap-2 px-3 pt-3">
+      {selection === undefined ? null : (
+        <Removable label="Leave out the selection" onRemove={onRemoveSelection}>
+          <SelectionChip selection={selection} />
+        </Removable>
+      )}
       {images.map((image, index) => (
         <Removable
           key={image.url}

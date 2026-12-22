@@ -1,0 +1,255 @@
+// One studio: its manifest and folder, its Core part and screens, and what is done to it, one thing after another. The
+// loader (host.ts) finds them and says which are on.
+
+import { type FSWatcher, watch } from "node:fs";
+import { join } from "node:path";
+import type {
+  Project,
+  StudioInfo,
+  StudioStreamEvent,
+} from "@workstation/protocol";
+import type { StudioManifest } from "@workstation/studio-api";
+import type { ConversationHost } from "../conversation/host.ts";
+import type { Logger } from "../logging/logger.ts";
+import { given } from "../shared/given.ts";
+import { hasScreens, partsOf, widgetsOf } from "./brings.ts";
+import type { StudioConfig } from "./config.ts";
+import { studioProject } from "./conversations.ts";
+import { CorePart } from "./core-part.ts";
+import { apiMisfit, readStudio } from "./manifest.ts";
+import { Problems } from "./problems.ts";
+import type { StudioSettings } from "./settings.ts";
+import { actionsOf } from "./tool-group.ts";
+import { WebPart } from "./web-part.ts";
+
+/** Changes to these are never a studio's code. */
+const IGNORED = /(^|[/\\])(node_modules|\.git|dist|\.build)([/\\]|$)/;
+
+const SETTLE_MS = 250;
+
+type StudioOptions = {
+  /** Where each studio's data folder goes. */
+  data: string;
+  shipped?: string;
+  watch?: boolean;
+  pauses?: readonly number[];
+  stuckMs?: number;
+  config: StudioConfig;
+  settings: StudioSettings;
+  conversations: ConversationHost;
+  log: Logger;
+  /** Why the studio.json in a folder cannot be read, if it cannot. */
+  unreadable(folder: string): string | undefined;
+  publish(id: string, event: StudioStreamEvent): void;
+};
+
+export class Studio {
+  readonly #options: StudioOptions;
+  manifest: StudioManifest;
+  readonly folder: string;
+  /** The programs it needs that are not installed. */
+  missing: readonly string[] = [];
+  readonly core: CorePart;
+  readonly web = new WebPart();
+  readonly problems = new Problems();
+  readonly dataFolder: string;
+  #watcher: FSWatcher | undefined;
+  #timer: NodeJS.Timeout | undefined;
+  readonly #changed = new Set<string>();
+  /** What is done to it, one after another: never two starts or stops at once. */
+  #queue: Promise<void> = Promise.resolve();
+  #closed = false;
+
+  constructor(
+    manifest: StudioManifest,
+    folder: string,
+    options: StudioOptions,
+  ) {
+    this.manifest = manifest;
+    this.folder = folder;
+    this.#options = options;
+    this.dataFolder = join(options.data, manifest.id);
+    this.core = new CorePart({
+      id: manifest.id,
+      studio: () => this,
+      dataFolder: this.dataFolder,
+      conversations: options.conversations,
+      settings: () => options.settings.values(this.manifest),
+      log: options.log,
+      problems: this.problems,
+      event: (type, data) => this.publish({ kind: "event", type, data }),
+      changed: () => this.publishInfo(),
+      turn: (work) => this.turn(work),
+      pauses: options.pauses,
+      stuckMs: options.stuckMs,
+    });
+  }
+
+  get id(): string {
+    return this.manifest.id;
+  }
+
+  get enabled(): boolean {
+    return this.#options.config.isOn(this.manifest);
+  }
+
+  get project(): Project | undefined {
+    return studioProject(this.#options.conversations, this.id);
+  }
+
+  info(): StudioInfo {
+    const { manifest, core, web, enabled, project } = this;
+    const error =
+      this.#options.unreadable(this.folder) ??
+      (enabled ? apiMisfit(manifest) : undefined) ??
+      core.error ??
+      web.error;
+    return {
+      id: manifest.id,
+      name: manifest.name,
+      description: manifest.description ?? "",
+      version: manifest.version ?? "0.0.0",
+      folder: this.folder,
+      enabled,
+      hasWeb: manifest.web !== undefined,
+      parts: partsOf(manifest),
+      running: core.running,
+      ...given({
+        card: manifest.card,
+        projectId: project?.id,
+        settings:
+          manifest.settings === undefined
+            ? undefined
+            : this.#options.settings.shown(manifest),
+        commands: manifest.commands,
+        actions: actionsOf(core.tools),
+        widgets: widgetsOf(manifest),
+        webVersion: web.version,
+        error,
+        missing: this.missing.length === 0 ? undefined : [...this.missing],
+      }),
+    };
+  }
+
+  publish(event: StudioStreamEvent): void {
+    this.#options.publish(this.id, event);
+  }
+
+  publishInfo(): void {
+    this.publish({ kind: "info", studio: this.info() });
+  }
+
+  /** Runs `work` after what is already being done to it. */
+  turn<T>(work: () => Promise<T>): Promise<T> {
+    const turn = this.#queue.then(work);
+    this.#queue = turn.then(
+      () => {},
+      (error: unknown) =>
+        this.#options.log.error(`studio ${this.id} failed`, { error }),
+    );
+    return turn;
+  }
+
+  /** Starts it once it is switched on: its project, its Core part, its screens, and the watch on its folder. */
+  start(): Promise<void> {
+    return this.turn(async () => {
+      // One that crashed starts again on its own, or not until it changes.
+      if (this.#closed || this.core.crashed) return;
+      const { manifest } = this;
+      // One with no code of its own, only skills or hooks, needs no place to work in.
+      if (
+        (manifest.core !== undefined || hasScreens(manifest)) &&
+        this.project === undefined
+      )
+        await this.#options.conversations.projects.createProject(
+          { name: manifest.name, folders: [this.folder], icon: "layers" },
+          manifest.id,
+        );
+      if (!this.core.running && manifest.core !== undefined)
+        this.#changed.add(manifest.core);
+      if (this.web.version === undefined && manifest.web !== undefined)
+        this.#changed.add(manifest.web);
+      await this.#apply();
+      this.#watch();
+    });
+  }
+
+  stop(): Promise<void> {
+    clearTimeout(this.#timer);
+    this.#watcher?.close();
+    this.#watcher = undefined;
+    this.core.hurry();
+    return this.turn(async () => {
+      await this.core.stop();
+      this.#changed.clear();
+      this.web.drop();
+      this.publishInfo();
+    });
+  }
+
+  /** Stops it for good. */
+  close(): void {
+    this.#closed = true;
+    this.core.close();
+  }
+
+  /** Reloads it now, as a change to its files would. */
+  reload(): Promise<void> {
+    this.#changed.add("studio.json");
+    return this.#flush();
+  }
+
+  #watch(): void {
+    if (this.#watcher !== undefined || this.#options.watch === false) return;
+    try {
+      this.#watcher = watch(this.folder, { recursive: true }, (_, name) => {
+        if (name === null || IGNORED.test(name)) return;
+        this.#changed.add(name);
+        clearTimeout(this.#timer);
+        this.#timer = setTimeout(() => void this.#flush(), SETTLE_MS);
+      });
+      this.#watcher.on("error", () => {});
+    } catch (error) {
+      this.#options.log.warn(`cannot watch studio ${this.id}`, { error });
+    }
+  }
+
+  /** Applies the changes collected since the last flush. */
+  #flush(): Promise<void> {
+    return this.turn(() => this.#apply()).catch(() => {});
+  }
+
+  /** Takes a new manifest, Core part or screens, in that order. */
+  async #apply(): Promise<void> {
+    const changed = [...this.#changed];
+    this.#changed.clear();
+    if (changed.length === 0 || this.#closed) return;
+    if (changed.includes("studio.json")) {
+      const now = await readStudio(this.folder, this.#options.shipped);
+      if (now?.manifest?.id === this.id) {
+        this.manifest = now.manifest;
+        this.missing = now.missing ?? [];
+      }
+    }
+    const { manifest, web } = this;
+    const misfit = apiMisfit(manifest);
+    if (misfit !== undefined) {
+      this.problems.add("start", "It cannot run", misfit);
+      this.publishInfo();
+      return;
+    }
+    const inWeb = (name: string) =>
+      manifest.web !== undefined &&
+      name.split(/[/\\]/)[0] === manifest.web.split("/")[0];
+    if (manifest.core !== undefined && changed.some((name) => !inWeb(name)))
+      await this.core.load();
+    if (
+      manifest.web !== undefined &&
+      (web.version === undefined ||
+        changed.some(inWeb) ||
+        changed.includes("studio.json"))
+    )
+      await web.build(manifest, this.folder, this.problems, this.#options.log);
+    this.publishInfo();
+  }
+}

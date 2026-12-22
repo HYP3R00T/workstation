@@ -55,6 +55,14 @@ A studio's data is in `studios/<id>/` in the owner's folder, never in its code. 
 
 This guards against mistakes. It is not a wall: a studio's code could work around it.
 
+## Working together
+
+A tool with `action` is something the person can do too, with the same code: a button on a screen (`ctx.actions.Button`), a call from a screen (`ctx.actions.run`), and a command in the palette when it needs no argument. There is no second list of what the person can do, so an agent is never behind. The line at the foot of the window says what came of it.
+
+A screen tells what is open or selected with `ctx.select({ label, detail })`. The label shows over the message box, where the person can take it off, and goes with the next message once; the agent reads the detail in a notice of its own beside the message, as information. Leaving the screen clears it.
+
+An agent opens a screen, or moves it with new `params`, with the `studios` tool's `show`. It happens only in a window that has that conversation or that studio in view, and the chat stays beside it.
+
 ## Events
 
 A page holds one stream from Core, `/api/events`, and everything a studio says comes on it: the list, a rebuild, and the events its Core part emits. A browser allows six connections to one address over all its tabs, so a stream for each studio would soon leave none for the rest of the app.

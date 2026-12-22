@@ -31,7 +31,7 @@ export type StudioSide = {
     request: StudioRequest,
   ): Promise<{ status: number; body: unknown } | undefined>;
   tool(
-    call: { name: string; args: unknown; conversationId: number },
+    call: { name: string; args: unknown; conversationId: number | undefined },
     signal: AbortSignal,
   ): Promise<ToolResult>;
   /** Its project's folders changed. */

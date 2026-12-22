@@ -1,6 +1,7 @@
 // Studios: the list and switches, and each one's screens and routes (studios/host.ts).
 
 import {
+  DoStudioAction,
   SetStudio,
   SetStudioFolders,
   SetStudioSettings,
@@ -24,6 +25,9 @@ export function studiosRoutes({ on, options }: Api): void {
   );
   on("PUT", "/api/studios/:id/settings", async (c, id) =>
     studios().set(id, (await c.body(SetStudioSettings)).settings),
+  );
+  on("POST", "/api/studios/:id/actions/:name", async (c, id, name) =>
+    studios().act(id, name, (await c.body(DoStudioAction)).args),
   );
   on("POST", "/api/studios/:id/reload", (_, id) => studios().reload(id));
   on(

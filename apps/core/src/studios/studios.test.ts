@@ -190,7 +190,7 @@ describe("studios in a running Core", () => {
     assert.equal(group?.projectId, studio.projectId);
     assert.deepEqual(
       group?.tools.map((tool) => tool.name),
-      ["hello_greet"],
+      ["hello_greet", "hello_add"],
     );
     const workspace = (await request<Workspace>("GET", "/api/workspace")).body;
     const section = workspace.sections.find(

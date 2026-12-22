@@ -187,7 +187,7 @@ test("an agent offers a studio's tools outside its project, Athena among them", 
       .find((tool) => tool.name === "hello_greet")?.enabled;
   assert.match(
     (await studios(here, { action: "list" })).text,
-    /Tools: hello_greet, on in its own project\n/,
+    /Tools: hello_greet, hello_add, on in its own project\n/,
   );
   assert.equal(await isOn(coordinator), false);
   const offered = await studios(here, {

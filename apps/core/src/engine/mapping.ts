@@ -8,6 +8,7 @@ import {
   type Live,
   type Provenance,
   provenance,
+  type StudioSelection,
   type Text,
   type Usage,
   type UsageSummary,
@@ -40,6 +41,8 @@ export type UserEntryData = {
   files?: string[];
   /** The card it answers. */
   card?: CardAnswer;
+  /** What was selected in a studio. */
+  selection?: StudioSelection;
 };
 
 /** The entry a message is stored as, its data plain JSON (Durable keeps no `undefined`). */
@@ -137,6 +140,7 @@ export function toItem(entry: EntryRecord, full = false): Item | undefined {
         ...(data?.from === undefined ? {} : { from: data.from }),
         ...(data?.files === undefined ? {} : { files: data.files }),
         ...(data?.card === undefined ? {} : { card: data.card }),
+        ...(data?.selection === undefined ? {} : { selection: data.selection }),
       };
     }
     case "pi.user":

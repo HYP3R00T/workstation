@@ -27,10 +27,10 @@ import {
   useRef,
   useState,
 } from "react";
+import { NamedIcon } from "@/components/NamedIcon.tsx";
 import { layoutOf, movedTo, resized, sized } from "./layout.ts";
 import { arrange, deleteWidget, useWidgetState } from "./surfaces.ts";
 import { WidgetFrame } from "./WidgetFrame.tsx";
-import { WidgetIcon } from "./WidgetIcon.tsx";
 import {
   useWidgetHostSoon,
   useWidgets,
@@ -359,7 +359,7 @@ function AddWidget({
               className="min-w-0 flex-1 justify-start font-normal"
               onClick={() => onAdd(widget)}
             >
-              <WidgetIcon name={widget.info.icon} />
+              <NamedIcon name={widget.info.icon} />
               <span className="min-w-0 flex-1 truncate text-left">
                 {widget.info.title}
               </span>

@@ -4,10 +4,13 @@ import { useEffect, useMemo, useRef } from "react";
 import { useRegisterCommands } from "@/commands/CommandProvider.tsx";
 import type { Command } from "@/commands/registry.ts";
 import { revealSetting, searchEntries } from "@/features/preferences/search.ts";
+import { doAction } from "@/features/studios/actions.tsx";
 import {
+  onStudioShown,
   openStudio,
   refreshStudios,
   setStudioNavigator,
+  setStudioView,
   useStudios,
 } from "@/features/studios/runtime.ts";
 import { runInTerminal } from "@/features/terminal/panel.ts";
@@ -28,7 +31,14 @@ import type { Conversation } from "./App.tsx";
  * Loads the studios' screens once, and opens a studio's screen in the main area with a conversation of its project
  * beside it: the one open if it is in that project, else the project's latest, else a new one there.
  */
-export function StudiosHost({ conversation }: { conversation: Conversation }) {
+export function StudiosHost({
+  conversation,
+  onShowChat,
+}: {
+  conversation: Conversation;
+  /** Opens the chat beside the studio. */
+  onShowChat: () => void;
+}) {
   const shell = useShell();
   const latest = useRef(conversation);
   latest.current = conversation;
@@ -66,7 +76,19 @@ export function StudiosHost({ conversation }: { conversation: Conversation }) {
       },
       (id) => latest.current.select(id),
     );
-  }, [shell]);
+    // An agent shows a screen: only where the person is with that agent or in that studio, and their chat stays.
+    onStudioShown((view, conversationId) => {
+      if (document.visibilityState !== "visible") return;
+      const inStudio =
+        document.querySelector(`[data-studio="${view.studio}"]`) !== null;
+      if (!inStudio && latest.current.selected !== conversationId) return;
+      setStudioView(view);
+      if (inStudio) return;
+      shell.closePreferences();
+      shell.selectActivity("studios");
+      onShowChat();
+    });
+  }, [shell, onShowChat]);
   const { list, loaded } = useStudios();
   const commands = useMemo<Command[]>(
     () =>
@@ -89,6 +111,17 @@ export function StudiosHost({ conversation }: { conversation: Conversation }) {
                 }),
             }),
           ),
+          ...(studio.actions ?? [])
+            .filter((action) => action.palette)
+            .map(
+              ({ name, title }): Command => ({
+                id: `studio.${studio.id}.action.${name}`,
+                title,
+                category: "Studios",
+                keywords: studio.name,
+                run: () => doAction(studio.id, name),
+              }),
+            ),
           ...(studio.commands ?? []).map(
             ({ id, title, keywords = "", screen, prompt = "" }): Command => ({
               id: `studio.${studio.id}.${id}`,

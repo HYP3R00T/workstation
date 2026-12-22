@@ -12,7 +12,7 @@ const componentName = (name: string): string =>
     .map((part) => part.slice(0, 1).toUpperCase() + part.slice(1))
     .join("");
 
-export function WidgetIcon({ name = "square" }: { name?: string | undefined }) {
+export function NamedIcon({ name = "square" }: { name?: string | undefined }) {
   const [, setRead] = useState(icons !== undefined);
   useEffect(() => {
     if (icons !== undefined) return;

@@ -84,9 +84,9 @@ export function ItemView({
             <More text={item.text} onMore={() => loadFull(item.id)} />
           </ActivityMessage>
         );
-      if (urls.length + files.length > 0)
+      if (urls.length + files.length > 0 || item.selection !== undefined)
         return (
-          <Carried urls={urls} files={files}>
+          <Carried urls={urls} files={files} selection={item.selection}>
             {item.text.text === "" ? null : (
               <UserMessage text={item.text.text} />
             )}

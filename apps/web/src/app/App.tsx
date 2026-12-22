@@ -6,6 +6,7 @@ import { ErrorBoundary } from "@workstation/ui";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CommandProvider } from "@/commands/CommandProvider.tsx";
 import { HookQuestion } from "@/components/HookQuestion.tsx";
+import { NoticeLine } from "@/components/NoticeLine.tsx";
 import { StopEverythingDialog } from "@/components/StopEverything.tsx";
 import { SignedOut } from "@/features/account/SignedOut.tsx";
 import { ActivityPage } from "@/features/activity/ActivityPage.tsx";
@@ -291,6 +292,10 @@ function Workbench({ conversation }: { conversation: Conversation }) {
     setStudioChatState(open);
     localStorage.setItem("workstation.studio.chat", String(open));
   }, []);
+  const showStudioChat = useCallback(
+    () => setStudioChat(true),
+    [setStudioChat],
+  );
   const needsYouCount = useNeedsYou(workspace).length;
   // Not until Core's preferences and the workspace arrive, so a set-up owner never sees it flash.
   const firstRunDue = useFirstRunDue(
@@ -448,7 +453,11 @@ function Workbench({ conversation }: { conversation: Conversation }) {
                 select={conversation.select}
                 startDraft={conversation.startDraft}
               />
-              <StudiosHost conversation={conversation} />
+              <StudiosHost
+                conversation={conversation}
+                onShowChat={showStudioChat}
+              />
+              <NoticeLine />
               <HookQuestion />
               <TraceDialog />
               <ChangesDialog />

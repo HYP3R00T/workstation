@@ -4,7 +4,11 @@
 import { mkdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import type { Project } from "@workstation/protocol";
-import type { StudioManifest, StudioRequest } from "@workstation/studio-api";
+import type {
+  StudioManifest,
+  StudioRequest,
+  ToolResult,
+} from "@workstation/studio-api";
 import type { ConversationHost } from "../conversation/host.ts";
 import type { Logger } from "../logging/logger.ts";
 import { messageOf } from "../shared/errors.ts";
@@ -14,6 +18,7 @@ import type { Problems } from "./problems.ts";
 import { StudioProcess } from "./process.ts";
 import type { SettingValue } from "./settings.ts";
 import { groupId, toolGroup } from "./tool-group.ts";
+import type { StudioSide, StudioToolInfo } from "./wire.ts";
 
 /** How long after a crash a studio starts again, each time longer; after the last it waits for a change or a reload. */
 const PAUSES_MS = [1_000, 5_000, 30_000, 120_000];
@@ -51,6 +56,8 @@ export class CorePart {
   #crashes = 0;
   #retry: NodeJS.Timeout | undefined;
   #closed = false;
+  /** What it registered, for as long as it runs. */
+  #tools: readonly StudioToolInfo[] = [];
   /** Why it is not running, or why its last change was not taken. */
   error: string | undefined;
 
@@ -65,6 +72,25 @@ export class CorePart {
   /** It crashed, and starts again on its own or not until it changes. */
   get crashed(): boolean {
     return this.#crashes > 0;
+  }
+
+  get tools(): readonly StudioToolInfo[] {
+    return this.#process === undefined ? [] : this.#tools;
+  }
+
+  /** Runs one of its tools, for an agent or for the person. */
+  async tool(
+    call: Parameters<StudioSide["tool"]>[0],
+    signal?: AbortSignal,
+  ): Promise<ToolResult> {
+    if (this.#process === undefined)
+      throw new Error(this.error ?? "It is not running.");
+    try {
+      return await this.#process.tool(call, signal);
+    } catch (error) {
+      this.#options.problems.add("run", `Tool ${call.name}`, error);
+      throw error;
+    }
   }
 
   /** Calls one of its routes; undefined when it has none by that method and path. */
@@ -198,6 +224,7 @@ export class CorePart {
     const { id, conversations } = this.#options;
     try {
       const tools = await fresh.activate();
+      this.#tools = tools;
       this.#dropTools();
       if (tools.length > 0)
         conversations.tools.addToolGroup(
@@ -205,14 +232,7 @@ export class CorePart {
             this.#options.studio().manifest,
             this.#project().id,
             tools,
-            async (call, signal) => {
-              if (this.#process === undefined)
-                throw new Error(this.error ?? "It is not running.");
-              return this.#process.tool(call, signal).catch((error) => {
-                this.#options.problems.add("run", `Tool ${call.name}`, error);
-                throw error;
-              });
-            },
+            (call, signal) => this.tool(call, signal),
           ),
         );
     } catch (error) {

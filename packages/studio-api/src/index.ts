@@ -124,9 +124,23 @@ export type StudioTool<Args = Record<string, unknown>> = {
   description: string;
   /** JSON Schema of its arguments, an object. */
   parameters: JsonSchema;
+  /**
+   * The person can do it too, with the same code: a button on a screen (`ctx.actions`), and a command in the palette
+   * when it needs no argument. `label` is what both say.
+   */
+  action?: {
+    /** The name of a Lucide icon, such as `check`. */
+    icon?: string;
+    /** False keeps it out of the palette. */
+    palette?: boolean;
+  };
   run(
     args: Args,
-    call: { signal: AbortSignal | undefined; conversationId: number },
+    call: {
+      signal: AbortSignal | undefined;
+      /** The conversation whose agent called it; undefined when the person did. */
+      conversationId: number | undefined;
+    },
   ): Promise<ToolResult> | ToolResult;
 };
 
@@ -223,6 +237,14 @@ export type ToolCardProps = {
   open(screen: string, params?: Record<string, string>): void;
 };
 
+export type ActionButtonProps = {
+  /** The tool's name, without the studio's prefix. */
+  action: string;
+  args?: Record<string, unknown>;
+  /** What it says, if not the action's label. */
+  children?: unknown;
+};
+
 export type StudioScreenProps = {
   /** What it was opened with, such as `{ clip: "12" }`. */
   params: Record<string, string>;
@@ -266,7 +288,20 @@ export type StudioWebContext = {
     /** Events the Core part emits; returns a function that stops listening. */
     on(listener: (type: string, data: unknown) => void): () => void;
   };
+  /** The tools of its Core part that have `action`. */
+  actions: {
+    /** Does one; gives the text it answered, or fails with why not. */
+    run(name: string, args?: Record<string, unknown>): Promise<string>;
+    /** A button for one. It says at the foot of the window what came of it. */
+    Button: Component<ActionButtonProps>;
+  };
   open(screen: string, params?: Record<string, string>): void;
+  /**
+   * Says what is open or selected on the screen, so that "this" in the person's next message means something to the
+   * agent. They see `label` over the message box and can take it off; `detail` is for the agent: ids, times, the text.
+   * Call it again when it changes, and with nothing when nothing is selected. Leaving the screen clears it.
+   */
+  select(selection?: { label: string; detail?: string }): void;
   /** Opens one of the studio's conversations beside its screen. */
   openConversation(id: number): void;
   /** A URL for a video, sound or picture in the studio's data folder or project folders, for `<video src>` or `<img src>`. */

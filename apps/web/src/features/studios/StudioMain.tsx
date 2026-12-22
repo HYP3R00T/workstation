@@ -15,8 +15,9 @@ import {
   PageHeader,
 } from "@workstation/ui";
 import { LayoutGridIcon, MessageSquareIcon } from "lucide-react";
-import { createElement, type FunctionComponent } from "react";
+import { createElement, type FunctionComponent, useEffect } from "react";
 import { useStudios } from "./runtime.ts";
+import { select } from "./selection.ts";
 
 export function StudioMain({
   chatOpen,
@@ -32,6 +33,9 @@ export function StudioMain({
     view?.screen === ""
       ? studio?.screens[0]
       : studio?.screens.find((item) => item.id === view?.screen);
+  // What was selected on a screen is not selected once another is open.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the screen is the trigger
+  useEffect(() => () => select(undefined), [view?.studio, screen?.id]);
   if (view === undefined || studio === undefined || screen === undefined)
     return (
       <Empty
@@ -76,6 +80,7 @@ export function StudioMain({
       {/* This mark, and the one above, are for Core's `studio_screen` tool, which looks at the screen alone. */}
       <div
         data-studio-screen={screen.id}
+        data-studio={view.studio}
         className="min-h-0 flex-1 overflow-auto"
       >
         <ErrorBoundary

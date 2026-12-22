@@ -2,7 +2,7 @@
 // own card and leaves the page alone.
 import { ErrorBoundary } from "@workstation/ui";
 import type { ComponentType } from "react";
-import { WidgetIcon } from "./WidgetIcon.tsx";
+import { NamedIcon } from "@/components/NamedIcon.tsx";
 import type { Widget } from "./widgets.ts";
 
 export function WidgetFrame({
@@ -20,7 +20,7 @@ export function WidgetFrame({
       className="flex h-full min-w-0 flex-col gap-3 rounded-xl bg-card/85 p-4 backdrop-blur-md"
     >
       <h2 className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
-        <WidgetIcon name={info.icon} />
+        <NamedIcon name={info.icon} />
         <span className="min-w-0 flex-1 truncate">{info.title}</span>
       </h2>
       <div className="-mx-1 min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-1">

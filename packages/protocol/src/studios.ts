@@ -30,6 +30,32 @@ export const StudioCommandInfo = z.object({
 
 export type StudioCommandInfo = z.infer<typeof StudioCommandInfo>;
 
+/** Something a studio's agents and the person can both do: a tool, a button and a palette command. */
+export const StudioActionInfo = z.object({
+  /** The tool's name, without the studio's prefix. */
+  name: z.string(),
+  title: z.string(),
+  icon: z.string().optional(),
+  /** In the palette: it needs no argument. */
+  palette: z.boolean(),
+});
+
+export type StudioActionInfo = z.infer<typeof StudioActionInfo>;
+
+/** `POST /api/studios/:id/actions/:name`: the person does it. */
+export const DoStudioAction = z.object({
+  args: z.record(z.string(), z.unknown()).default({}),
+});
+
+export type DoStudioAction = z.infer<typeof DoStudioAction>;
+
+export const StudioActionResult = z.object({
+  text: z.string(),
+  isError: z.boolean().optional(),
+});
+
+export type StudioActionResult = z.infer<typeof StudioActionResult>;
+
 /** What a studio may bring, in the order it is listed, with the words for it. */
 export const STUDIO_PARTS = {
   screens: "Screens",
@@ -66,6 +92,8 @@ export const StudioInfo = z.object({
   ),
   settings: z.array(StudioSettingInfo).optional(),
   commands: z.array(StudioCommandInfo).optional(),
+  /** While it runs. */
+  actions: z.array(StudioActionInfo).optional(),
   /** Bumped by every good build of its screens; the app reloads them when it changes. */
   webVersion: z.number().int().nonnegative().optional(),
   /** Why it is not running, or why its last change was not taken: a load error or a build error. */
@@ -139,6 +167,25 @@ export const StudioStreamEvent = z.discriminatedUnion("kind", [
     type: z.string(),
     data: z.unknown(),
   }),
+  /** An agent shows one of its screens to the person, who has that conversation or the studio open. */
+  z.object({
+    kind: z.literal("show"),
+    screen: z.string(),
+    params: z.record(z.string(), z.string()),
+    conversationId: z.number().int(),
+  }),
 ]);
 
 export type StudioStreamEvent = z.infer<typeof StudioStreamEvent>;
+
+/** What the person has selected on a studio's screen, sent with a message. */
+export const StudioSelection = z.object({
+  studio: z.string().max(100),
+  screen: z.string().max(100),
+  /** What it is called, for the person to see. */
+  label: z.string().min(1).max(200),
+  /** What the agent needs to find or understand it. */
+  detail: z.string().max(20_000).optional(),
+});
+
+export type StudioSelection = z.infer<typeof StudioSelection>;

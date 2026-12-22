@@ -1,5 +1,6 @@
 // A studio's tools as a tool group: on in its own project, and elsewhere where someone switches them on.
 
+import type { StudioActionInfo } from "@workstation/protocol";
 import type { StudioManifest, ToolResult } from "@workstation/studio-api";
 import {
   defineExtension,
@@ -25,7 +26,7 @@ export function toolGroup(
   tools: readonly StudioToolInfo[],
   /** Runs a tool in the studio's process. */
   run: (
-    call: { name: string; args: unknown; conversationId: number },
+    call: { name: string; args: unknown; conversationId: number | undefined },
     signal: AbortSignal | undefined,
   ) => Promise<ToolResult>,
 ): ToolGroupEntry {
@@ -82,4 +83,25 @@ export function toolGroup(
     }),
     registrations,
   };
+}
+
+/** The tools the person can use too, for buttons and the palette. */
+export function actionsOf(
+  tools: readonly StudioToolInfo[],
+): StudioActionInfo[] {
+  return tools.flatMap(({ name, label = name, parameters, action }) =>
+    action === undefined
+      ? []
+      : [
+          {
+            name,
+            title: label,
+            ...given({ icon: action.icon }),
+            palette:
+              action.palette !== false &&
+              ((parameters.required as unknown[] | undefined) ?? []).length ===
+                0,
+          },
+        ],
+  );
 }

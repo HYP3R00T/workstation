@@ -14,6 +14,7 @@ import {
   type Harness,
 } from "../../engine/durable.ts";
 import { prompts } from "../../prompts/registry.ts";
+import { selectionNotice } from "../../provenance/envelope.ts";
 import { WorkspaceError } from "../../shared/workspace-error.ts";
 import { AskSignal, answerKey } from "../../tools/ask.ts";
 import type { Channel } from "../channel.ts";
@@ -75,7 +76,9 @@ export class Messages extends HostPart {
       from,
       this.env.images,
       modelText,
-      notices,
+      message.selection === undefined
+        ? notices
+        : [...notices, selectionNotice(message.selection)],
       files,
     );
     this.env.tools.waits.messageCame(id);

@@ -5,6 +5,7 @@ import { EntryNumber, Text } from "./base.ts";
 import { CardAnswer } from "./cards.ts";
 import { Provenance } from "./provenance.ts";
 import { AskQuestion } from "./questions.ts";
+import { StudioSelection } from "./studios.ts";
 import { UsageSummary } from "./usage.ts";
 
 export const AssistantBlock = z.discriminatedUnion("type", [
@@ -34,6 +35,7 @@ export const Item = z.discriminatedUnion("kind", [
     files: z.array(z.string()).optional(),
     /** The card it answers. */
     card: CardAnswer.optional(),
+    selection: StudioSelection.optional(),
     /** Who sent it, how far it is trusted and why it woke the agent. Absent on messages stored before Core kept it: those were the owner's. */
     from: Provenance.optional(),
   }),
@@ -229,6 +231,7 @@ export const Attachments = z.object({
   images: z.array(ImageAttachment).max(8).optional(),
   files: z.array(FileAttachment).max(8).optional(),
   card: CardAnswer.optional(),
+  selection: StudioSelection.optional(),
 });
 
 export type Attachments = z.infer<typeof Attachments>;

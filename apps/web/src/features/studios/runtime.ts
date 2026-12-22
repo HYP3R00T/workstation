@@ -15,8 +15,10 @@ import type {
   StudioWidgetProps,
   ToolCardProps,
 } from "@workstation/studio-api";
-import { useSyncExternalStore } from "react";
+import { createElement, useSyncExternalStore } from "react";
 import { read, request } from "@/lib/api.ts";
+import { ActionButton, runAction } from "./actions.tsx";
+import { select } from "./selection.ts";
 
 type StudioScreen = {
   id: string;
@@ -87,6 +89,16 @@ export function setStudioNavigator(
   navigate = go;
   openConversation = conversation;
 }
+
+/** What an agent shows: the app opens it when the person is where they would expect it. */
+let shown: ((view: StudioView, conversationId: number) => void) | undefined;
+
+export function onStudioShown(listener: NonNullable<typeof shown>): void {
+  shown = listener;
+}
+
+/** Puts a view on the screen without going anywhere. */
+export const setStudioView = (view: StudioView) => set({ view });
 
 let openConversation: ((id: number) => void) | undefined;
 
@@ -251,8 +263,33 @@ async function loadScreens(info: StudioInfo): Promise<LoadedStudio> {
           return () => own.delete(listener);
         },
       },
+      actions: {
+        run: (name, args) => runAction(info.id, name, args),
+        Button: (props) =>
+          createElement(ActionButton, {
+            ...props,
+            studio:
+              state.list?.studios.find((item) => item.id === info.id) ?? info,
+          }),
+      },
       open: (screen, params) =>
         openStudio({ studio: info.id, screen, params: params ?? {} }),
+      select: (selection) => {
+        const { view } = state;
+        if (view?.studio !== info.id) return;
+        select(
+          selection === undefined
+            ? undefined
+            : {
+                studio: info.id,
+                screen: view.screen || (screens[0]?.id ?? ""),
+                label: selection.label.slice(0, 200) || info.name,
+                ...(selection.detail === undefined
+                  ? {}
+                  : { detail: selection.detail.slice(0, 20_000) }),
+              },
+        );
+      },
       openConversation: (id) => openConversation?.(id),
       mediaUrl: (path) =>
         `/api/files/media?${new URLSearchParams({ project: info.projectId ?? "", path })}`,
@@ -272,6 +309,11 @@ async function loadScreens(info: StudioInfo): Promise<LoadedStudio> {
 /** What Core says of one studio: a new build loads its screens again; its events go to its screens. */
 export function studioSaid(id: string, event: StudioStreamEvent): void {
   if (event.kind === "info") return void apply(event.studio);
+  if (event.kind === "show") {
+    const { screen, params, conversationId } = event;
+    shown?.({ studio: id, screen, params }, conversationId);
+    return;
+  }
   for (const listener of eventListeners.get(id) ?? []) {
     try {
       listener(event.type, event.data);
