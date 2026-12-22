@@ -25,7 +25,11 @@ import {
   type WorkerLink,
 } from "../../tools/ask.ts";
 import type { WaitingAsks } from "../channel.ts";
-import type { StoredQuestion, WorkspaceState } from "../workspace.ts";
+import {
+  type StoredQuestion,
+  titleOf,
+  type WorkspaceState,
+} from "../workspace.ts";
 import { context, HostPart } from "./part.ts";
 import { projectAround } from "./question-view.ts";
 
@@ -187,7 +191,7 @@ export class Questions extends HostPart {
         : asker.coordinatorOf !== undefined
           ? {
               conversationId: asker.id,
-              title: asker.title,
+              title: titleOf(asker),
               kind: "coordinator",
             }
           : asker.workerOf !== undefined

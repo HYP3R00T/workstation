@@ -78,7 +78,7 @@ export function AgentRow({
             </Hint>
           ) : null}
           {agent.role === "coordinator" ? (
-            <Badge variant="secondary">Coordinator</Badge>
+            <Badge variant="secondary">Lead</Badge>
           ) : null}
           {usable ? null : (
             <Hint

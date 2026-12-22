@@ -157,7 +157,7 @@ export function AgentsPage({
       <Section
         foldId="agents-builtin"
         title="Workstation's own"
-        info="The profiles Workstation gives a conversation by what it is: Athena, a project's coordinator, and a worker. Copy one to change it: your file of the same name replaces it."
+        info="The profiles Workstation gives a conversation by what it is: Athena, a project's Lead (coordinator), and a worker. Copy one to change it: your file of the same name replaces it."
         count={builtin.length}
         countLabel="profiles"
       >
@@ -182,7 +182,7 @@ export function AgentsPage({
       <Section
         foldId="agents-list"
         title="Your agents"
-        info="Agents found on this machine. Type #name to make a conversation one, or let a conversation hand work to one. Coordinators read each description to decide who gets the work."
+        info="Agents found on this machine. Type #name to make a conversation one, or let a conversation hand work to one. Athena and Leads read each description to decide who gets the work."
         count={`${enabledCount}/${found}`}
         countLabel="agents found, and how many are switched on"
       >

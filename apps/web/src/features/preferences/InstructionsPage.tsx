@@ -82,7 +82,7 @@ export function InstructionsPage({
           kind="jump"
           title="Agents list"
           setBy="Found in files"
-          where="Only for a profile that lists agents, such as a project's coordinator."
+          where="Only for a profile that lists agents, such as a project's Lead."
         >
           {jump("agentdefs", "Open Agents")}
         </Row>
@@ -144,7 +144,7 @@ export function InstructionsPage({
           kind="jump"
           title="3. Profile"
           setBy="Found in files"
-          where="Who the agent is here: Athena, a coordinator, a worker, or an agent of yours. A plain conversation has none."
+          where="Who the agent is here: Athena, a Lead, a worker, or an agent of yours. A plain conversation has none."
         >
           {jump("agentdefs", "Open Agents")}
         </Row>

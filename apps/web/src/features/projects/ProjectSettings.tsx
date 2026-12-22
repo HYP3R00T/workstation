@@ -288,7 +288,7 @@ export function ProjectSettings({
               <SettingsRow
                 label="Review changes"
                 htmlFor={`${project.id}-review`}
-                info="The coordinator has a second worker review each change before it reports it done."
+                info="The Lead has a second worker review each change before it reports it done."
               >
                 <Switch
                   id={`${project.id}-review`}
@@ -340,8 +340,8 @@ export function ProjectSettings({
                 }}
               />
               <TextSetting
-                label="For the coordinator only"
-                info="lead.md beside the project's notes in the Workstation folder: how its coordinator runs this project, read after its profile. The coordinator can change it when you ask."
+                label="For the Lead only"
+                info="lead.md beside the project's notes in the Workstation folder: how its Lead runs this project, read after its profile. The Lead can change it when you ask."
                 value={project.lead ?? ""}
                 multiline
                 onDraft={(lead) =>
@@ -361,7 +361,7 @@ export function ProjectSettings({
             <ErrorLine className="text-sm">{error}</ErrorLine>
           </div>
           <PromptView
-            name="its coordinator"
+            name="its Lead"
             target={{ lead: project.id }}
             draft={leadDraft}
             refresh={[project, workspace?.personalization]}

@@ -111,12 +111,12 @@ export function projectMenu(
       : [
           {
             kind: "item" as const,
-            label: "Clear coordinator",
+            label: "Clear Lead",
             icon: <EraserIcon />,
             destructive: true,
             run: () =>
               actions.confirm({
-                title: `Clear the ${project.name} coordinator?`,
+                title: `Clear the ${project.name} Lead?`,
                 description:
                   "It starts again with nothing, and its workers leave the list.",
                 confirm: "Clear",

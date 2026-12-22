@@ -280,6 +280,16 @@ export function workerDraft(parent: StoredConversation): StoredConversation {
   return { ...plain, workerOf: parent.id };
 }
 
+/** The title the owner reads: a project's Lead made while it was called its coordinator is a Lead too. */
+export function titleOf(
+  conversation: Pick<StoredConversation, "title" | "coordinatorOf">,
+): string {
+  return conversation.coordinatorOf !== undefined &&
+    conversation.title === "Coordinator"
+    ? "Lead"
+    : conversation.title;
+}
+
 /** The folder a conversation starts in: its project's first. */
 export function folderFor(
   state: WorkspaceState,

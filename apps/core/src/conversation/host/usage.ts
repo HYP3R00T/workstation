@@ -12,7 +12,7 @@ import {
   ZERO_USAGE,
 } from "../../engine/mapping.ts";
 import { outcomeRollup } from "../work.ts";
-import { projectOf } from "../workspace.ts";
+import { projectOf, titleOf } from "../workspace.ts";
 import { context, HostPart } from "./part.ts";
 
 export class UsageTotals extends HostPart {
@@ -53,7 +53,7 @@ export class UsageTotals extends HostPart {
         title:
           stored.id === state.coordinator
             ? (state.profile?.name ?? stored.title)
-            : stored.title,
+            : titleOf(stored),
         ...(project === undefined ? {} : { projectId: project.id }),
         usage: spent.total,
         models: spent.models,

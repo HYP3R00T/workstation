@@ -1,6 +1,6 @@
 # Athena and projects
 
-Athena is the owner's coordinator above every project. Each project has a coordinator of its own (its Lead), which starts workers. The owner can talk to any of them. Their profiles are in `apps/core/src/profiles`; what they may do with Workstation itself is in the admin tools, `apps/core/src/builtins/admin`.
+Athena is the owner's coordinator above every project. Each project has a coordinator of its own, which starts workers; the owner reads it as the project's Lead everywhere, and "coordinator" stays in the code, the API and the profile files. The owner can talk to any of them. Their profiles are in `apps/core/src/profiles`; what they may do with Workstation itself is in the admin tools, `apps/core/src/builtins/admin`.
 
 ## Who does what
 

@@ -1,6 +1,6 @@
 // Search over what was said in past conversations.
 import type { SearchHit } from "../search.ts";
-import { projectOf } from "../workspace.ts";
+import { projectOf, titleOf } from "../workspace.ts";
 import { HostPart } from "./part.ts";
 
 export class ConversationSearch extends HostPart {
@@ -42,7 +42,10 @@ export class ConversationSearch extends HostPart {
               ) ?? projectOf(state, conversation).project);
         return {
           ...hit,
-          title: conversation?.title ?? `conversation ${hit.conversationId}`,
+          title:
+            conversation === undefined
+              ? `conversation ${hit.conversationId}`
+              : titleOf(conversation),
           ...(project === undefined ? {} : { project: project.name }),
         };
       });

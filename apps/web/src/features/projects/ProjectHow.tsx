@@ -57,16 +57,14 @@ export function ProjectHow({
     <section aria-label="How it runs" className="flex flex-col gap-2">
       <h3 className="text-sm font-semibold">How it runs</h3>
       <SettingsRow
-        label="Coordinator model"
+        label="Lead model"
         info="Used for delegating. Threads choose their own."
       >
         {coordinator === undefined ? (
-          <span className="text-xs text-muted-foreground">
-            No coordinator yet
-          </span>
+          <span className="text-xs text-muted-foreground">No Lead yet</span>
         ) : (
           <SettingSelect
-            label="Coordinator model"
+            label="Lead model"
             value={`${coordinator.model.provider}/${coordinator.model.modelId}`}
             items={models.map((choice) => ({
               value: `${choice.provider}/${choice.modelId}`,
@@ -102,7 +100,7 @@ export function ProjectHow({
           <Notes
             workspace={workspace}
             scope={project.id}
-            empty="Nothing yet. The coordinator keeps notes as it learns this project."
+            empty="Nothing yet. The Lead keeps notes as it learns this project."
           />
         </div>
       ) : null}

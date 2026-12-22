@@ -70,7 +70,7 @@ function StatusNote({
     >
       {status === undefined ? (
         <p className="text-sm text-muted-foreground">
-          Nothing yet. The coordinator writes it as its workers finish.
+          Nothing yet. The Lead writes it as its workers finish.
         </p>
       ) : (
         <p className="text-sm whitespace-pre-wrap break-words">{status.text}</p>

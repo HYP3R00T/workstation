@@ -16,6 +16,7 @@ import { WorkspaceError } from "../../shared/workspace-error.ts";
 import { devPath, devWorktree, mainTree } from "../../worktrees/checkouts.ts";
 import { endTurn, takeFreeTurn } from "../../worktrees/folder-lock.ts";
 import { type ActivityLog, answersIn, oneLine } from "../activity-log.ts";
+import { titleOf } from "../workspace.ts";
 import { context, HostPart } from "./part.ts";
 
 /** The signal a question for the owner parks on: `ask_human`, and admin steps waiting for approval. */
@@ -202,7 +203,7 @@ export class Runs extends HostPart {
             }),
         kind: "answer",
         conversationId: id,
-        title: stored.title,
+        title: titleOf(stored),
         tokens: spent.totalTokens,
         cost: spent.cost,
         ...(ref === undefined

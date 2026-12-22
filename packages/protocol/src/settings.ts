@@ -832,7 +832,7 @@ export const SETTINGS = [
     tab: "coordinator",
     title: "Learn after each turn",
     description:
-      "After Athena or a project's coordinator answers, the background model (Conversation titles) reads the turn and keeps facts worth remembering as notes at once; each waits in the Inbox, where you keep or revert it. Dropping a note waits for your approval.",
+      "After Athena or a project's Lead answers, the background model (Conversation titles) reads the turn and keeps facts worth remembering as notes at once; each waits in the Inbox, where you keep or revert it. Dropping a note waits for your approval.",
     place: "machine",
     scopes: ["backend"],
     applies: "live",

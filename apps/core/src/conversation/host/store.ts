@@ -12,6 +12,7 @@ import {
   projectOf,
   type StoredConversation,
   store,
+  titleOf,
   WorkspaceDoc,
   type WorkspaceState,
 } from "../workspace.ts";
@@ -118,7 +119,8 @@ export class WorkspaceStore extends HostPart {
   }
 
   titleOf(id: number): string {
-    return this.find(id)?.title ?? `conversation ${id}`;
+    const found = this.find(id);
+    return found === undefined ? `conversation ${id}` : titleOf(found);
   }
 
   /**
@@ -126,10 +128,11 @@ export class WorkspaceStore extends HostPart {
    * project's coordinator, or a conversation by its title.
    */
   senderOf(id: number): Provenance["source"] {
+    const found = this.find(id);
     const name =
       id === this.coordinatorId
         ? this.state.profile.name
-        : this.find(id)?.title;
+        : found && titleOf(found);
     return {
       kind: "agent",
       conversationId: id,

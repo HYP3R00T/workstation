@@ -123,7 +123,7 @@ export function FocusedThreads({
       {project === undefined ? null : (
         <Row
           icon={<BotIcon />}
-          label="Coordinator"
+          label="Lead"
           selected={coordinatorSelected}
           onOpen={(event) => actions.openCoordinator(project, event.altKey)}
           contextOnly
@@ -141,7 +141,7 @@ export function FocusedThreads({
             ? "No thread has that in its title."
             : project === undefined
               ? "No chats outside a project. A chat started from Home with No project lands here."
-              : "No threads yet. Tell the coordinator what you need, or start one with +."}
+              : "No threads yet. Tell the Lead what you need, or start one with +."}
         </p>
       ) : null}
       {(["needs", "running", "review", "done"] as const).map((group) =>
@@ -216,7 +216,7 @@ function factOf(
         text:
           info.workerOf === undefined
             ? `Finished ${agoPhrase(info.updatedAt, now)}`
-            : `Started by ${info.workerOf === workspace.coordinator ? workspace.profile.name : "the coordinator"}`,
+            : `Started by ${info.workerOf === workspace.coordinator ? workspace.profile.name : "the Lead"}`,
       };
     default:
       return undefined;

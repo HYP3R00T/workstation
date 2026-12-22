@@ -119,7 +119,7 @@ export class Handoffs extends HostPart {
           failure !== undefined && failure.reason !== "aborted"
             ? "failed"
             : "blocked",
-          `Coordinator ${summary}`,
+          `Lead ${summary}`,
         );
     }
   }
@@ -240,7 +240,7 @@ export class Handoffs extends HostPart {
             {
               source: {
                 kind: "agent",
-                name: `${project.name} coordinator`,
+                name: `${project.name} Lead`,
                 conversationId: id,
               },
               trust: "peer",

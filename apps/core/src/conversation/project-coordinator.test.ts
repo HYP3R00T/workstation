@@ -92,7 +92,7 @@ describe("project coordinator", () => {
     );
     assert.equal(first.status, 200);
     assert.equal(first.body.coordinatorOf, project.id);
-    assert.equal(first.body.title, "Coordinator");
+    assert.equal(first.body.title, "Lead");
     const second = await request<ConversationInfo>(
       "POST",
       `/api/projects/${project.id}/coordinator`,

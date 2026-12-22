@@ -333,7 +333,7 @@ export function AgentEditor({
                 <Field
                   label="Workers run as"
                   tag="Optional"
-                  hint="The profile the agents it starts run as, such as worker. Read only when this file replaces Athena or the coordinator."
+                  hint="The profile the agents it starts run as, such as worker. Read only when this file replaces Athena or a project's Lead."
                 >
                   <Input
                     value={form.workers}

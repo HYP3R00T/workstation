@@ -15,8 +15,8 @@ export function ProjectCoordinator({ project }: { project: Project }) {
   const group = catalog?.groups.find((item) => item.scope === "coordinators");
   if (group === undefined) return null;
   return (
-    <section aria-label="Coordinator" className="flex flex-col gap-2">
-      <h3 className="text-sm font-semibold">Coordinator</h3>
+    <section aria-label="Lead" className="flex flex-col gap-2">
+      <h3 className="text-sm font-semibold">Lead</h3>
       <p className="text-xs text-muted-foreground">
         Its admin tools, for this project only: its conversations and sections,
         and this project's instructions. On by default.

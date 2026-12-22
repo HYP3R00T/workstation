@@ -89,7 +89,7 @@ export function ProjectPage({
                 }
               >
                 <BotIcon />
-                Coordinator
+                Lead
               </Button>
               <Button
                 variant="ghost"

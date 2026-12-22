@@ -174,7 +174,7 @@ export function ProjectTree({
           </Hint>
         }
         label={project.name}
-        title={`Open the ${project.name} coordinator\n${project.folders.join("\n")}`}
+        title={`Open the ${project.name} Lead\n${project.folders.join("\n")}`}
         strong
         selected={coordinatorSelected}
         // Opens the project's coordinator, making it the first time.

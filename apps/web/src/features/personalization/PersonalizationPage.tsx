@@ -134,7 +134,7 @@ export function PersonalizationPage({
       </div>
       <Told
         title="What every agent is told"
-        info="Every conversation, coordinator and Athena reads this first."
+        info="Every conversation, Lead and Athena reads this first."
         text={mergeSections(sections)}
       >
         {sections.map((section) => (

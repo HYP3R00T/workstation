@@ -86,7 +86,7 @@ export function CoordinatorPanel({
         </button>
         <section className="flex flex-col gap-1.5">
           <h3 className="text-xs text-muted-foreground">
-            What the coordinator is told
+            What the Lead is told
           </h3>
           <button
             type="button"
@@ -99,7 +99,7 @@ export function CoordinatorPanel({
         </section>
         <section className="flex flex-col gap-1">
           <h3 className="text-xs text-muted-foreground">
-            What the coordinator remembers
+            What the Lead remembers
           </h3>
           <Notes workspace={workspace} scope={project.id} compact />
         </section>

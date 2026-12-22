@@ -151,7 +151,7 @@ export function ProfileForm({
           {onTab === undefined ? null : (
             <SettingsRow
               label="Profile"
-              info="Athena is a profile, like the coordinator and the worker: the file says who she is and which tools she has. Her name, face and your instructions on this page fill it in. To change the rest, copy the profile on the Agents page: your file replaces it."
+              info="Athena is a profile, like the Lead and the worker: the file says who she is and which tools she has. Her name, face and your instructions on this page fill it in. To change the rest, copy the profile on the Agents page: your file replaces it."
             >
               <IconButton
                 label="Open Athena's profile on the Agents page"

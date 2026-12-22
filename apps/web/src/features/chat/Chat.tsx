@@ -451,7 +451,7 @@ export function Chat({
                 : profile !== undefined
                   ? `Ask ${profile.name} anything about your work…`
                   : place.conversation?.coordinatorOf !== undefined
-                    ? "Tell the coordinator what you need; it decides who does it…"
+                    ? "Tell the Lead what you need; it decides who does it…"
                     : place.project === undefined && draft === undefined
                       ? "Ask anything; nothing here touches a project…"
                       : `Message ${activeAgent?.name ?? "the agent"}…`

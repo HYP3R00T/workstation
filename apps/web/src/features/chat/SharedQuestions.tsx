@@ -44,7 +44,7 @@ function Origin({
     info.question.link?.conversationId ?? info.origin.conversationId;
   const label =
     info.question.link?.label ??
-    (info.origin.kind === "coordinator" ? "Coordinator" : info.origin.title);
+    (info.origin.kind === "coordinator" ? "Lead" : info.origin.title);
   return (
     <span className="flex min-w-0 flex-wrap items-center gap-x-1.5">
       {info.projectName === undefined ? null : (

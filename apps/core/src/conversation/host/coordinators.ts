@@ -48,7 +48,7 @@ export class Coordinators extends HostPart {
         id: 0,
         sectionId: section.id,
         coordinatorOf: project.id,
-        title: persona?.name ?? "Coordinator",
+        title: persona?.name ?? "Lead",
         titled: true,
         createdAt: now,
         updatedAt: now,

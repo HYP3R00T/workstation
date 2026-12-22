@@ -22,6 +22,7 @@ import {
   projectOf,
   type StoredConversation,
   titleFrom,
+  titleOf,
   type WorkspaceState,
 } from "../workspace.ts";
 import { context, HostPart } from "./part.ts";
@@ -429,6 +430,7 @@ export class Conversations extends HostPart {
       waiting.every((item) => item.savedAt !== undefined);
     return {
       ...rest,
+      title: titleOf(stored),
       busy: this.host.runs.busy.has(stored.id),
       ...run,
       ...(parked ? { parked: true } : {}),
