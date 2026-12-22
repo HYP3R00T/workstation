@@ -6,6 +6,8 @@
 //                                                                     the first free port from 7531 unless --port)
 //   node scripts/preview.ts stop
 //   node scripts/preview.ts status
+//   node scripts/preview.ts screenshot --out <new.png> [--route '/#/gallery']
+//                                      [--width 1440] [--height 900] [--theme light|dark]
 //
 // The copy is `<home>-preview` (`~/.workstation-preview`), owner-only, made fresh on each start: the machine folder's
 // files and the owner's folder (at `user/Workstation` inside the copy), the conversation store copied consistently
@@ -34,6 +36,11 @@ import {
   resolveDataFolder,
   resolveHome,
 } from "../apps/core/src/storage/home.ts";
+import {
+  LIVE_CORE_PORT,
+  type PreviewState as State,
+  screenshot,
+} from "./preview-screenshot.ts";
 
 const { positionals, values } = parseArgs({
   allowPositionals: true,
@@ -41,6 +48,11 @@ const { positionals, values } = parseArgs({
     tree: { type: "string" },
     port: { type: "string" },
     home: { type: "string" },
+    route: { type: "string" },
+    width: { type: "string" },
+    height: { type: "string" },
+    theme: { type: "string" },
+    out: { type: "string" },
   },
 });
 const action = positionals[0] ?? "status";
@@ -51,8 +63,6 @@ const live = resolve(
 );
 const preview = `${live}-preview`;
 const stateFile = join(preview, "preview.json");
-
-type State = { pid: number; port: number; tree: string; startedAt: string };
 
 const say = (value: Record<string, unknown>) =>
   console.log(JSON.stringify(value));
@@ -203,7 +213,9 @@ async function choosePort(running: State | undefined): Promise<number> {
     (await portFree(port));
   if (values.port !== undefined) {
     const port = Number(values.port);
-    if (!Number.isInteger(port) || port <= 0)
+    if (port === LIVE_CORE_PORT)
+      throw new Error("The live Core port is reserved; choose a preview port.");
+    if (!Number.isInteger(port) || port <= 0 || port > 65535)
       throw new Error(`Not a port: ${values.port}.`);
     if (!(await free(port)))
       throw new Error(
@@ -300,7 +312,17 @@ async function loginLink(url: string): Promise<string | undefined> {
 try {
   if (action === "start") await start();
   else if (action === "stop") say({ ok: true, stopped: await stop() });
-  else {
+  else if (action === "screenshot") {
+    if (
+      positionals.length !== 1 ||
+      values.port !== undefined ||
+      values.tree !== undefined
+    )
+      throw new Error(
+        "Screenshots use the managed preview for this home; do not pass a port, tree or URL.",
+      );
+    say({ ok: true, path: await screenshot(preview, readState(), values) });
+  } else if (action === "status") {
     const state = readState();
     const running = state !== undefined && alive(state.pid);
     say({
@@ -318,7 +340,7 @@ try {
         : {}),
       home: preview,
     });
-  }
+  } else throw new Error("Use start, stop, status or screenshot.");
 } catch (error) {
   say({
     ok: false,

@@ -36,6 +36,16 @@ Mise tasks are the front door. Run `mise tasks` to list them.
 
 Core keeps its data in `~/.workstation`. Set `WORKSTATION_HOME` to use another folder, and `WORKSTATION_CORE_PORT` and `WORKSTATION_WEB_PORT` to use other ports, for example to run a second copy beside the first. Only one Core runs per data folder. How Core, its protocol and the chat page work is in [First slice](discovery/first-slice-protocol.md).
 
+## Preview screenshots
+
+With a managed preview already running, capture a signed-in Workstation page without using your regular browser:
+
+```sh
+node scripts/preview.ts screenshot --route '/#/gallery' --width 390 --height 844 --theme dark --out /tmp/gallery-dark.png
+```
+
+This requires Chromium on `PATH` and Linux's `ss`. It verifies the preview for the selected machine home (`--home` or `WORKSTATION_HOME`) and rejects the live Core port. The route defaults to `/`; other pages use Workstation's `/#/...` addresses. The viewport defaults to 1440 × 900 in light mode. Use a new `.png` path, open it to check what actually rendered, and stop the preview when you are done with it. Screenshots may show data from the preview snapshot; keep them private unless you have permission to share them.
+
 ## Workspace
 
 A single pnpm workspace holds `apps/*`, `packages/*` and `studios/*`. Mise pins Node and pnpm. Versions shared by more than one package go in the `catalog` of [`pnpm-workspace.yaml`](../pnpm-workspace.yaml). Node packages extend [`tsconfig.base.json`](../tsconfig.base.json) and run their TypeScript directly with Node's type stripping.
