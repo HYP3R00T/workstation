@@ -10,6 +10,7 @@ import type { Logger } from "../logging/logger.ts";
 import { buildCore } from "./build.ts";
 import { studioConversations, studioProject } from "./conversations.ts";
 import { messageOf } from "./helpers.ts";
+import type { Problems } from "./problems.ts";
 import { StudioProcess } from "./process.ts";
 import { groupId, toolGroup } from "./tool-group.ts";
 
@@ -26,6 +27,7 @@ type CorePartOptions = {
   dataFolder: string;
   conversations: ConversationHost;
   log: Logger;
+  problems: Problems;
   /** An event for its screens. */
   event(type: string, data: unknown): void;
   /** It crashed, or runs again. */
@@ -79,7 +81,7 @@ export class CorePart {
    * the last good version running.
    */
   async load(): Promise<void> {
-    const { id, log, dataFolder } = this.#options;
+    const { id, log, problems, dataFolder } = this.#options;
     const { folder, manifest } = this.#options.studio();
     if (manifest.core === undefined) return;
     const old = this.#file;
@@ -91,6 +93,7 @@ export class CorePart {
     } catch (error) {
       this.error = `Its Core part did not load: ${messageOf(error)}`;
       log.warn(`studio ${id} did not load`, { error });
+      problems.add("build", "Its Core part did not load", error);
       if (file !== undefined) await rm(file, { force: true });
       return;
     }
@@ -105,6 +108,7 @@ export class CorePart {
     } catch (error) {
       this.error = `Its Core part failed to start: ${messageOf(error)}`;
       log.warn(`studio ${id} failed to start`, { error });
+      problems.add("start", "Its Core part failed to start", error);
       await rm(file, { force: true });
       // Back to the version that worked, started afresh.
       if (old !== undefined)
@@ -195,7 +199,10 @@ export class CorePart {
             async (call, signal) => {
               if (this.#process === undefined)
                 throw new Error(this.error ?? "It is not running.");
-              return this.#process.tool(call, signal);
+              return this.#process.tool(call, signal).catch((error) => {
+                this.#options.problems.add("run", `Tool ${call.name}`, error);
+                throw error;
+              });
             },
           ),
         );
@@ -223,10 +230,18 @@ export class CorePart {
 
   /** It ended by itself, or did not start again: another try after a pause, until there have been enough. */
   #crash(error: Error): void {
-    const { id, log, turn, changed, pauses = PAUSES_MS } = this.#options;
+    const {
+      id,
+      log,
+      problems,
+      turn,
+      changed,
+      pauses = PAUSES_MS,
+    } = this.#options;
     const pause = pauses[this.#crashes];
     this.#crashes += 1;
     log.warn(`studio ${id} crashed`, { error });
+    problems.add("run", "It crashed", error);
     if (pause === undefined) {
       this.error = `It crashed ${this.#crashes} times and stays off until it changes or is reloaded: ${error.message}`;
       this.#dropTools();

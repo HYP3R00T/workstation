@@ -38,7 +38,7 @@ export async function buildCore(
     logLevel: "silent",
     external: (id) =>
       id.startsWith("node:") || id === "@workstation/studio-api",
-    output: { format: "esm" },
+    output: { format: "esm", sourcemap: "inline" },
   });
   const code = out.output[0]?.type === "chunk" ? out.output[0].code : "";
   await mkdir(dir, { recursive: true });

@@ -37,6 +37,25 @@ export const StudioList = z.object({
 
 export type StudioList = z.infer<typeof StudioList>;
 
+/** One error of a studio. */
+export const StudioProblem = z.object({
+  /** Building or loading its code, starting it, or while it ran. */
+  kind: z.enum(["build", "start", "run"]),
+  message: z.string(),
+  /** Where in its code, as far as is known. */
+  stack: z.string().optional(),
+  /** When it last happened, and how often. */
+  at: z.number(),
+  times: z.number().int().positive(),
+});
+
+export type StudioProblem = z.infer<typeof StudioProblem>;
+
+/** `GET /api/studios/:id/problems`: its newest errors since Core started, newest first. */
+export const StudioProblems = z.object({ problems: z.array(StudioProblem) });
+
+export type StudioProblems = z.infer<typeof StudioProblems>;
+
 /** `PUT /api/studios/:id`. */
 export const SetStudio = z.object({ enabled: z.boolean() });
 

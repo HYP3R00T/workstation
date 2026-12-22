@@ -11,6 +11,7 @@ import type {
   Project,
   StudioInfo,
   StudioList,
+  StudioProblem,
   StudioStreamEvent,
 } from "@workstation/protocol";
 import type { StudioManifest, StudioRequest } from "@workstation/studio-api";
@@ -23,6 +24,7 @@ import { studioProject } from "./conversations.ts";
 import { CorePart } from "./core-part.ts";
 import { messageOf } from "./helpers.ts";
 import { type FoundStudio, findStudios, readStudio } from "./manifest.ts";
+import { Problems } from "./problems.ts";
 import { studioStyles, webFolder } from "./styles.ts";
 
 /** Changes to these are never a studio's code. */
@@ -44,6 +46,7 @@ type Entry = {
   core: CorePart;
   web?: { code: string; css: string; version: number };
   webError?: string;
+  problems: Problems;
   listeners: Set<(event: StudioStreamEvent) => void>;
   watcher?: FSWatcher;
   timer?: NodeJS.Timeout;
@@ -206,6 +209,11 @@ export class StudioHost {
     return this.list();
   }
 
+  /** A studio's newest errors, newest first. */
+  problems(id: string): readonly StudioProblem[] {
+    return this.#entry(id).problems.list;
+  }
+
   /** The bundle of a studio's screens, for the app to load. */
   webCode(id: string): string {
     const entry = this.#entry(id);
@@ -237,6 +245,11 @@ export class StudioHost {
       this.#options.log.warn(`studio ${id} route ${request.path} failed`, {
         error,
       });
+      entry.problems.add(
+        "run",
+        `Route ${request.method} ${request.path}`,
+        error,
+      );
       return { status: 500, body: { error: messageOf(error) } };
     }
     throw new StudioError(
@@ -340,6 +353,7 @@ export class StudioHost {
 
   #makeEntry(manifest: StudioManifest, folder: string): Entry {
     const { data, conversations, log, pauses, stuckMs } = this.#options;
+    const problems = new Problems();
     const entry: Entry = {
       manifest,
       folder,
@@ -349,6 +363,7 @@ export class StudioHost {
         dataFolder: join(data, manifest.id),
         conversations,
         log,
+        problems,
         event: (type, value) =>
           this.#publish(entry, { kind: "event", type, data: value }),
         changed: () =>
@@ -360,6 +375,7 @@ export class StudioHost {
       listeners: new Set(),
       changed: new Set(),
       builds: 0,
+      problems,
       queue: Promise.resolve(),
     };
     return entry;
@@ -442,6 +458,7 @@ export class StudioHost {
       delete entry.webError;
     } catch (error) {
       entry.webError = `Its screens did not build: ${messageOf(error)}`;
+      entry.problems.add("build", "Its screens did not build", error);
       this.#options.log.warn(`studio ${manifest.id} screens did not build`, {
         error,
       });

@@ -1,6 +1,10 @@
 // Studios: the list and switches, and each one's screens, routes and stream (studios/host.ts).
 
-import { SetStudio, SetStudioFolders } from "@workstation/protocol";
+import {
+  SetStudio,
+  SetStudioFolders,
+  type StudioProblems,
+} from "@workstation/protocol";
 import { RequestError } from "../../shared/errors.ts";
 import type { StudioHost } from "../../studios/host.ts";
 import type { HttpOptions } from "../handler.ts";
@@ -18,6 +22,12 @@ export function studiosRoutes({ on, streams, options }: Api): void {
     studios().setEnabled(id, (await c.body(SetStudio)).enabled),
   );
   on("POST", "/api/studios/:id/reload", (_, id) => studios().reload(id));
+  on(
+    "GET",
+    "/api/studios/:id/problems",
+    (_, id) =>
+      ({ problems: [...studios().problems(id)] }) satisfies StudioProblems,
+  );
   on("GET", "/api/studios/:id/web.js", (c, id) =>
     c.send("text/javascript; charset=utf-8", studios().webCode(id)),
   );

@@ -7,7 +7,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
-import type { StudioInfo, Workspace } from "@workstation/protocol";
+import type {
+  StudioInfo,
+  StudioProblems,
+  Workspace,
+} from "@workstation/protocol";
 import { type RunningCore, startCore } from "../core.ts";
 import { silentLogger } from "../logging/logger.ts";
 import { client, signIn, until } from "../testing/helpers.ts";
@@ -114,6 +118,17 @@ test("one that keeps crashing waits longer each time, then stays off until it is
   await request("POST", "/api/studios/rough/reload");
   assert.equal((await info()).running, true);
   assert.equal((await info()).error, undefined);
+});
+
+test("its errors are kept, with where in its code they came from", async () => {
+  const { problems } = (
+    await request<StudioProblems>("GET", "/api/studios/rough/problems")
+  ).body;
+  const [crash] = problems;
+  assert.equal(crash?.kind, "run");
+  assert.equal(crash?.message, "It crashed: boom in a timer");
+  assert.equal(crash?.times, 4);
+  assert.match(crash?.stack ?? "", /rough\/core\/index\.ts:\d+/);
 });
 
 test("a studio that never pauses holds up nothing else, and is ended", async () => {

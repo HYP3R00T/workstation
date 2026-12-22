@@ -13,6 +13,7 @@ import type {
   Item,
   StudioInfo,
   StudioList,
+  StudioProblems,
   ToolCatalog,
   Workspace,
 } from "@workstation/protocol";
@@ -287,6 +288,11 @@ describe("studios in a running Core", () => {
       ).body.greeting,
       "Hi",
     );
+    const { problems } = (
+      await request<StudioProblems>("GET", "/api/studios/hello/problems")
+    ).body;
+    assert.equal(problems[0]?.kind, "build");
+    assert.match(problems[0]?.message ?? "", /greeting\.ts/);
     const off = (
       await request<StudioInfo>("PUT", "/api/studios/hello", { enabled: false })
     ).body;

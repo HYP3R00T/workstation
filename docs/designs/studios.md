@@ -32,6 +32,7 @@ Each studio's Core part runs in a Node process of its own (`process.ts` on Core'
 - One that answers nothing for 30 seconds is ended and counts as crashed. One that has not started after 60 seconds is ended.
 - A stop runs its `onStop`, for at most 5 seconds, then ends its process and every program it started. A program that should outlive the studio must be started detached. When Core itself is killed, the studio's process notices within a second and ends the same way.
 - What it prints goes to Core's log.
+- Its newest 20 errors since Core started, in building, starting and running, are kept with their place in the code: `GET /api/studios/<id>/problems`.
 
 ## Reloading
 
