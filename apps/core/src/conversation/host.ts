@@ -21,8 +21,6 @@ import type {
   CreateConversation,
   CreateProject,
   CreateSection,
-  DelegationOrder,
-  DelegationState,
   FinalPrompt,
   ForkConversation,
   InboxItem,
@@ -48,7 +46,6 @@ import type {
   ServerEvent,
   SetAgentRoots,
   SetAgents,
-  SetDelegationOrder,
   SetSkillRoots,
   SetSkills,
   SetTools,
@@ -104,9 +101,6 @@ import { voiceText } from "../agents/voice.ts";
 import {
   ADMIN_TOOLS,
   admin,
-  DEFAULT_ORDER,
-  delegation,
-  effectiveOrder,
   isAdminTool,
   type ProjectReport,
 } from "../builtins/kernel.ts";
@@ -441,8 +435,6 @@ export type ConversationOptions = {
   titleModel?: () => string;
   /** A line on the subscriptions at or near their limit, for Athena and the coordinators; undefined when none is. */
   subscriptions?: () => string | undefined;
-  /** Whether agents may hand work to the coding agents installed here (Preferences, Agents); off unless given. */
-  externalAgents?: () => boolean;
   /** Whether the background model reads each coordinator or Lead turn and keeps notes from it (Preferences, coordinator). */
   learning?: () => boolean;
   /** The picker's models when the model ladder is on (Preferences, Models & providers), else undefined. */
@@ -512,7 +504,6 @@ export class ConversationHost {
   /** When each coordinator or Lead conversation was last read for notes, and those being read now. */
   readonly #learnedAt = new Map<number, number>();
   readonly #learning_ = new Set<number>();
-  readonly #externalAgents: () => boolean;
   readonly #newConversation: () => { model: string; thinking: string };
   readonly #routingModel: () => string;
   readonly #routingLog: RoutingLog | undefined;
@@ -664,7 +655,6 @@ export class ConversationHost {
     };
     workers.register = (parentId, childId, task, checkout) =>
       this.#registerWorker(parentId, childId, task, checkout);
-    workers.outsideRun = (run) => this.#outsideRun(run);
     workers.checkoutOf = (id) =>
       this.#state.conversations.find((item) => item.id === id)?.checkout;
     agentDefs.checkout = async (parentId, key) => {
@@ -722,7 +712,6 @@ export class ConversationHost {
         outcome: report.outcome,
       });
     };
-    delegation.order = () => this.#delegationOrder();
     agentDefs.listed = (id) =>
       profileOf(
         this.#state,
@@ -758,7 +747,6 @@ export class ConversationHost {
     this.#subscriptions = options.subscriptions ?? (() => undefined);
     this.#modelLadder = options.modelLadder ?? (() => undefined);
     this.#learning = options.learning ?? (() => false);
-    this.#externalAgents = options.externalAgents ?? (() => false);
     this.#newConversation =
       options.newConversation ?? (() => ({ model: "", thinking: "last" }));
     this.#routingModel = options.routingModel ?? (() => "");
@@ -1075,14 +1063,6 @@ export class ConversationHost {
     await this.forget(note.id, scope);
   }
 
-  /** The delegation order as it applies now: the owner's, with the coding agents off unless external agents are on. */
-  #delegationOrder(): DelegationOrder {
-    return effectiveOrder(
-      this.#state.delegationOrder ?? DEFAULT_ORDER,
-      this.#externalAgents(),
-    );
-  }
-
   /**
    * Makes a change at once and keeps it as a proposal the owner may revert from the Inbox. Returns it, or undefined
    * when the same change is pending already.
@@ -1371,43 +1351,6 @@ export class ConversationHost {
     )
       await this.#reconcileStandalone([row.conversationId]);
     return row;
-  }
-
-  /** A coding agent's session in the ledger: its row made on the first run, moved along by every later one. */
-  #outsideRun(run: Parameters<typeof workers.outsideRun>[0]): Promise<void> {
-    return this.#change(async (state) => {
-      const work = state.work ?? [];
-      const now = Date.now();
-      const earlier = work.find((item) => item.session?.id === run.sessionId);
-      const caller = state.conversations.find(
-        (item) => item.id === run.conversationId,
-      );
-      const projectId =
-        caller === undefined
-          ? undefined
-          : (caller.coordinatorOf ?? projectOf(state, caller).project?.id);
-      const item: WorkItem = {
-        ...(earlier ?? {
-          id: newId().slice(0, 8),
-          title: workTitle(`${run.agent}: ${run.task}`),
-          owner: "worker" as const,
-          ...(projectId === undefined ? {} : { projectId }),
-          conversationId: run.conversationId,
-          requestedBy: run.conversationId,
-          session: { agent: run.agent, id: run.sessionId, cwd: run.cwd },
-          kind: workKind(run.task),
-          model: run.agent,
-          createdAt: now,
-        }),
-        state: run.state,
-        ...(run.result === undefined ? {} : { result: run.result }),
-        updatedAt: now,
-      };
-      return {
-        state: { ...state, work: putWork(work, item) },
-        result: undefined,
-      };
-    });
   }
 
   /** Replay the detached merge journal until each managed result has a durable conversation submission. */
@@ -1757,7 +1700,6 @@ export class ConversationHost {
         (ids !== undefined && !ids.includes(conversationId)) ||
         row.owner !== "worker" ||
         row.projectId !== undefined ||
-        row.session !== undefined ||
         row.requestedBy === undefined ||
         row.result !== undefined ||
         row.state !== "running" ||
@@ -4393,7 +4335,7 @@ export class ConversationHost {
     role?: string,
   ) {
     const text = instructionsFor(
-      { ...state, delegationOrder: this.#delegationOrder() },
+      state,
       conversation,
       this.#folderNote(state, conversation),
       role,
@@ -5172,15 +5114,7 @@ export class ConversationHost {
     };
   }
 
-  // Delegation order and agent folders live in agents-admin.ts.
-
-  delegationState(): DelegationState {
-    return this.#agentsAdmin.delegationState();
-  }
-
-  setDelegationOrder(input: SetDelegationOrder): Promise<DelegationState> {
-    return this.#agentsAdmin.setDelegationOrder(input);
-  }
+  // Agent folders live in agents-admin.ts.
 
   async setAgentRoots(change: SetAgentRoots): Promise<AgentDefCatalog> {
     await this.#agentsAdmin.setRoots(change);
@@ -5468,7 +5402,7 @@ export class ConversationHost {
       request.target === "coordinator" ? draft.operating : undefined,
       () => ({
         layers: instructionLayers(
-          { ...state, delegationOrder: this.#delegationOrder() },
+          state,
           stored,
           this.#folderNote(state, stored),
           undefined,
@@ -5716,7 +5650,7 @@ export class ConversationHost {
       folderFiles: found?.folderFiles ?? [],
       instructions: this.#instructions(state, stored),
       layers: instructionLayers(
-        { ...state, delegationOrder: this.#delegationOrder() },
+        state,
         stored,
         this.#folderNote(state, stored),
         undefined,

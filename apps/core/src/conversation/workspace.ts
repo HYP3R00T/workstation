@@ -11,7 +11,6 @@ import {
   type AskQuestion,
   type ConversationInfo,
   CoordinatorProfile,
-  type DelegationOrder,
   type FolderListing,
   type InboxItem,
   type InstructionLayer,
@@ -27,7 +26,6 @@ import {
   type Section,
   type WorkItem,
 } from "@workstation/protocol";
-import { DEFAULT_ORDER } from "../builtins/kernel.ts";
 import {
   type CompactionSettings,
   defineDoc,
@@ -106,8 +104,6 @@ export type WorkspaceState = {
   customAgentRoots: string[] | undefined;
   /** Agent folders the owner switched off: listed and counted, not scanned. */
   hiddenAgentRoots: string[] | undefined;
-  /** Where delegated work goes, first first; unset is the default order. */
-  delegationOrder: DelegationOrder | undefined;
   /** What arrived without the owner asking, newest first, with each item's key against repeats. */
   inbox: StoredInboxItem[] | undefined;
   /** What the coordinators remember, oldest first: Core's copy of each project's notes file. */
@@ -192,7 +188,6 @@ type StoredState = {
   removedAgentRoots?: string[];
   startAs?: string;
   workspaceFolders?: string[];
-  delegationOrder?: DelegationOrder;
   inbox?: StoredInboxItem[];
   notes?: MemoryNote[];
   /** Absent in documents stored before 2026-12-20's change, and while nothing is set. */
@@ -299,7 +294,6 @@ export function fromStored(json: Readonly<JsonObject>): WorkspaceState {
     removedSkillRoots: stored.removedSkillRoots,
     removedAgentRoots: stored.removedAgentRoots,
     startAs: stored.startAs,
-    delegationOrder: stored.delegationOrder,
     inbox: stored.inbox,
     notes: stored.notes,
     personalization: personalizationFrom(stored),
@@ -369,9 +363,6 @@ export function toStored(state: WorkspaceState): JsonObject {
       ...(state.hiddenAgentRoots === undefined
         ? {}
         : { hiddenAgentRoots: state.hiddenAgentRoots }),
-      ...(state.delegationOrder === undefined
-        ? {}
-        : { delegationOrder: state.delegationOrder }),
       ...(state.customSkillRoots === undefined
         ? {}
         : { customSkillRoots: state.customSkillRoots }),
@@ -508,31 +499,6 @@ export const BASE = [WORKSTATION, WORKING_HABITS, MESSAGES_RULE].join("\n\n");
 const DELETE_RULE =
   "Delete only what the owner asked you to delete in their message, and say exactly what was removed. They have already asked, so do not ask them to confirm it; ask only when what they named could mean several things.";
 
-const BACKEND_NAMES: Record<string, string> = {
-  workstation: "the built-in worker (the agent tool with no agent named)",
-  "claude-code": 'Claude Code (the agent tool with agent "claude-code")',
-  codex: 'Codex (the agent tool with agent "codex")',
-  antigravity: 'Antigravity (the agent tool with agent "antigravity")',
-};
-
-/** The owner's delegation order as an instruction. */
-function orderRule(order: DelegationOrder | undefined): string {
-  const on = (order ?? DEFAULT_ORDER).filter((item) => item.enabled);
-  if (on.length === 0)
-    return "The owner switched every delegation backend off: tell them instead of starting work.";
-  // Only Workstation's own worker: coding agents go unmentioned, so nobody reaches for one.
-  if (on.every((item) => item.backend === "workstation"))
-    return "Hand every task to the built-in worker (the agent tool with no agent named).";
-  return [
-    "Delegation order, the owner's: send each task to the first of these that is available, and move to the next when one fails because it is out of tokens, rate limited or not signed in:",
-    ...on.map(
-      (item, index) =>
-        `  ${index + 1}. ${BACKEND_NAMES[item.backend] ?? item.backend}`,
-    ),
-    'Several coding agents in a row can be reached in that order with the agent tool and agent "auto".',
-  ].join("\n");
-}
-
 /**
  * The profile a conversation runs as, from where it stands: the conversation above every project is Athena, a
  * project's coordinator is a coordinator, and one another agent started is a worker. Any other has none: it is the
@@ -554,7 +520,7 @@ export function profileOf(
 
 /** What a profile's variables are read from. */
 type ProfileState = Pick<WorkspaceState, "profile"> &
-  Partial<Pick<WorkspaceState, "delegationOrder" | "projects">>;
+  Partial<Pick<WorkspaceState, "projects">>;
 
 /** What a profile's `{variables}` stand for in one conversation. */
 function profileVariables(
@@ -572,12 +538,6 @@ function profileVariables(
     "project.name": project?.name,
     "project.review": project?.review === true ? "on" : undefined,
     "project.isolation": project?.isolation === true ? "on" : undefined,
-    "delegation.order": orderRule(state.delegationOrder),
-    "delegation.outside": (state.delegationOrder ?? DEFAULT_ORDER).some(
-      (item) => item.enabled && item.backend !== "workstation",
-    )
-      ? "on"
-      : undefined,
     "rules.delete": DELETE_RULE,
     // Workstation's own project works in a dev worktree: Athena routes changes to Workstation through it.
     "workstation.dev": (state.projects ?? []).some(

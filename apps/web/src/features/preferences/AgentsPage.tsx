@@ -1,13 +1,12 @@
 // Preferences › Agents: the named agents Core found (`.agents/agents`, and the read-only `.claude` and plugin folders
 // Advanced can switch off) with a switch for each, for every new conversation. Typing `#name` makes a conversation one;
 // skills and the `agent` tool start one as a child. Files in `~/.agents/agents` can be written, copied into and
-// removed here; the rest are read-only. Folders can be added, and the delegation order sits below. A new or edited agent
+// removed here; the rest are read-only. Folders can be added. A new or edited agent
 // opens in AgentEditor (a form, or the raw file). Project switches live on the project's settings page. The design notes
 // are docs/discovery/agents-registry-and-modes.md and settings-pages-redesign.md.
 import type {
   AgentDefCatalog,
   AgentState,
-  DelegationState,
   ProviderState,
 } from "@workstation/protocol";
 import type { PreferenceTab } from "@workstation/protocol/settings";
@@ -18,7 +17,6 @@ import {
   CodeBlockContent,
   CodeBlockCopyButton,
   ComingSoonRow,
-  cn,
   Hint,
   IconButton,
   InputGroup,
@@ -27,12 +25,9 @@ import {
   InputGroupInput,
   ListRow,
   onePerPath,
-  ReorderGrip,
   Section,
   SettingSelect,
-  SettingsGroup,
   SettingsRow,
-  useReorder,
 } from "@workstation/ui";
 import {
   CopyPlusIcon,
@@ -58,7 +53,6 @@ import {
   NEW_AGENT,
   parseAgent,
 } from "./AgentEditor.tsx";
-import { DeclaredRows } from "./rows.tsx";
 
 const SCOPES: Record<AgentState["scope"], string> = {
   project: "Project",
@@ -84,9 +78,6 @@ export function agentText(agent: AgentState): string {
     ...(agent.tone === undefined ? [] : [`tone: ${agent.tone}`]),
     ...(agent.avatar === undefined ? [] : [`avatar: ${agent.avatar}`]),
     ...(agent.color === undefined ? [] : [`color: ${agent.color}`]),
-    ...(agent.backends === undefined
-      ? []
-      : [`backends: ${agent.backends.join(", ")}`]),
     ...(agent.maxTurns === undefined ? [] : [`maxTurns: ${agent.maxTurns}`]),
     ...(agent.disallowedTools === undefined
       ? []
@@ -96,7 +87,6 @@ export function agentText(agent: AgentState): string {
       ? []
       : [`agents: ${agent.agents.join(", ")}`]),
     ...(agent.workers === undefined ? [] : [`workers: ${agent.workers}`]),
-    ...(agent.runsOn === undefined ? [] : [`runs_on: ${agent.runsOn}`]),
     "---",
     "",
     agent.instructions,
@@ -228,7 +218,7 @@ export function AgentsPage({
       <Section
         foldId="agents-builtin"
         title="Workstation's own"
-        info="The profiles Workstation gives a conversation by what it is: Athena, a project's coordinator, a worker, and the coding agents on this machine. Copy one to change it: your file of the same name replaces it."
+        info="The profiles Workstation gives a conversation by what it is: Athena, a project's coordinator, and a worker. Copy one to change it: your file of the same name replaces it."
         count={builtin.length}
         countLabel="profiles"
       >
@@ -354,7 +344,6 @@ export function AgentsPage({
           countLabel="agents found"
         />
       </Section>
-      <DelegationOrder />
     </div>
   );
 }
@@ -514,12 +503,6 @@ function AgentRow({
             <dd>{agent.workers}</dd>
           </>
         )}
-        {agent.runsOn === undefined ? null : (
-          <>
-            <dt>Runs on</dt>
-            <dd>{agent.runsOn}</dd>
-          </>
-        )}
         {own ? null : (
           <>
             <dt>Mode</dt>
@@ -540,12 +523,6 @@ function AgentRow({
           <>
             <dt>Skills</dt>
             <dd>{agent.skills.join(", ")}</dd>
-          </>
-        )}
-        {agent.backends === undefined ? null : (
-          <>
-            <dt>Backends</dt>
-            <dd>{agent.backends.join(" → ")}</dd>
           </>
         )}
       </dl>
@@ -589,121 +566,5 @@ function AgentRow({
         </CodeBlockContent>
       </CodeBlock>
     </ListRow>
-  );
-}
-
-/** Where delegated work goes: the built-in worker and the coding agents on this machine, in the owner's order. */
-function DelegationOrder() {
-  const [state, setState] = useState<DelegationState>();
-  const [error, setError] = useState<string>();
-  useEffect(() => {
-    let current = true;
-    void fetch("/api/delegation")
-      .then((response) => (response.ok ? response.json() : undefined))
-      .then((body: DelegationState | undefined) => {
-        if (current && body !== undefined) setState(body);
-      })
-      .catch(() => setError("Core did not answer."));
-    return () => {
-      current = false;
-    };
-  }, []);
-  const save = async (order: DelegationState["order"]) => {
-    setError(undefined);
-    const response = await fetch("/api/delegation", {
-      method: "PUT",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ order }),
-    }).catch(() => undefined);
-    if (response?.ok) setState((await response.json()) as DelegationState);
-    else setError("The order was not saved.");
-  };
-  const reorder = useReorder(state?.order.length ?? 0, (from, to) => {
-    if (state === undefined) return;
-    const order = [...state.order];
-    const [item] = order.splice(from, 1);
-    if (item === undefined) return;
-    order.splice(to, 0, item);
-    // Shown in the new order at once; Core's answer then confirms it.
-    setState({ ...state, order });
-    void save(order);
-  });
-  if (state === undefined) return null;
-  const label = (backend: string) =>
-    state.backends.find((b) => b.backend === backend)?.label ?? backend;
-  return (
-    <Section
-      title="Delegation"
-      info="Delegated work goes to the first one that is on and has tokens left. Drag a grip, or use its arrow keys, to change the order."
-    >
-      <SettingsGroup>
-        <DeclaredRows keys={["agents.external"]} />
-      </SettingsGroup>
-      {error === undefined ? null : (
-        <span role="alert" className="px-2 text-xs text-destructive">
-          {error}
-        </span>
-      )}
-      <div
-        ref={(node) => {
-          reorder.listRef.current = node;
-        }}
-        className="flex flex-col"
-      >
-        {reorder.order().map((index) => {
-          const item = state.order[index];
-          if (item === undefined) return null;
-          const info = state.backends.find((b) => b.backend === item.backend);
-          const out = info?.exhaustedUntil !== undefined;
-          return (
-            <div
-              key={item.backend}
-              data-reorder-row={index}
-              className={cn(
-                "rounded-lg",
-                reorder.dragging === index && "bg-muted/60 shadow-sm",
-              )}
-            >
-              <ListRow
-                icon={
-                  <ReorderGrip
-                    reorder={reorder}
-                    index={index}
-                    name={label(item.backend)}
-                  />
-                }
-                title={label(item.backend)}
-                muted={!item.enabled}
-                status={
-                  <>
-                    {info?.found === false ? (
-                      <Badge variant="secondary">Not installed</Badge>
-                    ) : null}
-                    {out ? (
-                      <Hint
-                        label={info?.reason}
-                        render={<Badge variant="destructive" />}
-                      >
-                        Out of tokens
-                      </Hint>
-                    ) : null}
-                  </>
-                }
-                switchProps={{
-                  checked: item.enabled,
-                  onChange: (checked) =>
-                    void save(
-                      state.order.map((entry, at) =>
-                        at === index ? { ...entry, enabled: checked } : entry,
-                      ),
-                    ),
-                  label: `Use ${label(item.backend)}`,
-                }}
-              />
-            </div>
-          );
-        })}
-      </div>
-    </Section>
   );
 }

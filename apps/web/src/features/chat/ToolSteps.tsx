@@ -24,12 +24,11 @@ import {
 import type { ReactNode } from "react";
 import { kindOf } from "@/features/files/kinds.ts";
 import { FileCard } from "@/features/files/viewer.tsx";
-import { DelegateCallActions } from "@/features/panel/DelegateSession.tsx";
 import { studioCard, useStudios } from "@/features/studios/runtime.ts";
 import { StudioToolCard } from "@/features/studios/StudioToolCard.tsx";
 import { ADMIN_STEPS, AdminCard } from "./AdminCard.tsx";
 import { DelegateCard } from "./DelegateCard.tsx";
-import { handoffKind } from "./delegate-args.ts";
+import { isHandoffCall } from "./delegate-args.ts";
 
 /** One tool call with what came back, when it has. */
 export type ToolStep = {
@@ -57,8 +56,7 @@ export type ToolStep = {
 
 /** Whether a step hands a task to another agent, or changes the instance for the owner to see. */
 const isHandoff = (step: Pick<ToolStep, "name" | "arguments">): boolean =>
-  ADMIN_STEPS.has(step.name) ||
-  handoffKind(step.name, step.arguments?.text) !== undefined;
+  ADMIN_STEPS.has(step.name) || isHandoffCall(step.name, step.arguments?.text);
 
 const BODY = "ml-0 border-l-0 pl-6";
 
@@ -231,12 +229,6 @@ function ToolStepLine({ step }: { step: ToolStep }) {
           </TraceLine>
         </TraceCollapsibleTrigger>
         <TraceCollapsibleContent className={`${BODY} gap-2.5`}>
-          {handoffKind(step.name, step.arguments?.text) === "outside" ? (
-            <DelegateCallActions
-              callId={step.callId}
-              running={step.running === true}
-            />
-          ) : null}
           {args === undefined || args === "" || args === "{}" ? null : (
             <CodeBlock size="sm">
               <CodeBlockContent wrap className="max-h-48 text-xs">

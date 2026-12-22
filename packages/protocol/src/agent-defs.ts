@@ -67,10 +67,6 @@ export const AgentDef = z.object({
   agents: z.array(z.string()).optional(),
   /** The profile its children run as, from `workers:`. */
   workers: z.string().optional(),
-  /** An outside program that does its work in place of a model, from `runs_on:`, such as `claude-code`. */
-  runsOn: z.string().optional(),
-  /** Backends in the order to try them, from `backends:`. */
-  backends: z.array(z.string()).optional(),
   maxTurns: z.number().int().positive().optional(),
   /** Size of the file in bytes. */
   bytes: z.number().int().nonnegative(),
@@ -203,39 +199,3 @@ export const OpenCoordinator = z.object({
   persona: z.string().optional(),
 });
 export type OpenCoordinator = z.infer<typeof OpenCoordinator>;
-
-/** Where delegated work can go: the built-in sub-agent, or a coding agent installed on the machine. */
-export const DelegationBackend = z.enum([
-  "workstation",
-  "claude-code",
-  "codex",
-  "antigravity",
-]);
-export type DelegationBackend = z.infer<typeof DelegationBackend>;
-
-/** The owner's order for delegated work, first tried first; a switched-off backend is skipped. */
-export const DelegationOrder = z
-  .array(z.object({ backend: DelegationBackend, enabled: z.boolean() }))
-  .max(8);
-export type DelegationOrder = z.infer<typeof DelegationOrder>;
-
-/** `GET /api/delegation`: the order, and what Core knows of each backend now. */
-export const DelegationState = z.object({
-  order: DelegationOrder,
-  backends: z.array(
-    z.object({
-      backend: DelegationBackend,
-      label: z.string(),
-      /** Installed here; the built-in one always is. */
-      found: z.boolean(),
-      /** Out of tokens or not signed in, until this time (ms since the epoch), and why. */
-      exhaustedUntil: z.number().optional(),
-      reason: z.string().optional(),
-    }),
-  ),
-});
-export type DelegationState = z.infer<typeof DelegationState>;
-
-/** `PUT /api/delegation`: replaces the order. Every backend must appear once. */
-export const SetDelegationOrder = z.object({ order: DelegationOrder });
-export type SetDelegationOrder = z.infer<typeof SetDelegationOrder>;

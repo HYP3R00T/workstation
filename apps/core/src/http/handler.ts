@@ -49,7 +49,6 @@ import {
   SetActiveAgent,
   SetAgentRoots,
   SetAgents,
-  SetDelegationOrder,
   SetInstructions,
   SetSecret,
   SetSkillRoots,
@@ -77,17 +76,7 @@ import {
   SESSION_COOKIE,
   type SessionInfo,
 } from "../auth/auth.ts";
-import {
-  canOpenTerminal,
-  detectAgents,
-  launchOf,
-  openTerminal,
-  runByCall,
-  runById,
-  runsOf,
-  ScheduleError,
-  type Scheduler,
-} from "../builtins/kernel.ts";
+import { ScheduleError, type Scheduler } from "../builtins/kernel.ts";
 import type { ConversationHost } from "../conversation/host.ts";
 import { listFolders, WorkspaceError } from "../conversation/workspace.ts";
 import { gitActivity, githubItems, projectGitHub } from "../files/git-home.ts";
@@ -824,12 +813,6 @@ export function createHandler(options: HttpOptions) {
       const patch = parse(UpdateSchedule, await readJson(req));
       return sendJson(res, 200, await options.scheduler.update(id, patch));
     }
-    if (route === "GET /api/delegation")
-      return sendJson(res, 200, conversation.delegationState());
-    if (route === "PUT /api/delegation") {
-      const input = parse(SetDelegationOrder, await readJson(req));
-      return sendJson(res, 200, await conversation.setDelegationOrder(input));
-    }
     if (route === "GET /api/agent-defs") {
       const project = url.searchParams.get("project") ?? undefined;
       const open = url.searchParams.get("conversation");
@@ -1318,43 +1301,6 @@ export function createHandler(options: HttpOptions) {
         })),
         decisions: (await conversation.routingDecisions()).slice(-500),
       });
-    }
-    // Delegated runs: the coding agents found on the machine, and a conversation's runs (delegate/tool.ts).
-    const delegates = /^GET \/api\/conversations\/(\d+)\/delegates$/.exec(
-      route,
-    );
-    if (delegates !== null)
-      return sendJson(res, 200, {
-        agents: await detectAgents(),
-        runs: runsOf(Number(delegates[1])),
-        terminal: canOpenTerminal(),
-      });
-    const delegateCall = /^GET \/api\/delegates\/calls\/([^/]+)$/.exec(route);
-    if (delegateCall !== null)
-      return sendJson(res, 200, {
-        run: runByCall(decodeURIComponent(delegateCall[1] ?? "")),
-        terminal: canOpenTerminal(),
-      });
-    // Opens a run's session in a terminal window. Core runs only the command it built for that run.
-    const delegateTerminal = /^POST \/api\/delegates\/([\w-]+)\/terminal$/.exec(
-      route,
-    );
-    if (delegateTerminal !== null) {
-      const id = delegateTerminal[1] ?? "";
-      const run = runById(id);
-      const launch = launchOf(id);
-      if (run === undefined || launch === undefined)
-        return sendError(res, 404, "No such run, or it has no session yet.");
-      if (run.status === "running")
-        return sendError(
-          res,
-          409,
-          "It is still running: an agent's session opens in a terminal once its run has ended.",
-        );
-      if (!canOpenTerminal())
-        return sendError(res, 409, "Core cannot open a terminal here.");
-      openTerminal(launch);
-      return sendJson(res, 200, { ok: true });
     }
     // Subagents: the children a conversation's calls own, and their transcripts, read-only.
     const agents = /^GET \/api\/conversations\/(\d+)\/agents$/.exec(route);

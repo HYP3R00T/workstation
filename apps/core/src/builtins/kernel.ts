@@ -9,23 +9,6 @@ export {
   type ProjectReport,
 } from "./admin/admin.ts";
 export { adminQuestion } from "./admin/question.ts";
-export { adapterFor, detectAgents, findProgram } from "./delegate/discover.ts";
-export {
-  AUTO,
-  clearExhausted,
-  DEFAULT_ORDER,
-  delegation,
-  effectiveOrder,
-  exhaustedInfo,
-  vendorOrder,
-} from "./delegate/order.ts";
-export { launchOf, runByCall, runById, runsOf } from "./delegate/runs.ts";
-export { canOpenTerminal, openTerminal } from "./delegate/terminal.ts";
-export {
-  ADAPTER_IDS,
-  delegateTool,
-  installedAgents,
-} from "./delegate/tool.ts";
 export {
   ScheduleError,
   Scheduler,

@@ -58,8 +58,6 @@ export type AgentForm = {
   agents: string;
   /** The profile its children run as. */
   workers: string;
-  /** A coding agent on this machine that does its work. */
-  runsOn: string;
   /** Lines of the frontmatter the form has no field for, kept as written. */
   extra: [string, string][];
 };
@@ -79,7 +77,6 @@ const KNOWN = [
   "on",
   "agents",
   "workers",
-  "runs_on",
 ];
 
 export const NEW_AGENT: AgentForm = {
@@ -98,7 +95,6 @@ export const NEW_AGENT: AgentForm = {
   on: undefined,
   agents: "",
   workers: "",
-  runsOn: "",
   extra: [],
 };
 
@@ -153,7 +149,6 @@ export function parseAgent(text: string): AgentForm | string {
     on: list(fields.get("on") ?? ""),
     agents: (list(fields.get("agents") ?? "") ?? []).join(", "),
     workers: fields.get("workers") ?? "",
-    runsOn: fields.get("runs_on") ?? "",
     extra,
   };
 }
@@ -180,7 +175,6 @@ export function agentFile(form: AgentForm): string {
     ...line("on", form.on?.join(", ")),
     ...line("agents", form.agents),
     ...line("workers", form.workers),
-    ...line("runs_on", form.runsOn),
     ...form.extra.map(([key, value]) => `${key}: ${value}`),
     "---",
     "",
@@ -549,17 +543,6 @@ export function AgentEditor({
                     value={form.workers}
                     placeholder="The same as itself"
                     onChange={(event) => set({ workers: event.target.value })}
-                  />
-                </Field>
-                <Field
-                  label="Runs on"
-                  tag="Optional"
-                  hint="A coding agent on this machine that does its work when it runs as a child: claude-code, codex or antigravity. Its instructions go before the task."
-                >
-                  <Input
-                    value={form.runsOn}
-                    placeholder="A model, as usual"
-                    onChange={(event) => set({ runsOn: event.target.value })}
                   />
                 </Field>
                 <Field

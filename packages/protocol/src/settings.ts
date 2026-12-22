@@ -485,18 +485,6 @@ export const SETTINGS = [
     custom: true,
   },
   {
-    key: "agents.external",
-    tab: "agentdefs",
-    title: "Use external agents",
-    description:
-      "Lets agents hand work to the coding agents installed here (Claude Code, Codex, Antigravity), in the delegation order. Off: only Workstation's own agents work, and none is told about the others.",
-    place: "machine",
-    scopes: ["backend"],
-    applies: "live",
-    type: "boolean",
-    default: false,
-  },
-  {
     key: "tools.shortOutput",
     tab: "tools",
     title: "Shorter command output",

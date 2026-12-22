@@ -197,7 +197,6 @@ export async function startCore(
       subscriptions: () => subscriptions.line(),
       stubToolLineDelayMs: options.stubToolLineDelayMs ?? 15,
       titleModel: () => preferences.value("chat.titleModel") as string,
-      externalAgents: () => preferences.value("agents.external") === true,
       learning: () => preferences.value("coordinator.learning") !== false,
       modelLadder: () =>
         preferences.value("models.ladder") === true

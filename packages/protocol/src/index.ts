@@ -7,7 +7,6 @@ import { FolderFile, SkillState } from "./skills.ts";
 
 export * from "./agent-defs.ts";
 export * from "./agents.ts";
-export * from "./delegate.ts";
 export * from "./prompts.ts";
 export * from "./provenance.ts";
 export * from "./repository.ts";
@@ -1129,10 +1128,6 @@ export const WorkItem = z.object({
   result: z.string().optional(),
   /** The Athena handoffs it carries: the first delegation and its follow-ups. */
   handoffs: z.array(z.string()).optional(),
-  /** A coding agent's own session (Claude Code, Codex, Antigravity): continued with the agent tool's `session`. */
-  session: z
-    .object({ agent: z.string(), id: z.string(), cwd: z.string() })
-    .optional(),
   /** What sort of work it is, guessed from its title when it was made; Athena or the owner can correct it. */
   kind: WorkKind.optional(),
   /** The model that did it (`provider/model`) and its thinking level, as the doing conversation had them. */

@@ -1,20 +1,9 @@
-// The agent folders Core looks in and the order work is handed to other agents. Split out of the host, which keeps the
+// The agent folders Core looks in. Split out of the host, which keeps the
 // conversations; this part needs the agent scanner, the workspace's state and a way to change it.
 import { stat } from "node:fs/promises";
 import { isAbsolute, resolve } from "node:path";
-import type {
-  DelegationState,
-  SetAgentRoots,
-  SetDelegationOrder,
-} from "@workstation/protocol";
+import type { SetAgentRoots } from "@workstation/protocol";
 import type { AgentService } from "../agents/service.ts";
-import {
-  adapterFor,
-  clearExhausted,
-  DEFAULT_ORDER,
-  exhaustedInfo,
-  findProgram,
-} from "../builtins/kernel.ts";
 import type { WorkspaceAccess } from "./skills-admin.ts";
 import { WorkspaceError } from "./workspace.ts";
 
@@ -25,49 +14,6 @@ export class AgentsAdmin {
   constructor(agents: AgentService, access: WorkspaceAccess) {
     this.#agents = agents;
     this.#access = access;
-  }
-
-  /** The delegation order and what Core knows of each backend now. */
-  delegationState(): DelegationState {
-    const order = this.#access.state().delegationOrder ?? DEFAULT_ORDER;
-    return {
-      order,
-      backends: DEFAULT_ORDER.map(({ backend }) => {
-        const adapter = adapterFor(backend);
-        const out = exhaustedInfo(backend);
-        return {
-          backend,
-          label:
-            backend === "workstation"
-              ? "Built-in sub-agent"
-              : (adapter?.label ?? backend),
-          found:
-            backend === "workstation" ||
-            (adapter !== undefined &&
-              findProgram(adapter.binaries) !== undefined),
-          ...(out === undefined
-            ? {}
-            : { exhaustedUntil: out.until, reason: out.reason }),
-        };
-      }),
-    };
-  }
-
-  async setDelegationOrder(
-    input: SetDelegationOrder,
-  ): Promise<DelegationState> {
-    const names = input.order.map((item) => item.backend);
-    if (
-      names.length !== DEFAULT_ORDER.length ||
-      new Set(names).size !== names.length
-    )
-      throw new WorkspaceError(400, "List every backend exactly once.");
-    await this.#access.change(async (state) => ({
-      state: { ...state, delegationOrder: input.order },
-      result: undefined,
-    }));
-    clearExhausted();
-    return this.delegationState();
   }
 
   /**

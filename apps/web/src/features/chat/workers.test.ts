@@ -1,10 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type {
-  ConversationInfo,
-  DelegateList,
-  Workspace,
-} from "@workstation/protocol";
+import type { ConversationInfo, Workspace } from "@workstation/protocol";
 import { titleOf, workersOf } from "./workers.ts";
 
 const conversation = (change: Partial<ConversationInfo>): ConversationInfo => ({
@@ -66,7 +62,6 @@ test("a conversation's workers: those it delegated to or coordinates, in their s
       }),
     ]),
     undefined,
-    undefined,
   );
   assert.deepEqual(
     found.map((worker) => [worker.title, worker.state.kind]),
@@ -80,25 +75,7 @@ test("a conversation's workers: those it delegated to or coordinates, in their s
   );
 });
 
-test("subagents wait when their own task is parked on a question; runs say who ran them", () => {
-  const delegates: DelegateList = {
-    agents: [{ id: "codex", label: "Codex" } as DelegateList["agents"][number]],
-    runs: [
-      {
-        id: "r1",
-        conversationId: 1,
-        taskId: 40,
-        agent: "codex",
-        mode: "read-only",
-        task: "# Check the tests\nmore",
-        callId: "c",
-        cwd: "/",
-        status: "failed",
-        startedAt: 1,
-      } as DelegateList["runs"][number],
-    ],
-    terminal: false,
-  };
+test("subagents wait when their own task is parked on a question", () => {
   const found = workersOf(
     1,
     workspace(
@@ -126,14 +103,12 @@ test("subagents wait when their own task is parked on a question; runs say who r
       },
       { id: 8, taskId: 31, task: "", running: false, background: false },
     ],
-    delegates,
   );
   assert.deepEqual(
-    found.map((worker) => [worker.title, worker.label, worker.state.kind]),
+    found.map((worker) => [worker.title, worker.state.kind]),
     [
-      ["Look around", undefined, "waiting"],
-      ["Subagent 8", undefined, "done"],
-      ["Check the tests", "Codex", "failed"],
+      ["Look around", "waiting"],
+      ["Subagent 8", "done"],
     ],
   );
   assert.equal(titleOf("  \n", "x"), "x");
@@ -159,7 +134,6 @@ test("a background agent filed as a worker conversation gets one chip, the conve
         background: true,
       },
     ],
-    undefined,
   );
   assert.deepEqual(
     found.map((worker) => [worker.key, worker.state.kind]),

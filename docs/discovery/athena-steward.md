@@ -70,13 +70,9 @@ Athena runs it with `admin_merge`: `now` (the script starts detached, so it outl
 
 Tested: `dev.test.ts` (who may merge, the time format, the confirm question, a draining Core refusing a message). The script was run against a scratch repository with a fake Core: a clean merge under `node --watch` restarted it healthy; failing tests stopped before the fast-forward; an unhealthy restart (not watched) moved the branch back and restarted it healthy. A systemd timer was scheduled, listed and cancelled. `mise run restart` restarts and health-checks without a merge.
 
-## 7. Coding-agent sessions that last
+## 7. Coding-agent sessions that last (removed)
 
-A coding agent (Claude Code, Codex, Antigravity) already continued its own session when the `agent` tool got `session` (`--resume`, `codex exec resume`); what was missing was a place that kept the session once the call ended and after Core restarted, since the delegated runs live in memory only. Now each session is a row in the work ledger (`WorkItem.session`: agent, session ID, folder), made when the agent names its session and moved along by every run that continues it: running, then done or failed with the start of its answer. `admin_work` list shows how to continue it, the briefing and the Inbox's Work tab show it, and the Lead's prompt says to continue a session for a follow-up instead of starting over. Code: the `workers.outsideRun` hook (`agents/use.ts`), set by the host and called from the delegate tool.
-
-Tested: the delegate test with a fake `codex` checks the row (session, state, result, conversation).
-
-Not built: a coding agent's session as a conversation of its own that the owner types into. It needs either a provider whose "model" is the CLI (each message sent with `--resume`, its output streamed as the answer), which needs the conversation's folder in the provider call, or a relay worker that pays a model call per message. The runs still show as the calling conversation's tool calls, with the command that opens the session in a terminal.
+A coding agent's session was kept as a ledger row and continued with the `agent` tool's `session`. It went with the outside coding agents on 2026-12-22 (see [Vendor CLI sub-agents](vendor-cli-subagents.md)).
 
 ## 8. Learning after each turn
 
@@ -89,10 +85,6 @@ The improvement review, which proposed edits to the agents' own instructions aft
 `mise run ws` talks with Athena from a terminal; `mise run ws -- "where are we?"` sends one message, prints the answer and leaves; `--conversation <id>` (`-c`) opens another conversation. It finds the running Core through the discovery file, signs in with the owner token the way a browser does (a one-time link exchanged for a session cookie, signed out at the end), and reads the conversation's event stream: the answer streams as it is written, a tool call shows as a dim `▸ name` line, and a question becomes a prompt (yes or no, numbered options, or a written answer; an empty answer leaves it in the Inbox). Sending one message answers only what it raises: questions already waiting stay in the Inbox. Code: `apps/core/src/cli/client.ts` (the sign-in and event stream, shared with `scripts/merge-dev.ts`) and `apps/core/src/cli/ws.ts`.
 
 Tried against a scratch Core with the stub model: a one-line answer, a long streamed answer printed whole, a confirm question answered from the prompt (the agent got "Yes"), a choice question left for later, and the interactive loop. Limit: it shows text answers, tool names and questions, not tool output, images or the work ledger; Ctrl-D in the interactive loop leaves without waiting for an answer still being written.
-
-## External agents off
-
-The owner keeps all work on Workstation's own agents for now (2026-12-21). One machine setting, **Use external agents** (`agents.external`, Preferences, Agents, above the delegation order), is off by default. While it is off, the delegation order as it applies has every coding agent switched off, whatever its own switches say: a call naming Claude Code, Codex or Antigravity is refused, the `agent` tool does not list them, the delegation rule says only "Hand every task to the built-in worker", and the Lead's coding-agent lines are left out. Turned on, the order's own switches decide, as before. The delegate code and section 7's session rows stay for when it is turned on. Code: `effectiveOrder` (`builtins/delegate/order.ts`), used by the host for the tool and for the prompts. Tested in `order.test.ts`; the delegate tests switch it on.
 
 ## Two trees: main and dev
 

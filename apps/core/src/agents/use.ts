@@ -162,19 +162,6 @@ export const workers: {
   checkoutOf: (conversationId: number) => Checkout | undefined;
   /** Marks a worker conversation as waiting on its delegator's answer, or not. Others are ignored. */
   asking: (conversationId: number, asking: boolean) => Promise<void>;
-  /**
-   * Keeps a coding agent's session in the work ledger: one row per session, made when the session starts and moved
-   * along by each run that continues it. Core sets it; elsewhere it does nothing.
-   */
-  outsideRun: (run: {
-    conversationId: number;
-    agent: string;
-    sessionId: string;
-    cwd: string;
-    task: string;
-    state: "running" | "done" | "failed";
-    result?: string;
-  }) => Promise<void>;
   /** Puts a report a child posted to its parent in the owner's inbox; `key` keeps a rerun from adding it twice. */
   reported: (report: {
     key: string;
@@ -196,7 +183,6 @@ export const workers: {
   ) => Promise<{ retry?: string; note?: string } | undefined>;
 } = {
   register: async () => {},
-  outsideRun: async () => {},
   checkoutOf: () => undefined,
   reported: async () => {},
   grade: async () => undefined,

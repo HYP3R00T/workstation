@@ -69,7 +69,7 @@ describe("agent definitions", () => {
       agent(
         "athena",
         "Coordinates.",
-        "role: coordinator\ntone: calm and dry\navatar: Juno\ncolor: teal\nbackends: workstation, codex\nmaxTurns: 12\nskills: a, b\n",
+        "role: coordinator\ntone: calm and dry\navatar: Juno\ncolor: teal\nmaxTurns: 12\nskills: a, b\n",
       ),
     );
     await write(
@@ -124,7 +124,6 @@ describe("agent definitions", () => {
     assert.equal(athena?.avatar, "Juno");
     assert.equal(athena?.color, "teal");
     assert.equal(athena?.mode, undefined);
-    assert.deepEqual(athena?.backends, ["workstation", "codex"]);
     assert.deepEqual(athena?.skills, ["a", "b"]);
     assert.equal(athena?.maxTurns, 12);
     assert.equal(athena?.instructions, "You are athena.");
@@ -352,14 +351,7 @@ describe("agent definitions through Core", () => {
         first.body.agents
           .filter((a) => a.scope === "builtin")
           .map((a) => a.name),
-        [
-          "antigravity",
-          "athena",
-          "claude-code",
-          "codex",
-          "coordinator",
-          "worker",
-        ],
+        ["athena", "coordinator", "worker"],
       );
       assert.equal(first.body.agents.filter(notBuiltin).length, 1);
       assert.equal(first.body.agents[0]?.name, "explorer");
@@ -500,7 +492,7 @@ describe("using agents", () => {
         /No agent is called "nobody"\. Agents: reviewer\./,
       );
       // A plain conversation's prompt does not list the agents: it starts one by a name it is given. (A coordinator's
-      // does, which the delegation order's tests read.)
+      // does.)
       await send("show the system prompt");
       const prompt = await until(
         async () => {

@@ -12,6 +12,8 @@ Idea: show how much plan allowance is left for each attached provider (not the c
 
 ## What exists today
 
+> The delegation code this section describes was removed on 2026-12-22 with the outside coding agents.
+
 - Delegation already skips agents that are out of tokens. `apps/core/src/builtins/delegate/order.ts` keeps an in-memory map of exhausted agents for one hour.
 - The signal is a regex over a failed run's text (`outOfTokens`): usage limit, rate limit, quota, credits, not signed in. So we learn only after a failure, and the state is lost on restart.
 - Each adapter reads per-run token counts (input and output) from the CLI. Claude Code also reports cost. Nothing reads the remaining allowance.

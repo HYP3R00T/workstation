@@ -61,6 +61,8 @@ Core exposes `GET /api/agents` (found definitions with scope, path, size, status
 
 ### 4.4 Delegation order
 
+> **Removed on 2026-12-22.** At Rajesh's word Workstation no longer hands work to coding agents installed on the machine (Claude Code, Codex, Antigravity): the adapters, the delegation order, the `agents.external` setting and `runs_on` profiles are gone, and the `agent` tool starts only Workstation's own agents. The setting had been off by default and unused. What this note says of them stays as a record; the last version with the code is `46da93d`.
+
 An ordered list of backends: `workstation` (a built-in agent on a Pi model), `claude-code`, `codex`, `antigravity`. Set once for the machine, overridden per project, and per agent definition (`backends:`). Moving rows reorders it, with a switch per row. The coordinator and `subagent` take the first backend that is installed, enabled and not marked exhausted. A backend is marked exhausted for a while when its run fails with a clear quota, rate-limit or sign-in error, and the next one gets the same task with a note saying where the first stopped. Limits to state in the UI: third-party backends get the task text and the agent's instructions flattened into one prompt, not Workstation's tools, skills or persona; a task with side effects (edit mode) that failed halfway is rerun elsewhere only when the coordinator or person says so.
 
 ### 4.5 The project coordinator

@@ -323,9 +323,6 @@ async function readSkill(dir: string, root: RootSpec): Promise<FoundSkill> {
     ...(parsed.fields.agent?.trim()
       ? { agent: parsed.fields.agent.trim() }
       : {}),
-    ...(parsed.fields.delegate?.trim()
-      ? { delegate: parsed.fields.delegate.trim() }
-      : {}),
     ...(parsed.fields["enable-tool-groups"]?.trim()
       ? {
           enableToolGroups: parsed.fields["enable-tool-groups"]

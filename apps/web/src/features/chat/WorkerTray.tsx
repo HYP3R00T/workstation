@@ -23,7 +23,6 @@ import {
   failureText,
   RunStateTimer,
 } from "@/features/conversations/RunStateMark.tsx";
-import { useDelegates } from "@/features/panel/DelegateRuns.tsx";
 import { requestAgent } from "@/features/panel/open-agent.ts";
 import { useOpenToolbox } from "@/features/split/pane.tsx";
 import { call } from "@/lib/api.ts";
@@ -81,8 +80,7 @@ export function WorkerTray({
   const shell = useShell();
   const openToolbox = useOpenToolbox();
   const subagents = useSubagents(conversationId, workspace);
-  const delegates = useDelegates(conversationId, workspace?.tasks ?? []);
-  const all = workersOf(conversationId, workspace, subagents, delegates);
+  const all = workersOf(conversationId, workspace, subagents);
   const active = all.filter(
     (worker) =>
       worker.state.kind === "working" || worker.state.kind === "waiting",
@@ -185,11 +183,6 @@ export function WorkerTray({
                 label={chipLabel(worker.state)}
                 dot
               />
-              {worker.label === undefined ? null : (
-                <span className="shrink-0 text-muted-foreground">
-                  {worker.label}
-                </span>
-              )}
               <span className="min-w-0 flex-1 truncate">{worker.title}</span>
               {worker.state.kind === "working" ? (
                 <span className="shrink-0 tabular-nums">
