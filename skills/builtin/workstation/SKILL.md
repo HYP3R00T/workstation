@@ -1,8 +1,8 @@
 ---
 name: workstation
-description: 'How each part of Workstation works. Read before you explain Workstation, or set up a schedule, skill, agent, studio or helper for the person.'
+description: 'How each part of Workstation works. Read before you explain Workstation, or set up a schedule, skill, hook, agent, studio or helper for the person.'
 metadata:
-  version: "1.1.1"
+  version: "1.2.0"
 ---
 
 # Workstation, for agents
@@ -29,6 +29,13 @@ A skill is a folder with a `SKILL.md`: a way of doing something, written down on
 - Put it in the project's `.agents/skills/<name>/` when it is about that project, or in `~/.agents/skills/<name>/` when it is for everything.
 - Frontmatter: `name`, the same as the folder, and `description`, what it is for and when to use it, in under 200 characters. Then the steps. Scripts and longer notes go beside it.
 - The person can call it with `$name`, and switches it under Skills.
+
+## Hooks
+
+A hook is a small file that acts at a set moment: before a message goes out, before or after a tool, when a turn ends. It fits what must always happen, or never: a note can be forgotten, a hook cannot. It can add text, change the step, stop it, or ask the person.
+
+- `hooks` writes and tests one, and asks the person to switch it on. Follow the skill `hooks`.
+- They are in `hooks/` in the person's own folder, or in the project's `.agents/hooks/`. Preferences, Hooks lists them all.
 
 ## Agents and their profiles
 

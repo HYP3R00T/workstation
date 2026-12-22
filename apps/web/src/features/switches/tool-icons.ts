@@ -15,6 +15,7 @@ import {
   SearchIcon,
   SquareTerminalIcon,
   UsersIcon,
+  WebhookIcon,
   WrenchIcon,
 } from "lucide-react";
 import { SkillIcon } from "@/components/icons.ts";
@@ -29,6 +30,7 @@ const ICONS: Record<string, LucideIcon> = {
   codemode: BracesIcon,
   images: ImageIcon,
   schedule: ClockIcon,
+  hooks: WebhookIcon,
   web: GlobeIcon,
   models: BoxesIcon,
   decisions: ScaleIcon,

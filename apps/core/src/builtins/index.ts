@@ -5,6 +5,7 @@
 import { fileURLToPath } from "node:url";
 import type { ToolGroupEntry } from "../tools/catalog.ts";
 import { adminGroup } from "./admin/admin.ts";
+import { hooksGroup } from "./hooks/tool.ts";
 import { decisionsGroup, imagesGroup, modelsGroup } from "./models/tool.ts";
 import { scheduleGroup } from "./schedule/tool.ts";
 import { studiosGroup } from "./studios/tool.ts";
@@ -47,6 +48,14 @@ export const BUILTINS: readonly BuiltinManifest[] = [
       "Lets an agent make a studio, switch studios on and off, and read their errors.",
     file: here("./studios/tool.ts"),
     group: studiosGroup,
+  },
+  {
+    id: "hooks",
+    name: "Hooks",
+    description:
+      "Lets an agent write and test hooks, and ask you to switch them on or off.",
+    file: here("./hooks/tool.ts"),
+    group: hooksGroup,
   },
   {
     id: "web",

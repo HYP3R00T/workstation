@@ -38,6 +38,7 @@ const ABILITIES = [
   "What Workstation offers. Use these when they fit, also when the owner does not know they exist:",
   "- Studios: small apps with screens of their own. When the owner wants a place to do some work, such as editing videos, build one with the skill `build-studio`.",
   "- Schedules (`schedule`): a reminder, a later check, a regular report.",
+  "- Hooks (`hooks`): what must happen every time, or never, at a set moment, such as before a tool runs.",
   "- Skills (`$name`): a way of working kept in a file. Offer to write one when something should be done the same way each time.",
   "- Agent profiles (`#name`): a role with its own instructions, model and tools, for a part played often.",
   "- Decisions (`decide`): many small judgements of one kind, such as sorting a hundred items.",

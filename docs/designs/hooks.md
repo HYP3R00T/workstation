@@ -47,6 +47,8 @@ This is not a sandbox. An agent with a shell can do whatever the owner can.
 
 Preferences, Hooks lists every hook with its file, its switch and its last runs, and tries one on a message or tool call from before; a try does nothing but show what the hook would say. A hook the owner edits there stays on, because what they save is what they agreed to.
 
+Agents have the `hooks` tool: list, write, test, and ask for one to be switched on or off. The question shows the whole file, and the yes covers that version only. A helper cannot ask, so it says so in its report. An agent may test a command that is off only when it has a shell anyway. The built-in skill `hooks` tells it when a hook fits better than a note.
+
 ## When a hook breaks
 
 It never holds up the work. A command that fails or takes too long is ended with everything it started, the step goes on without it, and its error is kept with its last runs. So a hook is a help and not a guarantee.

@@ -1,10 +1,13 @@
 // The hooks people add, run at their moment in a conversation (docs/designs/hooks.md). `run` is the one way in: it finds
 // the hooks that are on for that moment, runs them in turn, each on what the one before left, and puts together what
 // they want. A hook that fails or is late is written down and changes nothing.
+import { join } from "node:path";
 import {
   type AskQuestion,
   type HookEvent,
+  type HookInfo,
   type HookList,
+  HookName,
   type HookRun,
   type HookSample,
   type Item,
@@ -242,14 +245,97 @@ export class OwnerHooks extends HostPart {
     return found;
   }
 
-  async switch(key: string, on: boolean, hash: string): Promise<void> {
+  async switch(
+    key: string,
+    on: boolean,
+    hash: string,
+    near?: number,
+  ): Promise<void> {
     this.env.hooks.refresh();
-    await this.env.hooks.switch(await this.find(key), on, hash);
+    await this.env.hooks.switch(await this.find(key, near), on, hash);
+  }
+
+  /** The hooks a conversation has: the owner's and those of its folder. */
+  async near(id: number): Promise<HookInfo[]> {
+    this.env.hooks.refresh();
+    const found = await this.env.hooks.scan(this.#place(id));
+    return found.map((item) => this.env.hooks.info(item));
+  }
+
+  /** One hook as it is now, for the conversation `id`. */
+  async look(
+    key: string,
+    id: number,
+  ): Promise<HookInfo & { runsCommand: boolean }> {
+    this.env.hooks.refresh();
+    const found = await this.find(key, id);
+    return {
+      ...this.env.hooks.info(found),
+      runsCommand: "action" in found.hook && found.hook.action === "command",
+    };
+  }
+
+  /** Writes a hook, off: the owner's own, or one of the conversation's folder. */
+  async create(
+    id: number,
+    name: string,
+    text: string,
+    forProject: boolean,
+  ): Promise<HookInfo> {
+    const named = HookName.safeParse(name);
+    if (!named.success)
+      throw new WorkspaceError(
+        400,
+        "Give it a name of lowercase letters, digits and -.",
+      );
+    const place = forProject ? this.#place(id) : undefined;
+    if (forProject && place === undefined)
+      throw new WorkspaceError(400, "This conversation has no project folder.");
+    await (place === undefined
+      ? this.env.hooks.write(name, text)
+      : this.env.hooks.write(
+          name,
+          text,
+          join(place.folder, ".agents", "hooks"),
+          place.key,
+        ));
+    return this.look(`${place?.key ?? "own"}/${name}`, id);
+  }
+
+  /** An agent's test: on what it gives, or on the latest step the hook would have seen. */
+  async test(key: string, id: number, given?: string): Promise<HookRun> {
+    const { hook } = await this.find(key, id);
+    if ("problem" in hook) throw new WorkspaceError(400, hook.problem);
+    if (given === undefined) {
+      const samples = await this.samples(hook.event);
+      const latest =
+        samples.find(({ input }) => aboutTool(hook, input)) ?? undefined;
+      if (latest === undefined)
+        throw new WorkspaceError(
+          400,
+          "Nothing it would have seen has happened yet: give input.",
+        );
+      return this.try({ key, input: latest.input }, id);
+    }
+    const input =
+      hook.event === "before-tool" || hook.event === "after-tool"
+        ? argumentsOf(given)
+        : { text: given };
+    return this.try(
+      {
+        key,
+        input: {
+          ...(input as Record<string, unknown>),
+          conversation: { id },
+        },
+      },
+      id,
+    );
   }
 
   /** Runs a hook on a step that is over, and says what it would have done. Nothing else happens. */
-  async try({ key, input }: TryHook): Promise<HookRun> {
-    const found = await this.find(key);
+  async try({ key, input }: TryHook, near?: number): Promise<HookRun> {
+    const found = await this.find(key, near);
     const { hook } = found;
     if ("problem" in hook) throw new WorkspaceError(400, hook.problem);
     const { conversation: about, ...step } = input as HookInput;
@@ -303,6 +389,10 @@ export class OwnerHooks extends HostPart {
     return samples.slice(0, SAMPLES);
   }
 }
+
+/** Whether a step is one of the tools a hook is for. */
+const aboutTool = (hook: Hook, input: Record<string, unknown>): boolean =>
+  hook.tools.length === 0 || hook.tools.includes(String(input.tool));
 
 function summary(
   effects: Effects,
