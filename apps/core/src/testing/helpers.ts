@@ -23,6 +23,27 @@ export async function signIn(url: string, tokenPath: string): Promise<string> {
   return cookie.split(";")[0] ?? "";
 }
 
+/** Calls the API as the signed-in web app does. `to` is asked each time, so a test may restart its Core. */
+export function client(to: () => { url: string; cookie: string }) {
+  return async <T>(
+    method: string,
+    path: string,
+    body?: unknown,
+  ): Promise<{ status: number; body: T }> => {
+    const { url, cookie } = to();
+    const response = await fetch(`${url}${path}`, {
+      method,
+      headers: {
+        cookie,
+        origin: url,
+        ...(body === undefined ? {} : { "content-type": "application/json" }),
+      },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+    return { status: response.status, body: (await response.json()) as T };
+  };
+}
+
 /** A conversation's address; without an ID, the coordinator's. */
 export async function conversationUrl(
   url: string,

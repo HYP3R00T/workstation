@@ -12,7 +12,7 @@ import type {
 } from "@workstation/protocol";
 import { type RunningCore, startCore } from "../core.ts";
 import { silentLogger } from "../logging/logger.ts";
-import { signIn, until } from "../testing/helpers.ts";
+import { client, signIn, until } from "../testing/helpers.ts";
 
 describe("worker conversations", () => {
   let base: string;
@@ -21,22 +21,7 @@ describe("worker conversations", () => {
   let project: Project;
   let coordinator: ConversationInfo;
 
-  const request = async <T>(
-    method: string,
-    path: string,
-    body?: unknown,
-  ): Promise<{ status: number; body: T }> => {
-    const response = await fetch(`${core.url}${path}`, {
-      method,
-      headers: {
-        cookie,
-        origin: core.url,
-        ...(body === undefined ? {} : { "content-type": "application/json" }),
-      },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-    });
-    return { status: response.status, body: (await response.json()) as T };
-  };
+  const request = client(() => ({ url: core.url, cookie }));
   const workspace = async () =>
     (await request<Workspace>("GET", "/api/workspace")).body;
   const send = (id: number, text: string) =>

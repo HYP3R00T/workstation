@@ -15,7 +15,13 @@ import type {
 } from "@workstation/protocol";
 import { type RunningCore, startCore } from "../core.ts";
 import { silentLogger } from "../logging/logger.ts";
-import { allItems, assistantText, signIn, until } from "../testing/helpers.ts";
+import {
+  allItems,
+  assistantText,
+  client,
+  signIn,
+  until,
+} from "../testing/helpers.ts";
 import { folderFiles } from "./folder-files.ts";
 import { parseFrontmatter } from "./frontmatter.ts";
 import { scanSkills, skillRoots } from "./scan.ts";
@@ -195,22 +201,7 @@ describe("skills in a conversation", () => {
   let project: Project;
   const opened: string[] = [];
 
-  const request = async <T>(
-    method: string,
-    path: string,
-    body?: unknown,
-  ): Promise<{ status: number; body: T }> => {
-    const response = await fetch(`${core.url}${path}`, {
-      method,
-      headers: {
-        cookie,
-        origin: core.url,
-        ...(body === undefined ? {} : { "content-type": "application/json" }),
-      },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-    });
-    return { status: response.status, body: (await response.json()) as T };
-  };
+  const request = client(() => ({ url: core.url, cookie }));
   const answers = async (id: number) =>
     (await allItems(core.url, cookie, 50, id)).filter(
       (item) => item.kind === "assistant",

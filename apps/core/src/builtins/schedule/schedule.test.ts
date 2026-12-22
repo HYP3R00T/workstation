@@ -13,7 +13,7 @@ import type {
 } from "@workstation/protocol";
 import { type RunningCore, startCore } from "../../core.ts";
 import { silentLogger } from "../../logging/logger.ts";
-import { allItems, signIn, until } from "../../testing/helpers.ts";
+import { allItems, client, signIn, until } from "../../testing/helpers.ts";
 
 describe("schedules through Core", () => {
   let home: string;
@@ -21,22 +21,7 @@ describe("schedules through Core", () => {
   let cookie: string;
   let chat: ConversationInfo;
 
-  const request = async <T>(
-    method: string,
-    path: string,
-    body?: unknown,
-  ): Promise<{ status: number; body: T }> => {
-    const response = await fetch(`${core.url}${path}`, {
-      method,
-      headers: {
-        cookie,
-        origin: core.url,
-        ...(body === undefined ? {} : { "content-type": "application/json" }),
-      },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-    });
-    return { status: response.status, body: (await response.json()) as T };
-  };
+  const request = client(() => ({ url: core.url, cookie }));
   let calls = 0;
   const tool = async (args: Record<string, unknown>) => {
     calls++;

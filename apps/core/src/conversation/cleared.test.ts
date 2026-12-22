@@ -7,7 +7,7 @@ import { test } from "node:test";
 import type { PromptList, ToolCatalog } from "@workstation/protocol";
 import { type RunningCore, startCore } from "../core.ts";
 import { silentLogger } from "../logging/logger.ts";
-import { signIn } from "../testing/helpers.ts";
+import { client, signIn } from "../testing/helpers.ts";
 
 test("cleared instructions and switches stay cleared after a restart", async (t) => {
   const home = await mkdtemp(join(tmpdir(), "workstation-cleared-test-"));
@@ -20,23 +20,7 @@ test("cleared instructions and switches stay cleared after a restart", async (t)
     });
     cores.push(core);
     const cookie = await signIn(core.url, core.home.token);
-    const call = async <T>(
-      method: string,
-      path: string,
-      body?: unknown,
-    ): Promise<T> => {
-      const response = await fetch(`${core.url}${path}`, {
-        method,
-        headers: {
-          cookie,
-          origin: core.url,
-          "content-type": "application/json",
-        },
-        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-      });
-      assert.ok(response.ok, `${method} ${path}: ${response.status}`);
-      return (await response.json()) as T;
-    };
+    const call = client(() => ({ url: core.url, cookie }));
     return { core, call };
   };
 
@@ -57,11 +41,11 @@ test("cleared instructions and switches stay cleared after a restart", async (t)
 
   const second = await open();
   assert.equal(
-    (await second.call<PromptList>("GET", "/api/prompts")).everyone,
+    (await second.call<PromptList>("GET", "/api/prompts")).body.everyone,
     "",
   );
   assert.deepEqual(
-    (await second.call<ToolCatalog>("GET", "/api/tools")).defaults,
+    (await second.call<ToolCatalog>("GET", "/api/tools")).body.defaults,
     {},
   );
 });
