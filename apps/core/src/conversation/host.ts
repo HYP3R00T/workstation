@@ -73,7 +73,6 @@ import type {
   WorkspaceFolders,
 } from "@workstation/protocol";
 import {
-  type MessageReference,
   OWNER_MESSAGE,
   type PromptPreview,
   type PromptPreviewRequest,
@@ -87,11 +86,7 @@ import {
   parseHash,
 } from "../agents/be.ts";
 import { AgentService } from "../agents/service.ts";
-import {
-  type AgentLevels,
-  resolveAgents,
-  switchedOn,
-} from "../agents/switches.ts";
+import { resolveAgents, switchedOn } from "../agents/switches.ts";
 import { narrowTools } from "../agents/tools.ts";
 import { agentDefs, agentsList, findAgent, workers } from "../agents/use.ts";
 import { voiceText } from "../agents/voice.ts";
@@ -156,6 +151,7 @@ import {
 } from "../engine/mapping.ts";
 import { projectFilePath, readProjectFile } from "../files/project-files.ts";
 import { listProjectPaths } from "../files/project-paths.ts";
+import { given } from "../given.ts";
 import type { Logger } from "../logging/logger.ts";
 import {
   expandTools,
@@ -177,7 +173,6 @@ import {
   expandSkillMentions,
   READ_TOOL,
   resolveSkills,
-  type SkillLevels,
   skillsExtension,
   skillsList,
   skillText,
@@ -254,6 +249,16 @@ import {
 /** The tools a side chat goes without: those that write files. */
 const SIDE_LACKS: readonly string[] = ["write", "edit", "generate_image"];
 
+/** Sets something's own instructions from a patch: undefined leaves them, blank text removes them. */
+function setInstructions(
+  target: { instructions?: string | undefined },
+  text: string | undefined,
+): void {
+  if (text === undefined) return;
+  if (text.trim() === "") delete target.instructions;
+  else target.instructions = text;
+}
+
 /** How many inbox items Core keeps. */
 const INBOX_KEEP = 100;
 /** The signal a question for the owner parks on: `ask_human`, and admin steps waiting for approval. */
@@ -267,7 +272,6 @@ import {
   createToolCatalog,
   type ToolCatalog,
   type ToolGroupEntry,
-  type ToolLevels,
 } from "../tools/catalog.ts";
 import { readOrigin, toolOrigin } from "../tools/origins.ts";
 import { AgentsAdmin } from "./agents-admin.ts";
@@ -580,17 +584,13 @@ export class ConversationHost {
           }, context);
         },
         update: (id, update) =>
-          this.#change(async (state) => {
+          this.#update(async (state) => {
             const work = state.work ?? [];
             const row = work.find((item) => item.id === id);
             const next = row && update(row);
-            return {
-              state:
-                next === undefined
-                  ? state
-                  : { ...state, work: putWork(work, next) },
-              result: undefined,
-            };
+            return next === undefined
+              ? state
+              : { ...state, work: putWork(work, next) };
           }),
       },
       options.log,
@@ -620,7 +620,7 @@ export class ConversationHost {
       host: this,
       scopeOf: (id) => {
         if (id === this.coordinatorId) return { kind: "global" };
-        const stored = this.#state.conversations.find((item) => item.id === id);
+        const stored = this.#find(id);
         if (stored === undefined || stored.workerOf !== undefined)
           return undefined;
         // A project coordinator, or an ordinary conversation in a project that switched the tools on: that project only.
@@ -647,12 +647,9 @@ export class ConversationHost {
     };
     workers.register = (parentId, childId, task, checkout) =>
       this.#registerWorker(parentId, childId, task, checkout);
-    workers.checkoutOf = (id) =>
-      this.#state.conversations.find((item) => item.id === id)?.checkout;
+    workers.checkoutOf = (id) => this.#find(id)?.checkout;
     agentDefs.checkout = async (parentId, key) => {
-      const parent = this.#state.conversations.find(
-        (item) => item.id === parentId,
-      );
+      const parent = this.#find(parentId);
       if (parent?.coordinatorOf === undefined) return undefined;
       const project = this.#state.projects.find(
         (item) => item.id === parent.coordinatorOf,
@@ -698,24 +695,21 @@ export class ConversationHost {
         kind: "worker_report",
         conversationId: report.parentId,
         title:
-          this.#state.conversations.find((item) => item.id === report.childId)
-            ?.title ?? `Background agent in ${this.#titleOf(report.parentId)}`,
+          this.#find(report.childId)?.title ??
+          `Background agent in ${this.#titleOf(report.parentId)}`,
         text: report.text,
         outcome: report.outcome,
       });
     };
     agentDefs.listed = (id) =>
-      profileOf(
-        this.#state,
-        this.#state.conversations.find((item) => item.id === id),
-      )?.agents ??
+      profileOf(this.#state, this.#find(id))?.agents ??
       // The agent a conversation has become says who it lists, as a profile does.
       this.#activeLists.get(id) ??
       "none";
     // The owner's own files may replace Workstation's profiles: read them before the first answer.
     void this.#agents.scan(undefined).catch(() => undefined);
     agentDefs.worker = (id, role, checkout) => {
-      const stored = this.#state.conversations.find((item) => item.id === id);
+      const stored = this.#find(id);
       if (stored === undefined) return undefined;
       const draft: StoredConversation = {
         ...workerDraft(stored),
@@ -726,11 +720,11 @@ export class ConversationHost {
       return { instructions };
     };
     agentDefs.lookup = async (id) => {
-      const stored = this.#state.conversations.find((item) => item.id === id);
+      const stored = this.#find(id);
       if (stored === undefined) return [];
       const scan = await this.#agents.scan(folderFor(this.#state, stored));
       return switchedOn(
-        resolveAgents(scan.agents, this.#agentLevels(this.#state, stored)),
+        resolveAgents(scan.agents, this.#levels("agents", this.#state, stored)),
       );
     };
     this.#defaultModel = options.defaultModel;
@@ -749,9 +743,7 @@ export class ConversationHost {
     // Images are prepared in a worker thread that starts on first use; code mode's sandbox loads QuickJS on first use.
     const codemode = new CodemodeSandbox({
       memoryLimitBytes: options.codemode?.memoryLimitBytes ?? 256 * 1024 * 1024,
-      ...(options.codemode?.timeoutMs === undefined
-        ? {}
-        : { timeoutMs: options.codemode.timeoutMs }),
+      ...given({ timeoutMs: options.codemode?.timeoutMs }),
     });
     const run = () => options.runDefaults?.() ?? DEFAULT_RUN;
     let created: ConversationHost | undefined;
@@ -946,9 +938,7 @@ export class ConversationHost {
       ...(state.notes === undefined || state.notes.length === 0
         ? {}
         : { notes: state.notes }),
-      ...(state.personalization === undefined
-        ? {}
-        : { personalization: state.personalization }),
+      ...given({ personalization: state.personalization }),
       ...this.#questionsShown(state),
       ...this.#workShown(state),
       ...this.#proposalsShown(state),
@@ -997,38 +987,41 @@ export class ConversationHost {
       found.decidedAt === undefined;
     if (found.state !== "pending" && !made)
       throw new WorkspaceError(409, `That proposal is already ${found.state}.`);
-    let next: Proposal = { ...found, decidedAt: Date.now() };
-    if (made) {
-      if (decision === "reject")
-        try {
-          await this.#applyProposal(found, true);
-          next = { ...next, state: "reverted" };
-        } catch (error) {
-          next = {
-            ...next,
-            state: "failed",
-            error: `Could not revert: ${error instanceof Error ? error.message : String(error)}`,
-          };
-        }
-    } else if (decision === "reject") next = { ...next, state: "rejected" };
-    else
-      try {
-        await this.#applyProposal(found);
-        next = { ...next, state: "applied" };
-      } catch (error) {
-        next = {
-          ...next,
-          state: "failed",
-          error: error instanceof Error ? error.message : String(error),
-        };
-      }
+    const decided = { ...found, decidedAt: Date.now() };
+    if (!made)
+      return decision === "reject"
+        ? this.#putProposal({ ...decided, state: "rejected" })
+        : this.#carryOut(decided, "applied");
+    return decision === "reject"
+      ? this.#carryOut(decided, "reverted")
+      : this.#putProposal(decided);
+  }
+
+  #putProposal(next: Proposal): Promise<Proposal> {
     return this.#change(async (state) => ({
-      state: {
-        ...state,
-        proposals: putProposal(state.proposals ?? [], next),
-      },
+      state: { ...state, proposals: putProposal(state.proposals ?? [], next) },
       result: next,
     }));
+  }
+
+  /** Applies or reverts a proposal and keeps how it went: a failure with its reason. */
+  async #carryOut(
+    proposal: Proposal,
+    to: "applied" | "reverted",
+  ): Promise<Proposal> {
+    let next: Proposal = { ...proposal, state: to };
+    try {
+      await this.#applyProposal(proposal, to === "reverted");
+    } catch (error) {
+      const why = error instanceof Error ? error.message : String(error);
+      next = {
+        ...proposal,
+        state: "failed",
+        decidedAt: proposal.decidedAt ?? Date.now(),
+        error: to === "reverted" ? `Could not revert: ${why}` : why,
+      };
+    }
+    return this.#putProposal(next);
   }
 
   /** Keeps or drops a proposal's note, or with `undo` the opposite. */
@@ -1062,28 +1055,12 @@ export class ConversationHost {
     >,
   ): Promise<Proposal | undefined> {
     const made = await this.propose({ ...input, auto: true });
-    if (made === undefined) return undefined;
-    let next: Proposal;
-    try {
-      await this.#applyProposal(made);
-      next = { ...made, state: "applied" };
-    } catch (error) {
-      next = {
-        ...made,
-        state: "failed",
-        decidedAt: Date.now(),
-        error: error instanceof Error ? error.message : String(error),
-      };
-    }
-    return this.#change(async (state) => ({
-      state: { ...state, proposals: putProposal(state.proposals ?? [], next) },
-      result: next,
-    }));
+    return made === undefined ? undefined : this.#carryOut(made, "applied");
   }
 
   /** After a coordinator or Lead turn: the background model reads it and keeps what is worth remembering. */
   #learnFrom(id: number): void {
-    const stored = this.#state.conversations.find((item) => item.id === id);
+    const stored = this.#find(id);
     const lead = stored?.coordinatorOf;
     if (
       !this.#learning() ||
@@ -1107,6 +1084,10 @@ export class ConversationHost {
     const slash = ref.indexOf("/");
     if (slash <= 0) return undefined;
     return this.#models.getModel(ref.slice(0, slash), ref.slice(slash + 1));
+  }
+
+  #modelOf(ref: ModelRef) {
+    return this.#models.getModel(ref.provider, ref.modelId);
   }
 
   /** Asks the background model one question and returns its text. */
@@ -1240,10 +1221,7 @@ export class ConversationHost {
       }
     }
     if (only === undefined)
-      await this.#change(async (current) => ({
-        state: { ...current, reviewedAt: now },
-        result: undefined,
-      }));
+      await this.#update(async (current) => ({ ...current, reviewedAt: now }));
     return made;
   }
 
@@ -1303,15 +1281,11 @@ export class ConversationHost {
               id: newId().slice(0, 8),
               title: workTitle(input.title),
               owner: input.owner,
-              ...(input.projectId === undefined
-                ? {}
-                : { projectId: input.projectId }),
-              ...(input.conversationId === undefined
-                ? {}
-                : { conversationId: input.conversationId }),
-              ...(input.requestedBy === undefined
-                ? {}
-                : { requestedBy: input.requestedBy }),
+              ...given({
+                projectId: input.projectId,
+                conversationId: input.conversationId,
+                requestedBy: input.requestedBy,
+              }),
               state: input.state ?? "running",
               ...(input.result === undefined || input.result.trim() === ""
                 ? {}
@@ -1366,8 +1340,7 @@ export class ConversationHost {
         ...row,
         ...(patch.state === undefined ? {} : { state: patch.state }),
         ...(patch.title === undefined ? {} : { title: workTitle(patch.title) }),
-        ...(patch.kind === undefined ? {} : { kind: patch.kind }),
-        ...(patch.outcome === undefined ? {} : { outcome: patch.outcome }),
+        ...given({ kind: patch.kind, outcome: patch.outcome }),
         ...(patch.result === undefined
           ? {}
           : { result: patch.result.trim().slice(0, 2000) }),
@@ -1401,10 +1374,10 @@ export class ConversationHost {
       ends && found?.conversationId !== undefined
         ? await this.#doneBy(found.conversationId)
         : {};
-    return this.#change(async (state) => {
+    return this.#update(async (state) => {
       const work = state.work ?? [];
       const row = work.find(open);
-      if (row === undefined) return { state, result: undefined };
+      if (row === undefined) return state;
       const line = result.replace(/\s+/g, " ").trim();
       const outcome = ends ? outcomeOf(row, next) : undefined;
       const item: WorkItem = {
@@ -1416,10 +1389,7 @@ export class ConversationHost {
         updatedAt: Date.now(),
       };
       if (!ends) delete item.outcome;
-      return {
-        state: { ...state, work: putWork(work, item) },
-        result: undefined,
-      };
+      return { ...state, work: putWork(work, item) };
     });
   }
 
@@ -1438,23 +1408,18 @@ export class ConversationHost {
         (item) => item.id === row.conversationId && item.workerOf !== undefined,
       );
     if (!(this.#state.work ?? []).some(isOver)) return;
-    await this.#change(async (state) => ({
-      state: {
-        ...state,
-        work: (state.work ?? []).map((row) =>
-          isOver(row)
-            ? {
-                ...row,
-                state: idle.get(row.conversationId as number)
-                  ? "failed"
-                  : "done",
-                result: "Ended without its report being kept here; read it.",
-                updatedAt: Date.now(),
-              }
-            : row,
-        ),
-      },
-      result: undefined,
+    await this.#update(async (state) => ({
+      ...state,
+      work: (state.work ?? []).map((row) =>
+        isOver(row)
+          ? {
+              ...row,
+              state: idle.get(row.conversationId as number) ? "failed" : "done",
+              result: "Ended without its report being kept here; read it.",
+              updatedAt: Date.now(),
+            }
+          : row,
+      ),
     })).catch((error: unknown) =>
       this.#log.warn("could not close ended workers' rows", { error }),
     );
@@ -1566,7 +1531,7 @@ export class ConversationHost {
         ? "ok"
         : undefined;
     if (outcome !== undefined)
-      await this.#change(async (state) => {
+      await this.#update(async (state) => {
         const work = state.work ?? [];
         const row = work.find(
           (item) =>
@@ -1574,11 +1539,8 @@ export class ConversationHost {
             item.state !== "done" &&
             item.state !== "failed",
         );
-        if (row === undefined) return { state, result: undefined };
-        return {
-          state: { ...state, work: putWork(work, { ...row, outcome }) },
-          result: undefined,
-        };
+        if (row === undefined) return state;
+        return { ...state, work: putWork(work, { ...row, outcome }) };
       });
     return failed
       ? { note: `Core's check, after one retry: ${grade.failures.join(" ")}` }
@@ -1589,7 +1551,7 @@ export class ConversationHost {
   async #doneBy(
     id: number,
   ): Promise<Pick<WorkItem, "model" | "thinking" | "tokens">> {
-    const stored = this.#state.conversations.find((item) => item.id === id);
+    const stored = this.#find(id);
     if (stored === undefined) return {};
     const ref = stored.model ?? this.#state.model;
     const thinking = stored.thinkingLevel ?? this.#state.thinkingLevel;
@@ -1763,9 +1725,7 @@ export class ConversationHost {
                 ? undefined
                 : {
                     reason,
-                    ...(live.runFailure?.detail === undefined
-                      ? {}
-                      : { detail: live.runFailure.detail }),
+                    ...given({ detail: live.runFailure?.detail }),
                   },
             );
         }
@@ -1920,6 +1880,16 @@ export class ConversationHost {
     return run;
   }
 
+  /** A change with nothing to return: the next state, or the same one for no change. */
+  #update(
+    next: (state: WorkspaceState) => WorkspaceState | Promise<WorkspaceState>,
+  ): Promise<void> {
+    return this.#change(async (state) => ({
+      state: await next(state),
+      result: undefined,
+    }));
+  }
+
   #project(state: WorkspaceState, id: string): Project {
     const project = state.projects.find((item) => item.id === id);
     if (project === undefined)
@@ -1934,8 +1904,15 @@ export class ConversationHost {
     return section;
   }
 
+  #find(
+    id: number | undefined,
+    state = this.#state,
+  ): StoredConversation | undefined {
+    return state.conversations.find((item) => item.id === id);
+  }
+
   #stored(state: WorkspaceState, id: number): StoredConversation {
-    const conversation = state.conversations.find((item) => item.id === id);
+    const conversation = this.#find(id, state);
     if (conversation === undefined)
       throw new WorkspaceError(404, "No such conversation.");
     return conversation;
@@ -1987,10 +1964,7 @@ export class ConversationHost {
         project.folders = await checkFolders(patch.folders);
       if (patch.icon !== undefined) project.icon = patch.icon;
       if (patch.color !== undefined) project.color = patch.color;
-      if (patch.instructions !== undefined) {
-        if (patch.instructions.trim() === "") delete project.instructions;
-        else project.instructions = patch.instructions;
-      }
+      setInstructions(project, patch.instructions);
       for (const key of ["review", "isolation"] as const) {
         if (patch[key] === true) project[key] = true;
         else if (patch[key] === false) delete project[key];
@@ -2053,7 +2027,7 @@ export class ConversationHost {
 
   /** Deletes a project with its sections and conversations. Its folder is left alone. */
   deleteProject(id: string): Promise<void> {
-    return this.#change(async (state) => {
+    return this.#update(async (state) => {
       this.#project(state, id);
       const sections = new Set(
         state.sections
@@ -2066,15 +2040,12 @@ export class ConversationHost {
       await this.#retire(removed.map((item) => item.id));
       this.#log.info(`deleted project ${id}`);
       return {
-        state: {
-          ...state,
-          projects: state.projects.filter((item) => item.id !== id),
-          sections: state.sections.filter((item) => !sections.has(item.id)),
-          conversations: state.conversations.filter(
-            (item) => !removed.includes(item),
-          ),
-        },
-        result: undefined,
+        ...state,
+        projects: state.projects.filter((item) => item.id !== id),
+        sections: state.sections.filter((item) => !sections.has(item.id)),
+        conversations: state.conversations.filter(
+          (item) => !removed.includes(item),
+        ),
       };
     });
   }
@@ -2099,10 +2070,7 @@ export class ConversationHost {
     return this.#change(async (state) => {
       const section = { ...this.#section(state, id) };
       if (patch.name !== undefined) section.name = patch.name;
-      if (patch.instructions !== undefined) {
-        if (patch.instructions.trim() === "") delete section.instructions;
-        else section.instructions = patch.instructions;
-      }
+      setInstructions(section, patch.instructions);
       return {
         state: {
           ...state,
@@ -2115,7 +2083,7 @@ export class ConversationHost {
 
   /** Deletes a section and its conversations. A project keeps at least one section. */
   deleteSection(id: string): Promise<void> {
-    return this.#change(async (state) => {
+    return this.#update(async (state) => {
       const section = this.#section(state, id);
       const siblings = state.sections.filter(
         (item) => item.projectId === section.projectId,
@@ -2131,14 +2099,11 @@ export class ConversationHost {
       );
       await this.#retire(removed.map((item) => item.id));
       return {
-        state: {
-          ...state,
-          sections: state.sections.filter((item) => item.id !== id),
-          conversations: state.conversations.filter(
-            (item) => !removed.includes(item),
-          ),
-        },
-        result: undefined,
+        ...state,
+        sections: state.sections.filter((item) => item.id !== id),
+        conversations: state.conversations.filter(
+          (item) => !removed.includes(item),
+        ),
       };
     });
   }
@@ -2163,9 +2128,7 @@ export class ConversationHost {
       const now = Date.now();
       const draft: StoredConversation = {
         id: 0,
-        ...(input.sectionId === undefined
-          ? {}
-          : { sectionId: input.sectionId }),
+        ...given({ sectionId: input.sectionId }),
         title: input.title ?? "New conversation",
         titled: input.title !== undefined,
         createdAt: now,
@@ -2173,9 +2136,7 @@ export class ConversationHost {
         ...this.#defaults(state),
         ...this.#projectDefaults(state, input.sectionId),
         ...(state.modelOptions?.fast === true ? { fast: true } : {}),
-        ...(state.modelOptions?.answerLength === undefined
-          ? {}
-          : { answerLength: state.modelOptions.answerLength }),
+        ...given({ answerLength: state.modelOptions?.answerLength }),
         // It starts as the agent its project names, or else the machine's: a starting point the owner can change
         // with #name between messages.
         ...(() => {
@@ -2188,13 +2149,7 @@ export class ConversationHost {
             : { agent: startAs };
         })(),
       };
-      const conversation = await this.#harness.createConversation(
-        {
-          ownership: { kind: "ownerless" },
-          agent: this.#agentFor(state, draft),
-        },
-        context,
-      );
+      const conversation = await this.#createFor(state, draft);
       const stored: StoredConversation = { ...draft, id: conversation.id };
       // Outside every project, a conversation gets a folder of its own under the Workstation folder.
       if (
@@ -2230,13 +2185,19 @@ export class ConversationHost {
     });
   }
 
+  /** A conversation in the store that runs with what `draft` gives it. */
+  #createFor(state: WorkspaceState, draft: StoredConversation) {
+    return this.#harness.createConversation(
+      { ownership: { kind: "ownerless" }, agent: this.#agentFor(state, draft) },
+      context,
+    );
+  }
+
   /** Starts a project's coordinator afresh: a new empty one replaces it, and its workers leave the lists. */
   clearProjectCoordinator(projectId: string): Promise<ConversationInfo> {
     return this.#change(async (state) => {
       const project = this.#project(state, projectId);
-      const old = state.conversations.find(
-        (item) => item.id === project.coordinator,
-      );
+      const old = this.#find(project.coordinator, state);
       if (old === undefined)
         throw new WorkspaceError(404, "This project has no coordinator yet.");
       return this.#startAfresh(state, old, old, (next, id) => ({
@@ -2258,13 +2219,7 @@ export class ConversationHost {
   ) {
     const now = Date.now();
     const draft = { ...kept, id: 0, createdAt: now, updatedAt: now };
-    const { id } = await this.#harness.createConversation(
-      {
-        ownership: { kind: "ownerless" },
-        agent: this.#agentFor(state, draft),
-      },
-      context,
-    );
+    const { id } = await this.#createFor(state, draft);
     const fresh = { ...draft, id };
     // The transcripts stay in the store.
     const gone = new Set([
@@ -2289,10 +2244,7 @@ export class ConversationHost {
   }
 
   #titleOf(id: number): string {
-    return (
-      this.#state.conversations.find((item) => item.id === id)?.title ??
-      `conversation ${id}`
-    );
+    return this.#find(id)?.title ?? `conversation ${id}`;
   }
 
   /** Whether a question for the owner waits on this coordinator or one of its workers: its card is the update. */
@@ -2331,8 +2283,8 @@ export class ConversationHost {
     const summary = oneLine(report.summary, 280);
     if (task === "" || summary === "")
       throw new WorkspaceError(400, "Give the task and a short update.");
-    const given = report.handoff?.trim() || undefined;
-    if (given !== undefined && !(await this.#isHandoff(id, given)))
+    const named = report.handoff?.trim() || undefined;
+    if (named !== undefined && !(await this.#isHandoff(id, named)))
       throw new WorkspaceError(
         400,
         "That Athena handoff does not belong to this coordinator.",
@@ -2344,8 +2296,8 @@ export class ConversationHost {
         "A question for the owner is waiting: its card in Athena is the update. Report again when the work is done or blocked on something else.",
       );
     const request =
-      given === undefined ? await this.#currentRequest(id) : undefined;
-    const handoff = given ?? request?.handoff;
+      named === undefined ? await this.#currentRequest(id) : undefined;
+    const handoff = named ?? request?.handoff;
     const key =
       handoff ??
       (request === undefined
@@ -2358,7 +2310,7 @@ export class ConversationHost {
     const reference =
       handoff === undefined
         ? undefined
-        : await this.#handoffReference(id, handoff);
+        : (await this.#handoffFrom(id, handoff))?.reference;
     const matches = (row: WorkItem) =>
       row.state !== "done" &&
       row.state !== "failed" &&
@@ -2406,8 +2358,7 @@ export class ConversationHost {
               outcome: report.outcome,
               task,
               summary,
-              ...(handoff === undefined ? {} : { handoff }),
-              ...(reference === undefined ? {} : { reference }),
+              ...given({ handoff, reference }),
             },
           },
           content: envelope(
@@ -2462,10 +2413,10 @@ export class ConversationHost {
   addInbox(
     item: Omit<InboxItem, "id" | "at" | "read"> & { key?: string },
   ): Promise<void> {
-    return this.#change(async (state) => {
+    return this.#update(async (state) => {
       const inbox = state.inbox ?? [];
       if (item.key !== undefined && inbox.some((old) => old.key === item.key))
-        return { state, result: undefined };
+        return state;
       const line = item.text.replace(/\s+/g, " ").trim();
       const next: StoredInboxItem = {
         ...item,
@@ -2473,33 +2424,27 @@ export class ConversationHost {
         at: Date.now(),
         text: line.length > 280 ? `${line.slice(0, 279)}…` : line,
       };
-      return {
-        state: { ...state, inbox: [next, ...inbox].slice(0, INBOX_KEEP) },
-        result: undefined,
-      };
+      return { ...state, inbox: [next, ...inbox].slice(0, INBOX_KEEP) };
     });
   }
 
   /** Marks inbox items read: these, or all of them. */
   markInboxRead(ids?: readonly number[]): Promise<void> {
-    return this.#change(async (state) => {
+    return this.#update(async (state) => {
       const inbox = state.inbox ?? [];
       if (
         !inbox.some(
           (item) => item.read !== true && (ids?.includes(item.id) ?? true),
         )
       )
-        return { state, result: undefined };
+        return state;
       return {
-        state: {
-          ...state,
-          inbox: inbox.map((item) =>
-            ids === undefined || ids.includes(item.id)
-              ? { ...item, read: true }
-              : item,
-          ),
-        },
-        result: undefined,
+        ...state,
+        inbox: inbox.map((item) =>
+          ids === undefined || ids.includes(item.id)
+            ? { ...item, read: true }
+            : item,
+        ),
       };
     });
   }
@@ -2567,11 +2512,8 @@ export class ConversationHost {
     }, context);
   }
 
-  /** The quote of the owner's request Core attached to Athena's handoff `handoff` to conversation `id`, if any. */
-  async #handoffReference(
-    id: number,
-    handoff: string,
-  ): Promise<MessageReference | undefined> {
+  /** Where the message sent to conversation `id` as `handoff` came from, if there is one. */
+  #handoffFrom(id: number, handoff: string): Promise<Provenance | undefined> {
     return this.#harness.commit(async (tx) => {
       const submission = await tx.submissionByRequest(
         id as ConversationId,
@@ -2582,33 +2524,19 @@ export class ConversationHost {
           ? undefined
           : await tx.entry(submission.entry);
       return entry?.kind === USER_ENTRY
-        ? (entry.data as UserEntryData | undefined)?.from?.reference
+        ? (entry.data as UserEntryData | undefined)?.from
         : undefined;
     }, context);
   }
 
   /** Whether `handoff` is a delegation Athena sent to conversation `id`. */
   async #isHandoff(id: number, handoff: string): Promise<boolean> {
-    const athena = this.coordinatorId;
-    return this.#harness.commit(async (tx) => {
-      const submission = await tx.submissionByRequest(
-        id as ConversationId,
-        handoff,
-      );
-      const entry =
-        submission?.entry === undefined
-          ? undefined
-          : await tx.entry(submission.entry);
-      const from =
-        entry?.kind === USER_ENTRY
-          ? (entry.data as UserEntryData | undefined)?.from
-          : undefined;
-      return (
-        from?.source.kind === "agent" &&
-        from.source.conversationId === athena &&
-        from.wake === "delegation"
-      );
-    }, context);
+    const from = await this.#handoffFrom(id, handoff);
+    return (
+      from?.source.kind === "agent" &&
+      from.source.conversationId === this.coordinatorId &&
+      from.wake === "delegation"
+    );
   }
 
   /** Brings the question records of conversation `id` in line with what it waits on now. */
@@ -2642,9 +2570,9 @@ export class ConversationHost {
     }
     const handoff =
       fresh.length > 0 ? await this.#currentHandoff(id) : undefined;
-    await this.#change(async (state) => {
-      const stored = state.conversations.find((item) => item.id === id);
-      if (stored === undefined) return { state, result: undefined };
+    await this.#update(async (state) => {
+      const stored = this.#find(id, state);
+      if (stored === undefined) return state;
       const now = Date.now();
       let changed = false;
       const questions = [...(state.questions ?? [])];
@@ -2659,8 +2587,7 @@ export class ConversationHost {
           callId: ask.callId,
           question: ask.question,
           askedAt: now,
-          ...(worker === undefined ? {} : { worker }),
-          ...(handoff === undefined ? {} : { handoff }),
+          ...given({ worker, handoff }),
           // A conversation parked before questions were saved one at a time keeps its question saved.
           ...(stored.parked === true ? { savedAt: now } : {}),
         });
@@ -2694,15 +2621,11 @@ export class ConversationHost {
               return rest;
             })
           : state.conversations;
-      if (!changed && conversations === state.conversations)
-        return { state, result: undefined };
+      if (!changed && conversations === state.conversations) return state;
       return {
-        state: {
-          ...state,
-          conversations,
-          questions: keepQuestions(questions),
-        },
-        result: undefined,
+        ...state,
+        conversations,
+        questions: keepQuestions(questions),
       };
     });
     const channel = await this.#channels.get(id)?.catch(() => undefined);
@@ -2763,8 +2686,7 @@ export class ConversationHost {
         ? {}
         : { projectId: project.id, projectName: project.name }),
       origin,
-      ...(item.worker === undefined ? {} : { worker: item.worker }),
-      ...(item.handoff === undefined ? {} : { handoff: item.handoff }),
+      ...given({ worker: item.worker, handoff: item.handoff }),
       ...(item.detached === true ? { detached: true } : {}),
       state:
         item.resolution !== undefined
@@ -2957,27 +2879,23 @@ export class ConversationHost {
    */
   saveQuestion(id: number, callId: string, saved: boolean): Promise<void> {
     const key = questionKey({ conversationId: id, callId });
-    return this.#change(async (state) => {
+    return this.#update(async (state) => {
       this.#stored(state, id);
       const found = (state.questions ?? []).find((item) => item.key === key);
       if (found === undefined)
         throw new WorkspaceError(404, "No such question.");
       if (found.resolution !== undefined)
         throw new WorkspaceError(409, "That question is no longer waiting.");
-      if ((found.savedAt !== undefined) === saved)
-        return { state, result: undefined };
+      if ((found.savedAt !== undefined) === saved) return state;
       const { savedAt: _savedAt, ...rest } = found;
       const next: StoredQuestion = saved
         ? { ...rest, savedAt: Date.now() }
         : rest;
       return {
-        state: {
-          ...state,
-          questions: (state.questions ?? []).map((item) =>
-            item.key === key ? next : item,
-          ),
-        },
-        result: undefined,
+        ...state,
+        questions: (state.questions ?? []).map((item) =>
+          item.key === key ? next : item,
+        ),
       };
     });
   }
@@ -2994,39 +2912,32 @@ export class ConversationHost {
     key: string,
     resolution: NonNullable<QuestionInfo["resolution"]>,
   ): Promise<void> {
-    return this.#change(async (state) => {
+    return this.#update(async (state) => {
       const found = (state.questions ?? []).find((item) => item.key === key);
-      if (found === undefined || found.resolution !== undefined)
-        return { state, result: undefined };
+      if (found === undefined || found.resolution !== undefined) return state;
       const { savedAt: _savedAt, ...rest } = found;
       return {
-        state: {
-          ...state,
-          questions: keepQuestions(
-            (state.questions ?? []).map((item) =>
-              item.key === key ? { ...rest, resolution } : item,
-            ),
+        ...state,
+        questions: keepQuestions(
+          (state.questions ?? []).map((item) =>
+            item.key === key ? { ...rest, resolution } : item,
           ),
-        },
-        result: undefined,
+        ),
       };
     });
   }
 
   /** Marks a listed conversation as waiting on its delegator's answer, or clears the mark. Others are ignored. */
   #setAsking(id: number, asking: boolean): Promise<void> {
-    return this.#change(async (state) => {
-      const stored = state.conversations.find((item) => item.id === id);
+    return this.#update(async (state) => {
+      const stored = this.#find(id, state);
       if (stored === undefined || (stored.asking === true) === asking)
-        return { state, result: undefined };
+        return state;
       const { asking: _asking, ...rest } = stored;
       const next: StoredConversation = asking ? { ...rest, asking } : rest;
       return {
-        state: {
-          ...state,
-          conversations: replaced(state.conversations, id, next),
-        },
-        result: undefined,
+        ...state,
+        conversations: replaced(state.conversations, id, next),
       };
     });
   }
@@ -3038,8 +2949,8 @@ export class ConversationHost {
     task: string,
     checkout?: Checkout,
   ): Promise<void> {
-    return this.#change(async (state) => {
-      const parent = state.conversations.find((item) => item.id === parentId);
+    return this.#update(async (state) => {
+      const parent = this.#find(parentId, state);
       // A child becomes a worker conversation in the lists when its parent coordinates: Athena, or a profile with workers.
       const isCoordinator =
         parent !== undefined &&
@@ -3049,14 +2960,12 @@ export class ConversationHost {
         !isCoordinator ||
         state.conversations.some((item) => item.id === childId)
       )
-        return { state, result: undefined };
+        return state;
       const now = Date.now();
       const line = task.trim().split("\n")[0] ?? "";
       const worker: StoredConversation = {
         id: childId,
-        ...(parent.sectionId === undefined
-          ? {}
-          : { sectionId: parent.sectionId }),
+        ...given({ sectionId: parent.sectionId }),
         workerOf: parent.id,
         ...(checkout === undefined ? {} : { checkout }),
         title: line.length > 60 ? `${line.slice(0, 59)}…` : line || "Worker",
@@ -3064,10 +2973,7 @@ export class ConversationHost {
         createdAt: now,
         updatedAt: now,
         ...this.#defaults(state),
-        ...(parent.model === undefined ? {} : { model: parent.model }),
-        ...(parent.thinkingLevel === undefined
-          ? {}
-          : { thinkingLevel: parent.thinkingLevel }),
+        ...given({ model: parent.model, thinkingLevel: parent.thinkingLevel }),
       };
       const kind = workKind(task);
       this.#log.info(`worker ${childId} under ${parent.id}`);
@@ -3086,12 +2992,9 @@ export class ConversationHost {
         updatedAt: now,
       };
       return {
-        state: {
-          ...state,
-          conversations: [...state.conversations, worker],
-          work: putWork(state.work ?? [], row),
-        },
-        result: undefined,
+        ...state,
+        conversations: [...state.conversations, worker],
+        work: putWork(state.work ?? [], row),
       };
     });
   }
@@ -3103,10 +3006,7 @@ export class ConversationHost {
   ): Promise<ConversationInfo> {
     return this.#change(async (state) => {
       const project = this.#project(state, projectId);
-      const existing =
-        project.coordinator === undefined
-          ? undefined
-          : state.conversations.find((item) => item.id === project.coordinator);
+      const existing = this.#find(project.coordinator, state);
       if (existing !== undefined)
         return { state, result: this.#info(state, existing) };
       const section = state.sections.find(
@@ -3135,13 +3035,7 @@ export class ConversationHost {
         ...this.#defaults(state),
         ...this.#projectDefaults(state, section.id),
       };
-      const created = await this.#harness.createConversation(
-        {
-          ownership: { kind: "ownerless" },
-          agent: this.#agentFor(state, draft),
-        },
-        context,
-      );
+      const created = await this.#createFor(state, draft);
       const stored = { ...draft, id: created.id };
       this.#log.info(`created coordinator ${created.id} for ${project.id}`);
       const next = {
@@ -3166,10 +3060,7 @@ export class ConversationHost {
         conversation.title = patch.title;
         conversation.titled = true;
       }
-      if (patch.instructions !== undefined) {
-        if (patch.instructions.trim() === "") delete conversation.instructions;
-        else conversation.instructions = patch.instructions;
-      }
+      setInstructions(conversation, patch.instructions);
       if (patch.pinned !== undefined) {
         if (patch.pinned) conversation.pinned = true;
         else delete conversation.pinned;
@@ -3248,11 +3139,11 @@ export class ConversationHost {
           titled: true,
           // The coordinator keeps its model, thinking level and tool switches through a clear.
           ...this.#defaults(state),
-          ...(old.model === undefined ? {} : { model: old.model }),
-          ...(old.thinkingLevel === undefined
-            ? {}
-            : { thinkingLevel: old.thinkingLevel }),
-          ...(old.tools === undefined ? {} : { tools: old.tools }),
+          ...given({
+            model: old.model,
+            thinkingLevel: old.thinkingLevel,
+            tools: old.tools,
+          }),
         },
         (next, coordinator) => ({ ...next, coordinator }),
       );
@@ -3374,7 +3265,7 @@ export class ConversationHost {
       return;
     }
     const read = texts;
-    await this.#change(async (state) => {
+    await this.#update(async (state) => {
       const all = state.notes ?? [];
       const next = notesFrom(
         all.filter((note) => note.scope === scope),
@@ -3383,12 +3274,9 @@ export class ConversationHost {
         () => randomUUID().slice(0, 8),
         Date.now(),
       );
-      if (next === undefined) return { state, result: undefined };
+      if (next === undefined) return state;
       const notes = [...all.filter((note) => note.scope !== scope), ...next];
-      return {
-        state: { ...state, notes: notes.length === 0 ? undefined : notes },
-        result: undefined,
-      };
+      return { ...state, notes: notes.length === 0 ? undefined : notes };
     });
   }
 
@@ -3428,10 +3316,7 @@ export class ConversationHost {
       if (patch.name !== undefined) profile.name = patch.name;
       if (patch.avatar !== undefined) profile.avatar = patch.avatar;
       if (patch.color !== undefined) profile.color = patch.color;
-      if (patch.instructions !== undefined) {
-        if (patch.instructions.trim() === "") delete profile.instructions;
-        else profile.instructions = patch.instructions;
-      }
+      setInstructions(profile, patch.instructions);
       if (patch.sections !== undefined) {
         if (patch.sections.length === 0) delete profile.sections;
         else profile.sections = patch.sections;
@@ -3548,7 +3433,7 @@ export class ConversationHost {
       const operating = await readText(coordinatorFile(root, "operating"));
       setOperating(operating);
       const outdated = await operatingOutdated(root);
-      await this.#change(async (state) => {
+      await this.#update(async (state) => {
         const parsed =
           persona === undefined
             ? undefined
@@ -3569,8 +3454,8 @@ export class ConversationHost {
         if (outdated) next.operatingOutdated = true;
         else delete next.operatingOutdated;
         if (JSON.stringify(next) === JSON.stringify(state.profile))
-          return { state, result: undefined };
-        return { state: withProfile(state, next), result: undefined };
+          return state;
+        return withProfile(state, next);
       });
     } catch (error) {
       this.#log.warn("could not read the coordinator's folder", { error });
@@ -3591,18 +3476,15 @@ export class ConversationHost {
     }
     const lead = text === undefined || text === "" ? undefined : text;
     if (lead === project.lead) return;
-    await this.#change(async (state) => ({
-      state: {
-        ...state,
-        projects: state.projects.map((item) => {
-          if (item.id !== projectId) return item;
-          const next = { ...item };
-          if (lead === undefined) delete next.lead;
-          else next.lead = lead;
-          return next;
-        }),
-      },
-      result: undefined,
+    await this.#update(async (state) => ({
+      ...state,
+      projects: state.projects.map((item) => {
+        if (item.id !== projectId) return item;
+        const next = { ...item };
+        if (lead === undefined) delete next.lead;
+        else next.lead = lead;
+        return next;
+      }),
     }));
   }
 
@@ -3631,16 +3513,13 @@ export class ConversationHost {
         (item) => item.archived === true && item.archivedAt === undefined,
       )
     )
-      await this.#change(async (state) => ({
-        state: {
-          ...state,
-          conversations: state.conversations.map((item) =>
-            item.archived === true && item.archivedAt === undefined
-              ? { ...item, archivedAt: now }
-              : item,
-          ),
-        },
-        result: undefined,
+      await this.#update(async (state) => ({
+        ...state,
+        conversations: state.conversations.map((item) =>
+          item.archived === true && item.archivedAt === undefined
+            ? { ...item, archivedAt: now }
+            : item,
+        ),
       }));
     const deleted: number[] = [];
     for (const id of expired) {
@@ -3658,7 +3537,7 @@ export class ConversationHost {
 
   /** Deletes a conversation; with `files`, its own folder under the Workstation folder too (the owner was asked). */
   deleteConversation(id: number, files = false): Promise<void> {
-    return this.#change(async (state) => {
+    return this.#update(async (state) => {
       const stored = this.#stored(state, id);
       if (id === this.coordinatorId)
         throw new WorkspaceError(409, "The coordinator cannot be deleted.");
@@ -3679,11 +3558,8 @@ export class ConversationHost {
         });
       this.#log.info(`deleted conversation ${id}`);
       return {
-        state: {
-          ...state,
-          conversations: state.conversations.filter((item) => item.id !== id),
-        },
-        result: undefined,
+        ...state,
+        conversations: state.conversations.filter((item) => item.id !== id),
       };
     });
   }
@@ -3724,10 +3600,7 @@ export class ConversationHost {
 
   async setModel(model: ModelRef): Promise<void> {
     this.#picked.model = true;
-    await this.#change(async (state) => ({
-      state: { ...state, model },
-      result: undefined,
-    }));
+    await this.#update(async (state) => ({ ...state, model }));
   }
 
   /** The Workstation folder, absolute. */
@@ -3737,7 +3610,7 @@ export class ConversationHost {
 
   /** The project a conversation belongs to, for its secrets. */
   projectIdOf(id: number): string | undefined {
-    const stored = this.#state.conversations.find((item) => item.id === id);
+    const stored = this.#find(id);
     return stored?.coordinatorOf ?? projectOf(this.#state, stored).project?.id;
   }
 
@@ -3747,7 +3620,7 @@ export class ConversationHost {
   }
 
   async setModelOptions(change: ModelOptions): Promise<void> {
-    await this.#change(async (state) => {
+    await this.#update(async (state) => {
       const next: ModelOptionValues = { ...state.modelOptions };
       if (change.fast === true) next.fast = true;
       else if (change.fast !== undefined) delete next.fast;
@@ -3755,24 +3628,19 @@ export class ConversationHost {
       else if (change.answerLength !== undefined)
         next.answerLength = change.answerLength;
       return {
-        state: {
-          ...state,
-          modelOptions: Object.keys(next).length === 0 ? undefined : next,
-        },
-        result: undefined,
+        ...state,
+        modelOptions: Object.keys(next).length === 0 ? undefined : next,
       };
     });
   }
 
   /** A conversation's provider controls, for the request hook; undefined for one Core does not know. */
   providerOptionsOf(id: number): ModelOptionValues | undefined {
-    const stored = this.#state.conversations.find((item) => item.id === id);
+    const stored = this.#find(id);
     if (stored === undefined) return undefined;
     return {
       ...(stored.fast === true ? { fast: true } : {}),
-      ...(stored.answerLength === undefined
-        ? {}
-        : { answerLength: stored.answerLength }),
+      ...given({ answerLength: stored.answerLength }),
     };
   }
 
@@ -3783,10 +3651,7 @@ export class ConversationHost {
 
   async setThinkingLevel(level: ModelThinkingLevel): Promise<void> {
     this.#picked.thinking = true;
-    await this.#change(async (state) => ({
-      state: { ...state, thinkingLevel: level },
-      result: undefined,
-    }));
+    await this.#update(async (state) => ({ ...state, thinkingLevel: level }));
   }
 
   /** What a new conversation starts with: the defaults as they are now. */
@@ -3821,10 +3686,10 @@ export class ConversationHost {
       sectionId,
     } as StoredConversation);
     return {
-      ...(project?.model === undefined ? {} : { model: project.model }),
-      ...(project?.thinkingLevel === undefined
-        ? {}
-        : { thinkingLevel: project.thinkingLevel }),
+      ...given({
+        model: project?.model,
+        thinkingLevel: project?.thinkingLevel,
+      }),
     };
   }
 
@@ -3833,7 +3698,7 @@ export class ConversationHost {
     ref: ModelRef,
     level: string,
   ): { level: ModelThinkingLevel; levels: ModelThinkingLevel[] } {
-    const model = this.#models.getModel(ref.provider, ref.modelId);
+    const model = this.#modelOf(ref);
     if (model === undefined) return { level: "off", levels: ["off"] };
     return {
       level: clampThinkingLevel(model, level as ModelThinkingLevel),
@@ -3875,9 +3740,7 @@ export class ConversationHost {
       model,
       thinkingLevel: thinking.level,
       thinkingLevels: thinking.levels,
-      controls: controlsFor(
-        this.#models.getModel(model.provider, model.modelId),
-      ),
+      controls: controlsFor(this.#modelOf(model)),
     };
   }
 
@@ -3997,21 +3860,18 @@ export class ConversationHost {
 
   /** A provider was disconnected: conversations that used it go back to the built-in model. */
   forgetProvider(providerId: string): Promise<void> {
-    return this.#change(async (state) => {
+    return this.#update(async (state) => {
       if (
         !state.conversations.some((item) => item.model?.provider === providerId)
       )
-        return { state, result: undefined };
+        return state;
       return {
-        state: {
-          ...state,
-          conversations: state.conversations.map((item) =>
-            item.model?.provider === providerId
-              ? { ...item, model: this.#defaultModel, thinkingLevel: "off" }
-              : item,
-          ),
-        },
-        result: undefined,
+        ...state,
+        conversations: state.conversations.map((item) =>
+          item.model?.provider === providerId
+            ? { ...item, model: this.#defaultModel, thinkingLevel: "off" }
+            : item,
+        ),
       };
     });
   }
@@ -4215,7 +4075,7 @@ export class ConversationHost {
         : Object.fromEntries(
             Object.entries(switches).filter(([name]) => !isAdminTool(name)),
           );
-    const levels = this.#toolLevels(state, conversation);
+    const levels = this.#levels("tools", state, conversation);
     const profile = profileOf(state, conversation);
     return {
       projectId: projectOf(state, conversation).project?.id,
@@ -4238,10 +4098,7 @@ export class ConversationHost {
     const levels = this.#levelsFor(state, conversation);
     const hasFolder = this.#folderOf(state, conversation) !== undefined;
     const profile = profileOf(state, conversation);
-    const parent =
-      conversation.workerOf === undefined
-        ? undefined
-        : state.conversations.find((item) => item.id === conversation.workerOf);
+    const parent = this.#find(conversation.workerOf, state);
     const defaults = this.#profileDefaults(profile);
     // A worker starts with a copy of its parent's switches, except where its profile sets a default.
     const inherited = Object.fromEntries(
@@ -4285,10 +4142,7 @@ export class ConversationHost {
       defaults.context !== undefined
     ) {
       const model = conversation.model ?? this.#defaults(state).model;
-      const window = this.#models.getModel(
-        model.provider,
-        model.modelId,
-      )?.contextWindow;
+      const window = this.#modelOf(model)?.contextWindow;
       const reserve = reserveFor(window, defaults.context);
       if (reserve !== undefined) compaction.reserveTokens = reserve;
     }
@@ -4305,9 +4159,9 @@ export class ConversationHost {
     kind: SwitchKind,
     change: Readonly<Record<string, boolean | null>>,
   ): Promise<void> {
-    return this.#change(async (state) => ({
-      state: { ...state, [kind]: applySwitches(state[kind], change) },
-      result: undefined,
+    return this.#update(async (state) => ({
+      ...state,
+      [kind]: applySwitches(state[kind], change),
     }));
   }
 
@@ -4336,31 +4190,29 @@ export class ConversationHost {
     kind: SwitchKind,
     change: Readonly<Record<string, boolean | null>>,
   ): Promise<void> {
-    return this.#change(async (state) => {
+    return this.#update(async (state) => {
       const { [kind]: current, ...rest } = this.#stored(state, id);
       const switches = applySwitches(current, change);
       const conversation: StoredConversation =
         switches === undefined ? rest : { ...rest, [kind]: switches };
       return {
-        state: {
-          ...state,
-          conversations: replaced(state.conversations, id, conversation),
-        },
-        result: undefined,
+        ...state,
+        conversations: replaced(state.conversations, id, conversation),
       };
     });
   }
 
   // ---- Tools: switched on or off by the defaults, a project, or one conversation
 
-  #toolLevels(
+  #levels(
+    kind: SwitchKind,
     state: WorkspaceState,
     conversation: StoredConversation | undefined,
-  ): ToolLevels {
+  ) {
     return {
-      defaults: state.tools,
-      project: projectOf(state, conversation).project?.tools,
-      conversation: conversation?.tools,
+      defaults: state[kind],
+      project: projectOf(state, conversation).project?.[kind],
+      conversation: conversation?.[kind],
     };
   }
 
@@ -4382,9 +4234,7 @@ export class ConversationHost {
             );
             return {
               ...tool,
-              ...(registration?.parameters === undefined
-                ? {}
-                : { parameters: registration.parameters }),
+              ...given({ parameters: registration?.parameters }),
               origin: toolOrigin(group.id, tool.name),
             };
           }),
@@ -4426,23 +4276,12 @@ export class ConversationHost {
 
   // ---- Skills: found on the machine, switched on or off like tools
 
-  #skillLevels(
-    state: WorkspaceState,
-    conversation: StoredConversation | undefined,
-  ): SkillLevels {
-    return {
-      defaults: state.skills,
-      project: projectOf(state, conversation).project?.skills,
-      conversation: conversation?.skills,
-    };
-  }
-
   /** A conversation's skills, its folder's instruction files and its model's window: for its prompt. */
   async conversationSkills(
     id: number,
   ): Promise<ConversationSkills | undefined> {
     const state = this.#state;
-    const stored = state.conversations.find((item) => item.id === id);
+    const stored = this.#find(id, state);
     if (stored === undefined) return undefined;
     const folder = folderFor(state, stored);
     const [scan, folderFiles] = await Promise.all([
@@ -4451,10 +4290,9 @@ export class ConversationHost {
     ]);
     const model = stored.model ?? this.#defaults(state).model;
     return {
-      skills: resolveSkills(scan.skills, this.#skillLevels(state, stored)),
+      skills: resolveSkills(scan.skills, this.#levels("skills", state, stored)),
       folderFiles,
-      window: this.#models.getModel(model.provider, model.modelId)
-        ?.contextWindow,
+      window: this.#modelOf(model)?.contextWindow,
     };
   }
 
@@ -4476,17 +4314,6 @@ export class ConversationHost {
   }
 
   // ---- Agents: found on the machine, switched on or off like skills; `#name` makes a conversation one
-
-  #agentLevels(
-    state: WorkspaceState,
-    conversation: StoredConversation | undefined,
-  ): AgentLevels {
-    return {
-      defaults: state.agents,
-      project: projectOf(state, conversation).project?.agents,
-      conversation: conversation?.agents,
-    };
-  }
 
   /** `#name text`, or a lone `#`: stores the agent the conversation becomes, and says what the model gets instead of the text. */
   async #hashCommand(
@@ -4554,7 +4381,7 @@ export class ConversationHost {
     const state = this.#state;
     const scan = await this.#agents.scan(folderFor(state, stored));
     const def = switchedOn(
-      resolveAgents(scan.agents, this.#agentLevels(state, stored)),
+      resolveAgents(scan.agents, this.#levels("agents", state, stored)),
     ).find((agent) => agent.name === stored.agent);
     if (def === undefined) return undefined;
     let model: ModelRef | undefined;
@@ -4665,11 +4492,13 @@ export class ConversationHost {
       name: def.name,
       description: def.description,
       mode: def.mode ?? "be",
-      ...(def.avatar === undefined ? {} : { avatar: def.avatar }),
-      ...(def.color === undefined ? {} : { color: def.color }),
-      ...(def.tone === undefined ? {} : { tone: def.tone }),
-      ...(def.skills === undefined ? {} : { skills: def.skills }),
-      ...(def.model === undefined ? {} : { model: def.model }),
+      ...given({
+        avatar: def.avatar,
+        color: def.color,
+        tone: def.tone,
+        skills: def.skills,
+        model: def.model,
+      }),
       ...(active.modelMissing ? { modelMissing: true } : {}),
       toolProblems: active.tools.problems,
     };
@@ -4690,16 +4519,13 @@ export class ConversationHost {
           `${input.agent} runs as a subagent: write what it should do after #${input.agent}.`,
         );
     }
-    await this.#change(async (state) => {
+    await this.#update(async (state) => {
       const { agent: _agent, ...rest } = this.#stored(state, id);
       const conversation: StoredConversation =
         input.agent === null ? rest : { ...rest, agent: input.agent };
       return {
-        state: {
-          ...state,
-          conversations: replaced(state.conversations, id, conversation),
-        },
-        result: undefined,
+        ...state,
+        conversations: replaced(state.conversations, id, conversation),
       };
     });
     return this.activeAgent(id);
@@ -4713,10 +4539,7 @@ export class ConversationHost {
     const state = this.#state;
     const root =
       input.conversation !== undefined
-        ? folderFor(
-            state,
-            state.conversations.find((item) => item.id === input.conversation),
-          )
+        ? folderFor(state, this.#find(input.conversation, state))
         : input.project !== undefined
           ? this.#project(state, input.project).folders[0]
           : undefined;
@@ -4732,10 +4555,8 @@ export class ConversationHost {
     const state = this.#state;
     if (input.conversation !== undefined)
       return [
-        ...(projectOf(
-          state,
-          state.conversations.find((item) => item.id === input.conversation),
-        ).project?.folders ?? []),
+        ...(projectOf(state, this.#find(input.conversation, state)).project
+          ?.folders ?? []),
       ];
     if (input.project !== undefined)
       return [...this.#project(state, input.project).folders];
@@ -4787,7 +4608,7 @@ export class ConversationHost {
         scan.agents,
         stored === undefined
           ? { defaults: state.agents, project: project?.agents }
-          : this.#agentLevels(state, stored),
+          : this.#levels("agents", state, stored),
       ),
       roots: scan.roots,
       defaults: state.agents ?? {},
@@ -4841,17 +4662,14 @@ export class ConversationHost {
       if ((this.#state.workspaceFolders ?? []).includes(added))
         throw new WorkspaceError(409, `${added} is already in the list.`);
     }
-    await this.#change(async (current) => {
+    await this.#update(async (current) => {
       const list = (current.workspaceFolders ?? []).filter(
         (path) => path !== change.remove,
       );
       if (added !== undefined) list.push(added);
       return {
-        state: {
-          ...current,
-          workspaceFolders: list.length === 0 ? undefined : list,
-        },
-        result: undefined,
+        ...current,
+        workspaceFolders: list.length === 0 ? undefined : list,
       };
     });
     return this.workspaceFolders();
@@ -4878,32 +4696,23 @@ export class ConversationHost {
     this.#agents.refresh();
   }
 
-  #checkAgents(change: SetAgents): void {
-    for (const name of Object.keys(change.agents))
-      if (!/^[A-Za-z0-9._-]{1,64}$/.test(name))
-        throw new WorkspaceError(400, `"${name}" is not an agent name.`);
-  }
-
   async setDefaultAgents(change: SetAgents): Promise<AgentDefCatalog> {
-    this.#checkAgents(change);
+    this.#checkNames("an agent", change.agents);
     await this.#setDefaultSwitches("agents", change.agents);
     if (change.startAs !== undefined) {
       const startAs = change.startAs ?? undefined;
-      await this.#change(async (state) => ({
-        state: { ...state, startAs },
-        result: undefined,
-      }));
+      await this.#update(async (state) => ({ ...state, startAs }));
     }
     return this.agentCatalog();
   }
 
   setProjectAgents(id: string, change: SetAgents): Promise<Project> {
-    this.#checkAgents(change);
+    this.#checkNames("an agent", change.agents);
     return this.#setProjectSwitches(id, "agents", change.agents);
   }
 
   setConversationAgents(id: number, change: SetAgents): Promise<void> {
-    this.#checkAgents(change);
+    this.#checkNames("an agent", change.agents);
     return this.#setConversationSwitches(id, "agents", change.agents);
   }
 
@@ -4935,26 +4744,26 @@ export class ConversationHost {
     this.#skills.refresh();
   }
 
-  #checkSkills(change: SetSkills): void {
-    for (const name of Object.keys(change.skills))
+  #checkNames(what: string, switches: Readonly<Record<string, unknown>>): void {
+    for (const name of Object.keys(switches))
       if (!/^[A-Za-z0-9._-]{1,64}$/.test(name))
-        throw new WorkspaceError(400, `"${name}" is not a skill name.`);
+        throw new WorkspaceError(400, `"${name}" is not ${what} name.`);
   }
 
   setDefaultSkills(change: SetSkills): Promise<SkillCatalog> {
-    this.#checkSkills(change);
+    this.#checkNames("a skill", change.skills);
     return this.#setDefaultSwitches("skills", change.skills).then(() =>
       this.skillCatalog(),
     );
   }
 
   setProjectSkills(id: string, change: SetSkills): Promise<Project> {
-    this.#checkSkills(change);
+    this.#checkNames("a skill", change.skills);
     return this.#setProjectSwitches(id, "skills", change.skills);
   }
 
   setConversationSkills(id: number, change: SetSkills): Promise<void> {
-    this.#checkSkills(change);
+    this.#checkNames("a skill", change.skills);
     return this.#setConversationSwitches(id, "skills", change.skills);
   }
 
@@ -5025,10 +4834,7 @@ export class ConversationHost {
       stored = this.#stored(state, this.coordinatorId);
     } else {
       const project = this.#project(state, request.target.lead);
-      const existing =
-        project.coordinator === undefined
-          ? undefined
-          : state.conversations.find((item) => item.id === project.coordinator);
+      const existing = this.#find(project.coordinator, state);
       const section = state.sections.find(
         (item) => item.projectId === project.id,
       );
@@ -5096,10 +4902,7 @@ export class ConversationHost {
     );
     const folder = this.#folderOf(state, stored);
     const agent = this.#agentFor(state, stored);
-    const window = this.#models.getModel(
-      agent.model.provider,
-      agent.model.modelId,
-    )?.contextWindow;
+    const window = this.#modelOf(agent.model)?.contextWindow;
     const found =
       stored.id === 0 ? undefined : await this.conversationSkills(stored.id);
     // The sections Durable sends before the instructions, in the order the extensions add them.
@@ -5110,7 +4913,7 @@ export class ConversationHost {
             switchedOn(
               resolveAgents(
                 (await this.#agents.scan(folder)).agents,
-                this.#agentLevels(state, stored),
+                this.#levels("agents", state, stored),
               ),
             ).filter((def) => listed === "all" || listed.includes(def.name)),
           )
@@ -5163,9 +4966,7 @@ export class ConversationHost {
           group: group.name,
           enabled: tool.enabled && tool.unavailable === undefined,
           source: tool.source,
-          ...(tool.unavailable === undefined
-            ? {}
-            : { unavailable: tool.unavailable }),
+          ...given({ unavailable: tool.unavailable }),
         })),
       ),
       message: envelope(OWNER_MESSAGE, "Where are we on the release?"),
@@ -5179,10 +4980,7 @@ export class ConversationHost {
     const stored = this.#stored(state, id);
     const folder = this.#folderOf(state, stored);
     const agent = this.#agentFor(state, stored);
-    const limit = this.#models.getModel(
-      agent.model.provider,
-      agent.model.modelId,
-    )?.contextWindow;
+    const limit = this.#modelOf(agent.model)?.contextWindow;
     const scan = await (await this.#channel(id)).contextScan();
     const used = scan.used;
     const found = await this.conversationSkills(id);
@@ -5239,7 +5037,7 @@ export class ConversationHost {
         (await this.#agents.scan(folder)).agents.filter(
           (agent) => agent.status === "ok",
         ),
-        this.#agentLevels(state, stored),
+        this.#levels("agents", state, stored),
       ),
       folderFiles: found?.folderFiles ?? [],
       instructions: this.#instructions(state, stored),
@@ -5288,12 +5086,9 @@ export class ConversationHost {
 
   /** Sets the owner's instructions for every conversation; empty removes them. */
   setInstructions(text: string): Promise<void> {
-    return this.#change(async (state) => ({
-      state: {
-        ...state,
-        instructions: text.trim() === "" ? undefined : text,
-      },
-      result: undefined,
+    return this.#update(async (state) => ({
+      ...state,
+      instructions: text.trim() === "" ? undefined : text,
     }));
   }
 
@@ -5477,10 +5272,7 @@ export class ConversationHost {
           : Math.min(...messages.map((item) => item.since ?? Date.now()));
       // A worker is filed in the workspace with its start; any other child is dated only while it runs.
       const started =
-        busySince ??
-        this.#state.conversations.find((item) => item.id === record.id)
-          ?.createdAt ??
-        task?.since;
+        busySince ?? this.#find(record.id)?.createdAt ?? task?.since;
       agents.push({
         id: record.id,
         taskId: record.owner.taskId,
@@ -5520,7 +5312,7 @@ export class ConversationHost {
     const name =
       id === this.coordinatorId
         ? this.#state.profile.name
-        : this.#state.conversations.find((item) => item.id === id)?.title;
+        : this.#find(id)?.title;
     return {
       kind: "agent",
       conversationId: id,
@@ -5563,7 +5355,7 @@ export class ConversationHost {
     // question steps aside, the agent's turn ends, and it reads the message next. A coordinated question (a project
     // coordinator's, or one a worker waits on) and a saved one stay waiting: only an answer to them settles them.
     if (from.trust === "owner") {
-      const stored = this.#state.conversations.find((item) => item.id === id);
+      const stored = this.#find(id);
       const coordinated =
         stored?.coordinatorOf !== undefined || stored?.workerOf !== undefined;
       for (const ask of channel.waitingAsks()) {
@@ -5592,7 +5384,7 @@ export class ConversationHost {
       }
     }
     const named = await this.#change(async (state) => {
-      const stored = state.conversations.find((item) => item.id === id);
+      const stored = this.#find(id, state);
       if (stored === undefined) return { state, result: undefined };
       // The title is what was asked, not the `#name` that chose who answers.
       const asked = hash.changed ? hash.text : message.text;
@@ -5658,18 +5450,15 @@ export class ConversationHost {
         this.#log.warn("the title model gave no title");
         return;
       }
-      await this.#change(async (state) => {
-        const stored = state.conversations.find((item) => item.id === id);
-        if (stored?.title !== first) return { state, result: undefined };
+      await this.#update(async (state) => {
+        const stored = this.#find(id, state);
+        if (stored?.title !== first) return state;
         return {
-          state: {
-            ...state,
-            conversations: replaced(state.conversations, id, (item) => ({
-              ...item,
-              title,
-            })),
-          },
-          result: undefined,
+          ...state,
+          conversations: replaced(state.conversations, id, (item) => ({
+            ...item,
+            title,
+          })),
         };
       });
     } catch (error) {
@@ -5828,8 +5617,7 @@ export class ConversationHost {
     // Coordinators only delegate and can be cleared: nothing sensible could open a fork of one.
     if (
       id === this.coordinatorId ||
-      this.#state.conversations.find((item) => item.id === id)
-        ?.coordinatorOf !== undefined
+      this.#find(id)?.coordinatorOf !== undefined
     )
       throw new WorkspaceError(
         409,
