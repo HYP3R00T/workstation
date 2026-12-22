@@ -3,6 +3,7 @@
 // Reading stops while the page is hidden and while nothing shows them.
 
 import type {
+  MachineLoad,
   SubscriptionUsage,
   UsageDay,
   UsageSummary,
@@ -11,18 +12,8 @@ import { useSyncExternalStore } from "react";
 import { read as fetchJson } from "@/lib/api.ts";
 import { usePreferences } from "./preferences.tsx";
 
-type MachineLoad = {
-  hostname: string;
-  /** Logical CPUs. */
-  cores?: number;
-  /** Percent, from the one-minute load average over the CPU count. */
-  cpu: number;
-  memoryUsed: number;
-  memoryTotal: number;
-  /** The disk that holds the home folder, when Core could read it. */
-  diskUsed?: number;
-  diskTotal?: number;
-};
+/** The CPU use from which the bar and its pop-up turn to the warning colour. */
+export const CPU_BUSY = 85;
 
 function polled<T>(url: string, every: number) {
   let value: T | undefined;
@@ -74,6 +65,11 @@ export function useMachine(): MachineLoad | undefined {
 /** "11.2G": bytes as gigabytes. */
 export function gigabytes(bytes: number): string {
   return `${(bytes / 1024 ** 3).toFixed(1)}G`;
+}
+
+/** "9.0 of 32 GB": memory in use. */
+export function memoryText(used: number, total: number): string {
+  return `${(used / 1024 ** 3).toFixed(1)} of ${Math.round(total / 1024 ** 3)} GB`;
 }
 
 /** Every token spent on this machine, read from Core each minute. */

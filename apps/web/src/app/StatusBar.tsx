@@ -12,6 +12,7 @@ import { useNeedsYouCount } from "@/features/inbox/inbox-entries.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
 import type { Status } from "@/state/connection.ts";
 import {
+  CPU_BUSY,
   fullest,
   gigabytes,
   useMachine,
@@ -22,6 +23,8 @@ import {
 } from "@/state/machine.ts";
 import { runState } from "@/state/run-state.ts";
 import { useShell } from "@/state/shell.ts";
+import { MachinePopup } from "./MachinePopup.tsx";
+import { Readout, SEGMENT } from "./Readout.tsx";
 
 const compact = new Intl.NumberFormat(undefined, {
   notation: "compact",
@@ -168,17 +171,19 @@ export function StatusBar({
         </Segment>
       )}
       {machine === undefined ? null : (
-        <Segment
-          label="Machine load"
+        <Readout
+          title="Machine load"
+          align="end"
           className="max-sm:hidden"
           onClick={() => shell.selectActivity("activity")}
+          popup={() => <MachinePopup machine={machine} />}
         >
-          <span className={cn(machine.cpu >= 85 && "text-warning")}>
+          <span className={cn(machine.cpu >= CPU_BUSY && "text-warning")}>
             CPU {machine.cpu}%
           </span>
           <span className="text-muted-foreground/50">·</span>
           RAM {gigabytes(machine.memoryUsed)}
-        </Segment>
+        </Readout>
       )}
     </footer>
   );
@@ -204,10 +209,7 @@ function Segment({
           type="button"
           aria-label={label}
           onClick={onClick}
-          className={cn(
-            "flex h-6 shrink-0 items-center gap-1.5 rounded-md px-1.5 tabular-nums outline-none hover:bg-foreground/8 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
-            className,
-          )}
+          className={cn(SEGMENT, className)}
         />
       }
     >
