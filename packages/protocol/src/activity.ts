@@ -105,3 +105,42 @@ export const CoreReport = z.object({
 });
 
 export type CoreReport = z.infer<typeof CoreReport>;
+
+/** One thing a run did: asked a model, called a tool, or something Durable did, such as a summary. */
+export const TraceStep = z.object({
+  kind: z.enum(["model", "tool", "note"]),
+  /** The model, the tool, or what happened. */
+  name: z.string(),
+  at: z.number(),
+  ms: z.number().nonnegative().optional(),
+  /** A tool's arguments or the model's words, on one line. */
+  text: z.string().optional(),
+  error: z.string().optional(),
+  /** What a model request sent, how much of that came from the provider's cache, and what came back. */
+  input: z.number().nonnegative().optional(),
+  cached: z.number().nonnegative().optional(),
+  output: z.number().nonnegative().optional(),
+  cost: z.number().nonnegative().optional(),
+  /** How many characters a tool gave back. */
+  size: z.number().int().nonnegative().optional(),
+  /** The conversation of the agent the call started. */
+  conversationId: ConversationId.optional(),
+});
+
+export type TraceStep = z.infer<typeof TraceStep>;
+
+/** `GET /api/conversations/:id/trace?at=`: one run, from the message that started it to its end. */
+export const RunTrace = z.object({
+  /** The entry of the message that started it. */
+  id: z.number().int(),
+  conversationId: ConversationId,
+  /** The message, on one line. */
+  text: z.string(),
+  at: z.number(),
+  ms: z.number().nonnegative(),
+  steps: z.array(TraceStep),
+  /** The run before this one. */
+  previous: z.number().int().optional(),
+});
+
+export type RunTrace = z.infer<typeof RunTrace>;

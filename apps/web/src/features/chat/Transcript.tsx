@@ -103,6 +103,7 @@ export function ItemView({
     case "toolResult":
       return (
         <AgentTurn
+          conversationId={conversationId}
           items={[item]}
           loadFull={loadFull}
           {...(onBranch === undefined ? {} : { onBranch })}

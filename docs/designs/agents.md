@@ -58,6 +58,12 @@ An event schedule can start itself, such as when its work writes into the folder
 
 A schedule fails when it cannot start, cannot look, or its run ends with an error. The second failure in a row puts one item in the Inbox, and no more until it has worked again. Being offline is not a failure.
 
+## Traces
+
+A run's trace is every model request and tool call of it, with its time, tokens and result size. It is read from the conversation's stored entries (`engine/trace.ts`), so nothing extra is recorded and old runs can be read too. The chart button under an answer and beside an Activity row opens it.
+
+The `trace` tool gives an agent the same, with recent activity and errors. An agent sees its project's conversations, one outside every project sees itself and the workers it started, and Athena sees all.
+
 ## Agent files
 
 A Markdown file with frontmatter, in the format Claude Code reads. The body is the agent's instructions.

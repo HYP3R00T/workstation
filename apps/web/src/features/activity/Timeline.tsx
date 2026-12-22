@@ -10,11 +10,13 @@ import {
   EmptyMedia,
   EmptyTitle,
   ErrorLine,
+  IconButton,
   StatusIcon,
 } from "@workstation/ui";
 import {
   ActivityIcon,
   ArrowRightLeftIcon,
+  ChartGanttIcon,
   CircleXIcon,
   PowerIcon,
 } from "lucide-react";
@@ -23,6 +25,7 @@ import { shortCount } from "@/features/chat/UsageChip.tsx";
 import { useFetched } from "@/lib/use-fetched.ts";
 import { useNow } from "@/lib/use-now.ts";
 import { elapsed } from "@/state/run-state.ts";
+import { askedTrace } from "@/state/trace.ts";
 import { placeOf } from "@/state/workspace.ts";
 
 export const REPORT_KIND: Record<string, string> = {
@@ -233,15 +236,26 @@ function Row({
   return id === undefined || info === undefined ? (
     <div className={className}>{body}</div>
   ) : (
-    <button
-      type="button"
-      onClick={() => onOpen(id)}
-      className={cn(
-        className,
-        "text-left outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring",
+    <div className="group/row flex items-center rounded-lg hover:bg-accent">
+      <button
+        type="button"
+        onClick={() => onOpen(id)}
+        className={cn(
+          className,
+          "min-w-0 flex-1 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        )}
+      >
+        {body}
+      </button>
+      {kind !== "answer" ? null : (
+        <IconButton
+          className="mr-1 text-muted-foreground"
+          label="Steps, times and tokens"
+          onClick={() => askedTrace.set({ conversationId: id, at: event.at })}
+        >
+          <ChartGanttIcon />
+        </IconButton>
       )}
-    >
-      {body}
-    </button>
+    </div>
   );
 }

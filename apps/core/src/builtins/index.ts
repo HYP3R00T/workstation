@@ -9,6 +9,7 @@ import { hooksGroup } from "./hooks/tool.ts";
 import { decisionsGroup, imagesGroup, modelsGroup } from "./models/tool.ts";
 import { scheduleGroup } from "./schedule/tool.ts";
 import { studiosGroup } from "./studios/tool.ts";
+import { traceGroup } from "./trace/tool.ts";
 import { webGroup } from "./web/tool.ts";
 
 type BuiltinManifest = {
@@ -56,6 +57,14 @@ export const BUILTINS: readonly BuiltinManifest[] = [
       "Lets an agent write and test hooks, and ask you to switch them on or off.",
     file: here("./hooks/tool.ts"),
     group: hooksGroup,
+  },
+  {
+    id: "trace",
+    name: "Looking back",
+    description:
+      "Lets an agent see what a run did, step by step, and what failed lately.",
+    file: here("./trace/tool.ts"),
+    group: traceGroup,
   },
   {
     id: "web",

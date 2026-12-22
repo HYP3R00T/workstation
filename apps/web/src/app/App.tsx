@@ -12,6 +12,7 @@ import { DEFAULT_FONT, useAppliedFonts } from "@/features/appearance/fonts.ts";
 import { ThemePicker } from "@/features/appearance/ThemePicker.tsx";
 import { Chat } from "@/features/chat/Chat.tsx";
 import { StartContext } from "@/features/chat/StartContext.tsx";
+import { TraceDialog } from "@/features/chat/TraceDialog.tsx";
 import { useConversation } from "@/features/chat/use-conversation.ts";
 import { GalleryPage } from "@/features/gallery/GalleryPage.tsx";
 import { HomeBackdrop, HomePage } from "@/features/home/HomePage.tsx";
@@ -436,6 +437,7 @@ function Workbench({ conversation }: { conversation: Conversation }) {
             />
             <StudiosHost conversation={conversation} />
             <HookQuestion />
+            <TraceDialog />
             {firstRunDue && workspace !== undefined ? (
               <FirstRun
                 profile={workspace.profile}

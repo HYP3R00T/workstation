@@ -19,9 +19,16 @@ import {
   ThinkingChoice,
   UpdateConversation,
 } from "@workstation/protocol";
+import { z } from "zod";
 import { RequestError } from "../../shared/errors.ts";
 import { type Api, created } from "../router.ts";
 import { parse } from "../wire.ts";
+
+/** Which run: the one this entry is part of, or the one going on then. */
+const TraceQuery = z.object({
+  entry: z.coerce.number().int().positive().optional(),
+  at: z.coerce.number().positive().optional(),
+});
 
 /** Messages may carry images. */
 const MAX_MESSAGE_BYTES = 64 * 1024 * 1024;
@@ -76,6 +83,12 @@ export function conversationsRoutes({ on, options }: Api): void {
         "cache-control": "private, max-age=31536000, immutable",
       });
     },
+  );
+  on("GET", "/api/conversations/:n/trace", (c, id) =>
+    conversation.traces.run(
+      id,
+      parse(TraceQuery, Object.fromEntries(c.url.searchParams)),
+    ),
   );
   on("GET", "/api/conversations/:n/prompt", (_, id) =>
     conversation.prompt.finalPrompt(id),

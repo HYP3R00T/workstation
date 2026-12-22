@@ -270,6 +270,7 @@ export function Chat({
                   turn.kind === "agent" ? (
                     <Fragment key={turn.items[0]?.id}>
                       <AgentTurn
+                        conversationId={conversationId}
                         items={turn.items}
                         liveTools={turn === lastTurn ? activeTools : []}
                         working={turn === lastTurn && live.busy}

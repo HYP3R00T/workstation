@@ -16,9 +16,16 @@ import {
   TraceLine,
   TraceTitle,
 } from "@workstation/ui";
-import { CheckIcon, CopyIcon, GitBranchIcon, ListTreeIcon } from "lucide-react";
+import {
+  ChartGanttIcon,
+  CheckIcon,
+  CopyIcon,
+  GitBranchIcon,
+  ListTreeIcon,
+} from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { Markdown } from "@/components/Markdown.tsx";
+import { askedTrace } from "@/state/trace.ts";
 import { ActivityMessage } from "./ActivityMessage.tsx";
 import { ErrorGroupRow } from "./ErrorGroupRow.tsx";
 import { answeredAfter, type ErrorEntry, groupErrors } from "./error-groups.ts";
@@ -43,6 +50,7 @@ export function AgentMessage({ children }: { children: ReactNode }) {
 
 /** Group a reply's activity so the conversation shows the result and one place to inspect the work. */
 export function AgentTurn({
+  conversationId,
   items,
   liveTools = [],
   working = false,
@@ -52,6 +60,8 @@ export function AgentTurn({
   onBranch,
   onRetry,
 }: {
+  /** Where it is, for its steps; none for a turn shown without a conversation. */
+  conversationId?: number | undefined;
   items: Item[];
   /** Tries the last answer again; given to the newest turn when the conversation is idle and failed. */
   onRetry?: () => void;
@@ -258,10 +268,19 @@ export function AgentTurn({
           <div key={part.key}>{part.render(false)}</div>
         ))}
       </MessageContent>
-      {answer === undefined ? null : (
+      {working || last === undefined ? null : (
         <MessageFooter className="-mt-1 -ml-1.5 gap-0.5 px-0">
           {words === "" ? null : <CopyAction text={words} />}
-          {onBranch === undefined ? null : (
+          {conversationId === undefined ? null : (
+            <IconButton
+              className="text-muted-foreground"
+              label="Steps, times and tokens"
+              onClick={() => askedTrace.set({ conversationId, entry: last.id })}
+            >
+              <ChartGanttIcon />
+            </IconButton>
+          )}
+          {onBranch === undefined || answer === undefined ? null : (
             <IconButton
               className="text-muted-foreground"
               label="Branch in a new conversation"

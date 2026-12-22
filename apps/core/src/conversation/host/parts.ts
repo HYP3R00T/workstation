@@ -29,6 +29,7 @@ import type { WorkspaceStore } from "./store.ts";
 import type { Subagents } from "./subagents.ts";
 import type { Switches } from "./switches.ts";
 import type { ToolSwitches } from "./tool-switches.ts";
+import type { Traces } from "./traces.ts";
 import type { UsageTotals } from "./usage.ts";
 import type { WorkLedger } from "./work-ledger.ts";
 
@@ -44,6 +45,7 @@ export type HostParts = {
   readonly questions: Questions;
   readonly inbox: Inbox;
   readonly runs: Runs;
+  readonly traces: Traces;
   readonly notes: Notes;
   readonly review: MemoryReview;
   readonly background: BackgroundModel;

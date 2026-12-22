@@ -34,7 +34,7 @@ Name a file for the one thing it holds, and begin it with a comment that says wh
 | `http/`                                | The router and one file of routes per topic in `routes/`                                                          |
 | `conversation/`                        | Conversations and the workspace. `host/` has one file per thing the host does; `host.ts` joins them               |
 | `engine/`                              | The only code that imports Pi                                                                                     |
-| `tools/`, `builtins/`                  | The tools agents call: `bash` with its background commands, `wait`, `agent` and `ask_human` in `tools`; admin, schedule, studios, hooks, models and web in `builtins` |
+| `tools/`, `builtins/`                  | The tools agents call: `bash` with its background commands, `wait`, `agent` and `ask_human` in `tools`; admin, schedule, studios, hooks, trace, models and web in `builtins` |
 | `agents/`, `skills/`, `profiles/`      | Finding agent files and skills; Workstation's own three profiles                                                  |
 | `hooks/`                               | Finding, agreeing to and running the owner's hooks                                                                |
 | `providers/`, `usage/`                 | Model providers and their sign-ins; tokens, cost and subscription limits                                          |

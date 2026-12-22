@@ -40,6 +40,7 @@ import { Subagents } from "./host/subagents.ts";
 import { Switches } from "./host/switches.ts";
 import { connectTools } from "./host/tool-slots.ts";
 import { ToolSwitches } from "./host/tool-switches.ts";
+import { Traces } from "./host/traces.ts";
 import { UsageTotals } from "./host/usage.ts";
 import { WorkLedger } from "./host/work-ledger.ts";
 import type { MergeRecovery } from "./merge-recovery.ts";
@@ -64,6 +65,7 @@ export class ConversationHost implements HostParts {
   readonly questions = new Questions(this);
   readonly inbox = new Inbox(this);
   readonly runs = new Runs(this);
+  readonly traces = new Traces(this);
   readonly notes = new Notes(this);
   readonly review = new MemoryReview(this);
   readonly background = new BackgroundModel(this);
