@@ -10,11 +10,6 @@ import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
 } from "@workstation/ui";
 import { ChevronRightIcon } from "lucide-react";
 import { SettingSelect, SettingsRow } from "@/features/preferences/layout.tsx";
@@ -99,45 +94,23 @@ export function ThresholdRows({
           }),
         ].map(({ field, label, items }) => {
           const value = compaction?.[field];
-          if (page)
-            return (
-              <SettingsRow key={field} label={label} indent>
-                <SettingSelect
-                  label={label}
-                  value={value === undefined ? "default" : String(value)}
-                  items={items}
-                  onChange={(next) =>
-                    onChange({
-                      [field]: next === "default" ? null : Number(next),
-                    })
-                  }
-                />
-              </SettingsRow>
-            );
-          return (
+          const choice = {
+            label,
+            value: value === undefined ? "default" : String(value),
+            items,
+            onChange: (next: string) =>
+              onChange({ [field]: next === "default" ? null : Number(next) }),
+          };
+          return page ? (
+            <SettingsRow key={field} label={label} indent>
+              <SettingSelect {...choice} />
+            </SettingsRow>
+          ) : (
             <div key={field} className="flex items-center gap-2">
               <span className="flex-1">{label}</span>
-              <Select
-                items={items}
-                value={value === undefined ? "default" : String(value)}
-                onValueChange={(next) => {
-                  if (next === null) return;
-                  onChange({
-                    [field]: next === "default" ? null : Number(next),
-                  });
-                }}
-              >
-                <SelectTrigger size="sm" aria-label={label}>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent align="end">
-                  {items.map((item) => (
-                    <SelectItem key={item.value} value={item.value}>
-                      {item.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <span className="shrink-0">
+                <SettingSelect {...choice} />
+              </span>
             </div>
           );
         })}
