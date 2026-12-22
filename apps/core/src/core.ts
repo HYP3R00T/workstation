@@ -250,6 +250,7 @@ export async function startCore(
       storagePath: data.durable,
       searchPath: home.search,
       hooksPath: home.hooks,
+      commandsPath: home.commands,
       newComputer,
       models: providers.models,
       defaultModel: providers.defaultModel,

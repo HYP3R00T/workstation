@@ -54,6 +54,8 @@ export type ConversationOptions = {
   searchPath?: string;
   /** Where the hooks the owner said yes to are kept; in memory only unless given. */
   hooksPath?: string;
+  /** Where background commands keep their output; a temporary folder unless given. */
+  commandsPath?: string;
   /** The owner's folder was used on another computer, never on this one: Athena is told to check its setup/. */
   newComputer?: boolean;
   /** Every provider and its auth; see providers.ts. */

@@ -16,16 +16,18 @@ import { createCodemodeExtension } from "../engine/durable-codemode.ts";
 import { createFitImagesExtension } from "../engine/durable-images-fit.ts";
 import { createToolSearchExtension } from "../engine/durable-tool-search.ts";
 import {
-  createBashTool,
   createEditTool,
   createReadTool,
   createWriteTool,
   type ImageProcessor,
 } from "../engine/durable-tools.ts";
 import { createSecretsExtension } from "../secrets/mask.ts";
+import { maskSecrets } from "../secrets/store.ts";
 import { switchAt } from "../shared/switches.ts";
 import { agentsGroup } from "./agent/tool.ts";
 import { askGroup } from "./ask.ts";
+import { Commands } from "./command/process.ts";
+import { commandsGroup } from "./command/tool.ts";
 
 /** A group with its code. Later an "agent" group wraps another agent installed on the machine; see the design note. */
 export type ToolGroupEntry = ToolGroup & {
@@ -55,13 +57,17 @@ export class ToolCatalog {
   #groups: readonly ToolGroupEntry[];
   /** Extensions with no tools of their own, such as hooks every tool result passes through. */
   readonly support: readonly Extension[];
+  /** The commands running in the background. */
+  readonly commands: Commands;
   readonly #byName = new Map<string, ToolGroupEntry>();
   #registry: Registry | undefined;
   constructor(
     groups: readonly ToolGroupEntry[],
     support: readonly Extension[] = [],
+    commands: Commands = new Commands(),
   ) {
     this.#groups = groups;
+    this.commands = commands;
     this.support = support;
     this.#index();
   }
@@ -240,28 +246,10 @@ export function applySwitches(
  * are on wherever a conversation has one: a tool that is switched on is allowed, and the agent asks with `ask_human`
  * where a decision is the owner's. The defaults, a project or a conversation can switch them off.
  */
-function folderGroups(
-  images: ImageProcessor | undefined,
-  secrets: CatalogOptions["secrets"],
-  shorten: CatalogOptions["shorten"],
-): ToolGroupEntry[] {
+function folderGroups(images: ImageProcessor | undefined): ToolGroupEntry[] {
   const read = createReadTool(images === undefined ? {} : { images });
   const write = createWriteTool();
   const edit = createEditTool();
-  // The owner's secrets are in every command's environment, by name, and rtk may shorten the command's output.
-  const bash = createBashTool(
-    secrets === undefined && shorten === undefined
-      ? {}
-      : {
-          prepare: async (execution, api) => {
-            const id = Number(api.conversationId);
-            if (secrets !== undefined)
-              Object.assign(execution.env, secrets.values(id));
-            const shorter = await shorten?.(execution.command);
-            if (shorter !== undefined) execution.command = shorter;
-          },
-        },
-  );
   return [
     {
       id: "files",
@@ -294,23 +282,6 @@ function folderGroups(
         tools: [read, write, edit],
       },
       registrations: [read, write, edit],
-    },
-    {
-      id: "commands",
-      name: "Commands",
-      description: "Run shell commands in the project's folder.",
-      kind: "builtin",
-      needsFolder: true,
-      tools: [
-        {
-          name: bash.name,
-          label: "Shell",
-          description: "Run a command and read its output.",
-          enabledByDefault: true,
-        },
-      ],
-      extension: { name: "workstation-commands", tools: [bash] },
-      registrations: [bash],
     },
   ];
 }
@@ -393,6 +364,8 @@ type CatalogOptions = {
     values: (conversationId: number) => Readonly<Record<string, string>>;
     all: () => Readonly<Record<string, string>>;
   };
+  /** Runs the background commands; one with a temporary folder unless given. */
+  commands?: Commands;
   /** A shorter-output form of a shell command (rtk), or undefined to run it as it is. */
   shorten?: (command: string) => Promise<string | undefined>;
 };
@@ -402,9 +375,15 @@ export function createToolCatalog(
   extra: readonly ToolGroupEntry[] = [],
   options: CatalogOptions = {},
 ) {
+  const commands = options.commands ?? new Commands();
   return new ToolCatalog(
     [
-      ...folderGroups(options.images, options.secrets, options.shorten),
+      ...folderGroups(options.images),
+      commandsGroup(commands, {
+        env: (id) => options.secrets?.values(id) ?? {},
+        mask: (text) => maskSecrets(text, options.secrets?.all() ?? {}),
+        shorten: options.shorten,
+      }),
       askGroup(),
       agentsGroup(),
       ...BUILTINS.map((builtin) => builtin.group()),
@@ -421,5 +400,6 @@ export function createToolCatalog(
         ? []
         : [createSecretsExtension(options.secrets.all)]),
     ],
+    commands,
   );
 }

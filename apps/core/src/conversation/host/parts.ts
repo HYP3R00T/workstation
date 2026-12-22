@@ -4,6 +4,7 @@ import type { ActiveAgents } from "./active-agent.ts";
 import type { AgentCatalog } from "./agents.ts";
 import type { BackgroundModel } from "./background-model.ts";
 import type { Channels } from "./channels.ts";
+import type { BackgroundCommands } from "./commands.ts";
 import type { Conversations } from "./conversations.ts";
 import type { CoordinatorProfiles } from "./coordinator-profile.ts";
 import type { Coordinators } from "./coordinators.ts";
@@ -47,6 +48,7 @@ export type HostParts = {
   readonly review: MemoryReview;
   readonly background: BackgroundModel;
   readonly hooks: OwnerHooks;
+  readonly commands: BackgroundCommands;
   readonly coordinatorFiles: CoordinatorProfiles;
   readonly models: ModelChoices;
   readonly instructions: Instructions;

@@ -25,6 +25,8 @@ export const TaskInfo = z.object({
   signals: z.array(z.string()).optional(),
   /** When Core first saw it running, in milliseconds since the epoch (since Core started, for older tasks). */
   since: z.number().optional(),
+  /** What it is about, such as the command a background command runs. */
+  about: z.string().optional(),
 });
 
 export type TaskInfo = z.infer<typeof TaskInfo>;

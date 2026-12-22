@@ -52,6 +52,8 @@ export type Home = {
   readonly activity: string;
   /** Which hooks the owner said yes to on this computer, and what hooks did last. */
   readonly hooks: string;
+  /** What background commands printed, for a week. */
+  readonly commands: string;
 };
 
 const defaultMachineHome = (userHome: string) => join(userHome, ".workstation");
@@ -80,6 +82,7 @@ export function resolveHome(
     subscriptions: join(core, "subscriptions.json"),
     activity: join(core, "activity.json"),
     hooks: join(core, "hooks.json"),
+    commands: join(core, "commands"),
   };
 }
 

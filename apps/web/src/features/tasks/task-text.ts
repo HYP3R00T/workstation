@@ -25,6 +25,8 @@ export function label(task: TaskInfo): string {
       return "background agent";
     case "workstation.agent-message":
       return "message to an agent";
+    case "workstation.command":
+      return "command";
     default:
       return "background work";
   }
@@ -49,6 +51,8 @@ function doing(task: TaskInfo): string {
       return "Background agent working";
     case "workstation.agent-message":
       return "Waiting for another agent's answer";
+    case "workstation.command":
+      return task.about ?? "Running a command";
     default:
       return "Working in the background";
   }

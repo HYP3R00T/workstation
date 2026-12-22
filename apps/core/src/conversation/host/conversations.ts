@@ -65,6 +65,7 @@ export class Conversations extends HostPart {
 
   /** A conversation the owner put away or deleted has ended, for the hooks that run then. */
   #ended(stored: StoredConversation): void {
+    this.host.commands.stopAll(stored.id);
     // Nothing was ever sent in it.
     if (stored.updatedAt === stored.createdAt) return;
     void this.host.hooks.run("conversation-end", stored.id, {});

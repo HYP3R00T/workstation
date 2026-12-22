@@ -20,6 +20,7 @@ import type { SecretStore } from "../../secrets/store.ts";
 import { given } from "../../shared/given.ts";
 import { skillsExtension } from "../../skills/skills.ts";
 import { createToolCatalog, type ToolCatalog } from "../../tools/catalog.ts";
+import { Commands } from "../../tools/command/process.ts";
 import { type ConversationOptions, DEFAULT_RUN } from "../options.ts";
 import {
   fromStored,
@@ -77,6 +78,7 @@ export async function openEngine(
             },
           }),
       ...(options.shorten === undefined ? {} : { shorten: options.shorten }),
+      commands: new Commands(options.commandsPath),
       support: [
         skillsExtension(
           async (id) => host()?.skills.conversationSkills(id) ?? undefined,

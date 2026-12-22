@@ -10,6 +10,7 @@ import { ActiveAgents } from "./host/active-agent.ts";
 import { AgentCatalog } from "./host/agents.ts";
 import { BackgroundModel } from "./host/background-model.ts";
 import { Channels } from "./host/channels.ts";
+import { BackgroundCommands } from "./host/commands.ts";
 import { Conversations } from "./host/conversations.ts";
 import { CoordinatorProfiles } from "./host/coordinator-profile.ts";
 import { Coordinators } from "./host/coordinators.ts";
@@ -67,6 +68,7 @@ export class ConversationHost implements HostParts {
   readonly review = new MemoryReview(this);
   readonly background = new BackgroundModel(this);
   readonly hooks = new OwnerHooks(this);
+  readonly commands = new BackgroundCommands(this);
   readonly coordinatorFiles = new CoordinatorProfiles(this);
   readonly models = new ModelChoices(this);
   readonly instructions = new Instructions(this);
@@ -141,6 +143,7 @@ export class ConversationHost implements HostParts {
         .map((conversation) => conversation.id)
         .filter((id) => !this.runs.busy.has(id)),
     );
+    await this.commands.start();
     // Continue whatever the last process left unfinished, such as an answer a crash cut off.
     if (resume) {
       this.env.harness.resume();
@@ -191,6 +194,7 @@ export class ConversationHost implements HostParts {
     await this.store.queue;
     this.env.search.close();
     await this.env.hooks.close();
+    await this.env.tools.commands.close();
     await this.env.harness.close(context);
   }
 }

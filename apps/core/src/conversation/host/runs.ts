@@ -13,6 +13,7 @@ import { subtractUsage, toUsage, ZERO_USAGE } from "../../engine/mapping.ts";
 import { toTaskInfo } from "../../engine/tasks.ts";
 import { given } from "../../shared/given.ts";
 import { WorkspaceError } from "../../shared/workspace-error.ts";
+import { COMMAND_TASK } from "../../tools/command/task.ts";
 import { devPath, devWorktree, mainTree } from "../../worktrees/checkouts.ts";
 import { endTurn, takeFreeTurn } from "../../worktrees/folder-lock.ts";
 import { type ActivityLog, answersIn, oneLine } from "../activity-log.ts";
@@ -95,7 +96,14 @@ export class Runs extends HostPart {
         .map((task) => {
           const since = this.#taskSeen.get(task.id) ?? now;
           this.#taskSeen.set(task.id, since);
-          return { ...task, since };
+          const about = this.env.tools.commands.get(task.id)?.command;
+          return {
+            ...task,
+            since,
+            ...(task.kind !== COMMAND_TASK || about === undefined
+              ? {}
+              : { about: about.replace(/\s+/g, " ").slice(0, 200) }),
+          };
         });
       const live = new Set(tasks.map((task) => task.id));
       for (const id of this.#taskSeen.keys())
@@ -144,7 +152,11 @@ export class Runs extends HostPart {
             void this.#logAnswer(id, failure, before.get(id)?.since);
           return this.host.handoffs.tellDelegators(found);
         });
-      for (const id of stopped) this.host.review.learnFrom(id);
+      for (const id of stopped) {
+        this.host.review.learnFrom(id);
+        // A helper is done with its answer, and nobody would read what it left running.
+        if (this.host.hooks.isHelper(id)) this.host.commands.stopAll(id);
+      }
       this.host.questions.watchQuestions();
       void this.host.questions.expireOrphaned(live).catch((error: unknown) =>
         this.env.log.warn("could not settle questions of stopped workers", {

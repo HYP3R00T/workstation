@@ -32,6 +32,16 @@ Durable puts these sections first: the folder's `AGENTS.md` and `CLAUDE.md`, the
 
 A coordinator's page and a project's settings show the whole prompt live, each part with its source and size, from the same code a turn uses.
 
+## Commands
+
+`bash` is Durable's own, stopped after ten minutes unless the call gives another `timeout`. It runs in a process group of its own, and what a command left running ends with it.
+
+With `background` the command becomes a task of the conversation, so it is in Activity with Stop, and the call returns at once. `commands` lists, reads and stops them. When one ends by itself or by its time limit the agent gets a message with the last lines, unless it was waiting for it. Stopping one tells nobody.
+
+The process belongs to Core (`tools/command/process.ts`): the task only sleeps until it ends. Each group has a small watcher that holds a pipe from Core, so the group ends with Core even when Core is killed. A restart does not start a command again. A helper's commands end with its answer, and a conversation's when it is archived or deleted.
+
+Output is kept in `~/.workstation/core/commands` for a week, the newest 5 to 10 MB of each. Secrets are masked in what the agent reads, not in those files.
+
 ## Agent files
 
 A Markdown file with frontmatter, in the format Claude Code reads. The body is the agent's instructions.
