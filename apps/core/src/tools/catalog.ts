@@ -20,7 +20,6 @@ import {
 } from "../engine/durable-tool-search.ts";
 import {
   createEditTool,
-  createReadTool,
   createWriteTool,
   type ImageProcessor,
 } from "../engine/durable-tools.ts";
@@ -31,6 +30,7 @@ import { agentsGroup } from "./agent/tool.ts";
 import { askGroup } from "./ask.ts";
 import { Commands } from "./command/process.ts";
 import { commandsGroup } from "./command/tool.ts";
+import { readTool } from "./read.ts";
 import { waitGroup } from "./wait/tool.ts";
 import { Waits } from "./wait/waits.ts";
 
@@ -291,7 +291,7 @@ export function applySwitches(
  * where a decision is the owner's. The defaults, a project or a conversation can switch them off.
  */
 function folderGroups(images: ImageProcessor | undefined): ToolGroupEntry[] {
-  const read = createReadTool(images === undefined ? {} : { images });
+  const read = readTool(images);
   const write = createWriteTool();
   const edit = createEditTool();
   return [
@@ -305,7 +305,7 @@ function folderGroups(images: ImageProcessor | undefined): ToolGroupEntry[] {
         {
           name: read.name,
           label: "Read",
-          description: "Read a file or an image.",
+          description: "Read a file: text, an image, a PDF or an Office file.",
           enabledByDefault: true,
         },
         {
