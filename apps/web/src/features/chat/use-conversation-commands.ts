@@ -1,8 +1,9 @@
-// The commands of the open conversation: /compact, /reset, /stop and /continue.
+// The commands of the open conversation: /compact, /reset, /stop, /continue, /export and /export-html.
 
 import { useMemo, useRef } from "react";
 import { useRegisterCommands } from "@/commands/CommandProvider.tsx";
 import type { Command } from "@/commands/registry.ts";
+import { exportConversation } from "@/components/export-conversation.tsx";
 import type { useConversation } from "./use-conversation.ts";
 
 type Conversation = ReturnType<typeof useConversation>;
@@ -37,6 +38,20 @@ const COMMANDS: {
     slash: "/continue",
     does: (conversation) => conversation.continueAnswer(),
   },
+  ...(
+    [
+      ["markdown", "/export", "Export as Markdown"],
+      ["html", "/export-html", "Export as a page"],
+    ] as const
+  ).map(([format, slash, title]) => ({
+    id: `conversation.export.${format}`,
+    title,
+    slash,
+    does: async ({ conversationId }: Conversation) =>
+      conversationId === undefined
+        ? undefined
+        : exportConversation(conversationId, format),
+  })),
 ];
 
 /** Offers the commands while `on`: only the main conversation view owns them. */

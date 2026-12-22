@@ -12,3 +12,7 @@ export const remarkMaths: Plugins = [
 export const rehypeMaths: Plugins = [
   [rehypeKatex, { errorColor: "currentColor" }],
 ];
+/** For a saved page: the browser's own maths, which needs no fonts or styles. */
+export const rehypeMathml: Plugins = [
+  [rehypeKatex, { output: "mathml", errorColor: "currentColor" }],
+];

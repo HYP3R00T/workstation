@@ -20,7 +20,7 @@ import { activeTheme, onThemeChange } from "@/lib/theme.ts";
 /** Waits for the text to stop growing before drawing it. */
 const PAUSE = 250;
 
-async function draw(
+export async function drawDiagram(
   text: string,
   dark: boolean,
 ): Promise<{ url: string; width: number }> {
@@ -54,7 +54,7 @@ export function Diagram({
   useEffect(() => {
     let live = true;
     const timer = setTimeout(() => {
-      draw(text, dark).then(
+      drawDiagram(text, dark).then(
         (next) => live && setDrawn(next),
         () => live && setDrawn(undefined),
       );

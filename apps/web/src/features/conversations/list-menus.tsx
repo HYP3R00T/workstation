@@ -40,6 +40,10 @@ import {
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { deleteSpec } from "@/components/dialogs.tsx";
+import {
+  type ExportFormat,
+  exportConversation,
+} from "@/components/export-conversation.tsx";
 import { openProjectPage } from "@/state/project-page.ts";
 import { openProjectSettings } from "@/state/project-settings.ts";
 import { markUnread } from "@/state/run-state.ts";
@@ -250,6 +254,19 @@ export function conversationMenu(
           void workspaceApi.setRun(conversation.id, {
             autoCompaction: choice,
           }),
+      })),
+    },
+    {
+      kind: "submenu",
+      label: "Export",
+      items: [
+        { key: "markdown", label: "Markdown" },
+        { key: "html", label: "HTML page" },
+      ].map(({ key, label }) => ({
+        key,
+        label,
+        run: () =>
+          void exportConversation(conversation.id, key as ExportFormat),
       })),
     },
     { kind: "separator" },

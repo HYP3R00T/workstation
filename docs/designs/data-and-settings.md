@@ -46,6 +46,10 @@ Preferences, General, Backup makes one file, now or every day, and puts one back
 
 They go to `~/.workstation/backups` unless another folder is set. The folder can also be tracked with git, all but `state/`.
 
+## Taking a conversation out
+
+A conversation is exported as Markdown or as one HTML file, from its menu or with `/export` and `/export-html`. It holds the messages, the answers and what was on cards. Tool output and thinking stay out, and a tool is only named. Core replaces every saved secret's value and whatever has the shape of a key; pictures go in as they are. The HTML file has no scripts and loads nothing.
+
 ## Starting at login
 
 Preferences, General, Start at login writes `~/.config/systemd/user/workstation.service` and enables it; switching it off removes the file. It is off unless switched on, and only the owner's own Core has it. The service runs the built app from this checkout, with the `PATH` it was switched on with. Core rewrites the file when it starts under another Node. Restarts, updates and restores of a Core that is the service go through systemd (`lifecycle/service.ts`).

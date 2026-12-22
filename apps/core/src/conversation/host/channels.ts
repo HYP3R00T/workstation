@@ -1,8 +1,17 @@
 // One watch per conversation somebody follows, and what clients read through it: the stream, pages, items and images.
-import type { Item, Page, ServerEvent } from "@workstation/protocol";
+import type {
+  ExportedConversation,
+  Item,
+  Page,
+  ServerEvent,
+} from "@workstation/protocol";
 import type { ConversationId } from "../../engine/durable.ts";
+import { redactKeys } from "../../logging/redact.ts";
+import { maskSecrets } from "../../secrets/store.ts";
 import { WorkspaceError } from "../../shared/workspace-error.ts";
 import { type AskWatch, Channel, IDLE_CHANNEL_MS } from "../channel.ts";
+import { conversationMarkdown } from "../export.ts";
+import { titleOf } from "../workspace.ts";
 import { context, HostPart } from "./part.ts";
 
 export type Client = (event: ServerEvent) => void;
@@ -91,6 +100,37 @@ export class Channels extends HostPart {
 
   async item(id: number, itemId: number): Promise<Item | undefined> {
     return (await this.channel(id)).item(itemId);
+  }
+
+  /** The conversation as a document, with every secret's value and whatever looks like a key taken out. */
+  async exported(id: number): Promise<ExportedConversation> {
+    const stored = this.store.stored(this.store.state, id);
+    const athena = id === this.store.coordinatorId;
+    const clean = (text: string) =>
+      redactKeys(maskSecrets(text, this.env.secrets?.allValues() ?? {}));
+    const title = clean(
+      athena ? this.host.workspace().profile.name : titleOf(stored),
+    );
+    const channel = await this.channel(id);
+    try {
+      return {
+        title,
+        name:
+          title
+            .replace(/[^\p{L}\p{N}]+/gu, "-")
+            .replace(/^-|-$/g, "")
+            .slice(0, 80) || `conversation-${id}`,
+        markdown: clean(
+          conversationMarkdown(
+            title,
+            athena ? title : "Agent",
+            await channel.everything(),
+          ),
+        ),
+      };
+    } finally {
+      this.releaseChannel(id, channel);
+    }
   }
 
   /** An image sent in a message, as stored after fitting. */

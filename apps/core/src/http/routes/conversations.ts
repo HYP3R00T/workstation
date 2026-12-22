@@ -89,6 +89,9 @@ export function conversationsRoutes({ on, options }: Api): void {
       });
     },
   );
+  on("GET", "/api/conversations/:n/export", (_, id) =>
+    conversation.channels.exported(id),
+  );
   // The page of an HTML card, for its frame in the chat.
   on(
     "GET",
