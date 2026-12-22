@@ -1,5 +1,7 @@
 # Vendor CLI sub-agents
 
+> **Removed on 2026-12-22.** At Rajesh's word Workstation no longer hands work to coding agents installed on the machine (Claude Code, Codex, Antigravity): the adapters, the delegation order, the `agents.external` setting and `runs_on` profiles are gone, and the `agent` tool starts only Workstation's own agents. The setting had been off by default and unused. This note stays as a record; the last version with the code is `46da93d`.
+
 Handing work to Claude Code, Codex and Antigravity, and what a first test of the three showed.
 
 > **Safety finding.** In print mode (`agy -p`), Antigravity ran a command and overwrote a file outside its working folder without asking. Print mode approves actions by default, and the local Antigravity settings allowed access outside the workspace. Do not use one-shot Antigravity on real work until both are tightened. See [Sandboxing and permissions](sandboxing-and-permissions.md).

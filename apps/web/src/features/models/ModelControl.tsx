@@ -50,22 +50,6 @@ function grouped(
   return groups;
 }
 
-/**
- * A thinking level's colour, from a spectrum spread over the model's own steps: the least is blue, the most red, and
- * the steps between pass through teal, green, yellow and orange. No thinking is the muted grey. Bright enough to read
- * on light and dark themes alike.
- */
-export function levelColor(levels: readonly string[], level: string): string {
-  const steps = levels.filter((item) => item !== "off");
-  const at = steps.indexOf(level);
-  if (at < 0) return "var(--muted-foreground)";
-  const share = steps.length <= 1 ? 1 : at / (steps.length - 1);
-  const hue = 250 - share * (250 - 25);
-  // Yellow only reads as yellow when it is light, so the spectrum brightens around it.
-  const light = 0.7 + 0.13 * Math.exp(-(((hue - 100) / 35) ** 2));
-  return `oklch(${light.toFixed(3)} 0.19 ${hue.toFixed(1)})`;
-}
-
 /** Each level as a step you click, widening with its cost, with its name under it. */
 function ThinkingScale({
   levels,

@@ -6,7 +6,7 @@
 import { execFile, spawn } from "node:child_process";
 import { openSync } from "node:fs";
 import { mkdir, readFile } from "node:fs/promises";
-import { isAbsolute, join, relative } from "node:path";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import {
@@ -30,6 +30,7 @@ export type DevAction = "status" | "sync" | "preview" | "stop_preview";
 async function preview(
   args: string[],
   home: string,
+  data?: string,
 ): Promise<Record<string, unknown>> {
   try {
     const { stdout } = await run(
@@ -40,7 +41,13 @@ async function preview(
         "--home",
         home,
       ],
-      { cwd: WORKSTATION_REPO, timeout: 20 * 60 * 1000 },
+      {
+        cwd: WORKSTATION_REPO,
+        timeout: 20 * 60 * 1000,
+        ...(data === undefined
+          ? {}
+          : { env: { ...process.env, WORKSTATION_DATA: data } }),
+      },
     );
     return JSON.parse(stdout.trim().split("\n").at(-1) ?? "{}");
   } catch (error) {
@@ -50,10 +57,11 @@ async function preview(
   }
 }
 
-/** One admin_dev action, answered in a few lines for the agent. `home` is this Core's data home, never copied over. */
+/** One admin_dev action. `home` is the machine folder; `data` is the owner folder the running Core actually opened. */
 export async function devAction(
   action: DevAction,
   home: string,
+  data?: string,
 ): Promise<string> {
   const dev = await existingDevWorktree(WORKSTATION_REPO);
   const none = `No dev worktree: development happens in ${WORKSTATION_REPO}${(await mainTree(WORKSTATION_REPO)) === undefined ? "" : `, on its checked-out branch`}.`;
@@ -66,7 +74,7 @@ export async function devAction(
   }
   const tree = dev?.path ?? WORKSTATION_REPO;
   if (action === "preview") {
-    const result = await preview(["start", "--tree", tree], home);
+    const result = await preview(["start", "--tree", tree], home, data);
     if (result.ok !== true)
       return `The preview did not start: ${String(result.error)}`;
     return [
@@ -261,30 +269,4 @@ export async function mergeAction(
     return scheduleMerge(home, request.at ?? "", request.work);
   if (request.action === "cancel") return cancelMerge(request.unit ?? "");
   return mergeList(home);
-}
-
-/** Commits one file in the dev worktree, so a merge carries it; the rest of the worktree is left as it is. */
-export async function commitInDev(
-  repo: string,
-  path: string,
-  message: string,
-): Promise<void> {
-  const dev = await existingDevWorktree(repo);
-  if (dev === undefined) return;
-  const inside = relative(dev.path, path);
-  if (inside.startsWith("..") || isAbsolute(inside)) return;
-  await run("git", ["-C", dev.path, "add", "--", inside]);
-  await run("git", [
-    "-C",
-    dev.path,
-    "-c",
-    "user.name=Workstation",
-    "-c",
-    "user.email=workstation@localhost",
-    "commit",
-    "-m",
-    message,
-    "--",
-    inside,
-  ]);
 }

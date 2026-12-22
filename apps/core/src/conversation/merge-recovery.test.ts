@@ -72,6 +72,14 @@ test("managed merge outcomes recover after restart and are admitted once", async
       15_000,
       "merge ledger recovery",
     );
+    assert.equal(
+      (await workspace()).work?.find((w) => w.id === ids[0])?.outcome,
+      "good",
+    );
+    assert.equal(
+      (await workspace()).work?.find((w) => w.id === ids[1])?.outcome,
+      "failed",
+    );
     const notes = async () =>
       (await allItems(core.url, cookie, 100, athena)).filter(
         (item) =>

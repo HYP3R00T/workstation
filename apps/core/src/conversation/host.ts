@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { mkdir, readFile, rm, stat } from "node:fs/promises";
+import { mkdir, rm, stat } from "node:fs/promises";
+import { homedir } from "node:os";
 import {
   basename,
   dirname,
@@ -20,8 +21,6 @@ import type {
   CreateConversation,
   CreateProject,
   CreateSection,
-  DelegationOrder,
-  DelegationState,
   FinalPrompt,
   ForkConversation,
   InboxItem,
@@ -47,7 +46,6 @@ import type {
   ServerEvent,
   SetAgentRoots,
   SetAgents,
-  SetDelegationOrder,
   SetSkillRoots,
   SetSkills,
   SetTools,
@@ -75,13 +73,10 @@ import type {
   WorkspaceFolders,
 } from "@workstation/protocol";
 import {
-  type InstructionLayer,
   type MessageReference,
   OWNER_MESSAGE,
   type PromptPreview,
   type PromptPreviewRequest,
-  type PromptSegment,
-  promptLabel,
   questionKey,
 } from "@workstation/protocol";
 import {
@@ -103,9 +98,6 @@ import { voiceText } from "../agents/voice.ts";
 import {
   ADMIN_TOOLS,
   admin,
-  DEFAULT_ORDER,
-  delegation,
-  effectiveOrder,
   isAdminTool,
   type ProjectReport,
 } from "../builtins/kernel.ts";
@@ -136,13 +128,16 @@ import {
   ConversationBusy,
   type ConversationId,
   createRegistry,
+  defineExtension,
   type EntryId,
   Harness,
+  hook,
   LiveDoc,
   type Report,
   type TaskGraph,
   type TaskGraphWatch,
   type TaskId,
+  ToolTask,
   UsageDoc,
 } from "../engine/durable.ts";
 import { NodeExecutionEnv } from "../engine/durable-env.ts";
@@ -151,11 +146,13 @@ import { createNodePiImages } from "../engine/durable-pi-images.ts";
 import { openNodeSqliteStorage } from "../engine/durable-sqlite.ts";
 import type { ImageProcessor } from "../engine/durable-tools.ts";
 import {
+  addUsage,
   PROJECT_UPDATE_ENTRY,
   QUESTION_ANSWER_ENTRY,
   toUsage,
   USER_ENTRY,
   type UserEntryData,
+  ZERO_USAGE,
 } from "../engine/mapping.ts";
 import { projectFilePath, readProjectFile } from "../files/project-files.ts";
 import { listProjectPaths } from "../files/project-paths.ts";
@@ -165,7 +162,6 @@ import {
   PROFILES,
   type Profile,
   parseProfile,
-  profileFile,
   setOperating,
   startsOf,
   withOperating,
@@ -203,19 +199,23 @@ import {
   decisionMessage,
   MESSAGE_TASK,
 } from "../tools/background-agents.ts";
+import { type AnswerMessage, reportOf } from "../tools/child-agent.ts";
 import { type BriefingWork, briefing } from "./briefing.ts";
 import {
   type Checkout,
+  devPath,
   devWorktree,
-  existingDevWorktree,
+  mainTree,
   removeCheckout,
   syncDev,
 } from "./checkouts.ts";
 import {
   applyEdit as applyFileEdit,
+  clashNote,
   coordinatorFile,
   coordinatorFolder,
   editablePath,
+  editText,
   ensureCoordinatorFolder,
   type FileEdit,
   leadFile,
@@ -224,17 +224,12 @@ import {
   readText,
   renderPersona,
   resetOperating,
+  settleOperating,
   writeText,
 } from "./coordinator-files.ts";
-import {
-  commitInDev,
-  devAction,
-  mergeAction,
-  WORKSTATION_REPO,
-} from "./dev.ts";
-import { takeTurn } from "./folder-lock.ts";
+import { devAction, mergeAction } from "./dev.ts";
+import { endTurn, takeFreeTurn, takeTurn } from "./folder-lock.ts";
 import { gradeReport, retryMessage } from "./grade.ts";
-import { nextRung, type Rung, rungsOf, startingRung } from "./ladder.ts";
 import {
   ATHENA_NOTES_LIMIT,
   athenaNotesFile,
@@ -243,15 +238,9 @@ import {
   readNotes,
   writeNotes,
 } from "./notes-file.ts";
-import {
-  applyEdit,
-  parseSuggestions,
-  putProposal,
-  samePending,
-} from "./proposals.ts";
+import { parseSuggestions, putProposal, samePending } from "./proposals.ts";
 import { type SearchHit, SearchIndex } from "./search.ts";
 import {
-  markRedo,
   outcomeOf,
   outcomeRollup,
   putWork,
@@ -290,15 +279,11 @@ import {
   workstationRoot,
 } from "./folders.ts";
 import type { ExtraSettings } from "./harness-settings.ts";
+import { MergeRecovery } from "./merge-recovery.ts";
 import { mergeOutcomeMessage } from "./merge-settle.ts";
+import { layerSource, segment, tokens } from "./prompt-preview.ts";
 import { controlsFor, providerOptionsExtension } from "./provider-options.ts";
 import { Reports } from "./reports.ts";
-import {
-  decisionFrom,
-  type RoutingLog,
-  routingNote,
-  routingQuestion,
-} from "./routing.ts";
 import { rootChoices, SkillsAdmin } from "./skills-admin.ts";
 import {
   BASE,
@@ -441,16 +426,10 @@ export type ConversationOptions = {
   stubToolLineDelayMs: number;
   /** The model that names conversations, as provider/model; empty to name them after their first message. */
   titleModel?: () => string;
-  /** Whether agents may hand work to the coding agents installed here (Preferences, Agents); off unless given. */
-  externalAgents?: () => boolean;
-  /** When to run the improvement review: "off", "after-work" or "nightly" (Preferences, Athena). */
-  improvements?: () => string;
+  /** A line on the subscriptions at or near their limit, for Athena and the coordinators; undefined when none is. */
+  subscriptions?: () => string | undefined;
   /** Whether the background model reads each coordinator or Lead turn and keeps notes from it (Preferences, coordinator). */
   learning?: () => boolean;
-  /** The picker's models when the model ladder is on (Preferences, Models & providers), else undefined. */
-  modelLadder?: () => readonly string[] | undefined;
-  /** Workstation's own repository, whose files proposals change in its dev worktree; this one unless given (tests). */
-  workstationRepo?: string;
   /**
    * What a new conversation starts with when Preferences set it: a provider/model and a thinking level ("last": the
    * level used last). Read at every use; an empty or unknown model keeps the one used last.
@@ -458,10 +437,6 @@ export type ConversationOptions = {
   /** Continue turns the last process left unfinished; on unless false (a preview on a copy of the data). */
   resume?: boolean;
   newConversation?: () => { model: string; thinking: string };
-  /** The routing model as provider/model, empty for none; read at every message to a coordinator. */
-  routingModel?: () => string;
-  /** Where the routing model's decisions are kept. */
-  routingLog?: RoutingLog;
   log: Logger;
   /** The owner's folder, whose `skills` folder holds the owner's Workstation skills. */
   workstationHome?: string;
@@ -486,8 +461,16 @@ const TITLE_INPUT_CHARS = 1500;
 type Client = (event: ServerEvent) => void;
 type WorkspaceClient = (workspace: Workspace) => void;
 
-/** A rough token estimate: four characters a token. */
-const tokens = (chars: number) => Math.ceil(chars / 4);
+/** `items` with the one called `id` changed. */
+function replaced<T extends { id: string | number }>(
+  items: readonly T[],
+  id: T["id"],
+  next: T | ((item: T) => T),
+): T[] {
+  return items.map((item) =>
+    item.id !== id ? item : typeof next === "function" ? next(item) : next,
+  );
+}
 
 /** Whether two tool lists hold the same tools in the same order. */
 function sameNames(
@@ -510,17 +493,12 @@ export class ConversationHost {
   readonly #defaultModel: ModelRef;
   readonly #models: Models;
   readonly #titleModel: () => string;
-  readonly #improvements: () => string;
-  readonly #modelLadder: () => readonly string[] | undefined;
+  readonly #subscriptions: () => string | undefined;
   readonly #learning: () => boolean;
   /** When each coordinator or Lead conversation was last read for notes, and those being read now. */
   readonly #learnedAt = new Map<number, number>();
   readonly #learning_ = new Set<number>();
-  readonly #externalAgents: () => boolean;
-  readonly #repo: string;
   readonly #newConversation: () => { model: string; thinking: string };
-  readonly #routingModel: () => string;
-  readonly #routingLog: RoutingLog | undefined;
   readonly #runDefaults: () => RunDefaults;
   readonly #tools: ToolCatalog;
   readonly #secrets: SecretStore | undefined;
@@ -540,27 +518,9 @@ export class ConversationHost {
   #activity = new Map<number, { since: number; waiting: boolean }>();
   /** Set while Core stops gracefully: no new turns start. */
   #draining = false;
-  #mergeTimer: ReturnType<typeof setInterval> | undefined;
-  #mergeScan: Promise<void> | undefined;
-  readonly #mergeJournal: string;
-  readonly #replayedMerges = new Set<string>();
-  readonly #interruptedMerges = new Set<string>();
-  /** Checks every half hour whether the nightly improvement review is due (between 2 and 5 at night, once a day). */
-  readonly #nightly = setInterval(
-    () => {
-      if (!["nightly", "both"].includes(this.#improvements()) || this.#draining)
-        return;
-      const now = new Date();
-      if (now.getHours() < 2 || now.getHours() >= 5) return;
-      const tonight = new Date(now);
-      tonight.setHours(2, 0, 0, 0);
-      if ((this.#state.improvedAt ?? 0) >= tonight.getTime()) return;
-      void this.reviewImprovements().catch((error: unknown) =>
-        this.#log.warn(`improvement review: ${String(error)}`),
-      );
-    },
-    30 * 60 * 1000,
-  ).unref();
+  readonly #merges: MergeRecovery;
+  /** The folders Athena's own edits hold now (refuseEdit). */
+  readonly #editTurns = new Set<string>();
   /** Why each conversation's last run ended without an answer, read from Durable when it stops being busy. */
   readonly #failures = new Map<number, string>();
   #reports = new Reports();
@@ -600,7 +560,41 @@ export class ConversationHost {
     const home =
       options.workstationHome ?? dirname(dirname(options.storagePath));
     const machineHome = options.machineHome ?? home;
-    this.#mergeJournal = join(machineHome, "core", "merges.jsonl");
+    this.#merges = new MergeRecovery(
+      join(machineHome, "core", "merges.jsonl"),
+      {
+        work: () => this.#state.work ?? [],
+        stopping: () => this.#draining,
+        exists: (id) => this.resolve(id) !== undefined,
+        tell: async (id, requestId, text) => {
+          const { conversation } = await this.#channel(id);
+          await conversation.commit(async (tx) => {
+            await conversation.admit(tx, {
+              type: "input",
+              requestId,
+              whenBusy: "followUp",
+              onAbort: "keep",
+              entry: { kind: QUESTION_ANSWER_ENTRY, data: { text } },
+              content: mergeOutcomeMessage(text),
+            });
+          }, context);
+        },
+        update: (id, update) =>
+          this.#change(async (state) => {
+            const work = state.work ?? [];
+            const row = work.find((item) => item.id === id);
+            const next = row && update(row);
+            return {
+              state:
+                next === undefined
+                  ? state
+                  : { ...state, work: putWork(work, next) },
+              result: undefined,
+            };
+          }),
+      },
+      options.log,
+    );
     this.#skills = new SkillService({
       ...(options.userHome === undefined ? {} : { userHome: options.userHome }),
       workstationHome: home,
@@ -623,7 +617,7 @@ export class ConversationHost {
     });
     this.#log = options.log;
     admin.ops = {
-      workspace: () => this.workspace(),
+      host: this,
       scopeOf: (id) => {
         if (id === this.coordinatorId) return { kind: "global" };
         const stored = this.#state.conversations.find((item) => item.id === id);
@@ -643,48 +637,16 @@ export class ConversationHost {
             getSettings: options.admin.getSettings,
             setSetting: options.admin.setSetting,
           }),
-      createConversation: (input, from) => this.createConversation(input, from),
-      openProjectCoordinator: (projectId) =>
-        this.openProjectCoordinator(projectId, {}),
       reportProject: (id, report) => this.#reportProject(id, report),
       isHandoff: (id, handoff) => this.#isHandoff(id, handoff),
-      saveQuestion: (id, callId, saved) => this.saveQuestion(id, callId, saved),
-      answerQuestion: (id, callId, answer) =>
-        this.answer(id, { callId, answer }),
-      sendMessage: (id, message, from) => this.send(id, message, from),
       senderOf: (id) => this.#senderOf(id),
-      clearCoordinator: () => this.clearCoordinator(),
-      updateCoordinator: (patch) => this.updateCoordinator(patch),
-      editCoordinatorFile: (file, edit) => this.editCoordinatorFile(file, edit),
-      editLead: (projectId, edit) => this.editLead(projectId, edit),
-      remember: (scope, text) => this.remember(scope, text),
-      forget: (id, scope) => this.forget(id, scope),
-      updateConversation: (id, patch) => this.updateConversation(id, patch),
-      deleteConversation: (id) => this.deleteConversation(id),
-      createProject: (input) => this.createProject(input),
-      updateProject: (id, patch) => this.updateProject(id, patch),
-      deleteProject: (id) => this.deleteProject(id),
-      createSection: (projectId, input) => this.createSection(projectId, input),
-      updateSection: (id, patch) => this.updateSection(id, patch),
-      deleteSection: (id) => this.deleteSection(id),
       makeFolder: (path) => this.#makeWorkspaceFolder(path),
-      usage: () => this.usageBreakdown(),
-      routingDecisions: () => this.routingDecisions(),
-      work: () => this.workspace().work ?? [],
       proposals: () => this.#state.proposals ?? [],
-      reviewMemory: () => this.reviewMemory(),
-      reviewImprovements: () => this.reviewImprovements(),
-      dev: (action) => devAction(action, machineHome),
+      dev: (action) => devAction(action, machineHome, options.workstationHome),
       merge: (request) => mergeAction(request, machineHome),
-      search: (query, projectId, limit) =>
-        this.searchConversations(query, { projectId, limit }),
-      recordWork: (input) => this.recordWork(input),
-      updateWork: (id, patch, projectId) =>
-        this.updateWork(id, patch, projectId),
     };
     workers.register = (parentId, childId, task, checkout) =>
       this.#registerWorker(parentId, childId, task, checkout);
-    workers.outsideRun = (run) => this.#outsideRun(run);
     workers.checkoutOf = (id) =>
       this.#state.conversations.find((item) => item.id === id)?.checkout;
     agentDefs.checkout = async (parentId, key) => {
@@ -730,6 +692,7 @@ export class ConversationHost {
             : "failed",
         report.text,
       );
+      if (report.deliveredToWaiter) return;
       await this.addInbox({
         key: report.key,
         kind: "worker_report",
@@ -741,7 +704,6 @@ export class ConversationHost {
         outcome: report.outcome,
       });
     };
-    delegation.order = () => this.#delegationOrder();
     agentDefs.listed = (id) =>
       profileOf(
         this.#state,
@@ -774,15 +736,10 @@ export class ConversationHost {
     this.#defaultModel = options.defaultModel;
     this.#models = options.models;
     this.#titleModel = options.titleModel ?? (() => "");
-    this.#improvements = options.improvements ?? (() => "off");
-    this.#modelLadder = options.modelLadder ?? (() => undefined);
+    this.#subscriptions = options.subscriptions ?? (() => undefined);
     this.#learning = options.learning ?? (() => false);
-    this.#externalAgents = options.externalAgents ?? (() => false);
-    this.#repo = options.workstationRepo ?? WORKSTATION_REPO;
     this.#newConversation =
       options.newConversation ?? (() => ({ model: "", thinking: "last" }));
-    this.#routingModel = options.routingModel ?? (() => "");
-    this.#routingLog = options.routingLog;
     this.#runDefaults = options.runDefaults ?? (() => DEFAULT_RUN);
   }
 
@@ -820,6 +777,22 @@ export class ConversationHost {
           skillsExtension(
             async (id) => created?.conversationSkills(id) ?? undefined,
           ),
+          defineExtension({
+            name: "workstation-edit-turns",
+            hooks: [
+              hook(ToolTask, {
+                beforeTool: async (call, api) => {
+                  if (call.name !== "write" && call.name !== "edit")
+                    return undefined;
+                  const block = await created?.refuseEdit(
+                    Number(api.conversationId),
+                    String(call.arguments.path ?? ""),
+                  );
+                  return block === undefined ? undefined : { block };
+                },
+              }),
+            ],
+          }),
           providerOptionsExtension(
             (id) => created?.providerOptionsOf(id) ?? undefined,
           ),
@@ -926,7 +899,8 @@ export class ConversationHost {
       );
       await host.#syncCoordinator();
       await host.#watchBusy();
-      void host.#readFailures(
+      await host.#reconcileStandalone();
+      const ended = host.#readFailures(
         host.#state.conversations
           .map((conversation) => conversation.id)
           .filter((id) => !host.#busy.has(id)),
@@ -934,8 +908,9 @@ export class ConversationHost {
       // Continue whatever the last process left unfinished, such as an answer a crash cut off.
       if (options.resume !== false) {
         harness.resume();
-        host.#startMergeRecovery();
+        host.#merges.start();
       }
+      void ended.then((found) => host.#closeEndedWorkers(found));
       return host;
     } catch (error) {
       await harness?.close(context).catch(() => {});
@@ -1057,62 +1032,24 @@ export class ConversationHost {
     }));
   }
 
-  /** Makes a proposal's change, or with `undo` takes it back: a note dropped again, an edit swapped back. */
+  /** Keeps or drops a proposal's note, or with `undo` the opposite. */
   async #applyProposal(proposal: Proposal, undo = false): Promise<void> {
-    if (proposal.note !== undefined) {
-      const { scope, text } = proposal.note;
-      const action = undo
-        ? proposal.note.action === "add"
-          ? "remove"
-          : "add"
-        : proposal.note.action;
-      if (action === "add") {
-        await this.remember(scope, text);
-        return;
-      }
-      await this.#readNotes(scope);
-      const note = (this.#state.notes ?? []).find(
-        (item) => item.scope === scope && item.text === text.trim(),
-      );
-      if (note === undefined) throw new Error("That note is no longer there.");
-      await this.forget(note.id, scope);
+    const { scope, text } = proposal.note;
+    const action = undo
+      ? proposal.note.action === "add"
+        ? "remove"
+        : "add"
+      : proposal.note.action;
+    if (action === "add") {
+      await this.remember(scope, text);
       return;
     }
-    const target = await this.#proposalTarget(proposal);
-    const before = proposal.before ?? "";
-    const after = proposal.after ?? "";
-    if (undo && before === "")
-      throw new Error("An appended passage is not taken back here.");
-    if (undo) await applyEdit(target, after, before);
-    else await applyEdit(target, before, after);
-    // A change in her folder is read again; its history is the owner's own git, if they track the folder.
-    const folder = coordinatorFolder(this.#root());
-    if (!relative(folder, target).startsWith(".."))
-      await this.#syncCoordinator();
-    // A change to Workstation's own files is a commit on the dev branch, which a merge then carries.
-    if (target !== proposal.target)
-      await commitInDev(
-        this.#repo,
-        target,
-        `Proposal ${proposal.id}: ${proposal.reason}`.slice(0, 200),
-      );
-  }
-
-  /** The delegation order as it applies now: the owner's, with the coding agents off unless external agents are on. */
-  #delegationOrder(): DelegationOrder {
-    return effectiveOrder(
-      this.#state.delegationOrder ?? DEFAULT_ORDER,
-      this.#externalAgents(),
+    await this.#readNotes(scope);
+    const note = (this.#state.notes ?? []).find(
+      (item) => item.scope === scope && item.text === text.trim(),
     );
-  }
-
-  /** Where a file proposal is applied: Workstation's own files in its dev worktree, any other file in place. */
-  async #proposalTarget(proposal: Proposal): Promise<string> {
-    const inside = relative(this.#repo, proposal.target);
-    if (inside.startsWith("..") || isAbsolute(inside)) return proposal.target;
-    // Without a dev worktree the change is made in the checkout itself, left uncommitted for the owner.
-    const dev = await existingDevWorktree(this.#repo);
-    return dev === undefined ? proposal.target : join(dev.path, inside);
+    if (note === undefined) throw new Error("That note is no longer there.");
+    await this.forget(note.id, scope);
   }
 
   /**
@@ -1165,113 +1102,6 @@ export class ConversationHost {
       .finally(() => this.#learning_.delete(id));
   }
 
-  /**
-   * The improvement review: the background model reads finished work (one ledger row's conversation, or everything
-   * since the last review for the nightly one) with the agents' instruction files, and proposes small edits for the
-   * owner to approve. Returns the proposals it made.
-   */
-  async reviewImprovements(row?: WorkItem): Promise<Proposal[]> {
-    const index = this.#search;
-    if (index === undefined) return [];
-    const now = Date.now();
-    await this.searchConversations("", {});
-    const state = this.#state;
-    const since =
-      row?.createdAt ??
-      Math.max(state.improvedAt ?? 0, now - 24 * 60 * 60 * 1000);
-    const ids =
-      row === undefined
-        ? state.conversations.map((item) => item.id)
-        : [row.conversationId, row.requestedBy].filter(
-            (id): id is number => id !== undefined,
-          );
-    const titles = new Map(
-      state.conversations.map((item) => [item.id, item.title]),
-    );
-    const lines = index.recent(since, new Set(ids), 30_000);
-    const made: Proposal[] = [];
-    const dev = await existingDevWorktree(this.#repo);
-    const tree = dev?.path ?? this.#repo;
-    if (lines.length > 0) {
-      const files = new Map<string, { target: string; text: string }>();
-      for (const name of ["athena.md", "coordinator.md", "worker.md"]) {
-        const rel = join("apps", "core", "src", "profiles", name);
-        const text = await readFile(join(tree, rel), "utf8").catch(
-          () => undefined,
-        );
-        if (text !== undefined)
-          files.set(name, { target: join(this.#repo, rel), text });
-      }
-      // Her own files and the Lead's, which Core changes at once (the owner can revert from the Inbox).
-      const own: [string, string][] = [];
-      if (this.#workstationFolder !== undefined) {
-        const root = this.#root();
-        own.push(
-          ["persona.md", coordinatorFile(root, "persona")],
-          ["operating.md", coordinatorFile(root, "operating")],
-        );
-        const project = state.projects.find(
-          (item) => item.id === row?.projectId,
-        );
-        if (project !== undefined)
-          own.push(["lead.md", leadFile(root, project.name)]);
-      }
-      const owned = new Set<string>();
-      for (const [name, target] of own) {
-        const text = await readText(target);
-        if (text === undefined) continue;
-        files.set(name, { target, text });
-        owned.add(target);
-      }
-      const input = [
-        ...[...files].map(
-          ([name, file]) => `File ${name}:\n<<<\n${file.text}\n>>>`,
-        ),
-        "",
-        row === undefined
-          ? "Conversations since the last review:"
-          : `The work: ${row.title} (${row.state}${row.result === undefined ? "" : `: ${row.result}`})`,
-        ...lines.map(
-          (line) =>
-            `[${titles.get(line.conversationId) ?? line.conversationId}] ${line.role === "user" ? "Message" : "Agent"}: ${line.text}`,
-        ),
-      ].join("\n");
-      const answer = await this.#askBackground(
-        prompts.text("review.improvements"),
-        input,
-      );
-      for (const item of parseSuggestions(answer).slice(0, 3)) {
-        const file = files.get(item.file?.trim() ?? "");
-        const before = item.before ?? "";
-        const after = item.after ?? "";
-        if (file === undefined || before === "" || before === after) continue;
-        // Only an edit that applies: its passage is in the file once.
-        if (file.text.split(before).length !== 2) continue;
-        const change = {
-          kind: "instructions" as const,
-          target: file.target,
-          before,
-          after,
-          reason:
-            item.reason?.trim().slice(0, 300) || "From the improvement review.",
-          ...(row?.conversationId === undefined
-            ? {}
-            : { conversationId: row.conversationId }),
-        };
-        const proposal = owned.has(file.target)
-          ? await this.#applyNow(change)
-          : await this.propose(change);
-        if (proposal !== undefined) made.push(proposal);
-      }
-    }
-    if (row === undefined)
-      await this.#change(async (current) => ({
-        state: { ...current, improvedAt: now },
-        result: undefined,
-      }));
-    return made;
-  }
-
   /** The owner's cheap background model (Preferences, Conversation titles), or undefined when none is chosen. */
   #backgroundModel() {
     const ref = this.#titleModel().trim();
@@ -1281,7 +1111,11 @@ export class ConversationHost {
   }
 
   /** Asks the background model one question and returns its text. */
-  async #askBackground(system: string, text: string): Promise<string> {
+  async #askBackground(
+    system: string,
+    text: string,
+    limits = { maxTokens: 2000, timeout: 120_000 },
+  ): Promise<string> {
     const model = this.#backgroundModel();
     if (model === undefined)
       throw new WorkspaceError(
@@ -1294,7 +1128,10 @@ export class ConversationHost {
         systemPrompt: system,
         messages: [{ role: "user", content: text, timestamp: Date.now() }],
       },
-      { maxTokens: 2000, signal: AbortSignal.timeout(120_000) },
+      {
+        maxTokens: limits.maxTokens,
+        signal: AbortSignal.timeout(limits.timeout),
+      },
     );
     if (answer.stopReason === "error")
       throw new WorkspaceError(
@@ -1387,7 +1224,6 @@ export class ConversationHost {
             ? athenaNotesFile(this.#root())
             : notesFile(this.#root(), project?.name ?? scope);
         const change = {
-          kind: "note" as const,
           target,
           note: { scope, action, text },
           reason:
@@ -1423,7 +1259,7 @@ export class ConversationHost {
   // ---- The work ledger (work.ts)
 
   /** Adds a row to the ledger, or with `handoff` of a follow-up, moves the earlier row back to running. */
-  recordWork(input: {
+  async recordWork(input: {
     title: string;
     owner: WorkItem["owner"];
     projectId?: string | undefined;
@@ -1435,7 +1271,7 @@ export class ConversationHost {
     result?: string | undefined;
     kind?: WorkItem["kind"];
   }): Promise<WorkItem> {
-    return this.#change(async (state) => {
+    const row = await this.#change(async (state) => {
       const work = state.work ?? [];
       // A replayed delegation carries the same handoff: its row is already there.
       const same =
@@ -1444,10 +1280,15 @@ export class ConversationHost {
           : workByHandoff(work, input.handoff);
       if (same !== undefined) return { state, result: same };
       const now = Date.now();
-      const earlier =
+      const previous =
         input.followUp === undefined
           ? undefined
           : workByHandoff(work, input.followUp);
+      // A completed handoff is a separate piece of work; keep its result intact.
+      const earlier =
+        previous?.state === "done" || previous?.state === "failed"
+          ? undefined
+          : previous;
       const item: WorkItem =
         earlier !== undefined
           ? {
@@ -1483,279 +1324,29 @@ export class ConversationHost {
               createdAt: now,
               updatedAt: now,
             };
+      if (
+        earlier !== undefined &&
+        item.state !== "done" &&
+        item.state !== "failed"
+      )
+        delete item.outcome;
       return {
         state: {
           ...state,
-          work: putWork(
-            earlier === undefined ? markRedo(work, item, now) : work,
-            item,
-          ),
+          work: putWork(work, item),
         },
         result: item,
       };
     });
-  }
-
-  /** A coding agent's session in the ledger: its row made on the first run, moved along by every later one. */
-  #outsideRun(run: Parameters<typeof workers.outsideRun>[0]): Promise<void> {
-    return this.#change(async (state) => {
-      const work = state.work ?? [];
-      const now = Date.now();
-      const earlier = work.find((item) => item.session?.id === run.sessionId);
-      const caller = state.conversations.find(
-        (item) => item.id === run.conversationId,
-      );
-      const projectId =
-        caller === undefined
-          ? undefined
-          : (caller.coordinatorOf ?? projectOf(state, caller).project?.id);
-      const item: WorkItem = {
-        ...(earlier ?? {
-          id: newId().slice(0, 8),
-          title: workTitle(`${run.agent}: ${run.task}`),
-          owner: "worker" as const,
-          ...(projectId === undefined ? {} : { projectId }),
-          conversationId: run.conversationId,
-          requestedBy: run.conversationId,
-          session: { agent: run.agent, id: run.sessionId, cwd: run.cwd },
-          kind: workKind(run.task),
-          model: run.agent,
-          createdAt: now,
-        }),
-        state: run.state,
-        ...(run.result === undefined ? {} : { result: run.result }),
-        updatedAt: now,
-      };
-      return {
-        state: { ...state, work: putWork(work, item) },
-        result: undefined,
-      };
-    });
-  }
-
-  /** Replay the detached merge journal until each managed result has a durable conversation submission. */
-  #startMergeRecovery(): void {
-    const scan = () => {
-      if (this.#draining || this.#mergeScan !== undefined) return;
-      this.#mergeScan = this.#recoverMerges()
-        .catch((error: unknown) =>
-          this.#log.warn("merge recovery failed", { error }),
-        )
-        .finally(() => {
-          this.#mergeScan = undefined;
-        });
-    };
-    scan();
-    this.#mergeTimer = setInterval(scan, 5000).unref();
-  }
-
-  async #recoverMerges(): Promise<void> {
-    let contents: string;
-    try {
-      contents = await readFile(this.#mergeJournal, "utf8");
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === "ENOENT") return;
-      throw error;
-    }
-    // Check all terminal records first: an attempt may have completed since its start was written.
-    const started = new Map<string, number[]>();
-    const completed = new Set<string>();
-    for (const line of contents.split("\n").slice(0, -1)) {
-      try {
-        const item = JSON.parse(line) as Record<string, unknown>;
-        if (typeof item.work !== "string") continue;
-        if (
-          item.event === "started" &&
-          Number.isSafeInteger(item.pid) &&
-          (item.pid as number) > 0
-        ) {
-          started.set(item.work, [
-            ...(started.get(item.work) ?? []),
-            item.pid as number,
-          ]);
-        } else if (
-          typeof item.ok === "boolean" &&
-          typeof item.step === "string" &&
-          typeof item.detail === "string"
-        )
-          completed.add(item.work);
-      } catch {
-        /* An incomplete or malformed record cannot prove an outcome. */
-      }
-    }
-    // Only complete JSON lines are visible: an append interrupted midway can finish on the next scan.
-    for (const line of contents.split("\n").slice(0, -1)) {
-      let value: unknown;
-      try {
-        value = JSON.parse(line);
-      } catch {
-        continue;
-      }
-      if (typeof value !== "object" || value === null) continue;
-      const item = value as Record<string, unknown>;
-      if (
-        typeof item.work !== "string" ||
-        typeof item.ok !== "boolean" ||
-        typeof item.step !== "string" ||
-        typeof item.detail !== "string"
-      )
-        continue;
-      if (this.#replayedMerges.has(item.work)) continue;
-      try {
-        const row = (this.#state.work ?? []).find(
-          (work) => work.id === item.work,
-        );
-        if (
-          row?.owner !== "athena" ||
-          row.requestedBy === undefined ||
-          this.resolve(row.requestedBy) === undefined
-        )
-          continue;
-        if (row.mergeRecovery === "outcome") {
-          this.#replayedMerges.add(item.work);
-          continue;
-        }
-        const recipient = row.requestedBy;
-        const result = `${item.step}: ${item.detail}`.slice(0, 2000);
-        const text = `Managed merge ${item.ok ? "succeeded" : "failed"} [work:${row.id}]: ${result}`;
-        const conversation = (await this.#channel(recipient)).conversation;
-        await conversation.commit(async (tx) => {
-          await conversation.admit(tx, {
-            type: "input",
-            requestId: `merge-outcome:${row.id}`,
-            whenBusy: "followUp",
-            onAbort: "keep",
-            entry: { kind: QUESTION_ANSWER_ENTRY, data: { text } },
-            content: mergeOutcomeMessage(text),
-          });
-        }, context);
-        // Admission is durable before settlement. A crash between them is repaired by replaying this journal line.
-        await this.#change(async (workspace) => {
-          const current = (workspace.work ?? []).find(
-            (work) => work.id === row.id,
-          );
-          if (current === undefined || current.mergeRecovery === "outcome")
-            return { state: workspace, result: undefined };
-          const terminal =
-            current.state === "done" || current.state === "failed";
-          const updated: WorkItem = {
-            ...current,
-            mergeRecovery: "outcome",
-            ...(terminal
-              ? {}
-              : {
-                  state: item.ok ? "done" : "failed",
-                  result,
-                  updatedAt: Date.now(),
-                }),
-          };
-          return {
-            state: {
-              ...workspace,
-              work: putWork(workspace.work ?? [], updated),
-            },
-            result: undefined,
-          };
-        });
-        this.#replayedMerges.add(item.work);
-      } catch (error) {
-        this.#log.warn(
-          `merge outcome ${item.work} could not be delivered; will retry`,
-          { error },
-        );
-      }
-    }
-    for (const [work, pids] of started) {
-      if (completed.has(work) || this.#interruptedMerges.has(work)) continue;
-      // A live (or inaccessible) process might still append a final result. Never rerun the merge.
-      const alive = (pid: number) => {
-        try {
-          process.kill(pid, 0);
-          return true;
-        } catch (error) {
-          return (error as NodeJS.ErrnoException).code !== "ESRCH";
-        }
-      };
-      if (pids.some(alive)) continue;
-      try {
-        // Close the race where the script appended its outcome after our first read, then exited.
-        const latest = await readFile(this.#mergeJournal, "utf8");
-        const hasOutcome = latest
-          .split("\n")
-          .slice(0, -1)
-          .some((line) => {
-            try {
-              const record = JSON.parse(line) as Record<string, unknown>;
-              return (
-                record.work === work &&
-                typeof record.ok === "boolean" &&
-                typeof record.step === "string" &&
-                typeof record.detail === "string"
-              );
-            } catch {
-              return false;
-            }
-          });
-        if (hasOutcome) continue;
-        const row = (this.#state.work ?? []).find((item) => item.id === work);
-        if (
-          row?.owner !== "athena" ||
-          row.requestedBy === undefined ||
-          this.resolve(row.requestedBy) === undefined
-        )
-          continue;
-        if (row.mergeRecovery !== undefined) {
-          this.#interruptedMerges.add(work);
-          continue;
-        }
-        const text = `Managed merge outcome unknown [work:${work}]: the merge process exited without recording an outcome. Do not assume success or failure; inspect the checkout, Core health, and merge log before taking further action.`;
-        const conversation = (await this.#channel(row.requestedBy))
-          .conversation;
-        await conversation.commit(async (tx) => {
-          await conversation.admit(tx, {
-            type: "input",
-            requestId: `merge-interrupted:${work}`,
-            whenBusy: "followUp",
-            onAbort: "keep",
-            entry: { kind: QUESTION_ANSWER_ENTRY, data: { text } },
-            content: mergeOutcomeMessage(text),
-          });
-        }, context);
-        await this.#change(async (workspace) => {
-          const current = (workspace.work ?? []).find(
-            (item) => item.id === work,
-          );
-          if (current === undefined || current.mergeRecovery !== undefined)
-            return { state: workspace, result: undefined };
-          const terminal =
-            current.state === "done" || current.state === "failed";
-          const updated: WorkItem = {
-            ...current,
-            mergeRecovery: "interrupted",
-            ...(terminal
-              ? {}
-              : {
-                  state: "blocked",
-                  result: text.slice(0, 2000),
-                  updatedAt: Date.now(),
-                }),
-          };
-          return {
-            state: {
-              ...workspace,
-              work: putWork(workspace.work ?? [], updated),
-            },
-            result: undefined,
-          };
-        });
-        this.#interruptedMerges.add(work);
-      } catch (error) {
-        this.#log.warn(
-          `interrupted merge ${work} could not be reported; will retry`,
-          { error },
-        );
-      }
-    }
+    // The first answer can already be durable before admin_delegate records its row.
+    if (
+      row.owner === "worker" &&
+      row.projectId === undefined &&
+      row.conversationId !== undefined &&
+      !this.#busy.has(row.conversationId)
+    )
+      await this.#reconcileStandalone([row.conversationId]);
+    return row;
   }
 
   /** Changes one row: its state, result or title. `projectId` limits it to one project's rows. */
@@ -1783,6 +1374,13 @@ export class ConversationHost {
           : { result: patch.result.trim().slice(0, 2000) }),
         updatedAt: Date.now(),
       };
+      if (
+        patch.state !== undefined &&
+        patch.state !== "done" &&
+        patch.state !== "failed" &&
+        patch.outcome === undefined
+      )
+        delete item.outcome;
       return { state: { ...state, work: putWork(work, item) }, result: item };
     });
   }
@@ -1818,15 +1416,7 @@ export class ConversationHost {
         ...(outcome === undefined ? {} : { outcome }),
         updatedAt: Date.now(),
       };
-      if (
-        (next === "done" || next === "failed") &&
-        ["after-work", "both"].includes(this.#improvements())
-      )
-        setTimeout(() => {
-          void this.reviewImprovements(item).catch((error: unknown) =>
-            this.#log.warn(`improvement review: ${String(error)}`),
-          );
-        }, 0);
+      if (!ends) delete item.outcome;
       return {
         state: { ...state, work: putWork(work, item) },
         result: undefined,
@@ -1834,39 +1424,118 @@ export class ConversationHost {
     });
   }
 
-  /** The model ladder's rungs, cheapest first, when it is on: the picker's models Core can find, with their price. */
-  #rungs(): Rung[] | undefined {
-    const picker = this.#modelLadder();
-    if (picker === undefined) return undefined;
-    return rungsOf(
-      picker.flatMap((ref) => {
-        const slash = ref.indexOf("/");
-        const model =
-          slash > 0
-            ? this.#models.getModel(ref.slice(0, slash), ref.slice(slash + 1))
-            : undefined;
-        return model === undefined
-          ? []
-          : [{ ref, cost: model.cost.input + model.cost.output }];
-      }),
+  /** At startup: closes worker rows still "running" though the worker and whoever waits for it are idle. */
+  async #closeEndedWorkers(
+    idle: ReadonlyMap<number, { reason: string } | undefined>,
+  ): Promise<void> {
+    const isOver = (row: WorkItem) =>
+      row.owner === "worker" &&
+      row.state === "running" &&
+      row.conversationId !== undefined &&
+      idle.has(row.conversationId) &&
+      row.requestedBy !== undefined &&
+      !this.#busy.has(row.requestedBy) &&
+      this.#state.conversations.some(
+        (item) => item.id === row.conversationId && item.workerOf !== undefined,
+      );
+    if (!(this.#state.work ?? []).some(isOver)) return;
+    await this.#change(async (state) => ({
+      state: {
+        ...state,
+        work: (state.work ?? []).map((row) =>
+          isOver(row)
+            ? {
+                ...row,
+                state: idle.get(row.conversationId as number)
+                  ? "failed"
+                  : "done",
+                result: "Ended without its report being kept here; read it.",
+                updatedAt: Date.now(),
+              }
+            : row,
+        ),
+      },
+      result: undefined,
+    })).catch((error: unknown) =>
+      this.#log.warn("could not close ended workers' rows", { error }),
     );
   }
 
-  /** Moves a worker one rung up the model ladder, when it is on and there is a rung above. */
-  async #climb(childId: number): Promise<void> {
-    const rungs = this.#rungs();
-    const stored = this.#state.conversations.find(
-      (item) => item.id === childId,
+  /** Settle standalone rows from their original durable submission. With no IDs, recover unfinished rows at startup. */
+  async #reconcileStandalone(ids?: readonly number[]): Promise<void> {
+    for (const row of this.#state.work ?? []) {
+      const conversationId = row.conversationId;
+      if (
+        conversationId === undefined ||
+        (ids !== undefined && !ids.includes(conversationId)) ||
+        row.owner !== "worker" ||
+        row.projectId !== undefined ||
+        row.requestedBy === undefined ||
+        row.result !== undefined ||
+        row.state !== "running" ||
+        !this.#state.conversations.some(
+          (item) => item.id === conversationId && item.workerOf === undefined,
+        )
+      )
+        continue;
+      await this.#reconcileStandaloneRow(row, conversationId).catch(
+        (error: unknown) =>
+          this.#log.warn("could not reconcile standalone work", { error }),
+      );
+    }
+  }
+
+  async #reconcileStandaloneRow(
+    row: WorkItem,
+    conversationId: number,
+  ): Promise<void> {
+    const report = await this.#harness.commit(async (tx) => {
+      const { items } = await tx.scanEntries(
+        {
+          conversationId: conversationId as ConversationId,
+          order: "ascending",
+        },
+        200,
+      );
+      const first = items.find((entry) => entry.kind === USER_ENTRY);
+      const data = first?.data as UserEntryData | undefined;
+      if (
+        data?.from?.wake !== "delegation" ||
+        data.from.source.kind !== "agent" ||
+        data.from.source.conversationId !== row.requestedBy ||
+        data.clientId === undefined
+      )
+        return undefined;
+      const submission = await tx.submissionByRequest(
+        conversationId as ConversationId,
+        data.clientId,
+      );
+      if (
+        submission === undefined ||
+        (submission.status !== "done" && submission.status !== "unanswered")
+      )
+        return undefined;
+      const answer =
+        submission.status === "done" && submission.type === "input"
+          ? await tx.entry(submission.answer)
+          : undefined;
+      return reportOf(
+        submission,
+        answer?.model?.[0] as AnswerMessage | undefined,
+        true,
+      );
+    }, context);
+    if (report === undefined) return;
+    if (!report.failed && !report.asks)
+      await this.#grade(conversationId, report.text, true);
+    await this.#settleWork(
+      (item) =>
+        item.id === row.id &&
+        item.state === "running" &&
+        item.result === undefined,
+      report.failed ? "failed" : report.asks ? "blocked" : "done",
+      report.text,
     );
-    if (rungs === undefined || stored?.workerOf === undefined) return;
-    const model = stored.model ?? this.#defaults(this.#state).model;
-    const up = nextRung(rungs, `${model.provider}/${model.modelId}`);
-    if (up === undefined) return;
-    const slash = up.indexOf("/");
-    await this.setConversationModel(childId, {
-      provider: up.slice(0, slash),
-      modelId: up.slice(slash + 1),
-    });
   }
 
   /**
@@ -1891,10 +1560,7 @@ export class ConversationHost {
     if (runs === undefined) return undefined;
     const grade = gradeReport(text, runs);
     const failed = grade.failures.length > 0;
-    if (failed && !retried) {
-      await this.#climb(childId);
-      return { retry: retryMessage(grade) };
-    }
+    if (failed && !retried) return { retry: retryMessage(grade) };
     const outcome: WorkOutcome | undefined = failed
       ? "failed"
       : retried || grade.unchecked
@@ -1977,11 +1643,38 @@ export class ConversationHost {
     for (const client of this.#workspaceClients) client(workspace);
   }
 
+  /**
+   * Why Athena may not edit `path` now, or undefined when she may. In a project with Dev worktree on she edits only that
+   * worktree, and takes the turn its workers take, until her own turn ends (#watchBusy).
+   */
+  async refuseEdit(id: number, path: string): Promise<string | undefined> {
+    if (id !== this.coordinatorId) return undefined;
+    const target = resolve(this.#root(), path.replace(/^~(?=\/)/, homedir()));
+    const inside = (folder: string) => target.startsWith(`${folder}/`);
+    for (const project of this.#state.projects) {
+      const folder = project.folders[0];
+      if (project.isolation !== true || folder === undefined) continue;
+      const top = (await mainTree(folder)) ?? folder;
+      if (inside(top)) {
+        const dev = await devWorktree(folder);
+        if (dev !== undefined)
+          return `${project.name} is changed only in its dev worktree: use ${dev.path} instead of ${top}.`;
+      }
+      const place = inside(devPath(top)) ? devPath(top) : inside(top) && top;
+      if (place === false) continue;
+      const key = `edits:${place}`;
+      if (!takeFreeTurn(place, key))
+        return `A worker of ${project.name} is changing ${place} now. Wait for its report, or send this change to that work as a follow-up; do not make it another way.`;
+      this.#editTurns.add(key);
+    }
+    return undefined;
+  }
+
   /** Busy conversations are the ones with live work: Durable's task graph says which. */
   async #watchBusy(): Promise<void> {
     const watch = await this.#harness.watchTaskGraph(context);
     this.#graph = watch;
-    const update = (graph: TaskGraph) => {
+    const update = async (graph: TaskGraph) => {
       const busy = new Set<number>();
       for (const task of Object.values(graph.tasks))
         if (!task.background) busy.add(task.conversationId);
@@ -2015,6 +1708,10 @@ export class ConversationHost {
         [...busy].every((id) => this.#busy.has(id));
       if (same && tasksJson === this.#tasksJson) return;
       const stopped = [...this.#busy].filter((id) => !busy.has(id));
+      if (stopped.includes(this.coordinatorId)) {
+        for (const key of this.#editTurns) endTurn(key);
+        this.#editTurns.clear();
+      }
       // A new run clears the last one's failure, as Durable does.
       for (const id of busy) this.#failures.delete(id);
       this.#activity = activity;
@@ -2022,7 +1719,10 @@ export class ConversationHost {
       this.#tasks = tasks;
       this.#tasksJson = tasksJson;
       this.#publish();
-      if (stopped.length > 0) void this.#readFailures(stopped);
+      if (stopped.length > 0)
+        void this.#readFailures(stopped).then((found) =>
+          this.#tellDelegators(found),
+        );
       for (const id of stopped) this.#learnFrom(id);
       this.#watchQuestions();
       void this.#expireOrphaned(live).catch((error: unknown) =>
@@ -2030,15 +1730,25 @@ export class ConversationHost {
           error,
         }),
       );
+      if (stopped.length > 0) await this.#reconcileStandalone(stopped);
     };
-    update(watch.value);
+    await update(watch.value);
     watch.start(async (call) => {
-      if (call.kind === "value") update(call.value);
+      if (call.kind === "value") await update(call.value);
     });
   }
 
-  /** Reads why each conversation's last run failed, if it did, and tells clients when that changed. */
-  async #readFailures(ids: readonly number[]): Promise<void> {
+  /**
+   * Reads why each conversation's last run failed, if it did, and tells clients when that changed. Returns each
+   * conversation still idle with its failure (reason and detail), or undefined when its run ended without one.
+   */
+  async #readFailures(
+    ids: readonly number[],
+  ): Promise<Map<number, { reason: string; detail?: string } | undefined>> {
+    const idle = new Map<
+      number,
+      { reason: string; detail?: string } | undefined
+    >();
     try {
       const found = await this.#harness.commit(async (tx) => {
         const result = new Map<number, string | undefined>();
@@ -2047,6 +1757,18 @@ export class ConversationHost {
           const reason = live.runFailure?.reason;
           // A reset is the owner's own doing, not a failure to point out; a stop is kept apart from failures.
           result.set(id, reason === "reset" ? undefined : reason);
+          if (!this.#busy.has(id))
+            idle.set(
+              id,
+              reason === undefined || reason === "reset"
+                ? undefined
+                : {
+                    reason,
+                    ...(live.runFailure?.detail === undefined
+                      ? {}
+                      : { detail: live.runFailure.detail }),
+                  },
+            );
         }
         return result;
       }, context);
@@ -2061,6 +1783,117 @@ export class ConversationHost {
       if (changed) this.#publish();
     } catch (error) {
       this.#log.warn("could not read how runs ended", { error });
+    }
+    return idle;
+  }
+
+  /**
+   * A project coordinator went idle with Athena's handoff still open and no report: wakes the conversation that handed
+   * it out with how it ended (failed, stopped by the owner, or quiet), and moves the row to match. A coordinator whose
+   * background worker still runs is not idle (the worker's reporter task is its own, not a background one), so it is
+   * checked when the worker's answer has been handled; one waiting on a question to the owner is left alone, since the
+   * question's card is the update. A settled row is no longer open, so each end wakes once.
+   */
+  async #tellDelegators(
+    ended: Map<number, { reason: string; detail?: string } | undefined>,
+  ): Promise<void> {
+    for (const [id, failure] of ended) {
+      try {
+        await this.#tellDelegator(id, failure);
+      } catch (error) {
+        this.#log.warn("could not tell the delegator how work ended", {
+          error,
+        });
+      }
+    }
+  }
+
+  async #tellDelegator(
+    id: number,
+    failure: { reason: string; detail?: string } | undefined,
+  ): Promise<void> {
+    const project = this.#state.projects.find(
+      (item) => item.coordinator === id,
+    );
+    if (project === undefined || this.#busy.has(id)) return;
+    const rows = (this.#state.work ?? []).filter(
+      (row) =>
+        row.owner === "lead" &&
+        row.conversationId === id &&
+        row.requestedBy !== undefined &&
+        (row.handoffs?.length ?? 0) > 0 &&
+        (row.state === "running" || row.state === "queued"),
+    );
+    if (rows.length === 0) return;
+    if (this.#waitsOnOwner(id)) return;
+    const how =
+      failure === undefined
+        ? "went idle without reporting"
+        : failure.reason === "aborted"
+          ? "stopped by the owner"
+          : "failed";
+    const detail = failure?.detail?.replace(/\s+/g, " ");
+    const why =
+      failure === undefined
+        ? "Its turn ended with this handoff still open and no report."
+        : failure.reason === "aborted"
+          ? "The owner stopped it. That is his decision: know it, and do not restart or resend this work unless he asks."
+          : `Its run failed (${failure.reason}${detail === undefined ? "" : `: ${detail.length > 300 ? `${detail.slice(0, 300)}…` : detail}`}).`;
+    const next =
+      failure?.reason === "aborted"
+        ? ""
+        : ` Read [conversation:${id}] for where it stands, then route around it (a follow-up handoff) or tell the owner what you cannot settle.`;
+    for (const row of rows) {
+      const handoff = row.handoffs?.at(-1) ?? row.id;
+      const origin = row.requestedBy as number;
+      const delegator = (await this.#channel(origin)).conversation;
+      const summary = `${how}. ${why}`;
+      // One wake per handoff: a row reopened by hand that goes quiet again is left as it is.
+      const requestId = `project-ended:${id}:${handoff}`;
+      const woken = await delegator.commit(async (tx) => {
+        if (
+          (await tx.submissionByRequest(
+            origin as ConversationId,
+            requestId,
+          )) !== undefined
+        )
+          return false;
+        await delegator.admit(tx, {
+          type: "input",
+          requestId,
+          whenBusy: "followUp",
+          onAbort: "keep",
+          entry: {
+            kind: PROJECT_UPDATE_ENTRY,
+            data: {
+              project: project.name,
+              conversationId: id,
+              outcome: "blocked",
+              task: row.title,
+              summary,
+              handoff,
+            },
+          },
+          content: envelope(
+            {
+              source: { kind: "system", id: "work-ended" },
+              trust: "system",
+              wake: "notice",
+              handoff,
+            },
+            `Project work in ${project.name} ${how}: ${row.title} [work:${row.id}]. ${why}${next}`,
+          ),
+        });
+        return true;
+      }, context);
+      if (woken)
+        await this.#settleWork(
+          (item) => item.id === row.id,
+          failure !== undefined && failure.reason !== "aborted"
+            ? "failed"
+            : "blocked",
+          `Coordinator ${summary}`,
+        );
     }
   }
 
@@ -2204,9 +2037,7 @@ export class ConversationHost {
       return {
         state: {
           ...state,
-          projects: state.projects.map((item) =>
-            item.id === id ? project : item,
-          ),
+          projects: replaced(state.projects, id, project),
         },
         result: project,
       };
@@ -2276,9 +2107,7 @@ export class ConversationHost {
       return {
         state: {
           ...state,
-          sections: state.sections.map((item) =>
-            item.id === id ? section : item,
-          ),
+          sections: replaced(state.sections, id, section),
         },
         result: section,
       };
@@ -2411,47 +2240,75 @@ export class ConversationHost {
       );
       if (old === undefined)
         throw new WorkspaceError(404, "This project has no coordinator yet.");
-      const now = Date.now();
-      const draft: StoredConversation = {
-        ...old,
-        id: 0,
-        createdAt: now,
-        updatedAt: now,
-      };
-      const created = await this.#harness.createConversation(
-        {
-          ownership: { kind: "ownerless" },
-          agent: this.#agentFor(state, draft),
-        },
-        context,
-      );
-      const fresh = { ...draft, id: created.id };
-      const gone = new Set([
-        old.id,
-        ...state.conversations
-          .filter((item) => item.workerOf === old.id)
-          .map((item) => item.id),
-      ]);
-      await this.#retire([...gone]);
-      this.#log.info(`cleared coordinator ${old.id} → ${fresh.id}`);
-      const next = {
-        ...state,
-        projects: state.projects.map((item) =>
-          item.id === project.id ? { ...item, coordinator: fresh.id } : item,
-        ),
-        conversations: [
-          ...state.conversations.filter((item) => !gone.has(item.id)),
-          fresh,
-        ],
-      };
-      return { state: next, result: this.#info(next, fresh) };
+      return this.#startAfresh(state, old, old, (next, id) => ({
+        ...next,
+        projects: replaced(next.projects, project.id, {
+          ...project,
+          coordinator: id,
+        }),
+      }));
     });
+  }
+
+  /** A new, empty conversation takes `old`'s place, keeping what `kept` says; `old` and its workers leave the lists. */
+  async #startAfresh(
+    state: WorkspaceState,
+    old: StoredConversation,
+    kept: Omit<StoredConversation, "id" | "createdAt" | "updatedAt">,
+    place: (state: WorkspaceState, id: number) => WorkspaceState,
+  ) {
+    const now = Date.now();
+    const draft = { ...kept, id: 0, createdAt: now, updatedAt: now };
+    const { id } = await this.#harness.createConversation(
+      {
+        ownership: { kind: "ownerless" },
+        agent: this.#agentFor(state, draft),
+      },
+      context,
+    );
+    const fresh = { ...draft, id };
+    // The transcripts stay in the store.
+    const gone = new Set([
+      old.id,
+      ...state.conversations
+        .filter((item) => item.workerOf === old.id)
+        .map((item) => item.id),
+    ]);
+    await this.#retire([...gone]);
+    this.#log.info(`cleared coordinator ${old.id} → ${id}`);
+    const next = place(
+      {
+        ...state,
+        conversations: [
+          fresh,
+          ...state.conversations.filter((item) => !gone.has(item.id)),
+        ],
+      },
+      id,
+    );
+    return { state: next, result: this.#info(next, fresh) };
   }
 
   #titleOf(id: number): string {
     return (
       this.#state.conversations.find((item) => item.id === id)?.title ??
       `conversation ${id}`
+    );
+  }
+
+  /** Whether a question for the owner waits on this coordinator or one of its workers: its card is the update. */
+  #waitsOnOwner(id: number): boolean {
+    const workers = new Set(
+      this.#state.conversations
+        .filter((item) => item.workerOf === id)
+        .map((item) => item.id),
+    );
+    return (this.#state.questions ?? []).some(
+      (item) =>
+        item.resolution === undefined &&
+        (item.conversationId === id ||
+          (item.worker !== undefined &&
+            workers.has(item.worker.conversationId))),
     );
   }
 
@@ -2482,25 +2339,11 @@ export class ConversationHost {
         "That Athena handoff does not belong to this coordinator.",
       );
     // A question waiting on the owner is already the blocked update: its card shows in Athena.
-    if (report.outcome === "blocked") {
-      const workers = new Set(
-        this.#state.conversations
-          .filter((item) => item.workerOf === id)
-          .map((item) => item.id),
+    if (report.outcome === "blocked" && this.#waitsOnOwner(id))
+      throw new WorkspaceError(
+        409,
+        "A question for the owner is waiting: its card in Athena is the update. Report again when the work is done or blocked on something else.",
       );
-      const waiting = (this.#state.questions ?? []).some(
-        (item) =>
-          item.resolution === undefined &&
-          (item.conversationId === id ||
-            (item.worker !== undefined &&
-              workers.has(item.worker.conversationId))),
-      );
-      if (waiting)
-        throw new WorkspaceError(
-          409,
-          "A question for the owner is waiting: its card in Athena is the update. Report again when the work is done or blocked on something else.",
-        );
-    }
     const request =
       given === undefined ? await this.#currentRequest(id) : undefined;
     const handoff = given ?? request?.handoff;
@@ -2599,6 +2442,7 @@ export class ConversationHost {
             ...(outcome === undefined ? {} : { outcome }),
             updatedAt: Date.now(),
           };
+          if (next !== "done") delete settled.outcome;
           changed = {
             ...this.#state,
             work: putWork(this.#state.work ?? [], settled),
@@ -2609,18 +2453,6 @@ export class ConversationHost {
       if (changed !== undefined) {
         this.#state = changed;
         this.#publish();
-      }
-      if (
-        settled !== undefined &&
-        settled.state === "done" &&
-        ["after-work", "both"].includes(this.#improvements())
-      ) {
-        const item = settled;
-        setTimeout(() => {
-          void this.reviewImprovements(item).catch((error: unknown) =>
-            this.#log.warn(`improvement review: ${String(error)}`),
-          );
-        }, 0);
       }
     });
     this.#queue = admission.catch(() => {});
@@ -3193,9 +3025,7 @@ export class ConversationHost {
       return {
         state: {
           ...state,
-          conversations: state.conversations.map((item) =>
-            item.id === id ? next : item,
-          ),
+          conversations: replaced(state.conversations, id, next),
         },
         result: undefined,
       };
@@ -3209,7 +3039,6 @@ export class ConversationHost {
     task: string,
     checkout?: Checkout,
   ): Promise<void> {
-    const rungs = this.#rungs();
     return this.#change(async (state) => {
       const parent = state.conversations.find((item) => item.id === parentId);
       // A child becomes a worker conversation in the lists when its parent coordinates: Athena, or a profile with workers.
@@ -3242,23 +3071,6 @@ export class ConversationHost {
           : { thinkingLevel: parent.thinkingLevel }),
       };
       const kind = workKind(task);
-      // The model ladder: the cheapest model the ledger shows holding this kind of work, else the parent's.
-      if (rungs !== undefined) {
-        const from = `${worker.model?.provider}/${worker.model?.modelId}`;
-        const start = startingRung(rungs, state.work ?? [], kind, from, now);
-        if (start !== from) {
-          const slash = start.indexOf("/");
-          worker.model = {
-            provider: start.slice(0, slash),
-            modelId: start.slice(slash + 1),
-          };
-          worker.thinkingLevel = this.#thinking(
-            worker.model,
-            worker.thinkingLevel ?? "off",
-          ).level;
-          this.#log.info(`worker ${childId} starts on ${start} for ${kind}`);
-        }
-      }
       this.#log.info(`worker ${childId} under ${parent.id}`);
       const projectId =
         parent.coordinatorOf ?? projectOf(state, parent).project?.id;
@@ -3278,7 +3090,7 @@ export class ConversationHost {
         state: {
           ...state,
           conversations: [...state.conversations, worker],
-          work: putWork(markRedo(state.work ?? [], row, now), row),
+          work: putWork(state.work ?? [], row),
         },
         result: undefined,
       };
@@ -3335,9 +3147,10 @@ export class ConversationHost {
       this.#log.info(`created coordinator ${created.id} for ${project.id}`);
       const next = {
         ...state,
-        projects: state.projects.map((item) =>
-          item.id === project.id ? { ...item, coordinator: created.id } : item,
-        ),
+        projects: replaced(state.projects, project.id, (item) => ({
+          ...item,
+          coordinator: created.id,
+        })),
         conversations: [...state.conversations, stored],
       };
       return { state: next, result: this.#info(next, stored) };
@@ -3414,9 +3227,7 @@ export class ConversationHost {
       }
       const next = {
         ...state,
-        conversations: state.conversations.map((item) =>
-          item.id === id ? conversation : item,
-        ),
+        conversations: replaced(state.conversations, id, conversation),
         questions,
       };
       return { state: next, result: this.#info(next, conversation) };
@@ -3430,48 +3241,22 @@ export class ConversationHost {
   clearCoordinator(): Promise<ConversationInfo> {
     return this.#change(async (state) => {
       const old = this.#stored(state, this.coordinatorId);
-      const now = Date.now();
-      const draft: StoredConversation = {
-        id: 0,
-        title: old.title,
-        titled: true,
-        createdAt: now,
-        updatedAt: now,
-        // The coordinator keeps its model and thinking level through a clear.
-        ...this.#defaults(state),
-        ...(old.model === undefined ? {} : { model: old.model }),
-        ...(old.thinkingLevel === undefined
-          ? {}
-          : { thinkingLevel: old.thinkingLevel }),
-        // Its tool switches, such as which admin tools it has, survive a clear too.
-        ...(old.tools === undefined ? {} : { tools: old.tools }),
-      };
-      const conversation = await this.#harness.createConversation(
+      return this.#startAfresh(
+        state,
+        old,
         {
-          ownership: { kind: "ownerless" },
-          agent: this.#agentFor(state, draft),
+          title: old.title,
+          titled: true,
+          // The coordinator keeps its model, thinking level and tool switches through a clear.
+          ...this.#defaults(state),
+          ...(old.model === undefined ? {} : { model: old.model }),
+          ...(old.thinkingLevel === undefined
+            ? {}
+            : { thinkingLevel: old.thinkingLevel }),
+          ...(old.tools === undefined ? {} : { tools: old.tools }),
         },
-        context,
+        (next, coordinator) => ({ ...next, coordinator }),
       );
-      const fresh = { ...draft, id: conversation.id };
-      // Clearing takes its workers' entries out of the lists too; their transcripts stay in the store.
-      const gone = new Set([
-        old.id,
-        ...state.conversations
-          .filter((item) => item.workerOf === old.id)
-          .map((item) => item.id),
-      ]);
-      await this.#retire([...gone]);
-      this.#log.info(`cleared the coordinator: ${old.id} → ${fresh.id}`);
-      const next = {
-        ...state,
-        coordinator: fresh.id,
-        conversations: [
-          fresh,
-          ...state.conversations.filter((item) => !gone.has(item.id)),
-        ],
-      };
-      return { state: next, result: this.#info(next, fresh) };
     });
   }
 
@@ -3700,21 +3485,25 @@ export class ConversationHost {
         'Name "persona", "operating" or "topics/<name>.md"; notes change with admin_remember and admin_forget.',
       );
     await ensureCoordinatorFolder(root, { profile: this.#state.profile });
-    let next: string;
-    try {
-      next = applyFileEdit((await readText(path)) ?? "", edit);
-    } catch (error) {
-      throw new WorkspaceError(400, (error as Error).message);
-    }
-    if (
-      path === coordinatorFile(root, "operating") &&
-      parseProfile(next) === undefined
-    )
-      throw new WorkspaceError(
-        400,
-        "operating.md needs its frontmatter, with a name, before the instructions.",
-      );
-    await writeText(path, next);
+    await editText(path, (text) => {
+      let next: string;
+      try {
+        next = applyFileEdit(text, edit);
+      } catch (error) {
+        throw new WorkspaceError(400, (error as Error).message);
+      }
+      if (
+        path === coordinatorFile(root, "operating") &&
+        parseProfile(next) === undefined
+      )
+        throw new WorkspaceError(
+          400,
+          "operating.md needs its frontmatter, with a name, before the instructions.",
+        );
+      return next;
+    });
+    if (path === coordinatorFile(root, "operating") && "write" in edit)
+      await settleOperating(root);
     await this.#syncCoordinator();
     return path;
   }
@@ -4124,9 +3913,7 @@ export class ConversationHost {
       };
       const next = {
         ...state,
-        conversations: state.conversations.map((item) =>
-          item.id === id ? conversation : item,
-        ),
+        conversations: replaced(state.conversations, id, conversation),
       };
       this.#log.info(
         `conversation ${id} model set to ${model.provider}/${model.modelId}`,
@@ -4154,9 +3941,7 @@ export class ConversationHost {
       const conversation = { ...current, thinkingLevel: level };
       const next = {
         ...state,
-        conversations: state.conversations.map((item) =>
-          item.id === id ? conversation : item,
-        ),
+        conversations: replaced(state.conversations, id, conversation),
       };
       return { state: next, result: this.#info(next, conversation) };
     });
@@ -4239,7 +4024,7 @@ export class ConversationHost {
     role?: string,
   ) {
     const text = instructionsFor(
-      { ...state, delegationOrder: this.#delegationOrder() },
+      state,
       conversation,
       this.#folderNote(state, conversation),
       role,
@@ -4294,7 +4079,15 @@ export class ConversationHost {
           ),
         ),
       }) || undefined;
-    return [setup, text].filter(Boolean).join("\n\n") || undefined;
+    const clash =
+      profile === PROFILES.athena && state.profile.operatingOutdated === true
+        ? clashNote(this.#root())
+        : undefined;
+    return (
+      [setup, clash, text, this.#subscriptions()]
+        .filter(Boolean)
+        .join("\n\n") || undefined
+    );
   }
 
   /** The folder a conversation works in; Athena without folders of her own works in the Workstation folder. */
@@ -4532,9 +4325,7 @@ export class ConversationHost {
       return {
         state: {
           ...state,
-          projects: state.projects.map((item) =>
-            item.id === id ? project : item,
-          ),
+          projects: replaced(state.projects, id, project),
         },
         result: project,
       };
@@ -4554,9 +4345,7 @@ export class ConversationHost {
       return {
         state: {
           ...state,
-          conversations: state.conversations.map((item) =>
-            item.id === id ? conversation : item,
-          ),
+          conversations: replaced(state.conversations, id, conversation),
         },
         result: undefined,
       };
@@ -4909,9 +4698,7 @@ export class ConversationHost {
       return {
         state: {
           ...state,
-          conversations: state.conversations.map((item) =>
-            item.id === id ? conversation : item,
-          ),
+          conversations: replaced(state.conversations, id, conversation),
         },
         result: undefined,
       };
@@ -5010,15 +4797,7 @@ export class ConversationHost {
     };
   }
 
-  // Delegation order and agent folders live in agents-admin.ts.
-
-  delegationState(): DelegationState {
-    return this.#agentsAdmin.delegationState();
-  }
-
-  setDelegationOrder(input: SetDelegationOrder): Promise<DelegationState> {
-    return this.#agentsAdmin.setDelegationOrder(input);
-  }
+  // Agent folders live in agents-admin.ts.
 
   async setAgentRoots(change: SetAgentRoots): Promise<AgentDefCatalog> {
     await this.#agentsAdmin.setRoots(change);
@@ -5180,13 +4959,6 @@ export class ConversationHost {
     return this.#setConversationSwitches(id, "skills", change.skills);
   }
 
-  /**
-   * Switches skill folders on or off, adds a folder by path, or forgets an added one. Only folders Core lists for the
-   * machine or a project are accepted; an added folder must exist.
-   */
-  /** A found skill's `SKILL.md` and files, read-only; a path no scan found is refused. */
-  /** One file of a found skill, read-only; a file outside the skill's folder is refused. */
-  /** The folder of a found skill, or one file in it, to show in the file manager; anything else is refused. */
   // ---- Instructions: Workstation's fixed layer and the owner's own
 
   promptList(): PromptList {
@@ -5306,7 +5078,7 @@ export class ConversationHost {
       request.target === "coordinator" ? draft.operating : undefined,
       () => ({
         layers: instructionLayers(
-          { ...state, delegationOrder: this.#delegationOrder() },
+          state,
           stored,
           this.#folderNote(state, stored),
           undefined,
@@ -5331,24 +5103,6 @@ export class ConversationHost {
     )?.contextWindow;
     const found =
       stored.id === 0 ? undefined : await this.conversationSkills(stored.id);
-    const segment = (
-      level: string,
-      text: string | undefined,
-      source: string,
-      extra: { label?: string; path?: string } = {},
-    ): PromptSegment[] =>
-      text === undefined || text.trim() === ""
-        ? []
-        : [
-            {
-              level,
-              label: extra.label ?? promptLabel(level),
-              source,
-              ...(extra.path === undefined ? {} : { path: extra.path }),
-              text: text.trim(),
-              tokens: tokens(text.trim().length),
-            },
-          ];
     // The sections Durable sends before the instructions, in the order the extensions add them.
     const listed = worked.profile?.agents ?? "none";
     const agents =
@@ -5384,79 +5138,16 @@ export class ConversationHost {
     ];
     const root =
       this.#workstationFolder === undefined ? undefined : this.#root();
-    const sourceOf = (
-      layer: InstructionLayer,
-    ): { source: string; path?: string; label?: string } => {
-      switch (layer.level) {
-        case "workstation":
-          return { source: "code" };
-        case "personal":
-          return { source: "Personalization" };
-        case "everyone":
-          return { source: "Preferences, Instructions" };
-        case "coordinator":
-          return root === undefined
-            ? { source: "Her page" }
-            : {
-                source: coordinatorFile(root, "persona"),
-                path: coordinatorFile(root, "persona"),
-              };
-        case "profile": {
-          if (layer.name === "lead" && root !== undefined) {
-            const project = state.projects.find(
-              (item) => item.id === projectId,
-            );
-            const path =
-              project === undefined ? undefined : leadFile(root, project.name);
-            return {
-              source: path ?? "lead.md",
-              ...(path === undefined ? {} : { path }),
-              label: "Lead (lead.md)",
-            };
-          }
-          if (layer.name === "role") return { source: "code", label: "Role" };
-          const operating =
-            root !== undefined &&
-            worked.profile === PROFILES.athena &&
-            this.#state.profile.operating !== undefined
-              ? coordinatorFile(root, "operating")
-              : undefined;
-          const builtin =
-            layer.name !== undefined && layer.name in PROFILES
-              ? profileFile(layer.name as keyof typeof PROFILES)
-              : undefined;
-          return {
-            source: operating ?? builtin ?? "code",
-            ...(operating === undefined ? {} : { path: operating }),
-            label: `Profile: ${layer.name ?? ""}`,
-          };
-        }
-        case "place":
-          return { source: "code" };
-        case "project":
-          return {
-            source: "Project settings",
-            label: `Project: ${layer.name ?? ""}`,
-          };
-        case "section":
-          return {
-            source: "Section settings",
-            label: `Section: ${layer.name ?? ""}`,
-          };
-        case "conversation":
-          return { source: "The conversation's instructions" };
-        case "state":
-          return { source: "live" };
-        default:
-          return { source: "code" };
-      }
-    };
+    const project = state.projects.find((item) => item.id === projectId);
     const layers = worked.layers.flatMap((layer) => {
-      const where = sourceOf(layer);
-      return segment(layer.level, layer.text, where.source, {
-        ...(where.label === undefined ? {} : { label: where.label }),
-        ...(where.path === undefined ? {} : { path: where.path }),
+      const { source, ...where } = layerSource(layer, {
+        root,
+        project: project?.name,
+        ownOperating:
+          worked.profile === PROFILES.athena &&
+          this.#state.profile.operating !== undefined,
       });
+      return segment(layer.level, layer.text, source, where);
     });
     const secrets = segment(
       "secrets",
@@ -5554,7 +5245,7 @@ export class ConversationHost {
       folderFiles: found?.folderFiles ?? [],
       instructions: this.#instructions(state, stored),
       layers: instructionLayers(
-        { ...state, delegationOrder: this.#delegationOrder() },
+        state,
         stored,
         this.#folderNote(state, stored),
         undefined,
@@ -5651,26 +5342,32 @@ export class ConversationHost {
 
   async #channel(id: number): Promise<Channel> {
     this.#stored(this.#state, id);
-    let channel = this.#channels.get(id);
-    if (channel === undefined) {
-      channel = (async () => {
-        const conversation = await this.#harness.conversation(
-          id as ConversationId,
-          context,
-        );
-        if (conversation === undefined)
-          throw new WorkspaceError(404, "No such conversation.");
-        const opened = new Channel(conversation, this.#log, (waiting) => {
-          void this.#syncQuestions(id, waiting).catch((error: unknown) =>
-            this.#log.warn("could not update the questions", { error }),
-          );
-        });
-        await opened.open();
-        return opened;
-      })();
-      this.#channels.set(id, channel);
-      channel.catch(() => this.#channels.delete(id));
-    }
+    return this.#openChannel(id, (waiting) => {
+      void this.#syncQuestions(id, waiting).catch((error: unknown) =>
+        this.#log.warn("could not update the questions", { error }),
+      );
+    });
+  }
+
+  #openChannel(
+    id: number,
+    onWaiting?: (waiting: WaitingAsks) => void,
+  ): Promise<Channel> {
+    const open = this.#channels.get(id);
+    if (open !== undefined) return open;
+    const channel = (async () => {
+      const conversation = await this.#harness.conversation(
+        id as ConversationId,
+        context,
+      );
+      if (conversation === undefined)
+        throw new WorkspaceError(404, "No such conversation.");
+      const opened = new Channel(conversation, this.#log, onWaiting);
+      await opened.open();
+      return opened;
+    })();
+    this.#channels.set(id, channel);
+    channel.catch(() => this.#channels.delete(id));
     return channel;
   }
 
@@ -5813,22 +5510,7 @@ export class ConversationHost {
     );
     if (record?.owner === undefined)
       throw new WorkspaceError(404, "No such subagent.");
-    const open = this.#channels.get(id);
-    if (open !== undefined) return open;
-    const channel = (async () => {
-      const conversation = await this.#harness.conversation(
-        id as ConversationId,
-        context,
-      );
-      if (conversation === undefined)
-        throw new WorkspaceError(404, "No such subagent.");
-      const opened = new Channel(conversation, this.#log);
-      await opened.open();
-      return opened;
-    })();
-    this.#channels.set(id, channel);
-    channel.catch(() => this.#channels.delete(id));
-    return channel;
+    return this.#openChannel(id);
   }
 
   /**
@@ -5877,16 +5559,7 @@ export class ConversationHost {
         tools: Object.fromEntries(wanted.map((name) => [name, true])),
       });
     await this.#prepare(channel.conversation);
-    // The owner's message to a coordinator first goes past the routing model, when one is set.
-    const note =
-      from.trust === "owner" ? await this.#route(id, message.text) : undefined;
-    const result = await channel.send(
-      message,
-      from,
-      this.#images,
-      modelText,
-      note,
-    );
+    const result = await channel.send(message, from, this.#images, modelText);
     // The owner wrote in the chat while a question waited: in a conversation of its own, that is their reply. The
     // question steps aside, the agent's turn ends, and it reads the message next. A coordinated question (a project
     // coordinator's, or one a worker waits on) and a saved one stay waiting: only an answer to them settles them.
@@ -5948,9 +5621,7 @@ export class ConversationHost {
       return {
         state: {
           ...state,
-          conversations: state.conversations.map((item) =>
-            item.id === id ? next : item,
-          ),
+          conversations: replaced(state.conversations, id, next),
         },
         result: title,
       };
@@ -5965,124 +5636,39 @@ export class ConversationHost {
   }
 
   /**
-   * Asks the routing model where the owner's message to a coordinator should go, keeps the decision, and returns the
-   * note the coordinator gets after the message. Undefined for any other conversation, with no routing model, or when
-   * the model fails or takes longer than a few seconds: then the coordinator decides alone.
-   */
-  async #route(id: number, text: string): Promise<string | undefined> {
-    const ref = this.#routingModel().trim();
-    const slash = ref.indexOf("/");
-    if (slash <= 0 || text.trim() === "") return undefined;
-    const stored = this.#state.conversations.find((item) => item.id === id);
-    const coordinator =
-      id === this.coordinatorId || stored?.coordinatorOf !== undefined;
-    if (stored === undefined || !coordinator) return undefined;
-    const model = this.#models.getModelOfType(
-      "classifier",
-      ref.slice(0, slash),
-      ref.slice(slash + 1),
-    );
-    if (model === undefined) {
-      this.#log.warn(`no routing model ${ref}; coordinators decide alone`);
-      return undefined;
-    }
-    try {
-      const scan = await this.#agents.scan(folderFor(this.#state, stored));
-      const agents = switchedOn(
-        resolveAgents(scan.agents, this.#agentLevels(this.#state, stored)),
-      ).filter((agent) => agent.role !== "coordinator");
-      const result = await this.#models.classify(
-        model,
-        {
-          state: { message: text.slice(0, 4000) },
-          questions: { route: routingQuestion(agents) },
-        },
-        { signal: AbortSignal.timeout(8000) },
-      );
-      const decision = decisionFrom(result, id, Date.now());
-      if (decision === undefined) {
-        this.#log.warn("the routing model did not answer", {
-          error: result.errorMessage,
-        });
-        return undefined;
-      }
-      await this.#routingLog?.add(decision).catch(() => {});
-      return routingNote(decision);
-    } catch (error) {
-      this.#log.warn("the routing model failed", { error: String(error) });
-      return undefined;
-    }
-  }
-
-  /** The routing model's decisions kept so far, oldest first. */
-  routingDecisions() {
-    return this.#routingLog?.list() ?? Promise.resolve([]);
-  }
-
-  /**
    * Asks the title model, when one is set, for a better title than the first message's start. It runs after the
    * message is sent and never holds it up; the title changes only if nobody renamed the conversation meanwhile.
    */
   async #nameWithModel(id: number, text: string, first: string): Promise<void> {
-    const ref = this.#titleModel().trim();
-    const slash = ref.indexOf("/");
-    if (slash <= 0) return;
-    const model = this.#models.getModel(
-      ref.slice(0, slash),
-      ref.slice(slash + 1),
-    );
-    if (model === undefined) {
-      this.#log.warn(`no title model ${ref}; titles use the first message`);
-      return;
-    }
+    if (this.#titleModel().trim() === "") return;
     try {
-      const answer = await this.#models.completeSimple(
-        model,
-        {
-          systemPrompt: prompts.text("title.prompt"),
-          messages: [
-            {
-              role: "user",
-              content: text.slice(0, TITLE_INPUT_CHARS),
-              timestamp: Date.now(),
-            },
-          ],
-        },
-        { maxTokens: 40, signal: AbortSignal.timeout(30_000) },
-      );
-      const said = answer.content
-        .map((part) => (part.type === "text" ? part.text : ""))
-        .join("")
+      const said = (
+        await this.#askBackground(
+          prompts.text("title.prompt"),
+          text.slice(0, TITLE_INPUT_CHARS),
+          { maxTokens: 40, timeout: 30_000 },
+        )
+      )
         .split("\n")
         .find((line) => line.trim() !== "");
       const title =
         said === undefined
           ? undefined
           : titleFrom(said.replace(/^["'“”‘’*#\s]+|["'“”‘’*.\s]+$/g, ""));
-      if (
-        answer.stopReason === "error" ||
-        title === undefined ||
-        title === ""
-      ) {
-        this.#log.warn(`the title model gave no title`, {
-          error: answer.errorMessage,
-        });
+      if (title === undefined || title === "") {
+        this.#log.warn("the title model gave no title");
         return;
       }
-      this.#log.debug("conversation titled", {
-        id,
-        tokensIn: answer.usage.input,
-        tokensOut: answer.usage.output,
-      });
       await this.#change(async (state) => {
         const stored = state.conversations.find((item) => item.id === id);
         if (stored?.title !== first) return { state, result: undefined };
         return {
           state: {
             ...state,
-            conversations: state.conversations.map((item) =>
-              item.id === id ? { ...item, title } : item,
-            ),
+            conversations: replaced(state.conversations, id, (item) => ({
+              ...item,
+              title,
+            })),
           },
           result: undefined,
         };
@@ -6358,9 +5944,7 @@ export class ConversationHost {
       }
       const next = {
         ...state,
-        conversations: state.conversations.map((item) =>
-          item.id === id ? conversation : item,
-        ),
+        conversations: replaced(state.conversations, id, conversation),
       };
       return { state: next, result: this.#info(next, conversation) };
     });
@@ -6454,14 +6038,7 @@ export class ConversationHost {
   async usage(): Promise<UsageSummary> {
     return (
       toUsage(await this.#harness.usage(context)) ?? {
-        total: {
-          input: 0,
-          output: 0,
-          cacheRead: 0,
-          cacheWrite: 0,
-          totalTokens: 0,
-          cost: 0,
-        },
+        total: ZERO_USAGE,
         models: {},
         tools: {},
       }
@@ -6486,9 +6063,7 @@ export class ConversationHost {
   }
 
   async close(): Promise<void> {
-    clearInterval(this.#nightly);
-    if (this.#mergeTimer !== undefined) clearInterval(this.#mergeTimer);
-    await this.#mergeScan;
+    await this.#merges.stop();
     this.#workspaceClients.clear();
     await this.#graph?.stop();
     for (const channel of this.#channels.values())
@@ -6542,26 +6117,6 @@ export class ConversationHost {
         };
       });
   }
-}
-
-const ZERO_USAGE: Usage = {
-  input: 0,
-  output: 0,
-  cacheRead: 0,
-  cacheWrite: 0,
-  totalTokens: 0,
-  cost: 0,
-};
-
-function addUsage(a: Usage, b: Usage): Usage {
-  return {
-    input: a.input + b.input,
-    output: a.output + b.output,
-    cacheRead: a.cacheRead + b.cacheRead,
-    cacheWrite: a.cacheWrite + b.cacheWrite,
-    totalTokens: a.totalTokens + b.totalTokens,
-    cost: a.cost + b.cost,
-  };
 }
 
 /** `a` less `b`, never below zero. */

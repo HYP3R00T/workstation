@@ -274,12 +274,6 @@ async function readAgent(
     ...(field("workers") === undefined
       ? {}
       : { workers: field("workers") as string }),
-    ...(field("runs_on") === undefined
-      ? {}
-      : { runsOn: field("runs_on") as string }),
-    ...(listOf(parsed.fields.backends) === undefined
-      ? {}
-      : { backends: listOf(parsed.fields.backends) as string[] }),
     ...(Number.isInteger(maxTurns) && maxTurns > 0 ? { maxTurns } : {}),
   };
   if (!NAME.test(fieldName))

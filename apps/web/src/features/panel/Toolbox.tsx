@@ -1,6 +1,7 @@
 // A thread's toolbox, beside it (the right panel, or inside its pane in a split): a toolbox, not a dashboard. "Open" lists what sits beside the work (its files,
 // its changes, git, a terminal, its processes, its sub-agents, its setup), each row saying what is inside before you
 // click; a row opens its view in the same panel, with a way back. "Start" makes a side chat or a fork in one click.
+
 import type {
   Item,
   Project,
@@ -24,7 +25,7 @@ import {
   SquareTerminalIcon,
   XIcon,
 } from "lucide-react";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect } from "react";
 import { useShell } from "@/app/shell.tsx";
 import { ProjectIcon } from "@/features/conversations/ProjectIcon.tsx";
 import { runState, useUnreadSet } from "@/features/conversations/run-state.ts";
@@ -40,6 +41,7 @@ import { SetupPanel, type SetupTarget } from "@/features/setup/SetupPanel.tsx";
 import { type ToolboxView, useToolbox } from "@/features/split/pane.tsx";
 import { useStudios } from "@/features/studios/runtime.ts";
 import { toggleTerminal, useTerminalOpen } from "@/features/terminal/panel.ts";
+import { useFetched } from "@/lib/use-fetched.ts";
 import { AgentsTab } from "./AgentsTab.tsx";
 import { OutputsTab } from "./OutputsTab.tsx";
 import { outputsOf } from "./outputs.ts";
@@ -337,22 +339,11 @@ function StartCard({
 
 /** The project's first repository: its branch, how far ahead, and what is uncommitted. */
 function useRepository(projectId: string | undefined) {
-  const [repository, setRepository] = useState<RepositorySummary>();
-  useEffect(() => {
-    setRepository(undefined);
-    if (projectId === undefined) return;
-    let live = true;
-    void fetch(`/api/projects/${projectId}/repositories`)
-      .then((response) => (response.ok ? response.json() : undefined))
-      .then((body: ProjectRepositories | undefined) => {
-        if (live) setRepository(body?.repositories[0]);
-      })
-      .catch(() => undefined);
-    return () => {
-      live = false;
-    };
-  }, [projectId]);
-  return repository;
+  return useFetched<ProjectRepositories>(
+    projectId === undefined
+      ? undefined
+      : `/api/projects/${projectId}/repositories`,
+  ).value?.repositories[0];
 }
 
 function GitView({

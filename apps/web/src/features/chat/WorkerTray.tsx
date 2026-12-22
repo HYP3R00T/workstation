@@ -2,6 +2,7 @@
 // to, its subagents and its coding-agent runs, one chip each with the same marks as the sidebar. It appears when a
 // worker starts and has Stop all while any still runs. A finished or stopped chip stays until the owner sends the
 // next message here; a failed one stays until it is opened; × clears them all.
+
 import type {
   SubagentInfo,
   SubagentList,
@@ -23,10 +24,10 @@ import {
   failureText,
   RunStateTimer,
 } from "@/features/conversations/RunStateMark.tsx";
-import { useDelegates } from "@/features/panel/DelegateRuns.tsx";
 import { requestAgent } from "@/features/panel/open-agent.ts";
 import { useOpenToolbox } from "@/features/split/pane.tsx";
 import { call } from "@/lib/api.ts";
+import { useFetched } from "@/lib/use-fetched.ts";
 import { type Worker, type WorkerState, workersOf } from "./workers.ts";
 
 /** A chip's status: a finished worker is a new result to read, in green, until the chip clears. */
@@ -43,26 +44,15 @@ function chipLabel(state: WorkerState): string {
 }
 
 /** This conversation's subagents, read again when a live task starts or ends. */
-function useSubagents(
+export function useSubagents(
   conversationId: number,
   workspace: Workspace | undefined,
 ): SubagentInfo[] | undefined {
-  const [agents, setAgents] = useState<SubagentInfo[]>();
-  const taskKey = (workspace?.tasks ?? []).map((task) => task.id).join(",");
-  // biome-ignore lint/correctness/useExhaustiveDependencies: taskKey is the reason to read again
-  useEffect(() => {
-    let current = true;
-    void fetch(`/api/conversations/${conversationId}/agents`)
-      .then((response) => (response.ok ? response.json() : undefined))
-      .then((body: SubagentList | undefined) => {
-        if (current && body !== undefined) setAgents(body.agents);
-      })
-      .catch(() => undefined);
-    return () => {
-      current = false;
-    };
-  }, [conversationId, taskKey]);
-  return agents;
+  return useFetched<SubagentList>(
+    `/api/conversations/${conversationId}/agents`,
+    0,
+    (workspace?.tasks ?? []).map((task) => task.id).join(","),
+  ).value?.agents;
 }
 
 export function WorkerTray({
@@ -81,8 +71,7 @@ export function WorkerTray({
   const shell = useShell();
   const openToolbox = useOpenToolbox();
   const subagents = useSubagents(conversationId, workspace);
-  const delegates = useDelegates(conversationId, workspace?.tasks ?? []);
-  const all = workersOf(conversationId, workspace, subagents, delegates);
+  const all = workersOf(conversationId, workspace, subagents);
   const active = all.filter(
     (worker) =>
       worker.state.kind === "working" || worker.state.kind === "waiting",
@@ -185,11 +174,6 @@ export function WorkerTray({
                 label={chipLabel(worker.state)}
                 dot
               />
-              {worker.label === undefined ? null : (
-                <span className="shrink-0 text-muted-foreground">
-                  {worker.label}
-                </span>
-              )}
               <span className="min-w-0 flex-1 truncate">{worker.title}</span>
               {worker.state.kind === "working" ? (
                 <span className="shrink-0 tabular-nums">

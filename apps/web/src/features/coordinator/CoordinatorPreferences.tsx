@@ -317,9 +317,7 @@ function ProfileForm({
           </SettingsRow>
         </SettingsGroup>
         <SettingsGroup>
-          <DeclaredRows
-            keys={["coordinator.learning", "coordinator.improvements"]}
-          />
+          <DeclaredRows keys={["coordinator.learning"]} />
         </SettingsGroup>
         <Instructions profile={profile} save={save} onDraft={setDraft} />
         <AthenaTools

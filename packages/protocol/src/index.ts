@@ -7,7 +7,6 @@ import { FolderFile, SkillState } from "./skills.ts";
 
 export * from "./agent-defs.ts";
 export * from "./agents.ts";
-export * from "./delegate.ts";
 export * from "./prompts.ts";
 export * from "./provenance.ts";
 export * from "./repository.ts";
@@ -287,6 +286,28 @@ export const UsageDay = z.object({
   cost: z.number().optional(),
 });
 export type UsageDay = z.infer<typeof UsageDay>;
+
+/** What Core knows of one subscription (usage/subscriptions.ts). `GET /api/usage/subscriptions`. */
+export const SubscriptionUsage = z.object({
+  provider: z.string(),
+  name: z.string(),
+  windows: z.array(
+    z.object({
+      /** The window's length; 5 and 168 (a week) are always listed. */
+      hours: z.number(),
+      /** Tokens Workstation itself spent in it; other apps on the same plan are not in this count. */
+      tokens: z.number().optional(),
+      /** The share of the plan used, by every app, when the provider said so. */
+      usedPercent: z.number().optional(),
+      resetsAt: z.number().optional(),
+    }),
+  ),
+  /** The limit was reached. `known` is false when the provider gave no reset time and `until` is Core's next try. */
+  out: z.object({ until: z.number(), known: z.boolean() }).optional(),
+  /** Where its work goes meanwhile, as "provider/model". */
+  standIn: z.string().optional(),
+});
+export type SubscriptionUsage = z.infer<typeof SubscriptionUsage>;
 
 /** What is happening now. The answer being written comes separately, in `text` events. */
 export const Live = z.object({
@@ -761,15 +782,6 @@ export type ConversationInfo = z.infer<typeof ConversationInfo>;
 export const CoordinatorAvatar = z.string().trim().min(1).max(40);
 export type CoordinatorAvatar = z.infer<typeof CoordinatorAvatar>;
 
-/** A tone the coordinator had before Personalization took it over; read only to carry an old choice across. */
-export const CoordinatorTone = z.enum([
-  "default",
-  "concise",
-  "friendly",
-  "formal",
-]);
-export type CoordinatorTone = z.infer<typeof CoordinatorTone>;
-
 /** How every agent talks, like ChatGPT's base styles. "default" adds nothing. */
 export const PersonalStyle = z.enum([
   "default",
@@ -823,7 +835,6 @@ export const PERSONAL_TRAITS = [
     less: "Never use emoji.",
   },
 ] as const;
-export type PersonalTrait = (typeof PERSONAL_TRAITS)[number]["id"];
 
 /** The owner's personalization: the base every conversation, coordinator and agent starts from. */
 export const Personalization = z.object({
@@ -1107,10 +1118,6 @@ export const WorkItem = z.object({
   result: z.string().optional(),
   /** The Athena handoffs it carries: the first delegation and its follow-ups. */
   handoffs: z.array(z.string()).optional(),
-  /** A coding agent's own session (Claude Code, Codex, Antigravity): continued with the agent tool's `session`. */
-  session: z
-    .object({ agent: z.string(), id: z.string(), cwd: z.string() })
-    .optional(),
   /** What sort of work it is, guessed from its title when it was made; Athena or the owner can correct it. */
   kind: WorkKind.optional(),
   /** The model that did it (`provider/model`) and its thinking level, as the doing conversation had them. */
@@ -1137,27 +1144,17 @@ export const UpdateWork = z.object({
 });
 export type UpdateWork = z.infer<typeof UpdateWork>;
 
-/**
- * A change an agent proposes and the owner approves or rejects: a note to keep or drop, or an edit to a file
- * (instructions, a skill, Workstation's own code). Nothing changes until the owner approves; Workstation's own code is
- * changed in its dev worktree, never in the running tree.
- */
+/** A note an agent proposes to keep or drop. Nothing changes until the owner approves, unless it is `auto`. */
 export const Proposal = z.object({
   id: z.string(),
-  kind: z.enum(["note", "instructions", "skill", "code", "other"]),
-  /** What it changes: a file's full path, or for a note the notes file. */
+  /** The notes file it changes. */
   target: z.string(),
-  /** For a note: whose notes ("global" for Athena's, else a project's id), and whether to add or drop it. */
-  note: z
-    .object({
-      scope: z.string(),
-      action: z.enum(["add", "remove"]),
-      text: z.string(),
-    })
-    .optional(),
-  /** For a file: the exact text to replace (empty appends), and what replaces it. */
-  before: z.string().optional(),
-  after: z.string().optional(),
+  /** Whose notes ("global" for Athena's, else a project's id), and whether to add or drop it. */
+  note: z.object({
+    scope: z.string(),
+    action: z.enum(["add", "remove"]),
+    text: z.string(),
+  }),
   /** Why, in a sentence or two. */
   reason: z.string(),
   state: z.enum([
@@ -1169,8 +1166,7 @@ export const Proposal = z.object({
     "reverted",
   ]),
   /**
-   * Applied by Core without asking: a note learned after a turn, or an edit to the coordinator's or a Lead's own files.
-   * It waits in the Inbox until the owner keeps it (approve) or reverts it (reject); `decidedAt` is set then.
+   * Applied by Core without asking: a note learned after a turn. It waits in the Inbox until the owner keeps it (approve) or reverts it (reject); `decidedAt` is set then.
    */
   auto: z.literal(true).optional(),
   /** Why applying it failed. */
@@ -2003,21 +1999,6 @@ export const StudioStreamEvent = z.discriminatedUnion("kind", [
   }),
 ]);
 export type StudioStreamEvent = z.infer<typeof StudioStreamEvent>;
-
-/** One pick of the routing model (Preferences › Models): where it suggested the owner's message go, and how sure. */
-export const RoutingDecision = z.object({
-  at: z.number(),
-  conversationId: z.number().int(),
-  /** The classifier, as provider/model. */
-  model: z.string(),
-  /** "here", "ask", or "agent:<name>". */
-  choice: z.string(),
-  confidence: z.number(),
-  probabilities: z.record(z.string(), z.number()),
-  tokens: z.number().optional(),
-  cost: z.number().optional(),
-});
-export type RoutingDecision = z.infer<typeof RoutingDecision>;
 
 /** A terminal app or editor Core found on its machine (`GET /api/open-in`). */
 export const OpenApp = z.object({

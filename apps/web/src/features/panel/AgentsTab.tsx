@@ -1,24 +1,21 @@
-// The panel's Agents section, as in Codex: Active and Done counts, then the conversation's subagents and the tasks it
-// handed to coding agents, one row each with how long ago it started. A subagent opens its own conversation here,
+// The panel's Agents section, as in Codex: Active and Done counts, then the conversation's subagents, one row each with how long ago it started. A subagent opens its own conversation here,
 // read-only, with an arrow back. A card in the chat that names one opens it too. Reminders and other live tasks follow
 // with Stop.
+
 import type {
-  DelegateRunInfo,
   Item,
   Page,
   SubagentInfo,
-  SubagentList,
   TaskInfo,
   Workspace,
 } from "@workstation/protocol";
-import { cn, Hint, IconButton, StatusIcon } from "@workstation/ui";
-import { ArrowLeftIcon, CheckIcon, SquareIcon } from "lucide-react";
+import { cn, IconButton, StatusIcon } from "@workstation/ui";
+import { ArrowLeftIcon, SquareIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { ActivityMessage } from "@/features/chat/ActivityMessage.tsx";
 import { Markdown } from "@/features/chat/Markdown.tsx";
 import { ToolSteps } from "@/features/chat/ToolSteps.tsx";
-import { useDelegates } from "@/features/panel/DelegateRuns.tsx";
-import { DelegateSessionActions } from "@/features/panel/DelegateSession.tsx";
+import { useSubagents } from "@/features/chat/WorkerTray.tsx";
 import {
   takeAgentRequest,
   useAgentRequest,
@@ -80,29 +77,13 @@ export function AgentsTab({
   /** Tells the panel a transcript is open, so it can give it the room. */
   onFocus: (focused: boolean) => void;
 }) {
-  const [agents, setAgents] = useState<SubagentInfo[]>();
+  const agents = useSubagents(conversationId, workspace);
   const [open, setOpen] = useState<SubagentInfo>();
   const [problem, setProblem] = useState<string>();
   const request = useAgentRequest();
   const tasks = workspace?.tasks ?? [];
   const mine = tasks.filter((task) => task.conversationId === conversationId);
   const now = useNow(5000);
-  const delegates = useDelegates(conversationId, tasks);
-  // Read again when the live tasks change: a subagent started or ended.
-  const taskKey = tasks.map((task) => task.id).join(",");
-  // biome-ignore lint/correctness/useExhaustiveDependencies: taskKey is the reason to read again
-  useEffect(() => {
-    let current = true;
-    void fetch(`/api/conversations/${conversationId}/agents`)
-      .then((response) => (response.ok ? response.json() : undefined))
-      .then((body: SubagentList | undefined) => {
-        if (current && body !== undefined) setAgents(body.agents);
-      })
-      .catch(() => undefined);
-    return () => {
-      current = false;
-    };
-  }, [conversationId, taskKey]);
 
   // A card in the chat asked for the subagent that was given this task.
   useEffect(() => {
@@ -140,15 +121,9 @@ export function AgentsTab({
       task.kind !== "pi.generation" &&
       task.kind !== "pi.tool",
   );
-  const runs = delegates?.runs ?? [];
-  const active =
-    (agents ?? []).filter((agent) => agent.running).length +
-    runs.filter((run) => run.status === "running").length;
-  const total = (agents?.length ?? 0) + runs.length;
-  const labels = new Map(
-    (delegates?.agents ?? []).map((agent) => [agent.id, agent.label]),
-  );
-  // No subagent, run or task yet: no section.
+  const active = (agents ?? []).filter((agent) => agent.running).length;
+  const total = agents?.length ?? 0;
+  // No subagent or task yet: no section.
   if (total === 0 && other.length === 0) return null;
   return (
     <SetupSection
@@ -193,15 +168,6 @@ export function AgentsTab({
                 </li>
               );
             })}
-            {runs.map((run) => (
-              <RunRow
-                key={run.id}
-                run={run}
-                name={labels.get(run.agent) ?? run.agent}
-                terminal={delegates?.terminal ?? false}
-                onStop={stop}
-              />
-            ))}
           </ul>
         )}
         {other.length === 0 ? null : (
@@ -213,55 +179,6 @@ export function AgentsTab({
         )}
       </div>
     </SetupSection>
-  );
-}
-
-function RunRow({
-  run,
-  name,
-  terminal,
-  onStop,
-}: {
-  run: DelegateRunInfo;
-  name: string;
-  terminal: boolean;
-  onStop: (taskId: number) => void;
-}) {
-  const running = run.status === "running";
-  return (
-    <li className={cn(ROW, "pr-1 hover:bg-muted")}>
-      <StatusIcon
-        status={
-          run.status === "running"
-            ? "working"
-            : run.status === "failed"
-              ? "failed"
-              : run.status === "stopped"
-                ? "stopped"
-                : "done"
-        }
-      />
-      <Hint
-        label={run.task}
-        render={<span className="min-w-0 flex-1 truncate" />}
-      >
-        <span className="text-muted-foreground">{name}: </span>
-        {titleOf(run.task, run.task)}
-      </Hint>
-      <DelegateSessionActions run={run} terminal={terminal} />
-      {running ? (
-        <StopButton
-          title="Stop this agent"
-          onClick={() => onStop(run.taskId)}
-          disabled={false}
-        />
-      ) : (
-        <CheckIcon
-          className="size-3.5 shrink-0 text-muted-foreground"
-          aria-label="Done"
-        />
-      )}
-    </li>
   );
 }
 

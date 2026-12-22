@@ -1,4 +1,4 @@
-// What the message box's main button does, and what Enter does, from the run's state. Durable 1.8.0 has abort and
+// What the message box's main button does, and what Enter does, from the run's state. Durable has abort and
 // continue but no pause, so Stop and Continue are the pause and resume pair.
 
 export type WhenBusy = "steer" | "queue";

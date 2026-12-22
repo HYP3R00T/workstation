@@ -3,6 +3,7 @@
 // other file. The file is the truth: Core reads it before a conversation in the project answers, and keeps a copy in
 // the workspace so the notes have IDs and reach the screens. The coordinator writes it only through `admin_remember`
 // and `admin_forget`, so it needs no file tools. See docs/discovery/primitives.md.
+import { randomUUID } from "node:crypto";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import type { MemoryNote } from "@workstation/protocol";
@@ -79,7 +80,7 @@ export async function writeNotes(
   about?: string,
 ): Promise<void> {
   await mkdir(dirname(path), { recursive: true });
-  const temporary = `${path}.${process.pid}.tmp`;
+  const temporary = `${path}.${randomUUID()}.tmp`;
   await writeFile(temporary, renderNotes(projectName, texts, about), "utf8");
   await rename(temporary, path);
 }

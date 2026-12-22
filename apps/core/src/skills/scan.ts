@@ -189,11 +189,6 @@ export async function skillRoots(
   return roots.filter((root) => !removed.has(root.path));
 }
 
-/** The roots a vendor root may be added from: only these are accepted by `PUT /api/skills/roots`. */
-export function isOtherRoot(roots: readonly RootSpec[], path: string): boolean {
-  return roots.some((root) => root.scope === "other" && root.path === path);
-}
-
 /** A text file larger than this is not shown. */
 const MAX_VIEW_BYTES = 512 * 1024;
 /** An image larger than this is not shown. */
@@ -327,9 +322,6 @@ async function readSkill(dir: string, root: RootSpec): Promise<FoundSkill> {
     ...(parsed.fields.context?.trim() === "fork" ? { fork: true } : {}),
     ...(parsed.fields.agent?.trim()
       ? { agent: parsed.fields.agent.trim() }
-      : {}),
-    ...(parsed.fields.delegate?.trim()
-      ? { delegate: parsed.fields.delegate.trim() }
       : {}),
     ...(parsed.fields["enable-tool-groups"]?.trim()
       ? {

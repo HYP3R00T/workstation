@@ -8,6 +8,7 @@
 // - Sign-ins. A sign-in runs inside Core. Its questions and links go to the web app as `LoginState`; the answers
 //   come back over HTTP. A secret answer is passed to Pi and never stored in the state, shown back or logged.
 // - The model choice, which is the conversation's own setting in Durable, so it survives restarts.
+
 import { randomUUID } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import type {
@@ -36,6 +37,7 @@ import {
 } from "../engine/ai.ts";
 import { builtinModels } from "../engine/ai-providers.ts";
 import { isFreeModel } from "../engine/free-models.ts";
+import { RequestError } from "../errors.ts";
 import type { Logger } from "../logging/logger.ts";
 import { FileCredentialStore } from "./credentials.ts";
 import { keyPageOf } from "./key-links.ts";
@@ -74,13 +76,7 @@ export type ProviderHostOptions = {
   log: Logger;
 };
 
-export class ProviderError extends Error {
-  readonly status: number;
-  constructor(status: number, message: string) {
-    super(message);
-    this.status = status;
-  }
-}
+export class ProviderError extends RequestError {}
 
 type PendingPrompt = {
   id: string;
@@ -102,6 +98,8 @@ export class ProviderHost {
   readonly #deviceIdPath: string;
   readonly #log: Logger;
   readonly #clients = new Set<(state: ProviderState) => void>();
+  /** Told when a provider is signed in to or disconnected. */
+  onCredential: (providerId: string) => void = () => {};
   #setting: ModelSetting | undefined;
   #login: ActiveLogin | undefined;
 
@@ -138,6 +136,14 @@ export class ProviderHost {
 
   get defaultModel(): ModelRef {
     return this.#default;
+  }
+
+  /** Whether the provider is signed in with a subscription, not an API key. */
+  async isSubscription(providerId: string): Promise<boolean> {
+    return (
+      this.models.getProvider(providerId)?.auth.oauth?.isSubscription ===
+        true && (await this.#credentials.read(providerId))?.type === "oauth"
+    );
   }
 
   /** Connect the conversation's model setting; done once the conversation is open. */
@@ -322,6 +328,7 @@ export class ProviderHost {
       throw new ProviderError(409, `${provider.name} is built in.`);
     }
     await this.models.logout(provider.id);
+    this.onCredential(provider.id);
     if ((await this.currentModel()).provider === provider.id) {
       await this.#requireSetting().set(this.#default);
     }
@@ -406,6 +413,7 @@ export class ProviderHost {
       })
       .then(
         () => {
+          this.onCredential(provider.id);
           finish(login, "done");
           this.#log.info(`signed in to provider ${provider.id}`);
         },

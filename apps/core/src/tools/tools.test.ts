@@ -181,24 +181,30 @@ describe("tools and a conversation's setup", () => {
     assert.equal(unknown.status, 404);
   });
 
-  test("the coordinator's tools that start off can each be switched on", async () => {
-    const workspace = (await request<Workspace>("GET", "/api/workspace")).body;
+  test("a project coordinator's tools that start off can each be switched on", async () => {
+    const { id: coordinator } = (
+      await request<{ id: number }>(
+        "POST",
+        `/api/projects/${project.id}/coordinator`,
+        {},
+      )
+    ).body;
     await request("PUT", "/api/tools", { tools: { write: true } });
-    // Off by default for the coordinator, whatever the machine's switch says, and never locked.
-    let current = await setup(workspace.coordinator);
+    // Off by default for it, whatever the machine's switch says, and never locked.
+    let current = await setup(coordinator);
     assert.equal(tool(current, "write")?.enabled, false);
-    assert.equal(tool(current, "admin_remember")?.enabled, true);
+    assert.equal(tool(current, "read")?.enabled, true);
     assert.doesNotMatch(tool(current, "write")?.unavailable ?? "", /Not for/);
-    await request("PUT", `/api/conversations/${workspace.coordinator}/tools`, {
-      tools: { write: true, admin_remember: false },
+    await request("PUT", `/api/conversations/${coordinator}/tools`, {
+      tools: { write: true, read: false },
     });
-    current = await setup(workspace.coordinator);
+    current = await setup(coordinator);
     assert.equal(tool(current, "write")?.enabled, true);
-    assert.equal(tool(current, "admin_remember")?.enabled, false);
-    await request("PUT", `/api/conversations/${workspace.coordinator}/tools`, {
-      tools: { write: null, admin_remember: null },
+    assert.equal(tool(current, "read")?.enabled, false);
+    await request("PUT", `/api/conversations/${coordinator}/tools`, {
+      tools: { write: null, read: null },
     });
-    current = await setup(workspace.coordinator);
+    current = await setup(coordinator);
     assert.equal(tool(current, "write")?.enabled, false);
   });
 

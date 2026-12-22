@@ -151,6 +151,16 @@ export function readImage(file: File): Promise<Attached> {
   });
 }
 
+type Named = { name: string };
+const nameHas = (query: string) => (item: Named) =>
+  item.name.toLowerCase().includes(query.toLowerCase());
+/** Names that begin with what is typed come before those that only contain it. */
+const startsFirst = (query: string, a: Named, b: Named) => {
+  const starts = (item: Named) =>
+    Number(item.name.toLowerCase().startsWith(query.toLowerCase()));
+  return starts(b) - starts(a);
+};
+
 export function Composer({
   busy,
   onSend,
@@ -382,23 +392,11 @@ export function Composer({
                   ]
                 : []),
               ...agents
-                .filter((agent) =>
-                  agent.name
-                    .toLowerCase()
-                    .includes(trigger.query.toLowerCase()),
-                )
+                .filter(nameHas(trigger.query))
                 .sort(
                   (a, b) =>
-                    Number(
-                      b.name
-                        .toLowerCase()
-                        .startsWith(trigger.query.toLowerCase()),
-                    ) -
-                      Number(
-                        a.name
-                          .toLowerCase()
-                          .startsWith(trigger.query.toLowerCase()),
-                      ) || a.name.localeCompare(b.name),
+                    startsFirst(trigger.query, a, b) ||
+                    a.name.localeCompare(b.name),
                 )
                 .map((agent) => ({
                   key: agent.name,
@@ -412,23 +410,10 @@ export function Composer({
             ]
           : trigger?.kind === "skill"
             ? skills
-                .filter((skill) =>
-                  skill.name
-                    .toLowerCase()
-                    .includes(trigger.query.toLowerCase()),
-                )
+                .filter(nameHas(trigger.query))
                 .sort(
                   (a, b) =>
-                    Number(
-                      b.name
-                        .toLowerCase()
-                        .startsWith(trigger.query.toLowerCase()),
-                    ) -
-                      Number(
-                        a.name
-                          .toLowerCase()
-                          .startsWith(trigger.query.toLowerCase()),
-                      ) ||
+                    startsFirst(trigger.query, a, b) ||
                     SKILL_GROUPS.findIndex((group) => group.id === a.group) -
                       SKILL_GROUPS.findIndex((group) => group.id === b.group) ||
                     a.name.localeCompare(b.name),

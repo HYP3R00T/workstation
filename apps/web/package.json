@@ -13,7 +13,6 @@
     "test": "node --test"
   },
   "dependencies": {
-    "@base-ui/react": "^1.9.0",
     "@dicebear/core": "^11.2.0",
     "@dicebear/styles": "^11.2.0",
     "@fontsource-variable/atkinson-hyperlegible-next": "5.3.1",
@@ -31,7 +30,6 @@
     "@workstation/ui": "workspace:*",
     "@xterm/addon-fit": "^0.11.0",
     "@xterm/xterm": "^6.0.0",
-    "class-variance-authority": "^0.7.1",
     "cmdk": "^1.1.1",
     "cn": "^0.5.2",
     "lucide-react": "^1.89.0",

@@ -1,17 +1,13 @@
-// Git for Home and the composer: the owner's commits per day across every project, a project's branches, switching
-// one, and their open pull requests and issues through their own `gh`. Reads run with time limits; the one write is a
-// branch switch the owner asks for, refused while the folder has uncommitted changes.
+// Git for Home: the owner's commits per day across every project, and their open pull requests and issues through
+// their own `gh`. Only reads, with time limits.
 import { execFile } from "node:child_process";
 import type {
   GitActivity,
-  GitBranch,
   GitHubItem,
   GitHubItems,
-  ProjectBranches,
   ProjectGitHub,
   ProjectGitHubItem,
 } from "@workstation/protocol";
-import { parseStatus } from "./git-summary.ts";
 
 function run(
   command: string,
@@ -157,76 +153,6 @@ export async function gitActivity(
   };
 }
 
-const TAB = "\t";
-
-/** Parses `git for-each-ref --format=%(refname:short)<TAB>%(committerdate:unix)`, newest first, HEAD aliases dropped. */
-export function parseRefs(text: string): GitBranch[] {
-  return text
-    .split("\n")
-    .filter((line) => line !== "")
-    .map((line) => {
-      const [name = "", time = "0"] = line.split(TAB);
-      return { name, at: Number(time) * 1000 };
-    })
-    .filter((ref) => ref.name !== "" && !/(^|\/)HEAD$/.test(ref.name))
-    .sort((a, b) => b.at - a.at);
-}
-
-/** The branches of the first of `folders` that is in a git repository, or undefined when none is. */
-export async function projectBranches(
-  folders: readonly string[],
-): Promise<ProjectBranches | undefined> {
-  for (const folder of folders) {
-    const top = await topOf(folder);
-    if (top === undefined) continue;
-    const format = `--format=%(refname:short)${TAB}%(committerdate:unix)`;
-    const [status, local, remote] = await Promise.all([
-      git(top, ["status", "--porcelain=v1", "--branch"]).catch(() => ""),
-      git(top, ["for-each-ref", format, "refs/heads"]).catch(() => ""),
-      git(top, ["for-each-ref", format, "refs/remotes"]).catch(() => ""),
-    ]);
-    const state = parseStatus(status);
-    return {
-      folder: top,
-      ...(state.branch === undefined ? {} : { current: state.branch }),
-      changes: state.changes,
-      local: parseRefs(local),
-      remote: parseRefs(remote).filter((ref) => ref.name.includes("/")),
-    };
-  }
-  return undefined;
-}
-
-/**
- * Checks out `name` in the project's repository: a local branch, or a remote one as a new local branch that tracks it.
- * Returns the problem in words when it cannot.
- */
-export async function switchBranch(
-  folders: readonly string[],
-  name: string,
-): Promise<string | undefined> {
-  const branches = await projectBranches(folders);
-  if (branches === undefined) return "This project's folder is not in git.";
-  if (branches.changes > 0)
-    return `The folder has ${branches.changes} uncommitted ${branches.changes === 1 ? "change" : "changes"}. Commit or stash ${branches.changes === 1 ? "it" : "them"} first.`;
-  const local = branches.local.some((branch) => branch.name === name);
-  const remote = branches.remote.some((branch) => branch.name === name);
-  if (!local && !remote) return `There is no branch called ${name}.`;
-  const short = name.replace(/^[^/]+\//, "");
-  const args = local
-    ? ["switch", name]
-    : branches.local.some((branch) => branch.name === short)
-      ? ["switch", short]
-      : ["switch", "--track", name];
-  try {
-    await git(branches.folder, args, 30_000);
-    return undefined;
-  } catch (error) {
-    const stderr = (error as { stderr?: string }).stderr?.trim() ?? "";
-    return stderr === "" ? "git could not switch the branch." : stderr;
-  }
-}
-
 type Cached = { at: number; value: GitHubItems };
 const cache = new Map<string, Cached>();
 
@@ -281,17 +207,7 @@ export async function githubItems(
   try {
     value = { items: parseSearch(await run("gh", args, 15_000)) };
   } catch (error) {
-    const code = (error as { code?: string }).code;
-    const stderr = (error as { stderr?: string }).stderr ?? "";
-    value = {
-      items: [],
-      problem:
-        code === "ENOENT"
-          ? "GitHub CLI (gh) is not installed."
-          : /auth login|not logged/i.test(stderr)
-            ? "Sign in with gh auth login to see these."
-            : "GitHub could not be reached.",
-    };
+    value = { items: [], problem: githubProblem(error) };
   }
   cache.set(kind, { at: now, value });
   return value;
@@ -441,22 +357,21 @@ export async function projectGitHub(
       items,
     };
   } catch (error) {
-    const code = (error as { code?: string }).code;
-    const stderr = (error as { stderr?: string }).stderr ?? "";
-    value = {
-      items: [],
-      problem:
-        code === "ENOENT"
-          ? "GitHub CLI (gh) is not installed."
-          : /auth login|not logged/i.test(stderr)
-            ? "Sign in with gh auth login to see these."
-            : /no git remote|not a git repository|none of the git remotes/i.test(
-                  stderr,
-                )
-              ? "This project's folder is not a GitHub repository."
-              : "GitHub could not be reached.",
-    };
+    value = { items: [], problem: githubProblem(error) };
   }
   projectCache.set(folder, { at: now, value });
   return value;
+}
+
+/** Why `gh` gave nothing, for the owner. */
+function githubProblem(error: unknown): string {
+  const { code, stderr = "" } = error as { code?: string; stderr?: string };
+  if (code === "ENOENT") return "GitHub CLI (gh) is not installed.";
+  if (/auth login|not logged/i.test(stderr))
+    return "Sign in with gh auth login to see these.";
+  if (
+    /no git remote|not a git repository|none of the git remotes/i.test(stderr)
+  )
+    return "This project's folder is not a GitHub repository.";
+  return "GitHub could not be reached.";
 }

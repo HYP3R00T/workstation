@@ -1,10 +1,6 @@
 // The workers of one conversation for its tray: the conversations it delegated to (as a coordinator, or with
-// `admin_delegate`), its subagents, and the runs it handed to coding agents, each with the state its chip shows.
-import type {
-  DelegateList,
-  SubagentInfo,
-  Workspace,
-} from "@workstation/protocol";
+// `admin_delegate`), and its subagents, each with the state its chip shows.
+import type { SubagentInfo, Workspace } from "@workstation/protocol";
 import { type RunState, runState } from "../conversations/run-state.ts";
 
 /** A chip's state: the sidebar's, with "done" in place of idle, and "stopped" for work stopped before it answered. */
@@ -16,13 +12,10 @@ export type WorkerState =
 export type Worker = {
   key: string;
   title: string;
-  /** Who does the work, where it is not this app's own agent: "Codex", "Claude Code". */
-  label?: string;
   state: WorkerState;
 } & (
   | { kind: "conversation"; id: number }
   | { kind: "subagent"; id: number; taskId: number; task: string }
-  | { kind: "run"; taskId: number }
 );
 
 /** The signal a question for the owner parks on. */
@@ -44,7 +37,6 @@ export function workersOf(
   conversationId: number,
   workspace: Workspace | undefined,
   subagents: readonly SubagentInfo[] | undefined,
-  delegates: DelegateList | undefined,
 ): Worker[] {
   const tasks = workspace?.tasks ?? [];
   const conversations: Worker[] = (workspace?.conversations ?? [])
@@ -98,23 +90,5 @@ export function workersOf(
             : { kind: "working", since: agent.startedAt },
       };
     });
-  const names = new Map(
-    (delegates?.agents ?? []).map((agent) => [agent.id, agent.label]),
-  );
-  const runs: Worker[] = (delegates?.runs ?? []).map((run) => ({
-    key: `run:${run.id}`,
-    kind: "run",
-    taskId: run.taskId,
-    title: titleOf(run.task, run.task),
-    label: names.get(run.agent) ?? run.agent,
-    state:
-      run.status === "running"
-        ? { kind: "working", since: run.startedAt }
-        : run.status === "failed"
-          ? { kind: "failed", reason: "the agent reported a failure" }
-          : run.status === "stopped"
-            ? { kind: "stopped" }
-            : { kind: "done" },
-  }));
-  return [...conversations, ...agents, ...runs];
+  return [...conversations, ...agents];
 }

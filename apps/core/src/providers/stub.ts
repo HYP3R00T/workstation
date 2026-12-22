@@ -14,8 +14,6 @@
 // - "call the tool <name> <json>" makes it call any tool by name with those arguments (a studio's, say);
 // - "delegate <task>" hands "<task>" to a subagent with the `subagent` tool;
 // - "delegate to <name>: <task>" hands it to the named agent definition with the `subagent` tool;
-// - "run with <agent>: <task>" hands "<task>" to an installed coding agent with the `delegate` tool, as the owner asked;
-// - "delegate unasked: <task>" hands it to "auto" without saying why, as a model might on its own;
 // - "in the background <task>", "wait for agent <id>", "stop agent <id>" and "list agents" use `background_agent`;
 // - "report a question" answers as a worker blocked on a two-choice question; a report "Background agent <id> has
 //   questions" makes a coordinator ask the owner with `ask_human` linked to that agent; "The owner answered the question
@@ -400,29 +398,6 @@ const answer: FauxResponseFactory = (context) => {
                 }
               : { action: "list" },
         ),
-      ],
-      { stopReason: "toolUse" },
-    );
-  const unasked = /\bdelegate unasked: (.+)/i.exec(prompt);
-  if (unasked !== null)
-    return fauxAssistantMessage(
-      [
-        fauxText("Handing that to another agent."),
-        fauxToolCall("agent", { agent: "auto", task: unasked[1] ?? "" }),
-      ],
-      { stopReason: "toolUse" },
-    );
-  const external = /\brun with ([\w-]+): (.+)/i.exec(prompt);
-  if (external !== null)
-    return fauxAssistantMessage(
-      [
-        fauxText("Handing that to another agent."),
-        fauxToolCall("agent", {
-          agent: external[1] ?? "",
-          task: external[2] ?? "",
-          // The owner named the agent, which is what lets a short task through.
-          why: "named-by-owner",
-        }),
       ],
       { stopReason: "toolUse" },
     );

@@ -140,7 +140,7 @@ describe("project coordinator", () => {
     }
   });
 
-  test("the global coordinator looks with read and bash; write and edit start off but can be switched on", async () => {
+  test("the global coordinator looks and makes fixes itself; agent starts off but can be switched on, and write off", async () => {
     const id = (
       (await request<Workspace>("GET", "/api/workspace")).body as Workspace
     ).coordinator;
@@ -156,13 +156,14 @@ describe("project coordinator", () => {
         .map((line) => line.split(":")[0]);
     };
     const before = await names();
-    assert.ok(before.includes("read") && before.includes("bash"));
-    for (const off of ["write", "edit"]) assert.ok(!before.includes(off), off);
+    for (const on of ["read", "bash", "write", "edit"])
+      assert.ok(before.includes(on), on);
+    assert.ok(!before.includes("agent"));
     await request("PUT", `/api/conversations/${id}/tools`, {
-      tools: { write: true, agent: true },
+      tools: { write: false, agent: true },
     });
     const after = await names();
-    assert.ok(after.includes("write") && after.includes("agent"));
+    assert.ok(!after.includes("write") && after.includes("agent"));
   });
 
   test("its own switches give it any tool, and it is told to hand off the work", async () => {

@@ -1,6 +1,7 @@
 // Preferences › Instructions: every place text reaches a model, in the order the model sees it: what is found and
 // listed for each request, then the five parts of the instructions (base, you, profile, place, state). Workstation's
 // own texts are fixed; the owner's are edited here or on the page a row jumps to. See docs/discovery/primitives.md.
+
 import type { PromptList } from "@workstation/protocol";
 import type { PreferenceTab } from "@workstation/protocol/settings";
 import {
@@ -17,8 +18,9 @@ import {
   SquareArrowOutUpRightIcon,
   Undo2Icon,
 } from "lucide-react";
-import { type ReactNode, useCallback, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { call } from "@/lib/api.ts";
+import { useFetched } from "@/lib/use-fetched.ts";
 
 type SetBy = "You" | "Workstation" | "Found in files";
 
@@ -27,15 +29,11 @@ export function InstructionsPage({
 }: {
   onTab: (tab: PreferenceTab) => void;
 }) {
-  const [list, setList] = useState<PromptList>();
-  const [error, setError] = useState<string>();
-  const read = useCallback(() => {
-    void fetch("/api/prompts")
-      .then((response) => (response.ok ? response.json() : undefined))
-      .then((body: PromptList | undefined) => setList(body))
-      .catch(() => setError("Core did not answer. Is it running?"));
-  }, []);
-  useEffect(read, [read]);
+  const {
+    value: list,
+    failed,
+    reload,
+  } = useFetched<PromptList>("/api/prompts");
 
   const jump = (tab: PreferenceTab, label: string) => (
     <button
@@ -50,11 +48,11 @@ export function InstructionsPage({
 
   return (
     <div className="flex flex-col gap-6 py-2">
-      {error === undefined ? null : (
+      {failed ? (
         <p role="alert" className="px-2 text-xs text-destructive">
-          {error}
+          Core did not answer. Is it running?
         </p>
-      )}
+      ) : null}
       <Section
         title="Found and listed"
         info="Read from files and switches for each request. These come first in the prompt."
@@ -138,7 +136,7 @@ export function InstructionsPage({
           where="Every conversation gets these, Athena too."
         >
           {list === undefined ? null : (
-            <Everyone text={list.everyone} onSaved={read} />
+            <Everyone text={list.everyone} onSaved={reload} />
           )}
         </Row>
         <Row

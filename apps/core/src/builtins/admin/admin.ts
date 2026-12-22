@@ -9,31 +9,19 @@ import {
   type AskAnswer,
   type AskQuestion,
   type ConversationInfo,
-  type CoordinatorProfile,
-  type CreateConversation,
   type CreateProject,
-  type CreateSection,
   type MessageSource,
   PROJECT_ICONS,
   type Project,
   ProjectColor,
   ProjectIcon,
   type Proposal,
-  type Provenance,
   provenance,
-  type RoutingDecision,
   type Section,
-  type SendMessage,
-  type SendResult,
-  type UpdateConversation,
   type UpdateCoordinator,
   type UpdateProject,
-  type UpdateSection,
-  type UpdateWork,
   type Usage,
-  type UsageBreakdown,
   type UsageDay,
-  type WorkItem,
   WorkKind,
   WorkOutcome,
   WorkState,
@@ -48,6 +36,7 @@ import {
   settingDefinition,
   validSettingValue,
 } from "@workstation/protocol/settings";
+import type { ConversationHost } from "../../conversation/host.ts";
 import {
   defineExtension,
   defineTool,
@@ -57,6 +46,7 @@ import { arr, bool, int, obj, oneOf, opt, str } from "../../engine/schema.ts";
 import { AskSignal, type askTool } from "../../tools/ask.ts";
 import type { ToolGroupEntry } from "../../tools/catalog.ts";
 import { readOwnerRequest } from "../../tools/child-agent.ts";
+import { neededMode } from "./question.ts";
 
 export const ADMIN_TOOLS = [
   "admin_list",
@@ -91,121 +81,60 @@ export type AdminScope =
   | { kind: "project"; projectId: string }
   | undefined;
 
-/** What the host lends the tools: the workspace as it is, who the caller is, and the operations it already has. */
+/** What the tools reach: the conversation host as it is, and what only it can set up for them. */
 export type AdminOps = {
-  workspace(): Workspace;
+  host: Pick<
+    ConversationHost,
+    | "answer"
+    | "clearCoordinator"
+    | "createConversation"
+    | "createProject"
+    | "createSection"
+    | "deleteConversation"
+    | "deleteProject"
+    | "deleteSection"
+    | "editCoordinatorFile"
+    | "editLead"
+    | "forget"
+    | "openProjectCoordinator"
+    | "recordWork"
+    | "remember"
+    | "reviewMemory"
+    | "saveQuestion"
+    | "searchConversations"
+    | "send"
+    | "updateConversation"
+    | "updateCoordinator"
+    | "updateProject"
+    | "updateSection"
+    | "updateWork"
+    | "usageBreakdown"
+    | "workspace"
+  >;
   scopeOf(conversationId: number): AdminScope;
+  /** Missing in a Core without preferences, as in tests. */
   adminMode?: () => AdminMode;
   getSettings?: () => Record<string, unknown>;
   setSetting?: (key: string, value: unknown) => Promise<void>;
-  createConversation?: (
-    input: CreateConversation,
-    from: Provenance,
-  ) => Promise<ConversationInfo>;
-  openProjectCoordinator?: (projectId: string) => Promise<ConversationInfo>;
-  reportProject?: (
-    conversationId: number,
-    report: ProjectReport,
-  ) => Promise<void>;
+  /** Tells Athena a project's work is done or blocked. */
+  reportProject(conversationId: number, report: ProjectReport): Promise<void>;
   /** Whether `handoff` is a delegation Athena sent to conversation `conversationId`. */
-  isHandoff?: (conversationId: number, handoff: string) => Promise<boolean>;
-  /** Sets one waiting question aside for later, or reopens it: nothing reaches the waiting work. */
-  saveQuestion?: (
-    conversationId: number,
-    callId: string,
-    saved: boolean,
-  ) => Promise<void>;
-  /** Delivers the owner's answer to one waiting question, once. */
-  answerQuestion?: (
-    conversationId: number,
-    callId: string,
-    answer: AskAnswer,
-  ) => Promise<void>;
-  sendMessage?: (
-    id: number,
-    message: SendMessage,
-    from: Provenance,
-  ) => Promise<SendResult>;
+  isHandoff(conversationId: number, handoff: string): Promise<boolean>;
   /** The agent speaking from a conversation, as the messages it sends name it. */
-  senderOf?: (conversationId: number) => MessageSource;
-  clearCoordinator?: () => Promise<ConversationInfo>;
-  updateCoordinator?: (patch: UpdateCoordinator) => Promise<CoordinatorProfile>;
-  /** Changes one of the global coordinator's own files (`persona`, `operating`, `topics/<name>.md`); returns its path. */
-  editCoordinatorFile?: (
-    file: string,
-    edit: { write: string } | { replace: string; with: string },
-  ) => Promise<string>;
-  /** Changes a project Lead's lead.md; returns its path. */
-  editLead?: (
-    projectId: string,
-    edit: { write: string } | { replace: string; with: string },
-  ) => Promise<string>;
-  /** Keeps or drops one of the caller's own notes; `scope` is "global" or its project's id. */
-  remember?: (scope: string, text: string) => Promise<{ id: string }>;
-  forget?: (id: string, scope: string) => Promise<unknown>;
-  updateConversation(id: number, patch: UpdateConversation): Promise<unknown>;
-  deleteConversation(id: number): Promise<void>;
-  createProject(input: CreateProject): Promise<Project>;
-  updateProject(id: string, patch: UpdateProject): Promise<Project>;
-  deleteProject(id: string): Promise<void>;
-  createSection(projectId: string, input: CreateSection): Promise<Section>;
-  updateSection(id: string, patch: UpdateSection): Promise<Section>;
-  deleteSection(id: string): Promise<void>;
-  /** Spend from the conversations' records, for admin_usage. */
-  usage?: () => Promise<UsageBreakdown>;
-  usageDays?: (count: number) => Promise<UsageDay[]>;
-  routingDecisions?: () => Promise<RoutingDecision[]>;
+  senderOf(conversationId: number): MessageSource;
   /** Changes proposed for the owner, pending first. */
-  proposals?: () => Proposal[];
-  /** Runs the memory review now; returns the proposals it made. */
-  reviewMemory?: () => Promise<Proposal[]>;
-  /** Runs the improvement review now over what happened since the last one; returns the proposals it made. */
-  reviewImprovements?: () => Promise<Proposal[]>;
-  /** Searches past conversations, all or one project's. */
-  search?: (
-    query: string,
-    projectId: string | undefined,
-    limit: number,
-  ) => Promise<
-    {
-      conversationId: number;
-      title: string;
-      project?: string;
-      role: string;
-      at: number | undefined;
-      snippet: string;
-    }[]
-  >;
+  proposals(): readonly Proposal[];
+  /** Set once Core counts days. */
+  usageDays?: (count: number) => Promise<UsageDay[]>;
   /** One action on Workstation's own dev worktree (conversation/dev.ts). */
-  dev?: (
-    action: "status" | "sync" | "preview" | "stop_preview",
-  ) => Promise<string>;
+  dev(action: "status" | "sync" | "preview" | "stop_preview"): Promise<string>;
   /** Merges Workstation's dev branch back, now or later, or lists and cancels scheduled merges (conversation/dev.ts). */
-  merge?: (request: {
+  merge(request: {
     action: "now" | "schedule" | "list" | "cancel";
     at?: string | undefined;
     unit?: string | undefined;
     work?: string | undefined;
-  }) => Promise<string>;
-  /** The work ledger as the screens show it. */
-  work?: () => WorkItem[];
-  recordWork?: (input: {
-    title: string;
-    owner: WorkItem["owner"];
-    projectId?: string | undefined;
-    conversationId?: number | undefined;
-    requestedBy?: number | undefined;
-    state?: WorkItem["state"];
-    handoff?: string | undefined;
-    followUp?: string | undefined;
-    result?: string | undefined;
-    kind?: WorkItem["kind"];
-  }) => Promise<WorkItem>;
-  updateWork?: (
-    id: string,
-    patch: UpdateWork,
-    projectId?: string,
-  ) => Promise<WorkItem>;
+  }): Promise<string>;
   /** Makes a folder, only inside a folder the owner gave the global coordinator; returns its full path. */
   makeFolder(path: string): Promise<string>;
 };
@@ -340,7 +269,7 @@ async function run(
   try {
     return text(
       await act(
-        { workspace: ops.workspace(), scope, caller: conversationId },
+        { workspace: ops.host.workspace(), scope, caller: conversationId },
         ops,
       ),
     );
@@ -368,7 +297,7 @@ export const adminList = defineTool({
   }),
   replay: "safe",
   execute: (args, api, context) =>
-    run(api, context, "read", (w) => {
+    run(api, context, neededMode("admin_list", args), (w) => {
       const { workspace, scope } = w;
       const mine = (projectId: string | undefined) =>
         scope.kind === "global" || projectId === scope.projectId;
@@ -452,21 +381,21 @@ export const adminRename = defineTool({
   }),
   replay: "safe",
   execute: (args, api, context) =>
-    run(api, context, "organize", async (w, ops) => {
+    run(api, context, neededMode("admin_rename", args), async (w, ops) => {
       const name = args.name.trim();
       if (name === "") throw new Refused("Give it a name.");
       if (args.kind === "conversation") {
         const found = conversationFor(w, args.id);
-        await ops.updateConversation(found.id, { title: name });
+        await ops.host.updateConversation(found.id, { title: name });
         return `Renamed conversation ${found.id} from "${found.title}" to "${name}".`;
       }
       if (args.kind === "section") {
         const found = sectionFor(w, args.id);
-        await ops.updateSection(found.id, { name });
+        await ops.host.updateSection(found.id, { name });
         return `Renamed section "${found.name}" to "${name}".`;
       }
       const found = projectFor(w, args.id);
-      await ops.updateProject(found.id, { name });
+      await ops.host.updateProject(found.id, { name });
       return `Renamed project "${found.name}" to "${name}".`;
     }),
 });
@@ -485,7 +414,7 @@ export const adminDelete = defineTool({
   // A rerun would find it gone and say so.
   replay: "safe",
   execute: (args, api, context) =>
-    run(api, context, "full", async (w, ops) => {
+    run(api, context, neededMode("admin_delete", args), async (w, ops) => {
       const { workspace } = w;
       if (args.kind === "conversation") {
         const trimmed = args.id.trim();
@@ -495,13 +424,11 @@ export const adminDelete = defineTool({
             trimmed === "coordinator" ||
             Number(trimmed) === workspace.coordinator)
         ) {
-          if (ops.clearCoordinator === undefined)
-            throw new Refused("Coordinator clear is not available here.");
-          setTimeout(() => void ops.clearCoordinator?.(), 0);
+          setTimeout(() => void ops.host.clearCoordinator(), 0);
           return "Clearing the coordinator conversation now.";
         }
         const found = conversationFor(w, args.id);
-        await ops.deleteConversation(found.id);
+        await ops.host.deleteConversation(found.id);
         return `Deleted conversation ${found.id} "${found.title}". It is gone from every list.`;
       }
       if (args.kind === "section") {
@@ -515,7 +442,7 @@ export const adminDelete = defineTool({
         );
         if (others.length <= 1)
           throw new Refused("A project keeps at least one section.");
-        await ops.deleteSection(found.id);
+        await ops.host.deleteSection(found.id);
         return `Deleted section "${found.name}" and its ${inside.length} conversation${inside.length === 1 ? "" : "s"}${inside.length === 0 ? "" : `: ${inside.map((item) => `"${item.title}"`).join(", ")}`}.`;
       }
       if (w.scope.kind === "project")
@@ -528,7 +455,7 @@ export const adminDelete = defineTool({
       const inside = workspace.conversations.filter(
         (item) => item.sectionId !== undefined && ids.has(item.sectionId),
       );
-      await ops.deleteProject(found.id);
+      await ops.host.deleteProject(found.id);
       return `Deleted project "${found.name}", its ${sections.length} section${sections.length === 1 ? "" : "s"} and ${inside.length} conversation${inside.length === 1 ? "" : "s"}. Its folders (${found.folders.join(", ")}) were left alone.`;
     }),
 });
@@ -573,7 +500,7 @@ export const adminCreate = defineTool({
   }),
   replay: "unsafe",
   execute: (args, api, context) =>
-    run(api, context, "organize", async (w, ops) => {
+    run(api, context, neededMode("admin_create", args), async (w, ops) => {
       const name = args.name.trim();
       if (args.kind === "project") {
         if (w.scope.kind === "project")
@@ -587,11 +514,11 @@ export const adminCreate = defineTool({
         const input: CreateProject = { name, folders: [folder] };
         if (args.icon !== undefined) input.icon = parseIcon(args.icon);
         if (args.color !== undefined) input.color = parseColor(args.color);
-        const made = await ops.createProject(input);
+        const made = await ops.host.createProject(input);
         return `Created project "${made.name}" (${made.id}) with icon ${made.icon} (${made.color}) at ${made.folders.join(", ")}.`;
       }
       const project = projectFor(w, args.project);
-      const made = await ops.createSection(project.id, { name });
+      const made = await ops.host.createSection(project.id, { name });
       return `Created section "${made.name}" in project "${project.name}".`;
     }),
 });
@@ -648,69 +575,81 @@ export const adminUpdateProject = defineTool({
   }),
   replay: "safe",
   execute: (args, api, context) =>
-    run(api, context, "organize", async (w, ops) => {
-      const found = projectFor(w, args.project);
-      const patch: UpdateProject = {};
-      const done: string[] = [];
-      if (args.name !== undefined) {
-        const name = args.name.trim();
-        if (name === "") throw new Refused("Give it a name.");
-        patch.name = name;
-        done.push(`renamed to "${name}"`);
-      }
-      if (args.icon !== undefined) {
-        patch.icon = parseIcon(args.icon);
-        done.push(`icon set to ${patch.icon}`);
-      }
-      if (args.color !== undefined) {
-        patch.color = parseColor(args.color);
-        done.push(`color set to ${patch.color}`);
-      }
-      if (args.instructions !== undefined) {
-        patch.instructions = args.instructions;
-        done.push("instructions changed");
-      }
-      if (args.status !== undefined) {
-        patch.status = args.status;
-        done.push(
-          args.status.trim() === ""
-            ? "status note removed"
-            : "status note updated",
-        );
-      }
-      if (args.autoCompaction !== undefined) {
-        patch.autoCompaction = args.autoCompaction;
-        done.push(`auto-compaction ${args.autoCompaction ? "on" : "off"}`);
-      }
-      if (args.addFolder !== undefined || args.removeFolder !== undefined) {
-        if (w.scope.kind === "project")
-          throw new Refused(
-            "A project coordinator cannot change the project's folders.",
+    run(
+      api,
+      context,
+      neededMode("admin_update_project", args),
+      async (w, ops) => {
+        const found = projectFor(w, args.project);
+        const patch: UpdateProject = {};
+        const done: string[] = [];
+        if (args.name !== undefined) {
+          const name = args.name.trim();
+          if (name === "") throw new Refused("Give it a name.");
+          patch.name = name;
+          done.push(`renamed to "${name}"`);
+        }
+        if (args.icon !== undefined) {
+          patch.icon = parseIcon(args.icon);
+          done.push(`icon set to ${patch.icon}`);
+        }
+        if (args.color !== undefined) {
+          patch.color = parseColor(args.color);
+          done.push(`color set to ${patch.color}`);
+        }
+        if (args.instructions !== undefined) {
+          patch.instructions = args.instructions;
+          done.push("instructions changed");
+        }
+        if (args.status !== undefined) {
+          patch.status = args.status;
+          done.push(
+            args.status.trim() === ""
+              ? "status note removed"
+              : "status note updated",
           );
-        const folders = found.folders.filter(
-          (item) => item !== args.removeFolder,
-        );
-        if (args.addFolder !== undefined && !folders.includes(args.addFolder))
-          folders.push(args.addFolder);
-        if (folders.length === 0)
-          throw new Refused("A project keeps at least one folder.");
-        patch.folders = folders;
-        done.push(`folders now ${folders.join(", ")}`);
-      }
-      if (args.report !== undefined) {
-        if (found.coordinator !== w.caller || ops.reportProject === undefined)
-          throw new Refused(
-            "Only the project's coordinator can send its update to Athena.",
+        }
+        if (args.autoCompaction !== undefined) {
+          patch.autoCompaction = args.autoCompaction;
+          done.push(`auto-compaction ${args.autoCompaction ? "on" : "off"}`);
+        }
+        if (args.addFolder !== undefined || args.removeFolder !== undefined) {
+          if (w.scope.kind === "project")
+            throw new Refused(
+              "A project coordinator cannot change the project's folders.",
+            );
+          const folders = found.folders.filter(
+            (item) => item !== args.removeFolder,
           );
-        await ops.reportProject(w.caller, args.report);
-        done.push("update delivered to Athena");
-      }
-      if (done.length === 0) throw new Refused("Nothing to change.");
-      if (Object.keys(patch).length > 0)
-        await ops.updateProject(found.id, patch);
-      return `Project "${found.name}": ${done.join("; ")}.`;
-    }),
+          if (args.addFolder !== undefined && !folders.includes(args.addFolder))
+            folders.push(args.addFolder);
+          if (folders.length === 0)
+            throw new Refused("A project keeps at least one folder.");
+          patch.folders = folders;
+          done.push(`folders now ${folders.join(", ")}`);
+        }
+        if (args.report !== undefined) {
+          if (found.coordinator !== w.caller)
+            throw new Refused(
+              "Only the project's coordinator can send its update to Athena.",
+            );
+          await ops.reportProject(w.caller, args.report);
+          done.push("update delivered to Athena");
+        }
+        if (done.length === 0) throw new Refused("Nothing to change.");
+        if (Object.keys(patch).length > 0)
+          await ops.host.updateProject(found.id, patch);
+        return `Project "${found.name}": ${done.join("; ")}.`;
+      },
+    ),
 });
+
+function optionsText({
+  options,
+  range,
+}: Extract<SettingDefinition, { type: "enum" }>): string {
+  return `${options.map((option) => option.value).join(", ")}${range === undefined ? "" : `, or any whole number from ${range.min} to ${range.max}`}`;
+}
 
 function parseSettingInput(setting: SettingDefinition, raw: string): unknown {
   const trimmed = raw.trim();
@@ -735,9 +674,7 @@ function parseSettingInput(setting: SettingDefinition, raw: string): unknown {
   }
   if (!validSettingValue(setting, trimmed)) {
     const hint =
-      setting.type === "enum"
-        ? ` Valid options: ${setting.options.map((o) => o.value).join(", ")}.`
-        : "";
+      setting.type === "enum" ? ` Valid options: ${optionsText(setting)}.` : "";
     throw new Refused(`Invalid value "${raw}" for "${setting.key}".${hint}`);
   }
   return trimmed;
@@ -757,7 +694,7 @@ export const adminGetSettings = defineTool({
   }),
   replay: "safe",
   execute: (args, api, context) =>
-    run(api, context, "read", (w, ops) => {
+    run(api, context, neededMode("admin_get_settings", args), (w, ops) => {
       if (w.scope.kind !== "global")
         throw new Refused("Only the global coordinator can inspect settings.");
       const values = ops.getSettings?.() ?? {};
@@ -769,10 +706,7 @@ export const adminGetSettings = defineTool({
         )
         .map((s) => {
           const current = s.key in values ? values[s.key] : s.default;
-          const opts =
-            s.type === "enum"
-              ? ` [options: ${s.options.map((o) => o.value).join(", ")}]`
-              : "";
+          const opts = s.type === "enum" ? ` [options: ${optionsText(s)}]` : "";
           return `${s.key} = ${JSON.stringify(current)}  (${s.title}${opts})`;
         });
       return lines.join("\n") || "No matching machine settings.";
@@ -792,7 +726,7 @@ export const adminSetSetting = defineTool({
   }),
   replay: "safe",
   execute: (args, api, context) =>
-    run(api, context, "settings", async (w, ops) => {
+    run(api, context, neededMode("admin_set_setting", args), async (w, ops) => {
       if (w.scope.kind !== "global")
         throw new Refused("Only the global coordinator can change settings.");
       if (ops.setSetting === undefined)
@@ -860,21 +794,13 @@ export const adminDelegate = defineTool({
   }),
   replay: "safe",
   execute: (args, api, context) =>
-    run(api, context, "organize", async (w, ops) => {
+    run(api, context, neededMode("admin_delegate", args), async (w, ops) => {
       if (w.scope.kind !== "global")
         throw new Refused("Only the global coordinator can delegate work.");
-      if (ops.sendMessage === undefined)
-        throw new Refused("Delegation is not available here.");
       const prompt = args.prompt.trim();
       if (prompt === "") throw new Refused("Give a prompt to delegate.");
       // The coordinator is a peer to the conversation it delegates to: its words are a request, never the owner's.
-      const from = provenance(
-        ops.senderOf?.(w.caller) ?? {
-          kind: "agent",
-          conversationId: w.caller,
-        },
-        "delegation",
-      );
+      const from = provenance(ops.senderOf(w.caller), "delegation");
 
       let referenced: ConversationInfo | undefined;
       if (args.conversationId !== undefined) {
@@ -906,9 +832,10 @@ export const adminDelegate = defineTool({
           throw new Refused(
             "The referenced conversation is outside that project.",
           );
-        if (ops.openProjectCoordinator === undefined)
-          throw new Refused("Project delegation is not available here.");
-        const coordinator = await ops.openProjectCoordinator(project.id);
+        const coordinator = await ops.host.openProjectCoordinator(
+          project.id,
+          {},
+        );
         const task =
           referenced === undefined || referenced.id === coordinator.id
             ? prompt
@@ -917,7 +844,7 @@ export const adminDelegate = defineTool({
         if (
           followUp !== undefined &&
           followUp !== "" &&
-          !(await ops.isHandoff?.(coordinator.id, followUp))
+          !(await ops.isHandoff(coordinator.id, followUp))
         )
           throw new Refused(
             `Handoff ${followUp} was not sent to ${project.name}'s coordinator. Leave followUp out for new work.`,
@@ -929,7 +856,7 @@ export const adminDelegate = defineTool({
         );
         // Core carries the owner's own words beside the handoff as a read-only quote, when they directly precede it.
         const owner = await readOwnerRequest(api, context);
-        await ops.sendMessage(
+        await ops.host.send(
           coordinator.id,
           { clientId: handoff, text: task },
           {
@@ -949,7 +876,7 @@ export const adminDelegate = defineTool({
                 }),
           },
         );
-        const row = await ops.recordWork?.({
+        const row = await ops.host.recordWork({
           title: prompt,
           owner: "lead",
           projectId: project.id,
@@ -958,11 +885,11 @@ export const adminDelegate = defineTool({
           handoff,
           ...(followUp === undefined || followUp === "" ? {} : { followUp }),
         });
-        return `Delegated to project "${project.name}" coordinator "${coordinator.title}" [conversation:${coordinator.id}]${row === undefined ? "" : ` as [work:${row.id}]`}. Handoff ID: ${handoff}. Give the owner a short acknowledgement naming the project; its coordinator posts the result here when it is done or blocked.`;
+        return `Delegated to project "${project.name}" coordinator "${coordinator.title}" [conversation:${coordinator.id}] as [work:${row.id}]. Handoff ID: ${handoff}. Give the owner a short acknowledgement naming the project; its coordinator posts the result here when it is done or blocked.`;
       }
 
       if (referenced !== undefined) {
-        await ops.sendMessage(
+        await ops.host.send(
           referenced.id,
           { clientId: crypto.randomUUID(), text: prompt },
           from,
@@ -970,23 +897,21 @@ export const adminDelegate = defineTool({
         return `Sent to conversation "${referenced.title}" [conversation:${referenced.id}].`;
       }
 
-      if (ops.createConversation === undefined)
-        throw new Refused("Standalone delegation is not available here.");
       const title = args.title?.trim();
-      const created = await ops.createConversation(
+      const created = await ops.host.createConversation(
         {
           ...(title ? { title } : {}),
           message: { clientId: crypto.randomUUID(), text: prompt },
         },
         from,
       );
-      const row = await ops.recordWork?.({
+      const row = await ops.host.recordWork({
         title: prompt,
         owner: "worker",
         conversationId: created.id,
         requestedBy: w.caller,
       });
-      return `Delegated to new conversation "${created.title}" [conversation:${created.id}]${row === undefined ? "" : ` as [work:${row.id}]`}.`;
+      return `Delegated to new conversation "${created.title}" [conversation:${created.id}] as [work:${row.id}].`;
     }),
 });
 
@@ -1026,68 +951,63 @@ export const adminUpdateCoordinator = defineTool({
   }),
   replay: "safe",
   execute: (args, api, context) =>
-    run(api, context, args.clear ? "full" : "settings", async (w, ops) => {
-      const file = args.file?.trim();
-      const edit =
-        args.write !== undefined
-          ? { write: args.write }
-          : args.replace !== undefined
-            ? { replace: args.replace, with: args.with ?? "" }
-            : undefined;
-      if (file !== undefined && file !== "") {
-        if (edit === undefined)
-          throw new Refused("Give `write`, or `replace` with `with`.");
-        if (w.scope.kind === "project") {
-          if (file !== "lead" && file !== "lead.md")
-            throw new Refused('A Lead changes only its own file: "lead".');
-          if (ops.editLead === undefined)
-            throw new Refused("Lead files are not available here.");
-          const path = await ops.editLead(w.scope.projectId, edit);
-          return `Changed ${path}. It applies from your next answer.`;
+    run(
+      api,
+      context,
+      neededMode("admin_update_coordinator", args),
+      async (w, ops) => {
+        const file = args.file?.trim();
+        const edit =
+          args.write !== undefined
+            ? { write: args.write }
+            : args.replace !== undefined
+              ? { replace: args.replace, with: args.with ?? "" }
+              : undefined;
+        if (file !== undefined && file !== "") {
+          if (edit === undefined)
+            throw new Refused("Give `write`, or `replace` with `with`.");
+          if (w.scope.kind === "project") {
+            if (file !== "lead" && file !== "lead.md")
+              throw new Refused('A Lead changes only its own file: "lead".');
+            const path = await ops.host.editLead(w.scope.projectId, edit);
+            return `Changed ${path}. It applies from your next answer.`;
+          }
+          try {
+            const path = await ops.host.editCoordinatorFile(file, edit);
+            return `Changed ${path}. It applies from your next answer.`;
+          } catch (error) {
+            throw new Refused((error as Error).message);
+          }
         }
-        if (ops.editCoordinatorFile === undefined)
-          throw new Refused("Coordinator files are not available here.");
-        try {
-          const path = await ops.editCoordinatorFile(file, edit);
-          return `Changed ${path}. It applies from your next answer.`;
-        } catch (error) {
-          throw new Refused((error as Error).message);
+        if (w.scope.kind !== "global")
+          throw new Refused(
+            'Only the global coordinator can update itself; a Lead changes its file "lead".',
+          );
+        if (args.clear) {
+          setTimeout(() => void ops.host.clearCoordinator(), 0);
+          return "Clearing the coordinator conversation now.";
         }
-      }
-      if (w.scope.kind !== "global")
-        throw new Refused(
-          'Only the global coordinator can update itself; a Lead changes its file "lead".',
-        );
-      if (args.clear) {
-        if (ops.clearCoordinator === undefined)
-          throw new Refused("Coordinator clear is not available here.");
-        setTimeout(() => void ops.clearCoordinator?.(), 0);
-        return "Clearing the coordinator conversation now.";
-      }
-      if (ops.updateCoordinator === undefined)
-        throw new Refused(
-          "Coordinator profile updates are not available here.",
-        );
-      const patch: UpdateCoordinator = {};
-      const done: string[] = [];
-      if (args.name !== undefined) {
-        const name = args.name.trim();
-        if (name === "") throw new Refused("Give it a name.");
-        patch.name = name;
-        done.push(`renamed to "${name}"`);
-      }
-      if (args.instructions !== undefined) {
-        patch.instructions = args.instructions;
-        done.push("instructions updated");
-      }
-      if (args.color !== undefined) {
-        patch.color = parseColor(args.color);
-        done.push(`color set to ${patch.color}`);
-      }
-      if (done.length === 0) throw new Refused("Nothing to change.");
-      await ops.updateCoordinator(patch);
-      return `Coordinator updated: ${done.join("; ")}.`;
-    }),
+        const patch: UpdateCoordinator = {};
+        const done: string[] = [];
+        if (args.name !== undefined) {
+          const name = args.name.trim();
+          if (name === "") throw new Refused("Give it a name.");
+          patch.name = name;
+          done.push(`renamed to "${name}"`);
+        }
+        if (args.instructions !== undefined) {
+          patch.instructions = args.instructions;
+          done.push("instructions updated");
+        }
+        if (args.color !== undefined) {
+          patch.color = parseColor(args.color);
+          done.push(`color set to ${patch.color}`);
+        }
+        if (done.length === 0) throw new Refused("Nothing to change.");
+        await ops.host.updateCoordinator(patch);
+        return `Coordinator updated: ${done.join("; ")}.`;
+      },
+    ),
 });
 
 const scopeId = (w: Where): string =>
@@ -1102,14 +1022,12 @@ export const adminRemember = defineTool({
   }),
   replay: "safe",
   execute: (args, api, context) =>
-    run(api, context, "read", async (w, ops) => {
-      if (ops.remember === undefined)
-        throw new Refused("Notes are not available here.");
+    run(api, context, neededMode("admin_remember", args), async (w, ops) => {
       const text = args.text.trim();
       if (text === "") throw new Refused("Write the note.");
       if (text.length > 2000)
         throw new Refused("Keep a note under 2000 characters.");
-      const note = await ops.remember(scopeId(w), text);
+      const note = await ops.host.remember(scopeId(w), text);
       return `Noted [${note.id}].`;
     }),
 });
@@ -1122,10 +1040,8 @@ export const adminForget = defineTool({
   }),
   replay: "safe",
   execute: (args, api, context) =>
-    run(api, context, "read", async (w, ops) => {
-      if (ops.forget === undefined)
-        throw new Refused("Notes are not available here.");
-      await ops.forget(args.id.trim().replace(/^\[|\]$/g, ""), scopeId(w));
+    run(api, context, neededMode("admin_forget", args), async (w, ops) => {
+      await ops.host.forget(args.id.trim().replace(/^\[|\]$/g, ""), scopeId(w));
       return `Forgot [${args.id}].`;
     }),
 });
@@ -1192,64 +1108,55 @@ export const adminCleanup = defineTool({
   }),
   replay: "safe",
   execute: (args, api, context) =>
-    run(
-      api,
-      context,
-      args.action === "list"
-        ? "read"
-        : args.action === "archive"
-          ? "organize"
-          : "full",
-      async (w, ops) => {
-        const archived =
-          args.archived ?? (args.action === "archive" ? "exclude" : "include");
-        let found = oldConversations(
-          w,
-          args.olderThanDays,
-          args.project,
-          archived,
-          Date.now(),
-        );
-        if (args.action === "list") {
-          if (found.length === 0)
-            return `No conversations untouched for ${args.olderThanDays} days or more.`;
-          const lines = found
-            .slice(0, CLEANUP_LIMIT)
-            .map((item) => {
-              const project = w.workspace.projects.find(
-                (p) => p.id === projectOfSection(w, item.sectionId),
-              );
-              const age = Math.floor((Date.now() - item.updatedAt) / DAY_MS);
-              return `${item.id}  ${item.title}  (${project?.name ?? "no project"}, ${age} days${item.archived === true ? ", archived" : ""})`;
-            })
-            .join("\n");
-          const more =
-            found.length > CLEANUP_LIMIT
-              ? `\n…and ${found.length - CLEANUP_LIMIT} more.`
-              : "";
-          return `${found.length} conversation${found.length === 1 ? "" : "s"} untouched for ${args.olderThanDays} days or more:\n${lines}${more}`;
-        }
-        if (args.ids === undefined || args.ids.length === 0)
-          throw new Refused(
-            'List them first (action "list"), show the owner, then pass their ids.',
-          );
-        const wanted = new Set(args.ids);
-        found = found.filter((item) => wanted.has(item.id));
+    run(api, context, neededMode("admin_cleanup", args), async (w, ops) => {
+      const archived =
+        args.archived ?? (args.action === "archive" ? "exclude" : "include");
+      let found = oldConversations(
+        w,
+        args.olderThanDays,
+        args.project,
+        archived,
+        Date.now(),
+      );
+      if (args.action === "list") {
         if (found.length === 0)
-          throw new Refused("None of those still match; list them again.");
-        const done: number[] = [];
-        for (const item of found) {
-          if (args.action === "archive") {
-            if (item.archived === true) continue;
-            await ops.updateConversation(item.id, { archived: true });
-          } else await ops.deleteConversation(item.id);
-          done.push(item.id);
-        }
-        const verb = args.action === "archive" ? "Archived" : "Deleted";
-        const skipped = args.ids.length - done.length;
-        return `${verb} ${done.length} conversation${done.length === 1 ? "" : "s"}${done.length === 0 ? "" : `: ${done.join(", ")}`}.${skipped > 0 ? ` ${skipped} no longer matched or were already done, and were left alone.` : ""}`;
-      },
-    ),
+          return `No conversations untouched for ${args.olderThanDays} days or more.`;
+        const lines = found
+          .slice(0, CLEANUP_LIMIT)
+          .map((item) => {
+            const project = w.workspace.projects.find(
+              (p) => p.id === projectOfSection(w, item.sectionId),
+            );
+            const age = Math.floor((Date.now() - item.updatedAt) / DAY_MS);
+            return `${item.id}  ${item.title}  (${project?.name ?? "no project"}, ${age} days${item.archived === true ? ", archived" : ""})`;
+          })
+          .join("\n");
+        const more =
+          found.length > CLEANUP_LIMIT
+            ? `\n…and ${found.length - CLEANUP_LIMIT} more.`
+            : "";
+        return `${found.length} conversation${found.length === 1 ? "" : "s"} untouched for ${args.olderThanDays} days or more:\n${lines}${more}`;
+      }
+      if (args.ids === undefined || args.ids.length === 0)
+        throw new Refused(
+          'List them first (action "list"), show the owner, then pass their ids.',
+        );
+      const wanted = new Set(args.ids);
+      found = found.filter((item) => wanted.has(item.id));
+      if (found.length === 0)
+        throw new Refused("None of those still match; list them again.");
+      const done: number[] = [];
+      for (const item of found) {
+        if (args.action === "archive") {
+          if (item.archived === true) continue;
+          await ops.host.updateConversation(item.id, { archived: true });
+        } else await ops.host.deleteConversation(item.id);
+        done.push(item.id);
+      }
+      const verb = args.action === "archive" ? "Archived" : "Deleted";
+      const skipped = args.ids.length - done.length;
+      return `${verb} ${done.length} conversation${done.length === 1 ? "" : "s"}${done.length === 0 ? "" : `: ${done.join(", ")}`}.${skipped > 0 ? ` ${skipped} no longer matched or were already done, and were left alone.` : ""}`;
+    }),
 });
 
 const fmtTokens = (value: number): string =>
@@ -1266,9 +1173,9 @@ const fmtUsage = (usage: Usage): string =>
 export const adminUsage = defineTool({
   name: "admin_usage",
   description:
-    "Read how this Workstation spends tokens, from the conversations' own records: totals, per model, per tool, per project, the conversations that spent most, per day, and the routing model's recent picks. Read-only. Use it to answer the owner's questions and to recommend changes (a cheaper model for a role, a shorter context); change settings only within Admin mode, and only when the owner agrees.",
+    "Read how this Workstation spends tokens, from the conversations' own records: totals, per model, per tool, per project, the conversations that spent most, and per day. Read-only. Use it to answer the owner's questions and to recommend changes (a cheaper model for a role, a shorter context); change settings only within Admin mode, and only when the owner agrees.",
   parameters: obj({
-    view: oneOf(["summary", "projects", "conversations", "days", "routing"]),
+    view: oneOf(["summary", "projects", "conversations", "days"]),
     limit: opt(
       int({
         minimum: 1,
@@ -1279,11 +1186,9 @@ export const adminUsage = defineTool({
   }),
   replay: "safe",
   execute: (args, api, context) =>
-    run(api, context, "read", async (w, ops) => {
-      if (ops.usage === undefined)
-        throw new Refused("Usage is not available here.");
+    run(api, context, neededMode("admin_usage", args), async (w, ops) => {
       const limit = args.limit ?? 20;
-      const usage = await ops.usage();
+      const usage = await ops.host.usageBreakdown();
       const inScope = (projectId: string | undefined) =>
         w.scope.kind === "global" || projectId === w.scope.projectId;
       if (args.view === "summary") {
@@ -1331,35 +1236,16 @@ export const adminUsage = defineTool({
             )
             .join("\n") || "Nothing spent yet."
         );
-      if (args.view === "days") {
-        if (w.scope.kind === "project")
-          throw new Refused("Daily totals are for the whole machine.");
-        const days = (await ops.usageDays?.(limit)) ?? [];
-        return (
-          days
-            .map(
-              (day) =>
-                `${day.date}: ${day.tokens === undefined ? "not counted" : `${fmtTokens(day.tokens)} tokens, ${fmtCost(day.cost ?? 0)}`}`,
-            )
-            .join("\n") || "No days counted yet."
-        );
-      }
-      const decisions = ((await ops.routingDecisions?.()) ?? [])
-        .filter((item) => {
-          if (w.scope.kind === "global") return true;
-          const found = w.workspace.conversations.find(
-            (c) => c.id === item.conversationId,
-          );
-          return found?.coordinatorOf === w.scope.projectId;
-        })
-        .slice(-limit);
+      if (w.scope.kind === "project")
+        throw new Refused("Daily totals are for the whole machine.");
+      const days = (await ops.usageDays?.(limit)) ?? [];
       return (
-        decisions
+        days
           .map(
-            (item) =>
-              `${new Date(item.at).toISOString()}  conversation ${item.conversationId}: ${item.choice} (${Math.round(item.confidence * 100)}%, ${item.model})`,
+            (day) =>
+              `${day.date}: ${day.tokens === undefined ? "not counted" : `${fmtTokens(day.tokens)} tokens, ${fmtCost(day.cost ?? 0)}`}`,
           )
-          .join("\n") || "The routing model has made no picks yet."
+          .join("\n") || "No days counted yet."
       );
     }),
 });
@@ -1419,7 +1305,7 @@ export const adminQuestions = defineTool({
     return run(
       api,
       context,
-      args.action === "list" ? "read" : "organize",
+      neededMode("admin_questions", args),
       async (w, ops) => {
         if (w.scope.kind !== "global")
           throw new Refused("Only the global coordinator handles these.");
@@ -1455,9 +1341,7 @@ export const adminQuestions = defineTool({
           );
         }
         if (args.action === "save" || args.action === "reopen") {
-          if (ops.saveQuestion === undefined)
-            throw new Refused("Saving questions is not available here.");
-          await ops.saveQuestion(
+          await ops.host.saveQuestion(
             found.conversationId,
             found.callId,
             args.action === "save",
@@ -1471,14 +1355,15 @@ export const adminQuestions = defineTool({
           throw new Refused(
             "Only the owner's own current message can answer a question. Ask them to answer on the card.",
           );
-        if (ops.answerQuestion === undefined)
-          throw new Refused("Answering is not available here.");
         const parsed = answerFrom(found.question, args.value ?? "");
         if ("error" in parsed) throw new Refused(parsed.error);
-        await ops.answerQuestion(found.conversationId, found.callId, {
-          outcome: "answered",
-          value: parsed.value,
-          note: `Answered in Athena. The owner's words: "${owner.text.slice(0, 500)}"`,
+        await ops.host.answer(found.conversationId, {
+          callId: found.callId,
+          answer: {
+            outcome: "answered",
+            value: parsed.value,
+            note: `Answered in Athena. The owner's words: "${owner.text.slice(0, 500)}"`,
+          },
         });
         return `Answered "${found.title}". The waiting work resumes with it.`;
       },
@@ -1529,79 +1414,68 @@ export const adminWork = defineTool({
   }),
   replay: "safe",
   execute: (args, api, context) =>
-    run(
-      api,
-      context,
-      args.action === "list" ? "read" : "organize",
-      async (w, ops) => {
-        if (ops.work === undefined)
-          throw new Refused("The work ledger is not available here.");
-        const own = w.scope.kind === "project" ? w.scope.projectId : undefined;
-        if (args.action === "add") {
-          const title = args.title?.trim() ?? "";
-          if (title === "") throw new Refused("Say what the work is.");
-          const projectId =
-            args.project === undefined ? own : projectFor(w, args.project).id;
-          const row = await ops.recordWork?.({
-            title,
-            owner: args.owner ?? (own === undefined ? "athena" : "lead"),
-            projectId,
-            requestedBy: w.caller,
-            state: args.state ?? "queued",
-            result: args.result,
-            ...(args.kind === undefined ? {} : { kind: args.kind }),
-          });
-          if (row === undefined) throw new Refused("Adding is not available.");
-          return `Added [work:${row.id}] ${row.title} (${row.state}).`;
-        }
-        if (args.action === "update") {
-          const id = (args.id ?? "").trim().replace(/^\[?work:|\]$/g, "");
-          if (id === "") throw new Refused("Give the row's id.");
-          if (
-            args.state === undefined &&
-            args.result === undefined &&
-            args.kind === undefined &&
-            args.outcome === undefined
-          )
-            throw new Refused("Give a state, result, kind or outcome.");
-          const row = await ops.updateWork?.(
-            id,
-            {
-              ...(args.state === undefined ? {} : { state: args.state }),
-              ...(args.result === undefined ? {} : { result: args.result }),
-              ...(args.kind === undefined ? {} : { kind: args.kind }),
-              ...(args.outcome === undefined ? {} : { outcome: args.outcome }),
-            },
-            own,
-          );
-          if (row === undefined)
-            throw new Refused("Updating is not available.");
-          return `[work:${row.id}] is ${row.state.replaceAll("_", " ")}.`;
-        }
+    run(api, context, neededMode("admin_work", args), async (w, ops) => {
+      const own = w.scope.kind === "project" ? w.scope.projectId : undefined;
+      if (args.action === "add") {
+        const title = args.title?.trim() ?? "";
+        if (title === "") throw new Refused("Say what the work is.");
         const projectId =
           args.project === undefined ? own : projectFor(w, args.project).id;
-        const rows = ops
-          .work()
-          .filter(
-            (row) =>
-              (projectId === undefined || row.projectId === projectId) &&
-              (args.state !== undefined
-                ? row.state === args.state
-                : args.all === true ||
-                  (row.state !== "done" && row.state !== "failed")),
-          )
-          .slice(0, 60);
-        if (rows.length === 0) return "No work in the ledger matches.";
-        const name = (id: string | undefined) =>
-          w.workspace.projects.find((item) => item.id === id)?.name;
-        return rows
-          .map(
-            (row) =>
-              `[work:${row.id}] ${row.title} | ${row.state.replaceAll("_", " ")}${row.outcome === undefined ? "" : ` (${row.outcome})`}${row.kind === undefined ? "" : ` | ${row.kind}`}${row.model === undefined ? "" : ` on ${row.model}`} | ${row.owner}${row.conversationId === undefined ? "" : ` [conversation:${row.conversationId}]`}${name(row.projectId) === undefined ? "" : ` | ${name(row.projectId)}`} | updated ${new Date(row.updatedAt).toISOString()}${row.session === undefined ? "" : `\n  ${row.session.agent} session ${row.session.id} in ${row.session.cwd}: continue it with the agent tool, agent ${row.session.agent}, session ${row.session.id}`}${row.result === undefined ? "" : `\n  ${row.result}`}`,
-          )
-          .join("\n");
-      },
-    ),
+        const row = await ops.host.recordWork({
+          title,
+          owner: args.owner ?? (own === undefined ? "athena" : "lead"),
+          projectId,
+          requestedBy: w.caller,
+          state: args.state ?? "queued",
+          result: args.result,
+          ...(args.kind === undefined ? {} : { kind: args.kind }),
+        });
+        return `Added [work:${row.id}] ${row.title} (${row.state}).`;
+      }
+      if (args.action === "update") {
+        const id = (args.id ?? "").trim().replace(/^\[?work:|\]$/g, "");
+        if (id === "") throw new Refused("Give the row's id.");
+        if (
+          args.state === undefined &&
+          args.result === undefined &&
+          args.kind === undefined &&
+          args.outcome === undefined
+        )
+          throw new Refused("Give a state, result, kind or outcome.");
+        const row = await ops.host.updateWork(
+          id,
+          {
+            ...(args.state === undefined ? {} : { state: args.state }),
+            ...(args.result === undefined ? {} : { result: args.result }),
+            ...(args.kind === undefined ? {} : { kind: args.kind }),
+            ...(args.outcome === undefined ? {} : { outcome: args.outcome }),
+          },
+          own,
+        );
+        return `[work:${row.id}] is ${row.state.replaceAll("_", " ")}.`;
+      }
+      const projectId =
+        args.project === undefined ? own : projectFor(w, args.project).id;
+      const rows = (w.workspace.work ?? [])
+        .filter(
+          (row) =>
+            (projectId === undefined || row.projectId === projectId) &&
+            (args.state !== undefined
+              ? row.state === args.state
+              : args.all === true ||
+                (row.state !== "done" && row.state !== "failed")),
+        )
+        .slice(0, 60);
+      if (rows.length === 0) return "No work in the ledger matches.";
+      const name = (id: string | undefined) =>
+        w.workspace.projects.find((item) => item.id === id)?.name;
+      return rows
+        .map(
+          (row) =>
+            `[work:${row.id}] ${row.title} | ${row.state.replaceAll("_", " ")}${row.outcome === undefined ? "" : ` (${row.outcome})`}${row.kind === undefined ? "" : ` | ${row.kind}`}${row.model === undefined ? "" : ` on ${row.model}`} | ${row.owner}${row.conversationId === undefined ? "" : ` [conversation:${row.conversationId}]`}${name(row.projectId) === undefined ? "" : ` | ${name(row.projectId)}`} | updated ${new Date(row.updatedAt).toISOString()}${row.result === undefined ? "" : `\n  ${row.result}`}`,
+        )
+        .join("\n");
+    }),
 });
 
 export const adminSearch = defineTool({
@@ -1619,9 +1493,7 @@ export const adminSearch = defineTool({
   }),
   replay: "safe",
   execute: (args, api, context) =>
-    run(api, context, "read", async (w, ops) => {
-      if (ops.search === undefined)
-        throw new Refused("Search is not available here.");
+    run(api, context, neededMode("admin_search", args), async (w, ops) => {
       const projectId =
         w.scope.kind === "project"
           ? w.scope.projectId
@@ -1629,7 +1501,10 @@ export const adminSearch = defineTool({
             ? undefined
             : projectFor(w, args.project).id;
       const limit = Math.min(25, Math.max(1, args.limit ?? 10));
-      const hits = await ops.search(args.query, projectId, limit);
+      const hits = await ops.host.searchConversations(args.query, {
+        projectId,
+        limit,
+      });
       if (hits.length === 0) return "Nothing found. Try other words.";
       return hits
         .map(
@@ -1642,50 +1517,36 @@ export const adminSearch = defineTool({
 
 /** One proposal on a line or two, for the model. */
 function proposalLine(item: Proposal): string {
-  const what =
-    item.note === undefined
-      ? `edit ${item.target}`
-      : `${item.note.action} note (${item.note.scope}): ${item.note.text}`;
+  const what = `${item.note.action} note (${item.note.scope}): ${item.note.text}`;
   return `[proposal:${item.id}] ${item.state}: ${what}\n  Why: ${item.reason}${item.error === undefined ? "" : `\n  Failed: ${item.error}`}`;
 }
 
 export const adminReview = defineTool({
   name: "admin_review",
   description:
-    "Proposals: changes to notes, instructions or skills that wait for the owner's approval in the Inbox. Action memory runs the memory review now: the owner's background model reads what was said since the last review and proposes notes to keep or drop. Action improvements runs the improvement review now: it reads the work since the last one and proposes small edits to the agents' instructions (Workstation's own files change in its dev worktree, as a commit). The owner can also have it run after each piece of work or nightly (Preferences, Athena). Action list shows the proposals and what became of them. You cannot approve a proposal: the owner does, in the Inbox. To review every night, schedule a message asking you to run it.",
+    "Proposals: notes to keep or drop that wait for the owner's approval in the Inbox. Action memory runs the memory review now: the owner's background model reads what was said since the last review and proposes notes to keep or drop. Action list shows the proposals and what became of them. You cannot approve a proposal: the owner does, in the Inbox. To review every night, schedule a message asking you to run it.",
   parameters: obj({
-    action: oneOf(["memory", "improvements", "list"] as const),
+    action: oneOf(["memory", "list"] as const),
     all: opt(bool({ description: "With list, include decided ones." })),
   }),
   replay: "safe",
   execute: (args, api, context) =>
-    run(
-      api,
-      context,
-      args.action === "list" ? "read" : "organize",
-      async (w, ops) => {
-        if (w.scope.kind !== "global")
-          throw new Refused("Only the global coordinator runs reviews.");
-        if (args.action === "memory" || args.action === "improvements") {
-          const review =
-            args.action === "memory"
-              ? ops.reviewMemory
-              : ops.reviewImprovements;
-          if (review === undefined)
-            throw new Refused("The review is not available here.");
-          const made = await review();
-          return made.length === 0
-            ? "The review proposed nothing new."
-            : `The review proposed ${made.length} change${made.length === 1 ? "" : "s"}, waiting for the owner in the Inbox:\n${made.map(proposalLine).join("\n")}`;
-        }
-        const list = (ops.proposals?.() ?? []).filter(
-          (item) => args.all === true || item.state === "pending",
-        );
-        return list.length === 0
-          ? "No proposals."
-          : list.slice(0, 40).map(proposalLine).join("\n");
-      },
-    ),
+    run(api, context, neededMode("admin_review", args), async (w, ops) => {
+      if (w.scope.kind !== "global")
+        throw new Refused("Only the global coordinator runs reviews.");
+      if (args.action === "memory") {
+        const made = await ops.host.reviewMemory();
+        return made.length === 0
+          ? "The review proposed nothing new."
+          : `The review proposed ${made.length} change${made.length === 1 ? "" : "s"}, waiting for the owner in the Inbox:\n${made.map(proposalLine).join("\n")}`;
+      }
+      const list = ops
+        .proposals()
+        .filter((item) => args.all === true || item.state === "pending");
+      return list.length === 0
+        ? "No proposals."
+        : list.slice(0, 40).map(proposalLine).join("\n");
+    }),
 });
 
 export const adminDev = defineTool({
@@ -1697,20 +1558,13 @@ export const adminDev = defineTool({
   }),
   replay: "unsafe",
   execute: (args, api, context) =>
-    run(
-      api,
-      context,
-      args.action === "status" ? "read" : "organize",
-      async (w, ops) => {
-        if (w.scope.kind !== "global")
-          throw new Refused(
-            "Only the global coordinator works on Workstation itself.",
-          );
-        if (ops.dev === undefined)
-          throw new Refused("The dev worktree is not available here.");
-        return ops.dev(args.action);
-      },
-    ),
+    run(api, context, neededMode("admin_dev", args), async (w, ops) => {
+      if (w.scope.kind !== "global")
+        throw new Refused(
+          "Only the global coordinator works on Workstation itself.",
+        );
+      return ops.dev(args.action);
+    }),
 });
 
 export const adminMerge = defineTool({
@@ -1758,32 +1612,32 @@ export const adminMerge = defineTool({
           );
       }
     }
-    return run(api, context, "organize", async (w, ops) => {
-      if (ops.merge === undefined)
-        throw new Refused("Merging is not available here.");
-      let work: string | undefined;
-      if (
-        (args.action === "now" || args.action === "schedule") &&
-        ops.recordWork !== undefined
-      )
-        work = (
-          await ops.recordWork({
-            title:
-              args.action === "now"
-                ? "Merge dev"
-                : `Merge dev at ${args.at?.trim()}`,
-            owner: "athena",
-            requestedBy: w.caller,
-            state: args.action === "now" ? "running" : "queued",
-          })
-        ).id;
-      return ops.merge({
-        action: args.action,
-        at: args.at,
-        unit: args.unit,
-        work,
-      });
-    });
+    return run(
+      api,
+      context,
+      neededMode("admin_merge", args),
+      async (w, ops) => {
+        let work: string | undefined;
+        if (args.action === "now" || args.action === "schedule")
+          work = (
+            await ops.host.recordWork({
+              title:
+                args.action === "now"
+                  ? "Merge dev"
+                  : `Merge dev at ${args.at?.trim()}`,
+              owner: "athena",
+              requestedBy: w.caller,
+              state: args.action === "now" ? "running" : "queued",
+            })
+          ).id;
+        return ops.merge({
+          action: args.action,
+          at: args.at,
+          unit: args.unit,
+          work,
+        });
+      },
+    );
   },
 });
 
@@ -1809,6 +1663,85 @@ export const adminTools = [
   adminMerge,
 ] as const;
 
+/** How the Tools page lists them: name, label, and what it does in the owner's words. */
+const LISTED: readonly [(typeof ADMIN_TOOLS)[number], string, string][] = [
+  ["admin_list", "List", "List conversations, sections or projects."],
+  ["admin_rename", "Rename", "Rename a conversation, section or project."],
+  ["admin_delete", "Delete", "Delete a conversation, section or project."],
+  ["admin_create", "Create", "Create a project or section."],
+  [
+    "admin_update_project",
+    "Update project",
+    "Change a project's name, icon, color, instructions, status note, auto-compaction, or folders.",
+  ],
+  [
+    "admin_get_settings",
+    "Inspect settings",
+    "List Workstation machine settings and their values.",
+  ],
+  [
+    "admin_set_setting",
+    "Change settings",
+    "Modify Workstation machine settings and preferences.",
+  ],
+  [
+    "admin_delegate",
+    "Delegate",
+    "Hand project work to its coordinator, or send standalone work to a conversation.",
+  ],
+  [
+    "admin_update_coordinator",
+    "Update coordinator",
+    "Change the coordinator's own name, color and files (persona, operating, topics; a Lead's lead.md), or clear the global coordinator conversation.",
+  ],
+  [
+    "admin_remember",
+    "Remember",
+    "Keep a note the coordinator reads next time.",
+  ],
+  ["admin_forget", "Forget", "Drop one of the coordinator's notes."],
+  [
+    "admin_cleanup",
+    "Clean up",
+    "Find old conversations by age and project, and archive or delete them, asking before deleting.",
+  ],
+  [
+    "admin_questions",
+    "Questions",
+    "List, save for later, reopen or answer the owner's questions from projects.",
+  ],
+  [
+    "admin_work",
+    "Work ledger",
+    "List the work handed out and where it stands, add a row by hand, or move one along.",
+  ],
+  [
+    "admin_search",
+    "Search conversations",
+    "Search what was said in past conversations by keywords, without tool output.",
+  ],
+  [
+    "admin_review",
+    "Review and proposals",
+    "Run the memory review, and list the changes proposed for the owner to approve.",
+  ],
+  [
+    "admin_dev",
+    "Dev worktree",
+    "Workstation's own dev worktree: where it stands, sync it from the main branch, and start or stop a preview of it.",
+  ],
+  [
+    "admin_merge",
+    "Merge the dev worktree",
+    "Merge Workstation's dev branch into the branch you run, now or at a set time, after you confirm: checks first, a graceful restart, and a move back if Core does not come back healthy.",
+  ],
+  [
+    "admin_usage",
+    "Read usage",
+    "Read token spend by model, tool, project, conversation and day.",
+  ],
+];
+
 /** Off by default and never offered to an ordinary conversation: the host switches it on for the coordinators only. */
 export function adminGroup(): ToolGroupEntry {
   return {
@@ -1819,133 +1752,12 @@ export function adminGroup(): ToolGroupEntry {
     kind: "builtin",
     needsFolder: false,
     scope: "coordinators",
-    tools: [
-      {
-        name: "admin_list",
-        label: "List",
-        description: "List conversations, sections or projects.",
-        enabledByDefault: false,
-      },
-      {
-        name: "admin_rename",
-        label: "Rename",
-        description: "Rename a conversation, section or project.",
-        enabledByDefault: false,
-      },
-      {
-        name: "admin_delete",
-        label: "Delete",
-        description: "Delete a conversation, section or project.",
-        enabledByDefault: false,
-      },
-      {
-        name: "admin_create",
-        label: "Create",
-        description: "Create a project or section.",
-        enabledByDefault: false,
-      },
-      {
-        name: "admin_update_project",
-        label: "Update project",
-        description:
-          "Change a project's name, icon, color, instructions, status note, auto-compaction, or folders.",
-        enabledByDefault: false,
-      },
-      {
-        name: "admin_get_settings",
-        label: "Inspect settings",
-        description: "List Workstation machine settings and their values.",
-        enabledByDefault: false,
-      },
-      {
-        name: "admin_set_setting",
-        label: "Change settings",
-        description: "Modify Workstation machine settings and preferences.",
-        enabledByDefault: false,
-      },
-      {
-        name: "admin_delegate",
-        label: "Delegate",
-        description:
-          "Hand project work to its coordinator, or send standalone work to a conversation.",
-        enabledByDefault: false,
-      },
-      {
-        name: "admin_update_coordinator",
-        label: "Update coordinator",
-        description:
-          "Change the coordinator's own name, color and files (persona, operating, topics; a Lead's lead.md), or clear the global coordinator conversation.",
-        enabledByDefault: false,
-      },
-      {
-        name: "admin_remember",
-        label: "Remember",
-        description: "Keep a note the coordinator reads next time.",
-        enabledByDefault: false,
-      },
-      {
-        name: "admin_forget",
-        label: "Forget",
-        description: "Drop one of the coordinator's notes.",
-        enabledByDefault: false,
-      },
-      {
-        name: "admin_cleanup",
-        label: "Clean up",
-        description:
-          "Find old conversations by age and project, and archive or delete them, asking before deleting.",
-        enabledByDefault: false,
-      },
-      {
-        name: "admin_questions",
-        label: "Questions",
-        description:
-          "List, save for later, reopen or answer the owner's questions from projects.",
-        enabledByDefault: false,
-      },
-      {
-        name: "admin_work",
-        label: "Work ledger",
-        description:
-          "List the work handed out and where it stands, add a row by hand, or move one along.",
-        enabledByDefault: false,
-      },
-      {
-        name: "admin_search",
-        label: "Search conversations",
-        description:
-          "Search what was said in past conversations by keywords, without tool output.",
-        enabledByDefault: false,
-      },
-      {
-        name: "admin_review",
-        label: "Review and proposals",
-        description:
-          "Run the memory review, and list the changes proposed for the owner to approve.",
-        enabledByDefault: false,
-      },
-      {
-        name: "admin_dev",
-        label: "Dev worktree",
-        description:
-          "Workstation's own dev worktree: where it stands, sync it from the main branch, and start or stop a preview of it.",
-        enabledByDefault: false,
-      },
-      {
-        name: "admin_merge",
-        label: "Merge the dev worktree",
-        description:
-          "Merge Workstation's dev branch into the branch you run, now or at a set time, after you confirm: checks first, a graceful restart, and a move back if Core does not come back healthy.",
-        enabledByDefault: false,
-      },
-      {
-        name: "admin_usage",
-        label: "Read usage",
-        description:
-          "Read token spend by model, tool, project, conversation and day, and the routing model's picks.",
-        enabledByDefault: false,
-      },
-    ],
+    tools: LISTED.map(([name, label, description]) => ({
+      name,
+      label,
+      description,
+      enabledByDefault: false,
+    })),
     extension: defineExtension({
       name: "workstation-admin",
       tools: [...adminTools],

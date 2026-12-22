@@ -2,6 +2,7 @@
 // between them. Both edit the same text, so nothing is lost on the way: fields the form does not know are kept as they
 // are, and a file the form cannot read stays in the file view with the reason. Saving writes `~/.agents/agents/<name>.md`
 // through the page. The file format is in docs/discovery/agents-registry-and-modes.md, section 2.
+
 import type {
   ProviderState,
   SkillCatalog,
@@ -31,11 +32,12 @@ import {
   Undo2Icon,
   XIcon,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { AgentFace } from "@/features/agents/AgentFace.tsx";
 import { useProjectColor } from "@/features/conversations/ProjectIcon.tsx";
 import { AVATAR_SEEDS, Avatar } from "@/features/coordinator/Avatar.tsx";
 import { ModelSelect } from "@/features/models/ModelSelect.tsx";
+import { useFetched } from "@/lib/use-fetched.ts";
 
 /** What the form edits. Empty strings and `undefined` lists are "not set": left out of the file. */
 export type AgentForm = {
@@ -58,8 +60,6 @@ export type AgentForm = {
   agents: string;
   /** The profile its children run as. */
   workers: string;
-  /** A coding agent on this machine that does its work. */
-  runsOn: string;
   /** Lines of the frontmatter the form has no field for, kept as written. */
   extra: [string, string][];
 };
@@ -79,7 +79,6 @@ const KNOWN = [
   "on",
   "agents",
   "workers",
-  "runs_on",
 ];
 
 export const NEW_AGENT: AgentForm = {
@@ -98,7 +97,6 @@ export const NEW_AGENT: AgentForm = {
   on: undefined,
   agents: "",
   workers: "",
-  runsOn: "",
   extra: [],
 };
 
@@ -153,7 +151,6 @@ export function parseAgent(text: string): AgentForm | string {
     on: list(fields.get("on") ?? ""),
     agents: (list(fields.get("agents") ?? "") ?? []).join(", "),
     workers: fields.get("workers") ?? "",
-    runsOn: fields.get("runs_on") ?? "",
     extra,
   };
 }
@@ -180,7 +177,6 @@ export function agentFile(form: AgentForm): string {
     ...line("on", form.on?.join(", ")),
     ...line("agents", form.agents),
     ...line("workers", form.workers),
-    ...line("runs_on", form.runsOn),
     ...form.extra.map(([key, value]) => `${key}: ${value}`),
     "---",
     "",
@@ -211,19 +207,8 @@ export function AgentEditor({
   const [form, setForm] = useState(start);
   const [text, setText] = useState(() => agentFile(start));
   const [problem, setProblem] = useState<string>();
-  const [tools, setTools] = useState<ToolCatalog>();
-  const [skills, setSkills] = useState<SkillCatalog>();
-
-  useEffect(() => {
-    void fetch("/api/tools")
-      .then((response) => (response.ok ? response.json() : undefined))
-      .then((body: ToolCatalog | undefined) => setTools(body))
-      .catch(() => undefined);
-    void fetch("/api/skills")
-      .then((response) => (response.ok ? response.json() : undefined))
-      .then((body: SkillCatalog | undefined) => setSkills(body))
-      .catch(() => undefined);
-  }, []);
+  const tools = useFetched<ToolCatalog>("/api/tools").value;
+  const skills = useFetched<SkillCatalog>("/api/skills").value;
 
   const set = (patch: Partial<AgentForm>) => setForm({ ...form, ...patch });
   const switchTo = (next: "form" | "file") => {
@@ -549,17 +534,6 @@ export function AgentEditor({
                     value={form.workers}
                     placeholder="The same as itself"
                     onChange={(event) => set({ workers: event.target.value })}
-                  />
-                </Field>
-                <Field
-                  label="Runs on"
-                  tag="Optional"
-                  hint="A coding agent on this machine that does its work when it runs as a child: claude-code, codex or antigravity. Its instructions go before the task."
-                >
-                  <Input
-                    value={form.runsOn}
-                    placeholder="A model, as usual"
-                    onChange={(event) => set({ runsOn: event.target.value })}
                   />
                 </Field>
                 <Field

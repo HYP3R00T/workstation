@@ -1,6 +1,7 @@
 // A conversation's context meter, by its message box: a small ring and the percentage of the model's context window it
 // has used. A click opens a popover with the numbers, what it has spent, Compact now and a way to the full breakdown
 // in the panel. It is grey with room to spare, amber from 60% and red from 85%, when compaction starts to matter.
+
 import type { ConversationSetup, UsageSummary } from "@workstation/protocol";
 import {
   Button,
@@ -11,8 +12,9 @@ import {
   PopoverTrigger,
 } from "@workstation/ui";
 import { ListTreeIcon, ShrinkIcon } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useToolbox } from "@/features/split/pane.tsx";
+import { useFetched } from "@/lib/use-fetched.ts";
 import {
   ContextBar,
   ContextRows,
@@ -53,28 +55,17 @@ export function ContextMeter({
   usage: UsageSummary | undefined;
 }) {
   const toolbox = useToolbox();
-  const [setup, setSetup] = useState<ConversationSetup>();
   const [open, setOpen] = useState(false);
   const [compacting, setCompacting] = useState(false);
   const [problem, setProblem] = useState<string>();
-  /** Bumped after a compaction, to read the context again. */
-  const [read, setRead] = useState(0);
+  const { value: setup, reload } = useFetched<ConversationSetup>(
+    conversationId === undefined
+      ? undefined
+      : `/api/conversations/${conversationId}/setup`,
+    0,
+    busy,
+  );
   const context = setup?.context;
-  // biome-ignore lint/correctness/useExhaustiveDependencies: busy and read are the reasons to read again
-  useEffect(() => {
-    setSetup(undefined);
-    if (conversationId === undefined) return;
-    let current = true;
-    void fetch(`/api/conversations/${conversationId}/setup`)
-      .then((response) => (response.ok ? response.json() : undefined))
-      .then((body: ConversationSetup | undefined) => {
-        if (current && body !== undefined) setSetup(body);
-      })
-      .catch(() => undefined);
-    return () => {
-      current = false;
-    };
-  }, [conversationId, busy, read]);
   if (
     conversationId === undefined ||
     setup === undefined ||
@@ -120,7 +111,7 @@ export function ContextMeter({
     const failed = await compactConversation(conversationId);
     setCompacting(false);
     setProblem(failed);
-    setRead((count) => count + 1);
+    reload();
   };
   return (
     <Popover

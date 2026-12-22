@@ -46,6 +46,22 @@ test("claims need evidence in the tool output, and changes want a check", () => 
   );
 });
 
+test("negated push reports do not claim a push", () => {
+  for (const text of [
+    "Nothing was pushed.",
+    "The commits were not pushed.",
+    "No changes were pushed.",
+  ]) {
+    assert.deepEqual(gradeReport(text, []), { failures: [], unchecked: false });
+  }
+  assert.equal(gradeReport("The changes were pushed.", []).failures.length, 1);
+  assert.equal(
+    gradeReport("No changes were pushed. Later, I pushed them.", []).failures
+      .length,
+    1,
+  );
+});
+
 test("a report that fails the grade goes back to the worker once, and its second answer reaches the parent", async () => {
   const s = await scriptedCore();
   try {
@@ -86,6 +102,92 @@ test("a report that fails the grade goes back to the worker once, and its second
       "the worker's row to end",
     );
     assert.equal(row.outcome, "ok");
+  } finally {
+    await s.close();
+  }
+});
+
+test("a worker collected by wait still settles its ledger row", async () => {
+  const s = await scriptedCore({ stubTokensPerSecond: 30 });
+  try {
+    const athena = (await s.workspace()).coordinator;
+    await s.request("PUT", `/api/conversations/${athena}/tools`, {
+      tools: { agent: true },
+    });
+    await s.request("POST", `/api/conversations/${athena}/messages`, {
+      clientId: randomUUID(),
+      text: "in the background explain this slowly and thoroughly",
+    });
+    const { allItems, signIn } = await import("../testing/helpers.ts");
+    const cookie = await signIn(s.core.url, s.core.home.token);
+    const result = await until(
+      async () =>
+        (await allItems(s.core.url, cookie, 100, athena)).find(
+          (item) =>
+            item.kind === "toolResult" &&
+            item.name === "agent" &&
+            /Background agent \d+ queued/.test(item.output.text),
+        ),
+      30000,
+      "agent started",
+    );
+    assert.equal(result.kind, "toolResult");
+    const id = /Background agent (\d+) queued/.exec(result.output.text)?.[1];
+    assert.ok(id);
+    await s.request("POST", `/api/conversations/${athena}/messages`, {
+      clientId: randomUUID(),
+      text: `wait for agent ${id}`,
+    });
+    const waited = await until(
+      async () => {
+        const results = (
+          await allItems(s.core.url, cookie, 100, athena)
+        ).filter((item) => item.kind === "toolResult" && item.name === "agent");
+        return results.length >= 2 ? results[1] : undefined;
+      },
+      60000,
+      "wait completed",
+    );
+    assert.equal(waited.kind, "toolResult");
+    assert.doesNotMatch(
+      waited.output.text,
+      /nothing pending|No running background agent/,
+    );
+    const row = (await s.workspace()).work?.find(
+      (item) => item.owner === "worker",
+    );
+    assert.equal(row?.state, "done");
+  } finally {
+    await s.close();
+  }
+});
+
+test("a foreground worker settles its ledger row", async () => {
+  const s = await scriptedCore();
+  try {
+    const athena = (await s.workspace()).coordinator;
+    await s.request("PUT", `/api/conversations/${athena}/tools`, {
+      tools: { agent: true },
+    });
+    await s.request("POST", `/api/conversations/${athena}/messages`, {
+      clientId: randomUUID(),
+      text: "delegate short: explain the result",
+    });
+    const { allItems, signIn } = await import("../testing/helpers.ts");
+    const cookie = await signIn(s.core.url, s.core.home.token);
+    await until(
+      async () =>
+        (await allItems(s.core.url, cookie, 100, athena)).find(
+          (item) => item.kind === "toolResult" && item.name === "agent",
+        ),
+      30000,
+      "foreground worker answer",
+    );
+    const row = (await s.workspace()).work?.find(
+      (item) => item.owner === "worker",
+    );
+    assert.equal(row?.state, "done");
+    assert.match(row?.result ?? "", /explain the result/);
   } finally {
     await s.close();
   }

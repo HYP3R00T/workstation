@@ -137,19 +137,14 @@ export async function skillText(skill: FoundSkill): Promise<string> {
           `This skill runs in a subagent: do not follow it yourself. Call the agent tool${skill.agent === undefined ? "" : ` with agent "${skill.agent}"`} and give it the skill's instructions below, with the person's request, as the task, then use its answer.`,
         ]
       : []),
-    ...(skill.delegate !== undefined
+    ...(skill.group === "claude" ||
+    skill.group === "codex" ||
+    skill.group === "gemini"
       ? [
           "",
-          `This skill is written for ${skill.delegate}: call the agent tool with agent "${skill.delegate}" and give it the skill's instructions below, with the person's request, as the task. Tell the person you handed it over.`,
+          `This skill comes from ${skill.group}'s own folder and may name tools only that agent has. Follow it yourself with the tools you have. If you cannot do it here, say what is missing and let the person decide.`,
         ]
-      : skill.group === "claude" ||
-          skill.group === "codex" ||
-          skill.group === "gemini"
-        ? [
-            "",
-            `This skill comes from ${skill.group}'s own folder and may name tools only that agent has. Follow it yourself with the tools you have. Do not hand it to another coding agent with the agent tool unless the person asks you to; if you cannot do it here, say what is missing and let the person decide.`,
-          ]
-        : []),
+      : []),
     "",
     body.trim(),
     "</skill>",

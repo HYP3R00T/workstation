@@ -21,8 +21,6 @@ export type Profile = {
   agents: "none" | "all" | readonly string[];
   /** The profile its children run as. A profile with workers keeps its own switches for them. */
   workers?: string;
-  /** An outside program that does the work in place of a model, such as `claude-code`. */
-  runsOn?: string;
   /** Its instructions, with `{variables}`. */
   body: string;
 };
@@ -42,7 +40,6 @@ export function parseProfile(text: string): Profile | undefined {
   const off = [...(list("off") ?? []), ...(list("disallowedTools") ?? [])];
   const on = list("on");
   const workers = one("workers");
-  const runsOn = one("runs_on");
   return {
     name,
     description: parsed.fields.description?.trim() ?? "",
@@ -50,7 +47,6 @@ export function parseProfile(text: string): Profile | undefined {
     ...(off.length === 0 ? {} : { off }),
     agents: startsOf(agents),
     ...(workers === undefined ? {} : { workers }),
-    ...(runsOn === undefined ? {} : { runsOn }),
     body: parsed.body.trim(),
   };
 }
@@ -78,9 +74,6 @@ const BUILTIN = {
   athena: load("./athena.md"),
   coordinator: load("./coordinator.md"),
   worker: load("./worker.md"),
-  "claude-code": load("./claude-code.md"),
-  codex: load("./codex.md"),
-  antigravity: load("./antigravity.md"),
 } satisfies Record<string, Profile>;
 
 export type ProfileName = keyof typeof BUILTIN;
@@ -102,7 +95,6 @@ export function replaceProfiles(
     off?: readonly string[] | undefined;
     agents?: readonly string[] | undefined;
     workers?: string | undefined;
-    runsOn?: string | undefined;
   }[],
 ): void {
   replaced = new Map(
@@ -120,7 +112,6 @@ export function replaceProfiles(
           })(),
           agents: startsOf(file.agents),
           ...(file.workers === undefined ? {} : { workers: file.workers }),
-          ...(file.runsOn === undefined ? {} : { runsOn: file.runsOn }),
           body: file.instructions,
         },
       ]),
@@ -181,27 +172,11 @@ export const PROFILES = {
   get worker(): Profile {
     return current("worker");
   },
-  get "claude-code"(): Profile {
-    return current("claude-code");
-  },
-  get codex(): Profile {
-    return current("codex");
-  },
-  get antigravity(): Profile {
-    return current("antigravity");
-  },
 };
 
 /** The file a built-in profile is written in, for whoever wants to read it. */
 export const profileFile = (name: ProfileName): string =>
   new URL(`./${name}.md`, import.meta.url).pathname;
-
-/** The built-in profiles that run on an outside program, by that program's ID. */
-export const OUTSIDE: ReadonlyMap<string, Profile> = new Map(
-  Object.values(BUILTIN)
-    .filter((profile: Profile) => profile.runsOn !== undefined)
-    .map((profile) => [profile.runsOn as string, profile]),
-);
 
 /**
  * A profile's instructions with its variables filled in. `{name}` takes the variable's value; one that is not given

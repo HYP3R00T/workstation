@@ -87,3 +87,13 @@ test("a rule is described in words", () => {
     "every 15 minutes",
   );
 });
+
+test("a schedule in the first hour after midnight still runs the day after the clocks go forward", () => {
+  // New York loses an hour on Sunday 14 March 2027.
+  const monday = Date.parse("2027-03-15T04:30:00Z");
+  for (const from of ["2027-03-14T05:30:00Z", "2027-03-09T12:00:00Z"])
+    assert.equal(
+      nextCron(parseCron("30 0 * * 1"), Date.parse(from), "America/New_York"),
+      monday,
+    );
+});

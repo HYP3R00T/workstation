@@ -13,31 +13,24 @@ import type {
 } from "@workstation/protocol";
 import { scriptedCore } from "../testing/scripted-core.ts";
 import {
-  markRedo,
+  outcomeOf,
   outcomeRollup,
   putWork,
   rollupLine,
-  sameTask,
   workKind,
   workView,
 } from "./work.ts";
 
-test("a row's kind comes from its words, and the same task within a day marks the first a redo", () => {
+test("a row's kind comes from its words and outcomes roll up", () => {
   assert.equal(workKind("Fix the flaky login test"), "bug");
   assert.equal(workKind("Investigate why sync is slow"), "research");
   assert.equal(workKind("Add dark mode to settings"), "build");
   assert.equal(workKind("Plan the offsite"), "other");
-  assert.ok(sameTask("Fix the build on main", "fix the build on main!"));
-  assert.ok(!sameTask("Fix the build", "Write the release notes"));
-  const day = 24 * 60 * 60 * 1000;
   const first: WorkItem = {
     ...row("a", "done", 0),
     title: "Fix the build",
     outcome: "good",
   };
-  const later: WorkItem = { ...row("b", "running", 1), title: "Fix the build" };
-  assert.equal(markRedo([first], later, day - 1)[0]?.outcome, "redo");
-  assert.equal(markRedo([first], later, day + 1)[0]?.outcome, "good");
   const rows = outcomeRollup(
     [
       { ...first, kind: "bug", model: "a/x", tokens: 10 },
@@ -76,6 +69,13 @@ const row = (id: string, state: WorkItem["state"], at: number): WorkItem => ({
   state,
   createdAt: at,
   updatedAt: at,
+});
+
+test("a stopped worker cannot retain a previous good outcome", () => {
+  assert.equal(
+    outcomeOf({ ...row("a", "running", 0), outcome: "good" }, "failed"),
+    "failed",
+  );
 });
 
 test("open rows are always kept, and only the newest finished ones", () => {
@@ -171,7 +171,7 @@ test("delegation makes a row, the coordinator's report settles it, and admin_wor
     assert.equal(work[0]?.outcome, "good");
     assert.match(work[0]?.model ?? "", /\//);
     assert.equal(typeof work[0]?.tokens, "number");
-    // The same task back within a day: the first try was a redo.
+    // A later task with the same title does not change the earlier result.
     const again = await s.tool(athena, "admin_delegate", {
       project: alpha.id,
       prompt: "Fix the build",
@@ -179,13 +179,13 @@ test("delegation makes a row, the coordinator's report settles it, and admin_wor
     assert.equal(again.isError, false);
     const firstId = work[0]?.id;
     work = (await s.workspace()).work ?? [];
-    assert.equal(work.find((item) => item.id === firstId)?.outcome, "redo");
+    assert.equal(work.find((item) => item.id === firstId)?.outcome, "good");
     const usage = await s.request<UsageBreakdown>(
       "GET",
       "/api/usage/breakdown",
     );
     assert.equal(usage.body.outcomes?.[0]?.kind, "bug");
-    assert.equal(usage.body.outcomes?.[0]?.redo, 1);
+    assert.equal(usage.body.outcomes?.[0]?.good, 1);
 
     const added = await s.tool(athena, "admin_work", {
       action: "add",
@@ -226,8 +226,135 @@ test("delegation makes a row, the coordinator's report settles it, and admin_wor
     );
     assert.match(
       setup.body.layers.at(-1)?.text ?? "",
-      /Last 7 days of work, by kind and model: .*bug on stub\/stub-1: 1 \(1 redo\)/,
+      /Last 7 days of work, by kind and model: .*bug on stub\/stub-1: 1 \(1 good\)/,
     );
+  } finally {
+    await s.close();
+  }
+});
+
+test("a follow-up to completed work keeps the original result in its own row", async () => {
+  const s = await scriptedCore({ adminMode: "full" });
+  try {
+    await mkdir(join(s.base, "follow"));
+    const project = (
+      await s.request<Project>("POST", "/api/projects", {
+        name: "Follow",
+        folders: [join(s.base, "follow")],
+      })
+    ).body;
+    const lead = (
+      await s.request<ConversationInfo>(
+        "POST",
+        `/api/projects/${project.id}/coordinator`,
+        {},
+      )
+    ).body;
+    const athena = (await s.workspace()).coordinator;
+    const sent = await s.tool(athena, "admin_delegate", {
+      project: project.id,
+      prompt: "First task",
+    });
+    const handoff = /Handoff ID: ([0-9a-f-]+)/.exec(sent.text)?.[1];
+    assert.ok(handoff);
+    const original = (await s.workspace()).work?.find((item) =>
+      item.handoffs?.includes(handoff),
+    );
+    assert.ok(original);
+    await s.tool(lead.id, "admin_update_project", {
+      report: {
+        outcome: "done",
+        task: "First task",
+        summary: "First finished",
+        handoff,
+      },
+    });
+    const next = await s.tool(athena, "admin_delegate", {
+      project: project.id,
+      prompt: "Different follow-up",
+      followUp: handoff,
+    });
+    const nextHandoff = /Handoff ID: ([0-9a-f-]+)/.exec(next.text)?.[1];
+    assert.ok(nextHandoff);
+    const rows = (await s.workspace()).work ?? [];
+    assert.equal(rows.find((item) => item.id === original.id)?.state, "done");
+    assert.match(
+      rows.find((item) => item.id === original.id)?.result ?? "",
+      /First finished/,
+    );
+    assert.notEqual(
+      rows.find((item) => item.handoffs?.includes(nextHandoff))?.id,
+      original.id,
+    );
+  } finally {
+    await s.close();
+  }
+});
+
+test("a blocked project report clears an earlier terminal outcome", async () => {
+  const s = await scriptedCore({ adminMode: "full" });
+  try {
+    await mkdir(join(s.base, "blocked"));
+    const project = (
+      await s.request<Project>("POST", "/api/projects", {
+        name: "Blocked",
+        folders: [join(s.base, "blocked")],
+      })
+    ).body;
+    const lead = (
+      await s.request<ConversationInfo>(
+        "POST",
+        `/api/projects/${project.id}/coordinator`,
+        {},
+      )
+    ).body;
+    const athena = (await s.workspace()).coordinator;
+    const sent = await s.tool(athena, "admin_delegate", {
+      project: project.id,
+      prompt: "First task",
+    });
+    const handoff = /Handoff ID: ([0-9a-f-]+)/.exec(sent.text)?.[1];
+    assert.ok(handoff);
+    const row = (await s.workspace()).work?.find((item) =>
+      item.handoffs?.includes(handoff),
+    );
+    assert.ok(row);
+    await s.request("PATCH", `/api/work/${row.id}`, { outcome: "good" });
+    await s.tool(lead.id, "admin_update_project", {
+      report: {
+        outcome: "blocked",
+        task: "First task",
+        summary: "Need access",
+        handoff,
+      },
+    });
+    const blocked = (await s.workspace()).work?.find(
+      (item) => item.id === row.id,
+    );
+    assert.equal(blocked?.state, "blocked");
+    assert.equal(blocked?.outcome, undefined);
+  } finally {
+    await s.close();
+  }
+});
+
+test("reopening a completed row clears its old outcome", async () => {
+  const s = await scriptedCore({ adminMode: "full" });
+  try {
+    const athena = (await s.workspace()).coordinator;
+    const added = await s.tool(athena, "admin_work", {
+      action: "add",
+      title: "Reopen work",
+      state: "done",
+    });
+    const id = /\[work:([^\]]+)\]/.exec(added.text)?.[1];
+    assert.ok(id);
+    await s.request("PATCH", `/api/work/${id}`, { outcome: "good" });
+    const reopened = await s.request<WorkItem>("PATCH", `/api/work/${id}`, {
+      state: "running",
+    });
+    assert.equal(reopened.body.state, "running");
+    assert.equal(reopened.body.outcome, undefined);
   } finally {
     await s.close();
   }

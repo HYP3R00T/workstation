@@ -1,6 +1,7 @@
 // Preferences › Skills: the folders Core looks in and the skills found there, for every new conversation.
 // Each folder can be hidden or shown; a folder added by path can be removed. A skill's row opens its files, read-only:
 // the tree on the left, the chosen file on the right. Project switches live on the project's settings page.
+
 import type {
   SkillCatalog,
   SkillFile,
@@ -12,12 +13,9 @@ import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
+  FilterBox,
   Hint,
   IconButton,
-  InputGroup,
-  InputGroupAddon,
-  InputGroupButton,
-  InputGroupInput,
   ListRow,
   onePerPath,
   Section,
@@ -31,35 +29,22 @@ import {
   FolderOpenIcon,
   RefreshCwIcon,
   RotateCcwIcon,
-  SearchIcon,
   SquareArrowOutUpRightIcon,
-  XIcon,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { AppFolders } from "@/components/AppFolders.tsx";
 import { Markdown, MarkdownCode } from "@/features/chat/Markdown.tsx";
 import { groupSkills, switchable, tally } from "@/features/skills/groups.ts";
 import { call } from "@/lib/api.ts";
+import { useFetched } from "@/lib/use-fetched.ts";
 
 export function SkillsPage() {
-  const [catalog, setCatalog] = useState<SkillCatalog>();
+  const {
+    value: catalog,
+    failed: unread,
+    reload,
+  } = useFetched<SkillCatalog>("/api/skills");
   const [error, setError] = useState<string>();
-  const [reads, setReads] = useState(0);
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: reads is the reason to read again
-  useEffect(() => {
-    let current = true;
-    void fetch("/api/skills")
-      .then((response) => (response.ok ? response.json() : undefined))
-      .then((body: SkillCatalog | undefined) => {
-        if (current && body !== undefined) setCatalog(body);
-      })
-      .catch(() => setError("Core did not answer."));
-    return () => {
-      current = false;
-    };
-  }, [reads]);
-  const reload = useCallback(() => setReads((count) => count + 1), []);
 
   const run = async (method: string, path: string, body?: unknown) => {
     setError(undefined);
@@ -90,29 +75,13 @@ export function SkillsPage() {
   return (
     <div className="flex flex-col gap-6 py-2">
       <div className="flex h-9 items-center justify-end gap-1 pb-1">
-        <InputGroup className="h-7 w-44">
-          <InputGroupAddon>
-            <SearchIcon />
-          </InputGroupAddon>
-          <InputGroupInput
-            aria-label="Filter skills"
-            placeholder="Filter"
-            value={filter}
-            onChange={(event) => setFilter(event.target.value)}
-          />
-          {filter === "" ? null : (
-            <InputGroupAddon align="inline-end">
-              <InputGroupButton
-                size="icon-xs"
-                aria-label="Clear filter"
-                onClick={() => setFilter("")}
-              >
-                <XIcon />
-              </InputGroupButton>
-            </InputGroupAddon>
-          )}
-        </InputGroup>
+        <FilterBox label="Filter skills" value={filter} onChange={setFilter} />
       </div>
+      {unread && error === undefined ? (
+        <p role="alert" className="px-2 text-xs text-destructive">
+          Core did not answer.
+        </p>
+      ) : null}
       {error === undefined ? null : (
         <p role="alert" className="px-2 text-xs text-destructive">
           {error}

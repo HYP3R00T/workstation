@@ -14,7 +14,8 @@ import type {
 /** Finished rows kept, newest first; open rows are always kept. */
 const FINISHED_KEEP = 200;
 
-const finished = (state: WorkState) => state === "done" || state === "failed";
+export const finished = (state: WorkState) =>
+  state === "done" || state === "failed";
 
 /** The title of a row from a task's text: its first line, cut to fit. */
 export function workTitle(task: string): string {
@@ -98,54 +99,15 @@ export function workKind(title: string): WorkKind {
   return "other";
 }
 
-const words = (text: string) =>
-  new Set(
-    text
-      .toLowerCase()
-      .split(/[^a-z0-9]+/)
-      .filter((word) => word.length > 2),
-  );
-
-/** Whether two titles name the same task: the same words, mostly (at least 60% shared). */
-export function sameTask(a: string, b: string): boolean {
-  const left = words(a);
-  const right = words(b);
-  if (left.size === 0 || right.size === 0) return a.trim() === b.trim();
-  let shared = 0;
-  for (const word of left) if (right.has(word)) shared++;
-  return shared / (left.size + right.size - shared) >= 0.6;
-}
-
 const DAY = 24 * 60 * 60 * 1000;
-
-/**
- * The ledger after `row` was added: a finished row of the same task in the same project, ended within a day before it,
- * was not good enough, so its outcome becomes redo.
- */
-export function markRedo(
-  work: readonly WorkItem[],
-  row: WorkItem,
-  now: number,
-): WorkItem[] {
-  return work.map((item) =>
-    item.id !== row.id &&
-    finished(item.state) &&
-    item.outcome !== "redo" &&
-    item.projectId === row.projectId &&
-    now - item.updatedAt <= DAY &&
-    sameTask(item.title, row.title)
-      ? { ...item, outcome: "redo" as const }
-      : item,
-  );
-}
 
 /** The outcome a row gets when it ends, unless one was set already. */
 export function outcomeOf(
   row: WorkItem,
   next: WorkState,
 ): WorkOutcome | undefined {
-  if (row.outcome !== undefined) return row.outcome;
   if (next === "failed") return "failed";
+  if (row.outcome !== undefined) return row.outcome;
   if (next === "done") return "good";
   return undefined;
 }

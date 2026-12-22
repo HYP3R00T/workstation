@@ -59,11 +59,6 @@ function set(next: Partial<StudiosState>) {
   for (const listener of listeners) listener();
 }
 
-/** The state now, outside React. */
-export function studiosState(): StudiosState {
-  return state;
-}
-
 export function useStudios(): StudiosState {
   return useSyncExternalStore(
     (listener) => {

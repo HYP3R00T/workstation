@@ -121,13 +121,6 @@ export async function loadHighlighter(language: string) {
   };
 }
 
-// Returns one React node per line, or null for a language that is not listed.
-export async function highlightCode(code: string, language: string) {
-  const highlighter = await loadHighlighter(language);
-
-  return highlighter ? highlighter.highlight(code).lines : null;
-}
-
 /** A token's colour and, from shiki's font style bits, italic, bold or underlined. */
 function tokenStyle(
   color: string | undefined,

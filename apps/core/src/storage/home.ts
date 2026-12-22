@@ -46,12 +46,14 @@ export type Home = {
   readonly studios: string;
   /** Tokens and cost per day, counted from the running total. */
   readonly usageDays: string;
-  /** The routing model's decisions, one JSON line each. */
-  readonly routing: string;
+  /** What each subscription has used, and which are at their limit. */
+  readonly subscriptions: string;
 };
 
+const defaultMachineHome = (userHome: string) => join(userHome, ".workstation");
+
 export function resolveHome(
-  root = process.env.WORKSTATION_HOME ?? join(homedir(), ".workstation"),
+  root = process.env.WORKSTATION_HOME ?? defaultMachineHome(homedir()),
 ): Home {
   const core = join(root, "core");
   return {
@@ -71,7 +73,7 @@ export function resolveHome(
     logs: join(root, "logs"),
     studios: join(root, "studios"),
     usageDays: join(core, "usage-days.json"),
-    routing: join(core, "routing.jsonl"),
+    subscriptions: join(core, "subscriptions.json"),
   };
 }
 
@@ -114,6 +116,12 @@ export function dataFolderAt(root: string): DataFolder {
     state,
     durable: join(state, "durable.sqlite"),
   };
+}
+
+/** An alternate machine folder gets its own `~` for owner data; naming the default leaves `~` alone. */
+export function dataUserHome(home: Home, userHome = homedir()): string {
+  const root = resolve(home.root);
+  return root === defaultMachineHome(userHome) ? userHome : join(root, "user");
 }
 
 /** `~` expanded against `userHome`; a relative or empty path means the default. */
@@ -247,7 +255,7 @@ export async function writePrivateFile(
   path: string,
   content: string,
 ): Promise<void> {
-  const temp = `${path}.${process.pid}.tmp`;
+  const temp = `${path}.${randomUUID()}.tmp`;
   const handle = await open(temp, "w", 0o600);
   try {
     await handle.writeFile(content);

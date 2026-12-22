@@ -8,17 +8,6 @@ import { LANDS } from "./pixel-places.ts";
 
 export type { Slot } from "./pixel-kit.ts";
 
-export const SLOTS: readonly Slot[] = [
-  "dawn",
-  "morning",
-  "midday",
-  "afternoon",
-  "golden",
-  "dusk",
-  "evening",
-  "night",
-];
-
 export type Place = "city" | "mountains" | "coast" | "hills";
 
 /** The part of the day at `date`, by the clock. */

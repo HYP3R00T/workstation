@@ -2,16 +2,21 @@
 // with a copy of the owner's data home, so the owner can try a change with their real projects and sign-ins before it
 // is merged. It never runs against the live home. Athena runs it with admin_dev; the owner can too:
 //
-//   node scripts/preview.ts start [--tree <checkout>] [--port 7531]   (default: the dev worktree, else this checkout;
-//                                                                     the first free port from 7531 unless --port)
-//   node scripts/preview.ts stop
-//   node scripts/preview.ts status
+//   node scripts/preview.ts start [--tree <checkout>] [--port 7531] [--empty]   (default: the dev worktree, else this
+//                                                     checkout; the first free port from 7531 unless --port)
+//   node scripts/preview.ts stop [--empty]
+//   node scripts/preview.ts status [--empty]
+//   node scripts/preview.ts screenshot --out <new.png> [--route '/#/gallery']
+//                                      [--width 1440] [--height 900] [--theme light|dark]
 //
 // The copy is `<home>-preview` (`~/.workstation-preview`), owner-only, made fresh on each start: the machine folder's
 // files and the owner's folder (at `user/Workstation` inside the copy), the conversation store copied consistently
 // (VACUUM INTO), without the locks, the discovery file, the logs or the schedules (so the preview never repeats the
 // owner's scheduled work), and with interrupted turns left alone. Project folders
 // are the owner's real ones: what a preview agent changes there is real. Prints one JSON line.
+//
+// `--empty` is for drills: a Core with an empty home of its own (`<home>-empty`, wiped on each start), nothing of the
+// owner's copied, and the scripted stub model. It runs beside a normal preview; pass `--empty` to stop it as well.
 import { execFileSync, spawn } from "node:child_process";
 import {
   chmodSync,
@@ -25,15 +30,20 @@ import {
   writeFileSync,
 } from "node:fs";
 import { createServer } from "node:net";
-import { homedir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { parseArgs } from "node:util";
 import {
   dataFolderAt,
+  dataUserHome,
   resolveDataFolder,
   resolveHome,
 } from "../apps/core/src/storage/home.ts";
+import {
+  LIVE_CORE_PORT,
+  type PreviewState as State,
+  screenshot,
+} from "./preview-screenshot.ts";
 
 const { positionals, values } = parseArgs({
   allowPositionals: true,
@@ -41,18 +51,19 @@ const { positionals, values } = parseArgs({
     tree: { type: "string" },
     port: { type: "string" },
     home: { type: "string" },
+    route: { type: "string" },
+    width: { type: "string" },
+    height: { type: "string" },
+    theme: { type: "string" },
+    out: { type: "string" },
+    empty: { type: "boolean", default: false },
   },
 });
 const action = positionals[0] ?? "status";
-const live = resolve(
-  values.home ??
-    process.env.WORKSTATION_HOME ??
-    join(homedir(), ".workstation"),
-);
-const preview = `${live}-preview`;
+const live = resolve(resolveHome(values.home).root);
+const empty = values.empty === true;
+const preview = `${live}-${empty ? "empty" : "preview"}`;
 const stateFile = join(preview, "preview.json");
-
-type State = { pid: number; port: number; tree: string; startedAt: string };
 
 const say = (value: Record<string, unknown>) =>
   console.log(JSON.stringify(value));
@@ -122,10 +133,11 @@ async function snapshot(): Promise<void> {
   rmSync(preview, { recursive: true, force: true });
   mkdirSync(join(preview, "core"), { recursive: true, mode: 0o700 });
   chmodSync(preview, 0o700);
-  // The machine folder: sign-ins and the rest, without the lock or anything stale.
+  // Copy machine settings and provider sign-ins, but let Core create a fresh owner token.
   const core = join(live, "core");
   for (const name of existsSync(core) ? readdirSync(core) : []) {
     if (
+      name === "token" ||
       name.startsWith("core.lock") ||
       name === "search.sqlite" ||
       /\.(sqlite-wal|sqlite-shm|tmp)$/.test(name)
@@ -138,11 +150,11 @@ async function snapshot(): Promise<void> {
       recursive: true,
     });
   // The owner's folder stays theirs: the preview keeps its own copy, at the default place inside the copied home.
-  const ownerHome =
-    values.home === undefined && process.env.WORKSTATION_HOME === undefined
-      ? homedir()
-      : join(live, "user");
-  const from = (await resolveDataFolder(resolveHome(live), ownerHome)).root;
+  const machine = resolveHome(live);
+  const { root: from, durable } = await resolveDataFolder(
+    machine,
+    dataUserHome(machine),
+  );
   const local = join(preview, "core", "preferences.json");
   if (existsSync(local)) {
     const stored = JSON.parse(readFileSync(local, "utf8")) as {
@@ -175,7 +187,6 @@ async function snapshot(): Promise<void> {
       cpSync(join(from, part), join(to.root, part), { recursive: true });
     }
   rmSync(to.schedules, { force: true });
-  const durable = join(from, "state", "durable.sqlite");
   if (existsSync(durable)) {
     mkdirSync(to.state, { recursive: true });
     copyDatabase(durable, to.durable);
@@ -203,7 +214,9 @@ async function choosePort(running: State | undefined): Promise<number> {
     (await portFree(port));
   if (values.port !== undefined) {
     const port = Number(values.port);
-    if (!Number.isInteger(port) || port <= 0)
+    if (port === LIVE_CORE_PORT)
+      throw new Error("The live Core port is reserved; choose a preview port.");
+    if (!Number.isInteger(port) || port <= 0 || port > 65535)
       throw new Error(`Not a port: ${values.port}.`);
     if (!(await free(port)))
       throw new Error(
@@ -236,7 +249,11 @@ async function start(): Promise<void> {
   // Chosen before the old preview stops, so a refusal leaves it running; its own port counts as free.
   const port = await choosePort(readState());
   await stop();
-  await snapshot();
+  if (empty) {
+    rmSync(preview, { recursive: true, force: true });
+    mkdirSync(join(preview, "core"), { recursive: true, mode: 0o700 });
+    chmodSync(preview, 0o700);
+  } else await snapshot();
   // The dev worktree has only what git tracks: install and build there.
   run("pnpm", ["install", "--frozen-lockfile", "--prefer-offline"], tree);
   run("pnpm", ["--filter", "@workstation/web", "build"], tree);
@@ -254,6 +271,7 @@ async function start(): Promise<void> {
         WORKSTATION_DATA: "",
         WORKSTATION_CORE_PORT: String(port),
         WORKSTATION_NO_RESUME: "1",
+        WORKSTATION_SCRIPTED: empty ? "1" : "",
       },
     },
   );
@@ -300,7 +318,17 @@ async function loginLink(url: string): Promise<string | undefined> {
 try {
   if (action === "start") await start();
   else if (action === "stop") say({ ok: true, stopped: await stop() });
-  else {
+  else if (action === "screenshot") {
+    if (
+      positionals.length !== 1 ||
+      values.port !== undefined ||
+      values.tree !== undefined
+    )
+      throw new Error(
+        "Screenshots use the managed preview for this home; do not pass a port, tree or URL.",
+      );
+    say({ ok: true, path: await screenshot(preview, readState(), values) });
+  } else if (action === "status") {
     const state = readState();
     const running = state !== undefined && alive(state.pid);
     say({
@@ -318,7 +346,7 @@ try {
         : {}),
       home: preview,
     });
-  }
+  } else throw new Error("Use start, stop, status or screenshot.");
 } catch (error) {
   say({
     ok: false,

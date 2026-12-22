@@ -105,6 +105,8 @@ Checked with `tools/ask.test.ts` (the yes text, an identical repeat answered wit
 
 ## Other agents as tools: first build
 
+> **Removed on 2026-12-22**, see [Vendor CLI sub-agents](vendor-cli-subagents.md).
+
 Built on 2026-12-11 from the proposal above, without parking or approvals.
 
 - **`delegate`** (group "Other agents", `kind: "agent"`, off by default, needs a folder) takes `agent` (`antigravity`, `codex` or `claude-code`), `task`, `mode` (`read-only` by default, or `edit`) and `session` to continue an earlier run. Code in `apps/core/src/delegate/`; events in `packages/protocol/src/delegate.ts`.

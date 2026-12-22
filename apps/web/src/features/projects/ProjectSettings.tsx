@@ -3,6 +3,7 @@
 // start with, its context choices, workers, sandbox (coming), its own secrets, commands and instructions, and its tool
 // and skill switches. Each choice either follows the machine's ("Machine (…)") or is set for the project,
 // with a reset. On the right, the whole prompt the project's Lead receives, which follows the instructions as typed.
+
 import type {
   AgentDefCatalog,
   ProviderState,
@@ -41,6 +42,7 @@ import { usePreferences } from "@/features/preferences/use-preferences.tsx";
 import { closeProjectSettings } from "@/features/projects/open.ts";
 import { PromptView } from "@/features/setup/PromptView.tsx";
 import { ThresholdRows } from "@/features/setup/ThresholdRows.tsx";
+import { useFetched } from "@/lib/use-fetched.ts";
 import { ProjectCoordinator } from "./ProjectCoordinator.tsx";
 import { ProjectGitHub } from "./ProjectGitHub.tsx";
 import { ProjectHow } from "./ProjectHow.tsx";
@@ -71,19 +73,7 @@ export function ProjectSettings({
   }>({});
   const preferences = usePreferences();
   // The agents a conversation can start as, and the machine's choice, for "Start as".
-  const [agentDefs, setAgentDefs] = useState<AgentDefCatalog>();
-  useEffect(() => {
-    let current = true;
-    void fetch("/api/agent-defs")
-      .then((response) => (response.ok ? response.json() : undefined))
-      .then((body: AgentDefCatalog | undefined) => {
-        if (current) setAgentDefs(body);
-      })
-      .catch(() => undefined);
-    return () => {
-      current = false;
-    };
-  }, []);
+  const agentDefs = useFetched<AgentDefCatalog>("/api/agent-defs").value;
   const patch = (change: UpdateProject) => {
     if (project === undefined) return;
     setError(undefined);

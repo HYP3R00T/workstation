@@ -8,10 +8,11 @@ import type {
   ToolCatalog,
 } from "@workstation/protocol";
 import { SwitchGroup } from "@workstation/ui";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { SettingSelect, SettingsRow } from "@/features/preferences/layout.tsx";
 import { groupSkills, switchable } from "@/features/skills/groups.ts";
 import { call } from "@/lib/api.ts";
+import { useFetched } from "@/lib/use-fetched.ts";
 
 const MACHINE = "machine";
 
@@ -42,27 +43,11 @@ function Switches({
 }
 
 export function ProjectToolsSkills({ project }: { project: Project }) {
-  const [tools, setTools] = useState<ToolCatalog>();
-  const [skills, setSkills] = useState<SkillCatalog>();
-  const [agents, setAgents] = useState<AgentDefCatalog>();
+  // The machine's own: what a project without its own switches gets.
+  const tools = useFetched<ToolCatalog>("/api/tools").value;
+  const skills = useFetched<SkillCatalog>("/api/skills").value;
+  const agents = useFetched<AgentDefCatalog>("/api/agent-defs").value;
   const [error, setError] = useState<string>();
-  useEffect(() => {
-    let current = true;
-    const read = <T,>(path: string, use: (body: T) => void) =>
-      void fetch(path)
-        .then((response) => (response.ok ? response.json() : undefined))
-        .then((body: T | undefined) => {
-          if (current && body !== undefined) use(body);
-        })
-        .catch(() => undefined);
-    read<ToolCatalog>("/api/tools", setTools);
-    // The machine's own skills: what a project without its own switches gets.
-    read<SkillCatalog>("/api/skills", setSkills);
-    read<AgentDefCatalog>("/api/agent-defs", setAgents);
-    return () => {
-      current = false;
-    };
-  }, []);
   const send = useCallback(
     async (
       kind: "tools" | "skills" | "agents",

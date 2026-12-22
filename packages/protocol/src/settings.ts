@@ -144,6 +144,8 @@ export type SettingDefinition =
       type: "enum";
       default: string;
       options: readonly { value: string; label: string }[];
+      /** The options are only suggestions: any whole number in this range is a value too. */
+      range?: { min: number; max: number; unit: string };
     })
   | (Base & { type: "stringList"; default: readonly string[] })
   | (Base & { type: "string"; default: string; maxLength: number })
@@ -354,18 +356,6 @@ export const SETTINGS = [
     custom: true,
   },
   {
-    key: "models.ladder",
-    tab: "providers",
-    title: "Cheapest model that holds",
-    description:
-      "A coordinator's worker starts on the cheapest model in your picker that has done its kind of work well lately (at least 3 pieces in 30 days, 80% good or ok), and moves one model up when Core's check of its report fails. Off: workers use their coordinator's model.",
-    place: "machine",
-    scopes: ["backend"],
-    applies: "live",
-    type: "boolean",
-    default: false,
-  },
-  {
     key: "models.defaultModel",
     tab: "providers",
     title: "Model",
@@ -402,20 +392,26 @@ export const SETTINGS = [
     custom: true,
   },
   {
-    key: "routing.model",
+    key: "usage.switchAt",
     tab: "providers",
-    title: "Routing model",
+    title: "Move new work at",
     description:
-      "A small decision model, as provider/model, that reads your message before a coordinator starts and suggests where it goes: handle it there, hand it to one of your agents, or ask you first. Empty: off, the coordinator decides alone.",
+      "When this much of a subscription is used, new work goes to another signed-in subscription until it resets. Work already on it stays, until its limit is reached.",
     place: "machine",
     scopes: ["backend"],
     applies: "next-request",
-    type: "string",
-    default: "",
-    maxLength: 300,
+    type: "enum",
+    default: "90",
+    range: { min: 1, max: 100, unit: "%" },
+    options: [
+      { value: "50", label: "50%" },
+      { value: "75", label: "75%" },
+      { value: "80", label: "80%" },
+      { value: "90", label: "90%" },
+      { value: "95", label: "95%" },
+      { value: "100", label: "Only at the limit" },
+    ],
     custom: true,
-    // Off the Models page since 2026-12-20: coordinators decide where work goes; kept for a later delegation design.
-    hidden: true,
   },
   {
     key: "context.limit",
@@ -428,6 +424,7 @@ export const SETTINGS = [
     applies: "next-request",
     type: "enum",
     default: "200000",
+    range: { min: 8000, max: 10000000, unit: " tokens" },
     options: [
       { value: "32000", label: "32K" },
       { value: "64000", label: "64K" },
@@ -452,6 +449,7 @@ export const SETTINGS = [
     applies: "next-request",
     type: "enum",
     default: "85",
+    range: { min: 10, max: 99, unit: "%" },
     options: [
       { value: "50", label: "50%" },
       { value: "60", label: "60%" },
@@ -475,6 +473,7 @@ export const SETTINGS = [
     applies: "live",
     type: "enum",
     default: "30",
+    range: { min: 1, max: 3650, unit: " days" },
     options: [
       { value: "7", label: "7 days" },
       { value: "14", label: "14 days" },
@@ -483,18 +482,6 @@ export const SETTINGS = [
       { value: "0", label: "Never" },
     ],
     custom: true,
-  },
-  {
-    key: "agents.external",
-    tab: "agentdefs",
-    title: "Use external agents",
-    description:
-      "Lets agents hand work to the coding agents installed here (Claude Code, Codex, Antigravity), in the delegation order. Off: only Workstation's own agents work, and none is told about the others.",
-    place: "machine",
-    scopes: ["backend"],
-    applies: "live",
-    type: "boolean",
-    default: false,
   },
   {
     key: "tools.shortOutput",
@@ -589,6 +576,7 @@ export const SETTINGS = [
     applies: "next-request",
     type: "enum",
     default: "20000",
+    range: { min: 0, max: 1000000, unit: " tokens" },
     options: [
       { value: "10000", label: "10K tokens" },
       { value: "20000", label: "20K tokens" },
@@ -607,6 +595,7 @@ export const SETTINGS = [
     applies: "next-request",
     type: "enum",
     default: "32768",
+    range: { min: 0, max: 1000000, unit: " tokens" },
     options: [
       { value: "0", label: "Off" },
       { value: "16384", label: "16K tokens" },
@@ -625,6 +614,7 @@ export const SETTINGS = [
     custom: true,
     type: "enum",
     default: "256",
+    range: { min: 16, max: 8192, unit: " MB" },
     options: [
       { value: "64", label: "64 MB" },
       { value: "128", label: "128 MB" },
@@ -644,6 +634,7 @@ export const SETTINGS = [
     custom: true,
     type: "enum",
     default: "300",
+    range: { min: 1, max: 86400, unit: " seconds" },
     options: [
       { value: "60", label: "1 minute" },
       { value: "300", label: "5 minutes" },
@@ -663,6 +654,7 @@ export const SETTINGS = [
     applies: "next-request",
     type: "enum",
     default: "0",
+    range: { min: 1, max: 10000, unit: "" },
     options: [
       { value: "0", label: "No limit" },
       { value: "10", label: "10" },
@@ -684,6 +676,7 @@ export const SETTINGS = [
     type: "enum",
     default: "3",
     custom: true,
+    range: { min: 0, max: 100, unit: "" },
     options: [
       { value: "0", label: "None" },
       { value: "1", label: "1" },
@@ -805,24 +798,6 @@ export const SETTINGS = [
     type: "boolean",
     default: true,
   },
-  {
-    key: "coordinator.improvements",
-    tab: "coordinator",
-    title: "Improvement proposals",
-    description:
-      "The background model (Conversation titles) reads finished work and suggests small edits to the agents' instructions. An edit to the coordinator's or a Lead's own files is made at once and waits in the Inbox, where you keep or revert it; an edit to Workstation's code waits for your approval, in its dev worktree.",
-    place: "machine",
-    scopes: ["backend"],
-    applies: "live",
-    type: "enum",
-    default: "both",
-    options: [
-      { value: "off", label: "Off" },
-      { value: "after-work", label: "After each piece of work" },
-      { value: "nightly", label: "Nightly" },
-      { value: "both", label: "After each piece of work and nightly" },
-    ],
-  },
 ] as const satisfies readonly SettingDefinition[];
 
 export type SettingKey = (typeof SETTINGS)[number]["key"];
@@ -841,11 +816,37 @@ export function settingValue(
   return key in values ? values[key] : settingDefinition(key)?.default;
 }
 
-/** The settings that live in one place. */
-export function settingsIn(place: SettingPlace): SettingDefinition[] {
-  return (SETTINGS as readonly SettingDefinition[]).filter(
-    (setting) => setting.place === place,
+type Choice = Extract<SettingDefinition, { type: "enum" }>;
+
+function inRange({ range }: Choice, value: unknown): boolean {
+  return (
+    range !== undefined &&
+    typeof value === "string" &&
+    /^(0|[1-9]\d*)$/.test(value) &&
+    Number(value) >= range.min &&
+    Number(value) <= range.max
   );
+}
+
+/** What a choice offers: its options, with `value` among them when it is a number of the owner's own. */
+export function choicesWith(
+  setting: Choice,
+  value: string,
+): readonly { value: string; label: string }[] {
+  const { options, range } = setting;
+  if (range === undefined || options.some((option) => option.value === value))
+    return options;
+  const own = {
+    value,
+    label: `${Number(value).toLocaleString("en-US")}${range.unit}`,
+  };
+  // In order of size; a "0" (none, or no limit) keeps its place at either end.
+  const bigger = options.findIndex(
+    (option) => Number(option.value) > Number(value),
+  );
+  const last = options.findLastIndex((option) => option.value !== "0");
+  const at = bigger === -1 ? last + 1 : bigger;
+  return [...options.slice(0, at), own, ...options.slice(at)];
 }
 
 /** Whether a value is valid for a setting. Core checks writes with it; clients check what they read back. */
@@ -857,7 +858,10 @@ export function validSettingValue(
     case "boolean":
       return typeof value === "boolean";
     case "enum":
-      return setting.options.some((option) => option.value === value);
+      return (
+        setting.options.some((option) => option.value === value) ||
+        inRange(setting, value)
+      );
     case "stringList":
       return (
         Array.isArray(value) &&

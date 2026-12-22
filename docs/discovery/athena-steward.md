@@ -12,7 +12,7 @@ Code: `apps/core/src/conversation/briefing.ts`, passed into `instructionLayers` 
 
 ## 2. Small actions
 
-Athena and Leads now have `read` and `bash` on by default; `write` and `edit` start off. All four stay switchable per conversation, as every tool is. The prompt rule, in `athena.md` and `coordinator.md`: do quick looks yourself (read a file, `rg`, `git status`, a log); hand off anything long-running or anything that changes files or state. Athena without folders of her own now works in the Workstation folder (`~/Workstation`), so her file and shell tools have somewhere to run.
+Athena and Leads now have `read` and `bash` on by default; `write` and `edit` start off (since 2026-12-22 Athena has them on, to make fixes herself; a Lead still has them off). All four stay switchable per conversation, as every tool is. The prompt rule, in `athena.md` and `coordinator.md`: do quick looks yourself (read a file, `rg`, `git status`, a log); hand off anything long-running or anything that changes files or state. Athena without folders of her own now works in the Workstation folder (`~/Workstation`), so her file and shell tools have somewhere to run.
 
 ## 3. The work ledger
 
@@ -70,35 +70,21 @@ Athena runs it with `admin_merge`: `now` (the script starts detached, so it outl
 
 Tested: `dev.test.ts` (who may merge, the time format, the confirm question, a draining Core refusing a message). The script was run against a scratch repository with a fake Core: a clean merge under `node --watch` restarted it healthy; failing tests stopped before the fast-forward; an unhealthy restart (not watched) moved the branch back and restarted it healthy. A systemd timer was scheduled, listed and cancelled. `mise run restart` restarts and health-checks without a merge.
 
-## 7. Coding-agent sessions that last
+## 7. Coding-agent sessions that last (removed)
 
-A coding agent (Claude Code, Codex, Antigravity) already continued its own session when the `agent` tool got `session` (`--resume`, `codex exec resume`); what was missing was a place that kept the session once the call ended and after Core restarted, since the delegated runs live in memory only. Now each session is a row in the work ledger (`WorkItem.session`: agent, session ID, folder), made when the agent names its session and moved along by every run that continues it: running, then done or failed with the start of its answer. `admin_work` list shows how to continue it, the briefing and the Inbox's Work tab show it, and the Lead's prompt says to continue a session for a follow-up instead of starting over. Code: the `workers.outsideRun` hook (`agents/use.ts`), set by the host and called from the delegate tool.
+A coding agent's session was kept as a ledger row and continued with the `agent` tool's `session`. It went with the outside coding agents on 2026-12-22 (see [Vendor CLI sub-agents](vendor-cli-subagents.md)).
 
-Tested: the delegate test with a fake `codex` checks the row (session, state, result, conversation).
+## 8. Learning after each turn
 
-Not built: a coding agent's session as a conversation of its own that the owner types into. It needs either a provider whose "model" is the CLI (each message sent with `--resume`, its output streamed as the answer), which needs the conversation's folder in the provider call, or a relay worker that pays a model call per message. The runs still show as the calling conversation's tool calls, with the command that opens the session in a terminal.
+Athena preference "Learn after each turn", on by default: when Athena or a Lead finishes a turn, the background model reads that conversation since it was last read (an hour back at most) with the notes, as the memory review does. A note to add is kept at once (a Lead's only in its own project) and waits in the Inbox to keep or revert; a note to drop waits for Approve. Nothing runs without a background model chosen. Tested in `memory.test.ts`.
 
-## 8. Improvement proposals
-
-The improvement review is the memory review's twin for the agents' own instructions. The background model reads finished work with `athena.md`, `coordinator.md` and `worker.md` in full (as they are in the dev worktree) and proposes at most three small edits, each a passage copied from a file and its replacement, with the reason. Core keeps an edit only if its passage is in the file exactly once. Each is a proposal in the Inbox (kind `instructions`), shown as before and after; approving one applies it in Workstation's dev worktree, never in the folder Core runs from, and commits it there ("Proposal <id>: <reason>"), so the next merge carries it. A proposal to a file outside Workstation's repository is still applied in place.
-
-When it runs is the Athena preference **Improvement proposals**: Off, After each piece of work (when a ledger row ends done or failed, over that row's conversations), Nightly (between 2 and 5 at night, once, over the day's conversations), or both (the default since 2026-12-21).
-
-Since 2026-12-21 the review also reads her own `persona.md` and `operating.md` and, for a project's work, its `lead.md`. An edit to those is made at once, committed in her folder ("Learned: <reason>"), and waits in the Inbox marked as made: Keep closes it, Revert swaps the passage back and commits "Reverted: <reason>". An edit to Workstation's own profiles is code and still waits for Approve.
-
-**Learning after each turn** (Athena preference "Learn after each turn", on by default): when Athena or a Lead finishes a turn, the background model reads that conversation since it was last read (an hour back at most) with the notes, as the memory review does. A note to add is kept at once (a Lead's only in its own project) and waits in the Inbox to keep or revert; a note to drop waits for Approve. Nothing runs without a background model chosen. Athena can run it at any time with `admin_review` (improvements). Code: `reviewImprovements` and `#proposalTarget` in the host, `commitInDev` in `conversation/dev.ts`, the prompt "review.improvements" in the prompt registry.
-
-Tested: `dev.test.ts` runs the review against a scratch repository with the stub as background model, approves the proposal and checks the dev worktree's file and commit, and that the main folder is unchanged. Tested also: the coordinator's own file changed at once and reverted (`dev.test.ts`), and a note learned after her turn and reverted (`memory.test.ts`). Limit: the review sees the three profiles and her own files, not skills or topics, and it cannot propose code changes; a code change goes through a Lead and the dev worktree like any other work.
+The improvement review, which proposed edits to the agents' own instructions after each piece of work, was removed on 2026-12-22 at Rajesh's word: it needed a background model nobody had chosen, so its logged runs all failed. Athena edits her own `operating.md` with `admin_update_coordinator`, and fixes the shipped profiles like any other code.
 
 ## 9. `ws`, Workstation in a terminal
 
 `mise run ws` talks with Athena from a terminal; `mise run ws -- "where are we?"` sends one message, prints the answer and leaves; `--conversation <id>` (`-c`) opens another conversation. It finds the running Core through the discovery file, signs in with the owner token the way a browser does (a one-time link exchanged for a session cookie, signed out at the end), and reads the conversation's event stream: the answer streams as it is written, a tool call shows as a dim `▸ name` line, and a question becomes a prompt (yes or no, numbered options, or a written answer; an empty answer leaves it in the Inbox). Sending one message answers only what it raises: questions already waiting stay in the Inbox. Code: `apps/core/src/cli/client.ts` (the sign-in and event stream, shared with `scripts/merge-dev.ts`) and `apps/core/src/cli/ws.ts`.
 
 Tried against a scratch Core with the stub model: a one-line answer, a long streamed answer printed whole, a confirm question answered from the prompt (the agent got "Yes"), a choice question left for later, and the interactive loop. Limit: it shows text answers, tool names and questions, not tool output, images or the work ledger; Ctrl-D in the interactive loop leaves without waiting for an answer still being written.
-
-## External agents off
-
-The owner keeps all work on Workstation's own agents for now (2026-12-21). One machine setting, **Use external agents** (`agents.external`, Preferences, Agents, above the delegation order), is off by default. While it is off, the delegation order as it applies has every coding agent switched off, whatever its own switches say: a call naming Claude Code, Codex or Antigravity is refused, the `agent` tool does not list them, the delegation rule says only "Hand every task to the built-in worker", and the Lead's coding-agent lines are left out. Turned on, the order's own switches decide, as before. The delegate code and section 7's session rows stay for when it is turned on. Code: `effectiveOrder` (`builtins/delegate/order.ts`), used by the host for the tool and for the prompts. Tested in `order.test.ts`; the delegate tests switch it on.
 
 ## Two trees: main and dev
 

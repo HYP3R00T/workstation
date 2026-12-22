@@ -247,11 +247,6 @@ export type AnswerMessage = {
 };
 
 /**
- * What a child's run tells the agent that started it: its answer, or that it stopped and why, with what it had
- * written by then, so a failed or cut-off run is never reported as a bare "no answer". `kept` says the child's
- * conversation stays, so the report can say it may be messaged to try again.
- */
-/**
  * Whether a report leaves something for the agent that started it: its Outcome says blocked, or its Open part names
  * anything but "none". A label counts at the start of a line or after a sentence.
  */
@@ -280,6 +275,11 @@ export function hasOpenQuestions(text: string): boolean {
   return !/^(none|nothing|no|n\/a)\b/i.test(open);
 }
 
+/**
+ * What a child's run tells the agent that started it: its answer, or that it stopped and why, with what it had
+ * written by then, so a failed or cut-off run is never reported as a bare "no answer". `kept` says the child's
+ * conversation stays, so the report can say it may be messaged to try again.
+ */
 export function reportOf(
   settled: { status: string; reason?: string; detail?: unknown } | undefined,
   answer: AnswerMessage | undefined,

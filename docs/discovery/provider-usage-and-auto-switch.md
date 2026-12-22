@@ -1,10 +1,18 @@
 # Provider usage meters and auto-switch
 
-Status: draft for discussion, nothing built.
+Status: built for model providers in `apps/core/src/usage/subscriptions.ts` (2026-12-22), where it differs from the draft below:
+
+- It covers the subscriptions signed in to in Workstation, not the coding agents' own command-line tools, and never asks another tool. The share used and its reset come from the provider's own answers: Claude's headers (checked against a real answer) and ChatGPT's through the `openai-codex` sign-in (not yet checked against a real one). The `openai` sign-in reports no share, so only Workstation's own token count shows for it.
+- Switching is always on, as Rajesh decided; the share it starts at is the setting `usage.switchAt` (Preferences, Models & providers; 90% unless changed, any whole percent). A reached limit moves the same request to the closest model by price in the model picker, on another signed-in subscription, until the reset; from that share, only conversations not already running on that subscription move. The conversation's chosen model does not change and a paid API key is never used.
+- The Usage page shows every subscription, the status bar those at that share or more, and Athena's State the same.
+
+The rest is the draft it came from.
 
 Idea: show how much plan allowance is left for each attached provider (not the context window), and let Core move to another provider when a long conversation is nearly out.
 
 ## What exists today
+
+> The delegation code this section describes was removed on 2026-12-22 with the outside coding agents.
 
 - Delegation already skips agents that are out of tokens. `apps/core/src/builtins/delegate/order.ts` keeps an in-memory map of exhausted agents for one hour.
 - The signal is a regex over a failed run's text (`outOfTokens`): usage limit, rate limit, quota, credits, not signed in. So we learn only after a failure, and the state is lost on restart.

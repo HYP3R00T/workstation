@@ -2,7 +2,14 @@
 // committed on every change; and a project Lead's lead.md, read after its profile.
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import {
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  rm,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -19,11 +26,13 @@ import {
   coordinatorFile,
   coordinatorFolder,
   editablePath,
+  editText,
   ensureCoordinatorFolder,
   hashOf,
   operatingOutdated,
   parsePersona,
   renderPersona,
+  writeText,
 } from "./coordinator-files.ts";
 
 test("persona.md round-trips her name, instructions and sections", () => {
@@ -153,7 +162,8 @@ test("an edited operating.md takes the built-in file's changes by a three-way me
     color: "default" as const,
   };
   const shipped = builtinOperating();
-  const line = "Report completion only when you have a result.";
+  const line =
+    "Read the code before you state a fact in a brief, and mark what you did not check.";
   assert.ok(shipped.includes(line));
   // The built-in file as it was when operating.md was made: one line differs from today's.
   const base = shipped.replace(line, "Report back when you can.");
@@ -237,13 +247,13 @@ test("she reads her files before each answer, edits them herself, and a Lead rea
     // She changes how she works with her own tool; it is in her prompt.
     const changed = await s.tool(athena, "admin_update_coordinator", {
       file: "operating",
-      replace: "Do quick looks yourself",
-      with: "Do short quick looks yourself",
+      replace: "Do the work yourself",
+      with: "Do the small work yourself",
     });
     assert.equal(changed.isError, false, changed.text);
     assert.match(
       (await setup(athena)).instructions,
-      /Do short quick looks yourself/,
+      /Do the small work yourself/,
     );
     const outside = await s.tool(athena, "admin_update_coordinator", {
       file: "../projects/x/lead.md",
@@ -310,4 +320,24 @@ test("she reads her files before each answer, edits them herself, and a Lead rea
     setOperating(undefined);
     await s.close();
   }
+});
+
+test("parallel writes and edits of one file all land", async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), "ws-coordinator-write-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const path = join(dir, "operating.md");
+  // Whole writes at once: each through its own temporary file, so none finds another's renamed away.
+  await Promise.all(["a", "b", "c"].map((text) => writeText(path, text)));
+  assert.match(await readFile(path, "utf8"), /^[abc]$/);
+  // Passage edits at once: each reads the file the one before it wrote, so none is lost.
+  await writeText(path, "one\ntwo\nthree\n");
+  await Promise.all(
+    ["one", "two", "three"].map((word) =>
+      editText(path, (text) =>
+        applyEdit(text, { replace: word, with: word.toUpperCase() }),
+      ),
+    ),
+  );
+  assert.equal(await readFile(path, "utf8"), "ONE\nTWO\nTHREE\n");
+  assert.deepEqual(await readdir(dir), ["operating.md"]);
 });

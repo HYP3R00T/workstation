@@ -131,8 +131,9 @@ export function nextCron(
         ? (cron.dayOfMonth.any || dom) && (cron.dayOfWeek.any || dow)
         : dom || dow;
     if (!cron.month.values.has(clock.month) || !dayOk) {
-      // Jump to the next local midnight.
-      time += (24 * 60 - (clock.hour * 60 + clock.minute)) * MINUTE;
+      // Jump to the next local midnight, by way of 23:00: a day the clocks go forward is an hour short.
+      const left = 24 * 60 - (clock.hour * 60 + clock.minute);
+      time += (left > 60 ? left - 60 : left) * MINUTE;
     } else if (!cron.hour.values.has(clock.hour)) {
       time += (60 - clock.minute) * MINUTE;
     } else if (!cron.minute.values.has(clock.minute)) {

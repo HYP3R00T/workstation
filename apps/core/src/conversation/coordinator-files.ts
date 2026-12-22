@@ -10,7 +10,7 @@
 // its own. The files are the truth; Core keeps a copy in the workspace and reads them before she answers.
 // A project's Lead has one such file, `lead.md` beside the project's notes. See docs/discovery/coordinator-files.md.
 import { execFile } from "node:child_process";
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import {
   mkdir,
@@ -155,12 +155,35 @@ export async function readText(path: string): Promise<string | undefined> {
   }
 }
 
-/** Writes a file whole, through a temporary one so a reader never sees half of it. */
+/** Writes a file whole, through a temporary one of its own so a reader never sees half of it. */
 export async function writeText(path: string, text: string): Promise<void> {
   await mkdir(dirname(path), { recursive: true });
-  const temporary = `${path}.${process.pid}.tmp`;
+  const temporary = `${path}.${randomUUID()}.tmp`;
   await writeFile(temporary, text, "utf8");
   await rename(temporary, path);
+}
+
+const editing = new Map<string, Promise<unknown>>();
+
+/**
+ * Changes a file with `change` and writes the result, one change to a file at a time, so parallel edits each read
+ * what the one before wrote. Returns the new text; a throw from `change` leaves the file as it was.
+ */
+export function editText(
+  path: string,
+  change: (text: string) => string,
+): Promise<string> {
+  const run = (editing.get(path) ?? Promise.resolve()).then(async () => {
+    const next = change((await readText(path)) ?? "");
+    await writeText(path, next);
+    return next;
+  });
+  const settled = run.catch(() => {});
+  editing.set(path, settled);
+  void settled.then(() => {
+    if (editing.get(path) === settled) editing.delete(path);
+  });
+  return run;
 }
 
 /**
@@ -210,7 +233,7 @@ export type Seed = {
  * Makes her folder and its files when missing: persona.md from her name and the owner's instructions for her,
  * operating.md from the built-in profile, and topics/. A file that is already there is left alone, so this can run on
  * every start. When the built-in operating file changes, an operating.md nobody changed follows it, and an edited one
- * takes its changes with a three-way merge; only a conflicting one waits for the owner.
+ * takes its changes with a three-way merge; only a conflicting one waits, for her to merge it (`clashNote`) or the owner to replace it.
  */
 export async function ensureCoordinatorFolder(
   root: string,
@@ -354,6 +377,16 @@ async function mergeOperating(
 export async function operatingOutdated(root: string): Promise<boolean> {
   const seeded = await seedOf(root);
   return seeded !== undefined && seeded !== hashOf(builtinOperating());
+}
+
+/** Records that operating.md, just rewritten whole, takes the built-in file as it ships now into account. */
+export async function settleOperating(root: string): Promise<void> {
+  await writeSeed(root, builtinOperating());
+}
+
+/** What she is told while a built-in change clashes with her own edits: only she can say what both should become. */
+export function clashNote(root: string): string {
+  return `Your built-in instructions changed in lines you had edited, so the new version is not in use yet, its tools included. Before other work, read ${profileFile("athena")} (new) and ${coordinatorFile(root, "operating")} (yours), then write the merged file whole with admin_update_coordinator (file operating, write): the new text and tools, plus your edits that still add something. Tell the owner in a line.`;
 }
 
 /** Replaces operating.md with the built-in file as it ships now; the old one stays in the owner's git history, if any. */

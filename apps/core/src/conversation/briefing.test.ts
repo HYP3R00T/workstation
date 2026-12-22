@@ -81,6 +81,28 @@ test("Athena's briefing covers every project, the running work and the unread In
   assert.match(text, /Unread in the Inbox: 1\./);
 });
 
+test("Athena's briefing tells a stopped or failed coordinator from an idle one", () => {
+  const with_ = (extra: object) =>
+    briefing(
+      {
+        ...workspace,
+        conversations: workspace.conversations.map((item) =>
+          item.id === 2 ? { ...item, busy: false, ...extra } : item,
+        ),
+      },
+      { caller: 1, now },
+    );
+  assert.match(with_({}), /- Site \[p1\]: coordinator idle\./);
+  assert.match(
+    with_({ stopped: true }),
+    /- Site \[p1\]: coordinator stopped by the owner\./,
+  );
+  assert.match(
+    with_({ failure: "model_error" }),
+    /- Site \[p1\]: coordinator's last run failed \(model_error\)\./,
+  );
+});
+
 test("a project's coordinator sees only its own project, and no Inbox", () => {
   const text = briefing(workspace, {
     caller: 2,

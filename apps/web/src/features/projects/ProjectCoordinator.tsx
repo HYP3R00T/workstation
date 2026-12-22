@@ -1,19 +1,16 @@
 // A project's coordinator section: the admin tools it has for this project, on by default. They are the same tools
 // the global coordinator has for everything; here they reach this project only. Turning one off here turns it off for
 // the project's coordinator alone.
+
 import type { Project, ToolCatalog } from "@workstation/protocol";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { AdminToolSwitches } from "@/features/coordinator/AdminToolSwitches.tsx";
 import { call } from "@/lib/api.ts";
+import { useFetched } from "@/lib/use-fetched.ts";
 
 export function ProjectCoordinator({ project }: { project: Project }) {
-  const [catalog, setCatalog] = useState<ToolCatalog>();
+  const catalog = useFetched<ToolCatalog>("/api/tools").value;
   const [error, setError] = useState<string>();
-  useEffect(() => {
-    void fetch("/api/tools")
-      .then((response) => (response.ok ? response.json() : undefined))
-      .then((body: ToolCatalog | undefined) => setCatalog(body));
-  }, []);
   const group = catalog?.groups.find((item) => item.scope === "coordinators");
   if (group === undefined) return null;
   return (

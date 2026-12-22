@@ -24,7 +24,6 @@ import {
   allItems,
   assistantText,
   EventStream,
-  send,
   signIn,
   until,
 } from "../testing/helpers.ts";

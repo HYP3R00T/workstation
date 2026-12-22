@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { dayOf, parseLog, parseRefs, parseSearch } from "./git-home.ts";
+import { dayOf, parseLog, parseSearch } from "./git-home.ts";
 
 test("parseLog reads each commit and its shortstat", () => {
   const text = [
@@ -17,14 +17,6 @@ test("parseLog reads each commit and its shortstat", () => {
     { hash: "bbb", at: 1700000100000, additions: 0, deletions: 1 },
     { hash: "ccc", at: 1700000200000, additions: 0, deletions: 0 },
   ]);
-});
-
-test("parseRefs sorts newest first and drops HEAD aliases", () => {
-  const text = "main\t100\norigin/HEAD\t300\nfeature\t200\n";
-  assert.deepEqual(
-    parseRefs(text).map((ref) => ref.name),
-    ["feature", "main"],
-  );
 });
 
 test("parseSearch maps gh's JSON", () => {

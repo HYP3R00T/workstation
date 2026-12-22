@@ -49,17 +49,6 @@ const context: Context = BACKGROUND_CONTEXT;
 
 type Client = (event: ServerEvent) => void;
 
-/** Whether two tool lists hold the same tools in the same order. */
-function _sameNames(
-  have: readonly { name: string }[],
-  want: readonly { name: string }[],
-): boolean {
-  return (
-    have.length === want.length &&
-    have.every((tool, index) => tool.name === want[index]?.name)
-  );
-}
-
 /**
  * The questions a conversation waits on now, for Core's question index: each with the background agent its call links
  * it to, and every call that is still asleep (a question whose call no longer sleeps is not waiting anymore).
@@ -71,6 +60,13 @@ export type WaitingAsks = {
 
 /** How long a conversation nobody watches keeps its watch, in case someone comes back to it. */
 export const IDLE_CHANNEL_MS = 60_000;
+
+/** What a call puts to the owner while it sleeps: `ask_human`'s question, or an admin tool's for a higher Admin mode. */
+function questionOf(tool: string, args: unknown): AskQuestion | undefined {
+  if (tool !== ASK_TOOL) return adminQuestion(tool, args);
+  const question = parseQuestion(args);
+  return typeof question === "string" ? undefined : question;
+}
 
 /** One conversation's watch and the clients streaming it. */
 export class Channel {
@@ -200,11 +196,12 @@ export class Channel {
       if (entry.kind !== "pi.assistant" || message?.role !== "assistant")
         continue;
       for (const block of message.content) {
-        if (block.type !== "toolCall" || block.name !== ASK_TOOL) continue;
-        const question = parseQuestion(block.arguments);
-        if (typeof question === "string") continue;
+        if (block.type !== "toolCall") continue;
+        const question = questionOf(block.name, block.arguments);
+        if (question === undefined) continue;
         this.#questions.set(block.id, question);
-        const agent = linkedAgent(block.arguments);
+        const agent =
+          block.name === ASK_TOOL ? linkedAgent(block.arguments) : undefined;
         if (agent !== undefined) this.#links.set(block.id, agent);
         if (this.#questions.size > 20) {
           const oldest = this.#questions.keys().next().value ?? "";
@@ -252,25 +249,20 @@ export class Channel {
       view.docs["pi.usage"] as UsageState | undefined,
     );
     const asks = live.tools.flatMap((tool) => {
-      // An admin tool parked on Admin mode asks the same way `ask_human` does, so the answer reaches the same call.
-      const gate =
-        tool.status === "sleeping" ? adminQuestion(tool.name) : undefined;
-      if (gate !== undefined) return [{ callId: tool.callId, question: gate }];
       const question = this.#questions.get(tool.callId);
-      return tool.name === ASK_TOOL &&
-        tool.status === "sleeping" &&
-        question !== undefined
+      return tool.status === "sleeping" && question !== undefined
         ? [{ callId: tool.callId, question }]
         : [];
     });
     // A script's `tools.ask_human(...)` has no assistant entry: its question is the call's own arguments.
     const nestedLinks = new Map<string, number>();
     for (const nested of liveDoc?.nestedTools ?? []) {
-      if (nested.name !== ASK_TOOL || nested.status !== "sleeping") continue;
-      const question = parseQuestion(nested.arguments);
-      if (typeof question === "string") continue;
+      if (nested.status !== "sleeping") continue;
+      const question = questionOf(nested.name, nested.arguments);
+      if (question === undefined) continue;
       asks.push({ callId: nested.callId, question });
-      const agent = linkedAgent(nested.arguments);
+      const agent =
+        nested.name === ASK_TOOL ? linkedAgent(nested.arguments) : undefined;
       if (agent !== undefined) nestedLinks.set(nested.callId, agent);
     }
     if (asks.length > 0) live.asks = asks;
@@ -572,8 +564,6 @@ export class Channel {
     images?: ImageProcessor,
     /** What the model gets instead of the text, such as a skill put in by `/skill:name`; the owner still sees the text. */
     modelText?: string,
-    /** A whole envelope of its own the model gets after the message, such as the routing model's note. */
-    after?: string,
   ): Promise<SendResult> {
     const data: UserEntryData = {
       text: message.text,
@@ -610,7 +600,7 @@ export class Channel {
       .filter((part) => part !== "")
       .join("\n\n");
     // A quote of the owner's original request travels beside the message as a notice, never inside it.
-    const text = [envelope(from, body), referenceNotice(from), after]
+    const text = [envelope(from, body), referenceNotice(from)]
       .filter((part) => part !== undefined)
       .join("\n");
     const content: string | (TextContent | ImageContent)[] =

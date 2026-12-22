@@ -76,11 +76,6 @@ export const SkillInfo = z.object({
   fork: z.boolean().optional(),
   agent: z.string().optional(),
   /**
-   * `delegate` in its frontmatter: the coding agent it is written for (`claude-code`, `codex`, `antigravity`). Only a
-   * skill that says so is handed to another agent; any other is followed by the agent that loaded it.
-   */
-  delegate: z.string().optional(),
-  /**
    * `enable-tool-groups` in its frontmatter: ids of tool groups it needs. Using the skill by `$name` or `/skill:name` in
    * a message switches them on for that conversation.
    */

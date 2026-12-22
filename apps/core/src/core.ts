@@ -6,7 +6,6 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
-import type { ProviderState } from "@workstation/protocol";
 import {
   type AdminMode,
   DEFAULT_ADMIN_MODE,
@@ -16,7 +15,6 @@ import { admin } from "./builtins/admin/admin.ts";
 import { Scheduler, scheduleItem, scheduling } from "./builtins/kernel.ts";
 import { harnessSettingsFrom } from "./conversation/harness-settings.ts";
 import { ConversationHost } from "./conversation/host.ts";
-import { RoutingLog } from "./conversation/routing.ts";
 import type { Provider } from "./engine/ai.ts";
 import { findNativePicker, type NativePicker } from "./files/native-picker.ts";
 import { findPathOpener, type PathOpener } from "./files/open-path.ts";
@@ -32,11 +30,12 @@ import { Updates } from "./machine/about.ts";
 import { PreferencesStore } from "./preferences/store.ts";
 import { createEchoProvider } from "./providers/echo.ts";
 import { ProviderHost } from "./providers/host.ts";
-import { prunePicker, seedPicker, startingChoice } from "./providers/picker.ts";
+import { followConnections, prunePicker } from "./providers/picker.ts";
 import { createStubProvider } from "./providers/stub.ts";
 import { SecretStore } from "./secrets/store.ts";
 import {
   type DataFolder,
+  dataUserHome,
   type Home,
   noteComputer,
   prepareDataFolder,
@@ -50,6 +49,7 @@ import { acquireLock } from "./storage/lock.ts";
 import { clearBuilds, StudioHost } from "./studios/host.ts";
 import { Rtk } from "./tools/rtk.ts";
 import { UsageDays } from "./usage/days.ts";
+import { Subscriptions } from "./usage/subscriptions.ts";
 
 export const DEFAULT_PORT = 7431;
 /** Core listens on loopback only. */
@@ -86,8 +86,6 @@ export type CoreOptions = {
   userHome?: string;
   /** Continue turns the last process left unfinished. On unless false (a preview on a copy of the data). */
   resume?: boolean;
-  /** Workstation's own repository, for proposals to its files; the one Core runs from unless given (tests). */
-  workstationRepo?: string;
 };
 
 export type Discovery = {
@@ -115,12 +113,7 @@ export async function startCore(
   // Everything Core creates, Durable's storage included, is owner-only.
   process.umask(0o077);
   await prepareHome(home);
-  // A Core with a machine folder of its own (tests, a second instance) keeps the owner's folder inside it too.
-  const userHome =
-    options.userHome ??
-    (options.home === undefined && process.env.WORKSTATION_HOME === undefined
-      ? homedir()
-      : join(home.root, "user"));
+  const userHome = options.userHome ?? dataUserHome(home);
   const data = await resolveDataFolder(
     home,
     userHome,
@@ -175,6 +168,17 @@ export async function startCore(
         : { extra: options.extraProviders }),
       log,
     });
+    // Before the conversations open: an unfinished turn may ask a model at once.
+    const signIns = providers;
+    const subscriptions = await Subscriptions.open({
+      path: home.subscriptions,
+      models: signIns.models,
+      picker: () => preferences.value("models.enabled"),
+      switchAt: () => Number(preferences.value("usage.switchAt")),
+      isSubscription: (id) => signIns.isSubscription(id),
+      log,
+    });
+    signIns.onCredential = (id) => subscriptions.forget(id);
     const secrets = await SecretStore.open(home.secrets, home.secretsKey);
     const rtk = new Rtk();
     conversation = await ConversationHost.open({
@@ -189,18 +193,10 @@ export async function startCore(
       newComputer,
       models: providers.models,
       defaultModel: providers.defaultModel,
+      subscriptions: () => subscriptions.line(),
       stubToolLineDelayMs: options.stubToolLineDelayMs ?? 15,
       titleModel: () => preferences.value("chat.titleModel") as string,
-      externalAgents: () => preferences.value("agents.external") === true,
-      improvements: () =>
-        String(preferences.value("coordinator.improvements") ?? "off"),
       learning: () => preferences.value("coordinator.learning") !== false,
-      modelLadder: () =>
-        preferences.value("models.ladder") === true
-          ? (preferences.value("models.enabled") as string[] | undefined)
-          : undefined,
-      routingModel: () => String(preferences.value("routing.model") ?? ""),
-      routingLog: new RoutingLog(home.routing),
       newConversation: () => ({
         model: String(preferences.value("models.defaultModel") ?? ""),
         thinking: String(preferences.value("models.defaultThinking") ?? "last"),
@@ -249,9 +245,6 @@ export async function startCore(
       machineHome: home.root,
       ...(options.userHome === undefined ? {} : { userHome: options.userHome }),
       ...(options.resume === false ? { resume: false } : {}),
-      ...(options.workstationRepo === undefined
-        ? {}
-        : { workstationRepo: options.workstationRepo }),
     });
     const opened = conversation;
     providers.attach({
@@ -263,88 +256,13 @@ export async function startCore(
       setOptions: (change) => opened.setModelOptions(change),
       forget: (providerId) => opened.forgetProvider(providerId),
     });
-    // A picker entry left from a provider disconnected earlier goes now.
     await prunePicker(preferences, providers);
-    // A provider connected from now on starts with a few of its models in the picker, and once any real provider is
-    // connected the built-in echo model stops answering: new conversations start on the picker's first model.
-    {
-      let connected: Set<string> | undefined;
-      const store = preferences;
-      const host = providers;
-      const leaveBuiltin = async (state: ProviderState, added: string[]) => {
-        await chooseOffBuiltin(state, added);
-        // Conversations (Athena's too) and projects still set to the built-in model follow the new default.
-        await opened.leaveBuiltin();
-      };
-      const chooseOffBuiltin = async (
-        state: ProviderState,
-        added: string[],
-      ) => {
-        const builtin =
-          state.model.provider === state.defaultModel.provider &&
-          state.model.modelId === state.defaultModel.modelId;
-        if (!builtin) return;
-        // The owner's preferred start for the provider just signed in to (picker.ts), else the picker's first model.
-        for (const id of added) {
-          const choice = startingChoice(
-            id,
-            host.modelsOf(id).map((model) => model.id),
-          );
-          if (choice === undefined) continue;
-          await host.chooseModel({ provider: id, modelId: choice.modelId });
-          await host.chooseThinking(choice.thinking).catch(() => undefined);
-          if (choice.answerLength !== undefined)
-            await host
-              .chooseOptions({ answerLength: choice.answerLength })
-              .catch(() => undefined);
-          return;
-        }
-        const enabled = store.value("models.enabled");
-        const first = (Array.isArray(enabled) ? enabled : []).find(
-          (ref): ref is string =>
-            typeof ref === "string" &&
-            state.providers.some(
-              (provider) =>
-                !provider.builtin &&
-                provider.connected !== undefined &&
-                ref.startsWith(`${provider.id}/`),
-            ),
-        );
-        if (first === undefined) return;
-        const slash = first.indexOf("/");
-        await host.chooseModel({
-          provider: first.slice(0, slash),
-          modelId: first.slice(slash + 1),
-        });
-      };
-      await host.subscribe((state) => {
-        const now = new Set(
-          state.providers
-            .filter(
-              (provider) =>
-                !provider.builtin && provider.connected !== undefined,
-            )
-            .map((provider) => provider.id),
-        );
-        const before = connected;
-        connected = now;
-        const added = [...now].filter(
-          (id) => before !== undefined && !before.has(id),
-        );
-        if (now.size === 0) return;
-        void (async () => {
-          for (const id of added) await seedPicker(store, host, id);
-          await leaveBuiltin(
-            added.length > 0 ? await host.state() : state,
-            added,
-          );
-        })().catch((error: unknown) =>
-          log.warn("could not set up the newly connected provider's models", {
-            error,
-          }),
-        );
-      });
-    }
+    await followConnections({
+      preferences,
+      providers,
+      leaveBuiltin: () => opened.leaveBuiltin(),
+      log,
+    });
     scheduler = await Scheduler.open({
       path: data.schedules,
       log,
@@ -432,6 +350,7 @@ export async function startCore(
       logs: home.logs,
       studios,
       usageDays,
+      subscriptions,
       terminals,
       secrets,
       rtk,
@@ -517,6 +436,7 @@ export async function startCore(
           await studios.close();
           providerHost.close();
           await opened.close();
+          await subscriptions.close();
           await auth.flush();
           await removeFile(home.discovery);
           dataLock?.release();

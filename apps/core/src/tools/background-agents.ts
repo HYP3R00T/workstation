@@ -216,6 +216,11 @@ export const AgentMessage = defineTask<
         report = { ...report, text: `${report.text}\n\n${grade.note}` };
       // A worker taking turns for a folder outside git lets the next one start.
       endTurn(String(task.input.anchor));
+      const outcome = report.failed
+        ? ("stopped" as const)
+        : report.asks
+          ? ("questions" as const)
+          : ("answered" as const);
       const body = `${report.text}${branchLine(task.input.child)}`;
       const text = report.asks ? `${body}\n\n${ANSWER_HOW}` : body;
       // An aborted submission that never reached the child is not another failed run.
@@ -229,6 +234,16 @@ export const AgentMessage = defineTask<
       const waited = await runtime.readSignal(AgentWaited, "waited", context);
       if (waited?.kind === "value") {
         const waiter = waited.value.taskId as TaskId;
+        // Settle before the reporter becomes terminal, so a crash cannot strand the row after delivery.
+        if (!cancelledBeforeStart)
+          await workers.reported({
+            key: `agent-report:${runtime.taskId}`,
+            parentId: runtime.conversationId,
+            childId: task.input.child,
+            text: report.text,
+            outcome,
+            deliveredToWaiter: true,
+          });
         // A live waiter collects the reporter's terminal outcome. A failed or stopped waiter leaves the report to the parent.
         let taken = false;
         await runtime.commit(async (tx) => {
@@ -282,11 +297,7 @@ export const AgentMessage = defineTask<
           parentId: runtime.conversationId,
           childId: task.input.child,
           text: report.text,
-          outcome: report.failed
-            ? "stopped"
-            : report.asks
-              ? "questions"
-              : "answered",
+          outcome,
         });
       }
       await runtime.commit(
@@ -311,7 +322,7 @@ type AnchorState = { phase: "start" } | { phase: "stop"; child: number };
 async function endChild(
   runtime: Pick<
     TaskRuntime<unknown, never, unknown, object>,
-    "ownedTasks" | "abortOwned" | "conversation"
+    "conversationId" | "ownedTasks" | "abortOwned" | "conversation"
   >,
   child: number | undefined,
   context: Context,
@@ -321,6 +332,15 @@ async function endChild(
   if (child === undefined) return;
   const handle = await runtime.conversation(child as ConversationId, context);
   await handle?.abort(context);
+  // Its open work row ends with it; one that already reported has none left to close.
+  await workers.reported({
+    key: `agent-stopped:${child}`,
+    parentId: runtime.conversationId,
+    childId: child,
+    text: "Stopped before it finished.",
+    outcome: "stopped",
+    deliveredToWaiter: true,
+  });
 }
 
 /** Owns one background agent's child conversation, from its spawn until it is stopped. */
