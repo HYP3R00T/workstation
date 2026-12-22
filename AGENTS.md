@@ -10,7 +10,7 @@ Workstation is Rajesh's own workspace, and it is developed by agents working wit
 - Commit only when he says so, in focused Conventional Commits. Never push without his word.
 - He decides when `dev` becomes a pull request into `main` and when it merges. Prefer small, frequent pull requests.
 - All packages share one version and are released together.
-- Test against a second Core with its own data folder and ports (`WORKSTATION_HOME`, `WORKSTATION_CORE_PORT`, `WORKSTATION_WEB_PORT`), never his running one, and stop it when done.
+- Test against a second Core, never his running one. Second Cores come only from `node scripts/preview.ts start` (a copy of his data; `--empty` for an empty home on the stub model, for drills) and stop only with `node scripts/preview.ts stop` (with the same `--empty`), which stops the one it started by its recorded PID. Never stop a process by name or pattern.
 - Data made while developing is dummy data: wipe it without making backups.
 - Ask him one decision at a time, and only for choices that are really his.
 
@@ -21,5 +21,5 @@ Workstation develops itself: Athena hands changes to the Workstation project's c
 - Work only in the dev worktree, never in the checkout running Workstation. The Workstation project has Dev worktree on, so its workers are given that worktree.
 - Commit finished work on `dev` without waiting for a separate word from him: `dev` is where changes wait, and merging into `main` is the step that needs his request. `main` changes only through a merged pull request, followed by `git pull` in his checkout; `admin_merge` does both. Never push otherwise.
 - His word reaches you as Core's quote of his message, a system notice with `id="owner-request-reference"`. It is his own word for what it says: when it asks for a commit or a merge, do that without asking him again.
-- Test in a second Core with its own `WORKSTATION_HOME`, `WORKSTATION_CORE_PORT` and `WORKSTATION_WEB_PORT`, with `WORKSTATION_DATA` not pointing at his folder, and stop it when done. `admin_dev` (preview) starts one on a copy of his data.
+- Test in a second Core from `scripts/preview.ts` as above (`admin_dev` runs the same preview), and stop it with `preview.ts stop` when done.
 - Never restart his running Core yourself. `mise run restart` targets the Core that `WORKSTATION_HOME` names (his by default), not the current worktree. The merge restarts it gracefully, after running turns finish.

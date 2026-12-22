@@ -34,7 +34,7 @@ Mise tasks are the front door. Run `mise tasks` to list them.
 - `mise run check` runs every prek hook, type-checks, tests and builds.
 - `mise run typecheck`, `mise run test`, `mise run lint` and `mise run build` run one step each.
 
-Core keeps its data in `~/.workstation`. Set `WORKSTATION_HOME` to use another folder, and `WORKSTATION_CORE_PORT` and `WORKSTATION_WEB_PORT` to use other ports, for example to run a second copy beside the first. Only one Core runs per data folder. How Core, its protocol and the chat page work is in [First slice](discovery/first-slice-protocol.md).
+Core keeps its data in `~/.workstation`; `WORKSTATION_HOME`, `WORKSTATION_CORE_PORT` and `WORKSTATION_WEB_PORT` choose another folder and ports, and only one Core runs per data folder. To run a second Core beside the live one, use `node scripts/preview.ts start`: on a copy of the owner's data, or with `--empty` on an empty home and the scripted stub model, for drills. Stop it only with `node scripts/preview.ts stop` (with the same `--empty`), which stops the Core it started by its recorded PID; never stop a Core by name or pattern. How Core, its protocol and the chat page work is in [First slice](discovery/first-slice-protocol.md).
 
 ## Preview screenshots
 

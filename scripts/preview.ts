@@ -2,10 +2,10 @@
 // with a copy of the owner's data home, so the owner can try a change with their real projects and sign-ins before it
 // is merged. It never runs against the live home. Athena runs it with admin_dev; the owner can too:
 //
-//   node scripts/preview.ts start [--tree <checkout>] [--port 7531]   (default: the dev worktree, else this checkout;
-//                                                                     the first free port from 7531 unless --port)
-//   node scripts/preview.ts stop
-//   node scripts/preview.ts status
+//   node scripts/preview.ts start [--tree <checkout>] [--port 7531] [--empty]   (default: the dev worktree, else this
+//                                                     checkout; the first free port from 7531 unless --port)
+//   node scripts/preview.ts stop [--empty]
+//   node scripts/preview.ts status [--empty]
 //   node scripts/preview.ts screenshot --out <new.png> [--route '/#/gallery']
 //                                      [--width 1440] [--height 900] [--theme light|dark]
 //
@@ -14,6 +14,9 @@
 // (VACUUM INTO), without the locks, the discovery file, the logs or the schedules (so the preview never repeats the
 // owner's scheduled work), and with interrupted turns left alone. Project folders
 // are the owner's real ones: what a preview agent changes there is real. Prints one JSON line.
+//
+// `--empty` is for drills: a Core with an empty home of its own (`<home>-empty`, wiped on each start), nothing of the
+// owner's copied, and the scripted stub model. It runs beside a normal preview; pass `--empty` to stop it as well.
 import { execFileSync, spawn } from "node:child_process";
 import {
   chmodSync,
@@ -53,11 +56,13 @@ const { positionals, values } = parseArgs({
     height: { type: "string" },
     theme: { type: "string" },
     out: { type: "string" },
+    empty: { type: "boolean", default: false },
   },
 });
 const action = positionals[0] ?? "status";
 const live = resolve(resolveHome(values.home).root);
-const preview = `${live}-preview`;
+const empty = values.empty === true;
+const preview = `${live}-${empty ? "empty" : "preview"}`;
 const stateFile = join(preview, "preview.json");
 
 const say = (value: Record<string, unknown>) =>
@@ -244,7 +249,11 @@ async function start(): Promise<void> {
   // Chosen before the old preview stops, so a refusal leaves it running; its own port counts as free.
   const port = await choosePort(readState());
   await stop();
-  await snapshot();
+  if (empty) {
+    rmSync(preview, { recursive: true, force: true });
+    mkdirSync(join(preview, "core"), { recursive: true, mode: 0o700 });
+    chmodSync(preview, 0o700);
+  } else await snapshot();
   // The dev worktree has only what git tracks: install and build there.
   run("pnpm", ["install", "--frozen-lockfile", "--prefer-offline"], tree);
   run("pnpm", ["--filter", "@workstation/web", "build"], tree);
@@ -262,6 +271,7 @@ async function start(): Promise<void> {
         WORKSTATION_DATA: "",
         WORKSTATION_CORE_PORT: String(port),
         WORKSTATION_NO_RESUME: "1",
+        WORKSTATION_SCRIPTED: empty ? "1" : "",
       },
     },
   );
