@@ -8,6 +8,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import type { LoginStartState } from "@workstation/protocol";
+import { needSystemProgram } from "../fence/system-programs.ts";
 import { SERVICE } from "../lifecycle/service.ts";
 import { WorkspaceError } from "../shared/workspace-error.ts";
 
@@ -137,8 +138,8 @@ export function ownLoginStart(own: boolean): LoginStart {
       own && process.platform === "linux"
         ? join(config, "systemd", "user")
         : undefined,
-    systemctl: (args) =>
-      promisify(execFile)("systemctl", ["--user", ...args], {
+    systemctl: async (args) =>
+      promisify(execFile)(needSystemProgram("systemctl"), ["--user", ...args], {
         timeout: 10_000,
       }),
   });

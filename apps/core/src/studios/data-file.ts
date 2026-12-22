@@ -14,13 +14,15 @@ import {
 } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import { promisify } from "node:util";
+import { needSystemProgram } from "../fence/system-programs.ts";
 import { RequestError } from "../shared/errors.ts";
 import {
   copyDatabase,
   STUDIO_DATABASE as DATABASE,
 } from "../storage/database-copy.ts";
 
-const tar = promisify(execFile);
+const run = promisify(execFile);
+const tar = (args: readonly string[]) => run(needSystemProgram("tar"), args);
 const ABOUT = "studio-data.json";
 /** Not data: builds, and which conversations of this computer it opened. */
 const STAYS = new Set([".build", "conversations.json", "jobs.json"]);
@@ -49,7 +51,7 @@ export async function packData(
       JSON.stringify({ format: 1, id: studio.id, name: studio.name }),
     );
     const file = join(stage, `${studio.id}-data.tar.gz`);
-    await tar("tar", ["-czf", file, "-C", stage, ABOUT, "data"]);
+    await tar(["-czf", file, "-C", stage, ABOUT, "data"]);
     await rm(data, { recursive: true });
     return file;
   } catch (error) {
@@ -69,11 +71,9 @@ export async function unpackData(
   await mkdir(folder, { recursive: true });
   const stage = await mkdtemp(join(dirname(folder), ".import-"));
   try {
-    await tar("tar", ["-xzf", file, "-C", stage, "--no-same-owner"]).catch(
-      () => {
-        throw new RequestError(400, "It is not a file of a studio's data.");
-      },
-    );
+    await tar(["-xzf", file, "-C", stage, "--no-same-owner"]).catch(() => {
+      throw new RequestError(400, "It is not a file of a studio's data.");
+    });
     const about = JSON.parse(
       await readFile(join(stage, ABOUT), "utf8").catch(() => "{}"),
     ) as { format?: number; id?: string; name?: string };

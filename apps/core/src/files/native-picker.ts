@@ -2,7 +2,7 @@
 // macOS. A browser cannot hand back real paths from its own picker, but Core runs beside the owner's desktop, so it
 // can show the system's dialog and return what was chosen. Without a desktop (a server, an SSH session) there is none.
 import { execFile } from "node:child_process";
-import { findOnPath } from "../machine/commands.ts";
+import { needSystemProgram, systemProgram } from "../fence/system-programs.ts";
 
 export type PickRequest = {
   /** A folder, or one or more files. */
@@ -24,7 +24,7 @@ type Run = { command: string; args: string[] };
 function run({ command, args }: Run): Promise<string[]> {
   return new Promise((resolve, reject) => {
     execFile(
-      command,
+      needSystemProgram(command),
       args,
       { timeout: 30 * 60_000, maxBuffer: 1024 * 1024 },
       (error, stdout) => {
@@ -105,9 +105,9 @@ export async function findNativePicker(): Promise<NativePicker | undefined> {
     process.env.WAYLAND_DISPLAY === undefined
   )
     return undefined;
-  if ((await findOnPath("zenity")) !== undefined)
+  if (systemProgram("zenity") !== undefined)
     return { name: "zenity", pick: (request) => run(zenity(request)) };
-  if ((await findOnPath("kdialog")) !== undefined)
+  if (systemProgram("kdialog") !== undefined)
     return { name: "kdialog", pick: (request) => run(kdialog(request)) };
   return undefined;
 }

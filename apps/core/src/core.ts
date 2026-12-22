@@ -179,7 +179,8 @@ export async function startCore(
     );
     logger.info("starting", { home: home.root, data: data.root });
     const fence = await openFence();
-    if (!fence.on)
+    if (fence.on) logger.info("agents run inside the fence");
+    else
       logger.warn("agents run without a fence, so they could answer for you", {
         why: fence.why,
       });

@@ -4,6 +4,7 @@
 
 import { spawn } from "node:child_process";
 import { stat } from "node:fs/promises";
+import { systemProgram } from "../fence/system-programs.ts";
 import { RequestError } from "../shared/errors.ts";
 import { findCommands } from "./commands.ts";
 
@@ -160,7 +161,8 @@ export async function openIn(
 }
 
 function start(program: string, args: readonly string[], cwd: string): void {
-  const child = spawn(program, args, {
+  // The system's own before one of the same name in a folder agents can write.
+  const child = spawn(systemProgram(program) ?? program, args, {
     cwd,
     detached: true,
     stdio: "ignore",

@@ -9,6 +9,7 @@ import { join } from "node:path";
 import type { Readable, Writable } from "node:stream";
 import { setTimeout as delay } from "node:timers/promises";
 import { fenced } from "../fence/fence.ts";
+import { systemProgram } from "../fence/system-programs.ts";
 import { findOnPath } from "./commands.ts";
 
 const BROWSERS = [
@@ -224,9 +225,9 @@ export type OpenPage = {
 };
 
 /** Runs the browser in a systemd scope with a memory limit, where there is a systemd to ask. */
-async function limited(command: string): Promise<[string, string[]]> {
+function limited(command: string): [string, string[]] {
   const runtime = process.env.XDG_RUNTIME_DIR;
-  const scope = await findOnPath("systemd-run");
+  const scope = systemProgram("systemd-run");
   if (
     scope === undefined ||
     runtime === undefined ||
@@ -258,7 +259,7 @@ export async function openPage({
     throw new NoBrowser("Neither Chromium nor Chrome is installed here.");
   const profile = await mkdtemp(join(tmpdir(), "ws-page-"));
   const [inside, fence] = fenced(command, []);
-  const [program, before] = await limited(inside);
+  const [program, before] = limited(inside);
   const browser = spawn(
     program,
     [

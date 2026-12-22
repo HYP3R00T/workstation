@@ -22,6 +22,7 @@ import { DatabaseSync } from "node:sqlite";
 import { pipeline } from "node:stream/promises";
 import { promisify } from "node:util";
 import { durableVersion } from "../engine/durable-info.ts";
+import { needSystemProgram } from "../fence/system-programs.ts";
 import { SecretStore } from "../secrets/store.ts";
 import { copyDatabase, STUDIO_DATABASE } from "../storage/database-copy.ts";
 import type { DataFolder, Home } from "../storage/home.ts";
@@ -60,7 +61,7 @@ export type BackupFile = {
 
 const run = promisify(execFile);
 const tar = (args: readonly string[]) =>
-  run("tar", args, {
+  run(needSystemProgram("tar"), args, {
     maxBuffer: 4 * 1024 * 1024,
     env: { ...process.env, LC_ALL: "C" },
   });

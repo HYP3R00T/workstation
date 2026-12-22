@@ -21,10 +21,12 @@ import {
 import { homedir, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { guardedPaths, realSync } from "./guard.ts";
+import { systemProgram } from "./system-programs.ts";
 
 export type FenceState = { on: true } | { on: false; why: string };
 
 let state: FenceState | undefined;
+let bwrap = "bwrap";
 /** Holds the filtered way to the desktop bus, and copies of a few system files. */
 let place: string | undefined;
 let bus: ChildProcess | undefined;
@@ -51,19 +53,23 @@ const LEFT_OUT = [
 /** Tries the fence once, and says whether it works here. */
 export async function openFence(): Promise<FenceState> {
   if (state !== undefined) return state;
+  const program = systemProgram("bwrap");
+  if (program === undefined) {
+    // One in a folder of the owner's would not hold: an agent could put its own in its place.
+    state = {
+      on: false,
+      why: "bubblewrap is not installed among the system's programs",
+    };
+    return state;
+  }
+  bwrap = program;
   const works = await new Promise<string | undefined>((resolve) => {
     execFile(
-      "bwrap",
+      program,
       ["--dev-bind", "/", "/", "--tmpfs", tmpdir(), "--", "true"],
       { timeout: 5000 },
       (error, _out, err) =>
-        resolve(
-          error === null
-            ? undefined
-            : error.code === "ENOENT"
-              ? "bubblewrap is not installed"
-              : err.trim() || error.message,
-        ),
+        resolve(error === null ? undefined : err.trim() || error.message),
     );
   });
   if (works !== undefined) {
@@ -101,9 +107,10 @@ async function openBus(to: string): Promise<void> {
   const address =
     process.env.DBUS_SESSION_BUS_ADDRESS ??
     (RUNTIME === undefined ? undefined : `unix:path=${join(RUNTIME, "bus")}`);
-  if (address === undefined) return;
+  const proxy = systemProgram("xdg-dbus-proxy");
+  if (address === undefined || proxy === undefined) return;
   const child = spawn(
-    "xdg-dbus-proxy",
+    proxy,
     [
       "--fd=3",
       address,
@@ -236,7 +243,7 @@ export function fenced(
 ): [program: string, args: string[]] {
   if (state?.on !== true) return [program, [...args]];
   return [
-    "bwrap",
+    bwrap,
     [
       ...mounts(),
       ...(outlives ? [] : ["--die-with-parent"]),

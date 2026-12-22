@@ -38,6 +38,7 @@ import { DatabaseSync } from "node:sqlite";
 import { parseArgs } from "node:util";
 import { fenced, openFence } from "../apps/core/src/fence/fence.ts";
 import { guard } from "../apps/core/src/fence/guard.ts";
+import { needSystemProgram } from "../apps/core/src/fence/system-programs.ts";
 import {
   dataFolderAt,
   dataUserHome,
@@ -229,7 +230,7 @@ async function snapshot(): Promise<void> {
     mkdirSync(to.state, { recursive: true });
     copyDatabase(durable, to.durable);
   }
-  execFileSync("chmod", ["-R", "go-rwx", preview]);
+  execFileSync(needSystemProgram("chmod"), ["-R", "go-rwx", preview]);
 }
 
 /** Whether nothing listens on `port` at Core's address. */

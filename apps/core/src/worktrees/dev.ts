@@ -9,6 +9,7 @@ import { mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
+import { needSystemProgram, systemProgram } from "../fence/system-programs.ts";
 import {
   DEV_BRANCH,
   devState,
@@ -19,6 +20,8 @@ import {
 } from "./checkouts.ts";
 
 const run = promisify(execFile);
+const system = async (program: string, args: string[]) =>
+  run(needSystemProgram(program), args);
 
 /** The repository this Core runs from: Workstation's own. */
 export const WORKSTATION_REPO = fileURLToPath(
@@ -162,7 +165,7 @@ async function scheduleMerge(
   const unit = `${MERGE_UNIT}-${when.replace(/\D/g, "")}`;
   const command = mergeCommand(home, work);
   try {
-    await run("systemd-run", [
+    await system("systemd-run", [
       "--user",
       `--unit=${unit}`,
       `--on-calendar=${when}`,
@@ -180,7 +183,7 @@ async function scheduleMerge(
   const stamp = when.replace(/\D/g, "");
   const line = `cd ${quote(WORKSTATION_REPO)} && ${command.map(quote).join(" ")} >> ${quote(join(home, "logs", "merge.log"))} 2>&1\n`;
   await new Promise<void>((done, fail) => {
-    const child = spawn("at", ["-t", stamp], {
+    const child = spawn(systemProgram("at") ?? "/usr/bin/at", ["-t", stamp], {
       stdio: ["pipe", "ignore", "pipe"],
     });
     child.on("error", () =>
@@ -198,7 +201,7 @@ const quote = (value: string) => `'${value.replaceAll("'", "'\\''")}'`;
 
 /** The scheduled merges, and the last few outcomes. */
 export async function mergeList(home: string): Promise<string> {
-  const timers = await run("systemctl", [
+  const timers = await system("systemctl", [
     "--user",
     "list-timers",
     `${MERGE_UNIT}-*`,
@@ -243,7 +246,7 @@ async function cancelMerge(unit: string): Promise<string> {
   const name = unit.replace(/\.(timer|service)$/, "");
   if (!name.startsWith(`${MERGE_UNIT}-`))
     throw new Error(`Name a merge timer (${MERGE_UNIT}-…), from action list.`);
-  await run("systemctl", ["--user", "stop", `${name}.timer`]);
+  await system("systemctl", ["--user", "stop", `${name}.timer`]);
   return `Cancelled ${name}.`;
 }
 
