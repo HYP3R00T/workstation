@@ -35,6 +35,7 @@ import type { ToolSwitches } from "./tool-switches.ts";
 import type { Traces } from "./traces.ts";
 import type { UsageTotals } from "./usage.ts";
 import type { WorkLedger } from "./work-ledger.ts";
+import type { WorkerPlaces } from "./worker-places.ts";
 import type { WorkerRuns } from "./worker-runs.ts";
 
 export type HostParts = {
@@ -50,6 +51,7 @@ export type HostParts = {
   readonly inbox: Inbox;
   readonly runs: Runs;
   readonly workerRuns: WorkerRuns;
+  readonly workerPlaces: WorkerPlaces;
   readonly stopAll: StopAll;
   readonly traces: Traces;
   readonly changes: Changes;

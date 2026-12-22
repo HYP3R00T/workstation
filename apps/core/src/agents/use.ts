@@ -13,6 +13,7 @@ import {
 } from "../engine/durable.ts";
 import { given } from "../shared/given.ts";
 import { type Checkout, checkoutNote } from "../worktrees/checkouts.ts";
+import { isOwn } from "../worktrees/worker-trees.ts";
 
 export { checkoutNote };
 
@@ -61,12 +62,20 @@ export const agentDefs: {
   checkout: async () => undefined,
 };
 
-/** The line a worker's report ends with when it worked in the dev worktree. */
-export function branchLine(childId: number): string {
+/**
+ * The line a worker's report ends with when it worked in the dev worktree, or in one of its own, whose work a finished
+ * report brings into dev.
+ */
+export async function branchLine(
+  childId: number,
+  finished: boolean,
+): Promise<string> {
   const checkout = workers.checkoutOf(childId);
+  const landed = finished ? await workers.land(childId) : undefined;
+  if (landed !== undefined) return `\n\n${landed}`;
   return checkout === undefined
     ? ""
-    : `\n\nIts work is on the branch ${checkout.branch}, in the dev worktree at ${checkout.path}.`;
+    : `\n\nIts work is on the branch ${checkout.branch}, in ${isOwn(checkout) ? "its own" : "the dev"} worktree at ${checkout.path}.`;
 }
 
 /** An agent by name among the usable ones, or why not. */
@@ -231,6 +240,12 @@ export const workers: {
   senderOf: (conversationId: number) => MessageSource;
   /** The dev worktree the worker works in, if its project has one. */
   checkoutOf: (conversationId: number) => Checkout | undefined;
+  /** Makes sure the child's own worktree is there before it is sent more. */
+  ready: (conversationId: number) => Promise<void>;
+  /** Brings what a child did in a worktree of its own into dev, and says how it went. */
+  land: (conversationId: number) => Promise<string | undefined>;
+  /** Removes a stopped child's own worktree when nothing in it would be lost. */
+  close: (conversationId: number) => Promise<void>;
   /** Marks a worker conversation as waiting on its delegator's answer, or not. Others are ignored. */
   asking: (conversationId: number, asking: boolean) => Promise<void>;
   /** Puts a report a child posted to its parent in the owner's inbox; `key` keeps a rerun from adding it twice. */
@@ -263,6 +278,9 @@ export const workers: {
   turn: async () => {},
   limitOf: () => undefined,
   checkoutOf: () => undefined,
+  ready: async () => {},
+  land: async () => undefined,
+  close: async () => {},
   reported: async () => {},
   finished: async () => "",
   grade: async () => undefined,

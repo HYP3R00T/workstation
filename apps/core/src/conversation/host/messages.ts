@@ -67,6 +67,7 @@ export class Messages extends HostPart {
       await this.host.tools.setConversationTools(id, {
         tools: Object.fromEntries(wanted.map((name) => [name, true])),
       });
+    await this.host.workerPlaces.ready(id);
     await this.host.config.prepare(channel.conversation);
     const files = await this.host.folders.keepFiles(id, message.files ?? []);
     const result = await channel.send(
@@ -201,6 +202,7 @@ export class Messages extends HostPart {
   /** Answers again from the context as it is, after a run that ended without an answer. */
   async continue(id: number): Promise<void> {
     const channel = await this.host.channels.channel(id);
+    await this.host.workerPlaces.ready(id);
     await this.host.config.prepare(channel.conversation);
     try {
       await channel.conversation.submit({ type: "continue" }, context);

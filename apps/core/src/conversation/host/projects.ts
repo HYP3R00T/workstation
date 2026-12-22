@@ -67,7 +67,7 @@ export class Projects extends HostPart {
       if (patch.icon !== undefined) project.icon = patch.icon;
       if (patch.color !== undefined) project.color = patch.color;
       setInstructions(project, patch.instructions);
-      for (const key of ["review", "isolation"] as const) {
+      for (const key of ["review", "isolation", "parallel"] as const) {
         if (patch[key] === true) project[key] = true;
         else if (patch[key] === false) delete project[key];
       }

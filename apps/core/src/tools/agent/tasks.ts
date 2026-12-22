@@ -120,6 +120,7 @@ export const AgentMessage = defineTask<
         );
       // New work answers whatever it asked last time.
       await workers.asking(task.input.child, false);
+      await workers.ready(task.input.child);
       await workers.turn(task.input.child, runtime.signal);
       // Sent by the agent of the conversation that owns this task: the one that spawned the child.
       await child.submit(
@@ -210,6 +211,10 @@ export const AgentMessage = defineTask<
         report = { ...report, text: `${report.text}\n\n${grade.note}` };
       // A worker taking turns for a folder outside git lets the next one start.
       endTurn(String(task.input.anchor));
+      const branch = await branchLine(
+        task.input.child,
+        !report.failed && !report.asks,
+      );
       const outcome = report.failed
         ? ("stopped" as const)
         : report.asks
@@ -220,7 +225,7 @@ export const AgentMessage = defineTask<
         report.text,
         report.failed,
       );
-      const body = `${report.text}${branchLine(task.input.child)}${added}`;
+      const body = `${report.text}${branch}${added}`;
       const text = report.asks ? `${body}\n\n${ANSWER_HOW}` : body;
       // An aborted submission that never reached the child is not another failed run.
       const cancelledBeforeStart =
@@ -320,6 +325,7 @@ async function endChild(
   if (child === undefined) return;
   const handle = await runtime.conversation(child as ConversationId, context);
   await handle?.abort(context);
+  await workers.close(child);
   // Its open work row ends with it; one that already reported has none left to close.
   await workers.reported({
     key: `agent-stopped:${child}`,

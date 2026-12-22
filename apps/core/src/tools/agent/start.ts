@@ -173,7 +173,7 @@ async function collectAnswer(
           : "answered",
       deliveredToWaiter: true,
     });
-    const branch = `${branchLine(record.conversationId)}${await workers.finished(Number(api.conversationId), report.text, report.failed)}`;
+    const branch = `${await branchLine(record.conversationId, !report.failed && !report.asks)}${await workers.finished(Number(api.conversationId), report.text, report.failed)}`;
     if (report.failed)
       return reply(
         `The subagent did not finish. ${report.text}${branch}`,

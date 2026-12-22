@@ -1,0 +1,103 @@
+// Where a project's workers change code: the dev worktree, in turns, or a worktree each when the project lets several
+// work at once. The first one there still gets the dev worktree itself. The git side is worktrees/.
+import {
+  type Checkout,
+  devWorktree,
+  syncDev,
+} from "../../worktrees/checkouts.ts";
+import {
+  endTurn,
+  takeFreeTurn,
+  takeTurn,
+} from "../../worktrees/folder-lock.ts";
+import {
+  bringIn,
+  closeTree,
+  isOwn,
+  openTree,
+  ownTree,
+} from "../../worktrees/worker-trees.ts";
+import { HostPart } from "./part.ts";
+
+export class WorkerPlaces extends HostPart {
+  /** The place for the worker that `key` names, once it is its turn there. Undefined where there is no worktree to give. */
+  async take(parentId: number, key: string): Promise<Checkout | undefined> {
+    const parent = this.store.find(parentId);
+    if (parent?.coordinatorOf === undefined) return undefined;
+    const project = this.store.state.projects.find(
+      (item) => item.id === parent.coordinatorOf,
+    );
+    const folder = project?.folders[0];
+    if (project?.isolation !== true || folder === undefined) return undefined;
+    const dev = await devWorktree(folder);
+    if (dev === undefined) {
+      // Outside git there is no worktree to give: the project's workers take turns in its folder instead.
+      this.env.log.info(
+        `project ${project.id}: ${folder} is not a git repository with a commit, so its workers take turns`,
+      );
+      await takeTurn(folder, key);
+      return undefined;
+    }
+    if (project.parallel === true && !takeFreeTurn(dev.path, key)) {
+      const own = await ownTree(dev, key);
+      this.env.log.info(`project ${project.id}: worktree ${own.path}`);
+      return own;
+    }
+    // One dev worktree per repository: its workers take turns in it, and each turn starts from the main branch's
+    // latest commits when nothing is left uncommitted.
+    await takeTurn(dev.path, key);
+    const synced = await syncDev(dev).catch(() => "");
+    this.env.log.info(
+      `project ${project.id}: dev worktree ${dev.path}: ${synced}`,
+    );
+    return dev;
+  }
+
+  async #own(
+    id: number,
+  ): Promise<{ dev: Checkout; own: Checkout } | undefined> {
+    const own = this.store.find(id)?.checkout;
+    if (own === undefined || !isOwn(own)) return undefined;
+    const parent = this.store.find(this.store.find(id)?.workerOf);
+    const folder = this.store.state.projects.find(
+      (item) => item.id === parent?.coordinatorOf,
+    )?.folders[0];
+    const dev = folder === undefined ? undefined : await devWorktree(folder);
+    return dev === undefined ? undefined : { dev, own };
+  }
+
+  /** Before a worker is sent more: its own worktree may have gone after the last merge. */
+  async ready(id: number): Promise<void> {
+    const place = await this.#own(id);
+    if (place !== undefined) await openTree(place.dev, place.own);
+  }
+
+  /** Merges what a worker with a worktree of its own did into dev, once dev is free; how it went, or undefined. */
+  async land(id: number): Promise<string | undefined> {
+    const place = await this.#own(id);
+    if (place === undefined) return undefined;
+    const key = `land:${id}`;
+    await takeTurn(place.dev.path, key);
+    try {
+      const said = await bringIn(place.dev, place.own);
+      this.env.log.info(`worker ${id}: ${said}`);
+      return said;
+    } catch (error) {
+      this.env.log.warn(`could not merge the work of worker ${id}`, { error });
+      return `Not merged. Its work is on the branch ${place.own.branch}, in ${place.own.path}.`;
+    } finally {
+      endTurn(key);
+    }
+  }
+
+  /** A worker that was stopped: its worktree goes when dev has all of it, and stays otherwise. */
+  async close(id: number): Promise<void> {
+    const place = await this.#own(id);
+    if (place === undefined) return;
+    await closeTree(place.dev, place.own).catch((error: unknown) =>
+      this.env.log.warn(`could not remove the worktree of worker ${id}`, {
+        error,
+      }),
+    );
+  }
+}

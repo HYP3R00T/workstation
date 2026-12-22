@@ -46,6 +46,7 @@ import { ToolSwitches } from "./host/tool-switches.ts";
 import { Traces } from "./host/traces.ts";
 import { UsageTotals } from "./host/usage.ts";
 import { WorkLedger } from "./host/work-ledger.ts";
+import { WorkerPlaces } from "./host/worker-places.ts";
 import { WorkerRuns } from "./host/worker-runs.ts";
 import type { MergeRecovery } from "./merge-recovery.ts";
 import type { ConversationOptions } from "./options.ts";
@@ -70,6 +71,7 @@ export class ConversationHost implements HostParts {
   readonly inbox = new Inbox(this);
   readonly runs = new Runs(this);
   readonly workerRuns = new WorkerRuns(this);
+  readonly workerPlaces = new WorkerPlaces(this);
   readonly stopAll = new StopAll(this);
   readonly traces = new Traces(this);
   readonly changes = new Changes(this);

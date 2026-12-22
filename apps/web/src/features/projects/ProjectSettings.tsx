@@ -284,6 +284,19 @@ export function ProjectSettings({
                   onCheckedChange={(isolation) => patch({ isolation })}
                 />
               </SettingsRow>
+              {project.isolation === true ? (
+                <SettingsRow
+                  label="Several at once"
+                  htmlFor={`${project.id}-parallel`}
+                  info="Instead of waiting for the dev worktree, a worker gets one of its own. Its commits are merged into dev when it is done, and conflicts are reported."
+                >
+                  <Switch
+                    id={`${project.id}-parallel`}
+                    checked={project.parallel === true}
+                    onCheckedChange={(parallel) => patch({ parallel })}
+                  />
+                </SettingsRow>
+              ) : null}
             </Group>
 
             <Group title="Secrets">

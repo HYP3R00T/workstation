@@ -1,6 +1,6 @@
 // The dev worktree: one persistent git worktree beside a project's repository, on its own branch (`dev`), where
-// agents make every change. The owner's tree stays as it is: two trees, never one per worker. Workers in the same
-// project take turns in it (folder-lock.ts), and it is synced from the main tree's branch before new work when it has
+// agents make every change. The owner's tree stays as it is. Workers in the same project take turns in it
+// (folder-lock.ts), unless the project gives those that would wait a worktree each (worker-trees.ts), and it is synced from the main tree's branch before new work when it has
 // nothing uncommitted. A change reaches the main tree only by a merge (scripts/merge-dev.ts). The design note is
 // docs/designs/athena-and-projects.md.
 
@@ -16,7 +16,10 @@ export type Checkout = { path: string; branch: string };
 /** The dev worktree's branch, the same in every repository. */
 export const DEV_BRANCH = "dev";
 
-async function git(cwd: string, args: readonly string[]): Promise<string> {
+export async function git(
+  cwd: string,
+  args: readonly string[],
+): Promise<string> {
   const { stdout } = await run("git", ["-C", cwd, ...args], {
     timeout: 120_000,
   });
@@ -164,6 +167,12 @@ export async function syncDev(checkout: Checkout): Promise<string> {
 
 /** What an agent working in the dev worktree is told, after its other instructions. */
 export function checkoutNote(checkout: Checkout): string {
+  if (checkout.branch !== DEV_BRANCH)
+    return [
+      `You work in a git worktree of your own at ${checkout.path}, on the branch ${checkout.branch}, made from ${DEV_BRANCH}. Make every change there: other agents work in the project's other worktrees at the same time, and the owner in its folder.`,
+      "It has only what git tracks, so install what you need before running checks.",
+      `Commit your changes on ${checkout.branch} before you finish and leave nothing uncommitted. When you report, Core merges the branch into ${DEV_BRANCH}; do not merge it there yourself. Asked to settle a conflict, merge ${DEV_BRANCH} into your branch, resolve it and commit.`,
+    ].join(" ");
   return [
     `You work in the project's dev worktree at ${checkout.path}, on the branch ${checkout.branch}. Make every change there, never in the project's own folder, which the owner and the running app use. Other agents take turns in it after you.`,
     "It has only what git tracks: uncommitted changes in the project's folder are not in it, and neither are installed dependencies or build output, so install what you need before running checks.",

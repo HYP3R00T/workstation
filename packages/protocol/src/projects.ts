@@ -116,6 +116,8 @@ export const Project = z.object({
   review: z.boolean().optional(),
   /** Workers change code in one dev worktree beside the project's folder (branch dev), taking turns there. */
   isolation: z.boolean().optional(),
+  /** With `isolation`: a worker that would wait for the dev worktree gets one of its own, merged into dev at the end. */
+  parallel: z.boolean().optional(),
   /** The agent its new conversations start as, by name; absent follows the machine's. `none` starts them as none. */
   startAs: z.string().optional(),
   /** Commands the owner saved for this project, run in the terminal with one click. */
@@ -178,6 +180,7 @@ export const UpdateProject = z.object({
     .optional(),
   review: z.boolean().optional(),
   isolation: z.boolean().optional(),
+  parallel: z.boolean().optional(),
   /** The project's saved commands, the whole list; empty removes them. */
   commands: z.array(SavedCommand).max(50).optional(),
   /** The status note's new text; empty removes it. */

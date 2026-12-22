@@ -37,6 +37,10 @@ function profileVariables(
     "project.name": project?.name,
     "project.review": project?.review === true ? "on" : undefined,
     "project.isolation": project?.isolation === true ? "on" : undefined,
+    "project.parallel":
+      project?.isolation === true && project.parallel === true
+        ? "on"
+        : undefined,
     "rules.delete": DELETE_RULE,
     // Workstation's own project works in a dev worktree: Athena routes changes to Workstation through it.
     "workstation.dev": state.projects.some(

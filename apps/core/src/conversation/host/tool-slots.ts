@@ -4,9 +4,7 @@ import { resolveAgents, switchedOn } from "../../agents/switches.ts";
 import { agentDefs, workers } from "../../agents/use.ts";
 import { admin } from "../../builtins/kernel.ts";
 import { workerDecisions } from "../../tools/ask.ts";
-import { devWorktree, syncDev } from "../../worktrees/checkouts.ts";
 import { devAction, mergeAction } from "../../worktrees/dev.ts";
-import { takeTurn } from "../../worktrees/folder-lock.ts";
 import type { ConversationHost } from "../host.ts";
 import type { ConversationOptions } from "../options.ts";
 import {
@@ -64,32 +62,10 @@ export function connectTools(
     ).level;
   };
   workers.checkoutOf = (id) => host.store.find(id)?.checkout;
-  agentDefs.checkout = async (parentId, key) => {
-    const parent = host.store.find(parentId);
-    if (parent?.coordinatorOf === undefined) return undefined;
-    const project = host.store.state.projects.find(
-      (item) => item.id === parent.coordinatorOf,
-    );
-    const folder = project?.folders[0];
-    if (project?.isolation !== true || folder === undefined) return undefined;
-    const dev = await devWorktree(folder);
-    if (dev !== undefined) {
-      // One dev worktree per repository: its workers take turns in it, and each turn starts from the main branch's
-      // latest commits when nothing is left uncommitted.
-      await takeTurn(dev.path, key);
-      const synced = await syncDev(dev).catch(() => "");
-      host.env.log.info(
-        `project ${project.id}: dev worktree ${dev.path}: ${synced}`,
-      );
-      return dev;
-    }
-    // Outside git there is no worktree to give: the project's workers take turns in its folder instead.
-    host.env.log.info(
-      `project ${project.id}: ${folder} is not a git repository with a commit, so its workers take turns`,
-    );
-    await takeTurn(folder, key);
-    return undefined;
-  };
+  agentDefs.checkout = (parentId, key) => host.workerPlaces.take(parentId, key);
+  workers.ready = (id) => host.workerPlaces.ready(id);
+  workers.land = (id) => host.workerPlaces.land(id);
+  workers.close = (id) => host.workerPlaces.close(id);
   workers.senderOf = (id) => host.store.senderOf(id);
   workers.asking = (id, asking) => host.coordinators.setAsking(id, asking);
   workerDecisions.hold = (question) => host.questions.holdQuestion(question);
