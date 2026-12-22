@@ -96,7 +96,7 @@ export function More({ text, onMore }: { text: Text; onMore: () => void }) {
   );
 }
 
-/** Under a turn that changed files: how many, and the way to look at them. */
+/** Under a turn that changed files: how many, and the way to look at them and undo them. */
 export function ChangeCard({
   files,
   onReview,
@@ -124,7 +124,7 @@ export function ChangeCard({
         </span>
       </span>
       <Button size="sm" variant="secondary" onClick={onReview}>
-        Review
+        Review or undo
       </Button>
     </div>
   );

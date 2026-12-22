@@ -26,10 +26,9 @@ import { STATUS } from "@/components/status.ts";
 import { loadedSkills } from "@/features/agents/loaded-skills.ts";
 import { call } from "@/lib/api.ts";
 import { useActiveAgent, useAgents } from "@/state/agents.ts";
-import { outputsOf } from "@/state/outputs.ts";
+import { useChangedFiles } from "@/state/changes.ts";
 import { useSkills } from "@/state/skills.ts";
-import { useOpenToolbox } from "@/state/toolbox.ts";
-import { closeFile, FilesContext } from "@/state/viewed-file.ts";
+import { FilesContext } from "@/state/viewed-file.ts";
 import { placeOf, workspaceApi } from "@/state/workspace.ts";
 import { AgentTurn } from "./AgentTurn.tsx";
 import { ChatHeader, coordinatorProfile, DraftHeader } from "./ChatHeader.tsx";
@@ -42,7 +41,8 @@ import {
   ItemView,
   LoadingTranscript,
 } from "./Transcript.tsx";
-import { ChangeCard, DrawnPictures } from "./transcript-parts.tsx";
+import { TurnChangeCard } from "./TurnChangeCard.tsx";
+import { DrawnPictures } from "./transcript-parts.tsx";
 import { Pending } from "./UserMessage.tsx";
 import type { useConversation } from "./use-conversation.ts";
 import { useConversationCommands } from "./use-conversation-commands.ts";
@@ -174,7 +174,6 @@ export function Chat({
           ? undefined
           : `conversation=${conversation.conversationId}`;
   const place = placeOf(conversation.workspace, conversation.conversationId);
-  const openToolbox = useOpenToolbox();
   const conversationId = conversation.conversationId;
   // Each question waiting here is saved or reopened on its own, and stays as the owner left it across visits.
   const saveQuestion = useCallback(
@@ -205,6 +204,7 @@ export function Chat({
   const { scroller, top, awayFromEnd, onScroll, toEnd, pin } =
     useTranscriptScroll({ items, text, live, outbox, before, loadOlder });
   const allTurns = turns(items);
+  const changed = useChangedFiles(conversationId, live.busy);
   const lastTurn = allTurns.at(-1);
   // The same state the lists and the status bar give it: a question of its own means it waits, not that it works.
   const doing =
@@ -266,7 +266,7 @@ export function Chat({
                 </div>
                 {loading ? <LoadingTranscript /> : null}
                 {empty ? (emptyView ?? <EmptyConversation />) : null}
-                {allTurns.map((turn) =>
+                {allTurns.map((turn, index) =>
                   turn.kind === "agent" ? (
                     <Fragment key={turn.items[0]?.id}>
                       <AgentTurn
@@ -301,12 +301,13 @@ export function Chat({
                         conversationId={conversation.conversationId}
                       />
                       {turn === lastTurn && live.busy ? null : (
-                        <ChangeCard
-                          files={outputsOf(turn.items)}
-                          onReview={() => {
-                            closeFile();
-                            openToolbox("files");
-                          }}
+                        <TurnChangeCard
+                          conversationId={conversationId}
+                          items={turn.items}
+                          next={allTurns
+                            .slice(index + 1)
+                            .find((later) => later.kind === "agent")}
+                          calls={changed}
                         />
                       )}
                     </Fragment>

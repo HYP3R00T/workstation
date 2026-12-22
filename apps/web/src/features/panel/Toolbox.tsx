@@ -19,6 +19,7 @@ import { useEffect, useRef } from "react";
 import { FileViewer } from "@/features/files/viewer.tsx";
 import { SetupPanel, type SetupTarget } from "@/features/setup/SetupPanel.tsx";
 import { toggleTerminal, useTerminalOpen } from "@/features/terminal/panel.ts";
+import { useChangedFiles } from "@/state/changes.ts";
 import { useShell } from "@/state/shell.ts";
 import { type ToolboxView, useToolbox } from "@/state/toolbox.ts";
 import { closeFile, useViewedFile } from "@/state/viewed-file.ts";
@@ -69,7 +70,7 @@ export function Toolbox({
     shown.current = conversationId;
     setView(undefined);
   }, [conversationId, setView]);
-  const files = filesOf(items);
+  const files = filesOf(items, useChangedFiles(conversationId, items.length));
   const workers =
     workspace?.conversations.filter(
       (item) =>
@@ -110,7 +111,7 @@ export function Toolbox({
               onBack={closeFile}
             />
           ) : view === "files" ? (
-            <FilesTab conversationId={conversationId} items={items} />
+            <FilesTab conversationId={conversationId} files={files} />
           ) : view === "git" ? (
             <GitView repository={repository} />
           ) : view === "agents" ? (

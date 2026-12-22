@@ -1,5 +1,5 @@
-// The files a conversation wrote or edited, from its `write` and `edit` calls.
-import type { Item } from "@workstation/protocol";
+// The files a conversation changed: those its `write` and `edit` calls name, and those Core saw change on the disk.
+import type { ChangedFiles, Item } from "@workstation/protocol";
 
 export type Output = {
   path: string;
@@ -41,4 +41,54 @@ export function outputsOf(items: readonly Item[]): Output[] {
     }
   }
   return [...byPath.values()];
+}
+
+/** What one call changed, as Core saw it. */
+export type ChangedCall = ChangedFiles["calls"][number];
+
+/** A turn by its time: from its first step until the next turn's. */
+export type TurnSpan = { from: number; to?: number };
+
+export function spanOf(
+  items: readonly Item[],
+  next: readonly Item[] | undefined,
+): TurnSpan | undefined {
+  const start = (list: readonly Item[] | undefined) =>
+    list?.find((item) => item.kind === "assistant")?.workStartedAt;
+  const from = start(items);
+  const to = start(next);
+  return from === undefined
+    ? undefined
+    : { from, ...(to === undefined ? {} : { to }) };
+}
+
+export const during = (
+  calls: readonly ChangedCall[],
+  { from, to = Infinity }: TurnSpan,
+): ChangedCall[] => calls.filter((call) => call.at >= from && call.at < to);
+
+/** The files the tool calls named and those Core saw change, each once; the last one changed comes last. */
+export function withSeen(
+  outputs: readonly Output[],
+  calls: readonly ChangedCall[],
+): Output[] {
+  const seen = new Map<string, Output>();
+  for (const { tool, files } of calls)
+    for (const { path } of files) {
+      const count = (seen.get(path)?.count ?? 0) + 1;
+      seen.delete(path);
+      seen.set(path, { path, tool, count, failed: false });
+    }
+  const paths = [...seen.keys()];
+  return [
+    // A call may name a file from its folder; Core gives the whole path.
+    ...outputs.filter(
+      ({ path }) =>
+        !paths.some(
+          (full) =>
+            full === path || full.endsWith(`/${path.replace(/^\.\//, "")}`),
+        ),
+    ),
+    ...seen.values(),
+  ];
 }

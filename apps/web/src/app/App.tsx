@@ -10,6 +10,7 @@ import { SignedOut } from "@/features/account/SignedOut.tsx";
 import { ActivityPage } from "@/features/activity/ActivityPage.tsx";
 import { DEFAULT_FONT, useAppliedFonts } from "@/features/appearance/fonts.ts";
 import { ThemePicker } from "@/features/appearance/ThemePicker.tsx";
+import { ChangesDialog } from "@/features/chat/ChangesDialog.tsx";
 import { Chat } from "@/features/chat/Chat.tsx";
 import { StartContext } from "@/features/chat/StartContext.tsx";
 import { TraceDialog } from "@/features/chat/TraceDialog.tsx";
@@ -438,6 +439,7 @@ function Workbench({ conversation }: { conversation: Conversation }) {
             <StudiosHost conversation={conversation} />
             <HookQuestion />
             <TraceDialog />
+            <ChangesDialog />
             {firstRunDue && workspace !== undefined ? (
               <FirstRun
                 profile={workspace.profile}

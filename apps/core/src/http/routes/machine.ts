@@ -2,6 +2,7 @@
 
 import { statfs } from "node:fs/promises";
 import { cpus, freemem, homedir, hostname, totalmem } from "node:os";
+import { resolve } from "node:path";
 import {
   type MachineDetail,
   type MachineLoad,
@@ -32,7 +33,7 @@ export function machineRoutes({ on, options }: Api): void {
   );
   on("GET", "/api/open-in", () => findOpenInApps());
   on("POST", "/api/open-in", async (c) => {
-    const { kind, folder } = await c.body(OpenIn);
+    const { kind, folder, file } = await c.body(OpenIn);
     // Only a folder the workspace knows: a project's, the coordinator's, or a conversation's own or checkout.
     const workspace = conversation.workspace();
     const known = [
@@ -47,7 +48,12 @@ export function machineRoutes({ on, options }: Api): void {
       // The coordinator's own folder and each project's in the Workstation folder (notes.md, lead.md).
       ...conversation.coordinatorFiles.ownFolders(),
     ];
-    if (!known.includes(folder))
+    // Or, for a file an agent changed, any folder with one of those in it.
+    const inside = (path: string) =>
+      resolve(path) === path &&
+      path.startsWith(`${folder}/`) &&
+      known.some((item) => item !== undefined && path.startsWith(`${item}/`));
+    if (!known.includes(folder) && (file === undefined || !inside(file)))
       throw new RequestError(
         400,
         "Open a project's or a conversation's folder.",
@@ -57,6 +63,7 @@ export function machineRoutes({ on, options }: Api): void {
       folder,
       String(preferences.value("openIn.editor") ?? ""),
       String(preferences.value("openIn.terminal") ?? ""),
+      file,
     );
   });
   on("GET", "/api/machine/commands", async () => ({

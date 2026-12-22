@@ -1,12 +1,11 @@
 // The toolbox's Files view: the files this conversation changed, then those it only read, from its tool calls in the
-// loaded transcript. A file the viewer can show opens on click, in place of the list.
-import type { Item } from "@workstation/protocol";
+// loaded transcript and what Core saw change. A file the viewer can show opens on click, in place of the list.
 import { Hint } from "@workstation/ui";
 import { FileTypeIcon } from "@/features/files/FileTypeIcon.tsx";
 import { SetupSection } from "@/features/setup/SetupSection.tsx";
 import { kindOf } from "@/lib/file-kinds.ts";
 import { showFile } from "@/state/viewed-file.ts";
-import { filesOf } from "./sources.ts";
+import type { filesOf } from "./sources.ts";
 import { Quiet } from "./toolbox-parts.tsx";
 
 type Row = { path: string; note: string | undefined };
@@ -15,12 +14,12 @@ const times = (count: number) => (count > 1 ? `×${count}` : undefined);
 
 export function FilesTab({
   conversationId,
-  items,
+  files,
 }: {
   conversationId: number;
-  items: readonly Item[];
+  files: ReturnType<typeof filesOf>;
 }) {
-  const { changed, read } = filesOf(items);
+  const { changed, read } = files;
   if (changed.length + read.length === 0)
     return <Quiet>No files yet. Files it writes or reads show here.</Quiet>;
   return (
