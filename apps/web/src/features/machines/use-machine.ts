@@ -51,7 +51,9 @@ function polled<T>(url: string, every: number) {
       }
     };
   };
-  return () => useSyncExternalStore(subscribe, () => value);
+  return Object.assign(() => useSyncExternalStore(subscribe, () => value), {
+    read,
+  });
 }
 
 const machine = polled<MachineLoad>("/api/machine", 5000);
@@ -81,6 +83,9 @@ export function useUsageTotal(): UsageSummary | undefined {
 export function useUsageDays(): UsageDay[] | undefined {
   return month()?.days;
 }
+
+/** Reads the days again now, for a page that shows them beside numbers it has just read. */
+export const readUsageDays = month.read;
 
 /** What each signed-in subscription has used, read from Core each minute. */
 export function useSubscriptions(): SubscriptionUsage[] {

@@ -93,6 +93,7 @@ import {
   useAgentNames,
   useSkillNames,
 } from "./mentions.tsx";
+import { unsent } from "./prefill.ts";
 import { AthenaQuestions, WorkerQuestions } from "./SharedQuestions.tsx";
 import { TitleControls } from "./TitleControls.tsx";
 import { type ToolStep, ToolSteps } from "./ToolSteps.tsx";
@@ -1479,9 +1480,7 @@ function QueuedMessages({
   queued: Live["queued"];
   onWithdraw: (submissionId: number) => void;
 }) {
-  const ownerQueue = queued.filter(
-    (item) => item.from === undefined || item.from.trust === "owner",
-  );
+  const ownerQueue = unsent(queued);
   if (ownerQueue.length === 0) return null;
   return (
     <ul

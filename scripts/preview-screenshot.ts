@@ -53,7 +53,7 @@ function chromium(profile: string) {
   });
   const input = browser.stdio[3] as Writable;
   const output = (browser.stdio[4] as Readable).setEncoding("utf8");
-  const closed = new Promise((done) => browser.once("close", done));
+  const closed = new Promise((done) => browser.once("exit", done));
   browser.on("error", (error) => output.destroy(error));
   addAbortSignal(AbortSignal.timeout(60_000), output);
   // Replies are NUL-delimited JSON, interleaved with events.

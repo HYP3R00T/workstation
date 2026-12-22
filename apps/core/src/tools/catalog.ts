@@ -317,7 +317,9 @@ function folderGroups(
 
 /**
  * Durable's tools that work on other tools: `tool_search`, which finds and loads tools marked deferred, and
- * `codemode`, which runs a script that calls the conversation's tools in a QuickJS sandbox. Both start off.
+ * `codemode`, which runs a script that calls the conversation's tools in a QuickJS sandbox. Search starts off: nothing
+ * is deferred yet. Code mode starts on: it is how an agent does one thing to many items (a decision on each of a hundred
+ * issues) without a model round for each, for about 600 tokens of prompt.
  */
 function durableGroups(
   sandbox: CodemodeSandboxBase | undefined,
@@ -360,7 +362,7 @@ function durableGroups(
           name: tool.name,
           label: "Run a script",
           description: "Run JavaScript that calls this conversation's tools.",
-          enabledByDefault: false,
+          enabledByDefault: true,
         })),
       extension: {
         ...codemode,

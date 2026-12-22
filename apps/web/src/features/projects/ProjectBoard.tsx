@@ -1,6 +1,6 @@
 // A project's board: its conversations in five columns by what each is doing now (working, waiting on you, failed, a
 // new result, done), each in its state's colour, moving as the work changes. A card opens its conversation; a waiting
-// one offers Answer and a failed one Retry. Empty columns stay narrow so the busy ones get the room.
+// one offers Answer, and a failed one Retry, or Done to leave it. Empty columns stay narrow so the busy ones get the room.
 import type { Page } from "@workstation/protocol";
 import {
   Button,
@@ -18,6 +18,7 @@ import {
   RunStateIcon,
   RunStateTimer,
 } from "@/features/conversations/RunStateMark.tsx";
+import { markInboxRead } from "@/features/inbox/inbox.ts";
 import {
   type Board,
   type Card,
@@ -244,10 +245,23 @@ export function BoardCard({
               Answer
             </Button>
           ) : (
-            <Button variant="secondary" size="xs" onClick={retry}>
-              <RotateCwIcon />
-              Retry
-            </Button>
+            <>
+              <Button variant="secondary" size="xs" onClick={retry}>
+                <RotateCwIcon />
+                Retry
+              </Button>
+              <Button
+                variant="ghost"
+                size="xs"
+                onClick={() =>
+                  void markInboxRead({ failures: [card.conversation.id] }).then(
+                    setProblem,
+                  )
+                }
+              >
+                Done
+              </Button>
+            </>
           )}
           {problem === undefined ? null : (
             <span role="alert" className="text-xs text-destructive">

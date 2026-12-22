@@ -6,13 +6,8 @@
 // sleeps until the child answers, then posts the answer back to the parent as a follow-up, unless a `wait` already
 // took it. Request IDs keep a restart from sending a message or a report twice. Durable's README, "Abort and Subagents".
 
-import {
-  agentDefs,
-  agentRole,
-  branchLine,
-  findAgent,
-  workers,
-} from "../agents/use.ts";
+import type { ModelRef } from "@workstation/protocol";
+import { agentDefs, branchLine, castAgent, workers } from "../agents/use.ts";
 import { endTurn } from "../conversation/folder-lock.ts";
 import type { Context } from "../engine/chord-context.ts";
 import type { JsonValue } from "../engine/chord-json.ts";
@@ -345,7 +340,12 @@ async function endChild(
 
 /** Owns one background agent's child conversation, from its spawn until it is stopped. */
 export const Anchor = defineTask<
-  { task: string; role?: string; ownerRequest?: OwnerRequest },
+  {
+    task: string;
+    role?: string;
+    model?: ModelRef;
+    ownerRequest?: OwnerRequest;
+  },
   AnchorState,
   null
 >({
@@ -366,7 +366,7 @@ export const Anchor = defineTask<
           runtime.conversationId,
           runtime.taskId,
           withoutStarters(),
-          task.input.role,
+          task.input,
           checkout,
         );
         child = Number(created);
@@ -449,6 +449,7 @@ export const backgroundAgentTool = defineTool({
           "spawn: the name of an agent from the agents list, to play its role.",
       }),
     ),
+    model: opt(str()),
     id: opt(num({ description: "message, wait, stop: the agent's ID." })),
     text: opt(str({ description: "message: what to send." })),
     steer: opt(bool({ description: "message: change what it is doing now." })),
@@ -480,20 +481,18 @@ export const backgroundAgentTool = defineTool({
       case "spawn": {
         if (args.task === undefined || args.task.trim() === "")
           return reply("Give the task.", true);
-        let role: string | undefined;
-        if (args.agent !== undefined) {
-          const found = findAgent(
-            await agentDefs.lookup(api.conversationId),
-            args.agent,
-          );
-          if ("error" in found) return reply(found.error, true);
-          role = agentRole(found.agent);
-        }
+        const cast = await castAgent(
+          api.conversationId,
+          args.agent,
+          args.model,
+          api.models,
+        );
+        if ("error" in cast) return reply(cast.error, true);
         const id = await api.createTask(
           Anchor,
           {
             task: args.task,
-            ...(role === undefined ? {} : { role }),
+            ...cast,
             ...(ownerRequest === undefined ? {} : { ownerRequest }),
           },
           {

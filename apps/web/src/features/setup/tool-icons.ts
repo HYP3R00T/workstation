@@ -2,9 +2,12 @@
 
 import {
   BotIcon,
+  BoxesIcon,
   BracesIcon,
+  ClockIcon,
   FlaskConicalIcon,
   FolderOpenIcon,
+  GlobeIcon,
   ImageIcon,
   type LucideIcon,
   MessageCircleQuestionIcon,
@@ -25,6 +28,9 @@ const ICONS: Record<string, LucideIcon> = {
   "tool-search": SearchIcon,
   codemode: BracesIcon,
   images: ImageIcon,
+  schedule: ClockIcon,
+  web: GlobeIcon,
+  models: BoxesIcon,
   decisions: ScaleIcon,
   skills: SkillIcon,
   stub: FlaskConicalIcon,

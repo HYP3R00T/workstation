@@ -751,7 +751,7 @@ export const SETTINGS = [
     type: "enum",
     default: "default",
     options: [
-      { value: "default", label: "Durable's default" },
+      { value: "default", label: "Default (one at a time)" },
       { value: "one-at-a-time", label: "One at a time" },
       { value: "all", label: "All together" },
     ],
@@ -768,7 +768,7 @@ export const SETTINGS = [
     type: "enum",
     default: "default",
     options: [
-      { value: "default", label: "Durable's default" },
+      { value: "default", label: "Default (one at a time)" },
       { value: "one-at-a-time", label: "One at a time" },
       { value: "all", label: "All together" },
     ],
@@ -784,7 +784,7 @@ export const SETTINGS = [
     type: "enum",
     default: "default",
     options: [
-      { value: "default", label: "Durable's default" },
+      { value: "default", label: "Default (keep them queued)" },
       { value: "keep", label: "Keep them queued" },
       { value: "continue", label: "Go on with them" },
       { value: "withdraw", label: "Withdraw them" },
@@ -832,7 +832,7 @@ export const SETTINGS = [
     tab: "coordinator",
     title: "Learn after each turn",
     description:
-      "After the coordinator or a Lead answers, the background model (Conversation titles) reads the turn and keeps facts worth remembering as notes at once; each waits in the Inbox, where you keep or revert it. Dropping a note waits for your approval.",
+      "After Athena or a project's coordinator answers, the background model (Conversation titles) reads the turn and keeps facts worth remembering as notes at once; each waits in the Inbox, where you keep or revert it. Dropping a note waits for your approval.",
     place: "machine",
     scopes: ["backend"],
     applies: "live",

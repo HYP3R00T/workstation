@@ -2,8 +2,9 @@
 // list, and how an agent's instructions reach the child that plays it. The design note is
 // docs/discovery/agents-personas-and-project-coordinator.md, section 4.3.
 
-import type { AgentDef, MessageSource } from "@workstation/protocol";
+import type { AgentDef, MessageSource, ModelRef } from "@workstation/protocol";
 import { type Checkout, checkoutNote } from "../conversation/checkouts.ts";
+import type { Models } from "../engine/ai.ts";
 import {
   AgentDoc,
   type ConversationId,
@@ -15,7 +16,7 @@ import {
 export { checkoutNote };
 
 import { PROFILES, renderProfile } from "../profiles/profiles.ts";
-import { agentIntro } from "./be.ts";
+import { agentIntro, matchModel } from "./be.ts";
 import { agentLine } from "./scan.ts";
 
 /** Core sets this when it starts; the default knows no agents, so tools work without it (tests of other parts). */
@@ -76,9 +77,40 @@ export function findAgent(
   };
 }
 
-/** What the child plays: the agent's instructions, which go in its system prompt, not in its first message. */
-export function agentRole(agent: AgentDef): string {
-  return agentIntro(agent);
+/** Who a child is: the role it plays, which goes in its system prompt, and its model when it is not its parent's. */
+export type Cast = { role?: string; model?: ModelRef };
+
+/**
+ * The child that `agent` (a name from the agents folders) and `model` ask for, or why there is none. A model asked for
+ * must be one there is; the one a role's own file names is used where the owner's accounts have it.
+ */
+export async function castAgent(
+  parentId: number,
+  agent: string | undefined,
+  model: string | undefined,
+  models: Models,
+): Promise<Cast | { error: string }> {
+  let def: AgentDef | undefined;
+  if (agent !== undefined) {
+    const found = findAgent(await agentDefs.lookup(parentId), agent);
+    if ("error" in found) return found;
+    def = found.agent;
+  }
+  const wanted = model?.trim() || def?.model;
+  const found =
+    wanted === undefined
+      ? undefined
+      : matchModel(wanted, await models.getAvailable());
+  if (model !== undefined && model.trim() !== "" && found === undefined)
+    return {
+      error: `No chat model here is called ${model}: list_models names them. Leave model out to use yours.`,
+    };
+  return {
+    ...(def === undefined ? {} : { role: agentIntro(def) }),
+    ...(found === undefined
+      ? {}
+      : { model: { provider: found.provider, modelId: found.id } }),
+  };
 }
 
 /** The agents list for the prompt, within a budget of characters; undefined when there are none. */
@@ -105,17 +137,20 @@ export function agentsList(
 
 /**
  * Configures a new child: a copy of its parent's agent without the tools in `remove`, with the instructions of a
- * worker in the same place, playing `role` when given. The first message stays the bare task.
+ * worker in the same place, playing the role and on the model it is cast with. The first message stays the bare task.
  */
 export async function configureChild(
   tx: Tx,
   parentId: number,
   childId: ConversationId,
   remove: readonly ToolRegistration[],
-  role?: string,
+  { role, model }: Cast = {},
   checkout?: Checkout,
 ): Promise<void> {
-  const cwd = checkout === undefined ? {} : { cwd: checkout.path };
+  const own = {
+    ...(checkout === undefined ? {} : { cwd: checkout.path }),
+    ...(model === undefined ? {} : { model }),
+  };
   const worker = agentDefs.worker(parentId, role, checkout);
   if (worker !== undefined)
     return configure(tx, childId, {
@@ -125,7 +160,7 @@ export async function configureChild(
           : worker.tools.filter(
               (tool) => !remove.some((gone) => gone.name === tool.name),
             ),
-      ...cwd,
+      ...own,
       instructions: worker.instructions,
     });
   // A parent Core's workspace does not know (the tools tried on their own): its instructions, then the worker's.
@@ -133,7 +168,7 @@ export async function configureChild(
     (await tx.doc(AgentDoc, parentId as ConversationId)).instructions ?? "";
   return configure(tx, childId, {
     tools: { remove },
-    ...cwd,
+    ...own,
     instructions: [
       inherited,
       checkout === undefined ? "" : checkoutNote(checkout),

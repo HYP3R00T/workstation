@@ -39,7 +39,7 @@ import {
   WrenchIcon,
   XIcon,
 } from "lucide-react";
-import { type ReactNode, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { SkillIcon } from "@/components/icons.ts";
 import { ProjectIcon } from "@/features/conversations/ProjectIcon.tsx";
 import { Avatar } from "@/features/coordinator/Avatar.tsx";
@@ -191,6 +191,14 @@ export function PreferencesNav({
     if (entry.tab !== undefined) onTab(entry.tab);
     if (entry.setting !== undefined) revealSetting(entry.setting);
   };
+  // A page opened from elsewhere may sit below the fold of this list.
+  const nav = useRef<HTMLElement>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a change of page is the reason
+  useEffect(() => {
+    nav.current
+      ?.querySelector("[aria-current=page]")
+      ?.scrollIntoView({ block: "nearest" });
+  }, [shown, openProject]);
   const button = (id: PreferenceTab) => {
     const Icon = TAB_ICONS[id];
     const names = NAV_TITLES[id];
@@ -289,6 +297,7 @@ export function PreferencesNav({
         </ul>
       ) : (
         <nav
+          ref={nav}
           aria-label="Preference categories"
           className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-1.5 pb-3"
         >

@@ -63,6 +63,7 @@ export function SkillsPage() {
       skill.name.toLowerCase().includes(needle) ||
       skill.description.toLowerCase().includes(needle),
   );
+  const all = tally(skills);
   // A vendor folder that is not on this computer has nothing to switch on.
   const roots = (catalog?.roots ?? []).filter(
     (root) => root.exists || root.scope !== "other",
@@ -85,7 +86,7 @@ export function SkillsPage() {
       <Section
         foldId="skills-list"
         title="Skills"
-        count={`${skills.filter((skill) => skill.enabled).length}/${skills.length}`}
+        count={`${all.on}/${all.of}`}
         countLabel="skills switched on"
       >
         {catalog !== undefined && skills.length === 0 ? (

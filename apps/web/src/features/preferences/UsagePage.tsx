@@ -24,7 +24,10 @@ import {
 import { CoinsIcon, RefreshCwIcon } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { money, shortCount } from "@/features/chat/UsageChip.tsx";
-import { useUsageDays } from "@/features/machines/use-machine.ts";
+import {
+  readUsageDays,
+  useUsageDays,
+} from "@/features/machines/use-machine.ts";
 import { createStore } from "@/lib/store.ts";
 
 type Period = "1" | "7" | "30" | "all";
@@ -89,6 +92,7 @@ export function UsagePage() {
   const period = periodStore.use();
   const load = useCallback(async () => {
     setProblem(undefined);
+    void readUsageDays();
     const response = await fetch("/api/usage/breakdown").catch(() => undefined);
     if (response?.ok !== true) {
       setProblem("Core did not answer with its usage.");
@@ -138,7 +142,7 @@ export function UsagePage() {
     .sort((a, b) => by(b[1]) - by(a[1]));
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <Segmented
           label="Period"
           value={period}

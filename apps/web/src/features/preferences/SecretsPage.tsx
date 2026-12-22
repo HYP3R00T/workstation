@@ -6,7 +6,6 @@
 import type { SecretInfo, Workspace } from "@workstation/protocol";
 import {
   Button,
-  ComingSoonBadge,
   ComingSoonRow,
   Empty,
   EmptyDescription,
@@ -78,7 +77,6 @@ export function SecretsPage({
       <ProjectSecrets workspace={workspace} machine={machine} />
       <Section
         title="Hide personal data from models"
-        badge={<ComingSoonBadge />}
         info="Names, emails and IDs become placeholders before reaching a model."
       >
         <SettingsGroup>

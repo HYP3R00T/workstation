@@ -379,7 +379,11 @@ function Row({
                 : (info?.title ?? event.title)}
           </span>
           <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-            {[...facts, time(event.at)].join(" · ")}
+            {/* A narrow window has room for the title or these, not both. */}
+            {facts.length === 0 ? null : (
+              <span className="hidden sm:inline">{facts.join(" · ")} · </span>
+            )}
+            {time(event.at)}
           </span>
         </span>
         {event.text === undefined ? null : (
