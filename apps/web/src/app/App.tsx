@@ -176,6 +176,12 @@ function Workbench({ conversation }: { conversation: Conversation }) {
     if (shell.activity !== "conversations")
       shell.selectActivity("conversations");
   };
+  /** Opens a thread from a page that lists some, such as the Inbox, Activity or Usage. */
+  const openThread = (id: number) => {
+    closeProjectPage();
+    conversation.select(id);
+    shellRef.current?.selectActivity("conversations");
+  };
   // Athena is a conversation like any other, pinned at the top of the Projects list.
   const coordinator: CoordinatorControl = {
     open: (shell) => {
@@ -350,25 +356,11 @@ function Workbench({ conversation }: { conversation: Conversation }) {
                   }}
                 />
               ) : activity === "inbox" && tab === undefined ? (
-                <InboxPage
-                  workspace={workspace}
-                  onOpen={(id) => {
-                    closeProjectPage();
-                    conversation.select(id);
-                    shellRef.current?.selectActivity("conversations");
-                  }}
-                />
+                <InboxPage workspace={workspace} onOpen={openThread} />
               ) : activity === "activity" && tab === undefined ? (
-                <ActivityPage
-                  workspace={workspace}
-                  onOpen={(id) => {
-                    closeProjectPage();
-                    conversation.select(id);
-                    shellRef.current?.selectActivity("conversations");
-                  }}
-                />
+                <ActivityPage workspace={workspace} onOpen={openThread} />
               ) : activity === "usage" && tab === undefined ? (
-                <UsageSpace />
+                <UsageSpace onOpen={openThread} />
               ) : activity === "gallery" ? (
                 <GalleryPage />
               ) : activity === "schedules" ? (
@@ -471,11 +463,7 @@ function Workbench({ conversation }: { conversation: Conversation }) {
                     ? "awake"
                     : "asleep",
               }))}
-              onThread={(id) => {
-                closeProjectPage();
-                conversation.select(id);
-                shellRef.current?.selectActivity("conversations");
-              }}
+              onThread={openThread}
               onStudio={(id) => {
                 const screen = studios.loaded[id]?.screens[0];
                 shellRef.current?.selectActivity("studios");
@@ -489,11 +477,7 @@ function Workbench({ conversation }: { conversation: Conversation }) {
             <StatusBar
               status={conversation.status}
               workspace={workspace}
-              onOpen={(id) => {
-                closeProjectPage();
-                conversation.select(id);
-                shellRef.current?.selectActivity("conversations");
-              }}
+              onOpen={openThread}
               studio={
                 studioView && studios.view !== undefined
                   ? (studios.loaded[studios.view.studio]?.info.name ??

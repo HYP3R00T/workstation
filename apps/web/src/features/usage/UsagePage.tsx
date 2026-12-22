@@ -9,6 +9,7 @@ import type {
   UsageDay,
 } from "@workstation/protocol";
 import {
+  cn,
   Empty,
   EmptyDescription,
   EmptyHeader,
@@ -28,6 +29,8 @@ import { money, shortCount } from "@/features/chat/UsageChip.tsx";
 import { read } from "@/lib/api.ts";
 import { createStore } from "@/lib/store.ts";
 import { readUsageDays, useUsageDays } from "@/state/machine.ts";
+import { openProjectPage } from "@/state/project-page.ts";
+import { useShell } from "@/state/shell.ts";
 
 type Period = "1" | "7" | "30" | "all";
 const PERIODS: { value: Period; label: string }[] = [
@@ -84,7 +87,16 @@ function measure(priced: boolean) {
   return (usage: Usage) => (priced ? usage.cost : usage.totalTokens);
 }
 
-export function UsagePage() {
+export function UsagePage({ onOpen }: { onOpen: (id: number) => void }) {
+  const shell = useShell();
+  /** Opens a project's Overview; nothing for spend outside every project. */
+  const openerOf = (projectId: string | undefined) =>
+    projectId === undefined
+      ? undefined
+      : () => {
+          shell.selectActivity("conversations");
+          openProjectPage(projectId, "overview");
+        };
   const [data, setData] = useState<UsageBreakdown>();
   const [problem, setProblem] = useState<string>();
   const days = useUsageDays() ?? [];
@@ -157,12 +169,12 @@ export function UsagePage() {
       </div>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <Tile
-          label="Tokens"
-          value={shortCount(all ? total.totalTokens : of.tokens)}
-        />
-        <Tile
           label="Cost at list prices"
           value={money(all ? total.cost : of.cost)}
+        />
+        <Tile
+          label="Tokens"
+          value={shortCount(all ? total.totalTokens : of.tokens)}
         />
         <Tile
           label="Read from cache"
@@ -198,6 +210,7 @@ export function UsagePage() {
               ? undefined
               : `${row.conversations} conversation${row.conversations === 1 ? "" : "s"}`,
             usage: row.usage,
+            open: openerOf(row.projectId),
           }))}
           by={by}
           priced={priced}
@@ -210,6 +223,7 @@ export function UsagePage() {
             label: row.title,
             hint: Object.keys(row.models).join(", "),
             usage: row.usage,
+            open: () => onOpen(row.id),
           }))}
           by={by}
           priced={priced}
@@ -321,6 +335,8 @@ function Bars({
     label: string;
     hint?: string | undefined;
     usage: Usage;
+    /** Opens what the row names. */
+    open?: (() => void) | undefined;
   }[];
   by: (usage: Usage) => number;
   priced: boolean;
@@ -332,19 +348,31 @@ function Bars({
       {rows.map((row) => (
         <div
           key={row.key}
-          className="flex flex-col gap-1.5 px-4 py-2.5 text-sm"
+          className={cn(
+            "relative flex flex-col gap-1.5 px-4 py-2.5 text-sm",
+            row.open !== undefined && "hover:bg-accent",
+          )}
         >
           <div className="flex items-baseline gap-3">
             <Hint
               label={row.hint}
               render={
-                <span
-                  className={
-                    mono
-                      ? "min-w-0 flex-1 truncate font-mono text-xs"
-                      : "min-w-0 flex-1 truncate"
-                  }
-                />
+                row.open === undefined ? (
+                  <span
+                    className={
+                      mono
+                        ? "min-w-0 flex-1 truncate font-mono text-xs"
+                        : "min-w-0 flex-1 truncate"
+                    }
+                  />
+                ) : (
+                  // The button's area is the whole row, so a click anywhere on it opens.
+                  <button
+                    type="button"
+                    onClick={row.open}
+                    className="min-w-0 flex-1 truncate rounded-sm text-left outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset"
+                  />
+                )
               }
             >
               {row.label}

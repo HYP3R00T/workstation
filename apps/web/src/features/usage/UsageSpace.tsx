@@ -4,14 +4,14 @@ import { PageHeader } from "@workstation/ui";
 import { Subscriptions } from "./Subscriptions.tsx";
 import { UsagePage } from "./UsagePage.tsx";
 
-export function UsageSpace() {
+export function UsageSpace({ onOpen }: { onOpen: (id: number) => void }) {
   return (
     <div className="flex h-full min-h-0 flex-col">
       <PageHeader trail={["Usage"]} />
       <div className="min-h-0 flex-1 overflow-y-auto px-6 py-4">
         <div className="mx-auto flex w-full max-w-5xl flex-col gap-8">
           <Subscriptions />
-          <UsagePage />
+          <UsagePage onOpen={onOpen} />
         </div>
       </div>
     </div>
