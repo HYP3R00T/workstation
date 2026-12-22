@@ -128,10 +128,11 @@ async function snapshot(): Promise<void> {
   rmSync(preview, { recursive: true, force: true });
   mkdirSync(join(preview, "core"), { recursive: true, mode: 0o700 });
   chmodSync(preview, 0o700);
-  // The machine folder: sign-ins and the rest, without the lock or anything stale.
+  // Copy machine settings and provider sign-ins, but let Core create a fresh owner token.
   const core = join(live, "core");
   for (const name of existsSync(core) ? readdirSync(core) : []) {
     if (
+      name === "token" ||
       name.startsWith("core.lock") ||
       name === "search.sqlite" ||
       /\.(sqlite-wal|sqlite-shm|tmp)$/.test(name)
