@@ -352,13 +352,13 @@ export function useConversation(
     [],
   );
 
-  const loadOlder = useCallback(async () => {
+  const loadOlder = useCallback(async (limit = 30) => {
     const { before, loadingOlder, conversationId } = stateRef.current;
     if (before === undefined || loadingOlder || conversationId === undefined)
       return;
     dispatch({ type: "loadingOlder", loading: true });
     const page = await read<Page>(
-      `/api/conversations/${conversationId}/messages?before=${before}&limit=30`,
+      `/api/conversations/${conversationId}/messages?before=${before}&limit=${limit}`,
     );
     if (
       page === undefined ||

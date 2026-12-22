@@ -11,6 +11,7 @@ import { cardsGroup } from "./cards/tool.ts";
 import { hooksGroup } from "./hooks/tool.ts";
 import { decisionsGroup, imagesGroup, modelsGroup } from "./models/tool.ts";
 import { scheduleGroup } from "./schedule/tool.ts";
+import { searchGroup } from "./search/tool.ts";
 import { studiosGroup } from "./studios/tool.ts";
 import { traceGroup } from "./trace/tool.ts";
 import { webGroup } from "./web/tool.ts";
@@ -75,6 +76,14 @@ export const BUILTINS: readonly BuiltinManifest[] = [
       "Lets an agent see what a run did, step by step, and what failed lately.",
     file: here("./trace/tool.ts"),
     group: traceGroup,
+  },
+  {
+    id: "search",
+    name: "Past conversations",
+    description:
+      "Lets an agent search what was said in its project's earlier conversations.",
+    file: here("./search/tool.ts"),
+    group: searchGroup,
   },
   {
     id: "web",

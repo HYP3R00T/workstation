@@ -1,7 +1,13 @@
 // Where the transcript is scrolled: it stays at the newest message while the owner is there, keeps the view still when
 // older messages are added above it, and loads those as its top comes into view.
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import type { useConversation } from "./use-conversation.ts";
 
 type Shown = Pick<
@@ -81,5 +87,8 @@ export function useTranscriptScroll({
     pin: () => {
       pinned.current = true;
     },
+    unpin: useCallback(() => {
+      pinned.current = false;
+    }, []),
   };
 }

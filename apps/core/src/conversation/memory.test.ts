@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import type {
   ConversationInfo,
+  FoundLine,
   Project,
   Proposal,
 } from "@workstation/protocol";
@@ -116,20 +117,6 @@ test("Athena keeps her own notes, searches conversations, and the review propose
           ? true
           : undefined,
       );
-    const found = await s.tool(athena, "admin_search", { query: "zebra" });
-    assert.ok(found.text.includes(`[conversation:${inGarden.id}]`));
-    assert.ok(found.text.includes(`[conversation:${loose.id}]`));
-    assert.match(found.text, /\(Garden\)/);
-    const lead = (
-      await s.request<ConversationInfo>(
-        "POST",
-        `/api/projects/${garden.id}/coordinator`,
-        {},
-      )
-    ).body;
-    const leads = await s.tool(lead.id, "admin_search", { query: "zebra" });
-    assert.ok(leads.text.includes(`[conversation:${inGarden.id}]`));
-    assert.ok(!leads.text.includes(`[conversation:${loose.id}]`));
 
     // The review needs a background model; the stub answers what the conversation told it to.
     const noModel = await s.tool(athena, "admin_review", { action: "memory" });
@@ -162,6 +149,48 @@ test("Athena keeps her own notes, searches conversations, and the review propose
       decision: "reject",
     });
     assert.equal(again.status, 409);
+
+    // Searching: everything for Athena, its own project for a Lead.
+    const found = await s.tool(athena, "search_conversations", {
+      query: "zebra",
+    });
+    assert.ok(found.text.includes(`[${inGarden.id}:`));
+    assert.ok(found.text.includes(`[${loose.id}:`));
+    assert.match(found.text, /\(Garden\)/);
+    const lead = (
+      await s.request<ConversationInfo>(
+        "POST",
+        `/api/projects/${garden.id}/coordinator`,
+        {},
+      )
+    ).body;
+    const leads = await s.tool(lead.id, "search_conversations", {
+      query: "zebra",
+    });
+    assert.ok(leads.text.includes(`[${inGarden.id}:`));
+    assert.ok(!leads.text.includes(`[${loose.id}:`));
+
+    // A place opens for whoever may search there, and the page's search finds a word half typed.
+    const [place] = /\d+:\d+/.exec(leads.text) ?? [];
+    const opened = await s.tool(lead.id, "search_conversations", {
+      open: place,
+    });
+    assert.match(opened.text, /Plan the zebra beds/);
+    const [away] = new RegExp(`${loose.id}:\\d+`).exec(found.text) ?? [];
+    assert.equal(
+      (await s.tool(lead.id, "search_conversations", { open: away })).isError,
+      true,
+    );
+    const typed = async (project: string) =>
+      (
+        await s.request<{ found: FoundLine[] }>(
+          "GET",
+          `/api/search?q=zeb${project}`,
+        )
+      ).body.found.map((line) => line.conversationId);
+    assert.ok((await typed("")).includes(inGarden.id));
+    assert.ok(!(await typed("&project=none")).includes(inGarden.id));
+    assert.ok((await typed("&project=none")).includes(loose.id));
   } finally {
     await s.close();
   }

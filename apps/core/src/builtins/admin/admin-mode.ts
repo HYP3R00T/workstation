@@ -23,7 +23,6 @@ const NEEDS = {
   admin_remember: "read",
   admin_forget: "read",
   admin_usage: "read",
-  admin_search: "read",
   admin_rename: "organize",
   admin_create: "organize",
   admin_update_project: "organize",

@@ -83,7 +83,6 @@ export function ListHeader({
   onFocus: (focus: string) => void;
   onNew: () => void;
   onNewProject: () => void;
-  /** The search's text, or undefined where the list has none. */
   search: string | undefined;
   onSearch: (text: string) => void;
 }) {
@@ -178,22 +177,20 @@ export function ListHeader({
           <PlusIcon />
         </Hint>
       </div>
-      {search === undefined ? null : (
-        <label className="flex h-8 items-center gap-2 rounded-md bg-sidebar-accent/70 px-2 text-sm text-muted-foreground focus-within:ring-2 focus-within:ring-sidebar-ring">
-          <SearchIcon className="size-3.5 shrink-0" />
-          <input
-            type="search"
-            value={search}
-            placeholder="Search threads"
-            aria-label="Search threads"
-            onChange={(event) => onSearch(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Escape") onSearch("");
-            }}
-            className="min-w-0 flex-1 bg-transparent text-foreground outline-none placeholder:text-muted-foreground"
-          />
-        </label>
-      )}
+      <label className="flex h-8 items-center gap-2 rounded-md bg-sidebar-accent/70 px-2 text-sm text-muted-foreground focus-within:ring-2 focus-within:ring-sidebar-ring">
+        <SearchIcon className="size-3.5 shrink-0" />
+        <input
+          type="search"
+          value={search}
+          placeholder="Search threads and messages"
+          aria-label="Search threads and messages"
+          onChange={(event) => onSearch(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Escape") onSearch("");
+          }}
+          className="min-w-0 flex-1 bg-transparent text-foreground outline-none placeholder:text-muted-foreground"
+        />
+      </label>
     </div>
   );
 }

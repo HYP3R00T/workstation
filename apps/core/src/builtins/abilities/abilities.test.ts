@@ -81,6 +81,8 @@ const ASKS: Record<string, string[]> = {
   list_models: ["which models can I use", "list models and prices"],
   browser: ["open a page in the browser", "fill in a form on a website"],
   studio_screen: ["look at a studio's screen", "picture of the studio"],
+  search_conversations: ["find what we decided earlier"],
+  show_card: ["show a chart"],
 };
 
 test("tool search finds every rarely used tool, by its name and by the job", () => {

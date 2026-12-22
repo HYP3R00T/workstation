@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import { ago, agoPhrase } from "@/lib/ago.ts";
 import { elapsed, type RunState, runState } from "@/state/run-state.ts";
 import { Row } from "./ConversationRow.tsx";
+import { FoundLines } from "./FoundLines.tsx";
 import { inProject } from "./in-project.ts";
 import {
   conversationMenu,
@@ -135,13 +136,11 @@ export function FocusedThreads({
           )}
         />
       )}
-      {empty ? (
+      {empty && words === "" ? (
         <p className="px-4 py-6 text-center text-xs text-muted-foreground">
-          {words !== ""
-            ? "No thread has that in its title."
-            : project === undefined
-              ? "No chats outside a project. A chat started from Home with No project lands here."
-              : "No threads yet. Tell the Lead what you need, or start one with +."}
+          {project === undefined
+            ? "No chats outside a project. A chat started from Home with No project lands here."
+            : "No threads yet. Tell the Lead what you need, or start one with +."}
         </p>
       ) : null}
       {(["needs", "running", "review", "done"] as const).map((group) =>
@@ -167,6 +166,11 @@ export function FocusedThreads({
           {earlierOpen ? list(groups.earlier) : null}
         </section>
       )}
+      <FoundLines
+        search={search}
+        project={project?.id ?? "none"}
+        onOpen={actions.open}
+      />
       <ArchivedList
         conversations={archived}
         workspace={workspace}

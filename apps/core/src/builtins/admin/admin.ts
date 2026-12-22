@@ -19,7 +19,6 @@ import { adminList } from "./list.ts";
 import { adminForget, adminRemember, adminReview } from "./notes.ts";
 import { adminUpdateProject } from "./project.ts";
 import { adminQuestions } from "./questions.ts";
-import { adminSearch } from "./search.ts";
 import { adminGetSettings, adminSetSetting } from "./settings.ts";
 import { LISTED } from "./tool.ts";
 import { adminUsage } from "./usage.ts";
@@ -41,7 +40,6 @@ export const adminTools: readonly ToolRegistration[] = [
   adminUsage,
   adminQuestions,
   adminWork,
-  adminSearch,
   adminReview,
   adminDev,
   adminMerge,

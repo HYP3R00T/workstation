@@ -15,6 +15,20 @@ import type { Api } from "../router.ts";
 export function workspaceRoutes({ on, options }: Api): void {
   const { conversation } = options;
   on("GET", "/api/workspace", () => conversation.workspace());
+  // What was said, for the palette and the thread list: everywhere, in one project, or outside every project (`none`).
+  on("GET", "/api/search", async (c) => {
+    const project = c.query("project");
+    return {
+      found: await conversation.search.searchConversations(
+        (c.query("q") ?? "").slice(0, 200),
+        {
+          projectId: project === "none" ? null : (project ?? undefined),
+          limit: 12,
+          typing: true,
+        },
+      ),
+    };
+  });
   on("PATCH", "/api/personalization", async (c) =>
     conversation.instructions.updatePersonalization(
       await c.body(UpdatePersonalization),

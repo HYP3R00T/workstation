@@ -274,6 +274,11 @@
 }
 
 /* Selected text takes a tint of the accent, as the rest of the accent's places do. */
+/* The words a search went to. */
+::highlight(found) {
+  background-color: color-mix(in oklab, var(--warning) 40%, transparent);
+}
+
 ::selection {
   background-color: color-mix(in oklab, var(--primary) 30%, transparent);
 }

@@ -33,6 +33,7 @@ import { openSide } from "@/state/side.ts";
 import { placeOf, workspaceApi } from "@/state/workspace.ts";
 import { ConversationList, Row } from "./ConversationRow.tsx";
 import { FocusedThreads } from "./FocusedThreads.tsx";
+import { FoundLines } from "./FoundLines.tsx";
 import { inProject } from "./in-project.ts";
 import { AthenaRow, ListHeader } from "./ListHeader.tsx";
 import { ALL, LOOSE } from "./list-focus.ts";
@@ -230,7 +231,7 @@ export function ConversationsPanel({
                   : workspace.sections.find((item) => item.projectId === focus),
               )
             }
-            search={focused ? search : undefined}
+            search={search}
             onSearch={setSearch}
           />
           <AthenaRow
@@ -260,6 +261,21 @@ export function ConversationsPanel({
           selectedId={showing ? selectedId : undefined}
           actions={actions}
         />
+      ) : workspace !== undefined && search.trim() !== "" ? (
+        <nav aria-label="Found" className="min-h-0 flex-1 overflow-y-auto pb-2">
+          <ConversationList
+            conversations={workspace.conversations
+              .filter((item) =>
+                item.title.toLowerCase().includes(search.trim().toLowerCase()),
+              )
+              .sort((a, b) => b.updatedAt - a.updatedAt)}
+            showProject
+            workspace={workspace}
+            selectedId={showing ? selectedId : undefined}
+            actions={actions}
+          />
+          <FoundLines search={search} onOpen={actions.open} />
+        </nav>
       ) : (
         <nav
           aria-label="Projects and conversations"

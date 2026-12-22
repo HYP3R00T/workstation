@@ -15,13 +15,7 @@ import {
   STATUS as WORK,
 } from "@workstation/ui";
 import { AlertTriangleIcon, ArrowDownIcon } from "lucide-react";
-import {
-  Fragment,
-  type ReactNode,
-  useCallback,
-  useMemo,
-  useState,
-} from "react";
+import { type ReactNode, useCallback, useMemo, useState } from "react";
 import { STATUS } from "@/components/status.ts";
 import { loadedSkills } from "@/features/agents/loaded-skills.ts";
 import {
@@ -51,6 +45,7 @@ import { DrawnPictures } from "./transcript-parts.tsx";
 import { Pending } from "./UserMessage.tsx";
 import type { useConversation } from "./use-conversation.ts";
 import { useConversationCommands } from "./use-conversation-commands.ts";
+import { useJump } from "./use-jump.ts";
 import { useTranscriptScroll } from "./use-transcript-scroll.ts";
 import { WorkerTray } from "./WorkerTray.tsx";
 import { turns } from "./work-groups.ts";
@@ -215,8 +210,9 @@ export function Chat({
     !live.busy &&
     starting === undefined;
 
-  const { scroller, top, awayFromEnd, onScroll, toEnd, pin } =
+  const { scroller, top, awayFromEnd, onScroll, toEnd, pin, unpin } =
     useTranscriptScroll({ items, text, live, outbox, before, loadOlder });
+  useJump(conversation, scroller, unpin);
   const allTurns = turns(items);
   const changed = useChangedFiles(conversationId, live.busy);
   const lastTurn = allTurns.at(-1);
@@ -283,7 +279,11 @@ export function Chat({
                   {empty ? (emptyView ?? <EmptyConversation />) : null}
                   {allTurns.map((turn, index) =>
                     turn.kind === "agent" ? (
-                      <Fragment key={turn.items[0]?.id}>
+                      <div
+                        key={turn.items[0]?.id}
+                        className="contents"
+                        data-entry={turn.items.at(-1)?.id}
+                      >
                         <AgentTurn
                           conversationId={conversationId}
                           items={turn.items}
@@ -325,18 +325,23 @@ export function Chat({
                             calls={changed}
                           />
                         )}
-                      </Fragment>
+                      </div>
                     ) : (
-                      <ItemView
+                      <div
                         key={turn.item.id}
-                        item={turn.item}
-                        conversationId={conversation.conversationId}
-                        loadFull={loadFull}
-                        {...(onOpen === undefined ? {} : { onOpen })}
-                        {...(!canBranch || live.busy
-                          ? {}
-                          : { onBranch: branch })}
-                      />
+                        className="contents"
+                        data-entry={turn.item.id}
+                      >
+                        <ItemView
+                          item={turn.item}
+                          conversationId={conversation.conversationId}
+                          loadFull={loadFull}
+                          {...(onOpen === undefined ? {} : { onOpen })}
+                          {...(!canBranch || live.busy
+                            ? {}
+                            : { onBranch: branch })}
+                        />
+                      </div>
                     ),
                   )}
                   {live.busy && lastTurn?.kind !== "agent" ? (

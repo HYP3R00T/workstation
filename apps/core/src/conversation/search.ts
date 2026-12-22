@@ -3,6 +3,7 @@
 // it is brought up to date from the conversations themselves before each search, reading only what is new since the
 // last one. See docs/designs/athena-and-projects.md.
 import { DatabaseSync } from "node:sqlite";
+import type { FoundLine } from "@workstation/protocol";
 
 type TranscriptLine = {
   id: number;
@@ -11,26 +12,33 @@ type TranscriptLine = {
   at: number | undefined;
 };
 
-export type SearchHit = {
-  conversationId: number;
-  entryId: number;
-  role: "user" | "assistant";
-  at: number | undefined;
-  snippet: string;
-};
+export type SearchHit = Omit<FoundLine, "title" | "project">;
 
 /** How many entries are read from a conversation at a time while indexing. */
 const BATCH = 200;
 
-/** The words of a query as an FTS5 expression: each word quoted, so punctuation never breaks the syntax. */
-export function ftsQuery(query: string, any = false): string | undefined {
+/**
+ * The words of a query as an FTS5 expression: each word quoted, so punctuation never breaks the syntax. While a person
+ * is still `typing`, the last word also matches the words it begins.
+ */
+export function ftsQuery(
+  query: string,
+  any = false,
+  typing = false,
+): string | undefined {
   const words = query
     .toLowerCase()
     .split(/[^\p{L}\p{N}_]+/u)
     .filter((word) => word.length > 0)
     .slice(0, 12);
   if (words.length === 0) return undefined;
-  return words.map((word) => `"${word}"`).join(any ? " OR " : " ");
+  return words
+    .map((word, at) =>
+      typing && at === words.length - 1
+        ? `("${word}" OR "${word}"*)`
+        : `"${word}"`,
+    )
+    .join(any ? " OR " : typing ? " AND " : " ");
 }
 
 export class SearchIndex {
@@ -121,40 +129,58 @@ export class SearchIndex {
     query: string,
     allowed: ReadonlySet<number> | undefined,
     limit = 10,
+    typing = false,
   ): SearchHit[] {
     const select = this.#db.prepare(
-      "SELECT conversation, entry, role, at, snippet(lines, 0, '«', '»', '…', 24) AS snippet FROM lines WHERE lines MATCH ? ORDER BY bm25(lines) LIMIT ?",
+      "SELECT conversation, entry, role, at, snippet(lines, 0, '«', '»', '…', 24) AS snippet FROM lines WHERE lines MATCH ? AND (? IS NULL OR conversation IN (SELECT value FROM json_each(?))) ORDER BY bm25(lines) LIMIT ?",
     );
+    const among = allowed === undefined ? null : JSON.stringify([...allowed]);
     const find = (expression: string) =>
       (
-        select.all(expression, limit * 20) as {
+        select.all(expression, among, among, limit) as {
           conversation: number;
           entry: number;
           role: "user" | "assistant";
           at: number | null;
           snippet: string;
         }[]
-      )
-        .filter(
-          (row) =>
-            allowed === undefined || allowed.has(Number(row.conversation)),
-        )
-        .slice(0, limit)
-        .map(
-          (row): SearchHit => ({
-            conversationId: Number(row.conversation),
-            entryId: Number(row.entry),
-            role: row.role,
-            at: row.at === null ? undefined : Number(row.at),
-            snippet: row.snippet.replace(/\s+/g, " ").trim(),
-          }),
-        );
-    const all = ftsQuery(query);
+      ).map(
+        (row): SearchHit => ({
+          conversationId: Number(row.conversation),
+          entryId: Number(row.entry),
+          role: row.role,
+          at: row.at === null ? undefined : Number(row.at),
+          snippet: row.snippet.replace(/\s+/g, " ").trim(),
+        }),
+      );
+    const all = ftsQuery(query, false, typing);
     if (all === undefined) return [];
     const hits = find(all);
     if (hits.length > 0) return hits;
-    const any = ftsQuery(query, true);
+    const any = ftsQuery(query, true, typing);
     return any === undefined || any === all ? [] : find(any);
+  }
+
+  /** A line, with up to `each` before and after it, oldest first. */
+  around(
+    conversation: number,
+    entry: number,
+    each: number,
+  ): { id: number; role: "user" | "assistant"; text: string }[] {
+    const side = (compare: string, order: string, count: number) =>
+      this.#db
+        .prepare(
+          `SELECT entry AS id, role, text FROM lines WHERE conversation = ? AND entry ${compare} ? ORDER BY entry ${order} LIMIT ?`,
+        )
+        .all(conversation, entry, count) as {
+        id: number;
+        role: "user" | "assistant";
+        text: string;
+      }[];
+    return [
+      ...side("<", "DESC", each).toReversed(),
+      ...side(">=", "ASC", each + 1),
+    ];
   }
 
   /** What was said since `since`, oldest first per conversation, newest conversations first, up to `chars`. */

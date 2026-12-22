@@ -24,6 +24,7 @@ export * from "./provenance.ts";
 export * from "./questions.ts";
 export * from "./repository.ts";
 export * from "./schedules.ts";
+export * from "./search.ts";
 export * from "./secrets.ts";
 export * from "./setup.ts";
 export * from "./sign-in.ts";

@@ -45,7 +45,7 @@ export type HostEnv = {
   readonly workstationFolder: (() => string) | undefined;
   /** The owner's folder was used on another computer, never on this one. */
   readonly newComputer: boolean;
-  /** The index over past conversations, for `admin_search`; derived, and rebuilt when deleted. */
+  /** The index over past conversations, for the palette, the thread list and `search_conversations`; derived, and rebuilt when deleted. */
   readonly search: SearchIndex;
   /** Fits images sent in messages to the model. */
   readonly images: ImageProcessor;
