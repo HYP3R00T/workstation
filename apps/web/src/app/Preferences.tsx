@@ -27,7 +27,6 @@ export function Preferences({
     <PreferencesPage
       tab={tab}
       onTab={shell.openPreferences}
-      onClose={shell.closePreferences}
       providers={conversation.providers}
       status={conversation.status}
       coordinator={conversation.workspace?.profile}

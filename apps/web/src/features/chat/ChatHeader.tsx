@@ -1,6 +1,7 @@
 // The title bar of a conversation: where it is, its title, the agent it has become and the skills it has loaded.
 
 import type { ActiveAgent, Workspace } from "@workstation/protocol";
+import { PageStart } from "@workstation/ui";
 import { MessageSquareIcon, SquarePenIcon } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
 import { Avatar } from "@/components/Avatar.tsx";
@@ -38,6 +39,7 @@ const TITLE_BAR = "flex h-11 shrink-0 items-center gap-2 px-4";
 export function DraftHeader({ title }: { title: ReactNode }) {
   return (
     <header className={TITLE_BAR}>
+      <PageStart />
       <SquarePenIcon className="size-4 shrink-0 text-muted-foreground" />
       <h1 className="truncate text-sm font-medium">{title}</h1>
     </header>
@@ -63,6 +65,7 @@ export function ChatHeader({
   return (
     // A container, so a narrow bar drops the project's and section's names before the conversation's title.
     <header className={`@container ${TITLE_BAR}`}>
+      <PageStart />
       {profile !== undefined ? (
         <Avatar
           avatar={profile.avatar}

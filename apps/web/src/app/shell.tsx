@@ -7,11 +7,14 @@
 //   conversations, the studios, or Preferences' categories. Choosing the selected item again hides it.
 // - The right sidebar shows the open conversation's setup: its context, tools and instructions.
 //
-// Sizes and which sidebars are open are remembered per device (localStorage). On a narrow window the secondary
-// and right sidebars open as drawers over the main area, one at a time.
+// Sizes and which sidebars are open are remembered per device (localStorage). On a narrow window a list and its page
+// take turns in the main area, with an arrow in the page's header back to the list, and the right sidebar opens as a
+// drawer. On a phone the rail lies along the bottom.
 
 import type { PreferenceTab } from "@workstation/protocol/settings";
 import {
+  IconButton,
+  PageStartProvider,
   ResizableHandle,
   ResizablePanel,
   ResizablePanelGroup,
@@ -24,6 +27,7 @@ import {
   useSidebar,
 } from "@workstation/ui";
 import { cn } from "cn";
+import { ArrowLeftIcon } from "lucide-react";
 import {
   type CSSProperties,
   type ReactNode,
@@ -71,6 +75,15 @@ const TITLES: Record<
     title: "Setup",
     description: "The open conversation's tools and context.",
   },
+};
+
+/** What the way back is called where an area's list has a name of its own. */
+const LIST_NAMES: Partial<Record<Activity, string>> = {
+  conversations: "Projects",
+  inbox: "the Inbox",
+  studios: "Studios",
+  activity: "Activity",
+  preferences: "Preferences",
 };
 
 type Props = {
@@ -174,7 +187,7 @@ function ShellInner({
     right: boolean;
     panel: boolean;
   }>(undefined);
-  /** On a narrow window, the one sidebar shown as a drawer. */
+  /** On a narrow window, the one sidebar shown: the list in the page's place, or the right one as a drawer. */
   const [drawer, setDrawer] = useState<"secondary" | "right">();
   const [activity, setActivity] = useState<Activity>(startActivity);
   /** The Preferences category last shown, kept while another item is selected. */
@@ -277,6 +290,8 @@ function ShellInner({
     };
     const choose = (next: Activity) => {
       setActivity(next);
+      // On a narrow window going somewhere shows its page; only the rail asks for a list.
+      if (narrow) setDrawer(undefined);
       if (next !== "preferences") localStorage.setItem(ACTIVITY_KEY, next);
     };
     return {
@@ -285,8 +300,8 @@ function ShellInner({
       hasSecondary,
       activity,
       selectActivity: (next) => {
-        if (next !== activity) choose(next);
-        show("secondary", true);
+        choose(next);
+        if (!narrow) show("secondary", true);
       },
       toggleActivity: (next) => {
         if (next === activity) {
@@ -294,7 +309,9 @@ function ShellInner({
           return;
         }
         choose(next);
-        show("secondary", true);
+        // Not through `show`, which knows only whether the area being left has a list; one without drops it again.
+        if (narrow) setDrawer("secondary");
+        else show("secondary", true);
       },
       // In focus mode a pane toggle opens that pane, which leaves focus mode.
       toggle: (id) => show(id, focus || !isOpen(id)),
@@ -306,7 +323,6 @@ function ShellInner({
         preferencesAsked(tab);
         if (tab !== undefined) setPreferencesCategory(tab);
         choose("preferences");
-        // Show the categories beside it, except as a drawer over a narrow window.
         if (!narrow) show("secondary", true);
       },
       closePreferences: () => {
@@ -359,6 +375,7 @@ function ShellInner({
 
   const picture = backdrop?.(activity, preferencesTab);
   const scene = picture !== undefined && picture !== null;
+  const atList = narrow && drawer === "secondary" && hasSecondary;
   // No boxes or lines between the areas: the centre is set apart by its background alone.
   const mainArea = (
     <main
@@ -384,13 +401,40 @@ function ShellInner({
       ) : null}
       <div
         data-scene={scene || undefined}
-        className="relative flex min-h-0 w-full flex-col"
+        // A phone's lower edge is the rail's, so the status bar shows there only while Core is out of reach.
+        className="relative flex min-h-0 w-full flex-col max-sm:[&>footer:not(:has([role=status]))]:hidden"
       >
-        <div className="flex min-h-0 flex-1">
+        <div className="flex min-h-0 flex-1 max-sm:flex-col-reverse">
           {focus ? null : primary}
-          <div className="flex min-w-0 flex-1">
+          <div className="flex min-h-0 min-w-0 flex-1">
             {narrow ? (
-              <div className="min-w-0 flex-1">{mainArea}</div>
+              <>
+                {atList ? (
+                  <div className="min-w-0 flex-1">
+                    <SidebarSurface id="secondary">
+                      {secondaryContent}
+                    </SidebarSurface>
+                  </div>
+                ) : null}
+                {/* Kept behind the list, so the page is as it was left. */}
+                <div className={cn("min-w-0 flex-1", atList && "hidden")}>
+                  <PageStartProvider
+                    value={
+                      hasSecondary ? (
+                        <IconButton
+                          label={`Back to ${LIST_NAMES[activity] ?? "the list"}`}
+                          className="-ml-2"
+                          onClick={() => setDrawer("secondary")}
+                        >
+                          <ArrowLeftIcon />
+                        </IconButton>
+                      ) : null
+                    }
+                  >
+                    {mainArea}
+                  </PageStartProvider>
+                </div>
+              </>
             ) : (
               <ResizablePanelGroup
                 orientation="horizontal"
@@ -449,29 +493,21 @@ function ShellInner({
       </div>
       {narrow ? (
         <Sheet
-          open={drawer !== undefined}
+          open={drawer === "right"}
           onOpenChange={(next) => {
             if (!next) setDrawer(undefined);
           }}
         >
           <SheetContent
-            side={drawer === "right" ? "right" : "left"}
+            side="right"
             showCloseButton={false}
             className="w-[min(88vw,360px)] gap-0 bg-sidebar p-0"
           >
             <SheetHeader className="sr-only">
-              <SheetTitle>{drawer ? TITLES[drawer].title : ""}</SheetTitle>
-              <SheetDescription>
-                {drawer ? TITLES[drawer].description : ""}
-              </SheetDescription>
+              <SheetTitle>{TITLES.right.title}</SheetTitle>
+              <SheetDescription>{TITLES.right.description}</SheetDescription>
             </SheetHeader>
-            <div className="min-h-0 flex-1">
-              {drawer === "right"
-                ? right
-                : drawer === "secondary"
-                  ? secondaryContent
-                  : null}
-            </div>
+            <div className="min-h-0 flex-1">{right}</div>
           </SheetContent>
         </Sheet>
       ) : null}

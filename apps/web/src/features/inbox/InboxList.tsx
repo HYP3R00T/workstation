@@ -40,7 +40,13 @@ function KindIcon({ item }: { item: InboxItem }) {
 }
 
 /** The side column: the tabs and the items, the chosen one marked. */
-export function InboxList({ workspace }: { workspace: Workspace | undefined }) {
+export function InboxList({
+  workspace,
+  onChoose,
+}: {
+  workspace: Workspace | undefined;
+  onChoose: () => void;
+}) {
   const { entries, now } = useEntries(workspace);
   const tab = tabStore.use();
   const list = entries[tab];
@@ -110,7 +116,10 @@ export function InboxList({ workspace }: { workspace: Workspace | undefined }) {
                 <button
                   type="button"
                   aria-current={entry === chosen ? "true" : undefined}
-                  onClick={() => chosenStore.set(entry.key)}
+                  onClick={() => {
+                    chosenStore.set(entry.key);
+                    onChoose();
+                  }}
                   className="grid w-full grid-cols-[1rem_minmax(0,1fr)] items-start gap-x-2 rounded-lg px-2 py-1.5 text-left outline-none hover:bg-sidebar-accent/60 focus-visible:ring-2 focus-visible:ring-sidebar-ring aria-[current=true]:bg-sidebar-accent"
                 >
                   <span className="mt-0.5 flex">

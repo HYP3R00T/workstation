@@ -15,6 +15,10 @@ Text stays in menus, in the button that commits a dialog, in answers to an agent
 - A tooltip names an icon that has no word, gives a shortcut, or adds a fact that is not on screen; it never repeats the text it sits on. A text that may be cut short shows whole on hover only while it does not fit (`whenCut` on `Hint`).
 - A title does not repeat the navigation. Pages do not open with a paragraph of introduction; explanations go in tooltips.
 
+## Narrow windows
+
+Below 900px a list and the page chosen from it take turns in the main area, never one over the other. The rail opens an area's list, choosing an item shows its page, and the arrow before the page's title (`PageStart`, which every page header draws) goes back to the list. Going to an area any other way shows its page. On a phone, below 640px, the rail lies along the bottom and the status bar shows only while Core is out of reach.
+
 ## One place for each fact
 
 - What needs the owner is one list (`useNeedsYou`): the Inbox, its badge on the rail, the count in the status bar and the pills on Home. The status bar leaves its count out on Home, where the pills say it.

@@ -7,8 +7,10 @@ import { setTab, type Tab, TITLES, tabStore } from "./activity-tabs.ts";
 
 export function ActivityList({
   workspace,
+  onChoose,
 }: {
   workspace: Workspace | undefined;
+  onChoose: () => void;
 }) {
   const tab = tabStore.use();
   const reports = workspace?.reports?.length ?? 0;
@@ -17,7 +19,10 @@ export function ActivityList({
       <button
         type="button"
         aria-current={tab === value ? "page" : undefined}
-        onClick={() => setTab(value)}
+        onClick={() => {
+          setTab(value);
+          onChoose();
+        }}
         className="flex h-8 w-full items-center gap-2 rounded-lg px-2 text-left text-sm outline-none hover:bg-sidebar-accent/60 focus-visible:ring-2 focus-visible:ring-sidebar-ring aria-[current=page]:bg-sidebar-accent [&_svg]:size-4 [&_svg]:text-muted-foreground"
       >
         {icon}

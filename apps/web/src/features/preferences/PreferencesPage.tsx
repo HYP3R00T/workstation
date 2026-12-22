@@ -16,15 +16,11 @@ import {
 import {
   ErrorLine,
   IconButton,
+  PageStart,
   ScrollArea,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
   SettingsGroup,
 } from "@workstation/ui";
-import { ArrowLeftIcon, MonitorIcon, RotateCcwIcon } from "lucide-react";
+import { MonitorIcon, RotateCcwIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { ConfirmDialog, type ConfirmSpec } from "@/components/dialogs.tsx";
 import { SCOPES } from "@/components/scopes.tsx";
@@ -55,7 +51,6 @@ import { ToolsPage } from "./ToolsPage.tsx";
 export function PreferencesPage({
   tab,
   onTab,
-  onClose,
   providers,
   status,
   coordinator,
@@ -63,7 +58,6 @@ export function PreferencesPage({
 }: {
   tab: PreferenceTab;
   onTab: (tab: PreferenceTab) => void;
-  onClose: () => void;
   providers: ProviderState | undefined;
   status: Status;
   coordinator: CoordinatorProfile | undefined;
@@ -79,21 +73,10 @@ export function PreferencesPage({
   const current = PREFERENCE_TABS.find((item) => item.id === tab);
   // A sub-page, such as About, names the page it opens from, which leads back.
   const parent = SUB_PAGES[tab];
-  const listed = PREFERENCE_TABS.filter(
-    (item) => SUB_PAGES[item.id] === undefined || item.id === tab,
-  );
   return (
     <section aria-label="Preferences" className="flex h-full min-h-0 flex-col">
-      <div className="flex h-11 shrink-0 items-center gap-2 pr-2 pl-4 max-[900px]:pl-2">
-        {/* On a narrow window the categories are in a drawer, so the way out sits here. */}
-        <IconButton
-          label="Close preferences"
-          className="min-[901px]:hidden"
-          onClick={onClose}
-        >
-          <ArrowLeftIcon />
-        </IconButton>
-        {/* On a narrow window the category menu on the right names the page. */}
+      <div className="flex h-11 shrink-0 items-center gap-2 pr-2 pl-4">
+        <PageStart />
         <span className="text-sm text-muted-foreground max-[900px]:hidden">
           Preferences
         </span>
@@ -114,7 +97,7 @@ export function PreferencesPage({
             </span>
           </>
         )}
-        <h1 className="truncate text-sm font-medium max-[900px]:sr-only">
+        <h1 className="truncate text-sm font-medium">
           {tab === "coordinator"
             ? (coordinator?.name ?? current?.title)
             : NAV_TITLES[tab]}
@@ -156,36 +139,6 @@ export function PreferencesPage({
               status={status}
             />
           ) : null}
-          <Select
-            items={listed.map((item) => ({
-              value: item.id,
-              label:
-                item.id === "coordinator"
-                  ? (coordinator?.name ?? item.title)
-                  : item.title,
-            }))}
-            value={tab}
-            onValueChange={(next) => {
-              if (next !== null) onTab(next as PreferenceTab);
-            }}
-          >
-            <SelectTrigger
-              size="sm"
-              aria-label="Preference category"
-              className="min-[901px]:hidden"
-            >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent align="end">
-              {listed.map((item) => (
-                <SelectItem key={item.id} value={item.id}>
-                  {item.id === "coordinator"
-                    ? (coordinator?.name ?? item.title)
-                    : item.title}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
         </div>
       </div>
       {preferences.error !== undefined && tab !== "keyboard" ? (

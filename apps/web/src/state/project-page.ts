@@ -12,7 +12,6 @@ const emit = () => {
 };
 
 export function openProjectPage(projectId: string, tab: ProjectTab) {
-  if (current?.projectId === projectId && current.tab === tab) return;
   current = { projectId, tab };
   emit();
 }

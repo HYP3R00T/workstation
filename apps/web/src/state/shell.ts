@@ -16,7 +16,7 @@ export type Activity =
   | "preferences";
 
 export type Shell = {
-  /** The secondary and right sidebars become drawers over the main area. */
+  /** The secondary sidebar and the page take turns in the main area, and the right sidebar is a drawer. */
   narrow: boolean;
   /** For the primary sidebar: expanded rather than a rail (or, on a phone, its drawer is open). */
   isOpen(sidebar: SidebarId): boolean;
@@ -26,11 +26,7 @@ export type Shell = {
   close(sidebar: SidebarId): void;
   /** The primary sidebar's selected item. */
   activity: Activity;
-  /**
-   * Choose an item, as clicking it does: a new one is selected and the secondary sidebar shows it; the selected
-   * one shows or hides the secondary sidebar.
-   */
-  /** Goes to an area and shows its list. */
+  /** Goes to an area and shows its list beside it; on a narrow window, its page alone. */
   selectActivity(activity: Activity): void;
   /** As the rail does: goes to an area, or hides and shows its list when it is already the one on screen. */
   toggleActivity(activity: Activity): void;

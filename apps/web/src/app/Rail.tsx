@@ -53,7 +53,7 @@ export function Rail({
     <nav
       id="sidebar-primary"
       aria-label="Areas"
-      className="relative z-10 flex w-[52px] shrink-0 flex-col items-center gap-1 border-border/70 border-r bg-sidebar py-2"
+      className="relative z-10 flex w-[52px] shrink-0 flex-col items-center gap-1 border-border/70 border-r bg-sidebar py-2 max-sm:h-13 max-sm:w-full max-sm:flex-row max-sm:justify-around max-sm:border-t max-sm:border-r-0 max-sm:px-1 max-sm:py-0"
     >
       {item("home", "Home", <HomeIcon />)}
       {item("conversations", "Projects", <FolderIcon />)}
@@ -67,7 +67,7 @@ export function Rail({
       {item("activity", "Activity", <ActivityIcon />)}
       {item("usage", "Usage", <ChartColumnIcon />)}
       {item("schedules", "Schedules", <ClockIcon />)}
-      <div className="flex-1" />
+      <div className="flex-1 max-sm:hidden" />
       {item("preferences", "Preferences", <SettingsIcon />)}
     </nav>
   );

@@ -29,11 +29,7 @@ test("settings pages use SettingSelect, not a select of their own size", () => {
   const offenders = FILES.filter((path) =>
     /<SelectTrigger/.test(readFileSync(path, "utf8")),
   ).map((path) => path.slice(here.length + 1));
-  // The narrow-window category menu in the page header is not a setting.
-  assert.deepEqual(
-    offenders.filter((name) => name !== "PreferencesPage.tsx"),
-    [],
-  );
+  assert.deepEqual(offenders, []);
 });
 
 test("settings rows have no reset of their own", () => {
