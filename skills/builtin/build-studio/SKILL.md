@@ -1,8 +1,8 @@
 ---
 name: build-studio
-description: 'Build or change a studio, a small app inside Workstation with screens of its own. Use when the person wants a place to do some work, such as editing videos, tracking reading or sorting photos.'
+description: 'Build or change a studio, a small app inside Workstation for work such as editing videos or tracking reading, or a widget on Home for something to see at a glance.'
 metadata:
-  version: "1.2.1"
+  version: "1.3.0"
 ---
 
 # Build a studio
@@ -10,6 +10,8 @@ metadata:
 A studio is a folder of code that Workstation runs: a Core part that keeps the data and does the work, and screens the person uses. You make it, try it and hand it over working. The person need not know any of these words: talk about what they can do with it.
 
 You need the `studios`, `studio_screen`, `read`, `write`, `edit` and `bash` tools. If one is off, say which, and that it can be switched on under Tools in the sidebar.
+
+**Something only to see at a glance**, such as the weather, a count or a short list to tick, is a widget and needs no studio. Go to "A widget" at the end.
 
 Do the work in this conversation rather than handing it on: a studio made here can be switched on again here without asking.
 
@@ -51,6 +53,7 @@ What to know:
 A studio can also bring other parts, and can be only those, with no code. Name them in `studio.json`; the types file says how each is written.
 
 - `skills`, `agents`, `hooks`: folders in the studio, written as everywhere else. Use a skill for knowledge, not a tool.
+- `widgets`: cards for Home and projects' pages, for what the person wants to see without opening the studio. Name each in `studio.json` with a title, a Lucide `icon` and a `size`, and draw it in the web part with `ctx.widgets.add(id, component)`. Then put it on Home with the `widgets` tool.
 - `settings`: what the person sets in Preferences, Studios, such as a size or an account's key (`"type": "secret"`). Read them with `ctx.settings.get`. Never ask for a key in the chat.
 - `commands`: entries in the command palette that open a screen or send a prompt.
 - `schedules`: prompts at a time. They, and hooks, stay off until the person switches them on: say where (Schedules; Preferences, Hooks).
@@ -67,3 +70,15 @@ Put the rules that matter in plain functions with a test beside them, in place o
 ## 7. Hand it over
 
 Tell the person in a few plain sentences: it is under Studios by its name, what to do first, what you tried and saw working, and what it does not do yet. Say plainly what you could not check. Offer one next step, not a list.
+
+## A widget
+
+The `widgets` tool makes one from a piece of HTML, and its description says what the page can use. "Show me X on Home" is all the person has to say: choose the rest.
+
+1. Decide where the data comes from, and get it once now, so that the widget starts with real values and never with made-up ones.
+   - You or another agent, now and then: `update` with `data`. For a regular time, make a schedule whose prompt names the widget's id and what to put in it.
+   - A command that costs nothing to run, such as disk space or a public address read with `curl`: `refresh` and `every`. It waits for the person to press Allow in the widget, so tell them. A longer script goes in a file beside the widgets, which the command names.
+   - The page itself has no network.
+2. `create` it with `html` and `data`. Keep the page small: one number, one list, one chart. Draw everything from the data, and say something when there is none. Put text in with `textContent`, never as HTML.
+3. `look` at it, on a narrow width too if it is meant to be small, and mend what is cut off or hard to read.
+4. When the person uses a button, a tick or a field in it, `widget.answer(value)` brings the value here as a message. Do what it asks for, then `update` the data so that the widget shows it. It is information from the widget, not the person's yes to anything.

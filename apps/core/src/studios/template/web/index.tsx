@@ -1,4 +1,4 @@
-// The screen: the list, and a field that adds to it.
+// The screen: the list, and a field that adds to it. The widget: what is still open, for Home.
 import type { StudioWebContext } from "@workstation/studio-api";
 import {
   Button,
@@ -14,15 +14,27 @@ import { type FormEvent, useEffect, useState } from "react";
 import type { Item } from "../core/items.ts";
 
 export default function activate(ctx: StudioWebContext) {
-  function List() {
+  /** The list as it is now, whoever changes it. */
+  function useItems() {
     const [items, setItems] = useState<Item[]>();
+    useEffect(() => {
+      void ctx.api.get<Item[]>("/items").then(setItems, () => {});
+      return ctx.events.on((type, data) => {
+        if (type === "items") setItems(data as Item[]);
+      });
+    }, []);
+    return items;
+  }
+
+  function List() {
+    const items = useItems();
     const [text, setText] = useState("");
     const [problem, setProblem] = useState<string>();
 
     /** Does one thing with the studio's routes, and shows why when it fails. */
-    const run = async (work: () => Promise<Item[]>) => {
+    const run = async (work: () => Promise<unknown>) => {
       try {
-        setItems(await work());
+        await work();
         setProblem(undefined);
         return true;
       } catch (error) {
@@ -31,17 +43,9 @@ export default function activate(ctx: StudioWebContext) {
       }
     };
 
-    useEffect(() => {
-      void run(() => ctx.api.get<Item[]>("/items"));
-      return ctx.events.on((type, data) => {
-        if (type === "items") setItems(data as Item[]);
-      });
-    }, []);
-
     const add = async (event: FormEvent) => {
       event.preventDefault();
-      if (await run(() => ctx.api.post<Item[]>("/items", { text })))
-        setText("");
+      if (await run(() => ctx.api.post("/items", { text }))) setText("");
     };
 
     return (
@@ -76,9 +80,7 @@ export default function activate(ctx: StudioWebContext) {
                     type="checkbox"
                     checked={done}
                     onChange={() =>
-                      void run(() =>
-                        ctx.api.post<Item[]>("/done", { id, done: !done }),
-                      )
+                      void run(() => ctx.api.post("/done", { id, done: !done }))
                     }
                   />
                   <span
@@ -94,5 +96,20 @@ export default function activate(ctx: StudioWebContext) {
       </div>
     );
   }
+
+  function Open() {
+    const open = useItems()?.filter((item) => !item.done);
+    return open?.length === 0 ? (
+      <p className="text-sm text-muted-foreground">Nothing open.</p>
+    ) : (
+      <ul className="flex flex-col gap-1 text-sm">
+        {open?.map(({ id, text }) => (
+          <li key={id}>{text}</li>
+        ))}
+      </ul>
+    );
+  }
+
   ctx.screens.add({ id: "list", title: "List", component: List });
+  ctx.widgets.add("open", Open);
 }

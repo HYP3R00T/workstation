@@ -54,6 +54,7 @@ test("the template builds, and its screens and an agent share one list", async (
   assert.equal(on.error, undefined);
   assert.equal(on.running, true);
   assert.equal(on.webVersion, 1);
+  assert.equal(on.widgets?.[0]?.id, "my-studio/open");
   const api = "/api/studios/my-studio/api";
   await request("POST", `${api}/items`, { text: "From the screen" });
   const workspace = (await request<Workspace>("GET", "/api/workspace")).body;

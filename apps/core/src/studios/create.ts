@@ -35,6 +35,18 @@ export async function copyTemplate(
   });
   await writeFile(
     join(folder, "studio.json"),
-    `${JSON.stringify({ ...manifest, ...named }, null, 2)}\n`,
+    `${JSON.stringify(
+      {
+        ...manifest,
+        ...named,
+        // Its widget is called what the studio is.
+        widgets: manifest?.widgets?.map((widget) => ({
+          ...widget,
+          title: named.name,
+        })),
+      },
+      null,
+      2,
+    )}\n`,
   );
 }

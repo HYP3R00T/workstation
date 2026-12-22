@@ -17,3 +17,4 @@ export {
 } from "./schedule/scheduler.ts";
 export { scheduling } from "./schedule/tool.ts";
 export { studioTools } from "./studios/tool.ts";
+export { widgetTools } from "./widgets/tool.ts";

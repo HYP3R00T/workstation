@@ -16,6 +16,7 @@ import {
   type Scheduler,
   scheduling,
   studioTools,
+  widgetTools,
 } from "./builtins/kernel.ts";
 import { ActivityLog } from "./conversation/activity-log.ts";
 import { harnessSettingsFrom } from "./conversation/harness-settings.ts";
@@ -422,6 +423,7 @@ export async function startCore(
       log,
       watch: options.studios?.watch !== false,
     });
+    widgetTools.host = widgets;
     const terminals = new Terminals();
     const updates = new Updates(home.core);
     const backups = new Backups(home, data.root, preferences);
@@ -544,6 +546,7 @@ export async function startCore(
           await runningScheduler.close();
           scheduling.scheduler = undefined;
           studioTools.host = undefined;
+          widgetTools.host = undefined;
           studioTools.visit = undefined;
           await studios.close();
           providerHost.close();

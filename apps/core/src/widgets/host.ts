@@ -76,6 +76,11 @@ export class WidgetHost {
     return [...APP_WIDGETS, ...this.#options.fromStudios(), ...this.#own.list];
   }
 
+  /** The projects, whose pages hold widgets too. */
+  projects(): { id: string; name: string }[] {
+    return this.#options.conversations.workspace().projects;
+  }
+
   state(): WidgetState {
     return { own: this.#own.list, surfaces: this.#surfaces };
   }

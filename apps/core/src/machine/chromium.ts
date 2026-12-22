@@ -137,9 +137,13 @@ export class Page {
     }
   }
 
-  /** The page as it looks now, a PNG in base64. */
-  async picture(): Promise<string> {
-    return (await this.send("Page.captureScreenshot", { format: "png" })).data;
+  /** The page as it looks now, or a part of it, a PNG in base64. */
+  async picture(clip?: object): Promise<string> {
+    const { data } = await this.send("Page.captureScreenshot", {
+      format: "png",
+      ...(clip === undefined ? {} : { clip }),
+    });
+    return data;
   }
 }
 

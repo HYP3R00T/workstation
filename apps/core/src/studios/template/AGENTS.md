@@ -2,10 +2,10 @@
 
 A Workstation studio: a folder that adds screens and tools to Workstation. Keep this file true as you change it.
 
-- `studio.json`: its name, the studio API it is written for, its two parts, and `programs`, the names of the programs it runs (such as `ffmpeg`), so that a missing one is pointed out. It can also name what else the studio brings: `skills`, `agents`, `hooks`, `settings`, `commands`, `schedules`, `providers`.
+- `studio.json`: its name, the studio API it is written for, its two parts, and `programs`, the names of the programs it runs (such as `ffmpeg`), so that a missing one is pointed out. It can also name what else the studio brings: `widgets`, `skills`, `agents`, `hooks`, `settings`, `commands`, `schedules`, `providers`.
 - `core/items.ts`: what it does, as plain functions, tested in `core/items.test.ts`. Run the tests with `node --test` in this folder.
 - `core/index.ts`: runs in a process of its own. It keeps the data with `ctx.storage`, answers the screens with `ctx.routes`, and gives agents tools with `ctx.tools`.
-- `web/index.tsx`: the screens. They reach the data only through the routes, and follow changes with `ctx.events`.
+- `web/index.tsx`: the screens, and a widget for Home (`ctx.widgets.add`). They reach the data only through the routes, and follow changes with `ctx.events`.
 
 A saved change is loaded within a second. When it fails, the last version that worked keeps running and the error is kept: read it with the `studios` tool.
 

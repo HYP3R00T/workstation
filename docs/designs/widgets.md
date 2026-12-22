@@ -27,3 +27,11 @@ Core keeps the layouts of all surfaces in `settings/surfaces.json` in the owner'
 - **An answer** goes back with `widget.answer(value)`: a button, a tick, a field. Core sends it to the conversation the file names. It is marked as information from a studio, not as the owner's word, because the page's own code decides what it says; and the app takes one only while the owner is really pressing something there.
 
 The page runs apart, as HTML cards in the chat do: a frame with an origin of its own, no network, no session and no way into the app. It gets the theme's colours as CSS variables and simple styles for text, tables and controls. When its script fails, the error stands in its own card.
+
+## In a project and in the chat
+
+A project's Overview ends with its own surface, and a widget there is told which project it is on (`projectId`), so the Git ones show that project's work. The `widgets` tool with the action `show` draws a widget in the conversation; it is the same widget, live, and not a copy of what it said then.
+
+## Agents
+
+One tool, `widgets`, does all of it: list, create, update, place, remove, delete, show and look. It is behind tool search. A new widget goes on Home unless the agent says otherwise, because that is what people ask for. `look` opens the page in a browser of its own, as `studio_screen` does, and gives a picture of the widget alone. An agent cannot allow a widget's command.

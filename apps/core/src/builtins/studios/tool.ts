@@ -19,7 +19,8 @@ import { bool, obj, oneOf, opt, str } from "../../engine/schema.ts";
 import type { StudioHost } from "../../studios/host.ts";
 import { ASK_TOOL, AskSignal } from "../../tools/ask.ts";
 import type { ToolGroupEntry } from "../../tools/catalog.ts";
-import { SCREEN_TOOL, screenTool, type Visit } from "./screen.ts";
+import type { Visit } from "./look.ts";
+import { SCREEN_TOOL, screenTool } from "./screen.ts";
 
 /** What Core lends the tools. Set while Core runs. */
 export const studioTools: {

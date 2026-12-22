@@ -84,6 +84,7 @@ const ASKS: Record<string, string[]> = {
   studio_screen: ["look at a studio's screen", "picture of the studio"],
   search_conversations: ["find what we decided earlier"],
   show_card: ["show a chart"],
+  widgets: ["show the weather on Home", "add a widget to the project page"],
 };
 
 test("tool search finds every rarely used tool, by its name and by the job", () => {

@@ -16,6 +16,7 @@ import { searchGroup } from "./search/tool.ts";
 import { studiosGroup } from "./studios/tool.ts";
 import { traceGroup } from "./trace/tool.ts";
 import { webGroup } from "./web/tool.ts";
+import { widgetsGroup } from "./widgets/tool.ts";
 
 type BuiltinManifest = {
   /** The tool group's ID. */
@@ -61,6 +62,14 @@ export const BUILTINS: readonly BuiltinManifest[] = [
       "Lets an agent make a studio, switch studios on and off, and read their errors.",
     file: here("./studios/tool.ts"),
     group: studiosGroup,
+  },
+  {
+    id: "widgets",
+    name: "Widgets",
+    description:
+      "Lets an agent make widgets, keep their data up to date and put them on Home, a project's page or in the chat.",
+    file: here("./widgets/tool.ts"),
+    group: widgetsGroup,
   },
   {
     id: "hooks",
