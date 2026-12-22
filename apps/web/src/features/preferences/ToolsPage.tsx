@@ -17,12 +17,9 @@ import {
   CodeBlockCopyButton,
   ComingSoonBadge,
   ComingSoonRow,
+  FilterBox,
   Hint,
   IconButton,
-  InputGroup,
-  InputGroupAddon,
-  InputGroupButton,
-  InputGroupInput,
   ListRow,
   Section,
   SettingSelect,
@@ -36,7 +33,6 @@ import {
   CodeIcon,
   FolderXIcon,
   RefreshCwIcon,
-  SearchIcon,
   TerminalSquareIcon,
   XIcon,
 } from "lucide-react";
@@ -102,28 +98,7 @@ export function ToolsPage() {
   return (
     <div className="flex flex-col py-2">
       <div className="flex h-9 items-center justify-end gap-1 pb-1">
-        <InputGroup className="h-7 w-44">
-          <InputGroupAddon>
-            <SearchIcon />
-          </InputGroupAddon>
-          <InputGroupInput
-            aria-label="Filter tools"
-            placeholder="Filter"
-            value={filter}
-            onChange={(event) => setFilter(event.target.value)}
-          />
-          {filter === "" ? null : (
-            <InputGroupAddon align="inline-end">
-              <InputGroupButton
-                size="icon-xs"
-                aria-label="Clear filter"
-                onClick={() => setFilter("")}
-              >
-                <XIcon />
-              </InputGroupButton>
-            </InputGroupAddon>
-          )}
-        </InputGroup>
+        <FilterBox label="Filter tools" value={filter} onChange={setFilter} />
       </div>
       {error === undefined ? null : (
         <p role="alert" className="px-2 text-xs text-destructive">

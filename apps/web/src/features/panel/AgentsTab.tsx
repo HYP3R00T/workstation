@@ -1,11 +1,11 @@
 // The panel's Agents section, as in Codex: Active and Done counts, then the conversation's subagents, one row each with how long ago it started. A subagent opens its own conversation here,
 // read-only, with an arrow back. A card in the chat that names one opens it too. Reminders and other live tasks follow
 // with Stop.
+
 import type {
   Item,
   Page,
   SubagentInfo,
-  SubagentList,
   TaskInfo,
   Workspace,
 } from "@workstation/protocol";
@@ -15,6 +15,7 @@ import { useEffect, useState } from "react";
 import { ActivityMessage } from "@/features/chat/ActivityMessage.tsx";
 import { Markdown } from "@/features/chat/Markdown.tsx";
 import { ToolSteps } from "@/features/chat/ToolSteps.tsx";
+import { useSubagents } from "@/features/chat/WorkerTray.tsx";
 import {
   takeAgentRequest,
   useAgentRequest,
@@ -76,28 +77,13 @@ export function AgentsTab({
   /** Tells the panel a transcript is open, so it can give it the room. */
   onFocus: (focused: boolean) => void;
 }) {
-  const [agents, setAgents] = useState<SubagentInfo[]>();
+  const agents = useSubagents(conversationId, workspace);
   const [open, setOpen] = useState<SubagentInfo>();
   const [problem, setProblem] = useState<string>();
   const request = useAgentRequest();
   const tasks = workspace?.tasks ?? [];
   const mine = tasks.filter((task) => task.conversationId === conversationId);
   const now = useNow(5000);
-  // Read again when the live tasks change: a subagent started or ended.
-  const taskKey = tasks.map((task) => task.id).join(",");
-  // biome-ignore lint/correctness/useExhaustiveDependencies: taskKey is the reason to read again
-  useEffect(() => {
-    let current = true;
-    void fetch(`/api/conversations/${conversationId}/agents`)
-      .then((response) => (response.ok ? response.json() : undefined))
-      .then((body: SubagentList | undefined) => {
-        if (current && body !== undefined) setAgents(body.agents);
-      })
-      .catch(() => undefined);
-    return () => {
-      current = false;
-    };
-  }, [conversationId, taskKey]);
 
   // A card in the chat asked for the subagent that was given this task.
   useEffect(() => {

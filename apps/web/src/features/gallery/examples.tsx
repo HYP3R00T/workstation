@@ -19,6 +19,7 @@ import {
   DialogHeader,
   DialogShell,
   DialogTitle,
+  FilterBox,
   type FolderItem,
   Folders,
   GlyphChoice,
@@ -504,6 +505,15 @@ export function InfoTipExample() {
           How far the coordinator may change Workstation.
         </InfoTip>
       </div>
+    </div>
+  );
+}
+
+export function FilterBoxExample() {
+  const [filter, setFilter] = useState("git");
+  return (
+    <div className="flex justify-center p-6">
+      <FilterBox label="Filter examples" value={filter} onChange={setFilter} />
     </div>
   );
 }

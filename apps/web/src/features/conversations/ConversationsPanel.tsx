@@ -767,6 +767,22 @@ function FocusedThreads({
   const coordinatorSelected =
     project?.coordinator !== undefined && project.coordinator === selectedId;
   const empty = threads.length === 0;
+  const list = (rows: typeof groups.earlier) => (
+    <ul>
+      {rows.map(({ info, state }) => (
+        <li key={info.id}>
+          <ThreadRow
+            info={info}
+            state={state}
+            now={now}
+            workspace={workspace}
+            selected={info.id === selectedId}
+            actions={actions}
+          />
+        </li>
+      ))}
+    </ul>
+  );
   return (
     <nav
       aria-label={
@@ -804,20 +820,7 @@ function FocusedThreads({
             <h3 className="px-4 pb-1 text-[11px] font-medium text-muted-foreground">
               {GROUP_TITLE[group]}
             </h3>
-            <ul>
-              {groups[group].map(({ info, state }) => (
-                <li key={info.id}>
-                  <ThreadRow
-                    info={info}
-                    state={state}
-                    now={now}
-                    workspace={workspace}
-                    selected={info.id === selectedId}
-                    actions={actions}
-                  />
-                </li>
-              ))}
-            </ul>
+            {list(groups[group])}
           </section>
         ),
       )}
@@ -831,22 +834,7 @@ function FocusedThreads({
             expanded={earlierOpen}
             onOpen={() => setEarlierOpen(!earlierOpen)}
           />
-          {!earlierOpen ? null : (
-            <ul>
-              {groups.earlier.map(({ info, state }) => (
-                <li key={info.id}>
-                  <ThreadRow
-                    info={info}
-                    state={state}
-                    now={now}
-                    workspace={workspace}
-                    selected={info.id === selectedId}
-                    actions={actions}
-                  />
-                </li>
-              ))}
-            </ul>
-          )}
+          {earlierOpen ? list(groups.earlier) : null}
         </section>
       )}
       <ArchivedList

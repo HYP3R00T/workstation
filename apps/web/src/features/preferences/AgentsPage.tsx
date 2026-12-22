@@ -4,6 +4,7 @@
 // removed here; the rest are read-only. Folders can be added. A new or edited agent
 // opens in AgentEditor (a form, or the raw file). Project switches live on the project's settings page. The design notes
 // are docs/discovery/agents-registry-and-modes.md and settings-pages-redesign.md.
+
 import type {
   AgentDefCatalog,
   AgentState,
@@ -17,12 +18,9 @@ import {
   CodeBlockContent,
   CodeBlockCopyButton,
   ComingSoonRow,
+  FilterBox,
   Hint,
   IconButton,
-  InputGroup,
-  InputGroupAddon,
-  InputGroupButton,
-  InputGroupInput,
   ListRow,
   onePerPath,
   Section,
@@ -35,17 +33,16 @@ import {
   PlusIcon,
   RefreshCwIcon,
   RotateCcwIcon,
-  SearchIcon,
   SquareArrowOutUpRightIcon,
   Trash2Icon,
-  XIcon,
 } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 import { AppFolders } from "@/components/AppFolders.tsx";
 import { AgentFace } from "@/features/agents/AgentFace.tsx";
 import { ModelSelect } from "@/features/models/ModelSelect.tsx";
 import { startChoices } from "@/features/projects/ProjectSettings.tsx";
 import { call } from "@/lib/api.ts";
+import { useFetched } from "@/lib/use-fetched.ts";
 import {
   AgentEditor,
   type AgentForm,
@@ -110,29 +107,17 @@ export function AgentsPage({
   /** Opens another Preferences page: Athena's, from her profile. */
   onTab: (tab: PreferenceTab) => void;
 }) {
-  const [catalog, setCatalog] = useState<AgentDefCatalog>();
+  const {
+    value: catalog,
+    failed: unread,
+    reload,
+  } = useFetched<AgentDefCatalog>("/api/agent-defs");
   const [error, setError] = useState<string>();
-  const [reads, setReads] = useState(0);
   const [editing, setEditing] = useState<{
     form: AgentForm;
     existing: string | undefined;
   }>();
   const [filter, setFilter] = useState("");
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: reads is the reason to read again
-  useEffect(() => {
-    let current = true;
-    void fetch("/api/agent-defs")
-      .then((response) => (response.ok ? response.json() : undefined))
-      .then((body: AgentDefCatalog | undefined) => {
-        if (current && body !== undefined) setCatalog(body);
-      })
-      .catch(() => setError("Core did not answer."));
-    return () => {
-      current = false;
-    };
-  }, [reads]);
-  const reload = useCallback(() => setReads((count) => count + 1), []);
 
   const run = async (method: string, path: string, body?: unknown) => {
     setError(undefined);
@@ -181,28 +166,7 @@ export function AgentsPage({
   return (
     <div className="flex flex-col gap-6 py-2">
       <div className="flex h-9 items-center justify-end gap-1 pb-1">
-        <InputGroup className="h-7 w-44">
-          <InputGroupAddon>
-            <SearchIcon />
-          </InputGroupAddon>
-          <InputGroupInput
-            aria-label="Filter agents"
-            placeholder="Filter"
-            value={filter}
-            onChange={(event) => setFilter(event.target.value)}
-          />
-          {filter === "" ? null : (
-            <InputGroupAddon align="inline-end">
-              <InputGroupButton
-                size="icon-xs"
-                aria-label="Clear filter"
-                onClick={() => setFilter("")}
-              >
-                <XIcon />
-              </InputGroupButton>
-            </InputGroupAddon>
-          )}
-        </InputGroup>
+        <FilterBox label="Filter agents" value={filter} onChange={setFilter} />
         <IconButton
           label="New agent"
           onClick={() => setEditing({ form: NEW_AGENT, existing: undefined })}
@@ -210,6 +174,11 @@ export function AgentsPage({
           <PlusIcon />
         </IconButton>
       </div>
+      {unread && error === undefined ? (
+        <p role="alert" className="px-2 text-xs text-destructive">
+          Core did not answer.
+        </p>
+      ) : null}
       {error === undefined ? null : (
         <p role="alert" className="px-2 text-xs text-destructive">
           {error}

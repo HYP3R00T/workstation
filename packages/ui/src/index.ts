@@ -5,6 +5,7 @@ export * from "./components/ChoiceCard.tsx";
 export * from "./components/DialogShell.tsx";
 export * from "./components/drop-paths.ts";
 export * from "./components/ErrorBoundary.tsx";
+export * from "./components/FilterBox.tsx";
 export * from "./components/Folders.tsx";
 export * from "./components/Hint.tsx";
 export * from "./components/IconButton.tsx";

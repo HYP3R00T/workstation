@@ -6,6 +6,7 @@ import type { ComponentType } from "react";
 import {
   ChoiceCardExample,
   DialogShellExample,
+  FilterBoxExample,
   FoldersExample,
   HintExample,
   IconButtonExample,
@@ -69,6 +70,15 @@ const ENTRIES: readonly GalleryEntry[] = [
     from: "@workstation/ui",
     example: HintExample,
     width: 460,
+  },
+  {
+    id: "filter-box",
+    title: "FilterBox",
+    tier: 2,
+    source: `${UI}/FilterBox.tsx`,
+    from: "@workstation/ui",
+    example: FilterBoxExample,
+    width: 320,
   },
   {
     id: "info-tip",

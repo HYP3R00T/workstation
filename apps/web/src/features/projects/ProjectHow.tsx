@@ -1,9 +1,10 @@
 // The part of a project's settings that says how it runs, as the mockup lays it out: the model its coordinator
 // delegates with, what the coordinator remembers, the studios that open here, and the
 // guide files every agent in it reads first.
+
 import type { Project, ProviderState, Workspace } from "@workstation/protocol";
 import { LayoutGridIcon } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useShell } from "@/app/shell.tsx";
 import { Notes, notesFor } from "@/features/memory/Notes.tsx";
 import { pickerChoices } from "@/features/models/ModelPicker.tsx";
@@ -11,6 +12,7 @@ import { chooseModel } from "@/features/models/ThinkingPicker.tsx";
 import { SettingSelect, SettingsRow } from "@/features/preferences/layout.tsx";
 import { usePreferences } from "@/features/preferences/use-preferences.tsx";
 import { useStudios } from "@/features/studios/runtime.ts";
+import { useFetched } from "@/lib/use-fetched.ts";
 
 const GUIDES = ["AGENTS.md", "CLAUDE.md", "GEMINI.md", ".cursorrules"];
 export function ProjectHow({
@@ -25,24 +27,19 @@ export function ProjectHow({
   const shell = useShell();
   const preferences = usePreferences();
   const studios = useStudios();
-  const [guides, setGuides] = useState<string[]>();
   const [showNotes, setShowNotes] = useState(false);
   const folder = project.folders[0];
-  useEffect(() => {
-    if (folder === undefined) return;
-    void fetch(
-      `/api/folders?${new URLSearchParams({ path: folder, files: "1", hidden: "1" })}`,
-    )
-      .then((response) => (response.ok ? response.json() : undefined))
-      .then((body: { files?: { name: string }[] } | undefined) =>
-        setGuides(
-          (body?.files ?? [])
-            .map((file) => file.name)
-            .filter((name) => GUIDES.includes(name)),
-        ),
-      )
-      .catch(() => setGuides([]));
-  }, [folder]);
+  const listing = useFetched<{ files?: { name: string }[] }>(
+    folder === undefined
+      ? undefined
+      : `/api/folders?${new URLSearchParams({ path: folder, files: "1", hidden: "1" })}`,
+  );
+  const guides =
+    listing.value === undefined && !listing.failed
+      ? undefined
+      : (listing.value?.files ?? [])
+          .map((file) => file.name)
+          .filter((name) => GUIDES.includes(name));
   const coordinator = workspace?.conversations.find(
     (item) => item.id === project.coordinator,
   );

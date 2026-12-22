@@ -2,9 +2,9 @@
 
 import type {
   ProjectIcon as IconId,
-  ProjectColor,
   ProjectIconName,
 } from "@workstation/protocol";
+import { ProjectColor } from "@workstation/protocol";
 import { withAccent } from "@workstation/protocol/themes";
 import { cn } from "@workstation/ui";
 import {
@@ -88,17 +88,7 @@ export const ICONS: Record<ProjectIconName, LucideIcon> = {
   lightbulb: LightbulbIcon,
 };
 
-export const COLORS: readonly ProjectColor[] = [
-  "default",
-  "blue",
-  "violet",
-  "pink",
-  "red",
-  "orange",
-  "amber",
-  "green",
-  "teal",
-];
+export const COLORS = ProjectColor.options;
 
 // Counts theme changes, so components re-read the theme when it changes.
 let themeVersion = 0;
