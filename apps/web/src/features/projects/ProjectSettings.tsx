@@ -21,36 +21,28 @@ import {
 import { FolderIcon, Trash2Icon } from "lucide-react";
 import { useState } from "react";
 import { AppFolders } from "@/components/AppFolders.tsx";
+import { ConfirmDialog, type ConfirmSpec } from "@/components/dialogs.tsx";
 import { OpenIn } from "@/components/OpenIn.tsx";
+import { ProjectIcon } from "@/components/ProjectIcon.tsx";
 import { SCOPES } from "@/components/scopes.tsx";
-import { prefillComposer } from "@/features/chat/prefill.ts";
+import { SettingsRow } from "@/components/settings/layout.tsx";
+import { SecretsList } from "@/components/settings/SecretsList.tsx";
+import { startChoices } from "@/features/agents/start-choices.ts";
 import { IconPicker } from "@/features/conversations/ProjectDialog.tsx";
-import { ProjectIcon } from "@/features/conversations/ProjectIcon.tsx";
-import {
-  ConfirmDialog,
-  type ConfirmSpec,
-} from "@/features/conversations/WorkspaceDialogs.tsx";
-import { workspaceApi } from "@/features/conversations/workspace.ts";
 import { pickerChoices } from "@/features/models/ModelPicker.tsx";
 import { THINKING_LABELS } from "@/features/models/thinking.ts";
-import { SettingsRow } from "@/features/preferences/layout.tsx";
-import { SecretsList } from "@/features/preferences/SecretsPage.tsx";
-import { usePreferences } from "@/features/preferences/use-preferences.tsx";
 import { PromptView } from "@/features/setup/PromptView.tsx";
 import { ThresholdRows } from "@/features/setup/ThresholdRows.tsx";
 import { useFetched } from "@/lib/use-fetched.ts";
-import { closeProjectSettings } from "./open.ts";
+import { usePreferences } from "@/state/preferences.tsx";
+import { prefillComposer } from "@/state/prefill.ts";
+import { closeProjectSettings } from "@/state/project-settings.ts";
+import { workspaceApi } from "@/state/workspace.ts";
 import { ProjectCoordinator } from "./ProjectCoordinator.tsx";
 import { ProjectGitHub } from "./ProjectGitHub.tsx";
 import { ProjectHow } from "./ProjectHow.tsx";
 import { ProjectToolsSkills } from "./ProjectToolsSkills.tsx";
-import {
-  Choice,
-  Group,
-  NameField,
-  startChoices,
-  TextSetting,
-} from "./project-fields.tsx";
+import { Choice, Group, NameField, TextSetting } from "./project-fields.tsx";
 import { SavedCommands } from "./SavedCommands.tsx";
 
 export function ProjectSettings({

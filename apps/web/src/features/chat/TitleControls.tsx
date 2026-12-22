@@ -14,9 +14,9 @@ import {
 } from "@workstation/ui";
 import { FolderInputIcon, PanelRightIcon, XIcon } from "lucide-react";
 import { useShortcut } from "@/commands/CommandProvider.tsx";
-import { ProjectIcon } from "@/features/conversations/ProjectIcon.tsx";
-import { workspaceApi } from "@/features/conversations/workspace.ts";
-import { usePaneClose, useToolbox } from "@/features/split/pane.tsx";
+import { ProjectIcon } from "@/components/ProjectIcon.tsx";
+import { usePaneClose, useToolbox } from "@/state/toolbox.ts";
+import { workspaceApi } from "@/state/workspace.ts";
 
 export function TitleControls({
   move,

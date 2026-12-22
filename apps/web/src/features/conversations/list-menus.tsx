@@ -39,12 +39,12 @@ import {
   Trash2Icon,
 } from "lucide-react";
 import type { ReactNode } from "react";
-import { openProjectSettings } from "@/features/projects/open.ts";
-import { openProjectPage } from "@/features/projects/project-page.ts";
+import { deleteSpec } from "@/components/dialogs.tsx";
+import { openProjectPage } from "@/state/project-page.ts";
+import { openProjectSettings } from "@/state/project-settings.ts";
+import { markUnread } from "@/state/run-state.ts";
+import { workspaceApi } from "@/state/workspace.ts";
 import type { Actions, Entry } from "./list-types.ts";
-import { markUnread } from "./run-state.ts";
-import { deleteSpec } from "./WorkspaceDialogs.tsx";
-import { workspaceApi } from "./workspace.ts";
 
 export function projectMenu(
   project: Project,

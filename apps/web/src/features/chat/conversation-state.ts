@@ -1,4 +1,5 @@
 // The state of the open conversation and how each event changes it; use-conversation.ts feeds it.
+
 import type {
   ImageAttachment,
   Item,
@@ -10,8 +11,7 @@ import type {
   SendMode,
   Workspace,
 } from "@workstation/protocol";
-
-export type Status = "connecting" | "live" | "offline" | "signed-out";
+import type { Status } from "@/state/connection.ts";
 
 export type Outgoing = {
   /** The conversation it was written in. */

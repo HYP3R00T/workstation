@@ -71,7 +71,7 @@ function check(tree: string): string | undefined {
   const steps: [string, string[]][] = [
     ["install", ["install", "--frozen-lockfile", "--prefer-offline"]],
     ["typecheck", ["-r", "typecheck"]],
-    ["test", ["-r", "test"]],
+    ["test", ["test"]],
     ["build", ["--filter", "@workstation/web", "build"]],
   ];
   for (const [name, args] of steps) {

@@ -12,8 +12,8 @@ import {
 } from "@workstation/ui";
 import { BotIcon, ChevronRightIcon, PanelRightOpenIcon } from "lucide-react";
 import { useState } from "react";
-import { requestAgent } from "@/features/panel/open-agent.ts";
-import { useOpenToolbox } from "@/features/split/pane.tsx";
+import { requestAgent } from "@/state/open-agent.ts";
+import { useOpenToolbox } from "@/state/toolbox.ts";
 import { delegateArgs } from "./delegate-args.ts";
 import type { ToolStep } from "./ToolSteps.tsx";
 

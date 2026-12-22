@@ -10,8 +10,8 @@ import {
 } from "@workstation/protocol/themes";
 import { ColorChoice, PickerGroup } from "@workstation/ui";
 import { useEffect, useReducer, useState } from "react";
-import { usePreferences } from "@/features/preferences/use-preferences.tsx";
 import { activeTheme, appearanceFrom, onThemeChange } from "@/lib/theme.ts";
+import { usePreferences } from "@/state/preferences.tsx";
 import { tryInPreview } from "./AppearancePreview.tsx";
 
 export function themeKey(mode: ThemeMode) {

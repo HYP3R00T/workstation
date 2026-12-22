@@ -20,10 +20,10 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { shortCount } from "@/features/chat/UsageChip.tsx";
-import { elapsed } from "@/features/conversations/run-state.ts";
-import { placeOf } from "@/features/conversations/workspace.ts";
-import { useNow } from "@/features/projects/use-now.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
+import { useNow } from "@/lib/use-now.ts";
+import { elapsed } from "@/state/run-state.ts";
+import { placeOf } from "@/state/workspace.ts";
 
 export const REPORT_KIND: Record<string, string> = {
   storage_failed: "Storage failed",

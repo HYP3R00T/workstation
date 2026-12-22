@@ -17,6 +17,8 @@ import type {
 } from "@workstation/protocol";
 import { useCallback, useEffect, useMemo, useReducer, useRef } from "react";
 import { call, compactConversation, create, read, request } from "@/lib/api.ts";
+import type { Status } from "@/state/connection.ts";
+import { prefillComposer, unsent } from "@/state/prefill.ts";
 import {
   EMPTY_LIVE,
   loadOutbox,
@@ -24,11 +26,9 @@ import {
   type Outgoing,
   reducer,
   type Shown,
-  type Status,
   saveOutbox,
   settleOutbox,
 } from "./conversation-state.ts";
-import { prefillComposer, unsent } from "./prefill.ts";
 
 /** The address of one of Durable's controls on the conversation streamed now. */
 function actionPath(

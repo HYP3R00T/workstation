@@ -3,10 +3,7 @@
 import type { SubscriptionUsage } from "@workstation/protocol";
 import { cn, Section, SettingsGroup } from "@workstation/ui";
 import { shortCount } from "@/features/chat/UsageChip.tsx";
-import {
-  useSubscriptions,
-  useSwitchAt,
-} from "@/features/machines/use-machine.ts";
+import { useSubscriptions, useSwitchAt } from "@/state/machine.ts";
 
 const when = (at: number) =>
   new Date(at).toLocaleString(undefined, {

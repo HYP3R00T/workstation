@@ -2,10 +2,10 @@
 
 import { type ProjectPaths, SKILL_GROUPS } from "@workstation/protocol";
 import type { Command } from "@/commands/registry.ts";
-import type { AgentRef } from "@/features/agents/use-agents.ts";
 import { groupTitle } from "@/features/switches/skill-groups.ts";
+import type { AgentRef } from "@/state/agents.ts";
+import type { SkillRef } from "@/state/skills.ts";
 import { type Trigger, writePath } from "./composer-tokens.ts";
-import type { SkillRef } from "./mentions.tsx";
 import type { Option } from "./SuggestionList.tsx";
 
 type Named = { name: string };

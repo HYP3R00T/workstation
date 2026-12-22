@@ -2,12 +2,8 @@
 
 import { cn, Hint, StatusDot } from "@workstation/ui";
 import { ActivityIcon, CpuIcon } from "lucide-react";
-import { useShell } from "@/app/shell-context.ts";
-import {
-  gigabytes,
-  useMachine,
-  useUsageTotal,
-} from "@/features/machines/use-machine.ts";
+import { gigabytes, useMachine, useUsageTotal } from "@/state/machine.ts";
+import { useShell } from "@/state/shell.ts";
 import { Card, Quiet } from "./card.tsx";
 
 export const compact = new Intl.NumberFormat(undefined, {

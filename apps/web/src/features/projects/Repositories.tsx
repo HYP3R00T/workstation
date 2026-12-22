@@ -17,10 +17,10 @@ import {
 } from "lucide-react";
 import { nextText } from "@/features/schedules/form.ts";
 import { useSchedules } from "@/features/schedules/use-schedules.ts";
+import { ago } from "@/lib/ago.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
 import { Block } from "./Block.tsx";
 import { inProject } from "./LatestResults.tsx";
-import { ago } from "./ProjectBoard.tsx";
 
 export function Repositories({
   projectId,

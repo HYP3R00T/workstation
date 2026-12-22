@@ -17,21 +17,18 @@ import {
   XIcon,
 } from "lucide-react";
 import { useEffect } from "react";
-import { useShell } from "@/app/shell-context.ts";
-import { placeOf } from "@/features/conversations/workspace.ts";
-import {
-  closeFile,
-  FileViewer,
-  useViewedFile,
-} from "@/features/files/viewer.tsx";
+import { FileViewer } from "@/features/files/viewer.tsx";
 import { SetupPanel, type SetupTarget } from "@/features/setup/SetupPanel.tsx";
-import { type ToolboxView, useToolbox } from "@/features/split/pane.tsx";
 import { toggleTerminal, useTerminalOpen } from "@/features/terminal/panel.ts";
+import { outputsOf } from "@/state/outputs.ts";
+import { useShell } from "@/state/shell.ts";
+import { type ToolboxView, useToolbox } from "@/state/toolbox.ts";
+import { closeFile, useViewedFile } from "@/state/viewed-file.ts";
+import { placeOf } from "@/state/workspace.ts";
 import { AgentsTab } from "./AgentsTab.tsx";
 import { CoordinatorPanel } from "./CoordinatorPanel.tsx";
 import { GitView, useRepository } from "./GitView.tsx";
 import { OutputsTab } from "./OutputsTab.tsx";
-import { outputsOf } from "./outputs.ts";
 import { SourcesTab } from "./SourcesTab.tsx";
 import { sourcesOf } from "./sources.ts";
 import { Quiet, StartCard, Tool } from "./toolbox-parts.tsx";

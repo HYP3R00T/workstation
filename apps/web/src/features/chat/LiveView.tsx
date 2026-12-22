@@ -4,10 +4,10 @@ import type { AskAnswer, Live } from "@workstation/protocol";
 import { Hint, IconButton, Spinner } from "@workstation/ui";
 import { CornerDownRightIcon, ListPlusIcon, XIcon } from "lucide-react";
 import { useEffect, useState } from "react";
+import { Markdown } from "@/components/Markdown.tsx";
+import { unsent } from "@/state/prefill.ts";
 import { AgentMessage } from "./AgentTurn.tsx";
 import { AskCard } from "./AskCard.tsx";
-import { Markdown } from "./Markdown.tsx";
-import { unsent } from "./prefill.ts";
 import { ErrorBlock, failureText, Notice } from "./transcript-parts.tsx";
 
 /** Messages waiting to go in, just above the box: steering ones join the work, queued ones wait for the answer. */

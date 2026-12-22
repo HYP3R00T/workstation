@@ -2,7 +2,7 @@
 
 import type { Project, Section } from "@workstation/protocol";
 import type { ReactNode } from "react";
-import type { ConfirmSpec, FormSpec } from "./WorkspaceDialogs.tsx";
+import type { ConfirmSpec, FormSpec } from "@/components/dialogs.tsx";
 
 export type Actions = {
   /** Shows a conversation, in the main pane or, with `side`, beside it. */

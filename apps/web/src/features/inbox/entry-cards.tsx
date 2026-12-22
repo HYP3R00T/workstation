@@ -5,9 +5,9 @@ import { Button, Kbd, StatusIcon } from "@workstation/ui";
 import { CheckIcon, Undo2Icon } from "lucide-react";
 import { AskCard } from "@/features/chat/AskCard.tsx";
 import { useConversation } from "@/features/chat/use-conversation.ts";
-import { workspaceApi } from "@/features/conversations/workspace.ts";
-import { ago } from "@/features/projects/ProjectBoard.tsx";
-import { decideProposal } from "./inbox.ts";
+import { ago } from "@/lib/ago.ts";
+import { decideProposal } from "@/state/inbox.ts";
+import { workspaceApi } from "@/state/workspace.ts";
 import { type Entry, proposalTitle } from "./inbox-entries.ts";
 
 /**

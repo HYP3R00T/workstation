@@ -19,7 +19,6 @@ import type {
 import { ErrorLine } from "@workstation/ui";
 import { type ReactNode, useMemo, useState } from "react";
 import { UsageChip } from "@/features/chat/UsageChip.tsx";
-import { ContextTab } from "@/features/panel/ContextTab.tsx";
 import {
   agentItems,
   skillItems,
@@ -35,6 +34,7 @@ import {
 } from "@/features/switches/switches.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
 import { compact } from "./ContextBreakdown.tsx";
+import { ContextTab } from "./ContextTab.tsx";
 import { FinalPromptButton } from "./FinalPrompt.tsx";
 import { SetupSection } from "./SetupSection.tsx";
 

@@ -11,10 +11,10 @@ import {
 } from "@workstation/ui";
 import { PencilIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
-import { CopyAction } from "./AgentTurn";
-import type { Outgoing } from "./conversation-state";
-import { MessageImages } from "./MessageImages";
-import { MarkedText, useAgentNames, useSkillNames } from "./mentions";
+import { CopyAction } from "./AgentTurn.tsx";
+import type { Outgoing } from "./conversation-state.ts";
+import { MessageImages } from "./MessageImages.tsx";
+import { MarkedText, useAgentNames, useSkillNames } from "./mentions.tsx";
 
 export function EditableUserMessage({
   text,

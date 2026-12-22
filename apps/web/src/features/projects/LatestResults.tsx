@@ -15,9 +15,10 @@ import {
   StatusIcon,
 } from "@workstation/ui";
 import { MessageSquareIcon, SquarePenIcon } from "lucide-react";
+import { ago } from "@/lib/ago.ts";
 import { Block } from "./Block.tsx";
 import type { Board } from "./board.ts";
-import { ago, usePreviews } from "./ProjectBoard.tsx";
+import { usePreviews } from "./ProjectBoard.tsx";
 
 const RESULTS = 5;
 

@@ -1,72 +1,19 @@
 // One pane of the split view: a whole conversation, with its own toolbox beside it and its own close button. Whatever
 // a conversation opens (its toolbox, a file, a sub-agent) opens in its own pane. Outside a split, the conversation's
 // toolbox is the shell's right sidebar.
+
 import {
   cn,
   ResizableHandle,
   ResizablePanel,
   ResizablePanelGroup,
 } from "@workstation/ui";
+import { type ReactNode, useMemo, useState } from "react";
 import {
-  createContext,
-  type ReactNode,
-  useContext,
-  useMemo,
-  useState,
-} from "react";
-import { useShell } from "@/app/shell-context.ts";
-import { createStore } from "@/lib/store.ts";
-
-export type ToolboxView = "files" | "review" | "git" | "agents" | "setup";
-
-export type ToolboxControls = {
-  open: boolean;
-  /** Shows or hides the toolbox; with `next`, sets it. */
-  toggle: (next?: boolean) => void;
-  /** The view open in the toolbox, or its list when undefined. */
-  view: ToolboxView | undefined;
-  setView: (view: ToolboxView | undefined) => void;
-};
-
-type PaneValue = {
-  toolbox: ToolboxControls;
-  /** Closes this pane. */
-  close: () => void;
-};
-
-const PaneContext = createContext<PaneValue | undefined>(undefined);
-const shellView = createStore<ToolboxView | undefined>(undefined);
-
-/** The toolbox of the conversation this is drawn in: its pane's, or the right sidebar's outside a split. */
-export function useToolbox(): ToolboxControls {
-  const pane = useContext(PaneContext);
-  const shell = useShell();
-  const view = shellView.use();
-  if (pane !== undefined) return pane.toolbox;
-  const open = shell.isOpen("right");
-  return {
-    open,
-    toggle: (next = !open) => {
-      if (next !== shell.isOpen("right")) shell.toggle("right");
-    },
-    view,
-    setView: shellView.set,
-  };
-}
-
-/** Opens the toolbox of the conversation this is drawn in, at `view`. */
-export function useOpenToolbox(): (view: ToolboxView) => void {
-  const toolbox = useToolbox();
-  return (view) => {
-    toolbox.setView(view);
-    toolbox.toggle(true);
-  };
-}
-
-/** Closes the pane this is drawn in; undefined outside a split. */
-export function usePaneClose(): (() => void) | undefined {
-  return useContext(PaneContext)?.close;
-}
+  PaneContext,
+  type PaneValue,
+  type ToolboxView,
+} from "@/state/toolbox.ts";
 
 export function Pane({
   toolbox,

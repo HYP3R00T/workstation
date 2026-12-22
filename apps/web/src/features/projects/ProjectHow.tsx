@@ -5,14 +5,14 @@
 import type { Project, ProviderState, Workspace } from "@workstation/protocol";
 import { LayoutGridIcon } from "lucide-react";
 import { useState } from "react";
-import { useShell } from "@/app/shell-context.ts";
+import { SettingSelect, SettingsRow } from "@/components/settings/layout.tsx";
 import { Notes, notesFor } from "@/features/memory/Notes.tsx";
 import { pickerChoices } from "@/features/models/ModelPicker.tsx";
 import { chooseModel } from "@/features/models/ThinkingPicker.tsx";
-import { SettingSelect, SettingsRow } from "@/features/preferences/layout.tsx";
-import { usePreferences } from "@/features/preferences/use-preferences.tsx";
 import { useStudios } from "@/features/studios/runtime.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
+import { usePreferences } from "@/state/preferences.tsx";
+import { useShell } from "@/state/shell.ts";
 
 const GUIDES = ["AGENTS.md", "CLAUDE.md", "GEMINI.md", ".cursorrules"];
 export function ProjectHow({

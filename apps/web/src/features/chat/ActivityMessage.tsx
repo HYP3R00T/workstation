@@ -17,7 +17,7 @@ import {
   LayoutGridIcon,
 } from "lucide-react";
 import type { ReactNode } from "react";
-import { Markdown } from "./Markdown.tsx";
+import { Markdown } from "@/components/Markdown.tsx";
 
 /** Agent-to-agent and system inputs stay available in the activity trace. */
 export function ActivityMessage({

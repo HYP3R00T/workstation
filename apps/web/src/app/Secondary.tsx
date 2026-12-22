@@ -7,18 +7,15 @@ import { GalleryNav } from "@/features/gallery/GalleryNav.tsx";
 import { InboxList } from "@/features/inbox/InboxList.tsx";
 import { MachinesPanel } from "@/features/machines/MachinesPanel.tsx";
 import { PreferencesNav } from "@/features/preferences/PreferencesNav.tsx";
+import type { SetupTarget } from "@/features/setup/SetupPanel.tsx";
+import { StudiosList } from "@/features/studios/StudiosList.tsx";
+import { closeProjectPage, useProjectPage } from "@/state/project-page.ts";
 import {
   closeProjectSettings,
   openProjectSettings,
-} from "@/features/projects/open.ts";
-import {
-  closeProjectPage,
-  useProjectPage,
-} from "@/features/projects/project-page.ts";
-import type { SetupTarget } from "@/features/setup/SetupPanel.tsx";
-import { StudiosList } from "@/features/studios/StudiosList.tsx";
+} from "@/state/project-settings.ts";
+import { type Activity, useShell } from "@/state/shell.ts";
 import type { Conversation } from "./App.tsx";
-import { type Activity, useShell } from "./shell-context.ts";
 
 export function Secondary({
   activity,

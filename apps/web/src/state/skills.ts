@@ -1,10 +1,16 @@
 // The skills found for the open conversation's project, for `$` in the message box and for marking `$skill` in
 // messages. Core puts a mentioned skill's instructions into the message the model gets.
 
-import type { SkillCatalog } from "@workstation/protocol";
+import type { SkillCatalog, SkillGroup } from "@workstation/protocol";
 import { useMemo } from "react";
-import type { SkillRef } from "@/features/chat/mentions.tsx";
 import { useFetched } from "@/lib/use-fetched.ts";
+
+export type SkillRef = {
+  name: string;
+  description: string;
+  /** The group it belongs to, shown beside it in the `$` list. */
+  group?: SkillGroup;
+};
 
 export function useSkills(
   enabled: boolean,

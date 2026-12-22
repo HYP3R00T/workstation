@@ -2,20 +2,14 @@
 // icon in sent messages (here) and in the message box (TokenInput.tsx). A `$` counts only when it names a skill that exists (so "$5" stays plain); an `@` is a path,
 // relative to the project's folder, written `@src/main.ts` or, when it has spaces, `@"my folder/a file.md"`; a `#` counts
 // only at the start of the message and only when it names an agent that exists.
-import type { SkillGroup } from "@workstation/protocol";
+
 import { Hint } from "@workstation/ui";
 import { createContext, type ReactNode, useContext, useMemo } from "react";
+import type { SkillRef } from "@/state/skills.ts";
 import { TOKEN_CLASS, TOKEN_ICON_CLASS, tokenIcon } from "./token-icons.tsx";
 import { findTokens } from "./tokens.ts";
 
 export { findMentions, type Mention } from "./mention-find.ts";
-
-export type SkillRef = {
-  name: string;
-  description: string;
-  /** The group it belongs to, shown beside it in the `$` list. */
-  group?: SkillGroup;
-};
 
 const NONE: ReadonlySet<string> = new Set();
 

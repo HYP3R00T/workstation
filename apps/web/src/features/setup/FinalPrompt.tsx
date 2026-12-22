@@ -24,7 +24,7 @@ import {
   XIcon,
 } from "lucide-react";
 import { useState } from "react";
-import { Markdown } from "@/features/chat/Markdown.tsx";
+import { Markdown } from "@/components/Markdown.tsx";
 import { read } from "@/lib/api.ts";
 
 /** The same labels as the live prompt on the coordinator's and a Lead's settings pages. */

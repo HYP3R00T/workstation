@@ -11,8 +11,8 @@ import {
   Command as CommandRoot,
 } from "@workstation/ui";
 import { useEffect, useState } from "react";
-import { usePreferences } from "@/features/preferences/use-preferences.tsx";
 import { activeTheme, appearanceFrom, previewTheme } from "@/lib/theme.ts";
+import { usePreferences } from "@/state/preferences.tsx";
 
 export function ThemePicker({
   open,

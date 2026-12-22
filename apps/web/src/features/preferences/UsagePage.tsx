@@ -25,12 +25,9 @@ import {
 import { CoinsIcon, RefreshCwIcon } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { money, shortCount } from "@/features/chat/UsageChip.tsx";
-import {
-  readUsageDays,
-  useUsageDays,
-} from "@/features/machines/use-machine.ts";
 import { read } from "@/lib/api.ts";
 import { createStore } from "@/lib/store.ts";
+import { readUsageDays, useUsageDays } from "@/state/machine.ts";
 
 type Period = "1" | "7" | "30" | "all";
 const PERIODS: { value: Period; label: string }[] = [

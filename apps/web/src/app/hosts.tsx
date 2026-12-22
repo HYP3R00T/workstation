@@ -3,22 +3,22 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useRegisterCommands } from "@/commands/CommandProvider.tsx";
 import type { Command } from "@/commands/registry.ts";
-import { placeOf } from "@/features/conversations/workspace.ts";
 import { revealSetting, searchEntries } from "@/features/preferences/search.ts";
-import {
-  closeProjectSettings,
-  openProjectSettings,
-  useProjectSettingsAsked,
-  useProjectSettingsTarget,
-} from "@/features/projects/open.ts";
-import { useProjectPage } from "@/features/projects/project-page.ts";
 import {
   refreshStudios,
   setStudioNavigator,
 } from "@/features/studios/runtime.ts";
 import { runInTerminal } from "@/features/terminal/panel.ts";
+import { useProjectPage } from "@/state/project-page.ts";
+import {
+  closeProjectSettings,
+  openProjectSettings,
+  useProjectSettingsAsked,
+  useProjectSettingsTarget,
+} from "@/state/project-settings.ts";
+import { useShell } from "@/state/shell.ts";
+import { placeOf } from "@/state/workspace.ts";
 import type { Conversation } from "./App.tsx";
-import { useShell } from "./shell-context.ts";
 
 /** Opens Preferences when a project's settings page is asked for, and a command for the current project's. */
 /**

@@ -10,11 +10,11 @@ import type {
 import type { Status } from "@workstation/ui";
 import { useMemo } from "react";
 import { failureText } from "@/features/conversations/RunStateMark.tsx";
-import { useUnreadSet } from "@/features/conversations/run-state.ts";
-import { placeOf } from "@/features/conversations/workspace.ts";
 import { boardOf } from "@/features/projects/board.ts";
-import { useNow } from "@/features/projects/use-now.ts";
 import { createStore } from "@/lib/store.ts";
+import { useNow } from "@/lib/use-now.ts";
+import { useUnreadSet } from "@/state/run-state.ts";
+import { placeOf } from "@/state/workspace.ts";
 
 const SAYS: Record<string, string> = {
   answered: "reported back",

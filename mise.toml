@@ -34,8 +34,8 @@ description = "Type-check every package"
 run = "pnpm -r typecheck"
 
 [tasks.test]
-description = "Run every package's tests"
-run = "pnpm -r test"
+description = "Check the code's structure and run every package's tests"
+run = "pnpm test"
 
 [tasks.build]
 description = "Build the web UI"

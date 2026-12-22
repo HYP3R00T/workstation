@@ -23,7 +23,7 @@ import {
 import { PlusIcon, RefreshCwIcon, RotateCcwIcon } from "lucide-react";
 import { useState } from "react";
 import { AppFolders } from "@/components/AppFolders.tsx";
-import { startChoices } from "@/features/projects/project-fields.tsx";
+import { startChoices } from "@/features/agents/start-choices.ts";
 import { call } from "@/lib/api.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
 import { AgentEditor } from "./AgentEditor.tsx";

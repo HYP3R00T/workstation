@@ -15,10 +15,10 @@ import {
 } from "@workstation/ui";
 import { CheckIcon, ExternalLinkIcon, InboxIcon } from "lucide-react";
 import { useEffect } from "react";
-import { ago } from "@/features/projects/ProjectBoard.tsx";
+import { ago } from "@/lib/ago.ts";
+import { markInboxRead, updateWork } from "@/state/inbox.ts";
 import { Keys, ProposalCard, Question } from "./entry-cards.tsx";
 import { EntryIcon } from "./InboxList.tsx";
-import { markInboxRead, updateWork } from "./inbox.ts";
 import {
   chosenStore,
   type Entry,

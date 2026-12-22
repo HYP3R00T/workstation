@@ -40,10 +40,10 @@ import {
   XIcon,
 } from "lucide-react";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { Avatar } from "@/components/Avatar.tsx";
 import { SkillIcon } from "@/components/icons.ts";
-import { ProjectIcon } from "@/features/conversations/ProjectIcon.tsx";
-import { Avatar } from "@/features/coordinator/Avatar.tsx";
-import { useProjectSettingsTarget } from "@/features/projects/open.ts";
+import { ProjectIcon } from "@/components/ProjectIcon.tsx";
+import { useProjectSettingsTarget } from "@/state/project-settings.ts";
 import {
   revealSetting,
   type SearchEntry,

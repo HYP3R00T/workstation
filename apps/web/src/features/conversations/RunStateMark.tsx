@@ -1,7 +1,12 @@
 // A conversation's run state as the app shows it everywhere: its StatusIcon and, while it works, a running timer.
 import { Hint, STATUS, StatusIcon } from "@workstation/ui";
 import { useEffect, useState } from "react";
-import { elapsed, failureText, type RunState, statusOf } from "./run-state.ts";
+import {
+  elapsed,
+  failureText,
+  type RunState,
+  statusOf,
+} from "@/state/run-state.ts";
 
 export { failureText };
 

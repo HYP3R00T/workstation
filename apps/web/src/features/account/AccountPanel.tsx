@@ -4,9 +4,10 @@ import type { Session, SessionList } from "@workstation/protocol";
 import { Badge, Button, Hint, IconButton, Skeleton } from "@workstation/ui";
 import { LogOutIcon } from "lucide-react";
 import { useState } from "react";
+import { agoInWords } from "@/lib/ago.ts";
 import { call } from "@/lib/api.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
-import { ago, shortClient } from "./format.ts";
+import { shortClient } from "./format.ts";
 import { signOut } from "./sign-out.ts";
 
 export function AccountPanel() {
@@ -72,8 +73,8 @@ export function AccountPanel() {
                   ) : null}
                 </Hint>
                 <p className="text-xs text-muted-foreground">
-                  Signed in {ago(session.createdAt, now)}, last seen{" "}
-                  {ago(session.lastSeenAt, now)}
+                  Signed in {agoInWords(session.createdAt, now)}, last seen{" "}
+                  {agoInWords(session.lastSeenAt, now)}
                 </p>
               </div>
               <IconButton

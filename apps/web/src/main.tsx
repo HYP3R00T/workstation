@@ -4,8 +4,8 @@ import "./styles/index.css";
 import { ErrorBoundary, TooltipProvider } from "@workstation/ui";
 import "@/features/appearance/reading.ts";
 import App from "@/app/App.tsx";
-import { clientPreferences } from "@/features/preferences/use-preferences.tsx";
 import { appearanceFrom, startTheme } from "@/lib/theme.ts";
+import { clientPreferences } from "@/state/preferences.tsx";
 
 // Paint with the last known theme before Core answers, so there is no flash.
 startTheme(appearanceFrom(clientPreferences()?.values));

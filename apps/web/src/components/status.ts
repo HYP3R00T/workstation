@@ -1,6 +1,6 @@
 // The connection state: the words for each, and its light (a StatusDot tone; it pulses while it is not settled).
 import type { StatusTone } from "@workstation/ui";
-import type { Status } from "@/features/chat/conversation-state.ts";
+import type { Status } from "@/state/connection.ts";
 
 export const STATUS: Record<
   Status,

@@ -9,10 +9,10 @@ import {
   SettingsGroup,
   SettingsRow,
 } from "@workstation/ui";
+import { DeclaredRows } from "@/components/settings/DeclaredRows.tsx";
 import { ModelSelect } from "@/features/models/ModelSelect.tsx";
 import { ModelsPanel } from "@/features/models/ModelsPanel.tsx";
-import { DeclaredRows } from "./rows.tsx";
-import { usePreferences } from "./use-preferences.tsx";
+import { usePreferences } from "@/state/preferences.tsx";
 
 export function ModelsPage({ state }: { state: ProviderState | undefined }) {
   return (

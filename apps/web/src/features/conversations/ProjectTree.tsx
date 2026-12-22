@@ -17,16 +17,18 @@ import {
   SquarePenIcon,
 } from "lucide-react";
 import { type ReactNode, useState } from "react";
+import { ProjectIcon } from "@/components/ProjectIcon.tsx";
+import { openProjectPage, useProjectPage } from "@/state/project-page.ts";
+import { workspaceApi } from "@/state/workspace.ts";
 import {
-  openProjectPage,
-  useProjectPage,
-} from "@/features/projects/project-page.ts";
-import { ConversationList, ICON_STEP, NAME_X, Row } from "./ConversationRow";
-import { projectMenu } from "./list-menus";
-import type { Actions, Entry } from "./list-types";
-import { ProjectIcon } from "./ProjectIcon";
-import { setProjectOpen, useProjectOpen } from "./project-folds";
-import { workspaceApi } from "./workspace";
+  ConversationList,
+  ICON_STEP,
+  NAME_X,
+  Row,
+} from "./ConversationRow.tsx";
+import { projectMenu } from "./list-menus.tsx";
+import type { Actions, Entry } from "./list-types.ts";
+import { setProjectOpen, useProjectOpen } from "./project-folds.ts";
 
 export type ProjectSort = "created" | "updated" | "manual";
 

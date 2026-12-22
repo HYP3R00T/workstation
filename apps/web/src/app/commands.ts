@@ -9,10 +9,10 @@ import type { Choice, Command } from "@/commands/registry.ts";
 import { signOut } from "@/features/account/sign-out.ts";
 import type { QuickPick } from "@/features/models/QuickPicks.tsx";
 import { openShortcutSheet } from "@/features/palette/ShortcutSheet.tsx";
-import { usePreferences } from "@/features/preferences/use-preferences.tsx";
 import { toggleTerminal } from "@/features/terminal/panel.ts";
 import { activeTheme } from "@/lib/theme.ts";
-import { type Shell, useShell } from "./shell-context.ts";
+import { usePreferences } from "@/state/preferences.tsx";
+import { type Shell, useShell } from "@/state/shell.ts";
 
 /** Focus the chat's message box. */
 export function focusChatInput(): void {

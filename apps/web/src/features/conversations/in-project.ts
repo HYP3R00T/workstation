@@ -5,7 +5,7 @@ import type {
   Project,
   Workspace,
 } from "@workstation/protocol";
-import { placeOf } from "./workspace";
+import { placeOf } from "@/state/workspace.ts";
 
 /** Whether a conversation belongs to a project: in one of its sections, or a worker of its coordinator. */
 export function inProject(

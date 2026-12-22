@@ -4,7 +4,7 @@ import type { Workspace } from "@workstation/protocol";
 import { cn } from "@workstation/ui";
 import { ActivityIcon, CircleXIcon, TriangleAlertIcon } from "lucide-react";
 import type { ReactNode } from "react";
-import { gigabytes, useMachine } from "@/features/machines/use-machine.ts";
+import { gigabytes, useMachine } from "@/state/machine.ts";
 import { setTab, type Tab, TITLES, tabStore } from "./activity-tabs.ts";
 
 /** The side column: the pages, then this computer's load. */

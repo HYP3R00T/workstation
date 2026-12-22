@@ -2,10 +2,11 @@
 // loaded transcript. A file the viewer can show opens on click, in place of the list.
 import type { Item } from "@workstation/protocol";
 import { Hint } from "@workstation/ui";
-import { kindOf } from "@/features/files/kinds.ts";
-import { FileTypeIcon, showFile } from "@/features/files/viewer.tsx";
+import { FileTypeIcon } from "@/features/files/viewer.tsx";
 import { SetupSection } from "@/features/setup/SetupSection.tsx";
-import { outputsOf } from "./outputs.ts";
+import { kindOf } from "@/lib/file-kinds.ts";
+import { outputsOf } from "@/state/outputs.ts";
+import { showFile } from "@/state/viewed-file.ts";
 
 export function OutputsTab({
   conversationId,

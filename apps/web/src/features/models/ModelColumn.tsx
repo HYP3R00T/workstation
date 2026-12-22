@@ -18,9 +18,9 @@ import {
   UnplugIcon,
 } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
-import { usePreferences } from "@/features/preferences/use-preferences.tsx";
 import { read } from "@/lib/api.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
+import { usePreferences } from "@/state/preferences.tsx";
 import {
   connectionText,
   contextLabel,

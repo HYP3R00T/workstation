@@ -1,7 +1,7 @@
 // An agent's face: its `avatar` seed (its name when it has none) in its `color`, as the coordinator's is drawn. Used in
 // the agents lists, the `#` list and the conversation header, so one agent looks the same everywhere.
 import { ProjectColor } from "@workstation/protocol";
-import { Avatar } from "@/features/coordinator/Avatar.tsx";
+import { Avatar } from "./Avatar.tsx";
 
 /** A colour name an agent file gave, when it is one of the project colours; otherwise the default. */
 export function agentColor(color: string | undefined): ProjectColor {

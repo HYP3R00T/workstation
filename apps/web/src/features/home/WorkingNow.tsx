@@ -3,9 +3,9 @@
 import type { Workspace } from "@workstation/protocol";
 import { StatusIcon } from "@workstation/ui";
 import { LoaderIcon } from "lucide-react";
-import { elapsed } from "@/features/conversations/run-state.ts";
-import { placeOf } from "@/features/conversations/workspace.ts";
 import type { Board } from "@/features/projects/board.ts";
+import { elapsed } from "@/state/run-state.ts";
+import { placeOf } from "@/state/workspace.ts";
 import { Card, Quiet } from "./card.tsx";
 
 export const ROW =

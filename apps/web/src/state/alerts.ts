@@ -2,11 +2,7 @@
 // conversation's run state now with the one seen before, so a state that was already there when the page loaded
 // never notifies.
 import type { ConversationInfo } from "@workstation/protocol";
-import {
-  failureText,
-  type RunState,
-  runState,
-} from "@/features/conversations/run-state.ts";
+import { failureText, type RunState, runState } from "./run-state.ts";
 
 export type Alert = {
   id: number;

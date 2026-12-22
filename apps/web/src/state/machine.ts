@@ -8,8 +8,8 @@ import type {
   UsageSummary,
 } from "@workstation/protocol";
 import { useSyncExternalStore } from "react";
-import { usePreferences } from "@/features/preferences/use-preferences.tsx";
 import { read as fetchJson } from "@/lib/api.ts";
+import { usePreferences } from "./preferences.tsx";
 
 export type MachineLoad = {
   hostname: string;

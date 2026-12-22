@@ -31,11 +31,11 @@ import {
   XIcon,
 } from "lucide-react";
 import { useState } from "react";
+import { ProjectIcon } from "@/components/ProjectIcon.tsx";
 import { ProjectDialog } from "@/features/conversations/ProjectDialog.tsx";
-import { ProjectIcon } from "@/features/conversations/ProjectIcon.tsx";
 import { knownMachines, LOCAL_MACHINE } from "@/features/machines/machines.ts";
-import { openProjectSettings } from "@/features/projects/open.ts";
-import { useToolbox } from "@/features/split/pane.tsx";
+import { openProjectSettings } from "@/state/project-settings.ts";
+import { useToolbox } from "@/state/toolbox.ts";
 
 const CHIP = "h-7 gap-1.5 px-2 text-xs font-normal text-muted-foreground";
 

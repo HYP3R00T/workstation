@@ -22,12 +22,12 @@ import {
   SearchIcon,
   SquareKanbanIcon,
 } from "lucide-react";
-import { Avatar } from "@/features/coordinator/Avatar.tsx";
-import { openProjectPage } from "@/features/projects/project-page.ts";
+import { Avatar } from "@/components/Avatar.tsx";
+import { ProjectIcon } from "@/components/ProjectIcon.tsx";
+import { openProjectPage } from "@/state/project-page.ts";
 import { Row } from "./ConversationRow.tsx";
-import { ALL, LOOSE } from "./list-focus";
+import { ALL, LOOSE } from "./list-focus.ts";
 import type { Actions } from "./list-types.ts";
-import { ProjectIcon } from "./ProjectIcon.tsx";
 
 /** Athena, above every project: a conversation like the others, opened from here, beside another or in place of it. */
 export function AthenaRow({

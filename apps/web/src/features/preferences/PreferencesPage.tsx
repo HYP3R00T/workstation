@@ -27,17 +27,17 @@ import {
 } from "@workstation/ui";
 import { ArrowLeftIcon, MonitorIcon, RotateCcwIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
+import { ConfirmDialog, type ConfirmSpec } from "@/components/dialogs.tsx";
 import { SCOPES } from "@/components/scopes.tsx";
+import { DeclaredRows } from "@/components/settings/DeclaredRows.tsx";
+import { PAGE_WIDTH, PageWidth } from "@/components/settings/layout.tsx";
 import { AppearanceTab } from "@/features/appearance/AppearanceTab.tsx";
-import type { Status } from "@/features/chat/conversation-state.ts";
-import {
-  ConfirmDialog,
-  type ConfirmSpec,
-} from "@/features/conversations/WorkspaceDialogs.tsx";
 import { CoordinatorPreferences } from "@/features/coordinator/CoordinatorPreferences.tsx";
 import { MachineTabs } from "@/features/machines/MachineTabs.tsx";
 import { usePreferenceMachine } from "@/features/machines/preference-machine.ts";
 import { PersonalizationPage } from "@/features/personalization/PersonalizationPage.tsx";
+import type { Status } from "@/state/connection.ts";
+import { usePreferences } from "@/state/preferences.tsx";
 import { AboutPage } from "./AboutPage.tsx";
 import { AgentsPage } from "./AgentsPage.tsx";
 import { ApplicationPage } from "./ApplicationPage.tsx";
@@ -45,15 +45,12 @@ import { ConversationsPage } from "./ConversationsPage.tsx";
 import { GeneralPage } from "./GeneralPage.tsx";
 import { InstructionsPage } from "./InstructionsPage.tsx";
 import { KeyboardTab } from "./KeyboardTab.tsx";
-import { PAGE_WIDTH, PageWidth } from "./layout.tsx";
 import { ModelsPage } from "./ModelsPage.tsx";
 import { NAV_TITLES } from "./PreferencesNav.tsx";
-import { DeclaredRows } from "./rows.tsx";
 import { SecretsPage } from "./SecretsPage.tsx";
 import { SkillsPage } from "./SkillsPage.tsx";
 import { StudiosPage } from "./StudiosPage.tsx";
 import { ToolsPage } from "./ToolsPage.tsx";
-import { usePreferences } from "./use-preferences.tsx";
 
 export function PreferencesPage({
   tab,

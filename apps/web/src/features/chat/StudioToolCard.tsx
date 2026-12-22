@@ -3,8 +3,12 @@
 import type { ToolCardProps } from "@workstation/studio-api";
 import { ErrorBoundary } from "@workstation/ui";
 import { createElement, type FunctionComponent, type ReactNode } from "react";
-import type { ToolStep } from "@/features/chat/ToolSteps.tsx";
-import { openStudio, studioCard, useStudios } from "./runtime.ts";
+import {
+  openStudio,
+  studioCard,
+  useStudios,
+} from "@/features/studios/runtime.ts";
+import type { ToolStep } from "./ToolSteps.tsx";
 
 function argsOf(step: ToolStep): Record<string, unknown> {
   try {

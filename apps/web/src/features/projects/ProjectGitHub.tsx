@@ -21,8 +21,8 @@ import {
   MessageSquarePlusIcon,
   RefreshCwIcon,
 } from "lucide-react";
+import { ago } from "@/lib/ago.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
-import { ago } from "./ProjectBoard.tsx";
 
 const CHECKS: Record<
   NonNullable<ProjectGitHubItem["checks"]>,

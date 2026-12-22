@@ -12,11 +12,12 @@ import {
   StatusIcon,
 } from "@workstation/ui";
 import { CircleCheckIcon } from "lucide-react";
+import { ago } from "@/lib/ago.ts";
+import { openProjectPage } from "@/state/project-page.ts";
 import { Block } from "./Block.tsx";
 import { type Board, COLUMNS } from "./board.ts";
 import { LatestResults } from "./LatestResults.tsx";
-import { ago, BoardCard, usePreviews } from "./ProjectBoard.tsx";
-import { openProjectPage } from "./project-page.ts";
+import { BoardCard, usePreviews } from "./ProjectBoard.tsx";
 import { ComingUp, Repositories } from "./Repositories.tsx";
 
 export function Overview({

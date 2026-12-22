@@ -16,56 +16,11 @@ import {
   ZoomInIcon,
   ZoomOutIcon,
 } from "lucide-react";
-import {
-  createContext,
-  useContext,
-  useEffect,
-  useState,
-  useSyncExternalStore,
-} from "react";
-import { Markdown, MarkdownCode } from "@/features/chat/Markdown.tsx";
-import { useOpenToolbox } from "@/features/split/pane.tsx";
+import { useEffect, useState } from "react";
+import { Markdown, MarkdownCode } from "@/components/Markdown.tsx";
 import { request } from "@/lib/api.ts";
-import { type FileKind, kindOf, languageOf, nameOf } from "./kinds.ts";
-
-/** The conversation whose project folder a path in a reply is relative to. */
-export const FilesContext = createContext<number | undefined>(undefined);
-
-type Viewing = { conversationId: number; path: string };
-let viewing: Viewing | undefined;
-const listeners = new Set<() => void>();
-const set = (next: Viewing | undefined) => {
-  viewing = next;
-  for (const listen of listeners) listen();
-};
-
-/** The file the panel shows now, if any. */
-export function useViewedFile(): Viewing | undefined {
-  return useSyncExternalStore(
-    (listen) => {
-      listeners.add(listen);
-      return () => listeners.delete(listen);
-    },
-    () => viewing,
-  );
-}
-
-export const closeFile = () => set(undefined);
-
-/** Shows a file of a conversation's project in the panel's viewer. */
-export const showFile = (conversationId: number, path: string) =>
-  set({ conversationId, path });
-
-/** Opens a file of the current conversation's project in the panel; undefined outside a conversation. */
-export function useOpenFile(): ((path: string) => void) | undefined {
-  const conversationId = useContext(FilesContext);
-  const openToolbox = useOpenToolbox();
-  if (conversationId === undefined) return undefined;
-  return (path) => {
-    set({ conversationId, path });
-    openToolbox("files");
-  };
-}
+import { type FileKind, kindOf, languageOf, nameOf } from "@/lib/file-kinds.ts";
+import { useOpenFile } from "@/state/viewed-file.ts";
 
 const ICONS: Record<FileKind, typeof FileIcon> = {
   html: FileCodeIcon,

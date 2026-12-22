@@ -5,7 +5,7 @@ import { Avatar as DiceBear, Style } from "@dicebear/core";
 import gaze from "@dicebear/styles/gaze.json";
 import type { ProjectColor } from "@workstation/protocol";
 import { cn } from "@workstation/ui";
-import { useProjectColor } from "@/features/conversations/ProjectIcon.tsx";
+import { useProjectColor } from "./ProjectIcon.tsx";
 
 /** The faces offered in Preferences, one for each of gaze's eleven shapes and three more; any seed draws one. */
 export const AVATAR_SEEDS = [

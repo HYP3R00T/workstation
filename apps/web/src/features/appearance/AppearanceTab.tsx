@@ -36,13 +36,13 @@ import {
   UploadIcon,
 } from "lucide-react";
 import { useRef, useState } from "react";
-import { SettingRow } from "@/features/preferences/SettingRow.tsx";
-import { usePreferences } from "@/features/preferences/use-preferences.tsx";
+import { SettingRow } from "@/components/settings/SettingRow.tsx";
 import {
   type AppearanceMode,
   activeTheme,
   appearanceFrom,
 } from "@/lib/theme.ts";
+import { usePreferences } from "@/state/preferences.tsx";
 import { AccentSection, themeKey, useShownTheme } from "./AccentSection.tsx";
 import { MiniApp, tryInPreview } from "./AppearancePreview.tsx";
 import { FontPicker } from "./FontPicker.tsx";

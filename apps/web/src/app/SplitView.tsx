@@ -16,8 +16,8 @@ import {
 } from "react";
 import { useRegisterCommands } from "@/commands/CommandProvider.tsx";
 import type { Command } from "@/commands/registry.ts";
-import { ProjectIcon } from "@/features/conversations/ProjectIcon.tsx";
-import { placeOf } from "@/features/conversations/workspace.ts";
+import { Pane } from "@/components/Pane.tsx";
+import { ProjectIcon } from "@/components/ProjectIcon.tsx";
 import { ModelControl } from "@/features/models/ModelControl.tsx";
 import {
   type QuickPick,
@@ -25,14 +25,14 @@ import {
   quickPickItems,
 } from "@/features/models/QuickPicks.tsx";
 import { settingOf } from "@/features/models/ThinkingPicker.tsx";
-import { usePreferences } from "@/features/preferences/use-preferences.tsx";
 import { ContextMeter } from "@/features/setup/ContextMeter.tsx";
-import { Pane } from "@/features/split/pane.tsx";
 import { SidePane } from "@/features/split/SidePane.tsx";
-import { openSide, sideNow, useSide } from "@/features/split/split.ts";
+import { usePreferences } from "@/state/preferences.tsx";
+import { useShell } from "@/state/shell.ts";
+import { openSide, sideNow, useSide } from "@/state/side.ts";
+import { placeOf } from "@/state/workspace.ts";
 import type { Conversation } from "./App.tsx";
 import { quickPickChoices } from "./commands.ts";
-import { useShell } from "./shell-context.ts";
 
 /** A new conversation's title: "New conversation", in its project when it has one. */
 export function DraftTitle({ conversation }: { conversation: Conversation }) {

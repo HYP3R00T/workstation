@@ -4,7 +4,7 @@ import type { ProjectColor } from "@workstation/protocol";
 import { GlyphChoice, Hint, InfoTip } from "@workstation/ui";
 import { cn } from "cn";
 import { XIcon } from "lucide-react";
-import { useProjectColor } from "@/features/conversations/ProjectIcon.tsx";
+import { useProjectColor } from "@/components/ProjectIcon.tsx";
 
 export function Swatch({
   color,

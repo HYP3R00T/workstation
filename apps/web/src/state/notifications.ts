@@ -3,8 +3,8 @@
 // notification settings on the Application page.
 import type { ConversationInfo } from "@workstation/protocol";
 import { useEffect, useRef } from "react";
-import { usePreferences } from "@/features/preferences/use-preferences.tsx";
 import { alertsFor, needsYou, type Seen, seenOf, titleWith } from "./alerts.ts";
+import { usePreferences } from "./preferences.tsx";
 
 /** Asks the browser to allow notifications; true when they are allowed. */
 export async function allowNotifications(): Promise<boolean> {

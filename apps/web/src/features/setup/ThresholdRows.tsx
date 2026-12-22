@@ -12,8 +12,8 @@ import {
   CollapsibleTrigger,
 } from "@workstation/ui";
 import { ChevronRightIcon } from "lucide-react";
-import { SettingSelect, SettingsRow } from "@/features/preferences/layout.tsx";
-import { usePreferences } from "@/features/preferences/use-preferences.tsx";
+import { SettingSelect, SettingsRow } from "@/components/settings/layout.tsx";
+import { usePreferences } from "@/state/preferences.tsx";
 
 type Thresholds = NonNullable<ConversationInfo["compaction"]>;
 type Field = keyof Thresholds;

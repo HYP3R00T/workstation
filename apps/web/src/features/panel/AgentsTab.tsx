@@ -12,15 +12,17 @@ import type {
 import { cn, ErrorLine, IconButton, StatusIcon } from "@workstation/ui";
 import { ArrowLeftIcon, SquareIcon } from "lucide-react";
 import { useEffect, useState } from "react";
+import { Markdown } from "@/components/Markdown.tsx";
 import { ActivityMessage } from "@/features/chat/ActivityMessage.tsx";
-import { Markdown } from "@/features/chat/Markdown.tsx";
 import { ToolSteps } from "@/features/chat/ToolSteps.tsx";
 import { useSubagents } from "@/features/chat/WorkerTray.tsx";
 import { SetupSection } from "@/features/setup/SetupSection.tsx";
 import { label, state } from "@/features/tasks/task-text.ts";
+import { ago } from "@/lib/ago.ts";
 import { call } from "@/lib/api.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
-import { takeAgentRequest, useAgentRequest } from "./open-agent.ts";
+import { useNow } from "@/lib/use-now.ts";
+import { takeAgentRequest, useAgentRequest } from "@/state/open-agent.ts";
 
 function elapsed(since: number | undefined, now: number): string {
   if (since === undefined) return "";
@@ -30,27 +32,6 @@ function elapsed(since: number | undefined, now: number): string {
   return minutes < 60
     ? `${minutes}m ${seconds % 60}s`
     : `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
-}
-
-/** How long ago, in the one largest unit: "now", "5m", "2h", "3d". */
-function ago(since: number | undefined, now: number): string {
-  if (since === undefined) return "";
-  const seconds = Math.max(0, Math.round((now - since) / 1000));
-  if (seconds < 10) return "now";
-  if (seconds < 60) return `${seconds}s`;
-  const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `${minutes}m`;
-  const hours = Math.floor(minutes / 60);
-  return hours < 24 ? `${hours}h` : `${Math.floor(hours / 24)}d`;
-}
-
-function useNow(interval: number): number {
-  const [now, setNow] = useState(Date.now);
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), interval);
-    return () => clearInterval(timer);
-  }, [interval]);
-  return now;
 }
 
 /** The first line of a task, without its Markdown marks. */
@@ -149,7 +130,7 @@ export function AgentsTab({
                       {titleOf(agent.task, `Subagent ${agent.id}`)}
                     </span>
                     <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-                      {ago(agent.startedAt ?? task?.since, now)}
+                      {ago(agent.startedAt ?? task?.since ?? now, now)}
                     </span>
                   </button>
                   {agent.running ? (

@@ -30,22 +30,19 @@ import {
   SquareArrowOutUpRightIcon,
 } from "lucide-react";
 import { useEffect, useState } from "react";
+import { AVATAR_SEEDS, Avatar } from "@/components/Avatar.tsx";
+import { ConfirmDialog, type ConfirmSpec } from "@/components/dialogs.tsx";
 import { OpenIn } from "@/components/OpenIn.tsx";
-import {
-  ConfirmDialog,
-  type ConfirmSpec,
-} from "@/features/conversations/WorkspaceDialogs.tsx";
-import { workspaceApi } from "@/features/conversations/workspace.ts";
-import { DeclaredRows } from "@/features/preferences/rows.tsx";
-import { usePreferences } from "@/features/preferences/use-preferences.tsx";
+import { DeclaredRows } from "@/components/settings/DeclaredRows.tsx";
 import { PromptView } from "@/features/setup/PromptView.tsx";
-import { AthenaTools } from "./AthenaTools";
-import { AVATAR_SEEDS, Avatar } from "./Avatar";
+import { usePreferences } from "@/state/preferences.tsx";
+import { workspaceApi } from "@/state/workspace.ts";
+import { AthenaTools } from "./AthenaTools.tsx";
 import {
   ADMIN_MODE_OPTIONS,
   type Draft,
   Instructions,
-} from "./CoordinatorInstructions";
+} from "./CoordinatorInstructions.tsx";
 
 export function ProfileForm({
   profile,

@@ -4,9 +4,10 @@ import type { ConversationInfo, Workspace } from "@workstation/protocol";
 import { cn } from "@workstation/ui";
 import { BotIcon, HistoryIcon } from "lucide-react";
 import { useEffect, useState } from "react";
-import { ago } from "@/features/projects/ProjectBoard.tsx";
+import { ago } from "@/lib/ago.ts";
+import { elapsed, type RunState, runState } from "@/state/run-state.ts";
 import { Row } from "./ConversationRow.tsx";
-import { inProject } from "./in-project";
+import { inProject } from "./in-project.ts";
 import {
   conversationMenu,
   MoreMenu,
@@ -16,7 +17,6 @@ import {
 import type { Actions } from "./list-types.ts";
 import { ArchivedList } from "./ProjectTree.tsx";
 import { failureText, RunStateIcon } from "./RunStateMark.tsx";
-import { elapsed, type RunState, runState } from "./run-state.ts";
 
 export type Group = "needs" | "running" | "review" | "done" | "earlier";
 

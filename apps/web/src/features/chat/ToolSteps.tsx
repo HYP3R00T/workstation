@@ -22,13 +22,13 @@ import {
   WrenchIcon,
 } from "lucide-react";
 import type { ReactNode } from "react";
-import { kindOf } from "@/features/files/kinds.ts";
 import { FileCard } from "@/features/files/viewer.tsx";
 import { studioCard, useStudios } from "@/features/studios/runtime.ts";
-import { StudioToolCard } from "@/features/studios/StudioToolCard.tsx";
+import { kindOf } from "@/lib/file-kinds.ts";
 import { ADMIN_STEPS, AdminCard } from "./AdminCard.tsx";
 import { DelegateCard } from "./DelegateCard.tsx";
 import { isHandoffCall } from "./delegate-args.ts";
+import { StudioToolCard } from "./StudioToolCard.tsx";
 
 /** One tool call with what came back, when it has. */
 export type ToolStep = {

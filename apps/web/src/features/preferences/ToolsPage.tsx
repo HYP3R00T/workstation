@@ -25,6 +25,7 @@ import {
 } from "@workstation/ui";
 import { RefreshCwIcon, TerminalSquareIcon } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import { DeclaredRows, Fact } from "@/components/settings/DeclaredRows.tsx";
 import { toolItems } from "@/features/switches/groups.tsx";
 import {
   type SwitchItem,
@@ -33,8 +34,7 @@ import {
 import { ToolDetails } from "@/features/switches/ToolDetails.tsx";
 import { read, request } from "@/lib/api.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
-import { DeclaredRows, Fact } from "./rows.tsx";
-import { usePreferences } from "./use-preferences.tsx";
+import { usePreferences } from "@/state/preferences.tsx";
 
 type RtkStatus = { found: boolean; version?: string; problem?: string };
 

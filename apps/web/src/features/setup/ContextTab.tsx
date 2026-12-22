@@ -7,9 +7,9 @@ import type {
   UsageSummary,
   Workspace,
 } from "@workstation/protocol";
-import { ExtraRow } from "@/features/setup/ContextBreakdown.tsx";
-import { ContextSection } from "@/features/setup/ContextSection.tsx";
 import { useFetched } from "@/lib/use-fetched.ts";
+import { ExtraRow } from "./ContextBreakdown.tsx";
+import { ContextSection } from "./ContextSection.tsx";
 
 const money = new Intl.NumberFormat(undefined, {
   style: "currency",

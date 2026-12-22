@@ -14,9 +14,9 @@ import {
 import { type ComponentProps, memo } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { looksLikeFile, pathOfLink } from "@/features/files/kinds.ts";
-import { useOpenFile } from "@/features/files/viewer.tsx";
-import { useHighlightedCode } from "@/hooks/use-highlighted-code.ts";
+import { looksLikeFile, pathOfLink } from "@/lib/file-kinds.ts";
+import { useHighlightedCode } from "@/lib/use-highlighted-code.ts";
+import { useOpenFile } from "@/state/viewed-file.ts";
 
 /** A fenced code block: shadcn/ui's Code Block, highlighted line by line as it streams. */
 export function MarkdownCode({ code, lang }: { code: string; lang: string }) {

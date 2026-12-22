@@ -10,8 +10,8 @@ import {
   LayoutGridIcon,
   MessageCircleQuestionIcon,
 } from "lucide-react";
-import { ago } from "@/features/projects/ProjectBoard.tsx";
-import { markInboxRead } from "./inbox.ts";
+import { ago } from "@/lib/ago.ts";
+import { markInboxRead } from "@/state/inbox.ts";
 import {
   chosenStore,
   type Entry,

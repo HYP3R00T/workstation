@@ -34,7 +34,12 @@ import {
   useState,
 } from "react";
 import { useDefaultLayout, usePanelRef } from "react-resizable-panels";
-import { type Activity, type Shell, ShellContext } from "./shell-context.ts";
+import {
+  type Activity,
+  type Shell,
+  ShellContext,
+  type SidebarId,
+} from "@/state/shell.ts";
 import {
   ACTIVITY_KEY,
   LAYOUT_ID,
@@ -45,7 +50,6 @@ import {
   PRIMARY_WIDTH,
   PRIMARY_WIDTH_KEY,
   SECONDARY_KEY,
-  type SidebarId,
   SLIDE,
   startActivity,
   stored,

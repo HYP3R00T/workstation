@@ -8,7 +8,7 @@ import {
   Switch,
 } from "@workstation/ui";
 import { SlidersHorizontalIcon } from "lucide-react";
-import { useShell } from "@/app/shell-context.ts";
+import { useShell } from "@/state/shell.ts";
 import { defaultHidden, HOME_CARDS, setHome, useHome } from "./home.ts";
 import { ScenePicker } from "./ScenePicker.tsx";
 

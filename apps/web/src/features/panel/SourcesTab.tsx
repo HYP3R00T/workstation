@@ -1,9 +1,10 @@
 // The panel's Sources section: the files the conversation read. Shown only when it read any.
 import type { Item } from "@workstation/protocol";
 import { Hint } from "@workstation/ui";
-import { kindOf } from "@/features/files/kinds.ts";
-import { FileTypeIcon, showFile } from "@/features/files/viewer.tsx";
+import { FileTypeIcon } from "@/features/files/viewer.tsx";
 import { SetupSection } from "@/features/setup/SetupSection.tsx";
+import { kindOf } from "@/lib/file-kinds.ts";
+import { showFile } from "@/state/viewed-file.ts";
 import { sourcesOf } from "./sources.ts";
 
 export function SourcesTab({

@@ -16,7 +16,7 @@ import { ScrollTextIcon } from "lucide-react";
 import { Logo } from "@/components/Logo.tsx";
 import { ActivityMessage } from "./ActivityMessage.tsx";
 import { AgentTurn } from "./AgentTurn.tsx";
-import { imageUrl, MessageImages } from "./MessageImages";
+import { imageUrl, MessageImages } from "./MessageImages.tsx";
 import { More, TRACE_BODY } from "./transcript-parts.tsx";
 import { EditableUserMessage, UserMessage } from "./UserMessage.tsx";
 import { visibleHandoff } from "./work-groups.ts";

@@ -17,10 +17,10 @@ import {
 } from "lucide-react";
 import { version as reactVersion, useState } from "react";
 import { Logo } from "@/components/Logo.tsx";
+import { Fact } from "@/components/settings/DeclaredRows.tsx";
 import { read, request } from "@/lib/api.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
 import { version as webVersion } from "../../../package.json";
-import { Fact } from "./rows.tsx";
 
 const PI_REPO = "https://github.com/earendil-works/pi";
 

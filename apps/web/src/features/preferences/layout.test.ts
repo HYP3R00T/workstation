@@ -10,10 +10,13 @@ const here = import.meta.dirname;
 const FILES = [
   ...readdirSync(here).map((name) => join(here, name)),
   join(here, "../projects/ProjectSettings.tsx"),
-].filter((path) => path.endsWith(".tsx") && !path.endsWith("layout.tsx"));
+].filter((path) => path.endsWith(".tsx"));
 
 test("every Preferences page declares a width", () => {
-  const declared = readFileSync(join(here, "layout.tsx"), "utf8");
+  const declared = readFileSync(
+    join(here, "../../components/settings/layout.tsx"),
+    "utf8",
+  );
   assert.deepEqual(
     PREFERENCE_TABS.filter(
       (tab) => !new RegExp(`\\b${tab.id}: "(narrow|wide)"`).test(declared),

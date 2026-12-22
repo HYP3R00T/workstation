@@ -14,7 +14,7 @@ import {
   SlidersHorizontalIcon,
   Trash2Icon,
 } from "lucide-react";
-import { useShell } from "@/app/shell-context.ts";
+import { useShell } from "@/state/shell.ts";
 import type { ToolStep } from "./ToolSteps.tsx";
 
 const ACTIONS: Record<string, { label: string; Icon: typeof ListIcon }> = {

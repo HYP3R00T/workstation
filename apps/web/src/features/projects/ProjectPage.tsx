@@ -11,15 +11,15 @@ import {
   SquarePenIcon,
 } from "lucide-react";
 import type { ReactNode } from "react";
-import { ProjectIcon } from "@/features/conversations/ProjectIcon.tsx";
-import { useUnreadSet } from "@/features/conversations/run-state.ts";
-import { workspaceApi } from "@/features/conversations/workspace.ts";
+import { ProjectIcon } from "@/components/ProjectIcon.tsx";
+import { useNow } from "@/lib/use-now.ts";
+import { openProjectPage, type ProjectTab } from "@/state/project-page.ts";
+import { openProjectSettings } from "@/state/project-settings.ts";
+import { useUnreadSet } from "@/state/run-state.ts";
+import { workspaceApi } from "@/state/workspace.ts";
 import { boardOf } from "./board.ts";
 import { Overview } from "./Overview.tsx";
-import { openProjectSettings } from "./open.ts";
 import { ProjectBoard } from "./ProjectBoard.tsx";
-import { openProjectPage, type ProjectTab } from "./project-page.ts";
-import { useNow } from "./use-now.ts";
 
 export function ProjectPage({
   workspace,

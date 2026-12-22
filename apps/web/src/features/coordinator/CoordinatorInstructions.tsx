@@ -9,7 +9,7 @@ import type { AdminMode } from "@workstation/protocol/settings";
 import { Button, IconButton, InfoTip } from "@workstation/ui";
 import { PlusIcon, RefreshCwIcon, Trash2Icon } from "lucide-react";
 import { Part, Words } from "@/features/personalization/parts.tsx";
-import { Title } from "./SectionTitle";
+import { Title } from "./SectionTitle.tsx";
 
 export const ADMIN_MODE_OPTIONS: {
   value: AdminMode;

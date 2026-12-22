@@ -8,13 +8,13 @@ import type {
 import { Badge, PanelHeader } from "@workstation/ui";
 import { GitBranchIcon, LayoutGridIcon, PlusIcon } from "lucide-react";
 import type { ReactNode } from "react";
-import { useShell } from "@/app/shell-context.ts";
-import { ProjectIcon } from "@/features/conversations/ProjectIcon.tsx";
-import { runState, useUnreadSet } from "@/features/conversations/run-state.ts";
-import { placeOf } from "@/features/conversations/workspace.ts";
+import { ProjectIcon } from "@/components/ProjectIcon.tsx";
 import { Notes } from "@/features/memory/Notes.tsx";
-import { openProjectSettings } from "@/features/projects/open.ts";
 import { useStudios } from "@/features/studios/runtime.ts";
+import { openProjectSettings } from "@/state/project-settings.ts";
+import { runState, useUnreadSet } from "@/state/run-state.ts";
+import { useShell } from "@/state/shell.ts";
+import { placeOf } from "@/state/workspace.ts";
 import { Count } from "./toolbox-parts.tsx";
 
 /** Beside a project's coordinator: the project, what it is told, its threads by state, and its studios. */

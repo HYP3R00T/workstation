@@ -1,6 +1,6 @@
 // Tools, skills and agents as the groups and rows of a SwitchList. The level a list is for only decides what is on.
 import type { AgentState, SkillState, ToolGroup } from "@workstation/protocol";
-import { AgentFace } from "@/features/agents/AgentFace.tsx";
+import { AgentFace } from "@/components/AgentFace.tsx";
 import type { SwitchItem, SwitchItems } from "./SwitchList.tsx";
 import { groupSkills, switchable } from "./skill-groups.ts";
 import { toolGroupIcon } from "./tool-icons.ts";

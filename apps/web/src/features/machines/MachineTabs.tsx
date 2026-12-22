@@ -3,7 +3,7 @@
 
 import { Hint, StatusDot, Tabs, TabsList, TabsTrigger } from "@workstation/ui";
 import { STATUS } from "@/components/status.ts";
-import type { Status } from "@/features/chat/conversation-state.ts";
+import type { Status } from "@/state/connection.ts";
 import { knownMachines, type Machine } from "./machines.ts";
 
 export function MachineTabs({

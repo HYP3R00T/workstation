@@ -2,21 +2,21 @@
 // conversation, Athena, a studio screen, a Preferences page) adds a history entry; going back or forward (the
 // browser's arrows, a mouse's side buttons) takes you to the place that entry names, and a reload opens it again.
 import { useEffect, useRef } from "react";
-import { useShell } from "@/app/shell-context.ts";
-import {
-  openProjectSettings,
-  useProjectSettingsTarget,
-} from "@/features/projects/open.ts";
-import {
-  closeProjectPage,
-  openProjectPage,
-  useProjectPage,
-} from "@/features/projects/project-page.ts";
 import {
   closeStudio,
   openStudio,
   useStudios,
 } from "@/features/studios/runtime.ts";
+import {
+  closeProjectPage,
+  openProjectPage,
+  useProjectPage,
+} from "@/state/project-page.ts";
+import {
+  openProjectSettings,
+  useProjectSettingsTarget,
+} from "@/state/project-settings.ts";
+import { useShell } from "@/state/shell.ts";
 import { hashOf, type Place, placeOf } from "./places.ts";
 
 /** How long the app takes to settle on a place it was sent to; moves within it are its own, not yours. */

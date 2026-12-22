@@ -17,10 +17,10 @@ import {
 } from "@workstation/ui";
 import { CheckIcon, CopyIcon, GitBranchIcon, ListTreeIcon } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
+import { Markdown } from "@/components/Markdown.tsx";
 import { ActivityMessage } from "./ActivityMessage.tsx";
 import { ErrorGroupRow } from "./ErrorGroupRow.tsx";
 import { answeredAfter, type ErrorEntry, groupErrors } from "./error-groups.ts";
-import { Markdown } from "./Markdown.tsx";
 import { type ToolStep, ToolSteps } from "./ToolSteps.tsx";
 import { More, Notice, Thinking, TRACE_BODY } from "./transcript-parts.tsx";
 import {

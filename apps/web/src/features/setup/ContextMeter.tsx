@@ -14,9 +14,9 @@ import {
 } from "@workstation/ui";
 import { ListTreeIcon, ShrinkIcon } from "lucide-react";
 import { useState } from "react";
-import { useToolbox } from "@/features/split/pane.tsx";
 import { compactConversation } from "@/lib/api.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
+import { useToolbox } from "@/state/toolbox.ts";
 import {
   ContextBar,
   ContextRows,

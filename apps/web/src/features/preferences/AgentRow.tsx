@@ -18,7 +18,7 @@ import {
   SquareArrowOutUpRightIcon,
   Trash2Icon,
 } from "lucide-react";
-import { AgentFace } from "@/features/agents/AgentFace.tsx";
+import { AgentFace } from "@/components/AgentFace.tsx";
 import { ModelSelect } from "@/features/models/ModelSelect.tsx";
 
 const SCOPES: Record<AgentState["scope"], string> = {

@@ -20,10 +20,10 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { MarkdownCode } from "@/features/chat/Markdown.tsx";
+import { MarkdownCode } from "@/components/Markdown.tsx";
 import { greetingText, useHome } from "@/features/home/home.ts";
 import { dayAndTime, Scene, type SceneId } from "@/features/home/Scene.tsx";
-import { usePreferences } from "@/features/preferences/use-preferences.tsx";
+import { usePreferences } from "@/state/preferences.tsx";
 import { DEFAULT_FONT, type FontChoice, useFonts } from "./fonts.ts";
 
 export type PreviewPart = "theme" | "fonts" | "home" | "reading";

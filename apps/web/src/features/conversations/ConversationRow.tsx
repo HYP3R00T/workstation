@@ -3,11 +3,11 @@
 import type { ConversationInfo, Workspace } from "@workstation/protocol";
 import { cn } from "@workstation/ui";
 import { type MouseEvent, type ReactNode, useState } from "react";
-import { projectName } from "./in-project";
+import { runState } from "@/state/run-state.ts";
+import { projectName } from "./in-project.ts";
 import { conversationMenu, MoreMenu, WithContextMenu } from "./list-menus.tsx";
 import type { Actions, Entry } from "./list-types.ts";
 import { RunStateIcon, RunStateTimer } from "./RunStateMark.tsx";
-import { runState } from "./run-state.ts";
 
 /**
  * Where a project's conversations start, in pixels: exactly the project's name, so each one's first letter sits right

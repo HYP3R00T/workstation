@@ -7,7 +7,7 @@ import type {
   ProviderInfo,
 } from "@workstation/protocol";
 import { GiftIcon, ImageIcon, type LucideIcon, ScaleIcon } from "lucide-react";
-import { usePreferences } from "@/features/preferences/use-preferences.tsx";
+import { usePreferences } from "@/state/preferences.tsx";
 
 /** "Echo" or "OpenAI · gpt-5.6-sol", for the header. */
 export const SELECTED_KEY = "workstation.providers.selected";

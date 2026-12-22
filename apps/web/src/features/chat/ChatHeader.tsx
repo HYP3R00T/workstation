@@ -4,11 +4,11 @@ import type { ActiveAgent, Workspace } from "@workstation/protocol";
 import { Hint } from "@workstation/ui";
 import { MessageSquareIcon, SquarePenIcon } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
+import { Avatar } from "@/components/Avatar.tsx";
+import { ProjectIcon } from "@/components/ProjectIcon.tsx";
 import { AgentChips } from "@/features/agents/AgentChips.tsx";
-import { ProjectIcon } from "@/features/conversations/ProjectIcon.tsx";
-import { placeOf } from "@/features/conversations/workspace.ts";
-import { Avatar } from "@/features/coordinator/Avatar.tsx";
-import { openProjectPage } from "@/features/projects/project-page.ts";
+import { openProjectPage } from "@/state/project-page.ts";
+import { placeOf } from "@/state/workspace.ts";
 import { TitleControls } from "./TitleControls.tsx";
 import type { useConversation } from "./use-conversation.ts";
 

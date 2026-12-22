@@ -3,9 +3,9 @@
 import { cn } from "@workstation/ui";
 import { CheckIcon, SlashIcon } from "lucide-react";
 import { useEffect, useRef } from "react";
-import { AgentFace } from "@/features/agents/AgentFace.tsx";
-import type { AgentRef } from "@/features/agents/use-agents.ts";
-import { TOKEN_ICONS } from "./token-icons";
+import { AgentFace } from "@/components/AgentFace.tsx";
+import type { AgentRef } from "@/state/agents.ts";
+import { TOKEN_ICONS } from "./token-icons.tsx";
 /** One row of the list above the box. */
 export type Option = {
   key: string;

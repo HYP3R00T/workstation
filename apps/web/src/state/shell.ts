@@ -1,6 +1,7 @@
 import type { PreferenceTab } from "@workstation/protocol/settings";
 import { createContext, useContext } from "react";
-import type { SidebarId } from "./shell-layout.ts";
+
+export type SidebarId = "primary" | "secondary" | "right";
 
 /** The primary sidebar's items, like VS Code's activity bar: each shows its content in the secondary sidebar. */
 export type Activity =

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { kindOf, looksLikeFile, pathOfLink } from "./kinds.ts";
+import { kindOf, looksLikeFile, pathOfLink } from "./file-kinds.ts";
 
 test("kinds follow the extension", () => {
   assert.equal(kindOf("morning-brief.html"), "html");

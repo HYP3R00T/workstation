@@ -3,7 +3,7 @@
 import type { ConversationInfo } from "@workstation/protocol";
 import { DialogShell, Input, Label, Switch, Textarea } from "@workstation/ui";
 import { useEffect, useId, useState } from "react";
-import { workspaceApi } from "./workspace.ts";
+import { workspaceApi } from "@/state/workspace.ts";
 
 export type Field = {
   id: string;

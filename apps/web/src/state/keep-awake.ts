@@ -2,8 +2,8 @@
 // wake lock holds only while this tab is visible and drops when it is hidden, so it is asked for again on return.
 import type { ConversationInfo } from "@workstation/protocol";
 import { useEffect } from "react";
-import { runState } from "@/features/conversations/run-state.ts";
-import { usePreferences } from "@/features/preferences/use-preferences.tsx";
+import { usePreferences } from "./preferences.tsx";
+import { runState } from "./run-state.ts";
 
 export function useKeepAwake(
   conversations: readonly ConversationInfo[] | undefined,

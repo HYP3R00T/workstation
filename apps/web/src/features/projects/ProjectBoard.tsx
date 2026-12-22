@@ -19,8 +19,9 @@ import {
   RunStateIcon,
   RunStateTimer,
 } from "@/features/conversations/RunStateMark.tsx";
-import { markInboxRead } from "@/features/inbox/inbox.ts";
+import { ago } from "@/lib/ago.ts";
 import { call, read } from "@/lib/api.ts";
+import { markInboxRead } from "@/state/inbox.ts";
 import {
   type Board,
   type Card,
@@ -28,16 +29,6 @@ import {
   lastAnswer,
   lastQuestion,
 } from "./board.ts";
-
-/** How long ago, in the one largest unit: "now", "5m", "2h", "3d". */
-export function ago(at: number, now: number): string {
-  const seconds = Math.max(0, Math.round((now - at) / 1000));
-  if (seconds < 60) return "now";
-  const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `${minutes}m`;
-  const hours = Math.floor(minutes / 60);
-  return hours < 24 ? `${hours}h` : `${Math.floor(hours / 24)}d`;
-}
 
 /** The board's five columns for one project. */
 export function ProjectBoard({

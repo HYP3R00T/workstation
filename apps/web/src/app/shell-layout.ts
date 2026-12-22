@@ -1,8 +1,8 @@
 // The widths and the open sides of the window, remembered in this browser.
 
 import { useEffect, useState } from "react";
-import { clientPreferences } from "@/features/preferences/use-preferences.tsx";
-import type { Activity } from "./shell-context.ts";
+import { clientPreferences } from "@/state/preferences.tsx";
+import type { Activity } from "@/state/shell.ts";
 
 export const LAYOUT_ID = "workstation.shell.v2";
 
@@ -18,8 +18,6 @@ export const PANEL_KEY = "workstation.shell.panel";
 export const PRIMARY_WIDTH = { min: 160, max: 360, initial: 208 };
 
 const NARROW = "(max-width: 900px)";
-
-export type SidebarId = "primary" | "secondary" | "right";
 
 export const ACTIVITY_KEY = "workstation.shell.activity";
 

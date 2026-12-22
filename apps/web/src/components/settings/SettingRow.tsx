@@ -5,15 +5,20 @@ import {
   type SettingKey,
   validSettingValue,
 } from "@workstation/protocol/settings";
-import { Input, Switch, Textarea } from "@workstation/ui";
+import {
+  Input,
+  SettingSelect,
+  SettingsRow,
+  Switch,
+  Textarea,
+} from "@workstation/ui";
 import { useEffect, useState } from "react";
 import {
   allowNotifications,
   notificationProblem,
-} from "@/features/notifications/use-notifications.ts";
-import { SettingSelect, SettingsRow } from "./layout.tsx";
+} from "@/state/notifications.ts";
+import { usePreferences } from "@/state/preferences.tsx";
 import { scopeLines } from "./ScopeBadges.tsx";
-import { usePreferences } from "./use-preferences.tsx";
 
 export function SettingRow({ setting }: { setting: SettingDefinition }) {
   const preferences = usePreferences();

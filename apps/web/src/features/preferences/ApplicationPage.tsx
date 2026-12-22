@@ -4,9 +4,9 @@ import type { AboutInfo } from "@workstation/protocol";
 import type { PreferenceTab } from "@workstation/protocol/settings";
 import { IconButton, Section, SettingsGroup } from "@workstation/ui";
 import { ChevronRightIcon } from "lucide-react";
+import { DeclaredRows, Fact } from "@/components/settings/DeclaredRows.tsx";
 import { useFetched } from "@/lib/use-fetched.ts";
 import { version as webVersion } from "../../../package.json";
-import { DeclaredRows, Fact } from "./rows.tsx";
 
 export function ApplicationPage({
   onTab,

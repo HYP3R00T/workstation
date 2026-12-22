@@ -3,15 +3,15 @@
 import type { Workspace } from "@workstation/protocol";
 import { cn, StatusIcon } from "@workstation/ui";
 import { ClockIcon, FolderIcon, InboxIcon, LayoutGridIcon } from "lucide-react";
-import { useShell } from "@/app/shell-context.ts";
-import { ProjectIcon } from "@/features/conversations/ProjectIcon.tsx";
-import { placeOf } from "@/features/conversations/workspace.ts";
+import { ProjectIcon } from "@/components/ProjectIcon.tsx";
 import { chooseEntry, useEntries } from "@/features/inbox/inbox-entries.ts";
 import type { Board } from "@/features/projects/board.ts";
-import { ago } from "@/features/projects/ProjectBoard.tsx";
 import { nextText } from "@/features/schedules/form.ts";
 import { useSchedules } from "@/features/schedules/use-schedules.ts";
 import { openStudio, useStudios } from "@/features/studios/runtime.ts";
+import { ago } from "@/lib/ago.ts";
+import { useShell } from "@/state/shell.ts";
+import { placeOf } from "@/state/workspace.ts";
 import { Card, Quiet } from "./card.tsx";
 import { ROW } from "./WorkingNow.tsx";
 

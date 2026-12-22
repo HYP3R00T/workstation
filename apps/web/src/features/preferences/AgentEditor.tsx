@@ -29,8 +29,8 @@ import {
   Undo2Icon,
 } from "lucide-react";
 import { useState } from "react";
-import { AgentFace } from "@/features/agents/AgentFace.tsx";
-import { AVATAR_SEEDS, Avatar } from "@/features/coordinator/Avatar.tsx";
+import { AgentFace } from "@/components/AgentFace.tsx";
+import { AVATAR_SEEDS, Avatar } from "@/components/Avatar.tsx";
 import { ModelSelect } from "@/features/models/ModelSelect.tsx";
 import { useFetched } from "@/lib/use-fetched.ts";
 import { type AgentForm, agentFile, NAME, parseAgent } from "./agent-file.ts";

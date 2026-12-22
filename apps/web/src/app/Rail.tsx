@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { useShortcut } from "@/commands/CommandProvider.tsx";
-import { type Activity, useShell } from "./shell-context.ts";
+import { type Activity, useShell } from "@/state/shell.ts";
 
 export function Rail({
   needsYou,

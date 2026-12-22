@@ -11,8 +11,8 @@ import {
 import { cn, SettingsRow, Slider } from "@workstation/ui";
 import { CheckIcon } from "lucide-react";
 import type { ReactNode } from "react";
+import { usePreferences } from "@/state/preferences.tsx";
 import { SettingRow } from "./SettingRow.tsx";
-import { usePreferences } from "./use-preferences.tsx";
 
 /** The settings declared for `tab` that draw themselves, or just `keys` of them in that order. */
 export function DeclaredRows({

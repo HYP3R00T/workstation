@@ -4,7 +4,7 @@
 import { ChoiceCard, ChoiceGrid, ErrorLine, IconButton } from "@workstation/ui";
 import { Trash2Icon, UploadIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { usePreferences } from "@/features/preferences/use-preferences.tsx";
+import { usePreferences } from "@/state/preferences.tsx";
 import { tryInPreview } from "./AppearancePreview.tsx";
 import {
   DEFAULT_FONT,

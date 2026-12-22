@@ -22,30 +22,30 @@ import {
   PlusIcon,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { openSide } from "@/features/split/split.ts";
-import { ConversationList, Row } from "./ConversationRow";
-import { FocusedThreads } from "./FocusedThreads";
-import { inProject } from "./in-project";
-import { AthenaRow, ListHeader } from "./ListHeader";
-import { ALL, LOOSE } from "./list-focus";
-import type { Actions } from "./list-types";
-import { ProjectDialog } from "./ProjectDialog";
+import {
+  ConfirmDialog,
+  type ConfirmSpec,
+  FormDialog,
+  type FormSpec,
+} from "@/components/dialogs.tsx";
+import { useUnread } from "@/state/run-state.ts";
+import { openSide } from "@/state/side.ts";
+import { placeOf, workspaceApi } from "@/state/workspace.ts";
+import { ConversationList, Row } from "./ConversationRow.tsx";
+import { FocusedThreads } from "./FocusedThreads.tsx";
+import { inProject } from "./in-project.ts";
+import { AthenaRow, ListHeader } from "./ListHeader.tsx";
+import { ALL, LOOSE } from "./list-focus.ts";
+import type { Actions } from "./list-types.ts";
+import { ProjectDialog } from "./ProjectDialog.tsx";
 import {
   ArchivedList,
   GroupHeading,
   type ProjectSort,
   ProjectTree,
   SORTS,
-} from "./ProjectTree";
-import { closeProjects } from "./project-folds";
-import { useUnread } from "./run-state";
-import {
-  ConfirmDialog,
-  type ConfirmSpec,
-  FormDialog,
-  type FormSpec,
-} from "./WorkspaceDialogs";
-import { placeOf, workspaceApi } from "./workspace";
+} from "./ProjectTree.tsx";
+import { closeProjects } from "./project-folds.ts";
 
 export function ConversationsPanel({
   workspace: all,

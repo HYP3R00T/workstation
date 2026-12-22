@@ -19,28 +19,28 @@ import {
 } from "react";
 import { useCommands } from "@/commands/CommandProvider.tsx";
 import { FolderChooser } from "@/components/FolderChooser.tsx";
-import type { AgentRef } from "@/features/agents/use-agents.ts";
-import { usePreferences } from "@/features/preferences/use-preferences.tsx";
 import { read } from "@/lib/api.ts";
+import type { AgentRef } from "@/state/agents.ts";
+import { usePreferences } from "@/state/preferences.tsx";
+import { onPrefill, takePrefill } from "@/state/prefill.ts";
+import type { SkillRef } from "@/state/skills.ts";
 import { AddMenu } from "./AddMenu.tsx";
 import { AttachedImages } from "./AttachedImages.tsx";
 import { ComposerButtons } from "./ComposerButtons.tsx";
 import { ComposerHint, type Mark } from "./ComposerHint.tsx";
-import { mayFocusComposer, pageSurroundings } from "./composer-focus";
+import { mayFocusComposer, pageSurroundings } from "./composer-focus.ts";
 import {
   type Attached,
   IMAGE_TYPES,
   MAX_IMAGE_BYTES,
   MAX_IMAGES,
   readImage,
-} from "./composer-images";
+} from "./composer-images.ts";
 import { suggestionRows } from "./composer-options.ts";
-import { composerAction, type WhenBusy } from "./composer-state";
-import { lonelyAgent, slashName, triggerAt } from "./composer-tokens";
-import type { SkillRef } from "./mentions";
-import { onPrefill, takePrefill } from "./prefill";
+import { composerAction, type WhenBusy } from "./composer-state.ts";
+import { lonelyAgent, slashName, triggerAt } from "./composer-tokens.ts";
 import { SuggestionList } from "./SuggestionList.tsx";
-import { TokenInput, type TokenInputHandle } from "./TokenInput";
+import { TokenInput, type TokenInputHandle } from "./TokenInput.tsx";
 
 export function Composer({
   busy,

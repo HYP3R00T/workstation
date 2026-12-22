@@ -17,8 +17,8 @@ import {
 } from "@workstation/ui";
 import { AlertTriangleIcon, BrainIcon, FileDiffIcon } from "lucide-react";
 import type { ReactNode } from "react";
-import type { Output } from "@/features/panel/outputs.ts";
-import { imageUrl, MessageImages } from "./MessageImages";
+import type { Output } from "@/state/outputs.ts";
+import { imageUrl, MessageImages } from "./MessageImages.tsx";
 
 /** The pictures an agent drew in a turn, shown in the conversation itself rather than folded away with its steps. */
 export function DrawnPictures({

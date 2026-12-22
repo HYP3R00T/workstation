@@ -8,9 +8,9 @@ import type { UpdateCheck, Workspace } from "@workstation/protocol";
 import { cn, Hint, StatusDot, StatusIcon } from "@workstation/ui";
 import { ArrowUpCircleIcon, LayoutGridIcon } from "lucide-react";
 import type { ReactNode } from "react";
-import type { Status } from "@/features/chat/conversation-state.ts";
-import { runState } from "@/features/conversations/run-state.ts";
 import { useNeedsYouCount } from "@/features/inbox/inbox-entries.ts";
+import { useFetched } from "@/lib/use-fetched.ts";
+import type { Status } from "@/state/connection.ts";
 import {
   fullest,
   gigabytes,
@@ -19,9 +19,9 @@ import {
   useSwitchAt,
   useUsageDays,
   useUsageTotal,
-} from "@/features/machines/use-machine.ts";
-import { useFetched } from "@/lib/use-fetched.ts";
-import { useShell } from "./shell-context.ts";
+} from "@/state/machine.ts";
+import { runState } from "@/state/run-state.ts";
+import { useShell } from "@/state/shell.ts";
 
 const compact = new Intl.NumberFormat(undefined, {
   notation: "compact",

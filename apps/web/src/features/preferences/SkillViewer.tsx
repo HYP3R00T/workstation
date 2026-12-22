@@ -21,7 +21,7 @@ import {
   SquareArrowOutUpRightIcon,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { Markdown, MarkdownCode } from "@/features/chat/Markdown.tsx";
+import { Markdown, MarkdownCode } from "@/components/Markdown.tsx";
 import { call, read } from "@/lib/api.ts";
 
 /** A folder or a file in a skill's tree. */

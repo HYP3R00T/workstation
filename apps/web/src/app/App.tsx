@@ -12,44 +12,35 @@ import { ThemePicker } from "@/features/appearance/ThemePicker.tsx";
 import { Chat } from "@/features/chat/Chat.tsx";
 import { StartContext } from "@/features/chat/StartContext.tsx";
 import { useConversation } from "@/features/chat/use-conversation.ts";
-import { runState } from "@/features/conversations/run-state.ts";
-import {
-  placeOf,
-  storedSelection,
-  storeSelection,
-} from "@/features/conversations/workspace.ts";
-import type { CoordinatorControl } from "@/features/coordinator/control.ts";
 import { GalleryPage } from "@/features/gallery/GalleryPage.tsx";
 import { HomeBackdrop, HomePage } from "@/features/home/HomePage.tsx";
 import { InboxPage } from "@/features/inbox/InboxPage.tsx";
-import { useReadInbox } from "@/features/inbox/inbox.ts";
 import { useNeedsYouCount } from "@/features/inbox/inbox-entries.ts";
 import type { QuickPick } from "@/features/models/QuickPicks.tsx";
 import { HistoryHost } from "@/features/navigation/HistoryHost.tsx";
-import { useKeepAwake } from "@/features/notifications/keep-awake.ts";
-import { useNotifications } from "@/features/notifications/use-notifications.ts";
 import { FirstRun, useFirstRunDue } from "@/features/onboarding/FirstRun.tsx";
 import { CommandPalette } from "@/features/palette/CommandPalette.tsx";
 import { ShortcutSheet } from "@/features/palette/ShortcutSheet.tsx";
 import { Toolbox } from "@/features/panel/Toolbox.tsx";
-import {
-  PreferencesProvider,
-  usePreferences,
-} from "@/features/preferences/use-preferences.tsx";
 import { ProjectPage } from "@/features/projects/ProjectPage.tsx";
-import {
-  closeProjectPage,
-  useProjectPage,
-} from "@/features/projects/project-page.ts";
 import { SchedulesPage } from "@/features/schedules/SchedulesPage.tsx";
-import { openSide, sideNow, useSide } from "@/features/split/split.ts";
 import { openStudio, useStudios } from "@/features/studios/runtime.ts";
 import { StudioMain } from "@/features/studios/StudioMain.tsx";
 import { StudiosGallery } from "@/features/studios/StudiosGallery.tsx";
 import { WithTerminal } from "@/features/terminal/WithTerminal.tsx";
 import { UsageSpace } from "@/features/usage/UsageSpace.tsx";
 import { appearanceFrom, setAppearance } from "@/lib/theme.ts";
+import { useReadInbox } from "@/state/inbox.ts";
+import { useKeepAwake } from "@/state/keep-awake.ts";
+import { useNotifications } from "@/state/notifications.ts";
+import { PreferencesProvider, usePreferences } from "@/state/preferences.tsx";
+import { closeProjectPage, useProjectPage } from "@/state/project-page.ts";
+import { runState } from "@/state/run-state.ts";
+import { type Shell, useShell } from "@/state/shell.ts";
+import { openSide, sideNow, useSide } from "@/state/side.ts";
+import { placeOf, storedSelection, storeSelection } from "@/state/workspace.ts";
 import { AppCommands } from "./commands.ts";
+import type { CoordinatorControl } from "./coordinator-control.ts";
 import { ProjectSettingsHost, StudiosHost } from "./hosts.tsx";
 import { Preferences } from "./Preferences.tsx";
 import { Rail } from "./Rail.tsx";
@@ -64,7 +55,6 @@ import {
 } from "./SplitView.tsx";
 import { StatusBar } from "./StatusBar.tsx";
 import { ShellLayout } from "./shell.tsx";
-import { type Shell, useShell } from "./shell-context.ts";
 
 export type Conversation = ReturnType<typeof useConversation> & {
   /** Opens another conversation. */

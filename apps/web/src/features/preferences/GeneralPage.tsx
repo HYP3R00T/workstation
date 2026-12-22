@@ -11,10 +11,10 @@ import {
 } from "@workstation/ui";
 import { useEffect, useState } from "react";
 import { useOpenInApps } from "@/components/OpenIn.tsx";
+import { DeclaredRows } from "@/components/settings/DeclaredRows.tsx";
 import { AccountPanel } from "@/features/account/AccountPanel.tsx";
 import { onCoreMachine } from "@/lib/same-machine.ts";
-import { DeclaredRows } from "./rows.tsx";
-import { usePreferences } from "./use-preferences.tsx";
+import { usePreferences } from "@/state/preferences.tsx";
 
 export function GeneralPage() {
   return (

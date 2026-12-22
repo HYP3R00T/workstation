@@ -3,7 +3,7 @@
 import { Button, cn, PageHeader, StatusIcon } from "@workstation/ui";
 import { DownloadIcon, LayoutGridIcon, SettingsIcon } from "lucide-react";
 import { useEffect } from "react";
-import { useShell } from "@/app/shell-context.ts";
+import { useShell } from "@/state/shell.ts";
 import { openStudio, refreshStudios, useStudios } from "./runtime.ts";
 import { studioCover as cover } from "./StudiosList.tsx";
 

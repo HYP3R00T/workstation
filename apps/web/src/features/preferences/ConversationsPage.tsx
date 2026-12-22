@@ -25,11 +25,15 @@ import {
   ConfirmDialog,
   type ConfirmSpec,
   deleteSpec,
-} from "@/features/conversations/WorkspaceDialogs.tsx";
-import { workspaceApi } from "@/features/conversations/workspace.ts";
-import { DeclaredRows, Fact, SliderSetting } from "./rows.tsx";
-import { SettingRow } from "./SettingRow.tsx";
-import { usePreferences } from "./use-preferences.tsx";
+} from "@/components/dialogs.tsx";
+import {
+  DeclaredRows,
+  Fact,
+  SliderSetting,
+} from "@/components/settings/DeclaredRows.tsx";
+import { SettingRow } from "@/components/settings/SettingRow.tsx";
+import { usePreferences } from "@/state/preferences.tsx";
+import { workspaceApi } from "@/state/workspace.ts";
 
 const DAY = 24 * 60 * 60 * 1000;
 

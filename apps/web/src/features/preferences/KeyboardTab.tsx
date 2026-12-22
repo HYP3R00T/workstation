@@ -38,8 +38,8 @@ import {
   removeBinding,
   resetCommand,
 } from "@/commands/user-rules.ts";
+import { usePreferences } from "@/state/preferences.tsx";
 import { type Recording, Row } from "./ShortcutRow.tsx";
-import { usePreferences } from "./use-preferences.tsx";
 
 type Show = "all" | "keys" | "none" | "changed" | "conflicts";
 

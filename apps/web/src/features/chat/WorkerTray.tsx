@@ -20,15 +20,15 @@ import {
 } from "@workstation/ui";
 import { SquareIcon, XIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { useShell } from "@/app/shell-context.ts";
 import {
   failureText,
   RunStateTimer,
 } from "@/features/conversations/RunStateMark.tsx";
-import { requestAgent } from "@/features/panel/open-agent.ts";
-import { useOpenToolbox } from "@/features/split/pane.tsx";
 import { call } from "@/lib/api.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
+import { requestAgent } from "@/state/open-agent.ts";
+import { useShell } from "@/state/shell.ts";
+import { useOpenToolbox } from "@/state/toolbox.ts";
 import { type Worker, type WorkerState, workersOf } from "./workers.ts";
 
 /** A chip's status: a finished worker is a new result to read, in green, until the chip clears. */

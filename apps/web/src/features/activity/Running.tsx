@@ -4,11 +4,11 @@ import type { TaskInfo, Workspace } from "@workstation/protocol";
 import { ErrorLine, IconButton, StatusIcon } from "@workstation/ui";
 import { SquareIcon } from "lucide-react";
 import { useState } from "react";
-import { elapsed } from "@/features/conversations/run-state.ts";
-import { placeOf } from "@/features/conversations/workspace.ts";
-import { useNow } from "@/features/projects/use-now.ts";
 import { label, state } from "@/features/tasks/task-text.ts";
 import { call } from "@/lib/api.ts";
+import { useNow } from "@/lib/use-now.ts";
+import { elapsed } from "@/state/run-state.ts";
+import { placeOf } from "@/state/workspace.ts";
 
 /** What runs now, by the thread that owns it, each piece with Stop. */
 export function Running({
