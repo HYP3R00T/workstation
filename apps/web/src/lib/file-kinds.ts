@@ -1,8 +1,31 @@
 // Which files the viewer can show, and how to tell a mention of one in a reply from other text.
 
-export type FileKind = "html" | "image" | "markdown" | "code" | "text";
+export type FileKind =
+  | "html"
+  | "image"
+  | "markdown"
+  | "code"
+  | "text"
+  | "table"
+  | "pdf"
+  | "audio"
+  | "video";
 
 const IMAGES = new Set(["png", "jpg", "jpeg", "gif", "webp", "svg", "avif"]);
+/** Kinds the browser itself plays or shows, from Core's media address. */
+const MEDIA: Record<string, FileKind> = {
+  pdf: "pdf",
+  mp3: "audio",
+  m4a: "audio",
+  wav: "audio",
+  ogg: "audio",
+  flac: "audio",
+  mp4: "video",
+  m4v: "video",
+  mov: "video",
+  webm: "video",
+  mkv: "video",
+};
 const CODE: Record<string, string> = {
   ts: "typescript",
   tsx: "tsx",
@@ -24,7 +47,6 @@ const CODE: Record<string, string> = {
   toml: "toml",
   sql: "sql",
   xml: "xml",
-  csv: "text",
   log: "text",
   txt: "text",
 };
@@ -38,6 +60,8 @@ export function kindOf(path: string): FileKind | undefined {
   if (extension === "html" || extension === "htm") return "html";
   if (IMAGES.has(extension)) return "image";
   if (extension === "md" || extension === "markdown") return "markdown";
+  if (extension === "csv" || extension === "tsv") return "table";
+  if (extension in MEDIA) return MEDIA[extension];
   if (extension in CODE) return extension === "txt" ? "text" : "code";
   return undefined;
 }

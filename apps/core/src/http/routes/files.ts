@@ -30,6 +30,7 @@ const MEDIA_TYPES: Record<string, string> = {
   ".jpeg": "image/jpeg",
   ".webp": "image/webp",
   ".gif": "image/gif",
+  ".pdf": "application/pdf",
 };
 
 export function filesRoutes({ on, options }: Api): void {
@@ -97,7 +98,7 @@ export function filesRoutes({ on, options }: Api): void {
       "content-security-policy": `${scripts ? "sandbox allow-scripts" : "sandbox"}; default-src 'none'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; frame-ancestors 'self'${scripts ? "; script-src 'unsafe-inline'" : ""}`,
     });
   });
-  // A video, sound or picture in a project's folders, for a <video> or <img> in a studio's screen: sent in the ranges
+  // A video, sound, picture or PDF in a project's folders, for the viewer or a studio's screen: sent in the ranges
   // the browser asks for, so a long video plays and seeks without being read whole.
   on("GET", "/api/files/media", async (c) => {
     const { req, res } = c;
@@ -107,7 +108,10 @@ export function filesRoutes({ on, options }: Api): void {
     );
     const type = MEDIA_TYPES[extname(real).toLowerCase()];
     if (type === undefined)
-      throw new RequestError(415, "Only video, sound and pictures are sent.");
+      throw new RequestError(
+        415,
+        "Only video, sound, pictures and PDF files are sent.",
+      );
     const size = (await stat(real)).size;
     const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range ?? "");
     let start = 0;
@@ -130,6 +134,13 @@ export function filesRoutes({ on, options }: Api): void {
       "content-length": end - start + 1,
       "accept-ranges": "bytes",
       "cache-control": "no-store",
+      // The viewer shows a PDF in a frame of the app itself.
+      ...(type === "application/pdf"
+        ? {
+            "x-frame-options": "SAMEORIGIN",
+            "content-security-policy": "frame-ancestors 'self'",
+          }
+        : {}),
       ...(range === null
         ? {}
         : { "content-range": `bytes ${start}-${end}/${size}` }),

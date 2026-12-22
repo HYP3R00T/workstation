@@ -11,6 +11,7 @@ import {
 } from "@workstation/ui";
 import { PencilIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
+import { FileChip } from "@/features/files/FileChip.tsx";
 import { CopyAction } from "./AgentTurn.tsx";
 import type { Outgoing } from "./conversation-state.ts";
 import { MessageImages } from "./MessageImages.tsx";
@@ -127,16 +128,41 @@ export function UserMessage({
 
 export function Pending({ message }: { message: Outgoing }) {
   const note = message.state === "sending" ? "Sending…" : "Sent";
-  if (message.images === undefined)
-    return <UserMessage text={message.text} note={note} />;
+  const { images = [], files = [] } = message.attachments ?? {};
+  return (
+    <Carried
+      urls={images.map(
+        (image) => `data:${image.mimeType};base64,${image.data}`,
+      )}
+      files={files.map((file) => file.name)}
+    >
+      <UserMessage text={message.text || " "} note={note} />
+    </Carried>
+  );
+}
+
+/** A message under the pictures and files it carries. */
+export function Carried({
+  urls,
+  files,
+  children,
+}: {
+  urls: readonly string[];
+  files: readonly string[];
+  children: ReactNode;
+}) {
+  if (urls.length + files.length === 0) return children;
   return (
     <div className="flex flex-col items-end gap-1">
-      <MessageImages
-        urls={message.images.map(
-          (image) => `data:${image.mimeType};base64,${image.data}`,
-        )}
-      />
-      <UserMessage text={message.text || " "} note={note} />
+      {urls.length === 0 ? null : <MessageImages urls={urls} />}
+      {files.length === 0 ? null : (
+        <div className="flex max-w-[85%] flex-wrap justify-end gap-2">
+          {files.map((path) => (
+            <FileChip key={path} path={path} />
+          ))}
+        </div>
+      )}
+      {children}
     </div>
   );
 }

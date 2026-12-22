@@ -1,5 +1,5 @@
-// The images a message can carry.
-import type { ImageAttachment } from "@workstation/protocol";
+// The images and other files a message can carry.
+import type { FileAttachment, ImageAttachment } from "@workstation/protocol";
 
 export const IMAGE_TYPES = new Set<string>([
   "image/png",
@@ -9,24 +9,38 @@ export const IMAGE_TYPES = new Set<string>([
   "image/bmp",
 ]);
 
-export const MAX_IMAGES = 8;
+/** Pictures, and other files, that go with one message: this many of each. */
+export const MAX_ATTACHED = 8;
 
 export const MAX_IMAGE_BYTES = 15 * 1024 * 1024;
 
+/** All of a message's files together, before they are encoded for sending. */
+export const MAX_FILE_BYTES = 40 * 1024 * 1024;
+
 export type Attached = ImageAttachment & { url: string };
 
-export function readImage(file: File): Promise<Attached> {
+export type AttachedFile = FileAttachment & { size: number };
+
+/** The file as a data URL, and the base64 part of it. */
+function readData(file: File): Promise<{ url: string; data: string }> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => {
       const url = String(reader.result);
-      resolve({
-        mimeType: file.type as ImageAttachment["mimeType"],
-        data: url.slice(url.indexOf(",") + 1),
-        url,
-      });
+      resolve({ url, data: url.slice(url.indexOf(",") + 1) });
     };
     reader.onerror = () => reject(reader.error);
     reader.readAsDataURL(file);
   });
 }
+
+export const readImage = async (file: File): Promise<Attached> => ({
+  mimeType: file.type as ImageAttachment["mimeType"],
+  ...(await readData(file)),
+});
+
+export const readFile = async (file: File): Promise<AttachedFile> => ({
+  name: file.name,
+  size: file.size,
+  data: (await readData(file)).data,
+});

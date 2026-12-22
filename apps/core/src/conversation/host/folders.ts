@@ -3,6 +3,7 @@
 import { mkdir, stat } from "node:fs/promises";
 import { basename, isAbsolute, join, relative, resolve } from "node:path";
 import type {
+  FileAttachment,
   ProjectPaths,
   SetWorkspaceFolders,
   SkillFileContent,
@@ -11,7 +12,7 @@ import type {
 import { projectFilePath, readProjectFile } from "../../files/project-files.ts";
 import { listProjectPaths } from "../../files/project-paths.ts";
 import { WorkspaceError } from "../../shared/workspace-error.ts";
-import { projectScratch } from "../folders.ts";
+import { keepFile, projectScratch } from "../folders.ts";
 import {
   folderFor,
   projectOf,
@@ -74,22 +75,59 @@ export class Folders extends HostPart {
     };
   }
 
-  /** The folders a conversation's (or a project's) files may be read from: its project's, and its studio's data. */
+  /** Where a conversation's own files are: its folder, its project's scratch folder, or a place for Athena's. */
+  #ownFolder(conversation: StoredConversation): string {
+    const { project } = projectOf(this.store.state, conversation);
+    return project !== undefined
+      ? projectScratch(this.store.root(), project.name)
+      : (conversation.folder ??
+          join(this.store.root(), "attachments", String(conversation.id)));
+  }
+
+  /**
+   * Keeps copies of the files sent with a message, in `attachments/` of the conversation's own folder, and returns
+   * where. A file already there with the same content, as when a send is retried, is used again.
+   */
+  async keepFiles(
+    id: number,
+    files: readonly FileAttachment[],
+  ): Promise<string[]> {
+    if (files.length === 0) return [];
+    if (this.env.workstationFolder === undefined)
+      throw new WorkspaceError(409, "There is no Workstation folder here.");
+    const folder = join(
+      this.#ownFolder(this.store.stored(this.store.state, id)),
+      "attachments",
+    );
+    await mkdir(folder, { recursive: true });
+    const kept: string[] = [];
+    for (const { name, data } of files)
+      kept.push(await keepFile(folder, name, Buffer.from(data, "base64")));
+    return kept;
+  }
+
+  /**
+   * The folders a conversation's (or a project's) files may be read from: its project's, its studio's data, and where
+   * its own files are.
+   */
   #fileFolders(input: { conversation?: number; project?: string }): string[] {
     const state = this.store.state;
+    const conversation = this.store.find(input.conversation ?? 0, state);
     const project =
-      input.conversation !== undefined
-        ? projectOf(state, this.store.find(input.conversation, state)).project
+      conversation !== undefined
+        ? projectOf(state, conversation).project
         : input.project !== undefined
           ? this.store.project(state, input.project)
           : undefined;
-    if (project === undefined) return [];
-    return project.studio === undefined
-      ? [...project.folders]
-      : [
-          ...project.folders,
-          join(this.store.root(), "studios", project.studio),
-        ];
+    return [
+      ...(project?.folders ?? []),
+      ...(project?.studio === undefined
+        ? []
+        : [join(this.store.root(), "studios", project.studio)]),
+      ...(conversation === undefined || this.env.workstationFolder === undefined
+        ? []
+        : [this.#ownFolder(conversation)]),
+    ];
   }
 
   /** One file of a conversation's project, read-only, for the viewer; anything outside its folders is refused. */
@@ -99,7 +137,7 @@ export class Folders extends HostPart {
   ): Promise<SkillFileContent> {
     const content = await readProjectFile(this.#fileFolders(input), path);
     if (content === undefined)
-      throw new WorkspaceError(404, "The project has no such file.");
+      throw new WorkspaceError(404, "There is no such file here.");
     return content;
   }
 
@@ -110,7 +148,7 @@ export class Folders extends HostPart {
   ): Promise<string> {
     const real = await projectFilePath(this.#fileFolders(input), path);
     if (real === undefined)
-      throw new WorkspaceError(404, "The project has no such file.");
+      throw new WorkspaceError(404, "There is no such file here.");
     return real;
   }
 

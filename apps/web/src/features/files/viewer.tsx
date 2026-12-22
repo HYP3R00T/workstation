@@ -1,15 +1,12 @@
 // The file viewer: a file of the conversation's project shown in the right-hand panel's Outputs tab. HTML renders in a
-// frame with scripts off (a button allows them), images zoom, Markdown and code read as in the chat. The file comes
+// frame with scripts off (a button allows them), images zoom, Markdown and code read as in the chat, a CSV file is a table,
+// and the browser shows PDF files and plays sound and video. The file comes
 // from Core, which refuses any path outside the project's folders.
 
 import type { SkillFileContent } from "@workstation/protocol";
 import { cn, ErrorLine, Hint, IconButton } from "@workstation/ui";
 import {
   ArrowLeftIcon,
-  FileCodeIcon,
-  FileIcon,
-  FileTextIcon,
-  ImageIcon,
   MaximizeIcon,
   ShieldAlertIcon,
   ShieldIcon,
@@ -21,26 +18,8 @@ import { Markdown, MarkdownCode } from "@/components/Markdown.tsx";
 import { request } from "@/lib/api.ts";
 import { type FileKind, kindOf, languageOf, nameOf } from "@/lib/file-kinds.ts";
 import { useOpenFile } from "@/state/viewed-file.ts";
-
-const ICONS: Record<FileKind, typeof FileIcon> = {
-  html: FileCodeIcon,
-  image: ImageIcon,
-  markdown: FileTextIcon,
-  code: FileCodeIcon,
-  text: FileTextIcon,
-};
-
-export function FileTypeIcon({
-  path,
-  className,
-}: {
-  path: string;
-  className?: string;
-}) {
-  const kind = kindOf(path);
-  const Icon = kind === undefined ? FileIcon : ICONS[kind];
-  return <Icon className={className} />;
-}
+import { CsvTable } from "./CsvTable.tsx";
+import { FileTypeIcon } from "./FileTypeIcon.tsx";
 
 const size = (bytes: number) =>
   bytes < 1024 ? `${bytes} B` : `${(bytes / 1024).toFixed(1)} KB`;
@@ -169,6 +148,23 @@ function Body({
   scripts: boolean;
   zoom: number;
 }) {
+  const media = `/api/files/media?${query}`;
+  if (kind === "pdf")
+    return (
+      <iframe
+        title={nameOf(path)}
+        src={media}
+        className="h-[75vh] w-full rounded-md bg-white"
+      />
+    );
+  if (kind === "audio")
+    // biome-ignore lint/a11y/useMediaCaption: the file has no captions of its own
+    return <audio controls src={media} className="w-full" />;
+  if (kind === "video")
+    return (
+      // biome-ignore lint/a11y/useMediaCaption: the file has no captions of its own
+      <video controls src={media} className="max-h-[70vh] w-full rounded-md" />
+    );
   if (content.kind === "image" && content.dataUrl !== undefined)
     return (
       <div className="max-h-[70vh] overflow-auto rounded-md bg-muted/40 p-2">
@@ -209,6 +205,13 @@ function Body({
         sandbox={scripts ? "allow-scripts" : ""}
         referrerPolicy="no-referrer"
         className="h-[70vh] w-full rounded-md bg-white"
+      />
+    );
+  if (kind === "table")
+    return (
+      <CsvTable
+        text={content.text}
+        separator={/\.tsv$/i.test(path) ? "\t" : ","}
       />
     );
   if (kind === "markdown") return <Markdown text={content.text} />;

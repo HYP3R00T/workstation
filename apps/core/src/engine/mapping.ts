@@ -34,6 +34,8 @@ export type UserEntryData = {
   text: string;
   clientId?: string;
   from?: Provenance;
+  /** Where the files it carried are kept. */
+  files?: string[];
 };
 
 /** The entry a message is stored as, its data plain JSON (Durable keeps no `undefined`). */
@@ -129,6 +131,7 @@ export function toItem(entry: EntryRecord, full = false): Item | undefined {
         ...(data?.clientId === undefined ? {} : { clientId: data.clientId }),
         ...imageCount(message?.content),
         ...(data?.from === undefined ? {} : { from: data.from }),
+        ...(data?.files === undefined ? {} : { files: data.files }),
       };
     }
     case "pi.user":

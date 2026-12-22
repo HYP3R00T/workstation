@@ -15,7 +15,7 @@ import {
   SquareTerminalIcon,
   XIcon,
 } from "lucide-react";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { FileViewer } from "@/features/files/viewer.tsx";
 import { SetupPanel, type SetupTarget } from "@/features/setup/SetupPanel.tsx";
 import { toggleTerminal, useTerminalOpen } from "@/features/terminal/panel.ts";
@@ -62,9 +62,13 @@ export function Toolbox({
   const place = placeOf(workspace, conversationId);
   const project = place.project;
   const repository = useRepository(project?.id);
-  // A new thread starts on the toolbox.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the thread is the reason
-  useEffect(() => setView(undefined), [conversationId]);
+  // A new thread starts on the toolbox. Opening the toolbox itself keeps the view it was opened at.
+  const shown = useRef(conversationId);
+  useEffect(() => {
+    if (shown.current === conversationId) return;
+    shown.current = conversationId;
+    setView(undefined);
+  }, [conversationId, setView]);
   const files = filesOf(items);
   const workers =
     workspace?.conversations.filter(

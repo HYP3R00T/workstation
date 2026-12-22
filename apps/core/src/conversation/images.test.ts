@@ -112,6 +112,51 @@ describe("images in messages", () => {
     assert.equal(bad.status, 400);
   });
 
+  test("any other file is copied to the conversation, named to the model, and shown", async () => {
+    const id = await newConversation();
+    const send = (files: { name: string; text: string }[]) =>
+      request("POST", `/api/conversations/${id}/messages`, {
+        clientId: randomUUID(),
+        text: "",
+        files: files.map(({ name, text }) => ({
+          name,
+          data: Buffer.from(text).toString("base64"),
+        })),
+      });
+    const sent = await send([
+      { name: "../../.costs.csv", text: "a,b" },
+      { name: "costs.csv", text: "c,d" },
+    ]);
+    assert.equal(sent.status, 200, await sent.clone().text());
+    const items = await answer(id);
+    const user = items.find(
+      (item): item is Extract<Item, { kind: "user" }> => item.kind === "user",
+    );
+    const files = user?.files ?? [];
+    // Only the name counts, and a second file of that name gets a number.
+    assert.deepEqual(
+      files.map((path) => path.split("/").slice(-2).join("/")),
+      ["attachments/costs.csv", "attachments/costs-2.csv"],
+    );
+    assert.match(
+      assistantText(items.find((item) => item.kind === "assistant")),
+      /Attached file: .*costs\.csv/,
+    );
+    const shown = await request(
+      "GET",
+      `/api/files?conversation=${id}&path=${encodeURIComponent(files[1] ?? "")}`,
+    );
+    assert.equal(((await shown.json()) as { text: string }).text, "c,d");
+    // The same file again is the same copy.
+    await send([{ name: "costs.csv", text: "a,b" }]);
+    await answer(id);
+    const other = await request(
+      "GET",
+      `/api/files?conversation=${id}&path=${encodeURIComponent("/etc/passwd")}`,
+    );
+    assert.equal(other.status, 404);
+  });
+
   test("a new conversation's first message may carry an image", async () => {
     const created = await request("POST", "/api/conversations", {
       message: {

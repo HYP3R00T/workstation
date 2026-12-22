@@ -1,4 +1,4 @@
-// The "+" of the message box: files, images, and the marks that open a list.
+// The "+" of the message box: files to send along, paths, and the marks that open a list.
 
 import {
   DropdownMenu,
@@ -11,7 +11,7 @@ import {
 } from "@workstation/ui";
 import {
   FileIcon,
-  ImageIcon,
+  FolderIcon,
   PaperclipIcon,
   PlusIcon,
   SlashIcon,
@@ -20,19 +20,20 @@ import type { Mark } from "./ComposerHint.tsx";
 import { TOKEN_ICONS } from "./token-icons.tsx";
 
 export function AddMenu({
-  images,
+  upload,
   paths,
   agents,
   onFiles,
-  onImages,
+  onUpload,
   onChoose,
 }: {
-  images: boolean;
+  /** Files can be sent along. */
+  upload: boolean;
   /** There is a folder to mention paths of. */
   paths: boolean;
   agents: boolean;
   onFiles: () => void;
-  onImages: () => void;
+  onUpload: () => void;
   onChoose: (mark: Mark) => void;
 }) {
   return (
@@ -57,16 +58,16 @@ export function AddMenu({
       >
         <DropdownMenuGroup>
           <DropdownMenuLabel>Add</DropdownMenuLabel>
-          <DropdownMenuItem onClick={onFiles}>
-            <PaperclipIcon />
-            Files and folders
-          </DropdownMenuItem>
-          {images ? (
-            <DropdownMenuItem onClick={onImages}>
-              <ImageIcon />
-              Images
+          {upload ? (
+            <DropdownMenuItem onClick={onUpload}>
+              <PaperclipIcon />
+              Attach files
             </DropdownMenuItem>
           ) : null}
+          <DropdownMenuItem onClick={onFiles}>
+            <FolderIcon />
+            Files and folders by path
+          </DropdownMenuItem>
           <DropdownMenuItem onClick={() => onChoose("/")}>
             <SlashIcon />
             Commands

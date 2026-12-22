@@ -591,13 +591,16 @@ export class Channel {
     modelText?: string,
     /** Notices of Core's own the model gets beside the message. */
     notices: readonly string[] = [],
+    /** Where the files it carries are kept. */
+    files: readonly string[] = [],
   ): Promise<SendResult> {
     const data: UserEntryData = {
       text: message.text,
       clientId: message.clientId,
       from,
+      ...(files.length === 0 ? {} : { files: [...files] }),
     };
-    const notes: string[] = [];
+    const notes = files.map((path) => `Attached file: ${path}`);
     const blocks: ImageContent[] = [];
     for (const image of message.images ?? []) {
       const bytes = Buffer.from(image.data, "base64");

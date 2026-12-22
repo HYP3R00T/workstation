@@ -16,9 +16,9 @@ import { ScrollTextIcon } from "lucide-react";
 import { Logo } from "@/components/Logo.tsx";
 import { ActivityMessage } from "./ActivityMessage.tsx";
 import { AgentTurn } from "./AgentTurn.tsx";
-import { imageUrl, MessageImages } from "./MessageImages.tsx";
+import { imageUrl } from "./MessageImages.tsx";
 import { More, TRACE_BODY } from "./transcript-parts.tsx";
-import { EditableUserMessage, UserMessage } from "./UserMessage.tsx";
+import { Carried, EditableUserMessage, UserMessage } from "./UserMessage.tsx";
 import { visibleHandoff } from "./work-groups.ts";
 
 export function LoadingTranscript() {
@@ -70,6 +70,7 @@ export function ItemView({
           : Array.from({ length: item.images }, (_, n) =>
               imageUrl(conversationId, item.id, n),
             );
+      const files = item.files ?? [];
       if (item.from !== undefined && item.from.trust !== "owner")
         return (
           <ActivityMessage
@@ -77,18 +78,19 @@ export function ItemView({
             from={item.from}
             visible={visibleHandoff(item)}
           >
-            {urls.length > 0 ? <MessageImages urls={urls} /> : null}
+            <Carried urls={urls} files={files}>
+              {null}
+            </Carried>
             <More text={item.text} onMore={() => loadFull(item.id)} />
           </ActivityMessage>
         );
-      if (urls.length > 0)
+      if (urls.length + files.length > 0)
         return (
-          <div className="flex flex-col items-end gap-1">
-            <MessageImages urls={urls} />
+          <Carried urls={urls} files={files}>
             {item.text.text === "" ? null : (
               <UserMessage text={item.text.text} />
             )}
-          </div>
+          </Carried>
         );
       return onBranch === undefined || item.text.truncated ? (
         <UserMessage text={item.text.text} />

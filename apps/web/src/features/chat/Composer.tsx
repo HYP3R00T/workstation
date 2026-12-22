@@ -5,10 +5,10 @@
 // that is only `#name` (or `#`) switches the agent without sending anything. Under it, "+" adds files, folders and commands on the left; the
 // model on the right, beside the main button. The box stays typeable while the agent works. The main button follows
 // `composerAction`: Send; Stop while the agent works and the box is empty; Steer (the default) or Queue once something
-// is typed, with Stop kept beside it and Alt+Enter doing the other; Continue after a stopped or failed answer. Images
+// is typed, with Stop kept beside it and Alt+Enter doing the other; Continue after a stopped or failed answer. Files
 // come in from "+", a paste or a drop, and show above the text until sent.
 
-import type { ImageAttachment, ProjectPaths } from "@workstation/protocol";
+import type { Attachments, ProjectPaths } from "@workstation/protocol";
 import { cn, InputGroup, InputGroupAddon } from "@workstation/ui";
 import {
   type KeyboardEvent,
@@ -25,15 +25,18 @@ import { usePreferences } from "@/state/preferences.tsx";
 import { onPrefill, takePrefill } from "@/state/prefill.ts";
 import type { SkillRef } from "@/state/skills.ts";
 import { AddMenu } from "./AddMenu.tsx";
-import { AttachedImages } from "./AttachedImages.tsx";
+import { AttachedRow } from "./AttachedRow.tsx";
 import { ComposerButtons } from "./ComposerButtons.tsx";
 import { ComposerHint, type Mark } from "./ComposerHint.tsx";
 import { mayFocusComposer, pageSurroundings } from "./composer-focus.ts";
 import {
   type Attached,
+  type AttachedFile,
   IMAGE_TYPES,
+  MAX_ATTACHED,
+  MAX_FILE_BYTES,
   MAX_IMAGE_BYTES,
-  MAX_IMAGES,
+  readFile,
   readImage,
 } from "./composer-images.ts";
 import { suggestionRows } from "./composer-options.ts";
@@ -49,7 +52,7 @@ export function Composer({
   onContinue,
   controls,
   placeholder = "Message the agent",
-  images: allowImages = false,
+  attachments = false,
   skills = [],
   agents = [],
   activeAgent,
@@ -70,17 +73,13 @@ export function Composer({
   /** Where `@` looks for files: `conversation=<id>` or `project=<id>`; none, no paths. */
   pathScope?: string | undefined;
   busy: boolean;
-  /** Images can be attached: from "+", a paste or a drop. */
-  images?: boolean;
+  /** Files can be attached: from "+", a paste or a drop. */
+  attachments?: boolean;
   /** Choices for the next message, at the right under the box: the model and its thinking level. */
   controls?: ReactNode;
   placeholder?: string;
   /** `steer` joins the work under way; without a mode, a message sent while busy waits for the answer. */
-  onSend: (
-    text: string,
-    mode?: "steer",
-    images?: readonly ImageAttachment[],
-  ) => void;
+  onSend: (text: string, mode?: "steer", attachments?: Attachments) => void;
   onStop: () => Promise<string | undefined>;
   /** Given when the last answer stopped or failed and can go on: the empty box's main button continues it. */
   onContinue?: () => void;
@@ -91,6 +90,7 @@ export function Composer({
   const [problem, setProblem] = useState<string>();
   const [picking, setPicking] = useState(false);
   const [attached, setAttached] = useState<Attached[]>([]);
+  const [files, setFiles] = useState<AttachedFile[]>([]);
   const [caret, setCaret] = useState(0);
   const [dismissed, setDismissed] = useState<number>();
   const [paths, setPaths] = useState<ProjectPaths>();
@@ -102,21 +102,37 @@ export function Composer({
     preferences.value("appearance.sendWith") === "mod-enter";
   const sendKey = sendWithModifier ? "Ctrl+Enter" : "Enter";
   const spellCheck = preferences.value("appearance.spellCheck") === true;
-  const imageInput = useRef<HTMLInputElement>(null);
-  /** Adds the image files among `files`; says why when one cannot be added. */
-  const attach = async (files: Iterable<File>) => {
-    const chosen = [...files].filter((file) => IMAGE_TYPES.has(file.type));
-    if (chosen.length === 0) return false;
-    if (chosen.some((file) => file.size > MAX_IMAGE_BYTES)) {
-      setProblem("Images must be under 15 MB.");
-      return true;
+  const fileInput = useRef<HTMLInputElement>(null);
+  /** Adds files to the message: pictures for the model to see, the rest as copies it can read. */
+  const attach = async (chosen: Iterable<File>) => {
+    const all = [...chosen];
+    const pictures = all.filter((file) => IMAGE_TYPES.has(file.type));
+    const others = all.filter((file) => !IMAGE_TYPES.has(file.type));
+    const size = [...files, ...others].reduce(
+      (sum, file) => sum + file.size,
+      0,
+    );
+    if (pictures.some((file) => file.size > MAX_IMAGE_BYTES))
+      return setProblem("Images must be under 15 MB.");
+    if (size > MAX_FILE_BYTES)
+      return setProblem("Files must be under 40 MB together.");
+    if (
+      attached.length + pictures.length > MAX_ATTACHED ||
+      files.length + others.length > MAX_ATTACHED
+    )
+      return setProblem(`At most ${MAX_ATTACHED} at once.`);
+    try {
+      const [images, rest] = await Promise.all([
+        Promise.all(pictures.map(readImage)),
+        Promise.all(others.map(readFile)),
+      ]);
+      setAttached((current) => [...current, ...images]);
+      setFiles((current) => [...current, ...rest]);
+      setProblem(undefined);
+    } catch {
+      setProblem("That could not be read. A folder cannot be attached.");
     }
-    const read = await Promise.all(chosen.map(readImage)).catch(() => []);
-    setAttached((current) => [...current, ...read].slice(0, MAX_IMAGES));
-    if (attached.length + read.length > MAX_IMAGES)
-      setProblem(`At most ${MAX_IMAGES} images.`);
     setTimeout(() => box.current?.focus(), 0);
-    return true;
   };
   /** Adds text at the end of the draft, on its own, and puts the cursor after it. */
   const insert = (text: string) => {
@@ -128,6 +144,7 @@ export function Composer({
     setTimeout(() => box.current?.focus(), 0);
   };
   const box = useRef<TokenInputHandle>(null);
+  const holds = attached.length + files.length > 0;
   // Text another page left for the next message box, such as Ask agent on a project's GitHub list.
   // biome-ignore lint/correctness/useExhaustiveDependencies: `focusKey` is the trigger.
   useEffect(() => {
@@ -268,13 +285,13 @@ export function Composer({
   };
   const action = composerAction({
     busy,
-    hasDraft: draft.trim() !== "" || attached.length > 0,
+    hasDraft: draft.trim() !== "" || holds,
     canContinue: onContinue !== undefined,
     whenBusy,
   });
   const submit = (how: "send" | "steer" | "queue" = "send") => {
     const text = draft.trim();
-    if (text === "" && attached.length === 0) return;
+    if (text === "" && !holds) return;
     // A slash name runs its command; anything else is a message.
     if (typed !== undefined && chosen !== undefined) {
       const command = registry.bySlash(chosen.name);
@@ -289,7 +306,7 @@ export function Composer({
     const lonely = lonelyAgent(text);
     if (
       lonely !== undefined &&
-      attached.length === 0 &&
+      !holds &&
       onAgent !== undefined &&
       (lonely === "" ||
         agents.some((agent) => agent.name === lonely && agent.mode === "be"))
@@ -297,12 +314,16 @@ export function Composer({
       void switchAgent(lonely === "" ? null : lonely);
       return;
     }
-    const images = attached.map(({ mimeType, data }) => ({ mimeType, data }));
-    const withImages = images.length === 0 ? undefined : images;
-    if (how === "steer" && busy) onSend(text, "steer", withImages);
-    else onSend(text, undefined, withImages);
+    const carried: Attachments | undefined = holds
+      ? {
+          images: attached.map(({ mimeType, data }) => ({ mimeType, data })),
+          files: files.map(({ name, data }) => ({ name, data })),
+        }
+      : undefined;
+    onSend(text, how === "steer" && busy ? "steer" : undefined, carried);
     setDraft("");
     setAttached([]);
+    setFiles([]);
     setProblem(undefined);
   };
   const lastEscape = useRef(0);
@@ -393,11 +414,11 @@ export function Composer({
           if (action.enter !== "none") submit(action.enter);
         }}
         onDragOver={(event) => {
-          if (allowImages && event.dataTransfer.types.includes("Files"))
+          if (attachments && event.dataTransfer.types.includes("Files"))
             event.preventDefault();
         }}
         onDrop={(event) => {
-          if (!allowImages || event.dataTransfer.files.length === 0) return;
+          if (!attachments || event.dataTransfer.files.length === 0) return;
           event.preventDefault();
           void attach(event.dataTransfer.files);
         }}
@@ -427,10 +448,14 @@ export function Composer({
           // A soft card, not a form field: focus brightens its edge instead of drawing a ring.
           className="rounded-2xl border-border/70 bg-card shadow-[0_6px_24px_rgb(0_0_0/0.18)] has-[[data-slot=input-group-control]:focus-visible]:border-foreground/25! has-[[data-slot=input-group-control]:focus-visible]:ring-0! has-disabled:[&:not(:has([popover]_:disabled))]:bg-card! has-disabled:[&:not(:has([popover]_:disabled))]:opacity-100! dark:bg-card dark:has-disabled:[&:not(:has([popover]_:disabled))]:bg-card!"
         >
-          <AttachedImages
+          <AttachedRow
             images={attached}
-            onRemove={(index) =>
+            files={files}
+            onRemoveImage={(index) =>
               setAttached((current) => current.filter((_, at) => at !== index))
+            }
+            onRemoveFile={(index) =>
+              setFiles((current) => current.filter((_, at) => at !== index))
             }
           />
           <div className="relative w-full">
@@ -453,13 +478,12 @@ export function Composer({
               spellCheck={spellCheck}
               onKeyDown={onKeyDown}
               onPaste={(event) => {
-                if (!allowImages || event.clipboardData.files.length === 0)
+                if (!attachments || event.clipboardData.files.length === 0)
                   return;
-                const files = [...event.clipboardData.files];
-                if (files.some((file) => IMAGE_TYPES.has(file.type))) {
-                  event.preventDefault();
-                  void attach(files);
-                }
+                // Copied text can come with a picture of itself: the text is meant.
+                if (event.clipboardData.getData("text/plain") !== "") return;
+                event.preventDefault();
+                void attach(event.clipboardData.files);
               }}
               className="max-h-60 min-h-[2.75rem] w-full overflow-y-auto px-4 pt-3 pb-1 text-(length:--chat-text) leading-relaxed break-words whitespace-pre-wrap outline-none data-[empty=true]:before:pointer-events-none data-[empty=true]:before:text-muted-foreground data-[empty=true]:before:content-[attr(data-placeholder)]"
             />
@@ -469,11 +493,11 @@ export function Composer({
             className="cursor-default gap-1 px-2.5 pb-2.5 font-normal"
           >
             <AddMenu
-              images={allowImages}
+              upload={attachments}
               paths={pathScope !== undefined}
               agents={agents.length > 0}
               onFiles={() => setPicking(true)}
-              onImages={() => imageInput.current?.click()}
+              onUpload={() => fileInput.current?.click()}
               onChoose={chooseMark}
             />
             <div className="flex-1" />
@@ -504,9 +528,8 @@ export function Composer({
         ) : null}
       </form>
       <input
-        ref={imageInput}
+        ref={fileInput}
         type="file"
-        accept={[...IMAGE_TYPES].join(",")}
         multiple
         hidden
         onChange={(event) => {

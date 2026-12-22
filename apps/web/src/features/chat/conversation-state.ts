@@ -1,7 +1,7 @@
 // The state of the open conversation and how each event changes it; use-conversation.ts feeds it.
 
 import type {
-  ImageAttachment,
+  Attachments,
   Item,
   Live,
   LiveText,
@@ -21,7 +21,7 @@ export type Outgoing = {
   state: "sending" | "sent";
   /** A steer joins the work under way; a follow-up (the default) waits for the answer. */
   mode?: SendMode;
-  images?: readonly ImageAttachment[];
+  attachments?: Attachments;
 };
 
 type State = {
@@ -85,10 +85,18 @@ export function loadOutbox(key: string): Outgoing[] {
 }
 
 export function saveOutbox(key: string, outbox: Outgoing[]): void {
-  localStorage.setItem(
-    key,
-    JSON.stringify(outbox.filter((message) => message.state === "sending")),
-  );
+  const waiting = outbox.filter((message) => message.state === "sending");
+  try {
+    localStorage.setItem(key, JSON.stringify(waiting));
+  } catch {
+    // The browser keeps about 5 MB: a message with larger files is only lost if the page closes while it is sent.
+    localStorage.setItem(
+      key,
+      JSON.stringify(
+        waiting.filter((message) => message.attachments === undefined),
+      ),
+    );
+  }
 }
 
 function withItems(items: Map<number, Item>, added: Item[]): Map<number, Item> {

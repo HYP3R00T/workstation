@@ -16,7 +16,7 @@ Losing the machine folder costs sign-ins and logs, never work. Everything is rea
   workstation.json      marks the folder and the computers it was used on
   coordinator/          persona.md, operating.md, notes.md, topics/
   projects/<name>/      notes.md, lead.md, outputs, scratch/
-  conversations/<name>/ outputs/, scratch/
+  conversations/<name>/ outputs/, scratch/, attachments/
   settings/             preferences.json, schedules.json, studios.json
   setup/                what a new computer needs
   hooks/<name>.md       the owner's hooks

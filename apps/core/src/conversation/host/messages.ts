@@ -57,12 +57,14 @@ export class Messages extends HostPart {
         tools: Object.fromEntries(wanted.map((name) => [name, true])),
       });
     await this.host.config.prepare(channel.conversation);
+    const files = await this.host.folders.keepFiles(id, message.files ?? []);
     const result = await channel.send(
       message,
       from,
       this.env.images,
       modelText,
       notices,
+      files,
     );
     this.env.tools.waits.messageCame(id);
     // The owner wrote in the chat while a question waited: in a conversation of its own, that is their reply. The
@@ -104,7 +106,7 @@ export class Messages extends HostPart {
       const asked = hash.changed ? hash.text : message.text;
       const title = stored.titled
         ? undefined
-        : titleFrom(asked === "" ? "Image" : asked);
+        : titleFrom(asked || (message.files?.[0]?.name ?? "Image"));
       // Another agent handing it work makes it that agent's worker, shown in its tray.
       const by =
         from.wake === "delegation" && from.source.kind === "agent"

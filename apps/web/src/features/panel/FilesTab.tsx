@@ -2,7 +2,7 @@
 // loaded transcript. A file the viewer can show opens on click, in place of the list.
 import type { Item } from "@workstation/protocol";
 import { Hint } from "@workstation/ui";
-import { FileTypeIcon } from "@/features/files/viewer.tsx";
+import { FileTypeIcon } from "@/features/files/FileTypeIcon.tsx";
 import { SetupSection } from "@/features/setup/SetupSection.tsx";
 import { kindOf } from "@/lib/file-kinds.ts";
 import { showFile } from "@/state/viewed-file.ts";

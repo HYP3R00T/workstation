@@ -8,7 +8,7 @@
 
 import type {
   AskAnswer,
-  ImageAttachment,
+  Attachments,
   Item,
   Page,
   SendMode,
@@ -79,7 +79,7 @@ export function useConversation(
         clientId: message.clientId,
         text: message.text,
         ...(message.mode === undefined ? {} : { mode: message.mode }),
-        ...(message.images === undefined ? {} : { images: message.images }),
+        ...message.attachments,
       },
     );
     if (!answer.ok && (answer.status === 0 || answer.status >= 500))
@@ -299,11 +299,7 @@ export function useConversation(
   }, [split, requested, openStream]);
 
   const send = useCallback(
-    async (
-      text: string,
-      mode?: SendMode,
-      images?: readonly ImageAttachment[],
-    ) => {
+    async (text: string, mode?: SendMode, attachments?: Attachments) => {
       const conversationId = stateRef.current.conversationId;
       if (conversationId === undefined) return undefined;
       const message: Outgoing = {
@@ -312,7 +308,7 @@ export function useConversation(
         text,
         state: "sending",
         ...(mode === undefined ? {} : { mode }),
-        ...(images === undefined || images.length === 0 ? {} : { images }),
+        ...(attachments === undefined ? {} : { attachments }),
       };
       dispatch({
         type: "outbox",
@@ -331,7 +327,7 @@ export function useConversation(
     async (
       sectionId: string | undefined,
       text: string,
-      images?: readonly ImageAttachment[],
+      attachments?: Attachments,
     ): Promise<{ id: number } | { error: string }> => {
       const clientId = crypto.randomUUID();
       const made = await create("/api/conversations", {
@@ -339,7 +335,7 @@ export function useConversation(
         message: {
           clientId,
           text,
-          ...(images === undefined ? {} : { images }),
+          ...attachments,
         },
       });
       if ("error" in made) return made;

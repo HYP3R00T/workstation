@@ -29,6 +29,8 @@ export const Item = z.discriminatedUnion("kind", [
     clientId: z.string().optional(),
     /** How many images it carries: `GET /api/conversations/:id/messages/:itemId/images/:n` serves each. */
     images: z.number().int().positive().optional(),
+    /** The files it carried, where Core keeps them. */
+    files: z.array(z.string()).optional(),
     /** Who sent it, how far it is trusted and why it woke the agent. Absent on messages stored before Core kept it: those were the owner's. */
     from: Provenance.optional(),
   }),
@@ -210,6 +212,28 @@ export const ImageAttachment = z.object({
 });
 
 export type ImageAttachment = z.infer<typeof ImageAttachment>;
+
+/** Any other file sent with a message: Core keeps a copy in the conversation's folder. */
+export const FileAttachment = z.object({
+  name: z.string().min(1).max(255),
+  data: z.base64(),
+});
+
+export type FileAttachment = z.infer<typeof FileAttachment>;
+
+/** What a message can carry beside its text. */
+export const Attachments = z.object({
+  images: z.array(ImageAttachment).max(8).optional(),
+  files: z.array(FileAttachment).max(8).optional(),
+});
+
+export type Attachments = z.infer<typeof Attachments>;
+
+/** A message needs words, a picture or a file. */
+export const saysSomething = (message: Attachments & { text: string }) =>
+  message.text !== "" ||
+  (message.images?.length ?? 0) > 0 ||
+  (message.files?.length ?? 0) > 0;
 
 /** `GET /api/conversations/:id/messages?before=&limit=`. */
 export const PageQuery = z.object({

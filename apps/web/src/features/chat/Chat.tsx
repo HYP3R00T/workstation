@@ -4,7 +4,7 @@
 // messages with Withdraw just above the message box, Stop, Steer, Queue and Continue as the box's main button, /compact,
 // /reset and /continue in the box, and a card for each question the agent waits on.
 
-import type { ImageAttachment } from "@workstation/protocol";
+import type { Attachments } from "@workstation/protocol";
 import {
   Button,
   cn,
@@ -75,7 +75,7 @@ export function Chat({
     context?: ReactNode;
     start: (
       text: string,
-      images?: readonly ImageAttachment[],
+      attachments?: Attachments,
     ) => Promise<string | undefined>;
   };
   /** Shown while the conversation has no messages. */
@@ -436,7 +436,7 @@ export function Chat({
             live.failure.reason !== "reset"
               ? { onContinue: () => report(conversation.continueAnswer()) }
               : {})}
-            images
+            attachments
             skills={skills}
             agents={agents}
             activeAgent={agentName}
@@ -459,17 +459,17 @@ export function Chat({
             }
             {...(draft === undefined ? { onAgent: switchAgent } : {})}
             pathScope={pathScope}
-            onSend={(message, mode, images) => {
+            onSend={(message, mode, carried) => {
               pin();
               setProblem(undefined);
               if (draft === undefined) {
                 setSent((count) => count + 1);
-                void send(message, mode, images).then(setProblem);
+                void send(message, mode, carried).then(setProblem);
                 return;
               }
               setStarting(message);
               setProblem(undefined);
-              void draft.start(message, images).then((failed) => {
+              void draft.start(message, carried).then((failed) => {
                 setStarting(undefined);
                 setProblem(failed);
               });

@@ -3,7 +3,7 @@
 import { z } from "zod";
 import { ConversationId, EntryNumber, Instructions, Name } from "./base.ts";
 import { AnswerLength, ModelControls, ModelRef } from "./models.ts";
-import { ImageAttachment, SendMode } from "./transcript.ts";
+import { Attachments, SendMode, saysSomething } from "./transcript.ts";
 
 /** A conversation: in a section of a project, or on its own. The coordinator is on its own too. */
 export const ConversationInfo = z.object({
@@ -82,17 +82,14 @@ export type ConversationInfo = z.infer<typeof ConversationInfo>;
 export const CreateConversation = z.object({
   sectionId: z.string().min(1).optional(),
   title: Name.optional(),
-  /** Sent as its first message, so a conversation is only kept once something is said in it. It may carry images. */
+  /** Sent as its first message, so a conversation is only kept once something is said in it. It may carry images and files. */
   message: z
     .object({
       clientId: z.uuid(),
       text: z.string().trim().max(100_000),
-      images: z.array(ImageAttachment).max(8).optional(),
+      ...Attachments.shape,
     })
-    .refine(
-      (message) => message.text !== "" || (message.images?.length ?? 0) > 0,
-      { message: "Write a message.", path: ["text"] },
-    )
+    .refine(saysSomething, { message: "Write a message.", path: ["text"] })
     .optional(),
 });
 
@@ -121,17 +118,11 @@ export const SendMessage = z
     clientId: z.uuid(),
     text: z.string().trim().max(100_000),
     mode: SendMode.optional(),
-    images: z.array(ImageAttachment).max(8).optional(),
+    ...Attachments.shape,
     /** The owner's yes to what a hook asked about this message (a 428 answer). */
     confirmed: z.boolean().optional(),
   })
-  .refine(
-    (message) => message.text !== "" || (message.images?.length ?? 0) > 0,
-    {
-      message: "Write a message.",
-      path: ["text"],
-    },
-  );
+  .refine(saysSomething, { message: "Write a message.", path: ["text"] });
 
 export type SendMessage = z.infer<typeof SendMessage>;
 

@@ -4,9 +4,11 @@
 //   ~/Workstation/projects/<name>/              a project made without a folder of its own
 //   ~/Workstation/projects/<name>/scratch/      working files for a project whose folder is a repository
 //   ~/Workstation/conversations/<title>-<id>/   a conversation outside every project: outputs/ and scratch/
-import { mkdir, realpath, rm } from "node:fs/promises";
+//
+// Files sent with a message are copied to `attachments/` in the scratch folder of a project, or in the conversation's own.
+import { mkdir, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
-import { isAbsolute, join, relative, resolve } from "node:path";
+import { isAbsolute, join, parse, relative, resolve } from "node:path";
 
 const DEFAULT_WORKSTATION_FOLDER = "~/Workstation";
 
@@ -79,6 +81,32 @@ export async function makeProjectFolder(
 /** Where a project's agents keep working files, outside its repositories. */
 export function projectScratch(root: string, name: string): string {
   return join(root, "projects", folderName(name, "project"), "scratch");
+}
+
+/** Writes a file under its own name, or with a number when another file has it; returns its path. */
+export async function keepFile(
+  folder: string,
+  name: string,
+  bytes: Uint8Array,
+): Promise<string> {
+  // Only the name itself: never a path, a hidden file or a control character.
+  const { name: stem, ext } = parse(
+    name
+      .replace(/\p{Cc}/gu, "")
+      .replace(/^.*[\\/]/, "")
+      .replace(/^\.+/, "") || "file",
+  );
+  for (let n = 1; ; n += 1) {
+    const path = join(folder, n === 1 ? `${stem}${ext}` : `${stem}-${n}${ext}`);
+    try {
+      await writeFile(path, bytes, { flag: "wx" });
+      return path;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+      const same = await readFile(path).catch(() => undefined);
+      if (same?.equals(bytes)) return path;
+    }
+  }
 }
 
 /**
