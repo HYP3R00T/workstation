@@ -6,7 +6,11 @@
 //   on another signed-in subscription, until the limit resets. From `switchAt` percent used, only conversations not
 //   already running on it move. The conversation's chosen model is never changed, and a paid API key is never used instead.
 import { readFile } from "node:fs/promises";
-import { resetNote, type SubscriptionUsage } from "@workstation/protocol";
+import {
+  baseProvider,
+  resetNote,
+  type SubscriptionUsage,
+} from "@workstation/protocol";
 import {
   type AssistantMessage,
   clampThinkingLevel,
@@ -346,7 +350,8 @@ export class Subscriptions {
       );
       if (
         other === undefined ||
-        provider === model.provider ||
+        // Another account at the same provider is for other work, not for getting round this one's limit.
+        baseProvider(provider) === baseProvider(model.provider) ||
         tried.has(provider) ||
         this.#record(provider).out !== undefined ||
         this.#used(provider) >= below ||

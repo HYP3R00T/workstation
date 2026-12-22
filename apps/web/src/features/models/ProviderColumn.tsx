@@ -2,8 +2,11 @@
 
 import type { ProviderInfo } from "@workstation/protocol";
 import { Button, IconButton, Input } from "@workstation/ui";
+import { PlusIcon } from "lucide-react";
 import { useState } from "react";
+import { FormDialog, type FormSpec } from "@/components/dialogs.tsx";
 import { ONLY, type Only } from "./model-lists.ts";
+import { addProviderSpec } from "./ProviderActions.tsx";
 import { ProviderLogo } from "./ProviderLogo.tsx";
 
 export function ProviderColumn({
@@ -22,6 +25,7 @@ export function ProviderColumn({
   className: string;
 }) {
   const [filter, setFilter] = useState("");
+  const [adding, setAdding] = useState<FormSpec>();
   const words = filter.trim().toLowerCase();
   const matches = (provider: ProviderInfo) =>
     words === "" ||
@@ -90,12 +94,22 @@ export function ProviderColumn({
           );
         })}
       </div>
-      <Input
-        value={filter}
-        onChange={(event) => setFilter(event.target.value)}
-        placeholder="Find a provider"
-        aria-label="Find a provider"
-      />
+      <div className="flex items-center gap-1">
+        <Input
+          value={filter}
+          onChange={(event) => setFilter(event.target.value)}
+          placeholder="Find a provider"
+          aria-label="Find a provider"
+        />
+        <IconButton
+          label="Add models by address"
+          className="text-muted-foreground"
+          onClick={() => setAdding(addProviderSpec(onSelect))}
+        >
+          <PlusIcon />
+        </IconButton>
+      </div>
+      <FormDialog spec={adding} onClose={() => setAdding(undefined)} />
       <nav
         aria-label="Providers"
         className="relative -mx-2 min-h-0 flex-1 overflow-y-auto px-2"

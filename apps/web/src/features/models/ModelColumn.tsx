@@ -15,7 +15,6 @@ import {
   ExternalLinkIcon,
   KeyRoundIcon,
   PlusIcon,
-  UnplugIcon,
 } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { read } from "@/lib/api.ts";
@@ -29,6 +28,7 @@ import {
   type Run,
   usePickerList,
 } from "./model-lists.ts";
+import { EditModel, ProviderActions } from "./ProviderActions.tsx";
 import { ModelLogo, ProviderLogo } from "./ProviderLogo.tsx";
 
 /** What models do, the special ones first: they are few and easily missed among the chat models. */
@@ -57,6 +57,8 @@ export function ModelColumn({
 }) {
   const [models, setModels] = useState<ModelInfo[] | undefined>();
   const [filter, setFilter] = useState("");
+  const [changes, setChanges] = useState(0);
+  const changed = () => setChanges((count) => count + 1);
   const [list, setList] = usePickerList();
   // biome-ignore lint/correctness/useExhaustiveDependencies: what a sign-in reaches changes when it is made or ended.
   useEffect(() => {
@@ -69,7 +71,7 @@ export function ModelColumn({
     return () => {
       live = false;
     };
-  }, [provider.id, provider.connected, provider.models]);
+  }, [provider.id, provider.connected, provider.models, changes]);
   const words = filter.trim().toLowerCase();
   const visible = (models ?? []).filter(
     (model) => only === undefined || ONLY[only].has(model),
@@ -112,6 +114,14 @@ export function ModelColumn({
             <Trait>{contextLabel(model.contextWindow)}</Trait>
           )}
         </span>
+        {provider.address === undefined ? null : (
+          <EditModel
+            key={JSON.stringify(model)}
+            provider={provider.id}
+            model={model}
+            onSaved={changed}
+          />
+        )}
         {provider.builtin ? (
           <span className="w-28 shrink-0 text-right text-xs text-muted-foreground">
             Always in your picker
@@ -171,19 +181,15 @@ export function ModelColumn({
           </h3>
           <p className="text-muted-foreground">{connectionText(provider)}</p>
         </div>
-        {provider.builtin ? null : provider.connected !== undefined ? (
-          <div className="flex items-center gap-2">
-            <IconButton
-              danger
-              label="Disconnect"
-              onClick={() =>
-                void run("DELETE", `/api/providers/${provider.id}/credential`)
-              }
-            >
-              <UnplugIcon />
-            </IconButton>
-          </div>
-        ) : (
+        {provider.builtin ? null : (
+          <ProviderActions
+            provider={provider}
+            run={run}
+            onProvider={onProvider}
+            onModels={changed}
+          />
+        )}
+        {provider.builtin || provider.connected !== undefined ? null : (
           <div className="flex gap-2">
             {provider.keyUrl === undefined ? null : (
               <IconButton

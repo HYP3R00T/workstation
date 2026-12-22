@@ -37,6 +37,12 @@ A message sent while an agent works waits for the answer, or joins the work unde
 
 Core lists the providers Pi ships and runs their own sign-ins, so a provider Pi adds appears by itself. Credentials are kept only in the machine folder and never appear in a response, an event or a log. Keys in the shell's environment and other tools' login files are never picked up.
 
+The owner can add to those providers (`apps/core/src/providers/own-providers.ts`, kept in `core/providers.json` on this computer, without keys):
+
+- **Models at an address**, such as a local server, which must speak OpenAI's chat API. Its list of models is read when it is added and on the refresh button. A server rarely says what a model can do, so the owner sets whether it sees images, whether it thinks, and its context.
+- **Another account** at a provider, signed in to on its own. It is the same provider under an id such as `openai-codex~2`, with its own models in the picker and its own usage. A reached limit never moves work to another account at the same provider.
+- **Newer models a provider lists** before Pi's catalog has them, read on the refresh button with an API key. A newer version of a known family is taken to work as the newest known one does. A model nothing is known about is left out.
+
 A conversation has its own model and thinking level. With no provider connected, the echo model answers with what was typed. `WORKSTATION_SCRIPTED=1` adds the scripted model (`apps/core/src/scripted`), which answers the same way every time and is what tests and drills use.
 
 Core asks a **background model** for its own small jobs: naming conversations and keeping notes after a turn. Unless one is picked in Preferences, it is the newest small model of the owner's accounts, from a subscription before a paid key and from the picker before the rest (`apps/core/src/providers/background.ts`), and Preferences names it. Off means Core asks no model on its own. What these calls spend is counted on the conversation they were for, and Usage lists it as `background: titles` and `background: notes`.

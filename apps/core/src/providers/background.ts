@@ -4,7 +4,7 @@
 import type { BackgroundModel } from "@workstation/protocol";
 import { BACKGROUND_OFF } from "@workstation/protocol/settings";
 import type { Models } from "../engine/ai.ts";
-import { newestOf } from "./picker.ts";
+import { newestOf } from "./versions.ts";
 
 type ChatModel = Awaited<ReturnType<Models["getAvailable"]>>[number];
 

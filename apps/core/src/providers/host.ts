@@ -10,14 +10,17 @@
 // - The model choice, which is the conversation's own setting in Durable, so it survives restarts.
 
 import type {
+  AddProvider,
   AnswerLength,
   LoginState,
   ModelInfo,
   ModelOptions,
   ModelRef,
+  OwnModelChange,
   ProviderInfo,
   ProviderState,
 } from "@workstation/protocol";
+import { baseProvider } from "@workstation/protocol";
 import {
   type AnyModel,
   type AuthContext,
@@ -34,7 +37,9 @@ import { isFreeModel } from "../engine/free-models.ts";
 import type { Logger } from "../logging/logger.ts";
 import { FileCredentialStore } from "./credentials.ts";
 import { keyPageOf } from "./key-links.ts";
+import { Logins, ProviderError } from "./logins.ts";
 import { OPENAI_DECISIONS, openaiDecisions } from "./openai-decisions.ts";
+import { OwnProviders } from "./own-providers.ts";
 import { controlsFor } from "./provider-options.ts";
 
 /** Providers whose auth comes only from other tools' files (AWS profiles, gcloud application default credentials). */
@@ -47,7 +52,6 @@ const SEALED_AUTH_CONTEXT: AuthContext = {
 };
 
 /** The model and thinking level new conversations start with, which the conversations keep. */
-import { Logins, ProviderError } from "./logins.ts";
 
 type ModelSetting = {
   get(): Promise<ModelRef | undefined>;
@@ -64,6 +68,8 @@ type ModelSetting = {
 type ProviderHostOptions = {
   credentialsPath: string;
   deviceIdPath: string;
+  /** What the owner added: own addresses, accounts and newly listed models. */
+  ownPath: string;
   /** Providers that need no sign-in and are always there, such as the stub. The first one's first model is the default. */
   builtin: readonly Provider[];
   /** More providers, for tests. */
@@ -79,6 +85,7 @@ export class ProviderHost {
   readonly #log: Logger;
   /** The sign-in running now. */
   readonly logins: Logins;
+  readonly #own: OwnProviders;
   readonly #clients = new Set<(state: ProviderState) => void>();
   /** Told when a provider is signed in to or disconnected. */
   onCredential: (providerId: string) => void = () => {};
@@ -87,8 +94,10 @@ export class ProviderHost {
   private constructor(
     models: MutableModels,
     credentials: FileCredentialStore,
+    own: OwnProviders,
     options: ProviderHostOptions,
   ) {
+    this.#own = own;
     this.models = models;
     this.#credentials = credentials;
     this.#builtin = new Set(options.builtin.map((provider) => provider.id));
@@ -123,7 +132,8 @@ export class ProviderHost {
     ]) {
       models.setProvider(provider);
     }
-    return new ProviderHost(models, credentials, options);
+    const own = await OwnProviders.open(options.ownPath, models, credentials);
+    return new ProviderHost(models, credentials, own, options);
   }
 
   get defaultModel(): ModelRef {
@@ -174,6 +184,7 @@ export class ProviderHost {
           });
         }
         const connected = stored.get(provider.id);
+        const address = this.#own.address(provider.id);
         const models = this.models.getAllModels(provider.id);
         const count = (test: (model: AnyModel) => boolean) =>
           models.filter(test).length;
@@ -187,10 +198,12 @@ export class ProviderHost {
           decisionModels: count((model) => isModelType(model, "classifier")),
           freeModels: count((model) => isFreeModel(provider.id, model)),
           builtin,
-          ...(keyPageOf(provider.id) === undefined ||
+          ...(address === undefined ? {} : { address }),
+          ...(this.#own.has(provider.id) ? { own: true } : {}),
+          ...(keyPageOf(baseProvider(provider.id)) === undefined ||
           !methods.some((m) => m.type === "api_key")
             ? {}
-            : { keyUrl: keyPageOf(provider.id) }),
+            : { keyUrl: keyPageOf(baseProvider(provider.id)) }),
         };
       })
       // The built-in model is for before any real provider is connected; then it leaves the lists.
@@ -297,6 +310,46 @@ export class ProviderHost {
         ? [{ ...info, connectAt: OPENAI_DECISIONS }]
         : [];
     });
+  }
+
+  /** Adds the models at an address of the owner's, which is connected at once. */
+  async addOwn(request: AddProvider): Promise<string> {
+    const id = await this.#own.add(request);
+    this.#log.info(`added provider ${id}`);
+    this.onCredential(id);
+    await this.#changed();
+    return id;
+  }
+
+  /** Adds one more account at a provider, to be signed in to. */
+  async addAccount(providerId: string, name: string): Promise<string> {
+    const id = await this.#own.addAccount(this.#provider(providerId).id, name);
+    this.#log.info(`added account ${id}`);
+    await this.#changed();
+    return id;
+  }
+
+  /** Disconnects and forgets a provider or an account the owner added. */
+  async removeOwn(providerId: string): Promise<void> {
+    if (!this.#own.has(providerId))
+      throw new ProviderError(404, "Only what you added can be removed.");
+    if (this.logins.state?.provider === providerId) this.logins.cancelActive();
+    await this.disconnect(providerId);
+    await this.#own.remove(providerId);
+    await this.#changed();
+  }
+
+  /** Reads a provider's list of models again, and says how many are new. */
+  async refreshModels(providerId: string): Promise<number> {
+    const added = await this.#own.refresh(this.#provider(providerId).id);
+    await this.#changed();
+    return added;
+  }
+
+  /** Changes, adds or removes a model at an own address. */
+  async setOwnModel({ id, ...abilities }: OwnModelChange, providerId: string) {
+    await this.#own.setModel(this.#provider(providerId).id, id, abilities);
+    await this.#changed();
   }
 
   /** Reads the model lists that come from the provider itself (Radius): when Core starts and after a sign-in. */

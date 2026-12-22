@@ -21,6 +21,11 @@ function modelsOf(provider: string): Promise<ModelInfo[]> {
   return found;
 }
 
+/** A provider's list changed: it is read again where it is next asked for. */
+export function forgetModels(provider: string): void {
+  loaded.delete(provider);
+}
+
 /** A model's name without its provider's, which the list shows as a heading: "OpenRouter: Free" becomes "Free". */
 function shortName(name: string, providerName: string): string {
   const prefix = new RegExp(

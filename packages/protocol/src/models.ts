@@ -1,6 +1,12 @@
 // Providers, their sign-ins and their models, and the choices of the model picker.
 import { z } from "zod";
 
+/**
+ * The provider an id stands for: another account at a provider is that provider with "~" and a number behind it
+ * ("openai-codex~2").
+ */
+export const baseProvider = (id: string): string => id.split("~", 1)[0] ?? id;
+
 /** A way to connect a provider, as Pi's provider layer offers it. */
 export const AuthMethod = z.object({
   type: z.enum(["oauth", "api_key"]),
@@ -28,6 +34,10 @@ export const ProviderInfo = z.object({
   keyUrl: z.string().optional(),
   /** The built-in echo model, which needs no connection. */
   builtin: z.boolean(),
+  /** Where its models are, for a provider the owner added. */
+  address: z.string().optional(),
+  /** Added by the owner, at an own address or as another account, so it can be removed. */
+  own: z.boolean().optional(),
 });
 
 export type ProviderInfo = z.infer<typeof ProviderInfo>;
@@ -59,6 +69,56 @@ export const ModelInfo = z.object({
 });
 
 export type ModelInfo = z.infer<typeof ModelInfo>;
+
+/** `POST /api/providers`: models at an address of the owner's, which speaks OpenAI's chat API. */
+export const AddProvider = z.object({
+  name: z.string().trim().min(1).max(60),
+  address: z
+    .url({ protocol: /^https?$/, error: "Use an http or https address." })
+    .refine((value) => {
+      if (!URL.canParse(value)) return true;
+      const { username, password } = new URL(value);
+      return username === "" && password === "";
+    }, "Give the key in its own field."),
+  key: z.string().trim().min(1).max(20_000).optional(),
+});
+
+export type AddProvider = z.infer<typeof AddProvider>;
+
+/** `POST /api/providers/:id/accounts`: one more account at a provider, signed in to on its own. */
+export const AddAccount = z.object({ name: z.string().trim().min(1).max(60) });
+
+export type AddAccount = z.infer<typeof AddAccount>;
+
+/** What a model at an own address can do, as its server or the owner says. */
+export const OwnModel = z.object({
+  id: z.string(),
+  name: z.string().optional(),
+  contextWindow: z.number().int().min(1000).max(100_000_000).optional(),
+  images: z.boolean().optional(),
+  reasoning: z.boolean().optional(),
+  /** Added by the owner, since the server does not list it. */
+  byHand: z.boolean().optional(),
+  /** The owner said what it can do. */
+  set: z.boolean().optional(),
+});
+
+export type OwnModel = z.infer<typeof OwnModel>;
+
+/** `PUT /api/providers/:id/models`: change a model at an own address, add one it does not list, or take one out. */
+export const ModelAbilities = OwnModel.pick({
+  contextWindow: true,
+  images: true,
+  reasoning: true,
+}).extend({ removed: z.boolean().optional() });
+
+export type ModelAbilities = z.infer<typeof ModelAbilities>;
+
+export const OwnModelChange = ModelAbilities.extend({
+  id: z.string().trim().min(1).max(200),
+});
+
+export type OwnModelChange = z.infer<typeof OwnModelChange>;
 
 /** A question a sign-in asks. The answer goes to `POST /api/logins/:id/answer`; a `secret` answer is never shown back. */
 export const LoginPrompt = z.object({

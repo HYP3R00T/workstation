@@ -1,10 +1,13 @@
 // Preferences, models and provider sign-ins.
 
 import {
+  AddAccount,
+  AddProvider,
   ExtraModelKind,
   LoginAnswer,
   ModelOptions,
   ModelRef,
+  OwnModelChange,
   PreferencesPatch,
   StartLogin,
   ThinkingChoice,
@@ -38,6 +41,22 @@ export function modelsRoutes({ on, options }: Api): void {
     return options.extras.list(known.data);
   });
   on("GET", "/api/background-model", () => options.background.info());
+  on("POST", "/api/providers", async (c) => ({
+    id: await providers.addOwn(await c.body(AddProvider)),
+  }));
+  on("DELETE", "/api/providers/:id", async (_, id) => {
+    await providers.removeOwn(id);
+    await prunePicker(preferences, providers);
+  });
+  on("POST", "/api/providers/:id/accounts", async (c, id) => ({
+    id: await providers.addAccount(id, (await c.body(AddAccount)).name),
+  }));
+  on("POST", "/api/providers/:id/refresh", async (_, id) => ({
+    added: await providers.refreshModels(id),
+  }));
+  on("PUT", "/api/providers/:id/models", async (c, id) =>
+    providers.setOwnModel(await c.body(OwnModelChange), id),
+  );
   on("GET", "/api/providers/:id/models", async (_, id) => ({
     models: await providers.catalogOf(id),
   }));

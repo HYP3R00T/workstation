@@ -151,9 +151,10 @@ async function setup(
   used: Record<string, number> = {},
   apiKeys: string[] = [],
   switchAt = 90,
+  near = "near",
 ) {
   const folder = await mkdtemp(join(tmpdir(), "ws-subscriptions-"));
-  const plans = [plan("main", 10), plan("far", 1), plan("near", 9)] as const;
+  const plans = [plan("main", 10), plan("far", 1), plan(near, 9)] as const;
   let now = NOW;
   const by = (id: string) => plans.find((item) => item.id === id);
   const models = {
@@ -186,7 +187,7 @@ async function setup(
   const options = {
     path: join(folder, "subscriptions.json"),
     models,
-    picker: () => ["far/far-1", "main/main-1", "near/near-1"],
+    picker: () => ["far/far-1", "main/main-1", `${near}/${near}-1`],
     switchAt: () => switchAt,
     isSubscription: async (id: string) => !apiKeys.includes(id),
     log: silentLogger,
@@ -216,6 +217,17 @@ async function setup(
     close: () => rm(folder, { recursive: true, force: true }),
   };
 }
+
+test("a reached limit never moves work to another account at the same provider", async () => {
+  const s = await setup({}, [], 90, "main~2");
+  try {
+    (s.answers.main as Answers).next = outOfPlan;
+    assert.equal((await s.ask()).provider, "far");
+    assert.equal(s.answers["main~2"]?.calls.length, 0);
+  } finally {
+    await s.close();
+  }
+});
 
 test("a reached limit moves the same request to the closest model, until it may be tried again", async () => {
   const s = await setup();

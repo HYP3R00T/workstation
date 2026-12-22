@@ -174,6 +174,7 @@ export async function startCore(
     providers = await ProviderHost.open({
       credentialsPath: home.credentials,
       deviceIdPath: home.deviceId,
+      ownPath: home.ownProviders,
       builtin: [
         options.scripted === true
           ? createStubProvider({

@@ -34,6 +34,8 @@ export type Home = {
   readonly secretsKey: string;
   /** The stable ID of this install, which some provider sign-ins ask for. */
   readonly deviceId: string;
+  /** Providers the owner added: own addresses, more accounts and newly listed models. No keys. */
+  readonly ownProviders: string;
   /** A random ID for this install that the owner's folder may record; never sent anywhere. */
   readonly computerId: string;
   /** Settings that belong to this computer alone (`local` ones), where the owner's folder is among them. */
@@ -73,6 +75,7 @@ export function resolveHome(
     secrets: join(core, "secrets.json"),
     secretsKey: join(core, "secrets.key"),
     deviceId: join(core, "device-id"),
+    ownProviders: join(core, "providers.json"),
     computerId: join(core, "computer-id"),
     localPreferences: join(core, "preferences.json"),
     search: join(core, "search.sqlite"),

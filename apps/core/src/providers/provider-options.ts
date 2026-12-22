@@ -2,6 +2,7 @@
 // priority processing (`service_tier: "priority"`) on an OpenAI API key or ChatGPT sign-in, and Answer length sets a ChatGPT
 // (Codex) sign-in's text verbosity. Every other provider's body is left as it is, so a switch can never break one.
 
+import { baseProvider } from "@workstation/protocol";
 import type { ModelOptionValues } from "../conversation/workspace.ts";
 import { defineExtension, GenerationTask, hook } from "../engine/durable.ts";
 
@@ -24,7 +25,8 @@ export function controlsFor(model: ModelLike | undefined): {
   fast: boolean;
   answerLength: boolean;
 } {
-  const key = model === undefined ? "" : `${model.provider}/${model.api}`;
+  const key =
+    model === undefined ? "" : `${baseProvider(model.provider)}/${model.api}`;
   return { fast: FAST.has(key), answerLength: key === LENGTH };
 }
 

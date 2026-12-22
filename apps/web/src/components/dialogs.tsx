@@ -14,6 +14,8 @@ export type Field = {
   hint?: string;
   multiline?: boolean;
   optional?: boolean;
+  /** Typed unseen, such as a key. */
+  secret?: boolean;
 };
 
 export type FormSpec = {
@@ -97,7 +99,12 @@ export function FormDialog({
             {field.multiline ? (
               <Textarea {...control} rows={5} />
             ) : (
-              <Input {...control} />
+              <Input
+                {...control}
+                {...(field.secret === true
+                  ? { type: "password", autoComplete: "off" }
+                  : {})}
+              />
             )}
             {field.hint === undefined ? null : (
               <p className="text-xs text-muted-foreground">{field.hint}</p>

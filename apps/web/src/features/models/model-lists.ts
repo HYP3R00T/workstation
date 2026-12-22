@@ -83,6 +83,7 @@ export function connectionText(provider: ProviderInfo): string {
   if (provider.builtin) {
     return "Built in, for trying things out.";
   }
+  if (provider.address !== undefined) return provider.address;
   if (provider.connected === "oauth") return "Signed in with your account.";
   if (provider.connected === "api_key") return "Connected with your API key.";
   return "Not connected.";
