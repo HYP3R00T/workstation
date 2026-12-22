@@ -1,9 +1,8 @@
 // The status bar, on every screen: facts about the machine, left to right, and each opens the screen that explains it.
-// How many agents are running; how many things need you; the open studio; tokens
-// spent; the machine's load. The machine is named only while it does not answer. Nothing here belongs to one conversation: its model and context sit by its message box.
-// It changes with what matters: a count shows only while there is something to count. Over Home's scene it turns translucent. No
-// view toggles: the panes are opened from where they belong (the toolbox from the thread's bar, the terminal from the
-// toolbox).
+// How many agents are running; how many things need you; the open studio; tokens spent; the machine's load. The machine
+// is named only while it does not answer. Nothing here belongs to one conversation: its model and context sit by its
+// message box. A count shows only while there is something to count. No view toggles: the panes are opened from where
+// they belong (the toolbox from the thread's bar, the terminal from the toolbox).
 import type { UpdateCheck, Workspace } from "@workstation/protocol";
 import { cn, Hint, StatusDot, StatusIcon } from "@workstation/ui";
 import { ArrowUpCircleIcon, LayoutGridIcon } from "lucide-react";

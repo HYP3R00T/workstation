@@ -1,10 +1,9 @@
-// The rail: the app's spine, icons only, 52px. Home, Projects, Studios, Inbox, Activity, Schedules and (for now)
-// Components, with Preferences at the bottom. The Inbox carries the count of what needs you; the area on screen is marked. It keeps
-// its own solid surface everywhere, Home's scene included, so its icons read the same on every page and in every theme.
+// The rail: the app's spine, icons only, 52px. Home, Projects, Studios, Inbox, Activity, Usage and Schedules, with
+// Preferences at the bottom. The Inbox carries the count of what needs you; the area on screen is marked. It keeps its
+// own solid surface everywhere, Home's scene included, so its icons read the same on every page and in every theme.
 import { cn, Hint } from "@workstation/ui";
 import {
   ActivityIcon,
-  BlocksIcon,
   ChartColumnIcon,
   ClockIcon,
   FolderIcon,
@@ -31,7 +30,6 @@ export function Rail({
     inbox: useShortcut("view.showInbox"),
     schedules: useShortcut("view.showSchedules"),
     activity: useShortcut("view.showActivity"),
-    gallery: useShortcut("view.showComponents"),
     preferences: useShortcut("preferences.open"),
   };
   const item = (
@@ -69,8 +67,6 @@ export function Rail({
       {item("activity", "Activity", <ActivityIcon />)}
       {item("usage", "Usage", <ChartColumnIcon />)}
       {item("schedules", "Schedules", <ClockIcon />)}
-      {/* Temporary, while the shared components are being built: the gallery of every one of them. */}
-      {item("gallery", "Components", <BlocksIcon />)}
       <div className="flex-1" />
       {item("preferences", "Preferences", <SettingsIcon />)}
     </nav>
