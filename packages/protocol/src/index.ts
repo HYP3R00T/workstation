@@ -782,15 +782,6 @@ export type ConversationInfo = z.infer<typeof ConversationInfo>;
 export const CoordinatorAvatar = z.string().trim().min(1).max(40);
 export type CoordinatorAvatar = z.infer<typeof CoordinatorAvatar>;
 
-/** A tone the coordinator had before Personalization took it over; read only to carry an old choice across. */
-export const CoordinatorTone = z.enum([
-  "default",
-  "concise",
-  "friendly",
-  "formal",
-]);
-export type CoordinatorTone = z.infer<typeof CoordinatorTone>;
-
 /** How every agent talks, like ChatGPT's base styles. "default" adds nothing. */
 export const PersonalStyle = z.enum([
   "default",
@@ -844,7 +835,6 @@ export const PERSONAL_TRAITS = [
     less: "Never use emoji.",
   },
 ] as const;
-export type PersonalTrait = (typeof PERSONAL_TRAITS)[number]["id"];
 
 /** The owner's personalization: the base every conversation, coordinator and agent starts from. */
 export const Personalization = z.object({

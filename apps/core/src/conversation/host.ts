@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { mkdir, readFile, rm, stat } from "node:fs/promises";
+import { mkdir, rm, stat } from "node:fs/promises";
 import { homedir } from "node:os";
 import {
   basename,
@@ -73,13 +73,10 @@ import type {
   WorkspaceFolders,
 } from "@workstation/protocol";
 import {
-  type InstructionLayer,
   type MessageReference,
   OWNER_MESSAGE,
   type PromptPreview,
   type PromptPreviewRequest,
-  type PromptSegment,
-  promptLabel,
   questionKey,
 } from "@workstation/protocol";
 import {
@@ -165,7 +162,6 @@ import {
   PROFILES,
   type Profile,
   parseProfile,
-  profileFile,
   setOperating,
   startsOf,
   withOperating,
@@ -285,6 +281,7 @@ import {
 import type { ExtraSettings } from "./harness-settings.ts";
 import { MergeRecovery } from "./merge-recovery.ts";
 import { mergeOutcomeMessage } from "./merge-settle.ts";
+import { layerSource, segment, tokens } from "./prompt-preview.ts";
 import { controlsFor, providerOptionsExtension } from "./provider-options.ts";
 import { Reports } from "./reports.ts";
 import { rootChoices, SkillsAdmin } from "./skills-admin.ts";
@@ -463,9 +460,6 @@ const TITLE_INPUT_CHARS = 1500;
 
 type Client = (event: ServerEvent) => void;
 type WorkspaceClient = (workspace: Workspace) => void;
-
-/** A rough token estimate: four characters a token. */
-const tokens = (chars: number) => Math.ceil(chars / 4);
 
 /** `items` with the one called `id` changed. */
 function replaced<T extends { id: string | number }>(
@@ -5138,24 +5132,6 @@ export class ConversationHost {
     )?.contextWindow;
     const found =
       stored.id === 0 ? undefined : await this.conversationSkills(stored.id);
-    const segment = (
-      level: string,
-      text: string | undefined,
-      source: string,
-      extra: { label?: string; path?: string } = {},
-    ): PromptSegment[] =>
-      text === undefined || text.trim() === ""
-        ? []
-        : [
-            {
-              level,
-              label: extra.label ?? promptLabel(level),
-              source,
-              ...(extra.path === undefined ? {} : { path: extra.path }),
-              text: text.trim(),
-              tokens: tokens(text.trim().length),
-            },
-          ];
     // The sections Durable sends before the instructions, in the order the extensions add them.
     const listed = worked.profile?.agents ?? "none";
     const agents =
@@ -5191,79 +5167,16 @@ export class ConversationHost {
     ];
     const root =
       this.#workstationFolder === undefined ? undefined : this.#root();
-    const sourceOf = (
-      layer: InstructionLayer,
-    ): { source: string; path?: string; label?: string } => {
-      switch (layer.level) {
-        case "workstation":
-          return { source: "code" };
-        case "personal":
-          return { source: "Personalization" };
-        case "everyone":
-          return { source: "Preferences, Instructions" };
-        case "coordinator":
-          return root === undefined
-            ? { source: "Her page" }
-            : {
-                source: coordinatorFile(root, "persona"),
-                path: coordinatorFile(root, "persona"),
-              };
-        case "profile": {
-          if (layer.name === "lead" && root !== undefined) {
-            const project = state.projects.find(
-              (item) => item.id === projectId,
-            );
-            const path =
-              project === undefined ? undefined : leadFile(root, project.name);
-            return {
-              source: path ?? "lead.md",
-              ...(path === undefined ? {} : { path }),
-              label: "Lead (lead.md)",
-            };
-          }
-          if (layer.name === "role") return { source: "code", label: "Role" };
-          const operating =
-            root !== undefined &&
-            worked.profile === PROFILES.athena &&
-            this.#state.profile.operating !== undefined
-              ? coordinatorFile(root, "operating")
-              : undefined;
-          const builtin =
-            layer.name !== undefined && layer.name in PROFILES
-              ? profileFile(layer.name as keyof typeof PROFILES)
-              : undefined;
-          return {
-            source: operating ?? builtin ?? "code",
-            ...(operating === undefined ? {} : { path: operating }),
-            label: `Profile: ${layer.name ?? ""}`,
-          };
-        }
-        case "place":
-          return { source: "code" };
-        case "project":
-          return {
-            source: "Project settings",
-            label: `Project: ${layer.name ?? ""}`,
-          };
-        case "section":
-          return {
-            source: "Section settings",
-            label: `Section: ${layer.name ?? ""}`,
-          };
-        case "conversation":
-          return { source: "The conversation's instructions" };
-        case "state":
-          return { source: "live" };
-        default:
-          return { source: "code" };
-      }
-    };
+    const project = state.projects.find((item) => item.id === projectId);
     const layers = worked.layers.flatMap((layer) => {
-      const where = sourceOf(layer);
-      return segment(layer.level, layer.text, where.source, {
-        ...(where.label === undefined ? {} : { label: where.label }),
-        ...(where.path === undefined ? {} : { path: where.path }),
+      const { source, ...where } = layerSource(layer, {
+        root,
+        project: project?.name,
+        ownOperating:
+          worked.profile === PROFILES.athena &&
+          this.#state.profile.operating !== undefined,
       });
+      return segment(layer.level, layer.text, source, where);
     });
     const secrets = segment(
       "secrets",

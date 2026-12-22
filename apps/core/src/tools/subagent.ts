@@ -33,9 +33,6 @@ import {
 
 export const SUBAGENT_TOOL = "subagent";
 
-/** What the call shows while it runs, so a client can open the child. */
-export type SubagentDetails = { conversationId: number };
-
 /** The tools a child is left without: those that start more agents or ask the owner. */
 export const withoutStarters = (): readonly ToolRegistration[] => [
   agentTool,

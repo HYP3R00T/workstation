@@ -1,5 +1,7 @@
 // The model picker (`models.enabled`) holds only models of connected providers: Core drops the rest when it starts
 // and whenever a provider is disconnected.
+import type { ProviderState } from "@workstation/protocol";
+import type { Logger } from "../logging/logger.ts";
 import type { PreferencesStore } from "../preferences/store.ts";
 import type { ProviderHost } from "./host.ts";
 
@@ -70,19 +72,25 @@ function newer(a: string, b: string): boolean {
   return a < b;
 }
 
+/** The newest of `ids` in a family. */
+function newestOf(family: RegExp, ids: readonly string[]): string | undefined {
+  return ids
+    .filter((id) => family.test(id))
+    .reduce<string | undefined>(
+      (best, id) => (best === undefined || newer(id, best) ? id : best),
+      undefined,
+    );
+}
+
 /** The starter models of `provider` among `ids`, as picker refs ("provider/model"), best first. */
 export function starterModels(
   provider: string,
   ids: readonly string[],
 ): string[] {
-  const refs: string[] = [];
-  for (const family of STARTERS[provider] ?? []) {
-    let best: string | undefined;
-    for (const id of ids)
-      if (family.test(id) && (best === undefined || newer(id, best))) best = id;
-    if (best !== undefined) refs.push(`${provider}/${best}`);
-  }
-  return refs;
+  return (STARTERS[provider] ?? []).flatMap((family) => {
+    const id = newestOf(family, ids);
+    return id === undefined ? [] : [`${provider}/${id}`];
+  });
 }
 
 /**
@@ -125,21 +133,87 @@ export function startingChoice(
   provider: string,
   ids: readonly string[],
 ): StartingChoice | undefined {
-  const newest = (family: RegExp) => {
-    let best: string | undefined;
-    for (const id of ids)
-      if (family.test(id) && (best === undefined || newer(id, best))) best = id;
-    return best;
-  };
   if (provider === "openai" || provider === "openai-codex") {
-    const modelId = newest(/^gpt-[\d.]+-terra$/);
+    const modelId = newestOf(/^gpt-[\d.]+-terra$/, ids);
     return modelId === undefined
       ? undefined
       : { modelId, thinking: "low", answerLength: "low" };
   }
   if (provider === "anthropic") {
-    const modelId = newest(/^claude-sonnet-[\d-]+$/);
+    const modelId = newestOf(/^claude-sonnet-[\d-]+$/, ids);
     return modelId === undefined ? undefined : { modelId, thinking: "low" };
   }
   return undefined;
+}
+
+/**
+ * Follows sign-ins from now on. A newly connected provider starts with a few of its models in the picker, and once any
+ * real provider is connected the built-in echo model stops answering: what still uses it moves to the new default.
+ */
+export async function followConnections(options: {
+  preferences: PreferencesStore;
+  providers: ProviderHost;
+  /** Moves the conversations and projects set to the built-in model to the new default. */
+  leaveBuiltin: () => Promise<unknown>;
+  log: Logger;
+}): Promise<void> {
+  const { preferences, providers, leaveBuiltin, log } = options;
+  const real = (state: ProviderState) =>
+    new Set(
+      state.providers
+        .filter((item) => !item.builtin && item.connected !== undefined)
+        .map((item) => item.id),
+    );
+
+  /** The new default: the owner's preferred start for a provider just signed in to, else the picker's first model. */
+  const choose = async (state: ProviderState, added: readonly string[]) => {
+    const { model, defaultModel } = state;
+    if (
+      model.provider !== defaultModel.provider ||
+      model.modelId !== defaultModel.modelId
+    )
+      return;
+    for (const provider of added) {
+      const choice = startingChoice(
+        provider,
+        providers.modelsOf(provider).map((item) => item.id),
+      );
+      if (choice === undefined) continue;
+      const { modelId, thinking, answerLength } = choice;
+      await providers.chooseModel({ provider, modelId });
+      await providers.chooseThinking(thinking).catch(() => undefined);
+      if (answerLength !== undefined)
+        await providers.chooseOptions({ answerLength }).catch(() => undefined);
+      return;
+    }
+    const enabled = preferences.value("models.enabled");
+    const [first] = connectedOnly(
+      Array.isArray(enabled) ? enabled : [],
+      real(state),
+    );
+    if (first === undefined) return;
+    const slash = first.indexOf("/");
+    await providers.chooseModel({
+      provider: first.slice(0, slash),
+      modelId: first.slice(slash + 1),
+    });
+  };
+
+  let before: Set<string> | undefined;
+  await providers.subscribe((state) => {
+    const now = real(state);
+    const added =
+      before === undefined ? [] : [...now].filter((id) => !before?.has(id));
+    before = now;
+    if (now.size === 0) return;
+    void (async () => {
+      for (const id of added) await seedPicker(preferences, providers, id);
+      await choose(added.length > 0 ? await providers.state() : state, added);
+      await leaveBuiltin();
+    })().catch((error: unknown) =>
+      log.warn("could not set up the newly connected provider's models", {
+        error,
+      }),
+    );
+  });
 }

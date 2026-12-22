@@ -6,16 +6,9 @@ import { readFile } from "node:fs/promises";
 import type {
   CreateSchedule,
   Provenance,
-  Schedule,
   UpdateSchedule,
 } from "@workstation/protocol";
-import {
-  provenance,
-  ScheduleMissed,
-  ScheduleRun,
-  ScheduleWhen,
-  ScheduleWhere,
-} from "@workstation/protocol";
+import { provenance, Schedule, type ScheduleWhen } from "@workstation/protocol";
 import { z } from "zod";
 import type { Logger } from "../../logging/logger.ts";
 import { writePrivateFile } from "../../storage/home.ts";
@@ -80,22 +73,6 @@ export class ScheduleError extends Error {
   }
 }
 
-const Stored = z.object({
-  id: z.string(),
-  title: z.string().optional(),
-  prompt: z.string(),
-  when: ScheduleWhen,
-  where: ScheduleWhere,
-  missed: ScheduleMissed,
-  enabled: z.boolean(),
-  createdAt: z.number(),
-  nextAt: z.number().optional(),
-  lastRunAt: z.number().optional(),
-  lastStatus: z.enum(["started", "queued", "failed"]).optional(),
-  lastError: z.string().optional(),
-  done: z.boolean().optional(),
-  runs: z.array(ScheduleRun).optional(),
-});
 const File = z.object({ schedules: z.array(z.unknown()) });
 
 /** Runs kept per schedule. */
@@ -147,7 +124,7 @@ export class Scheduler {
       const file = File.parse(JSON.parse(text));
       // A record that no longer reads is dropped, and logged, rather than stopping Core.
       for (const raw of file.schedules) {
-        const parsed = Stored.safeParse(raw);
+        const parsed = Schedule.safeParse(raw);
         if (parsed.success) this.#items.push(parsed.data);
         else this.#log.warn("dropped a schedule that could not be read");
       }

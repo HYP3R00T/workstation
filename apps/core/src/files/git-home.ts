@@ -207,17 +207,7 @@ export async function githubItems(
   try {
     value = { items: parseSearch(await run("gh", args, 15_000)) };
   } catch (error) {
-    const code = (error as { code?: string }).code;
-    const stderr = (error as { stderr?: string }).stderr ?? "";
-    value = {
-      items: [],
-      problem:
-        code === "ENOENT"
-          ? "GitHub CLI (gh) is not installed."
-          : /auth login|not logged/i.test(stderr)
-            ? "Sign in with gh auth login to see these."
-            : "GitHub could not be reached.",
-    };
+    value = { items: [], problem: githubProblem(error) };
   }
   cache.set(kind, { at: now, value });
   return value;
@@ -367,22 +357,21 @@ export async function projectGitHub(
       items,
     };
   } catch (error) {
-    const code = (error as { code?: string }).code;
-    const stderr = (error as { stderr?: string }).stderr ?? "";
-    value = {
-      items: [],
-      problem:
-        code === "ENOENT"
-          ? "GitHub CLI (gh) is not installed."
-          : /auth login|not logged/i.test(stderr)
-            ? "Sign in with gh auth login to see these."
-            : /no git remote|not a git repository|none of the git remotes/i.test(
-                  stderr,
-                )
-              ? "This project's folder is not a GitHub repository."
-              : "GitHub could not be reached.",
-    };
+    value = { items: [], problem: githubProblem(error) };
   }
   projectCache.set(folder, { at: now, value });
   return value;
+}
+
+/** Why `gh` gave nothing, for the owner. */
+function githubProblem(error: unknown): string {
+  const { code, stderr = "" } = error as { code?: string; stderr?: string };
+  if (code === "ENOENT") return "GitHub CLI (gh) is not installed.";
+  if (/auth login|not logged/i.test(stderr))
+    return "Sign in with gh auth login to see these.";
+  if (
+    /no git remote|not a git repository|none of the git remotes/i.test(stderr)
+  )
+    return "This project's folder is not a GitHub repository.";
+  return "GitHub could not be reached.";
 }
