@@ -6,9 +6,11 @@ import { CornerDownRightIcon, ListPlusIcon, XIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Markdown } from "@/components/Markdown.tsx";
 import { unsent } from "@/state/prefill.ts";
+import { failureText } from "@/state/run-state.ts";
 import { AgentMessage } from "./AgentTurn.tsx";
 import { AskCard } from "./AskCard.tsx";
-import { ErrorBlock, failureText, Notice } from "./transcript-parts.tsx";
+import { ErrorGroupRow } from "./ErrorGroupRow.tsx";
+import { Notice } from "./transcript-parts.tsx";
 
 /** Messages waiting to go in, just above the box: steering ones join the work, queued ones wait for the answer. */
 export function QueuedMessages({
@@ -67,6 +69,7 @@ export function LiveView({
   errorShown,
   live,
   text,
+  onRetry,
   onAnswer,
   saved,
   onSave,
@@ -75,6 +78,8 @@ export function LiveView({
   errorShown: boolean;
   live: Live;
   text: { generation: string; text: string } | undefined;
+  /** Answers again after a failure. */
+  onRetry: () => void;
   onAnswer: (callId: string, answer: AskAnswer) => Promise<string | undefined>;
   /** The calls whose questions were set aside for later. */
   saved: ReadonlySet<string>;
@@ -138,13 +143,19 @@ export function LiveView({
           Summarizing older messages failed: {live.compactionFailure.error}
         </Notice>
       )}
-      {/* A stopped answer already says so under it; Continue is the message box's main button. */}
+      {/* A stopped answer already says so under it, and Continue is the message box's main button. */}
       {live.failure !== undefined &&
       !live.busy &&
       live.failure.reason !== "aborted" &&
       !(errorShown && live.failure.reason === "model_error") ? (
-        <ErrorBlock
-          text={`The last answer failed (${failureText(live.failure.reason)}${live.failure.detail !== undefined ? `: ${live.failure.detail}` : ""}).`}
+        <ErrorGroupRow
+          group={{
+            kind: "other",
+            count: 1,
+            summary: `Failed: ${failureText(live.failure.reason)}`,
+            text: live.failure.detail ?? failureText(live.failure.reason),
+          }}
+          onRetry={onRetry}
         />
       ) : null}
     </>

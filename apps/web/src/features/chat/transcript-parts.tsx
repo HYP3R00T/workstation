@@ -3,10 +3,6 @@
 import type { Item, Text } from "@workstation/protocol";
 import {
   Button,
-  CodeBlock,
-  CodeBlockActions,
-  CodeBlockContent,
-  CodeBlockCopyButton,
   Trace,
   TraceCollapsible,
   TraceCollapsibleContent,
@@ -70,22 +66,6 @@ export function Thinking({ text }: { text: string }) {
  * An error, such as a provider's: often one long line of JSON, so it wraps inside its own box and scrolls there when
  * tall, and never widens the conversation.
  */
-export function ErrorBlock({ text }: { text: string }) {
-  return (
-    <CodeBlock size="sm" variant="destructive" role="alert">
-      <CodeBlockActions>
-        <CodeBlockCopyButton value={text} />
-      </CodeBlockActions>
-      <CodeBlockContent wrap className="max-h-40 pr-9 text-xs">
-        <span className="flex items-start gap-1.5">
-          <AlertTriangleIcon className="mt-0.5 size-3.5 shrink-0" />
-          <span className="min-w-0">{text}</span>
-        </span>
-      </CodeBlockContent>
-    </CodeBlock>
-  );
-}
-
 export function Notice({
   tone,
   children,
@@ -114,26 +94,6 @@ export function More({ text, onMore }: { text: Text; onMore: () => void }) {
       Show all {text.length.toLocaleString()} characters
     </Button>
   );
-}
-
-/** Durable's reasons a run ended without an answer, in words. */
-export function failureText(reason: string): string {
-  switch (reason) {
-    case "model_error":
-      return "the model returned an error";
-    case "no_model":
-      return "no model is set";
-    case "interrupted":
-      return "Core stopped while the model answered";
-    case "restart_limit":
-      return "it kept crashing";
-    case "turn_limit":
-      return "it reached its tool step limit";
-    case "nothing_to_answer":
-      return "there was nothing to answer";
-    default:
-      return reason;
-  }
 }
 
 /** Under a turn that changed files: how many, and the way to look at them. */

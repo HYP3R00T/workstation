@@ -92,15 +92,13 @@ export function AgentTurn({
       const newest = index === groups.length - 1 && failures.length > 0;
       parts.push({
         key: group.key,
+        // What ended the turn stays in sight; the errors before it are part of its work.
+        answer: newest && !quiet && !working,
         render: () => (
           <ErrorGroupRow
             group={group}
             quiet={quiet}
-            onRetry={
-              group.retryable && newest && !quiet && onRetry !== undefined
-                ? onRetry
-                : undefined
-            }
+            onRetry={newest && !quiet ? onRetry : undefined}
           />
         ),
       });
@@ -243,7 +241,7 @@ export function AgentTurn({
         : last?.stopReason === "aborted"
           ? "Stopped"
           : last?.error !== undefined
-            ? "Needs attention"
+            ? STATUS.failed.label
             : "Activity";
   return (
     <Message className="group/turn flex-col">

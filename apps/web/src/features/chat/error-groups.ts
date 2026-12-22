@@ -1,5 +1,5 @@
 // Errors in a turn, grouped so a run of the same failure is one row: what kind it is (a provider rate limit, a server
-// fault, a refused sign-in, anything else), whether trying again may help, and a short human summary to show first, with
+// fault, a refused sign-in, anything else) and a short human summary to show first, with
 // the raw text kept behind the row. The same error repeated, or one that differs only in numbers and ids (a request ID,
 // a retry-after), counts as one.
 
@@ -12,8 +12,6 @@ export type ErrorKind =
 
 export type ErrorInfo = {
   kind: ErrorKind;
-  /** Another attempt may succeed: rate limits and server-side faults. */
-  retryable: boolean;
   summary: string;
 };
 
@@ -25,13 +23,11 @@ export function classifyError(text: string): ErrorInfo {
   )
     return {
       kind: "rate-limit",
-      retryable: true,
       summary: "Provider rate-limited",
     };
   if (/overloaded|\b529\b|capacity/.test(lower))
     return {
       kind: "overloaded",
-      retryable: true,
       summary: "Provider overloaded",
     };
   if (
@@ -41,7 +37,6 @@ export function classifyError(text: string): ErrorInfo {
   )
     return {
       kind: "server",
-      retryable: true,
       summary: "Provider had a server error",
     };
   if (
@@ -51,13 +46,13 @@ export function classifyError(text: string): ErrorInfo {
   )
     return {
       kind: "auth",
-      retryable: false,
       summary: "Provider refused the sign-in",
     };
-  const first = text.trim().split("\n")[0] ?? "";
+  // A provider's JSON says it in its message; anything else on its first line.
+  const message = /"message"\s*:\s*"((?:[^"\\]|\\.)+)"/.exec(text)?.[1];
+  const first = message ?? text.trim().split("\n")[0] ?? "";
   return {
     kind: "other",
-    retryable: false,
     summary: first.length > 90 ? `${first.slice(0, 89)}…` : first || "Error",
   };
 }

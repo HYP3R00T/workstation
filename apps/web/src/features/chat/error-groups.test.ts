@@ -10,17 +10,20 @@ import {
 const limit = (id: string) =>
   `429 {"error":{"code":429,"message":"Resource exhausted. Please try again later.","request_id":"req_${id}abcdef12"}}`;
 
-test("a provider rate limit is retryable and summarised", () => {
+test("a provider rate limit is summarised", () => {
   const info = classifyError(limit("1"));
   assert.equal(info.kind, "rate-limit");
-  assert.equal(info.retryable, true);
   assert.equal(info.summary, "Provider rate-limited");
 });
 
-test("server faults are retryable; a refused sign-in and other errors are not", () => {
+test("each other error says what it is in a few words", () => {
   assert.equal(classifyError("503 Service Unavailable").kind, "server");
-  assert.equal(classifyError("503 Service Unavailable").retryable, true);
-  assert.equal(classifyError("401 Unauthorized").retryable, false);
+  assert.equal(classifyError("401 Unauthorized").kind, "auth");
+  assert.equal(
+    classifyError('400: {"message":"Provider returned error","code":400}')
+      .summary,
+    "Provider returned error",
+  );
   const other = classifyError("The model returned nothing\nmore detail");
   assert.equal(other.kind, "other");
   assert.equal(other.summary, "The model returned nothing");

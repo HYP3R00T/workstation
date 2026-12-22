@@ -334,6 +334,7 @@ export function Chat({
                   }
                   live={live}
                   text={text}
+                  onRetry={() => report(conversation.continueAnswer())}
                   onAnswer={conversation.answer}
                   saved={savedHere}
                   {...(conversation.conversationId === undefined

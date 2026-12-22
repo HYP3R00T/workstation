@@ -1,8 +1,9 @@
-// One group of errors as one row: an icon for what kind it is, a short summary and a count, then the icons that matter
-// (try again when it may help, copy the raw text) and a chevron that opens the raw text in a box of its own height.
+// One group of errors as one row: an icon for what kind it is, a short summary and a count, then Retry while it
+// is the last thing in the conversation, copy the raw text, and a chevron that opens the raw text in a box of its own height.
 // One that an answer followed is quiet: a muted line saying how many errors there were.
 
 import {
+  Button,
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
@@ -32,13 +33,13 @@ const ICONS: Record<ErrorKind, typeof AlertTriangleIcon> = {
 
 export function ErrorGroupRow({
   group,
-  quiet,
+  quiet = false,
   onRetry,
 }: {
-  group: ErrorGroup;
+  group: Pick<ErrorGroup, "kind" | "count" | "summary" | "text">;
   /** An answer came after it. */
-  quiet: boolean;
-  /** Tries again; given only for a retryable group that is still the last thing in the conversation. */
+  quiet?: boolean;
+  /** Tries again; given only while the failure is the last thing in the conversation. */
   onRetry?: (() => void) | undefined;
 }) {
   const [open, setOpen] = useState(false);
@@ -72,9 +73,15 @@ export function ErrorGroupRow({
           <ChevronRightIcon className="size-3 shrink-0 transition-transform group-data-[panel-open]/trigger:rotate-90" />
         </CollapsibleTrigger>
         {onRetry === undefined || quiet ? null : (
-          <IconButton label="Try again" onClick={onRetry}>
+          <Button
+            variant="ghost"
+            size="xs"
+            onClick={onRetry}
+            className="hover:bg-destructive/15 hover:text-destructive"
+          >
             <RotateCcwIcon />
-          </IconButton>
+            Retry
+          </Button>
         )}
         <IconButton
           label={copied ? "Copied" : "Copy the error"}
