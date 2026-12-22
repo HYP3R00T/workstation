@@ -97,6 +97,12 @@ export const subagentTool = defineTool({
           record.conversationId,
           report.text,
           true,
+          {
+            ...(record.type === "input" && record.status === "done"
+              ? { range: { start: record.entry, end: record.answer } }
+              : {}),
+            settlementKey: `subagent:${api.taskId}`,
+          },
         );
         if (grade?.note !== undefined)
           report = { ...report, text: `${report.text}\n\n${grade.note}` };

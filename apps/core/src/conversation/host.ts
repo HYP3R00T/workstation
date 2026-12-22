@@ -721,8 +721,8 @@ export class ConversationHost {
     workers.senderOf = (id) => this.#senderOf(id);
     workers.asking = (id, asking) => this.#setAsking(id, asking);
     workerDecisions.hold = (question) => this.#holdQuestion(question);
-    workers.grade = (childId, text, retried) =>
-      this.#grade(childId, text, retried);
+    workers.grade = (childId, text, retried, options) =>
+      this.#grade(childId, text, retried, undefined, options);
     workers.reported = async (report) => {
       await this.#settleWork(
         (row) => row.conversationId === report.childId,
@@ -732,6 +732,7 @@ export class ConversationHost {
             ? "blocked"
             : "failed",
         report.text,
+        report.settlementKey ?? report.key,
       );
       if (report.deliveredToWaiter) return;
       await this.addInbox({
@@ -1844,6 +1845,7 @@ export class ConversationHost {
     match: (row: WorkItem) => boolean,
     next: WorkItem["state"],
     result: string,
+    receipt?: string,
   ): Promise<void> {
     const open = (item: WorkItem) =>
       item.state !== "done" && item.state !== "failed" && match(item);
@@ -1855,10 +1857,27 @@ export class ConversationHost {
         : {};
     return this.#change(async (state) => {
       const work = state.work ?? [];
+      if (
+        receipt !== undefined &&
+        state.workReportReceipts?.[receipt] !== undefined
+      )
+        return { state, result: undefined };
+      const candidate = work.find(match);
+      const receipts =
+        receipt === undefined || candidate === undefined
+          ? state.workReportReceipts
+          : { ...state.workReportReceipts, [receipt]: candidate.id };
       const row = work.find(
         (item) => open(item) && !state.reopenedWork?.includes(item.id),
       );
-      if (row === undefined) return { state, result: undefined };
+      if (row === undefined)
+        return {
+          state:
+            receipts === state.workReportReceipts
+              ? state
+              : { ...state, workReportReceipts: receipts },
+          result: undefined,
+        };
       const line = result.replace(/\s+/g, " ").trim();
       const outcome = ends ? outcomeOf(row, next) : undefined;
       const item: WorkItem = {
@@ -1880,7 +1899,11 @@ export class ConversationHost {
           );
         }, 0);
       return {
-        state: { ...state, work: putWork(work, item) },
+        state: {
+          ...state,
+          work: putWork(work, item),
+          workReportReceipts: receipts,
+        },
         result: undefined,
       };
     });
@@ -1976,19 +1999,30 @@ export class ConversationHost {
           submission.status === "done" && submission.type === "input"
             ? await tx.entry(submission.answer)
             : undefined;
-        return reportOf(
-          submission,
-          answer?.model?.[0] as AnswerMessage | undefined,
-          true,
-        );
+        return {
+          report: reportOf(
+            submission,
+            answer?.model?.[0] as AnswerMessage | undefined,
+            true,
+          ),
+          ...(submission.status === "done" && submission.type === "input"
+            ? { range: { start: submission.entry, end: submission.answer } }
+            : {}),
+        };
       }, context);
       if (report === undefined) continue;
-      if (!report.failed && !report.asks)
-        await this.#grade(conversationId, report.text, true, row.id);
+      if (!report.report.failed && !report.report.asks)
+        await this.#grade(conversationId, report.report.text, true, row.id, {
+          ...(report.range === undefined ? {} : { range: report.range }),
+        });
       await this.#settleWork(
         (item) => item.id === row.id && item.state === "running",
-        report.failed ? "failed" : report.asks ? "blocked" : "done",
-        report.text,
+        report.report.failed
+          ? "failed"
+          : report.report.asks
+            ? "blocked"
+            : "done",
+        report.report.text,
       );
     }
   }
@@ -2020,16 +2054,25 @@ export class ConversationHost {
     text: string,
     retried: boolean,
     workId?: string,
+    options?: {
+      range?: { start: number; end: number };
+      settlementKey?: string;
+    },
   ): Promise<{ retry?: string; note?: string } | undefined> {
+    if (
+      options?.settlementKey !== undefined &&
+      this.#state.workReportReceipts?.[options.settlementKey] !== undefined
+    )
+      return undefined;
     // Read through the harness, not the child's Channel: this runs inside the reporter task, where opening one waits.
     const child = await this.#harness.conversation(
       childId as ConversationId,
       context,
     );
     const runs =
-      child === undefined
+      child === undefined || options?.range === undefined
         ? undefined
-        : await toolRuns(child).catch(() => undefined);
+        : await toolRuns(child, options.range).catch(() => undefined);
     const grade = runs === undefined ? undefined : gradeReport(text, runs);
     const failed = (grade?.failures.length ?? 0) > 0;
     if (grade !== undefined && failed && !retried) {
@@ -2044,6 +2087,11 @@ export class ConversationHost {
     if (outcome !== undefined)
       await this.#change(async (state) => {
         const work = state.work ?? [];
+        if (
+          options?.settlementKey !== undefined &&
+          state.workReportReceipts?.[options.settlementKey] !== undefined
+        )
+          return { state, result: undefined };
         const row = work.find(
           (item) =>
             item.conversationId === childId &&

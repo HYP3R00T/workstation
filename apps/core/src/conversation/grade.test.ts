@@ -460,3 +460,193 @@ test("a crashed foreground reporter cannot resettle a row reopened before replay
     await rm(base, { recursive: true, force: true });
   }
 });
+
+test("tool evidence excludes earlier and later unrelated work", async () => {
+  const { toolRuns } = await import("../engine/channel.ts");
+  const entries = [
+    {
+      id: 1,
+      model: [
+        {
+          role: "assistant",
+          content: [
+            {
+              type: "toolCall",
+              id: "old",
+              name: "bash",
+              arguments: { command: "git commit -m old" },
+            },
+          ],
+        },
+      ],
+    },
+    {
+      id: 2,
+      model: [
+        {
+          role: "toolResult",
+          toolCallId: "old",
+          content: [{ type: "text", text: "committed" }],
+        },
+      ],
+    },
+    { id: 3, model: [{ role: "assistant", content: "current answer" }] },
+    {
+      id: 4,
+      model: [
+        {
+          role: "assistant",
+          content: [
+            {
+              type: "toolCall",
+              id: "future",
+              name: "bash",
+              arguments: { command: "git push" },
+            },
+          ],
+        },
+      ],
+    },
+    {
+      id: 5,
+      model: [
+        {
+          role: "toolResult",
+          toolCallId: "future",
+          content: [{ type: "text", text: "pushed" }],
+        },
+      ],
+    },
+  ];
+  const conversation = {
+    entries: async (filter: { minEntryId?: number; maxEntryId?: number }) => ({
+      items: entries.filter(
+        (entry) =>
+          entry.id >= (filter.minEntryId ?? 0) &&
+          entry.id <= (filter.maxEntryId ?? Infinity),
+      ),
+      next: undefined,
+    }),
+  };
+  const runs = await (
+    toolRuns as unknown as (
+      conversation: unknown,
+      range: { start: number; end: number },
+    ) => Promise<ToolRun[]>
+  )(conversation, { start: 3, end: 3 });
+  assert.deepEqual(runs, []);
+  assert.equal(
+    gradeReport("Committed it and pushed.", runs).failures.length,
+    2,
+  );
+});
+
+test("an already admitted worker report cannot settle later work after its reopen guard is cleared", async () => {
+  const { startCore } = await import("../core.ts");
+  const { silentLogger } = await import("../logging/logger.ts");
+  const { join } = await import("node:path");
+  const { rm } = await import("node:fs/promises");
+  const { DatabaseSync } = await import("node:sqlite");
+  const { signIn } = await import("../testing/helpers.ts");
+  const { workers } = await import("../agents/use.ts");
+  const s = await scriptedCore();
+  let core = s.core;
+  try {
+    const athena = (await s.workspace()).coordinator;
+    await s.request("PUT", `/api/conversations/${athena}/tools`, {
+      tools: { agent: true },
+    });
+    await s.request("POST", `/api/conversations/${athena}/messages`, {
+      clientId: randomUUID(),
+      text: "delegate short: first work",
+    });
+    const row = await until(
+      async () =>
+        (await s.workspace()).work?.find((item) => item.state === "done"),
+      30000,
+      "first work",
+    );
+    assert.ok(row.conversationId);
+    const old = {
+      key: "agent-report:old-delivery",
+      settlementKey: "agent-answer:old-answer",
+      parentId: athena,
+      childId: row.conversationId,
+      text: "old answer",
+      outcome: "answered" as const,
+      deliveredToWaiter: true,
+    };
+    await workers.reported(old); // The old report is observed while its work is already terminal.
+    await s.request("PATCH", `/api/work/${row.id}`, {
+      state: "running",
+      result: "",
+    });
+    const database = core.data.durable;
+    await core.close();
+    // Reproduce the workspace state after a later handoff clears the reopening guard; retain durable report receipts.
+    const db = new DatabaseSync(database);
+    try {
+      const stored = db
+        .prepare(
+          `SELECT r.content FROM document_revisions r JOIN documents d ON d.id = r.document_id WHERE d.kind = 'workstation.workspace' ORDER BY r.seq DESC LIMIT 1`,
+        )
+        .get() as { content: string };
+      const workspace = JSON.parse(stored.content) as {
+        reopenedWork?: string[];
+      };
+      workspace.reopenedWork = (workspace.reopenedWork ?? []).filter(
+        (id) => id !== row.id,
+      );
+      db.prepare(
+        `UPDATE document_revisions SET content = ? WHERE document_id = (SELECT id FROM documents WHERE kind = 'workstation.workspace')`,
+      ).run(JSON.stringify(workspace));
+    } finally {
+      db.close();
+    }
+    core = await startCore({
+      scripted: true,
+      home: join(s.base, "data"),
+      port: 0,
+      stubTokensPerSecond: 0,
+      stubToolLineDelayMs: 0,
+      log: silentLogger,
+      picker: null,
+      opener: null,
+    });
+    await workers.grade(row.conversationId, "old answer", true, {
+      settlementKey: old.settlementKey,
+    });
+    await workers.reported({ ...old, key: "agent-answer:alternate-delivery" });
+    const cookie = await signIn(core.url, core.home.token);
+    const workspace = (await (
+      await fetch(`${core.url}/api/workspace`, { headers: { cookie } })
+    ).json()) as {
+      work: Array<{
+        id: string;
+        state: string;
+        result?: string;
+        outcome?: string;
+      }>;
+    };
+    const current = workspace.work.find((item) => item.id === row.id);
+    assert.equal(current?.state, "running");
+    assert.equal(current?.result, "");
+    assert.equal(current?.outcome, undefined);
+    await workers.reported({
+      ...old,
+      key: "agent-report:new-delivery",
+      settlementKey: "agent-answer:new-answer",
+      text: "new answer",
+    });
+    const after = (await (
+      await fetch(`${core.url}/api/workspace`, { headers: { cookie } })
+    ).json()) as typeof workspace;
+    assert.equal(
+      after.work.find((item) => item.id === row.id)?.result,
+      "new answer",
+    );
+  } finally {
+    await core.close();
+    await rm(s.base, { recursive: true, force: true });
+  }
+});
