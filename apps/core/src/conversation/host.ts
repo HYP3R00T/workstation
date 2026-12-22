@@ -617,7 +617,7 @@ export class ConversationHost {
     });
     this.#log = options.log;
     admin.ops = {
-      workspace: () => this.workspace(),
+      host: this,
       scopeOf: (id) => {
         if (id === this.coordinatorId) return { kind: "global" };
         const stored = this.#state.conversations.find((item) => item.id === id);
@@ -637,42 +637,13 @@ export class ConversationHost {
             getSettings: options.admin.getSettings,
             setSetting: options.admin.setSetting,
           }),
-      createConversation: (input, from) => this.createConversation(input, from),
-      openProjectCoordinator: (projectId) =>
-        this.openProjectCoordinator(projectId, {}),
       reportProject: (id, report) => this.#reportProject(id, report),
       isHandoff: (id, handoff) => this.#isHandoff(id, handoff),
-      saveQuestion: (id, callId, saved) => this.saveQuestion(id, callId, saved),
-      answerQuestion: (id, callId, answer) =>
-        this.answer(id, { callId, answer }),
-      sendMessage: (id, message, from) => this.send(id, message, from),
       senderOf: (id) => this.#senderOf(id),
-      clearCoordinator: () => this.clearCoordinator(),
-      updateCoordinator: (patch) => this.updateCoordinator(patch),
-      editCoordinatorFile: (file, edit) => this.editCoordinatorFile(file, edit),
-      editLead: (projectId, edit) => this.editLead(projectId, edit),
-      remember: (scope, text) => this.remember(scope, text),
-      forget: (id, scope) => this.forget(id, scope),
-      updateConversation: (id, patch) => this.updateConversation(id, patch),
-      deleteConversation: (id) => this.deleteConversation(id),
-      createProject: (input) => this.createProject(input),
-      updateProject: (id, patch) => this.updateProject(id, patch),
-      deleteProject: (id) => this.deleteProject(id),
-      createSection: (projectId, input) => this.createSection(projectId, input),
-      updateSection: (id, patch) => this.updateSection(id, patch),
-      deleteSection: (id) => this.deleteSection(id),
       makeFolder: (path) => this.#makeWorkspaceFolder(path),
-      usage: () => this.usageBreakdown(),
-      work: () => this.workspace().work ?? [],
       proposals: () => this.#state.proposals ?? [],
-      reviewMemory: () => this.reviewMemory(),
       dev: (action) => devAction(action, machineHome, options.workstationHome),
       merge: (request) => mergeAction(request, machineHome),
-      search: (query, projectId, limit) =>
-        this.searchConversations(query, { projectId, limit }),
-      recordWork: (input) => this.recordWork(input),
-      updateWork: (id, patch, projectId) =>
-        this.updateWork(id, patch, projectId),
     };
     workers.register = (parentId, childId, task, checkout) =>
       this.#registerWorker(parentId, childId, task, checkout);
