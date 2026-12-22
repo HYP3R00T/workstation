@@ -16,7 +16,7 @@ export function StudiosGallery() {
   const shell = useShell();
   const { list, loaded } = useStudios();
   useEffect(() => void refreshStudios(), []);
-  const studios = studiosWithScreens({ list, loaded });
+  const studios = studiosWithScreens(list);
   return (
     <div className="flex h-full min-h-0 flex-col">
       <PageHeader

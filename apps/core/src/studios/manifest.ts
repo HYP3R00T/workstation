@@ -1,8 +1,14 @@
 // Finding studios: a folder with a studio.json, in each folder Core looks in or one level down.
 
 import { readdir, readFile } from "node:fs/promises";
-import { isAbsolute, join } from "node:path";
-import { AbilityCard, OwnModel, ScheduleWhen } from "@workstation/protocol";
+import { dirname, isAbsolute, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import {
+  AbilityCard,
+  OwnModel,
+  ScheduleWhen,
+  WidgetSize,
+} from "@workstation/protocol";
 import { STUDIO_API, type StudioManifest } from "@workstation/studio-api";
 import { z } from "zod";
 import { findOnPath } from "../machine/commands.ts";
@@ -71,6 +77,16 @@ const Setting = z.discriminatedUnion("type", [
   z.object({ ...settingBase, type: z.literal("secret") }),
 ]);
 
+const Widget = z.object({
+  id: Id,
+  title: z.string().min(1).max(60),
+  icon: z
+    .string()
+    .regex(/^[a-z0-9-]{1,60}$/, "the name of a Lucide icon")
+    .optional(),
+  size: WidgetSize.optional(),
+});
+
 const Command = z
   .object({
     id: Id,
@@ -123,6 +139,9 @@ const Manifest = z.object({
     .array(z.string().regex(/^[\w.+-]+$/, "a program's name, without a path"))
     .max(30)
     .optional(),
+  on: z.boolean().optional(),
+  screens: z.boolean().optional(),
+  widgets: once(Widget, 40).optional(),
   skills: Inside.optional(),
   agents: Inside.optional(),
   hooks: Inside.optional(),
@@ -141,6 +160,8 @@ export type FoundStudio = { folder: string } & (
 /** The studio in `folder`, or undefined when it has no studio.json. */
 export async function readStudio(
   folder: string,
+  /** The folder of those that come with Workstation: only they may be on before anyone switched them on. */
+  shipped?: string,
 ): Promise<FoundStudio | undefined> {
   let text: string;
   try {
@@ -153,6 +174,7 @@ export async function readStudio(
     const manifest = Object.fromEntries(
       Object.entries(parsed).filter(([, item]) => item !== undefined),
     ) as StudioManifest;
+    if (dirname(folder) !== shipped) delete manifest.on;
     return { folder, manifest, missing: await missingOf(manifest) };
   } catch (error) {
     const why =
@@ -178,18 +200,27 @@ export function apiMisfit({ api }: StudioManifest): string | undefined {
     : `It is written for studio API ${api}, and this Workstation has ${STUDIO_API}. Update the studio.`;
 }
 
-/** Every studio in `parents`: each may be a studio itself, or hold studio folders. The first of an ID wins. */
+/** The studios that come with Workstation, beside its own code. */
+export const SHIPPED_STUDIOS = fileURLToPath(
+  new URL("../../../../studios", import.meta.url),
+);
+
+/** Every studio in `parents` and `shipped`: each may be a studio itself, or hold studio folders. The first of an ID wins. */
 export async function findStudios(
   parents: readonly string[],
+  shipped?: string,
 ): Promise<FoundStudio[]> {
   const found = new Map<string, FoundStudio>();
-  for (const parent of parents) {
+  for (const parent of [
+    ...parents,
+    ...(shipped === undefined ? [] : [shipped]),
+  ]) {
     const names = await readdir(parent).catch(() => []);
     for (const folder of [
       parent,
       ...names.sort().map((name) => join(parent, name)),
     ]) {
-      const studio = await readStudio(folder);
+      const studio = await readStudio(folder, shipped);
       if (studio === undefined) continue;
       const key = studio.manifest?.id ?? studio.folder;
       if (!found.has(key)) found.set(key, studio);

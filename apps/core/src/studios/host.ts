@@ -20,8 +20,13 @@ import type { Logger } from "../logging/logger.ts";
 import type { SecretStore } from "../secrets/store.ts";
 import { messageOf, RequestError } from "../shared/errors.ts";
 import { given } from "../shared/given.ts";
-import { type Bringing, bring, partsOf } from "./brings.ts";
-import { buildWeb } from "./build.ts";
+import {
+  type Bringing,
+  bring,
+  hasScreens,
+  partsOf,
+  widgetsOf,
+} from "./brings.ts";
 import { StudioConfig } from "./config.ts";
 import { studioProject } from "./conversations.ts";
 import { CorePart } from "./core-part.ts";
@@ -35,7 +40,7 @@ import {
 import { offer, offeredIn } from "./offer.ts";
 import { Problems } from "./problems.ts";
 import { type SettingValue, StudioSettings } from "./settings.ts";
-import { studioStyles, webFolder } from "./styles.ts";
+import { WebPart } from "./web-part.ts";
 
 /** Changes to these are never a studio's code. */
 const IGNORED = /(^|[/\\])(node_modules|\.git|dist|\.build)([/\\]|$)/;
@@ -56,14 +61,12 @@ type Entry = {
   missing: readonly string[];
   folder: string;
   core: CorePart;
-  web?: { code: string; css: string; version: number };
-  webError?: string;
+  web: WebPart;
   problems: Problems;
   listeners: Set<(event: StudioStreamEvent) => void>;
   watcher?: FSWatcher;
   timer?: NodeJS.Timeout;
   changed: Set<string>;
-  builds: number;
   /** What is done to it, one after another: never two starts or stops at once. */
   queue: Promise<void>;
 };
@@ -73,6 +76,8 @@ export type StudioTiming = {
   watch?: boolean;
   pauses?: readonly number[];
   stuckMs?: number;
+  /** The folder of the studios that come with Workstation; without it there are none. */
+  shipped?: string;
 };
 
 type StudioHostOptions = StudioTiming & {
@@ -124,7 +129,7 @@ export class StudioHost {
   #lookLater(): void {
     if (this.#closed) return;
     this.#looking = setTimeout(async () => {
-      const found = await findStudios(this.#parents());
+      const found = await findStudios(this.#parents(), this.#options.shipped);
       if (
         JSON.stringify(found) !== JSON.stringify(this.#found) &&
         !this.#closed
@@ -149,7 +154,7 @@ export class StudioHost {
   /** Finds the studios in every folder, starts those switched on, and stops those gone or switched off. */
   scan(): Promise<void> {
     const scan = this.#scans.then(async () => {
-      this.#found = await findStudios(this.#parents());
+      this.#found = await findStudios(this.#parents(), this.#options.shipped);
       await this.#take(this.#found);
       await this.#bring();
     });
@@ -178,7 +183,7 @@ export class StudioHost {
       entry.manifest = manifest;
       entry.missing = missing;
       // Studios start side by side: a slow one holds up no other.
-      if (this.#config.isOn(id)) starts.push(this.#start(entry));
+      if (this.#config.isOn(entry.manifest)) starts.push(this.#start(entry));
     }
     await Promise.all(starts);
   }
@@ -262,7 +267,7 @@ export class StudioHost {
       this.#options,
       [...this.#entries.values()].filter(
         ({ manifest }) =>
-          this.#config.isOn(manifest.id) && apiMisfit(manifest) === undefined,
+          this.#config.isOn(manifest) && apiMisfit(manifest) === undefined,
       ),
       (id) => {
         const project = this.#project(id);
@@ -318,18 +323,18 @@ export class StudioHost {
 
   /** The bundle of a studio's screens, for the app to load. */
   webCode(id: string): string {
-    const entry = this.#entry(id);
-    if (entry.web === undefined)
+    const { manifest, web } = this.#entry(id);
+    if (web.code === undefined)
       throw new StudioError(
         404,
-        entry.webError ?? `${entry.manifest.name} has no screens built.`,
+        web.error ?? `${manifest.name} has no screens built.`,
       );
-    return entry.web.code;
+    return web.code;
   }
 
   /** The styles of a studio's screens: the Tailwind classes they use, and their own CSS. */
   webStyles(id: string): string {
-    return this.#entry(id).web?.css ?? "";
+    return this.#entry(id).web.css;
   }
 
   /** Calls one of a running studio's routes. */
@@ -338,7 +343,7 @@ export class StudioHost {
     request: StudioRequest,
   ): Promise<{ status: number; body: unknown }> {
     const entry = this.#entry(id);
-    if (!this.#config.isOn(id))
+    if (!this.#config.isOn(entry.manifest))
       throw new StudioError(404, `${entry.manifest.name} is switched off.`);
     try {
       const answer = await entry.core.route(request);
@@ -370,7 +375,7 @@ export class StudioHost {
   /** Reloads a studio now, as a change to its files would: for tests, and the studios page's reload button. */
   async reload(id: string): Promise<StudioInfo> {
     const entry = this.#entry(id);
-    if (this.#config.isOn(id)) {
+    if (this.#config.isOn(entry.manifest)) {
       entry.changed.add("studio.json");
       await this.#flush(entry);
       await this.#bring();
@@ -396,12 +401,12 @@ export class StudioHost {
   #info(entry: Entry): StudioInfo {
     const { manifest } = entry;
     const project = this.#project(manifest.id);
-    const enabled = this.#config.isOn(manifest.id);
+    const enabled = this.#config.isOn(manifest);
     const error =
       this.#unreadable(entry.folder) ??
       (enabled ? apiMisfit(manifest) : undefined) ??
       entry.core.error ??
-      entry.webError;
+      entry.web.error;
     return {
       id: manifest.id,
       name: manifest.name,
@@ -419,8 +424,9 @@ export class StudioHost {
             ? undefined
             : this.#settings.shown(manifest),
         commands: manifest.commands,
+        widgets: widgetsOf(manifest),
       }),
-      ...(entry.web === undefined ? {} : { webVersion: entry.web.version }),
+      ...given({ webVersion: entry.web.version }),
       ...(error === undefined ? {} : { error }),
       running: entry.core.running,
       ...(entry.missing.length === 0 ? {} : { missing: [...entry.missing] }),
@@ -456,7 +462,7 @@ export class StudioHost {
       const { manifest } = entry;
       // One with no code of its own, only skills or hooks, needs no place to work in.
       if (
-        (manifest.core ?? manifest.web) !== undefined &&
+        (manifest.core !== undefined || hasScreens(manifest)) &&
         this.#project(manifest.id) === undefined
       )
         await this.#options.conversations.projects.createProject(
@@ -465,7 +471,7 @@ export class StudioHost {
         );
       if (!entry.core.running && manifest.core !== undefined)
         entry.changed.add(manifest.core);
-      if (entry.web === undefined && manifest.web !== undefined)
+      if (entry.web.version === undefined && manifest.web !== undefined)
         entry.changed.add(manifest.web);
       await this.#apply(entry);
       this.#watch(entry);
@@ -497,7 +503,7 @@ export class StudioHost {
       }),
       listeners: new Set(),
       changed: new Set(),
-      builds: 0,
+      web: new WebPart(),
       problems,
       queue: Promise.resolve(),
     };
@@ -533,8 +539,7 @@ export class StudioHost {
     return this.#turn(entry, async () => {
       await entry.core.stop();
       entry.changed.clear();
-      delete entry.web;
-      delete entry.webError;
+      entry.web.drop();
       this.#publish(entry, { kind: "info", studio: this.#info(entry) });
     });
   }
@@ -550,7 +555,7 @@ export class StudioHost {
     entry.changed.clear();
     if (changed.length === 0 || this.#closed) return;
     if (changed.includes("studio.json")) {
-      const now = await readStudio(entry.folder);
+      const now = await readStudio(entry.folder, this.#options.shipped);
       if (now?.manifest && now.manifest.id === entry.manifest.id) {
         entry.manifest = now.manifest;
         entry.missing = now.missing;
@@ -570,30 +575,16 @@ export class StudioHost {
       await entry.core.load();
     if (
       manifest.web !== undefined &&
-      (entry.web === undefined ||
+      (entry.web.version === undefined ||
         changed.some(inWeb) ||
         changed.includes("studio.json"))
     )
-      await this.#loadWeb(entry);
+      await entry.web.build(
+        manifest,
+        entry.folder,
+        entry.problems,
+        this.#options.log,
+      );
     this.#publish(entry, { kind: "info", studio: this.#info(entry) });
-  }
-
-  /** Bundles the screens; a build that fails keeps the last good bundle and says why. */
-  async #loadWeb(entry: Entry): Promise<void> {
-    const { manifest } = entry;
-    if (manifest.web === undefined) return;
-    try {
-      const code = await buildWeb(manifest.id, entry.folder, manifest.web);
-      const css = await studioStyles(webFolder(entry.folder, manifest.web));
-      entry.builds += 1;
-      entry.web = { code, css, version: entry.builds };
-      delete entry.webError;
-    } catch (error) {
-      entry.webError = `Its screens did not build: ${messageOf(error)}`;
-      entry.problems.add("build", "Its screens did not build", error);
-      this.#options.log.warn(`studio ${manifest.id} screens did not build`, {
-        error,
-      });
-    }
   }
 }

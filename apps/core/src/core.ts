@@ -246,6 +246,7 @@ export async function startCore(
     const studioRoots = await firstRoots(
       [data.studioCode, home.studios],
       data.studioConfig,
+      options.studios?.shipped,
     );
     conversation = await ConversationHost.open({
       secrets,

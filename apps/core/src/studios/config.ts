@@ -3,6 +3,7 @@
 
 import { readFile, stat } from "node:fs/promises";
 import { resolve } from "node:path";
+import type { StudioManifest } from "@workstation/studio-api";
 import { z } from "zod";
 import { RequestError } from "../shared/errors.ts";
 import { writePrivateFile } from "../storage/home.ts";
@@ -41,15 +42,14 @@ export class StudioConfig {
     return this.#stored.folders;
   }
 
-  isOn(id: string): boolean {
-    return this.#stored.enabled[id] === true;
+  isOn({ id, on }: Pick<StudioManifest, "id" | "on">): boolean {
+    return this.#stored.enabled[id] ?? on === true;
   }
 
   async setOn(id: string, on: boolean): Promise<void> {
-    const { [id]: _was, ...others } = this.#stored.enabled;
     await this.#save({
       ...this.#stored,
-      enabled: on ? { ...others, [id]: true } : others,
+      enabled: { ...this.#stored.enabled, [id]: on },
     });
   }
 

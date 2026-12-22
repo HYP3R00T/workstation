@@ -127,7 +127,7 @@ export function StudiosList() {
         </div>
       </div>
     );
-  const studios = studiosWithScreens({ list, loaded });
+  const studios = studiosWithScreens(list);
   const groups: [string, StudioInfo[]][] = [
     ["Awake", studios.filter((item) => studioState(item) === "awake")],
     ["Asleep", studios.filter((item) => studioState(item) === "asleep")],

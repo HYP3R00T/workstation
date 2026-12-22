@@ -1,6 +1,7 @@
 // Studios: the apps the owner adds to Workstation.
 import { z } from "zod";
 import { AbilityCard } from "./ability.ts";
+import { WidgetInfo } from "./widgets.ts";
 
 /** One of a studio's settings, with its value. A secret says only whether it is given. */
 export const StudioSettingInfo = z.object({
@@ -32,6 +33,7 @@ export type StudioCommandInfo = z.infer<typeof StudioCommandInfo>;
 /** What a studio may bring, in the order it is listed, with the words for it. */
 export const STUDIO_PARTS = {
   screens: "Screens",
+  widgets: "Widgets",
   skills: "Skills",
   agents: "Agents",
   hooks: "Hooks",
@@ -55,8 +57,9 @@ export const StudioInfo = z.object({
   enabled: z.boolean(),
   /** Its project, made when it was first switched on. */
   projectId: z.string().optional(),
-  /** It has screens. */
+  /** It has a part that runs in the web app: screens, widgets or cards. */
   hasWeb: z.boolean(),
+  widgets: z.array(WidgetInfo).optional(),
   /** What it brings. */
   parts: z.array(
     z.enum(Object.keys(STUDIO_PARTS) as [StudioPart, ...StudioPart[]]),

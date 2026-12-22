@@ -7,7 +7,7 @@
 import type { ProviderState, Workspace } from "@workstation/protocol";
 import { Button, Kbd, StatusIcon } from "@workstation/ui";
 import { SearchIcon } from "lucide-react";
-import { type CSSProperties, type ReactNode, useEffect, useState } from "react";
+import { type CSSProperties, useEffect, useState } from "react";
 import { useCommands, useShortcut } from "@/commands/CommandProvider.tsx";
 import {
   chooseEntry,
@@ -16,19 +16,15 @@ import {
   useNeedsYou,
 } from "@/features/inbox/inbox-entries.ts";
 import { boardOf } from "@/features/projects/board.ts";
-import { LatestResults } from "@/features/projects/LatestResults.tsx";
-import { useNow } from "@/lib/use-now.ts";
-import { openProjectPage } from "@/state/project-page.ts";
+import { WidgetFrame } from "@/features/widgets/WidgetFrame.tsx";
+import { useWidgets, WidgetHostContext } from "@/features/widgets/widgets.ts";
 import { useUnreadSet } from "@/state/run-state.ts";
 import { useShell } from "@/state/shell.ts";
 import { Customize } from "./Customize.tsx";
-import { UsageCard } from "./facts-cards.tsx";
-import { GitActivityCard, GitHubCard } from "./git-cards.tsx";
+import "./app-widgets.tsx";
 import { HomeComposer } from "./HomeComposer.tsx";
-import { type CardId, greetingText, homeRows, useHome } from "./home.ts";
-import { ComingUp, Projects, Studios } from "./lists-cards.tsx";
+import { greetingText, HOME_WIDGETS, homeRows, useHome } from "./home.ts";
 import { dayAndTime, Scene } from "./Scene.tsx";
-import { WorkingNow } from "./WorkingNow.tsx";
 
 /** How many pills name what needs you before the rest become a count. */
 const PILLS = 3;
@@ -58,7 +54,6 @@ export function HomePage({
     open(id);
   };
   const unread = useUnreadSet();
-  const now = useNow(30_000);
   const home = useHome();
   const { run } = useCommands();
   const paletteKey = useShortcut("palette.show");
@@ -70,47 +65,21 @@ export function HomePage({
     workspace?.personalization?.nickname,
     workspace?.profile.name ?? "Athena",
   );
-  const cards: Record<CardId, ReactNode> =
+  const widgets = useWidgets();
+  const host =
     workspace === undefined || board === undefined
-      ? ({} as Record<CardId, ReactNode>)
-      : {
-          working: (
-            <WorkingNow
-              workspace={workspace}
-              board={board}
-              now={now}
-              onOpen={onOpen}
-            />
-          ),
-          usage: <UsageCard />,
-          projects: (
-            <Projects
-              workspace={workspace}
-              board={board}
-              onProject={(id) => {
-                shell.selectActivity("conversations");
-                openProjectPage(id, "overview");
-              }}
-            />
-          ),
-          studios: <Studios />,
-          git: <GitActivityCard />,
-          pulls: <GitHubCard kind="pulls" />,
-          issues: <GitHubCard kind="issues" />,
-          schedules: <ComingUp now={now} />,
-          results: (
-            <LatestResults
-              board={board}
-              now={now}
-              onOpen={onOpen}
-              onNew={undefined}
-            />
-          ),
-        };
-  // Working now is there only while something works.
-  const rows = homeRows(
-    board?.working.length === 0 ? [...home.hidden, "working"] : home.hidden,
-  );
+      ? undefined
+      : { workspace, board, onOpen };
+  const rows = homeRows([
+    ...home.hidden,
+    ...HOME_WIDGETS.filter((id) => {
+      const widget = widgets.get(id);
+      return (
+        widget === undefined ||
+        (host !== undefined && widget.idle?.(host) === true)
+      );
+    }),
+  ]);
   const needsYou = useNeedsYou(workspace);
   const openEntry = (entry?: Entry) => {
     if (entry !== undefined) chooseEntry(entry.key);
@@ -188,31 +157,38 @@ export function HomePage({
         <div className="flex justify-end">
           <Customize />
         </div>
-        {workspace === undefined ? (
+        {host === undefined ? (
           <p className="text-sm text-muted-foreground">Reading…</p>
         ) : (
-          // Fixed rows: each card keeps its place, and the cards left in a row share it evenly. A column may stack
-          // cards (Usage over Projects, beside Working now); cells in a row stretch to its tallest.
-          rows.map((row) => (
-            <div
-              key={row.flat().join()}
-              className="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-[repeat(var(--columns),minmax(0,1fr))]"
-              style={{ "--columns": row.length } as CSSProperties}
-            >
-              {row.map((column) => (
+          <WidgetHostContext.Provider value={host}>
+            {
+              // Fixed rows: each card keeps its place, and the cards left in a row share it evenly. A column may stack
+              // cards (Usage over Projects, beside Working now); cells in a row stretch to its tallest.
+              rows.map((row) => (
                 <div
-                  key={column.join()}
-                  className="flex min-w-0 flex-col gap-3 *:flex-1"
+                  key={row.flat().join()}
+                  className="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-[repeat(var(--columns),minmax(0,1fr))]"
+                  style={{ "--columns": row.length } as CSSProperties}
                 >
-                  {column.map((id) => (
-                    <div key={id} className="min-w-0">
-                      {cards[id]}
+                  {row.map((column) => (
+                    <div
+                      key={column.join()}
+                      className="flex min-w-0 flex-col gap-3 *:flex-1"
+                    >
+                      {column.map((id) => {
+                        const widget = widgets.get(id);
+                        return widget === undefined ? null : (
+                          <div key={id} className="min-w-0">
+                            <WidgetFrame widget={widget} />
+                          </div>
+                        );
+                      })}
                     </div>
                   ))}
                 </div>
-              ))}
-            </div>
-          ))
+              ))
+            }
+          </WidgetHostContext.Provider>
         )}
       </div>
     </div>

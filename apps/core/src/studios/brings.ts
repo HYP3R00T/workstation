@@ -1,7 +1,11 @@
 // What a studio brings beside its code: folders of skills, agents and hooks, schedules, and servers of models. Each goes
 // where Workstation's own of its kind live, with the studio's name on it, and goes when the studio is switched off.
 import { join } from "node:path";
-import type { StudioPart } from "@workstation/protocol";
+import {
+  type StudioPart,
+  WIDGET_SIZE,
+  type WidgetInfo,
+} from "@workstation/protocol";
 import type { StudioManifest } from "@workstation/studio-api";
 import {
   followStudios,
@@ -22,11 +26,16 @@ export type Bringing = {
   providers: ProviderHost;
 };
 
+/** Whether it is a place to open. */
+export const hasScreens = ({ web, screens }: StudioManifest): boolean =>
+  web !== undefined && screens !== false;
+
 /** What a studio brings, by kind. */
 export const partsOf = (manifest: StudioManifest): StudioPart[] =>
   (
     [
-      ["screens", manifest.web],
+      ["screens", hasScreens(manifest) ? manifest.web : undefined],
+      ["widgets", manifest.widgets?.length],
       ["skills", manifest.skills],
       ["agents", manifest.agents],
       ["hooks", manifest.hooks],
@@ -37,6 +46,19 @@ export const partsOf = (manifest: StudioManifest): StudioPart[] =>
   ).flatMap(([part, there]) =>
     there === undefined || there === 0 ? [] : [part],
   );
+
+/** Its widgets, as every page that shows widgets knows them. */
+export const widgetsOf = ({
+  id,
+  name,
+  widgets,
+}: StudioManifest): WidgetInfo[] | undefined =>
+  widgets?.map((widget) => ({
+    size: WIDGET_SIZE,
+    ...widget,
+    id: `${id}/${widget.id}`,
+    studio: name,
+  }));
 
 function rootsFrom(on: readonly On[]): StudioRoots["list"] {
   return on.map(({ manifest: { id, name, skills, agents, hooks }, folder }) => {
@@ -55,14 +77,15 @@ function rootsFrom(on: readonly On[]): StudioRoots["list"] {
 export async function firstRoots(
   parents: readonly string[],
   configPath: string,
+  shipped?: string,
 ): Promise<StudioRoots> {
   const config = await StudioConfig.open(configPath);
-  const found = await findStudios([...parents, ...config.folders]);
+  const found = await findStudios([...parents, ...config.folders], shipped);
   return {
     list: rootsFrom(
       found.flatMap(({ manifest, folder }) =>
         manifest !== undefined &&
-        config.isOn(manifest.id) &&
+        config.isOn(manifest) &&
         apiMisfit(manifest) === undefined
           ? [{ manifest, folder }]
           : [],

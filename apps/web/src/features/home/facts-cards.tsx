@@ -1,6 +1,5 @@
 // The card of figures: the last seven days' tokens, and what is left on each subscription.
 
-import { ActivityIcon } from "lucide-react";
 import { SubscriptionLeft } from "@/features/usage/SubscriptionLeft.tsx";
 import {
   compactTokens,
@@ -8,9 +7,9 @@ import {
   useUsageDays,
 } from "@/state/machine.ts";
 import { useShell } from "@/state/shell.ts";
-import { Card, Quiet } from "./card.tsx";
+import { Quiet } from "./card.tsx";
 
-export function UsageCard() {
+export function Usage() {
   const shell = useShell();
   const days = useUsageDays();
   const subscriptions = useSubscriptions();
@@ -18,7 +17,7 @@ export function UsageCard() {
     .slice(-7)
     .reduce((sum, day) => sum + (day.tokens ?? 0), 0);
   return (
-    <Card icon={<ActivityIcon />} title="Usage">
+    <>
       {days === undefined ? (
         <Quiet>Reading…</Quiet>
       ) : (
@@ -40,6 +39,6 @@ export function UsageCard() {
           ))}
         </button>
       )}
-    </Card>
+    </>
   );
 }

@@ -34,5 +34,6 @@ export * from "./terminals.ts";
 export * from "./tools.ts";
 export * from "./transcript.ts";
 export * from "./usage.ts";
+export * from "./widgets.ts";
 export * from "./work.ts";
 export * from "./workspace.ts";

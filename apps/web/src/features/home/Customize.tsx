@@ -8,14 +8,17 @@ import {
   Switch,
 } from "@workstation/ui";
 import { SlidersHorizontalIcon } from "lucide-react";
+import { useWidgets } from "@/features/widgets/widgets.ts";
 import { useShell } from "@/state/shell.ts";
-import { defaultHidden, HOME_CARDS, setHome, useHome } from "./home.ts";
+import { defaultHidden, HOME_WIDGETS, setHome, useHome } from "./home.ts";
 import { ScenePicker } from "./ScenePicker.tsx";
 
 /** Customize, beside the cards: show or hide each one, and pick the scene. The greeting is in Appearance. */
 export function Customize() {
   const home = useHome();
   const shell = useShell();
+  const widgets = useWidgets();
+  const cards = HOME_WIDGETS.flatMap((id) => widgets.get(id)?.info ?? []);
   return (
     <Popover>
       <PopoverTrigger render={<Button variant="ghost" size="sm" />}>
@@ -44,7 +47,7 @@ export function Customize() {
           </Button>
         </div>
         <div className="-mt-1 grid grid-cols-2 gap-x-4">
-          {HOME_CARDS.map((card) => {
+          {cards.map((card) => {
             const on = !home.hidden.includes(card.id);
             return (
               <div

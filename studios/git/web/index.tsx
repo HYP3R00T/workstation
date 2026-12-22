@@ -1,16 +1,65 @@
-// Git on Home: the owner's commits per day across every project, their open pull requests and the issues assigned to
-// them (read with their own `gh`), and the branch picker the composer shows once a project in git is picked. Every
-// figure comes from Core reading git or GitHub; nothing is made up while it loads or when a source is missing.
-import type { GitActivity, GitHubItems } from "@workstation/protocol";
+// Git as widgets: the person's commits per day across every project, their open pull requests and the issues assigned to
+// them, read by Core from git and the person's own `gh`. Nothing is made up while it loads or when a source is missing.
+import type { StudioWebContext } from "@workstation/studio-api";
 import { cn, Hint } from "@workstation/ui";
 import {
   CircleDotIcon,
-  GitCommitHorizontalIcon,
   GitPullRequestDraftIcon,
   GitPullRequestIcon,
 } from "lucide-react";
-import { useFetched } from "@/lib/use-fetched.ts";
-import { Card, Quiet } from "./card.tsx";
+import { type ReactNode, useEffect, useState } from "react";
+
+type GitActivity = {
+  commits: number;
+  additions: number;
+  deletions: number;
+  repositories: number;
+  days: { date: string; commits: number }[];
+  projects: { name: string; commits: number }[];
+};
+
+type GitHubItems = {
+  items: {
+    url: string;
+    title: string;
+    number: number;
+    repository: string;
+    updatedAt: number;
+    draft?: boolean;
+  }[];
+  problem?: string;
+};
+
+const EVERY_MS = 120_000;
+let ctx: StudioWebContext;
+
+/** What Workstation says at `path`, read again every two minutes while the page is in view. */
+function useKept<T>(path: string): T | undefined {
+  const [value, setValue] = useState<T>();
+  useEffect(() => {
+    let live = true;
+    const read = () => {
+      if (document.visibilityState !== "visible") return;
+      ctx.workstation.get<T>(path).then(
+        (next) => live && setValue(next),
+        () => {},
+      );
+    };
+    read();
+    const timer = setInterval(read, EVERY_MS);
+    document.addEventListener("visibilitychange", read);
+    return () => {
+      live = false;
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", read);
+    };
+  }, [path]);
+  return value;
+}
+
+function Quiet({ children }: { children: ReactNode }) {
+  return <p className="text-sm text-muted-foreground">{children}</p>;
+}
 
 const relative = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
 
@@ -39,14 +88,11 @@ const dateOf = (day: string) => new Date(`${day}T12:00:00`);
 const count = new Intl.NumberFormat();
 
 /** The owner's commits over the last fourteen days, a bar for each day. */
-export function GitActivityCard() {
-  const { value } = useFetched<GitActivity>(
-    "/api/git/activity?days=14",
-    120_000,
-  );
+function Activity() {
+  const value = useKept<GitActivity>("/api/git/activity?days=14");
   const top = Math.max(1, ...(value?.days.map((day) => day.commits) ?? [1]));
   return (
-    <Card icon={<GitCommitHorizontalIcon />} title="Git activity">
+    <>
       {value === undefined ? (
         <Quiet>Reading…</Quiet>
       ) : value.repositories === 0 ? (
@@ -119,19 +165,16 @@ export function GitActivityCard() {
           </div>
         </>
       )}
-    </Card>
+    </>
   );
 }
 
 /** Open pull requests the owner wrote, or open issues assigned to them. */
-export function GitHubCard({ kind }: { kind: "pulls" | "issues" }) {
-  const { value } = useFetched<GitHubItems>(`/api/github/${kind}`, 120_000);
+function GitHubList({ kind }: { kind: "pulls" | "issues" }) {
+  const value = useKept<GitHubItems>(`/api/github/${kind}`);
   const now = Date.now();
   return (
-    <Card
-      icon={kind === "pulls" ? <GitPullRequestIcon /> : <CircleDotIcon />}
-      title={kind === "pulls" ? "Pull requests" : "Issues"}
-    >
+    <>
       {value === undefined ? (
         <Quiet>Reading…</Quiet>
       ) : value.problem !== undefined ? (
@@ -171,6 +214,13 @@ export function GitHubCard({ kind }: { kind: "pulls" | "issues" }) {
           ))}
         </ul>
       )}
-    </Card>
+    </>
   );
+}
+
+export default function activate(context: StudioWebContext) {
+  ctx = context;
+  ctx.widgets.add("activity", Activity);
+  ctx.widgets.add("pulls", () => <GitHubList kind="pulls" />);
+  ctx.widgets.add("issues", () => <GitHubList kind="issues" />);
 }

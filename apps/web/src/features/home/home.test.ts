@@ -2,30 +2,39 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { greetingText, homeRows, layoutFrom } from "./home.ts";
 
-test("a stored Home layout drops unknown cards and hides Latest results by default", () => {
+test("a stored Home layout takes old names, drops unknown widgets and hides Latest results by default", () => {
   assert.deepEqual(layoutFrom({ hidden: ["git", "gone", "git"] }).hidden, [
-    "git",
+    "git/activity",
   ]);
   // Cards Home no longer has.
   assert.deepEqual(
-    layoutFrom({ hidden: ["inbox", "machine", "studios"] }).hidden,
-    ["studios"],
+    layoutFrom({ hidden: ["inbox", "machine", "studios", "git/pulls"] }).hidden,
+    ["app/studios", "git/pulls"],
   );
-  assert.deepEqual(layoutFrom(undefined).hidden, ["results"]);
+  assert.deepEqual(layoutFrom(undefined).hidden, ["app/results"]);
 });
 
-test("Home's rows keep their places and close up around a hidden card", () => {
-  assert.deepEqual(homeRows(["results"]), [
-    [["working"], ["usage", "projects"]],
-    [["git"], ["pulls"], ["issues"]],
-    [["studios"], ["schedules"]],
+test("Home's rows keep their places and close up around a hidden widget", () => {
+  assert.deepEqual(homeRows(["app/results"]), [
+    [["app/working"], ["app/usage", "app/projects"]],
+    [["git/activity"], ["git/pulls"], ["git/issues"]],
+    [["app/studios"], ["app/schedules"]],
   ]);
   // Hiding Issues leaves Git activity and Pull requests sharing their row.
-  assert.deepEqual(homeRows(["issues"])[1], [["git"], ["pulls"]]);
+  assert.deepEqual(homeRows(["git/issues"])[1], [
+    ["git/activity"],
+    ["git/pulls"],
+  ]);
   // Without Working now, Usage and Projects sit side by side.
-  assert.deepEqual(homeRows(["working"])[0], [["usage"], ["projects"]]);
-  // A row with every card hidden goes.
-  assert.equal(homeRows(["studios", "schedules", "results"]).length, 2);
+  assert.deepEqual(homeRows(["app/working"])[0], [
+    ["app/usage"],
+    ["app/projects"],
+  ]);
+  // A row with every widget hidden goes.
+  assert.equal(
+    homeRows(["app/studios", "app/schedules", "app/results"]).length,
+    2,
+  );
 });
 
 test("the scene and greeting fall back to the sand and the question", () => {

@@ -5,6 +5,7 @@ import { parseArgs } from "node:util";
 import { StorageTooNew } from "./conversation/host/open.ts";
 import { DEFAULT_PORT, startCore } from "./core.ts";
 import { CoreAlreadyRunning } from "./storage/lock.ts";
+import { SHIPPED_STUDIOS } from "./studios/manifest.ts";
 
 const { values } = parseArgs({
   options: {
@@ -30,6 +31,7 @@ try {
     scripted,
     stubTokensPerSecond: tokensPerSecond,
     // A preview (scripts/preview.ts) runs on a copy of the owner's data: it leaves interrupted turns alone.
+    studios: { shipped: SHIPPED_STUDIOS },
     resume: process.env.WORKSTATION_NO_RESUME !== "1",
     ...(webOrigin === undefined
       ? { webDist: fileURLToPath(new URL("../../web/dist", import.meta.url)) }

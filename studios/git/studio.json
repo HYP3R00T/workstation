@@ -1,0 +1,25 @@
+{
+  "id": "git",
+  "name": "Git",
+  "description": "Your commits, open pull requests and issues as widgets",
+  "version": "1.0.0",
+  "api": 1,
+  "on": true,
+  "web": "web/index.tsx",
+  "screens": false,
+  "widgets": [
+    {
+      "id": "activity",
+      "title": "Git activity",
+      "icon": "git-commit-horizontal",
+      "size": [4, 3]
+    },
+    {
+      "id": "pulls",
+      "title": "Pull requests",
+      "icon": "git-pull-request",
+      "size": [4, 3]
+    },
+    { "id": "issues", "title": "Issues", "icon": "circle-dot", "size": [4, 3] }
+  ]
+}

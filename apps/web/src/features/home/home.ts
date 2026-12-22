@@ -3,22 +3,16 @@
 import { useSyncExternalStore } from "react";
 import type { SceneId } from "./Scene.tsx";
 
-export const HOME_CARDS = [
-  { id: "working", title: "Working now" },
-  { id: "usage", title: "Usage" },
-  { id: "projects", title: "Projects" },
-  { id: "git", title: "Git activity" },
-  { id: "pulls", title: "Pull requests" },
-  { id: "issues", title: "Issues" },
-  { id: "studios", title: "Studios" },
-  { id: "schedules", title: "Coming up" },
-  { id: "results", title: "Latest results" },
-] as const;
+/** The ids a widget had before every widget had one of its own form. */
+const OLD_IDS: Record<string, string> = {
+  git: "git/activity",
+  pulls: "git/pulls",
+  issues: "git/issues",
+};
 
-export type CardId = (typeof HOME_CARDS)[number]["id"];
 export type Greeting = "question" | "athena" | "own" | "none";
 type HomeLayout = {
-  hidden: CardId[];
+  hidden: string[];
   scene: SceneId;
   greeting: Greeting;
   /** The owner's own words, for the "own" greeting; {name} stands for their nickname. */
@@ -71,25 +65,27 @@ export function greetingText(
 }
 
 const KEY = "workstation.home.v2";
-const ALL = HOME_CARDS.map((card) => card.id);
-const DEFAULT_HIDDEN: CardId[] = ["results"];
+const DEFAULT_HIDDEN: string[] = ["app/results"];
 
 /**
- * Home's rows, top to bottom. Each row is its columns, and each column a stack of cards: Working now stands tall on
+ * Home's rows, top to bottom. Each row is its columns, and each column a stack of widgets: Working now stands tall on
  * the left with Usage and Projects stacked beside it.
  */
-const ROWS: CardId[][][] = [
-  [["working"], ["usage", "projects"]],
-  [["git"], ["pulls"], ["issues"]],
-  [["studios"], ["schedules"]],
-  [["results"]],
+const ROWS: string[][][] = [
+  [["app/working"], ["app/usage", "app/projects"]],
+  [["git/activity"], ["git/pulls"], ["git/issues"]],
+  [["app/studios"], ["app/schedules"]],
+  [["app/results"]],
 ];
+
+/** The widgets Home has a place for. */
+export const HOME_WIDGETS: readonly string[] = ROWS.flat(2);
 
 /**
  * The rows with the hidden cards taken out, those the owner hid and those with nothing to show now: an empty column or
  * row goes, and a lone stack spreads into columns.
  */
-export function homeRows(hidden: readonly CardId[]): CardId[][][] {
+export function homeRows(hidden: readonly string[]): string[][][] {
   return ROWS.map((row) => {
     const columns = row
       .map((column) => column.filter((id) => !hidden.includes(id)))
@@ -102,9 +98,14 @@ export function homeRows(hidden: readonly CardId[]): CardId[][][] {
 
 /** A stored layout made whole: unknown cards dropped. */
 export function layoutFrom(value: unknown): HomeLayout {
-  const known = (list: unknown): CardId[] =>
+  const known = (list: unknown): string[] =>
     Array.isArray(list)
-      ? list.filter((id): id is CardId => ALL.includes(id as CardId))
+      ? list.flatMap((id) => {
+          const now = HOME_WIDGETS.find(
+            (item) => item === (OLD_IDS[id] ?? id) || item === `app/${id}`,
+          );
+          return now === undefined ? [] : [now];
+        })
       : [];
   const raw = (value ?? {}) as {
     hidden?: unknown;
@@ -141,7 +142,7 @@ let layout = read();
 const listeners = new Set<() => void>();
 
 /** The cards Home shows when nothing was changed. */
-export function defaultHidden(): CardId[] {
+export function defaultHidden(): string[] {
   return [...DEFAULT_HIDDEN];
 }
 

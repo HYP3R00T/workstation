@@ -1,10 +1,7 @@
 // The cards that list things: projects, studios and what comes up.
 
-import type { Workspace } from "@workstation/protocol";
 import { cn, StatusIcon } from "@workstation/ui";
-import { ClockIcon, FolderIcon, LayoutGridIcon } from "lucide-react";
 import { ProjectIcon } from "@/components/ProjectIcon.tsx";
-import type { Board } from "@/features/projects/board.ts";
 import { NextRow } from "@/features/schedules/NextRow.tsx";
 import { useSchedules } from "@/features/schedules/use-schedules.ts";
 import {
@@ -12,28 +9,29 @@ import {
   studiosWithScreens,
   useStudios,
 } from "@/features/studios/runtime.ts";
+import { useWidgetHost } from "@/features/widgets/widgets.ts";
+import { useNow } from "@/lib/use-now.ts";
+import { openProjectPage } from "@/state/project-page.ts";
 import { useShell } from "@/state/shell.ts";
 import { placeOf } from "@/state/workspace.ts";
-import { Card, Quiet } from "./card.tsx";
+import { Quiet } from "./card.tsx";
 import { ROW } from "./WorkingNow.tsx";
 
 /** Each project with its count of what runs. */
-export function Projects({
-  workspace,
-  board,
-  onProject,
-}: {
-  workspace: Workspace;
-  board: Board;
-  onProject: (id: string) => void;
-}) {
+export function Projects() {
+  const shell = useShell();
+  const { workspace, board } = useWidgetHost();
+  const onProject = (id: string) => {
+    shell.selectActivity("conversations");
+    openProjectPage(id, "overview");
+  };
   const runningIn = (projectId: string) =>
     board.working.filter(
       (card) =>
         placeOf(workspace, card.conversation.id).project?.id === projectId,
     ).length;
   return (
-    <Card icon={<FolderIcon />} title="Projects">
+    <>
       {workspace.projects.length === 0 ? (
         <Quiet>No projects yet. A folder becomes one.</Quiet>
       ) : (
@@ -65,18 +63,16 @@ export function Projects({
           })}
         </ul>
       )}
-    </Card>
+    </>
   );
 }
 
 export function Studios() {
   const shell = useShell();
   const { list, loaded } = useStudios();
-  const on = studiosWithScreens({ list, loaded }).filter(
-    (studio) => studio.enabled,
-  );
+  const on = studiosWithScreens(list).filter((studio) => studio.enabled);
   return (
-    <Card icon={<LayoutGridIcon />} title="Studios">
+    <>
       {on.length === 0 ? (
         <Quiet>No studio is on. Studios turn on in Preferences.</Quiet>
       ) : (
@@ -112,18 +108,19 @@ export function Studios() {
           })}
         </ul>
       )}
-    </Card>
+    </>
   );
 }
 
-export function ComingUp({ now }: { now: number }) {
+export function ComingUp() {
+  const now = useNow(30_000);
   const store = useSchedules();
   const next = (store.schedules ?? [])
     .filter((schedule) => schedule.nextAt !== undefined)
     .sort((a, b) => (a.nextAt ?? 0) - (b.nextAt ?? 0))
     .slice(0, 4);
   return (
-    <Card icon={<ClockIcon />} title="Coming up">
+    <>
       {store.schedules === undefined ? (
         <Quiet>Reading…</Quiet>
       ) : next.length === 0 ? (
@@ -135,6 +132,6 @@ export function ComingUp({ now }: { now: number }) {
           ))}
         </ul>
       )}
-    </Card>
+    </>
   );
 }

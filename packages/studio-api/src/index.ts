@@ -20,6 +20,12 @@ export type StudioManifest = {
   core?: string;
   /** Its screens, relative to the folder: a module whose default export is `activate(ctx: StudioWebContext)`. */
   web?: string;
+  /** Only for the studios that come with Workstation: on until the person switches it off. */
+  on?: boolean;
+  /** False when its web part has no screen, only widgets or cards: it is then no place to open. */
+  screens?: boolean;
+  /** Cards for Home and for a project's page. Its web part draws each with `ctx.widgets.add`. */
+  widgets?: StudioWidget[];
   /** The programs it runs, by the name typed in a shell, such as `ffmpeg`. Those not installed are pointed out. */
   programs?: string[];
   /** A folder of skills, each a folder with a SKILL.md, found while the studio is on. */
@@ -36,6 +42,15 @@ export type StudioManifest = {
   schedules?: StudioSchedule[];
   /** Servers of models that speak OpenAI's chat API. */
   providers?: StudioProvider[];
+};
+
+export type StudioWidget = {
+  id: string;
+  title: string;
+  /** The name of a Lucide icon, such as `git-branch`. */
+  icon?: string;
+  /** Its width in twelfths of the page and its height in rows of about 90 pixels. `[4, 3]` if absent. */
+  size?: [number, number];
 };
 
 export type StudioSetting = {
@@ -214,6 +229,11 @@ export type StudioScreenProps = {
 };
 
 /** What the studio's screens are given in the app. */
+export type StudioWidgetProps = {
+  /** The project whose page it is on; absent on Home. */
+  projectId?: string;
+};
+
 export type StudioWebContext = {
   id: string;
   /** Its project, to open conversations in. */
@@ -229,6 +249,12 @@ export type StudioWebContext = {
     /** Draws calls of the tool `name` (without the studio's prefix) with `component` in the chat. */
     tool(name: string, component: Component<ToolCardProps>): void;
   };
+  widgets: {
+    /** Draws the widget `id` of studio.json. Its title and icon are drawn around it. */
+    add(id: string, component: Component<StudioWidgetProps>): void;
+  };
+  /** Reads from Workstation itself, such as `/api/workspace` or `/api/usage/days`. It changes nothing. */
+  workstation: { get<T = unknown>(path: string): Promise<T> };
   /** Calls the studio's routes, which its Core part registered. */
   api: {
     get<T = unknown>(path: string): Promise<T>;

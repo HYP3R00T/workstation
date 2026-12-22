@@ -12,6 +12,7 @@ import type {
   Component,
   StudioScreenProps,
   StudioWebContext,
+  StudioWidgetProps,
   ToolCardProps,
 } from "@workstation/studio-api";
 import { useSyncExternalStore } from "react";
@@ -28,6 +29,8 @@ type LoadedStudio = {
   screens: StudioScreen[];
   /** By the tool's full name, as the model calls it. */
   cards: ReadonlyMap<string, Component<ToolCardProps>>;
+  /** By the widget's full id, `studio/widget`. */
+  widgets: ReadonlyMap<string, Component<StudioWidgetProps>>;
   /** The build these screens came from; screens remount when it changes. */
   version: number | undefined;
   /** Why its screens could not be loaded here. */
@@ -71,23 +74,11 @@ export function useStudios(): StudiosState {
   );
 }
 
-/** The studios that have a screen to open: one that is on and brings none, or only skills or hooks, is no place to go. */
-export function studiosWithScreens({
-  list,
-  loaded,
-}: Pick<StudiosState, "list" | "loaded">): StudioInfo[] {
-  return (list?.studios ?? []).filter((studio) => {
-    const mine = loaded[studio.id];
-    return (
-      studio.hasWeb &&
-      (!studio.enabled ||
-        mine === undefined ||
-        mine.error !== undefined ||
-        studio.webVersion === undefined ||
-        mine.screens.length > 0)
-    );
-  });
-}
+/** The studios that are a place to go: the others bring only widgets, skills and the like. */
+export const studiosWithScreens = (
+  list: StudioList | undefined,
+): StudioInfo[] =>
+  (list?.studios ?? []).filter((studio) => studio.parts.includes("screens"));
 
 /** How a studio's `open` reaches the shell: the app sets it once. */
 export function setStudioNavigator(
@@ -197,6 +188,7 @@ async function loadScreens(info: StudioInfo): Promise<LoadedStudio> {
     info,
     screens: [],
     cards: new Map(),
+    widgets: new Map(),
     version: info.webVersion,
   };
   if (!info.hasWeb || info.webVersion === undefined) return base;
@@ -226,6 +218,7 @@ async function loadScreens(info: StudioInfo): Promise<LoadedStudio> {
       throw new Error("Its screens have no default export activate(ctx).");
     const screens: StudioScreen[] = [];
     const cards = new Map<string, Component<ToolCardProps>>();
+    const widgets = new Map<string, Component<StudioWidgetProps>>();
     const prefix = toolPrefix(info.id);
     const ctx: StudioWebContext = {
       id: info.id,
@@ -234,6 +227,16 @@ async function loadScreens(info: StudioInfo): Promise<LoadedStudio> {
       cards: {
         tool: (tool, component) =>
           void cards.set(`${prefix}${tool}`, component),
+      },
+      widgets: {
+        add: (id, component) => void widgets.set(`${info.id}/${id}`, component),
+      },
+      workstation: {
+        get: async <T>(path: string) => {
+          const answer = await request<T>("GET", path);
+          if (!answer.ok) throw new Error(answer.problem);
+          return answer.value;
+        },
       },
       api: {
         get: (path) => call(info.id, "GET", path),
@@ -256,7 +259,7 @@ async function loadScreens(info: StudioInfo): Promise<LoadedStudio> {
         `/api/files/media?${new URLSearchParams({ project: info.projectId ?? "", path })}`,
     };
     await (module.default as (ctx: StudioWebContext) => unknown)(ctx);
-    return { ...base, screens, cards };
+    return { ...base, screens, cards, widgets };
   } catch (error) {
     return {
       ...base,
