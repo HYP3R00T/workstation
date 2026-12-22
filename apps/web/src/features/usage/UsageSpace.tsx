@@ -4,6 +4,7 @@ import type { RoutingDecision } from "@workstation/protocol";
 import { PageHeader, Section, SettingsGroup } from "@workstation/ui";
 import { UsagePage } from "@/features/preferences/UsagePage.tsx";
 import { useFetched } from "@/lib/use-fetched.ts";
+import { Subscriptions } from "./Subscriptions.tsx";
 
 export function UsageSpace() {
   return (
@@ -11,6 +12,7 @@ export function UsageSpace() {
       <PageHeader trail={["Usage"]} />
       <div className="min-h-0 flex-1 overflow-y-auto px-6 py-4">
         <div className="mx-auto flex w-full max-w-5xl flex-col gap-8">
+          <Subscriptions />
           <UsagePage />
           <RoutingSummary />
         </div>

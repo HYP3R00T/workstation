@@ -16,7 +16,7 @@ const FAST = new Set([
 /** The provider and request API Answer length applies to: a ChatGPT (Codex) sign-in. */
 const LENGTH = "openai-codex/openai-codex-responses";
 
-type ModelLike = { provider: string; api: string };
+type ModelLike = { provider: string; api: string; id?: string };
 
 /** Which of the model picker's provider controls a model really has. */
 export function controlsFor(model: ModelLike | undefined): {
@@ -37,6 +37,8 @@ export function withProviderOptions(
   const has = controlsFor(model);
   if (typeof payload !== "object" || payload === null) return undefined;
   const body = payload as Record<string, unknown>;
+  // The request went to another subscription's model (usage/subscriptions.ts), which has other controls.
+  if (model.id !== undefined && body.model !== model.id) return undefined;
   let next: Record<string, unknown> | undefined;
   if (options.fast === true && has.fast)
     next = { ...body, service_tier: "priority" };

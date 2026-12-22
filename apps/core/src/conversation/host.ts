@@ -442,6 +442,8 @@ export type ConversationOptions = {
   stubToolLineDelayMs: number;
   /** The model that names conversations, as provider/model; empty to name them after their first message. */
   titleModel?: () => string;
+  /** A line on the subscriptions at or near their limit, for Athena and the coordinators; undefined when none is. */
+  subscriptions?: () => string | undefined;
   /** Whether agents may hand work to the coding agents installed here (Preferences, Agents); off unless given. */
   externalAgents?: () => boolean;
   /** When to run the improvement review: "off", "after-work" or "nightly" (Preferences, Athena). */
@@ -511,6 +513,7 @@ export class ConversationHost {
   readonly #defaultModel: ModelRef;
   readonly #models: Models;
   readonly #titleModel: () => string;
+  readonly #subscriptions: () => string | undefined;
   readonly #improvements: () => string;
   readonly #modelLadder: () => readonly string[] | undefined;
   readonly #learning: () => boolean;
@@ -776,6 +779,7 @@ export class ConversationHost {
     this.#defaultModel = options.defaultModel;
     this.#models = options.models;
     this.#titleModel = options.titleModel ?? (() => "");
+    this.#subscriptions = options.subscriptions ?? (() => undefined);
     this.#improvements = options.improvements ?? (() => "off");
     this.#modelLadder = options.modelLadder ?? (() => undefined);
     this.#learning = options.learning ?? (() => false);
@@ -4542,7 +4546,10 @@ export class ConversationHost {
           ),
         ),
       }) || undefined;
-    return [setup, text].filter(Boolean).join("\n\n") || undefined;
+    return (
+      [setup, text, this.#subscriptions()].filter(Boolean).join("\n\n") ||
+      undefined
+    );
   }
 
   /** The folder a conversation works in; Athena without folders of her own works in the Workstation folder. */

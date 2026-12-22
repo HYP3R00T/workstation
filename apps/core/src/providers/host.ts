@@ -102,6 +102,8 @@ export class ProviderHost {
   readonly #deviceIdPath: string;
   readonly #log: Logger;
   readonly #clients = new Set<(state: ProviderState) => void>();
+  /** Told when a provider is signed in to or disconnected. */
+  onCredential: (providerId: string) => void = () => {};
   #setting: ModelSetting | undefined;
   #login: ActiveLogin | undefined;
 
@@ -138,6 +140,14 @@ export class ProviderHost {
 
   get defaultModel(): ModelRef {
     return this.#default;
+  }
+
+  /** Whether the provider is signed in with a subscription, not an API key. */
+  async isSubscription(providerId: string): Promise<boolean> {
+    return (
+      this.models.getProvider(providerId)?.auth.oauth?.isSubscription ===
+        true && (await this.#credentials.read(providerId))?.type === "oauth"
+    );
   }
 
   /** Connect the conversation's model setting; done once the conversation is open. */
@@ -322,6 +332,7 @@ export class ProviderHost {
       throw new ProviderError(409, `${provider.name} is built in.`);
     }
     await this.models.logout(provider.id);
+    this.onCredential(provider.id);
     if ((await this.currentModel()).provider === provider.id) {
       await this.#requireSetting().set(this.#default);
     }
@@ -406,6 +417,7 @@ export class ProviderHost {
       })
       .then(
         () => {
+          this.onCredential(provider.id);
           finish(login, "done");
           this.#log.info(`signed in to provider ${provider.id}`);
         },

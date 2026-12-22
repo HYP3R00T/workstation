@@ -51,6 +51,7 @@ import { acquireLock } from "./storage/lock.ts";
 import { clearBuilds, StudioHost } from "./studios/host.ts";
 import { Rtk } from "./tools/rtk.ts";
 import { UsageDays } from "./usage/days.ts";
+import { Subscriptions } from "./usage/subscriptions.ts";
 
 export const DEFAULT_PORT = 7431;
 /** Core listens on loopback only. */
@@ -171,6 +172,16 @@ export async function startCore(
         : { extra: options.extraProviders }),
       log,
     });
+    // Before the conversations open: an unfinished turn may ask a model at once.
+    const signIns = providers;
+    const subscriptions = await Subscriptions.open({
+      path: home.subscriptions,
+      models: signIns.models,
+      picker: () => preferences.value("models.enabled"),
+      isSubscription: (id) => signIns.isSubscription(id),
+      log,
+    });
+    signIns.onCredential = (id) => subscriptions.forget(id);
     const secrets = await SecretStore.open(home.secrets, home.secretsKey);
     const rtk = new Rtk();
     conversation = await ConversationHost.open({
@@ -185,6 +196,7 @@ export async function startCore(
       newComputer,
       models: providers.models,
       defaultModel: providers.defaultModel,
+      subscriptions: () => subscriptions.line(),
       stubToolLineDelayMs: options.stubToolLineDelayMs ?? 15,
       titleModel: () => preferences.value("chat.titleModel") as string,
       externalAgents: () => preferences.value("agents.external") === true,
@@ -428,6 +440,7 @@ export async function startCore(
       logs: home.logs,
       studios,
       usageDays,
+      subscriptions,
       terminals,
       secrets,
       rtk,
@@ -513,6 +526,7 @@ export async function startCore(
           await studios.close();
           providerHost.close();
           await opened.close();
+          await subscriptions.close();
           await auth.flush();
           await removeFile(home.discovery);
           dataLock?.release();

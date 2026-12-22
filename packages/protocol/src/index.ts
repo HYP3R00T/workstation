@@ -288,6 +288,28 @@ export const UsageDay = z.object({
 });
 export type UsageDay = z.infer<typeof UsageDay>;
 
+/** What Core knows of one subscription (usage/subscriptions.ts). `GET /api/usage/subscriptions`. */
+export const SubscriptionUsage = z.object({
+  provider: z.string(),
+  name: z.string(),
+  windows: z.array(
+    z.object({
+      /** The window's length; 5 and 168 (a week) are always listed. */
+      hours: z.number(),
+      /** Tokens Workstation itself spent in it; other apps on the same plan are not in this count. */
+      tokens: z.number().optional(),
+      /** The share of the plan used, by every app, when the provider said so. */
+      usedPercent: z.number().optional(),
+      resetsAt: z.number().optional(),
+    }),
+  ),
+  /** The limit was reached. `known` is false when the provider gave no reset time and `until` is Core's next try. */
+  out: z.object({ until: z.number(), known: z.boolean() }).optional(),
+  /** Where its work goes meanwhile, as "provider/model". */
+  standIn: z.string().optional(),
+});
+export type SubscriptionUsage = z.infer<typeof SubscriptionUsage>;
+
 /** What is happening now. The answer being written comes separately, in `text` events. */
 export const Live = z.object({
   busy: z.boolean(),

@@ -1,7 +1,11 @@
 // The machine's load and today's tokens, read from Core on one timer each however many parts of the page show them
 // (the status bar, Home and Activity all do): a second reader shares the first one's result instead of polling again.
 // Reading stops while the page is hidden and while nothing shows them.
-import type { UsageDay, UsageSummary } from "@workstation/protocol";
+import type {
+  SubscriptionUsage,
+  UsageDay,
+  UsageSummary,
+} from "@workstation/protocol";
 import { useSyncExternalStore } from "react";
 
 export type MachineLoad = {
@@ -56,6 +60,11 @@ const fortnight = polled<{ days: UsageDay[] }>(
   60_000,
 );
 
+const subscriptions = polled<{ subscriptions: SubscriptionUsage[] }>(
+  "/api/usage/subscriptions",
+  60_000,
+);
+
 export function useMachine(): MachineLoad | undefined {
   return machine();
 }
@@ -73,4 +82,16 @@ export function useUsageTotal(): UsageSummary | undefined {
 /** The last fourteen days' spend, today last, read from Core each minute. */
 export function useUsageDays(): UsageDay[] | undefined {
   return fortnight()?.days;
+}
+
+/** What each signed-in subscription has used, read from Core each minute. */
+export function useSubscriptions(): SubscriptionUsage[] {
+  return subscriptions()?.subscriptions ?? [];
+}
+
+/** The share of a subscription's fullest window, 100 once its limit is reached; undefined when nobody has said. */
+export function fullest(item: SubscriptionUsage): number | undefined {
+  if (item.out !== undefined) return 100;
+  const known = item.windows.flatMap((window) => window.usedPercent ?? []);
+  return known.length === 0 ? undefined : Math.max(...known);
 }

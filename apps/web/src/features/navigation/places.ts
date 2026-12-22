@@ -27,6 +27,7 @@ const AREAS = [
   "inbox",
   "schedules",
   "activity",
+  "usage",
   "gallery",
 ] as const;
 const enc = encodeURIComponent;

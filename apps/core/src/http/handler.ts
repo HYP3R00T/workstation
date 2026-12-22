@@ -116,6 +116,7 @@ import { SecretError, type SecretStore } from "../secrets/store.ts";
 import { StudioError, type StudioHost } from "../studios/host.ts";
 import type { Rtk } from "../tools/rtk.ts";
 import type { UsageDays } from "../usage/days.ts";
+import type { Subscriptions } from "../usage/subscriptions.ts";
 
 export type HttpOptions = {
   auth: Auth;
@@ -149,6 +150,8 @@ export type HttpOptions = {
   studios?: StudioHost | undefined;
   /** Tokens and cost per day (usage/days.ts). */
   usageDays?: UsageDays | undefined;
+  /** What each subscription has used (usage/subscriptions.ts). */
+  subscriptions: Subscriptions;
   /** rtk, for Tools › Shorter command output. */
   rtk?: Rtk;
   /** The owner's secrets: names and dates out, values in only. */
@@ -1311,6 +1314,14 @@ export function createHandler(options: HttpOptions) {
     }
     if (route === "GET /api/usage/breakdown")
       return sendJson(res, 200, await conversation.usageBreakdown());
+    if (route === "GET /api/usage/subscriptions")
+      return sendJson(res, 200, {
+        subscriptions: await options.subscriptions.list(
+          (await providers.state()).providers
+            .filter((provider) => provider.connected === "oauth")
+            .map((provider) => provider.id),
+        ),
+      });
     if (route === "GET /api/usage/days") {
       const count = Math.min(
         366,

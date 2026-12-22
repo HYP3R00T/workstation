@@ -12,8 +12,10 @@ import type { Status } from "@/features/chat/use-conversation.ts";
 import { runState } from "@/features/conversations/run-state.ts";
 import { useNeedsYouCount } from "@/features/inbox/InboxPage.tsx";
 import {
+  fullest,
   gigabytes,
   useMachine,
+  useSubscriptions,
   useUsageDays,
   useUsageTotal,
 } from "@/features/machines/use-machine.ts";
@@ -42,6 +44,8 @@ export function StatusBar({
   const machine = useMachine();
   const spent = useUsageTotal();
   const today = useUsageDays()?.at(-1);
+  // Only what is nearly used up or out; the rest is on the Usage page.
+  const tight = useSubscriptions().filter((item) => (fullest(item) ?? 0) >= 90);
   const conversations = workspace?.conversations ?? [];
   const running = conversations.filter(
     (item) => runState(item, false).kind === "working",
@@ -129,6 +133,19 @@ export function StatusBar({
           {update.running === true ? "Updating" : "Update"}
         </Segment>
       ) : null}
+      {tight.map((item) => (
+        <Segment
+          key={item.provider}
+          label={`${item.name} ${item.out === undefined ? "is nearly used up" : "reached its limit"}${item.standIn === undefined ? "" : `: work goes to ${item.standIn}`}`}
+          className="text-warning"
+          onClick={() => shell.selectActivity("usage")}
+        >
+          {item.name}{" "}
+          {item.out === undefined
+            ? `${Math.round(fullest(item) ?? 0)}%`
+            : "at its limit"}
+        </Segment>
+      ))}
       {today?.tokens !== undefined ? (
         <Segment
           label="Tokens spent on this machine today"

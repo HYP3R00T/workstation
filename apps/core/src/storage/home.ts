@@ -46,6 +46,8 @@ export type Home = {
   readonly studios: string;
   /** Tokens and cost per day, counted from the running total. */
   readonly usageDays: string;
+  /** What each subscription has used, and which are at their limit. */
+  readonly subscriptions: string;
   /** The routing model's decisions, one JSON line each. */
   readonly routing: string;
 };
@@ -73,6 +75,7 @@ export function resolveHome(
     logs: join(root, "logs"),
     studios: join(root, "studios"),
     usageDays: join(core, "usage-days.json"),
+    subscriptions: join(core, "subscriptions.json"),
     routing: join(core, "routing.jsonl"),
   };
 }
