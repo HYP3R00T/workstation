@@ -72,3 +72,29 @@ test("elapsed time combines retries without counting a run twice or inventing ol
   assert.equal(workTime(190_000), "3m 10s");
   assert.equal(elapsedWork([reply(2)]), undefined);
 });
+
+test("initial and follow-up handoffs are visible once, outside activity, without changing provenance", () => {
+  const from = {
+    source: { kind: "agent" as const, name: "Athena", conversationId: 1 },
+    trust: "peer" as const,
+    wake: "delegation" as const,
+    handoff: "first",
+  };
+  const first: Item = { id: 1, kind: "user", text: content, from };
+  const follow: Item = {
+    id: 3,
+    kind: "user",
+    text: { text: "follow-up", length: 9, truncated: false },
+    from: { ...from, handoff: "second", relatesTo: "first" },
+  };
+  const answer = reply(2);
+  const result = turns([first, answer, follow, reply(4)]);
+  assert.deepEqual(result, [
+    { kind: "item", item: first },
+    { kind: "agent", items: [answer] },
+    { kind: "item", item: follow },
+    { kind: "agent", items: [reply(4)] },
+  ]);
+  assert.equal(first.from?.trust, "peer");
+  assert.equal(follow.from?.relatesTo, "first");
+});

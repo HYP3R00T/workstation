@@ -209,3 +209,31 @@ test("the improvement review changes the coordinator's own files at once, and re
     await s.close();
   }
 });
+
+test("merge list ignores started and malformed journal records", async () => {
+  const { mkdtemp, rm, writeFile } = await import("node:fs/promises");
+  const { tmpdir } = await import("node:os");
+  const { mergeList } = await import("./dev.ts");
+  const home = await mkdtemp(join(tmpdir(), "merge-list-"));
+  try {
+    await mkdir(join(home, "core"));
+    await writeFile(
+      join(home, "core", "merges.jsonl"),
+      [
+        JSON.stringify({ event: "started", work: "a", pid: 123 }),
+        "{truncated",
+        JSON.stringify({
+          endedAt: "today",
+          ok: false,
+          step: "checks",
+          detail: "failed",
+        }),
+        JSON.stringify({ event: "started", work: "b", pid: 124 }),
+        "",
+      ].join("\n"),
+    );
+    assert.match(await mergeList(home), /today failed at checks: failed/);
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+});

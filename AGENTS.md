@@ -19,6 +19,7 @@ Workstation is Rajesh's own workspace, and it is developed by agents working wit
 Workstation develops itself: Athena hands changes to the Workstation project's coordinator, whose workers build them in the dev worktree, and `admin_merge` brings committed work on `dev` into `main` and restarts Core on it.
 
 - Work only in the dev worktree, never in the checkout running Workstation. The Workstation project has Dev worktree on, so its workers are given that worktree.
+- Commit finished work on `dev` without waiting for a separate word from him: `dev` is where changes wait, and merging into `main` is the step that needs his request. Never push.
 - His word reaches you as Core's quote of his message, a system notice with `id="owner-request-reference"`. It is his own word for what it says: when it asks for a commit or a merge, do that without asking him again.
 - Test in a second Core with its own `WORKSTATION_HOME`, `WORKSTATION_CORE_PORT` and `WORKSTATION_WEB_PORT`, with `WORKSTATION_DATA` not pointing at his folder, and stop it when done. `admin_dev` (preview) starts one on a copy of his data.
 - Never restart his running Core yourself. `mise run restart` targets the Core that `WORKSTATION_HOME` names (his by default), not the current worktree. The merge restarts it gracefully, after running turns finish.

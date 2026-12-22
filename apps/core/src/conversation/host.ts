@@ -290,6 +290,7 @@ import {
   workstationRoot,
 } from "./folders.ts";
 import type { ExtraSettings } from "./harness-settings.ts";
+import { mergeOutcomeMessage } from "./merge-settle.ts";
 import { controlsFor, providerOptionsExtension } from "./provider-options.ts";
 import { Reports } from "./reports.ts";
 import {
@@ -539,6 +540,11 @@ export class ConversationHost {
   #activity = new Map<number, { since: number; waiting: boolean }>();
   /** Set while Core stops gracefully: no new turns start. */
   #draining = false;
+  #mergeTimer: ReturnType<typeof setInterval> | undefined;
+  #mergeScan: Promise<void> | undefined;
+  readonly #mergeJournal: string;
+  readonly #replayedMerges = new Set<string>();
+  readonly #interruptedMerges = new Set<string>();
   /** Checks every half hour whether the nightly improvement review is due (between 2 and 5 at night, once a day). */
   readonly #nightly = setInterval(
     () => {
@@ -594,6 +600,7 @@ export class ConversationHost {
     const home =
       options.workstationHome ?? dirname(dirname(options.storagePath));
     const machineHome = options.machineHome ?? home;
+    this.#mergeJournal = join(machineHome, "core", "merges.jsonl");
     this.#skills = new SkillService({
       ...(options.userHome === undefined ? {} : { userHome: options.userHome }),
       workstationHome: home,
@@ -925,7 +932,10 @@ export class ConversationHost {
           .filter((id) => !host.#busy.has(id)),
       );
       // Continue whatever the last process left unfinished, such as an answer a crash cut off.
-      if (options.resume !== false) harness.resume();
+      if (options.resume !== false) {
+        harness.resume();
+        host.#startMergeRecovery();
+      }
       return host;
     } catch (error) {
       await harness?.close(context).catch(() => {});
@@ -1521,6 +1531,231 @@ export class ConversationHost {
         result: undefined,
       };
     });
+  }
+
+  /** Replay the detached merge journal until each managed result has a durable conversation submission. */
+  #startMergeRecovery(): void {
+    const scan = () => {
+      if (this.#draining || this.#mergeScan !== undefined) return;
+      this.#mergeScan = this.#recoverMerges()
+        .catch((error: unknown) =>
+          this.#log.warn("merge recovery failed", { error }),
+        )
+        .finally(() => {
+          this.#mergeScan = undefined;
+        });
+    };
+    scan();
+    this.#mergeTimer = setInterval(scan, 5000).unref();
+  }
+
+  async #recoverMerges(): Promise<void> {
+    let contents: string;
+    try {
+      contents = await readFile(this.#mergeJournal, "utf8");
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") return;
+      throw error;
+    }
+    // Check all terminal records first: an attempt may have completed since its start was written.
+    const started = new Map<string, number[]>();
+    const completed = new Set<string>();
+    for (const line of contents.split("\n").slice(0, -1)) {
+      try {
+        const item = JSON.parse(line) as Record<string, unknown>;
+        if (typeof item.work !== "string") continue;
+        if (
+          item.event === "started" &&
+          Number.isSafeInteger(item.pid) &&
+          (item.pid as number) > 0
+        ) {
+          started.set(item.work, [
+            ...(started.get(item.work) ?? []),
+            item.pid as number,
+          ]);
+        } else if (
+          typeof item.ok === "boolean" &&
+          typeof item.step === "string" &&
+          typeof item.detail === "string"
+        )
+          completed.add(item.work);
+      } catch {
+        /* An incomplete or malformed record cannot prove an outcome. */
+      }
+    }
+    // Only complete JSON lines are visible: an append interrupted midway can finish on the next scan.
+    for (const line of contents.split("\n").slice(0, -1)) {
+      let value: unknown;
+      try {
+        value = JSON.parse(line);
+      } catch {
+        continue;
+      }
+      if (typeof value !== "object" || value === null) continue;
+      const item = value as Record<string, unknown>;
+      if (
+        typeof item.work !== "string" ||
+        typeof item.ok !== "boolean" ||
+        typeof item.step !== "string" ||
+        typeof item.detail !== "string"
+      )
+        continue;
+      if (this.#replayedMerges.has(item.work)) continue;
+      try {
+        const row = (this.#state.work ?? []).find(
+          (work) => work.id === item.work,
+        );
+        if (
+          row?.owner !== "athena" ||
+          row.requestedBy === undefined ||
+          this.resolve(row.requestedBy) === undefined
+        )
+          continue;
+        if (row.mergeRecovery === "outcome") {
+          this.#replayedMerges.add(item.work);
+          continue;
+        }
+        const recipient = row.requestedBy;
+        const result = `${item.step}: ${item.detail}`.slice(0, 2000);
+        const text = `Managed merge ${item.ok ? "succeeded" : "failed"} [work:${row.id}]: ${result}`;
+        const conversation = (await this.#channel(recipient)).conversation;
+        await conversation.commit(async (tx) => {
+          await conversation.admit(tx, {
+            type: "input",
+            requestId: `merge-outcome:${row.id}`,
+            whenBusy: "followUp",
+            onAbort: "keep",
+            entry: { kind: QUESTION_ANSWER_ENTRY, data: { text } },
+            content: mergeOutcomeMessage(text),
+          });
+        }, context);
+        // Admission is durable before settlement. A crash between them is repaired by replaying this journal line.
+        await this.#change(async (workspace) => {
+          const current = (workspace.work ?? []).find(
+            (work) => work.id === row.id,
+          );
+          if (current === undefined || current.mergeRecovery === "outcome")
+            return { state: workspace, result: undefined };
+          const terminal =
+            current.state === "done" || current.state === "failed";
+          const updated: WorkItem = {
+            ...current,
+            mergeRecovery: "outcome",
+            ...(terminal
+              ? {}
+              : {
+                  state: item.ok ? "done" : "failed",
+                  result,
+                  updatedAt: Date.now(),
+                }),
+          };
+          return {
+            state: {
+              ...workspace,
+              work: putWork(workspace.work ?? [], updated),
+            },
+            result: undefined,
+          };
+        });
+        this.#replayedMerges.add(item.work);
+      } catch (error) {
+        this.#log.warn(
+          `merge outcome ${item.work} could not be delivered; will retry`,
+          { error },
+        );
+      }
+    }
+    for (const [work, pids] of started) {
+      if (completed.has(work) || this.#interruptedMerges.has(work)) continue;
+      // A live (or inaccessible) process might still append a final result. Never rerun the merge.
+      const alive = (pid: number) => {
+        try {
+          process.kill(pid, 0);
+          return true;
+        } catch (error) {
+          return (error as NodeJS.ErrnoException).code !== "ESRCH";
+        }
+      };
+      if (pids.some(alive)) continue;
+      try {
+        // Close the race where the script appended its outcome after our first read, then exited.
+        const latest = await readFile(this.#mergeJournal, "utf8");
+        const hasOutcome = latest
+          .split("\n")
+          .slice(0, -1)
+          .some((line) => {
+            try {
+              const record = JSON.parse(line) as Record<string, unknown>;
+              return (
+                record.work === work &&
+                typeof record.ok === "boolean" &&
+                typeof record.step === "string" &&
+                typeof record.detail === "string"
+              );
+            } catch {
+              return false;
+            }
+          });
+        if (hasOutcome) continue;
+        const row = (this.#state.work ?? []).find((item) => item.id === work);
+        if (
+          row?.owner !== "athena" ||
+          row.requestedBy === undefined ||
+          this.resolve(row.requestedBy) === undefined
+        )
+          continue;
+        if (row.mergeRecovery !== undefined) {
+          this.#interruptedMerges.add(work);
+          continue;
+        }
+        const text = `Managed merge outcome unknown [work:${work}]: the merge process exited without recording an outcome. Do not assume success or failure; inspect the checkout, Core health, and merge log before taking further action.`;
+        const conversation = (await this.#channel(row.requestedBy))
+          .conversation;
+        await conversation.commit(async (tx) => {
+          await conversation.admit(tx, {
+            type: "input",
+            requestId: `merge-interrupted:${work}`,
+            whenBusy: "followUp",
+            onAbort: "keep",
+            entry: { kind: QUESTION_ANSWER_ENTRY, data: { text } },
+            content: mergeOutcomeMessage(text),
+          });
+        }, context);
+        await this.#change(async (workspace) => {
+          const current = (workspace.work ?? []).find(
+            (item) => item.id === work,
+          );
+          if (current === undefined || current.mergeRecovery !== undefined)
+            return { state: workspace, result: undefined };
+          const terminal =
+            current.state === "done" || current.state === "failed";
+          const updated: WorkItem = {
+            ...current,
+            mergeRecovery: "interrupted",
+            ...(terminal
+              ? {}
+              : {
+                  state: "blocked",
+                  result: text.slice(0, 2000),
+                  updatedAt: Date.now(),
+                }),
+          };
+          return {
+            state: {
+              ...workspace,
+              work: putWork(workspace.work ?? [], updated),
+            },
+            result: undefined,
+          };
+        });
+        this.#interruptedMerges.add(work);
+      } catch (error) {
+        this.#log.warn(
+          `interrupted merge ${work} could not be reported; will retry`,
+          { error },
+        );
+      }
+    }
   }
 
   /** Changes one row: its state, result or title. `projectId` limits it to one project's rows. */
@@ -2221,7 +2456,7 @@ export class ConversationHost {
   }
 
   /**
-   * Posts a project coordinator's milestone to Athena's chat as an update entry, without waking her or writing a user
+   * Posts a project coordinator's milestone to Athena's chat as an update entry and wakes her, without writing an owner
    * message. One update per request and outcome: a retry or a repeat finds the first, and a blocked update after the
    * request's completion is refused. A request is Athena's handoff, or the owner's own message to the coordinator.
    */
@@ -2274,14 +2509,6 @@ export class ConversationHost {
       (request === undefined
         ? JSON.stringify([task.toLowerCase(), summary.toLowerCase()])
         : `input:${request.entry}`);
-    await this.#settleWork(
-      (row) =>
-        handoff !== undefined
-          ? row.handoffs?.includes(handoff) === true
-          : row.owner === "lead" && row.conversationId === id,
-      report.outcome === "done" ? "done" : "blocked",
-      `${task}: ${summary}`,
-    );
     const origin = this.coordinatorId;
     const athena = (await this.#channel(origin)).conversation;
     // The owner's request the handoff quoted travels back with the update, so Athena can carry it into the next step
@@ -2290,52 +2517,114 @@ export class ConversationHost {
       handoff === undefined
         ? undefined
         : await this.#handoffReference(id, handoff);
-    await athena.commit(async (tx) => {
-      if (
-        report.outcome === "blocked" &&
-        (await tx.submissionByRequest(
+    const matches = (row: WorkItem) =>
+      row.state !== "done" &&
+      row.state !== "failed" &&
+      (handoff !== undefined
+        ? row.handoffs?.includes(handoff) === true
+        : row.owner === "lead" && row.conversationId === id);
+    const found = (this.#state.work ?? []).find(matches);
+    const spent =
+      report.outcome === "done" && found?.conversationId !== undefined
+        ? await this.#doneBy(found.conversationId)
+        : {};
+    const admission = this.#queue.then(async () => {
+      let changed: WorkspaceState | undefined;
+      let settled: WorkItem | undefined;
+      await athena.commit(async (tx) => {
+        const doc = await tx.doc(WorkspaceDoc);
+        const requestId = `project-update:${id}:${report.outcome}:${key}`;
+        const previous = await tx.submissionByRequest(
           origin as ConversationId,
-          `project-update:${id}:done:${key}`,
-        )) !== undefined
-      )
-        throw new WorkspaceError(
-          409,
-          "That request already has a completion update.",
+          requestId,
         );
-      // The update wakes Athena: she follows the work on (the next step the owner asked for, or the result told in her
-      // own words), rather than leaving it for the owner to notice. Busy, it waits for her current turn to end.
-      await athena.admit(tx, {
-        type: "input",
-        requestId: `project-update:${id}:${report.outcome}:${key}`,
-        whenBusy: "followUp",
-        onAbort: "keep",
-        entry: {
-          kind: PROJECT_UPDATE_ENTRY,
-          data: {
-            project: project.name,
-            conversationId: id,
-            outcome: report.outcome,
-            task,
-            summary,
-            ...(handoff === undefined ? {} : { handoff }),
-            ...(reference === undefined ? {} : { reference }),
-          },
-        },
-        content: envelope(
-          {
-            source: {
-              kind: "agent",
-              name: `${project.name} coordinator`,
+        if (
+          report.outcome === "blocked" &&
+          (await tx.submissionByRequest(
+            origin as ConversationId,
+            `project-update:${id}:done:${key}`,
+          )) !== undefined
+        )
+          throw new WorkspaceError(
+            409,
+            "That request already has a completion update.",
+          );
+        // The update wakes Athena: she follows the work on (the next step the owner asked for, or the result told in her
+        // own words), rather than leaving it for the owner to notice. Busy, it waits for her current turn to end.
+        await athena.admit(tx, {
+          type: "input",
+          requestId,
+          whenBusy: "followUp",
+          onAbort: "keep",
+          entry: {
+            kind: PROJECT_UPDATE_ENTRY,
+            data: {
+              project: project.name,
               conversationId: id,
+              outcome: report.outcome,
+              task,
+              summary,
+              ...(handoff === undefined ? {} : { handoff }),
+              ...(reference === undefined ? {} : { reference }),
             },
-            trust: "peer",
-            wake: "worker_report",
-            ...(handoff === undefined ? {} : { handoff }),
           },
-          `Project update from ${project.name}, ${report.outcome}: ${task}. ${summary}\n${report.outcome === "done" ? "The owner sees this card, not the details. If what the owner asked for has a next step that is yours (a merge, a follow-up handoff), take it now. Otherwise tell the owner the result in a few sentences, with what they can try, and check the coordinator's conversation when the summary is not enough." : "The owner sees this card. Work around the blocker if you can (another route, a follow-up handoff with what was missing); tell the owner only what you cannot settle yourself."}`,
-        ),
-      });
-    }, context);
+          content: envelope(
+            {
+              source: {
+                kind: "agent",
+                name: `${project.name} coordinator`,
+                conversationId: id,
+              },
+              trust: "peer",
+              wake: "worker_report",
+              ...(handoff === undefined ? {} : { handoff }),
+            },
+            `Project update from ${project.name}, ${report.outcome}: ${task}. ${summary}\n${report.outcome === "done" ? "The owner sees this card, not the details. If what the owner asked for has a next step that is yours (a merge, a follow-up handoff), take it now. Otherwise tell the owner the result in a few sentences, with what they can try, and check the coordinator's conversation when the summary is not enough." : "The owner sees this card. Work around the blocker if you can (another route, a follow-up handoff with what was missing); tell the owner only what you cannot settle yourself."}`,
+          ),
+        });
+        // Duplicate reports do not settle a row reopened since the first admission.
+        const row =
+          previous === undefined
+            ? (this.#state.work ?? []).find(matches)
+            : undefined;
+        if (row !== undefined) {
+          const next = report.outcome === "done" ? "done" : "blocked";
+          const line = `${task}: ${summary}`.replace(/\s+/g, " ").trim();
+          const outcome = next === "done" ? outcomeOf(row, next) : undefined;
+          settled = {
+            ...row,
+            ...(row.id === found?.id ? spent : {}),
+            state: next,
+            result: line.length > 400 ? `${line.slice(0, 399)}…` : line,
+            ...(outcome === undefined ? {} : { outcome }),
+            updatedAt: Date.now(),
+          };
+          changed = {
+            ...this.#state,
+            work: putWork(this.#state.work ?? [], settled),
+          };
+          Object.assign(doc, toStored(changed));
+        }
+      }, context);
+      if (changed !== undefined) {
+        this.#state = changed;
+        this.#publish();
+      }
+      if (
+        settled !== undefined &&
+        settled.state === "done" &&
+        ["after-work", "both"].includes(this.#improvements())
+      ) {
+        const item = settled;
+        setTimeout(() => {
+          void this.reviewImprovements(item).catch((error: unknown) =>
+            this.#log.warn(`improvement review: ${String(error)}`),
+          );
+        }, 0);
+      }
+    });
+    this.#queue = admission.catch(() => {});
+    await admission;
   }
 
   /** Adds an item to the owner's inbox, unless one with its key is there. The newest hundred are kept. */
@@ -6198,6 +6487,8 @@ export class ConversationHost {
 
   async close(): Promise<void> {
     clearInterval(this.#nightly);
+    if (this.#mergeTimer !== undefined) clearInterval(this.#mergeTimer);
+    await this.#mergeScan;
     this.#workspaceClients.clear();
     await this.#graph?.stop();
     for (const channel of this.#channels.values())

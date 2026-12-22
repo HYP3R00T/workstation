@@ -21,7 +21,7 @@ Until 2026-12-21 the folder was a git repository of its own and Core committed e
 
 ## Upgrades
 
-`operating.md` is never overwritten. Core records the hash of the built-in file it was made from (`.workstation.json`); when the shipped `athena.md` changes, her page shows an ⓘ beside "How she works" and a button that replaces the file with the new version (the old one stays in the owner's git history, if they track the folder).
+Core records the built-in file `operating.md` was made from (its hash and text, in `.workstation.json`). When the shipped `athena.md` changes, an untouched `operating.md` follows it, and an edited one takes the change by a three-way merge from that recorded text (or, for files made before the text was kept, the version with that hash in the repository's history), so her own edits and Workstation's updates both stay. Only when the merge conflicts, or no base is found, does her page show an ⓘ beside "How she works" and a button that replaces the file with the new version (the old one stays in the owner's git history, if they track the folder).
 
 ## Editing
 

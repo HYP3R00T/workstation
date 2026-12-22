@@ -1120,6 +1120,8 @@ export const WorkItem = z.object({
   tokens: z.number().int().nonnegative().optional(),
   /** How it went: good, ok, redo (the same task came back within a day) or failed. */
   outcome: WorkOutcome.optional(),
+  /** Durable merge-recovery settlement, retained if the row is reopened. */
+  mergeRecovery: z.enum(["interrupted", "outcome"]).optional(),
   createdAt: z.number(),
   updatedAt: z.number(),
 });

@@ -13,8 +13,8 @@
 //    fast-forward, a graceful restart and a health check; if Core is not healthy, the snapshot and the previous commit
 //    come back and Core starts again.
 //
-// Every run appends one JSON line to `<home>/core/merges.jsonl`, prints it, and settles the ledger row given with
-// --work. Only one merge runs at a time.
+// Every run appends one JSON line to `<home>/core/merges.jsonl` and prints it. Core replays managed outcomes
+// to notify and settle the ledger row given with --work. Only one merge runs at a time.
 import { execFileSync } from "node:child_process";
 import {
   appendFileSync,
@@ -28,12 +28,10 @@ import {
 import { homedir, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { connect } from "../apps/core/src/cli/client.ts";
 import {
   alive,
   git,
   type Outcome,
-  runningCore,
   swapTo,
   tail,
 } from "../apps/core/src/lifecycle/swap.ts";
@@ -86,26 +84,6 @@ function check(tree: string): string | undefined {
     }
   }
   return undefined;
-}
-
-/** Settles the ledger row, if one was given and Core answers. */
-async function settle(outcome: Outcome): Promise<void> {
-  if (values.work === undefined) return;
-  if (runningCore(resolveHome(home)) === undefined) return;
-  try {
-    const client = await connect(home);
-    await client.request(
-      "PATCH",
-      `/api/work/${encodeURIComponent(values.work)}`,
-      {
-        state: outcome.ok ? "done" : "failed",
-        result: `${outcome.step}: ${outcome.detail}`.slice(0, 2000),
-      },
-    );
-    await client.close();
-  } catch {
-    // The report file has it.
-  }
 }
 
 async function merge(): Promise<Outcome> {
@@ -186,6 +164,13 @@ async function merge(): Promise<Outcome> {
 }
 
 mkdirSync(join(home, "core"), { recursive: true });
+// Record the managed attempt before doing any merge work. A missing terminal record means unknown, not failure.
+if (values.work !== undefined)
+  appendFileSync(
+    report,
+    `\n${JSON.stringify({ event: "started", work: values.work, pid: process.pid, startedAt })}\n`,
+    { mode: 0o600 },
+  );
 let outcome: Outcome;
 if (existsSync(lockFile) && alive(Number(readFileSync(lockFile, "utf8"))))
   outcome = { ok: false, step: "start", detail: "Another merge is running." };
@@ -201,10 +186,11 @@ else {
 }
 const line = JSON.stringify({
   startedAt,
+  ...(values.work === undefined ? {} : { work: values.work }),
   endedAt: new Date().toISOString(),
   ...outcome,
 });
-appendFileSync(report, `${line}\n`, { mode: 0o600 });
-await settle(outcome);
+// A leading newline separates this record from an earlier append interrupted mid-line.
+appendFileSync(report, `\n${line}\n`, { mode: 0o600 });
 console.log(line);
 process.exitCode = outcome.ok ? 0 : 1;

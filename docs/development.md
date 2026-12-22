@@ -2,6 +2,8 @@
 
 Run commands from the repository root with mise activated. Mise resolves the tool versions recorded in [`mise.lock`](../mise.lock).
 
+For how agents develop Workstation through the dev worktree, see [Working on Workstation from inside Workstation](../AGENTS.md#working-on-workstation-from-inside-workstation).
+
 ## Setup
 
 1. Install Git and [mise](https://mise.jdx.dev/).
