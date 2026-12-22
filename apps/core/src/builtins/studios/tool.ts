@@ -46,6 +46,9 @@ const show = (studio: StudioInfo): string =>
     `${studio.id}  "${studio.name}"  ${stateOf(studio)}  ${studio.folder}`,
     ...(studio.description === "" ? [] : [`  ${studio.description}`]),
     ...(studio.error === undefined ? [] : [`  Error: ${studio.error}`]),
+    ...(studio.missing === undefined
+      ? []
+      : [`  Needs programs not installed here: ${studio.missing.join(", ")}`]),
   ].join("\n");
 
 const showProblem = (problem: StudioProblem): string =>
@@ -99,7 +102,7 @@ async function mayStart(
 const studiosTool = defineTool({
   name: NAME,
   description:
-    'Studios are small apps inside Workstation, each a folder of code with screens for the person and tools for agents. When someone wants a place to do a kind of work (edit videos, track reading, sort photos), make one. action "list": every studio, its state, folder and error. "create": a new working studio from the template, switched on; give its name and a one-line description, then edit its files, which load as you save. "on" and "off" switch one; "on" for a studio you did not make in this conversation asks the person first. "reload": load it again now. "errors": its newest errors, with their place in its code. Errors its screens make in the browser are not among them: see studio_screen.',
+    'Studios are small apps inside Workstation, each a folder of code with screens for the person and tools for agents. When someone wants a place to do a kind of work (edit videos, track reading, sort photos), make one. action "list": every studio, its state, folder, error, and the programs it needs that are not installed. "create": a new working studio from the template, switched on; give its name and a one-line description, then edit its files, which load as you save. "on" and "off" switch one; "on" for a studio you did not make in this conversation asks the person first. "reload": load it again now. "errors": its newest errors, with their place in its code. Errors its screens make in the browser are not among them: see studio_screen.',
   parameters: obj({
     action: oneOf(["list", "create", "on", "off", "reload", "errors"]),
     id: opt(str({ description: "on, off, reload, errors: its id from list." })),

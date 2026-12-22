@@ -4,6 +4,7 @@ import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { STUDIO_API, type StudioManifest } from "@workstation/studio-api";
 import { z } from "zod";
+import { findOnPath } from "../machine/commands.ts";
 import { messageOf } from "./helpers.ts";
 
 const Manifest = z.object({
@@ -21,12 +22,16 @@ const Manifest = z.object({
     .positive(),
   core: z.string().optional(),
   web: z.string().optional(),
+  programs: z
+    .array(z.string().regex(/^[\w.+-]+$/, "a program's name, without a path"))
+    .max(30)
+    .optional(),
 });
 
-/** A studio folder: its studio.json, or why that cannot be read. */
+/** A studio folder: its studio.json and which of its programs are not installed, or why that cannot be read. */
 export type FoundStudio = { folder: string } & (
-  | { manifest: StudioManifest; error?: never }
-  | { error: string; manifest?: never }
+  | { manifest: StudioManifest; missing: string[]; error?: never }
+  | { error: string; manifest?: never; missing?: never }
 );
 
 /** The studio in `folder`, or undefined when it has no studio.json. */
@@ -44,7 +49,7 @@ export async function readStudio(
     const manifest = Object.fromEntries(
       Object.entries(parsed).filter(([, item]) => item !== undefined),
     ) as StudioManifest;
-    return { folder, manifest };
+    return { folder, manifest, missing: await missingOf(manifest) };
   } catch (error) {
     const why =
       error instanceof z.ZodError
@@ -54,6 +59,11 @@ export async function readStudio(
         : messageOf(error);
     return { folder, error: `Its studio.json cannot be read: ${why}` };
   }
+}
+
+async function missingOf({ programs = [] }: StudioManifest): Promise<string[]> {
+  const found = await Promise.all(programs.map((name) => findOnPath(name)));
+  return programs.filter((_name, index) => found[index] === undefined);
 }
 
 /** Why this Workstation cannot run the studio, when it is written for another version of the studio API. */

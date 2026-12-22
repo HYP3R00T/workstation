@@ -164,3 +164,18 @@ test("the owner's extra folders are looked in too, and a folder with a broken st
     "the other one",
   );
 });
+
+test("a program it needs that is not installed is named, until it is there", async () => {
+  const file = join(core.home.studios, "hello", "studio.json");
+  const manifest = JSON.parse(await readFile(file, "utf8"));
+  const needs = (programs: string[]) =>
+    writeFile(file, JSON.stringify({ ...manifest, programs }));
+  await needs(["node", "no-such-program"]);
+  const missing = await until(async () => (await hello())?.missing);
+  assert.deepEqual(missing, ["no-such-program"]);
+  assert.equal((await hello())?.running, true);
+  await needs(["node"]);
+  await until(async () =>
+    (await hello())?.missing === undefined ? true : undefined,
+  );
+});

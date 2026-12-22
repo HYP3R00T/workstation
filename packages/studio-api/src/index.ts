@@ -18,6 +18,8 @@ export type StudioManifest = {
   core?: string;
   /** Its screens, relative to the folder: a module whose default export is `activate(ctx: StudioWebContext)`. */
   web?: string;
+  /** The programs it runs, by the name typed in a shell, such as `ffmpeg`. Those not installed are pointed out. */
+  programs?: string[];
 };
 
 /** JSON Schema of a tool's arguments, as the model is offered it. */

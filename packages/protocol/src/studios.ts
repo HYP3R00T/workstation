@@ -21,6 +21,8 @@ export const StudioInfo = z.object({
   error: z.string().optional(),
   /** Its Core part is running. */
   running: z.boolean(),
+  /** The programs it needs that are not installed here. */
+  missing: z.array(z.string()).optional(),
 });
 
 export type StudioInfo = z.infer<typeof StudioInfo>;

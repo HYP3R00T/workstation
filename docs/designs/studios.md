@@ -5,13 +5,15 @@ A studio is a folder that adds screens and tools to Workstation, such as the vid
 ## On disk
 
 ```text
-studio.json      id, name, description, api, and the two parts
+studio.json      id, name, description, api, the programs it needs, and the two parts
 core/index.ts    runs in a process of its own: tools, routes, events, storage
 web/index.tsx    runs inside the web app: screens and tool cards
 AGENTS.md        how an agent edits this studio
 ```
 
 `api` is the version of the studio API the studio is written for, now 1 (`STUDIO_API` in `packages/studio-api`). Core does not run a studio written for another version, and says whether to update the studio or Workstation.
+
+`programs` names the programs the studio runs, such as `ffmpeg`. Core looks for them on its `PATH`, and Preferences and the `studios` tool name those that are not installed. The studio runs all the same: a program may be for one part of it only.
 
 A new studio starts as a copy of `apps/core/src/studios/template`: a small list with one tool, one screen and one test, which works as it is.
 

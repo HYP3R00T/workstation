@@ -147,6 +147,11 @@ function StudioRow({
             {error}
           </span>
         )}
+        {studio.missing === undefined ? null : (
+          <span role="alert" className="text-xs text-destructive">
+            {`Not installed: ${studio.missing.join(", ")}`}
+          </span>
+        )}
       </div>
       <div className="flex shrink-0 items-center gap-1">
         {studio.enabled && firstScreen !== undefined ? (

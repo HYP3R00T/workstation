@@ -48,6 +48,8 @@ const OPEN_MS = 5_000;
 
 type Entry = {
   manifest: StudioManifest;
+  /** The programs it needs that are not installed. */
+  missing: readonly string[];
   folder: string;
   core: CorePart;
   web?: { code: string; css: string; version: number };
@@ -151,14 +153,16 @@ export class StudioHost {
       }
     }
     const starts: Promise<void>[] = [];
-    for (const { manifest, folder } of found) {
+    for (const { manifest, missing = [], folder } of found) {
       if (manifest === undefined) continue;
       const { id } = manifest;
       let entry = this.#entries.get(id);
       if (entry === undefined) {
         entry = this.#makeEntry(manifest, folder);
         this.#entries.set(id, entry);
-      } else entry.manifest = manifest;
+      }
+      entry.manifest = manifest;
+      entry.missing = missing;
       // Studios start side by side: a slow one holds up no other.
       if (this.#config.isOn(id)) starts.push(this.#start(entry));
     }
@@ -345,6 +349,7 @@ export class StudioHost {
       ...(entry.web === undefined ? {} : { webVersion: entry.web.version }),
       ...(error === undefined ? {} : { error }),
       running: entry.core.running,
+      ...(entry.missing.length === 0 ? {} : { missing: [...entry.missing] }),
     };
   }
 
@@ -394,6 +399,7 @@ export class StudioHost {
     const problems = new Problems();
     const entry: Entry = {
       manifest,
+      missing: [],
       folder,
       core: new CorePart({
         id: manifest.id,
@@ -465,8 +471,11 @@ export class StudioHost {
     entry.changed.clear();
     if (changed.length === 0 || this.#closed) return;
     if (changed.includes("studio.json")) {
-      const manifest = (await readStudio(entry.folder))?.manifest;
-      if (manifest?.id === entry.manifest.id) entry.manifest = manifest;
+      const now = await readStudio(entry.folder);
+      if (now?.manifest && now.manifest.id === entry.manifest.id) {
+        entry.manifest = now.manifest;
+        entry.missing = now.missing;
+      }
     }
     const { manifest } = entry;
     const misfit = apiMisfit(manifest);
