@@ -6,6 +6,7 @@ import {
   useRegisterCommands,
 } from "@/commands/CommandProvider.tsx";
 import type { Choice, Command } from "@/commands/registry.ts";
+import { askToStopEverything } from "@/components/StopEverything.tsx";
 import { signOut } from "@/features/account/sign-out.ts";
 import type { QuickPick } from "@/features/models/QuickPicks.tsx";
 import { openShortcutSheet } from "@/features/palette/ShortcutSheet.tsx";
@@ -90,6 +91,13 @@ export function AppCommands({
           if (shellRef.current !== undefined)
             onOpenCoordinatorSide(shellRef.current);
         },
+      },
+      {
+        id: "work.stopEverything",
+        keywords: "halt cancel abort kill all agents workers commands",
+        title: "Stop everything",
+        category: "General",
+        run: askToStopEverything,
       },
       {
         id: "view.togglePrimarySidebar",

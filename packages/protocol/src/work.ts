@@ -75,3 +75,6 @@ export const UpdateWork = z.object({
 });
 
 export type UpdateWork = z.infer<typeof UpdateWork>;
+
+/** `POST /api/stop-everything`: how many conversations had work, and how many are still ending theirs. */
+export type StoppedAll = { conversations: number; left: number };

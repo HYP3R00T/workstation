@@ -46,6 +46,8 @@ export class Runs extends HostPart {
   activityLog: ActivityLog | undefined;
   /** Set while Core stops gracefully: no new turns start. */
   draining = false;
+  /** Everything is being stopped: nothing new starts because an answer ended. */
+  quiet = false;
   /** The folders Athena's own edits hold now (refuseEdit). */
   readonly #editTurns = new Set<string>();
   /** Why each conversation's last run ended without an answer, read from Durable when it stops being busy. */
@@ -178,7 +180,7 @@ export class Runs extends HostPart {
           return this.host.handoffs.tellDelegators(found);
         });
       for (const id of stopped) {
-        this.host.review.learnFrom(id);
+        if (!this.quiet) this.host.review.learnFrom(id);
         // A helper is done with its answer, and nobody would read what it left running.
         if (this.host.hooks.isHelper(id)) this.host.commands.stopAll(id);
       }

@@ -95,6 +95,10 @@ Core looks at the folder before and after each tool that can change files (`writ
 - A helper's changes are part of the turn that started it. When two conversations' commands ran at the same time and saw the same change, neither undoes it along with the rest.
 - Left out: files the project ignores, files over 10 MB, other repositories inside the folder, folders with more than 50,000 files or the whole home folder, and what a background command writes after its call returned. The list names what it knows was left out.
 
+## Stop everything
+
+Stop everything, in Activity's header and the palette, ends every answer, worker, background command, wait and open question at once (`host/stop-all.ts`), and goes on until nothing has run for a moment. Work handed to a project is set aside first, so nobody is woken to hear that it stopped. Schedules stay, and so does a merge under way, because half a merge is worse than a whole one.
+
 ## Agent files
 
 A Markdown file with frontmatter, in the format Claude Code reads. The body is the agent's instructions.

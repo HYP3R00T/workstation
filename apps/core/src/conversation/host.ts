@@ -37,6 +37,7 @@ import { RunConfig } from "./host/run-config.ts";
 import { Runs } from "./host/runs.ts";
 import { ConversationSearch } from "./host/search.ts";
 import { Skills } from "./host/skills.ts";
+import { StopAll } from "./host/stop-all.ts";
 import { WorkspaceStore } from "./host/store.ts";
 import { Subagents } from "./host/subagents.ts";
 import { Switches } from "./host/switches.ts";
@@ -67,6 +68,7 @@ export class ConversationHost implements HostParts {
   readonly questions = new Questions(this);
   readonly inbox = new Inbox(this);
   readonly runs = new Runs(this);
+  readonly stopAll = new StopAll(this);
   readonly traces = new Traces(this);
   readonly changes = new Changes(this);
   readonly notes = new Notes(this);

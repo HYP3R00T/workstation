@@ -4,7 +4,9 @@
 // What agents spent is Usage, its own space beside this one.
 
 import type { Workspace } from "@workstation/protocol";
-import { PageHeader } from "@workstation/ui";
+import { IconButton, PageHeader } from "@workstation/ui";
+import { CircleStopIcon } from "lucide-react";
+import { askToStopEverything } from "@/components/StopEverything.tsx";
 import { TITLES, tabStore } from "./activity-tabs.ts";
 import { Errors } from "./Errors.tsx";
 import { Running } from "./Running.tsx";
@@ -20,7 +22,16 @@ export function ActivityPage({
   const tab = tabStore.use();
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <PageHeader trail={["Activity", TITLES[tab]]} />
+      <PageHeader
+        trail={["Activity", TITLES[tab]]}
+        actions={
+          (workspace?.tasks?.length ?? 0) === 0 ? null : (
+            <IconButton label="Stop everything" onClick={askToStopEverything}>
+              <CircleStopIcon />
+            </IconButton>
+          )
+        }
+      />
       <div className="min-h-0 flex-1 overflow-y-auto px-6 py-4">
         <div className="mx-auto flex w-full max-w-5xl flex-col gap-5">
           {tab === "failed" ? (

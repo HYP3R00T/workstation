@@ -180,6 +180,22 @@ export class WorkLedger extends HostPart {
     });
   }
 
+  /** Sets aside every row an agent works on, with why; a merge and work only listed stay as they are. */
+  async park(why: string): Promise<void> {
+    const underWay = (row: WorkItem) =>
+      (row.state === "running" || row.state === "queued") &&
+      (row.owner === "worker" || (row.handoffs?.length ?? 0) > 0);
+    if (!(this.store.state.work ?? []).some(underWay)) return;
+    await this.store.update(async (state) => ({
+      ...state,
+      work: (state.work ?? []).map((row) =>
+        underWay(row)
+          ? { ...row, state: "blocked", result: why, updatedAt: Date.now() }
+          : row,
+      ),
+    }));
+  }
+
   /** At startup: closes worker rows still "running" though the worker and whoever waits for it are idle. */
   async closeEndedWorkers(
     idle: ReadonlyMap<number, { reason: string } | undefined>,

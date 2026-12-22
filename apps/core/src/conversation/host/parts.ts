@@ -27,6 +27,7 @@ import type { RunConfig } from "./run-config.ts";
 import type { Runs } from "./runs.ts";
 import type { ConversationSearch } from "./search.ts";
 import type { Skills } from "./skills.ts";
+import type { StopAll } from "./stop-all.ts";
 import type { WorkspaceStore } from "./store.ts";
 import type { Subagents } from "./subagents.ts";
 import type { Switches } from "./switches.ts";
@@ -47,6 +48,7 @@ export type HostParts = {
   readonly questions: Questions;
   readonly inbox: Inbox;
   readonly runs: Runs;
+  readonly stopAll: StopAll;
   readonly traces: Traces;
   readonly changes: Changes;
   readonly notes: Notes;

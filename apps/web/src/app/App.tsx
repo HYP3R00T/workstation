@@ -6,6 +6,7 @@ import { ErrorBoundary } from "@workstation/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CommandProvider } from "@/commands/CommandProvider.tsx";
 import { HookQuestion } from "@/components/HookQuestion.tsx";
+import { StopEverythingDialog } from "@/components/StopEverything.tsx";
 import { SignedOut } from "@/features/account/SignedOut.tsx";
 import { ActivityPage } from "@/features/activity/ActivityPage.tsx";
 import { DEFAULT_FONT, useAppliedFonts } from "@/features/appearance/fonts.ts";
@@ -478,6 +479,7 @@ function Workbench({ conversation }: { conversation: Conversation }) {
               }}
             />
             <ShortcutSheet />
+            <StopEverythingDialog />
             <ThemePicker open={themePicker} onOpenChange={setThemePicker} />
             <ShellRef target={shellRef} />
             <StatusBar

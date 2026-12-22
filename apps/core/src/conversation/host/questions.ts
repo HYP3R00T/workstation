@@ -316,6 +316,19 @@ export class Questions extends HostPart {
       });
   }
 
+  /** Settles every open question as no longer waiting; returns how many there were. */
+  async expireAll(): Promise<number> {
+    const open = (this.store.state.questions ?? []).filter(
+      (item) => item.resolution === undefined && !this.answering.has(item.key),
+    );
+    for (const item of open)
+      await this.#resolveQuestion(item.key, {
+        outcome: "expired",
+        at: Date.now(),
+      });
+    return open.length;
+  }
+
   /**
    * Answers a held question: hands the decision to the worker that waits on it, once, and tells the coordinator in a
    * passive notice. A rerun after a crash finds the delivery it already made and does not send it again.
