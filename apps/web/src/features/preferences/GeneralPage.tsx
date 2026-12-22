@@ -1,29 +1,34 @@
-// Preferences › General, the machine's own page: where Workstation keeps what it makes (Folders), which apps Open in
+// Preferences › General, the machine's own page: where Workstation keeps what it makes (Folders), backups (Backup), which apps Open in
 // uses (Open in), the browsers signed in to this Core, and the log level and
 // Durable's engine overrides (Advanced).
 import type { OpenApp } from "@workstation/protocol";
 import {
-  Input,
   Section,
   SettingSelect,
   SettingsGroup,
   SettingsRow,
 } from "@workstation/ui";
-import { useEffect, useState } from "react";
 import { useOpenInApps } from "@/components/OpenIn.tsx";
 import { DeclaredRows } from "@/components/settings/DeclaredRows.tsx";
 import { AccountPanel } from "@/features/account/AccountPanel.tsx";
 import { onCoreMachine } from "@/lib/same-machine.ts";
 import { usePreferences } from "@/state/preferences.tsx";
+import { BackupSection } from "./BackupSection.tsx";
+import { FolderRow } from "./FolderRow.tsx";
 
 export function GeneralPage() {
   return (
     <div className="flex flex-col gap-10 py-2">
       <Section title="Folders" info="Where Workstation keeps what it makes.">
         <SettingsGroup>
-          <WorkstationFolder />
+          <FolderRow
+            settingKey="workstation.folder"
+            placeholder="~/Workstation"
+            info="Your own folder: the coordinator's files, projects, outputs, settings, setup notes and conversations. Name it and keep it anywhere; track it with git or back it up. Only this computer remembers where it is. Takes effect when Core restarts."
+          />
         </SettingsGroup>
       </Section>
+      <BackupSection />
       <Section
         title="Open in"
         info={`Used by Open in terminal and Open in editor. Found on this machine${onCoreMachine() ? "" : "; greyed out here, because this browser is on another device"}.`}
@@ -47,39 +52,6 @@ export function GeneralPage() {
         </SettingsGroup>
       </Section>
     </div>
-  );
-}
-
-/** The owner's folder: typed, saved when the box loses focus with a changed value; used from the next start. */
-function WorkstationFolder() {
-  const preferences = usePreferences();
-  const value = String(preferences.value("workstation.folder") ?? "");
-  const [draft, setDraft] = useState(value);
-  useEffect(() => setDraft(value), [value]);
-  return (
-    <SettingsRow
-      data-setting="workstation.folder"
-      label="Workstation folder"
-      htmlFor="setting-workstation.folder"
-      info="Your own folder: the coordinator's files, projects, outputs, settings, setup notes and conversations. Name it and keep it anywhere; track it with git or back it up. Only this computer remembers where it is. Takes effect when Core restarts."
-    >
-      <Input
-        id="setting-workstation.folder"
-        value={draft}
-        spellCheck={false}
-        placeholder="~/Workstation"
-        onChange={(event) => setDraft(event.target.value)}
-        onBlur={() => {
-          const next = draft.trim();
-          if (next !== value)
-            void preferences.set(
-              "workstation.folder",
-              next === "" ? null : next,
-            );
-        }}
-        className="h-8 font-mono text-xs"
-      />
-    </SettingsRow>
   );
 }
 

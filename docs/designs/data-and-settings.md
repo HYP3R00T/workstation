@@ -7,7 +7,7 @@ What Workstation keeps is split by whether it goes with the owner or stays with 
 | Folder                                       | Holds                                                                                                                         | Moves |
 | -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | ----- |
 | Owner's folder, `~/Workstation` unless moved | Athena's files, projects, what conversations made, settings, studios, the conversation store                                  | Yes   |
-| Machine folder, `~/.workstation`             | Sign-ins, the owner token, browser sessions, secrets and their key, settings for this computer, the search index, logs, usage, output of background commands, copies of files agents changed (`restore/`) | No    |
+| Machine folder, `~/.workstation`             | Sign-ins, the owner token, browser sessions, secrets and their key, settings for this computer, the search index, logs, usage, backups, output of background commands, copies of files agents changed (`restore/`) | No    |
 
 Losing the machine folder costs sign-ins and logs, never work. Everything is readable by the owner only.
 
@@ -37,13 +37,14 @@ Copy or clone the folder and point Workstation at it. Athena is told that this c
 
 ## Backing up
 
-Track the folder with git, all but `state/`. Copy the store while Core is stopped, or while it runs:
+Preferences, General, Backup makes one file, now or every day, and puts one back; `mise run backup` and `mise run restore -- <file>` do the same without the app. The code is `lifecycle/backup.ts`, run apart from Core by `cli/backup.ts`.
 
-```sh
-sqlite3 state/durable.sqlite "VACUUM INTO 'backup.sqlite'"
-```
+- In it: the owner's folder with its git history, a consistent copy of the conversation store, secrets as they are stored, usage and activity, and the studios' code. Left out: sign-ins, the owner token, the key of the secrets, settings for this computer, `node_modules` and other things built again, and repositories elsewhere.
+- Secrets open only with the key of the computer they were saved on. On another one a restore leaves them out and says so.
+- A restore first unpacks the file beside the owner's folder and checks all of it: that it is whole, that the store passes its own check, and that no newer Pi Durable wrote it. Then Core stops, the folder is swapped, and Core starts and is checked; if it is not healthy, everything goes back. What was replaced is kept as `<folder>-before-restore-<time>` until the owner deletes it.
+- Daily backups are thinned out to the number chosen. Ones made by hand are never removed.
 
-A copy opens only with the Pi Durable that wrote it or a newer one, so note the Workstation commit beside it.
+They go to `~/.workstation/backups` unless another folder is set. The folder can also be tracked with git, all but `state/`.
 
 ## Updates
 

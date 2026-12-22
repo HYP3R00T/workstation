@@ -78,6 +78,14 @@ run = "pnpm --silent --filter @workstation/core run update"
 description = "List what is new in pi since the version Workstation runs (docs/pi-upgrades.md)"
 run = "node scripts/pi.ts news"
 
+[tasks.backup]
+description = "Back Workstation up to one file, also while it runs"
+run = "node apps/core/src/cli/backup.ts"
+
+[tasks.restore]
+description = "Restore a backup file: checks it, restarts Core, keeps what it replaces"
+run = "node apps/core/src/cli/backup.ts --restore"
+
 [tasks.login]
 description = "Print a one-time login link for the running Core"
 run = "pnpm --silent --filter @workstation/core run login-link"

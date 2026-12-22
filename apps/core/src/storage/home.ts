@@ -193,7 +193,7 @@ What a new computer needs before Workstation works as it did here. Athena reads 
 - Clone the repositories the projects use, with \`gh repo clone\`, into the folders the projects name.
 - List here anything else this computer needs (tools, timers, backups), and keep their scripts in scripts/.
 
-The conversation store is state/durable.sqlite. Copy it while Core is stopped, or snapshot it with \`sqlite3 state/durable.sqlite "VACUUM INTO 'durable-backup.sqlite'"\`. It opens only with the Pi Durable version that wrote it or a newer one.
+The conversation store is state/durable.sqlite. Preferences, General, Backup copies it safely while Workstation runs. It opens only with the Pi Durable version that wrote it or a newer one.
 `;
 
 /** Makes the owner's folder and its parts when missing; files already there are left alone. */

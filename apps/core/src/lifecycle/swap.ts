@@ -118,13 +118,14 @@ export function runningCore(home: Home): Running | undefined {
 }
 
 /** The owner's folder a Core uses: its own environment's choice when it is running, otherwise this process's. */
-function dataFolderOf(
+export function dataFolderOf(
   home: Home,
   core: Running | undefined,
+  userHome = homedir(),
 ): Promise<DataFolder> {
   return resolveDataFolder(
     home,
-    homedir(),
+    userHome,
     core === undefined
       ? process.env.WORKSTATION_DATA
       : core.env.WORKSTATION_DATA,
@@ -132,7 +133,7 @@ function dataFolderOf(
 }
 
 /** Stops Core gracefully: SIGTERM lets running turns end (90 s by default), then it is killed. */
-async function stopCore(core: Running): Promise<void> {
+export async function stopCore(core: Running): Promise<void> {
   if (!alive(core.pid)) return;
   process.kill(core.pid, "SIGTERM");
   for (let waited = 0; alive(core.pid) && waited < 150_000; waited += 500)

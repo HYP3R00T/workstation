@@ -17,12 +17,10 @@ import { useEffect, useState } from "react";
 import { Markdown, MarkdownCode } from "@/components/Markdown.tsx";
 import { request } from "@/lib/api.ts";
 import { type FileKind, kindOf, languageOf, nameOf } from "@/lib/file-kinds.ts";
+import { sizeText } from "@/lib/size.ts";
 import { useOpenFile } from "@/state/viewed-file.ts";
 import { CsvTable } from "./CsvTable.tsx";
 import { FileTypeIcon } from "./FileTypeIcon.tsx";
-
-const size = (bytes: number) =>
-  bytes < 1024 ? `${bytes} B` : `${(bytes / 1024).toFixed(1)} KB`;
 
 const ZOOMS = [0.5, 1, 2, 4] as const;
 
@@ -77,7 +75,7 @@ export function FileViewer({
         </Hint>
         {content === undefined ? null : (
           <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-            {size(content.bytes)}
+            {sizeText(content.bytes)}
           </span>
         )}
         {kind === "html" && content?.kind === "text" ? (
@@ -187,7 +185,7 @@ function Body({
   if (content.kind === "large")
     return (
       <p className="text-xs text-muted-foreground">
-        This file is too large to show here ({size(content.bytes)}).
+        This file is too large to show here ({sizeText(content.bytes)}).
       </p>
     );
   if (content.kind === "binary" || content.text === undefined)

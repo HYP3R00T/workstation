@@ -4,6 +4,7 @@ import { statfs } from "node:fs/promises";
 import { cpus, freemem, homedir, hostname, totalmem } from "node:os";
 import { resolve } from "node:path";
 import {
+  BackupName,
   type MachineDetail,
   type MachineLoad,
   OpenIn,
@@ -29,6 +30,18 @@ export function machineRoutes({ on, options }: Api): void {
     "POST",
     "/api/about/update",
     () => updates.run(options.machineHome, options.logs),
+    202,
+  );
+  // Backups: made and restored apart from Core. A restore restarts it.
+  on("GET", "/api/backups", () => options.backups.state());
+  on("POST", "/api/backups", () => options.backups.make(), 202);
+  on("POST", "/api/backups/check", async (c) =>
+    options.backups.check((await c.body(BackupName)).name),
+  );
+  on(
+    "POST",
+    "/api/backups/restore",
+    async (c) => options.backups.restore((await c.body(BackupName)).name),
     202,
   );
   on("GET", "/api/open-in", () => findOpenInApps());

@@ -48,7 +48,7 @@ const PAGE_WORDS: Record<PreferenceTab, string> = {
   conversations:
     "compaction summary summarize thresholds window tokens context limit turns queue steering follow-up archive archived delete answers",
   advanced:
-    "general logging log level folder workstation open in terminal editor sessions browsers sign out devices security engine overrides folders apps logs",
+    "general logging log level folder workstation open in terminal editor sessions browsers sign out devices security engine overrides folders apps logs backup back up restore daily copy",
   secrets:
     "secret token key password env environment variable credential api keys agents may use",
   studios: "studio plugin extension screens folder video sleep limits folders",

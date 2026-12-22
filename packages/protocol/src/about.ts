@@ -48,3 +48,33 @@ export const Licence = z.object({
 });
 
 export type Licence = z.infer<typeof Licence>;
+
+/** `GET /api/backups`. */
+export const BackupState = z.object({
+  folder: z.string(),
+  /** Newest first. */
+  backups: z.array(
+    z.object({
+      name: z.string(),
+      at: z.number(),
+      size: z.number(),
+      daily: z.boolean(),
+    }),
+  ),
+  /** One is being made or restored. */
+  running: z.boolean(),
+  /** How the last one ended. */
+  last: z
+    .object({
+      at: z.number(),
+      kind: z.enum(["backup", "restore"]),
+      ok: z.boolean(),
+      detail: z.string(),
+    })
+    .optional(),
+});
+
+export type BackupState = z.infer<typeof BackupState>;
+
+/** `POST /api/backups/check` and `/restore`: one of the backups listed. */
+export const BackupName = z.object({ name: z.string().min(1).max(200) });

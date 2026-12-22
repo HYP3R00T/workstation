@@ -24,6 +24,7 @@ import { useEffect, useMemo, useState } from "react";
 import { AbilityCardRows } from "@/components/AbilityCard.tsx";
 import { Markdown, MarkdownCode } from "@/components/Markdown.tsx";
 import { call, read } from "@/lib/api.ts";
+import { sizeText } from "@/lib/size.ts";
 
 /** A folder or a file in a skill's tree. */
 type Node = { name: string; path: string; children?: Node[] };
@@ -77,9 +78,6 @@ const LANGUAGES: Record<string, string> = {
   go: "go",
   rs: "rust",
 };
-
-const size = (bytes: number) =>
-  bytes < 1024 ? `${bytes} B` : `${(bytes / 1024).toFixed(1)} KB`;
 
 /** `SKILL.md` without its frontmatter, which the viewer shows as its header. */
 export const body = (text: string) =>
@@ -157,7 +155,7 @@ export function SkillViewer({
           </span>
           {content === undefined ? null : (
             <span className="text-xs text-muted-foreground tabular-nums">
-              {size(content.bytes)}
+              {sizeText(content.bytes)}
             </span>
           )}
           <IconButton
