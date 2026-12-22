@@ -34,6 +34,7 @@ import {
   useState,
 } from "react";
 import { useDefaultLayout, usePanelRef } from "react-resizable-panels";
+import { preferencesAsked } from "@/state/project-settings.ts";
 import {
   type Activity,
   type Shell,
@@ -302,6 +303,7 @@ function ShellInner({
       resizePrimary,
       preferencesTab,
       openPreferences: (tab) => {
+        preferencesAsked(tab);
         if (tab !== undefined) setPreferencesCategory(tab);
         choose("preferences");
         // Show the categories beside it, except as a drawer over a narrow window.

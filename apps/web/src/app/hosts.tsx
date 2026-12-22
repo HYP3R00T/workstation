@@ -135,7 +135,6 @@ export function ProjectSettingsHost({
           run: () => {
             if (entry.project !== undefined)
               return openProjectSettings(entry.project);
-            closeProjectSettings();
             shellRef.current?.openPreferences(entry.tab);
             if (entry.setting !== undefined) revealSetting(entry.setting);
           },

@@ -10,10 +10,7 @@ import { PreferencesNav } from "@/features/preferences/PreferencesNav.tsx";
 import type { SetupTarget } from "@/features/setup/SetupPanel.tsx";
 import { StudiosList } from "@/features/studios/StudiosList.tsx";
 import { closeProjectPage, useProjectPage } from "@/state/project-page.ts";
-import {
-  closeProjectSettings,
-  openProjectSettings,
-} from "@/state/project-settings.ts";
+import { openProjectSettings } from "@/state/project-settings.ts";
 import { type Activity, useShell } from "@/state/shell.ts";
 import type { Conversation } from "./App.tsx";
 
@@ -78,7 +75,6 @@ export function Secondary({
           tab={tab}
           projects={conversation.workspace?.projects ?? []}
           onTab={(next) => {
-            closeProjectSettings();
             shell.openPreferences(next);
             closeDrawer();
           }}

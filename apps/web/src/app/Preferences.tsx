@@ -36,10 +36,7 @@ export function Preferences({
   return (
     <PreferencesPage
       tab={tab}
-      onTab={(next) => {
-        closeProjectSettings();
-        shell.openPreferences(next);
-      }}
+      onTab={shell.openPreferences}
       onClose={shell.closePreferences}
       providers={conversation.providers}
       status={conversation.status}
