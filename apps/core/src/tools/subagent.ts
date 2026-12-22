@@ -87,11 +87,20 @@ export const subagentTool = defineTool({
         record.status === "done" && record.type === "input"
           ? await api.commit((tx) => tx.entry(record.answer), context)
           : undefined;
-      const report = reportOf(
+      let report = reportOf(
         record,
         entry?.model?.[0] as AnswerMessage | undefined,
         false,
       );
+      if (!report.failed && !report.asks) {
+        const grade = await workers.grade(
+          record.conversationId,
+          report.text,
+          true,
+        );
+        if (grade?.note !== undefined)
+          report = { ...report, text: `${report.text}\n\n${grade.note}` };
+      }
       await workers.asking(record.conversationId, report.asks);
       await workers.reported({
         key: `subagent:${api.taskId}`,

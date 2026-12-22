@@ -21,7 +21,7 @@ test("standalone delegation settles its own completed answer even when it finish
       3000,
       "standalone completion",
     );
-    assert.equal(row.outcome, "good");
+    assert.equal(row.outcome, "ok");
     assert.match(row.result ?? "", /standalone result/);
   } finally {
     await s.close();
@@ -294,7 +294,7 @@ for (const point of ["before submission", "after submission"] as const) {
   });
 }
 
-test("restart does not overwrite a manually reopened row without a result", async () => {
+test("an edited active standalone row still settles its original answer after restart", async () => {
   const { DatabaseSync } = await import("node:sqlite");
   const { join } = await import("node:path");
   const { rm } = await import("node:fs/promises");
@@ -361,10 +361,68 @@ test("restart does not overwrite a manually reopened row without a result", asyn
       work: Array<{ id: string; state: string; result?: string }>;
     };
     const row = workspace.work.find((item) => item.id === id);
-    assert.equal(row?.state, "running");
-    assert.equal(row?.result, undefined);
+    assert.equal(row?.state, "done");
+    assert.match(row?.result ?? "", /original answer/);
   } finally {
     await core.close();
     await rm(s.base, { recursive: true, force: true });
+  }
+});
+
+test("standalone worker does not grade unsupported commit claims as good", async () => {
+  const s = await scriptedCore({ adminMode: "full" });
+  try {
+    const result = await s.tool(
+      (await s.workspace()).coordinator,
+      "admin_delegate",
+      { prompt: "short: committed it" },
+    );
+    const id = /\[work:([^\]]+)\]/.exec(result.text)?.[1];
+    assert.ok(id);
+    const row = await until(
+      async () =>
+        (await s.workspace()).work?.find(
+          (item) => item.id === id && item.state === "done",
+        ),
+      10000,
+      "standalone claim settlement",
+    );
+    assert.equal(row.outcome, "failed");
+  } finally {
+    await s.close();
+  }
+});
+
+test("editing an active standalone row before its answer does not strand it", async () => {
+  const s = await scriptedCore({ adminMode: "full", stubTokensPerSecond: 4 });
+  try {
+    const result = await s.tool(
+      (await s.workspace()).coordinator,
+      "admin_delegate",
+      {
+        title: "Slow worker",
+        prompt: "short: a sufficiently long standalone answer to allow editing",
+      },
+    );
+    const id = /\[work:([^\]]+)\]/.exec(result.text)?.[1];
+    assert.ok(id);
+    const before = (await s.workspace()).work?.find((row) => row.id === id);
+    assert.equal(before?.state, "running");
+    const edited = await s.request("PATCH", `/api/work/${id}`, {
+      title: "Edited during work",
+    });
+    assert.equal(edited.status, 200);
+    const row = await until(
+      async () =>
+        (await s.workspace()).work?.find(
+          (item) => item.id === id && item.state === "done",
+        ),
+      30000,
+      "edited standalone settlement",
+    );
+    assert.equal(row.title, "Edited during work");
+    assert.match(row.result ?? "", /sufficiently long standalone answer/);
+  } finally {
+    await s.close();
   }
 });

@@ -120,6 +120,8 @@ export type WorkspaceState = {
   questions?: StoredQuestion[] | undefined;
   /** The work ledger (work.ts): open rows, then the newest finished. */
   work?: WorkItem[] | undefined;
+  /** Rows manually reopened after settlement; old reports must not settle them again. */
+  reopenedWork?: string[] | undefined;
   /** Changes agents proposed for the owner to approve (proposals.ts). */
   proposals?: Proposal[] | undefined;
   /** When the last memory review read up to. */
@@ -205,6 +207,7 @@ type StoredState = {
   questions?: StoredQuestion[];
   /** Absent in documents stored before 2026-12-21's work ledger, and while it is empty. */
   work?: WorkItem[];
+  reopenedWork?: string[];
   proposals?: Proposal[];
   reviewedAt?: number;
   improvedAt?: number;
@@ -310,6 +313,7 @@ export function fromStored(json: Readonly<JsonObject>): WorkspaceState {
     personalization: personalizationFrom(stored),
     questions: stored.questions,
     work: stored.work,
+    reopenedWork: stored.reopenedWork,
     proposals: stored.proposals,
     reviewedAt: stored.reviewedAt,
     improvedAt: stored.improvedAt,
@@ -392,6 +396,9 @@ export function toStored(state: WorkspaceState): JsonObject {
       ...(state.work === undefined || state.work.length === 0
         ? {}
         : { work: state.work }),
+      ...(state.reopenedWork === undefined || state.reopenedWork.length === 0
+        ? {}
+        : { reopenedWork: state.reopenedWork }),
       ...(state.proposals === undefined || state.proposals.length === 0
         ? {}
         : { proposals: state.proposals }),

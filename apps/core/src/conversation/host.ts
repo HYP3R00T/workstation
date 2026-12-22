@@ -1503,6 +1503,13 @@ export class ConversationHost {
         state: {
           ...state,
           work: putWork(work, item),
+          ...(earlier === undefined || input.handoff === undefined
+            ? {}
+            : {
+                reopenedWork: state.reopenedWork?.filter(
+                  (id) => id !== earlier.id,
+                ),
+              }),
         },
         result: item,
       };
@@ -1804,7 +1811,28 @@ export class ConversationHost {
           : { result: patch.result.trim().slice(0, 2000) }),
         updatedAt: Math.max(Date.now(), row.updatedAt + 1),
       };
-      return { state: { ...state, work: putWork(work, item) }, result: item };
+      const reopens =
+        patch.state !== undefined &&
+        (row.state === "done" ||
+          row.state === "failed" ||
+          row.state === "blocked") &&
+        patch.state !== "done" &&
+        patch.state !== "failed" &&
+        patch.state !== row.state;
+      if (
+        patch.state !== undefined &&
+        patch.state !== "done" &&
+        patch.state !== "failed" &&
+        patch.outcome === undefined
+      )
+        delete item.outcome;
+      const reopenedWork = reopens
+        ? [...new Set([...(state.reopenedWork ?? []), row.id])]
+        : state.reopenedWork;
+      return {
+        state: { ...state, work: putWork(work, item), reopenedWork },
+        result: item,
+      };
     });
   }
 
@@ -1827,7 +1855,9 @@ export class ConversationHost {
         : {};
     return this.#change(async (state) => {
       const work = state.work ?? [];
-      const row = work.find(open);
+      const row = work.find(
+        (item) => open(item) && !state.reopenedWork?.includes(item.id),
+      );
       if (row === undefined) return { state, result: undefined };
       const line = result.replace(/\s+/g, " ").trim();
       const outcome = ends ? outcomeOf(row, next) : undefined;
@@ -1904,10 +1934,8 @@ export class ConversationHost {
         row.conversationId !== undefined &&
         conversation !== undefined &&
         conversation.workerOf === undefined &&
-        row.result === undefined &&
         row.state === "running" &&
-        // An edited/reopened row is ambiguous: never replace an intentional change with an old answer.
-        row.updatedAt === row.createdAt &&
+        !this.#state.reopenedWork?.includes(row.id) &&
         (ids === undefined || ids.includes(row.conversationId))
       );
     });
@@ -1955,12 +1983,10 @@ export class ConversationHost {
         );
       }, context);
       if (report === undefined) continue;
+      if (!report.failed && !report.asks)
+        await this.#grade(conversationId, report.text, true, row.id);
       await this.#settleWork(
-        (item) =>
-          item.id === row.id &&
-          item.state === "running" &&
-          item.result === undefined &&
-          item.updatedAt === item.createdAt,
+        (item) => item.id === row.id && item.state === "running",
         report.failed ? "failed" : report.asks ? "blocked" : "done",
         report.text,
       );
@@ -1993,6 +2019,7 @@ export class ConversationHost {
     childId: number,
     text: string,
     retried: boolean,
+    workId?: string,
   ): Promise<{ retry?: string; note?: string } | undefined> {
     // Read through the harness, not the child's Channel: this runs inside the reporter task, where opening one waits.
     const child = await this.#harness.conversation(
@@ -2003,16 +2030,15 @@ export class ConversationHost {
       child === undefined
         ? undefined
         : await toolRuns(child).catch(() => undefined);
-    if (runs === undefined) return undefined;
-    const grade = gradeReport(text, runs);
-    const failed = grade.failures.length > 0;
-    if (failed && !retried) {
+    const grade = runs === undefined ? undefined : gradeReport(text, runs);
+    const failed = (grade?.failures.length ?? 0) > 0;
+    if (grade !== undefined && failed && !retried) {
       await this.#climb(childId);
       return { retry: retryMessage(grade) };
     }
     const outcome: WorkOutcome | undefined = failed
       ? "failed"
-      : retried || grade.unchecked
+      : retried || grade === undefined || grade.unchecked
         ? "ok"
         : undefined;
     if (outcome !== undefined)
@@ -2021,6 +2047,8 @@ export class ConversationHost {
         const row = work.find(
           (item) =>
             item.conversationId === childId &&
+            (workId === undefined || item.id === workId) &&
+            !state.reopenedWork?.includes(item.id) &&
             item.state !== "done" &&
             item.state !== "failed",
         );
@@ -2031,7 +2059,7 @@ export class ConversationHost {
         };
       });
     return failed
-      ? { note: `Core's check, after one retry: ${grade.failures.join(" ")}` }
+      ? { note: `Core's check: ${grade?.failures.join(" ")}` }
       : undefined;
   }
 
