@@ -2,7 +2,7 @@
 
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
-import type { StudioManifest } from "@workstation/studio-api";
+import { STUDIO_API, type StudioManifest } from "@workstation/studio-api";
 import { z } from "zod";
 import { messageOf } from "./helpers.ts";
 
@@ -13,7 +13,12 @@ const Manifest = z.object({
   name: z.string().min(1).max(80),
   description: z.string().max(400).optional(),
   version: z.string().max(40).optional(),
-  workstation: z.string().optional(),
+  api: z
+    .number({
+      error: `give the studio API it is written for, now ${STUDIO_API}`,
+    })
+    .int()
+    .positive(),
   core: z.string().optional(),
   web: z.string().optional(),
 });
@@ -49,6 +54,14 @@ export async function readStudio(
         : messageOf(error);
     return { folder, error: `Its studio.json cannot be read: ${why}` };
   }
+}
+
+/** Why this Workstation cannot run the studio, when it is written for another version of the studio API. */
+export function apiMisfit({ api }: StudioManifest): string | undefined {
+  if (api === STUDIO_API) return undefined;
+  return api > STUDIO_API
+    ? `It needs studio API ${api}, and this Workstation has ${STUDIO_API}. Update Workstation.`
+    : `It is written for studio API ${api}, and this Workstation has ${STUDIO_API}. Update the studio.`;
 }
 
 /** Every studio in `parents`: each may be a studio itself, or hold studio folders. The first of an ID wins. */

@@ -5,11 +5,13 @@ A studio is a folder that adds screens and tools to Workstation, such as the vid
 ## On disk
 
 ```text
-studio.json      id, name, description, and the two parts
+studio.json      id, name, description, api, and the two parts
 core/index.ts    runs in a process of its own: tools, routes, events, storage
 web/index.tsx    runs inside the web app: screens and tool cards
 AGENTS.md        how an agent edits this studio
 ```
+
+`api` is the version of the studio API the studio is written for, now 1 (`STUDIO_API` in `packages/studio-api`). Core does not run a studio written for another version, and says whether to update the studio or Workstation.
 
 Either part can be left out. Both export `activate(ctx)`. They never talk to each other directly: screens call the studio's routes on Core. A client without screens can still use the Core part, so the real work belongs there.
 

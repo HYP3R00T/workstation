@@ -23,7 +23,12 @@ import { StudioConfig } from "./config.ts";
 import { studioProject } from "./conversations.ts";
 import { CorePart } from "./core-part.ts";
 import { messageOf } from "./helpers.ts";
-import { type FoundStudio, findStudios, readStudio } from "./manifest.ts";
+import {
+  apiMisfit,
+  type FoundStudio,
+  findStudios,
+  readStudio,
+} from "./manifest.ts";
 import { Problems } from "./problems.ts";
 import { studioStyles, webFolder } from "./styles.ts";
 
@@ -293,15 +298,19 @@ export class StudioHost {
   #info(entry: Entry): StudioInfo {
     const { manifest } = entry;
     const project = this.#project(manifest.id);
+    const enabled = this.#config.isOn(manifest.id);
     const error =
-      this.#unreadable(entry.folder) ?? entry.core.error ?? entry.webError;
+      this.#unreadable(entry.folder) ??
+      (enabled ? apiMisfit(manifest) : undefined) ??
+      entry.core.error ??
+      entry.webError;
     return {
       id: manifest.id,
       name: manifest.name,
       description: manifest.description ?? "",
       version: manifest.version ?? "0.0.0",
       folder: entry.folder,
-      enabled: this.#config.isOn(manifest.id),
+      enabled,
       ...(project === undefined ? {} : { projectId: project.id }),
       hasWeb: manifest.web !== undefined,
       ...(entry.web === undefined ? {} : { webVersion: entry.web.version }),
@@ -431,6 +440,12 @@ export class StudioHost {
       if (manifest?.id === entry.manifest.id) entry.manifest = manifest;
     }
     const { manifest } = entry;
+    const misfit = apiMisfit(manifest);
+    if (misfit !== undefined) {
+      entry.problems.add("start", "It cannot run", misfit);
+      this.#publish(entry, { kind: "info", studio: this.#info(entry) });
+      return;
+    }
     const inWeb = (name: string) =>
       manifest.web !== undefined &&
       name.split(/[/\\]/)[0] === manifest.web.split("/")[0];

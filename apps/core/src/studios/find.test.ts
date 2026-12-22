@@ -1,14 +1,16 @@
 // Studio folders that come, change and go while Core runs, in every folder it looks in, without a restart.
 import assert from "node:assert/strict";
-import { cp, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import type { StudioInfo, StudioList } from "@workstation/protocol";
+import { STUDIO_API } from "@workstation/studio-api";
 import { type RunningCore, startCore } from "../core.ts";
 import { silentLogger } from "../logging/logger.ts";
 import { client, EventStream, signIn, until } from "../testing/helpers.ts";
+import { apiMisfit } from "./manifest.ts";
 
 const FIXTURE = fileURLToPath(new URL("./fixtures/hello", import.meta.url));
 
@@ -56,7 +58,12 @@ test("a folder put in Core's own studio folder is found, and open pages are told
 
 test("a changed studio.json is taken, and one that cannot be read leaves the studio running", async () => {
   const file = join(core.home.studios, "hello", "studio.json");
-  const manifest = { id: "hello", name: "Renamed", core: "core/index.ts" };
+  const manifest = {
+    id: "hello",
+    name: "Renamed",
+    api: 1,
+    core: "core/index.ts",
+  };
   await writeFile(file, JSON.stringify(manifest));
   await until(
     async () => (await hello())?.name === "Renamed",
@@ -80,6 +87,42 @@ test("a changed studio.json is taken, and one that cannot be read leaves the stu
     10_000,
     "the error to go",
   );
+});
+
+test("one written for another studio API says which side to update, and a running one keeps running", async () => {
+  const file = join(core.home.studios, "hello", "studio.json");
+  const text = await readFile(file, "utf8");
+  for (const [api, wanted] of [
+    [2, /needs studio API 2, and this Workstation has 1\. Update Workstation/],
+    [0.5, /studio\.json cannot be read: api/],
+  ] as const) {
+    await writeFile(file, JSON.stringify({ ...JSON.parse(text), api }));
+    const now = await until(
+      async () => {
+        const found = await hello();
+        return wanted.test(found?.error ?? "") ? found : undefined;
+      },
+      10_000,
+      `the message for ${api}`,
+    );
+    assert.equal(now.running, true);
+  }
+  await request("PUT", "/api/studios/hello", { enabled: false });
+  await writeFile(file, JSON.stringify({ ...JSON.parse(text), api: 2 }));
+  await until(async () => (await hello())?.error === undefined, 10_000, "it");
+  const on = await request<StudioInfo>("PUT", "/api/studios/hello", {
+    enabled: true,
+  });
+  assert.equal(on.body.running, false);
+  assert.match(on.body.error ?? "", /Update Workstation/);
+  await writeFile(file, text);
+  await until(async () => (await hello())?.running, 10_000, "it to run");
+});
+
+test("an older studio is told to update", () => {
+  const studio = { id: "old", name: "Old", api: STUDIO_API - 1 };
+  assert.match(apiMisfit(studio) ?? "", /Update the studio/);
+  assert.equal(apiMisfit({ ...studio, api: STUDIO_API }), undefined);
 });
 
 test("a removed folder stops its studio, and it starts again when the folder is back", async () => {
@@ -113,7 +156,7 @@ test("the owner's extra folders are looked in too, and a folder with a broken st
   assert.match(unreadable[0]?.error ?? "", /id: lower-case letters/);
   await writeFile(
     join(other, "studio.json"),
-    '{ "id": "other", "name": "Other" }',
+    '{ "id": "other", "name": "Other", "api": 1 }',
   );
   await until(
     async () => (await list()).studios.some((item) => item.id === "other"),

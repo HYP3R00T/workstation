@@ -3,7 +3,7 @@
   "name": "Video studio",
   "description": "Review a video with notes pinned to moments; an agent makes the next version from them",
   "version": "0.1.0",
-  "workstation": "dev",
+  "api": 1,
   "core": "core/index.ts",
   "web": "web/index.tsx"
 }

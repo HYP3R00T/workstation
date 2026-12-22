@@ -2,5 +2,6 @@
   "id": "rough",
   "name": "Rough studio",
   "description": "A test studio that crashes, loops and starts programs when told to",
+  "api": 1,
   "core": "core/index.ts"
 }

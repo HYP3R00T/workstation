@@ -1,6 +1,9 @@
-// What a studio may use of Workstation, and the only platform package a studio imports. Types only: a studio imports
-// them with `import type`, so its code needs nothing at run time but what Core and the app hand it. The design note is
+// What a studio may use of Workstation, and the only platform package a studio imports. A studio imports it with
+// `import type`, so its code needs nothing at run time but what Core and the app hand it. The design note is
 // docs/designs/studios.md.
+
+/** The version of this API, for Core. Raise it when a change here breaks studios written before. */
+export const STUDIO_API = 1;
 
 /** `studio.json`, at the top of a studio's folder. */
 export type StudioManifest = {
@@ -9,8 +12,8 @@ export type StudioManifest = {
   name: string;
   description?: string;
   version?: string;
-  /** The platform commit it was built against. Not checked in alpha. */
-  workstation?: string;
+  /** The version of the studio API it is written for, now 1. Core does not run it with another. */
+  api: number;
   /** Its Core part, relative to the folder: a module whose default export is `activate(ctx: StudioContext)`. */
   core?: string;
   /** Its screens, relative to the folder: a module whose default export is `activate(ctx: StudioWebContext)`. */
