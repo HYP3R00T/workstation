@@ -1,13 +1,14 @@
 import { createStore } from "@/lib/store.ts";
 
-export type Tab = "all" | "failed" | "errors";
+export type Tab = "all" | "failed";
 
 const TAB_KEY = "workstation.activity.tab";
 
 export const tabStore = createStore<Tab>(
   (() => {
     const stored = localStorage.getItem(TAB_KEY);
-    return stored === "errors" || stored === "failed" ? stored : "all";
+    // "errors" was a tab of its own once.
+    return stored === "errors" || stored === "failed" ? "failed" : "all";
   })(),
 );
 
@@ -19,5 +20,4 @@ export const setTab = (next: Tab) => {
 export const TITLES: Record<Tab, string> = {
   all: "Everything",
   failed: "Failed",
-  errors: "Errors",
 };

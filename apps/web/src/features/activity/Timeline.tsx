@@ -100,6 +100,8 @@ export function Timeline({
   const list = failed
     ? events.filter((event) => event.outcome === "failed")
     : events;
+  // Core's own errors above it: something did fail.
+  if (list.length === 0 && failed && workspace?.reports?.length) return null;
   if (list.length === 0)
     return (
       <Empty>

@@ -1,7 +1,7 @@
 // Activity: what the agents do and did. What is under way is on top, each piece with Stop, by whether it waits on you or runs; under it, by day, every answer
 // that ended (how it went, how long, what it spent), work moving to another subscription, and Workstation starting.
-// Failed keeps only what went wrong; Errors are the failures Core handled without failing an answer. What agents spent
-// is Usage, its own space beside this one.
+// Failed keeps only what went wrong: the failures Core handled without failing an answer, then the answers that failed.
+// What agents spent is Usage, its own space beside this one.
 
 import type { Workspace } from "@workstation/protocol";
 import { PageHeader } from "@workstation/ui";
@@ -23,21 +23,17 @@ export function ActivityPage({
       <PageHeader trail={["Activity", TITLES[tab]]} />
       <div className="min-h-0 flex-1 overflow-y-auto px-6 py-4">
         <div className="mx-auto flex w-full max-w-5xl flex-col gap-5">
-          {tab === "errors" ? (
+          {tab === "failed" ? (
             <Errors workspace={workspace} onOpen={onOpen} />
           ) : (
-            <>
-              {tab === "all" ? (
-                <Running workspace={workspace} onOpen={onOpen} />
-              ) : null}
-              <Timeline
-                key={tab}
-                workspace={workspace}
-                failed={tab === "failed"}
-                onOpen={onOpen}
-              />
-            </>
+            <Running workspace={workspace} onOpen={onOpen} />
           )}
+          <Timeline
+            key={tab}
+            workspace={workspace}
+            failed={tab === "failed"}
+            onOpen={onOpen}
+          />
         </div>
       </div>
     </div>

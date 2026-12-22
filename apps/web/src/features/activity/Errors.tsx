@@ -1,19 +1,13 @@
-// Errors and crash reports.
+// The failures Core handled without failing an answer, such as a hook that threw: Failed lists them first, with Clear.
 
 import type { Workspace } from "@workstation/protocol";
-import {
-  Button,
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-  ErrorLine,
-} from "@workstation/ui";
-import { BrushCleaningIcon, TriangleAlertIcon } from "lucide-react";
+import { Button, ErrorLine } from "@workstation/ui";
+import { BrushCleaningIcon } from "lucide-react";
 import { useState } from "react";
 import { call } from "@/lib/api.ts";
 import { REPORT_KIND } from "./Timeline.tsx";
+
+const TITLE = "Workstation's own errors";
 
 export function Errors({
   workspace,
@@ -24,24 +18,13 @@ export function Errors({
 }) {
   const reports = workspace?.reports ?? [];
   const [problem, setProblem] = useState<string>();
-  if (reports.length === 0)
-    return (
-      <Empty>
-        <EmptyHeader>
-          <EmptyMedia variant="icon">
-            <TriangleAlertIcon />
-          </EmptyMedia>
-          <EmptyTitle>No errors</EmptyTitle>
-          <EmptyDescription>
-            When Core handles a failure without failing a call, such as a hook
-            that threw, it shows here.
-          </EmptyDescription>
-        </EmptyHeader>
-      </Empty>
-    );
+  if (reports.length === 0) return null;
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex justify-end">
+    <section aria-label={TITLE} className="flex flex-col gap-2">
+      <div className="flex items-center justify-between gap-3">
+        <h3 className="px-2 text-xs font-semibold text-foreground/80">
+          {TITLE}
+        </h3>
         <Button
           variant="ghost"
           size="sm"
@@ -81,6 +64,6 @@ export function Errors({
           </li>
         ))}
       </ul>
-    </div>
+    </section>
   );
 }
