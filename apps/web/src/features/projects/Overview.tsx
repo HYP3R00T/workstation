@@ -1,21 +1,17 @@
-// A project's overview: its status note, what needs the owner, and the counts.
+// A project's overview: its status note, what needs the owner, the latest results, the repository and what comes up.
 
 import type { Workspace } from "@workstation/protocol";
 import {
-  cn,
   Empty,
   EmptyDescription,
   EmptyHeader,
   EmptyMedia,
   EmptyTitle,
-  STATUS,
-  StatusIcon,
 } from "@workstation/ui";
 import { CircleCheckIcon } from "lucide-react";
 import { ago } from "@/lib/ago.ts";
-import { openProjectPage } from "@/state/project-page.ts";
 import { Block } from "./Block.tsx";
-import { type Board, COLUMNS } from "./board.ts";
+import type { Board } from "./board.ts";
 import { LatestResults } from "./LatestResults.tsx";
 import { BoardCard, usePreviews } from "./ProjectBoard.tsx";
 import { ComingUp, Repositories } from "./Repositories.tsx";
@@ -43,7 +39,6 @@ export function Overview({
         }
         now={now}
       />
-      <Counts projectId={projectId} board={board} />
       <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-2">
         <NeedsYou board={board} now={now} onOpen={onOpen} />
         <LatestResults board={board} now={now} onOpen={onOpen} onNew={onNew} />
@@ -81,48 +76,6 @@ function StatusNote({
         <p className="text-sm whitespace-pre-wrap break-words">{status.text}</p>
       )}
     </Block>
-  );
-}
-
-/** One tile for each state that may want a look, in its colour; each opens the Board. */
-function Counts({ projectId, board }: { projectId: string; board: Board }) {
-  return (
-    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-      {COLUMNS.filter((column) => column.id !== "done").map((column) => {
-        const count = board[column.id].length;
-        return (
-          <button
-            key={column.id}
-            type="button"
-            onClick={() => openProjectPage(projectId, "board")}
-            aria-label={`${count} ${column.title}. Open the Board.`}
-            className={cn(
-              "flex flex-col gap-2 rounded-xl px-4 py-3 text-left outline-none hover:brightness-110 focus-visible:ring-2 focus-visible:ring-ring",
-              count === 0 ? "bg-muted/40" : STATUS[column.status].tint,
-            )}
-          >
-            <span className="flex items-center gap-2 text-xs text-muted-foreground">
-              <StatusIcon
-                status={column.status}
-                label={column.title}
-                className={count === 0 ? "animate-none opacity-50" : undefined}
-              />
-              {column.title}
-            </span>
-            <span
-              className={cn(
-                "text-2xl font-semibold tabular-nums",
-                count === 0
-                  ? "text-muted-foreground"
-                  : STATUS[column.status].text,
-              )}
-            >
-              {count}
-            </span>
-          </button>
-        );
-      })}
-    </div>
   );
 }
 
