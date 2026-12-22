@@ -2,6 +2,7 @@
 // is the last thing in the conversation, copy the raw text, and a chevron that opens the raw text in a box of its own height.
 // One that an answer followed is quiet: a muted line saying how many errors there were.
 
+import type { FailureKind } from "@workstation/protocol";
 import {
   Button,
   Collapsible,
@@ -12,23 +13,33 @@ import {
 } from "@workstation/ui";
 import {
   AlertTriangleIcon,
+  BoxIcon,
   CheckIcon,
   ChevronRightIcon,
   ClockIcon,
+  CoinsIcon,
   CopyIcon,
+  KeyRoundIcon,
   RotateCcwIcon,
+  ScrollTextIcon,
   ServerCrashIcon,
   ShieldAlertIcon,
+  WifiOffIcon,
 } from "lucide-react";
 import { useState } from "react";
-import type { ErrorGroup, ErrorKind } from "./error-groups.ts";
+import { useShell } from "@/state/shell.ts";
+import type { ErrorGroup } from "./error-groups.ts";
 
-const ICONS: Record<ErrorKind, typeof AlertTriangleIcon> = {
-  "rate-limit": ClockIcon,
-  overloaded: ClockIcon,
+const ICONS: Record<FailureKind, typeof AlertTriangleIcon> = {
+  "sign-in": ShieldAlertIcon,
+  limit: ClockIcon,
+  credit: CoinsIcon,
+  busy: ClockIcon,
+  "too-long": ScrollTextIcon,
+  network: WifiOffIcon,
   server: ServerCrashIcon,
-  auth: ShieldAlertIcon,
-  other: AlertTriangleIcon,
+  model: BoxIcon,
+  unknown: AlertTriangleIcon,
 };
 
 export function ErrorGroupRow({
@@ -36,18 +47,21 @@ export function ErrorGroupRow({
   quiet = false,
   onRetry,
 }: {
-  group: Pick<ErrorGroup, "kind" | "count" | "summary" | "text">;
+  group: Pick<ErrorGroup, "kind" | "count" | "title" | "next" | "text">;
   /** An answer came after it. */
   quiet?: boolean;
   /** Tries again; given only while the failure is the last thing in the conversation. */
   onRetry?: (() => void) | undefined;
 }) {
+  const shell = useShell();
   const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const Icon = ICONS[group.kind];
   const summary = quiet
     ? `${group.count} ${group.count === 1 ? "error" : "errors"}, then it answered`
-    : group.summary;
+    : group.next === undefined
+      ? group.title
+      : `${group.title}. ${group.next}`;
   return (
     <Collapsible
       open={open}
@@ -72,6 +86,17 @@ export function ErrorGroupRow({
           ) : null}
           <ChevronRightIcon className="size-3 shrink-0 transition-transform group-data-[panel-open]/trigger:rotate-90" />
         </CollapsibleTrigger>
+        {group.kind !== "sign-in" || quiet ? null : (
+          <Button
+            variant="ghost"
+            size="xs"
+            onClick={() => shell.openPreferences("providers")}
+            className="hover:bg-destructive/15 hover:text-destructive"
+          >
+            <KeyRoundIcon />
+            Sign in
+          </Button>
+        )}
         {onRetry === undefined || quiet ? null : (
           <Button
             variant="ghost"

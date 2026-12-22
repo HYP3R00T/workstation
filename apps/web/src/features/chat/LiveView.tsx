@@ -1,6 +1,11 @@
 // The answer being written, and the messages waiting for it.
 
-import type { AskAnswer, Live } from "@workstation/protocol";
+import {
+  type AskAnswer,
+  failureOf,
+  failureWords,
+  type Live,
+} from "@workstation/protocol";
 import { Hint, IconButton, Spinner } from "@workstation/ui";
 import { CornerDownRightIcon, ListPlusIcon, XIcon } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -116,8 +121,10 @@ export function LiveView({
           )}
           {retryAt !== undefined ? (
             <Notice tone="warning">
-              {live.generation.retryError} Retrying in{" "}
-              {Math.max(0, Math.ceil((retryAt - now) / 1000))} s.
+              {live.generation.retryError === undefined
+                ? ""
+                : `${failureOf(live.generation.retryError).title}. `}
+              Retrying in {Math.max(0, Math.ceil((retryAt - now) / 1000))} s.
             </Notice>
           ) : null}
         </AgentMessage>
@@ -135,12 +142,13 @@ export function LiveView({
           {compaction.blocking ? " before the next answer" : ""}
           {compaction.retryError === undefined
             ? "…"
-            : ` (retrying after: ${compaction.retryError})`}
+            : ` (trying again: ${failureOf(compaction.retryError).title})`}
         </p>
       ))}
       {live.compactionFailure === undefined ? null : (
         <Notice tone="warning">
-          Summarizing older messages failed: {live.compactionFailure.error}
+          Summarizing older messages failed.{" "}
+          {failureWords(live.compactionFailure.error)}
         </Notice>
       )}
       {/* A stopped answer already says so under it, and Continue is the message box's main button. */}
@@ -150,9 +158,14 @@ export function LiveView({
       !(errorShown && live.failure.reason === "model_error") ? (
         <ErrorGroupRow
           group={{
-            kind: "other",
             count: 1,
-            summary: `Failed: ${failureText(live.failure.reason)}`,
+            ...(live.failure.reason === "model_error" &&
+            live.failure.detail !== undefined
+              ? failureOf(live.failure.detail)
+              : {
+                  kind: "unknown",
+                  title: `Failed: ${failureText(live.failure.reason)}`,
+                }),
             text: live.failure.detail ?? failureText(live.failure.reason),
           }}
           onRetry={onRetry}

@@ -1,61 +1,7 @@
-// Errors in a turn, grouped so a run of the same failure is one row: what kind it is (a provider rate limit, a server
-// fault, a refused sign-in, anything else) and a short human summary to show first, with
-// the raw text kept behind the row. The same error repeated, or one that differs only in numbers and ids (a request ID,
+// Errors in a turn, grouped so a run of the same failure is one row: what it is in plain words, with the raw text kept
+// behind the row. The same error repeated, or one that differs only in numbers and ids (a request ID,
 // a retry-after), counts as one.
-
-export type ErrorKind =
-  | "rate-limit"
-  | "overloaded"
-  | "server"
-  | "auth"
-  | "other";
-
-export type ErrorInfo = {
-  kind: ErrorKind;
-  summary: string;
-};
-
-/** What an error text says about itself. */
-export function classifyError(text: string): ErrorInfo {
-  const lower = text.toLowerCase();
-  if (
-    /\b429\b|rate.?limit|resource_exhausted|too many requests|quota/.test(lower)
-  )
-    return {
-      kind: "rate-limit",
-      summary: "Provider rate-limited",
-    };
-  if (/overloaded|\b529\b|capacity/.test(lower))
-    return {
-      kind: "overloaded",
-      summary: "Provider overloaded",
-    };
-  if (
-    /\b(500|502|503|504)\b|internal server error|bad gateway|unavailable|timed? ?out|timeout/.test(
-      lower,
-    )
-  )
-    return {
-      kind: "server",
-      summary: "Provider had a server error",
-    };
-  if (
-    /\b(401|403)\b|unauthori[sz]ed|forbidden|invalid.{0,20}(api )?key|sign.?in/.test(
-      lower,
-    )
-  )
-    return {
-      kind: "auth",
-      summary: "Provider refused the sign-in",
-    };
-  // A provider's JSON says it in its message; anything else on its first line.
-  const message = /"message"\s*:\s*"((?:[^"\\]|\\.)+)"/.exec(text)?.[1];
-  const first = message ?? text.trim().split("\n")[0] ?? "";
-  return {
-    kind: "other",
-    summary: first.length > 90 ? `${first.slice(0, 89)}…` : first || "Error",
-  };
-}
+import { type Failure, failureOf } from "@workstation/protocol";
 
 /** The error without its numbers, ids and spacing, so near-identical ones compare equal. */
 export function signature(text: string): string {
@@ -70,7 +16,7 @@ export function signature(text: string): string {
 
 export type ErrorEntry = { id: number; error: string };
 
-export type ErrorGroup = ErrorInfo & {
+export type ErrorGroup = Failure & {
   key: string;
   /** How many times it happened in a row. */
   count: number;
@@ -93,7 +39,7 @@ export function groupErrors(entries: readonly ErrorEntry[]): ErrorGroup[] {
       continue;
     }
     groups.push({
-      ...classifyError(entry.error),
+      ...failureOf(entry.error),
       sig,
       key: `${entry.id}-error`,
       count: 1,

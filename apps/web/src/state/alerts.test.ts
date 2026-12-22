@@ -40,7 +40,7 @@ test("a question, a failure and a finished answer each alert once", () => {
     alertsFor(before, now).map((alert) => [alert.id, alert.kind, alert.body]),
     [
       [1, "waiting", "Waiting for your answer."],
-      [2, "failed", "Failed: the model returned an error"],
+      [2, "failed", "Failed: the provider sent no reason"],
       [3, "finished", "Finished."],
     ],
   );

@@ -1,33 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import {
-  answeredAfter,
-  classifyError,
-  groupErrors,
-  signature,
-} from "./error-groups.ts";
+import { answeredAfter, groupErrors, signature } from "./error-groups.ts";
 
 const limit = (id: string) =>
   `429 {"error":{"code":429,"message":"Resource exhausted. Please try again later.","request_id":"req_${id}abcdef12"}}`;
-
-test("a provider rate limit is summarised", () => {
-  const info = classifyError(limit("1"));
-  assert.equal(info.kind, "rate-limit");
-  assert.equal(info.summary, "Provider rate-limited");
-});
-
-test("each other error says what it is in a few words", () => {
-  assert.equal(classifyError("503 Service Unavailable").kind, "server");
-  assert.equal(classifyError("401 Unauthorized").kind, "auth");
-  assert.equal(
-    classifyError('400: {"message":"Provider returned error","code":400}')
-      .summary,
-    "Provider returned error",
-  );
-  const other = classifyError("The model returned nothing\nmore detail");
-  assert.equal(other.kind, "other");
-  assert.equal(other.summary, "The model returned nothing");
-});
 
 test("errors that differ only in numbers and ids share a signature", () => {
   assert.equal(signature(limit("1")), signature(limit("2")));
@@ -45,9 +21,9 @@ test("a run of the same error is one group with a count", () => {
   assert.deepEqual(
     groups.map((group) => [group.kind, group.count]),
     [
-      ["rate-limit", 3],
-      ["auth", 1],
-      ["rate-limit", 1],
+      ["busy", 3],
+      ["sign-in", 1],
+      ["busy", 1],
     ],
   );
   assert.equal(groups[0]?.lastId, 3);

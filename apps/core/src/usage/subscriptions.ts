@@ -6,7 +6,7 @@
 //   on another signed-in subscription, until the limit resets. From `switchAt` percent used, only conversations not
 //   already running on it move. The conversation's chosen model is never changed, and a paid API key is never used instead.
 import { readFile } from "node:fs/promises";
-import type { SubscriptionUsage } from "@workstation/protocol";
+import { resetNote, type SubscriptionUsage } from "@workstation/protocol";
 import {
   type AssistantMessage,
   clampThinkingLevel,
@@ -464,7 +464,8 @@ export class Subscriptions {
               if (!answering) break;
               // Part of the answer is out already: the usual retry asks again, and that request starts on the other.
               event.error.errorMessage = `${provider} reached its usage limit part-way; going on with ${next.provider}/${next.id}. Please retry your request.`;
-            }
+            } else
+              event.error.errorMessage = `${text}\nUsage limit reached.${limit.known ? ` ${resetNote(limit.until)}` : ""}`;
           }
         }
         // An opening event without content is left out: the request may still move to another model.

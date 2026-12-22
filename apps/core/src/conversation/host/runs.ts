@@ -1,6 +1,11 @@
 import { homedir } from "node:os";
 import { resolve } from "node:path";
-import type { ConversationInfo, TaskInfo, Usage } from "@workstation/protocol";
+import {
+  type ConversationInfo,
+  failureWords,
+  type TaskInfo,
+  type Usage,
+} from "@workstation/protocol";
 import {
   type ConversationId,
   LiveDoc,
@@ -23,6 +28,10 @@ import { context, HostPart } from "./part.ts";
 
 /** The signal a question for the owner parks on: `ask_human`, and admin steps waiting for approval. */
 export const ASK_SIGNAL = "workstation.ask-answer";
+
+/** Why a run failed, for the owner. */
+const inWords = (failure: { reason: string; detail?: string }): string =>
+  failure.detail === undefined ? failure.reason : failureWords(failure.detail);
 
 export class Runs extends HostPart {
   busy = new Set<number>();
@@ -161,9 +170,9 @@ export class Runs extends HostPart {
             void this.#logAnswer(id, failure, before.get(id)?.since);
             this.onEnded(
               id,
-              failure?.reason === "aborted"
+              failure === undefined || failure.reason === "aborted"
                 ? undefined
-                : (failure?.detail ?? failure?.reason),
+                : inWords(failure),
             );
           }
           return this.host.handoffs.tellDelegators(found);
@@ -215,7 +224,7 @@ export class Runs extends HostPart {
       ).at(-1);
       // Nothing was written, such as a summary of older messages: not an answer.
       if (last === undefined && failure === undefined) return;
-      const why = failure?.detail ?? failure?.reason;
+      const why = failure === undefined ? undefined : inWords(failure);
       const ref = stored.model ?? this.store.state.model;
       log.add({
         at: Date.now(),
@@ -281,7 +290,16 @@ export class Runs extends HostPart {
           const live = await tx.doc(LiveDoc, id as ConversationId);
           const reason = live.runFailure?.reason;
           // A reset is the owner's own doing, not a failure to point out; a stop is kept apart from failures.
-          result.set(id, reason === "reset" ? undefined : reason);
+          // What the model's provider said goes in plain words; the raw text stays in the conversation.
+          const detail = live.runFailure?.detail;
+          result.set(
+            id,
+            reason === "reset"
+              ? undefined
+              : reason === "model_error" && detail !== undefined
+                ? failureWords(detail)
+                : reason,
+          );
           if (!this.busy.has(id))
             idle.set(
               id,

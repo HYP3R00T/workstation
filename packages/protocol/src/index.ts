@@ -7,6 +7,7 @@ export * from "./agents.ts";
 export * from "./base.ts";
 export * from "./conversations.ts";
 export * from "./coordinator.ts";
+export * from "./failures.ts";
 export * from "./folders.ts";
 export * from "./hooks.ts";
 export * from "./machine.ts";

@@ -3,7 +3,11 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import type { Item, SubscriptionUsage } from "@workstation/protocol";
+import {
+  failureOf,
+  type Item,
+  type SubscriptionUsage,
+} from "@workstation/protocol";
 import {
   type AssistantMessage,
   type FauxResponseFactory,
@@ -243,6 +247,17 @@ test("never moves to an API key, and gives the provider's error when nothing has
     const answer = await s.ask();
     assert.equal(answer.stopReason, "error");
     assert.match(answer.errorMessage ?? "", new RegExp(LIMIT));
+    assert.equal(failureOf(answer.errorMessage ?? "").kind, "limit");
+    // When the provider says until when, the error does too.
+    (s.answers.main as Answers).next = () =>
+      fauxAssistantMessage([], {
+        stopReason: "error",
+        errorMessage: `${LIMIT} Try again in ~30 min.`,
+      });
+    assert.match(
+      (await s.ask()).errorMessage ?? "",
+      /Resets at 2026-12-22T09:30Z\./,
+    );
     assert.equal(s.answers.near?.calls.length, 0);
     assert.equal(s.answers.far?.calls.length, 0);
   } finally {

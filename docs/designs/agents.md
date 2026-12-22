@@ -64,6 +64,10 @@ A run's trace is every model request and tool call of it, with its time, tokens 
 
 The `trace` tool gives an agent the same, with recent activity and errors. An agent sees its project's conversations, one outside every project sees itself and the workers it started, and Athena sees all.
 
+## Errors
+
+A provider's error is put in plain words with a next step by `failures.ts` in the protocol package, for the chat, the lists and Activity alike: the sign-in, a limit, no credit, an overloaded or faulty provider, a conversation that is too long, a model that is not offered, or the network. An error it does not know keeps the provider's own words, and the raw text is always behind the row. When a subscription's limit is reached, Core adds the time it resets if the provider gave one.
+
 ## Agent files
 
 A Markdown file with frontmatter, in the format Claude Code reads. The body is the agent's instructions.
