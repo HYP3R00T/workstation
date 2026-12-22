@@ -36,10 +36,7 @@ export function Repositories({
   const found = value?.repositories;
   const problem = failed ? "Core could not read the repositories." : undefined;
   return (
-    <Block
-      title="Repository"
-      description="The branch, what is not committed yet, and the latest commits."
-    >
+    <Block title="Repository">
       {problem !== undefined ? (
         <p className="text-sm text-destructive">{problem}</p>
       ) : found === undefined ? (
@@ -145,10 +142,7 @@ export function ComingUp({
         (b.nextAt ?? Number.POSITIVE_INFINITY),
     );
   return (
-    <Block
-      title="Coming up"
-      description="Schedules that send work to this project."
-    >
+    <Block title="Coming up">
       {store.schedules === undefined ? (
         <p className="text-sm text-muted-foreground">Reading…</p>
       ) : mine.length === 0 ? (

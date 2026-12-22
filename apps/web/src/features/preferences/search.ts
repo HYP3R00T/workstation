@@ -24,29 +24,33 @@ export type SearchEntry = {
 };
 
 /** Words people use for things the titles do not say. */
-const PAGE_WORDS: Partial<Record<PreferenceTab, string>> = {
+const PAGE_WORDS: Record<PreferenceTab, string> = {
   appearance:
-    "theme colour color accent dark light font fonts typeface look spell check send enter start home",
-  keyboard: "keys shortcuts hotkeys bindings",
-  application: "notifications notify alerts desktop badge tab title count",
+    "theme colour color accent dark light font fonts typeface look spell check send enter start home themes scenes reading",
+  keyboard: "keys shortcuts hotkeys bindings every command",
+  application:
+    "notifications notify alerts desktop badge tab title count screen about",
   personalization:
-    "personalize personalise style tone voice warm friendly efficient professional candid emoji headers lists about me nickname occupation",
-  coordinator: "assistant profile avatar athena instructions sections",
+    "personalize personalise style tone voice warm friendly efficient professional candid emoji headers lists about me nickname occupation traits about you",
+  coordinator:
+    "assistant profile avatar athena instructions sections name face own",
   providers:
-    "models provider api key sign in login openai anthropic default thinking fast answer length verbosity conversation titles naming retries",
+    "models provider api key sign in login openai anthropic default thinking fast answer length verbosity conversation titles naming retries accounts",
   agentdefs:
-    "agents subagents sub-agents personas persona voice tone avatar workers reviewers explorer egm .claude .agents definitions hash be ask",
-  instructions: "prompt system named texts agents.md claude.md",
-  skills: "skill folders paths roots SKILL.md",
+    "agents subagents sub-agents personas persona voice tone avatar workers reviewers explorer egm .claude .agents definitions hash be ask built-in your own",
+  instructions:
+    "prompt system named texts agents.md claude.md what every agent is told",
+  skills: "skill folders paths roots SKILL.md reusable instructions",
   tools:
-    "tool switch rules deferred callers description rtk shorter output command line web search code mode script sandbox memory timeout image generation",
+    "tool switch rules deferred callers description rtk shorter output command line web search code mode script sandbox memory timeout image generation clis",
   conversations:
-    "compaction summary summarize thresholds window tokens context limit turns queue steering follow-up archive archived delete",
+    "compaction summary summarize thresholds window tokens context limit turns queue steering follow-up archive archived delete answers",
   advanced:
-    "general logging log level folder workstation open in terminal editor sessions browsers sign out devices security engine overrides",
-  secrets: "secret token key password env environment variable credential api",
-  studios: "studio plugin extension screens folder video",
-  about: "version update licences licenses credits pi built with",
+    "general logging log level folder workstation open in terminal editor sessions browsers sign out devices security engine overrides folders apps logs",
+  secrets:
+    "secret token key password env environment variable credential api keys agents may use",
+  studios: "studio plugin extension screens folder video sleep limits folders",
+  about: "version update licences licenses credits pi built with updates",
 };
 
 /** Parts of pages that are not declared settings. */
@@ -148,7 +152,7 @@ export function searchEntries(projects: readonly Project[]): SearchEntry[] {
     title: page.id === "advanced" ? "General" : page.title,
     tab: page.id,
     where: page.place === "client" ? "This browser" : "Machine",
-    words: PAGE_WORDS[page.id] ?? "",
+    words: PAGE_WORDS[page.id],
   }));
   const settings: SearchEntry[] = (SETTINGS as readonly SettingDefinition[])
     .filter((setting) => setting.hidden !== true)
@@ -157,7 +161,7 @@ export function searchEntries(projects: readonly Project[]): SearchEntry[] {
       title: setting.title,
       tab: setting.tab,
       where: titleOf(setting.tab),
-      words: `${setting.description} ${setting.key.replace(/[.]/g, " ")} ${PAGE_WORDS[setting.tab] ?? ""}`,
+      words: `${setting.description} ${setting.key.replace(/[.]/g, " ")} ${PAGE_WORDS[setting.tab]}`,
       ...(setting.custom === true ? {} : { setting: setting.key }),
     }));
   const extras = EXTRAS.map((entry) => ({

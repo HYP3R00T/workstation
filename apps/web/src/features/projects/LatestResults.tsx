@@ -40,10 +40,7 @@ export function LatestResults({
     .slice(0, RESULTS);
   const answers = usePreviews(recent);
   return (
-    <Block
-      title="Latest results"
-      description="The latest conversations to finish, with the start of their answer."
-    >
+    <Block title="Latest results">
       {recent.length === 0 ? (
         <Empty className="flex-none px-4 py-6">
           <EmptyHeader>

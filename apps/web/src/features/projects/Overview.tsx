@@ -65,7 +65,6 @@ function StatusNote({
   return (
     <Block
       title="Status"
-      description="The coordinator's note of what is done, in progress and blocked."
       aside={
         status === undefined ? undefined : (
           <span className="shrink-0 text-xs text-muted-foreground">
@@ -140,10 +139,7 @@ function NeedsYou({
   const cards = [...board.waiting, ...board.failed];
   const previews = usePreviews(board.waiting);
   return (
-    <Block
-      title="Needs you"
-      description="Questions to answer and work that failed."
-    >
+    <Block title="Needs you">
       {cards.length === 0 ? (
         <Empty className="flex-none px-4 py-6">
           <EmptyHeader>

@@ -69,38 +69,23 @@ const TAB_ICONS: Record<PreferenceTab, typeof PaletteIcon> = {
   about: InfoIcon,
 };
 
-/** Each category's name in the nav and the line under it that says what is inside. */
-export const NAV_TITLES: Record<
-  PreferenceTab,
-  { title: string; line: string }
-> = {
-  appearance: { title: "Appearance", line: "Themes, fonts, scenes, reading" },
-  application: {
-    title: "Application",
-    line: "Notifications, screen, about",
-  },
-  keyboard: { title: "Shortcuts", line: "Every command and its keys" },
-  personalization: {
-    title: "Personalization",
-    line: "Style, traits, about you",
-  },
-  coordinator: { title: "Athena", line: "Name, face, own instructions" },
-  providers: {
-    title: "Models & providers",
-    line: "Accounts, your models, defaults",
-  },
-  agentdefs: { title: "Agents", line: "Built-in and your own" },
-  instructions: { title: "Instructions", line: "What every agent is told" },
-  skills: { title: "Skills", line: "Reusable instructions" },
-  tools: { title: "Tools", line: "CLIs, code mode, the web" },
-  conversations: {
-    title: "Conversations",
-    line: "Answers, context, archive",
-  },
-  advanced: { title: "General", line: "Folders, apps, browsers, logs" },
-  secrets: { title: "Secrets", line: "Keys agents may use" },
-  studios: { title: "Studios", line: "Sleep, limits, folders" },
-  about: { title: "About", line: "Version, updates, credits" },
+/** Each category's name in the nav. */
+export const NAV_TITLES: Record<PreferenceTab, string> = {
+  appearance: "Appearance",
+  application: "Application",
+  keyboard: "Shortcuts",
+  personalization: "Personalization",
+  coordinator: "Athena",
+  providers: "Models & providers",
+  agentdefs: "Agents",
+  instructions: "Instructions",
+  skills: "Skills",
+  tools: "Tools",
+  conversations: "Conversations",
+  advanced: "General",
+  secrets: "Secrets",
+  studios: "Studios",
+  about: "About",
 };
 
 const PLACE_TITLES = {
@@ -201,7 +186,6 @@ export function PreferencesNav({
   }, [shown, openProject]);
   const button = (id: PreferenceTab) => {
     const Icon = TAB_ICONS[id];
-    const names = NAV_TITLES[id];
     return (
       <button
         type="button"
@@ -222,15 +206,9 @@ export function PreferencesNav({
         ) : (
           <Icon className="size-4 shrink-0 text-muted-foreground" />
         )}
-        <span className="flex min-w-0 flex-col">
-          <span className="truncate text-sm">
-            {id === "coordinator"
-              ? (coordinator?.name ?? names?.title)
-              : names?.title}
-          </span>
-          <span className="truncate text-xs text-muted-foreground">
-            {names?.line}
-          </span>
+        <span className="min-w-0 truncate text-sm">
+          {(id === "coordinator" ? coordinator?.name : undefined) ??
+            NAV_TITLES[id]}
         </span>
       </button>
     );

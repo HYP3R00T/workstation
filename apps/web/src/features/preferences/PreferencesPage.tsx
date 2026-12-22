@@ -107,7 +107,7 @@ export function PreferencesPage({
               onClick={() => onTab(parent)}
               className="text-sm text-muted-foreground hover:text-foreground max-[900px]:hidden"
             >
-              {NAV_TITLES[parent]?.title}
+              {NAV_TITLES[parent]}
             </button>
             <span className="text-sm text-muted-foreground/60 max-[900px]:hidden">
               /
@@ -117,7 +117,7 @@ export function PreferencesPage({
         <h1 className="truncate text-sm font-medium max-[900px]:sr-only">
           {tab === "coordinator"
             ? (coordinator?.name ?? current?.title)
-            : (NAV_TITLES[tab]?.title ?? current?.title)}
+            : NAV_TITLES[tab]}
         </h1>
         <div className="ml-auto flex shrink-0 items-center gap-2">
           {settings.some((setting) =>
