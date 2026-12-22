@@ -221,9 +221,21 @@ export function toItem(entry: EntryRecord, full = false): Item | undefined {
     kind: "note",
     id: entry.id,
     entryKind: entry.kind,
-    text: noteText(entry.kind, said !== ""),
-    ...(said === "" ? {} : { detail: clip(said, limits.text) }),
+    text: isOwnNote(entry)
+      ? "The agent started afresh, from its own note."
+      : noteText(entry.kind, said !== ""),
+    ...(said === "" ? {} : { detail: clip(unwrap(said), limits.text) }),
   };
+}
+
+/** Whether an entry is the note an agent went on from with `start_afresh`, rather than the owner's reset. */
+export function isOwnNote(entry: EntryRecord): boolean {
+  const message = entry.model?.[0];
+  return (
+    entry.kind === "pi.reset" &&
+    message?.role === "user" &&
+    textOf(message.content as Content).startsWith('<message from="agent" ')
+  );
 }
 
 function noteText(kind: string, handoff = false): string {

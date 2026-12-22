@@ -87,7 +87,7 @@ export function referenceNotice(from: Provenance): string | undefined {
 
 // A body is neutralised, so the first closing tag ends the first envelope; notices may follow it.
 const FIRST = new RegExp(
-  `^<${ENVELOPE_TAG} [^>]*>\\n([\\s\\S]*?)\\n</${ENVELOPE_TAG}>(?:\\n<${ENVELOPE_TAG} [\\s\\S]*)?$`,
+  `^<${ENVELOPE_TAG} [^>]*>\\n([\\s\\S]*?)\\n</${ENVELOPE_TAG}>(?:\\n+<${ENVELOPE_TAG} [\\s\\S]*)?$`,
 );
 
 /**

@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import type { ToolGroupEntry } from "../tools/catalog.ts";
 import { abilitiesGroup } from "./abilities/tool.ts";
 import { adminGroup } from "./admin/admin.ts";
+import { afreshGroup } from "./afresh/tool.ts";
 import { browserGroup } from "./browser/tool.ts";
 import { cardsGroup } from "./cards/tool.ts";
 import { hooksGroup } from "./hooks/tool.ts";
@@ -84,6 +85,13 @@ export const BUILTINS: readonly BuiltinManifest[] = [
       "Lets an agent search what was said in its project's earlier conversations.",
     file: here("./search/tool.ts"),
     group: searchGroup,
+  },
+  {
+    id: "afresh",
+    name: "Fresh start",
+    description: "Lets an agent clear a long context and go on from a note.",
+    file: here("./afresh/tool.ts"),
+    group: afreshGroup,
   },
   {
     id: "web",

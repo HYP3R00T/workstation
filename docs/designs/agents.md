@@ -156,6 +156,10 @@ Only so many children answer at once: 3 unless Preferences says otherwise, which
 
 A child sees none of its parent's conversation, has the tools its parent's switches leave on for a worker, and cannot ask the owner or start agents of its own. Core checks a background worker's report against what the worker did before its parent sees it: a claim that something was committed, pushed or tested needs a matching command in its history. A report that fails goes back once with the reasons.
 
+## Starting afresh
+
+`start_afresh` clears an agent's context in the middle of its work and goes on from a note it writes. It is pi Durable's handoff, so the run does not end and the older messages stay in the transcript. Core marks the note as the agent's own words and puts its quote of the owner's request beside it, and forwarding that request to a worker still works after it.
+
 ## Forms and cards
 
 `ask_human` also takes a form: several fields, each text, a number, a date, a choice or yes or no. Core checks every field, and the answer comes back as JSON by field id.

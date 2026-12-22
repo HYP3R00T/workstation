@@ -49,6 +49,7 @@ test("an agent finds a tool or a skill by the job, with its card", async () => {
 
 /** Ways an agent may ask for each tool that is kept out of the prompt. */
 const ASKS: Record<string, string[]> = {
+  start_afresh: ["clear my context", "handoff note"],
   admin_rename: [
     "admin_rename",
     "rename a conversation",

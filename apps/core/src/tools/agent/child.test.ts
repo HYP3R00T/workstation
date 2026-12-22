@@ -143,6 +143,29 @@ test("the owner's own message is the request a worker may get", () => {
     ),
     { conversationId: 61, text: "commit dev", entryId: 5 },
   );
+  // It still is after the agent started afresh from its own note, and not after the owner's reset.
+  const reset = (note: string) =>
+    ({
+      id: 6,
+      head: 6,
+      conversationId: 61,
+      kind: "pi.reset",
+      model: [{ role: "user", content: note }],
+    }) as unknown as EntryRecord;
+  const after = (note: string) =>
+    ownerRequestOf(
+      newestFirst(
+        userInput(5, "commit dev", owner),
+        reset(note),
+        call(7, "c1"),
+      ),
+      "c1",
+    );
+  assert.equal(
+    after('<message from="agent" trust="peer">\nGo on.\n</message>')?.entryId,
+    5,
+  );
+  assert.equal(after("Go on."), undefined);
 });
 
 test("Athena's handoff passes on Core's quote of the owner, one hop further", () => {

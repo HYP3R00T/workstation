@@ -4,6 +4,7 @@ import type { MessageReference } from "@workstation/protocol";
 import type { Context } from "../../engine/chord-context.ts";
 import type { EntryRecord, ToolExecutionApi } from "../../engine/durable.ts";
 import {
+  isOwnNote,
   PROJECT_UPDATE_ENTRY,
   USER_ENTRY,
   type UserEntryData,
@@ -61,6 +62,8 @@ export function ownerRequestOf(
         );
       }
       if (message.role !== "user" || !foundCall) continue;
+      // The agent's own note, from start_afresh: the same work goes on, so the request is the one before it.
+      if (isOwnNote(entry)) continue;
       if (entry.kind === PROJECT_UPDATE_ENTRY)
         return quotedRequest(
           (entry.data as { reference?: MessageReference } | undefined)
@@ -94,7 +97,7 @@ export function ownerRequestOf(
         entryId: entry.id,
       };
     }
-    if (entry.head === entry.id) return undefined;
+    if (entry.head === entry.id && !isOwnNote(entry)) return undefined;
   }
   return undefined;
 }
