@@ -1,6 +1,6 @@
 // Subagents: the child conversations a conversation's tool calls own. They never appear in the conversation list; the
 // panel's Agents tab lists them and reads their transcripts, read-only. The design note is
-// docs/discovery/scopes-and-settings.md, section 6.
+// docs/designs/data-and-settings.md
 import { z } from "zod";
 
 export const SubagentInfo = z.object({

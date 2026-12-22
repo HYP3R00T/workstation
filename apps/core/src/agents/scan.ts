@@ -3,7 +3,7 @@
 // root), then the owner's `~/.agents/agents`, then the read-only extras, each switchable off in Advanced: a project's
 // and the owner's `.claude/agents`, and the `agents` folders of plugins found under `~/.claude/plugins`. A file
 // without a `name` is documentation, as in Claude Code; a later definition with a name already taken is listed as
-// shadowed. The design note is docs/discovery/agents-registry-and-modes.md.
+// shadowed. The design note is docs/designs/agents.md.
 
 import { readdir, readFile, realpath, stat } from "node:fs/promises";
 import { basename, join } from "node:path";
@@ -18,7 +18,7 @@ import { parseFrontmatter } from "../skills/frontmatter.ts";
 import { listOf } from "../skills/lists.ts";
 import { projectDirs } from "../skills/scan.ts";
 
-export type AgentRoot = {
+type AgentRoot = {
   path: string;
   scope: AgentDefScope;
   label: string;
@@ -37,7 +37,7 @@ export type AgentScan = { agents: AgentDef[]; roots: AgentDefRoot[] };
 export type AgentSources = { claude?: boolean; plugins?: boolean };
 
 /** A definition larger than this is not loaded. */
-export const MAX_AGENT_BYTES = 128 * 1024;
+const MAX_AGENT_BYTES = 128 * 1024;
 
 const NAME = /^[a-z0-9][a-z0-9._-]{0,63}$/i;
 
@@ -76,7 +76,7 @@ async function pluginRoots(userHome: string): Promise<AgentRoot[]> {
 }
 
 /** The folder Workstation's own profiles are in: Athena, the coordinator, the worker and the coding agents. */
-export const BUILTIN_AGENTS = fileURLToPath(
+const BUILTIN_AGENTS = fileURLToPath(
   new URL("../profiles/", import.meta.url),
 ).replace(/\/$/, "");
 

@@ -2,7 +2,7 @@
 // whole group off. Used by Preferences › Skills, the project page, the setup sidebar and the `$` list.
 import { SKILL_GROUPS, type SkillGroup } from "@workstation/protocol";
 
-export type Grouped<T> = { id: SkillGroup; title: string; skills: T[] };
+type Grouped<T> = { id: SkillGroup; title: string; skills: T[] };
 
 /** The skills split into their groups, in the order groups are listed; a group with none is left out. */
 export function groupSkills<T extends { group: SkillGroup }>(

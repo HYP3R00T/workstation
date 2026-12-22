@@ -1,6 +1,6 @@
 // Projects, their sections and which conversation belongs where, kept as one Durable document next to the
 // conversations themselves, so creating a conversation and filing it are one commit. The design note is
-// docs/discovery/projects-sections-and-coordinator.md.
+// docs/designs/athena-and-projects.md.
 
 import { randomUUID } from "node:crypto";
 import type {

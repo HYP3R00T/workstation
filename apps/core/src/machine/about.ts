@@ -62,7 +62,7 @@ export async function aboutInfo(): Promise<AboutInfo> {
  * Compares the checkout's commit with its branch's upstream on the remote, asking the remote with `git ls-remote`: no
  * fetch, so nothing in the checkout changes.
  */
-export async function checkForUpdates(): Promise<UpdateCheck> {
+async function checkForUpdates(): Promise<UpdateCheck> {
   const at = Date.now();
   const upstream = await run(
     "git",

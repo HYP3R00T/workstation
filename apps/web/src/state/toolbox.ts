@@ -6,7 +6,7 @@ import { useShell } from "./shell.ts";
 
 export type ToolboxView = "files" | "review" | "git" | "agents" | "setup";
 
-export type ToolboxControls = {
+type ToolboxControls = {
   open: boolean;
   /** Shows or hides the toolbox; with `next`, sets it. */
   toggle: (next?: boolean) => void;

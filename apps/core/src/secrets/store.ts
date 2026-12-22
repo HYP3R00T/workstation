@@ -11,12 +11,12 @@ import { RequestError } from "../shared/errors.ts";
 import { writePrivateFile } from "../storage/home.ts";
 
 /** UPPER_CASE, as an environment variable. */
-export const SECRET_NAME = /^[A-Z][A-Z0-9_]{0,63}$/;
+const SECRET_NAME = /^[A-Z][A-Z0-9_]{0,63}$/;
 
 type Stored = SecretInfo & { iv: string; tag: string; data: string };
 type FileShape = { version: 1; secrets: Stored[] };
 
-export class SecretError extends RequestError {}
+class SecretError extends RequestError {}
 
 export class SecretStore {
   readonly #path: string;

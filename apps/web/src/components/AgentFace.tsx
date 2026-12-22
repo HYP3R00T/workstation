@@ -4,7 +4,7 @@ import { ProjectColor } from "@workstation/protocol";
 import { Avatar } from "./Avatar.tsx";
 
 /** A colour name an agent file gave, when it is one of the project colours; otherwise the default. */
-export function agentColor(color: string | undefined): ProjectColor {
+function agentColor(color: string | undefined): ProjectColor {
   const parsed = ProjectColor.safeParse(color?.trim().toLowerCase());
   return parsed.success ? parsed.data : "default";
 }

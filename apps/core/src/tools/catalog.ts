@@ -1,6 +1,6 @@
 // The tools Core offers agents, in groups the owner switches on and off by the defaults, a project or one
 // conversation. Durable holds the code: each group is one extension in its registry, and a conversation's switches
-// become its agent's `tools` list. The design note is docs/discovery/tools-and-configuration.md.
+// become its agent's `tools` list. The design note is docs/designs/agents.md.
 
 import type { ToolGroup, ToolSource, ToolState } from "@workstation/protocol";
 import { BUILTINS } from "../builtins/index.ts";
@@ -41,7 +41,7 @@ export type ToolGroupEntry = ToolGroup & {
 export type ToolSwitches = Readonly<Record<string, boolean>>;
 
 /** The levels a conversation's switches come from, lowest first. */
-export type ToolLevels = {
+type ToolLevels = {
   defaults?: ToolSwitches | undefined;
   project?: ToolSwitches | undefined;
   /** Its profile's defaults (Athena's tools that start off): its own switches still win. */
@@ -381,7 +381,7 @@ function durableGroups(
   return groups;
 }
 
-export type CatalogOptions = {
+type CatalogOptions = {
   /** Prepares images: `read` shrinks and converts them, and other tools' images are fitted to the model. */
   images?: ImageProcessor;
   /** Extensions with no tools of their own, such as the skills prompt sections. */

@@ -13,11 +13,11 @@ import { RequestError } from "../shared/errors.ts";
 /** How much of a shell's output is kept for a page that opens it later. */
 const KEEP_BYTES = 256 * 1024;
 /** At most this many shells at once. */
-export const MOST_TERMINALS = 16;
+const MOST_TERMINALS = 16;
 /** How long a shell has to end after the hang-up before it is killed outright. */
 const HANGUP_GRACE_MS = 1_000;
 
-export type TerminalEvent =
+type TerminalEvent =
   | { type: "output"; data: string }
   | { type: "exit"; exitCode: number };
 

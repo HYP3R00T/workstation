@@ -1,7 +1,7 @@
 // The chips at the right of a conversation's header: the agent it has become (its face, with a small warning when a
 // tool or model the agent lists is missing) and one chip for each skill loaded so far. Icon-first: the words are in the
 // tooltips and labels. The face opens a menu to be the conversation itself again. The design note is
-// docs/discovery/agents-registry-and-modes.md, section 5.
+// docs/designs/agents.md
 import type { ActiveAgent } from "@workstation/protocol";
 import {
   cn,
@@ -20,7 +20,7 @@ import { SkillIcon } from "@/components/icons.ts";
 const MAX_SKILL_CHIPS = 4;
 
 /** What an agent lacks here, one line each, for its tooltip and label. */
-export function agentProblems(agent: ActiveAgent): string[] {
+function agentProblems(agent: ActiveAgent): string[] {
   if (agent.missing === true)
     return [
       `${agent.name} is not found or is switched off here; this conversation runs as itself.`,

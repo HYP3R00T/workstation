@@ -44,13 +44,10 @@ export function userEntry(data: UserEntryData): {
 }
 
 /** A plain `pi.user` entry is never the owner's: Core places the owner's as `USER_ENTRY`. It reads as Core's. */
-export const UNTAGGED_INPUT: Provenance = provenance(
-  { kind: "system" },
-  "notice",
-);
+const UNTAGGED_INPUT: Provenance = provenance({ kind: "system" }, "notice");
 
 /** How much of a long text goes out with a page or an event; the rest comes from `GET /api/messages/:id`. */
-export const PREVIEW_CHARS = {
+const PREVIEW_CHARS = {
   output: 2_000,
   text: 20_000,
   arguments: 2_000,

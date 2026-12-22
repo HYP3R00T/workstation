@@ -19,7 +19,7 @@ export const HOME_CARDS = [
 
 export type CardId = (typeof HOME_CARDS)[number]["id"];
 export type Greeting = "question" | "athena" | "own" | "none";
-export type HomeLayout = {
+type HomeLayout = {
   hidden: CardId[];
   scene: SceneId;
   greeting: Greeting;

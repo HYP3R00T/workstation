@@ -21,7 +21,7 @@ export type Option = {
   choose: () => void;
 };
 
-export const MENU_ICONS = {
+const MENU_ICONS = {
   command: SlashIcon,
   skill: TOKEN_ICONS.skill,
   file: TOKEN_ICONS.file,

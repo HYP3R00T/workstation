@@ -10,11 +10,11 @@ import type { Option } from "./SuggestionList.tsx";
 
 type Named = { name: string };
 
-export const nameHas = (query: string) => (item: Named) =>
+const nameHas = (query: string) => (item: Named) =>
   item.name.toLowerCase().includes(query.toLowerCase());
 
 /** Names that begin with what is typed come before those that only contain it. */
-export const startsFirst = (query: string, a: Named, b: Named) => {
+const startsFirst = (query: string, a: Named, b: Named) => {
   const starts = (item: Named) =>
     Number(item.name.toLowerCase().startsWith(query.toLowerCase()));
   return starts(b) - starts(a);

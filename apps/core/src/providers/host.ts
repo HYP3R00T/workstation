@@ -48,7 +48,8 @@ const SEALED_AUTH_CONTEXT: AuthContext = {
 
 /** The model and thinking level new conversations start with, which the conversations keep. */
 import { Logins, ProviderError } from "./logins.ts";
-export type ModelSetting = {
+
+type ModelSetting = {
   get(): Promise<ModelRef | undefined>;
   set(model: ModelRef): Promise<void>;
   thinking(): Promise<string>;
@@ -60,7 +61,7 @@ export type ModelSetting = {
   forget(providerId: string): Promise<void>;
 };
 
-export type ProviderHostOptions = {
+type ProviderHostOptions = {
   credentialsPath: string;
   deviceIdPath: string;
   /** Providers that need no sign-in and are always there, such as the stub. The first one's first model is the default. */

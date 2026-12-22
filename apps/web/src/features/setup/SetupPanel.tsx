@@ -2,7 +2,7 @@
 // its context is and where it goes, its tools by group, its skills, the instructions it gets, and hooks when one is
 // on. A new conversation not sent yet shows the tools and skills it will start with, and switching them there changes
 // its project's (or, outside projects, every new conversation's). The design note is
-// docs/discovery/advanced-controls-skills-workflows.md, section 2.
+// docs/designs/agents.md
 
 import type {
   AgentDefCatalog,

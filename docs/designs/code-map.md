@@ -1,0 +1,57 @@
+# Code map
+
+Where things are and where new code goes. The aim is that a person or an agent finds the right file from its name and reads little else to change it.
+
+## Packages
+
+| Package               | What it is                                                                                       |
+| --------------------- | ------------------------------------------------------------------------------------------------ |
+| `apps/core`           | Core: the one background process. Agents, conversations, sign-in, HTTP and events, files         |
+| `apps/web`            | The web app: a static page that Core serves                                                      |
+| `packages/protocol`   | What Core and the web app say to each other, as Zod schemas and types, and the declared settings |
+| `packages/ui`         | Components any project could use. Imports nothing else of this workspace                         |
+| `packages/studio-api` | The types a studio is written against. The only platform package a studio imports                |
+| `studios/video`       | The first studio                                                                                 |
+
+## Rules
+
+`scripts/structure.test.ts` checks these on every `mise run test`:
+
+- A source file stays under 600 lines. The few long ones are named in the test: lists, drawings and a shadcn file.
+- No files import each other in a circle.
+- In the web app each layer uses only the ones below it: `lib`, `state`, `commands`, `components`, `features`, `app`. Features use each other one way.
+- Core's folders use each other one way. The exception is `builtins` and `tools`: one holds tools and the other lists them.
+
+Three more tests guard one boundary each: only `apps/core/src/engine` imports Pi packages (`engine/seam.test.ts`), the rest of Core reaches a built-in through `builtins/kernel.ts` (`builtins/door.test.ts`), and `packages/ui` stays independent (`independence.test.ts`).
+
+Name a file for the one thing it holds, and begin it with a comment that says what that is. When a file grows past its topic, split it by topic. When two folders need the same thing, move it down a layer instead of importing across.
+
+## Core
+
+| Folder                                 | What is in it                                                                                            |
+| -------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `main.ts`, `core.ts`                   | Starting and stopping                                                                                    |
+| `http/`                                | The router and one file of routes per topic in `routes/`                                                 |
+| `conversation/`                        | Conversations and the workspace. `host/` has one file per thing the host does; `host.ts` joins them      |
+| `engine/`                              | The only code that imports Pi                                                                            |
+| `tools/`, `builtins/`                  | The tools agents call: `agent` and `ask_human` in `tools`; admin, schedule, models and web in `builtins` |
+| `agents/`, `skills/`, `profiles/`      | Finding agent files and skills; Workstation's own three profiles                                         |
+| `providers/`, `usage/`                 | Model providers and their sign-ins; tokens, cost and subscription limits                                 |
+| `scripted/`                            | The scripted model that tests and drills run on                                                          |
+| `studios/`                             | The studio loader                                                                                        |
+| `storage/`, `preferences/`, `secrets/` | Files on disk, settings, secrets                                                                         |
+| `lifecycle/`, `worktrees/`, `cli/`     | Restarting and updating Core safely; dev worktrees; the commands behind the Mise tasks                   |
+| `shared/`                              | Small things several folders need                                                                        |
+
+## The web app
+
+| Folder        | What is in it                                                                             |
+| ------------- | ----------------------------------------------------------------------------------------- |
+| `lib/`        | Plain helpers. `api.ts` is the only way to call Core                                      |
+| `state/`      | What the whole page knows: the workspace, preferences, which page is open, the connection |
+| `commands/`   | The command registry and key bindings                                                     |
+| `components/` | Pieces several features draw, such as Markdown, faces, dialogs and settings rows          |
+| `features/`   | One folder per part of the app                                                            |
+| `app/`        | The window: its layout, what fills each side, the status bar                              |
+
+Switches for tools, skills and agents are drawn by `features/switches` at every level. Do not write another list of them.

@@ -10,7 +10,7 @@
 import type { Provenance } from "@workstation/protocol";
 
 /** The envelope's tag name. */
-export const ENVELOPE_TAG = "message";
+const ENVELOPE_TAG = "message";
 
 const ATTRIBUTE_ESCAPES: Record<string, string> = {
   "&": "&amp;",

@@ -1,7 +1,7 @@
 // The studio loader: finds studios in Core's studio folder and the owner's extra folders, runs the Core part of each
 // one switched on, builds its screens for the app, and reloads both when its files change. A studio is not sandboxed:
 // its code runs inside Core as the owner. What it registers through its context is tracked so a stop or a reload takes
-// all of it back. The design note is docs/discovery/studio-plugins.md.
+// all of it back. The design note is docs/designs/studios.md.
 
 import { type FSWatcher, watch } from "node:fs";
 import { mkdir, readdir, readFile, stat } from "node:fs/promises";
@@ -44,7 +44,7 @@ const IGNORED = /(^|[/\\])(node_modules|\.git|dist|\.build)([/\\]|$)/;
 
 const SETTLE_MS = 250;
 
-export class StudioError extends RequestError {}
+class StudioError extends RequestError {}
 
 type Running = {
   tools: StudioTool<Record<string, unknown>>[];
@@ -70,7 +70,7 @@ type Entry = {
   queue: Promise<void>;
 };
 
-export type StudioHostOptions = {
+type StudioHostOptions = {
   /** Core's own studio folder, always looked in. */
   home: string;
   /** Where each studio's data folder goes. */

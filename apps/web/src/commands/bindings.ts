@@ -5,7 +5,7 @@
 import { normalizeChord, type Platform } from "./keys.ts";
 import { type Context, canOverlap, holds, specificity } from "./when.ts";
 
-export type Layer = "default" | "studio" | "user";
+type Layer = "default" | "studio" | "user";
 
 /** One key rule, the shape of the user's key bindings file. */
 export type KeyRule = {

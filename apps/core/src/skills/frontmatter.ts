@@ -3,7 +3,7 @@
 // over indented lines; nested maps such as `metadata` are skipped. Enough for the Agent Skills format, with no
 // dependency.
 
-export type Frontmatter = {
+type Frontmatter = {
   fields: Record<string, string>;
   /** The text after the frontmatter. */
   body: string;

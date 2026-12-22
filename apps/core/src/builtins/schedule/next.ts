@@ -74,7 +74,7 @@ export function parseCron(expression: string): Cron {
 const formatters = new Map<string, Intl.DateTimeFormat>();
 
 /** Whether the zone name is one this runtime knows. */
-export function validZone(zone: string): boolean {
+function validZone(zone: string): boolean {
   try {
     new Intl.DateTimeFormat("en-US", { timeZone: zone });
     return true;

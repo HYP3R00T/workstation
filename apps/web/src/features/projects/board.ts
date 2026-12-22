@@ -8,7 +8,7 @@ import type {
 import type { Status } from "@workstation/ui";
 import { type RunState, runState } from "@/state/run-state.ts";
 
-export type Column = "working" | "waiting" | "failed" | "new" | "done";
+type Column = "working" | "waiting" | "failed" | "new" | "done";
 
 /** The columns in the order work moves through them, each in the colour of its state. */
 export const COLUMNS: {

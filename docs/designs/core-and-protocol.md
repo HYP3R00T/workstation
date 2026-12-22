@@ -1,0 +1,50 @@
+# Core and its protocol
+
+Core is one background process on this computer. It runs every agent and owns every file; the web app, the terminal client and studios are clients of it. The message shapes are in `packages/protocol`, and Core checks what it receives against them. The routes are in `apps/core/src/http/routes`, one file per topic.
+
+## Running and stopping
+
+Core listens on 127.0.0.1 only and writes its address and process ID to `~/.workstation/core.json`, which other programs read to find it. One Core runs per machine folder and per owner's folder. Each lock is an SQLite file held open exclusively, so the operating system drops it when the process dies and a crash never leaves a stale one.
+
+On SIGTERM or SIGUSR2 Core stops gracefully: no new turn starts, scheduled messages wait, and running turns get up to 90 seconds (`WORKSTATION_DRAIN_SECONDS`) to end. A turn still running then continues when Core starts again. A turn waiting for the owner's answer does not hold it up. A second signal, or Ctrl+C, stops at once.
+
+## Sign-in
+
+- The owner token is a random file only the owner can read. A program that can read it may ask for a login link; `mise run login` does.
+- A login link carries a one-time code that lasts five minutes. Opening it gives that browser its own session: an `HttpOnly`, `SameSite=Strict` cookie for 30 days. Core keeps only a hash of it.
+- Sessions are listed in Preferences and can be ended one by one, which also closes that browser's event stream.
+- Attempts are limited to ten a minute. Core answers only its own host names, refuses a change asked for by another site's page, and sends a strict content security policy.
+
+## Events
+
+A page holds one stream, `GET /api/events?conversation=<id>`. Every connection starts with a `snapshot`: the newest messages, what is happening now and the answer so far. Then:
+
+- `items`: messages added since, each with a number that only grows, so one that arrives twice does no harm.
+- `live`: busy or idle, running tools, queued messages, questions waiting, why the last answer failed.
+- `text`: the answer as it is written, with the position each piece goes at. A page whose text does not fit asks for a new snapshot.
+- `workspace`, `providers` and the like, whenever they change.
+- `ping` every 10 seconds. A page that hears nothing for 25 seconds connects again. A client more than 4 MB behind is cut off and connects again.
+
+Messages come in pages of 30, older ones as the owner scrolls up. Long texts come cut (a tool's output at 2,000 characters, an answer at 20,000) and are fetched whole on asking.
+
+## Sends and crashes
+
+The page gives every message an ID of its own and keeps it until Core has it. Sending it again with the same ID returns the first one and never runs it twice. After a crash, Core opens the store again, marks the answer that was cut off, and asks the model again.
+
+A message sent while an agent works waits for the answer, or joins the work under way when it is sent as a steer.
+
+## Model providers
+
+Core lists the providers Pi ships and runs their own sign-ins, so a provider Pi adds appears by itself. Credentials are kept only in the machine folder and never appear in a response, an event or a log. Keys in the shell's environment and other tools' login files are never picked up.
+
+A conversation has its own model and thinking level. With no provider connected, the echo model answers with what was typed. `WORKSTATION_SCRIPTED=1` adds the scripted model (`apps/core/src/scripted`), which answers the same way every time and is what tests and drills use.
+
+When a subscription reaches its limit, the same request goes to the closest model by price in the owner's picker on another signed-in subscription, until the limit resets. A paid API key is never used in its place.
+
+## The engine
+
+Workstation runs on Pi Durable, which changes often. Only `apps/core/src/engine` imports Pi packages, and everything above it uses Workstation's own types, so an upgrade is fixed in one place.
+
+- Pi packages are pinned to exact versions and upgraded on purpose. See [Upgrading pi](../pi-upgrades.md).
+- Settings of Durable are passed through (Preferences, Engine overrides) rather than copied one by one.
+- Durable cannot open a store that a newer version wrote. Core then stops with a message that says what to do.

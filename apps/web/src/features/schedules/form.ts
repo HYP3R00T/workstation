@@ -26,7 +26,7 @@ export type FormState = {
 const pad = (value: number) => String(value).padStart(2, "0");
 
 /** A `datetime-local` value for an instant, in this computer's time. */
-export function localValue(at: number): string {
+function localValue(at: number): string {
   const date = new Date(at);
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }

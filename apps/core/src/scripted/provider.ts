@@ -2,9 +2,9 @@
 import { type FauxResponseFactory, fauxProvider } from "../engine/ai-faux.ts";
 import { answer } from "./answers.ts";
 
-export const STUB_PROVIDER = "stub";
+const STUB_PROVIDER = "stub";
 
-export const STUB_MODEL = "stub-1";
+const STUB_MODEL = "stub-1";
 
 export function createStubProvider(options: { tokensPerSecond: number }) {
   const faux = fauxProvider({

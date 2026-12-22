@@ -23,7 +23,7 @@ export function reserveFor(
 }
 
 /** Whether two tool lists hold the same tools in the same order. */
-export function sameNames(
+function sameNames(
   have: readonly { name: string }[],
   want: readonly { name: string }[],
 ): boolean {

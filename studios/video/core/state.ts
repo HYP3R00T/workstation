@@ -260,7 +260,7 @@ export function finish(
 }
 
 /** Where version `n` goes: a renders folder beside the original, so the studio's own folder never holds media. */
-export function renderPath(video: Video, n: number): string {
+function renderPath(video: Video, n: number): string {
   const original = video.versions[0]?.path ?? "";
   const cut = original.lastIndexOf("/");
   const folder = cut < 0 ? "." : original.slice(0, cut);

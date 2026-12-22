@@ -1,7 +1,7 @@
 // `#name` in the owner's message: what it means and what an agent adds to a conversation that becomes it (Be). Core
 // resolves it next to `/skill:name` and `$name`. `#name text` makes the conversation that agent until changed; a lone
 // `#` drops it; an agent whose file says `mode: ask` runs the text as a child instead. The design note is
-// docs/discovery/agents-registry-and-modes.md, sections 1 and 3.
+// docs/designs/agents.md
 import type { AgentDef } from "@workstation/protocol";
 import { toneText } from "./voice.ts";
 

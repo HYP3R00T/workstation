@@ -2,7 +2,7 @@
 // Roots are read in precedence order, nearest first: the project's `.agents/skills` and `.claude/skills` from its folder
 // up to the repository's root, then the owner's own folders, then vendor folders the owner added. The same folder
 // reached twice (by links) counts once; a later skill with a name already taken is listed as shadowed. Only
-// `SKILL.md` files are read. The design note is docs/discovery/advanced-controls-skills-workflows.md, section 4.
+// `SKILL.md` files are read. The design note is docs/designs/agents.md
 import { readdir, readFile, realpath, stat } from "node:fs/promises";
 import { basename, dirname, extname, isAbsolute, join, sep } from "node:path";
 import type {
@@ -15,7 +15,7 @@ import type {
 import { parseFrontmatter, truthy } from "./frontmatter.ts";
 
 /** A root to look in. */
-export type RootSpec = {
+type RootSpec = {
   path: string;
   scope: SkillScope;
   label: string;
@@ -56,7 +56,7 @@ const NAME = /^[a-z0-9][a-z0-9._-]{0,63}$/i;
 const tokens = (chars: number) => Math.ceil(chars / 4);
 
 /** A skill's description in the list is cut to this length: the list is in every prompt, the file holds the rest. */
-export const LISTING_MAX = 200;
+const LISTING_MAX = 200;
 
 /** `text` on one line, cut to `max` characters. */
 export function oneLine(text: string, max = LISTING_MAX): string {

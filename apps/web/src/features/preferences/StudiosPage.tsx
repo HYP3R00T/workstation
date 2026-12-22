@@ -1,6 +1,6 @@
 // Preferences, Studios: the studios Core found, each with its switch, what it is, and why it is not running if it is
 // not; and the folders Core looks in besides its own. A studio's code runs inside Core as the owner, unsandboxed, so
-// switching one on says so. The design note is docs/discovery/studio-plugins.md.
+// switching one on says so. The design note is docs/designs/studios.md.
 import type { StudioInfo } from "@workstation/protocol";
 import {
   Empty,

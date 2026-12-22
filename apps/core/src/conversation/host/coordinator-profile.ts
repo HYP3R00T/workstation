@@ -30,7 +30,7 @@ import type { WorkspaceState } from "../workspace.ts";
 import { HostPart } from "./part.ts";
 
 /** The workspace with the coordinator's new profile; her conversation's title follows her name. */
-export function withProfile(
+function withProfile(
   state: WorkspaceState,
   profile: CoordinatorProfile,
 ): WorkspaceState {

@@ -1,7 +1,6 @@
 // Agent definitions: the named agents Core found on the machine, in the Markdown-with-frontmatter format Claude Code
 // and plugins such as egm use. The owner types `#name` to become one (Be); skills and the `agent` tool start one as a
-// child (Ask). The design notes are docs/discovery/agents-registry-and-modes.md and
-// docs/discovery/agents-personas-and-project-coordinator.md.
+// child (Ask). The design note is docs/designs/agents.md.
 import { z } from "zod";
 
 /**

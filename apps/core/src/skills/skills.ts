@@ -1,6 +1,6 @@
 // Skills for conversations: which are on (switches at the defaults, a project and a conversation, like tools), the
 // skills list the model gets in its prompt under a size budget, and `/skill:name`, which puts a skill into the owner's message. The design note is
-// docs/discovery/advanced-controls-skills-workflows.md, section 4.
+// docs/designs/agents.md
 
 import { readFile } from "node:fs/promises";
 import type {
@@ -24,15 +24,15 @@ import {
 export const READ_TOOL = "read";
 
 /** Skill switches by name, one level of them. */
-export type SkillSwitches = Readonly<Record<string, boolean>>;
-export type SkillLevels = {
+type SkillSwitches = Readonly<Record<string, boolean>>;
+type SkillLevels = {
   defaults?: SkillSwitches | undefined;
   project?: SkillSwitches | undefined;
   conversation?: SkillSwitches | undefined;
 };
 
 /** A found skill with its switch for one conversation. */
-export type ResolvedSkill = SkillState & { dir: string };
+type ResolvedSkill = SkillState & { dir: string };
 
 /** Each skill's switch: a found, usable skill the model may call is on unless a level switches it off. */
 export function resolveSkills(
@@ -118,7 +118,7 @@ export type ConversationSkills = {
   window: number | undefined;
 };
 
-export type SkillLookup = (
+type SkillLookup = (
   conversationId: number,
 ) => Promise<ConversationSkills | undefined>;
 

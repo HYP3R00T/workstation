@@ -128,7 +128,7 @@ function Counts({ projectId, board }: { projectId: string; board: Board }) {
 }
 
 /** What waits on you: questions to answer and failures to retry. */
-export function NeedsYou({
+function NeedsYou({
   board,
   now,
   onOpen,

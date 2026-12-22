@@ -24,7 +24,7 @@ export const WORKSTATION_REPO = fileURLToPath(
   new URL("../../../../", import.meta.url),
 );
 
-export type DevAction = "status" | "sync" | "preview" | "stop_preview";
+type DevAction = "status" | "sync" | "preview" | "stop_preview";
 
 /** Runs scripts/preview.ts; it prints one JSON line. */
 async function preview(
@@ -129,7 +129,7 @@ function mergeCommand(home: string, work: string | undefined): string[] {
 }
 
 /** Starts the merge script now, apart from Core: it outlives the restart it causes. Its output goes to the logs. */
-export async function mergeNow(
+async function mergeNow(
   home: string,
   work: string | undefined,
 ): Promise<string> {
@@ -149,7 +149,7 @@ export async function mergeNow(
  * Schedules the merge with a systemd user timer (`at` where systemd is missing), so it runs whether or not Core is up.
  * `at` is a local time, `YYYY-MM-DD HH:MM`.
  */
-export async function scheduleMerge(
+async function scheduleMerge(
   home: string,
   at: string,
   work: string | undefined,
@@ -239,7 +239,7 @@ export async function mergeList(home: string): Promise<string> {
 }
 
 /** Cancels a scheduled merge by its timer's name. */
-export async function cancelMerge(unit: string): Promise<string> {
+async function cancelMerge(unit: string): Promise<string> {
   const name = unit.replace(/\.(timer|service)$/, "");
   if (!name.startsWith(`${MERGE_UNIT}-`))
     throw new Error(`Name a merge timer (${MERGE_UNIT}-…), from action list.`);
@@ -247,7 +247,7 @@ export async function cancelMerge(unit: string): Promise<string> {
   return `Cancelled ${name}.`;
 }
 
-export type MergeRequest = {
+type MergeRequest = {
   action: "now" | "schedule" | "list" | "cancel";
   at?: string | undefined;
   unit?: string | undefined;

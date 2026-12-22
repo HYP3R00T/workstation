@@ -89,7 +89,7 @@ export function SettingRow({ setting }: { setting: SettingDefinition }) {
 const OWN = "own-number";
 
 /** A choice from its options and, where the setting takes any number in a range, one typed in. */
-export function ChoiceSetting({
+function ChoiceSetting({
   id,
   setting,
   value,

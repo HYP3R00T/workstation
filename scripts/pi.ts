@@ -26,7 +26,7 @@ const WORKSPACE = file("pnpm-workspace.yaml");
 
 const VERSION = /^\d+\.\d+\.\d+$/;
 const parts = (version: string) => version.split(".").map(Number);
-export function compareVersions(a: string, b: string): number {
+function compareVersions(a: string, b: string): number {
   const [left, right] = [parts(a), parts(b)];
   for (let at = 0; at < 3; at++) {
     const difference = (left[at] ?? 0) - (right[at] ?? 0);

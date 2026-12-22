@@ -97,7 +97,7 @@ export function starterModels(
  * Puts a newly connected provider's starter models at the end of the picker, unless the picker already holds one of
  * its models (a reconnect keeps the owner's own choice).
  */
-export async function seedPicker(
+async function seedPicker(
   preferences: PreferencesStore,
   providers: ProviderHost,
   provider: string,
@@ -186,7 +186,7 @@ export async function offerNewVersions(
 }
 
 /** How new conversations start after a provider's first sign-in: its model, the effort, and for OpenAI short answers. */
-export type StartingChoice = {
+type StartingChoice = {
   modelId: string;
   thinking: string;
   answerLength?: "low";

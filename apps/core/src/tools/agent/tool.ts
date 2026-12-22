@@ -1,7 +1,7 @@
 // `agent`: the one tool an agent hands work over with. It starts another agent on a self-contained task and gets its
 // answer back (start.ts), and tends the ones it left running (tend.ts). Who does the work is the `agent` argument: nobody
 // named is a fresh copy of this agent (a worker), and a name from the agents folders plays that role. The design note is
-// docs/discovery/primitives.md.
+// docs/designs/agents.md.
 import { agentDefs, agentsList } from "../../agents/use.ts";
 import { adminTools } from "../../builtins/kernel.ts";
 import { defineExtension, defineTool, section } from "../../engine/durable.ts";
@@ -23,7 +23,7 @@ const DESCRIPTION = [
   "Set forwardOwnerRequest if the owner's request explicitly authorizes the delegated action: their current message, or Athena's handoff that carries Core's quote of it. Core attaches a reference to the exact earlier owner input as a system notice. The delegated message comes from you.",
 ].join("\n");
 
-export const agentTool = defineTool({
+const agentTool = defineTool({
   name: AGENT_TOOL,
   description: DESCRIPTION,
   parameters: AGENT_PARAMETERS,

@@ -1,6 +1,6 @@
 // Using agent definitions: the lookup Core installs so tools can find a conversation's agents, the prompt's agents
 // list, and how an agent's instructions reach the child that plays it. The design note is
-// docs/discovery/agents-personas-and-project-coordinator.md, section 4.3.
+// docs/designs/agents.md
 
 import type { AgentDef, MessageSource, ModelRef } from "@workstation/protocol";
 import type { Models } from "../engine/ai.ts";

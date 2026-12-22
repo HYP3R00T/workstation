@@ -7,7 +7,7 @@ import type { AgentToolProblem } from "@workstation/protocol";
  * Claude Code's tool names, lower-cased, and ours. Grep and Glob only read files here, so they map to `read`: a
  * read-only agent must not be given the shell to search with.
  */
-export const CLAUDE_TOOLS: Readonly<Record<string, readonly string[]>> = {
+const CLAUDE_TOOLS: Readonly<Record<string, readonly string[]>> = {
   read: ["read"],
   grep: ["read"],
   glob: ["read"],

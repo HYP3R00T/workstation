@@ -6,12 +6,12 @@
 import type { JsonObject } from "../engine/ai.ts";
 import { fauxText, fauxThinking, fauxToolCall } from "../engine/ai-faux.ts";
 
-export type ShowcaseCall = {
+type ShowcaseCall = {
   name: string;
   arguments: JsonObject;
 };
 
-export type ShowcaseStep = {
+type ShowcaseStep = {
   /** What the step shows, for the skill's list and the tests. */
   id: string;
   /** The tool the step calls, when it calls one. */
@@ -252,7 +252,7 @@ export function showcaseSteps(offered: ReadonlySet<string>): ShowcaseStep[] {
 }
 
 /** One assistant turn: the words and thinking of the steps that call nothing, then a step that calls a tool (or the end). */
-export type ShowcaseTurn = {
+type ShowcaseTurn = {
   ids: string[];
   thinking: string[];
   text: string;

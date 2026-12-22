@@ -2,7 +2,7 @@
 // format `.agents/agents` uses) that says who the agent is, which tools it has, who it may start and what its
 // children run as. Athena, a project's coordinator and a worker are the profiles in this folder; nothing else in
 // Core knows what they are told or which tools they get. A persona the owner picks with `#name` is the same kind of
-// file, found on the machine (src/agents). The design note is docs/discovery/primitives.md.
+// file, found on the machine (src/agents). The design note is docs/designs/agents.md.
 import { readFileSync } from "node:fs";
 import { parseFrontmatter } from "../skills/frontmatter.ts";
 import { listOf } from "../skills/lists.ts";
@@ -76,7 +76,7 @@ const BUILTIN = {
   worker: load("./worker.md"),
 } satisfies Record<string, Profile>;
 
-export type ProfileName = keyof typeof BUILTIN;
+type ProfileName = keyof typeof BUILTIN;
 
 /** The owner's own files that replace a built-in profile, by name. */
 let replaced: ReadonlyMap<string, Profile> = new Map();

@@ -15,7 +15,7 @@ export function studioCover(name: string): string {
   return `linear-gradient(135deg, oklch(0.55 0.13 ${hash}), oklch(0.32 0.09 ${(hash + 60) % 360}))`;
 }
 
-export function StudioBadge({
+function StudioBadge({
   name,
   className,
 }: {
@@ -37,7 +37,7 @@ export function StudioBadge({
 }
 
 /** Whether it is awake, asleep or off, in a few words. */
-export function studioState(studio: StudioInfo): "awake" | "asleep" | "off" {
+function studioState(studio: StudioInfo): "awake" | "asleep" | "off" {
   if (!studio.enabled) return "off";
   return studio.running ? "awake" : "asleep";
 }

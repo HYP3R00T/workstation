@@ -17,7 +17,7 @@ export const compact = new Intl.NumberFormat(undefined, {
   maximumFractionDigits: 1,
 });
 
-export const ESTIMATE = "Estimated at four characters a token";
+const ESTIMATE = "Estimated at four characters a token";
 
 type Item = { key: string; label: string; tokens?: number };
 export type Part = {

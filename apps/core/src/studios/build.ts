@@ -8,7 +8,7 @@ import { build } from "rolldown";
 export const SHARED = /^(react|react-dom|@workstation\/ui|lucide-react)(\/|$)/;
 
 /** The global a studio's screens bundle assigns itself to, which the app reads after loading it. */
-export function globalName(id: string): string {
+function globalName(id: string): string {
   return `__workstationStudio_${id.replace(/-/g, "_")}`;
 }
 

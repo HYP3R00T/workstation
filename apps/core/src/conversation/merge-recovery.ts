@@ -8,7 +8,7 @@ import { finished } from "./work.ts";
 
 const SCAN_MS = 5000;
 
-export type MergeLedger = {
+type MergeLedger = {
   work: () => readonly WorkItem[];
   /** Core is stopping: the next one reports what is left. */
   stopping: () => boolean;
@@ -30,7 +30,7 @@ type Journal = {
 };
 
 /** The journal's whole lines: one still being written, or a broken one, proves nothing. */
-export function parseJournal(contents: string): Journal {
+function parseJournal(contents: string): Journal {
   const journal: Journal = { started: new Map(), outcomes: new Map() };
   for (const line of contents.split("\n").slice(0, -1)) {
     let item: Record<string, unknown> | null;

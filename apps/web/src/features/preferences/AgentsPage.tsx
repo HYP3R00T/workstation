@@ -3,7 +3,7 @@
 // skills and the `agent` tool start one as a child. Files in `~/.agents/agents` can be written, copied into and
 // removed here; the rest are read-only. Folders can be added. A new or edited agent
 // opens in AgentEditor (a form, or the raw file). Project switches live on the project's settings page. The design notes
-// are docs/discovery/agents-registry-and-modes.md and settings-pages-redesign.md.
+// are in docs/designs/agents.md.
 
 import type {
   AgentDefCatalog,
@@ -36,7 +36,7 @@ import {
 } from "./agent-file.ts";
 
 /** A definition's file as text, rebuilt from its fields. */
-export function agentText(agent: AgentState): string {
+function agentText(agent: AgentState): string {
   const lines = [
     "---",
     `name: ${agent.name}`,

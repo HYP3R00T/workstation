@@ -3,7 +3,7 @@
 import { useSyncExternalStore } from "react";
 
 export type ProjectTab = "overview" | "board";
-export type ProjectPageTarget = { projectId: string; tab: ProjectTab };
+type ProjectPageTarget = { projectId: string; tab: ProjectTab };
 
 let current: ProjectPageTarget | undefined;
 const listeners = new Set<() => void>();

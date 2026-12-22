@@ -38,7 +38,7 @@ import type { Logger } from "../logging/logger.ts";
 import { envelope, referenceNotice } from "../provenance/envelope.ts";
 import { ASK_TOOL, linkedAgent, parseQuestion } from "../tools/ask.ts";
 
-export const DEFAULT_PAGE_SIZE = 30;
+const DEFAULT_PAGE_SIZE = 30;
 
 const context: Context = BACKGROUND_CONTEXT;
 

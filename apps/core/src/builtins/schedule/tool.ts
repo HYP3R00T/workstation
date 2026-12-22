@@ -35,7 +35,7 @@ const refusal = (value: string): ToolExecutionResult<never> => ({
 class Refused extends Error {}
 
 /** The time and zone on this computer, for the model, which does not know either. */
-export function nowText(): string {
+function nowText(): string {
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const pad = (value: number) => String(value).padStart(2, "0");
   const d = new Date();
@@ -52,7 +52,7 @@ function parseAt(value: string): number {
   return at;
 }
 
-export function whenFrom(args: {
+function whenFrom(args: {
   at?: string | undefined;
   inMinutes?: number | undefined;
   everyMinutes?: number | undefined;
@@ -87,7 +87,7 @@ export function whenFrom(args: {
 }
 
 /** Where the prompt goes. Default: a one-off comes back to the asking conversation, a repeating one starts afresh. */
-export function whereFrom(
+function whereFrom(
   workspace: Workspace,
   caller: number,
   once: boolean,
@@ -133,7 +133,7 @@ const show = (item: Schedule): string => {
   return `${item.id}  ${describeWhen(item.when)}  ${next}  to ${where}  "${item.prompt.slice(0, 80)}"${item.lastStatus === "failed" ? `  (last run failed: ${item.lastError ?? "unknown"})` : ""}`;
 };
 
-export const scheduleTool = defineTool({
+const scheduleTool = defineTool({
   name: "schedule",
   description:
     'Schedule a prompt to be sent later or on a repeat: a reminder, a check, a regular report. action "create" needs the prompt and exactly one time rule: inMinutes (once, that many minutes from now: use this for "in a minute" or "in an hour", you do not know the current time), at (once, a date and time such as 2026-12-15T09:00 in this computer\'s time zone; only when the person gave the exact time), everyMinutes, everyHours, or cron (five fields, with an optional timezone). The prompt is sent exactly as written when it is due, so it may use $skill and #agent. A one-off goes back to this conversation by default; a repeating one starts a fresh conversation each time (in this conversation\'s section, or the one named). Set where "here" or "new" to choose. If the conversation is busy when it fires, the prompt waits and runs after. action "list" shows every schedule; "cancel" removes one by id.',

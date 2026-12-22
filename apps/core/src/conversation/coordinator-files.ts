@@ -8,7 +8,7 @@
 //
 // The folder is part of the owner's folder, which they may track with git as one repository; Core makes no commits of
 // its own. The files are the truth; Core keeps a copy in the workspace and reads them before she answers.
-// A project's Lead has one such file, `lead.md` beside the project's notes. See docs/discovery/coordinator-files.md.
+// A project's Lead has one such file, `lead.md` beside the project's notes. See docs/designs/athena-and-projects.md.
 import { execFile } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -37,7 +37,7 @@ export function coordinatorFolder(root: string): string {
   return join(root, "coordinator");
 }
 
-export type CoordinatorFileName = "persona" | "operating" | "notes";
+type CoordinatorFileName = "persona" | "operating" | "notes";
 
 export function coordinatorFile(
   root: string,
@@ -225,7 +225,7 @@ export function applyEdit(text: string, edit: FileEdit): string {
 
 // ---- Setting the folder up
 
-export type Seed = {
+type Seed = {
   profile: CoordinatorProfile;
 };
 

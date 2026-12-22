@@ -1,12 +1,12 @@
 // One way to read a switch. Tools, skills and agents are each switched at three levels: the defaults for every
 // conversation, a project, and one conversation. The most specific level that says anything wins; where none does,
-// the thing's own default stands. See docs/discovery/primitives.md.
+// the thing's own default stands. See docs/designs/agents.md.
 
 /** Switches by name, one level of them. */
 export type Switches = Readonly<Record<string, boolean>>;
 
 /** The levels a conversation's switches come from, lowest first. */
-export type SwitchLevels = {
+type SwitchLevels = {
   defaults?: Switches | undefined;
   project?: Switches | undefined;
   /** What the conversation's profile switches on or off by default: above the project, below its own switches. */

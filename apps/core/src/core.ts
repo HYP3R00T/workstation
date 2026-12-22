@@ -65,7 +65,7 @@ import { Subscriptions } from "./usage/subscriptions.ts";
 
 export const DEFAULT_PORT = 7431;
 /** Core listens on loopback only. */
-export const HOST = "127.0.0.1";
+const HOST = "127.0.0.1";
 
 export type CoreOptions = {
   /** The machine folder: `~/.workstation` unless given (or `WORKSTATION_HOME`). */

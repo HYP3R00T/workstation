@@ -1,0 +1,53 @@
+# UI conventions
+
+How the web app looks and behaves, so new work matches. How to build controls and where shared components go is in [Development](../development.md#web-ui).
+
+## Icon first
+
+Use text only when no commonly accepted icon exists. Otherwise a button shows its icon, with an `aria-label` and a tooltip that names the action and its key. `IconButton` takes a required `label` and does both; `components/icon-buttons.test.ts` fails on an icon-sized button without one.
+
+Text stays in menus, in the button that commits a dialog, in answers to an agent's question, in navigation rows, and on the open tab of the toolbox. A settings page's scope (This browser, Machine, Project, Conversation) is also written out, because no common icon names it.
+
+## Wayfinding
+
+- One icon per area, the same in its navigation entry, its page header and its search results (`TAB_ICONS` in `PreferencesNav.tsx`, `tool-icons.ts` in `features/switches`).
+- Every setting is found by its title in the Preferences search and the command palette.
+- A title does not repeat the navigation. Pages do not open with a paragraph of introduction; explanations go in tooltips.
+
+## The same icon for the same action
+
+| Action                          | Icon                          |
+| ------------------------------- | ----------------------------- |
+| Send, stop, continue            | `ArrowUp`, `Square`, `Play`   |
+| Steer, queue                    | `CornerDownRight`, `ListPlus` |
+| Withdraw, close, remove an item | `X`                           |
+| Delete for good                 | `Trash2`                      |
+| Back to the default             | `RotateCcw`                   |
+| Undo unsaved edits              | `Undo2`                       |
+| Look again                      | `RefreshCw`                   |
+| Try again                       | `RotateCw`                    |
+| Edit, copy                      | `Pencil`, `Copy`              |
+| Branch                          | `GitBranch`                   |
+| Settings of a project           | `Settings`                    |
+| Import, export                  | `Upload`, `Download`          |
+| Disconnect, sign out            | `Unplug`, `LogOut`            |
+
+## Sizes
+
+- Icons are 18px in the main navigation, 16px in buttons and text, 14px in dense rows.
+- Icon buttons are 28px and primary controls 32px.
+- Spacing goes in steps of 4, 8, 12, 16 and 24px. Rows of one list share a height, and sections are 24px apart.
+
+## Text
+
+Three levels only: `text-foreground` for content and names, `text-foreground/80` for section headings and supporting facts, `text-muted-foreground` for hints and counts. Headings are in sentence case and semibold, never small grey capitals. A setting's description is one line, with the whole text on hover.
+
+## States and contrast
+
+A selected row has the raised fill, hover the same fill weaker, keyboard focus the ring, and a disabled control half the opacity. A toggle shows its state with a raised fill and `aria-pressed`.
+
+Every theme meets WCAG AA: 4.5:1 for text and 3:1 for the accent, the focus ring and status colours. `themeTokens` raises colours that fall short, in the owner's themes too, and `packages/protocol/src/themes.test.ts` checks every built-in theme with every accent.
+
+## Checking a change
+
+`$ui-showcase` in a conversation walks through everything a conversation can show: each kind of tool card, question, error, table and code block. The scripted model plays it the same way each time, so screenshots can be compared. For a single page, see [Preview screenshots](../development.md#preview-screenshots). Check light and dark.

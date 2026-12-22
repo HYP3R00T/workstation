@@ -5,7 +5,7 @@ import { access } from "node:fs/promises";
 import { delimiter, join } from "node:path";
 
 /** Programs agents commonly reach for, by what they are for. */
-export const COMMON_COMMANDS: readonly { name: string; for: string }[] = [
+const COMMON_COMMANDS: readonly { name: string; for: string }[] = [
   { name: "git", for: "Version control" },
   { name: "gh", for: "GitHub: pull requests, issues, checks" },
   { name: "node", for: "JavaScript runtime" },

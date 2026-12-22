@@ -15,7 +15,7 @@ import { Card, Quiet } from "./card.tsx";
 const relative = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
 
 /** "3 weeks ago", "yesterday", "5 minutes ago": how long ago, in words. */
-export function longAgo(at: number, now: number): string {
+function longAgo(at: number, now: number): string {
   const seconds = Math.round((at - now) / 1000);
   const steps: [Intl.RelativeTimeFormatUnit, number][] = [
     ["year", 31_536_000],

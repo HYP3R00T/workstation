@@ -22,7 +22,7 @@ type Options = NonNullable<Parameters<Stream>[2]>;
 type Response = { status: number; headers: Record<string, string> };
 
 /** A window the provider reported: its length, the share used and when it starts over. */
-export type PlanWindow = {
+type PlanWindow = {
   hours: number;
   usedPercent: number;
   resetsAt?: number;
@@ -144,7 +144,7 @@ export function limitReached(
     : { until: now + TRY_AGAIN, known: false };
 }
 
-export type SubscriptionsOptions = {
+type SubscriptionsOptions = {
   path: string;
   models: Pick<MutableModels, "streamSimple" | "getModel" | "getProvider">;
   /** The owner's model picker, as "provider/model". */

@@ -77,7 +77,7 @@ const RUNS_KEPT = 10;
 /** setTimeout's longest delay; a later time is reached by waking and setting it again. */
 const LONGEST = 2 ** 31 - 1;
 
-export type SchedulerOptions = {
+type SchedulerOptions = {
   path: string;
   runner: ScheduleRunner;
   log: Logger;

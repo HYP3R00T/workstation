@@ -161,3 +161,15 @@ test("Core's folders depend on each other one way", () => {
   const graph = folders(CORE, (path) => /^([^/]+)\//.exec(path)?.[1], false);
   assert.deepEqual(circles(graph), [["builtins", "tools"]]);
 });
+
+test("the pages that code and docs point to exist", () => {
+  const pages = execFileSync(
+    "git",
+    ["grep", "-ohE", "docs/[a-z/-]+\\.md", "--", "apps", "packages", "studios"],
+    { cwd: ROOT, encoding: "utf8" },
+  );
+  const missing = [...new Set(pages.split("\n"))].filter(
+    (page) => page !== "" && !existsSync(join(ROOT, page)),
+  );
+  assert.deepEqual(missing, []);
+});

@@ -118,7 +118,7 @@ export function runningCore(home: Home): Running | undefined {
 }
 
 /** The owner's folder a Core uses: its own environment's choice when it is running, otherwise this process's. */
-export function dataFolderOf(
+function dataFolderOf(
   home: Home,
   core: Running | undefined,
 ): Promise<DataFolder> {
@@ -132,7 +132,7 @@ export function dataFolderOf(
 }
 
 /** Stops Core gracefully: SIGTERM lets running turns end (90 s by default), then it is killed. */
-export async function stopCore(core: Running): Promise<void> {
+async function stopCore(core: Running): Promise<void> {
   if (!alive(core.pid)) return;
   process.kill(core.pid, "SIGTERM");
   for (let waited = 0; alive(core.pid) && waited < 150_000; waited += 500)
@@ -210,7 +210,7 @@ export async function healthy(
 }
 
 /** Installs the checkout's dependencies and builds the web app Core serves; throws with the output on failure. */
-export function prepareCheckout(repo: string): void {
+function prepareCheckout(repo: string): void {
   for (const args of [
     ["install", "--frozen-lockfile", "--prefer-offline"],
     ["--filter", "@workstation/web", "build"],

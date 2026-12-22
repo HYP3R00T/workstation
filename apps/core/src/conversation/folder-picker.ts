@@ -7,7 +7,7 @@ import type { FolderListing } from "@workstation/protocol";
 import { WorkspaceError } from "../shared/workspace-error.ts";
 
 /** Expands `~`, makes the path absolute and checks it is a folder Core can see. */
-export async function checkFolder(folder: string): Promise<string> {
+async function checkFolder(folder: string): Promise<string> {
   const expanded =
     folder === "~" || folder.startsWith("~/")
       ? `${homedir()}${folder.slice(1)}`

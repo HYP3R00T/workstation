@@ -52,7 +52,7 @@ function profileVariables(
 }
 
 /** A project's notes, as every conversation in it reads them. */
-export function memoryText(state: WorkspaceState, scope: string): string {
+function memoryText(state: WorkspaceState, scope: string): string {
   const notes = (state.notes ?? []).filter((note) => note.scope === scope);
   if (notes.length === 0) return "";
   const head =

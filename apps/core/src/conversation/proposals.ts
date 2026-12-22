@@ -1,5 +1,5 @@
 // Proposals: notes to keep or drop, which the owner approves or rejects in the Inbox. A review pass (the owner's cheap
-// background model) reads recent conversations and proposes them. The design note is docs/discovery/athena-steward.md.
+// background model) reads recent conversations and proposes them. The design note is docs/designs/athena-and-projects.md.
 import type { Proposal } from "@workstation/protocol";
 
 /** Decided proposals kept, newest first; pending ones are always kept. */
@@ -34,7 +34,7 @@ export function samePending(
 }
 
 /** One suggestion as a review model writes it, before Core checks it. */
-export type Suggested = {
+type Suggested = {
   scope?: string;
   action?: string;
   text?: string;

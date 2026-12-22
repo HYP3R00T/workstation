@@ -30,10 +30,10 @@ import { context, HostPart } from "./part.ts";
 import { projectAround } from "./question-view.ts";
 
 /** How many resolved questions Core keeps, so a stale card can say what happened to its question. */
-export const RESOLVED_KEEP = 50;
+const RESOLVED_KEEP = 50;
 
 /** Every unresolved question, and the newest resolved ones. */
-export function keepQuestions(questions: StoredQuestion[]): StoredQuestion[] {
+function keepQuestions(questions: StoredQuestion[]): StoredQuestion[] {
   const resolved = questions
     .filter((item) => item.resolution !== undefined)
     .sort((a, b) => (b.resolution?.at ?? 0) - (a.resolution?.at ?? 0))

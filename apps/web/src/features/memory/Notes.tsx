@@ -7,7 +7,7 @@ import { PlusIcon, XIcon } from "lucide-react";
 import { useState } from "react";
 import { call } from "@/lib/api.ts";
 
-export const notesApi = {
+const notesApi = {
   add: (scope: string, text: string) =>
     call("POST", "/api/notes", { scope, text }),
   edit: (id: string, text: string) =>

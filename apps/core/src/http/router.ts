@@ -82,7 +82,7 @@ type Values<Path> = Path extends `${string}:${infer Name}/${infer Rest}`
     ? [Value<Name>]
     : [];
 
-export type Route = {
+type Route = {
   method: string;
   path: RegExp;
   numbers: boolean[];

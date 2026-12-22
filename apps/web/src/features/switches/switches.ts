@@ -12,7 +12,7 @@ export type SwitchLevel =
 /** New values by name; null removes this level's own, so the level above decides again. */
 export type SwitchChange = Record<string, boolean | null>;
 
-export function switchesPath(level: SwitchLevel, kind: SwitchKind): string {
+function switchesPath(level: SwitchLevel, kind: SwitchKind): string {
   if (level.at === "project") return `/api/projects/${level.id}/${kind}`;
   if (level.at === "conversation")
     return `/api/conversations/${level.id}/${kind}`;

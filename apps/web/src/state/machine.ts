@@ -11,7 +11,7 @@ import { useSyncExternalStore } from "react";
 import { read as fetchJson } from "@/lib/api.ts";
 import { usePreferences } from "./preferences.tsx";
 
-export type MachineLoad = {
+type MachineLoad = {
   hostname: string;
   /** Logical CPUs. */
   cores?: number;

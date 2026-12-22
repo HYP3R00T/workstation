@@ -1,3 +1,13 @@
 # Design index
 
-No designs are recorded yet. Add a link and a short summary here when you add a design document.
+How Workstation works and why it is that way. Each page describes what is there now: change it in the same commit as the code, and delete what no longer holds. What was discussed on the way, and ideas not built, are in the git history: `git log --diff-filter=D -- docs/discovery` finds the commit that removed those notes.
+
+| Page                                          | What it covers                                                                                     |
+| --------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| [Code map](code-map.md)                       | The packages, the folders of Core and the web app, which may use which, and where to put new code  |
+| [Core and its protocol](core-and-protocol.md) | Sign-in, the event stream, sends and crashes, model providers, the engine that wraps Pi            |
+| [Agents](agents.md)                           | What an agent is made of, the prompt, agent files, tools and switches, workers, questions          |
+| [Athena and projects](athena-and-projects.md) | The coordinators, their files and memory, the work ledger, who said what, developing Workstation   |
+| [Data and settings](data-and-settings.md)     | The owner's folder and the machine folder, a new computer, backups, updates, how settings are kept |
+| [Studios](studios.md)                         | What a studio is, its two parts, what it may reach, reloading, what is not built                   |
+| [UI conventions](ui-conventions.md)           | Icons, wayfinding, sizes, text levels, contrast, the showcase                                      |

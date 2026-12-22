@@ -2,8 +2,9 @@
 
 import { cn } from "@workstation/ui";
 import type { ReactNode } from "react";
+
 /** A key in the hint line under the box, drawn as a small keycap. */
-export function HintKey({ children }: { children: ReactNode }) {
+function HintKey({ children }: { children: ReactNode }) {
   return (
     <kbd className="inline-grid h-4 min-w-4 place-items-center rounded border border-border/70 px-1 font-sans text-[10px] leading-none">
       {children}

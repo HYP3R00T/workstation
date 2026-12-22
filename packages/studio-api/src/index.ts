@@ -1,6 +1,6 @@
 // What a studio may use of Workstation, and the only platform package a studio imports. Types only: a studio imports
 // them with `import type`, so its code needs nothing at run time but what Core and the app hand it. The design note is
-// docs/discovery/studio-plugins.md.
+// docs/designs/studios.md.
 
 /** `studio.json`, at the top of a studio's folder. */
 export type StudioManifest = {

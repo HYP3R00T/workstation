@@ -3,7 +3,7 @@
 import { useSyncExternalStore } from "react";
 
 export type TextSize = 13 | 14 | 15 | 16;
-export type Motion = "full" | "reduced";
+type Motion = "full" | "reduced";
 export type Reading = { textSize: TextSize; motion: Motion };
 
 const KEY = "workstation.reading";

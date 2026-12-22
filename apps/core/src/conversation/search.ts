@@ -1,10 +1,10 @@
 // Searching past conversations: a SQLite FTS5 index over what the person and the agents said (no tool output, which
 // is large, noisy and the main way untrusted text would get in). The index is derived and can be deleted at any time:
 // it is brought up to date from the conversations themselves before each search, reading only what is new since the
-// last one. See docs/discovery/memory-approach.md (option B) and docs/discovery/athena-steward.md.
+// last one. See docs/designs/athena-and-projects.md.
 import { DatabaseSync } from "node:sqlite";
 
-export type TranscriptLine = {
+type TranscriptLine = {
   id: number;
   role: "user" | "assistant";
   text: string;

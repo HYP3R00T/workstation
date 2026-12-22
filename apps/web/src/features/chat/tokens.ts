@@ -37,7 +37,7 @@ export type TokenContext = {
   hold?: number;
 };
 
-export type TokenKind = {
+type TokenKind = {
   id: string;
   find(text: string, context: TokenContext): TokenMatch[];
 };
@@ -86,7 +86,7 @@ const mentions: TokenKind = {
 };
 
 /** A website that gets its own icon and a readable label for its links. */
-export type LinkSite = {
+type LinkSite = {
   id: string;
   /** The label and hover hint for a link of this site, or nothing when the link is not one this entry knows. */
   describe(url: URL): { label: string; title: string } | undefined;
@@ -145,7 +145,7 @@ const anyLink: LinkSite = {
 };
 
 /** The sites with their own icon, first match wins; `anyLink` comes last and takes every other address. */
-export const LINK_SITES: LinkSite[] = [github, anyLink];
+const LINK_SITES: LinkSite[] = [github, anyLink];
 
 const URL_PATTERN = /(?<![\w/])https?:\/\/[^\s<>"'`]+/g;
 

@@ -52,10 +52,7 @@ function chip(text: string, token: TokenMatch): HTMLSpanElement {
 }
 
 /** The nodes for `text`: plain text between chips, and a line break after a final newline (which would not show). */
-export function buildNodes(
-  text: string,
-  tokens: readonly TokenMatch[],
-): Node[] {
+function buildNodes(text: string, tokens: readonly TokenMatch[]): Node[] {
   const nodes: Node[] = [];
   let at = 0;
   for (const token of tokens) {

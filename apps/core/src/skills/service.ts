@@ -24,7 +24,7 @@ import {
 /** How long a scan is reused: long enough for one request, short enough that a new skill shows up at once. */
 const FRESH_MS = 2_000;
 
-export type SkillServiceOptions = {
+type SkillServiceOptions = {
   /** The owner's home folder, where `~/.agents` and the rest live. */
   userHome?: string;
   /** Workstation's data folder; its `skills` folder is a root. */

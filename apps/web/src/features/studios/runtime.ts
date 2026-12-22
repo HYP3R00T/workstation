@@ -1,7 +1,7 @@
 // The studios in the app: the list from Core, the screens and chat cards each switched-on studio registers, and its
 // stream. A studio's screens are one script Core builds (studios/host.ts in Core); it takes React, the shared UI and
 // the icons from the app through `window.__workstationShared` rather than bundling its own. A rebuild is announced on
-// the studio's stream, and the screens are loaded again. The design note is docs/discovery/studio-plugins.md.
+// the studio's stream, and the screens are loaded again. The design note is docs/designs/studios.md.
 
 import type {
   StudioInfo,
@@ -17,13 +17,13 @@ import type {
 import { useSyncExternalStore } from "react";
 import { read, request } from "@/lib/api.ts";
 
-export type StudioScreen = {
+type StudioScreen = {
   id: string;
   title: string;
   component: Component<StudioScreenProps>;
 };
 
-export type LoadedStudio = {
+type LoadedStudio = {
   info: StudioInfo;
   screens: StudioScreen[];
   /** By the tool's full name, as the model calls it. */
@@ -41,7 +41,7 @@ export type StudioView = {
   params: Record<string, string>;
 };
 
-export type StudiosState = {
+type StudiosState = {
   list: StudioList | undefined;
   loaded: Readonly<Record<string, LoadedStudio>>;
   view: StudioView | undefined;
@@ -93,7 +93,7 @@ export function closeStudio(): void {
 }
 
 /** The prefix Core puts before a studio's tool names (`video_cut`). */
-export function toolPrefix(id: string): string {
+function toolPrefix(id: string): string {
   return `${id.replace(/-/g, "_")}_`;
 }
 

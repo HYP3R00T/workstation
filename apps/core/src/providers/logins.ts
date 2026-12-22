@@ -14,7 +14,7 @@ import type {
 import type { Logger } from "../logging/logger.ts";
 import { RequestError } from "../shared/errors.ts";
 
-export const MAX_ERROR_CHARS = 400;
+const MAX_ERROR_CHARS = 400;
 
 export class ProviderError extends RequestError {}
 
@@ -24,7 +24,7 @@ type PendingPrompt = {
   reject: (error: Error) => void;
 };
 
-export type ActiveLogin = {
+type ActiveLogin = {
   state: LoginState;
   abort: AbortController;
   pending: PendingPrompt | undefined;
@@ -35,7 +35,7 @@ export function redact(text: string): string {
   return text.replace(/[A-Za-z0-9_\-.~+/=]{24,}/g, "[hidden]");
 }
 
-export function applyEvent(state: LoginState, event: AuthEvent): void {
+function applyEvent(state: LoginState, event: AuthEvent): void {
   switch (event.type) {
     case "auth_url":
       state.authUrl = {

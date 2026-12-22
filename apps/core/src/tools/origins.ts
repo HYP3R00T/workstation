@@ -14,7 +14,7 @@ const core = (relative: string) =>
   fileURLToPath(new URL(relative, import.meta.url));
 const durable = (relative: string) => join(durableDir, "dist", relative);
 
-export type ToolOrigin = { source: string; file?: string };
+type ToolOrigin = { source: string; file?: string };
 
 /** Durable's tools by name, with the file their built code is in. */
 const DURABLE_FILES: Record<string, string> = {

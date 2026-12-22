@@ -103,7 +103,7 @@ export function picturePath(path: string, ext: string, n: number): string {
   return `${stem}${n === 0 ? "" : `-${n + 1}`}${ending}`;
 }
 
-export const generateImage = defineTool({
+const generateImage = defineTool({
   name: "generate_image",
   description:
     "Draw a picture from a description, or change pictures you give it, and save it as a file. The owner sees it in the conversation and you see it in the result. Describe the subject, style, composition, colours and any exact words to show. For diagrams, icons or anything better written as SVG, HTML or code, write that instead. Each call costs money: draw one, look at it, then change it if needed.",
@@ -390,7 +390,7 @@ function modelLine(
   ].join(", ")}`;
 }
 
-export const listModels = defineTool({
+const listModels = defineTool({
   name: "list_models",
   description:
     "The models you can use here, by what they do. chat: for a worker you start with the agent tool. image: for generate_image. decision: for decide, small models that only answer typed questions with odds, which makes them the cheapest and steadiest at it. Prices are list prices; a subscription is not billed by them. Look here before building something that needs a model, or when the usual one does not fit.",

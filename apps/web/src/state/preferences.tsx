@@ -28,12 +28,12 @@ import { request } from "@/lib/api.ts";
 const CLIENT_KEY = "workstation.client";
 const MACHINE_KEY = "workstation.machine.local";
 
-export type ClientPreferences = {
+type ClientPreferences = {
   values: Record<string, unknown>;
   keybindings: KeyRule[];
 };
 
-export type PreferencesApi = {
+type PreferencesApi = {
   /** Every set value, client and machine, and the key rules. Undefined until loaded. */
   preferences: ClientPreferences | undefined;
   value(key: SettingKey): unknown;

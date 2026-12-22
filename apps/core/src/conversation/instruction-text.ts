@@ -1,7 +1,7 @@
 // Workstation's own words to every agent: where it runs, how to work, and how to read a message.
 
 /** What every conversation is told about where it runs. */
-export const WORKSTATION =
+const WORKSTATION =
   "You run inside Workstation, an app on the owner's own computer where they work with AI agents across their projects.";
 
 /**
@@ -19,7 +19,7 @@ export const MESSAGES_RULE = [
 ].join("\n");
 
 /** How every agent works, whoever it is: the habits a profile or a skill would otherwise have to repeat. */
-export const WORKING_HABITS = [
+const WORKING_HABITS = [
   "How to work:",
   "- Do what was asked. Lead your answer with the result, in a few plain sentences.",
   "- Look before you answer. For a project assessment, use the project's design or discovery index, then verify claims about missing capabilities against their implementations or tests. State what you could not establish.",

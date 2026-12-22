@@ -1,6 +1,6 @@
 // Preferences › Instructions: every place text reaches a model, in the order the model sees it: what is found and
 // listed for each request, then the five parts of the instructions (base, you, profile, place, state). Workstation's
-// own texts are fixed; the owner's are edited here or on the page a row jumps to. See docs/discovery/primitives.md.
+// own texts are fixed; the owner's are edited here or on the page a row jumps to. See docs/designs/agents.md.
 
 import type { PromptList } from "@workstation/protocol";
 import type { PreferenceTab } from "@workstation/protocol/settings";

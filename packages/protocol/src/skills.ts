@@ -1,5 +1,5 @@
 // Skills and folder instruction files: what Core found on the machine, and the switches that turn skills on and off.
-// The design note is docs/discovery/advanced-controls-skills-workflows.md, section 4.
+// The design note is docs/designs/agents.md
 import { z } from "zod";
 
 /**

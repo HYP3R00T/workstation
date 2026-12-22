@@ -195,7 +195,7 @@ export function holds(when: string | undefined, context: Context): boolean {
 }
 
 /** The clauses joined by `&&` at the top: a rule with more of them is more specific. */
-export function conjuncts(when: string | undefined): When[] {
+function conjuncts(when: string | undefined): When[] {
   if (when === undefined || when.trim() === "") return [];
   const out: When[] = [];
   const walk = (node: When) => {

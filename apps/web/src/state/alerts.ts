@@ -4,7 +4,7 @@
 import type { ConversationInfo } from "@workstation/protocol";
 import { failureText, type RunState, runState } from "./run-state.ts";
 
-export type Alert = {
+type Alert = {
   id: number;
   kind: "waiting" | "failed" | "finished";
   title: string;

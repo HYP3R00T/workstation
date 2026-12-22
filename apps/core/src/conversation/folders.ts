@@ -8,7 +8,7 @@ import { mkdir, realpath, rm } from "node:fs/promises";
 import { homedir } from "node:os";
 import { isAbsolute, join, relative, resolve } from "node:path";
 
-export const DEFAULT_WORKSTATION_FOLDER = "~/Workstation";
+const DEFAULT_WORKSTATION_FOLDER = "~/Workstation";
 
 /** `~` expanded (to `home`) and the path made absolute; an empty or relative setting means the default. */
 export function workstationRoot(

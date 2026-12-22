@@ -51,7 +51,7 @@ import {
   searchEntries,
 } from "./search.ts";
 
-export const TAB_ICONS: Record<PreferenceTab, typeof PaletteIcon> = {
+const TAB_ICONS: Record<PreferenceTab, typeof PaletteIcon> = {
   appearance: PaletteIcon,
   application: LaptopIcon,
   keyboard: KeyboardIcon,
@@ -103,7 +103,7 @@ export const NAV_TITLES: Record<
   about: { title: "About", line: "Version, updates, credits" },
 };
 
-export const PLACE_TITLES = {
+const PLACE_TITLES = {
   client: { title: "This browser", hint: "Kept in this browser only" },
   machine: { title: "Machine", hint: "Kept by the machine's Core" },
   projects: { title: "Projects", hint: "Each project's own settings" },

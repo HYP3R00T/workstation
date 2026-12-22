@@ -8,8 +8,8 @@ import {
 } from "../engine/ai-faux.ts";
 import { unwrap } from "../provenance/envelope.ts";
 
-export const ECHO_PROVIDER = "echo";
-export const ECHO_MODEL = "echo-1";
+const ECHO_PROVIDER = "echo";
+const ECHO_MODEL = "echo-1";
 
 function lastUserText(messages: readonly Message[]): string {
   for (let index = messages.length - 1; index >= 0; index--) {
@@ -25,7 +25,7 @@ function lastUserText(messages: readonly Message[]): string {
   return "";
 }
 
-export const echoAnswer: FauxResponseFactory = (context) =>
+const echoAnswer: FauxResponseFactory = (context) =>
   fauxAssistantMessage(lastUserText(context.messages));
 
 export function createEchoProvider() {

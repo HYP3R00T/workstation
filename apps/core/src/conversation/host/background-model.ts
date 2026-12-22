@@ -5,7 +5,7 @@ import { titleFrom } from "../workspace.ts";
 import { HostPart } from "./part.ts";
 
 /** How much of the first message the title model reads: enough to know the subject, and cheap. */
-export const TITLE_INPUT_CHARS = 1500;
+const TITLE_INPUT_CHARS = 1500;
 
 export class BackgroundModel extends HostPart {
   /** The owner's cheap background model (Preferences, Conversation titles), or undefined when none is chosen. */

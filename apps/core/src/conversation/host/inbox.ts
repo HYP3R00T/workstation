@@ -4,7 +4,7 @@ import type { StoredInboxItem } from "../workspace.ts";
 import { HostPart } from "./part.ts";
 
 /** How many inbox items Core keeps. */
-export const INBOX_KEEP = 100;
+const INBOX_KEEP = 100;
 
 export class Inbox extends HostPart {
   /** Adds an item to the owner's inbox, unless one with its key is there. The newest hundred are kept. */

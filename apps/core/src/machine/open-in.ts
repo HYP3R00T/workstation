@@ -86,7 +86,7 @@ const EDITORS: readonly (OpenApp & Launch)[] = [
 
 export type OpenInApps = { terminals: OpenApp[]; editors: OpenApp[] };
 
-export class OpenInError extends RequestError {}
+class OpenInError extends RequestError {}
 
 const listing = ({ id, name, inTerminal }: OpenApp): OpenApp => ({
   id,

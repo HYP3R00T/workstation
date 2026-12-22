@@ -21,7 +21,7 @@ export type FontChoice = {
 const SANS = "ui-sans-serif, system-ui, sans-serif";
 const MONO = "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
 
-export const BUILTIN_FONTS: readonly FontChoice[] = [
+const BUILTIN_FONTS: readonly FontChoice[] = [
   {
     id: "geist",
     name: "Geist",
@@ -110,7 +110,7 @@ type StoredFont = {
 const DB = "workstation-fonts";
 const STORE = "fonts";
 /** The largest font file accepted. */
-export const MAX_FONT_BYTES = 5 * 1024 * 1024;
+const MAX_FONT_BYTES = 5 * 1024 * 1024;
 
 function open(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {

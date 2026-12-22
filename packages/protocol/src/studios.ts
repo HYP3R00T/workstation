@@ -1,7 +1,7 @@
 // Studios: the apps the owner adds to Workstation.
 import { z } from "zod";
 
-/** A studio Core found in its studio folders: `GET /api/studios`. The design note is docs/discovery/studio-plugins.md. */
+/** A studio Core found in its studio folders: `GET /api/studios`. The design note is docs/designs/studios.md. */
 export const StudioInfo = z.object({
   /** Its folder-safe name, from its manifest. */
   id: z.string(),

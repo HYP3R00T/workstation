@@ -1,0 +1,85 @@
+# Agents
+
+What every agent in Workstation is made of. Athena, a project's coordinator, a worker and the owner's own agents are built from the same parts.
+
+## The five parts
+
+- **Instructions.** Text in layers, general before specific.
+- **Skill.** A folder with a `SKILL.md`. The prompt has one line per skill, and the agent reads the file when a task needs it.
+- **Tool.** Something the agent can call. Tools come in groups.
+- **Profile.** A Markdown file that says who the agent is and which tools it starts with.
+- **Conversation.** Where an agent runs. A conversation can start children, which report back to it.
+
+## How an agent reaches the world
+
+Use the first of these that works, so that new tools stay rare:
+
+1. A command line program through `bash`. The owner's stored secrets are in the shell's environment by name.
+2. A skill with a script, for a service that has an API and no program.
+3. A tool written in Core, only when it needs Core's own state: asking the owner, starting an agent, schedules, the admin tools.
+
+Nothing asks before a tool runs. A tool that is on is allowed, and the agent asks with `ask_human` where a decision is the owner's. Workstation does not sandbox agents.
+
+## The prompt
+
+Durable puts these sections first: the folder's `AGENTS.md` and `CLAUDE.md`, the skills list, the agents list, and a note on tools that are off. Then come the instructions, built by `instructionLayers` in `apps/core/src/conversation/instruction-layers.ts`:
+
+1. **Base.** Workstation's own text, the same for everyone.
+2. **Owner.** Personalization, then the owner's instructions for every conversation.
+3. **Profile.** Who the agent is, then the role it plays when it was started with one.
+4. **Place.** The project, its folders, where files go; then the project's, the section's and the conversation's own instructions.
+5. **State.** What changes while it runs: status, notes, Athena's briefing.
+
+A coordinator's page and a project's settings show the whole prompt live, each part with its source and size, from the same code a turn uses.
+
+## Agent files
+
+A Markdown file with frontmatter, in the format Claude Code reads. The body is the agent's instructions.
+
+| Field                     | Meaning                                                                                          |
+| ------------------------- | ------------------------------------------------------------------------------------------------ |
+| `name`, `description`     | Required. The description is what a model reads to choose the agent                              |
+| `tools`                   | The only tools it keeps. Missing means the conversation's                                        |
+| `on`, `off`               | Tools that start on or off for it. A switch set on the conversation still wins                   |
+| `disallowedTools`         | Tools it does not get. In Athena's, the coordinator's and the worker's profile it reads as `off` |
+| `model`                   | The model it runs on. Missing or `inherit` means the conversation's                              |
+| `skills`                  | Skills loaded when it starts                                                                     |
+| `agents`                  | Which agents its prompt lists: `none`, `all` or names                                            |
+| `workers`                 | The profile its children get, for Athena's and the coordinator's files                           |
+| `mode`                    | `be` or `ask`, below                                                                             |
+| `maxTurns`                | A limit when it runs as a child                                                                  |
+| `tone`, `avatar`, `color` | How it speaks and looks                                                                          |
+
+Claude's tool names are read as Workstation's: `Read`, `Write`, `Edit` and `Bash` as they are, `Grep` and `Glob` as `read`, so an agent that only reads is not handed the shell.
+
+Files are looked for nearest first: `.agents/agents` in the project's folder and its parents up to the repository's root, `~/.agents/agents`, then `.claude/agents` and the agents of Claude plugins, then Workstation's own profiles. The first file with a name wins, and the others show as shadowed. Workstation writes only to `~/.agents/agents`. A file there named `athena`, `coordinator` or `worker` replaces that profile; a project's or a plugin's file cannot.
+
+## Be and ask
+
+- `#name` at the start of a message turns the conversation into that agent. The history stays. `#` alone turns it back. One agent at a time.
+- An agent with `mode: ask` runs as a child instead and reports back.
+- A model starts a child with the `agent` tool.
+- `$name` loads a skill. Several can be loaded at once.
+
+A new conversation starts as the agent its project names, or else the machine's, or none.
+
+## Switches
+
+Tools, skills and agents are switched at three levels: the machine, a project, a conversation. The most specific level that says something wins, and clearing it goes back to the level below. All three are read by `apps/core/src/shared/switches.ts`.
+
+## The `agent` tool
+
+One tool hands work to another agent and tends the ones left running (`apps/core/src/tools/agent`).
+
+- `start` with a `task`: a child does it and its answer comes back. `agent` names the role it plays. With `background`, the caller goes on and the answer arrives as a message.
+- `message`, `wait`, `stop` and `list` are for background agents.
+
+A child sees none of its parent's conversation, starts from a copy of its tool switches, and cannot ask the owner or start agents of its own. Core checks a background worker's report against what the worker did before its parent sees it: a claim that something was committed, pushed or tested needs a matching command in its history. A report that fails goes back once with the reasons.
+
+## Questions to the owner
+
+`ask_human` asks and waits without holding anything, so a question survives a restart. The owner may answer, decline, or discuss first.
+
+A question is one record that every view shares: the conversation that asked, Athena's, and the Inbox. It is `pending`, `saved` (answer later) or `resolved`. A second answer is refused. A message typed while a question waits sets it aside in a conversation of the owner's own; in a coordinator's or a worker's it waits its turn and settles nothing.
+
+A coordinator that asks on behalf of a worker names it. The question is then held by Core, the coordinator goes on, and the answer goes to the worker with Core's record of the owner's words.

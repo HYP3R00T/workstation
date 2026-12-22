@@ -1,7 +1,7 @@
 // Optional built-in extensions: tool groups that ship with Core but are not part of its kernel. Each has a manifest
 // (who it is for, where its code is) and a group factory, and is loaded through the same door that outside extensions
 // will use. The kernel keeps only what needs the host: the coding tools, `ask_human`, and the `agent` tool. The design note is
-// docs/discovery/engine-seam-and-layers.md.
+// docs/designs/core-and-protocol.md.
 import { fileURLToPath } from "node:url";
 import type { ToolGroupEntry } from "../tools/catalog.ts";
 import { adminGroup } from "./admin/admin.ts";
@@ -9,7 +9,7 @@ import { decisionsGroup, imagesGroup, modelsGroup } from "./models/tool.ts";
 import { scheduleGroup } from "./schedule/tool.ts";
 import { webGroup } from "./web/tool.ts";
 
-export type BuiltinManifest = {
+type BuiltinManifest = {
   /** The tool group's ID. */
   id: string;
   name: string;

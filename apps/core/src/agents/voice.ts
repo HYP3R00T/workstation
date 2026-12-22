@@ -1,6 +1,6 @@
 // How an agent speaks: its `tone` and name, as text in its instructions. `concise`, `friendly` and `formal` have
 // canned wording; any other tone is free text and is used as written. The design note is
-// docs/discovery/agents-registry-and-modes.md, section 7.
+// docs/designs/agents.md
 import type { AgentDef } from "@workstation/protocol";
 
 export const TONES: Record<string, string> = {

@@ -2,7 +2,7 @@
 // `notes.md` in the project's folder under the Workstation folder, where the owner can read and edit them like any
 // other file. The file is the truth: Core reads it before a conversation in the project answers, and keeps a copy in
 // the workspace so the notes have IDs and reach the screens. The coordinator writes it only through `admin_remember`
-// and `admin_forget`, so it needs no file tools. See docs/discovery/primitives.md.
+// and `admin_forget`, so it needs no file tools. See docs/designs/agents.md.
 import { randomUUID } from "node:crypto";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";

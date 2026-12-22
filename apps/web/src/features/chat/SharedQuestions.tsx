@@ -69,7 +69,7 @@ function Origin({
 }
 
 /** One shared question: its card while it waits, one line once saved or settled. */
-export function SharedQuestion({
+function SharedQuestion({
   info,
   onOpen,
 }: {
@@ -120,7 +120,7 @@ const recentlySettled = (info: QuestionInfo, now: number) =>
   (info.resolution?.at ?? 0) > now - SETTLED_SHOWN_MS;
 
 /** A project's question, or one a worker waits on: the decisions Athena surfaces. Her own questions show in her chat. */
-export function coordinatedQuestions(
+function coordinatedQuestions(
   workspace: Workspace | undefined,
 ): QuestionInfo[] {
   return (workspace?.questions ?? []).filter(

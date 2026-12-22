@@ -24,13 +24,13 @@ export function sessionCookieName(home: string, defaultHome: string): string {
 }
 
 export const LOGIN_CODE_TTL_MS = 5 * 60 * 1000;
-export const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
 const secret = (): string => randomBytes(32).toString("base64url");
 const hash = (value: string): string =>
   createHash("sha256").update(value).digest("hex");
 
-export async function loadOrCreateToken(path: string): Promise<string> {
+async function loadOrCreateToken(path: string): Promise<string> {
   try {
     const token = (await readFile(path, "utf8")).trim();
     if (token.length >= 32) return token;

@@ -1,7 +1,7 @@
 // Texts Workstation writes to models outside the owner's instruction layers, each with a name and a fixed text kept
 // here. Variables are written `{name}`. Whoever wants other wording writes their own instructions or skills.
 
-export type PromptDefault = {
+type PromptDefault = {
   id: string;
   title: string;
   /** Where the text is used, in a sentence. */
@@ -11,7 +11,7 @@ export type PromptDefault = {
   variables?: readonly string[];
 };
 
-export const PROMPT_DEFAULTS = [
+const PROMPT_DEFAULTS = [
   {
     id: "skills.preface",
     title: "Skills list",
@@ -60,7 +60,7 @@ export const PROMPT_DEFAULTS = [
   },
 ] as const satisfies readonly PromptDefault[];
 
-export type PromptId = (typeof PROMPT_DEFAULTS)[number]["id"];
+type PromptId = (typeof PROMPT_DEFAULTS)[number]["id"];
 
 /** The texts, with `{name}` variables filled in where each is used. */
 export class PromptTexts {

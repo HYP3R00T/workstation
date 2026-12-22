@@ -81,12 +81,12 @@ function file(name: string) {
 }
 
 /** The provider's logo file, the coloured one when there is one, or undefined when there is none. */
-export function logoOf(provider: string) {
+function logoOf(provider: string) {
   return file(iconName(provider));
 }
 
 /** The model family's logo file, or undefined when the family is not known here. */
-export function modelLogoOf(modelId: string) {
+function modelLogoOf(modelId: string) {
   const id = modelId.toLowerCase();
   const family = FAMILIES.find(([pattern]) => pattern.test(id));
   return family === undefined ? undefined : file(family[1]);

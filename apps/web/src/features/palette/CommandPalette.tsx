@@ -68,13 +68,13 @@ function remember(id: string): void {
 }
 
 /** A thread or a studio the palette can open, besides the commands. */
-export type PaletteThread = {
+type PaletteThread = {
   id: number;
   title: string;
   where: string;
   state: "working" | "waiting" | "parked" | "failed" | "unread" | "idle";
 };
-export type PaletteStudio = { id: string; name: string; state: string };
+type PaletteStudio = { id: string; name: string; state: string };
 
 export function CommandPalette({
   threads = [],

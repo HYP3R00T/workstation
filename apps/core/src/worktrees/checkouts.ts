@@ -2,7 +2,7 @@
 // agents make every change. The owner's tree stays as it is: two trees, never one per worker. Workers in the same
 // project take turns in it (folder-lock.ts), and it is synced from the main tree's branch before new work when it has
 // nothing uncommitted. A change reaches the main tree only by a merge (scripts/merge-dev.ts). The design note is
-// docs/discovery/athena-steward.md.
+// docs/designs/athena-and-projects.md.
 
 import { execFile } from "node:child_process";
 import { access } from "node:fs/promises";
@@ -99,7 +99,7 @@ export async function devWorktree(
   }
 }
 
-export type DevState = {
+type DevState = {
   path: string;
   branch: string;
   /** The main tree's branch, which it syncs from and merges into. */

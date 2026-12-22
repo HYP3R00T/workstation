@@ -1,7 +1,7 @@
 // Where a message an agent receives came from. Every message placed in a conversation carries who sent it, how far it
 // may be trusted and why the agent was woken, so another agent's request is never mistaken for the owner's approval.
 // Core decides all three; nothing a client or a model sends can set them. The design note is
-// docs/discovery/message-provenance.md.
+// docs/designs/athena-and-projects.md.
 import { z } from "zod";
 
 /**

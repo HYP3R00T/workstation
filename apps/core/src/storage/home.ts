@@ -6,7 +6,7 @@
 //
 //   The owner's folder (`resolveDataFolder`, `~/Workstation` unless moved): the coordinator's files, projects, conversations'
 //   outputs, settings, setup notes and the conversation store. Any name, anywhere, theirs to track with git or back up.
-//   See docs/discovery/data-folder.md.
+//   See docs/designs/data-and-settings.md.
 //
 // Everything is owner-only: folders 0700, files 0600.
 import { randomUUID } from "node:crypto";
@@ -100,9 +100,9 @@ export type DataFolder = {
 };
 
 /** The layout `workstation.json` records; a later layout raises it. */
-export const DATA_LAYOUT = 1;
-export const DEFAULT_DATA_FOLDER = "~/Workstation";
-export const LOCAL_FOLDER_SETTING = "workstation.folder";
+const DATA_LAYOUT = 1;
+const DEFAULT_DATA_FOLDER = "~/Workstation";
+const LOCAL_FOLDER_SETTING = "workstation.folder";
 
 export function dataFolderAt(root: string): DataFolder {
   const settings = join(root, "settings");
@@ -128,7 +128,7 @@ export function dataUserHome(home: Home, userHome = homedir()): string {
 }
 
 /** `~` expanded against `userHome`; a relative or empty path means the default. */
-export function expandFolder(value: string, userHome: string): string {
+function expandFolder(value: string, userHome: string): string {
   const text = value.trim() === "" ? DEFAULT_DATA_FOLDER : value.trim();
   const expanded =
     text === "~" || text.startsWith("~/")

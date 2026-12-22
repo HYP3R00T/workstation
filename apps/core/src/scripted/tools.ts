@@ -4,7 +4,7 @@ import { num, obj, str } from "../engine/schema.ts";
 import type { ToolGroupEntry } from "../tools/catalog.ts";
 
 /** A tool that prints numbered lines slowly: a long output, for previews and for crashes in the middle of a tool. */
-export function createStubTools(options: { lineDelayMs: number }) {
+function createStubTools(options: { lineDelayMs: number }) {
   const report = defineTool({
     name: "stub_report",
     description: "Print a numbered report of the given number of lines.",

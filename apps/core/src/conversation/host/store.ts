@@ -18,7 +18,8 @@ import {
 import { context, HostPart } from "./part.ts";
 
 import type { HostParts } from "./parts.ts";
-export type WorkspaceClient = (workspace: Workspace) => void;
+
+type WorkspaceClient = (workspace: Workspace) => void;
 
 export class WorkspaceStore extends HostPart {
   state: WorkspaceState;
