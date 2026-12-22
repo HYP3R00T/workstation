@@ -56,6 +56,21 @@ test("a folder put in Core's own studio folder is found, and open pages are told
   assert.equal(on.body.running, true, on.body.error);
 });
 
+test("what a studio's Core part emits comes on the page's one stream", async () => {
+  const stream = await EventStream.open(core.url, cookie);
+  await request("POST", "/api/studios/hello/api/count");
+  const { event } = await stream.next(
+    "studio",
+    ({ id, event }) => id === "hello" && event.kind === "event",
+  );
+  assert.deepEqual(event, {
+    kind: "event",
+    type: "counted",
+    data: { count: 1 },
+  });
+  await stream.close();
+});
+
 test("a changed studio.json is taken, and one that cannot be read leaves the studio running", async () => {
   const file = join(core.data.studioCode, "hello", "studio.json");
   const manifest = {

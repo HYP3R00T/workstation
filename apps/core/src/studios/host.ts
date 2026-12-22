@@ -9,6 +9,7 @@ import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import type {
   Project,
+  ServerEvent,
   StudioInfo,
   StudioList,
   StudioProblem,
@@ -63,13 +64,16 @@ type Entry = {
   core: CorePart;
   web: WebPart;
   problems: Problems;
-  listeners: Set<(event: StudioStreamEvent) => void>;
   watcher?: FSWatcher;
   timer?: NodeJS.Timeout;
   changed: Set<string>;
   /** What is done to it, one after another: never two starts or stops at once. */
   queue: Promise<void>;
 };
+
+type Listener = (
+  event: Extract<ServerEvent, { type: "studios" | "studio" }>,
+) => void;
 
 export type StudioTiming = {
   /** Notice new and removed studio folders, and reload on change. On by default; tests turn it off and call `reload`. */
@@ -105,7 +109,7 @@ export class StudioHost {
   /** Scans one after another, never two at once. */
   #scans: Promise<void> = Promise.resolve();
   #looking: NodeJS.Timeout | undefined;
-  readonly #listListeners = new Set<(list: StudioList) => void>();
+  readonly #listeners = new Set<Listener>();
 
   private constructor(options: StudioHostOptions, config: StudioConfig) {
     this.#options = options;
@@ -207,16 +211,18 @@ export class StudioHost {
     };
   }
 
-  /** Sends the list now, and again whenever a studio comes, goes or is switched. */
-  subscribe(listener: (list: StudioList) => void): () => void {
-    this.#listListeners.add(listener);
-    listener(this.list());
-    return () => this.#listListeners.delete(listener);
+  /**
+   * Sends the list now and whenever a studio comes, goes or is switched, a studio's info when it changes (a rebuild, a
+   * reload, an error), and the events the Core parts emit.
+   */
+  subscribe(listener: Listener): () => void {
+    this.#listeners.add(listener);
+    listener({ type: "studios", list: this.list() });
+    return () => this.#listeners.delete(listener);
   }
 
   #tellList(): void {
-    const list = this.list();
-    for (const listener of this.#listListeners) listener(list);
+    this.#send({ type: "studios", list: this.list() });
   }
 
   get(id: string): StudioInfo {
@@ -365,13 +371,6 @@ export class StudioHost {
     );
   }
 
-  /** Follows a studio: its info when it changes (a rebuild, a reload, an error) and the events its Core part emits. */
-  follow(id: string, listener: (event: StudioStreamEvent) => void): () => void {
-    const entry = this.#entry(id);
-    entry.listeners.add(listener);
-    return () => entry.listeners.delete(listener);
-  }
-
   /** Reloads a studio now, as a change to its files would: for tests, and the studios page's reload button. */
   async reload(id: string): Promise<StudioInfo> {
     const entry = this.#entry(id);
@@ -438,7 +437,11 @@ export class StudioHost {
   }
 
   #publish(entry: Entry, event: StudioStreamEvent): void {
-    for (const listener of entry.listeners) {
+    this.#send({ type: "studio", id: entry.manifest.id, event });
+  }
+
+  #send(event: Parameters<Listener>[0]): void {
+    for (const listener of this.#listeners) {
       try {
         listener(event);
       } catch {}
@@ -501,7 +504,6 @@ export class StudioHost {
         pauses,
         stuckMs,
       }),
-      listeners: new Set(),
       changed: new Set(),
       web: new WebPart(),
       problems,

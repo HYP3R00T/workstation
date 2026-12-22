@@ -1,4 +1,4 @@
-// Studios: the list and switches, and each one's screens, routes and stream (studios/host.ts).
+// Studios: the list and switches, and each one's screens and routes (studios/host.ts).
 
 import {
   SetStudio,
@@ -9,10 +9,10 @@ import {
 import { RequestError } from "../../shared/errors.ts";
 import type { StudioHost } from "../../studios/host.ts";
 import type { HttpOptions } from "../handler.ts";
-import { type Api, type Call, have, SENT } from "../router.ts";
+import { type Api, type Call, have } from "../router.ts";
 import { readJson } from "../wire.ts";
 
-export function studiosRoutes({ on, streams, options }: Api): void {
+export function studiosRoutes({ on, options }: Api): void {
   const studios = () => have(options.studios, "Studios");
   on("GET", "/api/studios", () => studios().list());
   on("PUT", "/api/studio-folders", async (c) =>
@@ -38,13 +38,6 @@ export function studiosRoutes({ on, streams, options }: Api): void {
   on("GET", "/api/studios/:id/web.css", (c, id) =>
     c.send("text/css; charset=utf-8", studios().webStyles(id)),
   );
-  on("GET", "/api/studios/:id/stream", (c, id) => {
-    const host = studios();
-    host.get(id);
-    const stream = streams.open(c.req, c.res, c.session.id);
-    stream.onClose(host.follow(id, (event) => stream.send(event.kind, event)));
-    return SENT;
-  });
 }
 
 /** A studio's own routes, whatever paths it declared. */

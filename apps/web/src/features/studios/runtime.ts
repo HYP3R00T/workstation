@@ -1,7 +1,7 @@
 // The studios in the app: the list from Core, the screens and chat cards each switched-on studio registers, and its
-// stream. A studio's screens are one script Core builds (studios/host.ts in Core); it takes React, the shared UI and
+// events. A studio's screens are one script Core builds (studios/host.ts in Core); it takes React, the shared UI and
 // the icons from the app through `window.__workstationShared` rather than bundling its own. A rebuild is announced on
-// the studio's stream, and the screens are loaded again. The design note is docs/designs/studios.md.
+// the app's stream, and the screens are loaded again. The design note is docs/designs/studios.md.
 
 import type {
   StudioInfo,
@@ -56,7 +56,6 @@ const eventListeners = new Map<
   string,
   Set<(type: string, data: unknown) => void>
 >();
-const streams = new Map<string, EventSource>();
 let navigate: ((view: StudioView) => void) | undefined;
 
 function set(next: Partial<StudiosState>) {
@@ -270,34 +269,18 @@ async function loadScreens(info: StudioInfo): Promise<LoadedStudio> {
   }
 }
 
-/** Follows a switched-on studio's stream: a new build loads its screens again; its events go to its screens. */
-function follow(info: StudioInfo): void {
-  if (streams.has(info.id)) return;
-  const source = new EventSource(`/api/studios/${info.id}/stream`);
-  streams.set(info.id, source);
-  source.addEventListener("info", (message) => {
-    const event = JSON.parse(
-      (message as MessageEvent<string>).data,
-    ) as StudioStreamEvent;
-    if (event.kind === "info") void apply(event.studio);
-  });
-  source.addEventListener("event", (message) => {
-    const event = JSON.parse(
-      (message as MessageEvent<string>).data,
-    ) as StudioStreamEvent;
-    if (event.kind !== "event") return;
-    for (const listener of eventListeners.get(info.id) ?? []) {
-      try {
-        listener(event.type, event.data);
-      } catch {}
-    }
-  });
+/** What Core says of one studio: a new build loads its screens again; its events go to its screens. */
+export function studioSaid(id: string, event: StudioStreamEvent): void {
+  if (event.kind === "info") return void apply(event.studio);
+  for (const listener of eventListeners.get(id) ?? []) {
+    try {
+      listener(event.type, event.data);
+    } catch {}
+  }
 }
 
 function unfollow(id: string): void {
   dropStyles(id);
-  streams.get(id)?.close();
-  streams.delete(id);
   eventListeners.delete(id);
 }
 
@@ -322,7 +305,6 @@ async function apply(info: StudioInfo): Promise<void> {
     });
     return;
   }
-  follow(info);
   const current = state.loaded[info.id];
   if (current !== undefined && current.version === info.webVersion) {
     set({ loaded: { ...state.loaded, [info.id]: { ...current, info } } });

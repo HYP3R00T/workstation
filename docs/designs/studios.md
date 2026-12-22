@@ -55,6 +55,10 @@ A studio's data is in `studios/<id>/` in the owner's folder, never in its code. 
 
 This guards against mistakes. It is not a wall: a studio's code could work around it.
 
+## Events
+
+A page holds one stream from Core, `/api/events`, and everything a studio says comes on it: the list, a rebuild, and the events its Core part emits. A browser allows six connections to one address over all its tabs, so a stream for each studio would soon leave none for the rest of the app.
+
 ## Its process
 
 Each studio's Core part runs in a Node process of its own (`process.ts` on Core's side, `runner.ts` inside it), so an error or an endless loop in one reaches neither Core nor another studio. They talk in JSON over a channel (`wire.ts`): Core calls the studio's routes and tools, and the studio calls Core for conversations, events and the log. Storage is files, which the studio writes itself.

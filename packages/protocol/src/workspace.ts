@@ -11,7 +11,7 @@ import { Personalization } from "./personalization.ts";
 import { Preferences } from "./preferences.ts";
 import { Project, Section } from "./projects.ts";
 import { QuestionInfo } from "./questions.ts";
-import { StudioList } from "./studios.ts";
+import { StudioList, StudioStreamEvent } from "./studios.ts";
 import { Item, Live, LiveText, Page } from "./transcript.ts";
 import { WorkItem } from "./work.ts";
 
@@ -66,6 +66,12 @@ export const ServerEvent = z.discriminatedUnion("type", [
   z.object({ type: z.literal("workspace"), workspace: Workspace }),
   /** The studios: at first, and when one comes, goes or is switched. */
   z.object({ type: z.literal("studios"), list: StudioList }),
+  /** One studio changed, or its Core part sent its screens an event. All come on this stream: a page has few to spare. */
+  z.object({
+    type: z.literal("studio"),
+    id: z.string(),
+    event: StudioStreamEvent,
+  }),
 ]);
 
 export type ServerEvent = z.infer<typeof ServerEvent>;

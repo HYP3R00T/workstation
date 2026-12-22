@@ -73,10 +73,13 @@ const agent = async () =>
   (await read<AgentDefCatalog>("/api/agent-defs")).agents.find(
     (item) => item.name === "folder",
   );
-const hook = async () =>
-  (await read<HookList>("/api/hooks")).hooks.find(
+const hook = async () => {
+  const found = (await read<HookList>("/api/hooks")).hooks.filter(
     (item) => item.key === "studio:addon/sheets",
   );
+  assert.ok(found.length < 2, "listed once, however many projects there are");
+  return found[0];
+};
 const schedules = async () =>
   (await read<ScheduleList>("/api/schedules")).schedules;
 const provider = async () =>

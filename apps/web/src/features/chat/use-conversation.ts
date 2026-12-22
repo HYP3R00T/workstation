@@ -16,7 +16,7 @@ import type {
   ServerEvent,
 } from "@workstation/protocol";
 import { useCallback, useEffect, useMemo, useReducer, useRef } from "react";
-import { showStudios } from "@/features/studios/runtime.ts";
+import { showStudios, studioSaid } from "@/features/studios/runtime.ts";
 import { call, compactConversation, create, read, request } from "@/lib/api.ts";
 import type { Status } from "@/state/connection.ts";
 import { prefillComposer, unsent } from "@/state/prefill.ts";
@@ -202,6 +202,11 @@ export function useConversation(
           "studios",
           (event) =>
             app && event.type === "studios" && void showStudios(event.list),
+        );
+        on(
+          "studio",
+          (event) =>
+            app && event.type === "studio" && studioSaid(event.id, event.event),
         );
         on("snapshot", (event) => {
           if (!conversation || event.type !== "snapshot") return;

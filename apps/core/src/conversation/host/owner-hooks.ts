@@ -207,7 +207,7 @@ export class OwnerHooks extends HostPart {
     );
   }
 
-  /** The owner's hooks and every project's. */
+  /** The owner's hooks, the studios' and every project's. */
   async #all(): Promise<FoundHook[]> {
     const { hooks } = this.env;
     const own = await hooks.scan();
@@ -219,7 +219,9 @@ export class OwnerHooks extends HostPart {
     });
     const theirs = await Promise.all(
       places.map(async (place) =>
-        (await hooks.scan(place)).filter((item) => item.project !== undefined),
+        (await hooks.scan(place)).filter((item) =>
+          item.key.startsWith(`${place.key}/`),
+        ),
       ),
     );
     return [...own, ...theirs.flat()];

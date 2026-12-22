@@ -82,9 +82,7 @@ export function sessionsRoutes({
       ),
     );
     if (options.studios !== undefined)
-      stream.onClose(
-        options.studios.subscribe((list) => send({ type: "studios", list })),
-      );
+      stream.onClose(options.studios.subscribe(send));
     return SENT;
   });
 }
