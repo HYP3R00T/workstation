@@ -179,31 +179,12 @@ export const AgentMessage = defineTask<
         }, context);
       }
       let report = reportOf(record, message, true);
-      // Steered inputs can share one answer: delivery by wait or by inbox must have the same work identity.
-      const settlementKey =
-        record?.type === "input" && record.status === "done"
-          ? `agent-answer:${task.input.child}:${record.answer}`
-          : `agent-report:${runtime.taskId}`;
       // Core grades a finished answer against the child's tool calls. A failed grade sends it back once, with the
       // failure named; the second answer goes to the parent, with Core's note when it still fails.
-      const initial = retried
-        ? await runtime.readSignal(SubmissionSettled, "answered", context)
-        : settled;
-      const original = initial?.kind === "value" ? initial.value : undefined;
-      const range =
-        original?.type === "input" &&
-        original.status === "done" &&
-        record?.type === "input" &&
-        record.status === "done"
-          ? { start: original.entry, end: record.answer }
-          : undefined;
       const grade =
         report.failed || report.asks
           ? undefined
-          : await workers.grade(task.input.child, report.text, retried, {
-              ...(range === undefined ? {} : { range }),
-              settlementKey,
-            });
+          : await workers.grade(task.input.child, report.text, retried);
       if (grade?.retry !== undefined && !retried) {
         const child = await runtime.conversation(
           task.input.child as ConversationId,
@@ -252,7 +233,6 @@ export const AgentMessage = defineTask<
         if (!cancelledBeforeStart)
           await workers.reported({
             key: `agent-report:${runtime.taskId}`,
-            settlementKey,
             parentId: runtime.conversationId,
             childId: task.input.child,
             text: report.text,
@@ -313,7 +293,6 @@ export const AgentMessage = defineTask<
         );
         await workers.reported({
           key: requestId,
-          settlementKey,
           parentId: runtime.conversationId,
           childId: task.input.child,
           text: report.text,

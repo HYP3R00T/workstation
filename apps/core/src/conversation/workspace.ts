@@ -52,8 +52,6 @@ export type StoredConversation = Omit<
 > & {
   /** Set once the owner named it, or it took its first message's words. */
   titled: boolean;
-  /** Stable key for replaying a standalone delegation without creating a second conversation. */
-  delegationKey?: string;
   /** Its own model and thinking level, copied from the default for new conversations when it was created. */
   model?: ModelRef;
   thinkingLevel?: string;
@@ -120,10 +118,6 @@ export type WorkspaceState = {
   questions?: StoredQuestion[] | undefined;
   /** The work ledger (work.ts): open rows, then the newest finished. */
   work?: WorkItem[] | undefined;
-  /** Rows manually reopened after settlement; old reports must not settle them again. */
-  reopenedWork?: string[] | undefined;
-  /** Stable worker report identities already considered, mapped to their ledger row. */
-  workReportReceipts?: Record<string, string> | undefined;
   /** Changes agents proposed for the owner to approve (proposals.ts). */
   proposals?: Proposal[] | undefined;
   /** When the last memory review read up to. */
@@ -209,8 +203,6 @@ type StoredState = {
   questions?: StoredQuestion[];
   /** Absent in documents stored before 2026-12-21's work ledger, and while it is empty. */
   work?: WorkItem[];
-  reopenedWork?: string[];
-  workReportReceipts?: Record<string, string>;
   proposals?: Proposal[];
   reviewedAt?: number;
   improvedAt?: number;
@@ -316,8 +308,6 @@ export function fromStored(json: Readonly<JsonObject>): WorkspaceState {
     personalization: personalizationFrom(stored),
     questions: stored.questions,
     work: stored.work,
-    reopenedWork: stored.reopenedWork,
-    workReportReceipts: stored.workReportReceipts,
     proposals: stored.proposals,
     reviewedAt: stored.reviewedAt,
     improvedAt: stored.improvedAt,
@@ -400,12 +390,6 @@ export function toStored(state: WorkspaceState): JsonObject {
       ...(state.work === undefined || state.work.length === 0
         ? {}
         : { work: state.work }),
-      ...(state.reopenedWork === undefined || state.reopenedWork.length === 0
-        ? {}
-        : { reopenedWork: state.reopenedWork }),
-      ...(state.workReportReceipts === undefined
-        ? {}
-        : { workReportReceipts: state.workReportReceipts }),
       ...(state.proposals === undefined || state.proposals.length === 0
         ? {}
         : { proposals: state.proposals }),

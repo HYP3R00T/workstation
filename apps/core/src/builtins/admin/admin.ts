@@ -101,7 +101,6 @@ export type AdminOps = {
   createConversation?: (
     input: CreateConversation,
     from: Provenance,
-    delegationKey?: string,
   ) => Promise<ConversationInfo>;
   openProjectCoordinator?: (projectId: string) => Promise<ConversationInfo>;
   reportProject?: (
@@ -974,25 +973,18 @@ export const adminDelegate = defineTool({
       if (ops.createConversation === undefined)
         throw new Refused("Standalone delegation is not available here.");
       const title = args.title?.trim();
-      const handoff = await api.memo(
-        "standalone-delegation-message",
-        crypto.randomUUID(),
-        context,
-      );
       const created = await ops.createConversation(
         {
           ...(title ? { title } : {}),
-          message: { clientId: handoff, text: prompt },
+          message: { clientId: crypto.randomUUID(), text: prompt },
         },
         from,
-        handoff,
       );
       const row = await ops.recordWork?.({
         title: prompt,
         owner: "worker",
         conversationId: created.id,
         requestedBy: w.caller,
-        handoff,
       });
       return `Delegated to new conversation "${created.title}" [conversation:${created.id}]${row === undefined ? "" : ` as [work:${row.id}]`}.`;
     }),

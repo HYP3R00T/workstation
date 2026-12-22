@@ -337,3 +337,25 @@ test("a blocked project report clears an earlier terminal outcome", async () => 
     await s.close();
   }
 });
+
+test("reopening a completed row clears its old outcome", async () => {
+  const s = await scriptedCore({ adminMode: "full" });
+  try {
+    const athena = (await s.workspace()).coordinator;
+    const added = await s.tool(athena, "admin_work", {
+      action: "add",
+      title: "Reopen work",
+      state: "done",
+    });
+    const id = /\[work:([^\]]+)\]/.exec(added.text)?.[1];
+    assert.ok(id);
+    await s.request("PATCH", `/api/work/${id}`, { outcome: "good" });
+    const reopened = await s.request<WorkItem>("PATCH", `/api/work/${id}`, {
+      state: "running",
+    });
+    assert.equal(reopened.body.state, "running");
+    assert.equal(reopened.body.outcome, undefined);
+  } finally {
+    await s.close();
+  }
+});

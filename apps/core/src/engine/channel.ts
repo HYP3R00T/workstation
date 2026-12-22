@@ -691,7 +691,6 @@ export function toTaskInfo(node: TaskGraph["tasks"][string]): TaskInfo {
  */
 export async function toolRuns(
   conversation: Conversation,
-  range?: { start: number; end: number },
 ): Promise<
   { name: string; command: string; output: string; isError: boolean }[]
 > {
@@ -706,15 +705,7 @@ export async function toolRuns(
   let scanned = 0;
   do {
     const page = await conversation.entries(
-      {
-        order: "ascending",
-        ...(range === undefined
-          ? {}
-          : {
-              minEntryId: range.start as EntryId,
-              maxEntryId: range.end as EntryId,
-            }),
-      },
+      { order: "ascending" },
       200,
       cursor,
       context,

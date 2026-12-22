@@ -645,8 +645,7 @@ export class ConversationHost {
             getSettings: options.admin.getSettings,
             setSetting: options.admin.setSetting,
           }),
-      createConversation: (input, from, delegationKey) =>
-        this.createConversation(input, from, delegationKey),
+      createConversation: (input, from) => this.createConversation(input, from),
       openProjectCoordinator: (projectId) =>
         this.openProjectCoordinator(projectId, {}),
       reportProject: (id, report) => this.#reportProject(id, report),
@@ -721,8 +720,8 @@ export class ConversationHost {
     workers.senderOf = (id) => this.#senderOf(id);
     workers.asking = (id, asking) => this.#setAsking(id, asking);
     workerDecisions.hold = (question) => this.#holdQuestion(question);
-    workers.grade = (childId, text, retried, options) =>
-      this.#grade(childId, text, retried, undefined, options);
+    workers.grade = (childId, text, retried) =>
+      this.#grade(childId, text, retried);
     workers.reported = async (report) => {
       await this.#settleWork(
         (row) => row.conversationId === report.childId,
@@ -732,7 +731,6 @@ export class ConversationHost {
             ? "blocked"
             : "failed",
         report.text,
-        report.settlementKey ?? report.key,
       );
       if (report.deliveredToWaiter) return;
       await this.addInbox({
@@ -1504,23 +1502,9 @@ export class ConversationHost {
         state: {
           ...state,
           work: putWork(work, item),
-          ...(earlier === undefined || input.handoff === undefined
-            ? {}
-            : {
-                reopenedWork: state.reopenedWork?.filter(
-                  (id) => id !== earlier.id,
-                ),
-              }),
         },
         result: item,
       };
-    }).then((item) => {
-      void this.#reconcileStandalone(
-        item.conversationId === undefined ? [] : [item.conversationId],
-      ).catch((error: unknown) =>
-        this.#log.warn("could not reconcile standalone work", { error }),
-      );
-      return item;
     });
   }
 
@@ -1810,16 +1794,8 @@ export class ConversationHost {
         ...(patch.result === undefined
           ? {}
           : { result: patch.result.trim().slice(0, 2000) }),
-        updatedAt: Math.max(Date.now(), row.updatedAt + 1),
+        updatedAt: Date.now(),
       };
-      const reopens =
-        patch.state !== undefined &&
-        (row.state === "done" ||
-          row.state === "failed" ||
-          row.state === "blocked") &&
-        patch.state !== "done" &&
-        patch.state !== "failed" &&
-        patch.state !== row.state;
       if (
         patch.state !== undefined &&
         patch.state !== "done" &&
@@ -1827,13 +1803,7 @@ export class ConversationHost {
         patch.outcome === undefined
       )
         delete item.outcome;
-      const reopenedWork = reopens
-        ? [...new Set([...(state.reopenedWork ?? []), row.id])]
-        : state.reopenedWork;
-      return {
-        state: { ...state, work: putWork(work, item), reopenedWork },
-        result: item,
-      };
+      return { state: { ...state, work: putWork(work, item) }, result: item };
     });
   }
 
@@ -1845,7 +1815,6 @@ export class ConversationHost {
     match: (row: WorkItem) => boolean,
     next: WorkItem["state"],
     result: string,
-    receipt?: string,
   ): Promise<void> {
     const open = (item: WorkItem) =>
       item.state !== "done" && item.state !== "failed" && match(item);
@@ -1857,27 +1826,8 @@ export class ConversationHost {
         : {};
     return this.#change(async (state) => {
       const work = state.work ?? [];
-      if (
-        receipt !== undefined &&
-        state.workReportReceipts?.[receipt] !== undefined
-      )
-        return { state, result: undefined };
-      const candidate = work.find(match);
-      const receipts =
-        receipt === undefined || candidate === undefined
-          ? state.workReportReceipts
-          : { ...state.workReportReceipts, [receipt]: candidate.id };
-      const row = work.find(
-        (item) => open(item) && !state.reopenedWork?.includes(item.id),
-      );
-      if (row === undefined)
-        return {
-          state:
-            receipts === state.workReportReceipts
-              ? state
-              : { ...state, workReportReceipts: receipts },
-          result: undefined,
-        };
+      const row = work.find(open);
+      if (row === undefined) return { state, result: undefined };
       const line = result.replace(/\s+/g, " ").trim();
       const outcome = ends ? outcomeOf(row, next) : undefined;
       const item: WorkItem = {
@@ -1899,14 +1849,95 @@ export class ConversationHost {
           );
         }, 0);
       return {
-        state: {
-          ...state,
-          work: putWork(work, item),
-          workReportReceipts: receipts,
-        },
+        state: { ...state, work: putWork(work, item) },
         result: undefined,
       };
     });
+  }
+
+  /** Settle standalone delegations from their original durable submission, including existing unfinished rows. */
+  #startStandaloneRecovery(): void {
+    const scan = () => {
+      if (this.#draining || this.#standaloneScan !== undefined) return;
+      this.#standaloneScan = this.#reconcileStandalone()
+        .catch((error: unknown) =>
+          this.#log.warn("could not reconcile standalone work", { error }),
+        )
+        .finally(() => {
+          this.#standaloneScan = undefined;
+        });
+    };
+    scan();
+    this.#standaloneTimer = setInterval(scan, 5000).unref();
+  }
+
+  async #reconcileStandalone(): Promise<void> {
+    const rows = (this.#state.work ?? []).filter((row) => {
+      const conversation = this.#state.conversations.find(
+        (item) => item.id === row.conversationId,
+      );
+      return (
+        row.owner === "worker" &&
+        row.projectId === undefined &&
+        row.session === undefined &&
+        row.requestedBy !== undefined &&
+        row.conversationId !== undefined &&
+        conversation !== undefined &&
+        conversation.workerOf === undefined &&
+        row.result === undefined &&
+        row.state === "running"
+      );
+    });
+    for (const row of rows) {
+      const conversationId = row.conversationId as number;
+      const report = await this.#harness.commit(async (tx) => {
+        const { items } = await tx.scanEntries(
+          {
+            conversationId: conversationId as ConversationId,
+            order: "ascending",
+          },
+          200,
+        );
+        const first = items.find((entry) => entry.kind === USER_ENTRY);
+        const data = first?.data as UserEntryData | undefined;
+        if (
+          data?.from?.wake !== "delegation" ||
+          data.from.source.kind !== "agent" ||
+          data.from.source.conversationId !== row.requestedBy ||
+          data.clientId === undefined
+        )
+          return undefined;
+        const submission = await tx.submissionByRequest(
+          conversationId as ConversationId,
+          data.clientId,
+        );
+        if (
+          submission === undefined ||
+          (submission.status !== "done" && submission.status !== "unanswered")
+        )
+          return undefined;
+        const answer =
+          submission.status === "done" && submission.type === "input"
+            ? await tx.entry(submission.answer)
+            : undefined;
+        return reportOf(
+          submission,
+          answer?.model?.[0] as AnswerMessage | undefined,
+          true,
+        );
+      }, context);
+      if (report === undefined) continue;
+      if (!report.failed && !report.asks)
+        await this.#grade(conversationId, report.text, true);
+      await this.#settleWork(
+        (item) =>
+          item.id === row.id &&
+          item.state === "running" &&
+          item.result === undefined,
+        report.failed ? "failed" : report.asks ? "blocked" : "done",
+        report.text,
+      );
+    }
   }
 
   /** The model ladder's rungs, cheapest first, when it is on: the picker's models Core can find, with their price. */
@@ -1925,106 +1956,6 @@ export class ConversationHost {
           : [{ ref, cost: model.cost.input + model.cost.output }];
       }),
     );
-  }
-
-  /** Repeat reconciliation so an unobserved fast busy/idle transition cannot strand a row. */
-  #startStandaloneRecovery(): void {
-    const scan = () => {
-      if (this.#draining || this.#standaloneScan !== undefined) return;
-      this.#standaloneScan = this.#reconcileStandalone()
-        .catch((error: unknown) =>
-          this.#log.warn("could not reconcile standalone work", { error }),
-        )
-        .finally(() => {
-          this.#standaloneScan = undefined;
-        });
-    };
-    scan();
-    this.#standaloneTimer = setInterval(scan, 5000).unref();
-  }
-
-  /** Reconcile the original standalone delegation from its durable submission, including after a restart. */
-  async #reconcileStandalone(ids?: readonly number[]): Promise<void> {
-    const rows = (this.#state.work ?? []).filter((row) => {
-      const conversation = this.#state.conversations.find(
-        (item) => item.id === row.conversationId,
-      );
-      return (
-        row.owner === "worker" &&
-        row.projectId === undefined &&
-        row.session === undefined &&
-        row.requestedBy !== undefined &&
-        row.conversationId !== undefined &&
-        conversation !== undefined &&
-        conversation.workerOf === undefined &&
-        row.state === "running" &&
-        !this.#state.reopenedWork?.includes(row.id) &&
-        (ids === undefined || ids.includes(row.conversationId))
-      );
-    });
-    for (const row of rows) {
-      const conversationId = row.conversationId as number;
-      const report = await this.#harness.commit(async (tx) => {
-        let handoff = row.handoffs?.[0];
-        if (handoff === undefined) {
-          // Older standalone rows did not retain the client ID; the first delegated input still has it.
-          const { items } = await tx.scanEntries(
-            {
-              conversationId: conversationId as ConversationId,
-              order: "ascending",
-            },
-            200,
-          );
-          const first = items.find((entry) => entry.kind === USER_ENTRY);
-          const data = first?.data as UserEntryData | undefined;
-          if (
-            data?.from?.wake !== "delegation" ||
-            data.from.source.kind !== "agent" ||
-            data.from.source.conversationId !== row.requestedBy
-          )
-            return undefined;
-          handoff = data.clientId;
-        }
-        if (handoff === undefined) return undefined;
-        const submission = await tx.submissionByRequest(
-          conversationId as ConversationId,
-          handoff,
-        );
-        if (
-          submission === undefined ||
-          (submission.status !== "done" && submission.status !== "unanswered")
-        )
-          return undefined;
-        const answer =
-          submission.status === "done" && submission.type === "input"
-            ? await tx.entry(submission.answer)
-            : undefined;
-        return {
-          report: reportOf(
-            submission,
-            answer?.model?.[0] as AnswerMessage | undefined,
-            true,
-          ),
-          ...(submission.status === "done" && submission.type === "input"
-            ? { range: { start: submission.entry, end: submission.answer } }
-            : {}),
-        };
-      }, context);
-      if (report === undefined) continue;
-      if (!report.report.failed && !report.report.asks)
-        await this.#grade(conversationId, report.report.text, true, row.id, {
-          ...(report.range === undefined ? {} : { range: report.range }),
-        });
-      await this.#settleWork(
-        (item) => item.id === row.id && item.state === "running",
-        report.report.failed
-          ? "failed"
-          : report.report.asks
-            ? "blocked"
-            : "done",
-        report.report.text,
-      );
-    }
   }
 
   /** Moves a worker one rung up the model ladder, when it is on and there is a rung above. */
@@ -2053,50 +1984,34 @@ export class ConversationHost {
     childId: number,
     text: string,
     retried: boolean,
-    workId?: string,
-    options?: {
-      range?: { start: number; end: number };
-      settlementKey?: string;
-    },
   ): Promise<{ retry?: string; note?: string } | undefined> {
-    if (
-      options?.settlementKey !== undefined &&
-      this.#state.workReportReceipts?.[options.settlementKey] !== undefined
-    )
-      return undefined;
     // Read through the harness, not the child's Channel: this runs inside the reporter task, where opening one waits.
     const child = await this.#harness.conversation(
       childId as ConversationId,
       context,
     );
     const runs =
-      child === undefined || options?.range === undefined
+      child === undefined
         ? undefined
-        : await toolRuns(child, options.range).catch(() => undefined);
-    const grade = runs === undefined ? undefined : gradeReport(text, runs);
-    const failed = (grade?.failures.length ?? 0) > 0;
-    if (grade !== undefined && failed && !retried) {
+        : await toolRuns(child).catch(() => undefined);
+    if (runs === undefined) return undefined;
+    const grade = gradeReport(text, runs);
+    const failed = grade.failures.length > 0;
+    if (failed && !retried) {
       await this.#climb(childId);
       return { retry: retryMessage(grade) };
     }
     const outcome: WorkOutcome | undefined = failed
       ? "failed"
-      : retried || grade === undefined || grade.unchecked
+      : retried || grade.unchecked
         ? "ok"
         : undefined;
     if (outcome !== undefined)
       await this.#change(async (state) => {
         const work = state.work ?? [];
-        if (
-          options?.settlementKey !== undefined &&
-          state.workReportReceipts?.[options.settlementKey] !== undefined
-        )
-          return { state, result: undefined };
         const row = work.find(
           (item) =>
             item.conversationId === childId &&
-            (workId === undefined || item.id === workId) &&
-            !state.reopenedWork?.includes(item.id) &&
             item.state !== "done" &&
             item.state !== "failed",
         );
@@ -2107,7 +2022,7 @@ export class ConversationHost {
         };
       });
     return failed
-      ? { note: `Core's check: ${grade?.failures.join(" ")}` }
+      ? { note: `Core's check, after one retry: ${grade.failures.join(" ")}` }
       : undefined;
   }
 
@@ -2213,12 +2128,7 @@ export class ConversationHost {
       this.#tasks = tasks;
       this.#tasksJson = tasksJson;
       this.#publish();
-      if (stopped.length > 0) {
-        void this.#readFailures(stopped);
-        void this.#reconcileStandalone(stopped).catch((error: unknown) =>
-          this.#log.warn("could not reconcile standalone work", { error }),
-        );
-      }
+      if (stopped.length > 0) void this.#readFailures(stopped);
       for (const id of stopped) this.#learnFrom(id);
       this.#watchQuestions();
       void this.#expireOrphaned(live).catch((error: unknown) =>
@@ -2518,33 +2428,19 @@ export class ConversationHost {
   async createConversation(
     input: CreateConversation,
     from: Provenance,
-    delegationKey?: string,
   ): Promise<ConversationInfo> {
-    // The key is filed with the conversation before sending. A replay finds it and submit deduplicates by client ID.
-    const created = await this.#create(input, delegationKey);
+    const created = await this.#create(input);
     if (input.message === undefined) return created;
     await this.send(created.id, input.message, from);
     return this.#info(this.#state, this.#stored(this.#state, created.id));
   }
 
-  #create(
-    input: CreateConversation,
-    delegationKey?: string,
-  ): Promise<ConversationInfo> {
+  #create(input: CreateConversation): Promise<ConversationInfo> {
     return this.#change(async (state) => {
-      const existing =
-        delegationKey === undefined
-          ? undefined
-          : state.conversations.find(
-              (item) => item.delegationKey === delegationKey,
-            );
-      if (existing !== undefined)
-        return { state, result: this.#info(state, existing) };
       if (input.sectionId !== undefined) this.#section(state, input.sectionId);
       const now = Date.now();
       const draft: StoredConversation = {
         id: 0,
-        ...(delegationKey === undefined ? {} : { delegationKey }),
         ...(input.sectionId === undefined
           ? {}
           : { sectionId: input.sectionId }),
@@ -4268,7 +4164,6 @@ export class ConversationHost {
   #info(state: WorkspaceState, stored: StoredConversation): ConversationInfo {
     const {
       titled: _titled,
-      delegationKey: _delegationKey,
       model: own,
       thinkingLevel: _level,
       tools: _tools,

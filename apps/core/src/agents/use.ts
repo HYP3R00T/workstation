@@ -178,8 +178,6 @@ export const workers: {
   /** Puts a report a child posted to its parent in the owner's inbox; `key` keeps a rerun from adding it twice. */
   reported: (report: {
     key: string;
-    /** Identity of the work report, stable across delivery paths. */
-    settlementKey?: string;
     parentId: number;
     childId: number;
     text: string;
@@ -195,10 +193,6 @@ export const workers: {
     childId: number,
     text: string,
     retried: boolean,
-    options?: {
-      range?: { start: number; end: number };
-      settlementKey?: string;
-    },
   ) => Promise<{ retry?: string; note?: string } | undefined>;
 } = {
   register: async () => {},
