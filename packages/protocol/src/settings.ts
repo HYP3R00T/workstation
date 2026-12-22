@@ -882,6 +882,18 @@ export const SETTINGS = [
     type: "boolean",
     default: true,
   },
+  {
+    key: "undo.keep",
+    tab: "conversations",
+    title: "Undo what agents change",
+    description:
+      "Keeps copies of changed files for two weeks, on this computer. Not files your project ignores, or over 10 MB.",
+    place: "machine",
+    scopes: ["backend"],
+    applies: "live",
+    type: "boolean",
+    default: true,
+  },
 ] as const satisfies readonly SettingDefinition[];
 
 export type SettingKey = (typeof SETTINGS)[number]["key"];

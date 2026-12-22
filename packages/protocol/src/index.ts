@@ -6,6 +6,7 @@ export * from "./activity.ts";
 export * from "./agent-defs.ts";
 export * from "./agents.ts";
 export * from "./base.ts";
+export * from "./changes.ts";
 export * from "./conversations.ts";
 export * from "./coordinator.ts";
 export * from "./failures.ts";

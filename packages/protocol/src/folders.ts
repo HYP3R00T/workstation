@@ -72,6 +72,8 @@ export type OpenInApps = z.infer<typeof OpenInApps>;
 export const OpenIn = z.object({
   kind: z.enum(["terminal", "editor"]),
   folder: z.string().min(1).max(4096),
+  /** A file in it to open too, in the editor; its whole path. */
+  file: z.string().min(1).max(4096).optional(),
 });
 
 export type OpenIn = z.infer<typeof OpenIn>;

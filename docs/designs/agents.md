@@ -86,6 +86,15 @@ The words are checked in code first (`conversation/habits.ts`). Only what that p
 - **Reading** gives a page's text. A page that is empty without its scripts is opened in the headless browser first. PDF and Office files come as text, read in a thread with limits of its own (`files/documents`), so a hostile file cannot take Core down. The `read` tool uses the same reader.
 - **The browser** (`builtins/browser`, `machine/chromium.ts`) has an empty profile, never the owner's. Its page stays open between calls of one turn. It may use 1.5 GB where systemd can enforce that, downloads nothing, and at most two are open at once.
 
+## Undo
+
+Core looks at the folder before and after each tool that can change files (`write`, `edit`, `bash`, `generate_image`; a tool group names its own in `changes`), so what a call changed is known whatever a command did. The card under an answer opens the list: each file's lines, undo for one or all, and do it again. The code is `files/snapshots.ts`, `conversation/changes.ts` and `conversation/host/changes.ts`.
+
+- A folder's copies are in a git store of Workstation's own, `~/.workstation/restore/`, for two weeks. The project's repository, index and branches are never written, and a folder without git works too.
+- A file is put back only while it is exactly as the agent left it. One that someone changed since, or between two calls, stays, and the list says so. Something the person saves while a command is running cannot be told from the command's work, so nothing is undone before the list was shown, and an undo can itself be undone.
+- A helper's changes are part of the turn that started it. When two conversations' commands ran at the same time and saw the same change, neither undoes it along with the rest.
+- Left out: files the project ignores, files over 10 MB, other repositories inside the folder, folders with more than 50,000 files or the whole home folder, and what a background command writes after its call returned. The list names what it knows was left out.
+
 ## Agent files
 
 A Markdown file with frontmatter, in the format Claude Code reads. The body is the agent's instructions.

@@ -41,6 +41,7 @@ Name a file for the one thing it holds, and begin it with a comment that says wh
 | `scripted/`                            | The scripted model that tests and drills run on                                                                   |
 | `studios/`                             | The studio loader                                                                                                 |
 | `storage/`, `preferences/`, `secrets/` | Files on disk, settings, secrets                                                                                  |
+| `files/`                               | Folders and files: pickers, git summaries, terminals, documents as text, copies for undo                          |
 | `lifecycle/`, `worktrees/`, `cli/`     | Restarting and updating Core safely; dev worktrees; the commands behind the Mise tasks                            |
 | `shared/`                              | Small things several folders need                                                                                 |
 

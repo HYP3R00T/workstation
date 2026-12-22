@@ -40,6 +40,8 @@ export type ToolGroupEntry = ToolGroup & {
   unlisted?: boolean;
   /** Why its tools cannot run now (no account has the model they need), or undefined when they can; read at each use. */
   blockedBy?: () => string | undefined;
+  /** Its tools that change files: the one their `path` names, or any in the folder they run in. For undo. */
+  changes?: Readonly<Record<string, "path" | "folder">>;
   extension: Extension;
   registrations: readonly ToolRegistration[];
 };
@@ -87,6 +89,11 @@ export class ToolCatalog {
 
   get groups(): readonly ToolGroupEntry[] {
     return this.#groups;
+  }
+
+  /** What a tool may change on disk, or undefined for one that changes no files. */
+  changes(name: string): "path" | "folder" | undefined {
+    return this.#byName.get(name)?.changes?.[name];
   }
 
   #index(): void {
@@ -321,6 +328,7 @@ function folderGroups(images: ImageProcessor | undefined): ToolGroupEntry[] {
           enabledByDefault: true,
         },
       ],
+      changes: { [write.name]: "path", [edit.name]: "path" },
       extension: {
         name: "workstation-files",
         tools: [read, write, edit],

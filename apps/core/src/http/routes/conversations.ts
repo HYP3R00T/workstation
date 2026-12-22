@@ -17,6 +17,8 @@ import {
   SetSkills,
   SetTools,
   ThinkingChoice,
+  TurnQuery,
+  UndoChanges,
   UpdateConversation,
 } from "@workstation/protocol";
 import { z } from "zod";
@@ -89,6 +91,25 @@ export function conversationsRoutes({ on, options }: Api): void {
       id,
       parse(TraceQuery, Object.fromEntries(c.url.searchParams)),
     ),
+  );
+  on("GET", "/api/conversations/:n/changes", (_, id) =>
+    conversation.changes.list(id),
+  );
+  on("GET", "/api/conversations/:n/changes/turn", (c, id) =>
+    conversation.changes.turn(
+      id,
+      parse(TurnQuery, Object.fromEntries(c.url.searchParams)),
+    ),
+  );
+  on("GET", "/api/conversations/:n/changes/diff", (c, id) =>
+    conversation.changes.diff(
+      id,
+      parse(TurnQuery, Object.fromEntries(c.url.searchParams)),
+      c.url.searchParams.get("path") ?? "",
+    ),
+  );
+  on("POST", "/api/conversations/:n/changes/undo", async (c, id) =>
+    conversation.changes.undo(id, await c.body(UndoChanges)),
   );
   on("GET", "/api/conversations/:n/prompt", (_, id) =>
     conversation.prompt.finalPrompt(id),

@@ -188,6 +188,7 @@ export function commandsGroup(
         },
       },
     ],
+    changes: { [shell.name]: "folder" },
     extension: {
       name: "workstation-commands",
       tools: registrations,

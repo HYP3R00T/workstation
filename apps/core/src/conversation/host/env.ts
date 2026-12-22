@@ -33,6 +33,8 @@ export type HostEnv = {
   readonly subscriptions: () => string | undefined;
   readonly learning: () => boolean;
   readonly habits: () => HabitSwitches;
+  /** Whether what agents change in files can be undone. */
+  readonly undo: () => boolean;
   readonly newConversation: () => { model: string; thinking: string };
   readonly runDefaults: () => RunDefaults;
   readonly tools: ToolCatalog;
@@ -80,6 +82,7 @@ export function hostEnv(
     subscriptions: options.subscriptions ?? (() => undefined),
     learning: options.learning ?? (() => false),
     habits: options.habits ?? (() => NO_HABITS),
+    undo: options.undo ?? (() => true),
     newConversation:
       options.newConversation ?? (() => ({ model: "", thinking: "last" })),
     runDefaults: options.runDefaults ?? (() => DEFAULT_RUN),

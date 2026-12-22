@@ -3,6 +3,7 @@ import type { Workspace } from "@workstation/protocol";
 import type { ActiveAgents } from "./active-agent.ts";
 import type { AgentCatalog } from "./agents.ts";
 import type { BackgroundModel } from "./background-model.ts";
+import type { Changes } from "./changes.ts";
 import type { Channels } from "./channels.ts";
 import type { BackgroundCommands } from "./commands.ts";
 import type { Conversations } from "./conversations.ts";
@@ -47,6 +48,7 @@ export type HostParts = {
   readonly inbox: Inbox;
   readonly runs: Runs;
   readonly traces: Traces;
+  readonly changes: Changes;
   readonly notes: Notes;
   readonly review: MemoryReview;
   readonly background: BackgroundModel;

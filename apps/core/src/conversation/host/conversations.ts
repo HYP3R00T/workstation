@@ -268,6 +268,7 @@ export class Conversations extends HostPart {
           void removeConversationFolder(root, folder).catch(() => false);
         });
       }
+      this.host.changes.forget(id);
       this.env.log.info(`deleted conversation ${id}`);
       return {
         ...state,

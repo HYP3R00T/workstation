@@ -9,6 +9,7 @@ import { given } from "../shared/given.ts";
 import { ActiveAgents } from "./host/active-agent.ts";
 import { AgentCatalog } from "./host/agents.ts";
 import { BackgroundModel } from "./host/background-model.ts";
+import { Changes } from "./host/changes.ts";
 import { Channels } from "./host/channels.ts";
 import { BackgroundCommands } from "./host/commands.ts";
 import { Conversations } from "./host/conversations.ts";
@@ -67,6 +68,7 @@ export class ConversationHost implements HostParts {
   readonly inbox = new Inbox(this);
   readonly runs = new Runs(this);
   readonly traces = new Traces(this);
+  readonly changes = new Changes(this);
   readonly notes = new Notes(this);
   readonly review = new MemoryReview(this);
   readonly background = new BackgroundModel(this);
@@ -103,6 +105,8 @@ export class ConversationHost implements HostParts {
     this.#reports = reports;
     this.#merges = mergeRecovery(this, options);
     connectTools(this, options);
+    if (options.machineHome !== undefined)
+      this.changes.start(options.machineHome);
   }
 
   static async open(options: ConversationOptions): Promise<ConversationHost> {
@@ -196,6 +200,7 @@ export class ConversationHost implements HostParts {
     await this.runs.graph?.stop();
     await this.channels.closeAll();
     await this.store.queue;
+    await this.changes.close();
     this.env.search.close();
     await this.env.hooks.close();
     this.env.tools.waits.close();

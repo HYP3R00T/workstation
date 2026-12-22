@@ -502,6 +502,7 @@ export function imagesGroup(): ToolGroupEntry {
         },
       },
     ],
+    changes: { [generateImage.name]: "folder" },
     extension: defineExtension({
       name: "workstation-images",
       tools: [generateImage],

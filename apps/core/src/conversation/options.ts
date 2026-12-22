@@ -87,6 +87,8 @@ export type ConversationOptions = {
   learning?: () => boolean;
   /** Which habits are on (Preferences, Conversations); read at every use. */
   habits?: () => HabitSwitches;
+  /** Whether copies of files are kept so that an agent's changes can be undone; on unless given. */
+  undo?: () => boolean;
   /** Continue turns the last process left unfinished; on unless false (a preview on a copy of the data). */
   resume?: boolean;
   /**
