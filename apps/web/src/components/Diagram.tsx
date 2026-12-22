@@ -20,21 +20,10 @@ import { activeTheme, onThemeChange } from "@/lib/theme.ts";
 /** Waits for the text to stop growing before drawing it. */
 const PAUSE = 250;
 
-export async function drawDiagram(
-  text: string,
-  dark: boolean,
-): Promise<{ url: string; width: number }> {
-  const { default: mermaid } = await import("mermaid");
-  mermaid.initialize({
-    theme: dark ? "dark" : "neutral",
-    securityLevel: "strict",
-  });
-  const { svg } = await mermaid.render("diagram", text);
-  const width = /viewBox="\S+ \S+ (\S+) /.exec(svg)?.[1];
-  return {
-    url: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`,
-    width: Number(width) || 600,
-  };
+/** Draws one; fails when it cannot be read, or when the drawing code is not there. */
+export async function drawDiagram(text: string, dark: boolean) {
+  const { draw } = await import("@/lib/draw-diagram.ts");
+  return draw(text, dark);
 }
 
 /** `children` is the diagram's text as code: shown until it is drawn, when it cannot be, and on demand. */

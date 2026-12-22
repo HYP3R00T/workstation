@@ -116,10 +116,13 @@ function useMaths(needed: boolean): Maths | undefined {
   useEffect(() => {
     if (!needed || maths !== undefined) return;
     let live = true;
-    void import("@/lib/markdown-maths.ts").then((module) => {
-      loadedMaths = module;
-      if (live) setMaths(module);
-    });
+    void import("@/lib/markdown-maths.ts").then(
+      (module) => {
+        loadedMaths = module;
+        if (live) setMaths(module);
+      },
+      () => {},
+    );
     return () => {
       live = false;
     };
