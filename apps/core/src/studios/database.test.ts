@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, beforeEach, test } from "node:test";
 import { studioDatabase } from "./database.ts";
-import { Steps } from "./steps.ts";
+import { type Back, Steps } from "./steps.ts";
 
 let folder: string;
 let steps: Steps;
@@ -134,4 +134,34 @@ test("the screens are told of changes and not of reads", async () => {
   assert.equal(told, before + 2);
   // The studio's own work is not a step.
   assert.equal(await steps.undo({}), undefined);
+});
+
+test("a change made elsewhere is taken back and said so, and done again when it can be", async () => {
+  const steps = new Steps();
+  let door = "open";
+  await steps.during({ label: "close", by: "person" }, () => {
+    door = "closed";
+    steps.now?.back.push(() => {
+      door = "open";
+    });
+  });
+  const done = await steps.undo({});
+  assert.deepEqual([door, done], ["open", { label: "close" }]);
+  assert.equal(await steps.undo({}), undefined);
+  assert.equal(await steps.undo({ redo: true }), undefined);
+
+  const move = (to: string): Back => {
+    const from = door;
+    door = to;
+    return () => move(from);
+  };
+  await steps.during({ label: "lock", by: "agent" }, () => {
+    steps.now?.back.push(move("locked"));
+  });
+  for (let round = 0; round < 2; round++) {
+    assert.equal((await steps.undo({}))?.label, "lock");
+    assert.equal(door, "open");
+    assert.equal((await steps.undo({ redo: true }))?.label, "lock");
+    assert.equal(door, "locked");
+  }
 });

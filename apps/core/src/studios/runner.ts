@@ -91,7 +91,9 @@ const mine: StudioSide = {
   },
   undo: async (which) => {
     const done = await steps.undo(which);
-    return done && { label: done.label, step: done.step.id };
+    return (
+      done && { label: done.label, ...(done.step && { step: done.step.id }) }
+    );
   },
   folders: (folders) => {
     about.project.folders = folders;

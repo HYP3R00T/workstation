@@ -120,10 +120,13 @@ export type ToolResult =
       isError?: boolean;
       /**
        * Takes back what it did outside the database and the storage, such as a file it moved. Changes in those two are
-       * taken back without it.
+       * taken back without it. For it to be done again after that, return what does so, and from that what takes it back.
        */
-      undo?: () => void | Promise<void>;
+      undo?: UndoChange;
     };
+
+/** Takes back a change; what it returns, if anything, makes the change again. */
+export type UndoChange = () => void | UndoChange | Promise<void | UndoChange>;
 
 export type DatabaseValue =
   | string
@@ -322,7 +325,11 @@ export type StudioWebContext = {
     /** Draws the widget `id` of studio.json. Its title and icon are drawn around it. */
     add(id: string, component: Component<StudioWidgetProps>): void;
   };
-  /** Reads from Workstation itself, such as `/api/workspace` or `/api/usage/days`. It changes nothing. */
+  /**
+   * Reads from Workstation itself: `/api/workspace`, `/api/activity`, `/api/usage`, `/api/usage/days`,
+   * `/api/git/activity`, `/api/github/pulls`, `/api/github/issues`, `/api/schedules`, `/api/machine`, `/api/studios`.
+   * It changes nothing.
+   */
   workstation: { get<T = unknown>(path: string): Promise<T> };
   /** Calls the studio's routes, which its Core part registered. */
   api: {

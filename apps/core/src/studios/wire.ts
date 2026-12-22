@@ -43,7 +43,7 @@ export type StudioSide = {
   undo(which: {
     id?: number;
     redo?: boolean;
-  }): Promise<{ label: string; step: number } | undefined>;
+  }): Promise<{ label: string; step?: number } | undefined>;
   /** Its project's folders changed. */
   folders(folders: string[]): void;
   /** The person changed its settings. */

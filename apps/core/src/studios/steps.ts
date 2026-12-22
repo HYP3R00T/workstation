@@ -5,12 +5,15 @@ import { AsyncLocalStorage } from "node:async_hooks";
 
 const KEPT = 100;
 
+/** Takes back one change; what it returns, if anything, does it again. */
+export type Back = () => void | Back | Promise<void | Back>;
+
 export type Step = {
   id: number;
   label: string;
   by: "person" | "agent";
   /** How to take back what it changed, in the order it was changed. */
-  back: (() => void | Promise<void>)[];
+  back: Back[];
   /** This step took another back. */
   took?: Step;
   undone?: boolean;
@@ -46,14 +49,17 @@ export class Steps {
     }
   }
 
-  /** Takes back the step `id`, or the newest one; with `redo`, the newest thing taken back is done again. */
+  /**
+   * Takes back the step `id`, or the newest one; with `redo`, the newest thing taken back is done again. The answer has
+   * no step when there is no way to go the other way again.
+   */
   async undo({
     id,
     redo = false,
   }: {
     id?: number;
     redo?: boolean;
-  }): Promise<{ step: Step; label: string } | undefined> {
+  }): Promise<{ step?: Step; label: string } | undefined> {
     const step = this.#kept.findLast((item) =>
       id === undefined
         ? item.undone !== true && (item.took !== undefined) === redo
@@ -64,10 +70,16 @@ export class Steps {
     const done = await this.during(
       { label: step.label, by: step.by, ...(took ? {} : { took: step }) },
       async () => {
-        for (const back of step.back.toReversed()) await back();
+        for (const back of step.back.toReversed()) {
+          const again = await back();
+          if (again !== undefined) this.now?.back.push(again);
+        }
       },
     );
     step.undone = true;
-    return done.step && { step: done.step, label: step.label };
+    return {
+      label: step.label,
+      ...(done.step === undefined ? {} : { step: done.step }),
+    };
   }
 }

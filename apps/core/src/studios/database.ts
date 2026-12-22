@@ -3,7 +3,7 @@
 // sqlite.org/undoredo.html does it.
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 import type { DatabaseValue, StudioContext } from "@workstation/studio-api";
-import type { Step, Steps } from "./steps.ts";
+import type { Back, Step, Steps } from "./steps.ts";
 
 const quoted = (name: string) => `"${name.replaceAll('"', '""')}"`;
 const literal = (value: string) => `'${value.replaceAll("'", "''")}'`;
@@ -125,7 +125,7 @@ export function studioDatabase(
     step.back.push(back);
     db().prepare("DELETE FROM _undo WHERE step < ?").run(steps.oldest);
   };
-  const mine = new WeakSet<() => void | Promise<void>>();
+  const mine = new WeakSet<Back>();
 
   let depth = 0;
   const transaction = <T>(work: () => T): T => {
