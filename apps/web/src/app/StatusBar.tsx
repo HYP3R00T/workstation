@@ -100,7 +100,8 @@ export function StatusBar({
           {running.length} running
         </Readout>
       )}
-      {needsYou.length === 0 ? null : (
+      {/* Home names them itself, under its message box. */}
+      {needsYou.length === 0 || shell.activity === "home" ? null : (
         <Readout
           title="Needs you"
           className="text-foreground"

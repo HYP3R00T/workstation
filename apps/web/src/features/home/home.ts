@@ -12,7 +12,6 @@ export const HOME_CARDS = [
   { id: "issues", title: "Issues" },
   { id: "machine", title: "This computer" },
   { id: "studios", title: "Studios" },
-  { id: "inbox", title: "Inbox" },
   { id: "schedules", title: "Coming up" },
   { id: "results", title: "Latest results" },
 ] as const;
@@ -84,7 +83,7 @@ const ROWS: CardId[][][] = [
   [["working"], ["usage", "projects"]],
   [["git"], ["pulls"], ["issues"]],
   [["studios"], ["machine"]],
-  [["inbox"], ["schedules"]],
+  [["schedules"]],
   [["results"]],
 ];
 

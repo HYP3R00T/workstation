@@ -1,7 +1,7 @@
 // Home: the front door. It answers one question, shows only what waits on you, and keeps everything else below the
 // fold until you want it. The scene behind it (drawn by the shell, under the rail and status bar) is lit by the real
 // time of day. The composer sits on the horizon and talks only to Athena: Enter hands her the message and
-// opens her conversation. At most three pills say what waits on you; each opens the screen where you decide. Below the
+// opens her conversation. Pills under it say what needs you: the Inbox's own entries, each opened there. Below the
 // fold, the cards are yours: Customize shows or hides each one, and picks the scene.
 
 import type { ProviderState, Workspace } from "@workstation/protocol";
@@ -9,21 +9,31 @@ import { Button, Kbd, StatusIcon } from "@workstation/ui";
 import { SearchIcon } from "lucide-react";
 import { type CSSProperties, type ReactNode, useEffect, useState } from "react";
 import { useCommands, useShortcut } from "@/commands/CommandProvider.tsx";
+import {
+  chooseEntry,
+  type Entry,
+  entryStatus,
+  useNeedsYou,
+} from "@/features/inbox/inbox-entries.ts";
 import { boardOf } from "@/features/projects/board.ts";
 import { LatestResults } from "@/features/projects/LatestResults.tsx";
 import { useNow } from "@/lib/use-now.ts";
 import { openProjectPage } from "@/state/project-page.ts";
 import { useUnreadSet } from "@/state/run-state.ts";
 import { useShell } from "@/state/shell.ts";
-import { placeOf } from "@/state/workspace.ts";
 import { Customize } from "./Customize.tsx";
 import { Machine, UsageCard } from "./facts-cards.tsx";
 import { GitActivityCard, GitHubCard } from "./git-cards.tsx";
 import { HomeComposer } from "./HomeComposer.tsx";
 import { type CardId, greetingText, homeRows, useHome } from "./home.ts";
-import { Arrived, ComingUp, Projects, Studios } from "./lists-cards.tsx";
+import { ComingUp, Projects, Studios } from "./lists-cards.tsx";
 import { dayAndTime, Scene } from "./Scene.tsx";
 import { WorkingNow } from "./WorkingNow.tsx";
+
+/** How many pills name what needs you before the rest become a count. */
+const PILLS = 3;
+const PILL =
+  "flex h-7 items-center gap-2 rounded-full bg-black/45 px-3 text-xs text-white/90 ring-1 ring-white/10 backdrop-blur-md outline-none hover:bg-black/60 focus-visible:ring-2 focus-visible:ring-ring";
 
 /** The scene behind Home, for the shell to draw under the rail and status bar. */
 export function HomeBackdrop() {
@@ -88,13 +98,6 @@ export function HomePage({
           git: <GitActivityCard />,
           pulls: <GitHubCard kind="pulls" />,
           issues: <GitHubCard kind="issues" />,
-          inbox: (
-            <Arrived
-              workspace={workspace}
-              now={now}
-              onOpen={() => shell.selectActivity("inbox")}
-            />
-          ),
           schedules: <ComingUp now={now} />,
           results: (
             <LatestResults
@@ -106,8 +109,11 @@ export function HomePage({
           ),
         };
   const rows = homeRows(home.hidden);
-  const waiting =
-    board === undefined ? [] : [...board.waiting, ...board.failed].slice(0, 3);
+  const needsYou = useNeedsYou(workspace);
+  const openEntry = (entry?: Entry) => {
+    if (entry !== undefined) chooseEntry(entry.key);
+    shell.selectActivity("inbox");
+  };
   return (
     <div className="h-full overflow-y-auto">
       <section
@@ -144,36 +150,35 @@ export function HomePage({
           providers={providers}
           onOpen={onOpen}
         />
-        {waiting.length === 0 ? null : (
+        {needsYou.length === 0 ? null : (
           <ul
-            aria-label="Waiting on you"
+            aria-label="Needs you"
             className="flex max-w-2xl flex-wrap justify-center gap-2"
           >
-            {waiting.map((card) => {
-              const project = placeOf(workspace, card.conversation.id).project;
-              return (
-                <li key={card.conversation.id}>
-                  <button
-                    type="button"
-                    onClick={() => onOpen(card.conversation.id)}
-                    className="flex h-7 items-center gap-2 rounded-full bg-black/45 px-3 text-xs text-white/90 ring-1 ring-white/10 backdrop-blur-md outline-none hover:bg-black/60 focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    <StatusIcon
-                      status={
-                        card.state.kind === "failed" ? "failed" : "waiting"
-                      }
-                      dot
-                    />
-                    {project === undefined ? null : (
-                      <span className="text-white/60">{project.name}</span>
-                    )}
-                    <span className="max-w-56 truncate">
-                      {card.conversation.title}
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
+            {needsYou.slice(0, PILLS).map((entry) => (
+              <li key={entry.key}>
+                <button
+                  type="button"
+                  onClick={() => openEntry(entry)}
+                  className={PILL}
+                >
+                  <StatusIcon status={entryStatus(entry)} dot />
+                  <span className="text-white/60">{entry.from}</span>
+                  <span className="max-w-56 truncate">{entry.title}</span>
+                </button>
+              </li>
+            ))}
+            {needsYou.length <= PILLS ? null : (
+              <li>
+                <button
+                  type="button"
+                  onClick={() => openEntry()}
+                  className={PILL}
+                >
+                  {needsYou.length - PILLS} more
+                </button>
+              </li>
+            )}
           </ul>
         )}
       </section>

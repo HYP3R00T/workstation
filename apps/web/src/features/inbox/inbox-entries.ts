@@ -221,7 +221,7 @@ export function entryStatus(entry: Entry): Status {
   return entry.kind === "error" ? "failed" : "waiting";
 }
 
-/** Opens the Inbox on one entry, as Home's card does. */
+/** Opens the Inbox on one entry, as Home's pills do. */
 export function chooseEntry(key: string): void {
   tabStore.set("needs");
   chosenStore.set(key);
