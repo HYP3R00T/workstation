@@ -59,7 +59,6 @@ import {
   SetTools,
   SetWorkspaceFolders,
   StartLogin,
-  SwitchBranch,
   TerminalInput,
   TerminalResize,
   ThinkingChoice,
@@ -91,13 +90,7 @@ import {
 } from "../builtins/kernel.ts";
 import type { ConversationHost } from "../conversation/host.ts";
 import { listFolders, WorkspaceError } from "../conversation/workspace.ts";
-import {
-  gitActivity,
-  githubItems,
-  projectBranches,
-  projectGitHub,
-  switchBranch,
-} from "../files/git-home.ts";
+import { gitActivity, githubItems, projectGitHub } from "../files/git-home.ts";
 import { repositorySummary } from "../files/git-summary.ts";
 import type { NativePicker } from "../files/native-picker.ts";
 import type { PathOpener } from "../files/open-path.ts";
@@ -1055,29 +1048,6 @@ export function createHandler(options: HttpOptions) {
         200,
         await githubItems(route.endsWith("pulls") ? "pulls" : "issues"),
       );
-    const branches =
-      /^(GET|POST) \/api\/projects\/([0-9a-f-]{36})\/branches(\/switch)?$/.exec(
-        route,
-      );
-    if (branches !== null) {
-      const [, method, id, change] = branches;
-      const found = conversation
-        .workspace()
-        .projects.find((item) => item.id === id);
-      if (found === undefined) return sendError(res, 404, "No such project.");
-      if (method === "GET" && change === undefined) {
-        const list = await projectBranches(found.folders);
-        if (list === undefined)
-          return sendError(res, 404, "This project's folder is not in git.");
-        return sendJson(res, 200, list);
-      }
-      if (method === "POST" && change !== undefined) {
-        const input = parse(SwitchBranch, await readJson(req));
-        const problem = await switchBranch(found.folders, input.name);
-        if (problem !== undefined) return sendError(res, 409, problem);
-        return sendJson(res, 200, await projectBranches(found.folders));
-      }
-    }
     const repositories =
       /^GET \/api\/projects\/([0-9a-f-]{36})\/repositories$/.exec(route);
     if (repositories !== null) {

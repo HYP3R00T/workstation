@@ -20,9 +20,6 @@ const CHOSEN = "outline-2 outline-offset-2 outline-foreground";
 const CELL =
   "size-8 min-w-8 rounded-full p-0 hover:bg-muted focus-visible:border-transparent focus-visible:bg-muted focus-visible:ring-0 aria-pressed:bg-transparent aria-pressed:hover:bg-transparent aria-pressed:focus-visible:bg-muted";
 
-/** The columns of a picker that is a grid: a colour row and an icon grid share them, so their cells line up. */
-export const PICKER_COLUMNS = 9;
-
 export function PickerGroup({
   label,
   value,

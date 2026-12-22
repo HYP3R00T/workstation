@@ -60,13 +60,6 @@ const isHandoff = (step: Pick<ToolStep, "name" | "arguments">): boolean =>
   ADMIN_STEPS.has(step.name) ||
   handoffKind(step.name, step.arguments?.text) !== undefined;
 
-/** A step drawn as a card of its own, never folded away: a hand-off, or a studio tool its studio draws. */
-export function isCardStep(
-  step: Pick<ToolStep, "name" | "arguments">,
-): boolean {
-  return isHandoff(step) || studioCard(step.name) !== undefined;
-}
-
 const BODY = "ml-0 border-l-0 pl-6";
 
 /** The files a run of steps wrote that the viewer can show, as cards under them. */

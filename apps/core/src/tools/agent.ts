@@ -35,13 +35,6 @@ import { subagentTool } from "./subagent.ts";
 
 export const AGENT_TOOL = "agent";
 
-/** The names the three earlier tools had, for switches and transcripts stored before they became one. */
-export const EARLIER_AGENT_TOOLS = [
-  "subagent",
-  "background_agent",
-  "delegate",
-] as const;
-
 /** Whether `name` is a coding agent installed as a program, or "auto" for the owner's order of them. */
 export const isOutside = (name: string | undefined): boolean =>
   name !== undefined && (name === AUTO || ADAPTER_IDS.includes(name));

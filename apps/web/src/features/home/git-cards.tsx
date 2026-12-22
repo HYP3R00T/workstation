@@ -1,32 +1,14 @@
 // Git on Home: the owner's commits per day across every project, their open pull requests and the issues assigned to
 // them (read with their own `gh`), and the branch picker the composer shows once a project in git is picked. Every
 // figure comes from Core reading git or GitHub; nothing is made up while it loads or when a source is missing.
-import type {
-  GitActivity,
-  GitBranch,
-  GitHubItems,
-  ProjectBranches,
-} from "@workstation/protocol";
+import type { GitActivity, GitHubItems } from "@workstation/protocol";
+import { cn, Hint } from "@workstation/ui";
 import {
-  Button,
-  cn,
-  Hint,
-  Input,
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@workstation/ui";
-import {
-  CheckIcon,
-  ChevronDownIcon,
-  ChevronRightIcon,
   CircleDotIcon,
-  GitBranchIcon,
   GitCommitHorizontalIcon,
   GitPullRequestDraftIcon,
   GitPullRequestIcon,
 } from "lucide-react";
-import { useState } from "react";
 import { useFetched } from "@/lib/use-fetched.ts";
 import { Card, Quiet } from "./card.tsx";
 
@@ -179,159 +161,5 @@ export function GitHubCard({ kind }: { kind: "pulls" | "issues" }) {
         </ul>
       )}
     </Card>
-  );
-}
-
-/** The composer's branch picker for a project in git: the branch its folder is on, and any other to switch to. */
-export function BranchPicker({ projectId }: { projectId: string }) {
-  const url = `/api/projects/${projectId}/branches`;
-  const { value, reload } = useFetched<ProjectBranches>(url, 60_000);
-  const [open, setOpen] = useState(false);
-  const [filter, setFilter] = useState("");
-  const [shut, setShut] = useState<Set<"local" | "remote">>(new Set());
-  const [busy, setBusy] = useState<string>();
-  const [problem, setProblem] = useState<string>();
-  if (value === undefined) return null;
-  const now = Date.now();
-  const needle = filter.trim().toLowerCase();
-  const matching = (list: GitBranch[]) =>
-    list.filter((branch) => branch.name.toLowerCase().includes(needle));
-  const choose = async (name: string) => {
-    if (name === value.current || busy !== undefined) return;
-    setBusy(name);
-    setProblem(undefined);
-    const response = await fetch(`${url}/switch`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ name }),
-    }).catch(() => undefined);
-    setBusy(undefined);
-    if (response?.ok === true) {
-      reload();
-      setOpen(false);
-      return;
-    }
-    const body = (await response?.json().catch(() => undefined)) as
-      | { error?: string }
-      | undefined;
-    setProblem(body?.error ?? "Core could not switch the branch.");
-  };
-  const group = (id: "local" | "remote", label: string, list: GitBranch[]) => {
-    const rows = matching(list);
-    const closed = shut.has(id) && needle === "";
-    return (
-      <div className="flex flex-col">
-        <button
-          type="button"
-          aria-expanded={!closed}
-          onClick={() => {
-            const next = new Set(shut);
-            if (next.has(id)) next.delete(id);
-            else next.add(id);
-            setShut(next);
-          }}
-          className="flex items-center gap-1 px-2 py-1.5 text-[11px] font-medium tracking-wide text-muted-foreground uppercase outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          {closed ? (
-            <ChevronRightIcon className="size-3" />
-          ) : (
-            <ChevronDownIcon className="size-3" />
-          )}
-          {label}
-          <span className="font-normal">({rows.length})</span>
-        </button>
-        {closed
-          ? null
-          : rows.map((branch) => {
-              const current = branch.name === value.current;
-              return (
-                <Hint
-                  key={branch.name}
-                  label={branch.name}
-                  render={
-                    <button
-                      type="button"
-                      disabled={busy !== undefined}
-                      onClick={() => void choose(branch.name)}
-                      className={cn(
-                        "flex items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60",
-                        current && "bg-accent/60 font-medium",
-                      )}
-                    />
-                  }
-                >
-                  <span className="min-w-0 flex-1 truncate">{branch.name}</span>
-                  <span className="shrink-0 text-xs font-normal text-muted-foreground">
-                    {busy === branch.name
-                      ? "Switching…"
-                      : longAgo(branch.at, now)}
-                  </span>
-                  {current ? (
-                    <CheckIcon className="size-3.5 shrink-0 text-success" />
-                  ) : null}
-                </Hint>
-              );
-            })}
-      </div>
-    );
-  };
-  return (
-    <Popover
-      open={open}
-      onOpenChange={(next) => {
-        setOpen(next);
-        if (next) {
-          setFilter("");
-          setProblem(undefined);
-          reload();
-        }
-      }}
-    >
-      <PopoverTrigger
-        render={
-          <Button
-            variant="ghost"
-            size="xs"
-            className="max-w-48 font-normal"
-            aria-label={`Branch: ${value.current ?? "detached"}`}
-          />
-        }
-      >
-        <GitBranchIcon />
-        <span className="truncate">{value.current ?? "detached"}</span>
-      </PopoverTrigger>
-      <PopoverContent
-        side="bottom"
-        align="start"
-        sideOffset={8}
-        className="w-80 gap-0 p-1"
-      >
-        <Input
-          autoFocus
-          value={filter}
-          onChange={(event) => setFilter(event.target.value)}
-          placeholder="Filter branches…"
-          aria-label="Filter branches"
-          className="mb-1 h-8 border-0 bg-transparent shadow-none focus-visible:ring-0"
-        />
-        <div className="flex max-h-80 flex-col overflow-y-auto">
-          {group("local", "Local", value.local)}
-          {value.remote.length === 0
-            ? null
-            : group("remote", "Remote", value.remote)}
-        </div>
-        {problem !== undefined ? (
-          <p role="alert" className="px-2 py-1.5 text-xs text-destructive">
-            {problem}
-          </p>
-        ) : value.changes > 0 ? (
-          <p className="px-2 py-1.5 text-xs text-muted-foreground">
-            {value.changes} uncommitted{" "}
-            {value.changes === 1 ? "change" : "changes"}: commit or stash before
-            switching.
-          </p>
-        ) : null}
-      </PopoverContent>
-    </Popover>
   );
 }

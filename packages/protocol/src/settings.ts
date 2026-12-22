@@ -841,13 +841,6 @@ export function settingValue(
   return key in values ? values[key] : settingDefinition(key)?.default;
 }
 
-/** The settings that live in one place. */
-export function settingsIn(place: SettingPlace): SettingDefinition[] {
-  return (SETTINGS as readonly SettingDefinition[]).filter(
-    (setting) => setting.place === place,
-  );
-}
-
 /** Whether a value is valid for a setting. Core checks writes with it; clients check what they read back. */
 export function validSettingValue(
   setting: SettingDefinition,

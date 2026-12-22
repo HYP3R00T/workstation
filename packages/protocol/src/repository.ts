@@ -51,29 +51,6 @@ export const GitActivity = z.object({
 });
 export type GitActivity = z.infer<typeof GitActivity>;
 
-export const GitBranch = z.object({
-  name: z.string(),
-  /** When its tip was committed, in milliseconds since the epoch. */
-  at: z.number(),
-});
-export type GitBranch = z.infer<typeof GitBranch>;
-
-/** `GET /api/projects/:id/branches`: the branches of the project's first repository, newest first. */
-export const ProjectBranches = z.object({
-  folder: z.string(),
-  /** Absent on a detached HEAD. */
-  current: z.string().optional(),
-  /** Uncommitted files: a switch is refused while there are any. */
-  changes: z.number().int().nonnegative(),
-  local: z.array(GitBranch),
-  remote: z.array(GitBranch),
-});
-export type ProjectBranches = z.infer<typeof ProjectBranches>;
-
-/** `POST /api/projects/:id/branches/switch`: check out a branch in the project's first repository. */
-export const SwitchBranch = z.object({ name: z.string().min(1).max(250) });
-export type SwitchBranch = z.infer<typeof SwitchBranch>;
-
 /** One pull request or issue from GitHub, read with the owner's own `gh`. */
 export const GitHubItem = z.object({
   number: z.number().int(),

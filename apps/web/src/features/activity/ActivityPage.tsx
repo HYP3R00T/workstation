@@ -45,8 +45,6 @@ const setTab = (next: Tab) => {
   tabStore.set(next);
   localStorage.setItem(TAB_KEY, next);
 };
-/** Opens Activity on one of its pages, as the status bar does. */
-export const selectActivityTab = setTab;
 const TITLES: Record<Tab, string> = {
   resources: "Resources",
   errors: "Errors",

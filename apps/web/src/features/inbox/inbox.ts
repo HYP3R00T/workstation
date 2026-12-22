@@ -18,13 +18,6 @@ export function markInboxRead(ids?: number[]) {
   return call("POST", "/api/inbox/read", ids === undefined ? {} : { ids });
 }
 
-/** How many inbox items are unread. */
-export function unreadCount(
-  inbox: readonly { read?: boolean | undefined }[] | undefined,
-): number {
-  return inbox?.filter((item) => item.read !== true).length ?? 0;
-}
-
 /** Opening a conversation reads what arrived in it: its unread inbox items are marked read. */
 export function useReadInbox(
   inbox:

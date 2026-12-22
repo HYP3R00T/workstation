@@ -5,7 +5,7 @@ import { execFile } from "node:child_process";
 import { accessSync, constants, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { delimiter, join } from "node:path";
-import type { DelegateAgentId, DelegateAgentInfo } from "@workstation/protocol";
+import type { DelegateAgentInfo } from "@workstation/protocol";
 import type { DelegateAdapter } from "./adapter.ts";
 import { antigravity } from "./adapters/antigravity.ts";
 import { claudeCode } from "./adapters/claude-code.ts";
@@ -92,11 +92,6 @@ export async function detectAgents(): Promise<DelegateAgentInfo[]> {
       };
     }),
   );
-}
-
-export function programFor(id: DelegateAgentId): string | undefined {
-  const adapter = adapterFor(id);
-  return adapter === undefined ? undefined : findProgram(adapter.binaries);
 }
 
 /**

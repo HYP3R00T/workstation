@@ -13,7 +13,7 @@ What was built on 2026-12-10 as the first working slice, and how it behaves. The
 
 ## Versions
 
-Core pins `@earendil-works/pi-durable`, `pi-ai`, `pi-schema` and `chord` to exactly 1.8.0, because Durable is experimental and breaks often. 1.9.0 was out but younger than pnpm's minimum release age, and the cooldown was kept rather than bypassed. The `protobufjs` install script that pi-ai pulls in is denied in `pnpm-workspace.yaml` (`allowBuilds`); everything works without it.
+Core pins `@earendil-works/pi-durable`, `pi-ai`, `pi-schema` and `chord` to one exact version (1.8.0 then, 1.11.0 since 2026-12-22), because Durable is experimental and breaks often. 1.9.0 was out but younger than pnpm's minimum release age, and the cooldown was kept rather than bypassed. The `protobufjs` install script that pi-ai pulls in is denied in `pnpm-workspace.yaml` (`allowBuilds`); everything works without it.
 
 Durable cannot open storage that a newer Durable wrote. Core then stops at start with a message naming the file and what to do (upgrade, or move the file and its `-wal` and `-shm` files aside), instead of a stack trace. This happened once on 2026-12-10: an empty database written by 1.9.0 was moved to `~/.workstation/core/backup-durable-1.9.0-20261210-141911/`.
 
