@@ -1,9 +1,11 @@
 // One setting, drawn from its declaration: a switch for on/off, a list for a choice. Reset returns it to its default.
-import type {
-  SettingDefinition,
-  SettingKey,
+import {
+  choicesWith,
+  type SettingDefinition,
+  type SettingKey,
+  validSettingValue,
 } from "@workstation/protocol/settings";
-import { Switch, Textarea } from "@workstation/ui";
+import { Input, Switch, Textarea } from "@workstation/ui";
 import { useEffect, useState } from "react";
 import {
   allowNotifications,
@@ -68,15 +70,68 @@ export function SettingRow({ setting }: { setting: SettingDefinition }) {
         />
       ) : null}
       {setting.type === "enum" ? (
-        <SettingSelect
+        <ChoiceSetting
           id={id}
-          label={setting.title}
+          setting={setting}
           value={String(value)}
-          items={setting.options}
           onChange={(next) => void preferences.set(key, next)}
         />
       ) : null}
     </SettingsRow>
+  );
+}
+
+const OWN = "own-number";
+
+/** A choice from its options and, where the setting takes any number in a range, one typed in. */
+export function ChoiceSetting({
+  id,
+  setting,
+  value,
+  onChange,
+}: {
+  id?: string;
+  setting: Extract<SettingDefinition, { type: "enum" }>;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  const [typing, setTyping] = useState(false);
+  const { range } = setting;
+  const choices = choicesWith(setting, value);
+  if (range === undefined || !typing)
+    return (
+      <SettingSelect
+        {...(id === undefined ? {} : { id })}
+        label={setting.title}
+        value={value}
+        items={
+          range === undefined
+            ? choices
+            : [...choices, { value: OWN, label: "Another number…" }]
+        }
+        onChange={(next) => (next === OWN ? setTyping(true) : onChange(next))}
+      />
+    );
+  return (
+    <Input
+      type="number"
+      autoFocus
+      aria-label={`${setting.title}, from ${range.min} to ${range.max}${range.unit}`}
+      min={range.min}
+      max={range.max}
+      defaultValue={value}
+      onKeyDown={(event) => {
+        if (event.key === "Enter") event.currentTarget.blur();
+        if (event.key !== "Escape") return;
+        event.stopPropagation();
+        setTyping(false);
+      }}
+      onBlur={(event) => {
+        const next = String(Math.round(event.target.valueAsNumber));
+        setTyping(false);
+        if (next !== value && validSettingValue(setting, next)) onChange(next);
+      }}
+    />
   );
 }
 

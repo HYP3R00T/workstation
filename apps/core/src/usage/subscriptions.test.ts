@@ -146,6 +146,7 @@ const outOfPlan = () =>
 async function setup(
   used: Record<string, number> = {},
   apiKeys: string[] = [],
+  switchAt = 90,
 ) {
   const folder = await mkdtemp(join(tmpdir(), "ws-subscriptions-"));
   const plans = [plan("main", 10), plan("far", 1), plan("near", 9)] as const;
@@ -182,6 +183,7 @@ async function setup(
     path: join(folder, "subscriptions.json"),
     models,
     picker: () => ["far/far-1", "main/main-1", "near/near-1"],
+    switchAt: () => switchAt,
     isSubscription: async (id: string) => !apiKeys.includes(id),
     log: silentLogger,
     now: () => now,
@@ -263,12 +265,12 @@ test("other failures stay with the chosen model", async () => {
   }
 });
 
-test("from 90% used, new work starts elsewhere and running work stays", async () => {
-  const s = await setup({ main: 92 });
+test("from the chosen share used, new work starts elsewhere and running work stays", async () => {
+  const s = await setup({ main: 62 }, [], 60);
   try {
     const running = await s.ask();
     assert.equal(running.provider, "main");
-    assert.match(s.subscriptions.line() ?? "", /92% of its 5-hour allowance/);
+    assert.match(s.subscriptions.line() ?? "", /62% of its 5-hour allowance/);
     assert.equal((await s.ask([running])).provider, "main");
     const moved = await s.ask();
     assert.equal(moved.provider, "near");

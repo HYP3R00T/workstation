@@ -3,8 +3,8 @@
 Status: built for model providers in `apps/core/src/usage/subscriptions.ts` (2026-12-22), where it differs from the draft below:
 
 - It covers the subscriptions signed in to in Workstation, not the coding agents' own command-line tools, and never asks another tool. The share used and its reset come from the provider's own answers: Claude's headers (checked against a real answer) and ChatGPT's through the `openai-codex` sign-in (not yet checked against a real one). The `openai` sign-in reports no share, so only Workstation's own token count shows for it.
-- Switching is on without a setting, as Rajesh decided. A reached limit moves the same request to the closest model by price in the model picker, on another signed-in subscription, until the reset; from 90% used, only conversations not already running on that subscription move. The conversation's chosen model does not change and a paid API key is never used.
-- The Usage page shows every subscription, the status bar those at 90% or more, and Athena's State the same.
+- Switching is always on, as Rajesh decided; the share it starts at is the setting `usage.switchAt` (Preferences, Models & providers; 90% unless changed, any whole percent). A reached limit moves the same request to the closest model by price in the model picker, on another signed-in subscription, until the reset; from that share, only conversations not already running on that subscription move. The conversation's chosen model does not change and a paid API key is never used.
+- The Usage page shows every subscription, the status bar those at that share or more, and Athena's State the same.
 
 The rest is the draft it came from.
 

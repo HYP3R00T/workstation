@@ -38,7 +38,7 @@ export function ModelsPage({ state }: { state: ProviderState | undefined }) {
       </Section>
       <Section title="Requests" info="How Core talks to providers.">
         <SettingsGroup>
-          <DeclaredRows keys={["agent.retries"]} />
+          <DeclaredRows keys={["agent.retries", "usage.switchAt"]} />
           <ComingSoonRow
             label="Prompt cache length"
             info="For API-key providers: keep the cache 5 minutes or 1 hour. Subscriptions decide this themselves."

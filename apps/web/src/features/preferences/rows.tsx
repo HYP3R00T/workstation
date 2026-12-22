@@ -1,6 +1,7 @@
 // Rows the pages share: the settings declared for a page drawn as they are declared, a row that is a fixed fact or a
 // way to somewhere else, and a declared setting drawn as a step slider with its recommended steps marked.
 import {
+  choicesWith,
   type PreferenceTab,
   SETTINGS,
   type SettingDefinition,
@@ -79,7 +80,7 @@ export function SliderSetting({
     >
       <StepSlider
         label={setting.title}
-        steps={setting.options}
+        steps={choicesWith(setting, String(preferences.value(settingKey)))}
         value={String(preferences.value(settingKey))}
         onChange={(next) => void preferences.set(settingKey, next)}
         recommended={recommended}

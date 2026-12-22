@@ -16,6 +16,7 @@ import {
   gigabytes,
   useMachine,
   useSubscriptions,
+  useSwitchAt,
   useUsageDays,
   useUsageTotal,
 } from "@/features/machines/use-machine.ts";
@@ -45,7 +46,10 @@ export function StatusBar({
   const spent = useUsageTotal();
   const today = useUsageDays()?.at(-1);
   // Only what is nearly used up or out; the rest is on the Usage page.
-  const tight = useSubscriptions().filter((item) => (fullest(item) ?? 0) >= 90);
+  const switchAt = useSwitchAt();
+  const tight = useSubscriptions().filter(
+    (item) => (fullest(item) ?? 0) >= switchAt,
+  );
   const conversations = workspace?.conversations ?? [];
   const running = conversations.filter(
     (item) => runState(item, false).kind === "working",

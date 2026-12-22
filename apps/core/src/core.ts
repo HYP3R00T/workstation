@@ -175,6 +175,7 @@ export async function startCore(
       path: home.subscriptions,
       models: signIns.models,
       picker: () => preferences.value("models.enabled"),
+      switchAt: () => Number(preferences.value("usage.switchAt")),
       isSubscription: (id) => signIns.isSubscription(id),
       log,
     });

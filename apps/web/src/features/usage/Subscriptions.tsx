@@ -3,7 +3,10 @@
 import type { SubscriptionUsage } from "@workstation/protocol";
 import { cn, Section, SettingsGroup } from "@workstation/ui";
 import { shortCount } from "@/features/chat/UsageChip.tsx";
-import { useSubscriptions } from "@/features/machines/use-machine.ts";
+import {
+  useSubscriptions,
+  useSwitchAt,
+} from "@/features/machines/use-machine.ts";
 
 const when = (at: number) =>
   new Date(at).toLocaleString(undefined, {
@@ -25,7 +28,7 @@ export function Subscriptions() {
   return (
     <Section
       title="Subscriptions"
-      info="The percentage is the provider's own, for every app on the plan, and appears once it has answered. Tokens are what Workstation spent. When one runs out, work moves to another signed-in subscription until it resets."
+      info="The percentage is the provider's own, for every app on the plan, and appears once it has answered. Tokens are what Workstation spent. When one runs out, work moves to another signed-in subscription until it resets; Preferences, Models & providers says from what share new work already moves."
     >
       <SettingsGroup>
         {items.map((item) => (
@@ -63,6 +66,7 @@ export function Subscriptions() {
 
 function Meter({ window }: { window: SubscriptionUsage["windows"][number] }) {
   const { usedPercent, resetsAt, tokens } = window;
+  const switchAt = useSwitchAt();
   return (
     <div className="flex flex-col gap-1 text-xs">
       <div className="flex justify-between gap-3">
@@ -78,7 +82,7 @@ function Meter({ window }: { window: SubscriptionUsage["windows"][number] }) {
           <div
             className={cn(
               "h-full rounded-full",
-              usedPercent >= 90 ? "bg-warning" : "bg-primary",
+              usedPercent >= switchAt ? "bg-warning" : "bg-primary",
             )}
             style={{ width: `${Math.min(100, usedPercent)}%` }}
           />

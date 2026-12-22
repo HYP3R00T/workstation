@@ -3,8 +3,8 @@
 // - It counts the tokens Workstation spent on each subscription, and reads the share of the plan used and its reset
 //   time when the provider's own answer carries them. Nothing is polled and no other tool is asked.
 // - When a subscription's limit is reached, the same request goes to the closest model by price in the owner's picker
-//   on another signed-in subscription, until the limit resets. From 90% used, only conversations that are not already
-//   running on it move. The conversation's chosen model is never changed, and a paid API key is never used instead.
+//   on another signed-in subscription, until the limit resets. From `switchAt` percent used, only conversations not
+//   already running on it move. The conversation's chosen model is never changed, and a paid API key is never used instead.
 import { readFile } from "node:fs/promises";
 import type { SubscriptionUsage } from "@workstation/protocol";
 import {
@@ -38,7 +38,6 @@ type Record_ = {
   standIn?: string;
 };
 
-export const HIGH_PERCENT = 90;
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const BUCKET = 10 * MINUTE;
@@ -150,6 +149,8 @@ export type SubscriptionsOptions = {
   models: Pick<MutableModels, "streamSimple" | "getModel" | "getProvider">;
   /** The owner's model picker, as "provider/model". */
   picker: () => unknown;
+  /** The share of a plan used, in percent, from which new work goes elsewhere (the `usage.switchAt` setting). */
+  switchAt: () => number;
   /** Whether the provider is signed in with a subscription, not an API key. */
   isSubscription: (provider: string) => Promise<boolean>;
   log: Logger;
@@ -196,7 +197,7 @@ export class Subscriptions {
     const parts = Object.keys(this.#records).flatMap((provider) => {
       const { name, windows, out, standIn } = this.#shown(provider);
       const high = windows.find(
-        (item) => (item.usedPercent ?? 0) >= HIGH_PERCENT,
+        (item) => (item.usedPercent ?? 0) >= this.#options.switchAt(),
       );
       if (out === undefined && high === undefined) return [];
       const state =
@@ -241,7 +242,8 @@ export class Subscriptions {
     const reported = record.windows ?? [];
     const lengths = new Set([5, WEEK_HOURS, ...reported.map((w) => w.hours)]);
     const limited =
-      record.out !== undefined || this.#used(provider) >= HIGH_PERCENT;
+      record.out !== undefined ||
+      this.#used(provider) >= this.#options.switchAt();
     return {
       provider,
       name:
@@ -302,7 +304,8 @@ export class Subscriptions {
     const before = this.#used(provider);
     this.#record(provider).windows = windows;
     const used = this.#used(provider);
-    if (before < HIGH_PERCENT && used >= HIGH_PERCENT)
+    const high = this.#options.switchAt();
+    if (before < high && used >= high)
       this.#options.log.warn(
         `${provider}: ${Math.round(used)}% of the plan used`,
       );
@@ -353,7 +356,7 @@ export class Subscriptions {
         // One that is nearly out itself comes after every one that is not.
         score:
           Math.abs(price(other) - price(model)) +
-          (this.#used(provider) >= HIGH_PERCENT ? 100 : 0),
+          (this.#used(provider) >= this.#options.switchAt() ? 100 : 0),
       });
     }
     return found.sort((a, b) => a.score - b.score)[0]?.model;
@@ -375,13 +378,13 @@ export class Subscriptions {
     const { out } = this.#record(model.provider);
     const last = context.messages.findLast((item) => item.role === "assistant");
     const high =
-      this.#used(model.provider) >= HIGH_PERCENT &&
+      this.#used(model.provider) >= this.#options.switchAt() &&
       (last === undefined || last.provider !== model.provider);
     if (out === undefined && !high) return model;
     const other = await this.#other(
       model,
       new Set(),
-      out === undefined ? HIGH_PERCENT : Number.POSITIVE_INFINITY,
+      out === undefined ? this.#options.switchAt() : Number.POSITIVE_INFINITY,
     );
     if (other === undefined) return model;
     this.#movedTo(

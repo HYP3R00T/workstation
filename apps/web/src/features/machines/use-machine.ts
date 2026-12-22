@@ -7,6 +7,7 @@ import type {
   UsageSummary,
 } from "@workstation/protocol";
 import { useSyncExternalStore } from "react";
+import { usePreferences } from "@/features/preferences/use-preferences.tsx";
 
 export type MachineLoad = {
   hostname: string;
@@ -88,6 +89,10 @@ export function useUsageDays(): UsageDay[] | undefined {
 export function useSubscriptions(): SubscriptionUsage[] {
   return subscriptions()?.subscriptions ?? [];
 }
+
+/** The share used from which new work goes to another subscription. */
+export const useSwitchAt = () =>
+  Number(usePreferences().value("usage.switchAt"));
 
 /** The share of a subscription's fullest window, 100 once its limit is reached; undefined when nobody has said. */
 export function fullest(item: SubscriptionUsage): number | undefined {

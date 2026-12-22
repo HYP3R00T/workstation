@@ -709,6 +709,13 @@ export const adminUpdateProject = defineTool({
     }),
 });
 
+function optionsText({
+  options,
+  range,
+}: Extract<SettingDefinition, { type: "enum" }>): string {
+  return `${options.map((option) => option.value).join(", ")}${range === undefined ? "" : `, or any whole number from ${range.min} to ${range.max}`}`;
+}
+
 function parseSettingInput(setting: SettingDefinition, raw: string): unknown {
   const trimmed = raw.trim();
   if (trimmed === "null") return null;
@@ -732,9 +739,7 @@ function parseSettingInput(setting: SettingDefinition, raw: string): unknown {
   }
   if (!validSettingValue(setting, trimmed)) {
     const hint =
-      setting.type === "enum"
-        ? ` Valid options: ${setting.options.map((o) => o.value).join(", ")}.`
-        : "";
+      setting.type === "enum" ? ` Valid options: ${optionsText(setting)}.` : "";
     throw new Refused(`Invalid value "${raw}" for "${setting.key}".${hint}`);
   }
   return trimmed;
@@ -766,10 +771,7 @@ export const adminGetSettings = defineTool({
         )
         .map((s) => {
           const current = s.key in values ? values[s.key] : s.default;
-          const opts =
-            s.type === "enum"
-              ? ` [options: ${s.options.map((o) => o.value).join(", ")}]`
-              : "";
+          const opts = s.type === "enum" ? ` [options: ${optionsText(s)}]` : "";
           return `${s.key} = ${JSON.stringify(current)}  (${s.title}${opts})`;
         });
       return lines.join("\n") || "No matching machine settings.";
