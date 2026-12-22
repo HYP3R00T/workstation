@@ -1,0 +1,99 @@
+// Tools, their groups, and the switches that turn them on and off.
+import { z } from "zod";
+
+/**
+ * Where a tool comes from. "builtin" tools run inside Core. "agent" is kept for later: another agent installed on the
+ * machine, such as Codex or Claude Code, offered as one tool that hands it a task.
+ */
+export const ToolKind = z.enum(["builtin", "agent", "studio"]);
+
+export type ToolKind = z.infer<typeof ToolKind>;
+
+/**
+ * Where a tool's switch was last set: the tool's own default, the defaults for new conversations, the project, the
+ * conversation's profile (a default, such as Athena's file tools starting off), or the conversation.
+ */
+export const ToolSource = z.enum([
+  "tool",
+  "defaults",
+  "project",
+  "profile",
+  "conversation",
+]);
+
+export type ToolSource = z.infer<typeof ToolSource>;
+
+export const ToolInfo = z.object({
+  /** The name the model calls it by. */
+  name: z.string(),
+  label: z.string(),
+  description: z.string(),
+  /** On unless switched off, for the tool's own default. */
+  enabledByDefault: z.boolean(),
+  /** The JSON schema of its arguments, as the model is offered it. Only in `GET /api/tools`. */
+  parameters: z.unknown().optional(),
+  /** Where its code is: a package and its version, or a file of Core's. Only in `GET /api/tools`. */
+  origin: z
+    .object({
+      /** Such as "@earendil-works/pi-durable@1.8.0", or "Core". */
+      source: z.string(),
+      /** The file, when Core can show it with `GET /api/tools/source?name=`. */
+      file: z.string().optional(),
+    })
+    .optional(),
+});
+
+export type ToolInfo = z.infer<typeof ToolInfo>;
+
+/** `GET /api/tools/source?name=`: the file a tool's code is in, read-only. */
+export const ToolSourceFile = z.object({
+  path: z.string(),
+  text: z.string(),
+});
+
+export type ToolSourceFile = z.infer<typeof ToolSourceFile>;
+
+/** Tools that belong together and are switched on and off together, or one by one. */
+export const ToolGroup = z.object({
+  id: z.string(),
+  name: z.string(),
+  description: z.string(),
+  kind: ToolKind,
+  /** Its tools work in a folder, so a conversation outside every project cannot use them. */
+  needsFolder: z.boolean(),
+  /** Who may use it: everyone (absent), or only coordinators: the global one on everything, a project's on its project. */
+  scope: z.enum(["coordinators"]).optional(),
+  /** Offered only in this project's conversations: a studio's tools, in the studio's project. */
+  projectId: z.string().optional(),
+  tools: z.array(ToolInfo),
+});
+
+export type ToolGroup = z.infer<typeof ToolGroup>;
+
+/** Every tool Core has: `GET /api/tools`, with the switches for new conversations outside projects. */
+export const ToolCatalog = z.object({
+  groups: z.array(ToolGroup),
+  defaults: z.record(z.string(), z.boolean()),
+});
+
+export type ToolCatalog = z.infer<typeof ToolCatalog>;
+
+/**
+ * Switches tools on or off: `true` or `false` by tool name, `null` to follow the level below again. Sent to
+ * `PUT /api/tools` (defaults), `PUT /api/projects/:id/tools` and `PUT /api/conversations/:id/tools`.
+ */
+export const SetTools = z.object({
+  tools: z.record(z.string(), z.boolean().nullable()),
+});
+
+export type SetTools = z.infer<typeof SetTools>;
+
+/** One tool as a conversation sees it. */
+export const ToolState = ToolInfo.extend({
+  enabled: z.boolean(),
+  /** Switched on but cannot run here, such as a folder tool in a conversation without a folder. */
+  unavailable: z.string().optional(),
+  source: ToolSource,
+});
+
+export type ToolState = z.infer<typeof ToolState>;

@@ -1,0 +1,60 @@
+// Studios: the apps the owner adds to Workstation.
+import { z } from "zod";
+
+/** A studio Core found in its studio folders: `GET /api/studios`. The design note is docs/discovery/studio-plugins.md. */
+export const StudioInfo = z.object({
+  /** Its folder-safe name, from its manifest. */
+  id: z.string(),
+  name: z.string(),
+  description: z.string(),
+  version: z.string(),
+  /** Where its code is. */
+  folder: z.string(),
+  enabled: z.boolean(),
+  /** Its project, made when it was first switched on. */
+  projectId: z.string().optional(),
+  /** It has screens. */
+  hasWeb: z.boolean(),
+  /** Bumped by every good build of its screens; the app reloads them when it changes. */
+  webVersion: z.number().int().nonnegative().optional(),
+  /** Why it is not running, or why its last change was not taken: a load error or a build error. */
+  error: z.string().optional(),
+  /** Its Core part is running. */
+  running: z.boolean(),
+});
+
+export type StudioInfo = z.infer<typeof StudioInfo>;
+
+export const StudioList = z.object({
+  studios: z.array(StudioInfo),
+  /** Folders Core looks in for studios besides its own, each holding studio folders. */
+  folders: z.array(z.string()),
+  /** Core's own studio folder, always looked in. */
+  home: z.string(),
+});
+
+export type StudioList = z.infer<typeof StudioList>;
+
+/** `PUT /api/studios/:id`. */
+export const SetStudio = z.object({ enabled: z.boolean() });
+
+export type SetStudio = z.infer<typeof SetStudio>;
+
+/** `PUT /api/studio-folders`: the extra folders, the whole list. */
+export const SetStudioFolders = z.object({
+  folders: z.array(z.string().min(1)).max(20),
+});
+
+export type SetStudioFolders = z.infer<typeof SetStudioFolders>;
+
+/** What a studio's stream sends: its screens were rebuilt, or the studio emitted an event for them. */
+export const StudioStreamEvent = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("info"), studio: StudioInfo }),
+  z.object({
+    kind: z.literal("event"),
+    type: z.string(),
+    data: z.unknown(),
+  }),
+]);
+
+export type StudioStreamEvent = z.infer<typeof StudioStreamEvent>;
