@@ -14,15 +14,13 @@ export function SkillsSection({
   onChange: (skills: SetSkills["skills"]) => void;
 }) {
   const usable = skills.filter((skill) => skill.status === "ok");
-  const on = usable.filter(
-    (skill) => skill.enabled && skill.modelInvocable,
-  ).length;
+  const all = tally(usable);
   return (
     <SetupSection
       defaultOpen={false}
       id="skills"
       title="Skills"
-      summary={usable.length === 0 ? "—" : `${on}/${usable.length}`}
+      summary={usable.length === 0 ? "—" : `${all.on}/${all.of}`}
     >
       {usable.length === 0 ? (
         <p className="px-1 text-xs text-muted-foreground">None found.</p>

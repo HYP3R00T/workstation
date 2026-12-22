@@ -2,7 +2,7 @@
 // and editor), its repository's open pull requests and issues, the model and thinking level its new conversations
 // start with, its context choices, workers, sandbox (coming), its own secrets, commands and instructions, and its tool
 // and skill switches. Each choice either follows the machine's ("Machine (…)") or is set for the project,
-// with a reset. On the right, the whole prompt the project's Lead receives, which follows the instructions as typed.
+// with a reset. On the right, the whole prompt the project's coordinator receives, which follows the instructions as typed.
 
 import type {
   AgentDefCatalog,
@@ -67,7 +67,7 @@ export function ProjectSettings({
   const project = workspace?.projects.find((item) => item.id === projectId);
   const [confirm, setConfirm] = useState<ConfirmSpec>();
   const [error, setError] = useState<string>();
-  // Words typed but not saved yet, which the Lead's prompt on the right shows as they are typed.
+  // Words typed but not saved yet, which the coordinator's prompt on the right shows as they are typed.
   const [leadDraft, setLeadDraft] = useState<{
     projectInstructions?: string;
     lead?: string;
@@ -355,8 +355,8 @@ export function ProjectSettings({
                 }}
               />
               <TextSetting
-                label="For the Lead only"
-                info="lead.md beside the project's notes in the Workstation folder: how its Lead runs this project, read after its profile. The Lead can change it when you ask."
+                label="For the coordinator only"
+                info="lead.md beside the project's notes in the Workstation folder: how its coordinator runs this project, read after its profile. The coordinator can change it when you ask."
                 value={project.lead ?? ""}
                 multiline
                 onDraft={(lead) =>
@@ -376,7 +376,7 @@ export function ProjectSettings({
             <ErrorLine className="text-sm">{error}</ErrorLine>
           </div>
           <PromptView
-            name="its Lead"
+            name="its coordinator"
             target={{ lead: project.id }}
             draft={leadDraft}
             refresh={[project, workspace?.personalization]}
