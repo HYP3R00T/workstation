@@ -301,8 +301,8 @@ import {
   type StoredConversation,
   type StoredInboxItem,
   type StoredQuestion,
+  store,
   titleFrom,
-  toStored,
   WorkspaceDoc,
   WorkspaceError,
   type WorkspaceState,
@@ -875,7 +875,7 @@ export class ConversationHost {
         };
         const first = state;
         await harness.commit(async (tx) => {
-          Object.assign(await tx.doc(WorkspaceDoc), toStored(first));
+          store(await tx.doc(WorkspaceDoc), first);
         }, context);
       }
       // Every conversation keeps its own model and thinking level, so none follows a later change of the defaults.
@@ -1908,7 +1908,7 @@ export class ConversationHost {
       const { state, result } = await change(this.#state);
       if (state !== this.#state) {
         await this.#harness.commit(async (tx) => {
-          Object.assign(await tx.doc(WorkspaceDoc), toStored(state));
+          store(await tx.doc(WorkspaceDoc), state);
         }, context);
         this.#state = state;
         this.#publish();
@@ -2447,7 +2447,7 @@ export class ConversationHost {
             ...this.#state,
             work: putWork(this.#state.work ?? [], settled),
           };
-          Object.assign(doc, toStored(changed));
+          store(doc, changed);
         }
       }, context);
       if (changed !== undefined) {
