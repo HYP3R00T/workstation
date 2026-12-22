@@ -45,6 +45,7 @@ export const PREFERENCE_TABS = [
   },
   { id: "skills", title: "Skills", place: "machine", group: "agents" },
   { id: "tools", title: "Tools", place: "machine", group: "agents" },
+  { id: "hooks", title: "Hooks", place: "machine", group: "agents" },
   {
     id: "conversations",
     title: "Conversations",

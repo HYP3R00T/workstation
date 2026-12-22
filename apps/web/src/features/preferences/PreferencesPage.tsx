@@ -42,6 +42,7 @@ import { AgentsPage } from "./AgentsPage.tsx";
 import { ApplicationPage } from "./ApplicationPage.tsx";
 import { ConversationsPage } from "./ConversationsPage.tsx";
 import { GeneralPage } from "./GeneralPage.tsx";
+import { HooksPage } from "./HooksPage.tsx";
 import { InstructionsPage } from "./InstructionsPage.tsx";
 import { KeyboardTab } from "./KeyboardTab.tsx";
 import { ModelsPage } from "./ModelsPage.tsx";
@@ -247,6 +248,8 @@ function pageFor(
       return <SkillsPage />;
     case "tools":
       return <ToolsPage />;
+    case "hooks":
+      return <HooksPage />;
     case "conversations":
       return <ConversationsPage onTab={onTab} workspace={workspace} />;
     case "advanced":

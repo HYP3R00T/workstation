@@ -43,6 +43,8 @@ const PAGE_WORDS: Record<PreferenceTab, string> = {
   skills: "skill folders paths roots SKILL.md reusable instructions",
   tools:
     "tool switch rules deferred callers description rtk shorter output command line web search code mode script sandbox memory timeout image generation clis",
+  hooks:
+    "hook guard rule before after tool message automatic check stop ask command decision runs",
   conversations:
     "compaction summary summarize thresholds window tokens context limit turns queue steering follow-up archive archived delete answers",
   advanced:

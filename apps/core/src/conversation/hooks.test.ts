@@ -103,17 +103,15 @@ test("a hook runs only as the owner agreed to it, and the files its command name
   await until(async () =>
     (await hook("scripted")).state === "changed" ? true : undefined,
   );
-  // One that was on is not replaced behind the owner's back.
-  assert.equal(
-    (
-      await s.request("PUT", "/api/hooks", {
-        name: "scripted",
-        text: "---\non: before-prompt\ndo: text\n---\nHi\n",
-      })
-    ).status,
-    409,
-  );
-  await turn("scripted", false);
+  // What the owner writes themself they agree to.
+  const saved = await s.request("PUT", "/api/hooks", {
+    name: "scripted",
+    text: "---\non: before-prompt\ndo: text\n---\nHi\n",
+  });
+  assert.equal(saved.status, 200);
+  assert.equal((await hook("scripted")).state, "on");
+  await s.request("DELETE", "/api/hooks?key=own/scripted");
+  assert.ok(!(await list()).some((item) => item.name === "scripted"));
 });
 
 test("before a message: stop, ask, change and add; a failing or slow hook lets it through", async () => {

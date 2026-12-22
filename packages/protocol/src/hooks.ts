@@ -63,6 +63,7 @@ export const HookInfo = z.object({
   /** The file as it is now, and its fingerprint with the files it names: a yes is to exactly this. */
   text: z.string(),
   hash: z.string(),
+  event: HookEvent.optional(),
   /** When it runs, in words, such as "Before a tool: bash"; absent when the file does not say. */
   when: z.string().optional(),
   /** `changed`: it was on, and its file is not what was agreed to, so it does not run. */

@@ -36,6 +36,7 @@ import {
   SparklesIcon,
   UserRoundPenIcon,
   UsersIcon,
+  WebhookIcon,
   WrenchIcon,
   XIcon,
 } from "lucide-react";
@@ -62,6 +63,7 @@ const TAB_ICONS: Record<PreferenceTab, typeof PaletteIcon> = {
   instructions: ScrollTextIcon,
   skills: SkillIcon,
   tools: HammerIcon,
+  hooks: WebhookIcon,
   conversations: MessagesSquareIcon,
   advanced: WrenchIcon,
   secrets: KeyRoundIcon,
@@ -81,6 +83,7 @@ export const NAV_TITLES: Record<PreferenceTab, string> = {
   instructions: "Instructions",
   skills: "Skills",
   tools: "Tools",
+  hooks: "Hooks",
   conversations: "Conversations",
   advanced: "General",
   secrets: "Secrets",

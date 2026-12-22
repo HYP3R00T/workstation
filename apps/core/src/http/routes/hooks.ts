@@ -12,7 +12,11 @@ export function hooksRoutes({ on, options }: Api): void {
   on("GET", "/api/hooks", () => hooks.list());
   on("PUT", "/api/hooks", async (c) => {
     const { name, text } = await c.body(SaveHook);
-    await env.hooks.write(name, text);
+    await env.hooks.save(name, text);
+    return hooks.list();
+  });
+  on("DELETE", "/api/hooks", async (c) => {
+    await env.hooks.remove(await hooks.find(c.query("key") ?? ""));
     return hooks.list();
   });
   on("PUT", "/api/hooks/switch", async (c) => {

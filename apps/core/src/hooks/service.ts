@@ -2,7 +2,14 @@
 // names, are exactly what the owner agreed to on this computer: a cloned repository or an agent may bring a hook, and
 // neither can start one. What each did last is kept beside the yeses.
 import { createHash } from "node:crypto";
-import { mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
+import {
+  mkdir,
+  readdir,
+  readFile,
+  rm,
+  stat,
+  writeFile,
+} from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import {
@@ -217,6 +224,34 @@ export class HookService {
     const { [found.key]: _before, ...rest } = this.#kept.on;
     this.#kept.on = on ? { ...rest, [found.key]: hash } : rest;
     await this.#save();
+  }
+
+  /** The owner writes one of their own hooks: what they save is what they agree to, so one that is on stays on. */
+  async save(name: string, text: string): Promise<void> {
+    const key = `own/${name}`;
+    const before = this.#kept.on[key];
+    if (before !== undefined) delete this.#kept.on[key];
+    try {
+      await this.write(name, text);
+    } catch (error) {
+      if (before !== undefined) this.#kept.on[key] = before;
+      throw error;
+    }
+    const saved = (await this.scan()).find((item) => item.key === key);
+    if (before !== undefined && saved !== undefined)
+      await this.switch(saved, true, saved.hash);
+  }
+
+  /** Deletes one of the owner's own hooks, and their yes to it. */
+  async remove(found: FoundHook): Promise<void> {
+    if (found.project !== undefined)
+      throw new WorkspaceError(
+        409,
+        "It is part of the project: delete its file there.",
+      );
+    await rm(found.path, { force: true });
+    this.refresh();
+    await this.switch(found, false, found.hash);
   }
 
   /** Writes a hook. One that is on is not replaced: switching it off is the owner's to decide. */
