@@ -232,7 +232,6 @@ import {
 import { devAction, mergeAction } from "./dev.ts";
 import { endTurn, takeFreeTurn, takeTurn } from "./folder-lock.ts";
 import { gradeReport, retryMessage } from "./grade.ts";
-import { nextRung, type Rung, rungsOf, startingRung } from "./ladder.ts";
 import {
   ATHENA_NOTES_LIMIT,
   athenaNotesFile,
@@ -285,12 +284,6 @@ import type { ExtraSettings } from "./harness-settings.ts";
 import { mergeOutcomeMessage } from "./merge-settle.ts";
 import { controlsFor, providerOptionsExtension } from "./provider-options.ts";
 import { Reports } from "./reports.ts";
-import {
-  decisionFrom,
-  type RoutingLog,
-  routingNote,
-  routingQuestion,
-} from "./routing.ts";
 import { rootChoices, SkillsAdmin } from "./skills-admin.ts";
 import {
   BASE,
@@ -437,8 +430,6 @@ export type ConversationOptions = {
   subscriptions?: () => string | undefined;
   /** Whether the background model reads each coordinator or Lead turn and keeps notes from it (Preferences, coordinator). */
   learning?: () => boolean;
-  /** The picker's models when the model ladder is on (Preferences, Models & providers), else undefined. */
-  modelLadder?: () => readonly string[] | undefined;
   /**
    * What a new conversation starts with when Preferences set it: a provider/model and a thinking level ("last": the
    * level used last). Read at every use; an empty or unknown model keeps the one used last.
@@ -446,10 +437,6 @@ export type ConversationOptions = {
   /** Continue turns the last process left unfinished; on unless false (a preview on a copy of the data). */
   resume?: boolean;
   newConversation?: () => { model: string; thinking: string };
-  /** The routing model as provider/model, empty for none; read at every message to a coordinator. */
-  routingModel?: () => string;
-  /** Where the routing model's decisions are kept. */
-  routingLog?: RoutingLog;
   log: Logger;
   /** The owner's folder, whose `skills` folder holds the owner's Workstation skills. */
   workstationHome?: string;
@@ -499,14 +486,11 @@ export class ConversationHost {
   readonly #models: Models;
   readonly #titleModel: () => string;
   readonly #subscriptions: () => string | undefined;
-  readonly #modelLadder: () => readonly string[] | undefined;
   readonly #learning: () => boolean;
   /** When each coordinator or Lead conversation was last read for notes, and those being read now. */
   readonly #learnedAt = new Map<number, number>();
   readonly #learning_ = new Set<number>();
   readonly #newConversation: () => { model: string; thinking: string };
-  readonly #routingModel: () => string;
-  readonly #routingLog: RoutingLog | undefined;
   readonly #runDefaults: () => RunDefaults;
   readonly #tools: ToolCatalog;
   readonly #secrets: SecretStore | undefined;
@@ -641,7 +625,6 @@ export class ConversationHost {
       deleteSection: (id) => this.deleteSection(id),
       makeFolder: (path) => this.#makeWorkspaceFolder(path),
       usage: () => this.usageBreakdown(),
-      routingDecisions: () => this.routingDecisions(),
       work: () => this.workspace().work ?? [],
       proposals: () => this.#state.proposals ?? [],
       reviewMemory: () => this.reviewMemory(),
@@ -745,12 +728,9 @@ export class ConversationHost {
     this.#models = options.models;
     this.#titleModel = options.titleModel ?? (() => "");
     this.#subscriptions = options.subscriptions ?? (() => undefined);
-    this.#modelLadder = options.modelLadder ?? (() => undefined);
     this.#learning = options.learning ?? (() => false);
     this.#newConversation =
       options.newConversation ?? (() => ({ model: "", thinking: "last" }));
-    this.#routingModel = options.routingModel ?? (() => "");
-    this.#routingLog = options.routingLog;
     this.#runDefaults = options.runDefaults ?? (() => DEFAULT_RUN);
   }
 
@@ -1768,41 +1748,6 @@ export class ConversationHost {
     );
   }
 
-  /** The model ladder's rungs, cheapest first, when it is on: the picker's models Core can find, with their price. */
-  #rungs(): Rung[] | undefined {
-    const picker = this.#modelLadder();
-    if (picker === undefined) return undefined;
-    return rungsOf(
-      picker.flatMap((ref) => {
-        const slash = ref.indexOf("/");
-        const model =
-          slash > 0
-            ? this.#models.getModel(ref.slice(0, slash), ref.slice(slash + 1))
-            : undefined;
-        return model === undefined
-          ? []
-          : [{ ref, cost: model.cost.input + model.cost.output }];
-      }),
-    );
-  }
-
-  /** Moves a worker one rung up the model ladder, when it is on and there is a rung above. */
-  async #climb(childId: number): Promise<void> {
-    const rungs = this.#rungs();
-    const stored = this.#state.conversations.find(
-      (item) => item.id === childId,
-    );
-    if (rungs === undefined || stored?.workerOf === undefined) return;
-    const model = stored.model ?? this.#defaults(this.#state).model;
-    const up = nextRung(rungs, `${model.provider}/${model.modelId}`);
-    if (up === undefined) return;
-    const slash = up.indexOf("/");
-    await this.setConversationModel(childId, {
-      provider: up.slice(0, slash),
-      modelId: up.slice(slash + 1),
-    });
-  }
-
   /**
    * Grades a worker's finished answer against its tool calls. A first failure sends it back (`retry`); otherwise the
    * outcome goes on its open work row before the report settles it: good, ok when it needed the retry or changed files
@@ -1825,10 +1770,7 @@ export class ConversationHost {
     if (runs === undefined) return undefined;
     const grade = gradeReport(text, runs);
     const failed = grade.failures.length > 0;
-    if (failed && !retried) {
-      await this.#climb(childId);
-      return { retry: retryMessage(grade) };
-    }
+    if (failed && !retried) return { retry: retryMessage(grade) };
     const outcome: WorkOutcome | undefined = failed
       ? "failed"
       : retried || grade.unchecked
@@ -3301,7 +3243,6 @@ export class ConversationHost {
     task: string,
     checkout?: Checkout,
   ): Promise<void> {
-    const rungs = this.#rungs();
     return this.#change(async (state) => {
       const parent = state.conversations.find((item) => item.id === parentId);
       // A child becomes a worker conversation in the lists when its parent coordinates: Athena, or a profile with workers.
@@ -3334,23 +3275,6 @@ export class ConversationHost {
           : { thinkingLevel: parent.thinkingLevel }),
       };
       const kind = workKind(task);
-      // The model ladder: the cheapest model the ledger shows holding this kind of work, else the parent's.
-      if (rungs !== undefined) {
-        const from = `${worker.model?.provider}/${worker.model?.modelId}`;
-        const start = startingRung(rungs, state.work ?? [], kind, from, now);
-        if (start !== from) {
-          const slash = start.indexOf("/");
-          worker.model = {
-            provider: start.slice(0, slash),
-            modelId: start.slice(slash + 1),
-          };
-          worker.thinkingLevel = this.#thinking(
-            worker.model,
-            worker.thinkingLevel ?? "off",
-          ).level;
-          this.#log.info(`worker ${childId} starts on ${start} for ${kind}`);
-        }
-      }
       this.#log.info(`worker ${childId} under ${parent.id}`);
       const projectId =
         parent.coordinatorOf ?? projectOf(state, parent).project?.id;
@@ -5973,16 +5897,7 @@ export class ConversationHost {
         tools: Object.fromEntries(wanted.map((name) => [name, true])),
       });
     await this.#prepare(channel.conversation);
-    // The owner's message to a coordinator first goes past the routing model, when one is set.
-    const note =
-      from.trust === "owner" ? await this.#route(id, message.text) : undefined;
-    const result = await channel.send(
-      message,
-      from,
-      this.#images,
-      modelText,
-      note,
-    );
+    const result = await channel.send(message, from, this.#images, modelText);
     // The owner wrote in the chat while a question waited: in a conversation of its own, that is their reply. The
     // question steps aside, the agent's turn ends, and it reads the message next. A coordinated question (a project
     // coordinator's, or one a worker waits on) and a saved one stay waiting: only an answer to them settles them.
@@ -6058,61 +5973,6 @@ export class ConversationHost {
         named,
       );
     return result;
-  }
-
-  /**
-   * Asks the routing model where the owner's message to a coordinator should go, keeps the decision, and returns the
-   * note the coordinator gets after the message. Undefined for any other conversation, with no routing model, or when
-   * the model fails or takes longer than a few seconds: then the coordinator decides alone.
-   */
-  async #route(id: number, text: string): Promise<string | undefined> {
-    const ref = this.#routingModel().trim();
-    const slash = ref.indexOf("/");
-    if (slash <= 0 || text.trim() === "") return undefined;
-    const stored = this.#state.conversations.find((item) => item.id === id);
-    const coordinator =
-      id === this.coordinatorId || stored?.coordinatorOf !== undefined;
-    if (stored === undefined || !coordinator) return undefined;
-    const model = this.#models.getModelOfType(
-      "classifier",
-      ref.slice(0, slash),
-      ref.slice(slash + 1),
-    );
-    if (model === undefined) {
-      this.#log.warn(`no routing model ${ref}; coordinators decide alone`);
-      return undefined;
-    }
-    try {
-      const scan = await this.#agents.scan(folderFor(this.#state, stored));
-      const agents = switchedOn(
-        resolveAgents(scan.agents, this.#agentLevels(this.#state, stored)),
-      ).filter((agent) => agent.role !== "coordinator");
-      const result = await this.#models.classify(
-        model,
-        {
-          state: { message: text.slice(0, 4000) },
-          questions: { route: routingQuestion(agents) },
-        },
-        { signal: AbortSignal.timeout(8000) },
-      );
-      const decision = decisionFrom(result, id, Date.now());
-      if (decision === undefined) {
-        this.#log.warn("the routing model did not answer", {
-          error: result.errorMessage,
-        });
-        return undefined;
-      }
-      await this.#routingLog?.add(decision).catch(() => {});
-      return routingNote(decision);
-    } catch (error) {
-      this.#log.warn("the routing model failed", { error: String(error) });
-      return undefined;
-    }
-  }
-
-  /** The routing model's decisions kept so far, oldest first. */
-  routingDecisions() {
-    return this.#routingLog?.list() ?? Promise.resolve([]);
   }
 
   /**

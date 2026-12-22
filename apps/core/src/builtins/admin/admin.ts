@@ -21,7 +21,6 @@ import {
   type Proposal,
   type Provenance,
   provenance,
-  type RoutingDecision,
   type Section,
   type SendMessage,
   type SendResult,
@@ -154,7 +153,6 @@ export type AdminOps = {
   /** Spend from the conversations' records, for admin_usage. */
   usage?: () => Promise<UsageBreakdown>;
   usageDays?: (count: number) => Promise<UsageDay[]>;
-  routingDecisions?: () => Promise<RoutingDecision[]>;
   /** Changes proposed for the owner, pending first. */
   proposals?: () => Proposal[];
   /** Runs the memory review now; returns the proposals it made. */
@@ -1265,9 +1263,9 @@ const fmtUsage = (usage: Usage): string =>
 export const adminUsage = defineTool({
   name: "admin_usage",
   description:
-    "Read how this Workstation spends tokens, from the conversations' own records: totals, per model, per tool, per project, the conversations that spent most, per day, and the routing model's recent picks. Read-only. Use it to answer the owner's questions and to recommend changes (a cheaper model for a role, a shorter context); change settings only within Admin mode, and only when the owner agrees.",
+    "Read how this Workstation spends tokens, from the conversations' own records: totals, per model, per tool, per project, the conversations that spent most, and per day. Read-only. Use it to answer the owner's questions and to recommend changes (a cheaper model for a role, a shorter context); change settings only within Admin mode, and only when the owner agrees.",
   parameters: obj({
-    view: oneOf(["summary", "projects", "conversations", "days", "routing"]),
+    view: oneOf(["summary", "projects", "conversations", "days"]),
     limit: opt(
       int({
         minimum: 1,
@@ -1330,35 +1328,16 @@ export const adminUsage = defineTool({
             )
             .join("\n") || "Nothing spent yet."
         );
-      if (args.view === "days") {
-        if (w.scope.kind === "project")
-          throw new Refused("Daily totals are for the whole machine.");
-        const days = (await ops.usageDays?.(limit)) ?? [];
-        return (
-          days
-            .map(
-              (day) =>
-                `${day.date}: ${day.tokens === undefined ? "not counted" : `${fmtTokens(day.tokens)} tokens, ${fmtCost(day.cost ?? 0)}`}`,
-            )
-            .join("\n") || "No days counted yet."
-        );
-      }
-      const decisions = ((await ops.routingDecisions?.()) ?? [])
-        .filter((item) => {
-          if (w.scope.kind === "global") return true;
-          const found = w.workspace.conversations.find(
-            (c) => c.id === item.conversationId,
-          );
-          return found?.coordinatorOf === w.scope.projectId;
-        })
-        .slice(-limit);
+      if (w.scope.kind === "project")
+        throw new Refused("Daily totals are for the whole machine.");
+      const days = (await ops.usageDays?.(limit)) ?? [];
       return (
-        decisions
+        days
           .map(
-            (item) =>
-              `${new Date(item.at).toISOString()}  conversation ${item.conversationId}: ${item.choice} (${Math.round(item.confidence * 100)}%, ${item.model})`,
+            (day) =>
+              `${day.date}: ${day.tokens === undefined ? "not counted" : `${fmtTokens(day.tokens)} tokens, ${fmtCost(day.cost ?? 0)}`}`,
           )
-          .join("\n") || "The routing model has made no picks yet."
+          .join("\n") || "No days counted yet."
       );
     }),
 });
@@ -1935,7 +1914,7 @@ export function adminGroup(): ToolGroupEntry {
         name: "admin_usage",
         label: "Read usage",
         description:
-          "Read token spend by model, tool, project, conversation and day, and the routing model's picks.",
+          "Read token spend by model, tool, project, conversation and day.",
         enabledByDefault: false,
       },
     ],

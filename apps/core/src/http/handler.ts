@@ -1287,21 +1287,6 @@ export function createHandler(options: HttpOptions) {
     if (route === "GET /api/usage") {
       return sendJson(res, 200, await conversation.usage());
     }
-    // The routing model: the decision models of signed-in providers, and the decisions kept (conversation/routing.ts).
-    if (route === "GET /api/routing") {
-      const models = await providers.models
-        .getAvailableOfType("classifier")
-        .catch(() => []);
-      return sendJson(res, 200, {
-        models: models.map((model) => ({
-          provider: model.provider,
-          id: model.id,
-          name: model.name,
-          free: model.cost.input === 0 && model.cost.output === 0,
-        })),
-        decisions: (await conversation.routingDecisions()).slice(-500),
-      });
-    }
     // Subagents: the children a conversation's calls own, and their transcripts, read-only.
     const agents = /^GET \/api\/conversations\/(\d+)\/agents$/.exec(route);
     if (agents !== null)

@@ -354,18 +354,6 @@ export const SETTINGS = [
     custom: true,
   },
   {
-    key: "models.ladder",
-    tab: "providers",
-    title: "Cheapest model that holds",
-    description:
-      "A coordinator's worker starts on the cheapest model in your picker that has done its kind of work well lately (at least 3 pieces in 30 days, 80% good or ok), and moves one model up when Core's check of its report fails. Off: workers use their coordinator's model.",
-    place: "machine",
-    scopes: ["backend"],
-    applies: "live",
-    type: "boolean",
-    default: false,
-  },
-  {
     key: "models.defaultModel",
     tab: "providers",
     title: "Model",
@@ -400,22 +388,6 @@ export const SETTINGS = [
       { value: "xhigh", label: "Max" },
     ],
     custom: true,
-  },
-  {
-    key: "routing.model",
-    tab: "providers",
-    title: "Routing model",
-    description:
-      "A small decision model, as provider/model, that reads your message before a coordinator starts and suggests where it goes: handle it there, hand it to one of your agents, or ask you first. Empty: off, the coordinator decides alone.",
-    place: "machine",
-    scopes: ["backend"],
-    applies: "next-request",
-    type: "string",
-    default: "",
-    maxLength: 300,
-    custom: true,
-    // Off the Models page since 2026-12-20: coordinators decide where work goes; kept for a later delegation design.
-    hidden: true,
   },
   {
     key: "context.limit",

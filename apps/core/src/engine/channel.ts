@@ -572,8 +572,6 @@ export class Channel {
     images?: ImageProcessor,
     /** What the model gets instead of the text, such as a skill put in by `/skill:name`; the owner still sees the text. */
     modelText?: string,
-    /** A whole envelope of its own the model gets after the message, such as the routing model's note. */
-    after?: string,
   ): Promise<SendResult> {
     const data: UserEntryData = {
       text: message.text,
@@ -610,7 +608,7 @@ export class Channel {
       .filter((part) => part !== "")
       .join("\n\n");
     // A quote of the owner's original request travels beside the message as a notice, never inside it.
-    const text = [envelope(from, body), referenceNotice(from), after]
+    const text = [envelope(from, body), referenceNotice(from)]
       .filter((part) => part !== undefined)
       .join("\n");
     const content: string | (TextContent | ImageContent)[] =

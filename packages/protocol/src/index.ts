@@ -2010,21 +2010,6 @@ export const StudioStreamEvent = z.discriminatedUnion("kind", [
 ]);
 export type StudioStreamEvent = z.infer<typeof StudioStreamEvent>;
 
-/** One pick of the routing model (Preferences › Models): where it suggested the owner's message go, and how sure. */
-export const RoutingDecision = z.object({
-  at: z.number(),
-  conversationId: z.number().int(),
-  /** The classifier, as provider/model. */
-  model: z.string(),
-  /** "here", "ask", or "agent:<name>". */
-  choice: z.string(),
-  confidence: z.number(),
-  probabilities: z.record(z.string(), z.number()),
-  tokens: z.number().optional(),
-  cost: z.number().optional(),
-});
-export type RoutingDecision = z.infer<typeof RoutingDecision>;
-
 /** A terminal app or editor Core found on its machine (`GET /api/open-in`). */
 export const OpenApp = z.object({
   id: z.string(),

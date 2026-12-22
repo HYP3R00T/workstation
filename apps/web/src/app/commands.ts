@@ -162,7 +162,7 @@ export function AppCommands({
       },
       {
         id: "view.showUsage",
-        keywords: "usage cost spend tokens models routing",
+        keywords: "usage cost spend tokens models",
         title: "Show Usage",
         category: "View",
         worksWhileTyping: true,

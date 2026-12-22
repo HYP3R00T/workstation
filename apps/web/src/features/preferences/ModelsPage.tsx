@@ -1,6 +1,6 @@
 // Preferences › Models & providers: the accounts and the models the owner hand-picked for their picker, in order
 // (Providers); what a new conversation starts with, every choice a list of the picker's models (Defaults); and how
-// Core talks to providers (Requests). Routing has no row here: coordinators decide where work goes.
+// Core talks to providers (Requests).
 import type { ProviderState } from "@workstation/protocol";
 import { settingDefinition } from "@workstation/protocol/settings";
 import {
@@ -34,18 +34,6 @@ export function ModelsPage({ state }: { state: ProviderState | undefined }) {
           <DefaultModel state={state} />
           <DefaultThinking />
           <TitleModel state={state} />
-        </SettingsGroup>
-      </Section>
-      <Section
-        title="Workers"
-        info="Which model a coordinator's worker runs on, learned from how its kind of work went."
-      >
-        <SettingsGroup>
-          <DeclaredRows keys={["models.ladder"]} />
-          <ComingSoonRow
-            label="Switch provider near its limit"
-            info="Moves workers to another signed-in provider when one is close to its plan limit, keeping a reserve for the coordinator. Waits on reading each plan's limits."
-          />
         </SettingsGroup>
       </Section>
       <Section title="Requests" info="How Core talks to providers.">

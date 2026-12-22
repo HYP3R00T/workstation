@@ -48,8 +48,6 @@ export type Home = {
   readonly usageDays: string;
   /** What each subscription has used, and which are at their limit. */
   readonly subscriptions: string;
-  /** The routing model's decisions, one JSON line each. */
-  readonly routing: string;
 };
 
 const defaultMachineHome = (userHome: string) => join(userHome, ".workstation");
@@ -76,7 +74,6 @@ export function resolveHome(
     studios: join(root, "studios"),
     usageDays: join(core, "usage-days.json"),
     subscriptions: join(core, "subscriptions.json"),
-    routing: join(core, "routing.jsonl"),
   };
 }
 

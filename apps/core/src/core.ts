@@ -16,7 +16,6 @@ import { admin } from "./builtins/admin/admin.ts";
 import { Scheduler, scheduleItem, scheduling } from "./builtins/kernel.ts";
 import { harnessSettingsFrom } from "./conversation/harness-settings.ts";
 import { ConversationHost } from "./conversation/host.ts";
-import { RoutingLog } from "./conversation/routing.ts";
 import type { Provider } from "./engine/ai.ts";
 import { findNativePicker, type NativePicker } from "./files/native-picker.ts";
 import { findPathOpener, type PathOpener } from "./files/open-path.ts";
@@ -198,12 +197,6 @@ export async function startCore(
       stubToolLineDelayMs: options.stubToolLineDelayMs ?? 15,
       titleModel: () => preferences.value("chat.titleModel") as string,
       learning: () => preferences.value("coordinator.learning") !== false,
-      modelLadder: () =>
-        preferences.value("models.ladder") === true
-          ? (preferences.value("models.enabled") as string[] | undefined)
-          : undefined,
-      routingModel: () => String(preferences.value("routing.model") ?? ""),
-      routingLog: new RoutingLog(home.routing),
       newConversation: () => ({
         model: String(preferences.value("models.defaultModel") ?? ""),
         thinking: String(preferences.value("models.defaultThinking") ?? "last"),

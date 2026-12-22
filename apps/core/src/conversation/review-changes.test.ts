@@ -1,5 +1,5 @@
 // The pieces added with the 18 December 2026 Preferences review that need no running Core: the model picker's provider
-// controls, the Workstation folder, the context limit, the routing model's answer, and pull request checks.
+// controls, the Workstation folder, the context limit, and pull request checks.
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, rm, stat, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
