@@ -1,6 +1,11 @@
 // What the agent did in one turn: its words, and its thoughts and tool calls folded into groups.
 
-import type { Item, Live, Text } from "@workstation/protocol";
+import {
+  CARD_TOOL,
+  type Item,
+  type Live,
+  type Text,
+} from "@workstation/protocol";
 import {
   IconButton,
   Message,
@@ -25,6 +30,8 @@ import {
 } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { Markdown } from "@/components/Markdown.tsx";
+import { CardView } from "@/features/cards/CardView.tsx";
+import { cardFrom } from "@/features/cards/card.ts";
 import { askedTrace } from "@/state/trace.ts";
 import { ActivityMessage } from "./ActivityMessage.tsx";
 import { ErrorGroupRow } from "./ErrorGroupRow.tsx";
@@ -193,6 +200,23 @@ export function AgentTurn({
       if (block.type === "toolCall") {
         flushErrors();
         called.add(block.callId);
+        // A card is part of the answer, not of the work; one that was refused stays a step with its reason.
+        const card =
+          block.name === CARD_TOOL &&
+          results.get(block.callId)?.isError === false
+            ? cardFrom(block.arguments)
+            : undefined;
+        if (card !== undefined) {
+          flush();
+          parts.push({
+            key: block.callId,
+            answer: true,
+            render: () => (
+              <CardView callId={block.callId} itemId={item.id} card={card} />
+            ),
+          });
+          return;
+        }
         steps.push(stepOf(block.callId, block.name, block.arguments));
         return;
       }

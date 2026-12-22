@@ -7,6 +7,7 @@ import type { ToolGroupEntry } from "../tools/catalog.ts";
 import { abilitiesGroup } from "./abilities/tool.ts";
 import { adminGroup } from "./admin/admin.ts";
 import { browserGroup } from "./browser/tool.ts";
+import { cardsGroup } from "./cards/tool.ts";
 import { hooksGroup } from "./hooks/tool.ts";
 import { decisionsGroup, imagesGroup, modelsGroup } from "./models/tool.ts";
 import { scheduleGroup } from "./schedule/tool.ts";
@@ -81,6 +82,14 @@ export const BUILTINS: readonly BuiltinManifest[] = [
     description: "Lets an agent search the web and read pages as text.",
     file: here("./web/tool.ts"),
     group: webGroup,
+  },
+  {
+    id: "cards",
+    name: "Cards",
+    description:
+      "Lets an agent show a table, a chart, a list to tick, buttons or a small page in the chat.",
+    file: here("./cards/tool.ts"),
+    group: cardsGroup,
   },
   {
     id: "browser",

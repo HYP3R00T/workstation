@@ -2,6 +2,8 @@
 
 import {
   AnswerAsk,
+  CARD_TOOL,
+  Card,
   CompactRequest,
   CreateConversation,
   ForkConversation,
@@ -23,6 +25,7 @@ import {
 } from "@workstation/protocol";
 import { z } from "zod";
 import { RequestError } from "../../shared/errors.ts";
+import { apartHeaders, cardPage } from "../apart.ts";
 import { type Api, created } from "../router.ts";
 import { parse } from "../wire.ts";
 
@@ -84,6 +87,33 @@ export function conversationsRoutes({ on, options }: Api): void {
       return c.send(found.mimeType, found.bytes, {
         "cache-control": "private, max-age=31536000, immutable",
       });
+    },
+  );
+  // The page of an HTML card, for its frame in the chat.
+  on(
+    "GET",
+    "/api/conversations/:n/messages/:n/cards/:call",
+    async (c, id, entry, call) => {
+      const item = await conversation.channels.item(id, entry);
+      const block =
+        item?.kind !== "assistant"
+          ? undefined
+          : item.blocks.find(
+              (block) =>
+                block.type === "toolCall" &&
+                block.name === CARD_TOOL &&
+                block.callId === decodeURIComponent(call),
+            );
+      const card = Card.safeParse(
+        block?.type === "toolCall" ? JSON.parse(block.arguments.text) : {},
+      );
+      if (!card.success || card.data.kind !== "html")
+        throw new RequestError(404, "No such card.");
+      return c.send(
+        "text/html; charset=utf-8",
+        Buffer.from(cardPage(card.data.html, c.flag("dark"))),
+        apartHeaders(true),
+      );
     },
   );
   on("GET", "/api/conversations/:n/trace", (c, id) =>

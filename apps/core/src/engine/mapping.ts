@@ -2,6 +2,8 @@
 
 import {
   type AssistantBlock,
+  CARD_TOOL,
+  type CardAnswer,
   type Item,
   type Live,
   type Provenance,
@@ -36,6 +38,8 @@ export type UserEntryData = {
   from?: Provenance;
   /** Where the files it carried are kept. */
   files?: string[];
+  /** The card it answers. */
+  card?: CardAnswer;
 };
 
 /** The entry a message is stored as, its data plain JSON (Durable keeps no `undefined`). */
@@ -132,6 +136,7 @@ export function toItem(entry: EntryRecord, full = false): Item | undefined {
         ...imageCount(message?.content),
         ...(data?.from === undefined ? {} : { from: data.from }),
         ...(data?.files === undefined ? {} : { files: data.files }),
+        ...(data?.card === undefined ? {} : { card: data.card }),
       };
     }
     case "pi.user":
@@ -162,7 +167,8 @@ export function toItem(entry: EntryRecord, full = false): Item | undefined {
             name: block.name,
             arguments: clip(
               JSON.stringify(block.arguments, null, 2),
-              limits.arguments,
+              // A card is drawn from its arguments, so they go out whole.
+              block.name === CARD_TOOL ? undefined : limits.arguments,
             ),
           });
         }

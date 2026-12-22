@@ -2,6 +2,7 @@
 
 import { z } from "zod";
 import { EntryNumber, Text } from "./base.ts";
+import { CardAnswer } from "./cards.ts";
 import { Provenance } from "./provenance.ts";
 import { AskQuestion } from "./questions.ts";
 import { UsageSummary } from "./usage.ts";
@@ -31,6 +32,8 @@ export const Item = z.discriminatedUnion("kind", [
     images: z.number().int().positive().optional(),
     /** The files it carried, where Core keeps them. */
     files: z.array(z.string()).optional(),
+    /** The card it answers. */
+    card: CardAnswer.optional(),
     /** Who sent it, how far it is trusted and why it woke the agent. Absent on messages stored before Core kept it: those were the owner's. */
     from: Provenance.optional(),
   }),
@@ -225,6 +228,7 @@ export type FileAttachment = z.infer<typeof FileAttachment>;
 export const Attachments = z.object({
   images: z.array(ImageAttachment).max(8).optional(),
   files: z.array(FileAttachment).max(8).optional(),
+  card: CardAnswer.optional(),
 });
 
 export type Attachments = z.infer<typeof Attachments>;

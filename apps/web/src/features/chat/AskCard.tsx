@@ -2,7 +2,12 @@
 // an option (by click, or its number key; Y or N for yes or no) only selects it: Submit sends it, so a stray click or key
 // never commits a consequential choice. Answer later sets the one question aside: it still waits, nothing reaches the
 // work, and Reopen brings it back. In a conversation of its own, a message typed instead of an answer also sets it aside.
-import type { AskAnswer, AskOption, AskQuestion } from "@workstation/protocol";
+import type {
+  AskAnswer,
+  AskOption,
+  AskQuestion,
+  FormAnswer,
+} from "@workstation/protocol";
 import {
   Button,
   cn,
@@ -13,6 +18,8 @@ import {
 } from "@workstation/ui";
 import { ClockIcon, MessageCircleQuestionIcon } from "lucide-react";
 import { type KeyboardEvent, type ReactNode, useState } from "react";
+import { FormFields } from "./FormFields.tsx";
+import { formComplete, startValues } from "./form-values.ts";
 
 /** What choosing an option does to the action the question is about, in words for the card. */
 const EFFECT_TEXT: Record<NonNullable<AskOption["effect"]>, string> = {
@@ -45,6 +52,9 @@ export function AskCard({
   const [picked, setPicked] = useState<string[]>([]);
   const [yes, setYes] = useState<boolean>();
   const [other, setOther] = useState("");
+  const [form, setForm] = useState<FormAnswer>(() =>
+    startValues(question.fields),
+  );
   const [sending, setSending] = useState(false);
   const [problem, setProblem] = useState<string>();
   const multi = question.kind === "multi";
@@ -59,6 +69,8 @@ export function AskCard({
   const choice = (): AskAnswer["value"] | undefined => {
     if (question.kind === "text") return text.trim() || undefined;
     if (question.kind === "confirm") return yes;
+    if (question.kind === "form")
+      return formComplete(question.fields, form) ? form : undefined;
     const own = other.trim();
     if (multi) {
       const all = own === "" ? picked : [...picked, own];
@@ -86,6 +98,7 @@ export function AskCard({
   const onKey = (event: KeyboardEvent<HTMLElement>) => {
     if (sending || event.altKey || event.ctrlKey || event.metaKey) return;
     const target = event.target as HTMLElement;
+    if (question.kind === "form") return;
     if (target.closest("input:not([type=checkbox]), textarea") !== null) return;
     if (question.kind === "confirm") {
       const key = event.key.toLowerCase();
@@ -173,6 +186,16 @@ export function AskCard({
           placeholder="Your answer"
           aria-label="Your answer"
           rows={3}
+        />
+      ) : null}
+
+      {question.kind === "form" ? (
+        <FormFields
+          fields={question.fields ?? []}
+          values={form}
+          disabled={sending}
+          onChange={setForm}
+          onSubmit={submit}
         />
       ) : null}
 

@@ -149,6 +149,14 @@ One tool hands work to another agent and tends the ones left running (`apps/core
 
 A child sees none of its parent's conversation, starts from a copy of its tool switches, and cannot ask the owner or start agents of its own. Core checks a background worker's report against what the worker did before its parent sees it: a claim that something was committed, pushed or tested needs a matching command in its history. A report that fails goes back once with the reasons.
 
+## Forms and cards
+
+`ask_human` also takes a form: several fields, each text, a number, a date, a choice or yes or no. Core checks every field, and the answer comes back as JSON by field id.
+
+`show_card` shows something in the chat and does not wait: a table that sorts, a bar or line chart, a list to tick, buttons, or a page of the agent's own. The card is drawn from the call itself, so nothing else is stored. A choice on a card is sent as the owner's message with the ids they chose, once.
+
+A page runs in a frame whose policy gives it an origin of its own, no network and no way to the app or its session (`http/apart.ts`, which the file viewer uses too). It cannot send anything back; for an answer there are the other cards.
+
 ## Questions to the owner
 
 `ask_human` asks and waits without holding anything, so a question survives a restart. The owner may answer, decline, or discuss first.

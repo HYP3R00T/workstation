@@ -92,7 +92,9 @@ export function ItemView({
             )}
           </Carried>
         );
-      return onBranch === undefined || item.text.truncated ? (
+      return onBranch === undefined ||
+        item.text.truncated ||
+        item.card !== undefined ? (
         <UserMessage text={item.text.text} />
       ) : (
         <EditableUserMessage

@@ -30,6 +30,8 @@ function answerFrom(
         error: `Name one option exactly: ${(question.options ?? []).map((item) => `${item.id} (${item.label})`).join(", ")}.`,
       };
     }
+    case "form":
+      return { error: "A form is answered on its card." };
     case "multi":
       return {
         error: "A question with several picks is answered on its card.",

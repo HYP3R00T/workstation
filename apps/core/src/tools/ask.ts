@@ -2,7 +2,13 @@
 // on a Durable signal, so the question survives a restart; the web app shows it as a card and Core delivers the
 // answer with `harness.signal()`. The design is docs/designs/agents.md.
 
-import type { AskAnswer, AskQuestion } from "@workstation/protocol";
+import type {
+  AskAnswer,
+  AskField,
+  AskQuestion,
+  FormAnswer,
+} from "@workstation/protocol";
+import { AskField as AskFieldShape } from "@workstation/protocol";
 import type { Context } from "../engine/chord-context.ts";
 import {
   type ConversationId,
@@ -15,6 +21,7 @@ import {
 import {
   arr,
   bool,
+  map,
   num,
   obj,
   oneOf,
@@ -32,7 +39,14 @@ export const AskSignal = defineSignal({
   version: 1,
   schema: obj({
     outcome: oneOf(["answered", "declined", "discuss"]),
-    value: opt(union([str(), arr(str()), bool()])),
+    value: opt(
+      union([
+        str(),
+        arr(str()),
+        bool(),
+        map(union([str(), num(), bool(), arr(str())])),
+      ]),
+    ),
     note: opt(str()),
   }),
 });
@@ -45,13 +59,40 @@ export const HOOK_SIGNAL = "hook";
 export const answerKey = (callId: string): string =>
   callId.endsWith(HOOK_ASK) ? HOOK_SIGNAL : "answer";
 
+const FIELD_KINDS = [
+  "text",
+  "long",
+  "number",
+  "date",
+  "single",
+  "multi",
+  "confirm",
+] as const;
+
 const Parameters = obj({
   title: str({ description: "The question, short." }),
   message: opt(str({ description: "Context the owner needs to answer." })),
-  kind: oneOf(["text", "single", "multi", "confirm"], {
+  kind: oneOf(["text", "single", "multi", "confirm", "form"], {
     description:
-      "text: a written answer; single: pick one option; multi: pick any number; confirm: yes or no.",
+      "text: a written answer; single: pick one option; multi: pick any number; confirm: yes or no; form: several fields at once.",
   }),
+  fields: opt(
+    arr(
+      obj({
+        id: str(),
+        label: str(),
+        kind: oneOf(FIELD_KINDS),
+        options: opt(arr(obj({ id: str(), label: str() }))),
+        optional: opt(bool()),
+        value: opt(
+          union([str(), num(), bool(), arr(str())], {
+            description: "What it starts with.",
+          }),
+        ),
+      }),
+      { description: "The fields of a form. The answer is JSON by field id." },
+    ),
+  ),
   options: opt(
     arr(
       obj({
@@ -142,6 +183,58 @@ export function linkedAgent(args: unknown): number | undefined {
     : undefined;
 }
 
+/** A form's fields as the model wrote them, or what is wrong with them. */
+function parseFields(value: unknown): AskField[] | string {
+  if (!Array.isArray(value) || value.length === 0 || value.length > 30)
+    return "A form needs 1 to 30 fields, each with an id, a label and a kind.";
+  const fields: AskField[] = [];
+  for (const item of value as unknown[]) {
+    const parsed = AskFieldShape.safeParse(item);
+    if (!parsed.success)
+      return `A field is not right: ${parsed.error.issues[0]?.path.join(".")}: ${parsed.error.issues[0]?.message}`;
+    const field = parsed.data;
+    const options = field.options ?? [];
+    if ((field.kind === "single" || field.kind === "multi") && !options.length)
+      return `Field ${field.id} needs options.`;
+    if (new Set(options.map((option) => option.id)).size !== options.length)
+      return `The option ids of field ${field.id} must differ.`;
+    // A start value that does not fit is left out: the owner fills it in.
+    if (field.value !== undefined && fieldProblem(field, field.value))
+      delete field.value;
+    fields.push(field);
+  }
+  if (new Set(fields.map((field) => field.id)).size !== fields.length)
+    return "Field ids must differ.";
+  return fields;
+}
+
+/** Why a value does not fit its field, or undefined when it does. */
+function fieldProblem(
+  field: AskField,
+  value: FormAnswer[string] | undefined,
+): string | undefined {
+  const empty =
+    value === undefined ||
+    (typeof value === "string" && value.trim() === "") ||
+    (Array.isArray(value) && value.length === 0);
+  if (empty)
+    return field.optional === true ? undefined : `Fill in ${field.label}.`;
+  const ids = new Set((field.options ?? []).map((option) => option.id));
+  const fits = {
+    text: typeof value === "string",
+    long: typeof value === "string",
+    number: typeof value === "number" && Number.isFinite(value),
+    date: typeof value === "string" && /^\d{4}-\d\d-\d\d$/.test(value),
+    single: typeof value === "string" && ids.has(value),
+    multi: Array.isArray(value) && value.every((id) => ids.has(id)),
+    confirm: typeof value === "boolean",
+  }[field.kind];
+  return fits ? undefined : `${field.label} is not right.`;
+}
+
+const isForm = (value: AskAnswer["value"]): value is FormAnswer =>
+  typeof value === "object" && !Array.isArray(value);
+
 /** The question as the model wrote it, or why it cannot be asked. */
 export function parseQuestion(args: unknown): AskQuestion | string {
   if (typeof args !== "object" || args === null) return "No question.";
@@ -153,9 +246,12 @@ export function parseQuestion(args: unknown): AskQuestion | string {
     (kind !== "text" &&
       kind !== "single" &&
       kind !== "multi" &&
-      kind !== "confirm")
+      kind !== "confirm" &&
+      kind !== "form")
   )
-    return "A question needs a title and a kind: text, single, multi or confirm.";
+    return "A question needs a title and a kind: text, single, multi, confirm or form.";
+  const fields = kind === "form" ? parseFields(a.fields) : undefined;
+  if (typeof fields === "string") return fields;
   const options = Array.isArray(a.options)
     ? a.options.flatMap((option) => {
         if (typeof option !== "object" || option === null) return [];
@@ -188,6 +284,7 @@ export function parseQuestion(args: unknown): AskQuestion | string {
       : {}),
     kind,
     ...(options.length > 0 ? { options } : {}),
+    ...(fields === undefined ? {} : { fields }),
     ...(a.allowOther === true ? { allowOther: true } : {}),
     ...(typeof a.revision === "string" && a.revision.trim() !== ""
       ? { revision: a.revision.trim() }
@@ -209,6 +306,7 @@ export function answerSummary(
   const label = (id: string) =>
     question.options?.find((option) => option.id === id)?.label ?? id;
   if (typeof value === "boolean") return value ? "Yes" : "No";
+  if (isForm(value)) return JSON.stringify(value);
   if (Array.isArray(value)) return value.map(label).join(", ");
   return question.kind === "text" ? (value ?? "") : label(value ?? "");
 }
@@ -278,6 +376,20 @@ export function checkAnswer(
         value.every((id) => ids.has(id) || (other && id.trim() !== ""))
         ? undefined
         : "Pick at least one option.";
+    case "form": {
+      if (!isForm(value)) return "Fill in the form.";
+      const fields = question.fields ?? [];
+      if (Object.keys(value).some((id) => !fields.some((f) => f.id === id)))
+        return "The form has no such field.";
+      for (const field of fields) {
+        const problem = fieldProblem(
+          field,
+          Object.hasOwn(value, field.id) ? value[field.id] : undefined,
+        );
+        if (problem !== undefined) return problem;
+      }
+      return undefined;
+    }
   }
 }
 
@@ -303,11 +415,13 @@ function resultText(question: AskQuestion, answer: AskAnswer): string {
       ? value
         ? "Yes"
         : "No"
-      : Array.isArray(value)
-        ? value.map(label).join(", ")
-        : question.kind === "single"
-          ? label(value ?? "")
-          : (value ?? "");
+      : isForm(value)
+        ? JSON.stringify(value)
+        : Array.isArray(value)
+          ? value.map(label).join(", ")
+          : question.kind === "single"
+            ? label(value ?? "")
+            : (value ?? "");
   const bound =
     question.revision === undefined
       ? ""
@@ -332,6 +446,7 @@ function sameQuestion(a: AskQuestion, b: AskQuestion): boolean {
       q.title.trim().toLowerCase(),
       (q.message ?? "").trim().toLowerCase(),
       (q.options ?? []).map((option) => [option.id, option.label]),
+      (q.fields ?? []).map((field) => [field.id, field.label]),
     ]);
   return norm(a) === norm(b);
 }

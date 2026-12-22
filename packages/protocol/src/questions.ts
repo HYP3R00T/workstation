@@ -18,12 +18,50 @@ export const AskOption = z.object({
 
 export type AskOption = z.infer<typeof AskOption>;
 
+/** One field of a `form` question. */
+export const AskField = z.object({
+  id: z.string(),
+  label: z.string(),
+  kind: z.enum([
+    "text",
+    "long",
+    "number",
+    "date",
+    "single",
+    "multi",
+    "confirm",
+  ]),
+  options: z.array(z.object({ id: z.string(), label: z.string() })).optional(),
+  /** May be left empty. */
+  optional: z.boolean().optional(),
+  /** What it starts with. */
+  value: z
+    .union([z.string(), z.number(), z.boolean(), z.array(z.string())])
+    .optional(),
+});
+
+export type AskField = z.infer<typeof AskField>;
+
+/** A form's answer: what each field holds, by its id. A field left empty is absent. */
+export const FormAnswer = z.record(
+  z.string(),
+  z.union([
+    z.string().max(20_000),
+    z.number(),
+    z.boolean(),
+    z.array(z.string().max(2000)).max(100),
+  ]),
+);
+
+export type FormAnswer = z.infer<typeof FormAnswer>;
+
 /** A question the agent asks the owner with the `ask_human` tool. */
 export const AskQuestion = z.object({
   title: z.string(),
   message: z.string().optional(),
-  /** `text` a written answer, `single` one option, `multi` any number, `confirm` yes or no. */
-  kind: z.enum(["text", "single", "multi", "confirm"]),
+  /** `text` a written answer, `single` one option, `multi` any number, `confirm` yes or no, `form` several fields. */
+  kind: z.enum(["text", "single", "multi", "confirm", "form"]),
+  fields: z.array(AskField).optional(),
   options: z.array(AskOption).optional(),
   /** The owner may write an answer of their own instead of picking. */
   allowOther: z.boolean().optional(),
@@ -60,7 +98,7 @@ export const SaveQuestion = z.object({ saved: z.boolean() });
 export type SaveQuestion = z.infer<typeof SaveQuestion>;
 
 /**
- * The owner's reply: an answer (text, an option id, option ids, or yes or no), a decline, or `discuss`: what they
+ * The owner's reply: an answer (text, an option id, option ids, yes or no, or a form's fields), a decline, or `discuss`: what they
  * wrote in the message box instead of answering, carried in `note`.
  * Sent to `POST /api/conversations/:id/answer` with the call's ID.
  */
@@ -71,6 +109,7 @@ export const AskAnswer = z.object({
       z.string().max(20_000),
       z.array(z.string().max(2000)).max(100),
       z.boolean(),
+      FormAnswer,
     ])
     .optional(),
   note: z.string().max(20_000).optional(),

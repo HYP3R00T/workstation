@@ -32,6 +32,10 @@ async function ask(
 ): Promise<string | string[] | boolean | undefined> {
   stdout.write(`\n${bold(`? ${question.title}`)}\n`);
   if (question.message) stdout.write(`${dim(question.message)}\n`);
+  if (question.kind === "form") {
+    stdout.write(`${dim("A form: fill it in in the app.")}\n`);
+    return undefined;
+  }
   const options = question.options ?? [];
   for (const [index, option] of options.entries())
     stdout.write(

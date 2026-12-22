@@ -599,6 +599,7 @@ export class Channel {
       clientId: message.clientId,
       from,
       ...(files.length === 0 ? {} : { files: [...files] }),
+      ...(message.card === undefined ? {} : { card: message.card }),
     };
     const notes = files.map((path) => `Attached file: ${path}`);
     const blocks: ImageContent[] = [];

@@ -43,9 +43,20 @@ export class Messages extends HostPart {
     const channel = await this.host.channels.channel(id);
     const { message, notices } = await this.#hooked(channel, written, from);
     // `#name text` becomes that agent (Be) or hands the text to it as a child (Ask); the model never sees the `#name`.
-    const hash = await this.host.activeAgent.hashCommand(id, message);
-    const expanded = await this.host.skills.expandSkill(id, hash.text);
-    const plain = expanded?.text ?? (hash.changed ? hash.text : undefined);
+    // An answer on a card is data for the agent, not text that may hold a command.
+    const { card } = message;
+    const hash =
+      card === undefined
+        ? await this.host.activeAgent.hashCommand(id, message)
+        : { changed: false, text: message.text, ask: undefined };
+    const expanded =
+      card === undefined
+        ? await this.host.skills.expandSkill(id, hash.text)
+        : undefined;
+    const plain =
+      card === undefined
+        ? (expanded?.text ?? (hash.changed ? hash.text : undefined))
+        : `My answer on your card ${JSON.stringify(card.title)}: ${JSON.stringify({ chosen: card.chosen })}`;
     const modelText =
       hash.ask === undefined ? plain : askMessage(hash.ask, plain ?? hash.text);
     // A skill that names tool groups it needs switches them on for this conversation.
@@ -70,7 +81,7 @@ export class Messages extends HostPart {
     // The owner wrote in the chat while a question waited: in a conversation of its own, that is their reply. The
     // question steps aside, the agent's turn ends, and it reads the message next. A coordinated question (a project
     // coordinator's, or one a worker waits on) and a saved one stay waiting: only an answer to them settles them.
-    if (from.trust === "owner") {
+    if (from.trust === "owner" && card === undefined) {
       const stored = this.store.find(id);
       const coordinated =
         stored?.coordinatorOf !== undefined || stored?.workerOf !== undefined;
