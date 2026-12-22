@@ -23,7 +23,7 @@ Core looks in `~/.workstation/studios` and in the folders added in Preferences, 
 
 `studio_screen` shows an agent a studio's screen as the owner sees it: Core opens it in a headless Chromium with a profile of its own, clicks and fills what the agent names, and returns a picture, the words on the screen and the errors the page logged. The browser signs in with a session that ends with the look. It takes at most a minute, and one look runs at a time. Without Chromium or Chrome on `PATH`, or without a web app to show, the tool says so.
 
-A studio's data is in `studios/<id>/` in the owner's folder, never in its code.
+A studio's data is in `studios/<id>/` in the owner's folder, never in its code. Its screens can show the videos, sounds and pictures kept there, and those in its project's folders.
 
 ## What a studio may reach
 

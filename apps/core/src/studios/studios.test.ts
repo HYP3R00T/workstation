@@ -117,6 +117,20 @@ describe("studios in a running Core", () => {
     assert.match(css.body, /\.tabular-nums\b/);
   });
 
+  test("a picture it keeps in its data folder is shown", async () => {
+    const { projectId } = (
+      await request<StudioInfo>("PUT", "/api/studios/hello", { enabled: true })
+    ).body;
+    const path = join(core.data.studioData, "hello", "cover.png");
+    await writeFile(path, "a picture");
+    const shown = await fetch(
+      `${core.url}/api/files/media?${new URLSearchParams({ project: projectId ?? "", path })}`,
+      { headers: { cookie } },
+    );
+    assert.equal(shown.status, 200);
+    assert.equal(shown.headers.get("content-type"), "image/png");
+  });
+
   test("media in its project's folders is sent in the ranges a player asks for", async () => {
     const media = join(base, "media");
     await mkdir(media, { recursive: true });

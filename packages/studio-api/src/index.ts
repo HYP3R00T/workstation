@@ -165,6 +165,6 @@ export type StudioWebContext = {
   open(screen: string, params?: Record<string, string>): void;
   /** Opens one of the studio's conversations beside its screen. */
   openConversation(id: number): void;
-  /** A URL for a video, sound or picture in the studio's project folders, for `<video src>` or `<img src>`. */
+  /** A URL for a video, sound or picture in the studio's data folder or project folders, for `<video src>` or `<img src>`. */
   mediaUrl(path: string): string;
 };

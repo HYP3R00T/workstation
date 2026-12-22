@@ -1,7 +1,7 @@
 // Folders and files: which folder a conversation works in, the files of its project, and the folders the owner gave the
 // coordinator.
 import { mkdir, stat } from "node:fs/promises";
-import { basename, isAbsolute, relative, resolve } from "node:path";
+import { basename, isAbsolute, join, relative, resolve } from "node:path";
 import type {
   ProjectPaths,
   SetWorkspaceFolders,
@@ -74,17 +74,22 @@ export class Folders extends HostPart {
     };
   }
 
-  /** The folders a conversation's (or a project's) files may be read from: its project's. */
+  /** The folders a conversation's (or a project's) files may be read from: its project's, and its studio's data. */
   #fileFolders(input: { conversation?: number; project?: string }): string[] {
     const state = this.store.state;
-    if (input.conversation !== undefined)
-      return [
-        ...(projectOf(state, this.store.find(input.conversation, state)).project
-          ?.folders ?? []),
-      ];
-    if (input.project !== undefined)
-      return [...this.store.project(state, input.project).folders];
-    return [];
+    const project =
+      input.conversation !== undefined
+        ? projectOf(state, this.store.find(input.conversation, state)).project
+        : input.project !== undefined
+          ? this.store.project(state, input.project)
+          : undefined;
+    if (project === undefined) return [];
+    return project.studio === undefined
+      ? [...project.folders]
+      : [
+          ...project.folders,
+          join(this.store.root(), "studios", project.studio),
+        ];
   }
 
   /** One file of a conversation's project, read-only, for the viewer; anything outside its folders is refused. */
