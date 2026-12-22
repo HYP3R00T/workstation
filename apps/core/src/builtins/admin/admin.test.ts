@@ -968,6 +968,21 @@ describe("admin tools", () => {
         said,
         /Project update from Alpha, done: Verify the queue\. The queue check passed\./,
       );
+      // A stale blocked report is rejected before it can change a reopened ledger row.
+      const row = (await workspace()).work?.find((item) =>
+        item.handoffs?.includes(input.clientId as string),
+      );
+      assert.ok(row);
+      assert.equal(
+        (await request("PATCH", `/api/work/${row.id}`, { state: "running" }))
+          .status,
+        200,
+      );
+      assert.equal((await sendReport(blocked)).isError, true);
+      assert.equal(
+        (await workspace()).work?.find((item) => item.id === row.id)?.state,
+        "running",
+      );
     } finally {
       await stream.close();
     }

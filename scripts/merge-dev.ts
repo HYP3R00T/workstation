@@ -184,7 +184,8 @@ const line = JSON.stringify({
   endedAt: new Date().toISOString(),
   ...outcome,
 });
-appendFileSync(report, `${line}\n`, { mode: 0o600 });
+// A leading newline separates this record from an earlier append interrupted mid-line.
+appendFileSync(report, `\n${line}\n`, { mode: 0o600 });
 if (
   values.work !== undefined &&
   !(await settleMerge(home, values.work, outcome))
