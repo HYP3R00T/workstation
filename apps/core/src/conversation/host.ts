@@ -959,7 +959,7 @@ export class ConversationHost {
       await host.#syncCoordinator();
       await host.#watchBusy();
       await host.#reconcileStandalone();
-      void host.#readFailures(
+      const ended = host.#readFailures(
         host.#state.conversations
           .map((conversation) => conversation.id)
           .filter((id) => !host.#busy.has(id)),
@@ -969,6 +969,7 @@ export class ConversationHost {
         harness.resume();
         host.#startMergeRecovery();
       }
+      void ended.then((found) => host.#closeEndedWorkers(found));
       return host;
     } catch (error) {
       await harness?.close(context).catch(() => {});
@@ -1891,6 +1892,43 @@ export class ConversationHost {
         result: undefined,
       };
     });
+  }
+
+  /** At startup: closes worker rows still "running" though the worker and whoever waits for it are idle. */
+  async #closeEndedWorkers(
+    idle: ReadonlyMap<number, { reason: string } | undefined>,
+  ): Promise<void> {
+    const isOver = (row: WorkItem) =>
+      row.owner === "worker" &&
+      row.state === "running" &&
+      row.conversationId !== undefined &&
+      idle.has(row.conversationId) &&
+      row.requestedBy !== undefined &&
+      !this.#busy.has(row.requestedBy) &&
+      this.#state.conversations.some(
+        (item) => item.id === row.conversationId && item.workerOf !== undefined,
+      );
+    if (!(this.#state.work ?? []).some(isOver)) return;
+    await this.#change(async (state) => ({
+      state: {
+        ...state,
+        work: (state.work ?? []).map((row) =>
+          isOver(row)
+            ? {
+                ...row,
+                state: idle.get(row.conversationId as number)
+                  ? "failed"
+                  : "done",
+                result: "Ended without its report being kept here; read it.",
+                updatedAt: Date.now(),
+              }
+            : row,
+        ),
+      },
+      result: undefined,
+    })).catch((error: unknown) =>
+      this.#log.warn("could not close ended workers' rows", { error }),
+    );
   }
 
   /** Settle standalone rows from their original durable submission. With no IDs, recover unfinished rows at startup. */

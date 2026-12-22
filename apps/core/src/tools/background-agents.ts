@@ -325,7 +325,7 @@ type AnchorState = { phase: "start" } | { phase: "stop"; child: number };
 async function endChild(
   runtime: Pick<
     TaskRuntime<unknown, never, unknown, object>,
-    "ownedTasks" | "abortOwned" | "conversation"
+    "conversationId" | "ownedTasks" | "abortOwned" | "conversation"
   >,
   child: number | undefined,
   context: Context,
@@ -335,6 +335,15 @@ async function endChild(
   if (child === undefined) return;
   const handle = await runtime.conversation(child as ConversationId, context);
   await handle?.abort(context);
+  // Its open work row ends with it; one that already reported has none left to close.
+  await workers.reported({
+    key: `agent-stopped:${child}`,
+    parentId: runtime.conversationId,
+    childId: child,
+    text: "Stopped before it finished.",
+    outcome: "stopped",
+    deliveredToWaiter: true,
+  });
 }
 
 /** Owns one background agent's child conversation, from its spawn until it is stopped. */

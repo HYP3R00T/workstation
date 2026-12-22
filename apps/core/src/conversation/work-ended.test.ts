@@ -177,3 +177,47 @@ test("a coordinator waiting on its own background worker is not woken for, until
     await s.close();
   }
 });
+
+test("a worker that is stopped closes its work row", async () => {
+  const s = await scriptedCore({ adminMode: "full", stubTokensPerSecond: 40 });
+  try {
+    await mkdir(join(s.base, "project"));
+    const project = (
+      await s.request<Project>("POST", "/api/projects", {
+        name: "Drill",
+        folders: [join(s.base, "project")],
+      })
+    ).body;
+    const lead = (
+      await s.request<ConversationInfo>(
+        "POST",
+        `/api/projects/${project.id}/coordinator`,
+        {},
+      )
+    ).body;
+    const started = await s.tool(lead.id, "agent", {
+      task: "write a long essay",
+      background: true,
+    });
+    const agent = Number(/Background agent (\d+)/.exec(started.text)?.[1]);
+    const row = async () =>
+      (await s.workspace()).work?.find((item) => item.owner === "worker");
+    await until(
+      async () => ((await row())?.state === "running" ? true : undefined),
+      30_000,
+      "the worker's row",
+    );
+    await s.tool(lead.id, "agent", { action: "stop", id: agent });
+    const closed = await until(
+      async () => {
+        const found = await row();
+        return found?.state === "failed" ? found : undefined;
+      },
+      30_000,
+      "the closed row",
+    );
+    assert.equal(closed.result, "Stopped before it finished.");
+  } finally {
+    await s.close();
+  }
+});
