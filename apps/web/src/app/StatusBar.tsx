@@ -1,13 +1,14 @@
 // The status bar, on every screen: facts about the machine, left to right, and each opens the screen that explains it.
-// The machine and whether it answers; how many agents are running; how many things need you; the open studio; tokens
-// spent; the machine's load. Nothing here belongs to one conversation: its model and context sit by its message box.
-// It changes with what matters: a quiet machine says "Nothing running". Over Home's scene it turns translucent. No
+// How many agents are running; how many things need you; the open studio; tokens
+// spent; the machine's load. The machine is named only while it does not answer. Nothing here belongs to one conversation: its model and context sit by its message box.
+// It changes with what matters: a count shows only while there is something to count. Over Home's scene it turns translucent. No
 // view toggles: the panes are opened from where they belong (the toolbox from the thread's bar, the terminal from the
 // toolbox).
 import type { UpdateCheck, Workspace } from "@workstation/protocol";
 import { cn, Hint, StatusDot, StatusIcon } from "@workstation/ui";
 import { ArrowUpCircleIcon, LayoutGridIcon } from "lucide-react";
 import type { ReactNode } from "react";
+import { STATUS as CONNECTION } from "@/components/status.ts";
 import { useNeedsYou } from "@/features/inbox/inbox-entries.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
 import type { Status } from "@/state/connection.ts";
@@ -57,7 +58,6 @@ export function StatusBar({
   const parked = conversations.filter(
     (item) => item.archived !== true && runState(item, false).kind === "parked",
   );
-  const connected = status === "live";
   // Core checks for an update every few hours; this reads its last answer now and then.
   const update = useFetched<UpdateCheck>(
     "/api/about/updates",
@@ -70,13 +70,18 @@ export function StatusBar({
       // urgent fact, is left to the Activity screen.
       className="flex h-7 min-w-0 shrink-0 items-center gap-0.5 overflow-hidden border-border/70 border-t bg-sidebar px-2 text-xs text-muted-foreground"
     >
-      <Segment
-        label={`${machine?.hostname ?? "This computer"}: ${connected ? "connected" : status}`}
-        onClick={() => shell.selectActivity("activity")}
-      >
-        <StatusDot tone={connected ? "success" : "danger"} />
-        {machine?.hostname ?? "This computer"}
-      </Segment>
+      {status === "live" ? null : (
+        <span role="status" className="flex items-center gap-1.5 px-1.5">
+          <StatusDot
+            tone={CONNECTION[status].tone}
+            pulse={CONNECTION[status].pulse === true}
+          />
+          <span className="text-foreground">
+            {machine?.hostname ?? "This computer"}
+          </span>
+          {CONNECTION[status].label}
+        </span>
+      )}
       {running.length === 0 ? null : (
         <Readout
           title="Running"
