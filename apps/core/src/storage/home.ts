@@ -151,6 +151,28 @@ export function dataUserHome(home: Home, userHome = homedir()): string {
   return root === defaultMachineHome(userHome) ? userHome : join(root, "user");
 }
 
+/**
+ * What no agent may reach, or may only read: this computer's keys and records with the conversation store, and the
+ * settings. The same of the owner's usual Core and their own preview of it (scripts/preview.ts), when this one is a copy.
+ */
+export function guardedOf(
+  home: Home,
+  data: DataFolder,
+): { hidden: string[]; readOnly: string[] } {
+  const usual = defaultMachineHome(homedir());
+  return {
+    hidden: [
+      ...[home.root, usual].flatMap((root) =>
+        [root, `${root}-preview`].flatMap((one) =>
+          ["core", "logs", "backups"].map((name) => join(one, name)),
+        ),
+      ),
+      data.state,
+    ],
+    readOnly: [data.settings, data.marker, home.discovery],
+  };
+}
+
 /** `~` expanded against `userHome`; a relative or empty path means the default. */
 function expandFolder(value: string, userHome: string): string {
   const text = value.trim() === "" ? DEFAULT_DATA_FOLDER : value.trim();

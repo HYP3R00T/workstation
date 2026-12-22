@@ -2,12 +2,12 @@
 // Only read-only git commands run, each with a time limit; a folder that is not a repository gives nothing.
 import { execFile } from "node:child_process";
 import type { RepositorySummary } from "@workstation/protocol";
+import { fenced } from "../fence/fence.ts";
 
 function git(folder: string, args: readonly string[]): Promise<string> {
   return new Promise((resolve, reject) => {
     execFile(
-      "git",
-      ["-C", folder, ...args],
+      ...fenced("git", ["-C", folder, ...args]),
       {
         timeout: 5_000,
         maxBuffer: 1024 * 1024,

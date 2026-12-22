@@ -1,5 +1,6 @@
 // Runs a small command the owner agreed to, such as a hook's or a widget's, to its end or until it is stopped.
 import { spawn } from "node:child_process";
+import { fenced } from "./fence.ts";
 
 const MOST_OUTPUT = 200_000;
 
@@ -13,7 +14,10 @@ export function runBash(
 ): Promise<{ code: number | null; out: string; err: string }> {
   return new Promise((resolve, reject) => {
     // A group of its own, so what it started ends with it.
-    const child = spawn("bash", ["-c", command], { cwd, detached: true });
+    const child = spawn(...fenced("bash", ["-c", command]), {
+      cwd,
+      detached: true,
+    });
     const end = () => {
       if (child.pid === undefined) return;
       try {

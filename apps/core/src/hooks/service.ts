@@ -10,6 +10,7 @@ import {
   HookName,
   type HookRun,
 } from "@workstation/protocol";
+import { readOpen } from "../fence/guard.ts";
 import type { Logger } from "../logging/logger.ts";
 import { fingerprint } from "../shared/fingerprint.ts";
 import type { StudioRoots } from "../shared/studio-roots.ts";
@@ -136,7 +137,7 @@ export class HookService {
         files.map(async (file): Promise<FoundHook> => {
           const name = file.slice(0, -3);
           const path = join(folder, file);
-          const text = await readFile(path, "utf8").catch(() => "");
+          const text = await readOpen(path).catch(() => "");
           const hook = HookName.safeParse(name).success
             ? parseHook(name, text)
             : {

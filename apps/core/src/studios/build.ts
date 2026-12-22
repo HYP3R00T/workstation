@@ -1,8 +1,9 @@
 // Bundling a studio: its Core part as one module, and its screens as one script and one style sheet.
 import { randomUUID } from "node:crypto";
 import { mkdir, readdir, rm, writeFile } from "node:fs/promises";
-import { join } from "node:path";
-import { build } from "rolldown";
+import { isAbsolute, join } from "node:path";
+import { build, type Plugin } from "rolldown";
+import { realSync, refuseGuarded } from "../fence/guard.ts";
 
 /** Imports the screens may use from the app, which hands them over instead of each studio bundling its own copy. */
 export const SHARED = /^(react|react-dom|@workstation\/ui|lucide-react)(\/|$)/;
@@ -24,6 +25,18 @@ export async function clearBuilds(data: string): Promise<void> {
   } catch {}
 }
 
+/** Keeps Core's own files out of what it builds for a studio: an import may name any file. */
+const outOfReach: Plugin = {
+  name: "out-of-reach",
+  load: {
+    order: "pre",
+    handler: (id) => {
+      if (isAbsolute(id)) refuseGuarded(realSync(id.replace(/\?.*$/, "")));
+      return null;
+    },
+  },
+};
+
 /** Bundles the Core part into a module of its own in `dir`, so importing it again gets the new code. */
 export async function buildCore(
   folder: string,
@@ -36,6 +49,7 @@ export async function buildCore(
     platform: "node",
     write: false,
     logLevel: "silent",
+    plugins: [outOfReach],
     external: (id) =>
       id.startsWith("node:") || id === "@workstation/studio-api",
     output: { format: "esm", sourcemap: "inline" },
@@ -58,6 +72,7 @@ export async function buildWeb(
     cwd: folder,
     write: false,
     logLevel: "silent",
+    plugins: [outOfReach],
     external: (id) => SHARED.test(id) || id === "@workstation/studio-api",
     transform: { jsx: "react-jsx" },
     output: {

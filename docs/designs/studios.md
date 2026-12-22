@@ -1,6 +1,6 @@
 # Studios
 
-A studio is a folder that adds to Workstation, such as the video studio in `studios/video`: screens and tools, and also skills, agents, hooks, settings, commands, schedules and models. It is the one format for add-ons, and every part of it is optional. It is loaded like an Obsidian plugin: its code runs as the owner and is not sandboxed. The loader is `apps/core/src/studios`, the web side is `apps/web/src/features/studios`, and a studio is written against the types in `packages/studio-api`.
+A studio is a folder that adds to Workstation, such as the video studio in `studios/video`: screens and tools, and also skills, agents, hooks, settings, commands, schedules and models. It is the one format for add-ons, and every part of it is optional. It is loaded like an Obsidian plugin: its code runs as the owner, kept only from what would let it answer for them ([Safety](safety.md)). The loader is `apps/core/src/studios`, the web side is `apps/web/src/features/studios`, and a studio is written against the types in `packages/studio-api`.
 
 ## On disk
 

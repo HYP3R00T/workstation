@@ -8,6 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Readable, Writable } from "node:stream";
 import { setTimeout as delay } from "node:timers/promises";
+import { fenced } from "../fence/fence.ts";
 import { findOnPath } from "./commands.ts";
 
 const BROWSERS = [
@@ -218,11 +219,13 @@ export async function openPage({
   if (command === undefined)
     throw new NoBrowser("Neither Chromium nor Chrome is installed here.");
   const profile = await mkdtemp(join(tmpdir(), "ws-page-"));
-  const [program, before] = await limited(command);
+  const [inside, fence] = fenced(command, []);
+  const [program, before] = await limited(inside);
   const browser = spawn(
     program,
     [
       ...before,
+      ...fence,
       "--headless",
       "--remote-debugging-pipe",
       `--user-data-dir=${profile}`,

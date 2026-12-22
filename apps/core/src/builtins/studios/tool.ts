@@ -88,7 +88,7 @@ export function studioQuestion(
     .studios.find((item) => item.id === id);
   return {
     title: `Switch on ${studio?.name ?? id ?? "the studio"}?`,
-    message: `Its code runs on this computer as you, with no sandbox.${studio === undefined ? "" : ` It is in ${studio.folder}.`}`,
+    message: `Its code can read and change your files, and use the network.${studio === undefined ? "" : ` It is in ${studio.folder}.`}`,
     kind: "confirm",
   };
 }

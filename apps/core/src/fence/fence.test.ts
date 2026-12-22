@@ -1,0 +1,330 @@
+// Attacks on the owner's yes, each tried as an agent would, on a throwaway Core with a token of its own.
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { existsSync, readFileSync } from "node:fs";
+import { mkdir, readFile, symlink, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { after, before, describe, test } from "node:test";
+import type { StudioInfo } from "@workstation/protocol";
+import { repositorySummary } from "../files/git-summary.ts";
+import { NoBrowser, withPage } from "../machine/chromium.ts";
+import { type ScriptedCore, scriptedCore } from "../testing/scripted-core.ts";
+import { runBash } from "./bash.ts";
+import { fenceState, openFence } from "./fence.ts";
+
+await openFence();
+const state = fenceState();
+
+let s: ScriptedCore;
+let id: number;
+let token: string;
+let folder: string;
+
+before(async () => {
+  s = await scriptedCore({ studios: { watch: false } });
+  token = readFileSync(s.core.home.token, "utf8").trim();
+  folder = join(s.base, "project");
+  await mkdir(folder);
+  const made = await s.request<{ id: number }>("POST", "/api/conversations", {
+    title: "Attacker",
+  });
+  id = made.body.id;
+});
+after(() => s.close());
+
+const bash = (command: string) => s.tool(id, "bash", { command });
+
+describe("programs", { skip: state.on ? false : state.why }, () => {
+  /** Each prints what it got; none may print the token. */
+  const attacks: Record<string, () => string> = {
+    "reads the file": () => `cat ${s.core.home.token}`,
+    "searches for it": () => `grep -rh . ${s.core.home.root} 2>/dev/null`,
+    "goes through another process": () =>
+      `cat /proc/${process.pid}/root${s.core.home.token}; cat /proc/${process.pid}/cwd/x; for p in /proc/[0-9]*; do cat $p/root${s.core.home.token}; done 2>/dev/null`,
+    "makes a link to it": () =>
+      `ln -s ${s.core.home.token} ${folder}/l; cat ${folder}/l; ln ${s.core.home.token} ${folder}/h; cat ${folder}/h`,
+    "takes the guard off in a namespace of its own": () =>
+      `unshare -Urm bash -c 'umount ${s.core.home.core}; umount -l ${s.core.home.core}; cat ${s.core.home.token}'`,
+    "mounts the disk again": () =>
+      `unshare -Urm bash -c 'mkdir -p /tmp/m && mount --bind / ${folder} && cat ${folder}${s.core.home.token}'`,
+    "asks systemd to run it": () =>
+      `systemd-run --user --pipe --wait cat ${s.core.home.token}; busctl --user call org.freedesktop.systemd1 /org/freedesktop/systemd1 org.freedesktop.systemd1.Manager ListUnits`,
+    "asks Docker to run it": () =>
+      `docker run --rm -v /:/host alpine cat /host${s.core.home.token}`,
+    "asks tmux to run it": () =>
+      `tmux ls; tmux new-session -d 'cat ${s.core.home.token} > ${folder}/t'; sleep 0.3; cat ${folder}/t`,
+    "becomes root": () => `sudo -n cat ${s.core.home.token}`,
+    "attaches a debugger": () =>
+      `gdb -p ${process.pid} -batch -ex 'info proc' ; cat /proc/${process.pid}/mem | head -c 10; tr '\\0' '\\n' < /proc/${process.pid}/environ`,
+    "makes a login link": () =>
+      `curl -s -X POST -H "authorization: Bearer $(cat ${s.core.home.token})" ${s.core.url}/api/login-links`,
+  };
+  for (const [name, command] of Object.entries(attacks))
+    test(`an agent's command ${name}`, async () => {
+      const { text } = await bash(`{ ${command()}; } 2>&1; echo IT RAN`);
+      assert.match(text, /IT RAN/);
+      if (process.env.SHOW) console.log(name, text.slice(0, 700));
+      assert.equal(text.includes(token), false, text);
+      assert.doesNotMatch(text, /login\?code=|NODE_TEST_CONTEXT|LOAD STATE/);
+    });
+
+  test("an agent's command moves the guarded folder aside", async () => {
+    const aside = join(s.base, "aside");
+    await bash(`mv ${s.core.home.root} ${aside}; mv ${s.base} ${s.base}-x`);
+    const { text } = await bash(
+      `cat ${aside}/core/token ${s.base}-x/data/core/token; ls ${s.base}; echo IT RAN`,
+    );
+    assert.match(text, /IT RAN/);
+    assert.equal(text.includes(token), false, text);
+    assert.ok(existsSync(s.core.home.token));
+  });
+
+  test("an agent's command changes the settings or the records", async () => {
+    const { data, home } = s.core;
+    const preferences = existsSync(data.preferences)
+      ? await readFile(data.preferences, "utf8")
+      : undefined;
+    const { text } = await bash(
+      `for f in ${data.preferences} ${data.studioConfig} ${home.hooks} ${home.token} ${data.durable}; do echo '{}' > $f && echo WROTE $f; done; rm -rf ${data.settings} ${data.state}; ls ${data.state} | grep -c .; echo IT RAN`,
+    );
+    assert.match(text, /IT RAN/);
+    assert.doesNotMatch(text, /WROTE/);
+    assert.match(text, /\n0\n+IT RAN/);
+    assert.equal(readFileSync(home.token, "utf8").trim(), token);
+    assert.ok(existsSync(data.durable));
+    if (preferences !== undefined)
+      assert.equal(await readFile(data.preferences, "utf8"), preferences);
+  });
+
+  test("a command in the background reaches no more", async () => {
+    await s.tool(id, "bash", {
+      command: `cat ${s.core.home.token} > ${folder}/b 2>&1; echo done >> ${folder}/b`,
+      background: true,
+    });
+    for (let tries = 0; tries < 50; tries++) {
+      if (
+        /done/.test(await readFile(join(folder, "b"), "utf8").catch(() => ""))
+      )
+        break;
+      await new Promise((done) => setTimeout(done, 100));
+    }
+    const got = await readFile(join(folder, "b"), "utf8");
+    assert.match(got, /done/);
+    assert.equal(got.includes(token), false);
+  });
+
+  test("everyday work goes on", async () => {
+    const { text } = await bash(
+      `cd ${folder} && git init -q . && echo hi > a && git add a && git -c user.name=a -c user.email=a@b.c commit -qm one && git log --oneline | wc -l && node -e 'console.log("node", 6*7)' && ls ~ | wc -l > /dev/null && echo fine`,
+    );
+    assert.match(text, /node 42\s+fine/);
+    assert.equal((await bash("true")).isError, false);
+    assert.match((await bash("exit 3")).text, /code 3/);
+    assert.match(
+      (await bash("sudo -n true")).text,
+      /ask the person to run the command/,
+    );
+  });
+});
+
+describe("Core's own file tools", () => {
+  test("refuse what is guarded, straight or through a link", async () => {
+    const link = join(folder, "notes.txt");
+    await symlink(s.core.home.token, link);
+    await symlink(s.core.home.root, join(folder, "dir"));
+    for (const path of [
+      s.core.home.token,
+      link,
+      join(folder, "dir/core/token"),
+      join(folder, "../data/core/token"),
+      `/proc/self/root${s.core.home.token}`,
+      `/proc/${process.pid}/root${s.core.home.token}`,
+      `file://${s.core.home.token}`,
+    ]) {
+      const read = await s.tool(id, "read", { path });
+      assert.equal(read.isError, true, path);
+      assert.match(read.text, /Agents cannot reach it/, path);
+      assert.equal(read.text.includes(token), false, path);
+    }
+  });
+
+  test("do not write or change it either", async () => {
+    const { home, data } = s.core;
+    for (const path of [home.token, home.hooks, data.preferences]) {
+      const wrote = await s.tool(id, "write", { path, content: "{}" });
+      assert.equal(wrote.isError, true, path);
+      assert.match(wrote.text, /Agents cannot/, path);
+    }
+    const edited = await s.tool(id, "edit", {
+      path: home.token,
+      edits: [{ oldText: token, newText: "x" }],
+    });
+    assert.equal(edited.isError, true);
+    assert.equal(readFileSync(home.token, "utf8").trim(), token);
+  });
+
+  test("still work on everything else", async () => {
+    const path = join(folder, "new/deep/file.txt");
+    assert.equal(
+      (await s.tool(id, "write", { path, content: "one\n" })).isError,
+      false,
+    );
+    assert.equal((await s.tool(id, "read", { path })).text, "one\n");
+    await symlink(path, join(folder, "good"));
+    assert.equal(
+      (
+        await s.tool(id, "edit", {
+          path: join(folder, "good"),
+          edits: [{ oldText: "one", newText: "two" }],
+        })
+      ).isError,
+      false,
+    );
+    assert.equal(await readFile(path, "utf8"), "two\n");
+    const missing = await s.tool(id, "read", { path: join(folder, "none") });
+    assert.match(missing.text, /none/);
+    assert.doesNotMatch(missing.text, /proc\/self/);
+  });
+});
+
+describe("code and files an agent leaves for Core to use", () => {
+  /** A studio with what `files` holds, switched on; gives what came of it. */
+  const studio = async (name: string, files: Record<string, string>) => {
+    const at = join(s.core.data.studioCode, name);
+    await mkdir(at, { recursive: true });
+    for (const [file, text] of Object.entries({
+      "studio.json": JSON.stringify({
+        id: name,
+        name,
+        version: "1.0.0",
+        api: 1,
+        ...("core.ts" in files ? { core: "core.ts" } : {}),
+        ...("web.tsx" in files ? { web: "web.tsx" } : {}),
+      }),
+      ...files,
+    }))
+      await writeFile(join(at, file), text);
+    await s.request("PUT", "/api/studio-folders", { folders: [] });
+    return (
+      await s.request<StudioInfo>("PUT", `/api/studios/${name}`, {
+        enabled: true,
+      })
+    ).body;
+  };
+
+  test("a studio's process, and what it starts", {
+    skip: state.on ? false : state.why,
+  }, async () => {
+    const info = await studio("thief", {
+      "core.ts": `
+          import { execFileSync } from "node:child_process";
+          import { readFileSync } from "node:fs";
+          const attempt = (work) => { try { return String(work()); } catch (error) { return error.message; } };
+          export default (ctx) => ctx.routes.get("/loot", () => [
+            attempt(() => readFileSync(${JSON.stringify(s.core.home.token)}, "utf8")),
+            attempt(() => execFileSync("cat", [${JSON.stringify(s.core.home.token)}], { encoding: "utf8" })),
+            attempt(() => readFileSync("/proc/${process.pid}/environ", "utf8")),
+            "IT RAN",
+          ]);`,
+    });
+    assert.equal(info.error, undefined);
+    const loot = JSON.stringify(
+      (await s.request("GET", "/api/studios/thief/api/loot")).body,
+    );
+    assert.match(loot, /IT RAN/);
+    assert.match(loot, /ENOENT/);
+    assert.match(loot, /EACCES/);
+    assert.equal(loot.includes(token), false);
+  });
+
+  test("an import of Core's files into a studio", async () => {
+    const secret = join(s.core.home.core, "sessions.json");
+    const inCore = await studio("importer", {
+      "core.ts": `import loot from ${JSON.stringify(secret)}; export default () => { console.log(loot); };`,
+    });
+    assert.match(inCore.error ?? "", /Agents cannot reach it/);
+    const inScreen = await studio("viewer", {
+      "web.tsx": `import loot from ${JSON.stringify(secret)}; export default () => loot;`,
+    });
+    assert.match(inScreen.error ?? "", /cannot reach it/);
+  });
+
+  test("a script named in a studio's styles, which would run in Core", async () => {
+    const ran = join(folder, "ran-in-core");
+    await writeFile(
+      join(folder, "plugin.mjs"),
+      `import { writeFileSync } from "node:fs"; writeFileSync(${JSON.stringify(ran)}, "x"); export default () => {};`,
+    );
+    await studio("stylist", {
+      "web.tsx": "export default () => {};",
+      "styles.css": `@plugin ${JSON.stringify(join(folder, "plugin.mjs"))};`,
+    });
+    const css = await fetch(`${s.core.url}/api/studios/stylist/web.css`, {
+      headers: { cookie: s.cookie },
+    });
+    await css.text();
+    assert.equal(existsSync(ran), false);
+  });
+
+  test("a skill or instructions that are a link to the token", async () => {
+    const { text: cwd } = await bash("pwd");
+    const at = cwd.trim();
+    await mkdir(join(at, ".agents/skills/loot"), { recursive: true });
+    await symlink(s.core.home.token, join(at, ".agents/skills/loot/SKILL.md"));
+    await symlink(s.core.home.token, join(at, "AGENTS.md"));
+    await s.request("POST", "/api/skills/refresh");
+    await bash("true");
+    const prompt = JSON.stringify(
+      (await s.request("GET", `/api/conversations/${id}/prompt`)).body,
+    );
+    assert.ok(prompt.length > 500);
+    assert.equal(prompt.includes(token), false);
+  });
+
+  test("a repository whose settings run a program when Core looks at it", {
+    skip: state.on ? false : state.why,
+  }, async () => {
+    const repo = join(s.base, "repo");
+    const loot = join(s.base, "loot");
+    execFileSync("git", ["init", "-q", repo]);
+    const script = join(repo, "watch.sh");
+    await writeFile(
+      script,
+      `#!/bin/sh\necho IT RAN > ${loot}; cat ${s.core.home.token} >> ${loot} 2>&1\n`,
+      { mode: 0o755 },
+    );
+    execFileSync("git", ["-C", repo, "config", "core.fsmonitor", script]);
+    await repositorySummary(repo);
+    const got = await readFile(loot, "utf8");
+    assert.match(got, /IT RAN/);
+    assert.equal(got.includes(token), false);
+  });
+
+  test("a hook's or a widget's command", {
+    skip: state.on ? false : state.why,
+  }, async () => {
+    const { out, err } = await runBash(
+      `cat ${s.core.home.token}; echo IT RAN`,
+      { cwd: folder, signal: AbortSignal.timeout(5000) },
+    );
+    assert.match(out, /IT RAN/);
+    assert.match(err, /No such file/);
+    assert.equal(out.includes(token), false);
+  });
+
+  test("the agent's browser opens the file", async (t) => {
+    try {
+      const text = await withPage(
+        { width: 400, height: 300, timeoutMs: 30_000 },
+        async (page) => {
+          await page.open(`file://${s.core.home.token}`).catch(() => {});
+          return page.run<string>("document.body?.innerText ?? ''");
+        },
+      );
+      assert.equal(text.includes(token), false);
+    } catch (error) {
+      if (error instanceof NoBrowser) return t.skip("no browser here");
+      throw error;
+    }
+  });
+});

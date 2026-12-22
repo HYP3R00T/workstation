@@ -12,15 +12,7 @@
 import { execFile } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
-import {
-  mkdir,
-  mkdtemp,
-  readFile,
-  rename,
-  rm,
-  stat,
-  writeFile,
-} from "node:fs/promises";
+import { mkdir, mkdtemp, rename, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { promisify } from "node:util";
@@ -28,6 +20,8 @@ import type {
   CoordinatorProfile,
   InstructionSection,
 } from "@workstation/protocol";
+import { fenced } from "../fence/fence.ts";
+import { readOpen } from "../fence/guard.ts";
 import { profileFile } from "../profiles/profiles.ts";
 import { parseFrontmatter } from "../skills/frontmatter.ts";
 import { folderName } from "./folders.ts";
@@ -148,7 +142,7 @@ async function exists(path: string): Promise<boolean> {
 
 export async function readText(path: string): Promise<string | undefined> {
   try {
-    return await readFile(path, "utf8");
+    return await readOpen(path);
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
     throw error;
@@ -307,21 +301,25 @@ async function baseOf(
   const folder = dirname(file);
   try {
     const { stdout } = await run(
-      "git",
-      ["-C", folder, "log", "--format=%H", "-n", "200", "--", file],
+      ...fenced("git", [
+        "-C",
+        folder,
+        "log",
+        "--format=%H",
+        "-n",
+        "200",
+        "--",
+        file,
+      ]),
       { maxBuffer: 1 << 20 },
     );
-    const { stdout: top } = await run("git", [
-      "-C",
-      folder,
-      "rev-parse",
-      "--show-toplevel",
-    ]);
+    const { stdout: top } = await run(
+      ...fenced("git", ["-C", folder, "rev-parse", "--show-toplevel"]),
+    );
     const path = relative(top.trim(), file).split(sep).join("/");
     for (const commit of stdout.split("\n").filter(Boolean)) {
       const { stdout: text } = await run(
-        "git",
-        ["-C", folder, "show", `${commit}:${path}`],
+        ...fenced("git", ["-C", folder, "show", `${commit}:${path}`]),
         { maxBuffer: 1 << 22 },
       );
       if (hashOf(text) === seeded) return text;
@@ -358,8 +356,13 @@ async function mergeOperating(
     let merged: string;
     try {
       ({ stdout: merged } = await run(
-        "git",
-        ["merge-file", "-p", paths.current, paths.base, paths.shipped],
+        ...fenced("git", [
+          "merge-file",
+          "-p",
+          paths.current,
+          paths.base,
+          paths.shipped,
+        ]),
         { maxBuffer: 1 << 22 },
       ));
     } catch {

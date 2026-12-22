@@ -19,12 +19,6 @@ import { commandTask, outcomeOf } from "./task.ts";
 
 /** How long a command may hold up a turn, unless the agent gives it longer. */
 const LIMIT_SECONDS = 600;
-/**
- * What a foreground command leaves running ends with it: it has a process group of its own, so this reaches only what it
- * started. The command's exit code stays.
- */
-const TIDY = `trap 'c=$?; trap "" TERM; kill -TERM 0 2>/dev/null; exit $c' EXIT; `;
-
 export const COMMANDS_TOOL = "commands";
 
 const text = (value: string): ToolExecutionResult<never> => ({
@@ -57,7 +51,7 @@ export function commandsGroup(
     prepare: async (execution: BashExecution, api: ToolExecutionApi) => {
       Object.assign(execution.env, options.env(Number(api.conversationId)));
       const shorter = await options.shorten?.(execution.command);
-      execution.command = `${TIDY}${shorter ?? execution.command}`;
+      execution.command = shorter ?? execution.command;
     },
   });
   const shell = {

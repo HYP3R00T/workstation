@@ -1,6 +1,6 @@
 // The studio loader: finds studios in Core's studio folder and the owner's extra folders, runs the Core part of each one
 // switched on in a process of its own, builds its screens for the app, and reloads both when its files change. A studio
-// is not sandboxed: it runs as the owner. Its process keeps a crash or an endless loop from reaching Core and the other
+// runs as the owner, inside the fence (../fence). Its process keeps a crash or an endless loop from reaching Core and the other
 // studios; one that crashes is started again a few times. The design note is docs/designs/studios.md.
 
 import { mkdir, stat } from "node:fs/promises";

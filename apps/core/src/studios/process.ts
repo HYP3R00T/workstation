@@ -5,6 +5,7 @@ import { type ChildProcess, fork } from "node:child_process";
 import { createInterface } from "node:readline";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
+import { fenced } from "../fence/fence.ts";
 import {
   type CoreSide,
   Line,
@@ -51,10 +52,14 @@ export class StudioProcess {
     // Core's own `node --watch` would have the studio report its files to Core.
     const { WATCH_REPORT_DEPENDENCIES: _watch, ...env } = process.env;
     // Its own process group, so what it started ends with it.
+    const [program, before] = fenced(process.execPath, [
+      "--enable-source-maps",
+    ]);
     this.#child = fork(RUNNER, [], {
       cwd: about.dataFolder,
       env,
-      execArgv: ["--enable-source-maps"],
+      execPath: program,
+      execArgv: before,
       detached: true,
       stdio: ["ignore", "pipe", "pipe", "ipc"],
     });

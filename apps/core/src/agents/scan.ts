@@ -5,7 +5,7 @@
 // without a `name` is documentation, as in Claude Code; a later definition with a name already taken is listed as
 // shadowed. The design note is docs/designs/agents.md.
 
-import { readdir, readFile, realpath, stat } from "node:fs/promises";
+import { readdir, realpath, stat } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type {
@@ -14,6 +14,7 @@ import type {
   AgentDefRoot,
   AgentDefScope,
 } from "@workstation/protocol";
+import { readOpen } from "../fence/guard.ts";
 import { parseFrontmatter } from "../skills/frontmatter.ts";
 import { listOf } from "../skills/lists.ts";
 import { projectDirs } from "../skills/scan.ts";
@@ -219,7 +220,7 @@ async function readAgent(
       status: "problem",
       problem: "The file is larger than 128 KB.",
     };
-  const text = await readFile(path, "utf8").catch(() => undefined);
+  const text = await readOpen(path).catch(() => undefined);
   if (text === undefined)
     return { ...base, status: "problem", problem: "The file cannot be read." };
   const parsed = parseFrontmatter(text);

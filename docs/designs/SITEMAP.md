@@ -8,6 +8,7 @@ How Workstation works and why it is that way. Each page describes what is there 
 | [Core and its protocol](core-and-protocol.md) | Sign-in, the event stream, sends and crashes, model providers, the engine that wraps Pi                 |
 | [Agents](agents.md)                           | What an agent is made of, the prompt, agent files, tools and switches, workers, questions               |
 | [Athena and projects](athena-and-projects.md) | The coordinators, their files and memory, the work ledger, who said what, developing Workstation        |
+| [Safety](safety.md)                           | What no agent can reach or do, how that is held, and what it does not stop                              |
 | [Data and settings](data-and-settings.md)     | The owner's folder and the machine folder, a new computer, backups, updates, how settings are kept      |
 | [Hooks](hooks.md)                             | Files that act at a moment of a conversation: the format, the owner's yes, what happens when one breaks |
 | [Widgets](widgets.md)                         | Where widgets come from and who draws them                                                              |

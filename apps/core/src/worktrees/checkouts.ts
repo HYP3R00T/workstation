@@ -8,6 +8,7 @@ import { execFile } from "node:child_process";
 import { access } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import { promisify } from "node:util";
+import { fenced } from "../fence/fence.ts";
 
 const run = promisify(execFile);
 
@@ -20,7 +21,7 @@ export async function git(
   cwd: string,
   args: readonly string[],
 ): Promise<string> {
-  const { stdout } = await run("git", ["-C", cwd, ...args], {
+  const { stdout } = await run(...fenced("git", ["-C", cwd, ...args]), {
     timeout: 120_000,
   });
   return stdout.trim();

@@ -24,6 +24,7 @@ import {
 } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join, relative, resolve, sep } from "node:path";
+import { fenced } from "../fence/fence.ts";
 
 const MOST_FILE = 10 * 1024 * 1024;
 const MOST_FILES = 50_000;
@@ -66,7 +67,7 @@ function run(
     const env = Object.fromEntries(
       Object.entries(process.env).filter(([name]) => !name.startsWith("GIT_")),
     );
-    const child = spawn(command, args, {
+    const child = spawn(...fenced(command, args), {
       cwd: options.cwd,
       env: { ...env, LC_ALL: "C", ...options.env },
       timeout: TIMEOUT_MS,

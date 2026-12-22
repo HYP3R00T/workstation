@@ -23,8 +23,9 @@ import {
   WIDGET_SIZE,
   WidgetSize,
 } from "@workstation/protocol";
+import { endedWith, runBash } from "../fence/bash.ts";
+import { readOpen } from "../fence/guard.ts";
 import type { Logger } from "../logging/logger.ts";
-import { endedWith, runBash } from "../shared/bash.ts";
 import { RequestError } from "../shared/errors.ts";
 import { fingerprint } from "../shared/fingerprint.ts";
 import { given } from "../shared/given.ts";
@@ -265,9 +266,7 @@ export class OwnWidgets {
       .sort();
     const found = await Promise.all(
       names.map(async (name): Promise<[string, Entry]> => {
-        const text = await readFile(this.#path(name, "html"), "utf8").catch(
-          () => "",
-        );
+        const text = await readOpen(this.#path(name, "html")).catch(() => "");
         return [name, await this.#entry(name, text)];
       }),
     );
@@ -278,7 +277,7 @@ export class OwnWidgets {
       // One whose command runs has its data from that.
       if (this.#entries.get(name)?.info.refresh?.state === "on") continue;
       const text = files.includes(`${name}.json`)
-        ? await readFile(this.#path(name, "json"), "utf8").catch(() => "")
+        ? await readOpen(this.#path(name, "json")).catch(() => "")
         : "";
       if (text === "" || text.length > WIDGET_DATA_MOST * 2) continue;
       try {

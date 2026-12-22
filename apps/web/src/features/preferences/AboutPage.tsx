@@ -71,6 +71,18 @@ export function AboutPage() {
               ? "Asking Core…"
               : `On branch ${about.branch ?? "unknown"}, Node ${about.node}. To restart it gracefully, run mise run restart.`}
           </Fact>
+          <Fact
+            title="Fence"
+            action={
+              <Mono>
+                {about === undefined ? "…" : about.unfenced ? "Off" : "On"}
+              </Mono>
+            }
+          >
+            {about?.unfenced
+              ? `Agents could answer for you: ${about.unfenced}.`
+              : "Agents cannot reach your keys or answer for you."}
+          </Fact>
           <Updates />
         </SettingsGroup>
       </Section>

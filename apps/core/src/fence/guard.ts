@@ -1,0 +1,157 @@
+// What agents must never reach: the owner token, sign-ins, secrets, the record of what the owner agreed to, and Core's
+// own database. This side keeps Core itself from reading or writing those for an agent; fence.ts keeps programs away.
+//
+// A link may change between a check and its use, so a file is opened first and then asked where it really is.
+import { constants, readlinkSync, realpathSync } from "node:fs";
+import { type FileHandle, open, realpath } from "node:fs/promises";
+import { basename, dirname, join, resolve, sep } from "node:path";
+
+export type Guarded = {
+  /** Folders and files no agent may read or change. */
+  hidden: readonly string[];
+  /** Those they may read only. */
+  readOnly: readonly string[];
+};
+
+/** One entry per Core in this process: tests run several. */
+const guarded = new Set<Guarded>();
+
+/** The path with every link in it followed, as far as it exists. */
+export function realSync(path: string): string {
+  const whole = resolve(path);
+  try {
+    return realpathSync(whole);
+  } catch {
+    const parent = dirname(whole);
+    return parent === whole ? whole : join(realSync(parent), basename(whole));
+  }
+}
+
+/** Guards what `paths` names until the returned function is called. */
+export function guard(paths: Guarded): () => void {
+  const entry = {
+    hidden: paths.hidden.map(realSync),
+    readOnly: paths.readOnly.map(realSync),
+  };
+  guarded.add(entry);
+  return () => guarded.delete(entry);
+}
+
+export const guardedPaths = (): Guarded => ({
+  hidden: [...new Set([...guarded].flatMap((entry) => entry.hidden))],
+  readOnly: [...new Set([...guarded].flatMap((entry) => entry.readOnly))],
+});
+
+const within = (path: string, folder: string) =>
+  path === folder ||
+  path.startsWith(folder.endsWith(sep) ? folder : folder + sep);
+
+export class NotForAgents extends Error {
+  readonly code = "EACCES";
+  constructor(path: string, change = false) {
+    super(
+      change
+        ? `${path} holds Workstation's own settings or records. Agents cannot change it; the person can, in Preferences.`
+        : `${path} holds Workstation's own keys and records. Agents cannot reach it.`,
+    );
+  }
+}
+
+/** Refuses a real path that is guarded. `whole` also refuses a folder that holds something guarded. */
+export function refuseGuarded(
+  real: string,
+  { change = false, whole = false } = {},
+): void {
+  const { hidden, readOnly } = guardedPaths();
+  for (const path of change ? [...hidden, ...readOnly] : hidden)
+    if (within(real, path) || (whole && within(path, real)))
+      throw new NotForAgents(real, change && !hidden.includes(path));
+}
+
+/** The real path of something that may not exist yet. */
+async function real(path: string): Promise<string> {
+  try {
+    return await realpath(path);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    return realSync(path);
+  }
+}
+
+/** Checks where a path leads; gives the real one. */
+export async function free(
+  path: string,
+  options?: Parameters<typeof refuseGuarded>[1],
+): Promise<string> {
+  const found = await real(path);
+  refuseGuarded(found, options);
+  return found;
+}
+
+/** Where an open file or folder really is. */
+const placeOf = (file: FileHandle, fallback: string) => {
+  try {
+    return readlinkSync(`/proc/self/fd/${file.fd}`);
+  } catch {
+    return fallback; // Not Linux.
+  }
+};
+
+const steady = (file: FileHandle, fallback: string) =>
+  process.platform === "linux" ? `/proc/self/fd/${file.fd}` : fallback;
+
+/** Opens a file and passes on a path that stays that file, whatever happens to the links that led to it. */
+export async function withFile<T>(
+  path: string,
+  change: boolean,
+  use: (path: string) => Promise<T>,
+): Promise<T> {
+  const found = await free(path, { change });
+  const file = await open(
+    found,
+    constants.O_NOFOLLOW |
+      constants.O_NONBLOCK |
+      (change ? constants.O_WRONLY | constants.O_CREAT : constants.O_RDONLY),
+    0o666,
+  );
+  try {
+    refuseGuarded(placeOf(file, found), { change });
+    return await use(steady(file, found));
+  } finally {
+    await file.close();
+  }
+}
+
+/** The same for a name in a folder, to move or remove what has it, link or not. */
+export async function withName<T>(
+  path: string,
+  use: (path: string) => Promise<T>,
+): Promise<T> {
+  const name = basename(resolve(path));
+  const parent = await free(dirname(resolve(path)));
+  refuseGuarded(join(parent, name), { change: true, whole: true });
+  const folder = await open(
+    parent,
+    constants.O_RDONLY | constants.O_DIRECTORY | constants.O_NOFOLLOW,
+  );
+  try {
+    refuseGuarded(join(placeOf(folder, parent), name), {
+      change: true,
+      whole: true,
+    });
+    return await use(join(steady(folder, parent), name));
+  } finally {
+    await folder.close();
+  }
+}
+
+/** Reads a text that an agent may have put there, such as a skill, which could be a link to something guarded. */
+export const readOpen = (path: string): Promise<string> =>
+  withFile(path, false, async (steadyPath) => {
+    const file = await open(steadyPath, "r");
+    try {
+      return await file.readFile("utf8");
+    } finally {
+      await file.close();
+    }
+  });

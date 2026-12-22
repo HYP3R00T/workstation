@@ -1,5 +1,5 @@
 // Preferences, Studios: the studios Core found, each with its switch, what it is, and why it is not running if it is
-// not; and the folders Core looks in besides its own. A studio's code runs as the owner, unsandboxed, so
+// not; and the folders Core looks in besides its own. A studio's code can use the owner's files, so
 // switching one on says so. The design note is docs/designs/studios.md.
 import { STUDIO_PARTS, type StudioInfo } from "@workstation/protocol";
 import {
@@ -48,9 +48,9 @@ export function StudiosPage() {
   return (
     <div className="flex flex-col gap-6">
       <p className="text-sm text-muted-foreground">
-        A studio is a folder that adds to Workstation. Its code runs as you,
-        with no sandbox: switch on only studios whose code you trust. Its hooks
-        and schedules wait for your yes, each on its own page.
+        A studio is a folder that adds to Workstation. Its code can use your
+        files, so switch on only studios you trust. Its hooks and schedules wait
+        for your yes, each on its own page.
       </p>
       <ErrorLine className="text-sm">{problem}</ErrorLine>
       {list.unreadable.map(({ folder, error }) => (

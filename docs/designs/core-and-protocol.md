@@ -10,7 +10,7 @@ On SIGTERM or SIGUSR2 Core stops gracefully: no new turn starts, scheduled messa
 
 ## Sign-in
 
-- The owner token is a random file only the owner can read. A program that can read it may ask for a login link; `mise run login` does.
+- The owner token is a random file only the owner can read. A program that can read it may ask for a login link; `mise run login` does. Agents' programs cannot ([Safety](safety.md)).
 - A login link carries a one-time code that lasts five minutes. Opening it gives that browser its own session: an `HttpOnly`, `SameSite=Strict` cookie for 30 days. Core keeps only a hash of it.
 - Sessions are listed in Preferences and can be ended one by one, which also closes that browser's event stream.
 - Attempts are limited to ten a minute. Core answers only its own host names, refuses a change asked for by another site's page, and sends a strict content security policy.

@@ -1,0 +1,31 @@
+# Safety
+
+An agent works as the owner: it can read and change their files, use their sign-ins to GitHub, and reach the network. What it must not be able to do is answer for them. A yes on a card, a switch in Preferences and a message in a conversation count as the owner's own word, so anything that lets a program act as the owner's browser undoes every other protection.
+
+## The fence
+
+Every program Core starts for an agent, a hook, a widget or a studio runs inside a fence: shell commands in front and in the background, studios' processes with what they start, the agents' browser, and also git and gh when Core itself uses them, because a repository's settings can name a program to run. The fence is [bubblewrap](https://github.com/containers/bubblewrap), which gives the program its own view of the disk. It is always on and has no setting. It lives in `apps/core/src/fence`.
+
+Inside, everything is as usual, except:
+
+- **Core's keys and records are not there:** the owner token, browser sessions, sign-ins to models, the secrets and their key, the yeses, the logs and Core's backups, all in `~/.workstation`, and the conversation store in `state/`.
+- **The settings can only be read.** Agents change a setting with the admin tools, which refuse what is the owner's to change.
+- **Browsers' profiles are empty,** since they hold the sign-in to Workstation.
+- **Nothing else can be asked to run a program outside:** the desktop and its launchers, systemd, Docker, Podman, tmux and `sudo`. The desktop bus passes through a filter (`xdg-dbus-proxy`) that lets only the keyring and notifications through, because git and gh keep their sign-ins in the keyring.
+- **Core and other programs outside cannot be looked into** with a debugger or through `/proc`.
+
+When a command fails for one of these reasons, its output says so and tells the agent to ask the person.
+
+The file tools run in Core itself, so they are guarded there (`guard.ts`, `engine/fenced-env.ts`): the file is opened first and then checked where it really is, so a link that changes in between leads nowhere. The same guard holds for what Core reads from a place an agent can write, such as a skill, an `AGENTS.md` or a studio's code while it is built. A studio's stylesheet cannot name a Tailwind plugin, which would be a script running in Core.
+
+A preview an agent starts (`admin_dev`, or `scripts/preview.ts` in its shell) runs code the agent wrote. It gets a copy of the data without sign-ins, secrets and yeses, in `~/.workstation-try`, and runs inside the fence. The owner's own `node scripts/preview.ts start` has everything.
+
+`apps/core/src/fence/fence.test.ts` tries each of these as an attack.
+
+## What it does not stop
+
+- **An agent changing code the owner runs later:** a shell's start file, a project's scripts, or Workstation's own checkout. The last one matters most. While Core runs in watch mode from the folder agents develop in, what they save there runs at once, outside the fence. Development in a separate worktree avoids that.
+- **Other sign-ins of the owner's.** Agents can use git, gh and the keyring, which is what makes them useful.
+- **Harm that needs no yes,** such as deleting files or stopping Core.
+- **A computer without bubblewrap,** or where the system forbids it. Programs run without the fence there; Preferences, About says so, and so does the log. Without `xdg-dbus-proxy` the fence stands, and the keyring cannot be reached inside it.
+- **X11 programs** on a desktop where the X server listens on an abstract socket.

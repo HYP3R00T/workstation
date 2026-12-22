@@ -13,6 +13,7 @@ import {
   DEV_BRANCH,
   devState,
   existingDevWorktree,
+  git,
   mainTree,
   syncDev,
 } from "./checkouts.ts";
@@ -40,6 +41,7 @@ async function preview(
         ...args,
         "--home",
         home,
+        "--agent",
       ],
       {
         cwd: WORKSTATION_REPO,
@@ -78,7 +80,7 @@ export async function devAction(
     if (result.ok !== true)
       return `The preview did not start: ${String(result.error)}`;
     return [
-      `Preview running at ${String(result.url)} from ${tree}, on a copy of the data in ${String(result.home)}.`,
+      `Preview running at ${String(result.url)} from ${tree}, on a copy of the data in ${String(result.home)}, without the owner's sign-ins and secrets: its agents answer from the built-in model. To try it with those, the owner runs \`node scripts/preview.ts start\`.`,
       result.login === undefined
         ? "No sign-in link: the owner can run `mise run login` against it."
         : `One-time sign-in link for the owner (5 minutes): ${String(result.login)}`,
@@ -102,9 +104,7 @@ export async function devAction(
 
 /** Whether there is a dev branch to merge. */
 async function hasDevBranch(repo: string): Promise<boolean> {
-  return run("git", [
-    "-C",
-    repo,
+  return git(repo, [
     "rev-parse",
     "--verify",
     "--quiet",

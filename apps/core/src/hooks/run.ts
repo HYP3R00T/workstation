@@ -1,8 +1,8 @@
 // Runs one hook on one step, and reads what it wants done. Whatever goes wrong is thrown: the caller writes it down and
 // the step goes on without the hook.
 import type { HookEffect, HookEvent } from "@workstation/protocol";
+import { endedWith, runBash } from "../fence/bash.ts";
 import type { Asked, Decided } from "../providers/decisions.ts";
-import { endedWith, runBash } from "../shared/bash.ts";
 import { type DecisionHook, type Hook, mayDo } from "./file.ts";
 
 /** The step as a hook gets it: a command as JSON on its input, a decision as the text it judges. */

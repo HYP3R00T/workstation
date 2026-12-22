@@ -9,11 +9,11 @@ import {
   type Report,
   ToolTask,
 } from "../../engine/durable.ts";
-import { NodeExecutionEnv } from "../../engine/durable-env.ts";
 import { durableVersion } from "../../engine/durable-info.ts";
 import { createNodePiImages } from "../../engine/durable-pi-images.ts";
 import { openNodeSqliteStorage } from "../../engine/durable-sqlite.ts";
 import type { ImageProcessor } from "../../engine/durable-tools.ts";
+import { FencedEnv } from "../../engine/fenced-env.ts";
 import { providerOptionsExtension } from "../../providers/provider-options.ts";
 import { createStubToolGroup } from "../../scripted/tools.ts";
 import type { SecretStore } from "../../secrets/store.ts";
@@ -136,7 +136,7 @@ export async function openEngine(
       identity: { attribution: null },
       // Folder tools run in the conversation's folder; a conversation without one gets none (see run-config.ts).
       env: ({ cwd }) =>
-        cwd === undefined ? undefined : new NodeExecutionEnv({ cwd }),
+        cwd === undefined ? undefined : new FencedEnv({ cwd }),
     },
     context,
   );

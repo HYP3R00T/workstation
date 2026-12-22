@@ -1,6 +1,6 @@
 // Finding studios: a folder with a studio.json, in each folder Core looks in or one level down.
 
-import { readdir, readFile } from "node:fs/promises";
+import { readdir } from "node:fs/promises";
 import { dirname, isAbsolute, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
@@ -11,6 +11,7 @@ import {
 } from "@workstation/protocol";
 import { STUDIO_API, type StudioManifest } from "@workstation/studio-api";
 import { z } from "zod";
+import { readOpen } from "../fence/guard.ts";
 import { findOnPath } from "../machine/commands.ts";
 import { messageOf } from "../shared/errors.ts";
 
@@ -165,7 +166,7 @@ export async function readStudio(
 ): Promise<FoundStudio | undefined> {
   let text: string;
   try {
-    text = await readFile(join(folder, "studio.json"), "utf8");
+    text = await readOpen(join(folder, "studio.json"));
   } catch {
     return undefined;
   }

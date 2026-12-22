@@ -13,6 +13,7 @@ import type {
   UpdateOutcome,
 } from "@workstation/protocol";
 import { durableVersion } from "../engine/durable-info.ts";
+import { fenced } from "../fence/fence.ts";
 
 /** The repository's root folder: Core runs from its checkout. */
 const ROOT = fileURLToPath(new URL("../../../../", import.meta.url));
@@ -25,8 +26,7 @@ function run(
 ): Promise<string | undefined> {
   return new Promise((resolve) => {
     execFile(
-      program,
-      args,
+      ...fenced(program, args),
       { cwd: ROOT, timeout, encoding: "utf8", maxBuffer, windowsHide: true },
       (error, stdout) => resolve(error === null ? stdout.trim() : undefined),
     );

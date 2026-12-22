@@ -1,7 +1,6 @@
 // Skills as Core serves them: scans for a folder, kept for a moment so one request's prompt sections and the sidebar
 // share them, and the read-only view of a found skill's file.
 
-import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { fileURLToPath } from "node:url";
 import type {
@@ -9,6 +8,7 @@ import type {
   SkillFile,
   SkillFileContent,
 } from "@workstation/protocol";
+import { readOpen } from "../fence/guard.ts";
 import { given } from "../shared/given.ts";
 import { rootsOf, type StudioRoots } from "../shared/studio-roots.ts";
 import { folderFiles } from "./folder-files.ts";
@@ -131,7 +131,7 @@ export class SkillService {
   ): Promise<SkillFile | undefined> {
     const skill = SkillService.found(path, scans);
     if (skill === undefined || skill.bytes > MAX_SKILL_BYTES) return undefined;
-    const text = await readFile(skill.path, "utf8").catch(() => undefined);
+    const text = await readOpen(skill.path).catch(() => undefined);
     if (text === undefined) return undefined;
     return {
       name: skill.name,

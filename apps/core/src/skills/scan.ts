@@ -13,6 +13,7 @@ import type {
   SkillRoot,
   SkillScope,
 } from "@workstation/protocol";
+import { readOpen } from "../fence/guard.ts";
 import { given } from "../shared/given.ts";
 import { parseFrontmatter, truthy } from "./frontmatter.ts";
 
@@ -325,7 +326,7 @@ async function readSkill(dir: string, root: RootSpec): Promise<FoundSkill> {
       status: "problem",
       problem: "SKILL.md is larger than 256 KB.",
     };
-  const text = await readFile(path, "utf8").catch(() => undefined);
+  const text = await readOpen(path).catch(() => undefined);
   if (text === undefined)
     return {
       ...base,

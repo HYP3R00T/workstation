@@ -22,6 +22,8 @@ import { ActivityLog } from "./conversation/activity-log.ts";
 import { harnessSettingsFrom } from "./conversation/harness-settings.ts";
 import { ConversationHost } from "./conversation/host.ts";
 import type { Provider } from "./engine/ai.ts";
+import { openFence } from "./fence/fence.ts";
+import { guard } from "./fence/guard.ts";
 import { findNativePicker, type NativePicker } from "./files/native-picker.ts";
 import { findPathOpener, type PathOpener } from "./files/open-path.ts";
 import { Terminals } from "./files/terminals.ts";
@@ -52,6 +54,7 @@ import { SecretStore } from "./secrets/store.ts";
 import {
   type DataFolder,
   dataUserHome,
+  guardedOf,
   type Home,
   noteComputer,
   prepareDataFolder,
@@ -148,12 +151,14 @@ export async function startCore(
   let server: Server | undefined;
   let log: Logger = silentLogger;
   let unsubscribeLevel = () => {};
+  let unguard = () => {};
   try {
     const auth = await Auth.open({
       tokenPath: home.token,
       sessionsPath: home.sessions,
     });
     await prepareDataFolder(data);
+    unguard = guard(guardedOf(home, data));
     dataLock = acquireLock(join(data.state, "core.lock"));
     const newComputer = await noteComputer(home, data);
     const preferences = await PreferencesStore.open(
@@ -172,6 +177,11 @@ export async function startCore(
       logger.setLevel(preferences.value("logging.level") as LogLevel),
     );
     logger.info("starting", { home: home.root, data: data.root });
+    const fence = await openFence();
+    if (!fence.on)
+      logger.warn("agents run without a fence, so they could answer for you", {
+        why: fence.why,
+      });
     providers = await ProviderHost.open({
       credentialsPath: home.credentials,
       deviceIdPath: home.deviceId,
@@ -558,6 +568,7 @@ export async function startCore(
           dataLock?.release();
           lock.release();
           unsubscribeLevel();
+          unguard();
           logger.info("stopped");
           if (options.log === undefined) logger.close();
         })();
@@ -574,6 +585,7 @@ export async function startCore(
     dataLock?.release();
     lock.release();
     unsubscribeLevel();
+    unguard();
     log.error("failed to start", { error });
     if (options.log === undefined) log.close();
     throw error;

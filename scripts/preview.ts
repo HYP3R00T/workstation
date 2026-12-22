@@ -15,6 +15,9 @@
 // owner's scheduled work), and with interrupted turns left alone. Project folders
 // are the owner's real ones: what a preview agent changes there is real. Prints one JSON line.
 //
+// Started by an agent (`--agent`, or from an agent's shell) the copy is `<home>-try` instead, without the sign-ins,
+// secrets and yeses, and its Core runs inside the fence (docs/designs/safety.md).
+//
 // `--empty` is for drills: a Core with an empty home of its own (`<home>-empty`, wiped on each start), nothing of the
 // owner's copied, and the scripted stub model. It runs beside a normal preview; pass `--empty` to stop it as well.
 import { execFileSync, spawn } from "node:child_process";
@@ -33,9 +36,12 @@ import { createServer } from "node:net";
 import { basename, dirname, join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { parseArgs } from "node:util";
+import { fenced, openFence } from "../apps/core/src/fence/fence.ts";
+import { guard } from "../apps/core/src/fence/guard.ts";
 import {
   dataFolderAt,
   dataUserHome,
+  guardedOf,
   resolveDataFolder,
   resolveHome,
 } from "../apps/core/src/storage/home.ts";
@@ -57,12 +63,18 @@ const { positionals, values } = parseArgs({
     theme: { type: "string" },
     out: { type: "string" },
     empty: { type: "boolean", default: false },
+    agent: { type: "boolean", default: false },
   },
 });
 const action = positionals[0] ?? "status";
 const live = resolve(resolveHome(values.home).root);
 const empty = values.empty === true;
-const preview = `${live}-${empty ? "empty" : "preview"}`;
+// An agent runs what it wrote itself, so it gets none of the owner's keys, also when it starts this from its own shell,
+// where those are not there.
+const forAgent =
+  values.agent === true ||
+  (existsSync(join(live, "core")) && !existsSync(join(live, "core", "token")));
+const preview = `${live}-${empty ? "empty" : forAgent ? "try" : "preview"}`;
 const stateFile = join(preview, "preview.json");
 
 const say = (value: Record<string, unknown>) =>
@@ -97,9 +109,9 @@ async function stop(): Promise<boolean> {
   } catch {
     process.kill(state.pid, "SIGTERM");
   }
-  for (let waited = 0; waited < 100 && alive(state.pid); waited++)
+  for (let waited = 0; waited < 100 && alive(-state.pid); waited++)
     await new Promise((done) => setTimeout(done, 100));
-  if (alive(state.pid)) process.kill(-state.pid, "SIGKILL");
+  if (alive(-state.pid)) process.kill(-state.pid, "SIGKILL");
   rmSync(stateFile, { force: true });
   return true;
 }
@@ -128,6 +140,31 @@ function copyDatabase(from: string, to: string): void {
   }
 }
 
+/** Sign-ins, secrets, and what the owner said yes to. */
+const KEYS = new Set([
+  "credentials.json",
+  "secrets.json",
+  "secrets.key",
+  "sessions.json",
+  "providers.json",
+  "hooks.json",
+  "widgets.json",
+]);
+
+/** The command line for the code of `tree`: kept from the owner's own Core when an agent started this. */
+async function apart(
+  command: string,
+  args: string[],
+): Promise<[string, string[]]> {
+  if (!forAgent) return [command, args];
+  const machine = resolveHome(live);
+  guard(
+    guardedOf(machine, await resolveDataFolder(machine, dataUserHome(machine))),
+  );
+  await openFence();
+  return fenced(command, args, { outlives: true });
+}
+
 /** A fresh owner-only copy of the live machine folder and the owner's folder, for the preview. */
 async function snapshot(): Promise<void> {
   rmSync(preview, { recursive: true, force: true });
@@ -138,6 +175,7 @@ async function snapshot(): Promise<void> {
   for (const name of existsSync(core) ? readdirSync(core) : []) {
     if (
       name === "token" ||
+      (forAgent && KEYS.has(name)) ||
       name.startsWith("core.lock") ||
       name === "search.sqlite" ||
       /\.(sqlite-wal|sqlite-shm|tmp)$/.test(name)
@@ -255,12 +293,18 @@ async function start(): Promise<void> {
     chmodSync(preview, 0o700);
   } else await snapshot();
   // The dev worktree has only what git tracks: install and build there.
-  run("pnpm", ["install", "--frozen-lockfile", "--prefer-offline"], tree);
-  run("pnpm", ["--filter", "@workstation/web", "build"], tree);
+  for (const args of [
+    ["install", "--frozen-lockfile", "--prefer-offline"],
+    ["--filter", "@workstation/web", "build"],
+  ])
+    run(...(await apart("pnpm", args)), tree);
   const log = openSync(join(preview, "preview.log"), "a", 0o600);
   const child = spawn(
-    process.execPath,
-    [join(tree, "apps", "core", "src", "main.ts"), "--port", String(port)],
+    ...(await apart(process.execPath, [
+      join(tree, "apps", "core", "src", "main.ts"),
+      "--port",
+      String(port),
+    ])),
     {
       cwd: tree,
       detached: true,

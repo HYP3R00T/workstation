@@ -6,6 +6,7 @@ import { readdir, stat } from "node:fs/promises";
 import { homedir } from "node:os";
 import { isAbsolute, join, matchesGlob } from "node:path";
 import type { ScheduleWhen } from "@workstation/protocol";
+import { fenced } from "../../fence/fence.ts";
 
 export type EventWhen = Extract<ScheduleWhen, { kind: "file" | "github" }>;
 
@@ -68,8 +69,7 @@ async function lookInFolder(
 function gh(folder: string, args: readonly string[]): Promise<string> {
   return new Promise((resolve, reject) => {
     execFile(
-      "gh",
-      args,
+      ...fenced("gh", args),
       {
         cwd: folder,
         timeout: 15_000,
@@ -81,6 +81,8 @@ function gh(folder: string, args: readonly string[]): Promise<string> {
         if ((error as NodeJS.ErrnoException).code === "ENOENT")
           return reject(new Error("GitHub CLI (gh) is not installed."));
         const said = String(stderr);
+        if (/bwrap: execvp gh/.test(said))
+          return reject(new Error("GitHub CLI (gh) is not installed."));
         if (/auth login|not logged|HTTP 401/i.test(said))
           return reject(new Error("GitHub needs a sign-in: gh auth login."));
         if (/no git remote|not a git repo|none of the git remotes/i.test(said))

@@ -43,7 +43,7 @@ Does this message contain my home address, 12 Elm Street?
 
 A hook runs only while its file is exactly what the owner switched on, on this computer. The yes covers the files its command names as well. A cloned repository or an agent can bring a hook, and neither can start one. A hook whose file changed stops running and shows as changed, and an agent cannot replace one that is on. The yeses are in the machine folder, so another computer asks again.
 
-This is not a sandbox. An agent with a shell can do whatever the owner can.
+An agent cannot give the yes itself ([Safety](safety.md)). A hook that is on can do what an agent with a shell can.
 
 Preferences, Hooks lists every hook with its file, its switch and its last runs, and tries one on a message or tool call from before; a try does nothing but show what the hook would say. A hook the owner edits there stays on, because what they save is what they agreed to.
 

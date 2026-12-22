@@ -1,0 +1,248 @@
+// The fence round every program Core starts for an agent, a hook, a widget or a studio, and round the ones it starts on
+// files an agent could have changed, such as git. Inside, everything of the owner's is there as usual, except what would
+// let a program give the owner's yes for them: Core's keys, records and database, browsers' sign-ins, and the ways to
+// have something else run a program outside the fence (the desktop, systemd, Docker, tmux). It is bubblewrap's work,
+// which needs no rights of its own. It is always on; it is not the sandbox a project can ask for.
+//
+// See docs/designs/safety.md for what it stops and what it does not.
+import { type ChildProcess, execFile, spawn } from "node:child_process";
+import {
+  accessSync,
+  constants,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
+import { homedir, tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { guardedPaths, realSync } from "./guard.ts";
+
+export type FenceState = { on: true } | { on: false; why: string };
+
+let state: FenceState | undefined;
+/** Holds the filtered way to the desktop bus, and copies of a few system files. */
+let place: string | undefined;
+let bus: ChildProcess | undefined;
+
+const RUNTIME = process.env.XDG_RUNTIME_DIR;
+/** What programs may use of the folder where the desktop's sockets are. */
+const RUNTIME_KEPT = /^(pulse|pipewire-0|gnupg|keyring|p11-kit|pnpm-.*|dconf)$/;
+/** On the desktop bus: passwords kept in the keyring, which git and gh use, and notifications. */
+const BUS_NAMES = ["org.freedesktop.secrets", "org.freedesktop.Notifications"];
+const SSH = "/etc/ssh/ssh_config.d";
+/** A program told of a display or a terminal it cannot reach fails in odd ways. */
+const LEFT_OUT = [
+  "DISPLAY",
+  "WAYLAND_DISPLAY",
+  "HYPRLAND_INSTANCE_SIGNATURE",
+  "SWAYSOCK",
+  "I3SOCK",
+  "TMUX",
+  "TMUX_PANE",
+  "KITTY_LISTEN_ON",
+  "WEZTERM_UNIX_SOCKET",
+];
+
+/** Tries the fence once, and says whether it works here. */
+export async function openFence(): Promise<FenceState> {
+  if (state !== undefined) return state;
+  const works = await new Promise<string | undefined>((resolve) => {
+    execFile(
+      "bwrap",
+      ["--dev-bind", "/", "/", "--tmpfs", tmpdir(), "--", "true"],
+      { timeout: 5000 },
+      (error, _out, err) =>
+        resolve(
+          error === null
+            ? undefined
+            : error.code === "ENOENT"
+              ? "bubblewrap is not installed"
+              : err.trim() || error.message,
+        ),
+    );
+  });
+  if (works !== undefined) {
+    state = { on: false, why: works };
+    return state;
+  }
+  place = mkdtempSync(join(RUNTIME ?? tmpdir(), "workstation-"));
+  process.on("exit", () => {
+    bus?.kill();
+    if (place !== undefined) rmSync(place, { recursive: true, force: true });
+  });
+  copySshConfig(place);
+  await openBus(place);
+  state = { on: true };
+  return state;
+}
+
+export const fenceState = (): FenceState =>
+  state ?? { on: false, why: "It has not started." };
+
+/** ssh refuses system files that seem to belong to nobody, as root's do inside. */
+function copySshConfig(to: string): void {
+  if (!existsSync(SSH)) return;
+  mkdirSync(join(to, "ssh"));
+  for (const name of readdirSync(SSH))
+    try {
+      writeFileSync(join(to, "ssh", name), readFileSync(join(SSH, name)));
+    } catch {
+      // Not for this user to read either.
+    }
+}
+
+/** Starts the filter for the desktop bus. Without it, the bus is not there at all. */
+async function openBus(to: string): Promise<void> {
+  const address =
+    process.env.DBUS_SESSION_BUS_ADDRESS ??
+    (RUNTIME === undefined ? undefined : `unix:path=${join(RUNTIME, "bus")}`);
+  if (address === undefined) return;
+  const child = spawn(
+    "xdg-dbus-proxy",
+    [
+      "--fd=3",
+      address,
+      join(to, "bus"),
+      "--filter",
+      ...BUS_NAMES.map((name) => `--talk=${name}`),
+    ],
+    { stdio: ["ignore", "ignore", "ignore", "pipe"] },
+  );
+  await new Promise<void>((resolve) => {
+    child.once("error", () => resolve());
+    child.once("exit", () => resolve());
+    // It writes a byte when it is ready, and ends when Core's end closes.
+    child.stdio[3]?.once("data", () => {
+      bus = child;
+      resolve();
+    });
+  });
+  child.unref();
+  (child.stdio[3] as { unref?(): void } | null)?.unref?.();
+}
+
+const canWrite = (path: string) => {
+  try {
+    accessSync(path, constants.W_OK);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+/** The folders above a guarded one that could be renamed, which would leave the guard behind. Outermost first. */
+function pinned(paths: readonly string[]): string[] {
+  const found = new Set<string>();
+  for (const path of paths)
+    for (let at = dirname(path); at !== dirname(at); at = dirname(at)) {
+      if (!canWrite(dirname(at))) break;
+      found.add(at);
+    }
+  return [...found].sort((a, b) => a.length - b.length);
+}
+
+let browsers: { at: number; paths: string[] } = { at: 0, paths: [] };
+
+/** The profiles of browsers, whole, and the cookies of other programs built like one. */
+function signIns(): string[] {
+  if (Date.now() - browsers.at < 60_000) return browsers.paths;
+  const home = homedir();
+  const found = [".mozilla", ".zen", ".librewolf", ".floorp", ".waterfox"].map(
+    (name) => join(home, name),
+  );
+  const list = (folder: string) => {
+    try {
+      return readdirSync(folder, { withFileTypes: true })
+        .filter((entry) => entry.isDirectory())
+        .map((entry) => join(folder, entry.name));
+    } catch {
+      return [];
+    }
+  };
+  const look = (folder: string, depth: number) => {
+    const inside = list(folder);
+    if (
+      existsSync(join(folder, "Local State")) &&
+      inside.some((profile) => existsSync(join(profile, "Login Data")))
+    ) {
+      found.push(folder);
+      return;
+    }
+    for (const name of ["Cookies", "Network/Cookies"])
+      if (existsSync(join(folder, name))) found.push(join(folder, name));
+    if (depth > 0) for (const next of inside) look(next, depth - 1);
+  };
+  for (const folder of list(join(home, ".config"))) look(folder, 2);
+  browsers = { at: Date.now(), paths: found.filter(existsSync) };
+  return browsers.paths;
+}
+
+/** Nothing there any more, for a folder, a file or a socket. What is written to an `empty` folder is dropped. */
+const without = (path: string, empty = false): string[] =>
+  statSync(path).isDirectory()
+    ? [
+        ...["--perms", "0700", "--tmpfs", path],
+        ...(empty ? [] : ["--remount-ro", path]),
+      ]
+    : ["--ro-bind", "/dev/null", path];
+
+function mounts(): string[] {
+  const uid = process.getuid?.() ?? 0;
+  const args = ["--dev-bind", "/", "/"];
+  if (RUNTIME !== undefined && existsSync(RUNTIME)) {
+    const kept = readdirSync(RUNTIME).filter((name) => RUNTIME_KEPT.test(name));
+    args.push("--perms", "0700", "--tmpfs", RUNTIME);
+    for (const name of kept)
+      args.push("--bind-try", join(RUNTIME, name), join(RUNTIME, name));
+    if (bus?.exitCode === null && place !== undefined)
+      args.push("--bind", join(place, "bus"), join(RUNTIME, "bus"));
+  }
+  if (place !== undefined && existsSync(join(place, "ssh")))
+    args.push("--ro-bind", join(place, "ssh"), SSH);
+  for (const path of [
+    "/tmp/.X11-unix",
+    `${process.env.TMUX_TMPDIR ?? "/tmp"}/tmux-${uid}`,
+    "/run/docker.sock",
+    "/run/podman",
+    "/run/containerd",
+  ])
+    if (existsSync(path)) args.push(...without(realSync(path)));
+  const { hidden, readOnly } = guardedPaths();
+  for (const path of pinned([...hidden, ...readOnly].filter(existsSync)))
+    args.push("--bind", path, path);
+  for (const path of readOnly)
+    if (existsSync(path)) args.push("--ro-bind", path, path);
+  for (const path of hidden) if (existsSync(path)) args.push(...without(path));
+  // A browser started inside finds an empty profile there, which it can use.
+  for (const path of signIns())
+    if (existsSync(path)) args.push(...without(path, true));
+  for (const name of LEFT_OUT) args.push("--unsetenv", name);
+  return args;
+}
+
+/**
+ * The command line that runs a program inside the fence. Where there is none, the program as it is. It ends with Core
+ * unless it `outlives` it.
+ */
+export function fenced(
+  program: string,
+  args: readonly string[],
+  { outlives = false } = {},
+): [program: string, args: string[]] {
+  if (state?.on !== true) return [program, [...args]];
+  return [
+    "bwrap",
+    [
+      ...mounts(),
+      ...(outlives ? [] : ["--die-with-parent"]),
+      "--",
+      program,
+      ...args,
+    ],
+  ];
+}

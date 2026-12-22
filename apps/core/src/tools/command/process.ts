@@ -16,6 +16,7 @@ import {
 import { appendFile, open } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fenced } from "../../fence/fence.ts";
 
 export type CommandRecord = {
   id: number;
@@ -114,7 +115,7 @@ export class Commands {
     writeFileSync(this.#log(id), "", { mode: 0o600 });
     this.#save(record);
 
-    const child = spawn("bash", ["-c", WITH_CORE, about.command], {
+    const child = spawn(...fenced("bash", ["-c", WITH_CORE, about.command]), {
       cwd: about.cwd,
       detached: true,
       env: { ...process.env, ...env },

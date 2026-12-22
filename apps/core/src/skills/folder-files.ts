@@ -1,9 +1,10 @@
 // Instruction files kept in a project's folders: `AGENTS.md`, or else `CLAUDE.md`, in the conversation's folder and
 // each parent up to the repository's root, as Pi, Codex and Claude Code read them. They are read fresh for every
 // request and given to the model in their own prompt section, broadest first.
-import { readFile, stat } from "node:fs/promises";
+import { stat } from "node:fs/promises";
 import { join } from "node:path";
 import type { FolderFile } from "@workstation/protocol";
+import { readOpen } from "../fence/guard.ts";
 import { projectDirs } from "./scan.ts";
 
 const NAMES = ["AGENTS.md", "CLAUDE.md"] as const;
@@ -23,7 +24,7 @@ export async function folderFiles(
       const path = join(dir, name);
       const info = await stat(path).catch(() => undefined);
       if (info?.isFile() !== true) continue;
-      const whole = await readFile(path, "utf8").catch(() => undefined);
+      const whole = await readOpen(path).catch(() => undefined);
       if (whole === undefined) continue;
       const text =
         whole.length > MAX_CHARS

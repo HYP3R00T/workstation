@@ -2,13 +2,13 @@
 // skills list the model gets in its prompt under a size budget, and `/skill:name`, which puts a skill into the owner's message. The design note is
 // docs/designs/agents.md
 
-import { readFile } from "node:fs/promises";
 import type {
   FolderFile,
   SkillSource,
   SkillState,
 } from "@workstation/protocol";
 import { defineExtension, type Extension, section } from "../engine/durable.ts";
+import { readOpen } from "../fence/guard.ts";
 import { prompts } from "../prompts/registry.ts";
 import { switchAt } from "../shared/switches.ts";
 import { folderFilesSection } from "./folder-files.ts";
@@ -124,7 +124,7 @@ type SkillLookup = (
 
 /** A skill's instructions, as `/skill:name` and `$name` give them to the model. */
 export async function skillText(skill: FoundSkill): Promise<string> {
-  const body = await readFile(skill.path, "utf8");
+  const body = await readOpen(skill.path);
   const files = (await skillFiles(skill.dir)).filter(
     (file) => file !== "SKILL.md",
   );

@@ -8,6 +8,7 @@ import type {
   ProjectGitHub,
   ProjectGitHubItem,
 } from "@workstation/protocol";
+import { fenced } from "../fence/fence.ts";
 
 function run(
   command: string,
@@ -16,8 +17,7 @@ function run(
 ): Promise<string> {
   return new Promise((resolve, reject) => {
     execFile(
-      command,
-      args,
+      ...fenced(command, args),
       {
         timeout,
         maxBuffer: 8 * 1024 * 1024,
@@ -274,8 +274,7 @@ export async function projectGitHub(
   const gh = (args: readonly string[]) =>
     new Promise<string>((resolve, reject) => {
       execFile(
-        "gh",
-        args,
+        ...fenced("gh", args),
         {
           cwd: folder,
           timeout: 15_000,

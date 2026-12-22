@@ -1,6 +1,6 @@
 // Where each built-in tool's code lives, for Preferences › Advanced › Tools: Durable's package and version with the
 // file of its built code, or a file of Core's own. The owner can read the file there; nothing edits it.
-import { readFile, stat } from "node:fs/promises";
+import { stat } from "node:fs/promises";
 import { isAbsolute, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { BUILTINS } from "../builtins/index.ts";
@@ -9,6 +9,7 @@ import {
   durableDir,
   durableVersion,
 } from "../engine/durable-info.ts";
+import { readOpen } from "../fence/guard.ts";
 
 const core = (relative: string) =>
   fileURLToPath(new URL(relative, import.meta.url));
@@ -56,6 +57,6 @@ export async function readOrigin(
   if (origin.file === undefined) return undefined;
   const info = await stat(origin.file).catch(() => undefined);
   if (info?.isFile() !== true || info.size > 2 * 1024 * 1024) return undefined;
-  const text = await readFile(origin.file, "utf8").catch(() => undefined);
+  const text = await readOpen(origin.file).catch(() => undefined);
   return text === undefined ? undefined : { path: origin.file, text };
 }

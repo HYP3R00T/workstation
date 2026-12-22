@@ -44,6 +44,7 @@ Name a file for the one thing it holds, and begin it with a comment that says wh
 | `storage/`, `preferences/`, `secrets/` | Files on disk, settings, secrets                                                                                  |
 | `files/`                               | Folders and files: pickers, git summaries, terminals, documents as text, copies for undo                          |
 | `lifecycle/`, `worktrees/`, `cli/`     | Restarting and updating Core safely; dev worktrees; the commands behind the Mise tasks                            |
+| `fence/`                               | What keeps agents' programs and Core's own file reads away from Core's keys ([Safety](safety.md))                 |
 | `shared/`                              | Small things several folders need                                                                                 |
 
 ## The web app
