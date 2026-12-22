@@ -362,7 +362,8 @@ export async function startCore(
       sessionCookieName(resolve(home.root), resolve(homedir(), ".workstation"));
     await clearBuilds(data.studioData);
     const studios = await StudioHost.open({
-      home: home.studios,
+      home: data.studioCode,
+      older: home.studios,
       data: data.studioData,
       config: data.studioConfig,
       conversations: opened,

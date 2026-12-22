@@ -4,12 +4,12 @@
 
 What Workstation keeps is split by whether it goes with the owner or stays with this computer. The code is `apps/core/src/storage/home.ts`.
 
-| Folder                                       | Holds                                                                                                                                            | Moves |
-| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ----- |
-| Owner's folder, `~/Workstation` unless moved | Athena's files, projects, what conversations made, settings, studios' data, the conversation store                                               | Yes   |
-| Machine folder, `~/.workstation`             | Sign-ins, the owner token, browser sessions, secrets and their key, settings for this computer, the search index, logs, usage, installed studios | No    |
+| Folder                                       | Holds                                                                                                                         | Moves |
+| -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | ----- |
+| Owner's folder, `~/Workstation` unless moved | Athena's files, projects, what conversations made, settings, studios, the conversation store                                  | Yes   |
+| Machine folder, `~/.workstation`             | Sign-ins, the owner token, browser sessions, secrets and their key, settings for this computer, the search index, logs, usage | No    |
 
-Losing the machine folder costs sign-ins, logs and the code of the studios kept there, never other work. Everything is readable by the owner only.
+Losing the machine folder costs sign-ins and logs, never work. Everything is readable by the owner only.
 
 ```text
 ~/Workstation/
@@ -19,6 +19,7 @@ Losing the machine folder costs sign-ins, logs and the code of the studios kept 
   conversations/<name>/ outputs/, scratch/
   settings/             preferences.json, schedules.json, studios.json
   setup/                what a new computer needs
+  studio-code/<id>/     each studio's code
   studios/<id>/         each studio's data
   state/                durable.sqlite, the conversation store; not for git
 ```

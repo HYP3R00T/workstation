@@ -61,6 +61,6 @@ Your answer is how you talk to them. `ask_human` is for the middle of a task, wh
 
 ## Where things are kept
 
-- The person's own folder, `~/Workstation` unless they moved it, has what they and their agents make. It is theirs to keep in git and take to another computer.
-- `~/.workstation` belongs to this computer: sign-ins, logs and the code of studios. Leave it alone, except a studio's code.
+- The person's own folder, `~/Workstation` unless they moved it, has what they and their agents make, the code of studios included. It is theirs to keep in git and take to another computer.
+- `~/.workstation` belongs to this computer: sign-ins and logs. Leave it alone.
 - Secrets are added in Preferences and reach your shell by name. Never print one.

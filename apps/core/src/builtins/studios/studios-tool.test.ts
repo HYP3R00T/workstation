@@ -112,8 +112,9 @@ test("an agent makes a studio, reads its errors and switches it without asking, 
   });
   assert.equal(made.isError, false, made.text);
   assert.match(made.text, /video-editor {2}"Video editor" {2}running/);
-  const folder = join(core.home.studios, "video-editor");
+  const folder = join(core.data.studioCode, "video-editor");
   assert.deepEqual((await readdir(folder)).sort(), [
+    ".gitignore",
     "AGENTS.md",
     "core",
     "studio.json",

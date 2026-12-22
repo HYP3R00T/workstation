@@ -44,7 +44,7 @@ after(async () => {
 
 test("a folder put in Core's own studio folder is found, and open pages are told", async () => {
   const stream = await EventStream.open(core.url, cookie);
-  await cp(FIXTURE, join(core.home.studios, "hello"), { recursive: true });
+  await cp(FIXTURE, join(core.data.studioCode, "hello"), { recursive: true });
   const { list: told } = await stream.next("studios", (event) =>
     event.list.studios.some((item) => item.id === "hello"),
   );
@@ -57,7 +57,7 @@ test("a folder put in Core's own studio folder is found, and open pages are told
 });
 
 test("a changed studio.json is taken, and one that cannot be read leaves the studio running", async () => {
-  const file = join(core.home.studios, "hello", "studio.json");
+  const file = join(core.data.studioCode, "hello", "studio.json");
   const manifest = {
     id: "hello",
     name: "Renamed",
@@ -90,7 +90,7 @@ test("a changed studio.json is taken, and one that cannot be read leaves the stu
 });
 
 test("one written for another studio API says which side to update, and a running one keeps running", async () => {
-  const file = join(core.home.studios, "hello", "studio.json");
+  const file = join(core.data.studioCode, "hello", "studio.json");
   const text = await readFile(file, "utf8");
   for (const [api, wanted] of [
     [2, /needs studio API 2, and this Workstation has 1\. Update Workstation/],
@@ -126,7 +126,7 @@ test("an older studio is told to update", () => {
 });
 
 test("a removed folder stops its studio, and it starts again when the folder is back", async () => {
-  const folder = join(core.home.studios, "hello");
+  const folder = join(core.data.studioCode, "hello");
   await rm(folder, { recursive: true });
   await until(async () => (await hello()) === undefined, 10_000, "its end");
   assert.equal(
@@ -166,7 +166,7 @@ test("the owner's extra folders are looked in too, and a folder with a broken st
 });
 
 test("a program it needs that is not installed is named, until it is there", async () => {
-  const file = join(core.home.studios, "hello", "studio.json");
+  const file = join(core.data.studioCode, "hello", "studio.json");
   const manifest = JSON.parse(await readFile(file, "utf8"));
   const needs = (programs: string[]) =>
     writeFile(file, JSON.stringify({ ...manifest, programs }));
@@ -177,5 +177,17 @@ test("a program it needs that is not installed is named, until it is there", asy
   await needs(["node"]);
   await until(async () =>
     (await hello())?.missing === undefined ? true : undefined,
+  );
+});
+
+test("a studio in the folder used before is still found", async () => {
+  const older = join(core.home.studios, "before");
+  await mkdir(older, { recursive: true });
+  await writeFile(
+    join(older, "studio.json"),
+    '{ "id": "before", "name": "Before", "api": 1 }',
+  );
+  await until(async () =>
+    (await list()).studios.some((item) => item.id === "before"),
   );
 });

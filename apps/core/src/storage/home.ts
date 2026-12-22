@@ -2,11 +2,10 @@
 //
 //   The machine folder, `~/.workstation` (or `WORKSTATION_HOME`), Core's own data in `core/`: sign-ins, the owner
 //   token, browser sessions, this install's ID, the secrets key, settings that only make sense here, the search index,
-//   logs, usage counts and installed studios. Fixed in place; losing it costs sign-ins and the studios' code, never the
-//   owner's other work.
+//   logs and usage counts. Fixed in place; losing it costs sign-ins, never the owner's work.
 //
 //   The owner's folder (`resolveDataFolder`, `~/Workstation` unless moved): the coordinator's files, projects, conversations'
-//   outputs, settings, setup notes and the conversation store. Any name, anywhere, theirs to track with git or back up.
+//   outputs, studios, settings, setup notes and the conversation store. Any name, anywhere, theirs to track with git or back up.
 //   See docs/designs/data-and-settings.md.
 //
 // Everything is owner-only: folders 0700, files 0600.
@@ -93,6 +92,8 @@ export type DataFolder = {
   readonly studioConfig: string;
   /** `setup/`: what a new computer needs, for the owner and Athena to check. */
   readonly setup: string;
+  /** `studio-code/`: the code of the studios the owner and their agents make. */
+  readonly studioCode: string;
   /** `studios/`: each studio's data, kept apart from its code. */
   readonly studioData: string;
   /** `state/`: the live conversation store, not for git; back it up as a snapshot. */
@@ -116,6 +117,7 @@ export function dataFolderAt(root: string): DataFolder {
     schedules: join(settings, "schedules.json"),
     studioConfig: join(settings, "studios.json"),
     setup: join(root, "setup"),
+    studioCode: join(root, "studio-code"),
     studioData: join(root, "studios"),
     state,
     durable: join(state, "durable.sqlite"),

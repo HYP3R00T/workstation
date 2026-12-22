@@ -72,8 +72,10 @@ export type StudioTiming = {
 };
 
 type StudioHostOptions = StudioTiming & {
-  /** Core's own studio folder, always looked in. */
+  /** The owner's studio folder, always looked in: new studios are made here. */
   home: string;
+  /** Where studios were kept before, in the machine folder. Still looked in. */
+  older?: string;
   /** Where each studio's data folder goes. */
   data: string;
   /** Which are switched on, and the extra folders. */
@@ -129,7 +131,12 @@ export class StudioHost {
   }
 
   #parents(): string[] {
-    return [this.#options.home, ...this.#config.folders];
+    const { home, older } = this.#options;
+    return [
+      home,
+      ...(older === undefined ? [] : [older]),
+      ...this.#config.folders,
+    ];
   }
 
   /** Finds the studios in every folder, starts those switched on, and stops those gone or switched off. */
@@ -213,7 +220,7 @@ export class StudioHost {
     return this.#info(entry);
   }
 
-  /** Makes a studio from the template in Core's own studio folder, and switches it on. */
+  /** Makes a studio from the template in the owner's studio folder, and switches it on. */
   async create(input: {
     name: string;
     description?: string;
