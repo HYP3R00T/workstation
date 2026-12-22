@@ -165,6 +165,7 @@ export class Runs extends HostPart {
       this.busy = busy;
       this.tasks = tasks;
       this.#tasksJson = tasksJson;
+      this.host.workerRuns.changed();
       this.store.publish();
       if (stopped.length > 0)
         void this.readFailures(stopped).then((found) => {
@@ -196,6 +197,14 @@ export class Runs extends HostPart {
     watch.start(async (call) => {
       if (call.kind === "value") await update(call.value);
     });
+  }
+
+  /** What a busy conversation has spent, in tokens, since its work started. */
+  async spentNow(id: number): Promise<number> {
+    const before = await this.#spentAt.get(id);
+    return before === undefined
+      ? 0
+      : subtractUsage(await this.#spent(id), before).totalTokens;
   }
 
   async #spent(id: number): Promise<Usage> {
@@ -333,10 +342,14 @@ export class Runs extends HostPart {
   /** What the lists show beside a conversation: how long it has worked, whether it waits on the owner, how it failed. */
   runState(
     id: number,
-  ): Pick<ConversationInfo, "busySince" | "waiting" | "failure" | "stopped"> {
+  ): Pick<
+    ConversationInfo,
+    "busySince" | "waiting" | "queued" | "failure" | "stopped"
+  > {
     const activity = this.busy.has(id) ? this.activity.get(id) : undefined;
     const ended = this.busy.has(id) ? undefined : this.failures.get(id);
     return {
+      ...(this.host.workerRuns.queued(id) ? { queued: true } : {}),
       ...(activity === undefined ? {} : { busySince: activity.since }),
       ...(activity?.waiting === true ? { waiting: true } : {}),
       ...(ended === undefined

@@ -35,6 +35,21 @@ export const DEFAULT_RUN: RunDefaults = {
   retries: 3,
 };
 
+/** How the children agents start share the machine; 0 is no limit. Read at each use. */
+export type WorkerLimits = {
+  /** How many answer at once; the rest wait their turn. */
+  atOnce: number;
+  /** How long one task may take, and how many tokens. */
+  minutes: number;
+  tokens: number;
+};
+
+export const NO_WORKER_LIMITS: WorkerLimits = {
+  atOnce: 0,
+  minutes: 0,
+  tokens: 0,
+};
+
 /** What an agent is held to without being told, see host/habits.ts. */
 export type HabitSwitches = {
   promises: boolean;
@@ -57,6 +72,7 @@ export type ConversationOptions = {
   secrets?: SecretStore;
   /** The run settings conversations follow by default; read at every use. */
   runDefaults?: () => RunDefaults;
+  workerLimits?: () => WorkerLimits;
   /** Durable's stream, retry, queue and recovery settings beyond `runDefaults`; read at every use. */
   harness?: () => ExtraSettings;
   /** Code mode's limits per script, read once when Core starts. Default 256 MB and Durable's 5 minutes. */

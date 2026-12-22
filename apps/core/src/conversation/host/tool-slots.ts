@@ -52,8 +52,17 @@ export function connectTools(
     dev: (action) => devAction(action, machineHome, options.workstationHome),
     merge: (request) => mergeAction(request, machineHome),
   };
-  workers.register = (parentId, childId, task, checkout) =>
-    host.coordinators.registerWorker(parentId, childId, task, checkout);
+  workers.register = (parentId, childId, task, checkout, cast) =>
+    host.coordinators.registerWorker(parentId, childId, task, checkout, cast);
+  workers.turn = (childId, signal) => host.workerRuns.turn(childId, signal);
+  workers.limitOf = (childId) => host.workerRuns.limitOf(childId);
+  agentDefs.effort = (parentId, model, effort) => {
+    const parent = host.store.find(parentId);
+    return host.models.thinking(
+      model ?? parent?.model ?? host.models.defaults(host.store.state).model,
+      effort,
+    ).level;
+  };
   workers.checkoutOf = (id) => host.store.find(id)?.checkout;
   agentDefs.checkout = async (parentId, key) => {
     const parent = host.store.find(parentId);

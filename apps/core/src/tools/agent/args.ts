@@ -26,6 +26,12 @@ export const AGENT_PARAMETERS = obj({
         "start: the model it runs on, by a name list_models (chat) gives, such as a cheaper one for routine work. Leave out for its role's own, else yours.",
     }),
   ),
+  effort: opt(
+    oneOf(["off", "minimal", "low", "medium", "high", "xhigh", "max"], {
+      description:
+        "start: how hard its model thinks. Leave out for its role's own, else yours.",
+    }),
+  ),
   background: opt(
     bool({
       description:

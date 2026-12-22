@@ -114,6 +114,7 @@ A Markdown file with frontmatter, in the format Claude Code reads. The body is t
 | `agents`                  | Which agents its prompt lists: `none`, `all` or names                                            |
 | `workers`                 | The profile its children get, for Athena's and the coordinator's files                           |
 | `mode`                    | `be` or `ask`, below                                                                             |
+| `effort`                  | How hard its model thinks: `off`, `minimal`, `low`, `medium`, `high`, `xhigh` or `max`           |
 | `maxTurns`                | A limit when it runs as a child                                                                  |
 | `tone`, `avatar`, `color` | How it speaks and looks                                                                          |
 
@@ -146,6 +147,10 @@ One tool hands work to another agent and tends the ones left running (`apps/core
 
 - `start` with a `task`: a child does it and its answer comes back. `agent` names the role it plays. With `background`, the caller goes on and the answer arrives as a message.
 - `message`, `wait`, `stop` and `list` are for background agents.
+
+A child runs on its parent's model and thinking level, unless `model`, `effort` or its agent file says otherwise. The level is brought to the nearest one the model has.
+
+Only so many children answer at once: 3 unless Preferences says otherwise, which leaves room on a machine with 15 GB when each runs tests or a build. The rest wait in the order they came, shown as Waiting its turn, and Stop ends one that waits. A message to a child that already runs never waits. The owner can also limit the time and the tokens of one task, both off by default. A child stopped at a limit keeps its conversation, and its report says which limit it was (`conversation/host/worker-runs.ts`).
 
 A child sees none of its parent's conversation, starts from a copy of its tool switches, and cannot ask the owner or start agents of its own. Core checks a background worker's report against what the worker did before its parent sees it: a claim that something was committed, pushed or tested needs a matching command in its history. A report that fails goes back once with the reasons.
 

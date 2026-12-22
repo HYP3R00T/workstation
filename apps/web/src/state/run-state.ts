@@ -9,6 +9,8 @@ export type RunState =
   | { kind: "waiting" }
   /** Waiting on a question the owner set aside for later: it does not count as needing them. */
   | { kind: "parked" }
+  /** A worker that starts once others have ended. */
+  | { kind: "queued" }
   | { kind: "failed"; reason: string }
   | { kind: "unread" }
   | { kind: "idle" };
@@ -21,6 +23,7 @@ export function runState(
     return conversation.waiting === true
       ? { kind: conversation.parked === true ? "parked" : "waiting" }
       : { kind: "working", since: conversation.busySince };
+  if (conversation.queued === true) return { kind: "queued" };
   // A worker that ended with open questions has still finished: the questions are its delegator's to settle, and only
   // an ask_human of the delegator's waits on the owner. So `asking` never makes a conversation wait here.
   if (conversation.failure !== undefined)
@@ -156,6 +159,7 @@ export function statusOf(
     case "working":
     case "waiting":
     case "parked":
+    case "queued":
     case "failed":
     case "stopped":
       return kind;

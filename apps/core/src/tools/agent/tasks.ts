@@ -4,8 +4,7 @@
 // answers, then posts the answer back to the parent as a follow-up, unless a wait already took it. Request IDs keep a
 // restart from sending a message or a report twice. Durable's README, "Abort and Subagents".
 
-import type { ModelRef } from "@workstation/protocol";
-import { agentDefs, branchLine, workers } from "../../agents/use.ts";
+import { agentDefs, branchLine, type Cast, workers } from "../../agents/use.ts";
 import type { Context } from "../../engine/chord-context.ts";
 import type { JsonValue } from "../../engine/chord-json.ts";
 import {
@@ -121,6 +120,7 @@ export const AgentMessage = defineTask<
         );
       // New work answers whatever it asked last time.
       await workers.asking(task.input.child, false);
+      await workers.turn(task.input.child, runtime.signal);
       // Sent by the agent of the conversation that owns this task: the one that spawned the child.
       await child.submit(
         {
@@ -166,7 +166,12 @@ export const AgentMessage = defineTask<
           return undefined;
         }, context);
       }
-      let report = reportOf(record, message, true);
+      let report = reportOf(
+        record,
+        message,
+        true,
+        workers.limitOf(task.input.child),
+      );
       // Core grades a finished answer against the child's tool calls. A failed grade sends it back once, with the
       // failure named; the second answer goes to the parent, with Core's note when it still fails.
       const grade =
@@ -179,6 +184,7 @@ export const AgentMessage = defineTask<
           context,
         );
         if (child !== undefined) {
+          await workers.turn(task.input.child, runtime.signal);
           await child.submit(
             {
               type: "input",
@@ -327,12 +333,7 @@ async function endChild(
 
 /** Owns one background agent's child conversation, from its spawn until it is stopped. */
 export const Anchor = defineTask<
-  {
-    task: string;
-    role?: string;
-    model?: ModelRef;
-    ownerRequest?: OwnerRequest;
-  },
+  Cast & { task: string; ownerRequest?: OwnerRequest },
   AnchorState,
   null
 >({
@@ -383,6 +384,7 @@ export const Anchor = defineTask<
           child,
           task.input.task,
           checkout,
+          task.input,
         );
       return outcome;
     },

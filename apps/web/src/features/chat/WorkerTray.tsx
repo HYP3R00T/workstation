@@ -36,6 +36,11 @@ function chipStatus(state: WorkerState): Status {
   return state.kind === "done" ? "new" : state.kind;
 }
 
+const underWay = (state: WorkerState) =>
+  state.kind === "working" ||
+  state.kind === "waiting" ||
+  state.kind === "queued";
+
 function chipLabel(state: WorkerState): string {
   return state.kind === "failed"
     ? `Failed: ${failureText(state.reason)}`
@@ -73,10 +78,7 @@ export function WorkerTray({
   const openToolbox = useOpenToolbox();
   const subagents = useSubagents(conversationId, workspace);
   const all = workersOf(conversationId, workspace, subagents);
-  const active = all.filter(
-    (worker) =>
-      worker.state.kind === "working" || worker.state.kind === "waiting",
-  );
+  const active = all.filter((worker) => underWay(worker.state));
   // The workers seen running since the tray last opened; it shows them until it is closed.
   const [seen, setSeen] = useState<ReadonlySet<string>>(new Set());
   const [problem, setProblem] = useState<string>();
@@ -119,7 +121,7 @@ export function WorkerTray({
 
   const open = (worker: Worker) => {
     // Opened, a chip that has ended has been seen.
-    if (worker.state.kind !== "working" && worker.state.kind !== "waiting")
+    if (!underWay(worker.state))
       setSeen(
         (current) => new Set([...current].filter((key) => key !== worker.key)),
       );

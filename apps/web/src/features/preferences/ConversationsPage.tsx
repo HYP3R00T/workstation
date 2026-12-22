@@ -63,6 +63,20 @@ export function ConversationsPage({
         </SettingsGroup>
       </Section>
       <Section
+        title="Workers"
+        info="Agents that other agents start. One that has to wait shows as Waiting its turn."
+      >
+        <SettingsGroup>
+          <DeclaredRows
+            keys={[
+              "agent.workersAtOnce",
+              "agent.taskMinutes",
+              "agent.taskTokens",
+            ]}
+          />
+        </SettingsGroup>
+      </Section>
+      <Section
         title="Context"
         info="How much of the model's window a conversation uses, and when older messages become a summary."
       >

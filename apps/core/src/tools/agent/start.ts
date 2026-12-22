@@ -46,12 +46,7 @@ export async function startAgent(
   const answered =
     background === true ? undefined : await collectAnswer(api, context);
   if (answered !== undefined) return answered;
-  const cast = await castAgent(
-    api.conversationId,
-    args.agent,
-    args.model,
-    api.models,
-  );
+  const cast = await castAgent(api.conversationId, args, api.models);
   if ("error" in cast) return reply(cast.error, true);
   const ownerRequest = await requestFor(args, api, context);
   if (ownerRequest === "missing") return reply(NO_OWNER_REQUEST, true);
@@ -112,7 +107,7 @@ async function startWaiting(
       checkout,
     );
   }, context);
-  await workers.register(api.conversationId, child, task, checkout);
+  await workers.register(api.conversationId, child, task, checkout, cast);
   await api.details({ conversationId: child }, context);
   const handle = await api.conversation(child, context);
   if (handle === undefined) {
@@ -126,6 +121,7 @@ async function startWaiting(
     });
     return reply("The subagent could not start.", true);
   }
+  await workers.turn(child, context.abortSignal);
   await handle.submit(
     {
       type: "input",
@@ -162,6 +158,7 @@ async function collectAnswer(
       record,
       entry?.model?.[0] as AnswerMessage | undefined,
       false,
+      workers.limitOf(record.conversationId),
     );
     await workers.asking(record.conversationId, report.asks);
     await workers.reported({

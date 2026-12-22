@@ -60,6 +60,7 @@ export class Subagents extends HostPart {
         taskId: record.owner.taskId,
         task: text.slice(0, 300),
         running,
+        ...(this.host.workerRuns.queued(record.id) ? { queued: true } : {}),
         background: task?.background ?? false,
         ...(started === undefined ? {} : { startedAt: started }),
       });

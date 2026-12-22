@@ -3,7 +3,7 @@
 // docs/designs/agents.md
 
 import type { AgentDef, MessageSource, ModelRef } from "@workstation/protocol";
-import type { Models } from "../engine/ai.ts";
+import type { Models, ModelThinkingLevel } from "../engine/ai.ts";
 import {
   AgentDoc,
   type ConversationId,
@@ -11,6 +11,7 @@ import {
   type ToolRegistration,
   type Tx,
 } from "../engine/durable.ts";
+import { given } from "../shared/given.ts";
 import { type Checkout, checkoutNote } from "../worktrees/checkouts.ts";
 
 export { checkoutNote };
@@ -46,8 +47,15 @@ export const agentDefs: {
     conversationId: number,
     key: string,
   ) => Promise<Checkout | undefined>;
+  /** The nearest level to `effort` that the child's model has; without `model`, its parent's model. */
+  effort: (
+    conversationId: number,
+    model: ModelRef | undefined,
+    effort: ModelThinkingLevel,
+  ) => ModelThinkingLevel;
 } = {
   lookup: async () => [],
+  effort: (_id, _model, effort) => effort,
   listed: () => "none",
   worker: () => undefined,
   checkout: async () => undefined,
@@ -77,17 +85,29 @@ export function findAgent(
   };
 }
 
-/** Who a child is: the role it plays, which goes in its system prompt, and its model when it is not its parent's. */
-export type Cast = { role?: string; model?: ModelRef };
+/** Who a child is: the role it plays, which goes in its system prompt, and what it runs with where that is not its parent's. */
+export type Cast = {
+  role?: string;
+  model?: ModelRef;
+  thinkingLevel?: ModelThinkingLevel;
+  maxTurns?: number;
+};
 
 /**
- * The child that `agent` (a name from the agents folders) and `model` ask for, or why there is none. A model asked for
- * must be one there is; the one a role's own file names is used where the owner's accounts have it.
+ * The child that `agent` (a name from the agents folders), `model` and `effort` ask for, or why there is none. A model
+ * asked for must be one there is; the one a role's own file names is used where the owner's accounts have it.
  */
 export async function castAgent(
   parentId: number,
-  agent: string | undefined,
-  model: string | undefined,
+  {
+    agent,
+    model,
+    effort,
+  }: {
+    agent?: string | undefined;
+    model?: string | undefined;
+    effort?: ModelThinkingLevel | undefined;
+  },
   models: Models,
 ): Promise<Cast | { error: string }> {
   let def: AgentDef | undefined;
@@ -105,11 +125,22 @@ export async function castAgent(
     return {
       error: `No chat model here is called ${model}: list_models names them. Leave model out to use yours.`,
     };
+  const ref =
+    found === undefined
+      ? undefined
+      : { provider: found.provider, modelId: found.id };
+  // The scan keeps only a level there is.
+  const level = effort ?? (def?.effort as ModelThinkingLevel | undefined);
   return {
     ...(def === undefined ? {} : { role: agentIntro(def) }),
-    ...(found === undefined
-      ? {}
-      : { model: { provider: found.provider, modelId: found.id } }),
+    ...given({
+      model: ref,
+      thinkingLevel:
+        level === undefined
+          ? undefined
+          : agentDefs.effort(parentId, ref, level),
+      maxTurns: def?.maxTurns,
+    }),
   };
 }
 
@@ -144,12 +175,12 @@ export async function configureChild(
   parentId: number,
   childId: ConversationId,
   remove: readonly ToolRegistration[],
-  { role, model }: Cast = {},
+  { role, ...runs }: Cast = {},
   checkout?: Checkout,
 ): Promise<void> {
   const own = {
     ...(checkout === undefined ? {} : { cwd: checkout.path }),
-    ...(model === undefined ? {} : { model }),
+    ...given(runs),
   };
   const worker = agentDefs.worker(parentId, role, checkout);
   if (worker !== undefined)
@@ -190,7 +221,12 @@ export const workers: {
     childId: number,
     task: string,
     checkout?: Checkout,
+    cast?: Cast,
   ) => Promise<void>;
+  /** Waits until the child may run: only so many do at once, and the rest wait in order. Rejects when `signal` aborts. */
+  turn: (childId: number, signal: AbortSignal | undefined) => Promise<void>;
+  /** Why Core stopped the child's last run, when it reached a limit. */
+  limitOf: (childId: number) => string | undefined;
   /** Who the agent in a conversation is, for the messages it sends a child or a parent. Core names it. */
   senderOf: (conversationId: number) => MessageSource;
   /** The dev worktree the worker works in, if its project has one. */
@@ -224,6 +260,8 @@ export const workers: {
   ) => Promise<{ retry?: string; note?: string } | undefined>;
 } = {
   register: async () => {},
+  turn: async () => {},
+  limitOf: () => undefined,
   checkoutOf: () => undefined,
   reported: async () => {},
   finished: async () => "",

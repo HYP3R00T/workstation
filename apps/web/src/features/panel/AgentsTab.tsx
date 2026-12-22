@@ -115,7 +115,15 @@ export function AgentsTab({
                     onClick={() => setOpen(agent)}
                     className="flex h-8 min-w-0 flex-1 items-center gap-2 text-left"
                   >
-                    <StatusIcon status={agent.running ? "working" : "done"} />
+                    <StatusIcon
+                      status={
+                        agent.queued === true
+                          ? "queued"
+                          : agent.running
+                            ? "working"
+                            : "done"
+                      }
+                    />
                     <span className="min-w-0 flex-1 truncate">
                       {titleOf(agent.task, `Subagent ${agent.id}`)}
                     </span>

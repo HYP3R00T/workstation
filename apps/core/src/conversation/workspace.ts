@@ -31,6 +31,7 @@ export type StoredConversation = Omit<
   | "busy"
   | "busySince"
   | "waiting"
+  | "queued"
   | "parked"
   | "failure"
   | "stopped"

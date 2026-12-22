@@ -181,6 +181,7 @@ export class Messages extends HostPart {
   }
 
   async stop(id: number): Promise<void> {
+    if (await this.host.workerRuns.stopQueued(id)) return;
     await (await this.host.channels.channel(id)).stop();
   }
 

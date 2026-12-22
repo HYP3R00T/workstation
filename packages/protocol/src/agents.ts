@@ -12,6 +12,8 @@ export const SubagentInfo = z.object({
   task: z.string(),
   /** Its owning call is still live. */
   running: z.boolean(),
+  /** It waits for others to end before it starts: only so many run at once. */
+  queued: z.boolean().optional(),
   /** Background: it outlives the answer that started it. */
   background: z.boolean(),
   /** When it started, in milliseconds since the epoch, when that is known. */

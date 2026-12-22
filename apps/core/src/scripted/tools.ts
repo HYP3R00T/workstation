@@ -10,12 +10,13 @@ function createStubTools(options: { lineDelayMs: number }) {
     description: "Print a numbered report of the given number of lines.",
     parameters: obj({ lines: num() }),
     replay: "safe",
-    execute: async (args, api) => {
+    execute: async (args, api, context) => {
       const lines = Math.max(1, Math.min(5000, Math.floor(args.lines)));
       for (let line = 1; line <= lines; line++) {
         api.output(
           `line ${String(line).padStart(4, "0")}: the stub tool reports progress on its long task\n`,
         );
+        context.abortSignal?.throwIfAborted();
         if (options.lineDelayMs > 0)
           await new Promise((resolve) =>
             setTimeout(resolve, options.lineDelayMs),

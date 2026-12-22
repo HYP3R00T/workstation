@@ -17,7 +17,9 @@ import {
   DEFAULT_RUN,
   type HabitSwitches,
   NO_HABITS,
+  NO_WORKER_LIMITS,
   type RunDefaults,
+  type WorkerLimits,
 } from "../options.ts";
 import type { SearchIndex } from "../search.ts";
 import type { WorkspaceState } from "../workspace.ts";
@@ -37,6 +39,7 @@ export type HostEnv = {
   readonly undo: () => boolean;
   readonly newConversation: () => { model: string; thinking: string };
   readonly runDefaults: () => RunDefaults;
+  readonly workerLimits: () => WorkerLimits;
   readonly tools: ToolCatalog;
   readonly skills: SkillService;
   readonly agents: AgentService;
@@ -86,6 +89,7 @@ export function hostEnv(
     newConversation:
       options.newConversation ?? (() => ({ model: "", thinking: "last" })),
     runDefaults: options.runDefaults ?? (() => DEFAULT_RUN),
+    workerLimits: options.workerLimits ?? (() => NO_WORKER_LIMITS),
     skills: new SkillService({
       ...userHome,
       workstationHome: ownerFolder(options),

@@ -37,6 +37,7 @@ import { displayChord } from "@/commands/keys.ts";
 import type { Command } from "@/commands/registry.ts";
 import { highlightRuns, searchCommands } from "@/commands/search.ts";
 import { Snippet } from "@/components/Snippet.tsx";
+import { type RunState, statusOf } from "@/state/run-state.ts";
 import { jumpTo, useFound } from "@/state/search.ts";
 
 const RECENT_KEY = "workstation.palette.recent";
@@ -74,7 +75,7 @@ type PaletteThread = {
   id: number;
   title: string;
   where: string;
-  state: "working" | "waiting" | "parked" | "failed" | "unread" | "idle";
+  state: RunState["kind"];
 };
 type PaletteStudio = { id: string; name: string; state: string };
 
@@ -247,21 +248,7 @@ export function CommandPalette({
                       onSelect={() => leave(() => onThread?.(thread.id))}
                       className="h-9 gap-3 px-3 [&>svg:last-child]:hidden"
                     >
-                      <StatusIcon
-                        status={
-                          thread.state === "working"
-                            ? "working"
-                            : thread.state === "waiting"
-                              ? "waiting"
-                              : thread.state === "parked"
-                                ? "parked"
-                                : thread.state === "failed"
-                                  ? "failed"
-                                  : thread.state === "unread"
-                                    ? "new"
-                                    : "done"
-                        }
-                      />
+                      <StatusIcon status={statusOf(thread.state)} />
                       <span className="min-w-0 flex-1 truncate">
                         {thread.title}
                       </span>

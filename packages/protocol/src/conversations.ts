@@ -34,6 +34,8 @@ export const ConversationInfo = z.object({
   busySince: z.number().optional(),
   /** While busy: it is parked on a question for the owner (`ask_human`, or an admin step waiting for approval). */
   waiting: z.boolean().optional(),
+  /** A worker that waits for others to end before it starts: only so many run at once. */
+  queued: z.boolean().optional(),
   /** While waiting: every question it waits on is set aside for later, so it does not count as needing the owner. */
   parked: z.boolean().optional(),
   /** Why its last run ended without an answer, until the next run starts. A stop is `stopped` instead. */

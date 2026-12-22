@@ -4,6 +4,7 @@ import type {
   OpenCoordinator,
   WorkItem,
 } from "@workstation/protocol";
+import type { Cast } from "../../agents/use.ts";
 import { voiceText } from "../../agents/voice.ts";
 import { given } from "../../shared/given.ts";
 import { WorkspaceError } from "../../shared/workspace-error.ts";
@@ -171,6 +172,7 @@ export class Coordinators extends HostPart {
     childId: number,
     task: string,
     checkout?: Checkout,
+    { model, thinkingLevel, maxTurns }: Cast = {},
   ): Promise<void> {
     return this.store.update(async (state) => {
       const parent = this.store.find(parentId, state);
@@ -196,7 +198,11 @@ export class Coordinators extends HostPart {
         createdAt: now,
         updatedAt: now,
         ...this.host.models.defaults(state),
-        ...given({ model: parent.model, thinkingLevel: parent.thinkingLevel }),
+        ...given({
+          model: model ?? parent.model,
+          thinkingLevel: thinkingLevel ?? parent.thinkingLevel,
+          maxTurns,
+        }),
       };
       const kind = workKind(task);
       this.env.log.info(`worker ${childId} under ${parent.id}`);

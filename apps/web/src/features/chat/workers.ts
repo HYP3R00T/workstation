@@ -85,9 +85,11 @@ export function workersOf(
         title: titleOf(agent.task, `Subagent ${agent.id}`),
         state: !agent.running
           ? { kind: "done" }
-          : waiting
-            ? { kind: "waiting" }
-            : { kind: "working", since: agent.startedAt },
+          : agent.queued === true
+            ? { kind: "queued" }
+            : waiting
+              ? { kind: "waiting" }
+              : { kind: "working", since: agent.startedAt },
       };
     });
   return [...conversations, ...agents];

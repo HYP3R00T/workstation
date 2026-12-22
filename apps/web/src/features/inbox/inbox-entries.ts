@@ -26,7 +26,7 @@ type Tab = "needs" | "today" | "all" | "work";
 
 /** How each ledger state reads, and its icon. */
 export const WORK_STATUS: Record<WorkItem["state"], Status> = {
-  queued: "new",
+  queued: "queued",
   running: "working",
   waiting_on_owner: "waiting",
   blocked: "parked",

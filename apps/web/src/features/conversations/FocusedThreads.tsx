@@ -38,6 +38,7 @@ function groupOf(state: RunState, updatedAt: number, now: number): Group {
       return "needs";
     case "working":
     case "parked":
+    case "queued":
       return "running";
     case "unread":
       return "review";
@@ -197,6 +198,8 @@ function factOf(
       };
     case "parked":
       return { text: "Question saved for later" };
+    case "queued":
+      return { text: "Waiting its turn" };
     case "failed":
       return { text: `Failed: ${failureText(state.reason)}`, tone: "danger" };
     case "working": {

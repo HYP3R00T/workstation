@@ -302,6 +302,11 @@ export async function startCore(
           summarizeAt: Number(preferences.value("context.summarizeAt")) || 85,
         },
       }),
+      workerLimits: () => ({
+        atOnce: Number(preferences.value("agent.workersAtOnce")) || 0,
+        minutes: Number(preferences.value("agent.taskMinutes")) || 0,
+        tokens: Number(preferences.value("agent.taskTokens")) || 0,
+      }),
       harness: () => harnessSettingsFrom((key) => preferences.value(key)),
       codemode: {
         memoryLimitBytes:

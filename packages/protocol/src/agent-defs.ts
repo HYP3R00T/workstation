@@ -67,6 +67,8 @@ export const AgentDef = z.object({
   /** The profile its children run as, from `workers:`. */
   workers: z.string().optional(),
   maxTurns: z.number().int().positive().optional(),
+  /** How hard its model thinks, from `effort:`. */
+  effort: z.string().optional(),
   /** Size of the file in bytes. */
   bytes: z.number().int().nonnegative(),
   /** The system prompt: the file's text after its frontmatter. */

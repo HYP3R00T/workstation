@@ -57,6 +57,7 @@ function columnOf(card: Card): Column {
     case "working":
     // A parked question is still a run under way, only out of "needs you".
     case "parked":
+    case "queued":
       return "working";
     case "waiting":
       return "waiting";

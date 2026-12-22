@@ -144,6 +144,8 @@ export function reportOf(
   settled: { status: string; reason?: string; detail?: unknown } | undefined,
   answer: AnswerMessage | undefined,
   kept: boolean,
+  /** The limit Core stopped it at, if it did. */
+  limit?: string,
 ): { text: string; failed: boolean; asks: boolean } {
   const written = textOf(answer?.content).trim();
   const again = kept
@@ -161,6 +163,11 @@ export function reportOf(
     );
   };
   if (settled === undefined) return stopped("It never answered.");
+  if (
+    limit !== undefined &&
+    (settled.status !== "done" || answer?.stopReason === "aborted")
+  )
+    return stopped(limit);
   if (settled.status !== "done")
     return settled.reason === "model_error"
       ? failedWith(typeof settled.detail === "string" ? settled.detail : "")

@@ -594,6 +594,7 @@ const STATUSES = [
   "working",
   "waiting",
   "parked",
+  "queued",
   "failed",
   "new",
   "stopped",

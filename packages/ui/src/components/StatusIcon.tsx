@@ -1,4 +1,4 @@
-// The one way to show the state of a piece of work. Eight states, each with one colour and two forms of the same mark:
+// The one way to show the state of a piece of work. Ten states, each with one colour and two forms of the same mark:
 // the icon (16px, a circle with the state's sign inside) where the mark alone has to tell the state, and the dot (8px)
 // where space is tight or a label beside it already says it. Only Working moves. Quiet states are grey and hollow.
 // StatusDot is the dot on its own, by tone, for lights that are not work: a connection, a tool found on the PATH.
@@ -7,6 +7,7 @@ import {
   CircleCheckIcon,
   CircleDashedIcon,
   CircleDotIcon,
+  CircleEllipsisIcon,
   CirclePlayIcon,
   CircleStopIcon,
   CircleXIcon,
@@ -20,6 +21,7 @@ export type Status =
   | "working"
   | "waiting"
   | "parked"
+  | "queued"
   | "failed"
   | "new"
   | "stopped"
@@ -68,6 +70,14 @@ export const STATUS: Record<Status, StatusStyle> = {
   parked: {
     label: "Answer later",
     icon: ClockIcon,
+    tone: "quiet",
+    text: "text-muted-foreground",
+    tint: "bg-muted/60",
+    solid: "bg-muted text-muted-foreground",
+  },
+  queued: {
+    label: "Waiting its turn",
+    icon: CircleEllipsisIcon,
     tone: "quiet",
     text: "text-muted-foreground",
     tint: "bg-muted/60",

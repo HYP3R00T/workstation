@@ -41,6 +41,9 @@ const MAX_AGENT_BYTES = 128 * 1024;
 
 const NAME = /^[a-z0-9][a-z0-9._-]{0,63}$/i;
 
+/** What `effort:` may say, as the harness names the levels. */
+const EFFORTS = ["off", "minimal", "low", "medium", "high", "xhigh", "max"];
+
 const tokens = (chars: number) => Math.ceil(chars / 4);
 
 /** One definition's line in the agents list the model gets. */
@@ -249,6 +252,9 @@ async function readAgent(
     ...(parsed.fields.model === undefined
       ? {}
       : { model: parsed.fields.model.trim() }),
+    ...(EFFORTS.includes(field("effort") ?? "")
+      ? { effort: field("effort") as string }
+      : {}),
     ...(listOf(parsed.fields.skills) === undefined
       ? {}
       : { skills: listOf(parsed.fields.skills) as string[] }),
