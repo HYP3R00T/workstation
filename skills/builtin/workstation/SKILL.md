@@ -2,7 +2,7 @@
 name: workstation
 description: 'How each part of Workstation works. Read before you explain Workstation, or set up a schedule, skill, hook, agent, studio or helper for the person.'
 metadata:
-  version: "1.7.0"
+  version: "1.8.0"
 ---
 
 # Workstation, for agents
@@ -80,7 +80,7 @@ Files the person attaches are copies in the conversation's `attachments/` folder
 
 ## Asking the person
 
-Your answer is how you talk to them. `ask_human` is for the middle of a task, when it cannot go on without a decision that is theirs. The question waits on a card and in the Inbox, also over a restart.
+Your answer is how you talk to them. `ask_human` is for the middle of a task, when it cannot go on without a decision that is theirs. The question waits on a card and in the Inbox, also over a restart. When something you need is off, `switch_ability` asks them to switch it on. When a service needs a password or key, `ask_secret` takes it without showing it to you.
 
 ## Where things are kept
 

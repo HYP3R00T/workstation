@@ -20,6 +20,7 @@ import { ClockIcon, MessageCircleQuestionIcon } from "lucide-react";
 import { type KeyboardEvent, type ReactNode, useState } from "react";
 import { FormFields } from "./FormFields.tsx";
 import { formComplete, startValues } from "./form-values.ts";
+import { SecretCard } from "./SecretCard.tsx";
 
 /** What choosing an option does to the action the question is about, in words for the card. */
 const EFFECT_TEXT: Record<NonNullable<AskOption["effect"]>, string> = {
@@ -133,6 +134,17 @@ export function AskCard({
           </Button>
         )}
       </div>
+    );
+
+  if (question.secret !== undefined)
+    return (
+      <SecretCard
+        question={question}
+        secret={question.secret}
+        plain={plain}
+        context={context}
+        onAnswer={onAnswer}
+      />
     );
 
   const picked1 = (id: string) => picked.includes(id);

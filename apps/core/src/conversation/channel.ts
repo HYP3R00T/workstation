@@ -36,7 +36,7 @@ import {
 } from "../engine/mapping.ts";
 import type { Logger } from "../logging/logger.ts";
 import { envelope, referenceNotice } from "../provenance/envelope.ts";
-import { ASK_TOOL, HOOK_ASK, linkedAgent } from "../tools/ask.ts";
+import { ASK_TOOL, callOf, linkedAgent } from "../tools/ask.ts";
 import { parseQuestion } from "../tools/ask-check.ts";
 
 const DEFAULT_PAGE_SIZE = 30;
@@ -58,20 +58,21 @@ export type WaitingAsks = {
 export type AskWatch = {
   /** Told what it waits on whenever that changes, and once when it opens. */
   changed: (waiting: WaitingAsks) => void;
-  /** The question a hook holds a call back with. */
-  hook: (callId: string) => AskQuestion | undefined;
+  /** The question that holds a call back: a hook's, or the tool's own. */
+  held: (
+    callId: string,
+  ) => { callId: string; question: AskQuestion } | undefined;
 };
 
 /** How long a conversation nobody watches keeps its watch, in case someone comes back to it. */
 export const IDLE_CHANNEL_MS = 60_000;
 
-/** The call a waiting question is about. */
-const ownCall = (callId: string): string =>
-  callId.endsWith(HOOK_ASK) ? callId.slice(0, -HOOK_ASK.length) : callId;
-
 /** What a call puts to the owner while it sleeps: `ask_human`'s question, or a built-in tool's own. */
 function questionOf(tool: string, args: unknown): AskQuestion | undefined {
-  if (tool !== ASK_TOOL) return builtinQuestion(tool, args);
+  if (tool !== ASK_TOOL) {
+    const own = builtinQuestion(tool, args);
+    return own && { ...own, cardOnly: true };
+  }
   const question = parseQuestion(args);
   return typeof question === "string" ? undefined : question;
 }
@@ -221,7 +222,7 @@ export class Channel {
   ): { question: AskQuestion; taskId: TaskId } | undefined {
     const parked = this.#live.asks?.find((ask) => ask.callId === callId);
     const question = parked?.question ?? this.#questions.get(callId);
-    const taskId = this.#toolTasks.get(ownCall(callId));
+    const taskId = this.#toolTasks.get(callOf(callId));
     return parked !== undefined &&
       question !== undefined &&
       taskId !== undefined
@@ -232,7 +233,7 @@ export class Channel {
   /** The calls waiting on the owner's answer now. */
   waitingAsks(): { callId: string; taskId: TaskId }[] {
     return (this.#live.asks ?? []).flatMap((ask) => {
-      const taskId = this.#toolTasks.get(ownCall(ask.callId));
+      const taskId = this.#toolTasks.get(callOf(ask.callId));
       return taskId === undefined ? [] : [{ callId: ask.callId, taskId }];
     });
   }
@@ -256,11 +257,11 @@ export class Channel {
       ...(liveDoc?.tools ?? []),
       ...(liveDoc?.nestedTools ?? []),
     ].flatMap(({ callId, status }) => {
-      const question =
-        status === "sleeping" ? this.#askWatch?.hook(callId) : undefined;
-      return question === undefined ? [] : [{ callId, question }];
+      const ask =
+        status === "sleeping" ? this.#askWatch?.held(callId) : undefined;
+      return ask === undefined ? [] : [ask];
     });
-    const holds = new Set(held.map((ask) => ask.callId));
+    const holds = new Map(held.map((ask) => [callOf(ask.callId), ask.callId]));
     const asks = live.tools.flatMap((tool) => {
       if (holds.has(tool.callId)) return [];
       const question = this.#questions.get(tool.callId);
@@ -279,8 +280,7 @@ export class Channel {
         nested.name === ASK_TOOL ? linkedAgent(nested.arguments) : undefined;
       if (agent !== undefined) nestedLinks.set(nested.callId, agent);
     }
-    for (const { callId, question } of held)
-      asks.push({ callId: `${callId}${HOOK_ASK}`, question });
+    asks.push(...held);
     if (asks.length > 0) live.asks = asks;
     if (this.#askWatch !== undefined) {
       const sleeping = new Set(
@@ -288,9 +288,7 @@ export class Channel {
           (tool) =>
             tool.status !== "sleeping"
               ? []
-              : holds.has(tool.callId)
-                ? [`${tool.callId}${HOOK_ASK}`]
-                : [tool.callId],
+              : [holds.get(tool.callId) ?? tool.callId],
         ),
       );
       const waiting: WaitingAsks = {

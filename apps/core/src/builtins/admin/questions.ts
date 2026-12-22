@@ -30,12 +30,8 @@ function answerFrom(
         error: `Name one option exactly: ${(question.options ?? []).map((item) => `${item.id} (${item.label})`).join(", ")}.`,
       };
     }
-    case "form":
-      return { error: "A form is answered on its card." };
-    case "multi":
-      return {
-        error: "A question with several picks is answered on its card.",
-      };
+    default:
+      return { error: "This question is answered on its card." };
   }
 }
 
@@ -105,6 +101,10 @@ export const adminQuestions = adminTool({
     if (owner === undefined)
       throw new Error(
         "Only the owner's own current message can answer a question. Ask them to answer on the card.",
+      );
+    if (found.question.cardOnly === true)
+      throw new Error(
+        "Only the person's own click on its card answers this one. Tell them where it is.",
       );
     const parsed = answerFrom(found.question, args.value ?? "");
     if ("error" in parsed) throw new Error(parsed.error);

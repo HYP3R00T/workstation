@@ -11,9 +11,11 @@ import { obj, str } from "../../engine/schema.ts";
 import type { ToolGroupEntry } from "../../tools/catalog.ts";
 import { type AdminOps, admin } from "../admin/ops.ts";
 import { studioTools } from "../studios/tool.ts";
+import { SECRET_TOOL, secretTool } from "./secret.ts";
+import { SWITCH_TOOL, switchTool } from "./switch.ts";
 
 type Ability = {
-  kind: "tool" | "skill" | "studio";
+  kind: "tool" | "skill" | "agent profile" | "studio";
   name: string;
   /** "on", "off", or why it cannot be used here. */
   state: string;
@@ -57,7 +59,15 @@ async function abilities(ops: AdminOps, id: number): Promise<Ability[]> {
     description: `${studio.name}: ${studio.description}`,
     card: studio.card,
   }));
-  return [...tools, ...skills, ...studios];
+  const agents = (await host.agents.agentCatalog(undefined, id)).agents.map(
+    (agent) => ({
+      kind: "agent profile" as const,
+      name: agent.name,
+      state: agent.enabled ? "on" : "off",
+      description: agent.description,
+    }),
+  );
+  return [...tools, ...skills, ...agents, ...studios];
 }
 
 const show = ({ kind, name, state, description, card }: Ability): string =>
@@ -77,7 +87,7 @@ const text = (value: string): ToolExecutionResult<never> => ({
 const abilitiesTool = defineTool({
   name: "abilities",
   description:
-    "Find which tool, skill or studio fits a job, on or off: when to use each, when not to, and what it goes well with.",
+    "Find which tool, skill, agent profile or studio fits a job, on or off: when to use each, when not to, and what it goes well with. switch_ability asks the person to switch one on.",
   parameters: obj({
     query: str({ description: "The job, in a few words.", maxLength: 300 }),
   }),
@@ -108,6 +118,7 @@ const abilitiesTool = defineTool({
 });
 
 export function abilitiesGroup(): ToolGroupEntry {
+  const registrations = [abilitiesTool, switchTool, secretTool];
   return {
     id: "abilities",
     name: "Abilities",
@@ -124,14 +135,35 @@ export function abilitiesGroup(): ToolGroupEntry {
         card: {
           use: "Not knowing which of several tools, skills or studios fits.",
           avoid: "A job one of your tools plainly does.",
-          with: ["tool_search"],
+          with: ["tool_search", SWITCH_TOOL],
+        },
+      },
+      {
+        name: SWITCH_TOOL,
+        label: "Switch an ability",
+        description: "Switch something on or off, after asking you.",
+        enabledByDefault: true,
+        card: {
+          use: "The job needs a tool, skill, agent profile, hook or studio that is off.",
+          avoid: "Something that is on, or that another tool does as well.",
+          with: [abilitiesTool.name],
+        },
+      },
+      {
+        name: SECRET_TOOL,
+        label: "Ask for a secret",
+        description: "Ask you for a password or key without seeing it.",
+        enabledByDefault: true,
+        card: {
+          use: "A service needs a key or password that is not saved yet.",
+          avoid: "Any other question.",
         },
       },
     ],
     extension: defineExtension({
       name: "workstation-abilities",
-      tools: [abilitiesTool],
+      tools: registrations,
     }),
-    registrations: [abilitiesTool],
+    registrations,
   };
 }

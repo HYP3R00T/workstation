@@ -9,9 +9,9 @@ import {
   type ToolExecutionResult,
 } from "../../engine/durable.ts";
 import { bool, obj, oneOf, opt, str } from "../../engine/schema.ts";
-import { ASK_TOOL, AskSignal, HOOK_SIGNAL } from "../../tools/ask.ts";
 import type { ToolGroupEntry } from "../../tools/catalog.ts";
 import { admin } from "../admin/ops.ts";
+import { askPerson, WAITING } from "../agree.ts";
 
 const NAME = "hooks";
 
@@ -44,6 +44,32 @@ const questionFor = (hook: HookInfo, on: boolean): AskQuestion => ({
   revision: hook.hash,
   link: { path: hook.path },
 });
+
+/** Switches a hook once the person agreed to its file as the card showed it. */
+export async function switchHook(
+  key: string,
+  on: boolean,
+  api: ToolExecutionApi,
+  context: Context,
+) {
+  const hooks = admin.ops?.host.hooks;
+  if (hooks === undefined) return refusal("Hooks are not running.");
+  const id = Number(api.conversationId);
+  const hook = await hooks.look(key, id);
+  if (hook.problem !== undefined && on) return refusal(hook.problem);
+  if (on ? hook.state === "on" : hook.state === "off")
+    return text(`It is ${on ? "on" : "off"} already.`);
+  const said = await askPerson(
+    questionFor(hook, on),
+    "Preferences, Hooks",
+    api,
+    context,
+  );
+  if (said.kind === "wait") return WAITING;
+  if (said.kind === "no") return refusal(said.why);
+  await hooks.switch(hook.key, on, said.question.revision ?? "", id);
+  return text(show(await hooks.look(hook.key, id)));
+}
 
 const hooksTool = defineTool({
   name: NAME,
@@ -106,59 +132,12 @@ const hooksTool = defineTool({
           `${run.effect}${run.text === undefined ? "" : `: ${run.text}`} (${run.ms} ms)`,
         );
       }
-      const on = args.action === "on";
-      if (hook.problem !== undefined && on) return refusal(hook.problem);
-      if (on ? hook.state === "on" : hook.state === "off")
-        return text(`It is ${args.action} already.`);
-      const agreed = await agreement(hook, on, api, context);
-      if (agreed === "wait")
-        return { kind: "sleep", signals: [AskSignal.key(HOOK_SIGNAL)] };
-      if ("why" in agreed) return refusal(agreed.why);
-      await hooks.switch(hook.key, on, agreed.hash, id);
-      return text(show(await hooks.look(hook.key, id)));
+      return await switchHook(hook.key, args.action === "on", api, context);
     } catch (error) {
       return refusal(error instanceof Error ? error.message : String(error));
     }
   },
 });
-
-/** The person's yes to the file with this hash, "wait" while their answer is out, or why not. */
-async function agreement(
-  hook: HookInfo,
-  on: boolean,
-  api: ToolExecutionApi,
-  context: Context,
-): Promise<"wait" | { hash: string } | { why: string }> {
-  const hooks = admin.ops?.host.hooks;
-  const id = Number(api.conversationId);
-  const { tools } = await api.agent(context);
-  if (
-    hooks === undefined ||
-    hooks.isHelper(id) ||
-    !tools.some((tool) => tool.name === ASK_TOOL)
-  )
-    return {
-      why: "This needs the person's yes, and you cannot ask them. Say so in your answer; they can switch it in Preferences, Hooks.",
-    };
-  // Kept with the call, so what the person agreed to is known also after a restart.
-  const shown = await api.memo<{ hash: string }>(
-    "workstation.hook-shown",
-    { hash: hook.hash },
-    context,
-  );
-  const state = await api.readSignal(AskSignal, HOOK_SIGNAL, context);
-  if (state === undefined) {
-    hooks.asks(id, api.callId, questionFor(hook, on));
-    return "wait";
-  }
-  return state.kind === "value" &&
-    state.value.outcome === "answered" &&
-    state.value.value === true
-    ? shown
-    : {
-        why: "The person did not agree. Do not ask again unless they tell you to.",
-      };
-}
 
 /** Hooks, on by default: an agent asked for something that must always happen can propose one. */
 export function hooksGroup(): ToolGroupEntry {

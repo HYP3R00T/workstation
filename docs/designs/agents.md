@@ -18,7 +18,7 @@ Use the first of these that works, so that new tools stay rare:
 2. A skill with a script, for a service that has an API and no program.
 3. A tool written in Core, only when it needs Core's own state: asking the owner, starting an agent, schedules, the admin tools.
 
-Nothing asks before a tool runs. A tool that is on is allowed, and the agent asks with `ask_human` where a decision is the owner's. Agents cannot answer for the owner or reach Core's own keys; see [Safety](safety.md). Otherwise they are not sandboxed.
+Nothing asks before a tool runs. A tool that is on is allowed, and the agent asks with `ask_human` where a decision is the owner's. What is off is switched on with `switch_ability`, and a password is given with `ask_secret`; both wait for the owner's click. Agents cannot answer for the owner or reach Core's own keys; see [Safety](safety.md). Otherwise they are not sandboxed.
 
 ## The prompt
 

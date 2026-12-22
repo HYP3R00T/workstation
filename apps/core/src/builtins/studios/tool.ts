@@ -3,7 +3,6 @@
 // waits for the owner's yes. The design note is docs/designs/studios.md.
 import { fileURLToPath } from "node:url";
 import {
-  type AskQuestion,
   STUDIO_PARTS,
   type StudioInfo,
   type StudioProblem,
@@ -17,8 +16,8 @@ import {
 } from "../../engine/durable.ts";
 import { bool, obj, oneOf, opt, str } from "../../engine/schema.ts";
 import type { StudioHost } from "../../studios/host.ts";
-import { ASK_TOOL, AskSignal } from "../../tools/ask.ts";
 import type { ToolGroupEntry } from "../../tools/catalog.ts";
+import { askPerson, WAITING } from "../agree.ts";
 import type { Visit } from "./look.ts";
 import { SCREEN_TOOL, screenTool } from "./screen.ts";
 
@@ -76,52 +75,67 @@ const showProblem = (problem: StudioProblem): string =>
     ...(problem.stack === undefined ? [] : [problem.stack]),
   ].join("\n");
 
-/** Core's question while a call to switch a studio on waits for the owner. */
-export function studioQuestion(
-  tool: string,
-  args: unknown,
-): AskQuestion | undefined {
-  if (tool !== NAME) return undefined;
-  const { id } = (args ?? {}) as { id?: string };
-  const studio = studioTools.host
-    ?.list()
-    .studios.find((item) => item.id === id);
-  return {
-    title: `Switch on ${studio?.name ?? id ?? "the studio"}?`,
-    message: `Its code can read and change your files, and use the network.${studio === undefined ? "" : ` It is in ${studio.folder}.`}`,
-    kind: "confirm",
-  };
-}
-
-/** Whether the studio may be switched on: "yes", "wait" for the owner's answer, or why not. */
-async function mayStart(
-  host: StudioHost,
+/** Switches a studio. On asks the person first, unless the agent made it in this conversation. */
+export async function switchStudio(
   id: string,
+  on: boolean,
   api: ToolExecutionApi,
   context: Context,
-): Promise<"yes" | "wait" | { why: string }> {
-  if (host.get(id).enabled || host.madeIn(id) === Number(api.conversationId))
-    return "yes";
-  const { tools } = await api.agent(context);
-  if (!tools.some((tool) => tool.name === ASK_TOOL))
-    return {
-      why: "Switching on a studio you did not make here needs the person's yes, and you cannot ask them. Say so in your answer.",
-    };
-  const state = await api.readSignal(AskSignal, "answer", context);
-  if (state === undefined) return "wait";
-  return state.kind === "value" &&
-    state.value.outcome === "answered" &&
-    state.value.value === true
-    ? "yes"
-    : {
-        why: "The person did not agree to switch it on. Do not ask again unless they tell you to.",
-      };
+) {
+  const { host } = studioTools;
+  if (host === undefined) return refusal("Studios are not running.");
+  const studio = host.get(id);
+  if (on && !studio.enabled && host.madeIn(id) !== Number(api.conversationId)) {
+    const said = await askPerson(
+      {
+        title: `Switch on ${studio.name}?`,
+        message: `Its code can read and change your files, and use the network. It is in ${studio.folder}.`,
+        kind: "confirm",
+      },
+      "Studios",
+      api,
+      context,
+    );
+    if (said.kind === "wait") return WAITING;
+    if (said.kind === "no") return refusal(said.why);
+  }
+  return text(show(await host.setEnabled(id, on)));
+}
+
+/** Switches a studio's tools on in more places than its own project, which asks the person, or off again. */
+async function offerStudio(
+  id: string,
+  to: string,
+  on: boolean,
+  api: ToolExecutionApi,
+  context: Context,
+) {
+  const { host } = studioTools;
+  if (host === undefined) return refusal("Studios are not running.");
+  if (on) {
+    const { name } = host.get(id);
+    const { tools } = host.offeredIn(id);
+    const said = await askPerson(
+      {
+        title: `Switch on the tools of ${name} ${host.offerPlace(to)}?`,
+        message: tools.join(", "),
+        kind: "confirm",
+      },
+      "Studios",
+      api,
+      context,
+    );
+    if (said.kind === "wait") return WAITING;
+    if (said.kind === "no") return refusal(said.why);
+  }
+  await host.offer(id, to, on);
+  return text(show(host.get(id)));
 }
 
 const studiosTool = defineTool({
   name: NAME,
   description:
-    'Studios are small apps inside Workstation, each a folder of code with screens for the person and tools for agents. When someone wants a place to do a kind of work (edit videos, track reading, sort photos), make one. action "list": every studio, its state, folder, error, and the programs it needs that are not installed. "create": a new working studio from the template, switched on; give its name and a one-line description, then edit its files, which load as you save. "on" and "off" switch one; "on" for a studio you did not make in this conversation asks the person first. "reload": load it again now. "errors": its newest errors, with their place in its code. Errors its screens make in the browser are not among them: see studio_screen. "set": change one of its settings, but not a secret, which the person gives in Preferences, Studios. "show": open one of its screens for the person, or move it to another place with params, while they watch. "undo": take back the last change made to its data, by whoever made it. "offer": its tools are on in its own project only; switch them on elsewhere too, or off again.',
+    'Studios are small apps inside Workstation, each a folder of code with screens for the person and tools for agents. When someone wants a place to do a kind of work (edit videos, track reading, sort photos), make one. action "list": every studio, its state, folder, error, and the programs it needs that are not installed. "create": a new working studio from the template, switched on; give its name and a one-line description, then edit its files, which load as you save. "on" and "off" switch one; "on" for a studio you did not make in this conversation asks the person first. "reload": load it again now. "errors": its newest errors, with their place in its code. Errors its screens make in the browser are not among them: see studio_screen. "set": change one of its settings, but not a secret, which the person gives in Preferences, Studios. "show": open one of its screens for the person, or move it to another place with params, while they watch. "undo": take back the last change made to its data, by whoever made it. "offer": its tools are on in its own project only; switch them on elsewhere too, which asks the person, or off again.',
   parameters: obj({
     action: oneOf([
       "list",
@@ -190,13 +204,9 @@ const studiosTool = defineTool({
       const id = args.id?.trim() ?? "";
       if (id === "") return refusal("Give the studio's id from list.");
       switch (args.action) {
-        case "on": {
-          const may = await mayStart(host, id, api, context);
-          if (may === "wait")
-            return { kind: "sleep", signals: [AskSignal.key("answer")] };
-          if (may !== "yes") return refusal(may.why);
-          return text(show(await host.setEnabled(id, true)));
-        }
+        case "on":
+        case "off":
+          return await switchStudio(id, args.action === "on", api, context);
         case "set": {
           const { setting = "", value = "null" } = args;
           if (
@@ -207,15 +217,20 @@ const studiosTool = defineTool({
               )
           )
             return refusal(
-              "A secret is for the person to give, in Preferences, Studios. Never ask for it here.",
+              "A secret is for the person to give: ask_secret asks them on a card.",
             );
           return text(
             show(await host.set(id, { [setting]: JSON.parse(value) })),
           );
         }
         case "offer":
-          await host.offer(id, args.to ?? "everywhere", args.offered !== false);
-          return text(show(host.get(id)));
+          return await offerStudio(
+            id,
+            args.to ?? "everywhere",
+            args.offered !== false,
+            api,
+            context,
+          );
         case "show":
           host.show(id, {
             screen: args.screen ?? "",
@@ -233,8 +248,6 @@ const studiosTool = defineTool({
           const { text: said, isError } = await host.undo(id, {});
           return isError === true ? refusal(said) : text(said);
         }
-        case "off":
-          return text(show(await host.setEnabled(id, false)));
         case "reload":
           return text(show(await host.reload(id)));
         case "errors":

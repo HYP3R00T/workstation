@@ -70,11 +70,19 @@ test("an action is a tool, a button and a command, with one code", async () => {
   assert.equal(await count(), 0);
   assert.equal(await undo({ redo: true }), "Done again: Count one more");
   assert.equal(await count(), 1);
-  await s.tool(id, "studios", {
+  const offered = s.tool(id, "studios", {
     action: "offer",
     id: "hello",
     to: "everywhere",
   });
+  const question = await until(async () =>
+    (await s.workspace()).questions?.find((item) => item.state === "pending"),
+  );
+  await s.request("POST", `/api/conversations/${id}/answer`, {
+    callId: question.callId,
+    answer: { outcome: "answered", value: true },
+  });
+  await offered;
   assert.equal(
     (await s.tool(id, "hello_add", { by: 2 })).text,
     "3, by an agent",

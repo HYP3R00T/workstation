@@ -46,13 +46,24 @@ export const AskSignal = defineSignal({
   }),
 });
 
-/** What a hook's question about a call adds to the call's id, and the signal key its answer comes under. */
-export const HOOK_ASK = "#hook";
+/** The signal keys of what a call can wait for besides `ask_human`'s answer: a hook's question, and its tool's own. */
 export const HOOK_SIGNAL = "hook";
+export const OWN_SIGNAL = "own";
+export type HeldBy = typeof HOOK_SIGNAL | typeof OWN_SIGNAL;
+const HELD_BY: readonly HeldBy[] = [HOOK_SIGNAL, OWN_SIGNAL];
 
-/** The key a waiting question's answer goes to: a hook's question and the tool's own may wait in the same call. */
-export const answerKey = (callId: string): string =>
-  callId.endsWith(HOOK_ASK) ? HOOK_SIGNAL : "answer";
+/** The id of the question that holds a call back: one answer must never serve both of a call's questions. */
+export const heldId = (callId: string, by: HeldBy): string => `${callId}#${by}`;
+
+/** The key a waiting question's answer goes to. */
+export const answerKey = (askId: string): string =>
+  HELD_BY.find((by) => askId.endsWith(`#${by}`)) ?? "answer";
+
+/** The call a waiting question is about. */
+export const callOf = (askId: string): string => {
+  const by = answerKey(askId);
+  return by === "answer" ? askId : askId.slice(0, -by.length - 1);
+};
 
 const FIELD_KINDS = [
   "text",
@@ -263,7 +274,7 @@ async function answeredBefore(
 export const askTool = defineTool({
   name: ASK_TOOL,
   description:
-    "Pause work you have already started and hold it until the person answers: free text, one or several of your options (give each a reason), or yes or no. It is for the middle of a task, when the work cannot go on without a decision that is theirs. It is not how you talk to the person: your reply is, and ending your turn hands them the conversation. Once they answer, act on it. They can decline, or reply in the chat instead.",
+    "Pause work you have already started and hold it until the person answers: free text, one or several of your options (give each a reason), or yes or no. It is for the middle of a task, when the work cannot go on without a decision that is theirs. It is not how you talk to the person: your reply is, and ending your turn hands them the conversation. Once they answer, act on it. They can decline, or reply in the chat instead. Never ask for a password or key here: ask_secret does that.",
   parameters: Parameters,
   // The call runs again when the answer arrives, and only reads what was stored.
   replay: "safe",

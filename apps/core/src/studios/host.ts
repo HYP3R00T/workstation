@@ -27,7 +27,7 @@ import { studioProject } from "./conversations.ts";
 import { copyTemplate, studioId } from "./create.ts";
 import { packData } from "./data-file.ts";
 import { apiMisfit, type FoundStudio, findStudios } from "./manifest.ts";
-import { offer, offeredIn } from "./offer.ts";
+import { offer, offeredIn, offerPlace } from "./offer.ts";
 import { type SettingValue, StudioSettings } from "./settings.ts";
 import { Studio } from "./studio.ts";
 import { actionsOf } from "./tool-group.ts";
@@ -222,6 +222,12 @@ export class StudioHost {
   /** Its tools, and where else than in its own project they are on. */
   offeredIn(id: string) {
     return offeredIn(this.#options.conversations, id);
+  }
+
+  /** The name of the project meant, or "everywhere". */
+  offerPlace(to: string): string {
+    const project = offerPlace(this.#options.conversations, to);
+    return project === undefined ? to : `in ${project.name}`;
   }
 
   /** Switches its tools on or off in another project, or everywhere. */

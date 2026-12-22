@@ -1,10 +1,12 @@
 // Questions for the owner: one record per waiting call, shared by every view (docs/designs/agents.md).
 import {
   type AnswerAsk,
+  type AskAnswer,
   type AskQuestion,
   type QuestionInfo,
   questionKey,
 } from "@workstation/protocol";
+import { studioTools } from "../../builtins/kernel.ts";
 import type { ConversationId, TaskId } from "../../engine/durable.ts";
 import { QUESTION_ANSWER_ENTRY } from "../../engine/mapping.ts";
 import { envelope } from "../../provenance/envelope.ts";
@@ -19,7 +21,9 @@ import {
 import {
   AskSignal,
   answerKey,
+  type HeldBy,
   type HeldQuestion,
+  heldId,
   type WorkerLink,
 } from "../../tools/ask.ts";
 import {
@@ -34,22 +38,7 @@ import {
   type WorkspaceState,
 } from "../workspace.ts";
 import { context, HostPart } from "./part.ts";
-import { projectAround } from "./question-view.ts";
-
-/** How many resolved questions Core keeps, so a stale card can say what happened to its question. */
-const RESOLVED_KEEP = 50;
-
-/** Every unresolved question, and the newest resolved ones. */
-function keepQuestions(questions: StoredQuestion[]): StoredQuestion[] {
-  const resolved = questions
-    .filter((item) => item.resolution !== undefined)
-    .sort((a, b) => (b.resolution?.at ?? 0) - (a.resolution?.at ?? 0))
-    .slice(0, RESOLVED_KEEP);
-  const kept = new Set(resolved.map((item) => item.key));
-  return questions.filter(
-    (item) => item.resolution === undefined || kept.has(item.key),
-  );
-}
+import { keepQuestions, projectAround } from "./question-view.ts";
 
 export class Questions extends HostPart {
   /** How each question being answered now was answered, by key, until its record says so. */
@@ -59,6 +48,40 @@ export class Questions extends HostPart {
   >();
   /** Questions whose answer is being delivered now: a second answer meanwhile is refused. */
   readonly answering = new Set<string>();
+
+  /** What a call waits on the owner for, by the question's key, until its record is stored. */
+  readonly #asking = new Map<string, AskQuestion>();
+
+  /** Before a call sleeps on the owner's answer to a hook or to its own tool: what the card says. */
+  asks(id: number, callId: string, question: AskQuestion, by: HeldBy): void {
+    this.#asking.set(
+      questionKey({ conversationId: id, callId: heldId(callId, by) }),
+      { ...question, cardOnly: true },
+    );
+  }
+
+  /** The question that holds a call back. A tool runs after its hooks, so its own question is the newer one. */
+  held(
+    id: number,
+    callId: string,
+  ): { callId: string; question: AskQuestion } | undefined {
+    for (const by of ["own", "hook"] as const) {
+      const askId = heldId(callId, by);
+      const key = questionKey({ conversationId: id, callId: askId });
+      const stored = (this.store.state.questions ?? []).find(
+        (item) => item.key === key,
+      );
+      if (stored !== undefined) this.#asking.delete(key);
+      const question =
+        stored === undefined
+          ? this.#asking.get(key)
+          : stored.resolution === undefined
+            ? stored.question
+            : undefined;
+      if (question !== undefined) return { callId: askId, question };
+    }
+    return undefined;
+  }
 
   questionsShown(state: WorkspaceState): { questions?: QuestionInfo[] } {
     const questions = (state.questions ?? []).flatMap((item) => {
@@ -426,6 +449,20 @@ export class Questions extends HostPart {
     await this.#resolveQuestion(record.key, resolution);
   }
 
+  /** Puts what was typed into a secret's card where the card said, and gives back an answer without it. */
+  async #keepSecret(
+    { secret }: AskQuestion,
+    { outcome, value }: AskAnswer,
+  ): Promise<AskAnswer> {
+    if (outcome !== "answered") return { outcome };
+    if (secret === undefined || typeof value !== "string" || value === "")
+      throw new WorkspaceError(400, "Type the secret first.");
+    if (secret.studioId !== undefined)
+      await studioTools.host?.set(secret.studioId, { [secret.name]: value });
+    else await this.env.secrets?.set(secret.name, value, secret.projectId);
+    return { outcome, value: true };
+  }
+
   /** Delivers the owner's reply to a question the agent is waiting on; the call wakes and the answer goes on. */
   async answer(id: number, request: AnswerAsk): Promise<void> {
     const key = questionKey({ conversationId: id, callId: request.callId });
@@ -456,12 +493,16 @@ export class Questions extends HostPart {
           404,
           "No question is waiting for that answer.",
         );
-      const problem = checkAnswer(waiting.question, request.answer);
+      const given =
+        waiting.question.kind === "secret"
+          ? await this.#keepSecret(waiting.question, request.answer)
+          : request.answer;
+      const problem = checkAnswer(waiting.question, given);
       if (problem !== undefined) throw new WorkspaceError(400, problem);
-      const { outcome, value, note } = request.answer;
+      const { outcome, value, note } = given;
       const resolution: NonNullable<QuestionInfo["resolution"]> = {
         outcome,
-        label: answerSummary(waiting.question, request.answer).slice(0, 200),
+        label: answerSummary(waiting.question, given).slice(0, 200),
         at: Date.now(),
       };
       this.questionAnswers.set(key, resolution);

@@ -11,15 +11,14 @@ import {
   type HookRun,
   type HookSample,
   type Item,
-  questionKey,
   type TryHook,
 } from "@workstation/protocol";
 import type { Hook } from "../../hooks/file.ts";
 import { type Effects, type HookInput, runHook } from "../../hooks/run.ts";
 import type { FoundHook, HookPlace } from "../../hooks/service.ts";
+import { maskSecrets } from "../../secrets/store.ts";
 import { messageOf } from "../../shared/errors.ts";
 import { WorkspaceError } from "../../shared/workspace-error.ts";
-import { HOOK_ASK } from "../../tools/ask.ts";
 import { folderFor, projectOf } from "../workspace.ts";
 import { HostPart } from "./part.ts";
 
@@ -37,9 +36,6 @@ const SAMPLE_CONVERSATIONS = 8;
 const SAMPLES = 30;
 
 export class OwnerHooks extends HostPart {
-  /** What a call waits on the owner for, until its record is stored. */
-  readonly #asking = new Map<string, AskQuestion>();
-
   /** A helper's conversation: its answer goes to the agent that started it, and it cannot ask the person. */
   isHelper(id: number): boolean {
     const stored = this.store.find(id);
@@ -101,7 +97,17 @@ export class OwnerHooks extends HostPart {
     if (ready.length === 0) return undefined;
     const say: HooksSay = { add: [] };
     const asks: string[] = [];
-    let current = step;
+    // Hooks run before Core hides the secrets in a result, and a hook is anybody's program.
+    let current =
+      step.result === undefined
+        ? step
+        : {
+            ...step,
+            result: maskSecrets(
+              step.result,
+              this.env.secrets?.allValues() ?? {},
+            ),
+          };
     for (const found of ready) {
       const input = { ...about, ...current };
       const at = Date.now();
@@ -185,26 +191,9 @@ export class OwnerHooks extends HostPart {
     });
   }
 
-  /** The question a call waits on because of a hook, by the call's own id. */
-  question(id: number, callId: string): AskQuestion | undefined {
-    const key = questionKey({
-      conversationId: id,
-      callId: `${callId}${HOOK_ASK}`,
-    });
-    const stored = (this.store.state.questions ?? []).find(
-      (item) => item.key === key,
-    );
-    if (stored === undefined) return this.#asking.get(key);
-    this.#asking.delete(key);
-    return stored.resolution === undefined ? stored.question : undefined;
-  }
-
-  /** Before a call sleeps on the owner's answer: what its card says. */
+  /** Before a call sleeps on the owner's answer to a hook: what its card says. */
   asks(id: number, callId: string, question: AskQuestion): void {
-    this.#asking.set(
-      questionKey({ conversationId: id, callId: `${callId}${HOOK_ASK}` }),
-      question,
-    );
+    this.host.questions.asks(id, callId, question, "hook");
   }
 
   /** The owner's hooks, the studios' and every project's. */

@@ -59,10 +59,27 @@ export type FormAnswer = z.infer<typeof FormAnswer>;
 export const AskQuestion = z.object({
   title: z.string(),
   message: z.string().optional(),
-  /** `text` a written answer, `single` one option, `multi` any number, `confirm` yes or no, `form` several fields. */
-  kind: z.enum(["text", "single", "multi", "confirm", "form"]),
+  /**
+   * `text` a written answer, `single` one option, `multi` any number, `confirm` yes or no, `form` several fields.
+   * `secret` a password or key: only Core's own tool asks it, and what is typed goes to the secret store alone.
+   */
+  kind: z.enum(["text", "single", "multi", "confirm", "form", "secret"]),
+  /** Where a `secret` is kept: under this name, for the machine, one project, or one studio's setting. */
+  secret: z
+    .object({
+      name: z.string(),
+      projectId: z.string().optional(),
+      studioId: z.string().optional(),
+      /** The place in words: "this project", "this computer". */
+      place: z.string(),
+      /** There is one under that name, which this replaces. */
+      replaces: z.boolean().optional(),
+    })
+    .optional(),
   fields: z.array(AskField).optional(),
   options: z.array(AskOption).optional(),
+  /** A yes that switches something on or gives something away: only the person's own click on the card answers it. */
+  cardOnly: z.boolean().optional(),
   /** The owner may write an answer of their own instead of picking. */
   allowOther: z.boolean().optional(),
   /** The artifact revision an approval is bound to, echoed in the answer so it never covers a later revision. */

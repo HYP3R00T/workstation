@@ -34,6 +34,17 @@ export function offeredIn(
   };
 }
 
+/** The project meant by its id or name; undefined for everywhere. */
+export function offerPlace(host: ConversationHost, to: string) {
+  if (to === "everywhere") return undefined;
+  const project = host
+    .workspace()
+    .projects.find((item) => item.id === to || item.name === to);
+  if (project === undefined)
+    throw new RequestError(404, `There is no project ${to}.`);
+  return project;
+}
+
 /** Switches its tools on or off everywhere, or in one project named by its id or name. */
 export async function offer(
   host: ConversationHost,
@@ -45,14 +56,7 @@ export async function offer(
   if (names.length === 0)
     throw new RequestError(409, "It has no tools, or is not running.");
   const tools = Object.fromEntries(names.map((name) => [name, on || null]));
-  if (to === "everywhere") {
-    await host.tools.setDefaultTools({ tools });
-    return;
-  }
-  const project = host
-    .workspace()
-    .projects.find((item) => item.id === to || item.name === to);
-  if (project === undefined)
-    throw new RequestError(404, `There is no project ${to}.`);
-  await host.tools.setProjectTools(project.id, { tools });
+  const project = offerPlace(host, to);
+  if (project === undefined) await host.tools.setDefaultTools({ tools });
+  else await host.tools.setProjectTools(project.id, { tools });
 }

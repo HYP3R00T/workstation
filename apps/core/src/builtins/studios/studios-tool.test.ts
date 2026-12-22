@@ -190,11 +190,11 @@ test("an agent offers a studio's tools outside its project, Athena among them", 
     /Tools: hello_greet, hello_add, on in its own project\n/,
   );
   assert.equal(await isOn(coordinator), false);
-  const offered = await studios(here, {
-    action: "offer",
-    id: "hello",
-    to: "everywhere",
-  });
+  const everywhere = { action: "offer", id: "hello", to: "everywhere" };
+  const refused = await studios(here, everywhere, false);
+  assert.match(refused.question ?? "", /tools of .* everywhere\?/);
+  assert.equal(await isOn(coordinator), false);
+  const offered = await studios(here, everywhere, true);
   assert.match(offered.text, /on in its own project, everywhere/);
   assert.equal(await isOn(coordinator), true);
   assert.equal(await isOn(here), true);
@@ -207,7 +207,7 @@ test("an agent offers a studio's tools outside its project, Athena among them", 
     })
   ).body;
   assert.match(
-    (await studios(here, { action: "offer", id: "hello", to: "Garden" })).text,
+    (await studios(here, { ...everywhere, to: "Garden" }, true)).text,
     /its own project, Garden/,
   );
   const { projects } = (await request<Workspace>("GET", "/api/workspace")).body;

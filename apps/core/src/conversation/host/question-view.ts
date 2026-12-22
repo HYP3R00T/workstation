@@ -1,7 +1,8 @@
-// Which project a question belongs to.
+// Which project a question belongs to, and which questions are kept.
 import {
   projectOf,
   type StoredConversation,
+  type StoredQuestion,
   type WorkspaceState,
 } from "../workspace.ts";
 
@@ -24,4 +25,19 @@ export function projectAround(
       return projectAround(state, parent);
   }
   return projectOf(state, conversation).project;
+}
+
+/** How many resolved questions Core keeps, so a stale card can say what happened to its question. */
+const RESOLVED_KEEP = 50;
+
+/** Every unresolved question, and the newest resolved ones. */
+export function keepQuestions(questions: StoredQuestion[]): StoredQuestion[] {
+  const resolved = questions
+    .filter((item) => item.resolution !== undefined)
+    .sort((a, b) => (b.resolution?.at ?? 0) - (a.resolution?.at ?? 0))
+    .slice(0, RESOLVED_KEEP);
+  const kept = new Set(resolved.map((item) => item.key));
+  return questions.filter(
+    (item) => item.resolution === undefined || kept.has(item.key),
+  );
 }

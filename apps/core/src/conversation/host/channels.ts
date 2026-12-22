@@ -30,7 +30,7 @@ export class Channels extends HostPart {
             this.env.log.warn("could not update the questions", { error }),
           );
       },
-      hook: (callId) => this.host.hooks.question(id, callId),
+      held: (callId) => this.host.questions.held(id, callId),
     });
   }
 

@@ -61,8 +61,7 @@ export function hookPoints(hooksNow: () => OwnerHooks | undefined) {
               ? undefined
               : { arguments: decided.arguments };
           const { ask } = decided;
-          // A call that asks the owner itself does not need a second question, and one answer must not serve both.
-          if (ask === undefined || call.name === "hooks") return changed;
+          if (ask === undefined) return changed;
           if (hooks.isHelper(id))
             return {
               block: `${ask}\nThis needs the person's yes, and a helper cannot ask them: say so in your report.`,

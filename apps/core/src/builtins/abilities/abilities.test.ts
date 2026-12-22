@@ -49,6 +49,16 @@ test("an agent finds a tool or a skill by the job, with its card", async () => {
 
 /** Ways an agent may ask for each tool that is kept out of the prompt. */
 const ASKS: Record<string, string[]> = {
+  switch_ability: [
+    "switch on a skill that is off",
+    "enable a tool",
+    "turn off a hook",
+  ],
+  ask_secret: [
+    "ask for an API key",
+    "I need a password",
+    "get a token from the person",
+  ],
   start_afresh: ["clear my context", "handoff note"],
   admin_rename: [
     "admin_rename",

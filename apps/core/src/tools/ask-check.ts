@@ -130,6 +130,7 @@ export function answerSummary(
   const { value } = answer;
   const label = (id: string) =>
     question.options?.find((option) => option.id === id)?.label ?? id;
+  if (question.kind === "secret") return "Saved";
   if (typeof value === "boolean") return value ? "Yes" : "No";
   if (isForm(value)) return JSON.stringify(value);
   if (Array.isArray(value)) return value.map(label).join(", ");
@@ -188,6 +189,9 @@ export function checkAnswer(
       return typeof value === "string" && value.trim() !== ""
         ? undefined
         : "Write an answer.";
+    // Core kept what was typed before it comes here, and says only that it did.
+    case "secret":
+      return value === true ? undefined : "Give it in its own card.";
     case "confirm":
       return typeof value === "boolean" ? undefined : "Answer yes or no.";
     case "single":

@@ -28,6 +28,13 @@ The app's page can do all the owner can, so code that agents wrote never runs in
 
 A browser sends the sign-in's cookie to every port of the computer, so also to a page an agent serves. The cookie alone only reads: changes need a key that stays with the page that signed in ([Core and its protocol](core-and-protocol.md)).
 
+## The cards
+
+An agent that needs something switched on, or a password or key, asks on a card, and its call waits (`apps/core/src/builtins/agree.ts`).
+
+- **A yes is a click on that card.** `switch_ability`, `studios` and `hooks` name the one thing and where it applies, and act on what the card showed, also when it changed meanwhile. Athena may pass on what the owner wrote for an ordinary question, never for one of these. A helper cannot ask: it is refused, and says so in its report.
+- **A secret has a card of its own** (`ask_secret`), which no other question can look like. Core takes what was typed out of the answer before the answer goes anywhere, and puts it in the secret store or a studio's setting. The agent learns the name. Tool results have secrets taken out before a hook or a model reads them.
+
 ## What it does not stop
 
 - **An agent changing code the owner runs later:** a shell's start file, a project's scripts, or Workstation's own checkout. The last one matters most. While Core runs in watch mode from the folder agents develop in, what they save there runs at once, outside the fence. Development in a separate worktree avoids that.
