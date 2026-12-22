@@ -449,9 +449,7 @@ function TextSetting({
   label,
   info,
   value,
-  placeholder,
   multiline = false,
-  mono = false,
   onSave,
   onDraft,
 }: {
@@ -459,9 +457,7 @@ function TextSetting({
   /** A line or two behind an info button beside the label. */
   info?: string;
   value: string;
-  placeholder?: string;
   multiline?: boolean;
-  mono?: boolean;
   onSave: (value: string) => void;
   /** What is being typed, before it is saved. */
   onDraft?: (value: string) => void;
@@ -495,8 +491,6 @@ function TextSetting({
         <Input
           id={id}
           value={draft}
-          {...(placeholder === undefined ? {} : { placeholder })}
-          className={mono ? "font-mono text-xs" : undefined}
           onChange={(event) => setDraft(event.target.value)}
           onBlur={save}
           onKeyDown={(event) => {

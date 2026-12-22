@@ -1,7 +1,7 @@
 // The controls at the right end of a thread's title bar: the toolbox beside the work (files, review, git, terminal,
 // processes, sub-agents, setup, and a side chat or fork), and in a split, a button that closes the pane. The board and
 // overview live in the list's header.
-import type { Project, Workspace } from "@workstation/protocol";
+import type { Workspace } from "@workstation/protocol";
 import {
   Button,
   DropdownMenu,
@@ -21,8 +21,6 @@ import { usePaneClose, useToolbox } from "@/features/split/pane.tsx";
 export function TitleControls({
   move,
 }: {
-  project?: Project | undefined;
-  onSideChat?: (() => void) | undefined;
   /** A loose chat: the projects it can move into. */
   move?: { workspace: Workspace; conversationId: number } | undefined;
 }) {

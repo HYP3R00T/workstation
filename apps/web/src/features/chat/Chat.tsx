@@ -20,6 +20,7 @@ import {
   CodeBlockContent,
   CodeBlockCopyButton,
   cn,
+  ErrorLine,
   Hint,
   IconButton,
   Message,
@@ -79,7 +80,6 @@ import { type Output, outputsOf } from "@/features/panel/outputs.ts";
 import { openProjectPage } from "@/features/projects/project-page.ts";
 import { useSkills } from "@/features/setup/use-skills.ts";
 import { useOpenToolbox } from "@/features/split/pane.tsx";
-import { openSide } from "@/features/split/split.ts";
 import { call } from "@/lib/api.ts";
 import { ActivityMessage } from "./ActivityMessage.tsx";
 import { AskCard } from "./AskCard.tsx";
@@ -189,13 +189,6 @@ export function Chat({
     });
   };
   // A side chat about this conversation opens beside it, so the work here goes on undisturbed.
-  const sideChat = () => {
-    setProblem(undefined);
-    void conversation.fork("side").then((result) => {
-      if ("error" in result) setProblem(result.error);
-      else openSide(result.id);
-    });
-  };
   const controlsRef = useRef(conversation);
   controlsRef.current = conversation;
   const commands = useMemo<Command[]>(
@@ -480,14 +473,6 @@ export function Chat({
                       }
                     : undefined
                 }
-                project={onOpen === undefined ? undefined : place.project}
-                onSideChat={
-                  canBranch &&
-                  items.length > 0 &&
-                  place.conversation?.sideOf === undefined
-                    ? sideChat
-                    : undefined
-                }
               />
             </header>
           )}
@@ -613,9 +598,7 @@ export function Chat({
                   />
                 )}
                 {problem === undefined ? null : (
-                  <p role="alert" className="text-sm text-destructive">
-                    {problem}
-                  </p>
+                  <ErrorLine className="text-sm">{problem}</ErrorLine>
                 )}
               </div>
             </div>

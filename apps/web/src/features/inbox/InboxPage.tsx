@@ -25,10 +25,15 @@ import {
   StatusIcon,
 } from "@workstation/ui";
 import {
+  BotIcon,
   CheckCheckIcon,
   CheckIcon,
+  CircleXIcon,
+  ClockIcon,
   ExternalLinkIcon,
   InboxIcon,
+  LayoutGridIcon,
+  MessageCircleQuestionIcon,
   Undo2Icon,
 } from "lucide-react";
 import { useEffect, useMemo } from "react";
@@ -41,8 +46,30 @@ import { boardOf } from "@/features/projects/board.ts";
 import { ago } from "@/features/projects/ProjectBoard.tsx";
 import { useNow } from "@/features/projects/ProjectPage.tsx";
 import { createStore } from "@/lib/store.ts";
-import { KindIcon, SAYS } from "./InboxPanel.tsx";
 import { decideProposal, markInboxRead, updateWork } from "./inbox.ts";
+
+function KindIcon({ item }: { item: InboxItem }) {
+  const className = "size-4 shrink-0";
+  if (item.kind === "schedule")
+    return <ClockIcon className={cn(className, "text-muted-foreground")} />;
+  if (item.kind === "studio")
+    return (
+      <LayoutGridIcon className={cn(className, "text-muted-foreground")} />
+    );
+  if (item.outcome === "questions")
+    return (
+      <MessageCircleQuestionIcon className={cn(className, "text-warning")} />
+    );
+  if (item.outcome === "stopped")
+    return <CircleXIcon className={cn(className, "text-destructive")} />;
+  return <BotIcon className={cn(className, "text-muted-foreground")} />;
+}
+
+const SAYS: Record<string, string> = {
+  answered: "reported back",
+  questions: "has questions",
+  stopped: "stopped without finishing",
+};
 
 type Tab = "needs" | "today" | "all" | "work";
 

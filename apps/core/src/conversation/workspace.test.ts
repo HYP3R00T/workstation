@@ -17,13 +17,14 @@ import { silentLogger } from "../logging/logger.ts";
 import {
   allItems,
   assistantText,
+  athenaInstructions,
   client,
   EventStream,
   send,
   signIn,
   until,
 } from "../testing/helpers.ts";
-import { coordinatorInstructions, DEFAULT_PROFILE } from "./workspace.ts";
+import { DEFAULT_PROFILE } from "./workspace.ts";
 
 describe("projects, sections and conversations", () => {
   let home: string;
@@ -342,7 +343,7 @@ describe("projects, sections and conversations", () => {
       after.conversations.find((item) => item.id === after.coordinator)?.title,
       "Athena",
     );
-    const instructions = coordinatorInstructions({ profile: after.profile });
+    const instructions = athenaInstructions(after.profile);
     assert.match(instructions, /You are Athena/);
     assert.match(instructions, /Prefer bullet points/);
     assert.match(instructions, /## Instructions\nPrefer bullet points/);
@@ -350,9 +351,7 @@ describe("projects, sections and conversations", () => {
     await request("PATCH", "/api/coordinator", {
       sections: [{ id: "x1", title: "Projects", text: "Workstation first." }],
     });
-    const sectioned = coordinatorInstructions({
-      profile: (await workspace()).profile,
-    });
+    const sectioned = athenaInstructions((await workspace()).profile);
     assert.match(sectioned, /## Projects\nWorkstation first\./);
     // Personalization is every conversation's base, the coordinator's too.
     await request("PATCH", "/api/personalization", {

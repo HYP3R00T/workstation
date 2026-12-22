@@ -7,6 +7,11 @@ import type {
   ServerEvent,
   Workspace,
 } from "@workstation/protocol";
+import {
+  DEFAULT_PROFILE,
+  instructionsFor,
+  type WorkspaceState,
+} from "../conversation/workspace.ts";
 
 export async function signIn(url: string, tokenPath: string): Promise<string> {
   const token = (await readFile(tokenPath, "utf8")).trim();
@@ -42,6 +47,29 @@ export function client(to: () => { url: string; cookie: string }) {
     });
     return { status: response.status, body: (await response.json()) as T };
   };
+}
+
+/** The coordinator's real instructions in a workspace with nothing else in it. */
+export function athenaInstructions(
+  profile: Workspace["profile"] = DEFAULT_PROFILE,
+): string {
+  const athena = {
+    id: 1,
+    title: profile.name,
+    titled: true,
+    createdAt: 0,
+    updatedAt: 0,
+  };
+  return instructionsFor(
+    {
+      coordinator: athena.id,
+      profile,
+      projects: [],
+      sections: [],
+      conversations: [athena],
+    } as unknown as WorkspaceState,
+    athena,
+  );
 }
 
 /** A conversation's address; without an ID, the coordinator's. */

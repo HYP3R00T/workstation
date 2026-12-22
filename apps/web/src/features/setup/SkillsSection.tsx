@@ -8,11 +8,9 @@ import { SetupSection } from "./SetupSection.tsx";
 
 export function SkillsSection({
   skills,
-  title = "Skills",
   onChange,
 }: {
   skills: readonly SkillState[];
-  title?: string;
   onChange: (skills: SetSkills["skills"]) => void;
 }) {
   const usable = skills.filter((skill) => skill.status === "ok");
@@ -23,7 +21,7 @@ export function SkillsSection({
     <SetupSection
       defaultOpen={false}
       id="skills"
-      title={title}
+      title="Skills"
       summary={usable.length === 0 ? "—" : `${on}/${usable.length}`}
     >
       {usable.length === 0 ? (

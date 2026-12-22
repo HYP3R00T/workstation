@@ -6,13 +6,10 @@ import type { ReactNode } from "react";
 export function Card({
   icon,
   title,
-  action,
   children,
 }: {
   icon: ReactNode;
   title: string;
-  /** On the right of the title, such as a link to the full view. */
-  action?: ReactNode;
   children: ReactNode;
 }) {
   return (
@@ -23,7 +20,6 @@ export function Card({
       <h2 className="flex items-center gap-2 text-xs font-medium text-muted-foreground [&_svg]:size-3.5">
         {icon}
         <span className="flex-1">{title}</span>
-        {action}
       </h2>
       {children}
     </section>

@@ -2,13 +2,10 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { OWNER_MESSAGE, provenance } from "@workstation/protocol";
 import { scheduleProvenance } from "../builtins/schedule/scheduler.ts";
-import {
-  coordinatorInstructions,
-  DEFAULT_PROFILE,
-  MESSAGES_RULE,
-} from "../conversation/workspace.ts";
+import { MESSAGES_RULE } from "../conversation/workspace.ts";
 import type { EntryRecord } from "../engine/durable.ts";
 import { toItem, toLive, USER_ENTRY } from "../engine/mapping.ts";
+import { athenaInstructions } from "../testing/helpers.ts";
 import { agentInput, fromChild, fromParent } from "../tools/child-agent.ts";
 import {
   envelope,
@@ -159,7 +156,7 @@ test("queued messages carry their provenance", () => {
 });
 
 test("the global coordinator is told the envelope rules and that its delegations are a peer's requests", () => {
-  const text = coordinatorInstructions({ profile: DEFAULT_PROFILE });
+  const text = athenaInstructions();
   assert.ok(text.includes(MESSAGES_RULE));
   assert.match(
     text,

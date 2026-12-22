@@ -28,10 +28,21 @@ import { placeOf } from "@/features/conversations/workspace.ts";
 import { gigabytes, useMachine } from "@/features/machines/use-machine.ts";
 import { useNow } from "@/features/projects/ProjectPage.tsx";
 import { useStudios } from "@/features/studios/runtime.ts";
-import { REPORT_KIND } from "@/features/tasks/ReportsButton.tsx";
-import { label, state } from "@/features/tasks/TasksButton.tsx";
+import { label, state } from "@/features/tasks/task-text.ts";
 import { call } from "@/lib/api.ts";
 import { createStore } from "@/lib/store.ts";
+
+const REPORT_KIND: Record<string, string> = {
+  storage_failed: "Storage failed",
+  task_faulted: "A task failed",
+  task_interrupted: "A task kept crashing",
+  migration_failed: "A task could not be upgraded",
+  task_outdated: "A task's code is gone",
+  task_error: "A task reported an error",
+  extension_error: "A tool or hook failed",
+  host_error: "Core failed",
+  listener_error: "A listener failed",
+};
 
 type Tab = "resources" | "errors";
 const TAB_KEY = "workstation.activity.tab";

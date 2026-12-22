@@ -18,7 +18,6 @@ import { useShell } from "./shell.tsx";
 export function SplitMain({
   children,
   panel,
-  hidden = false,
   open: openOverride,
   onOpenChange,
 }: {
@@ -27,8 +26,6 @@ export function SplitMain({
   onOpenChange?: (open: boolean) => void;
   children: ReactNode;
   panel: ReactNode;
-  /** There is nothing for the panel to show yet (a new conversation): it stays shut, whatever the owner chose. */
-  hidden?: boolean;
 }) {
   const shell = useShell();
   const open = openOverride ?? shell.panelOpen;
@@ -41,7 +38,7 @@ export function SplitMain({
     return (
       <>
         {children}
-        <Sheet open={open && !hidden} onOpenChange={setOpen}>
+        <Sheet open={open} onOpenChange={setOpen}>
           <SheetContent
             side="right"
             showCloseButton={false}
@@ -58,7 +55,7 @@ export function SplitMain({
         </Sheet>
       </>
     );
-  if (!open || hidden) return children;
+  if (!open) return children;
   return (
     <ResizablePanelGroup
       orientation="horizontal"

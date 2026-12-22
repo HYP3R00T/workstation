@@ -19,6 +19,7 @@ import {
   CodeBlockContent,
   CodeBlockCopyButton,
   ComingSoonRow,
+  ErrorLine,
   FilterBox,
   Hint,
   IconButton,
@@ -103,11 +104,7 @@ export function ToolsPage() {
       <div className="flex h-9 items-center justify-end gap-1 pb-1">
         <FilterBox label="Filter tools" value={filter} onChange={setFilter} />
       </div>
-      {error === undefined ? null : (
-        <p role="alert" className="px-2 text-xs text-destructive">
-          {error}
-        </p>
-      )}
+      <ErrorLine className="px-2">{error}</ErrorLine>
       {needle === "" ? (
         <>
           <CommandLine />

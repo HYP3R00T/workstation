@@ -21,7 +21,7 @@ import {
   useAgentRequest,
 } from "@/features/panel/open-agent.ts";
 import { SetupSection } from "@/features/setup/SetupSection.tsx";
-import { label, state } from "@/features/tasks/TasksButton.tsx";
+import { label, state } from "@/features/tasks/task-text.ts";
 import { call } from "@/lib/api.ts";
 
 function elapsed(since: number | undefined, now: number): string {

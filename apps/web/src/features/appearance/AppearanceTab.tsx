@@ -41,14 +41,7 @@ import {
   Trash2Icon,
   UploadIcon,
 } from "lucide-react";
-import {
-  type ReactNode,
-  useCallback,
-  useEffect,
-  useReducer,
-  useRef,
-  useState,
-} from "react";
+import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { SettingRow } from "@/features/preferences/SettingRow.tsx";
 import { usePreferences } from "@/features/preferences/use-preferences.tsx";
 import {
@@ -85,11 +78,9 @@ const MODES: { id: AppearanceMode; label: string; icon: typeof SunIcon }[] = [
 ];
 
 export function AppearanceTab({
-  more,
   workspace,
   onPersonalization,
 }: {
-  more?: ReactNode;
   /** For the greeting's preview: the nickname and the assistant's name. */
   workspace?: Workspace | undefined;
   /** Opens Personalization, where the nickname is changed. */
@@ -334,7 +325,6 @@ export function AppearanceTab({
               <SettingRowFor settingKey="appearance.sendWith" />
               <SettingRowFor settingKey="appearance.spellCheck" />
               <SettingRowFor settingKey="appearance.composerHint" />
-              {more}
               <ComingSoonRow
                 label="Voice dictation"
                 info="Speak instead of typing. Off by default: tools like Wispr Flow, Handy or Hex already type into any field."

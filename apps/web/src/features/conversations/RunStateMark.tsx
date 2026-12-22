@@ -1,5 +1,4 @@
-// A conversation's run state as the app shows it everywhere: its StatusIcon (the dot form in tight places such as
-// tabs) and, while it works, a running timer.
+// A conversation's run state as the app shows it everywhere: its StatusIcon and, while it works, a running timer.
 import { Hint, STATUS, StatusIcon } from "@workstation/ui";
 import { useEffect, useState } from "react";
 import { elapsed, failureText, type RunState, statusOf } from "./run-state.ts";
@@ -22,15 +21,10 @@ function useNow(on: boolean): number {
 export function RunStateIcon({
   state,
   stopped = false,
-  dot = false,
-  className,
 }: {
   state: RunState;
   /** An idle conversation whose last run was stopped. */
   stopped?: boolean;
-  /** The dot form, for tight places such as tabs. */
-  dot?: boolean;
-  className?: string;
 }) {
   const status = statusOf(state.kind, stopped);
   const label =
@@ -41,12 +35,7 @@ export function RunStateIcon({
         : STATUS[status].label;
   return (
     <Hint label={label} render={<span className="flex items-center" />}>
-      <StatusIcon
-        status={status}
-        dot={dot}
-        label={label}
-        {...(className === undefined ? {} : { className })}
-      />
+      <StatusIcon status={status} label={label} />
     </Hint>
   );
 }

@@ -428,12 +428,9 @@ export function profileOf(
 }
 
 /** What a profile's variables are read from. */
-type ProfileState = Pick<WorkspaceState, "profile"> &
-  Partial<Pick<WorkspaceState, "projects">>;
-
 /** What a profile's `{variables}` stand for in one conversation. */
 function profileVariables(
-  state: ProfileState,
+  state: WorkspaceState,
   project: Project | undefined,
 ): Record<string, string | undefined> {
   return {
@@ -449,7 +446,7 @@ function profileVariables(
     "project.isolation": project?.isolation === true ? "on" : undefined,
     "rules.delete": DELETE_RULE,
     // Workstation's own project works in a dev worktree: Athena routes changes to Workstation through it.
-    "workstation.dev": (state.projects ?? []).some(
+    "workstation.dev": state.projects.some(
       (item) =>
         item.isolation === true &&
         item.folders.some(
@@ -478,25 +475,12 @@ export function memoryText(state: WorkspaceState, scope: string): string {
 }
 
 /** A profile's own instructions for one conversation: its file, with the variables filled in. */
-export function profileInstructions(
-  state: ProfileState,
+function profileInstructions(
+  state: WorkspaceState,
   profile: Profile,
   project?: Project,
 ): string {
   return renderProfile(profile, profileVariables(state, project));
-}
-
-/** Athena's instructions without the ones every conversation gets: who she is, then the owner's own for her. */
-export function coordinatorInstructions(state: ProfileState): string {
-  return joinLayers([
-    { level: "workstation", text: BASE },
-    {
-      level: "profile",
-      name: PROFILES.athena.name,
-      text: profileInstructions(state, PROFILES.athena),
-    },
-    { level: "coordinator", text: mergeCoordinatorSections(state.profile) },
-  ]);
 }
 
 /**
