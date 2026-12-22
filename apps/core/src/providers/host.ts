@@ -35,11 +35,12 @@ import {
 import { builtinModels } from "../engine/ai-providers.ts";
 import { isFreeModel } from "../engine/free-models.ts";
 import type { Logger } from "../logging/logger.ts";
+import { given } from "../shared/given.ts";
 import { FileCredentialStore } from "./credentials.ts";
 import { keyPageOf } from "./key-links.ts";
 import { Logins, ProviderError } from "./logins.ts";
 import { OPENAI_DECISIONS, openaiDecisions } from "./openai-decisions.ts";
-import { OwnProviders } from "./own-providers.ts";
+import { OwnProviders, type StudioModels } from "./own-providers.ts";
 import { controlsFor } from "./provider-options.ts";
 
 /** Providers whose auth comes only from other tools' files (AWS profiles, gcloud application default credentials). */
@@ -200,6 +201,7 @@ export class ProviderHost {
           builtin,
           ...(address === undefined ? {} : { address }),
           ...(this.#own.has(provider.id) ? { own: true } : {}),
+          ...given({ studio: this.#own.studioOf(provider.id) }),
           ...(keyPageOf(baseProvider(provider.id)) === undefined ||
           !methods.some((m) => m.type === "api_key")
             ? {}
@@ -337,6 +339,24 @@ export class ProviderHost {
     await this.disconnect(providerId);
     await this.#own.remove(providerId);
     await this.#changed();
+  }
+
+  /** Makes the providers studios bring match `wishes`: one no studio brings now is disconnected and gone. */
+  async followStudios(
+    wishes: readonly StudioModels[],
+    problem: (wish: StudioModels, error: unknown) => void,
+  ): Promise<void> {
+    const before = JSON.stringify(this.#own.fromStudios());
+    for (const id of this.#own.fromStudios())
+      if (!wishes.some((wish) => wish.id === id)) {
+        await this.disconnect(id);
+        await this.#own.remove(id);
+      }
+    for (const wish of wishes)
+      await this.#own
+        .setFromStudio(wish)
+        .catch((error: unknown) => problem(wish, error));
+    if (wishes.length > 0 || before !== "[]") await this.#changed();
   }
 
   /** Reads a provider's list of models again, and says how many are new. */

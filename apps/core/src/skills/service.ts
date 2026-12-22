@@ -10,6 +10,7 @@ import type {
   SkillFileContent,
 } from "@workstation/protocol";
 import { given } from "../shared/given.ts";
+import { rootsOf, type StudioRoots } from "../shared/studio-roots.ts";
 import { folderFiles } from "./folder-files.ts";
 import {
   type FoundSkill,
@@ -32,6 +33,8 @@ type SkillServiceOptions = {
   workstationHome: string;
   /** The folder of skills that ship with Workstation; the repository's `skills/builtin` unless given. */
   builtIn?: string | undefined;
+  /** What the studios that are on bring. */
+  studios?: StudioRoots | undefined;
 };
 
 /** The skills that ship with Workstation, found from this file in the repository. */
@@ -43,6 +46,7 @@ export class SkillService {
   readonly userHome: string;
   readonly workstationHome: string;
   readonly builtIn: string;
+  readonly #studios: StudioRoots | undefined;
   readonly #scans = new Map<string, { at: number; scan: Promise<SkillScan> }>();
   readonly #files = new Map<
     string,
@@ -53,18 +57,21 @@ export class SkillService {
     this.userHome = options.userHome ?? homedir();
     this.workstationHome = options.workstationHome;
     this.builtIn = options.builtIn ?? SHIPPED;
+    this.#studios = options.studios;
   }
 
   /** The skills for a folder (or none), with the owner's choices about roots. */
   scan(folder: string | undefined, choices: RootChoices): Promise<SkillScan> {
     const list = (paths: readonly string[] | undefined) =>
       [...(paths ?? [])].sort().join("\t");
+    const studios = rootsOf(this.#studios, "skills");
     const key = [
       folder ?? "",
       list(choices.added),
       list(choices.hidden),
       list(choices.custom),
       list(choices.removed),
+      list(studios.map((root) => root.path)),
     ].join("\n");
     const now = Date.now();
     const cached = this.#scans.get(key);
@@ -75,6 +82,7 @@ export class SkillService {
       workstationHome: this.workstationHome,
       builtIn: this.builtIn,
       ...choices,
+      studios,
     }).then(scanSkills);
     this.#scans.set(key, { at: now, scan });
     if (this.#scans.size > 50) this.#prune(now);

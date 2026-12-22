@@ -7,6 +7,10 @@ export { extraModels } from "./models/tool.ts";
 export { builtinQuestion } from "./questions.ts";
 export { createLook } from "./schedule/events.ts";
 export {
+  followStudios,
+  type StudioScheduleWish,
+} from "./schedule/from-studios.ts";
+export {
   ScheduleError,
   Scheduler,
   scheduleItem,

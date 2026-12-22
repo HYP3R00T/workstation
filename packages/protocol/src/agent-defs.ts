@@ -11,6 +11,7 @@ export const AgentDefScope = z.enum([
   "project",
   "user",
   "plugin",
+  "studio",
   "custom",
   "builtin",
 ]);

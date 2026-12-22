@@ -4,14 +4,19 @@ import { Button, cn, PageHeader, StatusIcon } from "@workstation/ui";
 import { DownloadIcon, LayoutGridIcon, SettingsIcon } from "lucide-react";
 import { useEffect } from "react";
 import { useShell } from "@/state/shell.ts";
-import { openStudio, refreshStudios, useStudios } from "./runtime.ts";
+import {
+  openStudio,
+  refreshStudios,
+  studiosWithScreens,
+  useStudios,
+} from "./runtime.ts";
 import { studioCover as cover } from "./StudiosList.tsx";
 
 export function StudiosGallery() {
   const shell = useShell();
   const { list, loaded } = useStudios();
   useEffect(() => void refreshStudios(), []);
-  const studios = list?.studios ?? [];
+  const studios = studiosWithScreens({ list, loaded });
   return (
     <div className="flex h-full min-h-0 flex-col">
       <PageHeader

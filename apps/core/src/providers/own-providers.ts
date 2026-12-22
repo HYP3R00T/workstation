@@ -28,7 +28,21 @@ import {
 } from "./listed-models.ts";
 import { ProviderError } from "./logins.ts";
 
-type Custom = { id: string; name: string; address: string; models: OwnModel[] };
+type Custom = {
+  id: string;
+  name: string;
+  address: string;
+  models: OwnModel[];
+  /** The name of the studio that brought it: it goes with the studio. */
+  studio?: string;
+};
+
+/** Models at an address, as a studio brings them. */
+export type StudioModels = Required<Custom> & {
+  /** The server asks for a key. */
+  key: boolean;
+};
+
 type FileShape = {
   version: 1;
   custom: Custom[];
@@ -137,10 +151,56 @@ export class OwnProviders {
     return id;
   }
 
+  /** The studio that brought a provider. */
+  studioOf(id: string): string | undefined {
+    return this.#custom(id)?.studio;
+  }
+
+  /** The providers studios brought. */
+  fromStudios(): string[] {
+    return this.#file.custom.flatMap((item) =>
+      item.studio === undefined ? [] : [item.id],
+    );
+  }
+
+  /** Adds or changes one a studio brings. What the owner said of its models stays. */
+  async setFromStudio({ key, ...given }: StudioModels): Promise<void> {
+    const old = this.#custom(given.id);
+    if (old === undefined && this.#models.getProvider(given.id) !== undefined)
+      throw new ProviderError(409, `There is already a provider ${given.id}.`);
+    const next: Custom = {
+      ...given,
+      models: [
+        ...given.models.map(
+          (model) =>
+            old?.models.find((item) => item.id === model.id && item.set) ??
+            model,
+        ),
+        ...(old?.models.filter(
+          (item) =>
+            item.byHand === true && !given.models.some((m) => m.id === item.id),
+        ) ?? []),
+      ],
+    };
+    if (JSON.stringify(old) === JSON.stringify(next)) return;
+    this.#file.custom = [
+      ...this.#file.custom.filter((item) => item !== old),
+      next,
+    ];
+    this.#models.setProvider(customProvider(next));
+    if (!key)
+      await this.#credentials.modify(next.id, async () => ({
+        type: "api_key",
+        key: NO_KEY,
+      }));
+    await this.#save();
+  }
+
   /** Whether the owner added it, so that it can be removed. */
   has(id: string): boolean {
     return (
-      this.#custom(id) !== undefined ||
+      (this.#custom(id)?.studio === undefined &&
+        this.#custom(id) !== undefined) ||
       this.#file.accounts.some((account) => account.id === id)
     );
   }

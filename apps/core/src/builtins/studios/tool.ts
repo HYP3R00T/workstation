@@ -2,10 +2,11 @@
 // their errors; `studio_screen` (screen.ts) looks at one. A studio's code runs as the owner, so switching on one the agent did not make in this conversation
 // waits for the owner's yes. The design note is docs/designs/studios.md.
 import { fileURLToPath } from "node:url";
-import type {
-  AskQuestion,
-  StudioInfo,
-  StudioProblem,
+import {
+  type AskQuestion,
+  STUDIO_PARTS,
+  type StudioInfo,
+  type StudioProblem,
 } from "@workstation/protocol";
 import type { Context } from "../../engine/chord-context.ts";
 import {
@@ -39,12 +40,21 @@ const refusal = (value: string): ToolExecutionResult<never> => ({
 });
 
 const stateOf = (studio: StudioInfo) =>
-  !studio.enabled ? "off" : studio.running ? "running" : "on, not running";
+  !studio.enabled ? "off" : studio.running ? "running" : "on";
 
 const show = (studio: StudioInfo): string =>
   [
     `${studio.id}  "${studio.name}"  ${stateOf(studio)}  ${studio.folder}`,
     ...(studio.description === "" ? [] : [`  ${studio.description}`]),
+    ...(studio.parts.length === 0
+      ? []
+      : [
+          `  Brings: ${studio.parts.map((part) => STUDIO_PARTS[part].toLowerCase()).join(", ")}`,
+        ]),
+    ...(studio.settings ?? []).map(
+      ({ key, label, type, value }) =>
+        `  Setting ${key} (${label}, ${type}): ${type === "secret" ? (value === true ? "given" : "not given") : JSON.stringify(value ?? null)}`,
+    ),
     ...(studio.error === undefined ? [] : [`  Error: ${studio.error}`]),
     ...(studio.missing === undefined
       ? []
@@ -102,10 +112,14 @@ async function mayStart(
 const studiosTool = defineTool({
   name: NAME,
   description:
-    'Studios are small apps inside Workstation, each a folder of code with screens for the person and tools for agents. When someone wants a place to do a kind of work (edit videos, track reading, sort photos), make one. action "list": every studio, its state, folder, error, and the programs it needs that are not installed. "create": a new working studio from the template, switched on; give its name and a one-line description, then edit its files, which load as you save. "on" and "off" switch one; "on" for a studio you did not make in this conversation asks the person first. "reload": load it again now. "errors": its newest errors, with their place in its code. Errors its screens make in the browser are not among them: see studio_screen.',
+    'Studios are small apps inside Workstation, each a folder of code with screens for the person and tools for agents. When someone wants a place to do a kind of work (edit videos, track reading, sort photos), make one. action "list": every studio, its state, folder, error, and the programs it needs that are not installed. "create": a new working studio from the template, switched on; give its name and a one-line description, then edit its files, which load as you save. "on" and "off" switch one; "on" for a studio you did not make in this conversation asks the person first. "reload": load it again now. "errors": its newest errors, with their place in its code. Errors its screens make in the browser are not among them: see studio_screen. "set": change one of its settings, but not a secret, which the person gives in Preferences, Studios.',
   parameters: obj({
-    action: oneOf(["list", "create", "on", "off", "reload", "errors"]),
-    id: opt(str({ description: "on, off, reload, errors: its id from list." })),
+    action: oneOf(["list", "create", "on", "off", "reload", "errors", "set"]),
+    id: opt(str({ description: "All but list and create: its id." })),
+    setting: opt(str({ description: "set: its key from list." })),
+    value: opt(
+      str({ description: "set: the new value as JSON; null for the default." }),
+    ),
     name: opt(
       str({
         description:
@@ -153,6 +167,22 @@ const studiosTool = defineTool({
             return { kind: "sleep", signals: [AskSignal.key("answer")] };
           if (may !== "yes") return refusal(may.why);
           return text(show(await host.setEnabled(id, true)));
+        }
+        case "set": {
+          const { setting = "", value = "null" } = args;
+          if (
+            host
+              .get(id)
+              .settings?.some(
+                ({ key, type }) => key === setting && type === "secret",
+              )
+          )
+            return refusal(
+              "A secret is for the person to give, in Preferences, Studios. Never ask for it here.",
+            );
+          return text(
+            show(await host.set(id, { [setting]: JSON.parse(value) })),
+          );
         }
         case "off":
           return text(show(await host.setEnabled(id, false)));

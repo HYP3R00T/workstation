@@ -36,6 +36,8 @@ export const ProviderInfo = z.object({
   builtin: z.boolean(),
   /** Where its models are, for a provider the owner added. */
   address: z.string().optional(),
+  /** The name of the studio that brought it. */
+  studio: z.string().optional(),
   /** Added by the owner, at an own address or as another account, so it can be removed. */
   own: z.boolean().optional(),
 });

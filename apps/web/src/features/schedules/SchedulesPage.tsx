@@ -238,6 +238,9 @@ export function SchedulesPage({
                             {schedule.title ?? schedule.prompt}
                           </span>
                           <span className="truncate text-xs text-muted-foreground">
+                            {schedule.studio === undefined
+                              ? ""
+                              : `${schedule.studio.name} · `}
                             {place(schedule)} · {whenText(schedule.when)}
                           </span>
                         </span>

@@ -25,6 +25,7 @@ const SCOPES: Record<AgentState["scope"], string> = {
   project: "Project",
   user: "Yours",
   plugin: "Plugin",
+  studio: "Studio",
   custom: "Added",
   builtin: "Workstation",
 };

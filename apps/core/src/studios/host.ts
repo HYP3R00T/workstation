@@ -17,8 +17,10 @@ import type {
 import type { StudioManifest, StudioRequest } from "@workstation/studio-api";
 import type { ConversationHost } from "../conversation/host.ts";
 import type { Logger } from "../logging/logger.ts";
+import type { SecretStore } from "../secrets/store.ts";
 import { messageOf, RequestError } from "../shared/errors.ts";
 import { given } from "../shared/given.ts";
+import { type Bringing, bring, partsOf } from "./brings.ts";
 import { buildWeb } from "./build.ts";
 import { StudioConfig } from "./config.ts";
 import { studioProject } from "./conversations.ts";
@@ -31,6 +33,7 @@ import {
   readStudio,
 } from "./manifest.ts";
 import { Problems } from "./problems.ts";
+import { type SettingValue, StudioSettings } from "./settings.ts";
 import { studioStyles, webFolder } from "./styles.ts";
 
 /** Changes to these are never a studio's code. */
@@ -81,12 +84,14 @@ type StudioHostOptions = StudioTiming & {
   /** Which are switched on, and the extra folders. */
   config: string;
   conversations: ConversationHost;
+  secrets: SecretStore;
   log: Logger;
-};
+} & Bringing;
 
 export class StudioHost {
   readonly #options: StudioHostOptions;
   readonly #config: StudioConfig;
+  readonly #settings: StudioSettings;
   readonly #entries = new Map<string, Entry>();
   #closed = false;
   /** What the last look found. */
@@ -99,6 +104,7 @@ export class StudioHost {
   private constructor(options: StudioHostOptions, config: StudioConfig) {
     this.#options = options;
     this.#config = config;
+    this.#settings = new StudioSettings(config, options.secrets);
   }
 
   static async open(options: StudioHostOptions): Promise<StudioHost> {
@@ -144,7 +150,7 @@ export class StudioHost {
     const scan = this.#scans.then(async () => {
       this.#found = await findStudios(this.#parents());
       await this.#take(this.#found);
-      this.#tellList();
+      await this.#bring();
     });
     this.#scans = scan.catch(() => {});
     return scan;
@@ -216,8 +222,43 @@ export class StudioHost {
     await this.#config.setOn(id, enabled);
     if (enabled) await this.#start(entry);
     else await this.#stop(entry);
+    await this.#bring();
+    return this.#info(entry);
+  }
+
+  /** Sets a studio's settings; null goes back to the default, or takes a secret away. */
+  async set(
+    id: string,
+    change: Record<string, SettingValue | null>,
+  ): Promise<StudioInfo> {
+    const entry = this.#entry(id);
+    await this.#settings.set(entry.manifest, change);
+    entry.core.settingsChanged();
     this.#tellList();
     return this.#info(entry);
+  }
+
+  /** Puts what the studios that are on bring in its places (brings.ts), and tells the list. */
+  async #bring(): Promise<void> {
+    if (this.#closed) return;
+    const workspace = this.#options.conversations.workspace();
+    await bring(
+      this.#options,
+      [...this.#entries.values()].filter(
+        ({ manifest }) =>
+          this.#config.isOn(manifest.id) && apiMisfit(manifest) === undefined,
+      ),
+      (id) => {
+        const project = this.#project(id);
+        return project === undefined
+          ? undefined
+          : workspace.sections.find((item) => item.projectId === project.id)
+              ?.id;
+      },
+      (id, what, error) =>
+        this.#entries.get(id)?.problems.add("start", what, error),
+    );
+    this.#tellList();
   }
 
   /** Makes a studio from the template in the owner's studio folder, and switches it on. */
@@ -316,6 +357,7 @@ export class StudioHost {
     if (this.#config.isOn(id)) {
       entry.changed.add("studio.json");
       await this.#flush(entry);
+      await this.#bring();
     }
     return this.#info(entry);
   }
@@ -354,6 +396,14 @@ export class StudioHost {
       enabled,
       ...(project === undefined ? {} : { projectId: project.id }),
       hasWeb: manifest.web !== undefined,
+      parts: partsOf(manifest),
+      ...given({
+        settings:
+          manifest.settings === undefined
+            ? undefined
+            : this.#settings.shown(manifest),
+        commands: manifest.commands,
+      }),
       ...(entry.web === undefined ? {} : { webVersion: entry.web.version }),
       ...(error === undefined ? {} : { error }),
       running: entry.core.running,
@@ -388,7 +438,11 @@ export class StudioHost {
       // One that crashed starts again on its own, or not until it changes.
       if (this.#closed || entry.core.crashed) return;
       const { manifest } = entry;
-      if (this.#project(manifest.id) === undefined)
+      // One with no code of its own, only skills or hooks, needs no place to work in.
+      if (
+        (manifest.core ?? manifest.web) !== undefined &&
+        this.#project(manifest.id) === undefined
+      )
         await this.#options.conversations.projects.createProject(
           { name: manifest.name, folders: [entry.folder], icon: "layers" },
           manifest.id,
@@ -414,6 +468,7 @@ export class StudioHost {
         studio: () => entry,
         dataFolder: join(data, manifest.id),
         conversations,
+        settings: () => this.#settings.values(entry.manifest),
         log,
         problems,
         event: (type, value) =>

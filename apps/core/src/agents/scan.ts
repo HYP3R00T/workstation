@@ -94,6 +94,8 @@ export async function agentRoots(options: {
   sources?: AgentSources | undefined;
   /** Folders the owner added, read last. */
   custom?: readonly string[] | undefined;
+  /** The folders of the studios that are on. */
+  studios?: readonly { path: string; label: string }[] | undefined;
   /** Folders the owner switched off. */
   hidden?: readonly string[] | undefined;
   /** Folders the owner took out of the list. */
@@ -140,6 +142,8 @@ export async function agentRoots(options: {
     });
   }
   if (plugins) roots.push(...(await pluginRoots(userHome)));
+  for (const root of options.studios ?? [])
+    roots.push({ ...root, scope: "studio", editable: false, extra: false });
   for (const path of options.custom ?? [])
     roots.push({
       path,

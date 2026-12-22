@@ -7,7 +7,11 @@ import { ProjectIcon } from "@/components/ProjectIcon.tsx";
 import type { Board } from "@/features/projects/board.ts";
 import { NextRow } from "@/features/schedules/NextRow.tsx";
 import { useSchedules } from "@/features/schedules/use-schedules.ts";
-import { openStudio, useStudios } from "@/features/studios/runtime.ts";
+import {
+  openStudio,
+  studiosWithScreens,
+  useStudios,
+} from "@/features/studios/runtime.ts";
 import { useShell } from "@/state/shell.ts";
 import { placeOf } from "@/state/workspace.ts";
 import { Card, Quiet } from "./card.tsx";
@@ -68,7 +72,9 @@ export function Projects({
 export function Studios() {
   const shell = useShell();
   const { list, loaded } = useStudios();
-  const on = list?.studios.filter((studio) => studio.enabled) ?? [];
+  const on = studiosWithScreens({ list, loaded }).filter(
+    (studio) => studio.enabled,
+  );
   return (
     <Card icon={<LayoutGridIcon />} title="Studios">
       {on.length === 0 ? (

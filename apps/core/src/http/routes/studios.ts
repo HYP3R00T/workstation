@@ -3,6 +3,7 @@
 import {
   SetStudio,
   SetStudioFolders,
+  SetStudioSettings,
   type StudioProblems,
 } from "@workstation/protocol";
 import { RequestError } from "../../shared/errors.ts";
@@ -20,6 +21,9 @@ export function studiosRoutes({ on, streams, options }: Api): void {
   on("GET", "/api/studios/:id", (_, id) => studios().get(id));
   on("PUT", "/api/studios/:id", async (c, id) =>
     studios().setEnabled(id, (await c.body(SetStudio)).enabled),
+  );
+  on("PUT", "/api/studios/:id/settings", async (c, id) =>
+    studios().set(id, (await c.body(SetStudioSettings)).settings),
   );
   on("POST", "/api/studios/:id/reload", (_, id) => studios().reload(id));
   on(

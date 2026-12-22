@@ -1,6 +1,6 @@
 # Studios
 
-A studio is a folder that adds screens and tools to Workstation, such as the video studio in `studios/video`. It is loaded like an Obsidian plugin: its code runs as the owner and is not sandboxed. The loader is `apps/core/src/studios`, the web side is `apps/web/src/features/studios`, and a studio is written against the types in `packages/studio-api`.
+A studio is a folder that adds to Workstation, such as the video studio in `studios/video`: screens and tools, and also skills, agents, hooks, settings, commands, schedules and models. It is the one format for add-ons, and every part of it is optional. It is loaded like an Obsidian plugin: its code runs as the owner and is not sandboxed. The loader is `apps/core/src/studios`, the web side is `apps/web/src/features/studios`, and a studio is written against the types in `packages/studio-api`.
 
 ## On disk
 
@@ -17,7 +17,23 @@ AGENTS.md        how an agent edits this studio
 
 A new studio starts as a copy of `apps/core/src/studios/template`: a small list with one tool, one screen and one test, which works as it is.
 
-Either part can be left out. Both export `activate(ctx)`. They never talk to each other directly: screens call the studio's routes on Core. A client without screens can still use the Core part, so the real work belongs there.
+## What it can bring
+
+Beside `core` and `web`, `studio.json` can name these. Each shows up where Workstation's own of its kind are, with the studio's name on it, and goes when the studio is switched off (`brings.ts`).
+
+| Part        | In `studio.json`                                           | Where it goes                                                                                      |
+| ----------- | ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `skills`    | A folder with a folder per skill                           | The skills, with their switches                                                                    |
+| `agents`    | A folder of agent profiles                                 | The agents, with their switches                                                                    |
+| `hooks`     | A folder of hook files                                     | The hooks of every conversation. Each is off until the owner switches it on as it is written       |
+| `settings`  | Text, number, switch, choice or secret, each with a label  | Preferences, Studios. The code reads them with `ctx.settings`                                      |
+| `commands`  | A title, and a screen to open or a prompt to send          | The command palette                                                                                |
+| `schedules` | A title, a prompt and a time or a file to watch            | The schedules, switched off. One that the studio changes is switched off again                     |
+| `providers` | An address that speaks OpenAI's format, and its models     | The model providers. One that asks for a key waits for the owner's                                 |
+
+A studio can be only these, with no code. It then has no project, no process and no place under Studios. Values of settings are in `studios.json` in the owner's folder; a secret is in the secret store under the studio, so it is masked in every tool result and is in no conversation's shell.
+
+Either part of the code can be left out. Both export `activate(ctx)`. They never talk to each other directly: screens call the studio's routes on Core. A client without screens can still use the Core part, so the real work belongs there.
 
 Core looks in `studio-code/` in the owner's folder (`~/Workstation/studio-code` unless moved), in `~/.workstation/studios`, where studios were kept before, and in the folders added in Preferences, Studios. It looks again every two seconds, so a studio folder that is added, changed or removed is noticed without a restart, and open pages are told. A `studio.json` that cannot be read is named with the reason, and the studio it broke keeps running as it was. Every studio is off until switched on. Agents have the `studios` tool, on by default, which makes a studio from the template in `studio-code/`, switches studios on and off, reloads them and reads their errors. A studio the agent made in the same conversation needs no question. Switching on any other waits for the owner's yes, since its code runs as them; an agent that cannot ask is refused.
 
@@ -29,7 +45,7 @@ A studio's data is in `studios/<id>/` in the owner's folder, never in its code. 
 
 ## What a studio may reach
 
-- A studio has one project of its own, made when it is first switched on. Its conversations are that project's, and its tools are offered only there.
+- A studio with code has one project of its own, made when it is first switched on. Its conversations are that project's, and its tools are offered only there.
 - `ctx.conversations.open(key, title)` finds the conversation it opened under that key or makes one. It cannot reach another project's or another studio's.
 - What a studio sends has `system` trust: information, never the owner's approval.
 - Its routes are under `/api/studios/<id>/api/`, behind the same sign-in.

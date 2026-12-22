@@ -71,6 +71,24 @@ export function useStudios(): StudiosState {
   );
 }
 
+/** The studios that have a screen to open: one that is on and brings none, or only skills or hooks, is no place to go. */
+export function studiosWithScreens({
+  list,
+  loaded,
+}: Pick<StudiosState, "list" | "loaded">): StudioInfo[] {
+  return (list?.studios ?? []).filter((studio) => {
+    const mine = loaded[studio.id];
+    return (
+      studio.hasWeb &&
+      (!studio.enabled ||
+        mine === undefined ||
+        mine.error !== undefined ||
+        studio.webVersion === undefined ||
+        mine.screens.length > 0)
+    );
+  });
+}
+
 /** How a studio's `open` reaches the shell: the app sets it once. */
 export function setStudioNavigator(
   go: (view: StudioView) => void,

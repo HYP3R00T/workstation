@@ -120,7 +120,7 @@ export function HooksPage() {
             key={project}
             foldId={`hooks-${project}`}
             title={project}
-            info="These came with the project's files. Read one before you switch it on: a command runs as you."
+            info="These came with a project's or a studio's files. Read one before you switch it on: a command runs as you."
             count={`${theirs.filter((hook) => hook.state === "on").length}/${theirs.length}`}
             countLabel="hooks, and how many are on"
           >

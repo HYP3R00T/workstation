@@ -19,6 +19,7 @@ import {
   type HookRun,
 } from "@workstation/protocol";
 import type { Logger } from "../logging/logger.ts";
+import type { StudioRoots } from "../shared/studio-roots.ts";
 import { WorkspaceError } from "../shared/workspace-error.ts";
 import { projectDirs } from "../skills/scan.ts";
 import { writePrivateFile } from "../storage/home.ts";
@@ -37,8 +38,9 @@ export type FoundHook = {
   path: string;
   text: string;
   hash: string;
+  /** The project or studio it came with. */
   project?: string;
-  /** Where its command runs when it is a project's: the folder that holds `.agents`. */
+  /** Where its command runs when it came with one: the folder that holds `.agents`, or the studio's. */
   base?: string;
   hook: Hook | { problem: string };
 };
@@ -83,6 +85,8 @@ type HookServiceOptions = {
   /** Where the yeses and runs are kept; in memory only when left out. */
   file?: string | undefined;
   userHome?: string | undefined;
+  /** What the studios that are on bring. */
+  studios?: StudioRoots | undefined;
   log: Logger;
 };
 
@@ -92,6 +96,7 @@ export class HookService {
   readonly #file: string | undefined;
   readonly #log: Logger;
   readonly #userHome: string;
+  readonly #studios: StudioRoots | undefined;
   #kept: Kept = { on: {}, runs: [] };
   #saving: Promise<void> = Promise.resolve();
   readonly #scans = new Map<
@@ -105,6 +110,7 @@ export class HookService {
     this.folder = options.folder;
     this.#file = options.file;
     this.#userHome = options.userHome ?? homedir();
+    this.#studios = options.studios;
     this.#log = options.log;
   }
 
@@ -120,9 +126,18 @@ export class HookService {
     return service;
   }
 
-  /** The owner's hooks and those of `place`, by name, the owner's first. */
+  /** The owner's hooks, those the studios bring, and those of `place`, in that order. */
   async scan(place?: HookPlace): Promise<FoundHook[]> {
-    const own = await this.#read(this.folder, "own");
+    const own = (
+      await Promise.all([
+        this.#read(this.folder, "own"),
+        ...(this.#studios?.list ?? []).flatMap(({ id, name, folder, hooks }) =>
+          hooks === undefined
+            ? []
+            : [this.#read(hooks, `studio:${id}`, name, folder)],
+        ),
+      ])
+    ).flat();
     if (place === undefined) return own;
     const dirs = await projectDirs(place.folder, this.#userHome);
     const theirs = await Promise.all(
@@ -247,7 +262,7 @@ export class HookService {
     if (found.project !== undefined)
       throw new WorkspaceError(
         409,
-        "It is part of the project: delete its file there.",
+        `It is part of ${found.project}: delete its file there.`,
       );
     await rm(found.path, { force: true });
     this.refresh();

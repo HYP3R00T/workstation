@@ -2,6 +2,46 @@
 import { z } from "zod";
 import { AbilityCard } from "./ability.ts";
 
+/** One of a studio's settings, with its value. A secret says only whether it is given. */
+export const StudioSettingInfo = z.object({
+  key: z.string(),
+  label: z.string(),
+  info: z.string().optional(),
+  type: z.enum(["text", "number", "switch", "choice", "secret"]),
+  options: z
+    .array(z.object({ value: z.string(), label: z.string() }))
+    .optional(),
+  min: z.number().optional(),
+  max: z.number().optional(),
+  value: z.union([z.string(), z.number(), z.boolean()]).optional(),
+});
+
+export type StudioSettingInfo = z.infer<typeof StudioSettingInfo>;
+
+/** An entry a studio adds to the command palette: it opens a screen, or starts a conversation with a prompt. */
+export const StudioCommandInfo = z.object({
+  id: z.string(),
+  title: z.string(),
+  keywords: z.string().optional(),
+  screen: z.string().optional(),
+  prompt: z.string().optional(),
+});
+
+export type StudioCommandInfo = z.infer<typeof StudioCommandInfo>;
+
+/** What a studio may bring, in the order it is listed, with the words for it. */
+export const STUDIO_PARTS = {
+  screens: "Screens",
+  skills: "Skills",
+  agents: "Agents",
+  hooks: "Hooks",
+  commands: "Commands",
+  schedules: "Schedules",
+  providers: "Models",
+} as const;
+
+export type StudioPart = keyof typeof STUDIO_PARTS;
+
 /** A studio Core found in its studio folders: `GET /api/studios`. The design note is docs/designs/studios.md. */
 export const StudioInfo = z.object({
   /** Its folder-safe name, from its manifest. */
@@ -17,6 +57,12 @@ export const StudioInfo = z.object({
   projectId: z.string().optional(),
   /** It has screens. */
   hasWeb: z.boolean(),
+  /** What it brings. */
+  parts: z.array(
+    z.enum(Object.keys(STUDIO_PARTS) as [StudioPart, ...StudioPart[]]),
+  ),
+  settings: z.array(StudioSettingInfo).optional(),
+  commands: z.array(StudioCommandInfo).optional(),
   /** Bumped by every good build of its screens; the app reloads them when it changes. */
   webVersion: z.number().int().nonnegative().optional(),
   /** Why it is not running, or why its last change was not taken: a load error or a build error. */
@@ -64,6 +110,16 @@ export type StudioProblems = z.infer<typeof StudioProblems>;
 export const SetStudio = z.object({ enabled: z.boolean() });
 
 export type SetStudio = z.infer<typeof SetStudio>;
+
+/** `PUT /api/studios/:id/settings`: new values by key; null goes back to the default, or takes a secret away. */
+export const SetStudioSettings = z.object({
+  settings: z.record(
+    z.string(),
+    z.union([z.string().max(10_000), z.number(), z.boolean(), z.null()]),
+  ),
+});
+
+export type SetStudioSettings = z.infer<typeof SetStudioSettings>;
 
 /** `PUT /api/studio-folders`: the extra folders, the whole list. */
 export const SetStudioFolders = z.object({

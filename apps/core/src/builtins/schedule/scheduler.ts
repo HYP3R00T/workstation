@@ -225,7 +225,11 @@ export class Scheduler {
     return found === undefined ? undefined : shown(found);
   }
 
-  async create(input: CreateSchedule): Promise<Schedule> {
+  /** `studio` marks one a studio brought. */
+  async create(
+    input: CreateSchedule,
+    studio?: Schedule["studio"],
+  ): Promise<Schedule> {
     const now = this.#now();
     this.#check(input.when, now);
     const seen = await this.#baseline(input.when);
@@ -241,7 +245,7 @@ export class Scheduler {
       missed: input.missed ?? "run",
       enabled,
       createdAt: now,
-      ...given({ seen }),
+      ...given({ seen, studio }),
     };
     this.#setNext(item, now);
     this.#items.push(item);
@@ -250,8 +254,13 @@ export class Scheduler {
     return shown(item);
   }
 
-  async update(id: string, patch: UpdateSchedule): Promise<Schedule> {
+  async update(
+    id: string,
+    patch: UpdateSchedule,
+    studio?: Schedule["studio"],
+  ): Promise<Schedule> {
     const item = this.#find(id);
+    if (studio !== undefined) item.studio = studio;
     const now = this.#now();
     if (patch.when !== undefined) this.#check(patch.when, now);
     // What came while it was off, or before the rule changed, is not news.

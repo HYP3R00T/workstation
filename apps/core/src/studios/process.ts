@@ -164,6 +164,10 @@ export class StudioProcess {
     this.#line.tell("folders", folders);
   }
 
+  setSettings(values: Parameters<StudioSide["settings"]>[0]): void {
+    this.#line.tell("settings", values);
+  }
+
   /** Lets it stop what it runs, then ends it. */
   async stop(): Promise<void> {
     const late = new AbortController();

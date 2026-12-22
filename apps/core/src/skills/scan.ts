@@ -30,7 +30,7 @@ type RootSpec = {
 /** Which group a root's skills are listed under. */
 export function groupOf(root: Pick<RootSpec, "label" | "scope">): SkillGroup {
   if (root.scope === "project") return "project";
-  if (root.scope === "custom") return "custom";
+  if (root.scope === "custom" || root.scope === "studio") return root.scope;
   if (root.label.startsWith("Claude")) return "claude";
   const byLabel: Record<string, SkillGroup> = {
     Workstation: "agnostic",
@@ -108,6 +108,8 @@ export type RootChoices = {
   custom?: readonly string[] | undefined;
   /** Folders the owner took out of the list. */
   removed?: readonly string[] | undefined;
+  /** The folders of the studios that are on. */
+  studios?: readonly { path: string; label: string }[] | undefined;
 };
 
 /** Every root, nearest first. `added` are the vendor roots the owner switched on; `hidden` roots are only counted. */
@@ -171,6 +173,8 @@ export async function skillRoots(
       label: "Built in",
       active: true,
     });
+  for (const root of options.studios ?? [])
+    roots.push({ ...root, scope: "studio", active: true });
   for (const path of options.custom ?? [])
     roots.push({ path, scope: "custom", label: basename(path), active: true });
   const hidden = new Set(options.hidden ?? []);
@@ -305,6 +309,7 @@ async function readSkill(dir: string, root: RootSpec): Promise<FoundSkill> {
     root: root.path,
     scope: root.scope,
     group: groupOf(root),
+    ...(root.scope === "studio" ? { studio: root.label } : {}),
     bytes: 0,
     listingTokens: 0,
     modelInvocable: true,

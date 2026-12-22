@@ -22,6 +22,76 @@ export type StudioManifest = {
   web?: string;
   /** The programs it runs, by the name typed in a shell, such as `ffmpeg`. Those not installed are pointed out. */
   programs?: string[];
+  /** A folder of skills, each a folder with a SKILL.md, found while the studio is on. */
+  skills?: string;
+  /** A folder of agent profiles, one Markdown file each, found while the studio is on. */
+  agents?: string;
+  /** A folder of hooks, one Markdown file each. Each stays off until the person says yes to it. */
+  hooks?: string;
+  /** What the person sets in Preferences, Studios. Its Core part reads the values with `ctx.settings`. */
+  settings?: StudioSetting[];
+  /** Entries for the command palette. */
+  commands?: StudioCommand[];
+  /** Work that starts by itself. Each stays off until the person switches it on under Schedules. */
+  schedules?: StudioSchedule[];
+  /** Servers of models that speak OpenAI's chat API. */
+  providers?: StudioProvider[];
+};
+
+export type StudioSetting = {
+  /** Letters and digits, such as `apiKey`. */
+  key: string;
+  label: string;
+  /** A few words behind the info mark. */
+  info?: string;
+} & (
+  | { type: "text"; default?: string }
+  | { type: "number"; default?: number; min?: number; max?: number }
+  | { type: "switch"; default?: boolean }
+  | {
+      type: "choice";
+      options: { value: string; label: string }[];
+      default: string;
+    }
+  /** Kept encrypted with the person's secrets: shown to nobody, masked in every tool result. */
+  | { type: "secret" }
+);
+
+/** Opens a screen, or starts a conversation in the studio's project with `prompt`. */
+export type StudioCommand = {
+  id: string;
+  title: string;
+  /** More words it is found by. */
+  keywords?: string;
+} & ({ screen: string; prompt?: never } | { prompt: string; screen?: never });
+
+export type StudioSchedule = {
+  id: string;
+  title: string;
+  /** Sent to a new conversation in the studio's project; `$skill` and `#agent` work in it. */
+  prompt: string;
+  when:
+    | { kind: "every"; amount: number; unit: "minutes" | "hours" }
+    /** Five fields: minute, hour, day of month, month, day of week. */
+    | { kind: "cron"; expression: string; timezone?: string }
+    /** A new file in a folder. */
+    | { kind: "file"; folder: string; match?: string };
+};
+
+export type StudioProvider = {
+  id: string;
+  name: string;
+  /** Such as `http://localhost:8080/v1`. */
+  address: string;
+  /** The server asks for a key, which the person gives under Models. */
+  key?: boolean;
+  models: {
+    id: string;
+    name?: string;
+    contextWindow?: number;
+    images?: boolean;
+    reasoning?: boolean;
+  }[];
 };
 
 /** JSON Schema of a tool's arguments, as the model is offered it. */
@@ -110,6 +180,12 @@ export type StudioContext = {
   storage: {
     read<T>(name: string, fallback: T): Promise<T>;
     write(name: string, value: unknown): Promise<void>;
+  };
+  /** The values of its settings: what the person set, else each one's default. A secret not given is undefined. */
+  settings: {
+    get<T = unknown>(key: string): T | undefined;
+    /** Called after the person changed one. */
+    onChange(listener: () => void): void;
   };
   /** Called when the studio is switched off, reloads, or Core stops. */
   onStop(stop: () => void | Promise<void>): void;

@@ -147,6 +147,7 @@ function skillRow(
           ? { word: "Manual", why: `Only with $${skill.name}` }
           : undefined;
   return {
+    ...(skill.studio === undefined ? {} : { meta: skill.studio }),
     hint: skill.description,
     label: `${skill.name} files`,
     muted: skill.status !== "ok",

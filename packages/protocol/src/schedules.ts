@@ -117,6 +117,15 @@ export const Schedule = z.object({
   failures: z.number().int().optional(),
   /** A one-off that has run. */
   done: z.boolean().optional(),
+  /** The studio that brought it, which of the studio's it is, and the fingerprint of what the studio wrote. */
+  studio: z
+    .object({
+      id: z.string(),
+      name: z.string(),
+      key: z.string(),
+      hash: z.string(),
+    })
+    .optional(),
   /** Its recent runs, newest first, at most ten; Run now's among them. */
   runs: z.array(ScheduleRun).optional(),
 });

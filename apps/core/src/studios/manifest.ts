@@ -1,17 +1,112 @@
 // Finding studios: a folder with a studio.json, in each folder Core looks in or one level down.
 
 import { readdir, readFile } from "node:fs/promises";
-import { join } from "node:path";
-import { AbilityCard } from "@workstation/protocol";
+import { isAbsolute, join } from "node:path";
+import { AbilityCard, OwnModel, ScheduleWhen } from "@workstation/protocol";
 import { STUDIO_API, type StudioManifest } from "@workstation/studio-api";
 import { z } from "zod";
 import { findOnPath } from "../machine/commands.ts";
 import { messageOf } from "../shared/errors.ts";
 
-const Manifest = z.object({
-  id: z
+const Id = z
+  .string()
+  .regex(/^[a-z][a-z0-9-]{0,39}$/, "lower-case letters, digits and dashes");
+
+/** A folder inside the studio's own. */
+const Inside = z
+  .string()
+  .refine(
+    (path) => !isAbsolute(path) && !path.split(/[\\/]/).includes(".."),
+    "a folder inside the studio's",
+  );
+
+/** Each `id` or `key` once. */
+const once = <T extends z.ZodType>(item: T, most: number) =>
+  z
+    .array(item)
+    .max(most)
+    .refine((list) => {
+      const names = list.map((entry) => {
+        const { id, key } = entry as { id?: string; key?: string };
+        return id ?? key;
+      });
+      return new Set(names).size === names.length;
+    }, "each with an id or key of its own");
+
+const settingBase = {
+  key: z
     .string()
-    .regex(/^[a-z][a-z0-9-]{0,39}$/, "lower-case letters, digits and dashes"),
+    .regex(/^[a-z][A-Za-z0-9]{0,39}$/, "letters and digits, such as apiKey"),
+  label: z.string().min(1).max(60),
+  info: z.string().max(300).optional(),
+};
+
+const Setting = z.discriminatedUnion("type", [
+  z.object({
+    ...settingBase,
+    type: z.literal("text"),
+    default: z.string().optional(),
+  }),
+  z.object({
+    ...settingBase,
+    type: z.literal("number"),
+    default: z.number().optional(),
+    min: z.number().optional(),
+    max: z.number().optional(),
+  }),
+  z.object({
+    ...settingBase,
+    type: z.literal("switch"),
+    default: z.boolean().optional(),
+  }),
+  z.object({
+    ...settingBase,
+    type: z.literal("choice"),
+    options: z
+      .array(z.object({ value: z.string(), label: z.string() }))
+      .min(1)
+      .max(50),
+    default: z.string(),
+  }),
+  z.object({ ...settingBase, type: z.literal("secret") }),
+]);
+
+const Command = z
+  .object({
+    id: Id,
+    title: z.string().min(1).max(80),
+    keywords: z.string().max(200).optional(),
+    screen: z.string().optional(),
+    prompt: z.string().min(1).max(20_000).optional(),
+  })
+  .refine(
+    ({ screen, prompt }) => (screen === undefined) !== (prompt === undefined),
+    "a screen to open or a prompt to send, one of them",
+  );
+
+const Schedule = z.object({
+  id: Id,
+  title: z.string().min(1).max(120),
+  prompt: z.string().min(1).max(100_000),
+  when: ScheduleWhen.refine(
+    ({ kind }) => kind !== "once" && kind !== "github",
+    "every, cron or file",
+  ),
+});
+
+const Provider = z.object({
+  id: Id,
+  name: z.string().min(1).max(60),
+  address: z.url({ protocol: /^https?$/, error: "an http or https address" }),
+  key: z.boolean().optional(),
+  models: z
+    .array(OwnModel.omit({ byHand: true, set: true }))
+    .min(1)
+    .max(200),
+});
+
+const Manifest = z.object({
+  id: Id,
   name: z.string().min(1).max(80),
   description: z.string().max(400).optional(),
   card: AbilityCard.optional(),
@@ -28,6 +123,13 @@ const Manifest = z.object({
     .array(z.string().regex(/^[\w.+-]+$/, "a program's name, without a path"))
     .max(30)
     .optional(),
+  skills: Inside.optional(),
+  agents: Inside.optional(),
+  hooks: Inside.optional(),
+  settings: once(Setting, 40).optional(),
+  commands: once(Command, 40).optional(),
+  schedules: once(Schedule, 20).optional(),
+  providers: once(Provider, 10).optional(),
 });
 
 /** A studio folder: its studio.json and which of its programs are not installed, or why that cannot be read. */

@@ -2,7 +2,7 @@
 
 A hook is a small file that acts at one fixed moment of a conversation, such as before a tool runs. A note tells an agent what to do and it may forget; a hook always happens.
 
-The owner's own are in `hooks/` in their folder, a project's in `.agents/hooks/` of its folder. Each is one Markdown file, and its file name is its name.
+The owner's own are in `hooks/` in their folder, a project's in `.agents/hooks/` of its folder, a studio's in the folder its `studio.json` names (they run in every conversation, a command in the studio's folder). Each is one Markdown file, and its file name is its name.
 
 ```markdown
 ---

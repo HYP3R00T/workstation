@@ -63,6 +63,7 @@ export const openHooks = (options: ConversationOptions): Promise<HookService> =>
     folder: join(ownerFolder(options), "hooks"),
     file: options.hooksPath,
     userHome: options.userHome,
+    studios: options.studioRoots,
     log: options.log,
   });
 
@@ -93,9 +94,11 @@ export function hostEnv(
     skills: new SkillService({
       ...userHome,
       workstationHome: ownerFolder(options),
+      studios: options.studioRoots,
     }),
     agents: new AgentService({
       ...userHome,
+      studios: options.studioRoots,
       folders: () => ({
         custom: state().customAgentRoots ?? [],
         hidden: state().hiddenAgentRoots ?? [],

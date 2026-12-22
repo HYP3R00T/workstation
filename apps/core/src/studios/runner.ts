@@ -22,6 +22,7 @@ let about: Parameters<StudioSide["load"]>[0];
 let activate: (ctx: StudioContext) => unknown;
 const tools = new Map<string, StudioTool>();
 const routes = new Map<string, RouteHandler>();
+const settingListeners: (() => void)[] = [];
 const stops: (() => void | Promise<void>)[] = [];
 
 const mine: StudioSide = {
@@ -52,6 +53,10 @@ const mine: StudioSide = {
   },
   folders: (folders) => {
     about.project.folders = folders;
+  },
+  settings: (values) => {
+    about.settings = values;
+    for (const listener of settingListeners) listener();
   },
   ping: () => {},
   stop: async () => {
@@ -128,6 +133,12 @@ function context(): StudioContext {
           dataPath(dataFolder, name),
           `${JSON.stringify(value, null, 2)}\n`,
         ),
+    },
+    settings: {
+      get: (key) => about.settings[key] as never,
+      onChange: (listener) => {
+        settingListeners.push(listener);
+      },
     },
     onStop: (stop) => {
       stops.push(stop);

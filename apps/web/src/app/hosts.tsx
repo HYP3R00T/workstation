@@ -5,10 +5,13 @@ import { useRegisterCommands } from "@/commands/CommandProvider.tsx";
 import type { Command } from "@/commands/registry.ts";
 import { revealSetting, searchEntries } from "@/features/preferences/search.ts";
 import {
+  openStudio,
   refreshStudios,
   setStudioNavigator,
+  useStudios,
 } from "@/features/studios/runtime.ts";
 import { runInTerminal } from "@/features/terminal/panel.ts";
+import { request } from "@/lib/api.ts";
 import { useProjectPage } from "@/state/project-page.ts";
 import {
   closeProjectSettings,
@@ -64,6 +67,59 @@ export function StudiosHost({ conversation }: { conversation: Conversation }) {
       (id) => latest.current.select(id),
     );
   }, [shell]);
+  const { list, loaded } = useStudios();
+  const commands = useMemo<Command[]>(
+    () =>
+      (list?.studios ?? [])
+        .filter((studio) => studio.enabled)
+        .flatMap((studio) => [
+          ...(loaded[studio.id]?.screens ?? []).map(
+            (screen, index): Command => ({
+              id: `studio.${studio.id}.screen.${screen.id}`,
+              title:
+                index === 0
+                  ? `Open ${studio.name}`
+                  : `Open ${studio.name}: ${screen.title}`,
+              category: "Studios",
+              run: () =>
+                openStudio({
+                  studio: studio.id,
+                  screen: screen.id,
+                  params: {},
+                }),
+            }),
+          ),
+          ...(studio.commands ?? []).map(
+            ({ id, title, keywords = "", screen, prompt = "" }): Command => ({
+              id: `studio.${studio.id}.${id}`,
+              title,
+              category: "Studios",
+              keywords: `${studio.name} ${keywords}`,
+              run: async () => {
+                if (screen !== undefined)
+                  return openStudio({ studio: studio.id, screen, params: {} });
+                const sectionId = latest.current.workspace?.sections.find(
+                  (item) =>
+                    studio.projectId !== undefined &&
+                    item.projectId === studio.projectId,
+                )?.id;
+                const answer = await request<{ id: number }>(
+                  "POST",
+                  "/api/conversations",
+                  {
+                    ...(sectionId === undefined ? {} : { sectionId }),
+                    message: { clientId: crypto.randomUUID(), text: prompt },
+                  },
+                );
+                if (!answer.ok) throw new Error(answer.problem);
+                latest.current.select(answer.value.id);
+              },
+            }),
+          ),
+        ]),
+    [list, loaded],
+  );
+  useRegisterCommands(commands);
   return null;
 }
 

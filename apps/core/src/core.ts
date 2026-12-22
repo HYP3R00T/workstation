@@ -1,6 +1,5 @@
 // Starting and stopping Core: the lock, the conversation, the web address and the discovery file.
 
-import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -13,10 +12,8 @@ import {
 import { Auth, sessionCookieName } from "./auth/auth.ts";
 import { admin } from "./builtins/admin/ops.ts";
 import {
-  createLook,
   extraModels,
-  Scheduler,
-  scheduleItem,
+  type Scheduler,
   scheduling,
   studioTools,
 } from "./builtins/kernel.ts";
@@ -48,6 +45,7 @@ import {
   offerNewVersions,
   prunePicker,
 } from "./providers/picker.ts";
+import { openScheduler } from "./scheduler.ts";
 import { createStubProvider } from "./scripted/provider.ts";
 import { SecretStore } from "./secrets/store.ts";
 import {
@@ -63,6 +61,7 @@ import {
   writePrivateFile,
 } from "./storage/home.ts";
 import { acquireLock } from "./storage/lock.ts";
+import { firstRoots } from "./studios/brings.ts";
 import { clearBuilds } from "./studios/build.ts";
 import { StudioHost, type StudioTiming } from "./studios/host.ts";
 import { Rtk } from "./tools/rtk.ts";
@@ -244,8 +243,13 @@ export async function startCore(
     };
     const secrets = await SecretStore.open(home.secrets, home.secretsKey);
     const rtk = new Rtk();
+    const studioRoots = await firstRoots(
+      [data.studioCode, home.studios],
+      data.studioConfig,
+    );
     conversation = await ConversationHost.open({
       secrets,
+      studioRoots,
       workstationFolder: () => data.root,
       shorten: (command) =>
         preferences.value("tools.shortOutput") === false
@@ -342,50 +346,7 @@ export async function startCore(
       leaveBuiltin: () => opened.models.leaveBuiltin(),
       log,
     });
-    scheduler = await Scheduler.open({
-      path: data.schedules,
-      log,
-      runner: {
-        send: async (id, text, from) => {
-          const result = await opened.messages.send(
-            id,
-            { clientId: randomUUID(), text, mode: "followUp" },
-            from,
-          );
-          await opened.inbox.addInbox(scheduleItem(id, text, from));
-          return { queued: result.status === "queued" };
-        },
-        start: async (sectionId, text, title, from) => {
-          const created = await opened.conversations.createConversation(
-            {
-              ...(sectionId === undefined ? {} : { sectionId }),
-              ...(title === undefined ? {} : { title }),
-              message: { clientId: randomUUID(), text },
-            },
-            from,
-          );
-          await opened.inbox.addInbox(scheduleItem(created.id, text, from));
-          return { conversationId: created.id };
-        },
-        look: createLook(
-          (id) =>
-            opened.workspace().projects.find((item) => item.id === id)
-              ?.folders ?? [],
-        ),
-        failing: (item) =>
-          opened.inbox.addInbox({
-            kind: "schedule",
-            conversationId:
-              item.where.kind === "conversation"
-                ? item.where.conversationId
-                : opened.workspace().coordinator,
-            title: item.title ?? "Schedule",
-            text: item.lastError ?? "It failed twice in a row.",
-            outcome: "stopped",
-            scheduleId: item.id,
-          }),
-      },
-    });
+    scheduler = await openScheduler(data.schedules, opened, log);
     opened.runs.onEnded = (id, error) => void scheduler?.ended(id, error);
     scheduling.scheduler = scheduler;
     scheduling.workspace = () => opened.workspace();
@@ -411,6 +372,10 @@ export async function startCore(
       sessionCookieName(resolve(home.root), resolve(homedir(), ".workstation"));
     await clearBuilds(data.studioData);
     const studios = await StudioHost.open({
+      roots: studioRoots,
+      scheduler,
+      providers,
+      secrets,
       home: data.studioCode,
       older: home.studios,
       data: data.studioData,

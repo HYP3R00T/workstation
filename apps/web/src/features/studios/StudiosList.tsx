@@ -6,7 +6,12 @@ import { cn, Hint, StatusIcon } from "@workstation/ui";
 import { ChevronLeftIcon, MonitorIcon, PlusIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { useShell } from "@/state/shell.ts";
-import { closeStudio, openStudio, useStudios } from "./runtime.ts";
+import {
+  closeStudio,
+  openStudio,
+  studiosWithScreens,
+  useStudios,
+} from "./runtime.ts";
 
 /** A cover from the studio's name: two hues of the same seed, so each studio keeps its own. */
 export function studioCover(name: string): string {
@@ -122,7 +127,7 @@ export function StudiosList() {
         </div>
       </div>
     );
-  const studios = list?.studios ?? [];
+  const studios = studiosWithScreens({ list, loaded });
   const groups: [string, StudioInfo[]][] = [
     ["Awake", studios.filter((item) => studioState(item) === "awake")],
     ["Asleep", studios.filter((item) => studioState(item) === "asleep")],

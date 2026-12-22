@@ -2,7 +2,7 @@
 name: build-studio
 description: 'Build or change a studio, a small app inside Workstation with screens of its own. Use when the person wants a place to do some work, such as editing videos, tracking reading or sorting photos.'
 metadata:
-  version: "1.1.0"
+  version: "1.2.0"
 ---
 
 # Build a studio
@@ -45,6 +45,16 @@ What to know:
 - **Screens.** Use the components of `@workstation/ui` and the theme's colors, so that it fits the app in light and dark. Show what is happening, what failed and why, and what to do when there is nothing yet. Prefer a clear icon to a line of explanation, and give every button and field a name (`aria-label`).
 - **Packages.** Do without where you can. If one is needed, add it with a package.json in the studio's own folder.
 - **Agents.** Give the studio a tool where an agent could help, such as making a cut the person described. Its tools are offered in the conversations of its own project.
+
+### More than screens and tools
+
+A studio can also bring other parts, and can be only those, with no code. Name them in `studio.json`; the types file says how each is written.
+
+- `skills`, `agents`, `hooks`: folders in the studio, written as everywhere else. Use a skill for knowledge, not a tool.
+- `settings`: what the person sets in Preferences, Studios, such as a size or an account's key (`"type": "secret"`). Read them with `ctx.settings.get`. Never ask for a key in the chat.
+- `commands`: entries in the command palette that open a screen or send a prompt.
+- `schedules`: prompts at a time. They, and hooks, stay off until the person switches them on: say where (Schedules; Preferences, Hooks).
+- `providers`: models at an address that speaks OpenAI's format.
 
 ## 5. Try it
 

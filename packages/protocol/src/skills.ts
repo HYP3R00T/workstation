@@ -7,7 +7,13 @@ import { AbilityCard } from "./ability.ts";
  * Where a skill was found: a project's folders, the owner's own folders, a folder the owner added by path, or a vendor's
  * folder the owner switched on.
  */
-export const SkillScope = z.enum(["project", "user", "custom", "other"]);
+export const SkillScope = z.enum([
+  "project",
+  "user",
+  "custom",
+  "studio",
+  "other",
+]);
 export type SkillScope = z.infer<typeof SkillScope>;
 
 /**
@@ -22,6 +28,7 @@ export const SkillGroup = z.enum([
   "gemini",
   "pi",
   "hermes",
+  "studio",
   "custom",
 ]);
 export type SkillGroup = z.infer<typeof SkillGroup>;
@@ -35,6 +42,7 @@ export const SKILL_GROUPS: readonly { id: SkillGroup; title: string }[] = [
   { id: "gemini", title: "Gemini" },
   { id: "pi", title: "Pi" },
   { id: "hermes", title: "Hermes" },
+  { id: "studio", title: "Studios" },
   { id: "custom", title: "Added folders" },
 ];
 
@@ -64,6 +72,8 @@ export const SkillInfo = z.object({
   root: z.string(),
   scope: SkillScope,
   group: SkillGroup,
+  /** The name of the studio that brought it. */
+  studio: z.string().optional(),
   /** Size of `SKILL.md` in bytes. */
   bytes: z.number().int().nonnegative(),
   /** Tokens its line in the skills list costs, estimated at four characters a token. */

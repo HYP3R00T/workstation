@@ -6,6 +6,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import type { SaveAgentDef } from "@workstation/protocol";
 import { replaceProfiles } from "../profiles/profiles.ts";
+import { rootsOf, type StudioRoots } from "../shared/studio-roots.ts";
 import { WorkspaceError } from "../shared/workspace-error.ts";
 import { parseFrontmatter } from "../skills/frontmatter.ts";
 import {
@@ -26,6 +27,7 @@ export class AgentService {
     hidden: string[];
     removed: string[];
   };
+  readonly #studios: StudioRoots | undefined;
   readonly #scans = new Map<string, { at: number; scan: Promise<AgentScan> }>();
 
   constructor(options: {
@@ -33,17 +35,21 @@ export class AgentService {
     sources?: () => AgentSources;
     /** The folders the owner added and the ones switched off. */
     folders?: () => { custom: string[]; hidden: string[]; removed: string[] };
+    /** What the studios that are on bring. */
+    studios?: StudioRoots | undefined;
   }) {
     this.userHome = options.userHome ?? homedir();
     this.#folders =
       options.folders ?? (() => ({ custom: [], hidden: [], removed: [] }));
     this.#sources = options.sources ?? (() => ({}));
+    this.#studios = options.studios;
   }
 
   scan(folder: string | undefined): Promise<AgentScan> {
     const sources = this.#sources();
     const { custom, hidden, removed } = this.#folders();
-    const key = `${folder ?? ""}\n${sources.claude !== false}\n${sources.plugins !== false}\n${custom.join("|")}\n${hidden.join("|")}\n${removed.join("|")}`;
+    const studios = rootsOf(this.#studios, "agents");
+    const key = `${folder ?? ""}\n${sources.claude !== false}\n${sources.plugins !== false}\n${custom.join("|")}\n${hidden.join("|")}\n${removed.join("|")}\n${studios.map((root) => root.path).join("|")}`;
     const cached = this.#scans.get(key);
     const now = Date.now();
     if (cached !== undefined && now - cached.at < FRESH_MS) return cached.scan;
@@ -52,6 +58,7 @@ export class AgentService {
       userHome: this.userHome,
       sources,
       custom,
+      studios,
       hidden,
       removed,
     })

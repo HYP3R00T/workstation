@@ -12,6 +12,7 @@ import { buildCore } from "./build.ts";
 import { studioConversations, studioProject } from "./conversations.ts";
 import type { Problems } from "./problems.ts";
 import { StudioProcess } from "./process.ts";
+import type { SettingValue } from "./settings.ts";
 import { groupId, toolGroup } from "./tool-group.ts";
 
 /** How long after a crash a studio starts again, each time longer; after the last it waits for a change or a reload. */
@@ -26,6 +27,8 @@ type CorePartOptions = {
   /** Where its data and builds go. */
   dataFolder: string;
   conversations: ConversationHost;
+  /** The values of its settings now. */
+  settings(): Record<string, SettingValue>;
   log: Logger;
   problems: Problems;
   /** An event for its screens. */
@@ -119,6 +122,11 @@ export class CorePart {
     }
   }
 
+  /** Tells it that its settings changed. */
+  settingsChanged(): void {
+    this.#process?.setSettings(this.#options.settings());
+  }
+
   /** Ends one that is still loading or starting, so that a stop need not wait for it. */
   hurry(): void {
     this.#starting?.kill("It was stopped while it started.");
@@ -161,6 +169,7 @@ export class CorePart {
         folder,
         dataFolder,
         project: { id: project.id, folders: [...project.folders] },
+        settings: this.#options.settings(),
       },
       core: {
         event: ({ type, data }) => event(type, data),

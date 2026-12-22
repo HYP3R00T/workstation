@@ -11,6 +11,12 @@ const Stored = z.object({
   enabled: z.record(z.string(), z.boolean()).default({}),
   folders: z.array(z.string()).default([]),
   madeIn: z.record(z.string(), z.number()).default({}),
+  settings: z
+    .record(
+      z.string(),
+      z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])),
+    )
+    .default({}),
 });
 
 export class StudioConfig {
@@ -27,7 +33,7 @@ export class StudioConfig {
       const text = await readFile(path, "utf8");
       return new StudioConfig(path, Stored.parse(JSON.parse(text)));
     } catch {
-      return new StudioConfig(path, { enabled: {}, folders: [], madeIn: {} });
+      return new StudioConfig(path, Stored.parse({}));
     }
   }
 
@@ -56,6 +62,23 @@ export class StudioConfig {
     await this.#save({
       ...this.#stored,
       madeIn: { ...this.#stored.madeIn, [id]: conversationId },
+    });
+  }
+
+  /** What was set of a studio's settings, by key; its secrets are not here. */
+  settings(id: string): Record<string, string | number | boolean> {
+    return this.#stored.settings[id] ?? {};
+  }
+
+  async setSettings(
+    id: string,
+    values: Record<string, string | number | boolean>,
+  ): Promise<void> {
+    const { [id]: _was, ...others } = this.#stored.settings;
+    await this.#save({
+      ...this.#stored,
+      settings:
+        Object.keys(values).length === 0 ? others : { ...others, [id]: values },
     });
   }
 

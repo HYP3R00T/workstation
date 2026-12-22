@@ -1,0 +1,49 @@
+{
+  "id": "addon",
+  "name": "Paper",
+  "description": "A test add-on that brings one of everything and has no screen",
+  "api": 1,
+  "core": "core/index.ts",
+  "skills": "skills",
+  "agents": "agents",
+  "hooks": "hooks",
+  "settings": [
+    {
+      "key": "size",
+      "label": "Paper size",
+      "type": "choice",
+      "options": [
+        { "value": "a4", "label": "A4" },
+        { "value": "a5", "label": "A5" }
+      ],
+      "default": "a4"
+    },
+    {
+      "key": "sheets",
+      "label": "Sheets",
+      "type": "number",
+      "min": 1,
+      "max": 10
+    },
+    { "key": "apiKey", "label": "Printer key", "type": "secret" }
+  ],
+  "commands": [
+    { "id": "fold", "title": "Fold a crane", "prompt": "$fold-paper a crane" }
+  ],
+  "schedules": [
+    {
+      "id": "count",
+      "title": "Count the sheets",
+      "prompt": "Count the sheets.",
+      "when": { "kind": "cron", "expression": "0 9 * * 1" }
+    }
+  ],
+  "providers": [
+    {
+      "id": "local",
+      "name": "Paper models",
+      "address": "http://127.0.0.1:9/v1",
+      "models": [{ "id": "crane-1", "contextWindow": 8000 }]
+    }
+  ]
+}

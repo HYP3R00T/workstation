@@ -8,6 +8,8 @@ import type {
   ToolResult,
 } from "@workstation/studio-api";
 
+type SettingValue = string | number | boolean;
+
 /** A tool as Core needs it: all but the code, which stays in the studio's process. */
 export type StudioToolInfo = Omit<StudioTool, "run">;
 
@@ -20,6 +22,7 @@ export type StudioSide = {
     folder: string;
     dataFolder: string;
     project: { id: string; folders: string[] };
+    settings: Record<string, SettingValue>;
   }): Promise<void>;
   /** Runs its `activate`; answers with the tools it registered. */
   activate(): Promise<StudioToolInfo[]>;
@@ -33,6 +36,8 @@ export type StudioSide = {
   ): Promise<ToolResult>;
   /** Its project's folders changed. */
   folders(folders: string[]): void;
+  /** The person changed its settings. */
+  settings(values: Record<string, SettingValue>): void;
   ping(): void;
   /** Runs what it left with `onStop`. */
   stop(): Promise<void>;

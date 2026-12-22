@@ -7,6 +7,7 @@ import type { Logger } from "../logging/logger.ts";
 import type { BackgroundChoice } from "../providers/background.ts";
 import type { ExtraModelChoice } from "../providers/extra-models.ts";
 import type { SecretStore } from "../secrets/store.ts";
+import type { StudioRoots } from "../shared/studio-roots.ts";
 import type { ActivityLog } from "./activity-log.ts";
 import type { ExtraSettings } from "./harness-settings.ts";
 
@@ -112,6 +113,8 @@ export type ConversationOptions = {
    * level used last). Read at every use; an empty or unknown model keeps the one used last.
    */
   newConversation?: () => { model: string; thinking: string };
+  /** What the studios that are on bring: skills, agents and hooks. */
+  studioRoots?: StudioRoots;
   log: Logger;
   /** The owner's folder, whose `skills` folder holds the owner's Workstation skills. */
   workstationHome?: string;
