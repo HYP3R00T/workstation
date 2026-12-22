@@ -33,6 +33,7 @@ import {
   silentLogger,
 } from "./logging/logger.ts";
 import { Updates } from "./machine/about.ts";
+import { LoadHistory } from "./machine/load.ts";
 import { PreferencesStore } from "./preferences/store.ts";
 import { createEchoProvider } from "./providers/echo.ts";
 import { ExtraModelChoice } from "./providers/extra-models.ts";
@@ -375,6 +376,8 @@ export async function startCore(
       admin.ops.usageDays = (count) => usageDays.list(count);
     const terminals = new Terminals();
     const updates = new Updates(home.core);
+    const load = new LoadHistory();
+    load.start();
     // Only the owner's own Core asks the remote on its own; tests and previews, with a machine folder of their own, never.
     if (
       options.home === undefined &&
@@ -382,6 +385,7 @@ export async function startCore(
     )
       updates.start();
     const handler = createHandler({
+      load,
       updates,
       machineHome: home.root,
       folders: async () => ({
@@ -475,6 +479,7 @@ export async function startCore(
       close: () => {
         closing ??= (async () => {
           clearInterval(archiveSweep);
+          load.close();
           updates.close();
           await terminals.closeAll();
           usageDays.close();

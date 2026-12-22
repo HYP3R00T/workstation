@@ -14,6 +14,7 @@ import type { PathOpener } from "../files/open-path.ts";
 import type { Terminals } from "../files/terminals.ts";
 import type { Logger } from "../logging/logger.ts";
 import type { Updates } from "../machine/about.ts";
+import type { LoadHistory } from "../machine/load.ts";
 import {
   PreferencesError,
   type PreferencesStore,
@@ -36,6 +37,8 @@ export type HttpOptions = {
   providers: ProviderHost;
   preferences: PreferencesStore;
   scheduler: Scheduler;
+  /** The machine's CPU and memory, now and over the last minutes. */
+  load: LoadHistory;
   /** Update checks and Update now. */
   updates: Updates;
   /** The machine folder, and its logs, for the update script. */

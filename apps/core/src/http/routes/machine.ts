@@ -1,11 +1,16 @@
 // This machine: about, updates, load, and opening a folder elsewhere.
 
 import { statfs } from "node:fs/promises";
-import { cpus, freemem, homedir, hostname, loadavg, totalmem } from "node:os";
-import { OpenIn } from "@workstation/protocol";
+import { cpus, freemem, homedir, hostname, totalmem } from "node:os";
+import {
+  type MachineDetail,
+  type MachineLoad,
+  OpenIn,
+} from "@workstation/protocol";
 import { aboutInfo, listLicences } from "../../machine/about.ts";
 import { findCommands } from "../../machine/commands.ts";
 import { findOpenInApps, openIn } from "../../machine/open-in.ts";
+import { Programs } from "../../machine/programs.ts";
 import { RequestError } from "../../shared/errors.ts";
 import type { Api } from "../router.ts";
 
@@ -57,26 +62,31 @@ export function machineRoutes({ on, options }: Api): void {
   on("GET", "/api/machine/commands", async () => ({
     commands: await findCommands(),
   }));
-  // The machine's load for the status bar: CPU from the one-minute load average, memory in use.
-  on("GET", "/api/machine", async () => {
+  const programs = new Programs();
+  const memoryUsed = () => totalmem() - freemem();
+  on("GET", "/api/machine", async (): Promise<MachineLoad> => {
     // The disk that holds the home folder, where projects and Workstation's own data usually live.
     const disk = await statfs(homedir()).catch(() => undefined);
-    const cores = cpus().length;
     return {
       hostname: hostname(),
-      cores,
+      cores: cpus().length,
       ...(disk === undefined
         ? {}
         : {
             diskUsed: (disk.blocks - disk.bfree) * disk.bsize,
             diskTotal: disk.blocks * disk.bsize,
           }),
-      cpu: Math.min(
-        100,
-        Math.round(((loadavg()[0] ?? 0) / Math.max(1, cores)) * 100),
-      ),
-      memoryUsed: totalmem() - freemem(),
+      cpu: options.load.cpu(),
+      memoryUsed: memoryUsed(),
       memoryTotal: totalmem(),
+    };
+  });
+  // For the pop-up over the status bar's load, only while it is open.
+  on("GET", "/api/machine/detail", async (): Promise<MachineDetail> => {
+    const found = await programs.read(memoryUsed());
+    return {
+      history: options.load.history(),
+      ...(found === undefined ? {} : { programs: found }),
     };
   });
 }
