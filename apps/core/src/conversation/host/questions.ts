@@ -10,6 +10,12 @@ import type { ConversationId, TaskId } from "../../engine/durable.ts";
 import { QUESTION_ANSWER_ENTRY } from "../../engine/mapping.ts";
 import { given } from "../../given.ts";
 import { envelope } from "../../provenance/envelope.ts";
+import { decisionMessage } from "../../tools/agent/decisions.ts";
+import {
+  AgentMessage,
+  agentLive,
+  MESSAGE_TASK,
+} from "../../tools/agent/tasks.ts";
 import {
   AskSignal,
   answerSummary,
@@ -18,12 +24,6 @@ import {
   type HeldQuestion,
   type WorkerLink,
 } from "../../tools/ask.ts";
-import {
-  AgentMessage,
-  agentLive,
-  decisionMessage,
-  MESSAGE_TASK,
-} from "../../tools/background-agents.ts";
 import {
   type StoredQuestion,
   WorkspaceError,

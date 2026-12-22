@@ -2,7 +2,7 @@
 
 import { type ConversationInfo, provenance } from "@workstation/protocol";
 import { obj, opt, str } from "../../engine/schema.ts";
-import { readOwnerRequest } from "../../tools/child-agent.ts";
+import { readOwnerRequest } from "../../tools/agent/owner-request.ts";
 import { projectFor, projectOfSection } from "./scope.ts";
 import { adminTool } from "./tool.ts";
 

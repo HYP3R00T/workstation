@@ -14,7 +14,7 @@ import { PROFILES, withOperating } from "../../profiles/profiles.ts";
 import { envelope } from "../../provenance/envelope.ts";
 import { folderFilesSection } from "../../skills/folder-files.ts";
 import { READ_TOOL, skillsList } from "../../skills/skills.ts";
-import { AGENT_TOOL } from "../../tools/agent.ts";
+import { AGENT_TOOL } from "../../tools/agent/tool.ts";
 import { instructionLayers } from "../instruction-layers.ts";
 import { layerSource, segment, tokens } from "../prompt-preview.ts";
 import {

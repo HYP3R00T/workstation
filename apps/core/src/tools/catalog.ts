@@ -23,7 +23,7 @@ import {
   type ImageProcessor,
 } from "../engine/durable-tools.ts";
 import { createSecretsExtension } from "../secrets/mask.ts";
-import { agentsGroup } from "./agent.ts";
+import { agentsGroup } from "./agent/tool.ts";
 import { askGroup } from "./ask.ts";
 import { switchAt } from "./switches.ts";
 

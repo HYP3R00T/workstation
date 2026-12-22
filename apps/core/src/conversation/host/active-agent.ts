@@ -16,7 +16,7 @@ import {
   startsOf,
 } from "../../profiles/profiles.ts";
 import { skillText } from "../../skills/skills.ts";
-import { AGENT_TOOL } from "../../tools/agent.ts";
+import { AGENT_TOOL } from "../../tools/agent/tool.ts";
 import { replaced } from "../edits.ts";
 import {
   folderFor,

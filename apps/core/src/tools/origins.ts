@@ -32,7 +32,7 @@ const CORE_FILES: Record<string, string> = {
     BUILTINS.map((builtin) => [builtin.id, builtin.file] as const),
   ),
   ask: "./ask.ts",
-  agents: "./agent.ts",
+  agents: "./agent/tool.ts",
   skills: "../skills/skills.ts",
   stub: "../providers/stub.ts",
 };

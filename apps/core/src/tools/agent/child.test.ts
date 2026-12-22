@@ -2,14 +2,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Provenance } from "@workstation/protocol";
-import type { EntryRecord } from "../engine/durable.ts";
-import { PROJECT_UPDATE_ENTRY, USER_ENTRY } from "../engine/mapping.ts";
-import {
-  agentInput,
-  hasOpenQuestions,
-  ownerRequestOf,
-  reportOf,
-} from "./child-agent.ts";
+import type { EntryRecord } from "../../engine/durable.ts";
+import { PROJECT_UPDATE_ENTRY, USER_ENTRY } from "../../engine/mapping.ts";
+import { agentInput, hasOpenQuestions, reportOf } from "./child.ts";
+import { ownerRequestOf } from "./owner-request.ts";
 
 const done = { status: "done" };
 const text = (value: string) => [{ type: "text", text: value }];

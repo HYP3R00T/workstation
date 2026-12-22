@@ -1,7 +1,7 @@
 // Grading a worker's report against what it did: Core reads the worker's tool calls and their output, and checks
 // that what the report claims (committed, pushed, tests or checks pass) has evidence there, and that checks ran when
 // files changed. No model call. A failed grade sends the worker back once with the failure named (the reporter task
-// in tools/background-agents.ts); the result is the work row's outcome. See docs/discovery/outcomes-and-models.md.
+// in tools/agent/tasks.ts); the result is the work row's outcome. See docs/discovery/outcomes-and-models.md.
 
 /** One tool call a worker made, with what it returned. */
 export type ToolRun = {

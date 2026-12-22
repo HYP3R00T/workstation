@@ -2,7 +2,7 @@
 
 import type { AskAnswer, AskQuestion } from "@workstation/protocol";
 import { obj, oneOf, opt, str } from "../../engine/schema.ts";
-import { readOwnerRequest } from "../../tools/child-agent.ts";
+import { readOwnerRequest } from "../../tools/agent/owner-request.ts";
 import { adminTool } from "./tool.ts";
 
 /** The owner's words as an answer value: an option by its id or label, yes or no, or the text itself. */

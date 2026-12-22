@@ -2,7 +2,7 @@
 import type { Page, SubagentInfo, SubagentList } from "@workstation/protocol";
 import type { Channel } from "../../engine/channel.ts";
 import type { ConversationId } from "../../engine/durable.ts";
-import { ANCHOR_TASK, MESSAGE_TASK } from "../../tools/background-agents.ts";
+import { ANCHOR_TASK, MESSAGE_TASK } from "../../tools/agent/tasks.ts";
 import { WorkspaceError } from "../workspace.ts";
 import { context, HostPart } from "./part.ts";
 

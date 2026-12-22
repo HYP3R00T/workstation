@@ -2,8 +2,8 @@
 
 import { DEFAULT_ADMIN_MODE } from "@workstation/protocol/settings";
 import { obj, oneOf, opt, str } from "../../engine/schema.ts";
+import { readOwnerRequest } from "../../tools/agent/owner-request.ts";
 import { AskSignal } from "../../tools/ask.ts";
-import { readOwnerRequest } from "../../tools/child-agent.ts";
 import { adminTool, modeRank, refusal } from "./tool.ts";
 
 export const adminDev = adminTool({

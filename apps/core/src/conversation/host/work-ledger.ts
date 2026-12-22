@@ -7,7 +7,7 @@ import {
   type UserEntryData,
 } from "../../engine/mapping.ts";
 import { given } from "../../given.ts";
-import { type AnswerMessage, reportOf } from "../../tools/child-agent.ts";
+import { type AnswerMessage, reportOf } from "../../tools/agent/child.ts";
 import { gradeReport, retryMessage } from "../grade.ts";
 import {
   finished,
