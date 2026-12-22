@@ -1,0 +1,187 @@
+// What Core and a studio's process say to each other over the channel between them, as JSON: each side has handlers the
+// other calls by name, and a call may be answered, fail, or be given up.
+
+import type {
+  StudioConversations,
+  StudioRequest,
+  StudioTool,
+  ToolResult,
+} from "@workstation/studio-api";
+
+/** A tool as Core needs it: all but the code, which stays in the studio's process. */
+export type StudioToolInfo = Omit<StudioTool, "run">;
+
+/** What Core asks of a studio's process (runner.ts). */
+export type StudioSide = {
+  /** Loads the built Core part, without starting it. */
+  load(about: {
+    id: string;
+    file: string;
+    folder: string;
+    dataFolder: string;
+    project: { id: string; folders: string[] };
+  }): Promise<void>;
+  /** Runs its `activate`; answers with the tools it registered. */
+  activate(): Promise<StudioToolInfo[]>;
+  /** Calls a route; undefined when it has none by that method and path. */
+  route(
+    request: StudioRequest,
+  ): Promise<{ status: number; body: unknown } | undefined>;
+  tool(
+    call: { name: string; args: unknown; conversationId: number },
+    signal: AbortSignal,
+  ): Promise<ToolResult>;
+  /** Its project's folders changed. */
+  folders(folders: string[]): void;
+  ping(): void;
+  /** Runs what it left with `onStop`. */
+  stop(): Promise<void>;
+};
+
+/** What a studio's process asks of Core (process.ts). */
+export type CoreSide = {
+  event(event: { type: string; data: unknown }): void;
+  log(line: { message: string; detail?: Record<string, unknown> }): void;
+  /** An error nothing caught: the process ends after it. */
+  crashed(error: { message: string; stack?: string }): void;
+  open(input: {
+    key: string;
+    title?: string;
+  }): ReturnType<StudioConversations["open"]>;
+  send(input: {
+    key: string;
+    text: string;
+    title?: string;
+  }): ReturnType<StudioConversations["send"]>;
+  list(): ReturnType<StudioConversations["list"]>;
+};
+
+type Failure = { message: string; stack?: string };
+
+export type Message =
+  | { call: string; data?: unknown; id?: number }
+  | { answer: number; value?: unknown; error?: Failure }
+  | { giveUp: number };
+
+// biome-ignore lint/suspicious/noExplicitAny: each side's handlers are typed where it is made
+type Side = { [name: string]: (data: any, signal: AbortSignal) => unknown };
+type Input<Handler> = Handler extends (data: infer Data, ...rest: never) => void
+  ? unknown extends Data
+    ? []
+    : [data: Data]
+  : [];
+
+export function failureOf(error: unknown): Failure {
+  return error instanceof Error
+    ? {
+        message: error.message,
+        ...(error.stack === undefined ? {} : { stack: error.stack }),
+      }
+    : { message: String(error) };
+}
+
+export class Line<Theirs> {
+  readonly #post: (message: Message) => void;
+  readonly #mine: Side;
+  #last = 0;
+  readonly #waiting = new Map<
+    number,
+    { resolve(value: unknown): void; reject(error: Error): void }
+  >();
+  readonly #running = new Map<number, AbortController>();
+  #closed: Error | undefined;
+
+  constructor(post: (message: Message) => void, mine: Side) {
+    this.#post = post;
+    this.#mine = mine;
+  }
+
+  /** Calls the other side's `name` and waits for its answer; `signal` gives the call up there. */
+  ask<Name extends keyof Theirs & string>(
+    name: Name,
+    data: Input<Theirs[Name]>[0],
+    signal?: AbortSignal,
+  ): Promise<
+    Theirs[Name] extends (...args: never) => infer Result
+      ? Awaited<Result>
+      : never
+  > {
+    if (this.#closed !== undefined) return Promise.reject(this.#closed);
+    const id = ++this.#last;
+    return new Promise((resolve, reject) => {
+      const giveUp = () => this.#post({ giveUp: id });
+      const settle = () => {
+        this.#waiting.delete(id);
+        signal?.removeEventListener("abort", giveUp);
+      };
+      this.#waiting.set(id, {
+        resolve: (value) => {
+          settle();
+          resolve(value as never);
+        },
+        reject: (error) => {
+          settle();
+          reject(error);
+        },
+      });
+      try {
+        this.#post({ call: name, data, id });
+      } catch (error) {
+        settle();
+        reject(error);
+        return;
+      }
+      if (signal?.aborted === true) giveUp();
+      else signal?.addEventListener("abort", giveUp, { once: true });
+    });
+  }
+
+  /** Calls the other side's `name` without waiting for anything. */
+  tell<Name extends keyof Theirs & string>(
+    name: Name,
+    data: Input<Theirs[Name]>[0],
+  ): void {
+    if (this.#closed === undefined) this.#post({ call: name, data });
+  }
+
+  /** Takes a message from the other side; anything else on the channel is ignored. */
+  async take(message: unknown): Promise<void> {
+    if (typeof message !== "object" || message === null) return;
+    const it = message as Message;
+    if ("answer" in it) {
+      const waiting = this.#waiting.get(it.answer);
+      if (it.error === undefined) return waiting?.resolve(it.value);
+      const error = new Error(it.error.message);
+      if (it.error.stack !== undefined) error.stack = it.error.stack;
+      return waiting?.reject(error);
+    }
+    if ("giveUp" in it) return this.#running.get(it.giveUp)?.abort();
+    if (!("call" in it)) return;
+    const handler = this.#mine[it.call];
+    if (handler === undefined) return;
+    const { id } = it;
+    if (id === undefined) return void handler(it.data, NEVER);
+    const running = new AbortController();
+    this.#running.set(id, running);
+    const answer = (message: Message) => {
+      if (this.#closed === undefined) this.#post(message);
+    };
+    try {
+      const value = await handler(it.data, running.signal);
+      answer({ answer: id, value });
+    } catch (error) {
+      answer({ answer: id, error: failureOf(error) });
+    } finally {
+      this.#running.delete(id);
+    }
+  }
+
+  /** The other side is gone: every call still waiting fails with `error`, and so does every later one. */
+  close(error: Error): void {
+    this.#closed = error;
+    for (const waiting of [...this.#waiting.values()]) waiting.reject(error);
+    for (const running of this.#running.values()) running.abort();
+  }
+}
+
+const NEVER = new AbortController().signal;

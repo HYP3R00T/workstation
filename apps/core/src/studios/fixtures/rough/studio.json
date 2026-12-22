@@ -1,0 +1,6 @@
+{
+  "id": "rough",
+  "name": "Rough studio",
+  "description": "A test studio that crashes, loops and starts programs when told to",
+  "core": "core/index.ts"
+}

@@ -6,7 +6,7 @@ A studio is a folder that adds screens and tools to Workstation, such as the vid
 
 ```text
 studio.json      id, name, description, and the two parts
-core/index.ts    runs inside Core: tools, routes, events, storage
+core/index.ts    runs in a process of its own: tools, routes, events, storage
 web/index.tsx    runs inside the web app: screens and tool cards
 AGENTS.md        how an agent edits this studio
 ```
@@ -24,12 +24,21 @@ Core looks in `~/.workstation/studios` and in the folders added in Preferences, 
 
 This guards against mistakes. It is not a wall: a studio's code could work around it.
 
+## Its process
+
+Each studio's Core part runs in a Node process of its own (`process.ts` on Core's side, `runner.ts` inside it), so an error or an endless loop in one reaches neither Core nor another studio. They talk in JSON over a channel (`wire.ts`): Core calls the studio's routes and tools, and the studio calls Core for conversations, events and the log. Storage is files, which the studio writes itself.
+
+- A studio that crashes shows its error and starts again after 1 s, 5 s, 30 s and 2 minutes. After the fifth crash in a row it stays off until it changes or is reloaded.
+- One that answers nothing for 30 seconds is ended and counts as crashed. One that has not started after 60 seconds is ended.
+- A stop runs its `onStop`, for at most 5 seconds, then ends its process and every program it started. A program that should outlive the studio must be started detached. When Core itself is killed, the studio's process notices within a second and ends the same way.
+- What it prints goes to Core's log.
+
 ## Reloading
 
-Core watches the folder. On a change it loads the new code first. If that fails, the running version stays and the error shows in the studio's status. If it works, the old version is stopped and everything it registered is taken back. State kept in a module's variables is lost, so a studio keeps its state in storage. Screens are built by Core with React and `@workstation/ui` taken from the app, and a failed build keeps the last good one.
+Core watches the folder. On a change it loads the new code first. If that fails, the running version stays and the error shows in the studio's status. If it works, the old version is stopped, with everything it registered, and the new one starts; if that fails, the old one starts again. State kept in a module's variables is lost, so a studio keeps its state in storage. Screens are built by Core with React and `@workstation/ui` taken from the app, and a failed build keeps the last good one.
 
 A studio may draw its own tools' calls in the chat with `ctx.cards.tool(name, Component)`. If the card fails, the usual row is shown.
 
 ## Not built
 
-Starting with every studio off after one breaks Core, worker processes that Core supervises, and installing from a catalog.
+Installing from a catalog.

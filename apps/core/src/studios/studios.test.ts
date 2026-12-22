@@ -60,7 +60,7 @@ describe("studios in a running Core", () => {
       log: silentLogger,
       picker: null,
       userHome: join(base, "home"),
-      watchStudios: false,
+      studios: { watch: false },
     });
     cookie = await signIn(core.url, core.home.token);
   });

@@ -1,6 +1,6 @@
 // A studio's tools as a tool group, for the conversations of its own project.
 
-import type { StudioManifest, StudioTool } from "@workstation/studio-api";
+import type { StudioManifest, ToolResult } from "@workstation/studio-api";
 import {
   defineExtension,
   defineTool,
@@ -9,6 +9,7 @@ import {
 import { unsafe } from "../engine/schema.ts";
 import type { ToolGroupEntry } from "../tools/catalog.ts";
 import { messageOf } from "./helpers.ts";
+import type { StudioToolInfo } from "./wire.ts";
 
 export const groupId = (id: string) => `studio:${id}`;
 
@@ -20,7 +21,12 @@ function studioToolName(id: string, name: string): string {
 export function toolGroup(
   manifest: StudioManifest,
   projectId: string,
-  tools: StudioTool<Record<string, unknown>>[],
+  tools: readonly StudioToolInfo[],
+  /** Runs a tool in the studio's process. */
+  run: (
+    call: { name: string; args: unknown; conversationId: number },
+    signal: AbortSignal | undefined,
+  ) => Promise<ToolResult>,
 ): ToolGroupEntry {
   const registrations: ToolRegistration[] = tools.map((tool) =>
     defineTool({
@@ -30,10 +36,10 @@ export function toolGroup(
       replay: "unsafe",
       execute: async (args, api, context) => {
         try {
-          const result = await tool.run(args as Record<string, unknown>, {
-            signal: context.abortSignal,
-            conversationId: api.conversationId,
-          });
+          const result = await run(
+            { name: tool.name, args, conversationId: api.conversationId },
+            context.abortSignal,
+          );
           const text = typeof result === "string" ? result : result.text;
           const isError =
             typeof result === "string" ? false : result.isError === true;

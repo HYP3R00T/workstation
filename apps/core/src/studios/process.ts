@@ -1,0 +1,190 @@
+// A studio's process, from Core's side: starting it, calling into it, noticing that it ended or hangs, and ending it
+// with every program it started. What runs inside it is runner.ts.
+
+import { type ChildProcess, fork } from "node:child_process";
+import { createInterface } from "node:readline";
+import { setTimeout as delay } from "node:timers/promises";
+import { fileURLToPath } from "node:url";
+import {
+  type CoreSide,
+  Line,
+  type StudioSide,
+  type StudioToolInfo,
+} from "./wire.ts";
+
+const RUNNER = fileURLToPath(new URL("./runner.ts", import.meta.url));
+
+/** How long a studio may take to load and start: longer work belongs after `activate` returns. */
+const START_MS = 60_000;
+/** How long a studio may take over its `onStop` before it is ended anyway. */
+const STOP_MS = 5_000;
+/** How long a studio may go without answering Core at all. */
+const STUCK_MS = 30_000;
+
+type StudioProcessOptions = {
+  about: Parameters<StudioSide["load"]>[0];
+  core: Omit<CoreSide, "crashed">;
+  /** What it prints. */
+  print(line: string): void;
+  stuckMs?: number | undefined;
+};
+
+export class StudioProcess {
+  readonly #child: ChildProcess;
+  readonly #line: Line<StudioSide>;
+  readonly #about: StudioProcessOptions["about"];
+  /** Why it ended, known before it has. */
+  #why: Error | undefined;
+  /** The last thing it printed as an error, which says more than an exit code. */
+  #lastError = "";
+  readonly startedAt = Date.now();
+  /** Resolves once it has ended, with why. */
+  readonly ended: Promise<Error>;
+
+  constructor({
+    about,
+    core,
+    print,
+    stuckMs = STUCK_MS,
+  }: StudioProcessOptions) {
+    this.#about = about;
+    // Core's own `node --watch` would have the studio report its files to Core.
+    const { WATCH_REPORT_DEPENDENCIES: _watch, ...env } = process.env;
+    // Its own process group, so what it started ends with it.
+    this.#child = fork(RUNNER, [], {
+      cwd: about.dataFolder,
+      env,
+      execArgv: ["--enable-source-maps"],
+      detached: true,
+      stdio: ["ignore", "pipe", "pipe", "ipc"],
+    });
+    const child = this.#child;
+    this.#line = new Line<StudioSide>((message) => child.send(message), {
+      ...core,
+      crashed: ({ message, stack }: Parameters<CoreSide["crashed"]>[0]) => {
+        this.#why ??= Object.assign(new Error(message), { stack });
+      },
+    });
+    child.on("message", (message) => void this.#line.take(message));
+    if (child.stdout !== null)
+      createInterface(child.stdout).on("line", (line) => print(line));
+    if (child.stderr !== null)
+      createInterface(child.stderr).on("line", (line) => {
+        if (line.trim() !== "" && !this.#lastError.startsWith("FATAL ERROR"))
+          this.#lastError = line.trim();
+        print(line);
+      });
+    this.ended = this.#watchEnd();
+    this.#watchStuck(stuckMs);
+  }
+
+  async #watchEnd(): Promise<Error> {
+    const child = this.#child;
+    let ending = "";
+    await new Promise<void>((done) => {
+      child.on("error", (error) => {
+        // A failed send says so here too; the end itself is what counts then.
+        if (child.pid !== undefined) return;
+        this.#why ??= error;
+        done();
+      });
+      // Its last messages are read before the channel closes, which may be after it has ended.
+      child.once("disconnect", () => {
+        this.kill();
+        if (child.exitCode !== null || child.signalCode !== null) done();
+      });
+      child.once("exit", (code, signal) => {
+        ending = signal === null ? `exit code ${code}` : `signal ${signal}`;
+        this.kill();
+        if (!child.connected) done();
+      });
+    });
+    const why =
+      this.#why ??
+      new Error(
+        this.#lastError === ""
+          ? `Its process ended with ${ending}.`
+          : `${this.#lastError} (${ending})`,
+      );
+    this.#line.close(why);
+    return why;
+  }
+
+  /** Ends it when it answers nothing for `stuckMs`. Counted in tries, so a computer that slept is not taken for that. */
+  #watchStuck(stuckMs: number): void {
+    let unanswered = 0;
+    const timer = setInterval(() => {
+      if (unanswered >= 3)
+        return this.kill(
+          `It answered nothing for ${Math.round(stuckMs / 1000)} seconds: something in it runs without a pause.`,
+        );
+      unanswered += 1;
+      this.#line.ask("ping", undefined).then(
+        () => {
+          unanswered = 0;
+        },
+        () => {},
+      );
+    }, stuckMs / 3);
+    timer.unref();
+    void this.ended.then(() => clearInterval(timer));
+  }
+
+  /** Loads the studio's code, without starting it. */
+  load(): Promise<void> {
+    return this.#inTime(this.#line.ask("load", this.#about));
+  }
+
+  /** Starts it; gives the tools it registered. */
+  activate(): Promise<StudioToolInfo[]> {
+    return this.#inTime(this.#line.ask("activate", undefined));
+  }
+
+  async #inTime<T>(work: Promise<T>): Promise<T> {
+    const timer = setTimeout(
+      () => this.kill(`It did not start within ${START_MS / 1000} seconds.`),
+      START_MS,
+    );
+    try {
+      return await work;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  readonly route = (request: Parameters<StudioSide["route"]>[0]) =>
+    this.#line.ask("route", request);
+
+  readonly tool = (
+    call: Parameters<StudioSide["tool"]>[0],
+    signal: AbortSignal | undefined,
+  ) => this.#line.ask("tool", call, signal);
+
+  setFolders(folders: string[]): void {
+    this.#line.tell("folders", folders);
+  }
+
+  /** Lets it stop what it runs, then ends it. */
+  async stop(): Promise<void> {
+    const late = new AbortController();
+    await Promise.race([
+      this.#line.ask("stop", undefined).catch(() => {}),
+      delay(STOP_MS, undefined, { signal: late.signal }).catch(() => {}),
+    ]);
+    late.abort();
+    this.kill();
+    await this.ended;
+  }
+
+  /** Ends it and everything it started, at once. */
+  kill(why?: string): void {
+    if (why !== undefined) this.#why ??= new Error(why);
+    const { pid } = this.#child;
+    if (pid === undefined) return;
+    try {
+      process.kill(-pid, "SIGKILL");
+    } catch {
+      // Nothing of it is left.
+    }
+  }
+}

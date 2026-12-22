@@ -1,0 +1,264 @@
+// One studio's Core part: built, run in a process of its own (process.ts), swapped for a new build when that works,
+// started again after a crash, and stopped. Its calls come one after another; the loader (host.ts) sees to that.
+
+import { mkdir, rm } from "node:fs/promises";
+import { join } from "node:path";
+import type { Project } from "@workstation/protocol";
+import type { StudioManifest, StudioRequest } from "@workstation/studio-api";
+import type { ConversationHost } from "../conversation/host.ts";
+import type { Logger } from "../logging/logger.ts";
+import { buildCore } from "./build.ts";
+import { studioConversations, studioProject } from "./conversations.ts";
+import { messageOf } from "./helpers.ts";
+import { StudioProcess } from "./process.ts";
+import { groupId, toolGroup } from "./tool-group.ts";
+
+/** How long after a crash a studio starts again, each time longer; after the last it waits for a change or a reload. */
+const PAUSES_MS = [1_000, 5_000, 30_000, 120_000];
+/** A studio that ran this long before it crashed gets all its tries again. */
+const STEADY_MS = 5 * 60_000;
+
+type CorePartOptions = {
+  id: string;
+  /** Its folder and studio.json, as they are now. */
+  studio(): { folder: string; manifest: StudioManifest };
+  /** Where its data and builds go. */
+  dataFolder: string;
+  conversations: ConversationHost;
+  log: Logger;
+  /** An event for its screens. */
+  event(type: string, data: unknown): void;
+  /** It crashed, or runs again. */
+  changed(): void;
+  /** Puts work after what is already being done to the studio. */
+  turn(work: () => Promise<void>): Promise<void>;
+  pauses?: readonly number[] | undefined;
+  stuckMs?: number | undefined;
+};
+
+export class CorePart {
+  readonly #options: CorePartOptions;
+  #process: StudioProcess | undefined;
+  #starting: StudioProcess | undefined;
+  /** The build that ran last, to go back to or start again. */
+  #file: string | undefined;
+  /** Crashes in a row. */
+  #crashes = 0;
+  #retry: NodeJS.Timeout | undefined;
+  #closed = false;
+  /** Why it is not running, or why its last change was not taken. */
+  error: string | undefined;
+
+  constructor(options: CorePartOptions) {
+    this.#options = options;
+  }
+
+  get running(): boolean {
+    return this.#process !== undefined;
+  }
+
+  /** It crashed, and starts again on its own or not until it changes. */
+  get crashed(): boolean {
+    return this.#crashes > 0;
+  }
+
+  /** Calls one of its routes; undefined when it has none by that method and path. */
+  async route(
+    request: StudioRequest,
+  ): Promise<{ status: number; body: unknown } | undefined> {
+    if (this.#process === undefined)
+      return {
+        status: 503,
+        body: { error: this.error ?? "The studio is not running." },
+      };
+    return this.#process.route(request);
+  }
+
+  /**
+   * Builds it and runs it in place of the old one. A build or import that fails, or an `activate` that throws, leaves
+   * the last good version running.
+   */
+  async load(): Promise<void> {
+    const { id, log, dataFolder } = this.#options;
+    const { folder, manifest } = this.#options.studio();
+    if (manifest.core === undefined) return;
+    const old = this.#file;
+    let file: string | undefined;
+    let fresh: StudioProcess;
+    try {
+      file = await buildCore(folder, manifest.core, join(dataFolder, ".build"));
+      fresh = await this.#prepare(file);
+    } catch (error) {
+      this.error = `Its Core part did not load: ${messageOf(error)}`;
+      log.warn(`studio ${id} did not load`, { error });
+      if (file !== undefined) await rm(file, { force: true });
+      return;
+    }
+    await this.#end();
+    this.#crashes = 0;
+    try {
+      await this.#activate(fresh);
+      this.#file = file;
+      this.error = undefined;
+      if (old !== undefined) await rm(old, { force: true });
+      log.info(`studio ${id} running`);
+    } catch (error) {
+      this.error = `Its Core part failed to start: ${messageOf(error)}`;
+      log.warn(`studio ${id} failed to start`, { error });
+      await rm(file, { force: true });
+      // Back to the version that worked, started afresh.
+      if (old !== undefined)
+        await this.#prepare(old)
+          .then((again) => this.#activate(again))
+          .catch(() => {});
+      if (this.#process === undefined) this.#dropTools();
+    }
+  }
+
+  /** Ends one that is still loading or starting, so that a stop need not wait for it. */
+  hurry(): void {
+    this.#starting?.kill("It was stopped while it started.");
+  }
+
+  async stop(): Promise<void> {
+    await this.#end();
+    this.#dropTools();
+    if (this.#file !== undefined) await rm(this.#file, { force: true });
+    this.#file = undefined;
+    this.#crashes = 0;
+    this.error = undefined;
+  }
+
+  /** Stops it for good. */
+  close(): void {
+    this.#closed = true;
+    this.hurry();
+  }
+
+  #project(): Project {
+    const { conversations, id } = this.#options;
+    const project = studioProject(conversations, id);
+    if (project === undefined) throw new Error("Its project is gone.");
+    return project;
+  }
+
+  /** A process with the studio's code loaded and not started. */
+  async #prepare(file: string): Promise<StudioProcess> {
+    const { id, conversations, log, dataFolder, event } = this.#options;
+    const { folder, manifest } = this.#options.studio();
+    const project = this.#project();
+    await mkdir(dataFolder, { recursive: true });
+    if (this.#closed) throw new Error("Core is stopping.");
+    const own = studioConversations(conversations, manifest, dataFolder);
+    const fresh = new StudioProcess({
+      about: {
+        id,
+        file,
+        folder,
+        dataFolder,
+        project: { id: project.id, folders: [...project.folders] },
+      },
+      core: {
+        event: ({ type, data }) => event(type, data),
+        log: ({ message, detail }) =>
+          log.info(`studio ${id}: ${message}`, detail),
+        open: ({ key, title }) => own.open(key, title),
+        send: ({ key, text, ...options }) => own.send(key, text, options),
+        list: () => own.list(),
+      },
+      print: (line) => log.info(`studio ${id}: ${line}`),
+      stuckMs: this.#options.stuckMs,
+    });
+    this.#starting = fresh;
+    try {
+      await fresh.load();
+      return fresh;
+    } catch (error) {
+      this.#starting = undefined;
+      fresh.kill();
+      throw error;
+    }
+  }
+
+  /** Starts a loaded process and makes it the studio's, until it ends. */
+  async #activate(fresh: StudioProcess): Promise<void> {
+    const { id, conversations } = this.#options;
+    try {
+      const tools = await fresh.activate();
+      this.#dropTools();
+      if (tools.length > 0)
+        conversations.tools.addToolGroup(
+          toolGroup(
+            this.#options.studio().manifest,
+            this.#project().id,
+            tools,
+            async (call, signal) => {
+              if (this.#process === undefined)
+                throw new Error(this.error ?? "It is not running.");
+              return this.#process.tool(call, signal);
+            },
+          ),
+        );
+    } catch (error) {
+      fresh.kill();
+      throw error;
+    } finally {
+      this.#starting = undefined;
+    }
+    this.#process = fresh;
+    let folders: string | undefined;
+    const unfollow = conversations.store.subscribeWorkspace(() => {
+      const now = studioProject(conversations, id)?.folders ?? [];
+      if (folders !== now.join("\n")) fresh.setFolders([...now]);
+      folders = now.join("\n");
+    });
+    void fresh.ended.then((error) => {
+      unfollow();
+      if (this.#process !== fresh) return;
+      this.#process = undefined;
+      if (Date.now() - fresh.startedAt > STEADY_MS) this.#crashes = 0;
+      this.#crash(error);
+    });
+  }
+
+  /** It ended by itself, or did not start again: another try after a pause, until there have been enough. */
+  #crash(error: Error): void {
+    const { id, log, turn, changed, pauses = PAUSES_MS } = this.#options;
+    const pause = pauses[this.#crashes];
+    this.#crashes += 1;
+    log.warn(`studio ${id} crashed`, { error });
+    if (pause === undefined) {
+      this.error = `It crashed ${this.#crashes} times and stays off until it changes or is reloaded: ${error.message}`;
+      this.#dropTools();
+    } else {
+      this.error = `It crashed and starts again in ${Math.ceil(pause / 1000)} s: ${error.message}`;
+      this.#retry = setTimeout(() => void turn(() => this.#again()), pause);
+    }
+    changed();
+  }
+
+  async #again(): Promise<void> {
+    if (this.#closed || this.#process !== undefined) return;
+    if (this.#file === undefined || this.#crashes === 0) return;
+    try {
+      await this.#activate(await this.#prepare(this.#file));
+      this.error = undefined;
+      this.#options.changed();
+    } catch (error) {
+      if (!this.#closed) this.#crash(error as Error);
+    }
+  }
+
+  /** Ends its process, if it runs, and the wait to start it again. */
+  async #end(): Promise<void> {
+    clearTimeout(this.#retry);
+    const process = this.#process;
+    this.#process = undefined;
+    await process?.stop();
+  }
+
+  #dropTools(): void {
+    const { conversations, id } = this.#options;
+    conversations.tools.removeToolGroup(groupId(id));
+  }
+}

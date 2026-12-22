@@ -59,7 +59,7 @@ import {
 } from "./storage/home.ts";
 import { acquireLock } from "./storage/lock.ts";
 import { clearBuilds } from "./studios/build.ts";
-import { StudioHost } from "./studios/host.ts";
+import { StudioHost, type StudioTiming } from "./studios/host.ts";
 import { Rtk } from "./tools/rtk.ts";
 import { UsageDays } from "./usage/days.ts";
 import { Subscriptions } from "./usage/subscriptions.ts";
@@ -73,8 +73,8 @@ export type CoreOptions = {
   home?: string;
   /** The owner's folder, over `WORKSTATION_DATA` and the machine's setting. */
   data?: string;
-  /** Reload a studio when its files change. On unless false. */
-  watchStudios?: boolean;
+  /** How studios are watched and started again: for tests. */
+  studios?: StudioTiming;
   /** 0 picks a free port. */
   port?: number;
   /** The built web app to serve; leave out when the web dev server serves it. */
@@ -364,7 +364,7 @@ export async function startCore(
       config: data.studioConfig,
       conversations: opened,
       log,
-      ...(options.watchStudios === false ? { watch: false } : {}),
+      ...options.studios,
     });
     studioHost = studios;
     const usageDays = await UsageDays.open(home.usageDays, async () => {
