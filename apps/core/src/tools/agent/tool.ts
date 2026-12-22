@@ -10,6 +10,7 @@ import type { ToolGroupEntry } from "../catalog.ts";
 import { AGENT_PARAMETERS } from "./args.ts";
 import { childLacks } from "./child.ts";
 import { forwardDecision, linkDecision } from "./decisions.ts";
+import { messageWorkerTool } from "./peers.ts";
 import { startAgent } from "./start.ts";
 import { AgentJoin, AgentMessage, Anchor } from "./tasks.ts";
 import { listAgents, messageAgent, stopAgent, waitForAgent } from "./tend.ts";
@@ -73,10 +74,22 @@ export function agentsGroup(): ToolGroupEntry {
           with: ["list_models", "trace"],
         },
       },
+      {
+        name: messageWorkerTool.name,
+        label: "Message workers",
+        description:
+          "Workers of one agent tell each other what they need to know. Only workers have it.",
+        enabledByDefault: true,
+        workersOnly: true,
+        card: {
+          use: "Work that touches another worker's: a shared file, a decision both need.",
+          avoid: "Reporting: your final answer does that.",
+        },
+      },
     ],
     extension: defineExtension({
       name: "workstation-subagents",
-      tools: [agentTool],
+      tools: [agentTool, messageWorkerTool],
       tasks: [Anchor, AgentMessage, AgentJoin],
       sections: [
         // Only a profile that asks for it gets the list (a coordinator, whose whole job is choosing who does the
@@ -97,6 +110,6 @@ export function agentsGroup(): ToolGroupEntry {
         }),
       ],
     }),
-    registrations: [agentTool],
+    registrations: [agentTool, messageWorkerTool],
   };
 }

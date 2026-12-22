@@ -79,6 +79,7 @@ describe("workers sharing the machine", () => {
 
   test("a child past its tokens is stopped, and its report says why", async () => {
     await set({ "agent.taskTokens": "1000" });
+    await s.request("PUT", "/api/tools", { tools: { stub_report: true } });
     const id = await parent();
     // Its first step has been paid for while its tool still prints.
     const { text, isError } = await s.tool(id, "agent", {

@@ -62,6 +62,8 @@ type ToolLevels = {
   conversation?: ToolSwitches | undefined;
   /** The conversation's project, for groups offered only in one project (a studio's). */
   projectId?: string | undefined;
+  /** Another agent started this one, so the tools for workers are its too. */
+  worker?: boolean;
 };
 
 export class ToolCatalog {
@@ -176,7 +178,9 @@ export class ToolCatalog {
           group.scope !== "coordinators",
       )
       .flatMap((group) => {
-        const off = group.tools.filter((tool) => !offered.has(tool.name));
+        const off = group.tools.filter(
+          (tool) => !offered.has(tool.name) && tool.workersOnly !== true,
+        );
         if (off.length === 0) return [];
         const why = group.blockedBy?.();
         return [
@@ -247,11 +251,13 @@ export class ToolCatalog {
             ...(group.projectId !== undefined &&
             group.projectId !== levels.projectId
               ? { unavailable: "Only in its studio's project" }
-              : group.needsFolder && !hasFolder
-                ? { unavailable: "Needs a project folder" }
-                : why !== undefined
-                  ? { unavailable: why }
-                  : {}),
+              : tool.workersOnly === true && levels.worker !== true
+                ? { unavailable: "Only for workers" }
+                : group.needsFolder && !hasFolder
+                  ? { unavailable: "Needs a project folder" }
+                  : why !== undefined
+                    ? { unavailable: why }
+                    : {}),
           };
         }),
       }),

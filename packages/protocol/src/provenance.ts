@@ -37,6 +37,8 @@ export const WakeReason = z.enum([
   "schedule",
   /** An agent it started reported back. */
   "worker_report",
+  /** An agent working beside it, started by the same one, told it something. */
+  "worker_message",
   /** Core told it something. */
   "notice",
   /** A studio sent it something: the owner's gesture there, or the studio's own event. */

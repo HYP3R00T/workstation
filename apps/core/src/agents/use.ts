@@ -32,14 +32,20 @@ export const agentDefs: {
   listed: (conversationId: number) => "none" | "all" | readonly string[];
   /**
    * What a child of this conversation runs with: its instructions, composed for a worker in the same place playing
-   * `role`, and, when its parent keeps its own switches for its workers (a project's coordinator), its tools.
-   * Without `tools` the child has a copy of its parent's. Undefined when Core does not know the conversation.
+   * `role`, and the tools switched on for it. Undefined when Core does not know the conversation.
    */
   worker: (
     conversationId: number,
     role?: string,
     checkout?: Checkout,
-  ) => { tools?: ToolRegistration[]; instructions: string } | undefined;
+  ) =>
+    | {
+        tools: ToolRegistration[];
+        /** The rarely used ones the model is sent too, see ToolCatalog.declared. */
+        modelTools: { add: ToolRegistration[] } | null;
+        instructions: string;
+      }
+    | undefined;
   /**
    * The project's dev worktree, when the conversation starting the worker uses one (a project coordinator whose project
    * has it on, in a git repository). `key` names the start: the worker holds the worktree's turn until it ends.
@@ -194,12 +200,10 @@ export async function configureChild(
   const worker = agentDefs.worker(parentId, role, checkout);
   if (worker !== undefined)
     return configure(tx, childId, {
-      tools:
-        worker.tools === undefined
-          ? { remove }
-          : worker.tools.filter(
-              (tool) => !remove.some((gone) => gone.name === tool.name),
-            ),
+      tools: worker.tools.filter(
+        (tool) => !remove.some((gone) => gone.name === tool.name),
+      ),
+      modelTools: worker.modelTools,
       ...own,
       instructions: worker.instructions,
     });
@@ -238,6 +242,10 @@ export const workers: {
   limitOf: (childId: number) => string | undefined;
   /** Who the agent in a conversation is, for the messages it sends a child or a parent. Core names it. */
   senderOf: (conversationId: number) => MessageSource;
+  /** The other children of the conversation that started this one, that run now. */
+  beside: (conversationId: number) => Promise<{ id: number; title: string }[]>;
+  /** A child was sent something by another: wakes it where it sleeps until a message comes. */
+  told: (conversationId: number) => void;
   /** The dev worktree the worker works in, if its project has one. */
   checkoutOf: (conversationId: number) => Checkout | undefined;
   /** Makes sure the child's own worktree is there before it is sent more. */
@@ -278,6 +286,8 @@ export const workers: {
   turn: async () => {},
   limitOf: () => undefined,
   checkoutOf: () => undefined,
+  beside: async () => [],
+  told: () => {},
   ready: async () => {},
   land: async () => undefined,
   close: async () => {},

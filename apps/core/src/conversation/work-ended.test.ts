@@ -128,6 +128,7 @@ test("a coordinator that goes idle without reporting wakes its delegator; a repo
 test("a coordinator waiting on its own background worker is not woken for, until the worker's answer is handled", async () => {
   const s = await scriptedCore({ adminMode: "full", stubToolLineDelayMs: 10 });
   try {
+    await s.request("PUT", "/api/tools", { tools: { stub_report: true } });
     const d = await delegated(
       s,
       "Start a worker\nin the background run the report tool",

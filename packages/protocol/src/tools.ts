@@ -31,6 +31,8 @@ export const ToolInfo = z.object({
   description: z.string(),
   /** On unless switched off, for the tool's own default. */
   enabledByDefault: z.boolean(),
+  /** Only an agent another agent started can use it. */
+  workersOnly: z.boolean().optional(),
   card: AbilityCard.optional(),
   /** The JSON schema of its arguments, as the model is offered it. Only in `GET /api/tools`. */
   parameters: z.unknown().optional(),

@@ -105,6 +105,7 @@ export class ToolSwitches extends HostPart {
     const profile = profileOf(state, conversation);
     return {
       projectId: projectOf(state, conversation).project?.id,
+      worker: conversation.workerOf !== undefined,
       defaults: strip(levels.defaults),
       project: strip(levels.project),
       profile: strip(this.#profileDefaults(profile)),

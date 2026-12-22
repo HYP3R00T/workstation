@@ -63,6 +63,8 @@ export function connectTools(
   };
   workers.checkoutOf = (id) => host.store.find(id)?.checkout;
   agentDefs.checkout = (parentId, key) => host.workerPlaces.take(parentId, key);
+  workers.beside = (id) => host.subagents.beside(id);
+  workers.told = (id) => host.env.tools.waits.messageCame(id);
   workers.ready = (id) => host.workerPlaces.ready(id);
   workers.land = (id) => host.workerPlaces.land(id);
   workers.close = (id) => host.workerPlaces.close(id);
@@ -121,8 +123,13 @@ export function connectTools(
       draft,
       role,
     );
-    // A child has a copy of its parent's tools, Core's own and a coordinator's alike.
-    return { instructions };
+    // Its parent's switches, as the profile of a worker leaves them.
+    const tools = host.tools.toolsFor(host.store.state, draft);
+    return {
+      instructions,
+      tools,
+      modelTools: host.env.tools.declared(tools),
+    };
   };
   agentDefs.lookup = async (id) => {
     const stored = host.store.find(id);

@@ -45,13 +45,15 @@ export function ActivityMessage({
   const label =
     wake === "worker_report"
       ? `Report from ${sender}`
-      : wake === "delegation"
-        ? `Delegated by ${sender}`
-        : source.kind === "schedule"
-          ? `Scheduled input${source.name ? ` · ${source.name}` : ""}`
-          : source.kind === "studio"
-            ? `Studio input${source.name ? ` · ${source.name}` : ""}`
-            : `Workstation input${source.name ? ` · ${source.name}` : ""}`;
+      : wake === "worker_message"
+        ? `From ${sender}, working beside it`
+        : wake === "delegation"
+          ? `Delegated by ${sender}`
+          : source.kind === "schedule"
+            ? `Scheduled input${source.name ? ` · ${source.name}` : ""}`
+            : source.kind === "studio"
+              ? `Studio input${source.name ? ` · ${source.name}` : ""}`
+              : `Workstation input${source.name ? ` · ${source.name}` : ""}`;
   const details = (
     <>
       <Markdown text={text} />

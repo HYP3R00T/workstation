@@ -68,6 +68,28 @@ export class Subagents extends HostPart {
     return { agents };
   }
 
+  /** The children running beside a child, started by the same conversation, by the first words of their tasks. */
+  async beside(id: number): Promise<{ id: number; title: string }[]> {
+    const own = await this.env.harness.commit(
+      (tx) => tx.conversation(id as ConversationId),
+      context,
+    );
+    if (own?.owner === undefined) return [];
+    const { agents } = await this.agents(Number(own.owner.conversationId));
+    return agents
+      .filter((agent) => agent.id !== id && this.host.runs.busy.has(agent.id))
+      .map((agent) => ({
+        id: agent.id,
+        title:
+          this.store.find(agent.id)?.title ??
+          agent.task
+            .replace(/<\/?message\b[^>]*>/g, "")
+            .replace(/\s+/g, " ")
+            .trim()
+            .slice(0, 80),
+      }));
+  }
+
   /** A page of a child conversation's transcript. Only conversations a task owns are served here. */
   async agentPage(
     id: number,
