@@ -973,18 +973,36 @@ export const adminDelegate = defineTool({
       if (ops.createConversation === undefined)
         throw new Refused("Standalone delegation is not available here.");
       const title = args.title?.trim();
-      const created = await ops.createConversation(
-        {
-          ...(title ? { title } : {}),
-          message: { clientId: crypto.randomUUID(), text: prompt },
-        },
-        from,
+      const handoff = await api.memo(
+        "standalone-delegation-message",
+        crypto.randomUUID(),
+        context,
       );
+      const saved = await api.memo<number>("standalone-conversation", context);
+      let created: ConversationInfo;
+      if (saved === undefined) {
+        created = await ops.createConversation(
+          {
+            ...(title ? { title } : {}),
+            message: { clientId: handoff, text: prompt },
+          },
+          from,
+        );
+        await api.memo("standalone-conversation", created.id, context);
+      } else {
+        const existing = ops
+          .workspace()
+          .conversations.find((item) => item.id === saved);
+        if (existing === undefined)
+          throw new Refused("The delegated conversation no longer exists.");
+        created = existing;
+      }
       const row = await ops.recordWork?.({
         title: prompt,
         owner: "worker",
         conversationId: created.id,
         requestedBy: w.caller,
+        handoff,
       });
       return `Delegated to new conversation "${created.title}" [conversation:${created.id}]${row === undefined ? "" : ` as [work:${row.id}]`}.`;
     }),
