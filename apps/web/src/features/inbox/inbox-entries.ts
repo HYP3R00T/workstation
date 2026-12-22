@@ -79,6 +79,11 @@ export function useEntries(workspace: Workspace | undefined) {
     const board = boardOf(workspace, undefined, unreadSet);
     const where = (id: number) =>
       placeOf(workspace, id).project?.name ?? "Loose";
+    /** What a waiting thread asks, in the question's own words. */
+    const asked = (id: number) =>
+      (workspace.questions ?? []).find(
+        (info) => info.conversationId === id && info.state === "pending",
+      )?.title;
     const needs: Entry[] = [
       ...board.waiting.map(
         (card): Entry => ({
@@ -86,7 +91,7 @@ export function useEntries(workspace: Workspace | undefined) {
           conversationId: card.conversation.id,
           title: card.conversation.title,
           from: where(card.conversation.id),
-          line: "Waiting on your answer",
+          line: asked(card.conversation.id) ?? "Waiting on your answer",
           at: card.conversation.updatedAt,
           kind: "question",
           unread: true,
@@ -211,15 +216,20 @@ export function useEntries(workspace: Workspace | undefined) {
   return { entries, now };
 }
 
-/** How many things need you: the Inbox's first tab, the same count on the rail and in the status bar. */
+/** The state an entry that needs you is in: a failure is red, everything else waits on you. */
+export function entryStatus(entry: Entry): Status {
+  return entry.kind === "error" ? "failed" : "waiting";
+}
+
 /** Opens the Inbox on one entry, as Home's card does. */
 export function chooseEntry(key: string): void {
   tabStore.set("needs");
   chosenStore.set(key);
 }
 
-export function useNeedsYouCount(workspace: Workspace | undefined): number {
-  return useEntries(workspace).entries.needs.length;
+/** What needs you: the Inbox's first tab, the same on the rail, in the status bar and on Home. */
+export function useNeedsYou(workspace: Workspace | undefined): Entry[] {
+  return useEntries(workspace).entries.needs;
 }
 
 /** The chosen entry: the one picked, or the tab's first. */

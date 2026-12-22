@@ -15,7 +15,7 @@ import { useConversation } from "@/features/chat/use-conversation.ts";
 import { GalleryPage } from "@/features/gallery/GalleryPage.tsx";
 import { HomeBackdrop, HomePage } from "@/features/home/HomePage.tsx";
 import { InboxPage } from "@/features/inbox/InboxPage.tsx";
-import { useNeedsYouCount } from "@/features/inbox/inbox-entries.ts";
+import { useNeedsYou } from "@/features/inbox/inbox-entries.ts";
 import type { QuickPick } from "@/features/models/QuickPicks.tsx";
 import { HistoryHost } from "@/features/navigation/HistoryHost.tsx";
 import { FirstRun, useFirstRunDue } from "@/features/onboarding/FirstRun.tsx";
@@ -280,7 +280,7 @@ function Workbench({ conversation }: { conversation: Conversation }) {
     setStudioChatState(open);
     localStorage.setItem("workstation.studio.chat", String(open));
   }, []);
-  const needsYouCount = useNeedsYouCount(workspace);
+  const needsYouCount = useNeedsYou(workspace).length;
   // Not until Core's preferences and the workspace arrive, so a set-up owner never sees it flash.
   const firstRunDue = useFirstRunDue(
     conversation.preferences !== undefined && workspace !== undefined,

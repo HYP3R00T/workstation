@@ -8,7 +8,7 @@ import type { UpdateCheck, Workspace } from "@workstation/protocol";
 import { cn, Hint, StatusDot, StatusIcon } from "@workstation/ui";
 import { ArrowUpCircleIcon, LayoutGridIcon } from "lucide-react";
 import type { ReactNode } from "react";
-import { useNeedsYouCount } from "@/features/inbox/inbox-entries.ts";
+import { useNeedsYou } from "@/features/inbox/inbox-entries.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
 import type { Status } from "@/state/connection.ts";
 import {
@@ -26,6 +26,7 @@ import { useShell } from "@/state/shell.ts";
 import { MachinePopup } from "./MachinePopup.tsx";
 import { Readout, SEGMENT } from "./Readout.tsx";
 import { TokensPopup } from "./TokensPopup.tsx";
+import { NeedsYouPopup, RunningPopup } from "./WorkPopups.tsx";
 
 export function StatusBar({
   status,
@@ -51,8 +52,8 @@ export function StatusBar({
   const conversations = workspace?.conversations ?? [];
   const running = conversations.filter(
     (item) => runState(item, false).kind === "working",
-  ).length;
-  const needsYou = useNeedsYouCount(workspace);
+  );
+  const needsYou = useNeedsYou(workspace);
   const parked = conversations.filter(
     (item) => item.archived !== true && runState(item, false).kind === "parked",
   );
@@ -76,28 +77,43 @@ export function StatusBar({
         <StatusDot tone={connected ? "success" : "danger"} />
         {machine?.hostname ?? "This computer"}
       </Segment>
-      <Segment
-        label={running === 0 ? "Nothing running" : `${running} running`}
-        onClick={() => shell.selectActivity("activity")}
-      >
-        {running === 0 ? (
-          "Nothing running"
-        ) : (
-          <>
-            <StatusIcon status="working" dot />
-            {running} running
-          </>
-        )}
-      </Segment>
-      {needsYou === 0 ? null : (
-        <Segment
-          label={`${needsYou} need${needsYou === 1 ? "s" : ""} you`}
+      {running.length === 0 ? null : (
+        <Readout
+          title="Running"
+          onClick={() => shell.selectActivity("activity")}
+          popup={(close) => (
+            <RunningPopup
+              running={running}
+              workspace={workspace}
+              onOpen={(id) => {
+                close();
+                onOpen?.(id);
+              }}
+            />
+          )}
+        >
+          <StatusIcon status="working" dot />
+          {running.length} running
+        </Readout>
+      )}
+      {needsYou.length === 0 ? null : (
+        <Readout
+          title="Needs you"
           className="text-foreground"
           onClick={() => shell.selectActivity("inbox")}
+          popup={(close) => (
+            <NeedsYouPopup
+              entries={needsYou}
+              onInbox={() => {
+                close();
+                shell.selectActivity("inbox");
+              }}
+            />
+          )}
         >
           <StatusIcon status="waiting" dot />
-          {needsYou} need{needsYou === 1 ? "s" : ""} you
-        </Segment>
+          {needsYou.length} need{needsYou.length === 1 ? "s" : ""} you
+        </Readout>
       )}
       {parked.length === 0 ? null : (
         <Segment

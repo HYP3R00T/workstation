@@ -15,6 +15,7 @@ import { markInboxRead } from "@/state/inbox.ts";
 import {
   chosenStore,
   type Entry,
+  entryStatus,
   tabStore,
   useChosen,
   useEntries,
@@ -158,5 +159,5 @@ export function EntryIcon({ entry }: { entry: Entry }) {
   if (entry.item !== undefined) return <KindIcon item={entry.item} />;
   if (entry.work !== undefined)
     return <StatusIcon status={WORK_STATUS[entry.work.state]} />;
-  return <StatusIcon status={entry.kind === "error" ? "failed" : "waiting"} />;
+  return <StatusIcon status={entryStatus(entry)} />;
 }
