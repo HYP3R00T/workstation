@@ -15,7 +15,7 @@ import {
   ClockIcon,
   GitBranchIcon,
 } from "lucide-react";
-import { nextText } from "@/features/schedules/form.ts";
+import { NextRow } from "@/features/schedules/NextRow.tsx";
 import { useSchedules } from "@/features/schedules/use-schedules.ts";
 import { ago } from "@/lib/ago.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
@@ -158,16 +158,9 @@ export function ComingUp({
           </EmptyHeader>
         </Empty>
       ) : (
-        <ul className="flex flex-col gap-1">
+        <ul className="-mx-1 flex flex-col">
           {mine.map((schedule) => (
-            <li key={schedule.id} className="flex items-baseline gap-2 text-sm">
-              <span className="min-w-0 flex-1 truncate">
-                {schedule.title ?? schedule.prompt}
-              </span>
-              <span className="shrink-0 text-xs text-muted-foreground">
-                {nextText(schedule, now)}
-              </span>
-            </li>
+            <NextRow key={schedule.id} schedule={schedule} now={now} />
           ))}
         </ul>
       )}

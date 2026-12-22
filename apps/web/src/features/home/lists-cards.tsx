@@ -5,7 +5,7 @@ import { cn, StatusIcon } from "@workstation/ui";
 import { ClockIcon, FolderIcon, LayoutGridIcon } from "lucide-react";
 import { ProjectIcon } from "@/components/ProjectIcon.tsx";
 import type { Board } from "@/features/projects/board.ts";
-import { nextText } from "@/features/schedules/form.ts";
+import { NextRow } from "@/features/schedules/NextRow.tsx";
 import { useSchedules } from "@/features/schedules/use-schedules.ts";
 import { openStudio, useStudios } from "@/features/studios/runtime.ts";
 import { useShell } from "@/state/shell.ts";
@@ -123,16 +123,9 @@ export function ComingUp({ now }: { now: number }) {
       ) : next.length === 0 ? (
         <Quiet>Nothing scheduled.</Quiet>
       ) : (
-        <ul className="flex flex-col gap-1">
+        <ul className="flex flex-col">
           {next.map((schedule) => (
-            <li key={schedule.id} className="flex items-baseline gap-2 text-sm">
-              <span className="min-w-0 flex-1 truncate">
-                {schedule.title ?? schedule.prompt}
-              </span>
-              <span className="shrink-0 text-xs text-muted-foreground">
-                {nextText(schedule, now)}
-              </span>
-            </li>
+            <NextRow key={schedule.id} schedule={schedule} now={now} />
           ))}
         </ul>
       )}
