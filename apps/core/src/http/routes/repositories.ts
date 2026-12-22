@@ -30,10 +30,7 @@ export function repositoriesRoutes({ on, projectOf, options }: Api): void {
     return projectGitHub(folder, branches);
   });
   on("GET", "/api/git/activity", (c) =>
-    gitActivity(
-      conversation.workspace().projects.flatMap((item) => item.folders),
-      c.count("days", 90),
-    ),
+    gitActivity(conversation.workspace().projects, c.count("days", 90)),
   );
   on("GET", "/api/github/pulls", () => githubItems("pulls"));
   on("GET", "/api/github/issues", () => githubItems("issues"));

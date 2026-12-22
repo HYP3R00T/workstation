@@ -48,6 +48,10 @@ export const GitActivity = z.object({
   deletions: z.number().int().nonnegative(),
   /** How many repositories were read. */
   repositories: z.number().int().nonnegative(),
+  /** The commits by project, most first, those with none left out. A repository in two projects counts for the first. */
+  projects: z.array(
+    z.object({ name: z.string(), commits: z.number().int().nonnegative() }),
+  ),
 });
 export type GitActivity = z.infer<typeof GitActivity>;
 

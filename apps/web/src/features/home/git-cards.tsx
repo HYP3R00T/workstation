@@ -54,14 +54,25 @@ export function GitActivityCard() {
       ) : (
         <>
           <div className="flex flex-col gap-0.5">
-            <p className="flex items-baseline gap-1.5">
+            <Hint
+              label={value.projects
+                .map((item) => `${item.name}: ${count.format(item.commits)}`)
+                .join("\n")}
+              side="bottom"
+              render={
+                <button
+                  type="button"
+                  className="flex items-baseline gap-1.5 self-start rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                />
+              }
+            >
               <span className="text-2xl font-semibold tabular-nums">
                 {count.format(value.commits)}
               </span>
               <span className="text-xs text-muted-foreground">
-                {value.commits === 1 ? "commit" : "commits"}
+                {value.commits === 1 ? "commit" : "commits"} in 14 days
               </span>
-            </p>
+            </Hint>
             <p className="text-xs tabular-nums">
               <span className="text-success">
                 +{count.format(value.additions)}
