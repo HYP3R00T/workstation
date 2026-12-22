@@ -83,6 +83,8 @@ export const Item = z.discriminatedUnion("kind", [
     durationMs: z.number().nonnegative().optional(),
     /** The child conversation a subagent call ran in, when it recorded one. */
     conversationId: z.number().int().optional(),
+    /** How many images it returned, served as a message's are. */
+    images: z.number().int().positive().optional(),
   }),
   z.object({
     kind: z.literal("note"),
@@ -1273,6 +1275,22 @@ export type UpdateSection = z.infer<typeof UpdateSection>;
  * `POST /api/conversations`: a new conversation in a section, or on its own without one. Without a title it takes its
  * first message's.
  */
+/** Models that do something other than chat: draw a picture, or answer typed questions about some data. */
+export const ExtraModelKind = z.enum(["image", "decision"]);
+export type ExtraModelKind = z.infer<typeof ExtraModelKind>;
+
+/** `GET /api/extra-models/:kind`: the models of a kind the owner's accounts reach, and the one its tool uses. */
+export const ExtraModels = z.object({
+  models: z.array(
+    z.object({ provider: z.string(), id: z.string(), name: z.string() }),
+  ),
+  /** As provider/model. */
+  using: z.string().optional(),
+  /** Why the tool has no model to use. */
+  missing: z.string().optional(),
+});
+export type ExtraModels = z.infer<typeof ExtraModels>;
+
 /** An image sent with a message: base64, at most about 15 MB of it. Core fits it to the model before storing it. */
 export const ImageAttachment = z.object({
   mimeType: z.enum([

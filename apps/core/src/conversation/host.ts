@@ -252,7 +252,7 @@ import {
 } from "./work.ts";
 
 /** The tools a side chat goes without: those that write files. */
-const SIDE_LACKS: readonly string[] = ["write", "edit"];
+const SIDE_LACKS: readonly string[] = ["write", "edit", "generate_image"];
 
 /** How many inbox items Core keeps. */
 const INBOX_KEEP = 100;
@@ -782,8 +782,7 @@ export class ConversationHost {
             hooks: [
               hook(ToolTask, {
                 beforeTool: async (call, api) => {
-                  if (call.name !== "write" && call.name !== "edit")
-                    return undefined;
+                  if (!SIDE_LACKS.includes(call.name)) return undefined;
                   const block = await created?.refuseEdit(
                     Number(api.conversationId),
                     String(call.arguments.path ?? ""),
@@ -4375,7 +4374,7 @@ export class ConversationHost {
   toolCatalog(): ToolCatalogInfo {
     return {
       groups: this.#tools.groups.map(
-        ({ extension: _extension, registrations, ...group }) => ({
+        ({ extension: _extension, registrations, blockedBy: _, ...group }) => ({
           ...group,
           tools: group.tools.map((tool) => {
             const registration = registrations.find(

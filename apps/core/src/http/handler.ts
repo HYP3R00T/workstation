@@ -19,6 +19,7 @@ import {
   PreferencesError,
   type PreferencesStore,
 } from "../preferences/store.ts";
+import type { ExtraModelChoice } from "../providers/extra-models.ts";
 import type { ProviderHost } from "../providers/host.ts";
 import type { SecretStore } from "../secrets/store.ts";
 import type { StudioHost } from "../studios/host.ts";
@@ -62,6 +63,8 @@ export type HttpOptions = {
   usageDays?: UsageDays | undefined;
   /** What each subscription has used (usage/subscriptions.ts). */
   subscriptions: Subscriptions;
+  /** The image and decision models (providers/extra-models.ts). */
+  extras: ExtraModelChoice;
   /** rtk, for Tools › Shorter command output. */
   rtk?: Rtk;
   /** The owner's secrets: names and dates out, values in only. */

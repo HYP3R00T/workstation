@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { connectedOnly, starterModels, startingChoice } from "./picker.ts";
+import {
+  connectedOnly,
+  starterModels,
+  startingChoice,
+  withNewVersions,
+} from "./picker.ts";
 
 test("the picker keeps only models of connected providers, in order", () => {
   assert.deepEqual(
@@ -68,4 +73,40 @@ test("a first sign-in starts on Terra or Sonnet at low effort", () => {
     { modelId: "claude-sonnet-5-5", thinking: "low" },
   );
   assert.equal(startingChoice("google", ["gemini-pro-latest"]), undefined);
+});
+
+test("a new version joins the picker before the one the owner has, once, in families they use", () => {
+  const ids = [
+    "claude-opus-5-5",
+    "claude-opus-5-6",
+    "claude-sonnet-5-5",
+    "claude-haiku-5-5",
+    "claude-fable-5-2",
+  ];
+  const mine = ["openai/gpt-6-luna", "anthropic/claude-opus-5-5"];
+  const first = withNewVersions(mine, [], "anthropic", ids);
+  assert.deepEqual(first, {
+    enabled: [
+      "openai/gpt-6-luna",
+      "anthropic/claude-opus-5-6",
+      "anthropic/claude-opus-5-5",
+    ],
+    offered: ["anthropic/claude-opus-5-6"],
+  });
+  // Taken out again, it stays out.
+  assert.deepEqual(
+    withNewVersions(mine, first.offered, "anthropic", ids).enabled,
+    mine,
+  );
+  // The newest is there already, or an older catalog has nothing newer: nothing changes.
+  assert.deepEqual(
+    withNewVersions(first.enabled, [], "anthropic", ids).offered,
+    [],
+  );
+  assert.deepEqual(
+    withNewVersions(first.enabled.slice(0, 2), [], "anthropic", [
+      "claude-opus-5-5",
+    ]).offered,
+    [],
+  );
 });

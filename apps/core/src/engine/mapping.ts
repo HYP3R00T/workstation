@@ -200,6 +200,7 @@ export function toItem(entry: EntryRecord, full = false): Item | undefined {
           : { diagnostics }),
         ...(durationMs === undefined ? {} : { durationMs }),
         ...(typeof child === "number" ? { conversationId: child } : {}),
+        ...imageCount(message.content),
       };
     }
   }
