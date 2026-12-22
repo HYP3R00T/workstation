@@ -264,6 +264,19 @@ export function addUsage(sum: Usage, usage: PiUsage | Usage): Usage {
   };
 }
 
+/** `a` less `b`, never below zero. */
+export function subtractUsage(a: Usage, b: Usage): Usage {
+  const less = (x: number, y: number) => Math.max(0, x - y);
+  return {
+    input: less(a.input, b.input),
+    output: less(a.output, b.output),
+    cacheRead: less(a.cacheRead, b.cacheRead),
+    cacheWrite: less(a.cacheWrite, b.cacheWrite),
+    totalTokens: less(a.totalTokens, b.totalTokens),
+    cost: less(a.cost, b.cost),
+  };
+}
+
 /** Durable's usage buckets as totals per model and tool, and overall; undefined when nothing was spent. */
 export function toUsage(
   state: Readonly<UsageState> | undefined,

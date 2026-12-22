@@ -56,10 +56,7 @@ function polled<T>(url: string, every: number) {
 
 const machine = polled<MachineLoad>("/api/machine", 5000);
 const usage = polled<UsageSummary>("/api/usage", 60_000);
-const fortnight = polled<{ days: UsageDay[] }>(
-  "/api/usage/days?count=14",
-  60_000,
-);
+const month = polled<{ days: UsageDay[] }>("/api/usage/days?count=30", 60_000);
 
 const subscriptions = polled<{ subscriptions: SubscriptionUsage[] }>(
   "/api/usage/subscriptions",
@@ -80,9 +77,9 @@ export function useUsageTotal(): UsageSummary | undefined {
   return usage();
 }
 
-/** The last fourteen days' spend, today last, read from Core each minute. */
+/** The last thirty days' spend, today last, read from Core each minute. */
 export function useUsageDays(): UsageDay[] | undefined {
-  return fortnight()?.days;
+  return month()?.days;
 }
 
 /** What each signed-in subscription has used, read from Core each minute. */

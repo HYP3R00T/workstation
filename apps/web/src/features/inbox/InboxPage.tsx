@@ -282,14 +282,16 @@ export function InboxList({ workspace }: { workspace: Workspace | undefined }) {
   const tab = tabStore.use();
   const list = entries[tab];
   const chosen = useChosen(list);
-  const unread = (workspace?.inbox ?? []).filter((item) => item.read !== true);
+  const unread =
+    (workspace?.inbox ?? []).some((item) => item.read !== true) ||
+    entries.needs.some((entry) => entry.kind === "error");
   const openWork = entries.work.filter((entry) => entry.unread).length;
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex shrink-0 flex-col gap-2 px-2 pt-2 pb-2">
         <div className="flex h-8 items-center gap-2 px-1.5">
           <h2 className="flex-1 text-sm font-semibold">Inbox</h2>
-          {unread.length === 0 ? null : (
+          {!unread ? null : (
             <Hint
               label="Mark all done"
               render={
@@ -307,14 +309,15 @@ export function InboxList({ workspace }: { workspace: Workspace | undefined }) {
         </div>
         <Segmented
           label="Show"
-          className="self-start"
+          className="w-full [&_button]:flex-auto [&_button]:px-1.5 [&_button]:text-xs"
           value={tab}
           options={[
             {
               value: "needs",
-              label: `Needs you${entries.needs.length === 0 ? "" : ` ${entries.needs.length}`}`,
+              label: `For you${entries.needs.length === 0 ? "" : ` ${entries.needs.length}`}`,
+              hint: "What needs you",
             },
-            { value: "today", label: "Done today" },
+            { value: "today", label: "Today", hint: "Done today" },
             { value: "all", label: "All" },
             {
               value: "work",
@@ -410,7 +413,9 @@ export function InboxPage({
   const chosen = useChosen(list);
   const index = chosen === undefined ? -1 : list.indexOf(chosen);
   const done = (entry: Entry) => {
-    if (entry.item !== undefined) void markInboxRead([entry.item.id]);
+    if (entry.item !== undefined) void markInboxRead({ ids: [entry.item.id] });
+    else if (entry.kind === "error")
+      void markInboxRead({ failures: [entry.conversationId] });
     if (entry.work !== undefined && entry.unread)
       void updateWork(entry.work.id, { state: "done" });
     const next = list[index + 1] ?? list[index - 1];
@@ -505,8 +510,7 @@ export function InboxPage({
                 <Button size="sm" onClick={() => onOpen(chosen.conversationId)}>
                   Open thread
                 </Button>
-                {(chosen.item === undefined && chosen.work === undefined) ||
-                !chosen.unread ? null : (
+                {!chosen.unread ? null : (
                   <Button
                     size="sm"
                     variant="ghost"
@@ -520,7 +524,9 @@ export function InboxPage({
             </div>
           )}
           <p className="flex flex-wrap items-center gap-3 px-1 text-[11px] text-muted-foreground">
-            <Keys keys={["1", "–", "9"]} label="answer" />
+            {chosen.kind === "question" ? (
+              <Keys keys={["1", "–", "9"]} label="answer" />
+            ) : null}
             <Keys keys={["J", "K"]} label="next and previous" />
             <Keys keys={["E"]} label="done" />
             <Keys keys={["↵"]} label="open thread" />

@@ -25,6 +25,7 @@ import type {
   ForkConversation,
   InboxItem,
   Item,
+  MarkInboxRead,
   MemoryNote,
   ModelOptions,
   ModelRef,
@@ -144,6 +145,7 @@ import {
   addUsage,
   PROJECT_UPDATE_ENTRY,
   QUESTION_ANSWER_ENTRY,
+  subtractUsage,
   toUsage,
   USER_ENTRY,
   type UserEntryData,
@@ -195,6 +197,7 @@ import {
   MESSAGE_TASK,
 } from "../tools/background-agents.ts";
 import { type AnswerMessage, reportOf } from "../tools/child-agent.ts";
+import { type ActivityLog, answersIn, oneLine } from "./activity-log.ts";
 import { type BriefingWork, briefing } from "./briefing.ts";
 import {
   type Checkout,
@@ -451,6 +454,8 @@ export type ConversationOptions = {
   machineHome?: string;
   /** The owner's home folder, where skills are looked for; the real one unless given (tests). */
   userHome?: string;
+  /** Where each answer that ends is written down. */
+  activity?: ActivityLog;
   /** Admin mode and machine settings access for the global coordinator. */
   admin?: {
     mode: () => import("@workstation/protocol/settings").AdminMode;
@@ -520,6 +525,10 @@ export class ConversationHost {
   #busy = new Set<number>();
   /** Busy conversations' state for the lists: when their work started and whether it waits on the owner. */
   #activity = new Map<number, { since: number; waiting: boolean }>();
+  /** What each busy conversation had spent when it started, for what the answer cost. */
+  readonly #spentAt = new Map<number, Promise<Usage>>();
+  /** What happened on this machine, for the Activity page. */
+  readonly activityLog: ActivityLog | undefined;
   /** Set while Core stops gracefully: no new turns start. */
   #draining = false;
   readonly #merges: MergeRecovery;
@@ -561,6 +570,7 @@ export class ConversationHost {
     this.#secrets = options.secrets;
     this.#workstationFolder = options.workstationFolder;
     this.#newComputer = options.newComputer === true;
+    this.activityLog = options.activity;
     const home =
       options.workstationHome ?? dirname(dirname(options.storagePath));
     const machineHome = options.machineHome ?? home;
@@ -902,6 +912,7 @@ export class ConversationHost {
         host.#merges.start();
       }
       void ended.then((found) => host.#closeEndedWorkers(found));
+      void host.#fillActivity();
       return host;
     } catch (error) {
       await harness?.close(context).catch(() => {});
@@ -1675,15 +1686,26 @@ export class ConversationHost {
       }
       // A new run clears the last one's failure, as Durable does.
       for (const id of busy) this.#failures.delete(id);
+      for (const id of busy)
+        if (!this.#busy.has(id)) this.#spentAt.set(id, this.#spent(id));
+      if (
+        this.#state.conversations.some(
+          (item) => item.failureSeen === true && busy.has(item.id),
+        )
+      )
+        void this.#seeFailures((id) => busy.has(id), undefined);
+      const before = this.#activity;
       this.#activity = activity;
       this.#busy = busy;
       this.#tasks = tasks;
       this.#tasksJson = tasksJson;
       this.#publish();
       if (stopped.length > 0)
-        void this.#readFailures(stopped).then((found) =>
-          this.#tellDelegators(found),
-        );
+        void this.#readFailures(stopped).then((found) => {
+          for (const [id, failure] of found)
+            void this.#logAnswer(id, failure, before.get(id)?.since);
+          return this.#tellDelegators(found);
+        });
       for (const id of stopped) this.#learnFrom(id);
       this.#watchQuestions();
       void this.#expireOrphaned(live).catch((error: unknown) =>
@@ -1697,6 +1719,80 @@ export class ConversationHost {
     watch.start(async (call) => {
       if (call.kind === "value") await update(call.value);
     });
+  }
+
+  async #spent(id: number): Promise<Usage> {
+    const usage = await this.#harness
+      .snapshot(UsageDoc, id as ConversationId, context)
+      .catch(() => undefined);
+    return toUsage(usage)?.total ?? ZERO_USAGE;
+  }
+
+  /** Writes down the answer that just ended in a conversation. */
+  async #logAnswer(
+    id: number,
+    failure: { reason: string; detail?: string } | undefined,
+    since: number | undefined,
+  ): Promise<void> {
+    const log = this.activityLog;
+    const stored = this.#find(id);
+    const before = this.#spentAt.get(id);
+    this.#spentAt.delete(id);
+    if (log === undefined || stored === undefined) return;
+    try {
+      const spent = subtractUsage(
+        await this.#spent(id),
+        (await before) ?? ZERO_USAGE,
+      );
+      const last = answersIn((await this.page(id, undefined, 20)).items).at(-1);
+      // Nothing was written, such as a summary of older messages: not an answer.
+      if (last === undefined && failure === undefined) return;
+      const why = failure?.detail ?? failure?.reason;
+      const ref = stored.model ?? this.#state.model;
+      log.add({
+        at: Date.now(),
+        ...last,
+        // The run ended without a failure, whatever its last message was.
+        ...(failure === undefined ? { outcome: "answered" } : {}),
+        ...(since === undefined ? {} : { ms: Date.now() - since }),
+        ...(failure === undefined || why === undefined
+          ? {}
+          : {
+              outcome: failure.reason === "aborted" ? "stopped" : "failed",
+              ...(failure.reason === "aborted" ? {} : { text: oneLine(why) }),
+            }),
+        kind: "answer",
+        conversationId: id,
+        title: stored.title,
+        tokens: spent.totalTokens,
+        cost: spent.cost,
+        ...(ref === undefined
+          ? {}
+          : { model: `${ref.provider}/${ref.modelId}` }),
+      });
+    } catch (error) {
+      this.#log.warn("could not write down an answer", { error });
+    }
+  }
+
+  /** The first time, the log starts with what each conversation's newest messages say. */
+  async #fillActivity(): Promise<void> {
+    const log = this.activityLog;
+    if (log?.fresh !== true) return;
+    for (const { id, title } of this.#state.conversations)
+      try {
+        const { items } = await this.page(id, undefined, 100);
+        log.add(
+          ...answersIn(items).map((answer) => ({
+            ...answer,
+            kind: "answer" as const,
+            conversationId: id,
+            title,
+          })),
+        );
+      } catch (error) {
+        this.#log.warn("could not read what a conversation did", { error });
+      }
   }
 
   /**
@@ -2428,9 +2524,17 @@ export class ConversationHost {
     });
   }
 
-  /** Marks inbox items read: these, or all of them. */
-  markInboxRead(ids?: readonly number[]): Promise<void> {
-    return this.#update(async (state) => {
+  /** Marks inbox items read and failures seen: these, or with neither named, everything. */
+  async markInboxRead({ ids, failures }: MarkInboxRead = {}): Promise<void> {
+    const all = ids === undefined && failures === undefined;
+    if (all || failures !== undefined)
+      await this.#seeFailures(
+        (id) =>
+          this.#failures.has(id) && (all || failures?.includes(id) === true),
+        true,
+      );
+    if (!all && ids === undefined) return;
+    await this.#update(async (state) => {
       const inbox = state.inbox ?? [];
       if (
         !inbox.some(
@@ -2445,6 +2549,29 @@ export class ConversationHost {
             ? { ...item, read: true }
             : item,
         ),
+      };
+    });
+  }
+
+  /** Marks the last failure of the conversations `which` picks as seen by the owner, or with undefined, not. */
+  #seeFailures(
+    which: (id: number) => boolean,
+    seen: true | undefined,
+  ): Promise<void> {
+    return this.#update(async (state) => {
+      if (
+        !state.conversations.some(
+          (item) => which(item.id) && item.failureSeen !== seen,
+        )
+      )
+        return state;
+      return {
+        ...state,
+        conversations: state.conversations.map((item) => {
+          if (!which(item.id)) return item;
+          const { failureSeen: _seen, ...rest } = item;
+          return seen === true ? { ...rest, failureSeen: true } : rest;
+        }),
       };
     });
   }
@@ -3716,6 +3843,7 @@ export class ConversationHost {
       skills: _skills,
       agents: _agents,
       instructions: _instructions,
+      failureSeen,
       ...rest
     } = stored;
     const defaults = this.#defaults(state);
@@ -3726,6 +3854,7 @@ export class ConversationHost {
     );
     const { parked: _parked, ...shown } = rest;
     const run = this.#runState(stored.id);
+    if (failureSeen === true) delete run.failure;
     // For older clients: parked while every question it waits on is saved for later.
     const waiting = this.#waitingQuestions(state, stored.id);
     const parked =
@@ -5904,19 +6033,6 @@ export class ConversationHost {
         };
       });
   }
-}
-
-/** `a` less `b`, never below zero. */
-function subtractUsage(a: Usage, b: Usage): Usage {
-  const less = (x: number, y: number) => Math.max(0, x - y);
-  return {
-    input: less(a.input, b.input),
-    output: less(a.output, b.output),
-    cacheRead: less(a.cacheRead, b.cacheRead),
-    cacheWrite: less(a.cacheWrite, b.cacheWrite),
-    totalTokens: less(a.totalTokens, b.totalTokens),
-    cost: less(a.cost, b.cost),
-  };
 }
 
 /** The workspace with the coordinator's new profile; her conversation's title follows her name. */

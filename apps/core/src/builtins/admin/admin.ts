@@ -84,6 +84,7 @@ export type AdminOps = {
     | "updateCoordinator"
     | "updateProject"
     | "updateSection"
+    | "markInboxRead"
     | "updateWork"
     | "usageBreakdown"
     | "workspace"
@@ -1385,11 +1386,11 @@ const adminWork = adminTool({
   name: "admin_work",
   label: "Work ledger",
   summary:
-    "List the work handed out and where it stands, add a row by hand, or move one along.",
+    "List the work handed out and where it stands, add a row by hand, move one along, or clear the owner's Inbox.",
   description:
-    "The work ledger: one row per piece of work, who has it and where it stands. Delegation, workers, reports and questions keep it current on their own. Use list to see it; add to track something by hand (a backlog item, or work the owner does); update to move a row along or record its result. A project's coordinator sees and changes its own project's rows only.",
+    "The work ledger: one row per piece of work, who has it and where it stands. Delegation, workers, reports and questions keep it current on their own. Use list to see it; add to track something by hand (a backlog item, or work the owner does); update to move a row along or record its result; clear_inbox to mark every failure and report in the owner's Inbox as seen, when the owner drops the work they are about (such as asking to stop everything). A project's coordinator sees and changes its own project's rows only.",
   parameters: obj({
-    action: oneOf(["list", "add", "update"] as const),
+    action: oneOf(["list", "add", "update", "clear_inbox"] as const),
     state: opt(
       oneOf(WorkState.options, {
         description:
@@ -1428,6 +1429,12 @@ const adminWork = adminTool({
   replay: "safe",
   act: async (args, w, ops) => {
     const own = w.scope.kind === "project" ? w.scope.projectId : undefined;
+    if (args.action === "clear_inbox") {
+      if (own !== undefined)
+        throw new Error("The Inbox is the whole machine's: Athena clears it.");
+      await ops.host.markInboxRead();
+      return "Every failure and report in the Inbox is marked seen. Questions still wait.";
+    }
     if (args.action === "add") {
       const title = args.title?.trim() ?? "";
       if (title === "") throw new Error("Say what the work is.");

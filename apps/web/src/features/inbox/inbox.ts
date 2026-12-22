@@ -1,5 +1,5 @@
 // The inbox's calls: marking items read, deciding proposals, and moving a work ledger row along. The items come with the workspace.
-import type { UpdateWork } from "@workstation/protocol";
+import type { MarkInboxRead, UpdateWork } from "@workstation/protocol";
 import { useEffect } from "react";
 import { call } from "@/lib/api.ts";
 
@@ -13,9 +13,9 @@ export function updateWork(id: string, patch: UpdateWork) {
   return call("PATCH", `/api/work/${id}`, patch);
 }
 
-/** Marks these inbox items read, or all of them. */
-export function markInboxRead(ids?: number[]) {
-  return call("POST", "/api/inbox/read", ids === undefined ? {} : { ids });
+/** Marks these inbox items read and these conversations' failures seen; with neither, everything. */
+export function markInboxRead(what: MarkInboxRead = {}) {
+  return call("POST", "/api/inbox/read", what);
 }
 
 /** Opening a conversation reads what arrived in it: its unread inbox items are marked read. */
@@ -40,6 +40,6 @@ export function useReadInbox(
           .join(",");
   useEffect(() => {
     if (ids !== "" && document.visibilityState === "visible")
-      void markInboxRead(ids.split(",").map(Number));
+      void markInboxRead({ ids: ids.split(",").map(Number) });
   }, [ids]);
 }

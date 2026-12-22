@@ -320,7 +320,7 @@ export function apiRoutes(
   );
   on("DELETE", "/api/notes/:id", (_, id) => conversation.forget(id));
   on("POST", "/api/inbox/read", async (c) => {
-    await conversation.markInboxRead((await c.body(MarkInboxRead)).ids);
+    await conversation.markInboxRead(await c.body(MarkInboxRead));
   });
   on("POST", "/api/proposals/:id", async (c, id) =>
     conversation.decideProposal(id, (await c.body(DecideProposal)).decision),
@@ -883,6 +883,9 @@ export function apiRoutes(
       memoryTotal: totalmem(),
     };
   });
+  on("GET", "/api/activity", (c) => ({
+    events: conversation.activityLog?.list(c.count("count", 1000)) ?? [],
+  }));
   on("GET", "/api/usage", () => conversation.usage());
   on("GET", "/api/usage/breakdown", () => conversation.usageBreakdown());
   on("GET", "/api/usage/subscriptions", async () => ({

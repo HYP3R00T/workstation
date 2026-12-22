@@ -3,7 +3,7 @@
 // time of day. The composer sits on the horizon and talks only to Athena: Enter hands her the message and
 // opens her conversation. At most three pills say what waits on you; each opens the screen where you decide. Below the
 // fold, the cards are yours: Customize shows or hides each one, and picks the scene.
-import type { Workspace } from "@workstation/protocol";
+import type { ProviderState, Workspace } from "@workstation/protocol";
 import {
   Button,
   cn,
@@ -51,6 +51,8 @@ import {
   useMachine,
   useUsageTotal,
 } from "@/features/machines/use-machine.ts";
+import { ModelControl } from "@/features/models/ModelControl.tsx";
+import { settingOf } from "@/features/models/ThinkingPicker.tsx";
 import { type Board, boardOf } from "@/features/projects/board.ts";
 import { ago } from "@/features/projects/ProjectBoard.tsx";
 import { LatestResults, useNow } from "@/features/projects/ProjectPage.tsx";
@@ -81,9 +83,11 @@ export function HomeBackdrop() {
 
 export function HomePage({
   workspace,
+  providers,
   onOpen: open,
 }: {
   workspace: Workspace | undefined;
+  providers: ProviderState | undefined;
   onOpen: (id: number) => void;
 }) {
   // What Home opens shows under Projects.
@@ -184,7 +188,11 @@ export function HomePage({
             {question}
           </h1>
         )}
-        <HomeComposer workspace={workspace} onOpen={onOpen} />
+        <HomeComposer
+          workspace={workspace}
+          providers={providers}
+          onOpen={onOpen}
+        />
         {waiting.length === 0 ? null : (
           <ul
             aria-label="Waiting on you"
@@ -256,9 +264,11 @@ export function HomePage({
 /** The composer on the horizon: a message to Athena. Enter hands it to her and opens her conversation. */
 function HomeComposer({
   workspace,
+  providers,
   onOpen,
 }: {
   workspace: Workspace | undefined;
+  providers: ProviderState | undefined;
   onOpen: (id: number) => void;
 }) {
   const [text, setText] = useState("");
@@ -353,6 +363,13 @@ function HomeComposer({
             }}
           />
           <span className="flex-1" />
+          <ModelControl
+            state={settingOf(
+              providers,
+              workspace?.conversations.find((item) => item.id === coordinator),
+            )}
+            conversation={coordinator}
+          />
           <Button
             size="icon-sm"
             className="rounded-full"
