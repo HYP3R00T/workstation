@@ -24,7 +24,6 @@ export const ACTIVITY_KEY = "workstation.shell.activity";
 export function storedActivity(): Exclude<Activity, "preferences"> {
   const value = localStorage.getItem(ACTIVITY_KEY);
   return value === "home" ||
-    value === "machines" ||
     value === "inbox" ||
     value === "studios" ||
     value === "schedules" ||

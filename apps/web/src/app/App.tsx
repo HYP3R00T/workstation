@@ -173,7 +173,7 @@ function Workbench({ conversation }: { conversation: Conversation }) {
   const showConversations = (shell: Shell) => {
     closeProjectPage();
     shell.closePreferences();
-    if (shell.activity !== "conversations" && shell.activity !== "machines")
+    if (shell.activity !== "conversations")
       shell.selectActivity("conversations");
   };
   // Athena is a conversation like any other, pinned at the top of the Projects list.

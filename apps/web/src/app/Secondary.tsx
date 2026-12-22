@@ -5,7 +5,6 @@ import { ActivityList } from "@/features/activity/ActivityList.tsx";
 import { ConversationsPanel } from "@/features/conversations/ConversationsPanel.tsx";
 import { GalleryNav } from "@/features/gallery/GalleryNav.tsx";
 import { InboxList } from "@/features/inbox/InboxList.tsx";
-import { MachinesPanel } from "@/features/machines/MachinesPanel.tsx";
 import { PreferencesNav } from "@/features/preferences/PreferencesNav.tsx";
 import type { SetupTarget } from "@/features/setup/SetupPanel.tsx";
 import { StudiosList } from "@/features/studios/StudiosList.tsx";
@@ -29,13 +28,6 @@ export function Secondary({
     if (shell.narrow) shell.close("secondary");
   };
   switch (activity) {
-    case "machines":
-      return (
-        <MachinesPanel
-          status={conversation.status}
-          onShowBrowsers={() => shell.openPreferences("advanced")}
-        />
-      );
     case "conversations":
       return (
         <ConversationsPanel

@@ -3,8 +3,8 @@
 //
 // - The rail (left, icons only) is the app's spine: Home, Athena, Projects, Studios, Inbox, Activity, Schedules, and
 //   Preferences at the bottom. It never hides.
-// - The secondary sidebar (next to it) shows the selected item: the machines, the selected machine's projects
-//   and conversations, its studios, or Preferences' categories. Choosing the selected item again hides it.
+// - The secondary sidebar (next to it) shows the selected item: the projects and their
+//   conversations, the studios, or Preferences' categories. Choosing the selected item again hides it.
 // - The right sidebar shows the open conversation's setup: its context, tools and instructions.
 //
 // Sizes and which sidebars are open are remembered per device (localStorage). On a narrow window the secondary

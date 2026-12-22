@@ -4,28 +4,24 @@ import type { Status } from "@/state/connection.ts";
 
 export const STATUS: Record<
   Status,
-  { label: string; short: string; tone: StatusTone; pulse?: boolean }
+  { label: string; tone: StatusTone; pulse?: boolean }
 > = {
   live: {
     label: "Connected to Core",
-    short: "Connected",
     tone: "success",
   },
   connecting: {
     label: "Connecting to Core…",
-    short: "Connecting",
     tone: "warning",
     pulse: true,
   },
   offline: {
     label: "Core is not reachable, retrying…",
-    short: "Offline",
     tone: "danger",
     pulse: true,
   },
   "signed-out": {
     label: "Signed out",
-    short: "Signed out",
     tone: "quiet",
   },
 };

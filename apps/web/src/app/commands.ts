@@ -101,15 +101,6 @@ export function AppCommands({
         run: () => shellRef.current?.toggle("primary"),
       },
       {
-        id: "view.showMachines",
-        keywords: "computers devices hosts servers",
-        title: "Manage machines",
-        category: "View",
-        keys: [{ key: "Mod+Shift+M" }],
-        worksWhileTyping: true,
-        run: () => shellRef.current?.toggleActivity("machines"),
-      },
-      {
         id: "view.showConversations",
         keywords: "chats threads history",
         title: "Show Projects",
