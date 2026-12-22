@@ -33,3 +33,7 @@ export const LoginFailure = z.enum([
 ]);
 
 export type LoginFailure = z.infer<typeof LoginFailure>;
+
+/** `POST /api/session/page`: what the page sends with every change, in `x-workstation-page`. Given once per sign-in. */
+export const PageKey = z.object({ key: z.string() });
+export type PageKey = z.infer<typeof PageKey>;

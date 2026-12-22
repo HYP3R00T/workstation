@@ -2,6 +2,7 @@
 
 import {
   ClientError,
+  type PageKey,
   type ServerEvent,
   type Session,
   type SessionList,
@@ -33,6 +34,12 @@ export function sessionsRoutes({
     log.info(`signed out browser session ${id}`);
   };
   on("GET", "/api/session", (c) => describe(c.session, c.session));
+  on("POST", "/api/session/page", async (c) => {
+    const key = await auth.pageKey(c.session.id);
+    if (key === undefined)
+      throw new RequestError(409, "Another page has this sign-in's key.");
+    return { key } satisfies PageKey;
+  });
   on(
     "GET",
     "/api/sessions",

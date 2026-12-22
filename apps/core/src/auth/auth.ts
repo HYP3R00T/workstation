@@ -4,6 +4,9 @@
 //   `mise run login`, prove they are the owner by sending it as a bearer token. It is never a browser cookie.
 // - A login link carries a one-time code: single use, valid for five minutes. Opening it gives that browser its own
 //   session, an HttpOnly cookie. Core keeps only a hash of each session, so the sessions file grants nothing if read.
+// - A browser sends its cookie to every port of this computer, so also to a page an agent serves on 127.0.0.1. The
+//   cookie alone therefore only reads: the first page that opens with a session takes a key, keeps it for its own
+//   address, and sends it with every change.
 // - Sign-in attempts are rate limited.
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { readFile } from "node:fs/promises";
@@ -77,9 +80,14 @@ type StoredSession = {
   lastSeenAt: number;
   /** What the browser said it was, for the list of signed-in browsers. */
   client: string;
+  /** The hash of the page's key, once a page asked for one. */
+  page?: string;
 };
 
 export type SessionInfo = Readonly<StoredSession>;
+
+/** The header a page sends its key in. */
+export const PAGE_KEY = "x-workstation-page";
 
 /** Why a login code did not sign in. */
 export type LoginFailure = "invalid" | "expired" | "used";
@@ -183,6 +191,21 @@ export class Auth {
     return this.session(secret) !== undefined;
   }
 
+  /** The key for the page of a session, given once. Undefined when it was given before. */
+  async pageKey(id: string): Promise<string | undefined> {
+    const stored = [...this.#sessions.values()].find((one) => one.id === id);
+    if (stored === undefined || stored.page !== undefined) return undefined;
+    const key = secret();
+    stored.page = hash(key);
+    await this.#saveSessions();
+    return key;
+  }
+
+  /** Whether a change comes from the page that holds the session's key. Before a page took one, any may. */
+  isPage(session: SessionInfo, key: string | undefined): boolean {
+    return session.page === undefined || hash(key ?? "") === session.page;
+  }
+
   /** Every valid session, newest first. */
   list(): SessionInfo[] {
     const now = this.#now();
@@ -238,6 +261,7 @@ export class Auth {
         expiresAt: session.expiresAt ?? now,
         lastSeenAt: session.lastSeenAt ?? createdAt,
         client: session.client ?? "unknown browser",
+        ...(session.page === undefined ? {} : { page: session.page }),
       });
     }
   }

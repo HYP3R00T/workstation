@@ -14,11 +14,13 @@ import type {
   SendMode,
   SendResult,
   ServerEvent,
+  Session,
 } from "@workstation/protocol";
 import { useCallback, useEffect, useMemo, useReducer, useRef } from "react";
 import { showStudios, studioSaid } from "@/features/studios/runtime.ts";
 import { showWidgetData, showWidgets } from "@/features/widgets/surfaces.ts";
 import { call, compactConversation, create, read, request } from "@/lib/api.ts";
+import { holdKey } from "@/lib/page-key.ts";
 import type { Status } from "@/state/connection.ts";
 import { prefillComposer, unsent } from "@/state/prefill.ts";
 import {
@@ -143,10 +145,11 @@ export function useConversation(
 
       // Before reconnecting, tell "Core is down" from "this browser is signed out".
       const probe = async () => {
-        const answer = await request("GET", "/api/session");
+        const answer = await request<Session>("GET", "/api/session");
+        const held = answer.ok && (await holdKey(answer.value));
         if (stopped) return;
-        if (answer.ok) return connect();
-        if (answer.status === 401)
+        if (held) return connect();
+        if (answer.ok || answer.status === 401)
           return app && dispatch({ type: "status", status: "signed-out" });
         retry();
       };
@@ -272,7 +275,9 @@ export function useConversation(
       };
 
       first?.();
-      connect();
+      // The app takes the page's key before anything can change.
+      if (app) void probe();
+      else connect();
       return () => {
         stopped = true;
         source?.close();

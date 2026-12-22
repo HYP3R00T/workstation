@@ -2,6 +2,8 @@
 // means there is none, and `call` for a change where only the problem matters. In a component, useFetched
 // (use-fetched.ts) reads a value and keeps it fresh. Event streams use EventSource where they are read.
 
+import { pageHeaders } from "./page-key.ts";
+
 export type Answer<T> =
   | { ok: true; value: T }
   | {
@@ -34,12 +36,11 @@ export async function request<T>(
 ): Promise<Answer<T>> {
   const response = await fetch(path, {
     method,
-    ...(body === undefined
-      ? {}
-      : {
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify(body),
-        }),
+    headers: {
+      ...(method === "GET" ? {} : pageHeaders()),
+      ...(body === undefined ? {} : { "content-type": "application/json" }),
+    },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   }).catch(() => undefined);
   if (response === undefined)
     return {

@@ -10,6 +10,7 @@ import {
 import { DownloadIcon, EllipsisIcon, UploadIcon } from "lucide-react";
 import { useRef, useState } from "react";
 import { ConfirmDialog } from "@/components/dialogs.tsx";
+import { pageHeaders } from "@/lib/page-key.ts";
 import { notify } from "@/state/notice.ts";
 
 export function StudioData({ studio }: { studio: StudioInfo }) {
@@ -19,7 +20,10 @@ export function StudioData({ studio }: { studio: StudioInfo }) {
   const put = async (file: File): Promise<string | undefined> => {
     const response = await fetch(path, {
       method: "POST",
-      headers: { "content-type": "application/octet-stream" },
+      headers: {
+        ...pageHeaders(),
+        "content-type": "application/octet-stream",
+      },
       body: file,
     }).catch(() => undefined);
     if (response === undefined) return "Core did not answer. Is it running?";

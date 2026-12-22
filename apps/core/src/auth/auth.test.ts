@@ -1,11 +1,13 @@
 import assert from "node:assert/strict";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { scriptedCore } from "../testing/scripted-core.ts";
 import {
   Auth,
   LOGIN_CODE_TTL_MS,
+  PAGE_KEY,
   RateLimit,
   readCookie,
   SESSION_COOKIE,
@@ -101,4 +103,35 @@ test("each machine folder gets a session cookie name of its own", () => {
   const preview = sessionCookieName("/home/me/.workstation-preview", live);
   assert.match(preview, /^workstation_session_[0-9a-f]{12}$/);
   assert.notEqual(preview, sessionCookieName("/tmp/other", live));
+});
+
+test("a stolen cookie reads, and changes nothing", async () => {
+  const scripted = await scriptedCore();
+  try {
+    const { core, cookie, request } = scripted;
+    const page = await request<{ key: string }>("POST", "/api/session/page");
+    assert.equal(page.status, 200);
+    // What a server on another port gets when the person opens its page.
+    const change = (key?: string) =>
+      fetch(`${core.url}/api/sections`, {
+        method: "POST",
+        headers: {
+          cookie,
+          "content-type": "application/json",
+          ...(key === undefined ? {} : { [PAGE_KEY]: key }),
+        },
+        body: JSON.stringify({ name: "Made by a thief" }),
+      });
+    assert.equal((await change()).status, 403);
+    assert.equal((await change("guessed")).status, 403);
+    assert.equal((await request("POST", "/api/session/page")).status, 409);
+    assert.notEqual((await change(page.body.key)).status, 403);
+    assert.equal((await request("GET", "/api/session")).status, 200);
+    // The key is on disk only as a hash, and still holds after a restart.
+    const stored = await readFile(core.home.sessions, "utf8");
+    assert.equal(stored.includes(page.body.key), false);
+    assert.match(stored, /"page":/);
+  } finally {
+    await scripted.close();
+  }
 });

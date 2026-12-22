@@ -6,7 +6,12 @@ import { readFile, stat } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { extname, join, normalize, sep } from "node:path";
 import type { LoginLink } from "@workstation/protocol";
-import { type Auth, readCookie, SESSION_COOKIE } from "../auth/auth.ts";
+import {
+  type Auth,
+  PAGE_KEY,
+  readCookie,
+  SESSION_COOKIE,
+} from "../auth/auth.ts";
 import type { Scheduler } from "../builtins/kernel.ts";
 import type { ConversationHost } from "../conversation/host.ts";
 import type { NativePicker } from "../files/native-picker.ts";
@@ -173,6 +178,17 @@ export function createHandler(options: HttpOptions) {
     const session = auth.session(readCookie(req.headers.cookie, cookieName()));
     if (session === undefined)
       return sendError(res, 401, "Sign in with a login link first.");
+    const key = req.headers[PAGE_KEY];
+    if (
+      req.method !== "GET" &&
+      url.pathname !== "/api/session/page" &&
+      !auth.isPage(session, typeof key === "string" ? key : undefined)
+    )
+      return sendError(
+        res,
+        403,
+        "Only the page you signed in on may change things. Sign in again here with a new login link.",
+      );
     const answer = await answerApi(new Call(req, res, url, session));
     if (answer !== SENT) sendJson(res, answer.status, answer.body);
   }
