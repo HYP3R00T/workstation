@@ -1,0 +1,82 @@
+// The studio every new one starts from works as it is: it builds, keeps its list, and its tool adds to it.
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { cp, mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { after, before, test } from "node:test";
+import { fileURLToPath } from "node:url";
+import type {
+  ConversationInfo,
+  StudioInfo,
+  Workspace,
+} from "@workstation/protocol";
+import { type RunningCore, startCore } from "../core.ts";
+import { silentLogger } from "../logging/logger.ts";
+import { allItems, client, signIn, until } from "../testing/helpers.ts";
+
+let base: string;
+let core: RunningCore;
+let cookie: string;
+const request = client(() => ({ url: core.url, cookie }));
+
+before(async () => {
+  base = await mkdtemp(join(tmpdir(), "ws-template-"));
+  const home = join(base, "data");
+  await cp(
+    fileURLToPath(new URL("./template", import.meta.url)),
+    join(home, "studios", "my-studio"),
+    { recursive: true },
+  );
+  core = await startCore({
+    scripted: true,
+    home,
+    port: 0,
+    log: silentLogger,
+    picker: null,
+    userHome: join(base, "home"),
+    studios: { watch: false },
+  });
+  cookie = await signIn(core.url, core.home.token);
+});
+
+after(async () => {
+  await core.close();
+  await rm(base, { recursive: true, force: true });
+});
+
+test("the template builds, and its screens and an agent share one list", async () => {
+  const on = (
+    await request<StudioInfo>("PUT", "/api/studios/my-studio", {
+      enabled: true,
+    })
+  ).body;
+  assert.equal(on.error, undefined);
+  assert.equal(on.running, true);
+  assert.equal(on.webVersion, 1);
+  const api = "/api/studios/my-studio/api";
+  await request("POST", `${api}/items`, { text: "From the screen" });
+  const workspace = (await request<Workspace>("GET", "/api/workspace")).body;
+  const sectionId = workspace.sections.find(
+    (item) => item.projectId === on.projectId,
+  )?.id;
+  const { id } = (
+    await request<ConversationInfo>("POST", "/api/conversations", {
+      sectionId,
+      message: {
+        clientId: randomUUID(),
+        text: 'call the tool my_studio_add_item {"text":"From an agent"}',
+      },
+    })
+  ).body;
+  await until(async () =>
+    (await allItems(core.url, cookie, 100, id)).find(
+      (item) => item.kind === "toolResult",
+    ),
+  );
+  await request("POST", `${api}/done`, { id: 1, done: true });
+  assert.deepEqual((await request("GET", `${api}/items`)).body, [
+    { id: 1, text: "From the screen", done: true },
+    { id: 2, text: "From an agent", done: false },
+  ]);
+});

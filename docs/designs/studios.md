@@ -13,6 +13,8 @@ AGENTS.md        how an agent edits this studio
 
 `api` is the version of the studio API the studio is written for, now 1 (`STUDIO_API` in `packages/studio-api`). Core does not run a studio written for another version, and says whether to update the studio or Workstation.
 
+A new studio starts as a copy of `apps/core/src/studios/template`: a small list with one tool, one screen and one test, which works as it is.
+
 Either part can be left out. Both export `activate(ctx)`. They never talk to each other directly: screens call the studio's routes on Core. A client without screens can still use the Core part, so the real work belongs there.
 
 Core looks in `~/.workstation/studios` and in the folders added in Preferences, Studios. It looks again every two seconds, so a studio folder that is added, changed or removed is noticed without a restart, and open pages are told. A `studio.json` that cannot be read is named with the reason, and the studio it broke keeps running as it was. Every studio is off until switched on. A studio's data is in `studios/<id>/` in the owner's folder, never in its code.

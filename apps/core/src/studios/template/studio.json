@@ -1,0 +1,9 @@
+{
+  "id": "my-studio",
+  "name": "My studio",
+  "description": "A list you and an agent keep together",
+  "version": "0.1.0",
+  "api": 1,
+  "core": "core/index.ts",
+  "web": "web/index.tsx"
+}

@@ -1,0 +1,14 @@
+# This studio
+
+A Workstation studio: a folder that adds screens and tools to Workstation. Keep this file true as you change it.
+
+- `studio.json`: its name, the studio API it is written for, and its two parts.
+- `core/items.ts`: what it does, as plain functions, tested in `core/items.test.ts`. Run the tests with `node --test` in this folder.
+- `core/index.ts`: runs in a process of its own. It keeps the data with `ctx.storage`, answers the screens with `ctx.routes`, and gives agents tools with `ctx.tools`.
+- `web/index.tsx`: the screens. They reach the data only through the routes, and follow changes with `ctx.events`.
+
+A saved change is loaded within a second. When it fails, the last version that worked keeps running and the error is kept: read it with the `studios` tool.
+
+- Import types from `@workstation/studio-api`, always with `import type`. The screens may also import `react`, `lucide-react` and `@workstation/ui`, whose components and theme colors match the app (`bg-card`, `text-muted-foreground`). Style with Tailwind classes.
+- Keep nothing that matters in a variable alone: a reload loses it. Files the studio makes go in `ctx.dataFolder`, never beside its code.
+- A program the studio starts must not hold up a route for more than 30 seconds: answer at once, and emit an event when it is done.

@@ -23,9 +23,15 @@
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true,
 
-    /* `@/` is `src/`, as shadcn/ui expects */
-    "paths": { "@/*": ["./src/*"] }
+    /* `@/` is `src/`, as shadcn/ui expects; the rest is what a studio's screens take from the app */
+    "paths": {
+      "@/*": ["./src/*"],
+      "react": ["./node_modules/@types/react"],
+      "react/jsx-runtime": ["./node_modules/@types/react/jsx-runtime"],
+      "lucide-react": ["./node_modules/lucide-react"],
+      "@workstation/ui": ["./node_modules/@workstation/ui/src"]
+    }
   },
-  "include": ["src"],
+  "include": ["src", "../core/src/studios/template/web"],
   "exclude": ["src/**/*.test.ts"]
 }
