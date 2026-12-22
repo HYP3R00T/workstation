@@ -182,7 +182,7 @@ export function ListHeader({
         <input
           type="search"
           value={search}
-          placeholder="Search threads and messages"
+          placeholder="Search"
           aria-label="Search threads and messages"
           onChange={(event) => onSearch(event.target.value)}
           onKeyDown={(event) => {

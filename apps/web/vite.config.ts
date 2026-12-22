@@ -14,6 +14,10 @@ export default defineConfig({
   resolve: {
     alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },
   },
+  // Core's policy allows fonts from the app itself only, so none is put into the stylesheet.
+  build: {
+    assetsInlineLimit: (file) => (file.endsWith(".woff2") ? false : undefined),
+  },
   server: {
     host: "127.0.0.1",
     port: Number(process.env.WORKSTATION_WEB_PORT ?? 5173),

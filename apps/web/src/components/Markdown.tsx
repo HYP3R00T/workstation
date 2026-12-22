@@ -1,5 +1,6 @@
 // The agent's answers as Markdown (GitHub flavour), with code in shadcn/ui's Code Block: a language label, a copy
-// button and highlighting. Each language's grammar loads on first use, so pages without code do not pay for it.
+// button and highlighting. Each language's grammar loads on first use, so pages without code do not pay for it; maths and
+// diagrams load the same way.
 
 import {
   CodeBlock,
@@ -10,12 +11,14 @@ import {
   CodeBlockLine,
   CodeBlockTitle,
 } from "@workstation/ui";
-import { type ComponentProps, memo } from "react";
+import { type ComponentProps, memo, useEffect, useMemo, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { looksLikeFile, pathOfLink } from "@/lib/file-kinds.ts";
+import { withMaths } from "@/lib/maths.ts";
 import { useHighlightedCode } from "@/lib/use-highlighted-code.ts";
 import { useOpenFile } from "@/state/viewed-file.ts";
+import { Diagram } from "./Diagram.tsx";
 
 /** A fenced code block: shadcn/ui's Code Block, highlighted line by line as it streams. */
 export function MarkdownCode({ code, lang }: { code: string; lang: string }) {
@@ -93,18 +96,50 @@ const components: ComponentProps<typeof ReactMarkdown>["components"] = {
     if (!block) {
       return <InlineCode>{text}</InlineCode>;
     }
-    return (
-      <MarkdownCode code={text.replace(/\n$/, "")} lang={match?.[1] ?? ""} />
+    const code = text.replace(/\n$/, "");
+    const shown = <MarkdownCode code={code} lang={match?.[1] ?? ""} />;
+    return match?.[1] === "mermaid" ? (
+      <Diagram text={code}>{shown}</Diagram>
+    ) : (
+      shown
     );
   },
   a: ({ href, children }) => <Link href={href}>{children}</Link>,
 };
 
+type Maths = typeof import("@/lib/markdown-maths.ts");
+let loadedMaths: Maths | undefined;
+
+/** The maths plugins once an answer needs them; until they are here, its formulas show as written. */
+function useMaths(needed: boolean): Maths | undefined {
+  const [maths, setMaths] = useState(loadedMaths);
+  useEffect(() => {
+    if (!needed || maths !== undefined) return;
+    let live = true;
+    void import("@/lib/markdown-maths.ts").then((module) => {
+      loadedMaths = module;
+      if (live) setMaths(module);
+    });
+    return () => {
+      live = false;
+    };
+  }, [needed, maths]);
+  return needed ? maths : undefined;
+}
+
 export const Markdown = memo(function Markdown({ text }: { text: string }) {
+  const formulas = useMemo(() => withMaths(text), [text]);
+  const maths = useMaths(formulas !== undefined);
   return (
     <div className="prose-chat">
-      <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
-        {text}
+      <ReactMarkdown
+        remarkPlugins={
+          maths === undefined ? [remarkGfm] : [remarkGfm, ...maths.remarkMaths]
+        }
+        rehypePlugins={maths?.rehypeMaths ?? []}
+        components={components}
+      >
+        {maths === undefined ? text : (formulas ?? text)}
       </ReactMarkdown>
     </div>
   );

@@ -157,6 +157,11 @@
 .prose-chat table {
   margin: 0.75em 0;
 }
+.prose-chat .katex-display {
+  margin: 0.75em 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
 .prose-chat h1,
 .prose-chat h2,
 .prose-chat h3,
