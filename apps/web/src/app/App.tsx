@@ -354,9 +354,11 @@ function Workbench({ conversation }: { conversation: Conversation }) {
             <HomeBackdrop />
           ) : undefined
         }
-        // Home and Schedules are pages of their own; every other area has its list in the side column.
+        // Home, Schedules and Usage are pages of their own; every other area has its list in the side column.
         secondary={(activity, tab) =>
-          activity === "schedules" || activity === "home" ? undefined : (
+          activity === "schedules" ||
+          activity === "home" ||
+          activity === "usage" ? undefined : (
             <ErrorBoundary where="list" key={activity}>
               <Secondary
                 activity={activity}
@@ -396,6 +398,7 @@ function Workbench({ conversation }: { conversation: Conversation }) {
               {activity === "home" && tab === undefined ? (
                 <HomePage
                   workspace={workspace}
+                  providers={conversation.providers}
                   onOpen={(id) => {
                     closeProjectPage();
                     conversation.select(id);
