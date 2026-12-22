@@ -55,6 +55,7 @@ export function ProjectPage({
     { id: "overview", label: "Overview", icon: <LayoutDashboardIcon /> },
     { id: "board", label: "Board", icon: <SquareKanbanIcon /> },
   ];
+  // A narrow window has room for the icons only.
   return (
     <div className="flex h-full min-h-0 flex-col bg-background text-foreground">
       <PageHeader
@@ -74,7 +75,7 @@ export function ProjectPage({
                   onClick={() => onNew(firstSection.id)}
                 >
                   <SquarePenIcon />
-                  New conversation
+                  <span className="max-sm:sr-only">New conversation</span>
                 </Button>
               )}
               <Button
@@ -89,7 +90,7 @@ export function ProjectPage({
                 }
               >
                 <BotIcon />
-                Lead
+                <span className="max-sm:sr-only">Lead</span>
               </Button>
               <Button
                 variant="ghost"
@@ -97,7 +98,7 @@ export function ProjectPage({
                 onClick={() => openProjectSettings(projectId)}
               >
                 <SettingsIcon />
-                Settings
+                <span className="max-sm:sr-only">Settings</span>
               </Button>
             </div>
             <span aria-hidden className="h-5 w-px bg-border" />
@@ -112,7 +113,7 @@ export function ProjectPage({
                   onClick={() => openProjectPage(projectId, item.id)}
                 >
                   {item.icon}
-                  {item.label}
+                  <span className="max-sm:sr-only">{item.label}</span>
                 </Button>
               ))}
             </div>

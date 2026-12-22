@@ -15,6 +15,14 @@ Text stays in menus, in the button that commits a dialog, in answers to an agent
 - A tooltip names an icon that has no word, gives a shortcut, or adds a fact that is not on screen; it never repeats the text it sits on. A text that may be cut short shows whole on hover only while it does not fit (`whenCut` on `Hint`).
 - A title does not repeat the navigation. Pages do not open with a paragraph of introduction; explanations go in tooltips.
 
+## One place for each fact
+
+- What needs the owner is one list (`useNeedsYou`): the Inbox, its badge on the rail, the count in the status bar and the pills on Home. The status bar leaves its count out on Home, where the pills say it.
+- The computer's load is in the status bar and its pop-up, and nowhere else.
+- What is left of a subscription is drawn by `SubscriptionLeft` everywhere. Cost is always said to be at list prices, because a subscription bills its own price.
+- A row that names a thread, a project or a schedule opens it.
+- What a live task does is said in the owner's words by `features/tasks/task-text.ts`, never with the engine's names for its phases and states.
+
 ## The same icon for the same action
 
 | Action                          | Icon                          |
