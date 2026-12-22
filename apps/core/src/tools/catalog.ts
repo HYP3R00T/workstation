@@ -31,6 +31,8 @@ import { switchAt } from "./switches.ts";
 export type ToolGroupEntry = ToolGroup & {
   /** Never named in the list of switched-off tools: the owner does not switch it on from a conversation. */
   unlisted?: boolean;
+  /** Why its tools cannot run now (no account has the model they need), or undefined when they can; read at each use. */
+  blockedBy?: () => string | undefined;
   extension: Extension;
   registrations: readonly ToolRegistration[];
 };
@@ -142,8 +144,9 @@ export class ToolCatalog {
       .flatMap((group) => {
         const off = group.tools.filter((tool) => !offered.has(tool.name));
         if (off.length === 0) return [];
+        const why = group.blockedBy?.();
         return [
-          `- ${group.name} (${off.map((tool) => tool.name).join(", ")}): ${group.description}`,
+          `- ${group.name} (${off.map((tool) => tool.name).join(", ")}): ${group.description}${why === undefined ? "" : ` ${why}.`}`,
         ];
       });
     if (lines.length === 0) return undefined;
@@ -170,9 +173,10 @@ export class ToolCatalog {
     hasFolder: boolean,
   ): (Omit<ToolGroup, "tools"> & { tools: ToolState[] })[] {
     return this.groups.map(
-      ({ extension, registrations, unlisted, ...group }) => ({
+      ({ extension, registrations, unlisted, blockedBy, ...group }) => ({
         ...group,
         tools: group.tools.map((tool) => {
+          const why = blockedBy?.();
           const { enabled, source } = switchAt<ToolSource>(
             tool.name,
             levels,
@@ -188,7 +192,9 @@ export class ToolCatalog {
               ? { unavailable: "Only in its studio's project" }
               : group.needsFolder && !hasFolder
                 ? { unavailable: "Needs a project folder" }
-                : {}),
+                : why !== undefined
+                  ? { unavailable: why }
+                  : {}),
           };
         }),
       }),

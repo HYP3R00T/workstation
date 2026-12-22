@@ -1,7 +1,7 @@
 // Appearance › Fonts: a card for each interface font and each code font, drawn in that font, and a way to add your
 // own as the last card. An uploaded font stays in this browser; its card has a remove button. Resting on a card tries it
 // in the preview beside the page.
-import { ChoiceCard, ChoiceGrid, IconButton } from "@workstation/ui";
+import { ChoiceCard, ChoiceGrid, ErrorLine, IconButton } from "@workstation/ui";
 import { Trash2Icon, UploadIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { usePreferences } from "@/features/preferences/use-preferences.tsx";
@@ -24,11 +24,7 @@ export function FontPicker() {
     <div className="flex flex-col gap-5">
       <FontKindGrid kind="ui" onProblem={setMessage} />
       <FontKindGrid kind="code" onProblem={setMessage} />
-      {message === undefined ? null : (
-        <p role="alert" className="text-xs text-destructive">
-          {message}
-        </p>
-      )}
+      <ErrorLine>{message}</ErrorLine>
     </div>
   );
 }

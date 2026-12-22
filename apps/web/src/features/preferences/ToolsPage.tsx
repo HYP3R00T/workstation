@@ -2,21 +2,24 @@
 // That is the default every project and conversation inherits until it sets its own. Groups fold; a tool row is its name
 // and its switch, and opens to the description the model gets, the JSON schema of its arguments, and its code
 // (read-only). Below the groups:
-// the web tools, code mode's settings, image generation (coming), and the limits Durable fixes.
+// the web tools, code mode's settings, the image and decision models, and the limits Durable fixes.
 import type {
+  ExtraModelKind,
+  ExtraModels,
   ToolCatalog,
   ToolGroup,
   ToolInfo,
   ToolSourceFile,
 } from "@workstation/protocol";
+import { settingDefinition } from "@workstation/protocol/settings";
 import {
   Button,
   CodeBlock,
   CodeBlockActions,
   CodeBlockContent,
   CodeBlockCopyButton,
-  ComingSoonBadge,
   ComingSoonRow,
+  ErrorLine,
   FilterBox,
   Hint,
   IconButton,
@@ -40,6 +43,7 @@ import { useCallback, useEffect, useState } from "react";
 import { toolGroupIcon } from "@/features/setup/tool-icons.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
 import { DeclaredRows, Fact } from "./rows.tsx";
+import { usePreferences } from "./use-preferences.tsx";
 
 type RtkStatus = { found: boolean; version?: string; problem?: string };
 
@@ -100,11 +104,7 @@ export function ToolsPage() {
       <div className="flex h-9 items-center justify-end gap-1 pb-1">
         <FilterBox label="Filter tools" value={filter} onChange={setFilter} />
       </div>
-      {error === undefined ? null : (
-        <p role="alert" className="px-2 text-xs text-destructive">
-          {error}
-        </p>
-      )}
+      <ErrorLine className="px-2">{error}</ErrorLine>
       {needle === "" ? (
         <>
           <CommandLine />
@@ -163,7 +163,7 @@ export function ToolsPage() {
             catalog={catalog}
             onSwitch={(on) => put("/api/tools", { tools: { [CODEMODE]: on } })}
           />
-          <ImageSection />
+          <ExtraModelsSection />
           <Section
             title="Fixed by Durable"
             info="How every tool's results are kept in bounds; these cannot be changed."
@@ -297,30 +297,68 @@ function CodeModeSection({
   );
 }
 
-function ImageSection() {
+/** Which model draws pictures and which makes decisions: neither chats, so they are not in the model picker. */
+function ExtraModelsSection() {
   return (
     <Section
-      title="Image generation"
-      badge={<ComingSoonBadge />}
-      info="A generate_image tool, through your Codex sign-in, OpenRouter or Radius."
+      title="Image and decision models"
+      info="What generate_image and decide use. They come with some accounts, such as OpenRouter and Radius, and are paid per use."
     >
       <SettingsGroup>
-        <ComingSoonRow
-          label="Make images with"
-          info="Pictures go into the conversation's outputs folder. On the Codex sign-in it uses your Codex limits."
-          preview={
-            <SettingSelect
-              label="Make images with"
-              value="codex"
-              items={[
-                { value: "codex", label: "ChatGPT images, Codex sign-in" },
-              ]}
-              onChange={() => undefined}
-            />
-          }
-        />
+        <ExtraModelRow kind="image" settingKey="tools.imageModel" />
+        <ExtraModelRow kind="decision" settingKey="tools.decisionModel" />
       </SettingsGroup>
     </Section>
+  );
+}
+
+const AUTOMATIC = "__automatic__";
+
+function ExtraModelRow({
+  kind,
+  settingKey,
+}: {
+  kind: ExtraModelKind;
+  settingKey: "tools.imageModel" | "tools.decisionModel";
+}) {
+  const preferences = usePreferences();
+  const { value: found } = useFetched<ExtraModels>(`/api/extra-models/${kind}`);
+  const setting = settingDefinition(settingKey);
+  if (found === undefined || setting === undefined) return null;
+  const picked = String(preferences.value(settingKey) ?? "");
+  // With no account that has such a model there is nothing to choose: say what is needed instead.
+  if (found.models.length === 0 && picked === "")
+    return <Fact title={setting.title}>{found.missing}.</Fact>;
+  const items = [
+    {
+      value: AUTOMATIC,
+      label:
+        picked === "" && found.using !== undefined
+          ? `Automatic (${found.using.slice(found.using.indexOf("/") + 1)})`
+          : "Automatic",
+    },
+    ...found.models.map((model) => ({
+      value: `${model.provider}/${model.id}`,
+      label: `${model.name} · ${model.provider}`,
+    })),
+  ];
+  if (picked !== "" && !items.some((item) => item.value === picked))
+    items.push({ value: picked, label: `${picked} (not available)` });
+  return (
+    <SettingsRow
+      data-setting={settingKey}
+      label={setting.title}
+      info={setting.description}
+    >
+      <SettingSelect
+        label={setting.title}
+        value={picked === "" ? AUTOMATIC : picked}
+        items={items}
+        onChange={(next) =>
+          void preferences.set(settingKey, next === AUTOMATIC ? null : next)
+        }
+      />
+    </SettingsRow>
   );
 }
 

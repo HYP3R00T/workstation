@@ -165,40 +165,19 @@ function profileFrom(stored: unknown): CoordinatorProfile {
   return profile;
 }
 
-type StoredState = {
+/**
+ * The state as the document holds it. Fields that are unset, or empty lists, are left out, and older documents lack the
+ * newer ones.
+ */
+type StoredState = Omit<
+  WorkspaceState,
+  "coordinator" | "model" | "thinkingLevel" | "profile"
+> & {
   coordinator: number | null;
-  projects: Project[];
-  sections: Section[];
-  conversations: StoredConversation[];
   model: ModelRef | null;
   thinkingLevel: string | null;
-  modelOptions?: ModelOptionValues;
   /** Absent in documents stored before 2026-12-10's change. */
   profile?: CoordinatorProfile;
-  /** Absent in documents stored before 2026-12-11's change, and while no default was switched. */
-  tools?: Record<string, boolean>;
-  instructions?: string;
-  skills?: Record<string, boolean>;
-  agents?: Record<string, boolean>;
-  skillRoots?: string[];
-  hiddenSkillRoots?: string[];
-  customSkillRoots?: string[];
-  customAgentRoots?: string[];
-  hiddenAgentRoots?: string[];
-  removedSkillRoots?: string[];
-  removedAgentRoots?: string[];
-  startAs?: string;
-  workspaceFolders?: string[];
-  inbox?: StoredInboxItem[];
-  notes?: MemoryNote[];
-  /** Absent in documents stored before 2026-12-20's change, and while nothing is set. */
-  personalization?: Personalization;
-  /** Absent in documents stored before 2026-12-21's change, and while no question was asked. */
-  questions?: StoredQuestion[];
-  /** Absent in documents stored before 2026-12-21's work ledger, and while it is empty. */
-  work?: WorkItem[];
-  proposals?: Proposal[];
-  reviewedAt?: number;
 };
 
 // Durable stores plain JSON; the shape above is checked by Core alone, which is its only writer.
@@ -242,6 +221,7 @@ function agentSwitch<T extends Record<string, boolean> | undefined>(
 export function fromStored(json: Readonly<JsonObject>): WorkspaceState {
   const stored = json as unknown as StoredState;
   return {
+    ...stored,
     coordinator: stored.coordinator ?? undefined,
     // Projects stored before 2026-12-10's change had one `folder` and no icon.
     projects: stored.projects.map((project) => {
@@ -259,7 +239,6 @@ export function fromStored(json: Readonly<JsonObject>): WorkspaceState {
         folders: rest.folders ?? (folder === undefined ? [] : [folder]),
       };
     }),
-    sections: [...stored.sections],
     // Conversations stored before 2026-12-10's change all used the one shared model: each keeps it as its own.
     conversations: stored.conversations.map((withMode) => {
       const { mode: _mode, ...conversation } =
@@ -280,28 +259,9 @@ export function fromStored(json: Readonly<JsonObject>): WorkspaceState {
     }),
     model: stored.model ?? undefined,
     thinkingLevel: stored.thinkingLevel ?? undefined,
-    modelOptions: stored.modelOptions,
     profile: profileFrom(stored.profile),
     tools: agentSwitch(stored.tools),
-    instructions: stored.instructions,
-    skills: stored.skills,
-    agents: stored.agents,
-    skillRoots: stored.skillRoots,
-    hiddenSkillRoots: stored.hiddenSkillRoots,
-    customSkillRoots: stored.customSkillRoots,
-    customAgentRoots: stored.customAgentRoots,
-    hiddenAgentRoots: stored.hiddenAgentRoots,
-    workspaceFolders: stored.workspaceFolders,
-    removedSkillRoots: stored.removedSkillRoots,
-    removedAgentRoots: stored.removedAgentRoots,
-    startAs: stored.startAs,
-    inbox: stored.inbox,
-    notes: stored.notes,
     personalization: personalizationFrom(stored),
-    questions: stored.questions,
-    work: stored.work,
-    proposals: stored.proposals,
-    reviewedAt: stored.reviewedAt,
   };
 }
 
@@ -322,70 +282,24 @@ function personalizationFrom(stored: StoredState): Personalization | undefined {
   return style === undefined ? undefined : { style };
 }
 
-export function toStored(state: WorkspaceState): JsonObject {
+/** Writes the state into its document. A field that was unset leaves the document too, so it stays unset. */
+export function store(doc: JsonObject, state: WorkspaceState): void {
+  const filled = <T>(list: T[] | undefined) =>
+    list?.length === 0 ? undefined : list;
   // JSON has no undefined: a round trip drops absent optional fields.
-  return JSON.parse(
+  const next = JSON.parse(
     JSON.stringify({
+      ...state,
       coordinator: state.coordinator ?? null,
-      projects: state.projects,
-      sections: state.sections,
-      conversations: state.conversations,
       model: state.model ?? null,
       thinkingLevel: state.thinkingLevel ?? null,
-      ...(state.modelOptions === undefined
-        ? {}
-        : { modelOptions: state.modelOptions }),
-      profile: state.profile,
-      ...(state.tools === undefined ? {} : { tools: state.tools }),
-      ...(state.instructions === undefined
-        ? {}
-        : { instructions: state.instructions }),
-      ...(state.skills === undefined ? {} : { skills: state.skills }),
-      ...(state.agents === undefined ? {} : { agents: state.agents }),
-      ...(state.skillRoots === undefined
-        ? {}
-        : { skillRoots: state.skillRoots }),
-      ...(state.hiddenSkillRoots === undefined
-        ? {}
-        : { hiddenSkillRoots: state.hiddenSkillRoots }),
-      ...(state.workspaceFolders === undefined
-        ? {}
-        : { workspaceFolders: state.workspaceFolders }),
-      ...(state.removedSkillRoots === undefined
-        ? {}
-        : { removedSkillRoots: state.removedSkillRoots }),
-      ...(state.removedAgentRoots === undefined
-        ? {}
-        : { removedAgentRoots: state.removedAgentRoots }),
-      ...(state.startAs === undefined ? {} : { startAs: state.startAs }),
-      ...(state.customAgentRoots === undefined
-        ? {}
-        : { customAgentRoots: state.customAgentRoots }),
-      ...(state.hiddenAgentRoots === undefined
-        ? {}
-        : { hiddenAgentRoots: state.hiddenAgentRoots }),
-      ...(state.customSkillRoots === undefined
-        ? {}
-        : { customSkillRoots: state.customSkillRoots }),
-      ...(state.inbox === undefined ? {} : { inbox: state.inbox }),
-      ...(state.notes === undefined ? {} : { notes: state.notes }),
-      ...(state.personalization === undefined
-        ? {}
-        : { personalization: state.personalization }),
-      ...(state.questions === undefined || state.questions.length === 0
-        ? {}
-        : { questions: state.questions }),
-      ...(state.work === undefined || state.work.length === 0
-        ? {}
-        : { work: state.work }),
-      ...(state.proposals === undefined || state.proposals.length === 0
-        ? {}
-        : { proposals: state.proposals }),
-      ...(state.reviewedAt === undefined
-        ? {}
-        : { reviewedAt: state.reviewedAt }),
+      questions: filled(state.questions),
+      work: filled(state.work),
+      proposals: filled(state.proposals),
     } satisfies StoredState),
   ) as JsonObject;
+  for (const key of Object.keys(doc)) if (!(key in next)) delete doc[key];
+  Object.assign(doc, next);
 }
 
 /** A request Core refuses, with the status and message the browser gets. */
@@ -514,12 +428,9 @@ export function profileOf(
 }
 
 /** What a profile's variables are read from. */
-type ProfileState = Pick<WorkspaceState, "profile"> &
-  Partial<Pick<WorkspaceState, "projects">>;
-
 /** What a profile's `{variables}` stand for in one conversation. */
 function profileVariables(
-  state: ProfileState,
+  state: WorkspaceState,
   project: Project | undefined,
 ): Record<string, string | undefined> {
   return {
@@ -535,7 +446,7 @@ function profileVariables(
     "project.isolation": project?.isolation === true ? "on" : undefined,
     "rules.delete": DELETE_RULE,
     // Workstation's own project works in a dev worktree: Athena routes changes to Workstation through it.
-    "workstation.dev": (state.projects ?? []).some(
+    "workstation.dev": state.projects.some(
       (item) =>
         item.isolation === true &&
         item.folders.some(
@@ -564,25 +475,12 @@ export function memoryText(state: WorkspaceState, scope: string): string {
 }
 
 /** A profile's own instructions for one conversation: its file, with the variables filled in. */
-export function profileInstructions(
-  state: ProfileState,
+function profileInstructions(
+  state: WorkspaceState,
   profile: Profile,
   project?: Project,
 ): string {
   return renderProfile(profile, profileVariables(state, project));
-}
-
-/** Athena's instructions without the ones every conversation gets: who she is, then the owner's own for her. */
-export function coordinatorInstructions(state: ProfileState): string {
-  return joinLayers([
-    { level: "workstation", text: BASE },
-    {
-      level: "profile",
-      name: PROFILES.athena.name,
-      text: profileInstructions(state, PROFILES.athena),
-    },
-    { level: "coordinator", text: mergeCoordinatorSections(state.profile) },
-  ]);
 }
 
 /**

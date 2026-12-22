@@ -18,7 +18,13 @@ import {
 } from "@workstation/protocol";
 import { type RunningCore, startCore } from "../core.ts";
 import { silentLogger } from "../logging/logger.ts";
-import { allItems, assistantText, signIn, until } from "../testing/helpers.ts";
+import {
+  allItems,
+  assistantText,
+  client,
+  signIn,
+  until,
+} from "../testing/helpers.ts";
 
 type UserItem = Extract<Item, { kind: "user" }>;
 
@@ -27,22 +33,7 @@ describe("message provenance", () => {
   let core: RunningCore;
   let cookie: string;
 
-  const request = async <T>(
-    method: string,
-    path: string,
-    body?: unknown,
-  ): Promise<{ status: number; body: T }> => {
-    const response = await fetch(`${core.url}${path}`, {
-      method,
-      headers: {
-        cookie,
-        origin: core.url,
-        ...(body === undefined ? {} : { "content-type": "application/json" }),
-      },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-    });
-    return { status: response.status, body: (await response.json()) as T };
-  };
+  const request = client(() => ({ url: core.url, cookie }));
   const workspace = async () =>
     (await request<Workspace>("GET", "/api/workspace")).body;
   const create = async () =>

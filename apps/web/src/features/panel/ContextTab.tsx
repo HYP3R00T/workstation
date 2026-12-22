@@ -39,8 +39,6 @@ export function ContextTab({
   return (
     <ContextSection
       setup={setup}
-      view="breakdown"
-      sectionId="panel-context"
       extra={
         usage === undefined ? null : (
           <ExtraRow

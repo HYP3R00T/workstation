@@ -51,7 +51,6 @@ import {
 } from "@/features/inbox/InboxPage.tsx";
 import { useReadInbox } from "@/features/inbox/inbox.ts";
 import { MachinesPanel } from "@/features/machines/MachinesPanel.tsx";
-import { LOCAL_MACHINE } from "@/features/machines/machines.ts";
 import { ModelControl } from "@/features/models/ModelControl.tsx";
 import {
   type QuickPick,
@@ -586,7 +585,6 @@ function Secondary({
     case "conversations":
       return (
         <ConversationsPanel
-          machineName={LOCAL_MACHINE.name}
           workspace={conversation.workspace}
           selectedId={conversation.selected}
           showing={shell.preferencesTab === undefined && board === undefined}

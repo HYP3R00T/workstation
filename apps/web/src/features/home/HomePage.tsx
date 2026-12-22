@@ -7,6 +7,7 @@ import type { Workspace } from "@workstation/protocol";
 import {
   Button,
   cn,
+  ErrorLine,
   Hint,
   IconButton,
   Kbd,
@@ -365,11 +366,7 @@ function HomeComposer({
           </Button>
         </div>
       </div>
-      {problem === undefined ? null : (
-        <p role="alert" className="mt-2 text-center text-xs text-destructive">
-          {problem}
-        </p>
-      )}
+      <ErrorLine className="mt-2 text-center">{problem}</ErrorLine>
     </div>
   );
 }

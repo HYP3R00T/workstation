@@ -15,6 +15,7 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
+  ErrorLine,
   Hint,
   IconButton,
   Input,
@@ -279,9 +280,7 @@ export function KeyboardTab() {
         </InputGroup>
       </div>
       {preferences.error !== undefined ? (
-        <p role="alert" className="text-xs text-destructive">
-          {preferences.error}
-        </p>
+        <ErrorLine>{preferences.error}</ErrorLine>
       ) : null}
       {found !== undefined && commands.length === 0 ? (
         <p className="text-sm text-muted-foreground">

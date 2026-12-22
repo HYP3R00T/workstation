@@ -12,6 +12,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  ErrorLine,
   Hint,
   IconButton,
   Input,
@@ -203,11 +204,7 @@ export function FolderChooser({
             {hidden ? <EyeIcon /> : <EyeOffIcon />}
           </Hint>
         </form>
-        {problem === undefined ? null : (
-          <p role="alert" className="text-sm text-destructive">
-            {problem}
-          </p>
-        )}
+        <ErrorLine className="text-sm">{problem}</ErrorLine>
         <ScrollArea className="h-80 min-w-0 rounded-lg bg-muted/40">
           {loading && listing === undefined ? (
             <div className="grid h-80 place-items-center">

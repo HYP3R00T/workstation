@@ -11,14 +11,13 @@ import {
   DialogShell,
   Input,
   Label,
+  Segmented,
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
   Textarea,
-  ToggleGroup,
-  ToggleGroupItem,
 } from "@workstation/ui";
 import {
   CalendarClockIcon,
@@ -145,21 +144,13 @@ function Segments<T extends string>({
   onChange: (value: T) => void;
 }) {
   return (
-    <ToggleGroup
-      variant="segmented"
-      aria-label={label}
-      value={[value]}
-      onValueChange={(next) => {
-        if (next[0] !== undefined) onChange(next[0]);
-      }}
+    <Segmented
+      label={label}
       className="w-full *:flex-1"
-    >
-      {options.map((option) => (
-        <ToggleGroupItem key={option.value} value={option.value}>
-          {option.label}
-        </ToggleGroupItem>
-      ))}
-    </ToggleGroup>
+      value={value}
+      options={options}
+      onChange={onChange}
+    />
   );
 }
 

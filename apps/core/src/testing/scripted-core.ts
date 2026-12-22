@@ -7,7 +7,7 @@ import { join } from "node:path";
 import type { Item, Workspace } from "@workstation/protocol";
 import { type CoreOptions, type RunningCore, startCore } from "../core.ts";
 import { silentLogger } from "../logging/logger.ts";
-import { allItems, signIn, until } from "./helpers.ts";
+import { allItems, client, signIn, until } from "./helpers.ts";
 
 export type ScriptedCore = {
   core: RunningCore;
@@ -43,18 +43,7 @@ export async function scriptedCore(
     ...options,
   });
   const cookie = await signIn(core.url, core.home.token);
-  const request = async <T>(method: string, path: string, body?: unknown) => {
-    const response = await fetch(`${core.url}${path}`, {
-      method,
-      headers: {
-        cookie,
-        origin: core.url,
-        ...(body === undefined ? {} : { "content-type": "application/json" }),
-      },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-    });
-    return { status: response.status, body: (await response.json()) as T };
-  };
+  const request = client(() => ({ url: core.url, cookie }));
   if (options.adminMode !== undefined) {
     const current = await request<{ revision: string }>(
       "GET",

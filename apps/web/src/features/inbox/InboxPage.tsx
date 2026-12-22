@@ -20,16 +20,20 @@ import {
   Hint,
   Kbd,
   PageHeader,
+  Segmented,
   type Status,
   StatusIcon,
-  ToggleGroup,
-  ToggleGroupItem,
 } from "@workstation/ui";
 import {
+  BotIcon,
   CheckCheckIcon,
   CheckIcon,
+  CircleXIcon,
+  ClockIcon,
   ExternalLinkIcon,
   InboxIcon,
+  LayoutGridIcon,
+  MessageCircleQuestionIcon,
   Undo2Icon,
 } from "lucide-react";
 import { useEffect, useMemo } from "react";
@@ -42,8 +46,30 @@ import { boardOf } from "@/features/projects/board.ts";
 import { ago } from "@/features/projects/ProjectBoard.tsx";
 import { useNow } from "@/features/projects/ProjectPage.tsx";
 import { createStore } from "@/lib/store.ts";
-import { KindIcon, SAYS } from "./InboxPanel.tsx";
 import { decideProposal, markInboxRead, updateWork } from "./inbox.ts";
+
+function KindIcon({ item }: { item: InboxItem }) {
+  const className = "size-4 shrink-0";
+  if (item.kind === "schedule")
+    return <ClockIcon className={cn(className, "text-muted-foreground")} />;
+  if (item.kind === "studio")
+    return (
+      <LayoutGridIcon className={cn(className, "text-muted-foreground")} />
+    );
+  if (item.outcome === "questions")
+    return (
+      <MessageCircleQuestionIcon className={cn(className, "text-warning")} />
+    );
+  if (item.outcome === "stopped")
+    return <CircleXIcon className={cn(className, "text-destructive")} />;
+  return <BotIcon className={cn(className, "text-muted-foreground")} />;
+}
+
+const SAYS: Record<string, string> = {
+  answered: "reported back",
+  questions: "has questions",
+  stopped: "stopped without finishing",
+};
 
 type Tab = "needs" | "today" | "all" | "work";
 
@@ -279,19 +305,11 @@ export function InboxList({ workspace }: { workspace: Workspace | undefined }) {
             </Hint>
           )}
         </div>
-        <ToggleGroup
-          variant="segmented"
-          aria-label="Show"
-          value={[tab]}
-          onValueChange={(values) => {
-            const next = values[0];
-            if (next === undefined) return;
-            tabStore.set(next);
-            chosenStore.set(undefined);
-          }}
+        <Segmented
+          label="Show"
           className="self-start"
-        >
-          {[
+          value={tab}
+          options={[
             {
               value: "needs",
               label: `Needs you${entries.needs.length === 0 ? "" : ` ${entries.needs.length}`}`,
@@ -302,12 +320,12 @@ export function InboxList({ workspace }: { workspace: Workspace | undefined }) {
               value: "work",
               label: `Work${openWork === 0 ? "" : ` ${openWork}`}`,
             },
-          ].map((option) => (
-            <ToggleGroupItem key={option.value} value={option.value}>
-              {option.label}
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
+          ]}
+          onChange={(next) => {
+            tabStore.set(next);
+            chosenStore.set(undefined);
+          }}
+        />
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
         {list.length === 0 ? (

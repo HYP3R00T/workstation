@@ -14,6 +14,7 @@ import {
   SUB_PAGES,
 } from "@workstation/protocol/settings";
 import {
+  ErrorLine,
   Hint,
   IconButton,
   ScrollArea,
@@ -193,9 +194,7 @@ export function PreferencesPage({
         </div>
       </div>
       {preferences.error !== undefined && tab !== "keyboard" ? (
-        <p role="alert" className="px-6 pt-3 text-xs text-destructive">
-          {preferences.error}
-        </p>
+        <ErrorLine className="px-6 pt-3">{preferences.error}</ErrorLine>
       ) : null}
       <ScrollArea className="min-h-0 flex-1">
         <div className="px-6 py-4 max-[900px]:px-4">

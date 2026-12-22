@@ -3,7 +3,14 @@
 // never commits a consequential choice. Answer later sets the one question aside: it still waits, nothing reaches the
 // work, and Reopen brings it back. In a conversation of its own, a message typed instead of an answer also sets it aside.
 import type { AskAnswer, AskOption, AskQuestion } from "@workstation/protocol";
-import { Button, cn, IconButton, Input, Textarea } from "@workstation/ui";
+import {
+  Button,
+  cn,
+  ErrorLine,
+  IconButton,
+  Input,
+  Textarea,
+} from "@workstation/ui";
 import { ClockIcon, MessageCircleQuestionIcon } from "lucide-react";
 import { type KeyboardEvent, type ReactNode, useState } from "react";
 
@@ -239,11 +246,7 @@ export function AskCard({
         />
       ) : null}
 
-      {problem === undefined ? null : (
-        <p role="alert" className="text-sm text-destructive">
-          {problem}
-        </p>
-      )}
+      <ErrorLine className="text-sm">{problem}</ErrorLine>
 
       <div className="flex flex-wrap items-center gap-2">
         <Button

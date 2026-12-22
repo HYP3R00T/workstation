@@ -7,7 +7,7 @@ import type {
   SkillCatalog,
   ToolCatalog,
 } from "@workstation/protocol";
-import { SwitchGroup } from "@workstation/ui";
+import { ErrorLine, SwitchGroup } from "@workstation/ui";
 import { useCallback, useState } from "react";
 import { SettingSelect, SettingsRow } from "@/features/preferences/layout.tsx";
 import { groupSkills, switchable } from "@/features/skills/groups.ts";
@@ -84,11 +84,7 @@ export function ProjectToolsSkills({ project }: { project: Project }) {
     project.agents?.[agent.name] ?? agent.enabled;
   return (
     <>
-      {error === undefined ? null : (
-        <p role="alert" className="text-sm text-destructive">
-          {error}
-        </p>
-      )}
+      <ErrorLine className="text-sm">{error}</ErrorLine>
       <section aria-label="Tools" className="flex flex-col gap-2">
         <Heading
           title="Tools"

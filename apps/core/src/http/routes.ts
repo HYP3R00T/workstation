@@ -15,6 +15,7 @@ import {
   CreateSection,
   CreateTerminal,
   DecideProposal,
+  ExtraModelKind,
   ForkConversation,
   LoginAnswer,
   MarkInboxRead,
@@ -912,6 +913,11 @@ export function apiRoutes(
   on("PUT", "/api/thinking", async (c) => {
     await providers.chooseThinking((await c.body(ThinkingChoice)).level);
     return providers.state();
+  });
+  on("GET", "/api/extra-models/:id", (_, kind) => {
+    const known = ExtraModelKind.safeParse(kind);
+    if (!known.success) throw new RequestError(404, "No such kind of model.");
+    return options.extras.list(known.data);
   });
   on("GET", "/api/providers/:id/models", (_, id) => ({
     models: providers.modelsOf(id),

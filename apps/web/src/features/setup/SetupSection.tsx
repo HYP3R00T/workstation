@@ -26,7 +26,6 @@ export function SetupSection({
   title,
   summary,
   defaultOpen = true,
-  actions,
   children,
 }: {
   /** Names the section in the remembered state. */
@@ -35,8 +34,6 @@ export function SetupSection({
   /** Shown at the end of the header, such as a count. */
   summary?: ReactNode;
   defaultOpen?: boolean;
-  /** Small buttons beside the header, such as a reset. */
-  actions?: ReactNode;
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(() => stored()[id] ?? defaultOpen);
@@ -60,7 +57,6 @@ export function SetupSection({
             {summary}
           </span>
         </CollapsibleTrigger>
-        {actions}
       </div>
       <CollapsibleContent>
         <div className="flex flex-col gap-0.5 pt-1">{children}</div>

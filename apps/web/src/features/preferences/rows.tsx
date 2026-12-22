@@ -40,15 +40,13 @@ export function Fact({
   title,
   children,
   action,
-  badges,
 }: {
   title: string;
   children: ReactNode;
   action?: ReactNode;
-  badges?: ReactNode;
 }) {
   return (
-    <SettingsRow label={title} hint={children} badges={badges}>
+    <SettingsRow label={title} hint={children}>
       {action}
     </SettingsRow>
   );

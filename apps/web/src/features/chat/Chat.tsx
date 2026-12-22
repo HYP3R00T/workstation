@@ -19,6 +19,8 @@ import {
   CodeBlockActions,
   CodeBlockContent,
   CodeBlockCopyButton,
+  cn,
+  ErrorLine,
   Hint,
   IconButton,
   Message,
@@ -78,7 +80,6 @@ import { type Output, outputsOf } from "@/features/panel/outputs.ts";
 import { openProjectPage } from "@/features/projects/project-page.ts";
 import { useSkills } from "@/features/setup/use-skills.ts";
 import { useOpenToolbox } from "@/features/split/pane.tsx";
-import { openSide } from "@/features/split/split.ts";
 import { call } from "@/lib/api.ts";
 import { ActivityMessage } from "./ActivityMessage.tsx";
 import { AskCard } from "./AskCard.tsx";
@@ -188,13 +189,6 @@ export function Chat({
     });
   };
   // A side chat about this conversation opens beside it, so the work here goes on undisturbed.
-  const sideChat = () => {
-    setProblem(undefined);
-    void conversation.fork("side").then((result) => {
-      if ("error" in result) setProblem(result.error);
-      else openSide(result.id);
-    });
-  };
   const controlsRef = useRef(conversation);
   controlsRef.current = conversation;
   const commands = useMemo<Command[]>(
@@ -479,14 +473,6 @@ export function Chat({
                       }
                     : undefined
                 }
-                project={onOpen === undefined ? undefined : place.project}
-                onSideChat={
-                  canBranch &&
-                  items.length > 0 &&
-                  place.conversation?.sideOf === undefined
-                    ? sideChat
-                    : undefined
-                }
               />
             </header>
           )}
@@ -553,6 +539,10 @@ export function Chat({
                           ? {}
                           : { onBranch: branch })}
                       />
+                      <DrawnPictures
+                        items={turn.items}
+                        conversationId={conversation.conversationId}
+                      />
                       {turn === lastTurn && live.busy ? null : (
                         <ChangeCard
                           files={outputsOf(turn.items)}
@@ -608,9 +598,7 @@ export function Chat({
                   />
                 )}
                 {problem === undefined ? null : (
-                  <p role="alert" className="text-sm text-destructive">
-                    {problem}
-                  </p>
+                  <ErrorLine className="text-sm">{problem}</ErrorLine>
                 )}
               </div>
             </div>
@@ -774,10 +762,8 @@ function ItemView({
       const urls =
         item.images === undefined || conversationId === undefined
           ? []
-          : Array.from(
-              { length: item.images },
-              (_, n) =>
-                `/api/conversations/${conversationId}/messages/${item.id}/images/${n}`,
+          : Array.from({ length: item.images }, (_, n) =>
+              imageUrl(conversationId, item.id, n),
             );
       if (item.from !== undefined && item.from.trust !== "owner")
         return (
@@ -1349,10 +1335,47 @@ function Pending({ message }: { message: Outgoing }) {
   );
 }
 
-/** Images sent with a message, beside each other at the right; each opens whole in a new tab. */
-function MessageImages({ urls }: { urls: readonly string[] }) {
+/** The pictures an agent drew in a turn, shown in the conversation itself rather than folded away with its steps. */
+function DrawnPictures({
+  items,
+  conversationId,
+}: {
+  items: readonly Item[];
+  conversationId: number | undefined;
+}) {
+  if (conversationId === undefined) return null;
+  const urls = items.flatMap((item) =>
+    item.kind === "toolResult" && item.name === "generate_image"
+      ? Array.from({ length: item.images ?? 0 }, (_, n) =>
+          imageUrl(conversationId, item.id, n),
+        )
+      : [],
+  );
+  return urls.length === 0 ? null : (
+    <MessageImages urls={urls} alt="Picture" align="start" />
+  );
+}
+
+const imageUrl = (conversationId: number, itemId: number, n: number) =>
+  `/api/conversations/${conversationId}/messages/${itemId}/images/${n}`;
+
+/** Images beside each other, a message's at the right and an agent's at the left; each opens whole in a new tab. */
+function MessageImages({
+  urls,
+  alt = "Attachment",
+  align = "end",
+}: {
+  urls: readonly string[];
+  alt?: string;
+  align?: "start" | "end";
+}) {
   return (
-    <div className="flex max-w-[85%] flex-wrap justify-end gap-2">
+    <div
+      className={cn(
+        "flex max-w-[85%] flex-wrap gap-2",
+        align === "end" && "justify-end",
+      )}
+    >
       {urls.map((url, n) => (
         <a
           key={url}
@@ -1363,7 +1386,7 @@ function MessageImages({ urls }: { urls: readonly string[] }) {
         >
           <img
             src={url}
-            alt={`Attachment ${n + 1}`}
+            alt={`${alt} ${n + 1}`}
             loading="lazy"
             className="max-h-48 max-w-64 object-cover"
           />

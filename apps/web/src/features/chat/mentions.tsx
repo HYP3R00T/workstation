@@ -28,12 +28,10 @@ export function MarkedText({
   text,
   skills,
   agents = NONE,
-  className,
 }: {
   text: string;
   skills: ReadonlySet<string>;
   agents?: ReadonlySet<string>;
-  className?: string;
 }) {
   const parts = useMemo(() => {
     const nodes: ReactNode[] = [];
@@ -99,7 +97,7 @@ export function MarkedText({
     if (at < text.length) nodes.push(text.slice(at));
     return nodes;
   }, [text, skills, agents]);
-  return <span className={className}>{parts}</span>;
+  return <span>{parts}</span>;
 }
 
 const SkillNames = createContext<ReadonlySet<string>>(NONE);

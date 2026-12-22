@@ -8,6 +8,7 @@ import {
   EmptyHeader,
   EmptyMedia,
   EmptyTitle,
+  ErrorLine,
   Hint,
   IconButton,
   SettingsGroup,
@@ -47,11 +48,7 @@ export function StudiosPage() {
         where its conversations live. Its code runs inside Core as you, with no
         sandbox: switch on only studios whose code you trust.
       </p>
-      {problem === undefined ? null : (
-        <p role="alert" className="text-sm text-destructive">
-          {problem}
-        </p>
-      )}
+      <ErrorLine className="text-sm">{problem}</ErrorLine>
       {list.studios.length === 0 ? (
         <Empty>
           <EmptyHeader>

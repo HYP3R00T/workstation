@@ -8,12 +8,12 @@ import type {
 } from "@workstation/protocol";
 import {
   Button,
+  ErrorLine,
   IconButton,
   InfoTip,
   Input,
   Label,
-  ToggleGroup,
-  ToggleGroupItem,
+  Segmented,
   useOnboardingStep,
 } from "@workstation/ui";
 import {
@@ -257,11 +257,7 @@ export function ModelsBody({ state }: { state: ProviderState | undefined }) {
           </li>
         ))}
       </ul>
-      {error === undefined ? null : (
-        <p role="alert" className="text-xs text-destructive">
-          {error}
-        </p>
-      )}
+      <ErrorLine>{error}</ErrorLine>
       <Button
         type="button"
         variant="ghost"
@@ -378,24 +374,16 @@ export function CoordinatorBody({
         label="How agents talk to you"
         info={`${STYLE_OPTIONS.find((option) => option.value === style)?.line ?? ""} For every agent; Preferences › Personalization has more.`}
       >
-        <ToggleGroup
-          variant="segmented"
-          aria-label="How agents talk to you"
-          value={[style]}
-          onValueChange={(next) => {
-            const picked = next[0];
-            if (picked === undefined) return;
+        <Segmented
+          label="How agents talk to you"
+          className="self-start"
+          value={style}
+          options={STYLE_OPTIONS}
+          onChange={(picked) => {
             setStyle(picked);
             void savePersonalization({ style: picked });
           }}
-          className="self-start"
-        >
-          {STYLE_OPTIONS.map((option) => (
-            <ToggleGroupItem key={option.value} value={option.value}>
-              {option.label}
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
+        />
       </Field>
     </>
   );
@@ -412,41 +400,28 @@ export function LookBody() {
   return (
     <>
       <Field label="Light or dark">
-        <ToggleGroup
-          variant="segmented"
-          aria-label="Light or dark"
-          value={[mode === "light" || mode === "dark" ? mode : "system"]}
-          onValueChange={(values) => {
-            const next = values[0];
-            if (next !== undefined)
-              void preferences.set("appearance.theme", next);
-          }}
+        <Segmented
+          label="Light or dark"
           className="self-start"
-        >
-          <ToggleGroupItem value="system">System</ToggleGroupItem>
-          <ToggleGroupItem value="light">Light</ToggleGroupItem>
-          <ToggleGroupItem value="dark">Dark</ToggleGroupItem>
-        </ToggleGroup>
+          value={mode === "light" || mode === "dark" ? mode : "system"}
+          options={[
+            { value: "system", label: "System" },
+            { value: "light", label: "Light" },
+            { value: "dark", label: "Dark" },
+          ]}
+          onChange={(next) => void preferences.set("appearance.theme", next)}
+        />
       </Field>
       <Field label="Home's picture" info="Lit by the real sun and moon.">
-        <ToggleGroup
-          variant="segmented"
-          aria-label="Home's picture"
-          value={[home.scene]}
-          onValueChange={(next) => {
-            const scene = next[0];
-            if (scene !== undefined) setHome({ ...home, scene });
-          }}
+        <Segmented
+          label="Home's picture"
           className="self-start"
-        >
-          {SCENES.filter(
+          value={home.scene}
+          options={SCENES.filter(
             (scene) => scene.id !== "own" || own !== undefined,
-          ).map((scene) => (
-            <ToggleGroupItem key={scene.id} value={scene.id}>
-              {scene.title}
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
+          ).map((scene) => ({ value: scene.id, label: scene.title }))}
+          onChange={(scene) => setHome({ ...home, scene })}
+        />
       </Field>
     </>
   );

@@ -13,12 +13,12 @@ import {
 } from "@workstation/protocol";
 import {
   ComingSoonRow,
+  ErrorLine,
   Input,
   Label,
+  Segmented,
   SettingsGroup,
   SettingsRow,
-  ToggleGroup,
-  ToggleGroupItem,
 } from "@workstation/ui";
 import { useState } from "react";
 import { call } from "@/lib/api.ts";
@@ -77,22 +77,13 @@ export function PersonalizationPage({
       <div className="grid min-w-0 gap-6">
         <div className="grid gap-2">
           <Label>Style</Label>
-          <ToggleGroup
-            variant="segmented"
-            aria-label="Style"
-            value={[style]}
-            onValueChange={(next) => {
-              const picked = next[0];
-              if (picked !== undefined) void save({ style: picked });
-            }}
+          <Segmented
+            label="Style"
             className="self-start"
-          >
-            {STYLE_OPTIONS.map((option) => (
-              <ToggleGroupItem key={option.value} value={option.value}>
-                {option.label}
-              </ToggleGroupItem>
-            ))}
-          </ToggleGroup>
+            value={style}
+            options={STYLE_OPTIONS}
+            onChange={(picked) => void save({ style: picked })}
+          />
           <p className="text-xs text-muted-foreground">
             {STYLE_OPTIONS.find((option) => option.value === style)?.line}
           </p>
@@ -100,22 +91,14 @@ export function PersonalizationPage({
         <SettingsGroup>
           {PERSONAL_TRAITS.map((trait) => (
             <SettingsRow key={trait.id} label={trait.title}>
-              <ToggleGroup
-                variant="segmented"
-                aria-label={trait.title}
-                value={[personal.traits?.[trait.id] ?? "default"]}
-                onValueChange={(next) => {
-                  const level = next[0];
-                  if (level !== undefined)
-                    void save({ traits: { [trait.id]: level } });
-                }}
-              >
-                {LEVELS.map((level) => (
-                  <ToggleGroupItem key={level.value} value={level.value}>
-                    {level.label}
-                  </ToggleGroupItem>
-                ))}
-              </ToggleGroup>
+              <Segmented
+                label={trait.title}
+                value={personal.traits?.[trait.id] ?? "default"}
+                options={LEVELS}
+                onChange={(level) =>
+                  void save({ traits: { [trait.id]: level } })
+                }
+              />
             </SettingsRow>
           ))}
         </SettingsGroup>
@@ -148,11 +131,7 @@ export function PersonalizationPage({
             />
           </div>
         </div>
-        {problem === undefined ? null : (
-          <p role="alert" className="text-sm text-destructive">
-            {problem}
-          </p>
-        )}
+        <ErrorLine className="text-sm">{problem}</ErrorLine>
         <SettingsGroup>
           <ComingSoonRow
             label="Memory"

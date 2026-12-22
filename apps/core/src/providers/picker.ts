@@ -118,6 +118,73 @@ export async function seedPicker(
   });
 }
 
+/**
+ * `enabled` with each family's newest version put just before the version the owner already has, unless it was offered
+ * before; and what was offered now. Pi's updates bring new models, and this is how they reach the picker: once, so one
+ * the owner takes out stays out, and only in families the owner uses.
+ */
+export function withNewVersions(
+  enabled: readonly string[],
+  offered: readonly string[],
+  provider: string,
+  ids: readonly string[],
+): { enabled: string[]; offered: string[] } {
+  const list = [...enabled];
+  const added: string[] = [];
+  for (const family of STARTERS[provider] ?? []) {
+    const id = newestOf(family, ids);
+    if (id === undefined) continue;
+    const ref = `${provider}/${id}`;
+    if (list.includes(ref) || offered.includes(ref)) continue;
+    const at = list.findIndex(
+      (item) =>
+        item.startsWith(`${provider}/`) &&
+        family.test(item.slice(provider.length + 1)) &&
+        newer(id, item.slice(provider.length + 1)),
+    );
+    if (at < 0) continue;
+    list.splice(at, 0, ref);
+    added.push(ref);
+  }
+  return { enabled: list, offered: added };
+}
+
+/** Puts new versions of the owner's models in the picker, once each: when Core starts, which is after every update. */
+export async function offerNewVersions(
+  preferences: PreferencesStore,
+  providers: ProviderHost,
+  log: Logger,
+): Promise<void> {
+  const strings = (key: string) => {
+    const value = preferences.value(key);
+    return Array.isArray(value)
+      ? value.filter((item): item is string => typeof item === "string")
+      : [];
+  };
+  let enabled = strings("models.enabled");
+  const before = strings("models.offered");
+  const added: string[] = [];
+  for (const provider of new Set(enabled.map((ref) => ref.split("/")[0]))) {
+    if (provider === undefined || !(provider in STARTERS)) continue;
+    // Only what this sign-in may use.
+    const models = await providers.models.getAvailable(provider);
+    const next = withNewVersions(
+      enabled,
+      before,
+      provider,
+      models.map((model) => model.id),
+    );
+    enabled = next.enabled;
+    added.push(...next.offered);
+  }
+  if (added.length === 0) return;
+  await preferences.patch({
+    revision: preferences.get().revision,
+    set: { "models.enabled": enabled, "models.offered": [...before, ...added] },
+  });
+  log.info(`new model versions in the picker: ${added.join(", ")}`);
+}
+
 /** How new conversations start after a provider's first sign-in: its model, the effort, and for OpenAI short answers. */
 export type StartingChoice = {
   modelId: string;

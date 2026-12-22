@@ -13,7 +13,13 @@ import type {
 } from "@workstation/protocol";
 import { startCore } from "../core.ts";
 import { silentLogger } from "../logging/logger.ts";
-import { allItems, assistantText, signIn, until } from "../testing/helpers.ts";
+import {
+  allItems,
+  assistantText,
+  client,
+  signIn,
+  until,
+} from "../testing/helpers.ts";
 import { askMessage, parseHash } from "./be.ts";
 import { agentRoots, listOf, scanAgents } from "./scan.ts";
 import { resolveAgents } from "./switches.ts";
@@ -327,24 +333,7 @@ describe("agent definitions through Core", () => {
     });
     try {
       const cookie = await signIn(core.url, core.home.token);
-      const request = async <T>(
-        method: string,
-        path: string,
-        body?: unknown,
-      ) => {
-        const response = await fetch(`${core.url}${path}`, {
-          method,
-          headers: {
-            cookie,
-            origin: core.url,
-            ...(body === undefined
-              ? {}
-              : { "content-type": "application/json" }),
-          },
-          ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-        });
-        return { status: response.status, body: (await response.json()) as T };
-      };
+      const request = client(() => ({ url: core.url, cookie }));
       const first = await request<AgentDefCatalog>("GET", "/api/agent-defs");
       // Workstation's own profiles are listed after the owner's, read-only.
       assert.deepEqual(
@@ -419,24 +408,7 @@ describe("using agents", () => {
     });
     try {
       const cookie = await signIn(core.url, core.home.token);
-      const request = async <T>(
-        method: string,
-        path: string,
-        body?: unknown,
-      ) => {
-        const response = await fetch(`${core.url}${path}`, {
-          method,
-          headers: {
-            cookie,
-            origin: core.url,
-            ...(body === undefined
-              ? {}
-              : { "content-type": "application/json" }),
-          },
-          ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-        });
-        return { status: response.status, body: (await response.json()) as T };
-      };
+      const request = client(() => ({ url: core.url, cookie }));
       const id = (
         await request<ConversationInfo>("POST", "/api/conversations", {})
       ).body.id;
@@ -549,18 +521,7 @@ async function withCore(
   });
   try {
     const cookie = await signIn(core.url, core.home.token);
-    const request = async <T>(method: string, path: string, data?: unknown) => {
-      const response = await fetch(`${core.url}${path}`, {
-        method,
-        headers: {
-          cookie,
-          origin: core.url,
-          ...(data === undefined ? {} : { "content-type": "application/json" }),
-        },
-        ...(data === undefined ? {} : { body: JSON.stringify(data) }),
-      });
-      return { status: response.status, body: (await response.json()) as T };
-    };
+    const request = client(() => ({ url: core.url, cookie }));
     await body({ core, cookie, base, request });
   } finally {
     await core.close();

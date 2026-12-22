@@ -14,7 +14,13 @@ import type {
 } from "@workstation/protocol";
 import { type RunningCore, startCore } from "../core.ts";
 import { silentLogger } from "../logging/logger.ts";
-import { allItems, EventStream, signIn, until } from "../testing/helpers.ts";
+import {
+  allItems,
+  client,
+  EventStream,
+  signIn,
+  until,
+} from "../testing/helpers.ts";
 
 describe("ask_human", () => {
   let home: string;
@@ -32,22 +38,7 @@ describe("ask_human", () => {
     });
     cookie = await signIn(core.url, core.home.token);
   };
-  const request = async <T>(
-    method: string,
-    path: string,
-    body?: unknown,
-  ): Promise<{ status: number; body: T }> => {
-    const response = await fetch(`${core.url}${path}`, {
-      method,
-      headers: {
-        cookie,
-        origin: core.url,
-        ...(body === undefined ? {} : { "content-type": "application/json" }),
-      },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-    });
-    return { status: response.status, body: (await response.json()) as T };
-  };
+  const request = client(() => ({ url: core.url, cookie }));
   const newConversation = async (): Promise<number> =>
     (await request<ConversationInfo>("POST", "/api/conversations", {})).body.id;
   const sendTo = (id: number, text: string) =>

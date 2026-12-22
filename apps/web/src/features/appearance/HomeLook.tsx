@@ -3,14 +3,14 @@
 // beside the page shows it on its Home. The cards below the fold stay in Home's own Customize.
 import {
   Button,
+  ErrorLine,
   IconButton,
   InfoTip,
   Input,
+  Segmented,
   SettingsGroup,
   SettingsRow,
   Switch,
-  ToggleGroup,
-  ToggleGroupItem,
 } from "@workstation/ui";
 import { ImageIcon, PencilIcon, Trash2Icon } from "lucide-react";
 import { useRef, useState } from "react";
@@ -122,29 +122,16 @@ export function HomeLook({
             onChange={(event) => void upload(event.target.files)}
           />
         </div>
-        {problem === undefined ? null : (
-          <p role="alert" className="text-xs text-destructive">
-            {problem}
-          </p>
-        )}
+        <ErrorLine>{problem}</ErrorLine>
       </div>
       <SettingsGroup>
         <SettingsRow label="Greeting" wide>
-          <ToggleGroup
-            variant="segmented"
-            aria-label="Greeting"
-            value={[home.greeting]}
-            onValueChange={(next) => {
-              const greeting = next[0];
-              if (greeting !== undefined) setHome({ ...home, greeting });
-            }}
-          >
-            {GREETING_OPTIONS.map((option) => (
-              <ToggleGroupItem key={option.value} value={option.value}>
-                {option.label}
-              </ToggleGroupItem>
-            ))}
-          </ToggleGroup>
+          <Segmented
+            label="Greeting"
+            value={home.greeting}
+            options={GREETING_OPTIONS}
+            onChange={(greeting) => setHome({ ...home, greeting })}
+          />
         </SettingsRow>
         {home.greeting === "own" ? (
           <SettingsRow

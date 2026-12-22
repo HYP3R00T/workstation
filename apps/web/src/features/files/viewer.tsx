@@ -2,7 +2,7 @@
 // frame with scripts off (a button allows them), images zoom, Markdown and code read as in the chat. The file comes
 // from Core, which refuses any path outside the project's folders.
 import type { SkillFileContent } from "@workstation/protocol";
-import { cn, Hint, IconButton } from "@workstation/ui";
+import { cn, ErrorLine, Hint, IconButton } from "@workstation/ui";
 import {
   ArrowLeftIcon,
   FileCodeIcon,
@@ -190,9 +190,7 @@ export function FileViewer({
         ) : null}
       </div>
       {failed !== undefined ? (
-        <p role="alert" className="text-xs text-destructive">
-          {failed}
-        </p>
+        <ErrorLine>{failed}</ErrorLine>
       ) : content === undefined ? null : (
         <Body
           path={path}

@@ -12,6 +12,7 @@ Workstation is Rajesh's own workspace, and it is developed by agents working wit
 - All packages share one version and are released together.
 - Test against a second Core, never his running one. Second Cores come only from `node scripts/preview.ts start` (a copy of his data; `--empty` for an empty home on the stub model, for drills) and stop only with `node scripts/preview.ts stop` (with the same `--empty`), which stops the one it started by its recorded PID. Never stop a process by name or pattern.
 - Data made while developing is dummy data: wipe it without making backups.
+- When he asks to upgrade pi, follow [Upgrading pi](docs/pi-upgrades.md): it ends with recommending the new features that would help, and building the ones he says yes to.
 - Ask him one decision at a time, and only for choices that are really his.
 
 ## Working on Workstation from inside Workstation

@@ -12,7 +12,12 @@ import {
 } from "@workstation/protocol/settings";
 import { Auth, sessionCookieName } from "./auth/auth.ts";
 import { admin } from "./builtins/admin/admin.ts";
-import { Scheduler, scheduleItem, scheduling } from "./builtins/kernel.ts";
+import {
+  extraModels,
+  Scheduler,
+  scheduleItem,
+  scheduling,
+} from "./builtins/kernel.ts";
 import { harnessSettingsFrom } from "./conversation/harness-settings.ts";
 import { ConversationHost } from "./conversation/host.ts";
 import type { Provider } from "./engine/ai.ts";
@@ -29,8 +34,13 @@ import {
 import { Updates } from "./machine/about.ts";
 import { PreferencesStore } from "./preferences/store.ts";
 import { createEchoProvider } from "./providers/echo.ts";
+import { ExtraModelChoice } from "./providers/extra-models.ts";
 import { ProviderHost } from "./providers/host.ts";
-import { followConnections, prunePicker } from "./providers/picker.ts";
+import {
+  followConnections,
+  offerNewVersions,
+  prunePicker,
+} from "./providers/picker.ts";
 import { createStubProvider } from "./providers/stub.ts";
 import { SecretStore } from "./secrets/store.ts";
 import {
@@ -178,7 +188,23 @@ export async function startCore(
       isSubscription: (id) => signIns.isSubscription(id),
       log,
     });
-    signIns.onCredential = (id) => subscriptions.forget(id);
+    const extras = new ExtraModelChoice(signIns.models, (kind) =>
+      String(
+        preferences.value(
+          kind === "image" ? "tools.imageModel" : "tools.decisionModel",
+        ),
+      ),
+    );
+    await extras.refresh();
+    extraModels.choice = extras;
+    signIns.onCredential = (id) => {
+      subscriptions.forget(id);
+      void extras.refresh().catch((error: unknown) =>
+        logger.warn("could not list the image and decision models", {
+          error,
+        }),
+      );
+    };
     const secrets = await SecretStore.open(home.secrets, home.secretsKey);
     const rtk = new Rtk();
     conversation = await ConversationHost.open({
@@ -257,6 +283,7 @@ export async function startCore(
       forget: (providerId) => opened.forgetProvider(providerId),
     });
     await prunePicker(preferences, providers);
+    await offerNewVersions(preferences, providers, log);
     await followConnections({
       preferences,
       providers,
@@ -351,6 +378,7 @@ export async function startCore(
       studios,
       usageDays,
       subscriptions,
+      extras,
       terminals,
       secrets,
       rtk,

@@ -74,6 +74,10 @@ run = "pnpm --silent --filter @workstation/core run restart"
 description = "Update to the remote's newest commit: snapshot, install, build, restart, roll back if unhealthy"
 run = "pnpm --silent --filter @workstation/core run update"
 
+[tasks."pi:news"]
+description = "List what is new in pi since the version Workstation runs (docs/pi-upgrades.md)"
+run = "node scripts/pi.ts news"
+
 [tasks.login]
 description = "Print a one-time login link for the running Core"
 run = "pnpm --silent --filter @workstation/core run login-link"

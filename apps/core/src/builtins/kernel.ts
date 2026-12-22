@@ -9,6 +9,7 @@ export {
   type ProjectReport,
 } from "./admin/admin.ts";
 export { adminQuestion } from "./admin/question.ts";
+export { extraModels } from "./models/tool.ts";
 export {
   ScheduleError,
   Scheduler,

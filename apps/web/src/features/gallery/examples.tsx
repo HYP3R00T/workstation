@@ -19,6 +19,7 @@ import {
   DialogHeader,
   DialogShell,
   DialogTitle,
+  ErrorLine,
   FilterBox,
   type FolderItem,
   Folders,
@@ -34,6 +35,7 @@ import {
   PanelHeader,
   PickerGroup,
   Section,
+  Segmented,
   SettingSelect,
   SettingsGroup,
   SettingsRow,
@@ -514,6 +516,31 @@ export function FilterBoxExample() {
   return (
     <div className="flex justify-center p-6">
       <FilterBox label="Filter examples" value={filter} onChange={setFilter} />
+    </div>
+  );
+}
+
+export function SegmentedExample() {
+  const [value, setValue] = useState<"day" | "week">("day");
+  return (
+    <div className="flex justify-center p-6">
+      <Segmented
+        label="Range"
+        value={value}
+        options={[
+          { value: "day", label: "Day", hint: "Today only" },
+          { value: "week", label: "Week" },
+        ]}
+        onChange={setValue}
+      />
+    </div>
+  );
+}
+
+export function ErrorLineExample() {
+  return (
+    <div className="flex justify-center p-6">
+      <ErrorLine>Core did not answer. Is it running?</ErrorLine>
     </div>
   );
 }

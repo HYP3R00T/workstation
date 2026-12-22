@@ -137,7 +137,6 @@ export function ConversationsPanel({
   onSelect,
   onNew,
 }: {
-  machineName: string;
   workspace: Workspace | undefined;
   /** The conversation streamed now; undefined while a new one is open. */
   selectedId: number | undefined;
@@ -296,30 +295,35 @@ export function ConversationsPanel({
     )
       chooseFocus(selectedProject);
   }, [selectedProject]);
-  if (focus !== ALL && workspace !== undefined)
-    return (
-      <div className="flex h-full flex-col">
-        <h2 className="sr-only">Threads</h2>
-        <ListHeader
-          workspace={workspace}
-          focus={focus}
-          onFocus={chooseFocus}
-          onNewProject={newProject}
-          onNew={() =>
-            actions.newConversation(
-              focus === LOOSE
-                ? undefined
-                : workspace.sections.find((item) => item.projectId === focus),
-            )
-          }
-          search={search}
-          onSearch={setSearch}
-        />
-        <AthenaRow
-          workspace={workspace}
-          selected={showing && selectedId === workspace.coordinator}
-          actions={actions}
-        />
+  const focused = focus !== ALL && workspace !== undefined;
+  return (
+    <div className="flex h-full flex-col">
+      <h2 className="sr-only">{focused ? "Threads" : "Conversations"}</h2>
+      {workspace === undefined ? null : (
+        <>
+          <ListHeader
+            workspace={workspace}
+            focus={focus}
+            onFocus={chooseFocus}
+            onNewProject={newProject}
+            onNew={() =>
+              actions.newConversation(
+                !focused
+                  ? here
+                  : workspace.sections.find((item) => item.projectId === focus),
+              )
+            }
+            search={focused ? search : undefined}
+            onSearch={setSearch}
+          />
+          <AthenaRow
+            workspace={workspace}
+            selected={showing && selectedId === workspace.coordinator}
+            actions={actions}
+          />
+        </>
+      )}
+      {focused ? (
         <FocusedThreads
           workspace={workspace}
           focus={focus}
@@ -339,171 +343,149 @@ export function ConversationsPanel({
           selectedId={showing ? selectedId : undefined}
           actions={actions}
         />
-        <ProjectDialog
-          open={projectDialog !== undefined}
-          project={projectDialog?.project}
-          onClose={() => setProjectDialog(undefined)}
-        />
-        <FormDialog spec={form} onClose={() => setForm(undefined)} />
-        <ConfirmDialog spec={confirm} onClose={() => setConfirm(undefined)} />
-      </div>
-    );
-  return (
-    <div className="flex h-full flex-col">
-      <h2 className="sr-only">Conversations</h2>
-      {workspace === undefined ? null : (
-        <ListHeader
-          workspace={workspace}
-          focus={focus}
-          onFocus={chooseFocus}
-          onNewProject={newProject}
-          onNew={() => actions.newConversation(here)}
-          search={undefined}
-          onSearch={undefined}
-        />
-      )}
-      {workspace === undefined ? null : (
-        <AthenaRow
-          workspace={workspace}
-          selected={showing && selectedId === workspace.coordinator}
-          actions={actions}
-        />
-      )}
-      <nav
-        aria-label="Projects and conversations"
-        className="min-h-0 flex-1 overflow-y-auto pb-2"
-      >
-        {workspace === undefined || pinned.length === 0 ? null : (
-          <>
-            <GroupHeading
-              title="Pinned"
-              open={pinnedOpen}
-              onToggle={() => setPinnedOpen(!pinnedOpen)}
-            />
-            {!pinnedOpen ? null : (
-              <ConversationList
-                conversations={pinned}
-                showProject
-                workspace={workspace}
-                selectedId={showing ? selectedId : undefined}
-                actions={actions}
-              />
-            )}
-          </>
-        )}
-        <GroupHeading
-          className={pinned.length === 0 ? undefined : "mt-3"}
-          title="Projects"
-          open={projectsOpen}
-          onToggle={() => setProjectsOpen(!projectsOpen)}
-          actions={
+      ) : (
+        <nav
+          aria-label="Projects and conversations"
+          className="min-h-0 flex-1 overflow-y-auto pb-2"
+        >
+          {workspace === undefined || pinned.length === 0 ? null : (
             <>
-              <DropdownMenu>
+              <GroupHeading
+                title="Pinned"
+                open={pinnedOpen}
+                onToggle={() => setPinnedOpen(!pinnedOpen)}
+              />
+              {!pinnedOpen ? null : (
+                <ConversationList
+                  conversations={pinned}
+                  showProject
+                  workspace={workspace}
+                  selectedId={showing ? selectedId : undefined}
+                  actions={actions}
+                />
+              )}
+            </>
+          )}
+          <GroupHeading
+            className={pinned.length === 0 ? undefined : "mt-3"}
+            title="Projects"
+            open={projectsOpen}
+            onToggle={() => setProjectsOpen(!projectsOpen)}
+            actions={
+              <>
+                <DropdownMenu>
+                  <Hint
+                    label="Sort and collapse"
+                    render={
+                      <DropdownMenuTrigger
+                        aria-label="Sort and collapse projects"
+                        className="grid size-6 place-items-center rounded-md text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+                      />
+                    }
+                  >
+                    <ListFilterIcon className="size-3.5" />
+                  </Hint>
+                  <DropdownMenuContent align="start" className="min-w-44">
+                    <DropdownMenuGroup>
+                      <DropdownMenuLabel>Sort projects</DropdownMenuLabel>
+                    </DropdownMenuGroup>
+                    {SORTS.map(({ key, label, icon: Icon }) => (
+                      <DropdownMenuItem
+                        key={key}
+                        onClick={() => chooseSort(key)}
+                      >
+                        <Icon />
+                        {label}
+                        {sort === key ? (
+                          <CheckIcon className="ml-auto" />
+                        ) : null}
+                      </DropdownMenuItem>
+                    ))}
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem
+                      onClick={() =>
+                        closeProjects(
+                          workspace?.projects.map((item) => item.id) ?? [],
+                        )
+                      }
+                    >
+                      Collapse all projects
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
                 <Hint
-                  label="Sort and collapse"
+                  label="New project"
                   render={
-                    <DropdownMenuTrigger
-                      aria-label="Sort and collapse projects"
+                    <button
+                      type="button"
+                      aria-label="New project"
+                      onClick={newProject}
                       className="grid size-6 place-items-center rounded-md text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring"
                     />
                   }
                 >
-                  <ListFilterIcon className="size-3.5" />
+                  <PlusIcon className="size-3.5" />
                 </Hint>
-                <DropdownMenuContent align="start" className="min-w-44">
-                  <DropdownMenuGroup>
-                    <DropdownMenuLabel>Sort projects</DropdownMenuLabel>
-                  </DropdownMenuGroup>
-                  {SORTS.map(({ key, label, icon: Icon }) => (
-                    <DropdownMenuItem key={key} onClick={() => chooseSort(key)}>
-                      <Icon />
-                      {label}
-                      {sort === key ? <CheckIcon className="ml-auto" /> : null}
-                    </DropdownMenuItem>
+              </>
+            }
+          />
+          {!projectsOpen ? null : (
+            <>
+              {workspace === undefined ||
+              workspace.projects.length > 0 ? null : (
+                <Row
+                  icon={<FolderPlusIcon />}
+                  label="New project"
+                  muted
+                  onOpen={newProject}
+                />
+              )}
+              {workspace === undefined
+                ? null
+                : projects.map((project) => (
+                    <ProjectTree
+                      key={project.id}
+                      project={project}
+                      workspace={workspace}
+                      archived={archived.filter((item) =>
+                        inProject(workspace, item, project),
+                      )}
+                      selectedId={showing ? selectedId : undefined}
+                      actions={actions}
+                    />
                   ))}
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem
-                    onClick={() =>
-                      closeProjects(
-                        workspace?.projects.map((item) => item.id) ?? [],
-                      )
-                    }
-                  >
-                    Collapse all projects
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-              <Hint
-                label="New project"
-                render={
-                  <button
-                    type="button"
-                    aria-label="New project"
-                    onClick={newProject}
-                    className="grid size-6 place-items-center rounded-md text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring"
-                  />
-                }
-              >
-                <PlusIcon className="size-3.5" />
-              </Hint>
             </>
-          }
-        />
-        {!projectsOpen ? null : (
-          <>
-            {workspace === undefined || workspace.projects.length > 0 ? null : (
-              <Row
-                icon={<FolderPlusIcon />}
-                label="New project"
-                muted
-                onOpen={newProject}
+          )}
+          {workspace === undefined ||
+          (recents.length === 0 && looseArchived.length === 0) ? null : (
+            <>
+              <GroupHeading
+                title="Recents"
+                open={recentsOpen}
+                onToggle={() => setRecentsOpen(!recentsOpen)}
+                className="mt-3"
               />
-            )}
-            {workspace === undefined
-              ? null
-              : projects.map((project) => (
-                  <ProjectTree
-                    key={project.id}
-                    project={project}
+              {!recentsOpen ? null : (
+                <>
+                  <ConversationList
+                    conversations={recents}
                     workspace={workspace}
-                    archived={archived.filter((item) =>
-                      inProject(workspace, item, project),
-                    )}
                     selectedId={showing ? selectedId : undefined}
                     actions={actions}
                   />
-                ))}
-          </>
-        )}
-        {workspace === undefined ||
-        (recents.length === 0 && looseArchived.length === 0) ? null : (
-          <>
-            <GroupHeading
-              title="Recents"
-              open={recentsOpen}
-              onToggle={() => setRecentsOpen(!recentsOpen)}
-              className="mt-3"
-            />
-            {!recentsOpen ? null : (
-              <>
-                <ConversationList
-                  conversations={recents}
-                  workspace={workspace}
-                  selectedId={showing ? selectedId : undefined}
-                  actions={actions}
-                />
-                <ArchivedList
-                  conversations={looseArchived}
-                  workspace={workspace}
-                  selectedId={showing ? selectedId : undefined}
-                  actions={actions}
-                  inset={12}
-                />
-              </>
-            )}
-          </>
-        )}
-      </nav>
+                  <ArchivedList
+                    conversations={looseArchived}
+                    workspace={workspace}
+                    selectedId={showing ? selectedId : undefined}
+                    actions={actions}
+                    inset={12}
+                  />
+                </>
+              )}
+            </>
+          )}
+        </nav>
+      )}
       <ProjectDialog
         open={projectDialog !== undefined}
         project={projectDialog?.project}
@@ -577,7 +559,7 @@ function ListHeader({
   onNewProject: () => void;
   /** The search's text, or undefined where the list has none. */
   search: string | undefined;
-  onSearch: ((text: string) => void) | undefined;
+  onSearch: (text: string) => void;
 }) {
   const project = workspace.projects.find((item) => item.id === focus);
   const title =
@@ -670,7 +652,7 @@ function ListHeader({
           <PlusIcon />
         </Hint>
       </div>
-      {search === undefined || onSearch === undefined ? null : (
+      {search === undefined ? null : (
         <label className="flex h-8 items-center gap-2 rounded-md bg-sidebar-accent/70 px-2 text-sm text-muted-foreground focus-within:ring-2 focus-within:ring-sidebar-ring">
           <SearchIcon className="size-3.5 shrink-0" />
           <input
@@ -910,76 +892,65 @@ function ThreadRow({
   const fact = factOf(info, state, now, workspace);
   const menu = conversationMenu(info, workspace, actions, selected);
   const idle = state.kind === "idle";
-  const body = (
-    <div
-      className={cn(
-        "group/row relative mx-1.5 my-0.5 flex items-start rounded-lg hover:bg-sidebar-accent",
-        (selected || menuOpen) && "bg-sidebar-accent",
-      )}
-    >
-      <button
-        type="button"
-        aria-current={selected ? "page" : undefined}
-        onClick={(event) => actions.open(info.id, event.altKey)}
-        className="flex min-w-0 flex-1 items-start gap-2 rounded-lg py-1.5 pr-8 pl-2.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+  return (
+    <WithContextMenu entries={menu} onOpenChange={setMenuOpen}>
+      <div
+        className={cn(
+          "group/row relative mx-1.5 my-0.5 flex items-start rounded-lg hover:bg-sidebar-accent",
+          (selected || menuOpen) && "bg-sidebar-accent",
+        )}
       >
-        <span className="mt-0.5 flex">
-          <RunStateIcon state={state} stopped={info.stopped === true} />
-        </span>
-        <span className="flex min-w-0 flex-1 flex-col">
-          <span
-            className={cn(
-              "truncate text-sm",
-              state.kind === "unread" || state.kind === "waiting"
-                ? "font-semibold"
-                : idle && !selected
-                  ? "text-foreground/85"
-                  : "",
-            )}
-          >
-            {info.title}
+        <button
+          type="button"
+          aria-current={selected ? "page" : undefined}
+          onClick={(event) => actions.open(info.id, event.altKey)}
+          className="flex min-w-0 flex-1 items-start gap-2 rounded-lg py-1.5 pr-8 pl-2.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+        >
+          <span className="mt-0.5 flex">
+            <RunStateIcon state={state} stopped={info.stopped === true} />
           </span>
-          {fact === undefined ? null : (
+          <span className="flex min-w-0 flex-1 flex-col">
             <span
               className={cn(
-                "truncate text-xs",
-                fact.tone === "warning"
-                  ? "text-warning"
-                  : fact.tone === "danger"
-                    ? "text-destructive"
-                    : "text-muted-foreground",
+                "truncate text-sm",
+                state.kind === "unread" || state.kind === "waiting"
+                  ? "font-semibold"
+                  : idle && !selected
+                    ? "text-foreground/85"
+                    : "",
               )}
             >
-              {fact.text}
+              {info.title}
             </span>
-          )}
-        </span>
-        {idle ? (
-          <span className="mt-0.5 shrink-0 text-xs text-muted-foreground tabular-nums group-hover/row:invisible">
-            {ago(info.updatedAt, now)}
+            {fact === undefined ? null : (
+              <span
+                className={cn(
+                  "truncate text-xs",
+                  fact.tone === "warning"
+                    ? "text-warning"
+                    : fact.tone === "danger"
+                      ? "text-destructive"
+                      : "text-muted-foreground",
+                )}
+              >
+                {fact.text}
+              </span>
+            )}
           </span>
-        ) : null}
-      </button>
-      <DropdownMenu onOpenChange={setMenuOpen}>
-        <DropdownMenuTrigger
-          aria-label={`${info.title} options`}
-          className="absolute top-1 right-0.5 grid size-7 place-items-center rounded-md text-muted-foreground opacity-0 outline-none transition-opacity duration-(--motion-duration) group-hover/row:opacity-100 hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-sidebar-ring data-popup-open:opacity-100 pointer-coarse:opacity-100"
-        >
-          <EllipsisIcon className="size-3.5" />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="start" className="min-w-44">
-          <DropdownEntries entries={menu} />
-        </DropdownMenuContent>
-      </DropdownMenu>
-    </div>
-  );
-  return (
-    <ContextMenu onOpenChange={setMenuOpen}>
-      <ContextMenuTrigger render={<div />}>{body}</ContextMenuTrigger>
-      <ContextMenuContent className="min-w-44">
-        <ContextEntries entries={menu} />
-      </ContextMenuContent>
-    </ContextMenu>
+          {idle ? (
+            <span className="mt-0.5 shrink-0 text-xs text-muted-foreground tabular-nums group-hover/row:invisible">
+              {ago(info.updatedAt, now)}
+            </span>
+          ) : null}
+        </button>
+        <MoreMenu
+          label={`${info.title} options`}
+          entries={menu}
+          onOpenChange={setMenuOpen}
+          className="top-1 right-0.5 h-7 rounded-md"
+        />
+      </div>
+    </WithContextMenu>
   );
 }
 
@@ -1544,11 +1515,7 @@ function projectName(
   workspace: Workspace,
   conversation: ConversationInfo,
 ): string | undefined {
-  const section = workspace.sections.find(
-    (item) => item.id === conversation.sectionId,
-  );
-  return workspace.projects.find((item) => item.id === section?.projectId)
-    ?.name;
+  return placeOf(workspace, conversation.id).project?.name;
 }
 
 function conversationMenu(
@@ -1686,16 +1653,6 @@ function conversationMenu(
   ];
 }
 
-type TriggerProps = {
-  className: string;
-  style?: { paddingLeft: number };
-  onClick?: (event: MouseEvent) => void;
-  title?: string;
-  "aria-current"?: "page";
-  "aria-expanded"?: boolean;
-  children: ReactNode;
-};
-
 /**
  * One row of the list. Its "…" button sits inside it, the row's own height, and appears on hover, on focus, while its
  * menu is open, and always on touch screens. Right-click opens the same menu.
@@ -1715,12 +1672,10 @@ function Row({
   trailing,
   note,
   onOpen,
-  add,
   menu,
   menuLabel,
   contextOnly = false,
   aside,
-  render,
 }: {
   /** A control drawn before the row's main button, such as a project's expand arrow. */
   leading?: ReactNode;
@@ -1745,70 +1700,57 @@ function Row({
   note?: string;
   /** A click on the row; Alt+click on a conversation's row opens it to the side. */
   onOpen?: (event: MouseEvent) => void;
-  /** A small button shown on hover, before the menu: what it does and its action. */
-  add?: { label: string; run: () => void };
   menu?: Entry[];
   menuLabel?: string;
   /** The menu opens by right-click only: no "…" button on the row. */
   contextOnly?: boolean;
   /** A control at the row's right end, its own click target apart from the row's. */
   aside?: ReactNode;
-  /** Draws the row's main control itself, such as a collapsible's trigger. */
-  render?: (props: TriggerProps) => ReactNode;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
-  const inner: TriggerProps = {
-    className: cn(
-      "flex min-w-0 flex-1 items-center gap-2 self-stretch text-left outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
-      aside !== undefined
-        ? "pr-9"
-        : menu === undefined || contextOnly
-          ? "pr-2"
-          : add === undefined
-            ? // A mark at the right end gives way to the "…" button on hover, so it may sit at the edge.
-              trailing === undefined
-              ? "pr-8"
-              : "pr-2"
-            : "pr-14",
-      heading
-        ? "cursor-default text-xs font-medium text-muted-foreground"
-        : "text-sm",
-      strong && "font-medium",
-      muted && "text-muted-foreground",
-      tone === "new" && "font-semibold",
-      tone === "quiet" && !selected && "text-muted-foreground",
-    ),
-    style: { paddingLeft: inset },
-    ...(onOpen === undefined ? {} : { onClick: onOpen }),
-    ...(title === undefined ? {} : { title }),
-    ...(selected ? { "aria-current": "page" as const } : {}),
-    ...(expanded === undefined ? {} : { "aria-expanded": expanded }),
-    children: (
-      <>
-        {icon === undefined ? null : (
-          <span
-            className={cn(
-              "flex items-center gap-1 [&_svg:not([class*='size-'])]:size-4",
-              selected ? "text-foreground" : "text-muted-foreground",
-            )}
-          >
-            {icon}
-          </span>
-        )}
-        <span className="min-w-0 flex-1 truncate">{label}</span>
-        {note === undefined ? null : (
-          <span className="max-w-[40%] shrink-0 truncate text-xs font-normal text-muted-foreground/70">
-            {note}
-          </span>
-        )}
-        {trailing === undefined ? null : (
-          <span className="flex min-w-5 justify-end text-xs font-normal text-muted-foreground tabular-nums group-hover/row:invisible group-has-data-popup-open/row:invisible">
-            {trailing}
-          </span>
-        )}
-      </>
-    ),
-  };
+  const className = cn(
+    "flex min-w-0 flex-1 items-center gap-2 self-stretch text-left outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+    aside !== undefined
+      ? "pr-9"
+      : menu === undefined || contextOnly
+        ? "pr-2"
+        : // A mark at the right end gives way to the "…" button on hover, so it may sit at the edge.
+          trailing === undefined
+          ? "pr-8"
+          : "pr-2",
+    heading
+      ? "cursor-default text-xs font-medium text-muted-foreground"
+      : "text-sm",
+    strong && "font-medium",
+    muted && "text-muted-foreground",
+    tone === "new" && "font-semibold",
+    tone === "quiet" && !selected && "text-muted-foreground",
+  );
+  const children = (
+    <>
+      {icon === undefined ? null : (
+        <span
+          className={cn(
+            "flex items-center gap-1 [&_svg:not([class*='size-'])]:size-4",
+            selected ? "text-foreground" : "text-muted-foreground",
+          )}
+        >
+          {icon}
+        </span>
+      )}
+      <span className="min-w-0 flex-1 truncate">{label}</span>
+      {note === undefined ? null : (
+        <span className="max-w-[40%] shrink-0 truncate text-xs font-normal text-muted-foreground/70">
+          {note}
+        </span>
+      )}
+      {trailing === undefined ? null : (
+        <span className="flex min-w-5 justify-end text-xs font-normal text-muted-foreground tabular-nums group-hover/row:invisible group-has-data-popup-open/row:invisible">
+          {trailing}
+        </span>
+      )}
+    </>
+  );
   const body = (
     <div
       className={cn(
@@ -1820,138 +1762,159 @@ function Row({
       )}
     >
       {leading}
-      {render !== undefined ? (
-        render(inner)
-      ) : heading ? (
-        <span className={inner.className} style={inner.style}>
-          {inner.children}
+      {heading ? (
+        <span className={className} style={{ paddingLeft: inset }}>
+          {children}
         </span>
       ) : (
-        <button type="button" {...inner} />
+        <button
+          type="button"
+          className={className}
+          style={{ paddingLeft: inset }}
+          onClick={onOpen}
+          title={title}
+          aria-current={selected ? "page" : undefined}
+          aria-expanded={expanded}
+        >
+          {children}
+        </button>
       )}
       {aside === undefined ? null : (
         <span className="absolute inset-y-0 right-1 flex items-center">
           {aside}
         </span>
       )}
-      {add === undefined || contextOnly ? null : (
-        <Hint
-          label={add.label}
-          render={
-            <button
-              type="button"
-              aria-label={add.label}
-              onClick={add.run}
-              className="absolute inset-y-0 right-7 grid w-6 place-items-center bg-transparent text-muted-foreground opacity-0 outline-none transition-opacity duration-(--motion-duration) group-hover/row:opacity-100 hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-sidebar-ring pointer-coarse:opacity-100"
-            />
-          }
-        >
-          <SquarePenIcon className="size-3.5" />
-        </Hint>
-      )}
       {menu === undefined || contextOnly ? null : (
-        <DropdownMenu onOpenChange={setMenuOpen}>
-          <DropdownMenuTrigger
-            aria-label={menuLabel}
-            className="absolute inset-y-0 right-0 grid w-7 place-items-center rounded-r-md bg-transparent text-muted-foreground opacity-0 outline-none transition-opacity duration-(--motion-duration) group-hover/row:opacity-100 hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-sidebar-ring data-popup-open:opacity-100 pointer-coarse:opacity-100"
-          >
-            <EllipsisIcon className="size-3.5" />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="start" className="min-w-44">
-            <DropdownEntries entries={menu} />
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <MoreMenu
+          label={menuLabel}
+          entries={menu}
+          onOpenChange={setMenuOpen}
+          className="inset-y-0 right-0 rounded-r-md"
+        />
       )}
     </div>
   );
   if (menu === undefined) return body;
   return (
-    <ContextMenu onOpenChange={setMenuOpen}>
-      <ContextMenuTrigger render={<div />}>{body}</ContextMenuTrigger>
-      <ContextMenuContent className="min-w-44">
-        <ContextEntries entries={menu} />
-      </ContextMenuContent>
-    </ContextMenu>
+    <WithContextMenu entries={menu} onOpenChange={setMenuOpen}>
+      {body}
+    </WithContextMenu>
   );
 }
 
-function DropdownEntries({ entries }: { entries: Entry[] }) {
+/** The parts of the two menus, which Base UI keeps apart. */
+const DROPDOWN = {
+  Group: DropdownMenuGroup,
+  Label: DropdownMenuLabel,
+  Separator: DropdownMenuSeparator,
+  Item: DropdownMenuItem,
+  Sub: DropdownMenuSub,
+  SubTrigger: DropdownMenuSubTrigger,
+  SubContent: DropdownMenuSubContent,
+};
+const CONTEXT = {
+  Group: ContextMenuGroup,
+  Label: ContextMenuLabel,
+  Separator: ContextMenuSeparator,
+  Item: ContextMenuItem,
+  Sub: ContextMenuSub,
+  SubTrigger: ContextMenuSubTrigger,
+  SubContent: ContextMenuSubContent,
+};
+
+function Entries({
+  entries,
+  parts: Menu,
+}: {
+  entries: Entry[];
+  parts: typeof DROPDOWN | typeof CONTEXT;
+}) {
   return entries.map((entry, index) => {
     const key = `${entry.kind}-${index}`;
     switch (entry.kind) {
       case "label":
         // Base UI needs a group around a group label, or opening the menu throws.
         return (
-          <DropdownMenuGroup key={key}>
-            <DropdownMenuLabel>{entry.label}</DropdownMenuLabel>
-          </DropdownMenuGroup>
+          <Menu.Group key={key}>
+            <Menu.Label>{entry.label}</Menu.Label>
+          </Menu.Group>
         );
       case "separator":
-        return <DropdownMenuSeparator key={key} />;
+        return <Menu.Separator key={key} />;
       case "item":
         return (
-          <DropdownMenuItem
+          <Menu.Item
             key={key}
             onClick={entry.run}
             {...(entry.destructive ? { variant: "destructive" as const } : {})}
           >
             {entry.icon}
             {entry.label}
-          </DropdownMenuItem>
+          </Menu.Item>
         );
       default:
         return (
-          <DropdownMenuSub key={key}>
-            <DropdownMenuSubTrigger>{entry.label}</DropdownMenuSubTrigger>
-            <DropdownMenuSubContent>
+          <Menu.Sub key={key}>
+            <Menu.SubTrigger>{entry.label}</Menu.SubTrigger>
+            <Menu.SubContent>
               {entry.items.map((item) => (
-                <DropdownMenuItem key={item.key} onClick={item.run}>
+                <Menu.Item key={item.key} onClick={item.run}>
                   {item.label}
-                </DropdownMenuItem>
+                </Menu.Item>
               ))}
-            </DropdownMenuSubContent>
-          </DropdownMenuSub>
+            </Menu.SubContent>
+          </Menu.Sub>
         );
     }
   });
 }
 
-function ContextEntries({ entries }: { entries: Entry[] }) {
-  return entries.map((entry, index) => {
-    const key = `${entry.kind}-${index}`;
-    switch (entry.kind) {
-      case "label":
-        return (
-          <ContextMenuGroup key={key}>
-            <ContextMenuLabel>{entry.label}</ContextMenuLabel>
-          </ContextMenuGroup>
-        );
-      case "separator":
-        return <ContextMenuSeparator key={key} />;
-      case "item":
-        return (
-          <ContextMenuItem
-            key={key}
-            onClick={entry.run}
-            {...(entry.destructive ? { variant: "destructive" as const } : {})}
-          >
-            {entry.icon}
-            {entry.label}
-          </ContextMenuItem>
-        );
-      default:
-        return (
-          <ContextMenuSub key={key}>
-            <ContextMenuSubTrigger>{entry.label}</ContextMenuSubTrigger>
-            <ContextMenuSubContent>
-              {entry.items.map((item) => (
-                <ContextMenuItem key={item.key} onClick={item.run}>
-                  {item.label}
-                </ContextMenuItem>
-              ))}
-            </ContextMenuSubContent>
-          </ContextMenuSub>
-        );
-    }
-  });
+/** A row's "…" button and its menu: shown on hover, on focus, while open, and always on touch screens. */
+function MoreMenu({
+  label,
+  entries,
+  onOpenChange,
+  className,
+}: {
+  label: string | undefined;
+  entries: Entry[];
+  onOpenChange: (open: boolean) => void;
+  className: string;
+}) {
+  return (
+    <DropdownMenu onOpenChange={onOpenChange}>
+      <DropdownMenuTrigger
+        aria-label={label}
+        className={cn(
+          "absolute grid w-7 place-items-center text-muted-foreground opacity-0 outline-none transition-opacity duration-(--motion-duration) group-hover/row:opacity-100 hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-sidebar-ring data-popup-open:opacity-100 pointer-coarse:opacity-100",
+          className,
+        )}
+      >
+        <EllipsisIcon className="size-3.5" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="min-w-44">
+        <Entries entries={entries} parts={DROPDOWN} />
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+/** The same menu on right-click, anywhere on the row. */
+function WithContextMenu({
+  entries,
+  onOpenChange,
+  children,
+}: {
+  entries: Entry[];
+  onOpenChange: (open: boolean) => void;
+  children: ReactNode;
+}) {
+  return (
+    <ContextMenu onOpenChange={onOpenChange}>
+      <ContextMenuTrigger render={<div />}>{children}</ContextMenuTrigger>
+      <ContextMenuContent className="min-w-44">
+        <Entries entries={entries} parts={CONTEXT} />
+      </ContextMenuContent>
+    </ContextMenu>
+  );
 }

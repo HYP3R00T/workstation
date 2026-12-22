@@ -8,6 +8,7 @@ import {
   EmptyHeader,
   EmptyMedia,
   EmptyTitle,
+  ErrorLine,
   Hint,
   IconButton,
   Section,
@@ -37,11 +38,7 @@ export function UsagePage() {
   }, []);
   useEffect(() => void load(), [load]);
   if (problem !== undefined)
-    return (
-      <p role="alert" className="text-sm text-destructive">
-        {problem}
-      </p>
-    );
+    return <ErrorLine className="text-sm">{problem}</ErrorLine>;
   if (data === undefined)
     return <p className="text-sm text-muted-foreground">Reading…</p>;
   const total = data.summary.total;

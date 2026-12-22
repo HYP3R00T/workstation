@@ -44,7 +44,10 @@ test("a storage failure at coordinator settlement rolls back the update and retr
     const count = async () =>
       (await allItems(core.url, cookie, 100, athena)).filter(
         (item) =>
-          item.kind === "note" && item.projectUpdate?.handoff === handoff,
+          // The report itself: a turn that ended before it leaves its own "went idle" update.
+          item.kind === "note" &&
+          item.projectUpdate?.handoff === handoff &&
+          item.projectUpdate.outcome === "done",
       ).length;
     db = new DatabaseSync(s.core.data.durable);
     db.exec(
@@ -82,10 +85,9 @@ test("a storage failure at coordinator settlement rolls back the update and retr
       (await (
         await fetch(`${core.url}/api/workspace`, { headers: { cookie } })
       ).json()) as import("@workstation/protocol").Workspace;
-    assert.equal(
-      (await workspace()).work?.find((item) => item.id === row.id)?.state,
-      "running",
-    );
+    const before = (await workspace()).work?.find((item) => item.id === row.id);
+    assert.ok(before);
+    assert.notEqual(before.state, "done");
     const response = await fetch(
       `${core.url}/api/conversations/${lead.id}/messages`,
       {
