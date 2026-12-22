@@ -28,12 +28,11 @@ import {
 import { homedir, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { connect } from "../apps/core/src/cli/client.ts";
+import { settleMerge } from "../apps/core/src/conversation/merge-settle.ts";
 import {
   alive,
   git,
   type Outcome,
-  runningCore,
   swapTo,
   tail,
 } from "../apps/core/src/lifecycle/swap.ts";
@@ -86,26 +85,6 @@ function check(tree: string): string | undefined {
     }
   }
   return undefined;
-}
-
-/** Settles the ledger row, if one was given and Core answers. */
-async function settle(outcome: Outcome): Promise<void> {
-  if (values.work === undefined) return;
-  if (runningCore(resolveHome(home)) === undefined) return;
-  try {
-    const client = await connect(home);
-    await client.request(
-      "PATCH",
-      `/api/work/${encodeURIComponent(values.work)}`,
-      {
-        state: outcome.ok ? "done" : "failed",
-        result: `${outcome.step}: ${outcome.detail}`.slice(0, 2000),
-      },
-    );
-    await client.close();
-  } catch {
-    // The report file has it.
-  }
 }
 
 async function merge(): Promise<Outcome> {
@@ -201,10 +180,17 @@ else {
 }
 const line = JSON.stringify({
   startedAt,
+  ...(values.work === undefined ? {} : { work: values.work }),
   endedAt: new Date().toISOString(),
   ...outcome,
 });
 appendFileSync(report, `${line}\n`, { mode: 0o600 });
-await settle(outcome);
+if (
+  values.work !== undefined &&
+  !(await settleMerge(home, values.work, outcome))
+)
+  console.error(
+    `Could not settle work ${values.work}; the merge outcome is in ${report}.`,
+  );
 console.log(line);
 process.exitCode = outcome.ok ? 0 : 1;
