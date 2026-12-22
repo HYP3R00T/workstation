@@ -201,24 +201,32 @@ export async function mergeList(home: string): Promise<string> {
     () => "",
   );
   const past = await readFile(join(home, "core", "merges.jsonl"), "utf8").then(
-    (text) => text.trim().split("\n").filter(Boolean).slice(-5),
+    (text) =>
+      text
+        .split("\n")
+        .flatMap((line) => {
+          try {
+            const item = JSON.parse(line) as Record<string, unknown>;
+            if (
+              typeof item.endedAt !== "string" ||
+              typeof item.ok !== "boolean" ||
+              typeof item.step !== "string" ||
+              typeof item.detail !== "string"
+            )
+              return [];
+            return [
+              `- ${item.endedAt} ${item.ok ? "ok" : `failed at ${item.step}`}: ${item.detail.replace(/\s+/g, " ").slice(0, 240)}`,
+            ];
+          } catch {
+            return [];
+          }
+        })
+        .slice(-5),
     () => [],
   );
   return [
     timers === "" ? "No merge scheduled." : `Scheduled:\n${timers}`,
-    past.length === 0
-      ? "No merges yet."
-      : `Last merges:\n${past
-          .map((line) => {
-            const item = JSON.parse(line) as {
-              endedAt: string;
-              ok: boolean;
-              step: string;
-              detail: string;
-            };
-            return `- ${item.endedAt} ${item.ok ? "ok" : `failed at ${item.step}`}: ${item.detail.replace(/\s+/g, " ").slice(0, 240)}`;
-          })
-          .join("\n")}`,
+    past.length === 0 ? "No merges yet." : `Last merges:\n${past.join("\n")}`,
   ].join("\n");
 }
 

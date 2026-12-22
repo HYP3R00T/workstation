@@ -165,6 +165,13 @@ async function merge(): Promise<Outcome> {
 }
 
 mkdirSync(join(home, "core"), { recursive: true });
+// Record the managed attempt before doing any merge work. A missing terminal record means unknown, not failure.
+if (values.work !== undefined)
+  appendFileSync(
+    report,
+    `\n${JSON.stringify({ event: "started", work: values.work, pid: process.pid, startedAt })}\n`,
+    { mode: 0o600 },
+  );
 let outcome: Outcome;
 if (existsSync(lockFile) && alive(Number(readFileSync(lockFile, "utf8"))))
   outcome = { ok: false, step: "start", detail: "Another merge is running." };

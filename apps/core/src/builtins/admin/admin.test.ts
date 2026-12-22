@@ -983,6 +983,12 @@ describe("admin tools", () => {
         (await workspace()).work?.find((item) => item.id === row.id)?.state,
         "running",
       );
+      // A replay of the successful report must not settle the reopened row either.
+      assert.equal((await sendReport(done)).isError, false);
+      assert.equal(
+        (await workspace()).work?.find((item) => item.id === row.id)?.state,
+        "running",
+      );
     } finally {
       await stream.close();
     }
