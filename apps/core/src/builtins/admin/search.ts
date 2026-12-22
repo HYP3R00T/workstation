@@ -5,6 +5,11 @@ import { adminTool } from "./tool.ts";
 
 export const adminSearch = adminTool({
   name: "admin_search",
+  card: {
+    use: "Finding what was said in an earlier conversation.",
+    avoid: "Files or the web.",
+    with: ["admin_list"],
+  },
   label: "Search conversations",
   summary:
     "Search what was said in past conversations by keywords, without tool output.",

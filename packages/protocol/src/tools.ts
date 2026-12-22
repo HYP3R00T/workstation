@@ -1,5 +1,6 @@
 // Tools, their groups, and the switches that turn them on and off.
 import { z } from "zod";
+import { AbilityCard } from "./ability.ts";
 
 /**
  * Where a tool comes from. "builtin" tools run inside Core. "agent" is kept for later: another agent installed on the
@@ -30,6 +31,7 @@ export const ToolInfo = z.object({
   description: z.string(),
   /** On unless switched off, for the tool's own default. */
   enabledByDefault: z.boolean(),
+  card: AbilityCard.optional(),
   /** The JSON schema of its arguments, as the model is offered it. Only in `GET /api/tools`. */
   parameters: z.unknown().optional(),
   /** Where its code is: a package and its version, or a file of Core's. Only in `GET /api/tools`. */

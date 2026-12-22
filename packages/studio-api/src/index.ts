@@ -11,6 +11,8 @@ export type StudioManifest = {
   id: string;
   name: string;
   description?: string;
+  /** When to use it, when something else is better, and what it goes well with, for agents and people choosing. */
+  card?: { use?: string; avoid?: string; with?: string[] };
   version?: string;
   /** The version of the studio API it is written for, now 1. Core does not run it with another. */
   api: number;

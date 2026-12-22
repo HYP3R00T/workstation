@@ -73,6 +73,7 @@ function near(ops: AdminOps, caller: number): (id: number) => boolean {
 
 const traceTool = defineTool({
   name: "trace",
+  deferred: true,
   description:
     'Look back at what agents did, to find out why something was slow, costly or wrong. "runs": the newest runs of a conversation, yours unless you name one. "run": every step of one run with its time, tokens and result size; the newest unless you give its id. "activity": what ended lately, in your project. "errors": what failed lately, in answers, in Workstation and in studios.',
   parameters: obj({
@@ -179,6 +180,11 @@ export function traceGroup(): ToolGroupEntry {
         label: "Trace",
         description: "Read the steps of a run, recent activity and errors.",
         enabledByDefault: true,
+        card: {
+          use: "Something was slow, costly or failed, and you want to know why.",
+          avoid: "Finding what was said in an earlier conversation.",
+          with: ["agent"],
+        },
       },
     ],
     extension: defineExtension({

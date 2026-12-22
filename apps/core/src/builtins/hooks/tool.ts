@@ -47,6 +47,7 @@ const questionFor = (hook: HookInfo, on: boolean): AskQuestion => ({
 
 const hooksTool = defineTool({
   name: NAME,
+  deferred: true,
   description:
     'Hooks are small files that act at a set moment, such as before a tool runs: they always happen, where a note may be forgotten. Read the skill `hooks` before you write one. "list": every hook here, its state and last run. "create": write one, off. "test": run one on `input`, or on the latest thing it would have seen; nothing it says is done. "on" and "off" ask the person, who sees the file.',
   parameters: obj({
@@ -174,6 +175,11 @@ export function hooksGroup(): ToolGroupEntry {
         description:
           "Write and test hooks. Switching one on or off asks you first.",
         enabledByDefault: true,
+        card: {
+          use: "Something must happen every time, or must never happen.",
+          avoid: "A preference that leaves room to judge: a note or a skill.",
+          with: ["hooks"],
+        },
       },
     ],
     extension: defineExtension({

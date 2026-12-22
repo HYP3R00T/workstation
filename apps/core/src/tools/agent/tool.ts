@@ -67,6 +67,11 @@ export function agentsGroup(): ToolGroupEntry {
         description:
           "Start an agent on a task, in the foreground or the background; message, wait for or stop the ones running.",
         enabledByDefault: false,
+        card: {
+          use: "A task that stands on its own: a review, research, one part of a larger piece of work.",
+          avoid: "A few quick steps: do them yourself.",
+          with: ["list_models", "trace"],
+        },
       },
     ],
     extension: defineExtension({

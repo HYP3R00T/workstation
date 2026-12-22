@@ -192,6 +192,11 @@ export function studiosGroup(): ToolGroupEntry {
         description:
           "List, create, reload and switch studios, and read their errors.",
         enabledByDefault: true,
+        card: {
+          use: "The person wants a place to do some work again and again.",
+          avoid: "A one-time result: a file or an answer does.",
+          with: ["studio_screen", "build-studio"],
+        },
       },
       {
         name: SCREEN_TOOL,
@@ -199,6 +204,11 @@ export function studiosGroup(): ToolGroupEntry {
         description:
           "Open a studio's screen in a browser of its own, try it, and get a picture and its errors.",
         enabledByDefault: true,
+        card: {
+          use: "Checking a studio's screen after a change.",
+          avoid: "Pages on the web.",
+          with: ["studios"],
+        },
       },
     ],
     extension: defineExtension({

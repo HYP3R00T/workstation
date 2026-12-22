@@ -152,6 +152,11 @@ export function waitGroup(waits: Waits, commands: Commands): ToolGroupEntry {
         description:
           "Sleep until a command ends, a file changes, a time comes or a message arrives.",
         enabledByDefault: true,
+        card: {
+          use: "The next step depends on something that ends or changes within the hour.",
+          avoid: "Anything later or repeated: schedule.",
+          with: ["commands", "schedule"],
+        },
       },
     ],
     extension: defineExtension({ name: "workstation-wait", tools: [wait] }),

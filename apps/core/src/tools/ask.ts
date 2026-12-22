@@ -523,6 +523,10 @@ export function askGroup(): ToolGroupEntry {
         description:
           "Ask a question: written, pick one, pick several, or yes or no.",
         enabledByDefault: true,
+        card: {
+          use: "A choice that is the person's, or a step that cannot be undone.",
+          avoid: "What you can find out or safely assume yourself.",
+        },
       },
     ],
     extension,

@@ -130,6 +130,7 @@ export function screenTool(core: {
   });
   return defineTool({
     name: SCREEN_TOOL,
+    deferred: true,
     description:
       "Look at a studio's screen as the person sees it: opens it in a separate browser, does the steps you give, and returns a picture, the words on it and the errors the page logged. Use it after you change a studio's screens, and to try its main actions. The steps act on the studio's real data. The studio must be on.",
     parameters: obj({

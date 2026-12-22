@@ -2,7 +2,7 @@
 name: workstation
 description: 'How each part of Workstation works. Read before you explain Workstation, or set up a schedule, skill, hook, agent, studio or helper for the person.'
 metadata:
-  version: "1.4.0"
+  version: "1.5.0"
 ---
 
 # Workstation, for agents
@@ -30,6 +30,7 @@ A skill is a folder with a `SKILL.md`: a way of doing something, written down on
 
 - Put it in the project's `.agents/skills/<name>/` when it is about that project, or in `~/.agents/skills/<name>/` when it is for everything.
 - Frontmatter: `name`, the same as the folder, and `description`, what it is for and when to use it, in under 200 characters. Then the steps. Scripts and longer notes go beside it.
+- If it could be taken for something else, add `when-to-use`, `when-not-to-use` and `goes-with` to the frontmatter: `abilities` shows them to an agent that is choosing.
 - The person can call it with `$name`, and switches it under Skills.
 
 ## Hooks

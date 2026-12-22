@@ -8,6 +8,7 @@ import { adminTool } from "./tool.ts";
 
 export const adminUpdateProject = adminTool({
   name: "admin_update_project",
+  deferred: true,
   label: "Update project",
   summary:
     "Change a project's name, icon, color, instructions, status note, auto-compaction, or folders.",

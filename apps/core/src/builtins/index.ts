@@ -4,6 +4,7 @@
 // docs/designs/core-and-protocol.md.
 import { fileURLToPath } from "node:url";
 import type { ToolGroupEntry } from "../tools/catalog.ts";
+import { abilitiesGroup } from "./abilities/tool.ts";
 import { adminGroup } from "./admin/admin.ts";
 import { hooksGroup } from "./hooks/tool.ts";
 import { decisionsGroup, imagesGroup, modelsGroup } from "./models/tool.ts";
@@ -26,6 +27,13 @@ const here = (relative: string) =>
   fileURLToPath(new URL(relative, import.meta.url));
 
 export const BUILTINS: readonly BuiltinManifest[] = [
+  {
+    id: "abilities",
+    name: "Abilities",
+    description: "Lets an agent find which tool, skill or studio fits a job.",
+    file: here("./abilities/tool.ts"),
+    group: abilitiesGroup,
+  },
   {
     id: "admin",
     name: "Workstation admin",

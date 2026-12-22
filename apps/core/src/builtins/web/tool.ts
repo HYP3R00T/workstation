@@ -219,12 +219,22 @@ export function webGroup(): ToolGroupEntry {
         label: "Search",
         description: "Search the web (DuckDuckGo) for pages.",
         enabledByDefault: false,
+        card: {
+          use: "Facts that may have changed, or that you do not know.",
+          avoid: "What the folder's files already say.",
+          with: ["web_fetch"],
+        },
       },
       {
         name: "web_fetch",
         label: "Read a page",
         description: "Read a web page or file as text.",
         enabledByDefault: false,
+        card: {
+          use: "Reading a page whose address you have.",
+          avoid: "Finding pages: web_search.",
+          with: ["web_search"],
+        },
       },
     ],
     extension: defineExtension({

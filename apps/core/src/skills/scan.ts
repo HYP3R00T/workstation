@@ -6,12 +6,14 @@
 import { readdir, readFile, realpath, stat } from "node:fs/promises";
 import { basename, dirname, extname, isAbsolute, join, sep } from "node:path";
 import type {
+  AbilityCard,
   SkillFileContent,
   SkillGroup,
   SkillInfo,
   SkillRoot,
   SkillScope,
 } from "@workstation/protocol";
+import { given } from "../shared/given.ts";
 import { parseFrontmatter, truthy } from "./frontmatter.ts";
 
 /** A root to look in. */
@@ -274,6 +276,24 @@ async function skillDirs(root: RootSpec): Promise<string[]> {
   return found;
 }
 
+/** What its frontmatter says about when to use it; undefined when it says nothing. */
+function cardOf(fields: Record<string, string>): AbilityCard | undefined {
+  const line = (key: string) =>
+    fields[key] === undefined
+      ? undefined
+      : oneLine(fields[key], 300) || undefined;
+  const names = (fields["goes-with"] ?? "")
+    .split(/[\s,]+/)
+    .filter((name) => name !== "" && name.length <= 80)
+    .slice(0, 10);
+  const card = given({
+    use: line("when-to-use") ?? line("when_to_use"),
+    avoid: line("when-not-to-use"),
+    with: names.length === 0 ? undefined : names,
+  });
+  return Object.keys(card).length === 0 ? undefined : card;
+}
+
 /** Reads one skill's `SKILL.md`; a skill that cannot be used comes back with a problem. */
 async function readSkill(dir: string, root: RootSpec): Promise<FoundSkill> {
   const path = join(dir, "SKILL.md");
@@ -320,6 +340,7 @@ async function readSkill(dir: string, root: RootSpec): Promise<FoundSkill> {
     description,
     modelInvocable: !truthy(parsed.fields["disable-model-invocation"]),
     ...(parsed.fields.context?.trim() === "fork" ? { fork: true } : {}),
+    ...given({ card: cardOf(parsed.fields) }),
     ...(parsed.fields.agent?.trim()
       ? { agent: parsed.fields.agent.trim() }
       : {}),

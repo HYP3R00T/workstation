@@ -1,5 +1,6 @@
 // Studios: the apps the owner adds to Workstation.
 import { z } from "zod";
+import { AbilityCard } from "./ability.ts";
 
 /** A studio Core found in its studio folders: `GET /api/studios`. The design note is docs/designs/studios.md. */
 export const StudioInfo = z.object({
@@ -7,6 +8,7 @@ export const StudioInfo = z.object({
   id: z.string(),
   name: z.string(),
   description: z.string(),
+  card: AbilityCard.optional(),
   version: z.string(),
   /** Where its code is. */
   folder: z.string(),

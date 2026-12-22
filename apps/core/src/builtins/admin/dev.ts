@@ -8,6 +8,7 @@ import { adminTool, modeRank, refusal } from "./tool.ts";
 
 export const adminDev = adminTool({
   name: "admin_dev",
+  deferred: true,
   globalOnly: true,
   label: "Dev worktree",
   summary:
@@ -25,6 +26,7 @@ export const adminDev = adminTool({
 
 export const adminMerge = adminTool({
   name: "admin_merge",
+  deferred: true,
   globalOnly: true,
   label: "Merge the dev worktree",
   summary:

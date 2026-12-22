@@ -12,6 +12,7 @@ import {
 } from "@workstation/ui";
 import { CodeIcon, XIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
+import { AbilityCardRows } from "@/components/AbilityCard.tsx";
 import { request } from "@/lib/api.ts";
 
 export function ToolDetails({ tool }: { tool: ToolInfo }) {
@@ -19,6 +20,7 @@ export function ToolDetails({ tool }: { tool: ToolInfo }) {
     <>
       <Detail title="What it does">
         <p className="text-xs leading-relaxed">{tool.description}</p>
+        <AbilityCardRows card={tool.card} />
       </Detail>
       <Detail title="Arguments (JSON schema)">
         <Code

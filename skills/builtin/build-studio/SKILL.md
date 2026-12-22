@@ -2,7 +2,7 @@
 name: build-studio
 description: 'Build or change a studio, a small app inside Workstation with screens of its own. Use when the person wants a place to do some work, such as editing videos, tracking reading or sorting photos.'
 metadata:
-  version: "1.0.1"
+  version: "1.1.0"
 ---
 
 # Build a studio
@@ -25,7 +25,7 @@ Work that a program does well (video, sound, images, documents) belongs to that 
 
 ## 3. Create it
 
-- `studios` with action `create`, a name the person would use and a one-line description. It starts at once with the template, a small list.
+- `studios` with action `create`, a name the person would use and a one-line description. It starts at once with the template, a small list. In its `studio.json`, a `card` with `use`, `avoid` and `with` tells agents when to use it, when not to, and what it goes well with.
 - Read the new folder's `AGENTS.md`, `core/index.ts` and `web/index.tsx`, and the file of types the tool's answer names: that is all a studio may use of Workstation.
 
 ## 4. Build in small steps

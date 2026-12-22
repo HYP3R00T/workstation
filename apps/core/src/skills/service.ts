@@ -9,6 +9,7 @@ import type {
   SkillFile,
   SkillFileContent,
 } from "@workstation/protocol";
+import { given } from "../shared/given.ts";
 import { folderFiles } from "./folder-files.ts";
 import {
   type FoundSkill,
@@ -127,6 +128,7 @@ export class SkillService {
     return {
       name: skill.name,
       description: skill.description,
+      ...given({ card: skill.card }),
       path: skill.path,
       dir: skill.dir,
       text,

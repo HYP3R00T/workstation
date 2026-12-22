@@ -8,6 +8,11 @@ import { adminTool } from "./tool.ts";
 
 export const adminDelegate = adminTool({
   name: "admin_delegate",
+  card: {
+    use: "Work that belongs to a project and takes more than a look.",
+    avoid: "A question you can answer yourself, or work outside every project.",
+    with: ["admin_work", "admin_list"],
+  },
   globalOnly: true,
   label: "Delegate",
   summary:

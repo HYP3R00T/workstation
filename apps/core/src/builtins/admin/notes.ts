@@ -27,6 +27,7 @@ export const adminRemember = adminTool({
 
 export const adminForget = adminTool({
   name: "admin_forget",
+  deferred: true,
   label: "Forget",
   summary: "Drop one of the coordinator's notes.",
   description: "Drop one of your notes by its id, as your notes list it.",
@@ -51,6 +52,7 @@ function proposalLine(item: Proposal): string {
 
 export const adminReview = adminTool({
   name: "admin_review",
+  deferred: true,
   globalOnly: true,
   label: "Review and proposals",
   summary:

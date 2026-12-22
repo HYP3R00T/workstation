@@ -7,6 +7,7 @@ import { adminTool } from "./tool.ts";
 
 export const adminUpdateCoordinator = adminTool({
   name: "admin_update_coordinator",
+  deferred: true,
   label: "Update coordinator",
   summary:
     "Change the coordinator's own name, color and files (persona, operating, topics; a Lead's lead.md), or clear the global coordinator conversation.",

@@ -2,6 +2,7 @@
 
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { AbilityCard } from "@workstation/protocol";
 import { STUDIO_API, type StudioManifest } from "@workstation/studio-api";
 import { z } from "zod";
 import { findOnPath } from "../machine/commands.ts";
@@ -13,6 +14,7 @@ const Manifest = z.object({
     .regex(/^[a-z][a-z0-9-]{0,39}$/, "lower-case letters, digits and dashes"),
   name: z.string().min(1).max(80),
   description: z.string().max(400).optional(),
+  card: AbilityCard.optional(),
   version: z.string().max(40).optional(),
   api: z
     .number({

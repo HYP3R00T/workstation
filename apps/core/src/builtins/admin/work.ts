@@ -7,6 +7,11 @@ import { adminTool } from "./tool.ts";
 
 export const adminWork = adminTool({
   name: "admin_work",
+  card: {
+    use: "Following what was handed out: what is open, done or stuck.",
+    avoid: "The steps of one run: trace shows those.",
+    with: ["admin_delegate", "trace"],
+  },
   label: "Work ledger",
   summary:
     "List the work handed out and where it stands, add a row by hand, move one along, or clear the owner's Inbox.",

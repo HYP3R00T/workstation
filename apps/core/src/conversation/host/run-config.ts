@@ -1,5 +1,7 @@
 // What a conversation runs with (model, folder, instructions, tools, limits), brought up to date before each answer.
 import type { CompactionSettings, Conversation } from "../../engine/durable.ts";
+import { given } from "../../shared/given.ts";
+import { hasSearch } from "../../tools/catalog.ts";
 import {
   compactionFor,
   projectOf,
@@ -110,6 +112,11 @@ export class RunConfig extends HostPart {
       this.agentFor(this.store.state, stored),
     );
     const have = await conversation.agent(context);
+    // With tool search already on, the tools the agent has loaded stay as they are.
+    const modelTools =
+      hasSearch(have.tools) && hasSearch(want.tools)
+        ? undefined
+        : this.env.tools.declared(want.tools);
     const same =
       have.model?.provider === want.model.provider &&
       have.model?.modelId === want.model.modelId &&
@@ -120,6 +127,10 @@ export class RunConfig extends HostPart {
       JSON.stringify(have.compaction ?? null) ===
         JSON.stringify(want.compaction ?? null) &&
       sameNames(have.tools, want.tools);
-    if (!same) await conversation.configure(want, context);
+    if (!same)
+      await conversation.configure(
+        { ...want, ...given({ modelTools }) },
+        context,
+      );
   }
 }

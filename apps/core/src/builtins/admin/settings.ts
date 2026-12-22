@@ -49,6 +49,7 @@ function parseSettingInput(setting: SettingDefinition, raw: string): unknown {
 
 export const adminGetSettings = adminTool({
   name: "admin_get_settings",
+  deferred: true,
   globalOnly: true,
   label: "Inspect settings",
   summary: "List Workstation machine settings and their values.",
@@ -82,6 +83,7 @@ export const adminGetSettings = adminTool({
 
 export const adminSetSetting = adminTool({
   name: "admin_set_setting",
+  deferred: true,
   globalOnly: true,
   label: "Change settings",
   summary: "Modify Workstation machine settings and preferences.",

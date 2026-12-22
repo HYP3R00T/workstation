@@ -37,6 +37,12 @@ const CLEANUP_LIMIT = 200;
 
 export const adminCleanup = adminTool({
   name: "admin_cleanup",
+  card: {
+    use: "The person asks to tidy up old conversations.",
+    avoid: "Deleting one thing they named: admin_delete.",
+    with: ["admin_list"],
+  },
+  deferred: true,
   label: "Clean up",
   summary:
     "Find old conversations by age and project, and archive or delete them, asking before deleting.",

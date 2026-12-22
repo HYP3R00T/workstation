@@ -103,6 +103,12 @@ A new conversation starts as the agent its project names, or else the machine's,
 
 Tools, skills and agents are switched at three levels: the machine, a project, a conversation. The most specific level that says something wins, and clearing it goes back to the level below. All three are read by `apps/core/src/shared/switches.ts`.
 
+## Cards and tool search
+
+A tool, a skill and a studio can each have a card: when to use it, when something else is better, and what it goes well with. A tool's is beside its entry in its group, a skill's is `when-to-use`, `when-not-to-use` and `goes-with` in its frontmatter, and a studio's is `card` in `studio.json`. Cards are not part of the prompt. People see them where they switch the thing, and agents look them up with the `abilities` tool.
+
+Rarely used tools are marked `deferred`, Durable's word for them. With the `tool_search` tool on, their names stand on one line of the prompt and an agent loads one before its first use. With it off, which is the default, they are sent like any other tool. A test shows that the search finds each of them; that models think to search has not been shown.
+
 ## The `agent` tool
 
 One tool hands work to another agent and tends the ones left running (`apps/core/src/tools/agent`).

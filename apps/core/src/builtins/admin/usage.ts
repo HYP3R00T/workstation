@@ -19,6 +19,7 @@ const fmtUsage = (usage: Usage): string =>
 
 export const adminUsage = adminTool({
   name: "admin_usage",
+  deferred: true,
   label: "Read usage",
   summary: "Read token spend by model, tool, project, conversation and day.",
   description:

@@ -21,6 +21,7 @@ import {
   SquareArrowOutUpRightIcon,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { AbilityCardRows } from "@/components/AbilityCard.tsx";
 import { Markdown, MarkdownCode } from "@/components/Markdown.tsx";
 import { call, read } from "@/lib/api.ts";
 
@@ -172,6 +173,7 @@ export function SkillViewer({
               <header className="mb-4 flex flex-col gap-1 rounded-md bg-muted/50 px-3 py-2">
                 <span className="font-semibold">{file.name}</span>
                 <p className="text-foreground/80">{file.description}</p>
+                <AbilityCardRows card={file.card} />
               </header>
               <Markdown text={body(file.text)} />
             </>

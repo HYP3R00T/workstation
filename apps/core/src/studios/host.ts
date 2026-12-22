@@ -18,6 +18,7 @@ import type { StudioManifest, StudioRequest } from "@workstation/studio-api";
 import type { ConversationHost } from "../conversation/host.ts";
 import type { Logger } from "../logging/logger.ts";
 import { messageOf, RequestError } from "../shared/errors.ts";
+import { given } from "../shared/given.ts";
 import { buildWeb } from "./build.ts";
 import { StudioConfig } from "./config.ts";
 import { studioProject } from "./conversations.ts";
@@ -347,6 +348,7 @@ export class StudioHost {
       id: manifest.id,
       name: manifest.name,
       description: manifest.description ?? "",
+      ...given({ card: manifest.card }),
       version: manifest.version ?? "0.0.0",
       folder: entry.folder,
       enabled,

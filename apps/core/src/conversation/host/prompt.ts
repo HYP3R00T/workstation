@@ -15,6 +15,7 @@ import { given } from "../../shared/given.ts";
 import { folderFilesSection } from "../../skills/folder-files.ts";
 import { READ_TOOL, skillsList } from "../../skills/skills.ts";
 import { AGENT_TOOL } from "../../tools/agent/tool.ts";
+import { hasSearch } from "../../tools/catalog.ts";
 import { instructionLayers } from "../instruction-layers.ts";
 import { layerSource, segment, tokens } from "../prompt-preview.ts";
 import {
@@ -154,6 +155,11 @@ export class Prompt extends HostPart {
         this.env.tools.switchedOffNote(offered),
         "The tool switches",
       ),
+      ...segment(
+        "tools_found",
+        this.env.tools.toFindNote(agent.tools),
+        "Tool search",
+      ),
     ];
     const root =
       this.env.workstationFolder === undefined ? undefined : this.store.root();
@@ -218,13 +224,16 @@ export class Prompt extends HostPart {
       0,
       systemTotal - instructionTokens - skillTokens - folderTokens,
     );
+    const searches = hasSearch(agent.tools);
     const tools = tokens(
       agent.tools.reduce(
         (sum, tool) =>
-          sum +
-          tool.name.length +
-          (tool.description?.length ?? 0) +
-          JSON.stringify(tool.parameters ?? {}).length,
+          searches && tool.deferred === true
+            ? sum
+            : sum +
+              tool.name.length +
+              (tool.description?.length ?? 0) +
+              JSON.stringify(tool.parameters ?? {}).length,
         0,
       ),
     );

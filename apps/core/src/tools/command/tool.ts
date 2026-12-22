@@ -170,12 +170,22 @@ export function commandsGroup(
         label: "Shell",
         description: "Run a command and read its output.",
         enabledByDefault: true,
+        card: {
+          use: "Running programs, tests, git and searches in the folder.",
+          avoid: "Reading or changing one file: read and edit show it better.",
+          with: ["read", "edit", "commands", "wait"],
+        },
       },
       {
         name: COMMANDS_TOOL,
         label: "Background commands",
         description: "Read and stop commands that run on in the background.",
         enabledByDefault: true,
+        card: {
+          use: "Reading or stopping a command that bash left running.",
+          avoid: "Starting one: that is bash.",
+          with: ["bash", "wait"],
+        },
       },
     ],
     extension: {

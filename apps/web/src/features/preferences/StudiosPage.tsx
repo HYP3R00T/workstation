@@ -20,6 +20,7 @@ import {
   SquareArrowOutUpRightIcon,
 } from "lucide-react";
 import { useEffect, useState } from "react";
+import { AbilityCardRows } from "@/components/AbilityCard.tsx";
 import { AppFolders } from "@/components/AppFolders.tsx";
 import {
   openStudio,
@@ -133,6 +134,7 @@ function StudioRow({
         {studio.description === "" ? null : (
           <span className="text-muted-foreground">{studio.description}</span>
         )}
+        <AbilityCardRows card={studio.card} />
         <Hint
           label={studio.folder}
           whenCut

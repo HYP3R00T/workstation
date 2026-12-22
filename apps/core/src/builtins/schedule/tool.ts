@@ -281,6 +281,11 @@ export function scheduleGroup(): ToolGroupEntry {
         label: "Schedule",
         description: "Create, list or cancel scheduled prompts.",
         enabledByDefault: true,
+        card: {
+          use: "Something to do later, on a repeat, or when a file or GitHub event comes.",
+          avoid: "Waiting a few minutes inside this answer: wait.",
+          with: ["wait"],
+        },
       },
     ],
     extension: defineExtension({

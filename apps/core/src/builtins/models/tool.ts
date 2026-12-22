@@ -401,6 +401,7 @@ function modelLine(
 
 const listModels = defineTool({
   name: "list_models",
+  deferred: true,
   description:
     "The models you can use here, by what they do. chat: for a worker you start with the agent tool. image: for generate_image. decision: small models that only answer typed questions with odds, which makes them the cheapest and steadiest at decide. Prices are list prices; a subscription is not billed by them. Look here before building something that needs a model, or when the usual one does not fit.",
   parameters: obj({
@@ -465,6 +466,11 @@ export function modelsGroup(): ToolGroupEntry {
         label: "List models",
         description: "List the models by what they do, with their prices.",
         enabledByDefault: true,
+        card: {
+          use: "Choosing a model for an agent, a picture or a decision.",
+          avoid: "Your own model, which the person chooses.",
+          with: ["agent", "decide", "generate_image"],
+        },
       },
     ],
     extension: defineExtension({
@@ -489,6 +495,11 @@ export function imagesGroup(): ToolGroupEntry {
         label: "Draw a picture",
         description: "Make or change a picture with an image model.",
         enabledByDefault: true,
+        card: {
+          use: "A photo, illustration or texture.",
+          avoid: "Diagrams, icons and charts, which code draws better.",
+          with: ["list_models"],
+        },
       },
     ],
     extension: defineExtension({
@@ -513,6 +524,11 @@ export function decisionsGroup(): ToolGroupEntry {
         label: "Decide",
         description: "Answer typed questions about some data, with odds.",
         enabledByDefault: true,
+        card: {
+          use: "The same small judgement on many items.",
+          avoid: "One judgement you can make yourself.",
+          with: ["codemode"],
+        },
       },
     ],
     extension: defineExtension({

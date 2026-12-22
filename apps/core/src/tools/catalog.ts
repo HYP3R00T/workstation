@@ -14,7 +14,10 @@ import {
 } from "../engine/durable.ts";
 import { createCodemodeExtension } from "../engine/durable-codemode.ts";
 import { createFitImagesExtension } from "../engine/durable-images-fit.ts";
-import { createToolSearchExtension } from "../engine/durable-tool-search.ts";
+import {
+  createToolSearchExtension,
+  TOOL_SEARCH_TOOL_NAME,
+} from "../engine/durable-tool-search.ts";
 import {
   createEditTool,
   createReadTool,
@@ -40,6 +43,10 @@ export type ToolGroupEntry = ToolGroup & {
   extension: Extension;
   registrations: readonly ToolRegistration[];
 };
+
+/** Whether an agent with these tools looks for the rarely used ones (`deferred`) itself, instead of being sent them. */
+export const hasSearch = (tools: readonly { name: string }[]): boolean =>
+  tools.some((tool) => tool.name === TOOL_SEARCH_TOOL_NAME);
 
 /** Tool switches by tool name, one level of them. */
 export type ToolSwitches = Readonly<Record<string, boolean>>;
@@ -136,8 +143,16 @@ export class ToolCatalog {
       sections: [
         section("tools_off", (input) =>
           this.switchedOffNote(
-            new Set(input.agent.tools.map((tool) => tool.name)),
+            new Set(
+              [...input.agent.tools, ...input.agent.deferred].map(
+                (tool) => tool.name,
+              ),
+            ),
           ),
+        ),
+        // Every rarely used tool it has, loaded or not, so that loading one leaves the prompt as it was.
+        section("tools_found", (input) =>
+          this.toFindNote([...input.agent.tools, ...input.agent.deferred]),
         ),
       ],
     });
@@ -167,6 +182,29 @@ export class ToolCatalog {
       ...lines,
       "If the task needs one, say which and stop: the person can switch it on in the sidebar under Tools. Never claim to have run a tool you were not given.",
     ].join("\n");
+  }
+
+  /** The names of the tools an agent finds with tool search, as its prompt gets them; undefined without tool search. */
+  toFindNote(
+    tools: readonly Pick<ToolRegistration, "name" | "deferred">[],
+  ): string | undefined {
+    const names = tools
+      .filter((tool) => tool.deferred === true)
+      .map((tool) => tool.name);
+    if (names.length === 0 || !hasSearch(tools)) return undefined;
+    return `You also have these tools. Load one with ${TOOL_SEARCH_TOOL_NAME}, by its name or by what you want to do, before its first use: ${names.join(", ")}.`;
+  }
+
+  /**
+   * Which tools are declared to the model beyond the usual ones, for Durable: with tool search, those the agent loads
+   * itself; without it, the rarely used ones too.
+   */
+  declared(
+    tools: readonly ToolRegistration[],
+  ): { add: ToolRegistration[] } | null {
+    return hasSearch(tools)
+      ? null
+      : { add: tools.filter((tool) => tool.deferred === true) };
   }
 
   has(name: string): boolean {
@@ -294,8 +332,8 @@ function folderGroups(images: ImageProcessor | undefined): ToolGroupEntry[] {
 
 /**
  * Durable's tools that work on other tools: `tool_search`, which finds and loads tools marked deferred, and
- * `codemode`, which runs a script that calls the conversation's tools in a QuickJS sandbox. Search starts off: nothing
- * is deferred yet. Code mode starts on: it is how an agent does one thing to many items (a decision on each of a hundred
+ * `codemode`, which runs a script that calls the conversation's tools in a QuickJS sandbox. Search starts off, and the
+ * deferred tools are then sent like any other: whether a model looks for them is not yet known. Code mode starts on: it is how an agent does one thing to many items (a decision on each of a hundred
  * issues) without a model round for each, for about 600 tokens of prompt.
  */
 function durableGroups(
@@ -306,7 +344,7 @@ function durableGroups(
   const searchTools = search.tools ?? [];
   groups.push({
     id: "tool-search",
-    // Nothing is marked deferred until a connector brings tools, so the model is not told about it.
+    // Off, there is nothing to find: every tool is sent. So the model is not told about it.
     unlisted: true,
     name: "Tool search",
     description: "Find and load tools kept out of the prompt until needed.",
@@ -317,6 +355,10 @@ function durableGroups(
       label: "Search tools",
       description: "Search the tools not offered yet, and load the matches.",
       enabledByDefault: false,
+      card: {
+        use: "Keeping prompts small: rarely used tools are then left out until an agent looks for them.",
+        avoid: "An agent that uses those tools all day.",
+      },
     })),
     extension: search,
     registrations: searchTools,
@@ -340,6 +382,11 @@ function durableGroups(
           label: "Run a script",
           description: "Run JavaScript that calls this conversation's tools.",
           enabledByDefault: true,
+          card: {
+            use: "Many tool calls whose results you only need in short.",
+            avoid: "One or two calls.",
+            with: ["decide", "read"],
+          },
         })),
       extension: {
         ...codemode,

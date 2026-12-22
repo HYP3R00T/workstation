@@ -1,6 +1,6 @@
 // How an admin tool is written: who may call it, the Admin mode it needs, and what it answers.
 
-import type { ToolInfo } from "@workstation/protocol";
+import type { AbilityCard, ToolInfo } from "@workstation/protocol";
 import {
   ADMIN_MODES,
   type AdminMode,
@@ -11,6 +11,7 @@ import {
   type ToolExecutionResult,
   type ToolRegistration,
 } from "../../engine/durable.ts";
+import { given } from "../../shared/given.ts";
 import { AskSignal } from "../../tools/ask.ts";
 import { type AdminToolName, neededMode } from "./admin-mode.ts";
 import { type AdminOps, admin } from "./ops.ts";
@@ -46,6 +47,7 @@ type AdminTool<Args extends object> = Omit<
   /** Its name and what it does, in the owner's words, on the Tools page. */
   label: string;
   summary: string;
+  card?: AbilityCard;
   /** Refused to a project's coordinator. */
   globalOnly?: boolean;
   /** Runs before the Admin mode check; a result it returns ends or parks the call. */
@@ -71,6 +73,7 @@ export const LISTED = new Map<string, ToolInfo>();
 export function adminTool<Args extends object>({
   label,
   summary,
+  card,
   globalOnly,
   first,
   act,
@@ -81,6 +84,7 @@ export function adminTool<Args extends object>({
     label,
     description: summary,
     enabledByDefault: false,
+    ...given({ card }),
   });
   return defineTool<Args>({
     ...tool,

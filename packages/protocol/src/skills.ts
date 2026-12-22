@@ -1,6 +1,7 @@
 // Skills and folder instruction files: what Core found on the machine, and the switches that turn skills on and off.
 // The design note is docs/designs/agents.md
 import { z } from "zod";
+import { AbilityCard } from "./ability.ts";
 
 /**
  * Where a skill was found: a project's folders, the owner's own folders, a folder the owner added by path, or a vendor's
@@ -74,6 +75,8 @@ export const SkillInfo = z.object({
   problem: z.string().optional(),
   /** `context: fork` in its frontmatter: it runs as a subagent's task. `agent` names which agent plays it. */
   fork: z.boolean().optional(),
+  /** `when-to-use`, `when-not-to-use` and `goes-with` in its frontmatter. */
+  card: AbilityCard.optional(),
   agent: z.string().optional(),
   /**
    * `enable-tool-groups` in its frontmatter: ids of tool groups it needs. Using the skill by `$name` or `/skill:name` in
@@ -145,6 +148,7 @@ export const SkillFile = z.object({
   name: z.string(),
   /** The whole description from its frontmatter. */
   description: z.string(),
+  card: AbilityCard.optional(),
   path: z.string(),
   /** The skill's folder. */
   dir: z.string(),

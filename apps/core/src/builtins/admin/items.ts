@@ -15,6 +15,7 @@ const KINDS = ["conversation", "section", "project"] as const;
 
 export const adminRename = adminTool({
   name: "admin_rename",
+  deferred: true,
   label: "Rename",
   summary: "Rename a conversation, section or project.",
   description:
@@ -51,6 +52,7 @@ export const adminRename = adminTool({
 
 export const adminDelete = adminTool({
   name: "admin_delete",
+  deferred: true,
   label: "Delete",
   summary: "Delete a conversation, section or project.",
   description:

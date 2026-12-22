@@ -8,6 +8,7 @@ import {
 } from "../engine/durable.ts";
 import { unsafe } from "../engine/schema.ts";
 import { messageOf } from "../shared/errors.ts";
+import { given } from "../shared/given.ts";
 import type { ToolGroupEntry } from "../tools/catalog.ts";
 import type { StudioToolInfo } from "./wire.ts";
 
@@ -73,6 +74,7 @@ export function toolGroup(
       label: tool.label ?? tool.name,
       description: tool.description,
       enabledByDefault: true,
+      ...given({ card: manifest.card }),
     })),
     extension: defineExtension({
       name: `workstation-studio-${manifest.id}`,
