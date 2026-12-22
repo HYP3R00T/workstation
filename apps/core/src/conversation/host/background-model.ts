@@ -1,15 +1,50 @@
+import type { Usage as PiUsage } from "../../engine/ai.ts";
+import { type ConversationId, recordUsage } from "../../engine/durable.ts";
 import { prompts } from "../../prompts/registry.ts";
 import { WorkspaceError } from "../../shared/workspace-error.ts";
 import { replaced } from "../edits.ts";
 import { titleFrom } from "../workspace.ts";
-import { HostPart } from "./part.ts";
+import { context, HostPart } from "./part.ts";
 
 /** How much of the first message is read for a title: enough to know the subject, and cheap. */
 const TITLE_INPUT_CHARS = 1500;
 
+/** What Core asks a model on its own for. */
+export type BackgroundPurpose = "titles" | "notes" | "decisions";
+
 export class BackgroundModel extends HostPart {
+  /**
+   * Counts what a model Core asked on its own spent, on the conversation it was for (Athena's when none is given). Pi's
+   * totals have models and tools: it goes with the tools, under what it was for, so Usage shows it by that name.
+   */
+  async record(
+    purpose: BackgroundPurpose,
+    usage: PiUsage | undefined,
+    conversation = this.store.coordinatorId,
+  ): Promise<void> {
+    if (usage === undefined || usage.totalTokens + usage.cost.total === 0)
+      return;
+    await this.env.harness
+      .commit(
+        (tx) =>
+          recordUsage(
+            tx,
+            conversation as ConversationId,
+            "tools",
+            `background: ${purpose}`,
+            usage,
+          ),
+        context,
+      )
+      .catch((error: unknown) =>
+        this.env.log.warn("could not count a background call", { error }),
+      );
+  }
+
   /** Asks the background model one question and returns its text. */
   async askBackground(
+    purpose: BackgroundPurpose,
+    conversation: number | undefined,
     system: string,
     text: string,
     limits = { maxTokens: 2000, timeout: 120_000 },
@@ -28,6 +63,8 @@ export class BackgroundModel extends HostPart {
         signal: AbortSignal.timeout(limits.timeout),
       },
     );
+    // What was spent counts whether or not an answer came.
+    await this.record(purpose, answer.usage, conversation);
     if (answer.stopReason === "error")
       throw new WorkspaceError(
         502,
@@ -47,6 +84,8 @@ export class BackgroundModel extends HostPart {
     try {
       const said = (
         await this.askBackground(
+          "titles",
+          id,
           prompts.text("title.prompt"),
           text.slice(0, TITLE_INPUT_CHARS),
           // Enough for a model that thinks before it answers.

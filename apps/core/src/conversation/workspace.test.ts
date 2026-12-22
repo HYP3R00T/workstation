@@ -10,6 +10,7 @@ import type {
   Preferences,
   Project,
   Section,
+  UsageBreakdown,
   Workspace,
 } from "@workstation/protocol";
 import { type RunningCore, startCore } from "../core.ts";
@@ -315,6 +316,10 @@ describe("projects, sections and conversations", () => {
       return found?.title.startsWith("Short answer to") ? found : undefined;
     });
     assert.ok(titled.title.length <= 60);
+    const { tools } = (
+      await request<UsageBreakdown>("GET", "/api/usage/breakdown")
+    ).body.summary;
+    assert.ok((tools["background: titles"]?.totalTokens ?? 0) > 0);
     await set(null);
   });
 

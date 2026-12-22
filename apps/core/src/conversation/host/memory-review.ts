@@ -204,6 +204,8 @@ export class MemoryReview extends HostPart {
     const made: Proposal[] = [];
     if (lines.length > 0) {
       const answer = await this.host.background.askBackground(
+        "notes",
+        only?.conversationId,
         prompts.text("review.memory"),
         input,
       );

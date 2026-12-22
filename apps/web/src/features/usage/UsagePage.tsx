@@ -230,7 +230,10 @@ export function UsagePage({ onOpen }: { onOpen: (id: number) => void }) {
         />
       </Section>
       {tools.length === 0 ? null : (
-        <Section title="By tool">
+        <Section
+          title="By tool"
+          info="Background: models Workstation asks on its own, such as for titles and notes."
+        >
           <Bars
             rows={tools.map(([key, usage]) => ({ key, label: key, usage }))}
             by={by}
