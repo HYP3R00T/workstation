@@ -192,3 +192,13 @@ export const ExtraModels = z.object({
 });
 
 export type ExtraModels = z.infer<typeof ExtraModels>;
+
+/** `GET /api/background-model`: the model Core uses for its own small jobs. */
+export const BackgroundModel = z.object({
+  /** As provider/model. */
+  using: z.string().optional(),
+  /** Why there is none. */
+  missing: z.string().optional(),
+});
+
+export type BackgroundModel = z.infer<typeof BackgroundModel>;

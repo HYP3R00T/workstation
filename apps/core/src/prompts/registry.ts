@@ -44,7 +44,7 @@ const PROMPT_DEFAULTS = [
     id: "title.prompt",
     title: "Conversation titles",
     where:
-      "The system prompt of the title model, when one is chosen in Preferences, followed by the first message.",
+      "The system prompt of the background model when it names a conversation, followed by the first message.",
     text: "Name this conversation from its first message. Answer with only the title: at most 8 words, no quotes, no full stop, in the message's language.",
   },
   {

@@ -121,3 +121,15 @@ describe("Preferences", () => {
     assert.equal(store.value("logging.level"), "info");
   });
 });
+
+test("a setting with a new name keeps the value stored under the old one", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "workstation-preferences-test-"));
+  const file = join(dir, "preferences.json");
+  await writeFile(
+    file,
+    JSON.stringify({ values: { "chat.titleModel": "stub/stub-1" } }),
+  );
+  const store = await PreferencesStore.open(file);
+  assert.equal(store.value("models.background"), "stub/stub-1");
+  await rm(dir, { recursive: true, force: true });
+});

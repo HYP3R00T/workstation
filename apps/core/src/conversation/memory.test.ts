@@ -133,14 +133,14 @@ test("Athena keeps her own notes, searches conversations, and the review propose
 
     // The review needs a background model; the stub answers what the conversation told it to.
     const noModel = await s.tool(athena, "admin_review", { action: "memory" });
-    assert.match(noModel.text, /Choose a background model/);
+    assert.match(noModel.text, /Needs an account with a small chat model/);
     const prefs = await s.request<{ revision: string }>(
       "GET",
       "/api/preferences",
     );
     await s.request("PATCH", "/api/preferences", {
       revision: prefs.body.revision,
-      set: { "chat.titleModel": "stub/stub-1" },
+      set: { "models.background": "stub/stub-1" },
     });
     const reviewed = await s.tool(athena, "admin_review", { action: "memory" });
     assert.match(reviewed.text, /proposed 1 change/);
@@ -177,7 +177,7 @@ test("after the coordinator's turn, a fact is kept at once and waits in the Inbo
     );
     await s.request("PATCH", "/api/preferences", {
       revision: prefs.body.revision,
-      set: { "chat.titleModel": "stub/stub-1" },
+      set: { "models.background": "stub/stub-1" },
     });
     // The stub answers the "reply with" line, and the background model reading the turn answers it too.
     await s.request("POST", `/api/conversations/${athena}/messages`, {

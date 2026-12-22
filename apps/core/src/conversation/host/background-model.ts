@@ -4,32 +4,21 @@ import { replaced } from "../edits.ts";
 import { titleFrom } from "../workspace.ts";
 import { HostPart } from "./part.ts";
 
-/** How much of the first message the title model reads: enough to know the subject, and cheap. */
+/** How much of the first message is read for a title: enough to know the subject, and cheap. */
 const TITLE_INPUT_CHARS = 1500;
 
 export class BackgroundModel extends HostPart {
-  /** The owner's cheap background model (Preferences, Conversation titles), or undefined when none is chosen. */
-  backgroundModel() {
-    const ref = this.env.titleModel().trim();
-    const slash = ref.indexOf("/");
-    if (slash <= 0) return undefined;
-    return this.env.models.getModel(ref.slice(0, slash), ref.slice(slash + 1));
-  }
-
   /** Asks the background model one question and returns its text. */
   async askBackground(
     system: string,
     text: string,
     limits = { maxTokens: 2000, timeout: 120_000 },
   ): Promise<string> {
-    const model = this.backgroundModel();
-    if (model === undefined)
-      throw new WorkspaceError(
-        409,
-        "Choose a background model first: Preferences, Models, Conversation titles.",
-      );
+    const chosen = this.env.background();
+    if ("missing" in chosen)
+      throw new WorkspaceError(409, `${chosen.missing}.`);
     const answer = await this.env.models.completeSimple(
-      model,
+      chosen.model,
       {
         systemPrompt: system,
         messages: [{ role: "user", content: text, timestamp: Date.now() }],
@@ -50,17 +39,18 @@ export class BackgroundModel extends HostPart {
   }
 
   /**
-   * Asks the title model, when one is set, for a better title than the first message's start. It runs after the
+   * Asks the background model, when there is one, for a better title than the first message's start. It runs after the
    * message is sent and never holds it up; the title changes only if nobody renamed the conversation meanwhile.
    */
   async nameWithModel(id: number, text: string, first: string): Promise<void> {
-    if (this.env.titleModel().trim() === "") return;
+    if ("missing" in this.env.background()) return;
     try {
       const said = (
         await this.askBackground(
           prompts.text("title.prompt"),
           text.slice(0, TITLE_INPUT_CHARS),
-          { maxTokens: 40, timeout: 30_000 },
+          // Enough for a model that thinks before it answers.
+          { maxTokens: 500, timeout: 30_000 },
         )
       )
         .split("\n")
@@ -70,7 +60,7 @@ export class BackgroundModel extends HostPart {
           ? undefined
           : titleFrom(said.replace(/^["'“”‘’*#\s]+|["'“”‘’*.\s]+$/g, ""));
       if (title === undefined || title === "") {
-        this.env.log.warn("the title model gave no title");
+        this.env.log.warn("the background model gave no title");
         return;
       }
       await this.store.update(async (state) => {
@@ -85,7 +75,9 @@ export class BackgroundModel extends HostPart {
         };
       });
     } catch (error) {
-      this.env.log.warn("the title model failed", { error });
+      this.env.log.warn("the background model could not name a conversation", {
+        error,
+      });
     }
   }
 }

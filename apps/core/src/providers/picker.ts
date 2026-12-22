@@ -73,7 +73,10 @@ function newer(a: string, b: string): boolean {
 }
 
 /** The newest of `ids` in a family. */
-function newestOf(family: RegExp, ids: readonly string[]): string | undefined {
+export function newestOf(
+  family: RegExp,
+  ids: readonly string[],
+): string | undefined {
   return ids
     .filter((id) => family.test(id))
     .reduce<string | undefined>(

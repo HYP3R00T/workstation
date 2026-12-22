@@ -37,6 +37,7 @@ export function modelsRoutes({ on, options }: Api): void {
     if (!known.success) throw new RequestError(404, "No such kind of model.");
     return options.extras.list(known.data);
   });
+  on("GET", "/api/background-model", () => options.background.info());
   on("GET", "/api/providers/:id/models", async (_, id) => ({
     models: await providers.catalogOf(id),
   }));

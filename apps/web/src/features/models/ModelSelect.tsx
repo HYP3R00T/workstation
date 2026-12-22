@@ -15,6 +15,7 @@ export function ModelSelect({
   state,
   value,
   none,
+  off,
   onChange,
 }: {
   label: string;
@@ -24,6 +25,8 @@ export function ModelSelect({
   value: string;
   /** What none means here, such as "Same as last" or "First words, no model". */
   none: string;
+  /** The value that means no model at all, where the setting has one. */
+  off?: string;
   onChange: (value: string | null) => void;
 }) {
   const preferences = usePreferences();
@@ -36,6 +39,7 @@ export function ModelSelect({
         );
   const items = [
     { value: NONE, label: none },
+    ...(off === undefined ? [] : [{ value: off, label: "Off" }]),
     ...choices.map((choice) => ({
       value: `${choice.provider}/${choice.modelId}`,
       label: choice.label,

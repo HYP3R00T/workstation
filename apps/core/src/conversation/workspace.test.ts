@@ -292,12 +292,12 @@ describe("projects, sections and conversations", () => {
     assert.ok(items.some((item) => item.kind === "user"));
   });
 
-  test("with a title model set, the model names a new conversation", async () => {
+  test("with a background model set, the model names a new conversation", async () => {
     const set = async (value: string | null) => {
       const current = await request<Preferences>("GET", "/api/preferences");
       const patched = await request("PATCH", "/api/preferences", {
         revision: current.body.revision,
-        set: { "chat.titleModel": value },
+        set: { "models.background": value },
       });
       assert.equal(patched.status, 200);
     };

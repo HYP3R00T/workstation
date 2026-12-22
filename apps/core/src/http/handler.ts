@@ -19,6 +19,7 @@ import {
   PreferencesError,
   type PreferencesStore,
 } from "../preferences/store.ts";
+import type { BackgroundChoice } from "../providers/background.ts";
 import type { ExtraModelChoice } from "../providers/extra-models.ts";
 import type { ProviderHost } from "../providers/host.ts";
 import type { SecretStore } from "../secrets/store.ts";
@@ -69,6 +70,8 @@ export type HttpOptions = {
   subscriptions: Subscriptions;
   /** The image and decision models (providers/extra-models.ts). */
   extras: ExtraModelChoice;
+  /** The model for Core's own small jobs (providers/background.ts). */
+  background: BackgroundChoice;
   /** rtk, for Tools › Shorter command output. */
   rtk?: Rtk;
   /** The owner's secrets: names and dates out, values in only. */

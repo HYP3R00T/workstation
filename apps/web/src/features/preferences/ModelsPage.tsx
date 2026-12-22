@@ -1,8 +1,11 @@
 // Preferences › Models & providers: the accounts and the models the owner hand-picked for their picker, in order
 // (Providers); what a new conversation starts with, every choice a list of the picker's models (Defaults); and how
 // Core talks to providers (Requests).
-import type { ProviderState } from "@workstation/protocol";
-import { settingDefinition } from "@workstation/protocol/settings";
+import type { BackgroundModel, ProviderState } from "@workstation/protocol";
+import {
+  BACKGROUND_OFF,
+  settingDefinition,
+} from "@workstation/protocol/settings";
 import {
   Section,
   SettingSelect,
@@ -12,6 +15,7 @@ import {
 import { DeclaredRows } from "@/components/settings/DeclaredRows.tsx";
 import { ModelSelect } from "@/features/models/ModelSelect.tsx";
 import { ModelsPanel } from "@/features/models/ModelsPanel.tsx";
+import { useFetched } from "@/lib/use-fetched.ts";
 import { usePreferences } from "@/state/preferences.tsx";
 
 export function ModelsPage({ state }: { state: ProviderState | undefined }) {
@@ -32,7 +36,7 @@ export function ModelsPage({ state }: { state: ProviderState | undefined }) {
         <SettingsGroup>
           <DefaultModel state={state} />
           <DefaultThinking />
-          <TitleModel state={state} />
+          <BackgroundModelRow state={state} />
         </SettingsGroup>
       </Section>
       <Section title="Requests" info="How Core talks to providers.">
@@ -89,22 +93,36 @@ function DefaultThinking() {
   );
 }
 
-function TitleModel({ state }: { state: ProviderState | undefined }) {
+function BackgroundModelRow({ state }: { state: ProviderState | undefined }) {
   const preferences = usePreferences();
+  const setting = settingDefinition("models.background");
+  const picked = String(preferences.value("models.background") ?? "");
+  const { value: found } = useFetched<BackgroundModel>(
+    "/api/background-model",
+    0,
+    `${picked} ${state?.providers.map((item) => item.connected).join()} ${preferences.value("models.enabled")}`,
+  );
+  if (setting === undefined) return null;
+  const using = found?.using;
   return (
     <SettingsRow
-      data-setting="chat.titleModel"
-      label="Conversation titles"
-      htmlFor="title-model"
-      info="A model is asked once, after the first message, for a short title."
+      data-setting={setting.key}
+      label={setting.title}
+      htmlFor="background-model"
+      info={setting.description}
     >
       <ModelSelect
-        id="title-model"
-        label="Conversation titles"
+        id="background-model"
+        label={setting.title}
         state={state}
-        value={String(preferences.value("chat.titleModel") ?? "")}
-        none="From your first message"
-        onChange={(next) => void preferences.set("chat.titleModel", next)}
+        value={picked}
+        none={
+          picked === "" && using !== undefined
+            ? `Automatic (${using.slice(using.indexOf("/") + 1)})`
+            : "Automatic"
+        }
+        off={BACKGROUND_OFF}
+        onChange={(next) => void preferences.set("models.background", next)}
       />
     </SettingsRow>
   );

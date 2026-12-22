@@ -107,6 +107,8 @@ export type SettingApplies = "live" | "next-request" | "restart" | "creation";
 
 type Base = {
   key: string;
+  /** The name it had before: a value kept under that name still counts. */
+  was?: string;
   tab: PreferenceTab;
   title: string;
   description: string;
@@ -153,6 +155,9 @@ export type SettingDefinition =
   | (Base & { type: "accent"; default: "theme" })
   /** Custom themes; checked with checkTheme from ./themes.ts. */
   | (Base & { type: "themes"; default: readonly [] });
+
+/** The value of `models.background` that keeps Core from asking any model on its own. */
+export const BACKGROUND_OFF = "off";
 
 export const SETTINGS = [
   {
@@ -329,11 +334,12 @@ export const SETTINGS = [
     custom: true,
   },
   {
-    key: "chat.titleModel",
+    key: "models.background",
+    was: "chat.titleModel",
     tab: "providers",
-    title: "Conversation titles",
+    title: "Background model",
     description:
-      "What names a new conversation: its first message, or a model from your picker asked once for a short title.",
+      "Names conversations, keeps notes after a turn, and decides when you have no decision model. Empty: a small model of your accounts. Off: none of these ask a model.",
     place: "machine",
     scopes: ["backend"],
     applies: "next-request",
@@ -832,7 +838,7 @@ export const SETTINGS = [
     tab: "coordinator",
     title: "Learn after each turn",
     description:
-      "After Athena or a project's Lead answers, the background model (Conversation titles) reads the turn and keeps facts worth remembering as notes at once; each waits in the Inbox, where you keep or revert it. Dropping a note waits for your approval.",
+      "After Athena or a project's Lead answers, the background model reads the turn and keeps facts worth remembering as notes at once; each waits in the Inbox, where you keep or revert it. Dropping a note waits for your approval.",
     place: "machine",
     scopes: ["backend"],
     applies: "live",

@@ -4,6 +4,7 @@ import type { ModelRef } from "@workstation/protocol";
 import type { AdminMode } from "@workstation/protocol/settings";
 import type { Models } from "../engine/ai.ts";
 import type { Logger } from "../logging/logger.ts";
+import type { BackgroundChoice } from "../providers/background.ts";
 import type { SecretStore } from "../secrets/store.ts";
 import type { ActivityLog } from "./activity-log.ts";
 import type { ExtraSettings } from "./harness-settings.ts";
@@ -58,8 +59,8 @@ export type ConversationOptions = {
   defaultModel: ModelRef;
   /** Pause between the stub tool's output lines. */
   stubToolLineDelayMs: number;
-  /** The model that names conversations, as provider/model; empty to name them after their first message. */
-  titleModel?: () => string;
+  /** The model for Core's own small jobs (Preferences, Background model), or why there is none. */
+  background?: BackgroundChoice["chosen"];
   /** A line on the subscriptions at or near their limit, for Athena and the coordinators; undefined when none is. */
   subscriptions?: () => string | undefined;
   /** Whether the background model reads each coordinator or Lead turn and keeps notes from it (Preferences, coordinator). */

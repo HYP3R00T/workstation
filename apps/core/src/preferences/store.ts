@@ -10,6 +10,7 @@ import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import type { Preferences, PreferencesPatch } from "@workstation/protocol";
 import {
+  SETTINGS,
   settingDefinition,
   validSettingValue,
 } from "@workstation/protocol/settings";
@@ -40,8 +41,12 @@ function revisionOf(stored: Stored): string {
 function machineValues(values: unknown): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   if (typeof values !== "object" || values === null) return out;
-  for (const [key, value] of Object.entries(values)) {
-    const setting = settingDefinition(key);
+  for (const [stored, value] of Object.entries(values)) {
+    // A setting that got a new name keeps its value.
+    const setting =
+      settingDefinition(stored) ??
+      SETTINGS.find((item) => "was" in item && item.was === stored);
+    const key = setting?.key ?? stored;
     if (
       setting !== undefined &&
       setting.place === "machine" &&

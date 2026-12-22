@@ -6,6 +6,7 @@ import type { Models } from "../../engine/ai.ts";
 import type { Harness } from "../../engine/durable.ts";
 import type { ImageProcessor } from "../../engine/durable-tools.ts";
 import type { Logger } from "../../logging/logger.ts";
+import type { BackgroundChoice } from "../../providers/background.ts";
 import type { SecretStore } from "../../secrets/store.ts";
 import { SkillService } from "../../skills/service.ts";
 import type { ToolCatalog } from "../../tools/catalog.ts";
@@ -22,7 +23,7 @@ export type HostEnv = {
   readonly log: Logger;
   readonly models: Models;
   readonly defaultModel: ModelRef;
-  readonly titleModel: () => string;
+  readonly background: BackgroundChoice["chosen"];
   readonly subscriptions: () => string | undefined;
   readonly learning: () => boolean;
   readonly newConversation: () => { model: string; thinking: string };
@@ -56,7 +57,9 @@ export function hostEnv(
     log: options.log,
     models: options.models,
     defaultModel: options.defaultModel,
-    titleModel: options.titleModel ?? (() => ""),
+    background:
+      options.background ??
+      (() => ({ missing: "There is no background model" })),
     subscriptions: options.subscriptions ?? (() => undefined),
     learning: options.learning ?? (() => false),
     newConversation:

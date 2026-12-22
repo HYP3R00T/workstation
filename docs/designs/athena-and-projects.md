@@ -29,7 +29,7 @@ The model gets each message in an envelope with these facts. Anything in the tex
 - **Briefing.** Before every answer Core adds a short summary of the state: projects, running work, questions waiting, the Inbox. It uses no model and is at most 2,000 characters.
 - **A project** has `notes.md`, which every conversation in it reads, and `lead.md`, how its coordinator runs it, in `projects/<name>/`.
 - **Search.** `admin_search` finds what the owner and the agents said, never what tools printed. Its index can be deleted at any time.
-- **Learning.** With a background model chosen, Core reads a finished turn of a coordinator for things worth noting. A new note is kept at once and can be undone in the Inbox; dropping one waits for the owner.
+- **Learning.** Core has the background model read a finished turn of a coordinator for things worth noting. A new note is kept at once and can be undone in the Inbox; dropping one waits for the owner.
 
 Athena's files are in `coordinator/` in the owner's folder. The files are the truth, and Core reads them before each answer.
 

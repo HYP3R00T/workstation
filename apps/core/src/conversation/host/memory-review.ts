@@ -134,7 +134,7 @@ export class MemoryReview extends HostPart {
       !this.env.learning() ||
       this.host.runs.draining ||
       this.#learning.has(id) ||
-      this.host.background.backgroundModel() === undefined ||
+      "missing" in this.env.background() ||
       (id !== this.store.coordinatorId && lead === undefined)
     )
       return;

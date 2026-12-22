@@ -36,6 +36,7 @@ import {
 import { Updates } from "./machine/about.ts";
 import { LoadHistory } from "./machine/load.ts";
 import { PreferencesStore } from "./preferences/store.ts";
+import { BackgroundChoice } from "./providers/background.ts";
 import { createEchoProvider } from "./providers/echo.ts";
 import { ExtraModelChoice } from "./providers/extra-models.ts";
 import { ProviderHost } from "./providers/host.ts";
@@ -208,16 +209,26 @@ export async function startCore(
         ),
       ),
     );
-    await extras.refresh();
-    extraModels.choice = extras;
-    extraModels.picker = () =>
+    const pickerModels = () =>
       preferences.value("models.enabled") as readonly string[];
+    const background = new BackgroundChoice({
+      models: signIns.models,
+      setting: () => preferences.value("models.background") as string,
+      picker: pickerModels,
+      isSubscription: (id) => signIns.isSubscription(id),
+      builtin: signIns.defaultModel.provider,
+    });
+    const readChoices = () =>
+      Promise.all([extras.refresh(), background.refresh()]);
+    await readChoices();
+    extraModels.choice = extras;
+    extraModels.picker = pickerModels;
     const readCatalogs = () =>
       void signIns
         .refreshCatalogs()
-        .then(() => extras.refresh())
+        .then(readChoices)
         .catch((error: unknown) =>
-          logger.warn("could not list the image and decision models", {
+          logger.warn("could not list the accounts' models", {
             error,
           }),
         );
@@ -242,7 +253,7 @@ export async function startCore(
       defaultModel: providers.defaultModel,
       subscriptions: () => subscriptions.line(),
       stubToolLineDelayMs: options.stubToolLineDelayMs ?? 15,
-      titleModel: () => preferences.value("chat.titleModel") as string,
+      background: () => background.chosen(),
       learning: () => preferences.value("coordinator.learning") !== false,
       newConversation: () => ({
         model: String(preferences.value("models.defaultModel") ?? ""),
@@ -422,6 +433,7 @@ export async function startCore(
       usageDays,
       subscriptions,
       extras,
+      background,
       terminals,
       secrets,
       rtk,
