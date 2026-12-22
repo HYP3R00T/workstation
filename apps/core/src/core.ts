@@ -293,20 +293,20 @@ export async function startCore(
     });
     const opened = conversation;
     providers.attach({
-      get: () => opened.model(),
-      set: (model) => opened.setModel(model),
-      thinking: () => opened.thinkingLevel(),
-      setThinking: (level) => opened.setThinkingLevel(level),
-      options: () => opened.modelOptions(),
-      setOptions: (change) => opened.setModelOptions(change),
-      forget: (providerId) => opened.forgetProvider(providerId),
+      get: () => opened.models.model(),
+      set: (model) => opened.models.setModel(model),
+      thinking: () => opened.models.thinkingLevel(),
+      setThinking: (level) => opened.models.setThinkingLevel(level),
+      options: () => opened.models.modelOptions(),
+      setOptions: (change) => opened.models.setModelOptions(change),
+      forget: (providerId) => opened.models.forgetProvider(providerId),
     });
     await prunePicker(preferences, providers);
     await offerNewVersions(preferences, providers, log);
     await followConnections({
       preferences,
       providers,
-      leaveBuiltin: () => opened.leaveBuiltin(),
+      leaveBuiltin: () => opened.models.leaveBuiltin(),
       log,
     });
     scheduler = await Scheduler.open({
@@ -314,16 +314,16 @@ export async function startCore(
       log,
       runner: {
         send: async (id, text, from) => {
-          const result = await opened.send(
+          const result = await opened.messages.send(
             id,
             { clientId: randomUUID(), text, mode: "followUp" },
             from,
           );
-          await opened.addInbox(scheduleItem(id, text, from));
+          await opened.inbox.addInbox(scheduleItem(id, text, from));
           return { queued: result.status === "queued" };
         },
         start: async (sectionId, text, title, from) => {
-          const created = await opened.createConversation(
+          const created = await opened.conversations.createConversation(
             {
               ...(sectionId === undefined ? {} : { sectionId }),
               ...(title === undefined ? {} : { title }),
@@ -331,7 +331,7 @@ export async function startCore(
             },
             from,
           );
-          await opened.addInbox(scheduleItem(created.id, text, from));
+          await opened.inbox.addInbox(scheduleItem(created.id, text, from));
         },
       },
     });
@@ -366,7 +366,7 @@ export async function startCore(
     });
     studioHost = studios;
     const usageDays = await UsageDays.open(home.usageDays, async () => {
-      const { total, models } = await opened.usage();
+      const { total, models } = await opened.usage.usage();
       return { tokens: total.totalTokens, cost: total.cost, models };
     });
     // Athena's admin_usage reads the daily totals too.
@@ -445,7 +445,7 @@ export async function startCore(
     await scheduler.start();
     // Archived conversations older than Preferences' days are deleted: once now, then every hour.
     const sweepArchives = () =>
-      void opened
+      void opened.conversations
         .deleteExpiredArchives(
           Number(preferences.value("conversations.archiveDays")) || 0,
         )
@@ -469,7 +469,7 @@ export async function startCore(
         // Scheduled messages wait for the next Core: none starts while this one drains.
         await runningScheduler.close();
         scheduling.scheduler = undefined;
-        return opened.drain(timeoutMs);
+        return opened.runs.drain(timeoutMs);
       },
       close: () => {
         closing ??= (async () => {

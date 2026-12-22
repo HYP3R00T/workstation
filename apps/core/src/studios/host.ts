@@ -333,7 +333,7 @@ export class StudioHost {
     if (this.#closed) return;
     const { manifest } = entry;
     if (this.#project(manifest.id) === undefined)
-      await this.#options.conversations.createProject(
+      await this.#options.conversations.projects.createProject(
         { name: manifest.name, folders: [entry.folder], icon: "layers" },
         manifest.id,
       );
@@ -542,7 +542,7 @@ export class StudioHost {
     try {
       await activate(ctx);
       if (running.tools.length > 0)
-        this.#options.conversations.addToolGroup(
+        this.#options.conversations.tools.addToolGroup(
           toolGroup(manifest, project.id, running.tools),
         );
       return running;
@@ -553,7 +553,9 @@ export class StudioHost {
   }
 
   async #deactivate(entry: Entry, running: Running): Promise<void> {
-    this.#options.conversations.removeToolGroup(groupId(entry.manifest.id));
+    this.#options.conversations.tools.removeToolGroup(
+      groupId(entry.manifest.id),
+    );
     for (const stop of running.stops.reverse()) {
       try {
         await stop();
@@ -613,7 +615,7 @@ export class StudioHost {
         .sections.find((item) => item.projectId === project?.id);
       if (section === undefined)
         throw new Error("The studio's project has no section.");
-      const created = await host.createConversation(
+      const created = await host.conversations.createConversation(
         { sectionId: section.id, ...(title === undefined ? {} : { title }) },
         from(),
       );
@@ -627,7 +629,7 @@ export class StudioHost {
       open,
       send: async (key, text, options) => {
         const { id } = await open(key, options?.title);
-        await host.send(
+        await host.messages.send(
           id,
           { clientId: randomUUID(), text, mode: "followUp" },
           from(),

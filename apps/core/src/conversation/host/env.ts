@@ -1,0 +1,81 @@
+// What the pieces of the host share and never change: Durable, the models, the tool catalog and the preferences.
+import { dirname } from "node:path";
+import type { ModelRef } from "@workstation/protocol";
+import { AgentService } from "../../agents/service.ts";
+import type { Models } from "../../engine/ai.ts";
+import type { Harness } from "../../engine/durable.ts";
+import type { ImageProcessor } from "../../engine/durable-tools.ts";
+import type { Logger } from "../../logging/logger.ts";
+import type { SecretStore } from "../../secrets/store.ts";
+import { SkillService } from "../../skills/service.ts";
+import type { ToolCatalog } from "../../tools/catalog.ts";
+import {
+  type ConversationOptions,
+  DEFAULT_RUN,
+  type RunDefaults,
+} from "../options.ts";
+import type { SearchIndex } from "../search.ts";
+import type { WorkspaceState } from "../workspace.ts";
+
+export type HostEnv = {
+  readonly harness: Harness;
+  readonly log: Logger;
+  readonly models: Models;
+  readonly defaultModel: ModelRef;
+  readonly titleModel: () => string;
+  readonly subscriptions: () => string | undefined;
+  readonly learning: () => boolean;
+  readonly newConversation: () => { model: string; thinking: string };
+  readonly runDefaults: () => RunDefaults;
+  readonly tools: ToolCatalog;
+  readonly skills: SkillService;
+  readonly agents: AgentService;
+  readonly secrets: SecretStore | undefined;
+  readonly workstationFolder: (() => string) | undefined;
+  /** The owner's folder was used on another computer, never on this one. */
+  readonly newComputer: boolean;
+  /** The index over past conversations, for `admin_search`; derived, and rebuilt when deleted. */
+  readonly search: SearchIndex;
+  /** Fits images sent in messages to the model. */
+  readonly images: ImageProcessor;
+};
+
+/** The owner's folder: the one given, or the one that holds the store. */
+export const ownerFolder = (options: ConversationOptions): string =>
+  options.workstationHome ?? dirname(dirname(options.storagePath));
+
+export function hostEnv(
+  options: ConversationOptions,
+  opened: Pick<HostEnv, "harness" | "tools" | "search" | "images">,
+  state: () => WorkspaceState,
+): HostEnv {
+  const userHome =
+    options.userHome === undefined ? {} : { userHome: options.userHome };
+  return {
+    ...opened,
+    log: options.log,
+    models: options.models,
+    defaultModel: options.defaultModel,
+    titleModel: options.titleModel ?? (() => ""),
+    subscriptions: options.subscriptions ?? (() => undefined),
+    learning: options.learning ?? (() => false),
+    newConversation:
+      options.newConversation ?? (() => ({ model: "", thinking: "last" })),
+    runDefaults: options.runDefaults ?? (() => DEFAULT_RUN),
+    skills: new SkillService({
+      ...userHome,
+      workstationHome: ownerFolder(options),
+    }),
+    agents: new AgentService({
+      ...userHome,
+      folders: () => ({
+        custom: state().customAgentRoots ?? [],
+        hidden: state().hiddenAgentRoots ?? [],
+        removed: state().removedAgentRoots ?? [],
+      }),
+    }),
+    secrets: options.secrets,
+    workstationFolder: options.workstationFolder,
+    newComputer: options.newComputer === true,
+  };
+}

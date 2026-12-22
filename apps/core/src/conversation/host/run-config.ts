@@ -1,0 +1,125 @@
+// What a conversation runs with (model, folder, instructions, tools, limits), brought up to date before each answer.
+import type { CompactionSettings, Conversation } from "../../engine/durable.ts";
+import {
+  compactionFor,
+  projectOf,
+  type StoredConversation,
+  type WorkspaceState,
+} from "../workspace.ts";
+import { context, HostPart } from "./part.ts";
+
+/**
+ * The room kept for the answer that makes a conversation summarize at `summarizeAt` percent of its limit: the window
+ * less that point. Undefined when the model's window is unknown.
+ */
+export function reserveFor(
+  window: number | undefined,
+  context: { limit: number; summarizeAt: number },
+): number | undefined {
+  if (window === undefined || window <= 0) return undefined;
+  const limit = context.limit > 0 ? Math.min(context.limit, window) : window;
+  const at = Math.floor((limit * context.summarizeAt) / 100);
+  return Math.max(1024, window - at);
+}
+
+/** Whether two tool lists hold the same tools in the same order. */
+export function sameNames(
+  have: readonly { name: string }[],
+  want: readonly { name: string }[],
+): boolean {
+  return (
+    have.length === want.length &&
+    have.every((tool, index) => tool.name === want[index]?.name)
+  );
+}
+
+export class RunConfig extends HostPart {
+  /** What a conversation runs with: its own model, and its project's folder and instructions. */
+  agentFor(state: WorkspaceState, conversation: StoredConversation) {
+    const defaults = this.host.models.defaults(state);
+    const model = conversation.model ?? defaults.model;
+    return {
+      model,
+      thinkingLevel: this.host.models.thinking(
+        model,
+        conversation.thinkingLevel ?? defaults.thinkingLevel,
+      ).level,
+      cwd: this.host.folders.folderOf(state, conversation) ?? null,
+      instructions: this.host.instructions.instructionsOf(state, conversation),
+      tools: this.host.tools.toolsFor(state, conversation),
+      ...this.#runFor(state, conversation),
+    };
+  }
+
+  /**
+   * Its turn limit and compaction choice: its own, else its project's, else the defaults (compaction then follows the
+   * harness's).
+   */
+  #runFor(
+    state: WorkspaceState,
+    conversation: StoredConversation,
+  ): {
+    maxTurns: number | null;
+    compaction: CompactionSettings | null;
+  } {
+    const defaults = this.env.runDefaults();
+    const turns = conversation.maxTurns ?? defaults.maxTurns;
+    const compaction = compactionFor(
+      projectOf(state, conversation).project,
+      conversation,
+    );
+    // The context limit becomes the room kept for the answer, unless the project or the conversation set that room.
+    if (
+      compaction.reserveTokens === undefined &&
+      defaults.context !== undefined
+    ) {
+      const model =
+        conversation.model ?? this.host.models.defaults(state).model;
+      const window = this.host.models.modelOf(model)?.contextWindow;
+      const reserve = reserveFor(window, defaults.context);
+      if (reserve !== undefined) compaction.reserveTokens = reserve;
+    }
+    return {
+      maxTurns: turns > 0 ? turns : null,
+      compaction: Object.keys(compaction).length === 0 ? null : compaction,
+    };
+  }
+
+  /** Brings a conversation's stored agent in line with the workspace before it answers. */
+  async prepare(conversation: Conversation): Promise<void> {
+    // The notes are a file the owner may have edited since the last answer: the project's, or Athena's own. So are
+    // her persona and operating files, and a Lead's lead.md.
+    if (conversation.id === this.store.coordinatorId)
+      await this.host.coordinatorFiles.syncCoordinator();
+    const leadOf = this.store.stored(
+      this.store.state,
+      conversation.id,
+    )?.coordinatorOf;
+    if (leadOf !== undefined) await this.host.coordinatorFiles.readLead(leadOf);
+    await this.host.notes.readNotes(
+      conversation.id === this.store.coordinatorId
+        ? "global"
+        : projectOf(
+            this.store.state,
+            this.store.stored(this.store.state, conversation.id),
+          ).project?.id,
+    );
+    const stored = this.store.stored(this.store.state, conversation.id);
+    const want = await this.host.activeAgent.withActiveAgent(
+      stored,
+      this.agentFor(this.store.state, stored),
+    );
+    const have = await conversation.agent(context);
+    const same =
+      have.model?.provider === want.model.provider &&
+      have.model?.modelId === want.model.modelId &&
+      have.thinkingLevel === want.thinkingLevel &&
+      (have.cwd ?? null) === want.cwd &&
+      (have.instructions ?? null) === want.instructions &&
+      (have.maxTurns ?? null) === want.maxTurns &&
+      JSON.stringify(have.compaction ?? null) ===
+        JSON.stringify(want.compaction ?? null) &&
+      sameNames(have.tools, want.tools);
+    if (!same) await conversation.configure(want, context);
+  }
+}

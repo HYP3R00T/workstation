@@ -1,7 +1,7 @@
 // The work ledger: one row per piece of work, so Athena never loses track of what was handed out, who has it and how
 // it ended. Rows live in the workspace document beside the Inbox and the questions (Core's pattern for what it
 // tracks), and reach every screen with the workspace. Delegation makes rows; a coordinator's report, a worker's end and
-// the owner's questions move them along. The design note is docs/discovery/athena-steward.md.
+// the owner's questions move them along. The design note is docs/designs/athena-and-projects.md.
 import type {
   OutcomeRow,
   QuestionInfo,
@@ -110,6 +110,29 @@ export function outcomeOf(
   if (row.outcome !== undefined) return row.outcome;
   if (next === "done") return "good";
   return undefined;
+}
+
+/**
+ * A row moved to `state` by how its work went, with the first of `result`. A row that ends keeps or gets its outcome and
+ * what it was `spent` on; one that goes on has no outcome yet.
+ */
+export function settled(
+  row: WorkItem,
+  state: WorkState,
+  result: string,
+  spent: Pick<WorkItem, "model" | "thinking" | "tokens"> = {},
+): WorkItem {
+  const { outcome: _outcome, ...rest } = row;
+  const line = result.replace(/\s+/g, " ").trim();
+  const outcome = finished(state) ? outcomeOf(row, state) : undefined;
+  return {
+    ...rest,
+    ...spent,
+    state,
+    result: line.length > 400 ? `${line.slice(0, 399)}…` : line,
+    ...(outcome === undefined ? {} : { outcome }),
+    updatedAt: Date.now(),
+  };
 }
 
 /** The finished rows of the last `days` days, by kind and model, most first. */

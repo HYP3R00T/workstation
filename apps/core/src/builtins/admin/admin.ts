@@ -37,7 +37,7 @@ import {
   settingDefinition,
   validSettingValue,
 } from "@workstation/protocol/settings";
-import type { ConversationHost } from "../../conversation/host.ts";
+import type { HostParts } from "../../conversation/host/parts.ts";
 import {
   defineExtension,
   defineTool,
@@ -58,37 +58,9 @@ export type AdminScope =
   | { kind: "project"; projectId: string }
   | undefined;
 
-/** What the tools reach: the conversation host as it is, and what only it can set up for them. */
+/** What the tools reach: the conversation host, topic by topic, and what only it can set up for them. */
 export type AdminOps = {
-  host: Pick<
-    ConversationHost,
-    | "answer"
-    | "clearCoordinator"
-    | "createConversation"
-    | "createProject"
-    | "createSection"
-    | "deleteConversation"
-    | "deleteProject"
-    | "deleteSection"
-    | "editCoordinatorFile"
-    | "editLead"
-    | "forget"
-    | "openProjectCoordinator"
-    | "recordWork"
-    | "remember"
-    | "reviewMemory"
-    | "saveQuestion"
-    | "searchConversations"
-    | "send"
-    | "updateConversation"
-    | "updateCoordinator"
-    | "updateProject"
-    | "updateSection"
-    | "markInboxRead"
-    | "updateWork"
-    | "usageBreakdown"
-    | "workspace"
-  >;
+  host: HostParts;
   scopeOf(conversationId: number): AdminScope;
   /** Missing in a Core without preferences, as in tests. */
   adminMode?: () => AdminMode;
@@ -415,16 +387,18 @@ const adminRename = adminTool({
     if (name === "") throw new Error("Give it a name.");
     if (args.kind === "conversation") {
       const found = conversationFor(w, args.id);
-      await ops.host.updateConversation(found.id, { title: name });
+      await ops.host.conversations.updateConversation(found.id, {
+        title: name,
+      });
       return `Renamed conversation ${found.id} from "${found.title}" to "${name}".`;
     }
     if (args.kind === "section") {
       const found = sectionFor(w, args.id);
-      await ops.host.updateSection(found.id, { name });
+      await ops.host.projects.updateSection(found.id, { name });
       return `Renamed section "${found.name}" to "${name}".`;
     }
     const found = projectFor(w, args.id);
-    await ops.host.updateProject(found.id, { name });
+    await ops.host.projects.updateProject(found.id, { name });
     return `Renamed project "${found.name}" to "${name}".`;
   },
 });
@@ -454,11 +428,11 @@ const adminDelete = adminTool({
           trimmed === "coordinator" ||
           Number(trimmed) === workspace.coordinator)
       ) {
-        setTimeout(() => void ops.host.clearCoordinator(), 0);
+        setTimeout(() => void ops.host.coordinators.clearCoordinator(), 0);
         return "Clearing the coordinator conversation now.";
       }
       const found = conversationFor(w, args.id);
-      await ops.host.deleteConversation(found.id);
+      await ops.host.conversations.deleteConversation(found.id);
       return `Deleted conversation ${found.id} "${found.title}". It is gone from every list.`;
     }
     if (args.kind === "section") {
@@ -472,7 +446,7 @@ const adminDelete = adminTool({
       );
       if (others.length <= 1)
         throw new Error("A project keeps at least one section.");
-      await ops.host.deleteSection(found.id);
+      await ops.host.projects.deleteSection(found.id);
       return `Deleted section "${found.name}" and its ${plural(inside.length, "conversation")}${inside.length === 0 ? "" : `: ${inside.map((item) => `"${item.title}"`).join(", ")}`}.`;
     }
     if (w.scope.kind === "project")
@@ -485,7 +459,7 @@ const adminDelete = adminTool({
     const inside = workspace.conversations.filter(
       (item) => item.sectionId !== undefined && ids.has(item.sectionId),
     );
-    await ops.host.deleteProject(found.id);
+    await ops.host.projects.deleteProject(found.id);
     return `Deleted project "${found.name}", its ${plural(sections.length, "section")} and ${plural(inside.length, "conversation")}. Its folders (${found.folders.join(", ")}) were left alone.`;
   },
 });
@@ -544,11 +518,11 @@ const adminCreate = adminTool({
       const input: CreateProject = { name, folders: [folder] };
       if (args.icon !== undefined) input.icon = parseIcon(args.icon);
       if (args.color !== undefined) input.color = parseColor(args.color);
-      const made = await ops.host.createProject(input);
+      const made = await ops.host.projects.createProject(input);
       return `Created project "${made.name}" (${made.id}) with icon ${made.icon} (${made.color}) at ${made.folders.join(", ")}.`;
     }
     const project = projectFor(w, args.project);
-    const made = await ops.host.createSection(project.id, { name });
+    const made = await ops.host.projects.createSection(project.id, { name });
     return `Created section "${made.name}" in project "${project.name}".`;
   },
 });
@@ -666,7 +640,7 @@ const adminUpdateProject = adminTool({
     }
     if (done.length === 0) throw new Error("Nothing to change.");
     if (Object.keys(patch).length > 0)
-      await ops.host.updateProject(found.id, patch);
+      await ops.host.projects.updateProject(found.id, patch);
     return `Project "${found.name}": ${done.join("; ")}.`;
   },
 });
@@ -850,7 +824,10 @@ const adminDelegate = adminTool({
       const project = projectFor(w, projectName);
       if (referenced !== undefined && referencedProject !== project.id)
         throw new Error("The referenced conversation is outside that project.");
-      const coordinator = await ops.host.openProjectCoordinator(project.id, {});
+      const coordinator = await ops.host.coordinators.openProjectCoordinator(
+        project.id,
+        {},
+      );
       const task =
         referenced === undefined || referenced.id === coordinator.id
           ? prompt
@@ -871,7 +848,7 @@ const adminDelegate = adminTool({
       );
       // Core carries the owner's own words beside the handoff as a read-only quote, when they directly precede it.
       const owner = await readOwnerRequest(api, context);
-      await ops.host.send(
+      await ops.host.messages.send(
         coordinator.id,
         { clientId: handoff, text: task },
         {
@@ -891,7 +868,7 @@ const adminDelegate = adminTool({
               }),
         },
       );
-      const row = await ops.host.recordWork({
+      const row = await ops.host.work.recordWork({
         title: prompt,
         owner: "lead",
         projectId: project.id,
@@ -904,7 +881,7 @@ const adminDelegate = adminTool({
     }
 
     if (referenced !== undefined) {
-      await ops.host.send(
+      await ops.host.messages.send(
         referenced.id,
         { clientId: crypto.randomUUID(), text: prompt },
         from,
@@ -913,14 +890,14 @@ const adminDelegate = adminTool({
     }
 
     const title = args.title?.trim();
-    const created = await ops.host.createConversation(
+    const created = await ops.host.conversations.createConversation(
       {
         ...(title ? { title } : {}),
         message: { clientId: crypto.randomUUID(), text: prompt },
       },
       from,
     );
-    const row = await ops.host.recordWork({
+    const row = await ops.host.work.recordWork({
       title: prompt,
       owner: "worker",
       conversationId: created.id,
@@ -982,10 +959,16 @@ const adminUpdateCoordinator = adminTool({
       if (w.scope.kind === "project") {
         if (file !== "lead" && file !== "lead.md")
           throw new Error('A Lead changes only its own file: "lead".');
-        const path = await ops.host.editLead(w.scope.projectId, edit);
+        const path = await ops.host.coordinatorFiles.editLead(
+          w.scope.projectId,
+          edit,
+        );
         return `Changed ${path}. It applies from your next answer.`;
       }
-      const path = await ops.host.editCoordinatorFile(file, edit);
+      const path = await ops.host.coordinatorFiles.editCoordinatorFile(
+        file,
+        edit,
+      );
       return `Changed ${path}. It applies from your next answer.`;
     }
     if (w.scope.kind !== "global")
@@ -993,7 +976,7 @@ const adminUpdateCoordinator = adminTool({
         'Only the global coordinator can update itself; a Lead changes its file "lead".',
       );
     if (args.clear) {
-      setTimeout(() => void ops.host.clearCoordinator(), 0);
+      setTimeout(() => void ops.host.coordinators.clearCoordinator(), 0);
       return "Clearing the coordinator conversation now.";
     }
     const patch: UpdateCoordinator = {};
@@ -1013,7 +996,7 @@ const adminUpdateCoordinator = adminTool({
       done.push(`color set to ${patch.color}`);
     }
     if (done.length === 0) throw new Error("Nothing to change.");
-    await ops.host.updateCoordinator(patch);
+    await ops.host.coordinatorFiles.updateCoordinator(patch);
     return `Coordinator updated: ${done.join("; ")}.`;
   },
 });
@@ -1036,7 +1019,7 @@ const adminRemember = adminTool({
     if (text === "") throw new Error("Write the note.");
     if (text.length > 2000)
       throw new Error("Keep a note under 2000 characters.");
-    const note = await ops.host.remember(scopeId(w), text);
+    const note = await ops.host.notes.remember(scopeId(w), text);
     return `Noted [${note.id}].`;
   },
 });
@@ -1051,7 +1034,10 @@ const adminForget = adminTool({
   }),
   replay: "safe",
   act: async (args, w, ops) => {
-    await ops.host.forget(args.id.trim().replace(/^\[|\]$/g, ""), scopeId(w));
+    await ops.host.notes.forget(
+      args.id.trim().replace(/^\[|\]$/g, ""),
+      scopeId(w),
+    );
     return `Forgot [${args.id}].`;
   },
 });
@@ -1161,8 +1147,10 @@ const adminCleanup = adminTool({
     for (const item of found) {
       if (args.action === "archive") {
         if (item.archived === true) continue;
-        await ops.host.updateConversation(item.id, { archived: true });
-      } else await ops.host.deleteConversation(item.id);
+        await ops.host.conversations.updateConversation(item.id, {
+          archived: true,
+        });
+      } else await ops.host.conversations.deleteConversation(item.id);
       done.push(item.id);
     }
     const verb = args.action === "archive" ? "Archived" : "Deleted";
@@ -1201,7 +1189,7 @@ const adminUsage = adminTool({
   replay: "safe",
   act: async (args, w, ops) => {
     const limit = args.limit ?? 20;
-    const usage = await ops.host.usageBreakdown();
+    const usage = await ops.host.usage.usageBreakdown();
     const inScope = (projectId: string | undefined) =>
       w.scope.kind === "global" || projectId === w.scope.projectId;
     if (args.view === "summary") {
@@ -1347,7 +1335,7 @@ const adminQuestions = adminTool({
       );
     }
     if (args.action === "save" || args.action === "reopen") {
-      await ops.host.saveQuestion(
+      await ops.host.questions.saveQuestion(
         found.conversationId,
         found.callId,
         args.action === "save",
@@ -1364,7 +1352,7 @@ const adminQuestions = adminTool({
       );
     const parsed = answerFrom(found.question, args.value ?? "");
     if ("error" in parsed) throw new Error(parsed.error);
-    await ops.host.answer(found.conversationId, {
+    await ops.host.questions.answer(found.conversationId, {
       callId: found.callId,
       answer: {
         outcome: "answered",
@@ -1426,7 +1414,7 @@ const adminWork = adminTool({
     if (args.action === "clear_inbox") {
       if (own !== undefined)
         throw new Error("The Inbox is the whole machine's: Athena clears it.");
-      await ops.host.markInboxRead();
+      await ops.host.inbox.markInboxRead();
       return "Every failure and report in the Inbox is marked seen. Questions still wait.";
     }
     if (args.action === "add") {
@@ -1434,7 +1422,7 @@ const adminWork = adminTool({
       if (title === "") throw new Error("Say what the work is.");
       const projectId =
         args.project === undefined ? own : projectFor(w, args.project).id;
-      const row = await ops.host.recordWork({
+      const row = await ops.host.work.recordWork({
         title,
         owner: args.owner ?? (own === undefined ? "athena" : "lead"),
         projectId,
@@ -1455,7 +1443,7 @@ const adminWork = adminTool({
         args.outcome === undefined
       )
         throw new Error("Give a state, result, kind or outcome.");
-      const row = await ops.host.updateWork(
+      const row = await ops.host.work.updateWork(
         id,
         {
           ...(args.state === undefined ? {} : { state: args.state }),
@@ -1516,7 +1504,7 @@ const adminSearch = adminTool({
           ? undefined
           : projectFor(w, args.project).id;
     const limit = Math.min(25, Math.max(1, args.limit ?? 10));
-    const hits = await ops.host.searchConversations(args.query, {
+    const hits = await ops.host.search.searchConversations(args.query, {
       projectId,
       limit,
     });
@@ -1551,7 +1539,7 @@ const adminReview = adminTool({
   replay: "safe",
   act: async (args, _w, ops) => {
     if (args.action === "memory") {
-      const made = await ops.host.reviewMemory();
+      const made = await ops.host.review.reviewMemory();
       return made.length === 0
         ? "The review proposed nothing new."
         : `The review proposed ${plural(made.length, "change")}, waiting for the owner in the Inbox:\n${made.map(proposalLine).join("\n")}`;
@@ -1634,7 +1622,7 @@ const adminMerge = adminTool({
     let work: string | undefined;
     if (args.action === "now" || args.action === "schedule")
       work = (
-        await ops.host.recordWork({
+        await ops.host.work.recordWork({
           title:
             args.action === "now"
               ? "Merge dev"

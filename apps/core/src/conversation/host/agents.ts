@@ -1,0 +1,99 @@
+// The agents found on the machine: listed, switched, written and removed.
+import type {
+  AgentDefCatalog,
+  Project,
+  SaveAgentDef,
+  SetAgentRoots,
+  SetAgents,
+} from "@workstation/protocol";
+import { resolveAgents } from "../../agents/switches.ts";
+import { AgentsAdmin } from "../agents-admin.ts";
+import { folderFor } from "../workspace.ts";
+import { HostPart } from "./part.ts";
+
+export class AgentCatalog extends HostPart {
+  get #admin(): AgentsAdmin {
+    return new AgentsAdmin(this.env.agents, this.store);
+  }
+
+  /**
+   * Every agent definition found, with the switches for new conversations; with a project, its folders' and switches
+   * too; with a conversation, its own folder's and all three levels of switches.
+   */
+  async agentCatalog(
+    projectId?: string,
+    conversationId?: number,
+  ): Promise<AgentDefCatalog> {
+    const state = this.store.state;
+    const stored =
+      conversationId === undefined
+        ? undefined
+        : this.store.stored(state, conversationId);
+    const project =
+      projectId === undefined
+        ? undefined
+        : this.store.project(state, projectId);
+    const scan = await this.env.agents.scan(
+      stored === undefined ? project?.folders[0] : folderFor(state, stored),
+    );
+    return {
+      agents: resolveAgents(
+        scan.agents,
+        stored === undefined
+          ? { defaults: state.agents, project: project?.agents }
+          : this.host.switches.levels("agents", state, stored),
+      ),
+      roots: scan.roots,
+      defaults: state.agents ?? {},
+      ...(state.startAs === undefined ? {} : { startAs: state.startAs }),
+      removedRoots: (state.removedAgentRoots ?? []).length,
+    };
+  }
+
+  // Agent folders live in agents-admin.ts.
+
+  async setAgentRoots(change: SetAgentRoots): Promise<AgentDefCatalog> {
+    await this.#admin.setRoots(change);
+    return this.agentCatalog();
+  }
+
+  /** Writes one of the owner's own agent definitions. */
+  async saveAgentDef(input: SaveAgentDef): Promise<AgentDefCatalog> {
+    await this.env.agents.save(input);
+    return this.agentCatalog();
+  }
+
+  async deleteAgentDef(name: string): Promise<AgentDefCatalog> {
+    await this.env.agents.remove(name);
+    return this.agentCatalog();
+  }
+
+  /** Forgets every cached agent scan, for the Agents page's refresh. */
+  refreshAgents(): void {
+    this.env.agents.refresh();
+  }
+
+  async setDefaultAgents(change: SetAgents): Promise<AgentDefCatalog> {
+    this.host.switches.checkNames("an agent", change.agents);
+    await this.host.switches.setDefaultSwitches("agents", change.agents);
+    if (change.startAs !== undefined) {
+      const startAs = change.startAs ?? undefined;
+      await this.store.update(async (state) => ({ ...state, startAs }));
+    }
+    return this.agentCatalog();
+  }
+
+  setProjectAgents(id: string, change: SetAgents): Promise<Project> {
+    this.host.switches.checkNames("an agent", change.agents);
+    return this.host.switches.setProjectSwitches(id, "agents", change.agents);
+  }
+
+  setConversationAgents(id: number, change: SetAgents): Promise<void> {
+    this.host.switches.checkNames("an agent", change.agents);
+    return this.host.switches.setConversationSwitches(
+      id,
+      "agents",
+      change.agents,
+    );
+  }
+}

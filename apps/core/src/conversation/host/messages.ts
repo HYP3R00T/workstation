@@ -1,0 +1,211 @@
+// Sending to a conversation, and the controls on its run: stop, continue, withdraw, summarize and reset.
+import {
+  type CompactRequest,
+  type Provenance,
+  questionKey,
+  type ResetRequest,
+  type SendMessage,
+  type SendResult,
+} from "@workstation/protocol";
+import { askMessage } from "../../agents/be.ts";
+import {
+  ConversationBusy,
+  type ConversationId,
+  type Harness,
+} from "../../engine/durable.ts";
+import { prompts } from "../../prompts/registry.ts";
+import { AskSignal } from "../../tools/ask.ts";
+import { replaced } from "../edits.ts";
+import {
+  type StoredConversation,
+  titleFrom,
+  WorkspaceError,
+} from "../workspace.ts";
+import { context, HostPart } from "./part.ts";
+
+export class Messages extends HostPart {
+  /**
+   * Sends a message from `from` (the owner, an agent, a schedule): every caller says who is speaking, and the model
+   * gets the text in that envelope. The first message titles a conversation that has no title yet.
+   */
+  async send(
+    id: number,
+    message: SendMessage,
+    from: Provenance,
+  ): Promise<SendResult> {
+    if (this.host.runs.draining)
+      throw new WorkspaceError(
+        503,
+        "Workstation is restarting: send this again in a minute.",
+      );
+    const channel = await this.host.channels.channel(id);
+    // `#name text` becomes that agent (Be) or hands the text to it as a child (Ask); the model never sees the `#name`.
+    const hash = await this.host.activeAgent.hashCommand(id, message);
+    const expanded = await this.host.skills.expandSkill(id, hash.text);
+    const plain = expanded?.text ?? (hash.changed ? hash.text : undefined);
+    const modelText =
+      hash.ask === undefined ? plain : askMessage(hash.ask, plain ?? hash.text);
+    // A skill that names tool groups it needs switches them on for this conversation.
+    const wanted = this.env.tools.groups
+      .filter((group) => expanded?.enable?.includes(group.id))
+      .flatMap((group) => group.tools.map((tool) => tool.name));
+    if (wanted.length > 0)
+      await this.host.tools.setConversationTools(id, {
+        tools: Object.fromEntries(wanted.map((name) => [name, true])),
+      });
+    await this.host.config.prepare(channel.conversation);
+    const result = await channel.send(
+      message,
+      from,
+      this.env.images,
+      modelText,
+    );
+    // The owner wrote in the chat while a question waited: in a conversation of its own, that is their reply. The
+    // question steps aside, the agent's turn ends, and it reads the message next. A coordinated question (a project
+    // coordinator's, or one a worker waits on) and a saved one stay waiting: only an answer to them settles them.
+    if (from.trust === "owner") {
+      const stored = this.store.find(id);
+      const coordinated =
+        stored?.coordinatorOf !== undefined || stored?.workerOf !== undefined;
+      for (const ask of channel.waitingAsks()) {
+        const key = questionKey({ conversationId: id, callId: ask.callId });
+        const record = (this.store.state.questions ?? []).find(
+          (item) => item.key === key,
+        );
+        if (
+          coordinated ||
+          record?.worker !== undefined ||
+          record?.savedAt !== undefined ||
+          this.host.questions.answering.has(key)
+        )
+          continue;
+        this.host.questions.questionAnswers.set(key, {
+          outcome: "discuss",
+          at: Date.now(),
+        });
+        await this.env.harness.signal(
+          ask.taskId,
+          AskSignal,
+          "answer",
+          { outcome: "discuss" },
+          context,
+        );
+      }
+    }
+    const named = await this.store.change(async (state) => {
+      const stored = this.store.find(id, state);
+      if (stored === undefined) return { state, result: undefined };
+      // The title is what was asked, not the `#name` that chose who answers.
+      const asked = hash.changed ? hash.text : message.text;
+      const title = stored.titled
+        ? undefined
+        : titleFrom(asked === "" ? "Image" : asked);
+      // Another agent handing it work makes it that agent's worker, shown in its tray.
+      const by =
+        from.wake === "delegation" && from.source.kind === "agent"
+          ? from.source.conversationId
+          : undefined;
+      // New work brings an archived conversation back, and answers what a worker asked.
+      const {
+        archived: _archived,
+        archivedAt: _archivedAt,
+        asking: _asking,
+        ...current
+      } = stored;
+      const next: StoredConversation = {
+        ...current,
+        updatedAt: Date.now(),
+        ...(title === undefined ? {} : { title, titled: true }),
+        ...(by === undefined || by === id ? {} : { delegatedBy: by }),
+      };
+      return {
+        state: {
+          ...state,
+          conversations: replaced(state.conversations, id, next),
+        },
+        result: title,
+      };
+    });
+    if (named !== undefined)
+      void this.host.background.nameWithModel(
+        id,
+        hash.changed ? hash.text : message.text,
+        named,
+      );
+    return result;
+  }
+
+  async stop(id: number): Promise<void> {
+    await (await this.host.channels.channel(id)).stop();
+  }
+
+  /** Takes a queued message back before it is placed. False when it was placed or settled meanwhile. */
+  async withdraw(id: number, submissionId: number): Promise<boolean> {
+    this.store.stored(this.store.state, id);
+    const result = await this.env.harness.abortSubmission(
+      submissionId as Parameters<Harness["abortSubmission"]>[0],
+      context,
+      id as ConversationId,
+    );
+    if (result === "not_found")
+      throw new WorkspaceError(404, "No such queued message.");
+    return result === "aborted";
+  }
+
+  /** Answers again from the context as it is, after a run that ended without an answer. */
+  async continue(id: number): Promise<void> {
+    const channel = await this.host.channels.channel(id);
+    await this.host.config.prepare(channel.conversation);
+    try {
+      await channel.conversation.submit({ type: "continue" }, context);
+    } catch (error) {
+      if (error instanceof ConversationBusy)
+        throw new WorkspaceError(
+          409,
+          "The agent is still working. Wait for it, or stop it first.",
+        );
+      throw error;
+    }
+  }
+
+  /**
+   * Summarizes older messages now, and resolves once the summary is written: true if it was, false if there was too
+   * little to summarize. The conversation keeps working meanwhile; the summary is placed at its next boundary.
+   */
+  async compact(id: number, request: CompactRequest): Promise<boolean> {
+    const channel = await this.host.channels.channel(id);
+    await this.host.config.prepare(channel.conversation);
+    // The owner's words, else the machine's summary instructions (Preferences › Advanced › Instructions).
+    const instructions =
+      request.instructions?.trim() ||
+      prompts.text("compaction.instructions").trim();
+    const task = await channel.conversation.compact(
+      instructions === "" ? undefined : instructions,
+      context,
+    );
+    const { outcome } = (await this.env.harness.waitForTask(task, context))
+      .state;
+    if (outcome.status === "completed")
+      return (
+        outcome.result.entryId !== undefined ||
+        outcome.result.submissionId !== undefined
+      );
+    if (outcome.status === "aborted")
+      throw new WorkspaceError(409, "The summary was stopped.");
+    throw new WorkspaceError(
+      502,
+      `The summary failed: ${outcome.status === "orphaned" ? outcome.reason : outcome.error.message}`,
+    );
+  }
+
+  /** Starts a new context, from nothing or from a handoff note. Older messages stay in the transcript. */
+  async reset(id: number, request: ResetRequest): Promise<void> {
+    const channel = await this.host.channels.channel(id);
+    const handoff =
+      request.handoff?.trim() || prompts.text("reset.handoff").trim();
+    await channel.conversation.reset(
+      handoff === "" ? undefined : handoff,
+      context,
+    );
+  }
+}

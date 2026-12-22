@@ -1,0 +1,202 @@
+// Projects and their sections: made, changed and deleted.
+import type {
+  CreateProject,
+  CreateSection,
+  Project,
+  Section,
+  UpdateProject,
+  UpdateSection,
+} from "@workstation/protocol";
+import { replaced, setInstructions } from "../edits.ts";
+import { makeProjectFolder } from "../folders.ts";
+import { checkFolders, GENERAL, newId, WorkspaceError } from "../workspace.ts";
+import { HostPart } from "./part.ts";
+
+export class Projects extends HostPart {
+  /** A new project, with a "General" section to start in. */
+  /** A new project; `studio` marks it as that studio's own (studios/host.ts). */
+  createProject(input: CreateProject, studio?: string): Promise<Project> {
+    return this.store.change(async (state) => {
+      if (
+        input.folders.length === 0 &&
+        this.env.workstationFolder === undefined
+      )
+        throw new WorkspaceError(400, "Add a folder.");
+      const folders =
+        input.folders.length === 0
+          ? [await makeProjectFolder(this.store.root(), input.name)]
+          : await checkFolders(input.folders);
+      const now = Date.now();
+      const project: Project = {
+        id: newId(),
+        name: input.name,
+        icon: input.icon ?? "folder",
+        color: input.color ?? "default",
+        folders,
+        ...(studio === undefined ? {} : { studio }),
+        createdAt: now,
+      };
+      const section: Section = {
+        id: newId(),
+        projectId: project.id,
+        name: GENERAL,
+        createdAt: now,
+      };
+      this.env.log.info(
+        `created project ${project.id} at ${folders.join(", ")}`,
+      );
+      return {
+        state: {
+          ...state,
+          projects: [...state.projects, project],
+          sections: [...state.sections, section],
+        },
+        result: project,
+      };
+    });
+  }
+
+  updateProject(id: string, patch: UpdateProject): Promise<Project> {
+    return this.store.change(async (state) => {
+      const project = { ...this.store.project(state, id) };
+      if (patch.name !== undefined) project.name = patch.name;
+      if (patch.folders !== undefined)
+        project.folders = await checkFolders(patch.folders);
+      if (patch.icon !== undefined) project.icon = patch.icon;
+      if (patch.color !== undefined) project.color = patch.color;
+      setInstructions(project, patch.instructions);
+      for (const key of ["review", "isolation"] as const) {
+        if (patch[key] === true) project[key] = true;
+        else if (patch[key] === false) delete project[key];
+      }
+      if (patch.commands !== undefined) {
+        if (patch.commands.length === 0) delete project.commands;
+        else project.commands = patch.commands;
+      }
+      if (patch.status !== undefined) {
+        const text = patch.status.trim();
+        if (text === "") delete project.status;
+        else project.status = { text, at: Date.now() };
+      }
+      if (patch.lead !== undefined) {
+        const text = patch.lead.trim();
+        if (text === "") delete project.lead;
+        else project.lead = text;
+        await this.host.coordinatorFiles.writeLead(project.name, text);
+      }
+      // The project's own run choices: `null` goes back to the machine's.
+      for (const key of [
+        "model",
+        "thinkingLevel",
+        "autoCompaction",
+        "startAs",
+      ] as const) {
+        const value = patch[key];
+        if (value === null) delete project[key];
+        else if (value !== undefined)
+          (project as Record<string, unknown>)[key] = value;
+      }
+      if (patch.compaction !== undefined) {
+        const thresholds: Record<string, number | undefined> = {
+          ...project.compaction,
+        };
+        for (const [key, value] of Object.entries(patch.compaction)) {
+          if (value === null) delete thresholds[key];
+          else if (value !== undefined) thresholds[key] = value;
+        }
+        if (Object.keys(thresholds).length === 0) delete project.compaction;
+        else project.compaction = thresholds;
+      }
+      return {
+        state: {
+          ...state,
+          projects: replaced(state.projects, id, project),
+        },
+        result: project,
+      };
+    });
+  }
+
+  /** Deletes a project with its sections and conversations. Its folder is left alone. */
+  deleteProject(id: string): Promise<void> {
+    return this.store.update(async (state) => {
+      this.store.project(state, id);
+      const sections = new Set(
+        state.sections
+          .filter((item) => item.projectId === id)
+          .map((item) => item.id),
+      );
+      const removed = state.conversations.filter(
+        (item) => item.sectionId !== undefined && sections.has(item.sectionId),
+      );
+      await this.host.conversations.retire(removed.map((item) => item.id));
+      this.env.log.info(`deleted project ${id}`);
+      return {
+        ...state,
+        projects: state.projects.filter((item) => item.id !== id),
+        sections: state.sections.filter((item) => !sections.has(item.id)),
+        conversations: state.conversations.filter(
+          (item) => !removed.includes(item),
+        ),
+      };
+    });
+  }
+
+  createSection(projectId: string, input: CreateSection): Promise<Section> {
+    return this.store.change(async (state) => {
+      this.store.project(state, projectId);
+      const section: Section = {
+        id: newId(),
+        projectId,
+        name: input.name,
+        createdAt: Date.now(),
+      };
+      return {
+        state: { ...state, sections: [...state.sections, section] },
+        result: section,
+      };
+    });
+  }
+
+  updateSection(id: string, patch: UpdateSection): Promise<Section> {
+    return this.store.change(async (state) => {
+      const section = { ...this.store.section(state, id) };
+      if (patch.name !== undefined) section.name = patch.name;
+      setInstructions(section, patch.instructions);
+      return {
+        state: {
+          ...state,
+          sections: replaced(state.sections, id, section),
+        },
+        result: section,
+      };
+    });
+  }
+
+  /** Deletes a section and its conversations. A project keeps at least one section. */
+  deleteSection(id: string): Promise<void> {
+    return this.store.update(async (state) => {
+      const section = this.store.section(state, id);
+      const siblings = state.sections.filter(
+        (item) => item.projectId === section.projectId,
+      );
+      if (siblings.length <= 1) {
+        throw new WorkspaceError(
+          409,
+          "A project needs at least one section. Delete the project instead.",
+        );
+      }
+      const removed = state.conversations.filter(
+        (item) => item.sectionId === id,
+      );
+      await this.host.conversations.retire(removed.map((item) => item.id));
+      return {
+        ...state,
+        sections: state.sections.filter((item) => item.id !== id),
+        conversations: state.conversations.filter(
+          (item) => !removed.includes(item),
+        ),
+      };
+    });
+  }
+}

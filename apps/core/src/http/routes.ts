@@ -264,17 +264,19 @@ export function apiRoutes(
     const asked = Number(named ?? "");
     const id =
       named === undefined
-        ? conversation.resolve(undefined)
+        ? conversation.store.resolve(undefined)
         : Number.isInteger(asked) && asked > 0
-          ? conversation.resolve(asked)
+          ? conversation.store.resolve(asked)
           : undefined;
     const stream = streams.open(c.req, c.res, c.session.id);
     const send = (event: ServerEvent) => stream.send(event.type, event);
     // A deleted conversation ends the stream; reconnecting to it gives no conversation.
     if (id !== undefined)
-      stream.onClose(await conversation.subscribe(id, send, () => c.res.end()));
+      stream.onClose(
+        await conversation.channels.subscribe(id, send, () => c.res.end()),
+      );
     stream.onClose(
-      conversation.subscribeWorkspace((workspace) =>
+      conversation.store.subscribeWorkspace((workspace) =>
         send({ type: "workspace", workspace }),
       ),
     );
@@ -293,53 +295,64 @@ export function apiRoutes(
   // The workspace, the coordinator and its notes.
   on("GET", "/api/workspace", () => conversation.workspace());
   on("PATCH", "/api/personalization", async (c) =>
-    conversation.updatePersonalization(await c.body(UpdatePersonalization)),
+    conversation.instructions.updatePersonalization(
+      await c.body(UpdatePersonalization),
+    ),
   );
   on("PATCH", "/api/coordinator", async (c) =>
-    conversation.updateCoordinator(await c.body(UpdateCoordinator)),
+    conversation.coordinatorFiles.updateCoordinator(
+      await c.body(UpdateCoordinator),
+    ),
   );
-  on("POST", "/api/coordinator/clear", () => conversation.clearCoordinator());
+  on("POST", "/api/coordinator/clear", () =>
+    conversation.coordinators.clearCoordinator(),
+  );
   on("POST", "/api/prompt-preview", async (c) =>
-    conversation.promptPreview(await c.body(PromptPreviewRequest)),
+    conversation.prompt.promptPreview(await c.body(PromptPreviewRequest)),
   );
-  on("GET", "/api/prompts", () => conversation.promptList());
+  on("GET", "/api/prompts", () => conversation.instructions.promptList());
   on("PUT", "/api/instructions", async (c) => {
-    await conversation.setInstructions(
+    await conversation.instructions.setInstructions(
       (await c.body(SetInstructions)).instructions,
     );
   });
   on("POST", "/api/notes", async (c) => {
     const { scope, text } = await c.body(SaveNote);
-    return conversation.remember(scope, text);
+    return conversation.notes.remember(scope, text);
   });
   on("PATCH", "/api/notes/:id", async (c, id) =>
-    conversation.editNote(
+    conversation.notes.editNote(
       id,
       (await c.body(SaveNote.pick({ text: true }))).text,
     ),
   );
-  on("DELETE", "/api/notes/:id", (_, id) => conversation.forget(id));
+  on("DELETE", "/api/notes/:id", (_, id) => conversation.notes.forget(id));
   on("POST", "/api/inbox/read", async (c) => {
-    await conversation.markInboxRead(await c.body(MarkInboxRead));
+    await conversation.inbox.markInboxRead(await c.body(MarkInboxRead));
   });
   on("POST", "/api/proposals/:id", async (c, id) =>
-    conversation.decideProposal(id, (await c.body(DecideProposal)).decision),
+    conversation.review.decideProposal(
+      id,
+      (await c.body(DecideProposal)).decision,
+    ),
   );
   on("PATCH", "/api/work/:id", async (c, id) =>
-    conversation.updateWork(id, await c.body(UpdateWork)),
+    conversation.work.updateWork(id, await c.body(UpdateWork)),
   );
   on("DELETE", "/api/reports", () => conversation.clearReports());
   on("POST", "/api/tasks/:n/stop", async (_, id) => {
-    await conversation.stopTask(id);
+    await conversation.runs.stopTask(id);
   });
 
   // Folders and files.
   on("GET", "/api/folders", (c) =>
     listFolders(c.query("path"), c.flag("files"), c.flag("hidden")),
   );
-  on("GET", "/api/workspace-folders", () => conversation.workspaceFolders());
+  on("GET", "/api/workspace-folders", () =>
+    conversation.folders.workspaceFolders(),
+  );
   on("PUT", "/api/workspace-folders", async (c) =>
-    conversation.setWorkspaceFolders(await c.body(SetWorkspaceFolders)),
+    conversation.folders.setWorkspaceFolders(await c.body(SetWorkspaceFolders)),
   );
   on(
     "GET",
@@ -373,15 +386,15 @@ export function apiRoutes(
     }
   });
   on("GET", "/api/paths", (c) =>
-    conversation.projectPaths(c.place(), c.query("query") ?? ""),
+    conversation.folders.projectPaths(c.place(), c.query("query") ?? ""),
   );
   on("GET", "/api/files", (c) =>
-    conversation.projectFile(c.place(), c.query("path") ?? ""),
+    conversation.folders.projectFile(c.place(), c.query("path") ?? ""),
   );
   // An HTML file is shown in a frame of the viewer: its own page, with a policy that keeps it apart. Scripts run only
   // when asked for, and even then it has no origin, no network and no access to the app.
   on("GET", "/api/files/raw", async (c) => {
-    const real = await conversation.projectFileRealPath(
+    const real = await conversation.folders.projectFileRealPath(
       c.place(),
       c.query("path") ?? "",
     );
@@ -399,7 +412,7 @@ export function apiRoutes(
   // the browser asks for, so a long video plays and seeks without being read whole.
   on("GET", "/api/files/media", async (c) => {
     const { req, res } = c;
-    const real = await conversation.projectFileRealPath(
+    const real = await conversation.folders.projectFileRealPath(
       c.place(),
       c.query("path") ?? "",
     );
@@ -466,43 +479,43 @@ export function apiRoutes(
   // Agents, skills and tools: the machine's own choice.
   on("GET", "/api/agent-defs", (c) => {
     const { conversation: open, project } = c.place();
-    return conversation.agentCatalog(project, open);
+    return conversation.agents.agentCatalog(project, open);
   });
   on("PUT", "/api/agent-defs", async (c) =>
-    conversation.saveAgentDef(await c.body(SaveAgentDef)),
+    conversation.agents.saveAgentDef(await c.body(SaveAgentDef)),
   );
   on("DELETE", "/api/agent-defs", (c) =>
-    conversation.deleteAgentDef(c.query("name") ?? ""),
+    conversation.agents.deleteAgentDef(c.query("name") ?? ""),
   );
   on("PUT", "/api/agent-defs/switches", async (c) =>
-    conversation.setDefaultAgents(await c.body(SetAgents)),
+    conversation.agents.setDefaultAgents(await c.body(SetAgents)),
   );
   on("PUT", "/api/agent-defs/roots", async (c) =>
-    conversation.setAgentRoots(await c.body(SetAgentRoots)),
+    conversation.agents.setAgentRoots(await c.body(SetAgentRoots)),
   );
   on("POST", "/api/agent-defs/refresh", () => {
-    conversation.refreshAgents();
-    return conversation.agentCatalog();
+    conversation.agents.refreshAgents();
+    return conversation.agents.agentCatalog();
   });
   on("GET", "/api/skills", (c) =>
-    conversation.skillCatalog(c.query("project")),
+    conversation.skills.skillCatalog(c.query("project")),
   );
   on("PUT", "/api/skills", async (c) =>
-    conversation.setDefaultSkills(await c.body(SetSkills)),
+    conversation.skills.setDefaultSkills(await c.body(SetSkills)),
   );
   on("PUT", "/api/skills/roots", async (c) =>
-    conversation.setSkillRoots(await c.body(SetSkillRoots)),
+    conversation.skills.setSkillRoots(await c.body(SetSkillRoots)),
   );
   on("POST", "/api/skills/refresh", () => {
-    conversation.refreshSkills();
-    return conversation.skillCatalog();
+    conversation.skills.refreshSkills();
+    return conversation.skills.skillCatalog();
   });
   on("GET", "/api/skills/file", (c) => {
     const path = c.query("path") ?? "";
     const file = c.query("file");
     return file === undefined
-      ? conversation.skillFile(path)
-      : conversation.skillFileContent(path, file);
+      ? conversation.skills.skillFile(path)
+      : conversation.skills.skillFileContent(path, file);
   });
   on("POST", "/api/skills/open", async (c) => {
     const input = await c.body(OpenSkillPath);
@@ -511,7 +524,10 @@ export function apiRoutes(
         501,
         "This computer has no file manager Core can open.",
       );
-    const opened = await conversation.skillPathToOpen(input.path, input.file);
+    const opened = await conversation.skills.skillPathToOpen(
+      input.path,
+      input.file,
+    );
     try {
       await options.opener.open(opened);
     } catch (error) {
@@ -520,12 +536,12 @@ export function apiRoutes(
     }
     return { opened };
   });
-  on("GET", "/api/tools", () => conversation.toolCatalog());
+  on("GET", "/api/tools", () => conversation.tools.toolCatalog());
   on("PUT", "/api/tools", async (c) =>
-    conversation.setDefaultTools(await c.body(SetTools)),
+    conversation.tools.setDefaultTools(await c.body(SetTools)),
   );
   on("GET", "/api/tools/source", (c) =>
-    conversation.toolSource(c.query("name") ?? ""),
+    conversation.tools.toolSource(c.query("name") ?? ""),
   );
   on(
     "GET",
@@ -540,43 +556,47 @@ export function apiRoutes(
   on(
     "POST",
     "/api/projects",
-    async (c) => conversation.createProject(await c.body(CreateProject)),
+    async (c) =>
+      conversation.projects.createProject(await c.body(CreateProject)),
     created,
   );
   on("PATCH", "/api/projects/:id", async (c, id) =>
-    conversation.updateProject(id, await c.body(UpdateProject)),
+    conversation.projects.updateProject(id, await c.body(UpdateProject)),
   );
   on("DELETE", "/api/projects/:id", async (_, id) => {
-    await conversation.deleteProject(id);
+    await conversation.projects.deleteProject(id);
     await options.secrets?.removeProject(id);
   });
   on("POST", "/api/projects/:id/coordinator", async (c, id) =>
-    conversation.openProjectCoordinator(id, await c.body(OpenCoordinator)),
+    conversation.coordinators.openProjectCoordinator(
+      id,
+      await c.body(OpenCoordinator),
+    ),
   );
   on("POST", "/api/projects/:id/coordinator/clear", (_, id) =>
-    conversation.clearProjectCoordinator(id),
+    conversation.coordinators.clearProjectCoordinator(id),
   );
   on("PUT", "/api/projects/:id/skills", async (c, id) =>
-    conversation.setProjectSkills(id, await c.body(SetSkills)),
+    conversation.skills.setProjectSkills(id, await c.body(SetSkills)),
   );
   on("PUT", "/api/projects/:id/agents", async (c, id) =>
-    conversation.setProjectAgents(id, await c.body(SetAgents)),
+    conversation.agents.setProjectAgents(id, await c.body(SetAgents)),
   );
   on("PUT", "/api/projects/:id/tools", async (c, id) =>
-    conversation.setProjectTools(id, await c.body(SetTools)),
+    conversation.tools.setProjectTools(id, await c.body(SetTools)),
   );
   on(
     "POST",
     "/api/projects/:id/sections",
     async (c, id) =>
-      conversation.createSection(id, await c.body(CreateSection)),
+      conversation.projects.createSection(id, await c.body(CreateSection)),
     created,
   );
   on("PATCH", "/api/sections/:id", async (c, id) =>
-    conversation.updateSection(id, await c.body(UpdateSection)),
+    conversation.projects.updateSection(id, await c.body(UpdateSection)),
   );
   on("DELETE", "/api/sections/:id", async (_, id) => {
-    await conversation.deleteSection(id);
+    await conversation.projects.deleteSection(id);
   });
   on("GET", "/api/projects/:id/repositories", async (_, id) => {
     const found = await Promise.all(
@@ -610,34 +630,37 @@ export function apiRoutes(
     "POST",
     "/api/conversations",
     async (c) =>
-      conversation.createConversation(
+      conversation.conversations.createConversation(
         await c.body(CreateConversation, MAX_MESSAGE_BYTES),
         OWNER_MESSAGE,
       ),
     created,
   );
   on("PATCH", "/api/conversations/:n", async (c, id) =>
-    conversation.updateConversation(id, await c.body(UpdateConversation)),
+    conversation.conversations.updateConversation(
+      id,
+      await c.body(UpdateConversation),
+    ),
   );
   on("DELETE", "/api/conversations/:n", async (c, id) => {
-    await conversation.deleteConversation(id, c.flag("files"));
+    await conversation.conversations.deleteConversation(id, c.flag("files"));
   });
   on("GET", "/api/conversations/:n/messages", (c, id) => {
     const { before, limit } = parse(
       PageQuery,
       Object.fromEntries(c.url.searchParams),
     );
-    return conversation.page(id, before, limit);
+    return conversation.channels.page(id, before, limit);
   });
   on("POST", "/api/conversations/:n/messages", async (c, id) =>
-    conversation.send(
+    conversation.messages.send(
       id,
       await c.body(SendMessage, MAX_MESSAGE_BYTES),
       OWNER_MESSAGE,
     ),
   );
   on("GET", "/api/conversations/:n/messages/:n", async (_, id, entry) => {
-    const item = await conversation.item(id, entry);
+    const item = await conversation.channels.item(id, entry);
     if (item === undefined) throw new RequestError(404, "No such message.");
     return item;
   });
@@ -645,7 +668,7 @@ export function apiRoutes(
     "GET",
     "/api/conversations/:n/messages/:n/images/:n",
     async (c, id, entry, index) => {
-      const found = await conversation.image(id, entry, index);
+      const found = await conversation.channels.image(id, entry, index);
       if (found === undefined) throw new RequestError(404, "No such image.");
       return c.send(found.mimeType, found.bytes, {
         "cache-control": "private, max-age=31536000, immutable",
@@ -653,67 +676,81 @@ export function apiRoutes(
     },
   );
   on("GET", "/api/conversations/:n/prompt", (_, id) =>
-    conversation.finalPrompt(id),
+    conversation.prompt.finalPrompt(id),
   );
-  on("GET", "/api/conversations/:n/setup", (_, id) => conversation.setup(id));
+  on("GET", "/api/conversations/:n/setup", (_, id) =>
+    conversation.prompt.setup(id),
+  );
   on("PUT", "/api/conversations/:n/model", async (c, id) => {
     const model = await c.body(ModelRef);
     await providers.checkModel(model);
-    return conversation.setConversationModel(id, model);
+    return conversation.models.setConversationModel(id, model);
   });
   on("PUT", "/api/conversations/:n/thinking", async (c, id) =>
-    conversation.setConversationThinking(
+    conversation.models.setConversationThinking(
       id,
       (await c.body(ThinkingChoice)).level,
     ),
   );
   on("PUT", "/api/conversations/:n/tools", async (c, id) => {
-    await conversation.setConversationTools(id, await c.body(SetTools));
-    return conversation.setup(id);
+    await conversation.tools.setConversationTools(id, await c.body(SetTools));
+    return conversation.prompt.setup(id);
   });
   on("PUT", "/api/conversations/:n/skills", async (c, id) => {
-    await conversation.setConversationSkills(id, await c.body(SetSkills));
-    return conversation.setup(id);
+    await conversation.skills.setConversationSkills(
+      id,
+      await c.body(SetSkills),
+    );
+    return conversation.prompt.setup(id);
   });
   on("PUT", "/api/conversations/:n/agents", async (c, id) => {
-    await conversation.setConversationAgents(id, await c.body(SetAgents));
-    return conversation.setup(id);
+    await conversation.agents.setConversationAgents(
+      id,
+      await c.body(SetAgents),
+    );
+    return conversation.prompt.setup(id);
   });
   on("GET", "/api/conversations/:n/agent", async (_, id) => ({
-    agent: (await conversation.activeAgent(id)) ?? null,
+    agent: (await conversation.activeAgent.activeAgent(id)) ?? null,
   }));
   on("PUT", "/api/conversations/:n/agent", async (c, id) => ({
     agent:
-      (await conversation.setActiveAgent(id, await c.body(SetActiveAgent))) ??
-      null,
+      (await conversation.activeAgent.setActiveAgent(
+        id,
+        await c.body(SetActiveAgent),
+      )) ?? null,
   }));
   on("POST", "/api/conversations/:n/stop", async (_, id) => {
-    await conversation.stop(id);
+    await conversation.messages.stop(id);
     log.info(`stopped the answer in conversation ${id}`);
   });
   on("POST", "/api/conversations/:n/continue", (_, id) =>
-    conversation.continue(id),
+    conversation.messages.continue(id),
   );
   on("POST", "/api/conversations/:n/compact", async (c, id) => ({
-    compacted: await conversation.compact(id, await c.body(CompactRequest)),
+    compacted: await conversation.messages.compact(
+      id,
+      await c.body(CompactRequest),
+    ),
   }));
   on("POST", "/api/conversations/:n/reset", async (c, id) =>
-    conversation.reset(id, await c.body(ResetRequest)),
+    conversation.messages.reset(id, await c.body(ResetRequest)),
   );
   on("POST", "/api/conversations/:n/answer", async (c, id) =>
-    conversation.answer(id, await c.body(AnswerAsk)),
+    conversation.questions.answer(id, await c.body(AnswerAsk)),
   );
   on("PUT", "/api/conversations/:n/run", async (c, id) =>
-    conversation.setRun(id, await c.body(RunOverrides)),
+    conversation.conversations.setRun(id, await c.body(RunOverrides)),
   );
   on(
     "POST",
     "/api/conversations/:n/fork",
-    async (c, id) => conversation.fork(id, await c.body(ForkConversation)),
+    async (c, id) =>
+      conversation.conversations.fork(id, await c.body(ForkConversation)),
     created,
   );
   on("DELETE", "/api/conversations/:n/queued/:n", async (_, id, queued) => {
-    if (!(await conversation.withdraw(id, queued)))
+    if (!(await conversation.messages.withdraw(id, queued)))
       throw new RequestError(
         409,
         "That message was already sent to the agent.",
@@ -721,20 +758,22 @@ export function apiRoutes(
   });
   // One question set aside for later, or reopened: nothing reaches the work waiting on it.
   on("POST", "/api/conversations/:n/asks/:call/save", async (c, id, call) => {
-    await conversation.saveQuestion(
+    await conversation.questions.saveQuestion(
       id,
       decodeURIComponent(call),
       (await c.body(SaveQuestion)).saved,
     );
   });
   // Subagents: the children a conversation's calls own, and their transcripts, read-only.
-  on("GET", "/api/conversations/:n/agents", (_, id) => conversation.agents(id));
+  on("GET", "/api/conversations/:n/agents", (_, id) =>
+    conversation.subagents.agents(id),
+  );
   on("GET", "/api/agents/:n/messages", (c, id) => {
     const { before, limit } = parse(
       PageQuery,
       Object.fromEntries(c.url.searchParams),
     );
-    return conversation.agentPage(id, before, limit);
+    return conversation.subagents.agentPage(id, before, limit);
   });
 
   // The owner's shells, for the terminal panel.
@@ -836,7 +875,7 @@ export function apiRoutes(
     const workspace = conversation.workspace();
     const known = [
       ...workspace.projects.flatMap((item) => item.folders),
-      ...(await conversation.workspaceFolders()).folders.map(
+      ...(await conversation.folders.workspaceFolders()).folders.map(
         (item) => item.path,
       ),
       ...workspace.conversations.flatMap((item) => [
@@ -844,7 +883,7 @@ export function apiRoutes(
         item.checkout?.path,
       ]),
       // The coordinator's own folder and each project's in the Workstation folder (notes.md, lead.md).
-      ...conversation.ownFolders(),
+      ...conversation.coordinatorFiles.ownFolders(),
     ];
     if (!known.includes(folder))
       throw new RequestError(
@@ -884,10 +923,10 @@ export function apiRoutes(
     };
   });
   on("GET", "/api/activity", (c) => ({
-    events: conversation.activityLog?.list(c.count("count", 1000)) ?? [],
+    events: conversation.runs.activityLog?.list(c.count("count", 1000)) ?? [],
   }));
-  on("GET", "/api/usage", () => conversation.usage());
-  on("GET", "/api/usage/breakdown", () => conversation.usageBreakdown());
+  on("GET", "/api/usage", () => conversation.usage.usage());
+  on("GET", "/api/usage/breakdown", () => conversation.usage.usageBreakdown());
   on("GET", "/api/usage/subscriptions", async () => ({
     subscriptions: await options.subscriptions.list(
       (await providers.state()).providers

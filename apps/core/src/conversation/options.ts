@@ -1,0 +1,92 @@
+// What Core gives the conversations when it opens them: where things are stored, the models, and the preferences they
+// follow, read at every use so a change applies from the next answer.
+import type { ModelRef } from "@workstation/protocol";
+import type { AdminMode } from "@workstation/protocol/settings";
+import type { Models } from "../engine/ai.ts";
+import type { Logger } from "../logging/logger.ts";
+import type { SecretStore } from "../secrets/store.ts";
+import type { ActivityLog } from "./activity-log.ts";
+import type { ExtraSettings } from "./harness-settings.ts";
+
+/** Run settings every conversation follows unless it sets its own: the machine's Preferences, read at each use. */
+export type RunDefaults = {
+  autoCompaction: boolean;
+  /** Tool steps one answer may take; 0 is no limit. */
+  maxTurns: number;
+  /** Retries of a failed model request. */
+  retries: number;
+  /** Durable's compaction thresholds, in tokens; absent keeps Durable's own. */
+  compaction?: {
+    keepRecentTokens: number;
+    backgroundTokens: number;
+  };
+  /**
+   * The context limit in tokens (0: the model's whole window) and the share of it, in percent, at which older messages
+   * are summarized. Each conversation's room for the answer is worked out from them and its model's window.
+   */
+  context?: { limit: number; summarizeAt: number };
+};
+
+export const DEFAULT_RUN: RunDefaults = {
+  autoCompaction: true,
+  maxTurns: 0,
+  retries: 3,
+};
+
+export type ConversationOptions = {
+  /** A shorter-output form of a shell command (rtk), or undefined to run it as it is. */
+  shorten?: (command: string) => Promise<string | undefined>;
+  /** The Workstation folder as General sets it, `~` and all; empty for the default. */
+  workstationFolder?: () => string;
+  /** The owner's secrets: agents get them in the shell by name, masked in results, and are told their names. */
+  secrets?: SecretStore;
+  /** The run settings conversations follow by default; read at every use. */
+  runDefaults?: () => RunDefaults;
+  /** Durable's stream, retry, queue and recovery settings beyond `runDefaults`; read at every use. */
+  harness?: () => ExtraSettings;
+  /** Code mode's limits per script, read once when Core starts. Default 256 MB and Durable's 5 minutes. */
+  codemode?: { memoryLimitBytes?: number; timeoutMs?: number };
+  /** The SQLite file Durable keeps everything in. */
+  storagePath: string;
+  /** The search index's SQLite file; beside the storage unless given. */
+  searchPath?: string;
+  /** The owner's folder was used on another computer, never on this one: Athena is told to check its setup/. */
+  newComputer?: boolean;
+  /** Every provider and its auth; see providers.ts. */
+  models: Models;
+  /** The model a new conversation starts with. */
+  defaultModel: ModelRef;
+  /** Pause between the stub tool's output lines. */
+  stubToolLineDelayMs: number;
+  /** The model that names conversations, as provider/model; empty to name them after their first message. */
+  titleModel?: () => string;
+  /** A line on the subscriptions at or near their limit, for Athena and the coordinators; undefined when none is. */
+  subscriptions?: () => string | undefined;
+  /** Whether the background model reads each coordinator or Lead turn and keeps notes from it (Preferences, coordinator). */
+  learning?: () => boolean;
+  /** Continue turns the last process left unfinished; on unless false (a preview on a copy of the data). */
+  resume?: boolean;
+  /**
+   * What a new conversation starts with when Preferences set it: a provider/model and a thinking level ("last": the
+   * level used last). Read at every use; an empty or unknown model keeps the one used last.
+   */
+  newConversation?: () => { model: string; thinking: string };
+  log: Logger;
+  /** The owner's folder, whose `skills` folder holds the owner's Workstation skills. */
+  workstationHome?: string;
+  /**
+   * This computer's own folder (`~/.workstation`): its discovery file, logs and sign-ins. The preview copies it and the
+   * merge restarts the Core it names, so it must never be the owner's folder.
+   */
+  machineHome?: string;
+  /** The owner's home folder, where skills are looked for; the real one unless given (tests). */
+  userHome?: string;
+  /** Where each answer that ends is written down. */
+  activity?: ActivityLog;
+  /** Admin mode and machine settings access for the global coordinator. */
+  admin?: {
+    mode: () => AdminMode;
+    getSettings: () => Record<string, unknown>;
+    setSetting: (key: string, value: unknown) => Promise<void>;
+  };
+};

@@ -42,7 +42,7 @@ export class AgentsAdmin {
     }
     if (
       change.remove !== undefined &&
-      !(this.#access.state().customAgentRoots ?? []).includes(change.remove) &&
+      !(this.#access.state.customAgentRoots ?? []).includes(change.remove) &&
       known(change.remove) === undefined
     )
       throw new WorkspaceError(404, `${change.remove} is not in the list.`);

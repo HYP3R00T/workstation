@@ -2,7 +2,7 @@
 // there; without it, Core serves the built web app itself.
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { StorageTooNew } from "./conversation/host.ts";
+import { StorageTooNew } from "./conversation/host/open.ts";
 import { DEFAULT_PORT, startCore } from "./core.ts";
 import { CoreAlreadyRunning } from "./storage/lock.ts";
 

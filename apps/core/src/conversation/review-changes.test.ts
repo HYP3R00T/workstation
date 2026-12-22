@@ -13,7 +13,7 @@ import {
   removeConversationFolder,
   workstationRoot,
 } from "./folders.ts";
-import { reserveFor } from "./host.ts";
+import { reserveFor } from "./host/run-config.ts";
 import { controlsFor, withProviderOptions } from "./provider-options.ts";
 
 test("Fast asks OpenAI for priority, answer length sets Codex verbosity, others are left alone", () => {
