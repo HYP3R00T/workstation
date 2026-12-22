@@ -75,6 +75,7 @@ export function pageText(html: string, base?: string): string {
       "\n",
     )
     .replace(/<(td|th)\b[^>]*>/gi, " | ")
+    .replace(/<\/?(button|label|option|select|input|textarea)\b[^>]*>/gi, " ")
     .replace(/<[^>]+>/g, "");
   text = decodeEntities(text)
     .replace(/[ \t\f\v ]+/g, " ")

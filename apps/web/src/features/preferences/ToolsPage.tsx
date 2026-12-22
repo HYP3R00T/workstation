@@ -8,6 +8,7 @@ import type {
   BackgroundModel,
   ExtraModelKind,
   ExtraModels,
+  SecretInfo,
   ToolCatalog,
   ToolInfo,
 } from "@workstation/protocol";
@@ -198,20 +199,37 @@ function ShortOutput() {
   );
 }
 
+/** The secrets that hold a search provider's key, in the order Core asks them. */
+const SEARCH_KEYS = { BRAVE_API_KEY: "Brave Search", TAVILY_API_KEY: "Tavily" };
+
 function WebSection() {
+  const [saved, setSaved] = useState<string[]>();
+  useEffect(() => {
+    void read<{ secrets: SecretInfo[] }>("/api/secrets").then((answer) =>
+      setSaved(answer?.secrets.map((secret) => secret.name) ?? []),
+    );
+  }, []);
+  const first = Object.entries(SEARCH_KEYS).find(([name]) =>
+    saved?.includes(name),
+  );
   return (
     <Section
       title="Web"
-      info="web_fetch and web_search, for when the Web group is on."
+      info="Free sources sometimes turn programs away. A key of Brave Search (BRAVE_API_KEY) or Tavily (TAVILY_API_KEY), saved as a secret, is asked first."
     >
       <SettingsGroup>
         <Fact
           title="Search"
           action={
-            <span className="text-xs text-muted-foreground">DuckDuckGo</span>
+            <a
+              href="#/preferences/secrets"
+              className="text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground"
+            >
+              {first === undefined ? "Add a key" : "Secrets"}
+            </a>
           }
         >
-          web_search asks DuckDuckGo; web_fetch reads one page as text.
+          {first?.[1] ?? "DuckDuckGo, then Marginalia and Wikipedia"}
         </Fact>
       </SettingsGroup>
     </Section>

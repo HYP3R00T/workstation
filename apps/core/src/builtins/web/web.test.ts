@@ -5,7 +5,8 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { test } from "node:test";
 import { pageText, titleOf } from "./page-text.ts";
-import { parseResults, webFetch } from "./tool.ts";
+import { Blocked, parseResults, searchWeb } from "./search.ts";
+import { webFetch } from "./tool.ts";
 
 test("a page becomes readable text with its links", () => {
   const html = `<html><head><title>Docs &amp; more</title><style>p{}</style></head><body>
@@ -68,4 +69,48 @@ test("web_fetch reads a page in parts and refuses what is not http", async () =>
   } finally {
     server.close();
   }
+});
+
+const result = { title: "A", url: "https://a.example/", snippet: "" };
+const asked = {
+  query: "x",
+  count: 5,
+  signal: AbortSignal.timeout(10_000),
+};
+
+test("search goes on to the next source, and says who blocked it", async () => {
+  const sources = [
+    { name: "Keyed", key: "KEY", search: async () => [] },
+    {
+      name: "First",
+      search: async () => {
+        throw new Blocked("it answered 429");
+      },
+    },
+    { name: "Small", covers: "a little", search: async () => [result] },
+  ];
+  const found = await searchWeb(asked, {}, sources);
+  assert.equal(found.by?.name, "Small");
+  assert.deepEqual(found.results, [result]);
+  assert.deepEqual(found.notes, ["First blocked the search: it answered 429."]);
+  // A key makes its provider the first, and its empty answer counts.
+  const keyed = await searchWeb(asked, { KEY: "k" }, sources);
+  assert.equal(keyed.by?.name, "Keyed");
+  assert.deepEqual(keyed.results, []);
+});
+
+test("with every source failing there is no answer, only the reasons", async () => {
+  const found = await searchWeb(asked, {}, [
+    { name: "Only", search: () => Promise.reject(new Error("no network")) },
+  ]);
+  assert.equal(found.by, undefined);
+  assert.deepEqual(found.notes, ["Only did not work: no network."]);
+});
+
+test("a results page that asks for proof of a person counts as blocked", () => {
+  assert.throws(
+    () => parseResults("<div class='anomaly-modal'>"),
+    (error) => error instanceof Blocked,
+  );
+  assert.deepEqual(parseResults("<div class='no-results'>"), []);
 });

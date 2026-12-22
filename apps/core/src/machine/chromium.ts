@@ -2,6 +2,7 @@
 // agent looks at, and for screenshots of a preview (scripts/preview-screenshot.ts). It never touches the owner's own
 // browser, and it is closed when the work ends, fails or runs out of time.
 import { spawn } from "node:child_process";
+import { existsSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -17,6 +18,8 @@ const BROWSERS = [
 ];
 /** How long a browser asked to end has before it is killed. */
 const END_MS = 3_000;
+/** What the browser and all its pages may use together. */
+const MOST_MEMORY = "1500M";
 
 export class NoBrowser extends Error {}
 
@@ -60,6 +63,11 @@ export class Page {
 
   /** Takes what the page says while it runs, and keeps the errors. */
   heard(method: string, params: Record<string, unknown>): void {
+    // Nobody is there to answer a dialog, and an open one stops the page.
+    if (method === "Page.javascriptDialogOpening")
+      void this.send("Page.handleJavaScriptDialog", {
+        accept: params.type === "beforeunload",
+      }).catch(() => {});
     const error = errorIn(method, params);
     if (
       error !== undefined &&
@@ -115,6 +123,20 @@ export class Page {
     });
   }
 
+  /** Waits until the page has loaded and its text has stopped changing, or `timeoutMs` has passed. */
+  async settle(timeoutMs = 8_000): Promise<void> {
+    const end = Date.now() + timeoutMs;
+    await this.until("document.readyState === 'complete'", timeoutMs);
+    let before = -1;
+    for (let same = 0; same < 3 && Date.now() < end; await delay(200)) {
+      const size = await this.run<number>(
+        "document.body?.innerText.length ?? 0",
+      ).catch(() => -1);
+      same = size === before ? same + 1 : 0;
+      before = size;
+    }
+  }
+
   /** The page as it looks now, a PNG in base64. */
   async picture(): Promise<string> {
     return (await this.send("Page.captureScreenshot", { format: "png" })).data;
@@ -148,20 +170,55 @@ function errorIn(
   return undefined;
 }
 
-/** Opens a page, does `work` with it, and closes the browser whatever happens. */
-export async function withPage<T>(
-  { width, height, timeoutMs, signal }: PageOptions,
-  work: (page: Page) => Promise<T>,
-): Promise<T> {
+/** A page in a browser of its own that stays open until it is closed. */
+export type OpenPage = {
+  page: Page;
+  /** Rejects when the browser ends or is stopped; whatever waits on the page then fails with the same error. */
+  stopped: Promise<never>;
+  stop: (why: string) => void;
+  /** Ends the browser and removes its profile. */
+  close: () => Promise<void>;
+};
+
+/** Runs the browser in a systemd scope with a memory limit, where there is a systemd to ask. */
+async function limited(command: string): Promise<[string, string[]]> {
+  const runtime = process.env.XDG_RUNTIME_DIR;
+  const scope = await findOnPath("systemd-run");
+  if (
+    scope === undefined ||
+    runtime === undefined ||
+    !existsSync(join(runtime, "systemd", "private"))
+  )
+    return [command, []];
+  return [
+    scope,
+    [
+      "--user",
+      "--scope",
+      "--quiet",
+      "--collect",
+      `--property=MemoryMax=${MOST_MEMORY}`,
+      "--property=MemorySwapMax=0",
+      command,
+    ],
+  ];
+}
+
+export async function openPage({
+  width,
+  height,
+}: Pick<PageOptions, "width" | "height">): Promise<OpenPage> {
   const command = (
     await Promise.all(BROWSERS.map((name) => findOnPath(name)))
   ).find((path) => path !== undefined);
   if (command === undefined)
     throw new NoBrowser("Neither Chromium nor Chrome is installed here.");
   const profile = await mkdtemp(join(tmpdir(), "ws-page-"));
+  const [program, before] = await limited(command);
   const browser = spawn(
-    command,
+    program,
     [
+      ...before,
       "--headless",
       "--remote-debugging-pipe",
       `--user-data-dir=${profile}`,
@@ -185,17 +242,15 @@ export async function withPage<T>(
   const stopped = Promise.withResolvers<never>();
   // Whoever waits on it hears of it; nobody may be waiting.
   stopped.promise.catch(() => {});
-  const limit = setTimeout(
-    () =>
-      stopped.reject(
-        new Error(`The page took longer than ${timeoutMs / 1000} seconds.`),
-      ),
-    timeoutMs,
-  );
-  const abort = () => stopped.reject(new Error("Stopped."));
-  signal?.addEventListener("abort", abort, { once: true });
-  if (signal?.aborted) abort();
   void ended.then(() => stopped.reject(new Error("The browser ended.")));
+  const close = async () => {
+    stopped.reject(new Error("The browser is closed."));
+    browser.kill();
+    const kill = setTimeout(() => browser.kill("SIGKILL"), END_MS);
+    await ended;
+    clearTimeout(kill);
+    await rm(profile, { recursive: true, force: true, maxRetries: 3 });
+  };
 
   const input = browser.stdio[3] as Writable;
   const output = (browser.stdio[4] as Readable).setEncoding("utf8");
@@ -236,6 +291,8 @@ export async function withPage<T>(
       flatten: true,
     });
     page = new Page((method, params = {}) => send(method, params, sessionId));
+    await send("Browser.setDownloadBehavior", { behavior: "deny" });
+    await page.send("Page.enable");
     await page.send("Runtime.enable");
     await page.send("Log.enable");
     await page.send("Emulation.setDeviceMetricsOverride", {
@@ -244,14 +301,48 @@ export async function withPage<T>(
       deviceScaleFactor: 1,
       mobile: false,
     });
-    return await Promise.race([work(page), stopped.promise]);
+    return {
+      page,
+      stopped: stopped.promise,
+      stop: (why) => stopped.reject(new Error(why)),
+      close,
+    };
+  } catch (error) {
+    await close();
+    throw error;
+  }
+}
+
+/** Runs `work` on an open page, for at most `timeoutMs`. What stops it stops the page for good. */
+export async function onPage<T>(
+  { page, stopped, stop }: OpenPage,
+  { timeoutMs, signal }: Pick<PageOptions, "timeoutMs" | "signal">,
+  work: (page: Page) => Promise<T>,
+): Promise<T> {
+  const limit = setTimeout(
+    () => stop(`The page took longer than ${timeoutMs / 1000} seconds.`),
+    timeoutMs,
+  );
+  const abort = () => stop("Stopped.");
+  signal?.addEventListener("abort", abort, { once: true });
+  if (signal?.aborted) abort();
+  try {
+    return await Promise.race([work(page), stopped]);
   } finally {
     clearTimeout(limit);
     signal?.removeEventListener("abort", abort);
-    browser.kill();
-    const kill = setTimeout(() => browser.kill("SIGKILL"), END_MS);
-    await ended;
-    clearTimeout(kill);
-    await rm(profile, { recursive: true, force: true, maxRetries: 3 });
+  }
+}
+
+/** Opens a page, does `work` with it, and closes the browser whatever happens. */
+export async function withPage<T>(
+  options: PageOptions,
+  work: (page: Page) => Promise<T>,
+): Promise<T> {
+  const open = await openPage(options);
+  try {
+    return await onPage(open, options, work);
+  } finally {
+    await open.close();
   }
 }

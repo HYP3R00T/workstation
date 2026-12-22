@@ -34,9 +34,9 @@ test("cleared instructions and switches stay cleared after a restart", async (t)
   await first.call("PUT", "/api/instructions", {
     instructions: "Answer in Hindi.",
   });
-  await first.call("PUT", "/api/tools", { tools: { web_search: true } });
+  await first.call("PUT", "/api/tools", { tools: { tool_search: true } });
   await first.call("PUT", "/api/instructions", { instructions: "" });
-  await first.call("PUT", "/api/tools", { tools: { web_search: null } });
+  await first.call("PUT", "/api/tools", { tools: { tool_search: null } });
   await first.core.close();
 
   const second = await open();
