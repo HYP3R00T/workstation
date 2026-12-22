@@ -29,7 +29,7 @@ import { useActiveAgent, useAgents } from "@/state/agents.ts";
 import { outputsOf } from "@/state/outputs.ts";
 import { useSkills } from "@/state/skills.ts";
 import { useOpenToolbox } from "@/state/toolbox.ts";
-import { FilesContext } from "@/state/viewed-file.ts";
+import { closeFile, FilesContext } from "@/state/viewed-file.ts";
 import { placeOf, workspaceApi } from "@/state/workspace.ts";
 import { AgentTurn } from "./AgentTurn.tsx";
 import { ChatHeader, coordinatorProfile, DraftHeader } from "./ChatHeader.tsx";
@@ -302,7 +302,10 @@ export function Chat({
                       {turn === lastTurn && live.busy ? null : (
                         <ChangeCard
                           files={outputsOf(turn.items)}
-                          onReview={() => openToolbox("review")}
+                          onReview={() => {
+                            closeFile();
+                            openToolbox("files");
+                          }}
                         />
                       )}
                     </Fragment>

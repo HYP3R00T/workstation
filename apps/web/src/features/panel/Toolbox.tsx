@@ -1,5 +1,5 @@
 // A thread's toolbox, beside it (the right panel, or inside its pane in a split): a toolbox, not a dashboard. "Open" lists what sits beside the work (its files,
-// its changes, git, a terminal, its processes, its sub-agents, its setup), each row saying what is inside before you
+// git, a terminal, its processes, its sub-agents, its setup), each row saying what is inside before you
 // click; a row opens its view in the same panel, with a way back. "Start" makes a side chat or a fork in one click.
 
 import type { Item, UsageSummary, Workspace } from "@workstation/protocol";
@@ -7,7 +7,6 @@ import { IconButton, PanelHeader } from "@workstation/ui";
 import {
   ActivityIcon,
   BotIcon,
-  FileDiffIcon,
   FolderIcon,
   GitBranchIcon,
   GitForkIcon,
@@ -20,18 +19,16 @@ import { useEffect } from "react";
 import { FileViewer } from "@/features/files/viewer.tsx";
 import { SetupPanel, type SetupTarget } from "@/features/setup/SetupPanel.tsx";
 import { toggleTerminal, useTerminalOpen } from "@/features/terminal/panel.ts";
-import { outputsOf } from "@/state/outputs.ts";
 import { useShell } from "@/state/shell.ts";
 import { type ToolboxView, useToolbox } from "@/state/toolbox.ts";
 import { closeFile, useViewedFile } from "@/state/viewed-file.ts";
 import { placeOf } from "@/state/workspace.ts";
 import { AgentsTab } from "./AgentsTab.tsx";
 import { CoordinatorPanel } from "./CoordinatorPanel.tsx";
+import { FilesTab } from "./FilesTab.tsx";
 import { GitView, useRepository } from "./GitView.tsx";
-import { OutputsTab } from "./OutputsTab.tsx";
-import { SourcesTab } from "./SourcesTab.tsx";
-import { sourcesOf } from "./sources.ts";
-import { Quiet, StartCard, Tool } from "./toolbox-parts.tsx";
+import { filesOf } from "./sources.ts";
+import { StartCard, Tool } from "./toolbox-parts.tsx";
 
 type View = ToolboxView;
 
@@ -68,8 +65,7 @@ export function Toolbox({
   // A new thread starts on the toolbox.
   // biome-ignore lint/correctness/useExhaustiveDependencies: the thread is the reason
   useEffect(() => setView(undefined), [conversationId]);
-  const outputs = outputsOf(items);
-  const sources = sourcesOf(items);
+  const files = filesOf(items);
   const workers =
     workspace?.conversations.filter(
       (item) =>
@@ -110,19 +106,7 @@ export function Toolbox({
               onBack={closeFile}
             />
           ) : view === "files" ? (
-            <div className="flex flex-col gap-6">
-              <OutputsTab conversationId={conversationId} items={items} />
-              <SourcesTab conversationId={conversationId} items={items} />
-              {outputs.length + sources.length === 0 ? (
-                <Quiet>No files yet. Files it writes or reads show here.</Quiet>
-              ) : null}
-            </div>
-          ) : view === "review" ? (
-            outputs.length === 0 ? (
-              <Quiet>Nothing changed yet. Files it writes show here.</Quiet>
-            ) : (
-              <OutputsTab conversationId={conversationId} items={items} />
-            )
+            <FilesTab conversationId={conversationId} items={items} />
           ) : view === "git" ? (
             <GitView repository={repository} />
           ) : view === "agents" ? (
@@ -149,21 +133,15 @@ export function Toolbox({
             icon={<FolderIcon />}
             title="Files"
             fact={[
-              project?.name,
-              outputs.length === 0 ? undefined : `${outputs.length} changed`,
-              sources.length === 0 ? undefined : `${sources.length} read`,
+              files.changed.length + files.read.length === 0
+                ? "none yet"
+                : undefined,
+              files.changed.length === 0
+                ? undefined
+                : `${files.changed.length} changed`,
+              files.read.length === 0 ? undefined : `${files.read.length} read`,
             ]}
             onClick={() => setView("files")}
-          />
-          <Tool
-            icon={<FileDiffIcon />}
-            title="Review"
-            fact={[
-              outputs.length === 0
-                ? "nothing changed"
-                : `${outputs.length} file${outputs.length === 1 ? "" : "s"}`,
-            ]}
-            onClick={() => setView("review")}
           />
           {repository === undefined ? null : (
             <Tool
@@ -247,7 +225,6 @@ export function Toolbox({
 
 const TITLES: Record<View, string> = {
   files: "Files",
-  review: "Review",
   git: "Git",
   agents: "Sub-agents",
   setup: "Setup",
