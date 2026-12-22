@@ -17,10 +17,8 @@ import {
   FilterBox,
   Hint,
   IconButton,
-  ListRow,
   onePerPath,
   Section,
-  SwitchGroup,
 } from "@workstation/ui";
 import { cn } from "cn";
 import {
@@ -35,8 +33,13 @@ import {
 import { useEffect, useMemo, useState } from "react";
 import { AppFolders } from "@/components/AppFolders.tsx";
 import { Markdown, MarkdownCode } from "@/features/chat/Markdown.tsx";
-import { groupSkills, switchable, tally } from "@/features/skills/groups.ts";
-import { call } from "@/lib/api.ts";
+import { skillItems } from "@/features/switches/groups.tsx";
+import {
+  type SwitchItem,
+  SwitchList,
+} from "@/features/switches/SwitchList.tsx";
+import { tally } from "@/features/switches/skill-groups.ts";
+import { call, read } from "@/lib/api.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
 
 export function SkillsPage() {
@@ -92,41 +95,18 @@ export function SkillsPage() {
         {catalog !== undefined && skills.length === 0 ? (
           <p className="px-2 text-xs text-muted-foreground">No skills found.</p>
         ) : null}
-        {groupSkills(skills).map((group) => {
-          const { on, of } = tally(group.skills);
-          return (
-            <SwitchGroup
-              key={group.id}
-              id={`skills:${group.id}`}
-              title={group.title}
-              on={on}
-              of={of}
-              switchLabel={`All ${group.title} skills`}
-              onToggle={(value) =>
-                void run("PUT", "/api/skills", {
-                  skills: Object.fromEntries(
-                    group.skills
-                      .filter(switchable)
-                      .map((skill) => [skill.name, value]),
-                  ),
-                })
-              }
-            >
-              {group.skills.map((skill) => (
-                <SkillRow
-                  key={skill.path}
-                  skill={skill}
-                  onToggle={(value) =>
-                    void run("PUT", "/api/skills", {
-                      skills: { [skill.name]: value },
-                    })
-                  }
-                  onError={setError}
-                />
-              ))}
-            </SwitchGroup>
-          );
-        })}
+        <SwitchList
+          id="skills"
+          noun="skills"
+          groups={skillItems(skills, (skill) => ({
+            on: skill.enabled && skill.status === "ok",
+            switchLabel: `${skill.name} in new conversations`,
+            row: skillRow(skill, setError),
+          }))}
+          onChange={(change) =>
+            void run("PUT", "/api/skills", { skills: change })
+          }
+        />
       </Section>
       <Section
         foldId="skills"
@@ -170,63 +150,38 @@ export function SkillsPage() {
   );
 }
 
-function SkillRow({
-  skill,
-  onToggle,
-  onError,
-}: {
-  skill: SkillState;
-  onToggle: (value: boolean | null) => void;
-  onError: (error: string) => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const usable = skill.status === "ok";
-  const why =
+/** What a skill's row shows beside its name and switch: why it is not offered, and its files when it opens. */
+function skillRow(
+  skill: SkillState,
+  onError: (error: string) => void,
+): NonNullable<SwitchItem["row"]> {
+  const mark =
     skill.status === "problem"
-      ? skill.problem
+      ? { word: "Problem", why: skill.problem }
       : skill.status === "shadowed"
-        ? `Shadowed by ${skill.shadowedBy}`
+        ? { word: "Shadowed", why: `Shadowed by ${skill.shadowedBy}` }
         : !skill.modelInvocable
-          ? `Only with $${skill.name}`
+          ? { word: "Manual", why: `Only with $${skill.name}` }
           : undefined;
-  return (
-    <ListRow
-      indent={1}
-      title={skill.name}
-      hint={skill.description}
-      label={`${skill.name} files`}
-      muted={!usable}
-      onOpenChange={setOpen}
-      status={
-        why === undefined ? undefined : (
-          <Hint
-            label={why}
-            render={
-              <Badge
-                variant={
-                  skill.status === "problem" ? "destructive" : "secondary"
-                }
-              />
-            }
-          >
-            {skill.status === "problem"
-              ? "Problem"
-              : skill.status === "shadowed"
-                ? "Shadowed"
-                : "Manual"}
-          </Hint>
-        )
-      }
-      switchProps={{
-        checked: skill.enabled && usable,
-        disabled: !usable || !skill.modelInvocable,
-        onChange: (checked) => onToggle(checked),
-        label: `${skill.name} in new conversations`,
-      }}
-    >
-      {open ? <SkillViewer skill={skill} onError={onError} /> : null}
-    </ListRow>
-  );
+  return {
+    hint: skill.description,
+    label: `${skill.name} files`,
+    muted: skill.status !== "ok",
+    status:
+      mark === undefined ? undefined : (
+        <Hint
+          label={mark.why}
+          render={
+            <Badge
+              variant={skill.status === "problem" ? "destructive" : "secondary"}
+            />
+          }
+        >
+          {mark.word}
+        </Hint>
+      ),
+    children: <SkillViewer skill={skill} onError={onError} />,
+  };
 }
 
 /** A folder or a file in a skill's tree. */
@@ -303,23 +258,19 @@ function SkillViewer({
   const query = `path=${encodeURIComponent(skill.path)}`;
 
   useEffect(() => {
-    void fetch(`/api/skills/file?${query}`)
-      .then((response) => (response.ok ? response.json() : undefined))
-      .then((body: SkillFile | undefined) =>
-        body === undefined
-          ? setFailed("Core cannot show this skill.")
-          : setFile(body),
-      )
-      .catch(() => setFailed("Core did not answer."));
+    void read<SkillFile>(`/api/skills/file?${query}`).then((body) =>
+      body === undefined
+        ? setFailed("Core cannot show this skill.")
+        : setFile(body),
+    );
   }, [query]);
 
   useEffect(() => {
     setContent(undefined);
     if (chosen === "SKILL.md") return;
-    void fetch(`/api/skills/file?${query}&file=${encodeURIComponent(chosen)}`)
-      .then((response) => (response.ok ? response.json() : undefined))
-      .then((body: SkillFileContent | undefined) => setContent(body))
-      .catch(() => undefined);
+    void read<SkillFileContent>(
+      `/api/skills/file?${query}&file=${encodeURIComponent(chosen)}`,
+    ).then(setContent);
   }, [query, chosen]);
 
   const tree = useMemo(() => treeOf(file?.files ?? []), [file]);

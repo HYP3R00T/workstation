@@ -1,6 +1,7 @@
 // Usage: what this machine's agents have spent, from Core's ledger. For a period you pick: the totals, each day and by
 // model. Then, for all time, by project, the conversations that spent most and by tool, and the work ledger's last week
 // by kind and model. Cost is what the providers' price lists say; a subscription's real cost differs.
+
 import type {
   OutcomeRow,
   Usage,
@@ -28,6 +29,7 @@ import {
   readUsageDays,
   useUsageDays,
 } from "@/features/machines/use-machine.ts";
+import { read } from "@/lib/api.ts";
 import { createStore } from "@/lib/store.ts";
 
 type Period = "1" | "7" | "30" | "all";
@@ -93,12 +95,10 @@ export function UsagePage() {
   const load = useCallback(async () => {
     setProblem(undefined);
     void readUsageDays();
-    const response = await fetch("/api/usage/breakdown").catch(() => undefined);
-    if (response?.ok !== true) {
-      setProblem("Core did not answer with its usage.");
-      return;
-    }
-    setData((await response.json()) as UsageBreakdown);
+    const found = await read<UsageBreakdown>("/api/usage/breakdown");
+    if (found === undefined)
+      return setProblem("Core did not answer with its usage.");
+    setData(found);
   }, []);
   useEffect(() => void load(), [load]);
   if (problem !== undefined)
@@ -126,7 +126,7 @@ export function UsagePage() {
   // A period that covers everything spent has the totals' own split, which is always whole.
   const all = period === "all" || of.tokens >= total.totalTokens * 0.99;
   const kinds = all ? total : of.split;
-  const read = kinds.input + kinds.cacheRead + kinds.cacheWrite;
+  const sent = kinds.input + kinds.cacheRead + kinds.cacheWrite;
   const models = Object.entries(all ? data.summary.models : of.models)
     .filter(([, usage]) => usage.totalTokens > 0 || usage.cost > 0)
     .sort((a, b) => by(b[1]) - by(a[1]))
@@ -169,9 +169,9 @@ export function UsagePage() {
         />
         <Tile
           label="Read from cache"
-          hint={`${shortCount(kinds.cacheRead)} of ${shortCount(read)} tokens sent. Cached tokens cost about a tenth.`}
+          hint={`${shortCount(kinds.cacheRead)} of ${shortCount(sent)} tokens sent. Cached tokens cost about a tenth.`}
           value={
-            read === 0 ? "–" : `${Math.round((kinds.cacheRead / read) * 100)}%`
+            sent === 0 ? "–" : `${Math.round((kinds.cacheRead / sent) * 100)}%`
           }
         />
         <Tile

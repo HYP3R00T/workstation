@@ -3,6 +3,7 @@
 // time of day. The composer sits on the horizon and talks only to Athena: Enter hands her the message and
 // opens her conversation. At most three pills say what waits on you; each opens the screen where you decide. Below the
 // fold, the cards are yours: Customize shows or hides each one, and picks the scene.
+
 import type { ProviderState, Workspace } from "@workstation/protocol";
 import {
   Button,
@@ -60,6 +61,7 @@ import { openProjectPage } from "@/features/projects/project-page.ts";
 import { nextText } from "@/features/schedules/form.ts";
 import { useSchedules } from "@/features/schedules/use-schedules.ts";
 import { openStudio, useStudios } from "@/features/studios/runtime.ts";
+import { call } from "@/lib/api.ts";
 import { Card, Quiet } from "./card.tsx";
 import { GitActivityCard, GitHubCard } from "./git-cards.tsx";
 import {
@@ -284,20 +286,17 @@ function HomeComposer({
     setSending(true);
     setProblem(undefined);
     const attached = images.map(({ mimeType, data }) => ({ mimeType, data }));
-    const response = await fetch(`/api/conversations/${coordinator}/messages`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
+    const failed = await call(
+      "POST",
+      `/api/conversations/${coordinator}/messages`,
+      {
         clientId: crypto.randomUUID(),
         text: message,
         ...(attached.length === 0 ? {} : { images: attached }),
-      }),
-    }).catch(() => undefined);
+      },
+    );
     setSending(false);
-    if (response?.ok !== true) {
-      setProblem("Core did not take the message.");
-      return;
-    }
+    if (failed !== undefined) return setProblem(failed);
     setText("");
     setImages([]);
     onOpen(coordinator);

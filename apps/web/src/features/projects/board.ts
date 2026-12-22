@@ -6,7 +6,7 @@ import type {
   Workspace,
 } from "@workstation/protocol";
 import type { Status } from "@workstation/ui";
-import { type RunState, runState } from "../conversations/run-state.ts";
+import { type RunState, runState } from "@/features/conversations/run-state.ts";
 
 export type Column = "working" | "waiting" | "failed" | "new" | "done";
 

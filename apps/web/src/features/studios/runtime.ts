@@ -2,6 +2,7 @@
 // stream. A studio's screens are one script Core builds (studios/host.ts in Core); it takes React, the shared UI and
 // the icons from the app through `window.__workstationShared` rather than bundling its own. A rebuild is announced on
 // the studio's stream, and the screens are loaded again. The design note is docs/discovery/studio-plugins.md.
+
 import type {
   StudioInfo,
   StudioList,
@@ -14,6 +15,7 @@ import type {
   ToolCardProps,
 } from "@workstation/studio-api";
 import { useSyncExternalStore } from "react";
+import { read, request } from "@/lib/api.ts";
 
 export type StudioScreen = {
   id: string;
@@ -140,23 +142,13 @@ async function call<T>(
   path: string,
   body?: unknown,
 ): Promise<T> {
-  const response = await fetch(
+  const answer = await request<T>(
+    method,
     `/api/studios/${id}/api${path.startsWith("/") ? path : `/${path}`}`,
-    {
-      method,
-      headers: body === undefined ? {} : { "content-type": "application/json" },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-    },
+    body,
   );
-  const value = (await response.json().catch(() => null)) as unknown;
-  if (!response.ok) {
-    const message =
-      value !== null && typeof value === "object" && "error" in value
-        ? String((value as { error: unknown }).error)
-        : `The studio answered ${response.status}.`;
-    throw new Error(message);
-  }
-  return value as T;
+  if (!answer.ok) throw new Error(answer.problem);
+  return answer.value;
 }
 
 /** Puts the stylesheet of a studio's build in the page, in place of its last one. */
@@ -321,9 +313,8 @@ async function apply(info: StudioInfo): Promise<void> {
 
 /** Reads the list from Core and loads every switched-on studio's screens. */
 export async function refreshStudios(): Promise<void> {
-  const response = await fetch("/api/studios").catch(() => undefined);
-  if (response?.ok !== true) return;
-  const list = (await response.json()) as StudioList;
+  const list = await read<StudioList>("/api/studios");
+  if (list === undefined) return;
   set({ list });
   for (const id of Object.keys(state.loaded))
     if (!list.studios.some((item) => item.id === id && item.enabled))

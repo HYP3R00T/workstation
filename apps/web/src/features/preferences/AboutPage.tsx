@@ -1,6 +1,7 @@
 // Preferences › About: which Workstation this is (the page's own version, and Core's with its commit), whether the
 // checkout's branch has newer commits upstream and Update now, credit to pi, what the app is built with, and the licence of every
 // package Core and the app run on.
+
 import type { AboutInfo, Licence, UpdateCheck } from "@workstation/protocol";
 import {
   Button,
@@ -16,6 +17,7 @@ import {
 } from "lucide-react";
 import { version as reactVersion, useState } from "react";
 import { Logo } from "@/components/Logo.tsx";
+import { read, request } from "@/lib/api.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
 import { version as webVersion } from "../../../package.json";
 import { Fact } from "./rows.tsx";
@@ -173,17 +175,13 @@ function Updates() {
       : fetched.value;
   const ask = async (path: string) => {
     setBusy(true);
-    const response = await fetch(path, { method: "POST" }).catch(
-      () => undefined,
-    );
+    const answer = await request<UpdateCheck>("POST", path);
     setBusy(false);
-    if (response?.ok === true) setCheck((await response.json()) as UpdateCheck);
-    else
-      setCheck({
-        at: Date.now(),
-        status: "unknown",
-        message: "Core did not answer.",
-      });
+    setCheck(
+      answer.ok
+        ? answer.value
+        : { at: Date.now(), status: "unknown", message: answer.problem },
+    );
     fetched.reload();
   };
   const running = shown?.running === true;
@@ -240,12 +238,8 @@ function Licences() {
   const show = async () => {
     setOpen(true);
     if (list !== undefined) return;
-    const response = await fetch("/api/licences").catch(() => undefined);
-    setList(
-      response?.ok === true
-        ? ((await response.json()) as { licences: Licence[] }).licences
-        : "Core could not list them.",
-    );
+    const found = await read<{ licences: Licence[] }>("/api/licences");
+    setList(found?.licences ?? "Core could not list them.");
   };
   if (!open)
     return (

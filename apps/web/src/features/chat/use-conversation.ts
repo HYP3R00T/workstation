@@ -7,7 +7,6 @@
 // reconnect with the same client ID, which Core never runs twice.
 import type {
   AskAnswer,
-  ConversationInfo,
   ImageAttachment,
   Item,
   Live,
@@ -21,7 +20,7 @@ import type {
   Workspace,
 } from "@workstation/protocol";
 import { useCallback, useEffect, useMemo, useReducer, useRef } from "react";
-import { call } from "@/lib/api.ts";
+import { call, compactConversation, create, read, request } from "@/lib/api.ts";
 import { prefillComposer, unsent } from "./prefill.ts";
 
 export type Status = "connecting" | "live" | "offline" | "signed-out";
@@ -268,21 +267,18 @@ export function useConversation(
   );
 
   const post = useCallback(async (message: Outgoing): Promise<void> => {
-    const response = await fetch(
+    const answer = await request<SendResult>(
+      "POST",
       `/api/conversations/${message.conversationId}/messages`,
       {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          clientId: message.clientId,
-          text: message.text,
-          ...(message.mode === undefined ? {} : { mode: message.mode }),
-          ...(message.images === undefined ? {} : { images: message.images }),
-        }),
+        clientId: message.clientId,
+        text: message.text,
+        ...(message.mode === undefined ? {} : { mode: message.mode }),
+        ...(message.images === undefined ? {} : { images: message.images }),
       },
-    ).catch(() => undefined);
-    if (response === undefined || response.status >= 500) return; // Sent again after the next reconnect.
-    if (!response.ok) {
+    );
+    if (!answer.ok && (answer.status === 0 || answer.status >= 500)) return; // Sent again after the next reconnect.
+    if (!answer.ok) {
       // The conversation is gone, or Core refused the message: sending again would not help.
       dispatch({
         type: "outbox",
@@ -292,7 +288,6 @@ export function useConversation(
       });
       return;
     }
-    (await response.json()) as SendResult;
     const outbox = stateRef.current.outbox.map((queued) =>
       queued.clientId === message.clientId
         ? { ...queued, state: "sent" as const }
@@ -337,11 +332,11 @@ export function useConversation(
 
       // Before reconnecting, tell "Core is down" from "this browser is signed out".
       const probe = async () => {
-        const response = await fetch("/api/session").catch(() => undefined);
+        const answer = await request("GET", "/api/session");
         if (stopped) return;
-        if (response?.status === 401)
+        if (answer.ok) return connect();
+        if (answer.status === 401)
           return app && dispatch({ type: "status", status: "signed-out" });
-        if (response?.ok === true) return connect();
         retry();
       };
 
@@ -520,34 +515,24 @@ export function useConversation(
       images?: readonly ImageAttachment[],
     ): Promise<{ id: number } | { error: string }> => {
       const clientId = crypto.randomUUID();
-      const response = await fetch("/api/conversations", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          ...(sectionId === undefined ? {} : { sectionId }),
-          message: {
-            clientId,
-            text,
-            ...(images === undefined ? {} : { images }),
-          },
-        }),
-      }).catch(() => undefined);
-      if (response === undefined) return { error: "Core is not answering." };
-      const body = (await response.json().catch(() => ({}))) as {
-        id?: number;
-        error?: string;
-      };
-      if (!response.ok || body.id === undefined)
-        return { error: body.error ?? `Core answered ${response.status}.` };
+      const made = await create("/api/conversations", {
+        ...(sectionId === undefined ? {} : { sectionId }),
+        message: {
+          clientId,
+          text,
+          ...(images === undefined ? {} : { images }),
+        },
+      });
+      if ("error" in made) return made;
       // Shown as sent until the new conversation's snapshot has it.
       dispatch({
         type: "outbox",
         outbox: [
           ...stateRef.current.outbox,
-          { conversationId: body.id, clientId, text, state: "sent" },
+          { conversationId: made.id, clientId, text, state: "sent" },
         ],
       });
-      return { id: body.id };
+      return made;
     },
     [],
   );
@@ -557,28 +542,28 @@ export function useConversation(
     if (before === undefined || loadingOlder || conversationId === undefined)
       return;
     dispatch({ type: "loadingOlder", loading: true });
-    const response = await fetch(
+    const page = await read<Page>(
       `/api/conversations/${conversationId}/messages?before=${before}&limit=30`,
-    ).catch(() => undefined);
+    );
     if (
-      response?.ok !== true ||
+      page === undefined ||
       stateRef.current.conversationId !== conversationId
     )
       return dispatch({ type: "loadingOlder", loading: false });
-    dispatch({ type: "older", page: (await response.json()) as Page });
+    dispatch({ type: "older", page });
   }, []);
 
   const loadFull = useCallback(async (id: number) => {
     const conversationId = stateRef.current.conversationId;
     if (conversationId === undefined) return;
-    const response = await fetch(
+    const item = await read<Item>(
       `/api/conversations/${conversationId}/messages/${id}`,
-    ).catch(() => undefined);
+    );
     if (
-      response?.ok === true &&
+      item !== undefined &&
       stateRef.current.conversationId === conversationId
     )
-      dispatch({ type: "replace", item: (await response.json()) as Item });
+      dispatch({ type: "replace", item });
   }, []);
 
   const items = useMemo(
@@ -626,25 +611,8 @@ export function useConversation(
   );
   /** Summarize older messages now, so the model reads a summary instead of them. */
   const compact = useCallback(
-    async (instructions?: string): Promise<string | undefined> => {
-      const response = await fetch(actionPath(stateRef, "compact"), {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(
-          instructions === undefined ? {} : { instructions },
-        ),
-      }).catch(() => undefined);
-      if (response === undefined) return "Core did not answer. Is it running?";
-      const body = (await response.json().catch(() => ({}))) as {
-        compacted?: boolean;
-        error?: string;
-      };
-      if (!response.ok)
-        return body.error ?? `Core answered ${response.status}.`;
-      return body.compacted === false
-        ? "There is too little to summarize yet."
-        : undefined;
-    },
+    (instructions?: string) =>
+      compactConversation(stateRef.current.conversationId, instructions),
     [],
   );
   /** Start a new context, from nothing or from a handoff note. The messages stay in the transcript. */
@@ -667,24 +635,12 @@ export function useConversation(
       at: number | "side",
       text?: string,
     ): Promise<{ id: number } | { error: string }> => {
-      const response = await fetch(actionPath(stateRef, "fork"), {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          ...(at === "side" ? { side: true } : { at }),
-          ...(text === undefined
-            ? {}
-            : { message: { clientId: crypto.randomUUID(), text } }),
-        }),
-      }).catch(() => undefined);
-      if (response === undefined)
-        return { error: "Core did not answer. Is it running?" };
-      const body = (await response.json().catch(() => ({}))) as Partial<
-        ConversationInfo & { error: string }
-      >;
-      if (!response.ok || body.id === undefined)
-        return { error: body.error ?? `Core answered ${response.status}.` };
-      return { id: body.id };
+      return create(actionPath(stateRef, "fork"), {
+        ...(at === "side" ? { side: true } : { at }),
+        ...(text === undefined
+          ? {}
+          : { message: { clientId: crypto.randomUUID(), text } }),
+      });
     },
     [],
   );

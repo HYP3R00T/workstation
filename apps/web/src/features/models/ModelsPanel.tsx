@@ -3,6 +3,7 @@
 // a grip drags (or arrow keys move) up and down. On a narrow page one column shows at a time. Core runs every sign-in
 // and keeps the credentials; this page only shows what Core asks and sends back the answers. A secret answer is typed
 // into a password field and never shown again.
+
 import type {
   ExtraModelKind,
   ExtraModels,
@@ -45,8 +46,8 @@ import {
 } from "lucide-react";
 import { type FormEvent, type ReactNode, useEffect, useState } from "react";
 import { usePreferences } from "@/features/preferences/use-preferences.tsx";
-import { call } from "../../lib/api.ts";
-import { useFetched } from "../../lib/use-fetched.ts";
+import { call, read } from "@/lib/api.ts";
+import { useFetched } from "@/lib/use-fetched.ts";
 import { ModelLogo, ProviderLogo } from "./ProviderLogo.tsx";
 
 /** "Echo" or "OpenAI · gpt-5.6-sol", for the header. */
@@ -356,14 +357,11 @@ function ModelColumn({
   // biome-ignore lint/correctness/useExhaustiveDependencies: what a sign-in reaches changes when it is made or ended.
   useEffect(() => {
     let live = true;
-    void fetch(`/api/providers/${provider.id}/models`)
-      .then((response) => response.json())
-      .then((body: { models: ModelInfo[] }) => {
-        if (live) setModels(body.models);
-      })
-      .catch(() => {
-        if (live) setModels([]);
-      });
+    void read<{ models: ModelInfo[] }>(
+      `/api/providers/${provider.id}/models`,
+    ).then((body) => {
+      if (live) setModels(body?.models ?? []);
+    });
     return () => {
       live = false;
     };

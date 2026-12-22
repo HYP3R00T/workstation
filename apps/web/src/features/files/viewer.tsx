@@ -1,6 +1,7 @@
 // The file viewer: a file of the conversation's project shown in the right-hand panel's Outputs tab. HTML renders in a
 // frame with scripts off (a button allows them), images zoom, Markdown and code read as in the chat. The file comes
 // from Core, which refuses any path outside the project's folders.
+
 import type { SkillFileContent } from "@workstation/protocol";
 import { cn, ErrorLine, Hint, IconButton } from "@workstation/ui";
 import {
@@ -24,6 +25,7 @@ import {
 } from "react";
 import { Markdown, MarkdownCode } from "@/features/chat/Markdown.tsx";
 import { useOpenToolbox } from "@/features/split/pane.tsx";
+import { request } from "@/lib/api.ts";
 import { type FileKind, kindOf, languageOf, nameOf } from "./kinds.ts";
 
 /** The conversation whose project folder a path in a reply is relative to. */
@@ -113,20 +115,13 @@ export function FileViewer({
     setScripts(false);
     setZoom(-1);
     let current = true;
-    void fetch(`/api/files?${query}`)
-      .then(async (response) => {
-        if (!response.ok)
-          throw new Error(
-            (
-              (await response.json().catch(() => undefined)) as {
-                error?: string;
-              }
-            )?.error ?? "Core cannot show this file.",
-          );
-        return (await response.json()) as SkillFileContent;
-      })
-      .then((body) => current && setContent(body))
-      .catch((error: Error) => current && setFailed(error.message));
+    void request<SkillFileContent>("GET", `/api/files?${query}`).then(
+      (answer) => {
+        if (!current) return;
+        if (answer.ok) setContent(answer.value);
+        else setFailed(answer.problem);
+      },
+    );
     return () => {
       current = false;
     };

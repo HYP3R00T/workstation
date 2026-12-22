@@ -7,6 +7,7 @@
 // `composerAction`: Send; Stop while the agent works and the box is empty; Steer (the default) or Queue once something
 // is typed, with Stop kept beside it and Alt+Enter doing the other; Continue after a stopped or failed answer. Images
 // come in from "+", a paste or a drop, and show above the text until sent.
+
 import type { ImageAttachment, ProjectPaths } from "@workstation/protocol";
 import { SKILL_GROUPS } from "@workstation/protocol";
 import {
@@ -48,7 +49,8 @@ import { FolderChooser } from "@/components/FolderChooser.tsx";
 import { AgentFace } from "@/features/agents/AgentFace.tsx";
 import type { AgentRef } from "@/features/agents/use-agents.ts";
 import { usePreferences } from "@/features/preferences/use-preferences.tsx";
-import { groupTitle } from "@/features/skills/groups.ts";
+import { groupTitle } from "@/features/switches/skill-groups.ts";
+import { read } from "@/lib/api.ts";
 import { mayFocusComposer, pageSurroundings } from "./composer-focus.ts";
 import { composerAction, type WhenBusy } from "./composer-state.ts";
 import type { SkillRef } from "./mentions.tsx";
@@ -313,14 +315,11 @@ export function Composer({
     let current = true;
     const timer = setTimeout(
       () => {
-        void fetch(
+        void read<ProjectPaths>(
           `/api/paths?${pathScope}&query=${encodeURIComponent(pathQuery)}`,
-        )
-          .then((response) => (response.ok ? response.json() : undefined))
-          .then((body: ProjectPaths | undefined) => {
-            if (current && body !== undefined) setPaths(body);
-          })
-          .catch(() => undefined);
+        ).then((body) => {
+          if (current && body !== undefined) setPaths(body);
+        });
       },
       pathQuery === "" ? 0 : 90,
     );

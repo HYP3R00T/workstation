@@ -3,42 +3,35 @@
 // and its switch, and opens to the description the model gets, the JSON schema of its arguments, and its code
 // (read-only). Below the groups:
 // the web tools, code mode's settings, the image and decision models, and the limits Durable fixes.
+
 import type {
   ExtraModelKind,
   ExtraModels,
   ToolCatalog,
-  ToolGroup,
   ToolInfo,
-  ToolSourceFile,
 } from "@workstation/protocol";
 import { settingDefinition } from "@workstation/protocol/settings";
 import {
-  CodeBlock,
-  CodeBlockActions,
-  CodeBlockContent,
-  CodeBlockCopyButton,
   ErrorLine,
   FilterBox,
   Hint,
   IconButton,
-  ListRow,
   Section,
   SettingSelect,
   SettingsGroup,
   SettingsRow,
   StatusDot,
   Switch,
-  SwitchGroup,
 } from "@workstation/ui";
-import {
-  CodeIcon,
-  FolderXIcon,
-  RefreshCwIcon,
-  TerminalSquareIcon,
-  XIcon,
-} from "lucide-react";
+import { RefreshCwIcon, TerminalSquareIcon } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { toolGroupIcon } from "@/features/setup/tool-icons.ts";
+import { toolItems } from "@/features/switches/groups.tsx";
+import {
+  type SwitchItem,
+  SwitchList,
+} from "@/features/switches/SwitchList.tsx";
+import { ToolDetails } from "@/features/switches/ToolDetails.tsx";
+import { read, request } from "@/lib/api.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
 import { DeclaredRows, Fact } from "./rows.tsx";
 import { usePreferences } from "./use-preferences.tsx";
@@ -50,22 +43,17 @@ export function ToolsPage() {
   const [error, setError] = useState<string>();
 
   useEffect(() => {
-    void fetch("/api/tools")
-      .then((response) => (response.ok ? response.json() : undefined))
-      .then((body: ToolCatalog | undefined) => setCatalog(body))
-      .catch(() => setError("Core did not answer. Is it running?"));
+    void request<ToolCatalog>("GET", "/api/tools").then((answer) =>
+      answer.ok ? setCatalog(answer.value) : setError(answer.problem),
+    );
   }, []);
 
   const put = useCallback(async (path: string, body: unknown) => {
     setError(undefined);
-    const response = await fetch(path, {
-      method: "PUT",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(body),
-    }).catch(() => undefined);
-    if (!response?.ok) return setError("The change could not be saved.");
+    const answer = await request<ToolCatalog>("PUT", path, body);
+    if (!answer.ok) return setError(answer.problem);
     // The answer leaves out schemas and origins: keep those from the first read.
-    const next = (await response.json()) as ToolCatalog;
+    const next = answer.value;
     setCatalog((current) =>
       current === undefined
         ? next
@@ -84,18 +72,23 @@ export function ToolsPage() {
   const allTools = allGroups.flatMap((group) => group.tools);
   const isOn = (tool: ToolInfo) =>
     (catalog?.defaults[tool.name] ?? tool.enabledByDefault) === true;
-  const groups = (catalog?.groups ?? [])
-    .filter((group) => group.scope === undefined)
-    .map((group) => ({
-      group,
-      tools: group.tools.filter(
-        (tool) =>
-          needle === "" ||
-          tool.name.toLowerCase().includes(needle) ||
-          tool.label.toLowerCase().includes(needle),
-      ),
-    }))
-    .filter(({ tools }) => tools.length > 0);
+  const matches = (item: SwitchItem) =>
+    needle === "" ||
+    item.name.toLowerCase().includes(needle) ||
+    item.label.toLowerCase().includes(needle);
+  const groups = toolItems(allGroups, (tool) => ({
+    on: isOn(tool),
+    switchLabel: `${tool.label} on the machine`,
+    row: {
+      titleClassName: "w-44 shrink-0",
+      meta: tool.name,
+      label: `${tool.label} details`,
+      muted: !isOn(tool),
+      children: <ToolDetails tool={tool} />,
+    },
+  }))
+    .map((group) => ({ ...group, shown: group.items.filter(matches) }))
+    .filter((group) => group.shown.length > 0);
 
   return (
     <div className="flex flex-col py-2">
@@ -118,40 +111,13 @@ export function ToolsPage() {
           countLabel="tools switched on for the machine"
           className="px-2 pt-6"
         >
-          {groups.map(({ group, tools }) => {
-            const Icon = toolGroupIcon(group.id);
-            return (
-              <SwitchGroup
-                key={group.id}
-                id={`tools:${group.id}`}
-                title={group.name}
-                icon={<Icon />}
-                hint={`${group.description}${group.needsFolder ? " Needs a project folder." : ""}`}
-                on={group.tools.filter(isOn).length}
-                of={group.tools.length}
-                switchLabel={`All ${group.name} tools on the machine`}
-                onToggle={(checked) =>
-                  void put("/api/tools", {
-                    tools: Object.fromEntries(
-                      group.tools.map((tool) => [tool.name, checked]),
-                    ),
-                  })
-                }
-              >
-                {tools.map((tool) => (
-                  <ToolRow
-                    key={tool.name}
-                    group={group}
-                    tool={tool}
-                    on={isOn(tool)}
-                    onSwitch={(on) =>
-                      put("/api/tools", { tools: { [tool.name]: on } })
-                    }
-                  />
-                ))}
-              </SwitchGroup>
-            );
-          })}
+          <SwitchList
+            id="tools"
+            noun="tools"
+            where=" on the machine"
+            groups={groups}
+            onChange={(tools) => void put("/api/tools", { tools })}
+          />
         </Section>
       )}
       {needle === "" ? (
@@ -192,7 +158,7 @@ function ShortOutput() {
   const [checking, setChecking] = useState(false);
   const recheck = async () => {
     setChecking(true);
-    await fetch("/api/tools/rtk?refresh=1").catch(() => undefined);
+    await read("/api/tools/rtk?refresh=1");
     reload();
     setChecking(false);
   };
@@ -351,138 +317,6 @@ function ExtraModelRow({
   );
 }
 
-function ToolRow({
-  group,
-  tool,
-  on,
-  onSwitch,
-}: {
-  group: ToolGroup;
-  tool: ToolInfo;
-  on: boolean;
-  onSwitch: (on: boolean) => Promise<void>;
-}) {
-  const blocks = {
-    description: (
-      <Detail key="description" title="What it does">
-        <p className="text-xs leading-relaxed">{tool.description}</p>
-      </Detail>
-    ),
-    schema: (
-      <Detail key="schema" title="Arguments (JSON schema)">
-        <CodeBlock size="sm" aria-label={`${tool.name} schema`}>
-          <CodeBlockActions>
-            <CodeBlockCopyButton
-              value={JSON.stringify(tool.parameters ?? {}, null, 2)}
-              aria-label={`Copy ${tool.name} schema`}
-            />
-          </CodeBlockActions>
-          <CodeBlockContent wrap className="max-h-80 text-xs">
-            {JSON.stringify(tool.parameters ?? {}, null, 2)}
-          </CodeBlockContent>
-        </CodeBlock>
-      </Detail>
-    ),
-    code: <Source key="code" group={group} tool={tool} />,
-  };
-  return (
-    <ListRow
-      indent={1}
-      title={tool.label}
-      titleClassName="w-44 shrink-0"
-      meta={tool.name}
-      label={`${tool.label} details`}
-      muted={!on}
-      status={
-        group.needsFolder ? (
-          <Hint
-            label="Needs a project folder"
-            render={<span className="text-muted-foreground" />}
-          >
-            <FolderXIcon className="size-3.5" />
-          </Hint>
-        ) : undefined
-      }
-      switchProps={{
-        checked: on,
-        onChange: (checked) => void onSwitch(checked),
-        label: `${tool.label} on the machine`,
-      }}
-    >
-      {[blocks.description, blocks.schema, blocks.code]}
-    </ListRow>
-  );
-}
-
-function Detail({
-  title,
-  children,
-}: {
-  title: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="flex flex-col gap-1">
-      <h3 className="text-xs font-semibold text-foreground/80">{title}</h3>
-      {children}
-    </div>
-  );
-}
-
-/** Where the code is; its text is read when asked for, read-only. */
-function Source({ group, tool }: { group: ToolGroup; tool: ToolInfo }) {
-  const [file, setFile] = useState<ToolSourceFile>();
-  const [error, setError] = useState<string>();
-  const origin = tool.origin;
-  const hasFile = origin?.file !== undefined;
-  const show = async () => {
-    if (file !== undefined) return setFile(undefined);
-    setError(undefined);
-    const response = await fetch(
-      `/api/tools/source?name=${encodeURIComponent(tool.name)}`,
-    ).catch(() => undefined);
-    if (response?.ok) setFile((await response.json()) as ToolSourceFile);
-    else setError("Core cannot show this tool's code.");
-  };
-  return (
-    <Detail title="Code">
-      <div className="flex items-center gap-2 text-xs">
-        <Hint
-          label={origin?.file}
-          render={<span className="min-w-0 flex-1 truncate" />}
-        >
-          {origin?.source ?? group.kind}
-          {origin?.file === undefined ? "" : ` · ${origin.file}`}
-        </Hint>
-        {hasFile ? (
-          <IconButton
-            label={file === undefined ? "Show the code" : "Hide the code"}
-            onClick={() => void show()}
-          >
-            {file === undefined ? <CodeIcon /> : <XIcon />}
-          </IconButton>
-        ) : null}
-      </div>
-      {error === undefined ? null : (
-        <p className="text-xs text-destructive">{error}</p>
-      )}
-      {file === undefined ? null : (
-        <CodeBlock size="sm" aria-label={`${tool.name} code`}>
-          <CodeBlockActions>
-            <CodeBlockCopyButton
-              value={file.text}
-              aria-label={`Copy ${tool.name} code`}
-            />
-          </CodeBlockActions>
-          <CodeBlockContent wrap className="max-h-80 text-xs">
-            {file.text}
-          </CodeBlockContent>
-        </CodeBlock>
-      )}
-    </Detail>
-  );
-}
-
 type FoundCommand = { name: string; for: string; path?: string };
 
 /**
@@ -490,25 +324,21 @@ type FoundCommand = { name: string; for: string; path?: string };
  * the window comes back into view, so a program installed in a terminal meanwhile shows without a reload.
  */
 function CommandLine() {
-  const [commands, setCommands] = useState<FoundCommand[]>();
+  const { value, reload } = useFetched<{ commands: FoundCommand[] }>(
+    "/api/machine/commands",
+  );
   useEffect(() => {
     const read = () => {
-      if (document.visibilityState !== "visible") return;
-      void fetch("/api/machine/commands")
-        .then((response) => (response.ok ? response.json() : undefined))
-        .then((body: { commands: FoundCommand[] } | undefined) => {
-          if (body !== undefined) setCommands(body.commands);
-        })
-        .catch(() => undefined);
+      if (document.visibilityState === "visible") reload();
     };
-    read();
     window.addEventListener("focus", read);
     document.addEventListener("visibilitychange", read);
     return () => {
       window.removeEventListener("focus", read);
       document.removeEventListener("visibilitychange", read);
     };
-  }, []);
+  }, [reload]);
+  const commands = value?.commands;
   if (commands === undefined) return null;
   const found = commands.filter((command) => command.path !== undefined);
   return (

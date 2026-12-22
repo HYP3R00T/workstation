@@ -9,7 +9,7 @@ import type {
   UpdateProject,
   Workspace,
 } from "@workstation/protocol";
-import { call } from "@/lib/api.ts";
+import { call, create } from "@/lib/api.ts";
 
 const SELECTED_KEY = "workstation.conversation";
 
@@ -52,18 +52,8 @@ export const workspaceApi = {
   openProjectCoordinator: async (
     projectId: string,
   ): Promise<{ id: number } | { problem: string }> => {
-    const response = await fetch(`/api/projects/${projectId}/coordinator`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: "{}",
-    }).catch(() => undefined);
-    if (response === undefined)
-      return { problem: "Core did not answer. Is it running?" };
-    const body = (await response.json().catch(() => undefined)) as
-      | { id?: number; error?: string }
-      | undefined;
-    if (response.ok && body?.id !== undefined) return { id: body.id };
-    return { problem: body?.error ?? `Core answered ${response.status}.` };
+    const made = await create(`/api/projects/${projectId}/coordinator`, {});
+    return "id" in made ? made : { problem: made.error };
   },
   clearProjectCoordinator: (projectId: string) =>
     call("POST", `/api/projects/${projectId}/coordinator/clear`, {}),
@@ -114,17 +104,8 @@ export const workspaceApi = {
 export async function createConversation(
   sectionId: string | undefined,
 ): Promise<{ id: number } | { error: string }> {
-  const response = await fetch("/api/conversations", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(sectionId === undefined ? {} : { sectionId }),
-  }).catch(() => undefined);
-  if (response === undefined)
-    return { error: "Core did not answer. Is it running?" };
-  const body = (await response.json().catch(() => ({}))) as {
-    id?: number;
-    error?: string;
-  };
-  if (response.ok && body.id !== undefined) return { id: body.id };
-  return { error: body.error ?? `Core answered ${response.status}.` };
+  return create(
+    "/api/conversations",
+    sectionId === undefined ? {} : { sectionId },
+  );
 }

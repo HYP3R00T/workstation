@@ -2,6 +2,7 @@
 // open conversation's folder (its worker checkout, or its project's first folder), else the owner's home. Shells keep
 // running when the panel is hidden or the page reloads, until closed here or Core stops. The Run menu runs one of the
 // project's saved commands in a terminal of its own.
+
 import type { SavedCommand, TerminalInfo } from "@workstation/protocol";
 import {
   cn,
@@ -14,6 +15,7 @@ import {
 } from "@workstation/ui";
 import { PlayIcon, PlusIcon, SquareTerminalIcon, XIcon } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { call, read, request } from "@/lib/api.ts";
 import { type Run, runInTerminal, setTerminalOpen, takeRuns } from "./panel.ts";
 import { TerminalView } from "./TerminalView.tsx";
 
@@ -43,26 +45,16 @@ export function TerminalPanel({
     async (run?: Run) => {
       setError(undefined);
       const where = run === undefined ? cwd : run.cwd;
-      const response = await fetch("/api/terminals", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          ...(where === undefined ? {} : { cwd: where }),
-          cols: 100,
-          rows: 24,
-          ...(run === undefined
-            ? {}
-            : { run: { command: run.command, title: run.title } }),
-        }),
-      }).catch(() => undefined);
-      if (response?.ok !== true) {
-        const body = (await response?.json().catch(() => undefined)) as
-          | { error?: string }
-          | undefined;
-        setError(body?.error ?? "The terminal could not start.");
-        return;
-      }
-      const made = (await response.json()) as TerminalInfo;
+      const answer = await request<TerminalInfo>("POST", "/api/terminals", {
+        ...(where === undefined ? {} : { cwd: where }),
+        cols: 100,
+        rows: 24,
+        ...(run === undefined
+          ? {}
+          : { run: { command: run.command, title: run.title } }),
+      });
+      if (!answer.ok) return setError(answer.problem);
+      const made = answer.value;
       setShells((current) => [...(current ?? []), made]);
       setShown(made.id);
     },
@@ -74,9 +66,8 @@ export function TerminalPanel({
   // biome-ignore lint/correctness/useExhaustiveDependencies: read once when the panel opens
   useEffect(() => {
     if (opening !== undefined) return;
-    opening = fetch("/api/terminals")
-      .then((response) => (response.ok ? response.json() : undefined))
-      .then((body: { terminals: TerminalInfo[] } | undefined) => {
+    opening = read<{ terminals: TerminalInfo[] }>("/api/terminals")
+      .then((body) => {
         const found = body?.terminals ?? [];
         setShells((current) => [
           ...found,
@@ -104,7 +95,7 @@ export function TerminalPanel({
   );
 
   const close = (id: string) => {
-    void fetch(`/api/terminals/${id}`, { method: "DELETE" });
+    void call("DELETE", `/api/terminals/${id}`);
     const rest = (shells ?? []).filter((item) => item.id !== id);
     setShells(rest);
     if (shown === id) setShown(rest.at(-1)?.id);

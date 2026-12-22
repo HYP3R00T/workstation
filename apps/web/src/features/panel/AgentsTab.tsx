@@ -16,13 +16,11 @@ import { ActivityMessage } from "@/features/chat/ActivityMessage.tsx";
 import { Markdown } from "@/features/chat/Markdown.tsx";
 import { ToolSteps } from "@/features/chat/ToolSteps.tsx";
 import { useSubagents } from "@/features/chat/WorkerTray.tsx";
-import {
-  takeAgentRequest,
-  useAgentRequest,
-} from "@/features/panel/open-agent.ts";
 import { SetupSection } from "@/features/setup/SetupSection.tsx";
 import { label, state } from "@/features/tasks/task-text.ts";
 import { call } from "@/lib/api.ts";
+import { useFetched } from "@/lib/use-fetched.ts";
+import { takeAgentRequest, useAgentRequest } from "./open-agent.ts";
 
 function elapsed(since: number | undefined, now: number): string {
   if (since === undefined) return "";
@@ -243,29 +241,12 @@ function AgentTranscript({
   agent: SubagentInfo;
   onBack: () => void;
 }) {
-  const [items, setItems] = useState<Item[]>();
-  const [problem, setProblem] = useState<string>();
-  useEffect(() => {
-    let current = true;
-    const read = () =>
-      void fetch(`/api/agents/${agent.id}/messages?limit=100`)
-        .then(async (response) => {
-          if (!response.ok) throw new Error(String(response.status));
-          return (await response.json()) as Page;
-        })
-        .then((page) => {
-          if (current) setItems(page.items);
-        })
-        .catch(() => {
-          if (current) setProblem("Its transcript could not be read.");
-        });
-    read();
-    const timer = agent.running ? setInterval(read, 2000) : undefined;
-    return () => {
-      current = false;
-      if (timer !== undefined) clearInterval(timer);
-    };
-  }, [agent.id, agent.running]);
+  const { value: page, failed } = useFetched<Page>(
+    `/api/agents/${agent.id}/messages?limit=100`,
+    agent.running ? 2000 : 0,
+  );
+  const items = page?.items;
+  const problem = failed ? "Its transcript could not be read." : undefined;
   const results = new Map(
     (items ?? []).flatMap((item) =>
       item.kind === "toolResult" ? [[item.callId, item] as const] : [],

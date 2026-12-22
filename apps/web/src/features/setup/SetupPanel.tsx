@@ -6,25 +6,37 @@
 
 import type {
   AgentDefCatalog,
+  AgentState,
   ConversationSetup,
   Project,
-  SetTools,
   SkillCatalog,
+  SkillState,
   ToolCatalog,
   ToolState,
   UsageSummary,
   Workspace,
 } from "@workstation/protocol";
-import { ListRow, SwitchGroup } from "@workstation/ui";
-import { useCallback, useEffect, useState } from "react";
+import { ErrorLine } from "@workstation/ui";
+import { type ReactNode, useMemo, useState } from "react";
 import { UsageChip } from "@/features/chat/UsageChip.tsx";
 import { ContextTab } from "@/features/panel/ContextTab.tsx";
-import { call } from "@/lib/api.ts";
-import { AgentsSection } from "./AgentsSection.tsx";
+import {
+  agentItems,
+  skillItems,
+  toolItems,
+} from "@/features/switches/groups.tsx";
+import { SwitchList, SwitchRows } from "@/features/switches/SwitchList.tsx";
+import { switchable } from "@/features/switches/skill-groups.ts";
+import {
+  type SwitchChange,
+  type SwitchKind,
+  type SwitchLevel,
+  setSwitches,
+} from "@/features/switches/switches.ts";
+import { useFetched } from "@/lib/use-fetched.ts";
+import { compact } from "./ContextBreakdown.tsx";
 import { FinalPromptButton } from "./FinalPrompt.tsx";
 import { SetupSection } from "./SetupSection.tsx";
-import { SkillsSection } from "./SkillsSection.tsx";
-import { toolGroupIcon } from "./tool-icons.ts";
 
 /** What the main area shows: a conversation, or a new one in a project (or none) that is not sent yet. */
 export type SetupTarget =
@@ -43,117 +55,64 @@ export function SetupPanel({
   /** What the conversation has spent, for the header. */
   usage?: UsageSummary | undefined;
 }) {
-  const [setup, setSetup] = useState<ConversationSetup>();
-  const [catalog, setCatalog] = useState<ToolCatalog>();
-  const [skillCatalog, setSkillCatalog] = useState<SkillCatalog>();
-  const [agentCatalog, setAgentCatalog] = useState<AgentDefCatalog>();
   const [error, setError] = useState<string>();
   const id = target.kind === "conversation" ? target.id : undefined;
   const busy = target.kind === "conversation" && target.busy;
-  const draftProject = target.kind === "draft" ? target.project : undefined;
-  /** Bumped to read the setup again after an edit here. */
-  const [reads, setReads] = useState(0);
-  const reload = useCallback(() => setReads((count) => count + 1), []);
-
+  const draft = target.kind === "draft";
+  const project = draft ? target.project : undefined;
   // Read again when the workspace changes (a project's tools or folders) and when an answer ends (its context).
-  // biome-ignore lint/correctness/useExhaustiveDependencies: workspace, busy and reads are the reasons to read again
-  useEffect(() => {
-    let current = true;
-    const read = <T,>(path: string, use: (body: T) => void) =>
-      void fetch(path)
-        .then((response) => (response.ok ? response.json() : undefined))
-        .then((body: T | undefined) => {
-          if (current && body !== undefined) use(body);
-        })
-        .catch(() => undefined);
-    if (id === undefined) {
-      setSetup(undefined);
-      read<ToolCatalog>("/api/tools", setCatalog);
-      read<SkillCatalog>(
-        draftProject === undefined
-          ? "/api/skills"
-          : `/api/skills?project=${draftProject.id}`,
-        setSkillCatalog,
-      );
-      read<AgentDefCatalog>(
-        draftProject === undefined
-          ? "/api/agent-defs"
-          : `/api/agent-defs?project=${draftProject.id}`,
-        setAgentCatalog,
-      );
-    } else read<ConversationSetup>(`/api/conversations/${id}/setup`, setSetup);
-    return () => {
-      current = false;
-    };
-  }, [id, draftProject?.id, workspace, busy, reads]);
+  const again = useMemo(() => ({ workspace, busy }), [workspace, busy]);
+  const scope = project === undefined ? "" : `?project=${project.id}`;
+  const setup = useFetched<ConversationSetup>(
+    draft ? undefined : `/api/conversations/${id}/setup`,
+    0,
+    again,
+  );
+  const catalog = useFetched<ToolCatalog>(
+    draft ? "/api/tools" : undefined,
+    0,
+    again,
+  );
+  const skillCatalog = useFetched<SkillCatalog>(
+    draft ? `/api/skills${scope}` : undefined,
+    0,
+    again,
+  );
+  const agentCatalog = useFetched<AgentDefCatalog>(
+    draft ? `/api/agent-defs${scope}` : undefined,
+    0,
+    again,
+  );
 
-  /** Sends a change of switches to the conversation, or, for a new one, to its project or the defaults. */
-  const send = useCallback(
-    async (
-      kind: "tools" | "skills" | "agents",
-      change: Record<string, boolean | null>,
-    ) => {
-      setError(undefined);
-      const what = kind;
-      if (id !== undefined) {
-        const response = await fetch(`/api/conversations/${id}/${kind}`, {
-          method: "PUT",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ [kind]: change }),
-        }).catch(() => undefined);
-        if (response?.ok)
-          setSetup((await response.json()) as ConversationSetup);
-        else setError(`The ${what} could not be changed.`);
-        return;
-      }
-      const failed = await call(
-        "PUT",
-        draftProject === undefined
-          ? kind === "agents"
-            ? "/api/agent-defs/switches"
-            : `/api/${kind}`
-          : `/api/projects/${draftProject.id}/${kind}`,
-        { [kind]: change },
-      );
-      if (failed !== undefined) setError(failed);
-      else if (kind === "skills" || kind === "agents") reload();
-      else if (draftProject === undefined)
-        setCatalog((current) =>
-          current === undefined
-            ? current
-            : {
-                ...current,
-                defaults: Object.fromEntries(
-                  Object.entries({ ...current.defaults, ...change }).filter(
-                    (entry): entry is [string, boolean] => entry[1] !== null,
-                  ),
-                ),
-              },
-        );
-    },
-    [id, draftProject, reload],
-  );
-  const change = useCallback(
-    (tools: SetTools["tools"]) => send("tools", tools),
-    [send],
-  );
+  /** A change goes to the conversation, or, for a new one, to its project or the machine. */
+  const level: SwitchLevel =
+    id !== undefined
+      ? { at: "conversation", id }
+      : project !== undefined
+        ? { at: "project", id: project.id }
+        : { at: "machine" };
+  const change = async (kind: SwitchKind, values: SwitchChange) => {
+    setError(await setSwitches(level, kind, values));
+    for (const read of [setup, catalog, skillCatalog, agentCatalog])
+      read.reload();
+  };
 
   const stored = workspace?.conversations.find((item) => item.id === id);
   const isCoordinator =
     id !== undefined &&
     (id === workspace?.coordinator || stored?.coordinatorOf !== undefined);
-  const rawGroups =
-    setup?.groups ??
-    (catalog === undefined ? undefined : draftGroups(catalog, draftProject));
-  const groups = rawGroups?.filter(
-    (group) => isCoordinator || group.id !== "admin",
-  );
-  const tools = groups?.flatMap((group) => group.tools) ?? [];
+  const groups = (
+    setup.value?.groups ??
+    (catalog.value === undefined ? [] : draftGroups(catalog.value, project))
+  ).filter((group) => isCoordinator || group.id !== "admin");
+  const tools = groups.flatMap((group) => group.tools);
   const toolsOn = tools.filter(
     (tool) => tool.enabled && tool.unavailable === undefined,
   ).length;
-  const skills = setup?.skills ?? skillCatalog?.skills;
-  const agents = setup?.agents ?? agentCatalog?.agents;
+  const skills = (setup.value?.skills ?? skillCatalog.value?.skills)?.filter(
+    (skill) => skill.status === "ok",
+  );
+  const agents = setup.value?.agents ?? agentCatalog.value?.agents;
 
   return (
     <div className="flex flex-col gap-5 px-3 pt-3 pb-6 text-sm">
@@ -173,29 +132,120 @@ export function SetupPanel({
         title="Tools"
         summary={tools.length === 0 ? "—" : `${toolsOn}/${tools.length}`}
       >
-        {groups?.map((group) => (
-          <ToolGroupRow key={group.id} group={group} onChange={change} />
-        ))}
+        <SwitchList
+          id="tools"
+          noun="tools"
+          groups={toolItems(groups, (tool) => ({
+            on: tool.enabled,
+            row: {
+              muted: tool.unavailable !== undefined,
+              hint:
+                tool.unavailable === undefined
+                  ? tool.description
+                  : `${tool.description}\n\n${tool.unavailable}`,
+            },
+          })).map((group, index) => {
+            const own = groups[index]?.tools ?? [];
+            return own.every((tool) => tool.unavailable !== undefined)
+              ? { ...group, muted: true, hint: own[0]?.unavailable }
+              : group;
+          })}
+          onChange={(values) => void change("tools", values)}
+        />
       </SetupSection>
 
       {skills === undefined ? null : (
-        <SkillsSection
-          skills={skills}
-          onChange={(change) => void send("skills", change)}
-        />
+        <SwitchSection
+          id="skills"
+          title="Skills"
+          items={skills.filter(switchable).map((skill) => skill.enabled)}
+        >
+          <SwitchList
+            id="skills"
+            noun="skills"
+            groups={skillItems(skills, (skill) => ({
+              on: skill.enabled && skill.modelInvocable,
+              row: {
+                muted: skill.dropped === true || !skill.modelInvocable,
+                hint: [skill.description, skillCost(skill), skill.path].join(
+                  "\n\n",
+                ),
+              },
+            }))}
+            onChange={(values) => void change("skills", values)}
+          />
+        </SwitchSection>
       )}
 
       {agents === undefined ? null : (
-        <AgentsSection
+        <AgentSwitches
           agents={agents}
-          onChange={(change) => void send("agents", change)}
+          onChange={(values) => void change("agents", values)}
         />
       )}
 
-      {error === undefined ? null : (
-        <p className="px-1 text-xs text-destructive">{error}</p>
-      )}
+      <ErrorLine className="px-1">{error}</ErrorLine>
     </div>
+  );
+}
+
+/** What a skill costs in the prompt, or why it is not in it. */
+function skillCost(skill: SkillState): string {
+  if (!skill.modelInvocable) return `Only with $${skill.name}`;
+  if (skill.dropped === true) return "Left out: the list is over its budget";
+  return `~${compact.format(skill.listingTokens)} tokens listed`;
+}
+
+/** An agent that is off cannot be reached with `#name` or by delegation here. */
+function AgentSwitches({
+  agents,
+  onChange,
+}: {
+  agents: readonly AgentState[];
+  onChange: (change: SwitchChange) => void;
+}) {
+  const items = agentItems(agents, (agent) => ({
+    on: agent.enabled,
+    row: { hint: [agent.description, agent.path].join("\n\n") },
+  }));
+  return (
+    <SwitchSection
+      id="agents"
+      title="Agents"
+      items={items.map((item) => item.on)}
+    >
+      <SwitchRows items={items} onChange={onChange} />
+    </SwitchSection>
+  );
+}
+
+/** A section shut at first, with how many of its switches are on. */
+function SwitchSection({
+  id,
+  title,
+  items,
+  children,
+}: {
+  id: string;
+  title: string;
+  /** Whether each is on. */
+  items: readonly boolean[];
+  children: ReactNode;
+}) {
+  const on = items.filter(Boolean).length;
+  return (
+    <SetupSection
+      defaultOpen={false}
+      id={id}
+      title={title}
+      summary={items.length === 0 ? "—" : `${on}/${items.length}`}
+    >
+      {items.length === 0 ? (
+        <p className="px-1 text-xs text-muted-foreground">None found.</p>
+      ) : (
+        children
+      )}
+    </SetupSection>
   );
 }
 
@@ -227,56 +277,4 @@ function draftGroups(
         };
       }),
     }));
-}
-
-function ToolGroupRow({
-  group,
-  onChange,
-}: {
-  group: Group;
-  onChange: (tools: SetTools["tools"]) => Promise<void>;
-}) {
-  const on = group.tools.filter((tool) => tool.enabled).length;
-  const unavailable = group.tools.every(
-    (tool) => tool.unavailable !== undefined,
-  );
-  const set = (tools: ToolState[], enabled: boolean) =>
-    void onChange(
-      Object.fromEntries(tools.map((tool) => [tool.name, enabled])),
-    );
-  const Icon = toolGroupIcon(group.id);
-  const reason = group.tools[0]?.unavailable;
-  return (
-    <SwitchGroup
-      id={`tools:${group.id}`}
-      title={group.name}
-      icon={<Icon />}
-      on={on}
-      of={group.tools.length}
-      label={`${group.name} tools`}
-      switchLabel={`All ${group.name} tools`}
-      hint={unavailable ? reason : group.description}
-      muted={unavailable}
-      onToggle={(checked) => set(group.tools, checked)}
-    >
-      {group.tools.map((tool) => (
-        <ListRow
-          key={tool.name}
-          indent={1}
-          title={tool.label}
-          muted={tool.unavailable !== undefined}
-          hint={
-            tool.unavailable === undefined
-              ? tool.description
-              : `${tool.description}\n\n${tool.unavailable}`
-          }
-          switchProps={{
-            checked: tool.enabled,
-            label: tool.label,
-            onChange: (checked) => set([tool], checked),
-          }}
-        />
-      ))}
-    </SwitchGroup>
-  );
 }

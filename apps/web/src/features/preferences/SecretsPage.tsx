@@ -29,7 +29,7 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { openProjectSettings } from "@/features/projects/open.ts";
-import { call } from "@/lib/api.ts";
+import { call, read } from "@/lib/api.ts";
 
 const NAME = /^[A-Z][A-Z0-9_]{0,63}$/;
 
@@ -94,12 +94,12 @@ export function SecretsList({
   const scope =
     project === undefined ? "" : `?project=${encodeURIComponent(project)}`;
   const load = useCallback(async () => {
-    const response = await fetch(`/api/secrets${scope}`).catch(() => undefined);
-    if (response?.ok !== true) {
+    const list = (await read<{ secrets: SecretInfo[] }>(`/api/secrets${scope}`))
+      ?.secrets;
+    if (list === undefined) {
       setProblem("Core did not answer with the secrets.");
       return;
     }
-    const list = ((await response.json()) as { secrets: SecretInfo[] }).secrets;
     setSecrets(list);
     onNames?.(list.map((item) => item.name));
   }, [scope, onNames]);
@@ -170,13 +170,12 @@ function ProjectSecrets({
     let live = true;
     void Promise.all(
       projects.map(async (project) => {
-        const response = await fetch(
-          `/api/secrets?project=${encodeURIComponent(project.id)}`,
-        ).catch(() => undefined);
         const list =
-          response?.ok === true
-            ? ((await response.json()) as { secrets: SecretInfo[] }).secrets
-            : [];
+          (
+            await read<{ secrets: SecretInfo[] }>(
+              `/api/secrets?project=${encodeURIComponent(project.id)}`,
+            )
+          )?.secrets ?? [];
         return {
           id: project.id,
           name: project.name,

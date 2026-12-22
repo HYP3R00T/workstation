@@ -1,7 +1,9 @@
 // One shell on Core's machine, drawn with xterm.js: what it writes arrives on an event stream (all it has kept, then
 // each new piece, so a reload loses nothing), keys go back as small posts, and it follows the panel's size.
+
 import { FitAddon } from "@xterm/addon-fit";
 import { Terminal } from "@xterm/xterm";
+import { call } from "@/lib/api.ts";
 import "@xterm/xterm/css/xterm.css";
 import { useEffect, useRef } from "react";
 
@@ -15,13 +17,6 @@ function themeOf(element: HTMLElement) {
     selectionBackground: "rgba(128, 128, 128, 0.35)",
   };
 }
-
-const post = (path: string, body: unknown) =>
-  fetch(path, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(body),
-  }).catch(() => undefined);
 
 export function TerminalView({
   id,
@@ -65,7 +60,7 @@ export function TerminalView({
         if (pending === "") return;
         const chunk = pending;
         pending = "";
-        return post(`/api/terminals/${id}/input`, { data: chunk });
+        return call("POST", `/api/terminals/${id}/input`, { data: chunk });
       });
     });
     let lastSize = "";
@@ -79,7 +74,7 @@ export function TerminalView({
       const size = `${terminal.cols}x${terminal.rows}`;
       if (size === lastSize) return;
       lastSize = size;
-      void post(`/api/terminals/${id}/resize`, {
+      void call("POST", `/api/terminals/${id}/resize`, {
         cols: terminal.cols,
         rows: terminal.rows,
       });

@@ -1,6 +1,7 @@
 // The machine's load and today's tokens, read from Core on one timer each however many parts of the page show them
 // (the status bar, Home and Activity all do): a second reader shares the first one's result instead of polling again.
 // Reading stops while the page is hidden and while nothing shows them.
+
 import type {
   SubscriptionUsage,
   UsageDay,
@@ -8,6 +9,7 @@ import type {
 } from "@workstation/protocol";
 import { useSyncExternalStore } from "react";
 import { usePreferences } from "@/features/preferences/use-preferences.tsx";
+import { read as fetchJson } from "@/lib/api.ts";
 
 export type MachineLoad = {
   hostname: string;
@@ -28,9 +30,9 @@ function polled<T>(url: string, every: number) {
   const listeners = new Set<() => void>();
   const read = async () => {
     if (document.visibilityState !== "visible") return;
-    const response = await fetch(url).catch(() => undefined);
-    if (response?.ok !== true) return;
-    value = (await response.json()) as T;
+    const next = await fetchJson<T>(url);
+    if (next === undefined) return;
+    value = next;
     for (const listener of listeners) listener();
   };
   const onVisible = () => {

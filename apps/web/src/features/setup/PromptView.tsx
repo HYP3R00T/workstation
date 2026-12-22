@@ -9,7 +9,7 @@ import type {
 import { ErrorLine, IconButton, InfoTip } from "@workstation/ui";
 import { FolderOpenIcon } from "lucide-react";
 import { useEffect, useState } from "react";
-import { call } from "@/lib/api.ts";
+import { call, request } from "@/lib/api.ts";
 
 const SOURCE: Record<string, string> = {
   code: "Workstation's own text, the same for everyone.",
@@ -41,24 +41,14 @@ export function PromptView({
     const body = JSON.parse(key) as PromptPreviewRequest;
     let gone = false;
     const timer = setTimeout(() => {
-      void fetch("/api/prompt-preview", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ target: body.target, draft: body.draft }),
-      })
-        .then(async (response) =>
-          response.ok
-            ? ((await response.json()) as PromptPreview)
-            : Promise.reject(new Error()),
-        )
-        .then((next) => {
-          if (gone) return;
-          setPreview(next);
-          setProblem(undefined);
-        })
-        .catch(() => {
-          if (!gone) setProblem("Core could not build the prompt.");
-        });
+      void request<PromptPreview>("POST", "/api/prompt-preview", {
+        target: body.target,
+        draft: body.draft,
+      }).then((answer) => {
+        if (gone) return;
+        if (answer.ok) setPreview(answer.value);
+        setProblem(answer.ok ? undefined : "Core could not build the prompt.");
+      });
     }, 300);
     return () => {
       gone = true;

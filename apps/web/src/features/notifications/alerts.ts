@@ -6,7 +6,7 @@ import {
   failureText,
   type RunState,
   runState,
-} from "../conversations/run-state.ts";
+} from "@/features/conversations/run-state.ts";
 
 export type Alert = {
   id: number;

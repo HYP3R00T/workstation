@@ -1,8 +1,8 @@
 // A project's page in the main area, with two tabs. Overview says what is happening: a count for each state, what
 // needs you, the latest results, the repository and the schedules coming up. Board lays every conversation out by state.
+
 import type {
   ProjectRepositories,
-  RepositorySummary,
   Schedule,
   Workspace,
 } from "@workstation/protocol";
@@ -40,6 +40,7 @@ import { useUnreadSet } from "@/features/conversations/run-state.ts";
 import { workspaceApi } from "@/features/conversations/workspace.ts";
 import { nextText } from "@/features/schedules/form.ts";
 import { useSchedules } from "@/features/schedules/use-schedules.ts";
+import { useFetched } from "@/lib/use-fetched.ts";
 import { type Board, boardOf, COLUMNS } from "./board.ts";
 import { openProjectSettings } from "./open.ts";
 import { ago, BoardCard, ProjectBoard, usePreviews } from "./ProjectBoard.tsx";
@@ -456,31 +457,12 @@ export function LatestResults({
 }
 
 function Repositories({ projectId, now }: { projectId: string; now: number }) {
-  const [found, setFound] = useState<RepositorySummary[]>();
-  const [problem, setProblem] = useState<string>();
-  useEffect(() => {
-    let current = true;
-    const read = () =>
-      void fetch(`/api/projects/${projectId}/repositories`)
-        .then(async (response) => {
-          if (!response.ok) throw new Error(String(response.status));
-          return (await response.json()) as ProjectRepositories;
-        })
-        .then((body) => {
-          if (!current) return;
-          setFound(body.repositories);
-          setProblem(undefined);
-        })
-        .catch(() => {
-          if (current) setProblem("Core could not read the repositories.");
-        });
-    read();
-    const timer = setInterval(read, 30_000);
-    return () => {
-      current = false;
-      clearInterval(timer);
-    };
-  }, [projectId]);
+  const { value, failed } = useFetched<ProjectRepositories>(
+    `/api/projects/${projectId}/repositories`,
+    30_000,
+  );
+  const found = value?.repositories;
+  const problem = failed ? "Core could not read the repositories." : undefined;
   return (
     <Block
       title="Repository"

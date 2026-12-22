@@ -1,11 +1,24 @@
-// Calling Core's HTTP API from the page.
+// The one way the page calls Core's HTTP API: `request` for the whole answer, `read` for a value where a failure only
+// means there is none, and `call` for a change where only the problem matters. In a component, useFetched
+// (use-fetched.ts) reads a value and keeps it fresh. Event streams use EventSource where they are read.
 
-/** Calls Core; resolves undefined when it worked, or the message to show when it did not. */
-export async function call(
+export type Answer<T> =
+  | { ok: true; value: T }
+  | {
+      ok: false;
+      /** What to show: Core's own words, or that it did not answer. */
+      problem: string;
+      /** 0 when Core did not answer at all. */
+      status: number;
+      /** What Core sent with the refusal. */
+      body?: unknown;
+    };
+
+export async function request<T>(
   method: string,
   path: string,
   body?: unknown,
-): Promise<string | undefined> {
+): Promise<Answer<T>> {
   const response = await fetch(path, {
     method,
     ...(body === undefined
@@ -15,10 +28,61 @@ export async function call(
           body: JSON.stringify(body),
         }),
   }).catch(() => undefined);
-  if (response === undefined) return "Core did not answer. Is it running?";
-  if (response.ok) return undefined;
-  const error = (await response.json().catch(() => undefined)) as
-    | { error?: string }
-    | undefined;
-  return error?.error ?? `Core answered ${response.status}.`;
+  if (response === undefined)
+    return {
+      ok: false,
+      problem: "Core did not answer. Is it running?",
+      status: 0,
+    };
+  const value = (await response.json().catch(() => undefined)) as unknown;
+  if (response.ok) return { ok: true, value: value as T };
+  return {
+    ok: false,
+    problem:
+      (value as { error?: string } | undefined)?.error ??
+      `Core answered ${response.status}.`,
+    status: response.status,
+    body: value,
+  };
+}
+
+/** What a GET answers, or undefined when it failed. */
+export async function read<T>(path: string): Promise<T | undefined> {
+  const answer = await request<T>("GET", path);
+  return answer.ok ? answer.value : undefined;
+}
+
+/** Makes a change; resolves undefined when it worked, or the problem to show. */
+export async function call(
+  method: string,
+  path: string,
+  body?: unknown,
+): Promise<string | undefined> {
+  const answer = await request(method, path, body);
+  return answer.ok ? undefined : answer.problem;
+}
+
+/** Makes something Core gives an ID; resolves to the ID or the problem to show. */
+export async function create(
+  path: string,
+  body: unknown,
+): Promise<{ id: number } | { error: string }> {
+  const answer = await request<{ id: number }>("POST", path, body);
+  return answer.ok ? { id: answer.value.id } : { error: answer.problem };
+}
+
+/** Asks Core to summarize a conversation's older messages now; resolves to a problem to show, or undefined when it did. */
+export async function compactConversation(
+  id: number | undefined,
+  instructions?: string,
+): Promise<string | undefined> {
+  const answer = await request<{ compacted?: boolean }>(
+    "POST",
+    `/api/conversations/${id}/compact`,
+    instructions === undefined ? {} : { instructions },
+  );
+  if (!answer.ok) return answer.problem;
+  return answer.value.compacted === false
+    ? "There is too little to summarize yet."
+    : undefined;
 }

@@ -1,6 +1,7 @@
 // The New / Edit schedule dialog: the name and prompt first, then three short sections (When, Send to, If Core was off),
 // each a segmented choice with its inputs in a roomy row. The When section shows the next run as Core works it out, or
 // why the rule is not valid, before anything is saved.
+
 import type {
   CreateSchedule,
   Schedule,
@@ -31,6 +32,7 @@ import {
   SlidersHorizontalIcon,
 } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
+import { request } from "@/lib/api.ts";
 import {
   emptyForm,
   type FormState,
@@ -172,28 +174,21 @@ function usePreview(form: FormState): {
     if ("error" in rule) return;
     let current = true;
     const timer = setTimeout(async () => {
-      const response = await fetch("/api/schedules/preview", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ when: rule }),
-      }).catch(() => undefined);
-      if (!current || response === undefined) return;
-      const body = (await response.json().catch(() => ({}))) as {
-        nextAt?: number;
-        error?: string;
-      };
-      if (!current) return;
-      setState(
-        response.ok
-          ? {
-              key,
-              text:
-                body.nextAt === undefined
-                  ? "It would not run."
-                  : `${friendlyTime(body.nextAt, Date.now())} (${new Date(body.nextAt).toLocaleDateString()})`,
-            }
-          : { key, problem: body.error ?? "That rule is not valid." },
+      const answer = await request<{ nextAt?: number }>(
+        "POST",
+        "/api/schedules/preview",
+        { when: rule },
       );
+      if (!current || (!answer.ok && answer.status === 0)) return;
+      if (!answer.ok) return setState({ key, problem: answer.problem });
+      const { nextAt } = answer.value;
+      setState({
+        key,
+        text:
+          nextAt === undefined
+            ? "It would not run."
+            : `${friendlyTime(nextAt, Date.now())} (${new Date(nextAt).toLocaleDateString()})`,
+      });
     }, 300);
     return () => {
       current = false;

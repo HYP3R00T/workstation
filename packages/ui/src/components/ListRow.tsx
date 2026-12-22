@@ -14,9 +14,6 @@ import { Hint } from "./Hint.tsx";
 /** Height of every row, so the lists on the four pages share one rhythm. */
 export const ROW = "h-9";
 
-/** The rows inside a group: one look for every list of switches. */
-export const SWITCH_ROW = "flex h-7 items-center gap-2 pr-1";
-
 /**
  * One row: [chevron slot] [icon] name · meta ... [status] [actions] [switch]. The chevron slot is there for every row,
  * whether it opens or not, so names line up. Give `children` to make the row open.

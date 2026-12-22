@@ -2,6 +2,7 @@
 // that ended (how it went, how long, what it spent), work moving to another subscription, and Workstation starting.
 // Failed keeps only what went wrong; Errors are the failures Core handled without failing an answer. What agents spent
 // is Usage, its own space beside this one.
+
 import type { ActivityEvent, TaskInfo, Workspace } from "@workstation/protocol";
 import {
   Button,
@@ -34,6 +35,7 @@ import { useNow } from "@/features/projects/ProjectPage.tsx";
 import { label, state } from "@/features/tasks/task-text.ts";
 import { call } from "@/lib/api.ts";
 import { createStore } from "@/lib/store.ts";
+import { useFetched } from "@/lib/use-fetched.ts";
 
 const REPORT_KIND: Record<string, string> = {
   storage_failed: "Storage failed",
@@ -221,34 +223,24 @@ function dayName(at: number, now: number): string {
 
 /** The newest events, read again when a conversation starts or stops working, and every half minute. */
 function useEvents(workspace: Workspace | undefined) {
-  const [events, setEvents] = useState<ActivityEvent[]>();
-  const [problem, setProblem] = useState<string>();
   const busy = (workspace?.conversations ?? [])
     .flatMap((item) => (item.busy ? [item.id] : []))
     .join();
+  const { value, failed, reload } = useFetched<{ events: ActivityEvent[] }>(
+    "/api/activity?count=500",
+    30_000,
+  );
+  // Read again at a change of what is working, and a moment later: Core writes an answer down a moment after it ends.
   // biome-ignore lint/correctness/useExhaustiveDependencies: a change of what is working is the reason
   useEffect(() => {
-    const read = async () => {
-      const response = await fetch("/api/activity?count=500").catch(
-        () => undefined,
-      );
-      if (response?.ok !== true)
-        return setProblem("Core did not answer with its activity.");
-      setProblem(undefined);
-      setEvents(
-        ((await response.json()) as { events: ActivityEvent[] }).events,
-      );
-    };
-    void read();
-    // Core writes an answer down a moment after it ends.
-    const soon = setTimeout(() => void read(), 1500);
-    const timer = setInterval(() => void read(), 30_000);
-    return () => {
-      clearTimeout(soon);
-      clearInterval(timer);
-    };
-  }, [busy]);
-  return { events, problem };
+    reload();
+    const soon = setTimeout(reload, 1500);
+    return () => clearTimeout(soon);
+  }, [busy, reload]);
+  return {
+    events: value?.events,
+    problem: failed ? "Core did not answer with its activity." : undefined,
+  };
 }
 
 /** How many events show before "Show more". */

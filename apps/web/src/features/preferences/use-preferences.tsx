@@ -5,6 +5,7 @@
 // - Machine settings (place `machine`: which models the picker offers, the log level) belong to the machine's
 //   Core, which keeps them with revision checks and sends every change on the event stream. The last copy is
 //   cached here so the first paint does not wait for Core.
+
 import type { KeyRule, Preferences } from "@workstation/protocol";
 import {
   type SettingKey,
@@ -22,6 +23,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { request } from "@/lib/api.ts";
 
 const CLIENT_KEY = "workstation.client";
 const MACHINE_KEY = "workstation.machine.local";
@@ -179,29 +181,22 @@ export function PreferencesProvider({
           setError("This machine's preferences are not loaded yet.");
           return;
         }
-        const response = await fetch("/api/preferences", {
-          method: "PATCH",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ revision: current.revision, set }),
-        }).catch(() => undefined);
-        if (response === undefined) {
-          setError("Core did not answer, so the change was not saved.");
-          return;
-        }
-        const body = (await response.json().catch(() => ({}))) as {
-          error?: string;
-          current?: Preferences;
-        } & Partial<Preferences>;
-        if (response.ok) {
-          adoptMachine(body as Preferences);
-          return;
-        }
-        if (response.status === 409 && body.current !== undefined) {
-          adoptMachine(body.current);
+        const answer = await request<Preferences>("PATCH", "/api/preferences", {
+          revision: current.revision,
+          set,
+        });
+        if (answer.ok) return adoptMachine(answer.value);
+        const newer = (answer.body as { current?: Preferences } | undefined)
+          ?.current;
+        if (answer.status === 409 && newer !== undefined) {
+          adoptMachine(newer);
           continue;
         }
-        setError(body.error ?? `Core answered ${response.status}.`);
-        return;
+        return setError(
+          answer.status === 0
+            ? "Core did not answer, so the change was not saved."
+            : answer.problem,
+        );
       }
       setError("The preferences kept changing elsewhere. Try again.");
     },
