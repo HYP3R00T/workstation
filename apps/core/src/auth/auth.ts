@@ -8,7 +8,12 @@
 //   cookie alone therefore only reads: the first page that opens with a session takes a key, keeps it for its own
 //   address, and sends it with every change.
 // - Sign-in attempts are rate limited.
-import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import {
+  createHash,
+  createHmac,
+  randomBytes,
+  timingSafeEqual,
+} from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { writePrivateFile } from "../storage/home.ts";
 
@@ -134,6 +139,17 @@ export class Auth {
     const a = Buffer.from(candidate);
     const b = Buffer.from(this.#token);
     return a.length === b.length && timingSafeEqual(a, b);
+  }
+
+  /** A key that only shows a studio's media: its frame has no sign-in. The same after a restart. */
+  mediaKey(studio: string): string {
+    return createHmac("sha256", this.#token)
+      .update(`media ${studio}`)
+      .digest("base64url");
+  }
+
+  isMediaKey(studio: string, key: string): boolean {
+    return hash(this.mediaKey(studio)) === hash(key);
   }
 
   /** A new one-time login code. */

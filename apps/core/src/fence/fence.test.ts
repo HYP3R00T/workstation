@@ -259,7 +259,7 @@ describe("code and files an agent leaves for Core to use", () => {
       "web.tsx": "export default () => {};",
       "styles.css": `@plugin ${JSON.stringify(join(folder, "plugin.mjs"))};`,
     });
-    const css = await fetch(`${s.core.url}/api/studios/stylist/web.css`, {
+    const css = await fetch(`${s.core.url}/api/studios/stylist/web`, {
       headers: { cookie: s.cookie },
     });
     await css.text();

@@ -86,7 +86,7 @@ export function StudiosList() {
           className="min-h-0 flex-1 overflow-y-auto px-2"
         >
           <ul className="flex flex-col gap-px">
-            {open.screens.map((screen) => (
+            {open.added.screens.map((screen) => (
               <li key={screen.id}>
                 <button
                   type="button"
@@ -161,7 +161,7 @@ export function StudiosList() {
             items.length === 0 ? null : (
               <Group key={title} title={title}>
                 {items.map((studio) => {
-                  const screen = loaded[studio.id]?.screens[0];
+                  const screen = loaded[studio.id]?.added.screens[0];
                   const problem = studio.error ?? loaded[studio.id]?.error;
                   const state = studioState(studio);
                   return (

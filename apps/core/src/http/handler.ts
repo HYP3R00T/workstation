@@ -36,7 +36,9 @@ import type { Rtk } from "../tools/rtk.ts";
 import type { UsageDays } from "../usage/days.ts";
 import type { Subscriptions } from "../usage/subscriptions.ts";
 import type { WidgetHost } from "../widgets/host.ts";
+import { FRAME_POLICY } from "./apart.ts";
 import { Call, SENT } from "./router.ts";
+import { sendMedia } from "./routes/files.ts";
 import { apiRoutes } from "./routes.ts";
 import { Streams, sendError, sendJson } from "./wire.ts";
 
@@ -100,6 +102,9 @@ const TYPES: Record<string, string> = {
   ".json": "application/json",
   ".woff2": "font/woff2",
 };
+
+/** Changes that need no page key: taking it, and telling of an error in a page, which only writes to the log. */
+const ANY_PAGE = new Set(["/api/session/page", "/api/client-errors"]);
 
 function pathOf(req: IncomingMessage): string {
   return (req.url ?? "/").split("?")[0] ?? "/";
@@ -175,13 +180,18 @@ export function createHandler(options: HttpOptions) {
   ): Promise<void> {
     if (req.method === "POST" && url.pathname === "/api/login-links")
       return loginLink(req, res);
+    const media = /^\/api\/studio-media\/([\w-]+)\/([\w-]+)$/.exec(
+      url.pathname,
+    );
+    if (req.method === "GET" && media !== null)
+      return studioMedia(req, res, url, media[1] ?? "", media[2] ?? "");
     const session = auth.session(readCookie(req.headers.cookie, cookieName()));
     if (session === undefined)
       return sendError(res, 401, "Sign in with a login link first.");
     const key = req.headers[PAGE_KEY];
     if (
       req.method !== "GET" &&
-      url.pathname !== "/api/session/page" &&
+      !ANY_PAGE.has(url.pathname) &&
       !auth.isPage(session, typeof key === "string" ? key : undefined)
     )
       return sendError(
@@ -191,6 +201,30 @@ export function createHandler(options: HttpOptions) {
       );
     const answer = await answerApi(new Call(req, res, url, session));
     if (answer !== SENT) sendJson(res, answer.status, answer.body);
+  }
+
+  /** A file a studio's frame shows, from the folders of the studio's own project. The frame has a key and no session. */
+  async function studioMedia(
+    req: IncomingMessage,
+    res: ServerResponse,
+    url: URL,
+    id: string,
+    key: string,
+  ): Promise<void> {
+    const project = options.studios?.get(id).projectId;
+    if (!auth.isMediaKey(id, key) || project === undefined)
+      return sendError(res, 401, "This is not a key for that studio.");
+    // The frame's origin is its own, so a picture is readable there only with this.
+    res.setHeader("access-control-allow-origin", "*");
+    const { folders } = options.conversation;
+    await sendMedia(
+      req,
+      res,
+      await folders.projectFileRealPath(
+        { project },
+        url.searchParams.get("path") ?? "",
+      ),
+    );
   }
 
   async function staticFile(
@@ -223,6 +257,12 @@ export function createHandler(options: HttpOptions) {
       res.writeHead(503, { "content-type": "text/plain; charset=utf-8" });
       res.end("The web app is not built. Run `mise run build`.\n");
       return;
+    }
+    // The built files are nobody's secret, and a studio's frame, which has an origin of its own, loads them too.
+    res.setHeader("access-control-allow-origin", "*");
+    if (path === join(dist, "studio-frame.html")) {
+      res.setHeader("x-frame-options", "SAMEORIGIN");
+      res.setHeader("content-security-policy", FRAME_POLICY);
     }
     const immutable = path.includes(`${sep}assets${sep}`);
     res.writeHead(200, {

@@ -2,6 +2,7 @@
 
 import { createReadStream } from "node:fs";
 import { readFile, stat } from "node:fs/promises";
+import type { IncomingMessage, ServerResponse } from "node:http";
 import { extname } from "node:path";
 import {
   OpenPicker,
@@ -102,57 +103,65 @@ export function filesRoutes({ on, options }: Api): void {
   // A video, sound, picture or PDF in a project's folders, for the viewer or a studio's screen: sent in the ranges
   // the browser asks for, so a long video plays and seeks without being read whole.
   on("GET", "/api/files/media", async (c) => {
-    const { req, res } = c;
     const real = await conversation.folders.projectFileRealPath(
       c.place(),
       c.query("path") ?? "",
     );
-    const type = MEDIA_TYPES[extname(real).toLowerCase()];
-    if (type === undefined)
-      throw new RequestError(
-        415,
-        "Only video, sound, pictures and PDF files are sent.",
-      );
-    const size = (await stat(real)).size;
-    const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range ?? "");
-    let start = 0;
-    let end = size - 1;
-    if (range !== null) {
-      if (range[1] === "" && range[2] !== "")
-        start = Math.max(0, size - Number(range[2]));
-      else {
-        start = Number(range[1] || 0);
-        if (range[2] !== "") end = Math.min(end, Number(range[2]));
-      }
-      if (start > end || start >= size) {
-        res.writeHead(416, { "content-range": `bytes */${size}` });
-        res.end();
-        return SENT;
-      }
-    }
-    res.writeHead(range === null ? 200 : 206, {
-      "content-type": type,
-      "content-length": end - start + 1,
-      "accept-ranges": "bytes",
-      "cache-control": "no-store",
-      // The viewer shows a PDF in a frame of the app itself.
-      ...(type === "application/pdf"
-        ? {
-            "x-frame-options": "SAMEORIGIN",
-            "content-security-policy": "frame-ancestors 'self'",
-          }
-        : {}),
-      ...(range === null
-        ? {}
-        : { "content-range": `bytes ${start}-${end}/${size}` }),
-    });
-    if (size === 0) {
-      res.end();
-      return SENT;
-    }
-    const stream = createReadStream(real, { start, end });
-    stream.on("error", () => res.destroy());
-    stream.pipe(res);
+    await sendMedia(c.req, c.res, real);
     return SENT;
   });
+}
+
+/** Sends the part of a media file that was asked for. */
+export async function sendMedia(
+  req: IncomingMessage,
+  res: ServerResponse,
+  real: string,
+): Promise<void> {
+  const type = MEDIA_TYPES[extname(real).toLowerCase()];
+  if (type === undefined)
+    throw new RequestError(
+      415,
+      "Only video, sound, pictures and PDF files are sent.",
+    );
+  const size = (await stat(real)).size;
+  const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range ?? "");
+  let start = 0;
+  let end = size - 1;
+  if (range !== null) {
+    if (range[1] === "" && range[2] !== "")
+      start = Math.max(0, size - Number(range[2]));
+    else {
+      start = Number(range[1] || 0);
+      if (range[2] !== "") end = Math.min(end, Number(range[2]));
+    }
+    if (start > end || start >= size) {
+      res.writeHead(416, { "content-range": `bytes */${size}` });
+      res.end();
+      return;
+    }
+  }
+  res.writeHead(range === null ? 200 : 206, {
+    "content-type": type,
+    "content-length": end - start + 1,
+    "accept-ranges": "bytes",
+    "cache-control": "no-store",
+    // The viewer shows a PDF in a frame of the app itself.
+    ...(type === "application/pdf"
+      ? {
+          "x-frame-options": "SAMEORIGIN",
+          "content-security-policy": "frame-ancestors 'self'",
+        }
+      : {}),
+    ...(range === null
+      ? {}
+      : { "content-range": `bytes ${start}-${end}/${size}` }),
+  });
+  if (size === 0) {
+    res.end();
+    return;
+  }
+  const stream = createReadStream(real, { start, end });
+  stream.on("error", () => res.destroy());
+  stream.pipe(res);
 }

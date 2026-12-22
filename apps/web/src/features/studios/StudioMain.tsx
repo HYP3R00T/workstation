@@ -1,8 +1,6 @@
 // A studio's screen: the studio owns the centre under a breadcrumb (the studio, the screen), its screens listed in the
-// side column, and its chat beside it on demand. It is the studio's own code: a screen that
-// throws is caught here, and a new build of the studio remounts it.
+// side column, and its chat beside it on demand.
 
-import type { StudioScreenProps } from "@workstation/studio-api";
 import {
   cn,
   Empty,
@@ -10,14 +8,14 @@ import {
   EmptyHeader,
   EmptyMedia,
   EmptyTitle,
-  ErrorBoundary,
   Hint,
   PageHeader,
 } from "@workstation/ui";
 import { LayoutGridIcon, MessageSquareIcon } from "lucide-react";
-import { createElement, type FunctionComponent, useEffect } from "react";
+import { useEffect } from "react";
 import { undo } from "./actions.tsx";
 import { useStudios } from "./runtime.ts";
+import { StudioFrame } from "./StudioFrame.tsx";
 import { select } from "./selection.ts";
 
 export function StudioMain({
@@ -32,8 +30,8 @@ export function StudioMain({
   // An address that names only the studio opens its first screen.
   const screen =
     view?.screen === ""
-      ? studio?.screens[0]
-      : studio?.screens.find((item) => item.id === view?.screen);
+      ? studio?.added.screens[0]
+      : studio?.added.screens.find((item) => item.id === view?.screen);
   // What was selected on a screen is not selected once another is open.
   // biome-ignore lint/correctness/useExhaustiveDependencies: the screen is the trigger
   useEffect(() => () => select(undefined), [view?.studio, screen?.id]);
@@ -104,15 +102,14 @@ export function StudioMain({
         data-studio={view.studio}
         className="min-h-0 flex-1 overflow-auto"
       >
-        <ErrorBoundary
-          where={`studio ${studio.info.name}`}
-          key={`${view.studio}:${view.screen}:${studio.version}`}
-        >
-          {createElement(
-            screen.component as FunctionComponent<StudioScreenProps>,
-            { params: view.params },
-          )}
-        </ErrorBoundary>
+        <StudioFrame
+          studio={studio}
+          part={{
+            kind: "screen",
+            id: screen.id,
+            props: { params: view.params },
+          }}
+        />
       </div>
     </div>
   );

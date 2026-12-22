@@ -38,6 +38,8 @@ export type Sight = {
   todo?: readonly Step[];
   /** The picture is of it alone, not of the page. */
   close?: boolean;
+  /** The frame inside it that has the words and the controls, by its name. */
+  frame?: string;
 };
 
 export const refusal = (value: string): ToolExecutionResult<never> => ({
@@ -49,7 +51,15 @@ export const refusal = (value: string): ToolExecutionResult<never> => ({
 async function look(
   page: Page,
   visit: Visit,
-  { address, target, instead = "null", missing, todo = [], close }: Sight,
+  {
+    address,
+    target,
+    instead = "null",
+    missing,
+    todo = [],
+    close,
+    frame,
+  }: Sight,
 ): Promise<{ notes: string[]; words: string; picture: string }> {
   await page.send("Network.setCookie", {
     ...visit.cookie,
@@ -61,17 +71,28 @@ async function look(
   const notes: string[] = [];
   await page.until(`!!(${target} ?? ${instead} ?? ${SETUP})`, LOAD_MS);
   let clip: object | undefined;
+  let inside: Page | undefined;
   if (await page.run<boolean>(`!!${SETUP}`))
     notes.push(
       "Workstation's first-run setup covers the page: the person has to finish or skip it.",
     );
   else if (await page.run<boolean>(`!!${target}`)) {
+    // A frame that failed to draw is taken away again, and what failed is in its place.
+    if (frame !== undefined) {
+      await page.until(
+        `document.querySelector('iframe[name=${frame}]')?.style.visibility !== 'hidden'`,
+        LOAD_MS,
+      );
+      inside = await page.within(frame);
+    }
     await delay(SETTLE_MS);
     // Its own controls, and the dialogs and menus over the page, never the app around it.
     const failed = await takeAll(
-      page,
+      inside ?? page,
       todo,
-      `[${target}, ...[...document.body.children].filter((item) => item.id !== 'root')].filter(Boolean)`,
+      inside !== undefined
+        ? "[document.body]"
+        : `[${target}, ...[...document.body.children].filter((item) => item.id !== 'root')].filter(Boolean)`,
     );
     if (failed !== undefined) notes.push(failed);
     if (close) {
@@ -81,8 +102,8 @@ async function look(
       await delay(SETTLE_MS);
     }
   } else notes.push(missing);
-  const words = await page.run<string>(
-    `(${target} ?? document.querySelector('main') ?? document.body).innerText.trim()`,
+  const words = await (inside ?? page).run<string>(
+    `(${inside === undefined ? target : "null"} ?? document.querySelector('main') ?? document.body).innerText.trim()`,
   );
   return { notes, words, picture: await page.picture(clip) };
 }

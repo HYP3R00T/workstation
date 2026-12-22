@@ -296,20 +296,15 @@ export class StudioHost {
     return this.#entry(id).problems.list;
   }
 
-  /** The bundle of a studio's screens, for the app to load. */
-  webCode(id: string): string {
+  /** The bundle of a studio's screens, and their styles: the Tailwind classes they use, and their own CSS. */
+  web(id: string): { code: string; css: string } {
     const { manifest, web } = this.#entry(id);
     if (web.code === undefined)
       throw new StudioError(
         404,
         web.error ?? `${manifest.name} has no screens built.`,
       );
-    return web.code;
-  }
-
-  /** The styles of a studio's screens: the Tailwind classes they use, and their own CSS. */
-  webStyles(id: string): string {
-    return this.#entry(id).web.css;
+    return { code: web.code, css: web.css };
   }
 
   /** Calls one of a running studio's routes. */
@@ -372,7 +367,7 @@ export class StudioHost {
       const what = redo ? "Done again" : "Undone";
       return {
         text: done.label === "" ? `${what}.` : `${what}: ${done.label}`,
-        step: done.step,
+        ...given({ step: done.step }),
       };
     } catch (error) {
       return { text: messageOf(error), isError: true };

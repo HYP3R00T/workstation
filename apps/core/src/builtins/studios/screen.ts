@@ -48,6 +48,7 @@ export function screenTool(core: {
             instead: "document.querySelector('[data-studio-missing]')",
             missing:
               "The screen did not open. Either the studio has no screen of that id, or its screens failed to load.",
+            frame: "studio-screen",
             todo: args.steps ?? [],
           };
         },

@@ -4,6 +4,7 @@ import type { WidgetInfo, Workspace } from "@workstation/protocol";
 import type { Component, StudioWidgetProps } from "@workstation/studio-api";
 import { createContext, createElement, useContext, useMemo } from "react";
 import { useStudios } from "@/features/studios/runtime.ts";
+import { StudioFrame } from "@/features/studios/StudioFrame.tsx";
 import { type Board, boardOf } from "@/state/board.ts";
 import { useUnreadSet } from "@/state/run-state.ts";
 import { OwnWidgetView } from "./OwnWidgetView.tsx";
@@ -64,6 +65,27 @@ export function addWidgets(widgets: readonly Widget[]): void {
 
 const views = new Map<string, Widget["component"]>();
 
+/** One component for each widget of a studio. */
+function studioView(studio: string, id: string): Widget["component"] {
+  const view =
+    views.get(id) ??
+    ((props: StudioWidgetProps) => {
+      const loaded = useStudios().loaded[studio];
+      return loaded === undefined
+        ? null
+        : createElement(StudioFrame, {
+            studio: loaded,
+            part: {
+              kind: "widget",
+              id: id.slice(studio.length + 1),
+              props,
+            },
+          });
+    });
+  views.set(id, view);
+  return view;
+}
+
 /** One component for each of the owner's own widgets, kept so that a change of the list does not start them again. */
 function viewOf(id: string): Widget["component"] {
   const view =
@@ -83,11 +105,13 @@ export function useWidgets(): ReadonlyMap<string, Widget> {
       new Map(
         [
           ...own,
-          ...Object.values(loaded).flatMap(({ info, widgets }) =>
-            (info.widgets ?? []).flatMap((item) => {
-              const component = widgets.get(item.id);
-              return component === undefined ? [] : [{ info: item, component }];
-            }),
+          ...Object.values(loaded).flatMap(({ info, web }) =>
+            web === undefined
+              ? []
+              : (info.widgets ?? []).map((item) => ({
+                  info: item,
+                  component: studioView(info.id, item.id),
+                })),
           ),
           ...(made ?? []).map((info) => ({ info, component: viewOf(info.id) })),
         ].map((widget) => [widget.info.id, widget]),

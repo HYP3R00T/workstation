@@ -14,6 +14,7 @@ import type {
   StudioInfo,
   StudioList,
   StudioProblems,
+  StudioWeb,
   ToolCatalog,
   Workspace,
 } from "@workstation/protocol";
@@ -108,13 +109,23 @@ describe("studios in a running Core", () => {
       (await request("GET", "/api/studios/hello/api/nothing")).status,
       404,
     );
-    const web = await request<string>("GET", "/api/studios/hello/web.js");
-    assert.match(web.body, /__workstationStudio_hello/);
-    assert.match(web.body, /__workstationShared\["react"\]/);
-    assert.doesNotMatch(web.body, /function useState/);
-    const css = await request<string>("GET", "/api/studios/hello/web.css");
-    assert.match(css.body, /\.text-2xl\b/);
-    assert.match(css.body, /\.tabular-nums\b/);
+    const { code, css, media } = (
+      await request<StudioWeb>("GET", "/api/studios/hello/web")
+    ).body;
+    assert.match(code, /__workstationStudio_hello/);
+    assert.match(code, /__workstationShared\["react"\]/);
+    assert.doesNotMatch(code, /function useState/);
+    assert.match(css, /\.text-2xl\b/);
+    assert.match(css, /\.tabular-nums\b/);
+    // Its frame has no sign-in: this key shows the studio's own media, and nothing else.
+    await writeFile(join(core.data.studioData, "hello", "dot.png"), "a dot");
+    const show = async (address: string, path: string) =>
+      (await fetch(`${core.url}${address}${encodeURIComponent(path)}`)).status;
+    const dot = join(core.data.studioData, "hello", "dot.png");
+    assert.equal(await show(media, dot), 200);
+    assert.notEqual(await show(media.replace("hello", "video"), dot), 200);
+    assert.equal(await show(media.replace(/.\?path=/, "?path="), dot), 401);
+    assert.notEqual(await show(media, core.home.token), 200);
   });
 
   test("a picture it keeps in its data folder is shown", async () => {

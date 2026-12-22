@@ -23,8 +23,8 @@ import {
 import { MarkdownCode } from "@/components/Markdown.tsx";
 import { greetingText, useHome } from "@/features/home/home.ts";
 import { dayAndTime, Scene, type SceneId } from "@/features/home/Scene.tsx";
+import { DEFAULT_FONT, type FontChoice, useFonts } from "@/lib/fonts.ts";
 import { usePreferences } from "@/state/preferences.tsx";
-import { DEFAULT_FONT, type FontChoice, useFonts } from "./fonts.ts";
 
 export type PreviewPart = "theme" | "fonts" | "home" | "reading";
 type Page = "home" | "interface";

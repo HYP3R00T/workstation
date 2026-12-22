@@ -1,43 +1,25 @@
 // The studios in the app: the list from Core, the screens and chat cards each switched-on studio registers, and its
-// events. A studio's screens are one script Core builds (studios/host.ts in Core); it takes React, the shared UI and
-// the icons from the app through `window.__workstationShared` rather than bundling its own. A rebuild is announced on
-// the app's stream, and the screens are loaded again. The design note is docs/designs/studios.md.
+// events. A studio's screens are one script Core builds (studios/host.ts in Core), and each screen, widget and card
+// runs in a frame of its own (StudioFrame.tsx), away from the app. Here a hidden one runs first, once for every build,
+// and tells what the studio has. The design note is docs/designs/studios.md.
 
 import type {
   StudioInfo,
   StudioList,
   StudioStreamEvent,
+  StudioWeb,
 } from "@workstation/protocol";
-import type {
-  Component,
-  StudioScreenProps,
-  StudioWebContext,
-  StudioWidgetProps,
-  ToolCardProps,
-} from "@workstation/studio-api";
-import {
-  createElement,
-  useEffect,
-  useState,
-  useSyncExternalStore,
-} from "react";
+import { useSyncExternalStore } from "react";
 import { read, request } from "@/lib/api.ts";
-import { ActionButton, runAction } from "./actions.tsx";
-import { select } from "./selection.ts";
+import { connect, FRAME, lookNow } from "./frame.ts";
+import type { Added } from "./frame-words.ts";
 
-type StudioScreen = {
-  id: string;
-  title: string;
-  component: Component<StudioScreenProps>;
-};
-
-type LoadedStudio = {
+export type LoadedStudio = {
   info: StudioInfo;
-  screens: StudioScreen[];
-  /** By the tool's full name, as the model calls it. */
-  cards: ReadonlyMap<string, Component<ToolCardProps>>;
-  /** By the widget's full id, `studio/widget`. */
-  widgets: ReadonlyMap<string, Component<StudioWidgetProps>>;
+  /** The tools it draws cards for and the widgets it draws are named as the studio names them. */
+  added: Added;
+  /** What its frames run. */
+  web?: StudioWeb;
   /** The build these screens came from; screens remount when it changes. */
   version: number | undefined;
   /** Why its screens could not be loaded here. */
@@ -122,93 +104,24 @@ function toolPrefix(id: string): string {
   return `${id.replace(/-/g, "_")}_`;
 }
 
-/** The studio card for a tool, if a studio drew one for it. */
+/** The studio that draws a card for a tool, and the tool's name there. */
 export function studioCard(
   name: string,
   loaded: StudiosState["loaded"] = state.loaded,
-): { studio: string; component: Component<ToolCardProps> } | undefined {
-  for (const [id, studio] of Object.entries(loaded)) {
-    const component = studio.cards.get(name);
-    if (component !== undefined) return { studio: id, component };
+): { studio: LoadedStudio; tool: string } | undefined {
+  for (const studio of Object.values(loaded)) {
+    const tool = studio.added.cards.find(
+      (item) => `${toolPrefix(studio.info.id)}${item}` === name,
+    );
+    if (tool !== undefined) return { studio, tool };
   }
   return undefined;
 }
 
-type Shared = Record<string, unknown>;
-let shared: Promise<void> | undefined;
-
-/** Puts React, the shared UI and the icons where a studio's script looks for them, once. */
-function ensureShared(): Promise<void> {
-  shared ??= (async () => {
-    const [react, jsx, dom, client, ui, icons] = await Promise.all([
-      import("react"),
-      import("react/jsx-runtime"),
-      import("react-dom"),
-      import("react-dom/client"),
-      import("@workstation/ui"),
-      import("lucide-react"),
-    ]);
-    (window as unknown as { __workstationShared: Shared }).__workstationShared =
-      {
-        react,
-        "react/jsx-runtime": jsx,
-        "react-dom": dom,
-        "react-dom/client": client,
-        "@workstation/ui": ui,
-        "lucide-react": icons,
-      };
-  })();
-  return shared;
-}
-
-async function call<T>(
-  id: string,
-  method: string,
-  path: string,
-  body?: unknown,
-): Promise<T> {
-  const answer = await request<T>(
-    method,
-    `/api/studios/${id}/api${path.startsWith("/") ? path : `/${path}`}`,
-    body,
-  );
-  if (!answer.ok) throw new Error(answer.problem);
-  return answer.value;
-}
-
-/** What a studio's route answers, read again when the studio's data changes. */
-function useRoute<T>(id: string, path: string) {
-  const [answer, setAnswer] = useState<{
-    path?: string;
-    data: T | undefined;
-    error?: string;
-  }>({ data: undefined });
-  useEffect(() => {
-    let live = true;
-    const read = () =>
-      void call<T>(id, "GET", path).then(
-        (data) => live && setAnswer({ path, data }),
-        (error: Error) =>
-          live &&
-          setAnswer((last) => ({
-            path,
-            data: last.data,
-            error: error.message,
-          })),
-      );
-    read();
-    const stop = listen(id, (type) => type === "data" && read());
-    return () => {
-      live = false;
-      stop();
-    };
-  }, [id, path]);
-  // Never the answer of another path.
-  return answer.path === path ? answer : { data: undefined };
-}
+export const openStudioConversation = (id: number) => openConversation?.(id);
 
 /** Hears a studio's events; returns what stops it. */
-function listen(
+export function listen(
   id: string,
   listener: (type: string, data: unknown) => void,
 ): () => void {
@@ -218,134 +131,56 @@ function listen(
   return () => own.delete(listener);
 }
 
-/** Puts the stylesheet of a studio's build in the page, in place of its last one. */
-function applyStyles(id: string, version: number): void {
-  const marker = `studio-styles-${id}`;
-  const link = document.createElement("link");
-  link.rel = "stylesheet";
-  link.href = `/api/studios/${id}/web.css?v=${version}`;
-  link.dataset.studio = marker;
-  const old = document.querySelectorAll(`link[data-studio="${marker}"]`);
-  // The old one goes once the new one is in, so the screen never shows unstyled.
-  link.onload = () => {
-    for (const item of old) item.remove();
-  };
-  document.head.append(link);
+const NOTHING: Added = { screens: [], cards: [], widgets: [] };
+/** How long a studio gets to say what it has. */
+const TELL_MS = 20_000;
+
+/** Runs a studio's script in a frame nobody sees, for what it adds to the app. */
+function whatItAdds(studio: StudioInfo, web: StudioWeb): Promise<Added> {
+  const frame = document.createElement("iframe");
+  frame.setAttribute("sandbox", FRAME.sandbox);
+  frame.src = FRAME.src;
+  frame.hidden = true;
+  let ended = () => {};
+  return new Promise<Added>((resolve, reject) => {
+    const { end } = connect(
+      frame,
+      () => ({ studio, web, look: lookNow("", "") }),
+      (said) => {
+        if (said.say === "added") resolve(said);
+        if (said.say === "failed") reject(new Error(said.problem));
+      },
+    );
+    const late = setTimeout(
+      () => reject(new Error("Its screens took too long to start.")),
+      TELL_MS,
+    );
+    document.body.append(frame);
+    ended = () => {
+      clearTimeout(late);
+      end();
+      frame.remove();
+    };
+  }).finally(() => ended());
 }
 
-function dropStyles(id: string): void {
-  for (const item of document.querySelectorAll(
-    `link[data-studio="studio-styles-${id}"]`,
-  ))
-    item.remove();
-}
-
-/** Runs a studio's script and its `activate`, collecting what it registers. */
 async function loadScreens(info: StudioInfo): Promise<LoadedStudio> {
   const base: LoadedStudio = {
     info,
-    screens: [],
-    cards: new Map(),
-    widgets: new Map(),
+    added: NOTHING,
     version: info.webVersion,
   };
   if (!info.hasWeb || info.webVersion === undefined) return base;
-  const name = `__workstationStudio_${info.id.replace(/-/g, "_")}`;
-  const holder = window as unknown as Record<string, unknown>;
-  // The script declares a global `var`, which cannot be deleted: it is emptied instead.
-  holder[name] = undefined;
+  const answer = await request<StudioWeb>("GET", `/api/studios/${info.id}/web`);
+  if (!answer.ok) return { ...base, error: answer.problem };
+  const web = answer.value;
   try {
-    await ensureShared();
-    await new Promise<void>((resolve, reject) => {
-      const script = document.createElement("script");
-      script.src = `/api/studios/${info.id}/web.js?v=${info.webVersion}`;
-      script.async = true;
-      script.onload = () => {
-        script.remove();
-        resolve();
-      };
-      script.onerror = () => {
-        script.remove();
-        reject(new Error("Its screens could not be fetched."));
-      };
-      document.head.append(script);
-    });
-    applyStyles(info.id, info.webVersion);
-    const module = holder[name] as { default?: unknown } | undefined;
-    if (typeof module?.default !== "function")
-      throw new Error("Its screens have no default export activate(ctx).");
-    const screens: StudioScreen[] = [];
-    const cards = new Map<string, Component<ToolCardProps>>();
-    const widgets = new Map<string, Component<StudioWidgetProps>>();
-    const prefix = toolPrefix(info.id);
-    const ctx: StudioWebContext = {
-      id: info.id,
-      projectId: info.projectId,
-      screens: { add: (screen) => void screens.push(screen) },
-      cards: {
-        tool: (tool, component) =>
-          void cards.set(`${prefix}${tool}`, component),
-      },
-      widgets: {
-        add: (id, component) => void widgets.set(`${info.id}/${id}`, component),
-      },
-      workstation: {
-        get: async <T>(path: string) => {
-          const answer = await request<T>("GET", path);
-          if (!answer.ok) throw new Error(answer.problem);
-          return answer.value;
-        },
-      },
-      api: {
-        get: (path) => call(info.id, "GET", path),
-        post: (path, body) => call(info.id, "POST", path, body ?? {}),
-        put: (path, body) => call(info.id, "PUT", path, body ?? {}),
-        delete: (path) => call(info.id, "DELETE", path),
-        use: (path) => useRoute(info.id, path),
-      },
-      events: {
-        on: (listener) => listen(info.id, listener),
-      },
-      actions: {
-        run: async (name, args) => (await runAction(info.id, name, args)).text,
-        Button: (props) =>
-          createElement(ActionButton, {
-            ...props,
-            studio:
-              state.list?.studios.find((item) => item.id === info.id) ?? info,
-          }),
-      },
-      open: (screen, params) =>
-        openStudio({ studio: info.id, screen, params: params ?? {} }),
-      select: (selection) => {
-        const { view } = state;
-        if (view?.studio !== info.id) return;
-        select(
-          selection === undefined
-            ? undefined
-            : {
-                studio: info.id,
-                screen: view.screen || (screens[0]?.id ?? ""),
-                label: selection.label.slice(0, 200) || info.name,
-                ...(selection.detail === undefined
-                  ? {}
-                  : { detail: selection.detail.slice(0, 20_000) }),
-              },
-        );
-      },
-      openConversation: (id) => openConversation?.(id),
-      mediaUrl: (path) =>
-        `/api/files/media?${new URLSearchParams({ project: info.projectId ?? "", path })}`,
-    };
-    await (module.default as (ctx: StudioWebContext) => unknown)(ctx);
-    return { ...base, screens, cards, widgets };
+    return { ...base, web, added: await whatItAdds(info, web) };
   } catch (error) {
     return {
       ...base,
       error: error instanceof Error ? error.message : String(error),
     };
-  } finally {
-    holder[name] = undefined;
   }
 }
 
@@ -364,11 +199,6 @@ export function studioSaid(id: string, event: StudioStreamEvent): void {
   }
 }
 
-function unfollow(id: string): void {
-  dropStyles(id);
-  eventListeners.delete(id);
-}
-
 /** Brings one studio up to date: loads its screens when its build changed, drops them when it is off. */
 async function apply(info: StudioInfo): Promise<void> {
   const list = state.list;
@@ -382,7 +212,7 @@ async function apply(info: StudioInfo): Promise<void> {
       },
     });
   if (!info.enabled) {
-    unfollow(info.id);
+    eventListeners.delete(info.id);
     const { [info.id]: _gone, ...rest } = state.loaded;
     set({
       loaded: rest,

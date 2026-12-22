@@ -78,7 +78,7 @@ export function Studios() {
       ) : (
         <ul className="flex flex-col">
           {on.map((studio) => {
-            const screen = loaded[studio.id]?.screens[0];
+            const screen = loaded[studio.id]?.added.screens[0];
             return (
               <li key={studio.id}>
                 <button

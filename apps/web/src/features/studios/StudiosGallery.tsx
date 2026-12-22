@@ -48,7 +48,7 @@ export function StudiosGallery() {
               </li>
             ) : null}
             {studios.map((studio) => {
-              const screen = loaded[studio.id]?.screens[0];
+              const screen = loaded[studio.id]?.added.screens[0];
               // Core may run a studio whose screens then fail in this window: say so on the card.
               const problem = studio.error ?? loaded[studio.id]?.error;
               const awake = studio.enabled && studio.running;

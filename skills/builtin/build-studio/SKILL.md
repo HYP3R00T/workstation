@@ -2,7 +2,7 @@
 name: build-studio
 description: 'Build or change a studio, a small app inside Workstation for work such as editing videos or tracking reading, or a widget on Home for something to see at a glance.'
 metadata:
-  version: "1.4.0"
+  version: "1.5.0"
 ---
 
 # Build a studio
@@ -43,6 +43,7 @@ What to know:
 - **What both can do.** Give a tool `action: { icon }` and the person has it too, as `<ctx.actions.Button action="name" args={…} />` and in the palette. Changes to the database and storage can be undone without any work; for anything else, return `undo`.
 - **What "this" is.** Call `ctx.select({ label, detail })` when the person selects something, with its id in `detail`, so that they can write "make this shorter". Use the `studios` tool's `show` to bring them to what you talk about.
 - **Files of the person.** A route takes JSON, so a file comes as its path on this computer, typed or pasted into a field. Check it exists and say so on the screen when it does not. Never change or delete the original: work on a copy or write a new file.
+- **The screens' frame.** Screens, widgets and cards run in a frame without the network, the page around them or storage that lasts. Call your own routes with `ctx.api`, let the Core part fetch from the network, keep everything in the database, and open other pages with a plain link.
 - **Showing media.** `ctx.mediaUrl(path)` shows a video, sound or picture from the studio's data folder or its project's folders. For a file elsewhere, copy it into the data folder first.
 - **Long work.** Start the program with `execFile` or `spawn` and an array of arguments, never a shell string. Answer the route at once, tell the screen with `ctx.events.emit` how it goes and when it is done or failed, and stop the program in `ctx.onStop`.
 - **Outside services.** The screens can load nothing from other sites. Ask them from the Core part.

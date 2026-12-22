@@ -199,3 +199,11 @@ export const StudioSelection = z.object({
 });
 
 export type StudioSelection = z.infer<typeof StudioSelection>;
+
+/** `GET /api/studios/:id/web`: what a studio's frame runs. */
+export type StudioWeb = {
+  code: string;
+  css: string;
+  /** The start of the address of a video, sound or picture it shows, ending where the path goes. */
+  media: string;
+};

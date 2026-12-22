@@ -1,14 +1,6 @@
 // A studio's actions as the person does them: from a button on its screens, or from the palette. What came of one is
 // said at the foot of the window.
-import type {
-  StudioActionResult,
-  StudioInfo,
-  UndoStudio,
-} from "@workstation/protocol";
-import type { ActionButtonProps } from "@workstation/studio-api";
-import { Button } from "@workstation/ui";
-import { type ReactNode, useState } from "react";
-import { NamedIcon } from "@/components/NamedIcon.tsx";
+import type { StudioActionResult, UndoStudio } from "@workstation/protocol";
 import { request } from "@/lib/api.ts";
 import { notify } from "@/state/notice.ts";
 
@@ -69,30 +61,5 @@ export async function undo(
           ...(answer.value.isError === true ? { isError: true } : {}),
         }
       : { text: answer.problem, isError: true },
-  );
-}
-
-/** The button for an action: its own title and icon unless the screen gives others. */
-export function ActionButton({
-  studio,
-  action,
-  args,
-  children,
-}: ActionButtonProps & { studio: StudioInfo }) {
-  const [busy, setBusy] = useState(false);
-  const found = studio.actions?.find((item) => item.name === action);
-  return (
-    <Button
-      size="sm"
-      variant="secondary"
-      disabled={busy || found === undefined}
-      onClick={() => {
-        setBusy(true);
-        void doAction(studio.id, action, args).finally(() => setBusy(false));
-      }}
-    >
-      {found?.icon === undefined ? null : <NamedIcon name={found.icon} />}
-      {(children as ReactNode) ?? found?.title ?? action}
-    </Button>
   );
 }

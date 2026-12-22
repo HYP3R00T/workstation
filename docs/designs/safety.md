@@ -22,6 +22,12 @@ A preview an agent starts (`admin_dev`, or `scripts/preview.ts` in its shell) ru
 
 `apps/core/src/fence/fence.test.ts` tries each of these as an attack.
 
+## The page
+
+The app's page can do all the owner can, so code that agents wrote never runs in it. A studio's screens, widgets and cards, an agent's HTML and the owner's own widgets each run in a sandboxed frame with an origin of its own, without the sign-in and without a network, and ask the app for what they may have ([Studios](studios.md), [Widgets](widgets.md)). A click or key counts only while the person is really pressing something.
+
+A browser sends the sign-in's cookie to every port of the computer, so also to a page an agent serves. The cookie alone only reads: changes need a key that stays with the page that signed in ([Core and its protocol](core-and-protocol.md)).
+
 ## What it does not stop
 
 - **An agent changing code the owner runs later:** a shell's start file, a project's scripts, or Workstation's own checkout. The last one matters most. While Core runs in watch mode from the folder agents develop in, what they save there runs at once, outside the fence. Development in a separate worktree avoids that.

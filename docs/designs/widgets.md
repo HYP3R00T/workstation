@@ -8,7 +8,7 @@ A widget is a card on Home. All are shown in the same way, whoever made them: `p
 
 A widget has an id that says where it is from (`app/usage`, `git/pulls`), a title, a Lucide icon and a size: its width in twelfths of the page and its height in rows. It draws only its content; the frame with the title is drawn around it, and one that fails says so in its own card. A widget may be idle, as Working now is while nothing works, and then takes no place.
 
-A studio's widget reads the studio's own routes with `ctx.api`, or Workstation's with `ctx.workstation.get`, which only reads.
+A studio's widget reads the studio's own routes with `ctx.api`, or a few of Workstation's with `ctx.workstation.get`, which only reads (`frame-paths.ts` lists them).
 
 ## Where they sit
 

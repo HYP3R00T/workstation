@@ -9,6 +9,7 @@ import {
   SetStudioFolders,
   SetStudioSettings,
   type StudioProblems,
+  type StudioWeb,
   UndoStudio,
 } from "@workstation/protocol";
 import { RequestError } from "../../shared/errors.ts";
@@ -62,11 +63,15 @@ export function studiosRoutes({ on, options }: Api): void {
     (_, id) =>
       ({ problems: [...studios().problems(id)] }) satisfies StudioProblems,
   );
-  on("GET", "/api/studios/:id/web.js", (c, id) =>
-    c.send("text/javascript; charset=utf-8", studios().webCode(id)),
-  );
-  on("GET", "/api/studios/:id/web.css", (c, id) =>
-    c.send("text/css; charset=utf-8", studios().webStyles(id)),
+  // Never as a script a page could load: it runs only in a studio's frame.
+  on(
+    "GET",
+    "/api/studios/:id/web",
+    (_, id) =>
+      ({
+        ...studios().web(id),
+        media: `/api/studio-media/${id}/${options.auth.mediaKey(id)}?path=`,
+      }) satisfies StudioWeb,
   );
 }
 

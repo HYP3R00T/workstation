@@ -75,7 +75,7 @@ export function StudiosPage() {
               key={studio.id}
               studio={studio}
               screenError={loaded[studio.id]?.error}
-              firstScreen={loaded[studio.id]?.screens[0]?.id}
+              firstScreen={loaded[studio.id]?.added.screens[0]?.id}
               onSwitch={(enabled) =>
                 void run("PUT", `/api/studios/${studio.id}`, { enabled })
               }

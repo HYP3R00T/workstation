@@ -95,7 +95,7 @@ export function StudiosHost({
       (list?.studios ?? [])
         .filter((studio) => studio.enabled)
         .flatMap((studio) => [
-          ...(loaded[studio.id]?.screens ?? []).map(
+          ...(loaded[studio.id]?.added.screens ?? []).map(
             (screen, index): Command => ({
               id: `studio.${studio.id}.screen.${screen.id}`,
               title:

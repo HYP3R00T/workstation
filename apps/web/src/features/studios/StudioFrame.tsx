@@ -1,0 +1,174 @@
+// A studio's screen, widget or card, drawn in a frame of its own (frame.ts). It shows once it is drawn, so it never
+// flashes.
+import { ErrorLine } from "@workstation/ui";
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import { call } from "@/lib/api.ts";
+import { DEFAULT_FONT } from "@/lib/fonts.ts";
+import { usePreferences } from "@/state/preferences.tsx";
+import { connect, FRAME, lookNow } from "./frame.ts";
+import type { FromFrame, StudioPart } from "./frame-words.ts";
+import {
+  type LoadedStudio,
+  listen,
+  openStudio,
+  openStudioConversation,
+} from "./runtime.ts";
+import { select } from "./selection.ts";
+
+/** Whether the person is doing something now: a frame's own code cannot press the app's keys or open pages. */
+const pressing = () => navigator.userActivation?.isActive !== false;
+
+export function StudioFrame(props: {
+  studio: LoadedStudio;
+  part: StudioPart;
+  /** Drawn instead when it fails. */
+  fallback?: ReactNode;
+}) {
+  const { info, version } = props.studio;
+  // Another build is another page.
+  return <Frame key={`${info.id} ${version}`} {...props} />;
+}
+
+function Frame({
+  studio: { info, web },
+  part,
+  fallback,
+}: Parameters<typeof StudioFrame>[0]) {
+  const frame = useRef<HTMLIFrameElement>(null);
+  const link = useRef<ReturnType<typeof connect>>(undefined);
+  const values = usePreferences().preferences?.values;
+  const uiFont = String(values?.["appearance.uiFont"] ?? DEFAULT_FONT.ui);
+  const codeFont = String(values?.["appearance.codeFont"] ?? DEFAULT_FONT.code);
+  const [drawn, setDrawn] = useState(false);
+  const [height, setHeight] = useState<number>();
+  const [problem, setProblem] = useState<string>();
+  const latest = useRef({ info, part, uiFont, codeFont });
+  latest.current = { info, part, uiFont, codeFont };
+  const { kind } = part;
+  const { id } = info;
+
+  useEffect(() => {
+    const element = frame.current;
+    if (element === null || web === undefined) return;
+    const hear = (said: Parameters<Parameters<typeof connect>[2]>[0]) => {
+      switch (said.say) {
+        case "drawn":
+          return setDrawn(true);
+        case "height":
+          return setHeight(said.height);
+        case "failed":
+          return setProblem(said.problem);
+        case "open":
+          return openStudio({
+            studio: id,
+            screen: String(said.screen),
+            params: said.params ?? {},
+          });
+        case "conversation":
+          return openStudioConversation(Number(said.id));
+        case "select":
+          if (kind === "screen") selected(latest.current, said);
+          return;
+        case "link":
+          if (/^https?:/.test(said.url) && pressing())
+            window.open(said.url, "_blank", "noopener,noreferrer");
+          return;
+        case "key": {
+          if (!pressing() || !(said.ctrlKey || said.metaKey)) return;
+          const { say, ...key } = said;
+          document.body.dispatchEvent(
+            new KeyboardEvent("keydown", {
+              ...key,
+              bubbles: true,
+              cancelable: true,
+            }),
+          );
+          return;
+        }
+        case "error":
+          void call("POST", "/api/client-errors", {
+            where: said.where,
+            message: said.message,
+            stack: said.stack,
+          });
+      }
+    };
+    const made = connect(
+      element,
+      () => {
+        const now = latest.current;
+        return {
+          studio: now.info,
+          web,
+          look: lookNow(now.uiFont, now.codeFont),
+          part: now.part,
+        };
+      },
+      hear,
+    );
+    link.current = made;
+    const stop = listen(id, (type, data) =>
+      made.tell({ say: "event", type, data }),
+    );
+    return () => {
+      stop();
+      made.end();
+    };
+  }, [id, web, kind]);
+
+  const mark = JSON.stringify(part);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the mark is the part's contents
+  useEffect(() => link.current?.tell({ say: "part", part }), [mark]);
+  useEffect(() => link.current?.tell({ say: "studio", studio: info }), [info]);
+  useEffect(() => {
+    const tell = () =>
+      link.current?.tell({ say: "look", look: lookNow(uiFont, codeFont) });
+    tell();
+    const observer = new MutationObserver(tell);
+    observer.observe(document.documentElement, {
+      attributeFilter: ["class", "style", "data-motion"],
+    });
+    return () => observer.disconnect();
+  }, [uiFont, codeFont]);
+
+  if (problem !== undefined)
+    return fallback ?? <ErrorLine className="p-4 text-sm">{problem}</ErrorLine>;
+  return (
+    <iframe
+      ref={frame}
+      {...FRAME}
+      // Core's `studio_screen` tool finds the screen's page by this name.
+      name={`studio-${kind}`}
+      title={info.name}
+      referrerPolicy="no-referrer"
+      // A little wider than its place, with the same room inside: what sticks out of a list, such as the ground under
+      // the row the pointer is on, is not cut off.
+      className={kind === "screen" ? "block w-full" : "-mx-2 block"}
+      style={{
+        ...(kind === "screen" ? {} : { width: "calc(100% + 1rem)" }),
+        height: kind === "card" ? (height ?? 0) : "100%",
+        visibility: drawn ? "visible" : "hidden",
+        colorScheme: document.documentElement.style.colorScheme,
+      }}
+    />
+  );
+}
+
+/** What the screen says is selected, for the person's next message. */
+function selected(
+  { info, part }: { info: LoadedStudio["info"]; part: StudioPart },
+  { selection }: Extract<FromFrame, { say: "select" }>,
+): void {
+  select(
+    selection === undefined
+      ? undefined
+      : {
+          studio: info.id,
+          screen: part.id,
+          label: String(selection.label).slice(0, 200) || info.name,
+          ...(selection.detail === undefined
+            ? {}
+            : { detail: String(selection.detail).slice(0, 20_000) }),
+        },
+  );
+}

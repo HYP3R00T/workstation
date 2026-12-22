@@ -1,0 +1,88 @@
+// What the app and a studio's frame say to each other, over a port only the two of them have.
+import type { StudioInfo } from "@workstation/protocol";
+
+/** One thing a frame draws. */
+export type StudioPart =
+  | { kind: "screen"; id: string; props: { params: Record<string, string> } }
+  | { kind: "widget"; id: string; props: { projectId?: string } }
+  | {
+      kind: "card";
+      /** The tool, without the studio's prefix. */
+      id: string;
+      props: {
+        name: string;
+        args: Record<string, unknown>;
+        result?: string;
+        isError?: boolean;
+        running: boolean;
+      };
+    };
+
+/** How the app looks now, which the frame takes over. */
+export type Look = {
+  classes: string;
+  style: string;
+  motion: string;
+  uiFont: string;
+  codeFont: string;
+};
+
+export type ToFrame =
+  | {
+      say: "start";
+      studio: StudioInfo;
+      code: string;
+      css: string;
+      /** The start of the address of a file it shows. */
+      media: string;
+      look: Look;
+      /** Nothing: it only tells what the studio has. */
+      part?: StudioPart;
+    }
+  | { say: "part"; part: StudioPart }
+  | { say: "look"; look: Look }
+  | { say: "studio"; studio: StudioInfo }
+  | { say: "event"; type: string; data: unknown }
+  | { say: "answer"; id: number; value?: unknown; problem?: string };
+
+/** What a studio's screens may ask of the app; everything else they do inside their frame. */
+export type Asks = {
+  api: { method: string; path: string; body?: unknown };
+  workstation: { path: string };
+  /** Does an action and gives its words. */
+  run: { name: string; args?: Record<string, unknown> };
+  /** Does it as a button does: the app says what came of it. */
+  press: { name: string; args?: Record<string, unknown> };
+};
+
+export type Ask = {
+  [Name in keyof Asks]: { say: "ask"; id: number; what: Name } & Asks[Name];
+}[keyof Asks];
+
+/** What a studio adds to the app, by the names it gave them. */
+export type Added = {
+  screens: { id: string; title: string }[];
+  cards: string[];
+  widgets: string[];
+};
+
+export type FromFrame =
+  | Ask
+  | ({ say: "added" } & Added)
+  | { say: "failed"; problem: string }
+  | { say: "drawn" }
+  | { say: "height"; height: number }
+  | { say: "open"; screen: string; params?: Record<string, string> }
+  | { say: "conversation"; id: number }
+  | { say: "select"; selection?: { label: string; detail?: string } }
+  | { say: "link"; url: string }
+  | {
+      say: "key";
+      key: string;
+      code: string;
+      ctrlKey: boolean;
+      metaKey: boolean;
+      shiftKey: boolean;
+      altKey: boolean;
+    }
+  | { say: "error"; where: string; message: string; stack: string };

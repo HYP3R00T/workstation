@@ -7,7 +7,7 @@ A studio is a folder that adds to Workstation, such as the video studio in `stud
 ```text
 studio.json      id, name, description, api, the programs it needs, and the two parts
 core/index.ts    runs in a process of its own: tools, routes, events, storage
-web/index.tsx    runs inside the web app: screens and tool cards
+web/index.tsx    runs in the web app, in a frame of its own: screens, widgets and tool cards
 AGENTS.md        how an agent edits this studio
 ```
 
@@ -52,8 +52,10 @@ A studio's data is in `studios/<id>/` in the owner's folder, never in its code. 
 - `ctx.conversations.open(key, title)` finds the conversation it opened under that key or makes one. It cannot reach another project's or another studio's.
 - What a studio sends has `system` trust: information, never the owner's approval.
 - Its routes are under `/api/studios/<id>/api/`, behind the same sign-in.
+- Its web part runs in frames: each screen, widget and card on show has one (`StudioFrame.tsx`, and `src/frame` inside it), and a hidden one runs first for every build, to learn what the studio adds. A frame has an origin of its own, no sign-in, no network and no storage that lasts. It asks the app over a port, and the app answers as the studio: its own routes and actions, and the readings of Workstation listed in `frame-paths.ts`. A picture or video comes from an address with a key that shows that studio's media only.
+- A dialog or menu a widget opens stays inside its frame, and the browser's own pop-ups (`alert`, `open`) do nothing.
 
-This guards against mistakes. It is not a wall: a studio's code could work around it.
+So a studio cannot do what only the owner may ([Safety](safety.md)). It can still use the owner's files and the network from its Core part.
 
 ## Working together
 
@@ -67,7 +69,7 @@ An agent opens a screen, or moves it with new `params`, with the `studios` tool'
 
 `ctx.storage` keeps small JSON files. `ctx.db` is a SQLite database, `data.sqlite` in the data folder, made when first used; `ctx.db.migrate` brings its tables up to date. The screens are told of every change to either (the event `data`), and `ctx.api.use(path)` reads a route again then.
 
-Every tool call and every call of a route is a step, and what it changed can be taken back: the line that says what an action did has Undo, Ctrl+Z and Ctrl+Shift+Z work on a studio's screen, and an agent has the `studios` tool's `undo`. For the database, triggers that live only in the studio's connection note the statement that puts each row back, and an update puts back only the columns it changed (`database.ts`, `steps.ts`). A stored file goes back only when nothing changed it since. A tool that changes anything else can return its own `undo`. Work a studio does by itself is no step, the newest hundred are kept, and a restart of the studio forgets them. Tables `WITHOUT ROWID` are left out.
+Every tool call and every call of a route is a step, and what it changed can be taken back: the line that says what an action did has Undo, Ctrl+Z and Ctrl+Shift+Z work on a studio's screen, and an agent has the `studios` tool's `undo`. For the database, triggers that live only in the studio's connection note the statement that puts each row back, and an update puts back only the columns it changed (`database.ts`, `steps.ts`). A stored file goes back only when nothing changed it since. A tool that changes anything else can return its own `undo`; when that returns a function in turn, the change can be done again. Work a studio does by itself is no step, the newest hundred are kept, and a restart of the studio forgets them. Tables `WITHOUT ROWID` are left out.
 
 Preferences, Studios saves a studio's data as one file and puts one back, on this computer or another (`data-file.ts`). The old data moves to `studios/.replaced/`. Settings, secrets and the list of its conversations are not in the file. A backup copies the databases whole, also while they are written to.
 

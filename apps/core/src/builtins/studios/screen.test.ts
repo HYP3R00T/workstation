@@ -24,6 +24,7 @@ const PAGE = `<!doctype html><title>App</title><body><div id="root">
 <button aria-label="Outside">The app's</button><main></main></div><script src="/app.js"></script>`;
 /** Shows the studio its address names once Core has said it is on, as only someone signed in is told. */
 const APP = `
+(async () => {
 const [, , id, screen] = location.hash.split('/');
 const { studios } = await fetch('/api/studios').then((reply) => reply.json());
 const main = document.querySelector('main');
@@ -33,7 +34,25 @@ if (studios.find((item) => item.id === id)?.enabled && screen !== 'nope') {
     main.querySelector('p').textContent = 'Saved ' + main.querySelector('input').value;
     console.error('saving went wrong');
   };
+  if (screen !== 'framed') return;
+  // As the app shows it: in a frame that has an origin of its own.
+  const frame = document.createElement('iframe');
+  frame.name = 'studio-screen';
+  frame.setAttribute('sandbox', 'allow-scripts');
+  frame.style.cssText = 'margin-top: 80px; visibility: hidden';
+  frame.onload = () => { frame.style.visibility = 'visible'; };
+  frame.src = '/studio-frame.html';
+  main.querySelector('[data-studio-screen]').replaceChildren(frame);
 } else main.innerHTML = '<div data-studio-missing>Choose a screen</div>';
+})();
+`;
+const FRAMED = `<!doctype html><body><p>empty</p><button>Fill</button>
+<script src="/framed.js"></script>`;
+const FRAMED_SCRIPT = `
+document.querySelector('button').onclick = () => {
+  document.querySelector('p').textContent = 'filled inside ' + self.origin;
+  console.error('and complained');
+};
 `;
 
 let base: string;
@@ -67,6 +86,8 @@ before(async () => {
     PAGE.replace("<script", '<script type="module"'),
   );
   await writeFile(join(web, "app.js"), APP);
+  await writeFile(join(web, "studio-frame.html"), FRAMED);
+  await writeFile(join(web, "framed.js"), FRAMED_SCRIPT);
   core = await startCore({
     scripted: true,
     home: join(base, "data"),
@@ -104,6 +125,19 @@ test("an agent tries a screen and gets a picture, its words and its errors", {
     await request<{ sessions: unknown[] }>("GET", "/api/sessions")
   ).body.sessions;
   assert.equal(sessions.length, 1, "the browser's session has ended");
+});
+
+test("a screen in a frame of its own is tried in the same way", {
+  skip,
+}, async () => {
+  const seen = await call("studio_screen", {
+    id: "notes",
+    screen: "framed",
+    steps: [{ click: "Fill" }],
+  });
+  assert.equal(seen.isError, false, seen.output.text);
+  assert.match(seen.output.text, /filled inside null/);
+  assert.match(seen.output.text, /and complained/);
 });
 
 test("a control that is not the studio's, and a screen that is not there, are said to be missing", {

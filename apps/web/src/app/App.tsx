@@ -10,7 +10,6 @@ import { NoticeLine } from "@/components/NoticeLine.tsx";
 import { StopEverythingDialog } from "@/components/StopEverything.tsx";
 import { SignedOut } from "@/features/account/SignedOut.tsx";
 import { ActivityPage } from "@/features/activity/ActivityPage.tsx";
-import { DEFAULT_FONT, useAppliedFonts } from "@/features/appearance/fonts.ts";
 import { ThemePicker } from "@/features/appearance/ThemePicker.tsx";
 import { ChangesDialog } from "@/features/chat/ChangesDialog.tsx";
 import { Chat } from "@/features/chat/Chat.tsx";
@@ -35,6 +34,7 @@ import { StudiosGallery } from "@/features/studios/StudiosGallery.tsx";
 import { WithTerminal } from "@/features/terminal/WithTerminal.tsx";
 import { UsageSpace } from "@/features/usage/UsageSpace.tsx";
 import { WidgetPlaceContext } from "@/features/widgets/widgets.ts";
+import { DEFAULT_FONT, useAppliedFonts } from "@/lib/fonts.ts";
 import { appearanceFrom, setAppearance } from "@/lib/theme.ts";
 import { useReadInbox } from "@/state/inbox.ts";
 import { useKeepAwake } from "@/state/keep-awake.ts";
@@ -493,7 +493,7 @@ function Workbench({ conversation }: { conversation: Conversation }) {
                 }))}
                 onThread={openThread}
                 onStudio={(id) => {
-                  const screen = studios.loaded[id]?.screens[0];
+                  const screen = studios.loaded[id]?.added.screens[0];
                   shellRef.current?.selectActivity("studios");
                   if (screen !== undefined)
                     openStudio({ studio: id, screen: screen.id, params: {} });

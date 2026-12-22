@@ -44,6 +44,8 @@ export type PageOptions = {
   signal?: AbortSignal | undefined;
 };
 
+type Within = { of: Page; world: number; name: string };
+
 export class Page {
   readonly #send: (
     method: string,
@@ -52,9 +54,27 @@ export class Page {
   ) => Promise<any>;
   /** The errors the page logged since the last `open`. */
   errors: PageError[] = [];
+  /** The script world of each frame of the page. */
+  readonly #worlds = new Map<string, number>();
+  /** The frame this is of, when it is not the whole page. */
+  readonly #frame: Within | undefined;
 
-  constructor(send: Page["send"]) {
+  constructor(send: Page["send"], frame?: Within) {
     this.#send = send;
+    this.#frame = frame;
+  }
+
+  /** The frame of that name in the page, to run things in and click on as if it were the page. */
+  async within(name: string): Promise<Page | undefined> {
+    const { frameTree } = (await this.send("Page.getFrameTree")) as {
+      frameTree: { childFrames?: { frame: { id: string; name?: string } }[] };
+    };
+    const id = frameTree.childFrames?.find(({ frame }) => frame.name === name)
+      ?.frame.id;
+    const world = this.#worlds.get(id ?? "");
+    return world === undefined
+      ? undefined
+      : new Page(this.#send, { of: this, world, name });
   }
 
   // biome-ignore lint/suspicious/noExplicitAny: as above.
@@ -64,6 +84,16 @@ export class Page {
 
   /** Takes what the page says while it runs, and keeps the errors. */
   heard(method: string, params: Record<string, unknown>): void {
+    if (method === "Runtime.executionContextCreated") {
+      const { context } = params as {
+        context: {
+          id: number;
+          auxData?: { frameId?: string; isDefault?: boolean };
+        };
+      };
+      if (context.auxData?.isDefault === true)
+        this.#worlds.set(context.auxData.frameId ?? "", context.id);
+    }
     // Nobody is there to answer a dialog, and an open one stops the page.
     if (method === "Page.javascriptDialogOpening")
       void this.send("Page.handleJavaScriptDialog", {
@@ -92,6 +122,7 @@ export class Page {
       expression,
       returnByValue: true,
       awaitPromise: true,
+      ...(this.#frame === undefined ? {} : { contextId: this.#frame.world }),
     });
     if (exceptionDetails !== undefined)
       throw new Error(
@@ -112,6 +143,13 @@ export class Page {
   }
 
   async click(x: number, y: number): Promise<void> {
+    if (this.#frame !== undefined) {
+      const { of, name } = this.#frame;
+      const at = await of.run<{ x: number; y: number }>(
+        `(() => { const { x, y } = document.querySelector('iframe[name=${JSON.stringify(name)}]').getBoundingClientRect(); return { x, y }; })()`,
+      );
+      return of.click(at.x + x, at.y + y);
+    }
     const at = { x, y, button: "left", clickCount: 1 };
     await this.send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
     await this.send("Input.dispatchMouseEvent", {
@@ -231,6 +269,8 @@ export async function openPage({
       `--user-data-dir=${profile}`,
       "--no-first-run",
       "--disable-background-networking",
+      // A frame with an origin of its own stays in the page's process, so what it logs is heard with the page's.
+      "--disable-features=IsolateSandboxedIframes",
       "about:blank",
     ],
     {
