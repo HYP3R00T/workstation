@@ -7,9 +7,9 @@ import type {
   ServerEvent,
   Workspace,
 } from "@workstation/protocol";
+import { instructionsFor } from "../conversation/instruction-layers.ts";
 import {
   DEFAULT_PROFILE,
-  instructionsFor,
   type WorkspaceState,
 } from "../conversation/workspace.ts";
 

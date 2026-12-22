@@ -8,8 +8,9 @@ import type {
   UpdateSection,
 } from "@workstation/protocol";
 import { replaced, setInstructions } from "../edits.ts";
+import { checkFolders } from "../folder-picker.ts";
 import { makeProjectFolder } from "../folders.ts";
-import { checkFolders, GENERAL, newId, WorkspaceError } from "../workspace.ts";
+import { GENERAL, newId, WorkspaceError } from "../workspace.ts";
 import { HostPart } from "./part.ts";
 
 export class Projects extends HostPart {

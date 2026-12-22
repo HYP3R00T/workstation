@@ -1,0 +1,180 @@
+// Conversations. Only the owner signs in, so what comes in over HTTP is theirs; no client can name another sender.
+
+import {
+  AnswerAsk,
+  CompactRequest,
+  CreateConversation,
+  ForkConversation,
+  ModelRef,
+  OWNER_MESSAGE,
+  PageQuery,
+  ResetRequest,
+  RunOverrides,
+  SaveQuestion,
+  SendMessage,
+  SetActiveAgent,
+  SetAgents,
+  SetSkills,
+  SetTools,
+  ThinkingChoice,
+  UpdateConversation,
+} from "@workstation/protocol";
+import { RequestError } from "../../errors.ts";
+import { type Api, created } from "../router.ts";
+import { parse } from "../wire.ts";
+
+/** Messages may carry images. */
+const MAX_MESSAGE_BYTES = 64 * 1024 * 1024;
+
+export function conversationsRoutes({ on, options }: Api): void {
+  const { conversation, providers, log } = options;
+  on(
+    "POST",
+    "/api/conversations",
+    async (c) =>
+      conversation.conversations.createConversation(
+        await c.body(CreateConversation, MAX_MESSAGE_BYTES),
+        OWNER_MESSAGE,
+      ),
+    created,
+  );
+  on("PATCH", "/api/conversations/:n", async (c, id) =>
+    conversation.conversations.updateConversation(
+      id,
+      await c.body(UpdateConversation),
+    ),
+  );
+  on("DELETE", "/api/conversations/:n", async (c, id) => {
+    await conversation.conversations.deleteConversation(id, c.flag("files"));
+  });
+  on("GET", "/api/conversations/:n/messages", (c, id) => {
+    const { before, limit } = parse(
+      PageQuery,
+      Object.fromEntries(c.url.searchParams),
+    );
+    return conversation.channels.page(id, before, limit);
+  });
+  on("POST", "/api/conversations/:n/messages", async (c, id) =>
+    conversation.messages.send(
+      id,
+      await c.body(SendMessage, MAX_MESSAGE_BYTES),
+      OWNER_MESSAGE,
+    ),
+  );
+  on("GET", "/api/conversations/:n/messages/:n", async (_, id, entry) => {
+    const item = await conversation.channels.item(id, entry);
+    if (item === undefined) throw new RequestError(404, "No such message.");
+    return item;
+  });
+  on(
+    "GET",
+    "/api/conversations/:n/messages/:n/images/:n",
+    async (c, id, entry, index) => {
+      const found = await conversation.channels.image(id, entry, index);
+      if (found === undefined) throw new RequestError(404, "No such image.");
+      return c.send(found.mimeType, found.bytes, {
+        "cache-control": "private, max-age=31536000, immutable",
+      });
+    },
+  );
+  on("GET", "/api/conversations/:n/prompt", (_, id) =>
+    conversation.prompt.finalPrompt(id),
+  );
+  on("GET", "/api/conversations/:n/setup", (_, id) =>
+    conversation.prompt.setup(id),
+  );
+  on("PUT", "/api/conversations/:n/model", async (c, id) => {
+    const model = await c.body(ModelRef);
+    await providers.checkModel(model);
+    return conversation.models.setConversationModel(id, model);
+  });
+  on("PUT", "/api/conversations/:n/thinking", async (c, id) =>
+    conversation.models.setConversationThinking(
+      id,
+      (await c.body(ThinkingChoice)).level,
+    ),
+  );
+  on("PUT", "/api/conversations/:n/tools", async (c, id) => {
+    await conversation.tools.setConversationTools(id, await c.body(SetTools));
+    return conversation.prompt.setup(id);
+  });
+  on("PUT", "/api/conversations/:n/skills", async (c, id) => {
+    await conversation.skills.setConversationSkills(
+      id,
+      await c.body(SetSkills),
+    );
+    return conversation.prompt.setup(id);
+  });
+  on("PUT", "/api/conversations/:n/agents", async (c, id) => {
+    await conversation.agents.setConversationAgents(
+      id,
+      await c.body(SetAgents),
+    );
+    return conversation.prompt.setup(id);
+  });
+  on("GET", "/api/conversations/:n/agent", async (_, id) => ({
+    agent: (await conversation.activeAgent.activeAgent(id)) ?? null,
+  }));
+  on("PUT", "/api/conversations/:n/agent", async (c, id) => ({
+    agent:
+      (await conversation.activeAgent.setActiveAgent(
+        id,
+        await c.body(SetActiveAgent),
+      )) ?? null,
+  }));
+  on("POST", "/api/conversations/:n/stop", async (_, id) => {
+    await conversation.messages.stop(id);
+    log.info(`stopped the answer in conversation ${id}`);
+  });
+  on("POST", "/api/conversations/:n/continue", (_, id) =>
+    conversation.messages.continue(id),
+  );
+  on("POST", "/api/conversations/:n/compact", async (c, id) => ({
+    compacted: await conversation.messages.compact(
+      id,
+      await c.body(CompactRequest),
+    ),
+  }));
+  on("POST", "/api/conversations/:n/reset", async (c, id) =>
+    conversation.messages.reset(id, await c.body(ResetRequest)),
+  );
+  on("POST", "/api/conversations/:n/answer", async (c, id) =>
+    conversation.questions.answer(id, await c.body(AnswerAsk)),
+  );
+  on("PUT", "/api/conversations/:n/run", async (c, id) =>
+    conversation.conversations.setRun(id, await c.body(RunOverrides)),
+  );
+  on(
+    "POST",
+    "/api/conversations/:n/fork",
+    async (c, id) =>
+      conversation.conversations.fork(id, await c.body(ForkConversation)),
+    created,
+  );
+  on("DELETE", "/api/conversations/:n/queued/:n", async (_, id, queued) => {
+    if (!(await conversation.messages.withdraw(id, queued)))
+      throw new RequestError(
+        409,
+        "That message was already sent to the agent.",
+      );
+  });
+  // One question set aside for later, or reopened: nothing reaches the work waiting on it.
+  on("POST", "/api/conversations/:n/asks/:call/save", async (c, id, call) => {
+    await conversation.questions.saveQuestion(
+      id,
+      decodeURIComponent(call),
+      (await c.body(SaveQuestion)).saved,
+    );
+  });
+  // Subagents: the children a conversation's calls own, and their transcripts, read-only.
+  on("GET", "/api/conversations/:n/agents", (_, id) =>
+    conversation.subagents.agents(id),
+  );
+  on("GET", "/api/agents/:n/messages", (c, id) => {
+    const { before, limit } = parse(
+      PageQuery,
+      Object.fromEntries(c.url.searchParams),
+    );
+    return conversation.subagents.agentPage(id, before, limit);
+  });
+}

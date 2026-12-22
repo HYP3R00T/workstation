@@ -1,0 +1,67 @@
+// The workspace, the coordinator, notes, the Inbox, the work ledger and live tasks.
+
+import {
+  DecideProposal,
+  MarkInboxRead,
+  PromptPreviewRequest,
+  SaveNote,
+  SetInstructions,
+  UpdateCoordinator,
+  UpdatePersonalization,
+  UpdateWork,
+} from "@workstation/protocol";
+import type { Api } from "../router.ts";
+
+export function workspaceRoutes({ on, options }: Api): void {
+  const { conversation } = options;
+  on("GET", "/api/workspace", () => conversation.workspace());
+  on("PATCH", "/api/personalization", async (c) =>
+    conversation.instructions.updatePersonalization(
+      await c.body(UpdatePersonalization),
+    ),
+  );
+  on("PATCH", "/api/coordinator", async (c) =>
+    conversation.coordinatorFiles.updateCoordinator(
+      await c.body(UpdateCoordinator),
+    ),
+  );
+  on("POST", "/api/coordinator/clear", () =>
+    conversation.coordinators.clearCoordinator(),
+  );
+  on("POST", "/api/prompt-preview", async (c) =>
+    conversation.prompt.promptPreview(await c.body(PromptPreviewRequest)),
+  );
+  on("GET", "/api/prompts", () => conversation.instructions.promptList());
+  on("PUT", "/api/instructions", async (c) => {
+    await conversation.instructions.setInstructions(
+      (await c.body(SetInstructions)).instructions,
+    );
+  });
+  on("POST", "/api/notes", async (c) => {
+    const { scope, text } = await c.body(SaveNote);
+    return conversation.notes.remember(scope, text);
+  });
+  on("PATCH", "/api/notes/:id", async (c, id) =>
+    conversation.notes.editNote(
+      id,
+      (await c.body(SaveNote.pick({ text: true }))).text,
+    ),
+  );
+  on("DELETE", "/api/notes/:id", (_, id) => conversation.notes.forget(id));
+  on("POST", "/api/inbox/read", async (c) => {
+    await conversation.inbox.markInboxRead(await c.body(MarkInboxRead));
+  });
+  on("POST", "/api/proposals/:id", async (c, id) =>
+    conversation.review.decideProposal(
+      id,
+      (await c.body(DecideProposal)).decision,
+    ),
+  );
+  on("PATCH", "/api/work/:id", async (c, id) =>
+    conversation.work.updateWork(id, await c.body(UpdateWork)),
+  );
+  on("DELETE", "/api/reports", () => conversation.clearReports());
+  on("POST", "/api/tasks/:n/stop", async (_, id) => {
+    await conversation.runs.stopTask(id);
+  });
+}

@@ -54,7 +54,7 @@ export function adminQuestion(
 ): AskQuestion | undefined {
   if (!Object.hasOwn(NEEDS, tool)) return undefined;
   const given = (args ?? {}) as Args;
-  // A merge is confirmed for itself, not for the mode (admin.ts).
+  // A merge is confirmed for itself, not for the mode (dev.ts).
   if (
     tool === "admin_merge" &&
     (given.action === "now" || given.action === "schedule")

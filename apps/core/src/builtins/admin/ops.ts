@@ -1,0 +1,53 @@
+// What the admin tools reach in the running Workstation. The conversation host fills `admin.ops` when it opens
+// (conversation/host/hooks.ts).
+
+import type { MessageSource, Proposal, UsageDay } from "@workstation/protocol";
+import type { AdminMode } from "@workstation/protocol/settings";
+import type { HostParts } from "../../conversation/host/parts.ts";
+
+/** Who is calling: the global coordinator, a project's coordinator, or something that may not use admin tools. */
+export type AdminScope =
+  | { kind: "global" }
+  | { kind: "project"; projectId: string }
+  | undefined;
+
+/** What the tools reach: the conversation host, topic by topic, and what only it can set up for them. */
+export type AdminOps = {
+  host: HostParts;
+  scopeOf(conversationId: number): AdminScope;
+  /** Missing in a Core without preferences, as in tests. */
+  adminMode?: () => AdminMode;
+  getSettings?: () => Record<string, unknown>;
+  setSetting?: (key: string, value: unknown) => Promise<void>;
+  /** Tells Athena a project's work is done or blocked. */
+  reportProject(conversationId: number, report: ProjectReport): Promise<void>;
+  /** Whether `handoff` is a delegation Athena sent to conversation `conversationId`. */
+  isHandoff(conversationId: number, handoff: string): Promise<boolean>;
+  /** The agent speaking from a conversation, as the messages it sends name it. */
+  senderOf(conversationId: number): MessageSource;
+  /** Changes proposed for the owner, pending first. */
+  proposals(): readonly Proposal[];
+  /** Set once Core counts days. */
+  usageDays?: (count: number) => Promise<UsageDay[]>;
+  /** One action on Workstation's own dev worktree (conversation/dev.ts). */
+  dev(action: "status" | "sync" | "preview" | "stop_preview"): Promise<string>;
+  /** Merges Workstation's dev branch back, now or later, or lists and cancels scheduled merges (conversation/dev.ts). */
+  merge(request: {
+    action: "now" | "schedule" | "list" | "cancel";
+    at?: string | undefined;
+    unit?: string | undefined;
+    work?: string | undefined;
+  }): Promise<string>;
+  /** Makes a folder, only inside a folder the owner gave the global coordinator; returns its full path. */
+  makeFolder(path: string): Promise<string>;
+};
+
+export type ProjectReport = {
+  outcome: "done" | "blocked";
+  task: string;
+  summary: string;
+  handoff?: string | undefined;
+};
+
+/** Core sets this when it starts. */
+export const admin: { ops: AdminOps | undefined } = { ops: undefined };

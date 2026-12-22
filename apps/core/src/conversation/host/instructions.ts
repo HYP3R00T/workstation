@@ -8,10 +8,10 @@ import type {
 import { PROFILES } from "../../profiles/profiles.ts";
 import { type BriefingWork, briefing } from "../briefing.ts";
 import { clashNote } from "../coordinator-files.ts";
+import { instructionsFor } from "../instruction-layers.ts";
+import { BASE } from "../instruction-text.ts";
 import { outcomeRollup, rollupLine } from "../work.ts";
 import {
-  BASE,
-  instructionsFor,
   profileOf,
   projectOf,
   type StoredConversation,

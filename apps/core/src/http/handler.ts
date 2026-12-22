@@ -26,7 +26,8 @@ import type { StudioHost } from "../studios/host.ts";
 import type { Rtk } from "../tools/rtk.ts";
 import type { UsageDays } from "../usage/days.ts";
 import type { Subscriptions } from "../usage/subscriptions.ts";
-import { apiRoutes, Call, SENT } from "./routes.ts";
+import { Call, SENT } from "./router.ts";
+import { apiRoutes } from "./routes.ts";
 import { Streams, sendError, sendJson } from "./wire.ts";
 
 export type HttpOptions = {

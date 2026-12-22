@@ -1,0 +1,62 @@
+// Preferences, models and provider sign-ins.
+
+import {
+  ExtraModelKind,
+  LoginAnswer,
+  ModelOptions,
+  ModelRef,
+  PreferencesPatch,
+  StartLogin,
+  ThinkingChoice,
+} from "@workstation/protocol";
+import { RequestError } from "../../errors.ts";
+import { prunePicker } from "../../providers/picker.ts";
+import type { Api } from "../router.ts";
+
+export function modelsRoutes({ on, options }: Api): void {
+  const { providers, preferences } = options;
+  on("GET", "/api/preferences", () => preferences.get());
+  on("PATCH", "/api/preferences", async (c) =>
+    preferences.patch(await c.body(PreferencesPatch)),
+  );
+  on("GET", "/api/providers", () => providers.state());
+  on("PUT", "/api/model", async (c) => {
+    await providers.chooseModel(await c.body(ModelRef));
+    return providers.state();
+  });
+  on("PUT", "/api/model-options", async (c) => {
+    await providers.chooseOptions(await c.body(ModelOptions));
+    return providers.state();
+  });
+  on("PUT", "/api/thinking", async (c) => {
+    await providers.chooseThinking((await c.body(ThinkingChoice)).level);
+    return providers.state();
+  });
+  on("GET", "/api/extra-models/:id", (_, kind) => {
+    const known = ExtraModelKind.safeParse(kind);
+    if (!known.success) throw new RequestError(404, "No such kind of model.");
+    return options.extras.list(known.data);
+  });
+  on("GET", "/api/providers/:id/models", async (_, id) => ({
+    models: await providers.catalogOf(id),
+  }));
+  on("POST", "/api/providers/:id/login", async (c, id) =>
+    providers.startLogin(id, (await c.body(StartLogin)).method),
+  );
+  on("DELETE", "/api/providers/:id/credential", async (_, id) => {
+    await providers.disconnect(id);
+    // The provider's models leave the model picker with it.
+    await prunePicker(preferences, providers);
+    return providers.state();
+  });
+  on("POST", "/api/logins/:id/answer", async (c, id) => {
+    const { promptId, value } = await c.body(LoginAnswer);
+    providers.answer(id, promptId, value);
+  });
+  on("POST", "/api/logins/:id/cancel", (_, id) => {
+    providers.cancel(id);
+  });
+  on("DELETE", "/api/logins/:id", (_, id) => {
+    providers.dismiss(id);
+  });
+}

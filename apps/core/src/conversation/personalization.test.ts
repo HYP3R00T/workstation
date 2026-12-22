@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { fromStored, instructionLayers } from "./workspace.ts";
+import { instructionLayers } from "./instruction-layers.ts";
+import { fromStored } from "./workspace.ts";
 
 const base = {
   coordinator: 1,

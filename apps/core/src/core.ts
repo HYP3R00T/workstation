@@ -11,7 +11,7 @@ import {
   DEFAULT_ADMIN_MODE,
 } from "@workstation/protocol/settings";
 import { Auth, sessionCookieName } from "./auth/auth.ts";
-import { admin } from "./builtins/admin/admin.ts";
+import { admin } from "./builtins/admin/ops.ts";
 import {
   extraModels,
   Scheduler,
