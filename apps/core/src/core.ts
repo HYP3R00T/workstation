@@ -88,8 +88,6 @@ export type CoreOptions = {
   userHome?: string;
   /** Continue turns the last process left unfinished. On unless false (a preview on a copy of the data). */
   resume?: boolean;
-  /** Workstation's own repository, for proposals to its files; the one Core runs from unless given (tests). */
-  workstationRepo?: string;
 };
 
 export type Discovery = {
@@ -200,8 +198,6 @@ export async function startCore(
       stubToolLineDelayMs: options.stubToolLineDelayMs ?? 15,
       titleModel: () => preferences.value("chat.titleModel") as string,
       externalAgents: () => preferences.value("agents.external") === true,
-      improvements: () =>
-        String(preferences.value("coordinator.improvements") ?? "off"),
       learning: () => preferences.value("coordinator.learning") !== false,
       modelLadder: () =>
         preferences.value("models.ladder") === true
@@ -257,9 +253,6 @@ export async function startCore(
       machineHome: home.root,
       ...(options.userHome === undefined ? {} : { userHome: options.userHome }),
       ...(options.resume === false ? { resume: false } : {}),
-      ...(options.workstationRepo === undefined
-        ? {}
-        : { workstationRepo: options.workstationRepo }),
     });
     const opened = conversation;
     providers.attach({

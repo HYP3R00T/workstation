@@ -122,8 +122,6 @@ export type WorkspaceState = {
   proposals?: Proposal[] | undefined;
   /** When the last memory review read up to. */
   reviewedAt?: number | undefined;
-  /** When the last improvement review ran. */
-  improvedAt?: number | undefined;
 };
 
 /**
@@ -205,7 +203,6 @@ type StoredState = {
   work?: WorkItem[];
   proposals?: Proposal[];
   reviewedAt?: number;
-  improvedAt?: number;
 };
 
 // Durable stores plain JSON; the shape above is checked by Core alone, which is its only writer.
@@ -310,7 +307,6 @@ export function fromStored(json: Readonly<JsonObject>): WorkspaceState {
     work: stored.work,
     proposals: stored.proposals,
     reviewedAt: stored.reviewedAt,
-    improvedAt: stored.improvedAt,
   };
 }
 
@@ -396,9 +392,6 @@ export function toStored(state: WorkspaceState): JsonObject {
       ...(state.reviewedAt === undefined
         ? {}
         : { reviewedAt: state.reviewedAt }),
-      ...(state.improvedAt === undefined
-        ? {}
-        : { improvedAt: state.improvedAt }),
     } satisfies StoredState),
   ) as JsonObject;
 }

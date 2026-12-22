@@ -516,8 +516,6 @@ export function InboxPage({
 /** What a proposal does, in a few words; one Core already made says so. */
 function proposalTitle(proposal: Proposal): string {
   const made = proposal.auto === true;
-  if (proposal.note === undefined)
-    return `${made ? "Changed" : "Change"} ${proposal.target.split("/").at(-1) ?? proposal.target}`;
   if (proposal.note.action === "remove") return "Drop a note";
   return made ? "Learned a note" : "Keep a note";
 }
@@ -548,25 +546,9 @@ function ProposalCard({
         </span>
       </div>
       <p className="text-sm text-muted-foreground">{proposal.reason}</p>
-      {proposal.note !== undefined ? (
-        <pre className="rounded-lg bg-muted p-3 text-xs whitespace-pre-wrap">
-          {`${proposal.note.action === "add" ? "+" : "−"} ${proposal.note.text}`}
-        </pre>
-      ) : (
-        <div className="flex flex-col gap-1">
-          <span className="truncate text-xs text-muted-foreground">
-            {proposal.target}
-          </span>
-          {proposal.before === undefined || proposal.before === "" ? null : (
-            <pre className="rounded-lg bg-destructive/10 p-3 text-xs whitespace-pre-wrap">
-              {proposal.before}
-            </pre>
-          )}
-          <pre className="rounded-lg bg-success/10 p-3 text-xs whitespace-pre-wrap">
-            {proposal.after ?? ""}
-          </pre>
-        </div>
-      )}
+      <pre className="rounded-lg bg-muted p-3 text-xs whitespace-pre-wrap">
+        {`${proposal.note.action === "add" ? "+" : "−"} ${proposal.note.text}`}
+      </pre>
       <div className="flex gap-2 pt-1">
         <Button size="sm" onClick={() => decide("approve")}>
           <CheckIcon />

@@ -159,8 +159,7 @@ export type AdminOps = {
   proposals?: () => Proposal[];
   /** Runs the memory review now; returns the proposals it made. */
   reviewMemory?: () => Promise<Proposal[]>;
-  /** Runs the improvement review now over what happened since the last one; returns the proposals it made. */
-  reviewImprovements?: () => Promise<Proposal[]>;
+
   /** Searches past conversations, all or one project's. */
   search?: (
     query: string,
@@ -1642,19 +1641,16 @@ export const adminSearch = defineTool({
 
 /** One proposal on a line or two, for the model. */
 function proposalLine(item: Proposal): string {
-  const what =
-    item.note === undefined
-      ? `edit ${item.target}`
-      : `${item.note.action} note (${item.note.scope}): ${item.note.text}`;
+  const what = `${item.note.action} note (${item.note.scope}): ${item.note.text}`;
   return `[proposal:${item.id}] ${item.state}: ${what}\n  Why: ${item.reason}${item.error === undefined ? "" : `\n  Failed: ${item.error}`}`;
 }
 
 export const adminReview = defineTool({
   name: "admin_review",
   description:
-    "Proposals: changes to notes, instructions or skills that wait for the owner's approval in the Inbox. Action memory runs the memory review now: the owner's background model reads what was said since the last review and proposes notes to keep or drop. Action improvements runs the improvement review now: it reads the work since the last one and proposes small edits to the agents' instructions (Workstation's own files change in its dev worktree, as a commit). The owner can also have it run after each piece of work or nightly (Preferences, Athena). Action list shows the proposals and what became of them. You cannot approve a proposal: the owner does, in the Inbox. To review every night, schedule a message asking you to run it.",
+    "Proposals: notes to keep or drop that wait for the owner's approval in the Inbox. Action memory runs the memory review now: the owner's background model reads what was said since the last review and proposes notes to keep or drop. Action list shows the proposals and what became of them. You cannot approve a proposal: the owner does, in the Inbox. To review every night, schedule a message asking you to run it.",
   parameters: obj({
-    action: oneOf(["memory", "improvements", "list"] as const),
+    action: oneOf(["memory", "list"] as const),
     all: opt(bool({ description: "With list, include decided ones." })),
   }),
   replay: "safe",
@@ -1666,11 +1662,8 @@ export const adminReview = defineTool({
       async (w, ops) => {
         if (w.scope.kind !== "global")
           throw new Refused("Only the global coordinator runs reviews.");
-        if (args.action === "memory" || args.action === "improvements") {
-          const review =
-            args.action === "memory"
-              ? ops.reviewMemory
-              : ops.reviewImprovements;
+        if (args.action === "memory") {
+          const review = ops.reviewMemory;
           if (review === undefined)
             throw new Refused("The review is not available here.");
           const made = await review();

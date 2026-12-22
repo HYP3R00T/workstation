@@ -1159,27 +1159,17 @@ export const UpdateWork = z.object({
 });
 export type UpdateWork = z.infer<typeof UpdateWork>;
 
-/**
- * A change an agent proposes and the owner approves or rejects: a note to keep or drop, or an edit to a file
- * (instructions, a skill, Workstation's own code). Nothing changes until the owner approves; Workstation's own code is
- * changed in its dev worktree, never in the running tree.
- */
+/** A note an agent proposes to keep or drop. Nothing changes until the owner approves, unless it is `auto`. */
 export const Proposal = z.object({
   id: z.string(),
-  kind: z.enum(["note", "instructions", "skill", "code", "other"]),
-  /** What it changes: a file's full path, or for a note the notes file. */
+  /** The notes file it changes. */
   target: z.string(),
-  /** For a note: whose notes ("global" for Athena's, else a project's id), and whether to add or drop it. */
-  note: z
-    .object({
-      scope: z.string(),
-      action: z.enum(["add", "remove"]),
-      text: z.string(),
-    })
-    .optional(),
-  /** For a file: the exact text to replace (empty appends), and what replaces it. */
-  before: z.string().optional(),
-  after: z.string().optional(),
+  /** Whose notes ("global" for Athena's, else a project's id), and whether to add or drop it. */
+  note: z.object({
+    scope: z.string(),
+    action: z.enum(["add", "remove"]),
+    text: z.string(),
+  }),
   /** Why, in a sentence or two. */
   reason: z.string(),
   state: z.enum([
@@ -1191,8 +1181,7 @@ export const Proposal = z.object({
     "reverted",
   ]),
   /**
-   * Applied by Core without asking: a note learned after a turn, or an edit to the coordinator's or a Lead's own files.
-   * It waits in the Inbox until the owner keeps it (approve) or reverts it (reject); `decidedAt` is set then.
+   * Applied by Core without asking: a note learned after a turn. It waits in the Inbox until the owner keeps it (approve) or reverts it (reject); `decidedAt` is set then.
    */
   auto: z.literal(true).optional(),
   /** Why applying it failed. */
