@@ -26,14 +26,14 @@ export type SearchEntry = {
 /** Words people use for things the titles do not say. */
 const PAGE_WORDS: Partial<Record<PreferenceTab, string>> = {
   appearance:
-    "theme colour color accent dark light font fonts typeface look spell check send enter start home dictation voice",
+    "theme colour color accent dark light font fonts typeface look spell check send enter start home",
   keyboard: "keys shortcuts hotkeys bindings",
   application: "notifications notify alerts desktop badge tab title count",
   personalization:
-    "personalize personalise style tone voice warm friendly efficient professional candid emoji headers lists about me nickname occupation memory",
+    "personalize personalise style tone voice warm friendly efficient professional candid emoji headers lists about me nickname occupation",
   coordinator: "assistant profile avatar athena instructions sections",
   providers:
-    "models provider api key sign in login openai anthropic default thinking fast answer length verbosity conversation titles naming retries cache",
+    "models provider api key sign in login openai anthropic default thinking fast answer length verbosity conversation titles naming retries",
   agentdefs:
     "agents subagents sub-agents personas persona voice tone avatar workers reviewers explorer egm .claude .agents definitions hash be ask",
   instructions: "prompt system named texts agents.md claude.md",
@@ -43,7 +43,7 @@ const PAGE_WORDS: Partial<Record<PreferenceTab, string>> = {
   conversations:
     "compaction summary summarize thresholds window tokens context limit turns queue steering follow-up archive archived delete",
   advanced:
-    "general logging log level folder workstation open in terminal editor sessions browsers sign out devices security machines proxy engine overrides",
+    "general logging log level folder workstation open in terminal editor sessions browsers sign out devices security engine overrides",
   secrets: "secret token key password env environment variable credential api",
   studios: "studio plugin extension screens folder video",
   about: "version update licences licenses credits pi built with",

@@ -10,7 +10,7 @@ import {
   type AnswerLength,
   type AskQuestion,
   type ConversationInfo,
-  CoordinatorProfile,
+  type CoordinatorProfile,
   type FolderListing,
   type InboxItem,
   type InstructionLayer,
@@ -18,7 +18,7 @@ import {
   type ModelRef,
   mergeCoordinatorSections,
   mergeSections,
-  Personalization,
+  type Personalization,
   type Project,
   type Proposal,
   personalSections,
@@ -43,6 +43,7 @@ export type StoredConversation = Omit<
   | "busy"
   | "busySince"
   | "waiting"
+  | "parked"
   | "failure"
   | "stopped"
   | "model"
@@ -152,25 +153,7 @@ export const DEFAULT_PROFILE: CoordinatorProfile = {
   color: "default",
 };
 
-/** A stored profile, kept only where it is still valid: earlier ones had an icon and a tone instead of an avatar. */
-function profileFrom(stored: unknown): CoordinatorProfile {
-  const parsed = CoordinatorProfile.partial().safeParse(stored ?? {});
-  const fields = parsed.success ? parsed.data : {};
-  const profile: CoordinatorProfile = { ...DEFAULT_PROFILE };
-  if (fields.name !== undefined) profile.name = fields.name;
-  if (fields.avatar !== undefined) profile.avatar = fields.avatar;
-  if (fields.color !== undefined) profile.color = fields.color;
-  if (fields.instructions !== undefined)
-    profile.instructions = fields.instructions;
-  if (fields.sections !== undefined && fields.sections.length > 0)
-    profile.sections = fields.sections;
-  return profile;
-}
-
-/**
- * The state as the document holds it. Fields that are unset, or empty lists, are left out, and older documents lack the
- * newer ones.
- */
+/** The state as the document holds it: fields that are unset, or empty lists, are left out. */
 type StoredState = Omit<
   WorkspaceState,
   "coordinator" | "model" | "thinkingLevel" | "profile"
@@ -178,7 +161,7 @@ type StoredState = Omit<
   coordinator: number | null;
   model: ModelRef | null;
   thinkingLevel: string | null;
-  /** Absent in documents stored before 2026-12-10's change. */
+  /** Absent in a new store. */
   profile?: CoordinatorProfile;
 };
 
@@ -199,89 +182,15 @@ export const WorkspaceDoc = defineDoc<JsonObject>({
   checkpointWhen: () => true,
 });
 
-/** The three tools that handed work over before 2026-12-20's change, which one `agent` tool replaced. */
-const EARLIER_AGENT_SWITCHES = ["subagent", "background_agent", "delegate"];
-
-/** Tool switches with the earlier three taken over by `agent`: on when any of them was on, off when only off. */
-function agentSwitch<T extends Record<string, boolean> | undefined>(
-  tools: T,
-): T {
-  if (tools === undefined) return tools;
-  const earlier = EARLIER_AGENT_SWITCHES.filter((name) => name in tools);
-  if (earlier.length === 0) return tools;
-  const rest = Object.fromEntries(
-    Object.entries(tools).filter(
-      ([name]) => !EARLIER_AGENT_SWITCHES.includes(name),
-    ),
-  );
-  return {
-    ...rest,
-    agent: tools.agent ?? earlier.some((name) => tools[name] === true),
-  } as unknown as T;
-}
-
 export function fromStored(json: Readonly<JsonObject>): WorkspaceState {
   const stored = json as unknown as StoredState;
   return {
     ...stored,
     coordinator: stored.coordinator ?? undefined,
-    // Projects stored before 2026-12-10's change had one `folder` and no icon.
-    projects: stored.projects.map((project) => {
-      // Projects and conversations stored before 2026-12-20 could carry a `mode` (Plan, Ask to edit): dropped.
-      const {
-        folder,
-        mode: _mode,
-        ...rest
-      } = project as Project & { folder?: string; mode?: string };
-      return {
-        ...rest,
-        ...(rest.tools === undefined ? {} : { tools: agentSwitch(rest.tools) }),
-        icon: rest.icon ?? "folder",
-        color: rest.color ?? "default",
-        folders: rest.folders ?? (folder === undefined ? [] : [folder]),
-      };
-    }),
-    // Conversations stored before 2026-12-10's change all used the one shared model: each keeps it as its own.
-    conversations: stored.conversations.map((withMode) => {
-      const { mode: _mode, ...conversation } =
-        withMode as StoredConversation & { mode?: string };
-      return {
-        ...conversation,
-        ...(conversation.tools === undefined
-          ? {}
-          : { tools: agentSwitch(conversation.tools) }),
-        ...(conversation.model === undefined && stored.model !== null
-          ? { model: stored.model }
-          : {}),
-        ...(conversation.thinkingLevel === undefined &&
-        stored.thinkingLevel !== null
-          ? { thinkingLevel: stored.thinkingLevel }
-          : {}),
-      };
-    }),
     model: stored.model ?? undefined,
     thinkingLevel: stored.thinkingLevel ?? undefined,
-    profile: profileFrom(stored.profile),
-    tools: agentSwitch(stored.tools),
-    personalization: personalizationFrom(stored),
+    profile: { ...DEFAULT_PROFILE, ...stored.profile },
   };
-}
-
-/** The coordinator's tones, as the styles Personalization took them over as. */
-const TONE_STYLES: Record<string, Personalization["style"]> = {
-  concise: "efficient",
-  friendly: "friendly",
-  formal: "professional",
-};
-
-/** The stored personalization, or one made from the coordinator's old tone, which it replaced. */
-function personalizationFrom(stored: StoredState): Personalization | undefined {
-  const parsed = Personalization.safeParse(stored.personalization ?? {});
-  if (stored.personalization !== undefined && parsed.success)
-    return parsed.data;
-  const tone = (stored.profile as { tone?: unknown } | undefined)?.tone;
-  const style = typeof tone === "string" ? TONE_STYLES[tone] : undefined;
-  return style === undefined ? undefined : { style };
 }
 
 /** Writes the state into its document. A field that was unset leaves the document too, so it stays unset. */

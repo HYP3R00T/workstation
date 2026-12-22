@@ -13,12 +13,10 @@ import type {
 } from "@workstation/protocol";
 import { settingDefinition } from "@workstation/protocol/settings";
 import {
-  Button,
   CodeBlock,
   CodeBlockActions,
   CodeBlockContent,
   CodeBlockCopyButton,
-  ComingSoonRow,
   ErrorLine,
   FilterBox,
   Hint,
@@ -248,15 +246,6 @@ function WebSection() {
         >
           web_search asks DuckDuckGo; web_fetch reads one page as text.
         </Fact>
-        <ComingSoonRow
-          label="Allowed and blocked sites"
-          info="Sites the web tools may or may not open. Later also for a headless browser tool."
-          preview={
-            <Button variant="outline" size="sm">
-              Edit list
-            </Button>
-          }
-        />
       </SettingsGroup>
     </Section>
   );

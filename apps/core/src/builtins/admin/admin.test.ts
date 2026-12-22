@@ -701,16 +701,6 @@ describe("admin tools", () => {
     assert.equal(toProject.isError, false);
     assert.ok(toProject.text.includes(`[conversation:${alphaCoordinator.id}]`));
 
-    // An older model may ask for a new conversation. Project work still reaches its coordinator.
-    const legacyTarget = await admin(global, "admin_delegate", {
-      project: alpha.name,
-      target: "conversation",
-      prompt: "Check the build logs too",
-    });
-    assert.equal(legacyTarget.isError, false);
-    assert.ok(
-      legacyTarget.text.includes(`[conversation:${alphaCoordinator.id}]`),
-    );
     assert.ok(
       (await workspace()).conversations.every((item) => beforeIds.has(item.id)),
     );

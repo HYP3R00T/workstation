@@ -204,7 +204,6 @@ import {
   devPath,
   devWorktree,
   mainTree,
-  removeCheckout,
   syncDev,
 } from "./checkouts.ts";
 import {
@@ -879,17 +878,6 @@ export class ConversationHost {
           store(await tx.doc(WorkspaceDoc), first);
         }, context);
       }
-      // Every conversation keeps its own model and thinking level, so none follows a later change of the defaults.
-      const model = state.model ?? options.defaultModel;
-      const thinkingLevel = state.thinkingLevel ?? "off";
-      state = {
-        ...state,
-        conversations: state.conversations.map((conversation) => ({
-          ...conversation,
-          model: conversation.model ?? model,
-          thinkingLevel: conversation.thinkingLevel ?? thinkingLevel,
-        })),
-      };
       const host = new ConversationHost(harness, state, options, tools);
       created = host;
       host.#reports = reports;
@@ -2698,8 +2686,7 @@ export class ConversationHost {
     const handoff =
       fresh.length > 0 ? await this.#currentHandoff(id) : undefined;
     await this.#update(async (state) => {
-      const stored = this.#find(id, state);
-      if (stored === undefined) return state;
+      if (this.#find(id, state) === undefined) return state;
       const now = Date.now();
       let changed = false;
       const questions = [...(state.questions ?? [])];
@@ -2715,8 +2702,6 @@ export class ConversationHost {
           question: ask.question,
           askedAt: now,
           ...given({ worker, handoff }),
-          // A conversation parked before questions were saved one at a time keeps its question saved.
-          ...(stored.parked === true ? { savedAt: now } : {}),
         });
         changed = true;
       }
@@ -2740,18 +2725,9 @@ export class ConversationHost {
         this.#questionAnswers.delete(item.key);
         changed = true;
       }
-      const conversations =
-        stored.parked === true
-          ? state.conversations.map((item) => {
-              if (item.id !== id) return item;
-              const { parked: _parked, ...rest } = item;
-              return rest;
-            })
-          : state.conversations;
-      if (!changed && conversations === state.conversations) return state;
+      if (!changed) return state;
       return {
         ...state,
-        conversations,
         questions: keepQuestions(questions),
       };
     });
@@ -3216,20 +3192,6 @@ export class ConversationHost {
         delete conversation.archived;
         delete conversation.archivedAt;
       }
-      // The old whole-conversation park saves or reopens each question waiting there.
-      let questions = state.questions;
-      if (patch.parked !== undefined) {
-        const waiting = this.#waitingQuestions(state, id);
-        if (patch.parked && waiting.length === 0)
-          throw new WorkspaceError(409, "No question is waiting there.");
-        const now = Date.now();
-        questions = (state.questions ?? []).map((item) => {
-          if (!waiting.includes(item)) return item;
-          const { savedAt: _savedAt, ...rest } = item;
-          return patch.parked ? { ...rest, savedAt: now } : rest;
-        });
-        delete conversation.parked;
-      }
       if (patch.sectionId !== undefined) {
         if (id === this.coordinatorId)
           throw new WorkspaceError(
@@ -3245,7 +3207,6 @@ export class ConversationHost {
       const next = {
         ...state,
         conversations: replaced(state.conversations, id, conversation),
-        questions,
       };
       return { state: next, result: this.#info(next, conversation) };
     });
@@ -3372,8 +3333,8 @@ export class ConversationHost {
   }
 
   /**
-   * Takes a project's notes from its file, which the owner may have edited, into Core's copy. With no file yet (notes
-   * kept before 2026-12-20, or a renamed project) the copy is written out instead. A file that cannot be read leaves
+   * Takes a project's notes from its file, which the owner may have edited, into Core's copy. With no file yet (a
+   * renamed project) the copy is written out instead. A file that cannot be read leaves
    * the copy as it is.
    */
   async #readNotes(scope: string | undefined): Promise<void> {
@@ -3676,13 +3637,6 @@ export class ConversationHost {
           void removeConversationFolder(root, folder).catch(() => false);
         });
       }
-      // A worker's own checkout from before the dev worktree goes with it when nothing in it is uncommitted; the dev
-      // worktree and every branch stay.
-      const checkout = stored.checkout;
-      if (checkout !== undefined)
-        this.#afterPublish.push(() => {
-          void removeCheckout(checkout);
-        });
       this.#log.info(`deleted conversation ${id}`);
       return {
         ...state,
@@ -3852,17 +3806,15 @@ export class ConversationHost {
       model,
       stored.thinkingLevel ?? defaults.thinkingLevel,
     );
-    const { parked: _parked, ...shown } = rest;
     const run = this.#runState(stored.id);
     if (failureSeen === true) delete run.failure;
-    // For older clients: parked while every question it waits on is saved for later.
     const waiting = this.#waitingQuestions(state, stored.id);
     const parked =
       run.waiting === true &&
       waiting.length > 0 &&
       waiting.every((item) => item.savedAt !== undefined);
     return {
-      ...shown,
+      ...rest,
       busy: this.#busy.has(stored.id),
       ...run,
       ...(parked ? { parked: true } : {}),

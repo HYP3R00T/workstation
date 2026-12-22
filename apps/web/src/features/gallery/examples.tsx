@@ -11,8 +11,6 @@ import {
   CodeBlockContent,
   CodeBlockCopyButton,
   ColorChoice,
-  ComingSoonBadge,
-  ComingSoonRow,
   cn,
   Dialog,
   DialogContent,
@@ -669,7 +667,7 @@ export function SectionExample() {
       <Section
         title="Context"
         line="How much of the model's window a conversation uses."
-        badge={<ComingSoonBadge about="Per-project limits." />}
+        badge={<Badge variant="secondary">New</Badge>}
         actions={
           <IconButton label="Reset this section">
             <RotateCcwIcon />
@@ -731,27 +729,6 @@ export function SettingsRowExample() {
             ]}
           />
         </SettingsRow>
-        <ComingSoonRow
-          label="Voice dictation"
-          info="Speak instead of typing"
-          about="Local speech to text, or a cloud service with your own key."
-          preview={
-            <ToggleGroup
-              variant="segmented"
-              aria-label="Voice dictation engine"
-              value={["local"]}
-            >
-              {[
-                { value: "local", label: "Local" },
-                { value: "cloud", label: "Cloud" },
-              ].map((option) => (
-                <ToggleGroupItem key={option.value} value={option.value}>
-                  {option.label}
-                </ToggleGroupItem>
-              ))}
-            </ToggleGroup>
-          }
-        />
       </SettingsGroup>
     </Page>
   );

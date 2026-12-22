@@ -1,5 +1,5 @@
 // What a call that hands work to another agent was asked, read from its arguments, which may be cut
-// short. The tool is `agent`; `subagent` is its name in conversations from before 2026-12-20.
+// short. The tool is `agent`.
 
 /** A string field of JSON that may be cut off: its value so far, or undefined when the key is not there. */
 function field(json: string, key: string): string | undefined {
@@ -16,7 +16,6 @@ function field(json: string, key: string): string | undefined {
 
 /** Whether a tool call hands work to a child conversation: not the agent tool's message, wait, stop and list. */
 export function isHandoffCall(name: string, json: string | undefined): boolean {
-  if (name === "subagent") return true;
   if (name !== "agent") return false;
   const action = json === undefined ? undefined : field(json, "action");
   return action === undefined || action === "start";

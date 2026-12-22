@@ -256,25 +256,14 @@ export const AgentMessage = defineTask<
       }
       if (!cancelledBeforeStart) {
         // Steered inputs answered by one generation share an answer entry and should report only once.
-        const legacyKey = `agent-report:${runtime.taskId}`;
-        const key =
+        const requestId =
           record?.type === "input" && record.status === "done"
             ? `agent-answer:${task.input.child}:${record.answer}`
-            : legacyKey;
+            : `agent-report:${runtime.taskId}`;
         const parent = await runtime.conversation(
           runtime.conversationId,
           context,
         );
-        let requestId = key;
-        if (key !== legacyKey)
-          await runtime.commit(async (tx) => {
-            const previous = await tx.submissionByRequest(
-              runtime.conversationId,
-              legacyKey,
-            );
-            requestId = previous === undefined ? key : legacyKey;
-            return undefined;
-          }, context);
         await parent?.submit(
           {
             type: "input",
@@ -550,8 +539,6 @@ export const backgroundAgentTool = defineTool({
           };
         };
         if (checkpoint !== undefined) {
-          // A wait already parked by an older Core can switch to the task join on its next wake.
-          if (!checkpoint.joined) return join(checkpoint.waiting);
           const answers: string[] = [];
           for (const id of checkpoint.waiting) {
             const done = await api.getTask(id as TaskId, context);

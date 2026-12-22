@@ -558,16 +558,6 @@ export const Preferences = z.object({
   /** Changes with every write; a write must name the revision it was based on. */
   revision: z.string(),
   values: z.record(z.string(), z.unknown()),
-  /**
-   * Client settings and key rules this Core kept before they moved to the clients (2026-12-10). Read-only: a
-   * client with none of its own starts from these once, so nothing set earlier is lost.
-   */
-  earlierClient: z
-    .object({
-      values: z.record(z.string(), z.unknown()),
-      keybindings: z.array(KeyRule),
-    })
-    .optional(),
 });
 export type Preferences = z.infer<typeof Preferences>;
 
@@ -744,11 +734,7 @@ export const ConversationInfo = z.object({
   busySince: z.number().optional(),
   /** While busy: it is parked on a question for the owner (`ask_human`, or an admin step waiting for approval). */
   waiting: z.boolean().optional(),
-  /**
-   * While waiting: the owner set the question aside for later. It still waits, but no longer counts as needing them.
-   * @deprecated Questions are saved one at a time (`Workspace.questions`); this reads true when every question
-   * waiting here is saved, for clients that predate that.
-   */
+  /** While waiting: every question it waits on is set aside for later, so it does not count as needing the owner. */
   parked: z.boolean().optional(),
   /** Why its last run ended without an answer, until the next run starts. A stop is `stopped` instead. */
   failure: z.string().optional(),
@@ -1401,11 +1387,6 @@ export const UpdateConversation = z.object({
   pinned: z.boolean().optional(),
   /** Archive (true) or restore (false). A conversation that is answering, or a coordinator, cannot be archived. */
   archived: z.boolean().optional(),
-  /**
-   * Set the question it waits on aside for later (true), or bring it back (false).
-   * @deprecated Save or reopen one question with `SaveQuestion`; this applies to every question waiting here.
-   */
-  parked: z.boolean().optional(),
   /** The model picker's Fast switch. */
   fast: z.boolean().optional(),
   /** The model picker's Answer length; null: the provider's own. */

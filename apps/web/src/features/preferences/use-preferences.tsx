@@ -5,9 +5,6 @@
 // - Machine settings (place `machine`: which models the picker offers, the log level) belong to the machine's
 //   Core, which keeps them with revision checks and sends every change on the event stream. The last copy is
 //   cached here so the first paint does not wait for Core.
-//
-// A browser with no client settings of its own starts once from what Core kept before client settings moved to
-// the clients (`earlierClient`), or from the old cache, so nothing set earlier is lost.
 import type { KeyRule, Preferences } from "@workstation/protocol";
 import {
   type SettingKey,
@@ -28,8 +25,6 @@ import {
 
 const CLIENT_KEY = "workstation.client";
 const MACHINE_KEY = "workstation.machine.local";
-/** Where the page cached Core's preferences before the split, client settings included. */
-const OLD_CACHE_KEY = "workstation.preferences";
 
 export type ClientPreferences = {
   values: Record<string, unknown>;
@@ -115,11 +110,6 @@ export function clientPreferences(): ClientPreferences | undefined {
   return parseClient(readJson(CLIENT_KEY));
 }
 
-/** The client settings to paint with first: this browser's own, else the old cache's. */
-export function firstPaintPreferences(): ClientPreferences | undefined {
-  return clientPreferences() ?? parseClient(readJson(OLD_CACHE_KEY));
-}
-
 function saveClient(client: ClientPreferences): void {
   localStorage.setItem(CLIENT_KEY, JSON.stringify(client));
 }
@@ -152,8 +142,7 @@ export function PreferencesProvider({
   const adoptMachine = useCallback((next: Preferences) => {
     latestMachine.current = next;
     setMachine(next);
-    const { earlierClient: _, ...rest } = next;
-    localStorage.setItem(MACHINE_KEY, JSON.stringify(rest));
+    localStorage.setItem(MACHINE_KEY, JSON.stringify(next));
   }, []);
 
   const adoptClient = useCallback((next: ClientPreferences) => {
@@ -165,16 +154,7 @@ export function PreferencesProvider({
   useEffect(() => {
     if (fromCore === undefined) return;
     adoptMachine(fromCore);
-    // The first time this browser hears from Core with no client settings of its own, start from what Core
-    // kept before the split, or from the old cache, then stop looking: from now on they are this browser's.
-    if (latestClient.current === undefined) {
-      const earlier =
-        parseClient(fromCore.earlierClient) ??
-        parseClient(readJson(OLD_CACHE_KEY));
-      adoptClient(earlier ?? { values: {}, keybindings: [] });
-      localStorage.removeItem(OLD_CACHE_KEY);
-    }
-  }, [fromCore, adoptMachine, adoptClient]);
+  }, [fromCore, adoptMachine]);
 
   // Another tab of this browser changed the client settings.
   useEffect(() => {

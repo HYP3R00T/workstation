@@ -816,12 +816,6 @@ const adminDelegate = adminTool({
           "For a follow-up on earlier project work: the handoff ID that earlier delegation returned. Core checks it went to the same project's coordinator.",
       }),
     ),
-    // Older tool calls can still carry this argument. Project work always goes to its coordinator.
-    target: opt(
-      oneOf(["coordinator", "conversation"] as const, {
-        description: "Legacy option. The project determines the coordinator.",
-      }),
-    ),
   }),
   replay: "safe",
   act: async (args, w, ops, api, context) => {
@@ -852,7 +846,7 @@ const adminDelegate = adminTool({
       projectOfSection(w, workerParent?.sectionId) ??
       projectOfSection(w, referenced?.sectionId);
     const projectName = args.project ?? referencedProject;
-    if (projectName !== undefined || args.target === "coordinator") {
+    if (projectName !== undefined) {
       const project = projectFor(w, projectName);
       if (referenced !== undefined && referencedProject !== project.id)
         throw new Error("The referenced conversation is outside that project.");

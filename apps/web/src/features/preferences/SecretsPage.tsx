@@ -6,7 +6,6 @@
 import type { SecretInfo, Workspace } from "@workstation/protocol";
 import {
   Button,
-  ComingSoonRow,
   Empty,
   EmptyDescription,
   EmptyHeader,
@@ -18,7 +17,6 @@ import {
   Section,
   SettingsGroup,
   SettingsRow,
-  Switch,
 } from "@workstation/ui";
 import {
   ArrowUpRightIcon,
@@ -75,18 +73,6 @@ export function SecretsPage({
         <SecretsList onNames={setMachine} />
       </Section>
       <ProjectSecrets workspace={workspace} machine={machine} />
-      <Section
-        title="Hide personal data from models"
-        info="Names, emails and IDs become placeholders before reaching a model."
-      >
-        <SettingsGroup>
-          <ComingSoonRow
-            label="Hide personal data"
-            info="Off until it is built: models see what you send."
-            preview={<Switch aria-label="Hide personal data" />}
-          />
-        </SettingsGroup>
-      </Section>
     </div>
   );
 }

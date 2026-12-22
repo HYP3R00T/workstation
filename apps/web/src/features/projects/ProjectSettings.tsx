@@ -1,6 +1,6 @@
 // A project's settings, as a page of Preferences under Projects: its name, icon and folders (each with Open in terminal
 // and editor), its repository's open pull requests and issues, the model and thinking level its new conversations
-// start with, its context choices, workers, sandbox (coming), its own secrets, commands and instructions, and its tool
+// start with, its context choices, workers, its own secrets, commands and instructions, and its tool
 // and skill switches. Each choice either follows the machine's ("Machine (…)") or is set for the project,
 // with a reset. On the right, the whole prompt the project's coordinator receives, which follows the instructions as typed.
 
@@ -12,7 +12,6 @@ import type {
 } from "@workstation/protocol";
 import {
   Badge,
-  ComingSoonRow,
   ErrorLine,
   Hint,
   IconButton,
@@ -314,14 +313,6 @@ export function ProjectSettings({
                   onCheckedChange={(isolation) => patch({ isolation })}
                 />
               </SettingsRow>
-            </Group>
-
-            <Group title="Sandbox">
-              <ComingSoonRow
-                label="Run commands in a sandbox"
-                info="Commands could write only in this project's folders, enforced by the system."
-                preview={<Switch aria-label="Run commands in a sandbox" />}
-              />
             </Group>
 
             <Group title="Secrets">

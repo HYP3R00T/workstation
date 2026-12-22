@@ -14,7 +14,6 @@ import type {
 } from "@workstation/protocol";
 import {
   Button,
-  ComingSoonBadge,
   Dialog,
   DialogContent,
   DialogDescription,
@@ -472,11 +471,6 @@ function ModelColumn({
         </div>
         {provider.builtin ? null : provider.connected !== undefined ? (
           <div className="flex items-center gap-2">
-            <Button variant="outline" size="sm" disabled>
-              <PlusIcon />
-              Add another account
-            </Button>
-            <ComingSoonBadge about="Several sign-ins to one provider, such as a work and a personal ChatGPT account, each named, with one chosen per conversation." />
             <IconButton
               danger
               label="Disconnect"

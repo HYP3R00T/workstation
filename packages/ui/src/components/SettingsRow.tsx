@@ -1,9 +1,7 @@
 // The rows of a settings page in a SettingsGroup card. One setting: its name (with an info button when `info` explains
 // it) and a hint for what is true now on the left, then one control column of a fixed width, so all controls on a page
-// share one right edge. SettingSelect fills that column with a choice from a list. ComingSoonBadge and ComingSoonRow
-// stand for a setting agreed but not built yet: greyed out, with a badge saying what it will do.
+// share one right edge. SettingSelect fills that column with a choice from a list.
 import { cn } from "cn";
-import { ClockIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import {
   Select,
@@ -12,7 +10,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "../ui/select.tsx";
-import { Hint } from "./Hint.tsx";
 import { InfoTip } from "./InfoTip.tsx";
 
 /** The one width of every control in a settings row. */
@@ -39,7 +36,7 @@ export function SettingsRow({
   badges?: ReactNode;
   /** A row that belongs to the one above it. */
   indent?: boolean;
-  /** Greyed out and not usable, such as a feature that is coming. */
+  /** Greyed out and not usable. */
   disabled?: boolean;
   /** A control wider than the column, such as a slider; it takes the row's right half. */
   wide?: boolean;
@@ -130,64 +127,6 @@ export function SettingSelect({
         ))}
       </SelectContent>
     </Select>
-  );
-}
-
-/** "Coming soon", with what it will do in its tooltip. */
-export function ComingSoonBadge({ about }: { about?: string }) {
-  const badge = (
-    <span className="inline-flex h-5 items-center gap-1 rounded-full bg-muted px-2 text-[11px] font-medium text-muted-foreground [&_svg]:size-3">
-      <ClockIcon aria-hidden="true" />
-      Coming soon
-    </span>
-  );
-  if (about === undefined) return badge;
-  return (
-    <Hint
-      label={about}
-      render={
-        <button
-          type="button"
-          aria-label={`Coming soon: ${about}`}
-          className="inline-flex cursor-default rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        />
-      }
-    >
-      {badge}
-    </Hint>
-  );
-}
-
-/** A setting for a feature not built yet: greyed out, with the badge, and how it will look when there is a control. */
-export function ComingSoonRow({
-  label,
-  hint,
-  info,
-  about,
-  preview,
-  wide,
-}: {
-  label: string;
-  hint?: ReactNode;
-  /** What it will do, behind an info button beside the name. */
-  info?: ReactNode;
-  /** More on what it will do, for the badge's tooltip. */
-  about?: string;
-  /** The control it will have, drawn greyed out and unusable. */
-  preview?: ReactNode;
-  wide?: boolean;
-}) {
-  return (
-    <SettingsRow
-      label={label}
-      hint={hint}
-      info={info}
-      disabled
-      {...(wide === undefined ? {} : { wide })}
-      badges={<ComingSoonBadge {...(about === undefined ? {} : { about })} />}
-    >
-      {preview}
-    </SettingsRow>
   );
 }
 

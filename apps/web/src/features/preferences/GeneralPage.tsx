@@ -1,18 +1,14 @@
 // Preferences › General, the machine's own page: where Workstation keeps what it makes (Folders), which apps Open in
-// uses (Open in), the browsers signed in to this Core, this machine's coming features, and the log level and
+// uses (Open in), the browsers signed in to this Core, and the log level and
 // Durable's engine overrides (Advanced).
 import type { OpenApp } from "@workstation/protocol";
 import {
-  Button,
-  ComingSoonRow,
   Input,
   Section,
   SettingSelect,
   SettingsGroup,
   SettingsRow,
-  Switch,
 } from "@workstation/ui";
-import { QrCodeIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useOpenInApps } from "@/components/OpenIn.tsx";
 import { AccountPanel } from "@/features/account/AccountPanel.tsx";
@@ -43,40 +39,6 @@ export function GeneralPage() {
       >
         <SettingsGroup className="py-1">
           <AccountPanel />
-        </SettingsGroup>
-      </Section>
-      <Section title="This machine">
-        <SettingsGroup>
-          <ComingSoonRow
-            label="Machines"
-            info="Rename this machine and see how to connect to it."
-          />
-          <ComingSoonRow
-            label="Connect another device"
-            info="The address to use, such as a Tailscale name, and a sign-in link or QR code."
-            preview={
-              <Button variant="outline" size="sm">
-                <QrCodeIcon />
-                Show QR code
-              </Button>
-            }
-          />
-          <ComingSoonRow
-            label="Proxy"
-            info="Until then, Core follows the standard HTTPS_PROXY variable."
-            preview={
-              <Input
-                aria-label="Proxy"
-                placeholder="http://proxy:3128"
-                className="h-8"
-              />
-            }
-          />
-          <ComingSoonRow
-            label="Co-Authored-By line"
-            info="Adds the model that did the work to agents' commit messages. On by default."
-            preview={<Switch aria-label="Co-Authored-By line" checked />}
-          />
         </SettingsGroup>
       </Section>
       <Section title="Advanced">

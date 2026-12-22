@@ -35,7 +35,7 @@ import {
   useState,
 } from "react";
 import { useDefaultLayout, usePanelRef } from "react-resizable-panels";
-import { firstPaintPreferences } from "@/features/preferences/use-preferences.tsx";
+import { clientPreferences } from "@/features/preferences/use-preferences.tsx";
 
 const LAYOUT_ID = "workstation.shell.v2";
 const PRIMARY_KEY = "workstation.shell.primary";
@@ -78,7 +78,7 @@ function storedActivity(): Exclude<Activity, "preferences"> {
 
 /** Where the app opens: Home, unless Appearance's "Open at start" says where the owner left off. */
 function startActivity(): Exclude<Activity, "preferences"> {
-  return firstPaintPreferences()?.values["appearance.openAtStart"] === "last"
+  return clientPreferences()?.values["appearance.openAtStart"] === "last"
     ? storedActivity()
     : "home";
 }

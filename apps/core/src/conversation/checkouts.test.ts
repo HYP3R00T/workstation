@@ -6,13 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { promisify } from "node:util";
-import {
-  DEV_BRANCH,
-  devState,
-  devWorktree,
-  removeCheckout,
-  syncDev,
-} from "./checkouts.ts";
+import { DEV_BRANCH, devState, devWorktree, syncDev } from "./checkouts.ts";
 
 const run = promisify(execFile);
 const git = (cwd: string, ...args: string[]) =>
@@ -51,7 +45,6 @@ test("the dev worktree is made once beside the repository, synced when clean, an
     await git(repo, "commit", "-qm", "third");
     await writeFile(join(base, "repo-dev", "wip.txt"), "wip\n");
     assert.match(await syncDev(dev), /Not synced: 1 uncommitted change/);
-    assert.equal(await removeCheckout(dev), false);
     assert.ok(await exists(dev.path));
   } finally {
     await rm(base, { recursive: true, force: true });

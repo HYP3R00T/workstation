@@ -107,7 +107,6 @@ export function FileViewer({
   const [zoom, setZoom] = useState(-1);
   const query = `conversation=${conversationId}&path=${encodeURIComponent(path)}`;
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a new file starts from the top
   useEffect(() => {
     setContent(undefined);
     setFailed(undefined);

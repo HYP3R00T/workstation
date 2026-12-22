@@ -17,7 +17,6 @@ import {
   CodeBlockActions,
   CodeBlockContent,
   CodeBlockCopyButton,
-  ComingSoonRow,
   ErrorLine,
   FilterBox,
   Hint,
@@ -504,18 +503,6 @@ function AgentRow({
               onChange={onModel}
             />
           </SettingsRow>
-          <ComingSoonRow
-            label="Check work with"
-            info="An advisor model it asks before big decisions and before saying it is done."
-            preview={
-              <SettingSelect
-                label="Check work with"
-                value="nobody"
-                items={[{ value: "nobody", label: "Nobody" }]}
-                onChange={() => undefined}
-              />
-            }
-          />
         </div>
       ) : null}
       <CodeBlock size="sm" aria-label={`${agent.name} instructions`}>

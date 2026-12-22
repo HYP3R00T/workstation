@@ -162,25 +162,6 @@ export async function syncDev(checkout: Checkout): Promise<string> {
   }
 }
 
-/**
- * Removes a worker's own checkout from before the dev worktree (2026-12-21) when it has nothing uncommitted; its branch
- * stays. The dev worktree itself is never removed here.
- */
-export async function removeCheckout(checkout: Checkout): Promise<boolean> {
-  if (checkout.branch === DEV_BRANCH) return false;
-  try {
-    const common = await git(checkout.path, [
-      "rev-parse",
-      "--path-format=absolute",
-      "--git-common-dir",
-    ]);
-    await git(dirname(common), ["worktree", "remove", checkout.path]);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 /** What an agent working in the dev worktree is told, after its other instructions. */
 export function checkoutNote(checkout: Checkout): string {
   return [

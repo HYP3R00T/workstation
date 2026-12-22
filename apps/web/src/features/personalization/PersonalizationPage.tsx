@@ -12,7 +12,6 @@ import {
   type Workspace,
 } from "@workstation/protocol";
 import {
-  ComingSoonRow,
   ErrorLine,
   Input,
   Label,
@@ -132,12 +131,6 @@ export function PersonalizationPage({
           </div>
         </div>
         <ErrorLine className="text-sm">{problem}</ErrorLine>
-        <SettingsGroup>
-          <ComingSoonRow
-            label="Memory"
-            info="Agents remembering you between conversations."
-          />
-        </SettingsGroup>
       </div>
       <Told
         title="What every agent is told"

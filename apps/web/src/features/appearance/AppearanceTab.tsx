@@ -1,8 +1,8 @@
 // The Appearance tab, in four sections down the page, ordered so the preview beside it changes page once: Theme (light
 // or dark, the accent and whether a project's colour replaces it, which theme each uses, and your own themes) and Home
 // screen (its scene and greeting) show on the preview's Home; Fonts (for the interface and for code, or your own) and
-// Behaviour (what opens first, text size, animations, sending, spell check, the message box's hint, and what is
-// coming) show on its Interface page.
+// Behaviour (what opens first, text size, animations, sending, spell check and the message box's hint)
+// show on its Interface page.
 
 import type { Workspace } from "@workstation/protocol";
 import {
@@ -23,7 +23,6 @@ import {
   ChoiceCard,
   ChoiceGrid,
   ColorChoice,
-  ComingSoonRow,
   IconButton,
   PickerGroup,
   Section,
@@ -325,35 +324,6 @@ export function AppearanceTab({
               <SettingRowFor settingKey="appearance.sendWith" />
               <SettingRowFor settingKey="appearance.spellCheck" />
               <SettingRowFor settingKey="appearance.composerHint" />
-              <ComingSoonRow
-                label="Voice dictation"
-                info="Speak instead of typing. Off by default: tools like Wispr Flow, Handy or Hex already type into any field."
-                about="Local speech to text with Parakeet (downloaded once), or a cloud service with your own key."
-                preview={
-                  <Segmented
-                    label="Voice dictation engine"
-                    value={"local" as string}
-                    options={[
-                      { value: "local", label: "Local" },
-                      { value: "cloud", label: "Cloud" },
-                    ]}
-                  />
-                }
-              />
-              <ComingSoonRow
-                label="Diff markers"
-                info="Marks for added and removed lines in the coming Changes panel, beside a conversation."
-                preview={
-                  <Segmented
-                    label="Diff markers"
-                    value={"bars" as string}
-                    options={[
-                      { value: "bars", label: "Bars" },
-                      { value: "signs", label: "+ and −" },
-                    ]}
-                  />
-                }
-              />
             </SettingsGroup>
           </Section>
         </div>

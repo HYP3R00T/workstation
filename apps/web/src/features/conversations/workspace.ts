@@ -85,8 +85,6 @@ export const workspaceApi = {
       sectionId?: string | null;
       pinned?: boolean;
       archived?: boolean;
-      /** Set the question it waits on aside for later, or bring it back. */
-      parked?: boolean;
     },
   ) => call("PATCH", `/api/conversations/${id}`, patch),
   /** Sets one waiting question aside for later (true), or reopens it (false); nothing reaches the waiting work. */

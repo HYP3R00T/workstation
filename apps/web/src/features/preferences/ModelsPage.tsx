@@ -4,7 +4,6 @@
 import type { ProviderState } from "@workstation/protocol";
 import { settingDefinition } from "@workstation/protocol/settings";
 import {
-  ComingSoonRow,
   Section,
   SettingSelect,
   SettingsGroup,
@@ -39,22 +38,6 @@ export function ModelsPage({ state }: { state: ProviderState | undefined }) {
       <Section title="Requests" info="How Core talks to providers.">
         <SettingsGroup>
           <DeclaredRows keys={["agent.retries", "usage.switchAt"]} />
-          <ComingSoonRow
-            label="Prompt cache length"
-            info="For API-key providers: keep the cache 5 minutes or 1 hour. Subscriptions decide this themselves."
-            preview={
-              <SettingSelect
-                label="Prompt cache length"
-                value="short"
-                items={[
-                  { value: "short", label: "5 minutes" },
-                  { value: "long", label: "1 hour" },
-                  { value: "off", label: "Off" },
-                ]}
-                onChange={() => undefined}
-              />
-            }
-          />
         </SettingsGroup>
       </Section>
     </div>
