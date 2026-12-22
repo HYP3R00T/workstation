@@ -66,7 +66,7 @@ export const STATUS: Record<Status, StatusStyle> = {
     solid: "bg-warning text-background",
   },
   parked: {
-    label: "Parked",
+    label: "Answer later",
     icon: ClockIcon,
     tone: "quiet",
     text: "text-muted-foreground",

@@ -10,10 +10,9 @@ import {
 } from "@workstation/ui";
 import { SquareIcon } from "lucide-react";
 import { useState } from "react";
-import { label, state } from "@/features/tasks/task-text.ts";
+import { label, stands, taskRows } from "@/features/tasks/task-text.ts";
 import { call } from "@/lib/api.ts";
 import { useNow } from "@/lib/use-now.ts";
-import { elapsed } from "@/state/run-state.ts";
 import { placeOf } from "@/state/workspace.ts";
 import { type LiveState, liveWork } from "./live-work.ts";
 
@@ -74,23 +73,16 @@ export function Running({
                     </span>
                   </button>
                   <ul className="mt-2 flex flex-col">
-                    {list.map((task) => (
+                    {taskRows(list).map(({ task, says }) => (
                       <li
                         key={task.id}
-                        className="flex items-center gap-2 py-1 pl-6 text-sm"
+                        className="flex items-center gap-2 pl-6 text-sm text-muted-foreground"
                       >
-                        <span className="min-w-0 flex-1 truncate">
-                          {label(task)}
-                          {task.phase === undefined ? "" : ` · ${task.phase}`}
-                        </span>
-                        <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-                          {state(task)}
-                          {task.since === undefined
-                            ? ""
-                            : ` · ${elapsed(now - task.since)}`}
+                        <span className="min-w-0 flex-1 truncate tabular-nums">
+                          {stands(says, now)}
                         </span>
                         <IconButton
-                          label={`Stop ${label(task)}`}
+                          label={`Stop the ${label(task)}`}
                           disabled={task.stopping}
                           onClick={() => stop(task.id)}
                         >

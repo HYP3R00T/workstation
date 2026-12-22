@@ -192,7 +192,7 @@ function factOf(
         tone: "warning",
       };
     case "parked":
-      return { text: "Question parked" };
+      return { text: "Question saved for later" };
     case "failed":
       return { text: `Failed: ${failureText(state.reason)}`, tone: "danger" };
     case "working": {
