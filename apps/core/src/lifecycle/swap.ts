@@ -32,6 +32,7 @@ import {
   resolveHome,
 } from "../storage/home.ts";
 import { connect } from "./client.ts";
+import { isService, startService } from "./service.ts";
 
 export type Outcome = {
   ok: boolean;
@@ -48,6 +49,8 @@ export type Running = {
   url: string;
   /** Under `node --watch`, which restarts Core itself when its files change. */
   watched: boolean;
+  /** The systemd service of Start at login. */
+  service: boolean;
   command: string[];
   cwd: string;
   env: Record<string, string>;
@@ -108,6 +111,7 @@ export function runningCore(home: Home): Running | undefined {
       pid,
       url,
       watched: env.WATCH_REPORT_DEPENDENCIES !== undefined,
+      service: isService(pid, env),
       command,
       cwd: readlinkSync(`/proc/${pid}/cwd`),
       env,
@@ -141,7 +145,7 @@ export async function stopCore(core: Running): Promise<void> {
   if (alive(core.pid)) process.kill(core.pid, "SIGKILL");
 }
 
-/** Starts Core the way `core` was started: `node --watch` by touching its entry file, otherwise the same command. */
+/** Starts Core the way `core` was started: `node --watch` by touching its entry file, the service through systemd, otherwise the same command. */
 export function launch(core: Running, home: Home): void {
   if (core.watched) {
     const entry = core.command.find((arg) => arg.endsWith("main.ts"));
@@ -149,6 +153,10 @@ export function launch(core: Running, home: Home): void {
       throw new Error("Core's entry file is not on its command line.");
     const now = new Date();
     utimesSync(resolve(core.cwd, entry), now, now);
+    return;
+  }
+  if (core.service) {
+    startService();
     return;
   }
   mkdirSync(home.logs, { recursive: true });

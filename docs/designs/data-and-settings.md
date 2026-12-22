@@ -46,6 +46,10 @@ Preferences, General, Backup makes one file, now or every day, and puts one back
 
 They go to `~/.workstation/backups` unless another folder is set. The folder can also be tracked with git, all but `state/`.
 
+## Starting at login
+
+Preferences, General, Start at login writes `~/.config/systemd/user/workstation.service` and enables it; switching it off removes the file. It is off unless switched on, and only the owner's own Core has it. The service runs the built app from this checkout, with the `PATH` it was switched on with. Core rewrites the file when it starts under another Node. Restarts, updates and restores of a Core that is the service go through systemd (`lifecycle/service.ts`).
+
 ## Updates
 
 Preferences, About shows when the remote has newer commits. Update now takes a snapshot of the store, moves the checkout forward, installs, builds, restarts and checks Core, and puts everything back if it is not healthy. It refuses when the checkout has commits of its own.

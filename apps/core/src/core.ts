@@ -37,6 +37,7 @@ import {
 import { Updates } from "./machine/about.ts";
 import { Backups } from "./machine/backups.ts";
 import { LoadHistory } from "./machine/load.ts";
+import { ownLoginStart } from "./machine/login-start.ts";
 import { PreferencesStore } from "./preferences/store.ts";
 import { BackgroundChoice } from "./providers/background.ts";
 import { createEchoProvider } from "./providers/echo.ts";
@@ -438,19 +439,24 @@ export async function startCore(
     const terminals = new Terminals();
     const updates = new Updates(home.core);
     const backups = new Backups(home, data.root, preferences);
+    // The owner's own Core; tests and previews have a machine folder of their own.
+    const own =
+      options.home === undefined && process.env.WORKSTATION_HOME === undefined;
+    const loginStart = ownLoginStart(own);
+    void loginStart
+      .refresh()
+      .catch((error: unknown) =>
+        log.warn("could not renew the login service", { error }),
+      );
     const load = new LoadHistory();
     load.start();
-    // Only the owner's own Core asks the remote on its own; tests and previews, with a machine folder of their own, never.
-    if (
-      options.home === undefined &&
-      process.env.WORKSTATION_HOME === undefined
-    )
-      updates.start();
+    if (own) updates.start();
     backups.start();
     const handler = createHandler({
       load,
       updates,
       backups,
+      loginStart,
       machineHome: home.root,
       folders: async () => ({
         folder: data.root,

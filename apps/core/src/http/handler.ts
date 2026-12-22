@@ -16,6 +16,7 @@ import type { Logger } from "../logging/logger.ts";
 import type { Updates } from "../machine/about.ts";
 import type { Backups } from "../machine/backups.ts";
 import type { LoadHistory } from "../machine/load.ts";
+import type { LoginStart } from "../machine/login-start.ts";
 import {
   PreferencesError,
   type PreferencesStore,
@@ -44,6 +45,7 @@ export type HttpOptions = {
   /** Update checks and Update now. */
   updates: Updates;
   backups: Backups;
+  loginStart: LoginStart;
   /** The machine folder, and its logs, for the update script. */
   machineHome: string;
   /** The owner's folder Core uses now, and the one its next start will use (they differ after a move, until a restart). */

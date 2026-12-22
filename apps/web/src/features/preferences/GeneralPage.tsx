@@ -1,4 +1,4 @@
-// Preferences › General, the machine's own page: where Workstation keeps what it makes (Folders), backups (Backup), which apps Open in
+// Preferences › General, the machine's own page: where Workstation keeps what it makes (Folders), starting at login, backups (Backup), which apps Open in
 // uses (Open in), the browsers signed in to this Core, and the log level and
 // Durable's engine overrides (Advanced).
 import type { OpenApp } from "@workstation/protocol";
@@ -15,6 +15,7 @@ import { onCoreMachine } from "@/lib/same-machine.ts";
 import { usePreferences } from "@/state/preferences.tsx";
 import { BackupSection } from "./BackupSection.tsx";
 import { FolderRow } from "./FolderRow.tsx";
+import { LoginStartSection } from "./LoginStartSection.tsx";
 
 export function GeneralPage() {
   return (
@@ -28,6 +29,7 @@ export function GeneralPage() {
           />
         </SettingsGroup>
       </Section>
+      <LoginStartSection />
       <BackupSection />
       <Section
         title="Open in"

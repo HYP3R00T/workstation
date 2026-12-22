@@ -8,6 +8,7 @@ import {
   type MachineDetail,
   type MachineLoad,
   OpenIn,
+  SetLoginStart,
 } from "@workstation/protocol";
 import { aboutInfo, listLicences } from "../../machine/about.ts";
 import { findCommands } from "../../machine/commands.ts";
@@ -43,6 +44,10 @@ export function machineRoutes({ on, options }: Api): void {
     "/api/backups/restore",
     async (c) => options.backups.restore((await c.body(BackupName)).name),
     202,
+  );
+  on("GET", "/api/login-start", () => options.loginStart.state());
+  on("PUT", "/api/login-start", async (c) =>
+    options.loginStart.set((await c.body(SetLoginStart)).on),
   );
   on("GET", "/api/open-in", () => findOpenInApps());
   on("POST", "/api/open-in", async (c) => {

@@ -78,3 +78,7 @@ export type BackupState = z.infer<typeof BackupState>;
 
 /** `POST /api/backups/check` and `/restore`: one of the backups listed. */
 export const BackupName = z.object({ name: z.string().min(1).max(200) });
+
+/** `GET /api/login-start`: whether Core starts at login, and whether this Core can. `PUT` takes `on`. */
+export type LoginStartState = { available: boolean; on: boolean };
+export const SetLoginStart = z.object({ on: z.boolean() });
