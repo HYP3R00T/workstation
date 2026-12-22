@@ -18,7 +18,7 @@ test("standalone delegation settles its own completed answer even when it finish
         const row = (await s.workspace()).work?.find((item) => item.id === id);
         return row?.state === "done" ? row : undefined;
       },
-      10000,
+      4000, // Settlement must not wait for the former five-second scan.
       "standalone completion",
     );
     assert.equal(row.outcome, "ok");
@@ -113,6 +113,7 @@ test("restart settles a legacy standalone answer from its original submission", 
     const restart = () =>
       startCore({
         scripted: true,
+        resume: false,
         home: join(s.base, "data"),
         port: 0,
         stubTokensPerSecond: 0,
@@ -129,14 +130,9 @@ test("restart settles a legacy standalone answer from its original submission", 
       ).json()) as {
         work: Array<{ id: string; state: string; result?: string }>;
       };
-    const recovered = await until(
-      async () => {
-        const row = (await workspace()).work.find((item) => item.id === id);
-        return row?.state === "done" ? row : undefined;
-      },
-      10000,
-      "legacy standalone recovery",
-    );
+    const recovered = (await workspace()).work.find((item) => item.id === id);
+    assert.ok(recovered);
+    assert.equal(recovered.state, "done");
     assert.match(recovered.result ?? "", /original standalone answer/);
   } finally {
     await core.close();

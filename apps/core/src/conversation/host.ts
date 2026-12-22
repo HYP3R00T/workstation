@@ -542,8 +542,6 @@ export class ConversationHost {
   #draining = false;
   #mergeTimer: ReturnType<typeof setInterval> | undefined;
   #mergeScan: Promise<void> | undefined;
-  #standaloneTimer: ReturnType<typeof setInterval> | undefined;
-  #standaloneScan: Promise<void> | undefined;
   readonly #mergeJournal: string;
   readonly #replayedMerges = new Set<string>();
   readonly #interruptedMerges = new Set<string>();
@@ -929,7 +927,7 @@ export class ConversationHost {
       );
       await host.#syncCoordinator();
       await host.#watchBusy();
-      host.#startStandaloneRecovery();
+      await host.#reconcileStandalone();
       void host.#readFailures(
         host.#state.conversations
           .map((conversation) => conversation.id)
@@ -1427,7 +1425,7 @@ export class ConversationHost {
   // ---- The work ledger (work.ts)
 
   /** Adds a row to the ledger, or with `handoff` of a follow-up, moves the earlier row back to running. */
-  recordWork(input: {
+  async recordWork(input: {
     title: string;
     owner: WorkItem["owner"];
     projectId?: string | undefined;
@@ -1439,7 +1437,7 @@ export class ConversationHost {
     result?: string | undefined;
     kind?: WorkItem["kind"];
   }): Promise<WorkItem> {
-    return this.#change(async (state) => {
+    const row = await this.#change(async (state) => {
       const work = state.work ?? [];
       // A replayed delegation carries the same handoff: its row is already there.
       const same =
@@ -1506,6 +1504,15 @@ export class ConversationHost {
         result: item,
       };
     });
+    // The first answer can already be durable before admin_delegate records its row.
+    if (
+      row.owner === "worker" &&
+      row.projectId === undefined &&
+      row.conversationId !== undefined &&
+      !this.#busy.has(row.conversationId)
+    )
+      await this.#reconcileStandalone([row.conversationId]);
+    return row;
   }
 
   /** A coding agent's session in the ledger: its row made on the first run, moved along by every later one. */
@@ -1855,89 +1862,82 @@ export class ConversationHost {
     });
   }
 
-  /** Settle standalone delegations from their original durable submission, including existing unfinished rows. */
-  #startStandaloneRecovery(): void {
-    const scan = () => {
-      if (this.#draining || this.#standaloneScan !== undefined) return;
-      this.#standaloneScan = this.#reconcileStandalone()
-        .catch((error: unknown) =>
+  /** Settle standalone rows from their original durable submission. With no IDs, recover unfinished rows at startup. */
+  async #reconcileStandalone(ids?: readonly number[]): Promise<void> {
+    for (const row of this.#state.work ?? []) {
+      const conversationId = row.conversationId;
+      if (
+        conversationId === undefined ||
+        (ids !== undefined && !ids.includes(conversationId)) ||
+        row.owner !== "worker" ||
+        row.projectId !== undefined ||
+        row.session !== undefined ||
+        row.requestedBy === undefined ||
+        row.result !== undefined ||
+        row.state !== "running" ||
+        !this.#state.conversations.some(
+          (item) => item.id === conversationId && item.workerOf === undefined,
+        )
+      )
+        continue;
+      await this.#reconcileStandaloneRow(row, conversationId).catch(
+        (error: unknown) =>
           this.#log.warn("could not reconcile standalone work", { error }),
-        )
-        .finally(() => {
-          this.#standaloneScan = undefined;
-        });
-    };
-    scan();
-    this.#standaloneTimer = setInterval(scan, 5000).unref();
-  }
-
-  async #reconcileStandalone(): Promise<void> {
-    const rows = (this.#state.work ?? []).filter((row) => {
-      const conversation = this.#state.conversations.find(
-        (item) => item.id === row.conversationId,
-      );
-      return (
-        row.owner === "worker" &&
-        row.projectId === undefined &&
-        row.session === undefined &&
-        row.requestedBy !== undefined &&
-        row.conversationId !== undefined &&
-        conversation !== undefined &&
-        conversation.workerOf === undefined &&
-        row.result === undefined &&
-        row.state === "running"
-      );
-    });
-    for (const row of rows) {
-      const conversationId = row.conversationId as number;
-      const report = await this.#harness.commit(async (tx) => {
-        const { items } = await tx.scanEntries(
-          {
-            conversationId: conversationId as ConversationId,
-            order: "ascending",
-          },
-          200,
-        );
-        const first = items.find((entry) => entry.kind === USER_ENTRY);
-        const data = first?.data as UserEntryData | undefined;
-        if (
-          data?.from?.wake !== "delegation" ||
-          data.from.source.kind !== "agent" ||
-          data.from.source.conversationId !== row.requestedBy ||
-          data.clientId === undefined
-        )
-          return undefined;
-        const submission = await tx.submissionByRequest(
-          conversationId as ConversationId,
-          data.clientId,
-        );
-        if (
-          submission === undefined ||
-          (submission.status !== "done" && submission.status !== "unanswered")
-        )
-          return undefined;
-        const answer =
-          submission.status === "done" && submission.type === "input"
-            ? await tx.entry(submission.answer)
-            : undefined;
-        return reportOf(
-          submission,
-          answer?.model?.[0] as AnswerMessage | undefined,
-          true,
-        );
-      }, context);
-      if (report === undefined) continue;
-      if (!report.failed && !report.asks)
-        await this.#grade(conversationId, report.text, true);
-      await this.#settleWork(
-        (item) =>
-          item.id === row.id &&
-          item.state === "running" &&
-          item.result === undefined,
-        report.failed ? "failed" : report.asks ? "blocked" : "done",
-        report.text,
       );
     }
+  }
+
+  async #reconcileStandaloneRow(
+    row: WorkItem,
+    conversationId: number,
+  ): Promise<void> {
+    const report = await this.#harness.commit(async (tx) => {
+      const { items } = await tx.scanEntries(
+        {
+          conversationId: conversationId as ConversationId,
+          order: "ascending",
+        },
+        200,
+      );
+      const first = items.find((entry) => entry.kind === USER_ENTRY);
+      const data = first?.data as UserEntryData | undefined;
+      if (
+        data?.from?.wake !== "delegation" ||
+        data.from.source.kind !== "agent" ||
+        data.from.source.conversationId !== row.requestedBy ||
+        data.clientId === undefined
+      )
+        return undefined;
+      const submission = await tx.submissionByRequest(
+        conversationId as ConversationId,
+        data.clientId,
+      );
+      if (
+        submission === undefined ||
+        (submission.status !== "done" && submission.status !== "unanswered")
+      )
+        return undefined;
+      const answer =
+        submission.status === "done" && submission.type === "input"
+          ? await tx.entry(submission.answer)
+          : undefined;
+      return reportOf(
+        submission,
+        answer?.model?.[0] as AnswerMessage | undefined,
+        true,
+      );
+    }, context);
+    if (report === undefined) return;
+    if (!report.failed && !report.asks)
+      await this.#grade(conversationId, report.text, true);
+    await this.#settleWork(
+      (item) =>
+        item.id === row.id &&
+        item.state === "running" &&
+        item.result === undefined,
+      report.failed ? "failed" : report.asks ? "blocked" : "done",
+      report.text,
+    );
   }
 
   /** The model ladder's rungs, cheapest first, when it is on: the picker's models Core can find, with their price. */
@@ -2087,7 +2087,7 @@ export class ConversationHost {
   async #watchBusy(): Promise<void> {
     const watch = await this.#harness.watchTaskGraph(context);
     this.#graph = watch;
-    const update = (graph: TaskGraph) => {
+    const update = async (graph: TaskGraph) => {
       const busy = new Set<number>();
       for (const task of Object.values(graph.tasks))
         if (!task.background) busy.add(task.conversationId);
@@ -2136,10 +2136,11 @@ export class ConversationHost {
           error,
         }),
       );
+      if (stopped.length > 0) await this.#reconcileStandalone(stopped);
     };
-    update(watch.value);
+    await update(watch.value);
     watch.start(async (call) => {
-      if (call.kind === "value") update(call.value);
+      if (call.kind === "value") await update(call.value);
     });
   }
 
@@ -6595,10 +6596,7 @@ export class ConversationHost {
   async close(): Promise<void> {
     clearInterval(this.#nightly);
     if (this.#mergeTimer !== undefined) clearInterval(this.#mergeTimer);
-    if (this.#standaloneTimer !== undefined)
-      clearInterval(this.#standaloneTimer);
     await this.#mergeScan;
-    await this.#standaloneScan;
     this.#workspaceClients.clear();
     await this.#graph?.stop();
     for (const channel of this.#channels.values())
