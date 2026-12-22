@@ -1,5 +1,5 @@
 // The `studios` tool: an agent makes a studio from the template, switches studios on and off, reloads them and reads
-// their errors. A studio's code runs as the owner, so switching on one the agent did not make in this conversation
+// their errors; `studio_screen` (screen.ts) looks at one. A studio's code runs as the owner, so switching on one the agent did not make in this conversation
 // waits for the owner's yes. The design note is docs/designs/studios.md.
 import { fileURLToPath } from "node:url";
 import type {
@@ -18,11 +18,14 @@ import { obj, oneOf, opt, str } from "../../engine/schema.ts";
 import type { StudioHost } from "../../studios/host.ts";
 import { ASK_TOOL, AskSignal } from "../../tools/ask.ts";
 import type { ToolGroupEntry } from "../../tools/catalog.ts";
+import { SCREEN_TOOL, screenTool, type Visit } from "./screen.ts";
 
-/** What Core lends the tool. Set while Core runs. */
-export const studioTools: { host: StudioHost | undefined } = {
-  host: undefined,
-};
+/** What Core lends the tools. Set while Core runs. */
+export const studioTools: {
+  host: StudioHost | undefined;
+  /** Signs in to the web app for a look at a screen; undefined where Core has no web app to show. */
+  visit: (() => Promise<Visit>) | undefined;
+} = { host: undefined, visit: undefined };
 
 const NAME = "studios";
 const API_TYPES = fileURLToPath(import.meta.resolve("@workstation/studio-api"));
@@ -96,7 +99,7 @@ async function mayStart(
 const studiosTool = defineTool({
   name: NAME,
   description:
-    'Studios are small apps inside Workstation, each a folder of code with screens for the person and tools for agents. When someone wants a place to do a kind of work (edit videos, track reading, sort photos), make one. action "list": every studio, its state, folder and error. "create": a new working studio from the template, switched on; give its name and a one-line description, then edit its files, which load as you save. "on" and "off" switch one; "on" for a studio you did not make in this conversation asks the person first. "reload": load it again now. "errors": its newest errors, with their place in its code. Those of its screens in the browser are not among them.',
+    'Studios are small apps inside Workstation, each a folder of code with screens for the person and tools for agents. When someone wants a place to do a kind of work (edit videos, track reading, sort photos), make one. action "list": every studio, its state, folder and error. "create": a new working studio from the template, switched on; give its name and a one-line description, then edit its files, which load as you save. "on" and "off" switch one; "on" for a studio you did not make in this conversation asks the person first. "reload": load it again now. "errors": its newest errors, with their place in its code. Errors its screens make in the browser are not among them: see studio_screen.',
   parameters: obj({
     action: oneOf(["list", "create", "on", "off", "reload", "errors"]),
     id: opt(str({ description: "on, off, reload, errors: its id from list." })),
@@ -171,6 +174,7 @@ const studiosTool = defineTool({
 
 /** Studios, on by default: an agent asked for a place to do some work can make one. */
 export function studiosGroup(): ToolGroupEntry {
+  const registrations = [studiosTool, screenTool(studioTools)];
   return {
     id: "studios",
     name: "Studios",
@@ -186,11 +190,18 @@ export function studiosGroup(): ToolGroupEntry {
           "List, create, reload and switch studios, and read their errors.",
         enabledByDefault: true,
       },
+      {
+        name: SCREEN_TOOL,
+        label: "Look at a studio",
+        description:
+          "Open a studio's screen in a browser of its own, try it, and get a picture and its errors.",
+        enabledByDefault: true,
+      },
     ],
     extension: defineExtension({
       name: "workstation-studios",
-      tools: [studiosTool],
+      tools: registrations,
     }),
-    registrations: [studiosTool],
+    registrations,
   };
 }

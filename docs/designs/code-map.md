@@ -28,20 +28,20 @@ Name a file for the one thing it holds, and begin it with a comment that says wh
 
 ## Core
 
-| Folder                                 | What is in it                                                                                            |
-| -------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `main.ts`, `core.ts`                   | Starting and stopping                                                                                    |
-| `http/`                                | The router and one file of routes per topic in `routes/`                                                 |
-| `conversation/`                        | Conversations and the workspace. `host/` has one file per thing the host does; `host.ts` joins them      |
-| `engine/`                              | The only code that imports Pi                                                                            |
-| `tools/`, `builtins/`                  | The tools agents call: `agent` and `ask_human` in `tools`; admin, schedule, models and web in `builtins` |
-| `agents/`, `skills/`, `profiles/`      | Finding agent files and skills; Workstation's own three profiles                                         |
-| `providers/`, `usage/`                 | Model providers and their sign-ins; tokens, cost and subscription limits                                 |
-| `scripted/`                            | The scripted model that tests and drills run on                                                          |
-| `studios/`                             | The studio loader                                                                                        |
-| `storage/`, `preferences/`, `secrets/` | Files on disk, settings, secrets                                                                         |
-| `lifecycle/`, `worktrees/`, `cli/`     | Restarting and updating Core safely; dev worktrees; the commands behind the Mise tasks                   |
-| `shared/`                              | Small things several folders need                                                                        |
+| Folder                                 | What is in it                                                                                                     |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `main.ts`, `core.ts`                   | Starting and stopping                                                                                             |
+| `http/`                                | The router and one file of routes per topic in `routes/`                                                          |
+| `conversation/`                        | Conversations and the workspace. `host/` has one file per thing the host does; `host.ts` joins them               |
+| `engine/`                              | The only code that imports Pi                                                                                     |
+| `tools/`, `builtins/`                  | The tools agents call: `agent` and `ask_human` in `tools`; admin, schedule, studios, models and web in `builtins` |
+| `agents/`, `skills/`, `profiles/`      | Finding agent files and skills; Workstation's own three profiles                                                  |
+| `providers/`, `usage/`                 | Model providers and their sign-ins; tokens, cost and subscription limits                                          |
+| `scripted/`                            | The scripted model that tests and drills run on                                                                   |
+| `studios/`                             | The studio loader                                                                                                 |
+| `storage/`, `preferences/`, `secrets/` | Files on disk, settings, secrets                                                                                  |
+| `lifecycle/`, `worktrees/`, `cli/`     | Restarting and updating Core safely; dev worktrees; the commands behind the Mise tasks                            |
+| `shared/`                              | Small things several folders need                                                                                 |
 
 ## The web app
 

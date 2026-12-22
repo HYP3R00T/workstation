@@ -27,10 +27,17 @@ export function StudioMain({
 }) {
   const { view, loaded } = useStudios();
   const studio = view === undefined ? undefined : loaded[view.studio];
-  const screen = studio?.screens.find((item) => item.id === view?.screen);
+  // An address that names only the studio opens its first screen.
+  const screen =
+    view?.screen === ""
+      ? studio?.screens[0]
+      : studio?.screens.find((item) => item.id === view?.screen);
   if (view === undefined || studio === undefined || screen === undefined)
     return (
-      <Empty className="h-full">
+      <Empty
+        data-studio-missing={studio === undefined ? undefined : ""}
+        className="h-full"
+      >
         <EmptyHeader>
           <EmptyMedia variant="icon">
             <LayoutGridIcon />
@@ -66,7 +73,11 @@ export function StudioMain({
           </Hint>
         }
       />
-      <div className="min-h-0 flex-1 overflow-auto">
+      {/* This mark, and the one above, are for Core's `studio_screen` tool, which looks at the screen alone. */}
+      <div
+        data-studio-screen={screen.id}
+        className="min-h-0 flex-1 overflow-auto"
+      >
         <ErrorBoundary
           where={`studio ${studio.info.name}`}
           key={`${view.studio}:${view.screen}:${studio.version}`}

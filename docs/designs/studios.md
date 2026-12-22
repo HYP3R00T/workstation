@@ -19,6 +19,8 @@ Either part can be left out. Both export `activate(ctx)`. They never talk to eac
 
 Core looks in `~/.workstation/studios` and in the folders added in Preferences, Studios. It looks again every two seconds, so a studio folder that is added, changed or removed is noticed without a restart, and open pages are told. A `studio.json` that cannot be read is named with the reason, and the studio it broke keeps running as it was. Every studio is off until switched on. Agents have the `studios` tool, on by default, which makes a studio from the template in `~/.workstation/studios`, switches studios on and off, reloads them and reads their errors. A studio the agent made in the same conversation needs no question. Switching on any other waits for the owner's yes, since its code runs as them; an agent that cannot ask is refused.
 
+`studio_screen` shows an agent a studio's screen as the owner sees it: Core opens it in a headless Chromium with a profile of its own, clicks and fills what the agent names, and returns a picture, the words on the screen and the errors the page logged. The browser signs in with a session that ends with the look. It takes at most a minute, and one look runs at a time. Without Chromium or Chrome on `PATH`, or without a web app to show, the tool says so.
+
 A studio's data is in `studios/<id>/` in the owner's folder, never in its code.
 
 ## What a studio may reach

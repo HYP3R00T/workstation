@@ -358,6 +358,8 @@ export async function startCore(
         : [...own, options.webOrigin];
     };
     const publicUrl = () => options.webOrigin ?? url;
+    const sessionCookie = () =>
+      sessionCookieName(resolve(home.root), resolve(homedir(), ".workstation"));
     await clearBuilds(data.studioData);
     const studios = await StudioHost.open({
       home: home.studios,
@@ -369,6 +371,20 @@ export async function startCore(
     });
     studioHost = studios;
     studioTools.host = studios;
+    // A studio's screen opens in the web app, as someone signed in for that long only.
+    if (webDist !== undefined || options.webOrigin !== undefined)
+      studioTools.visit = async () => {
+        const session = await auth.redeem(
+          auth.issueCode().code,
+          "An agent looking at a studio",
+        );
+        if (!session.ok) throw new Error("Could not sign in to Workstation.");
+        return {
+          url: publicUrl(),
+          cookie: { name: sessionCookie(), value: session.session },
+          leave: () => auth.revoke(session.id),
+        };
+      };
     const usageDays = await UsageDays.open(home.usageDays, async () => {
       const { total, models } = await opened.usage.usage();
       return { tokens: total.totalTokens, cost: total.cost, models };
@@ -416,11 +432,7 @@ export async function startCore(
       webDist,
       origins,
       publicUrl,
-      sessionCookie: () =>
-        sessionCookieName(
-          resolve(home.root),
-          resolve(homedir(), ".workstation"),
-        ),
+      sessionCookie,
       log,
       picker:
         options.picker === undefined
@@ -490,6 +502,7 @@ export async function startCore(
           await runningScheduler.close();
           scheduling.scheduler = undefined;
           studioTools.host = undefined;
+          studioTools.visit = undefined;
           await studios.close();
           providerHost.close();
           await opened.close();
