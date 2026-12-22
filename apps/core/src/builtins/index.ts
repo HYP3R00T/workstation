@@ -7,6 +7,7 @@ import type { ToolGroupEntry } from "../tools/catalog.ts";
 import { adminGroup } from "./admin/admin.ts";
 import { decisionsGroup, imagesGroup, modelsGroup } from "./models/tool.ts";
 import { scheduleGroup } from "./schedule/tool.ts";
+import { studiosGroup } from "./studios/tool.ts";
 import { webGroup } from "./web/tool.ts";
 
 type BuiltinManifest = {
@@ -38,6 +39,14 @@ export const BUILTINS: readonly BuiltinManifest[] = [
       "Lets an agent send a prompt later or on a repeat; the owner manages them on the Schedules page.",
     file: here("./schedule/tool.ts"),
     group: scheduleGroup,
+  },
+  {
+    id: "studios",
+    name: "Studios",
+    description:
+      "Lets an agent make a studio, switch studios on and off, and read their errors.",
+    file: here("./studios/tool.ts"),
+    group: studiosGroup,
   },
   {
     id: "web",

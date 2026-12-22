@@ -10,7 +10,7 @@ import {
   type SendResult,
   type ServerEvent,
 } from "@workstation/protocol";
-import { adminQuestion } from "../builtins/kernel.ts";
+import { builtinQuestion } from "../builtins/kernel.ts";
 import type { ImageContent, TextContent } from "../engine/ai.ts";
 import { BACKGROUND_CONTEXT, type Context } from "../engine/chord-context.ts";
 import type {
@@ -56,9 +56,9 @@ export type WaitingAsks = {
 /** How long a conversation nobody watches keeps its watch, in case someone comes back to it. */
 export const IDLE_CHANNEL_MS = 60_000;
 
-/** What a call puts to the owner while it sleeps: `ask_human`'s question, or an admin tool's for a higher Admin mode. */
+/** What a call puts to the owner while it sleeps: `ask_human`'s question, or a built-in tool's own. */
 function questionOf(tool: string, args: unknown): AskQuestion | undefined {
-  if (tool !== ASK_TOOL) return adminQuestion(tool, args);
+  if (tool !== ASK_TOOL) return builtinQuestion(tool, args);
   const question = parseQuestion(args);
   return typeof question === "string" ? undefined : question;
 }

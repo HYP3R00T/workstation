@@ -6,18 +6,18 @@ import { join } from "node:path";
 import { test } from "node:test";
 import type { ConversationInfo, Project } from "@workstation/protocol";
 import { adminTools } from "../builtins/admin/admin.ts";
-import { adminQuestion } from "../builtins/kernel.ts";
+import { builtinQuestion } from "../builtins/kernel.ts";
 import { scriptedCore } from "../testing/scripted-core.ts";
 
 test("a merge asks the owner to confirm it, whatever the Admin mode", () => {
-  const question = adminQuestion("admin_merge", { action: "now" });
+  const question = builtinQuestion("admin_merge", { action: "now" });
   assert.equal(question?.kind, "confirm");
   assert.match(question?.title ?? "", /Merge the dev worktree/);
 });
 
 test("a call above the Admin mode asks for the mode that very call needs", () => {
   const title = (tool: string, args: object) =>
-    adminQuestion(tool, args)?.title;
+    builtinQuestion(tool, args)?.title;
   assert.match(title("admin_cleanup", { action: "delete" }) ?? "", /to Full/);
   assert.match(
     title("admin_cleanup", { action: "archive" }) ?? "",

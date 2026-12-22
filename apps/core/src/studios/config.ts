@@ -1,4 +1,5 @@
-// What the owner set about studios, kept in their folder: which are switched on, and the extra folders to look in.
+// What the owner set about studios, kept in their folder: which are switched on, the extra folders to look in, and which
+// conversation each one an agent made came from.
 
 import { readFile, stat } from "node:fs/promises";
 import { resolve } from "node:path";
@@ -9,6 +10,7 @@ import { writePrivateFile } from "../storage/home.ts";
 const Stored = z.object({
   enabled: z.record(z.string(), z.boolean()).default({}),
   folders: z.array(z.string()).default([]),
+  madeIn: z.record(z.string(), z.number()).default({}),
 });
 
 export class StudioConfig {
@@ -25,7 +27,7 @@ export class StudioConfig {
       const text = await readFile(path, "utf8");
       return new StudioConfig(path, Stored.parse(JSON.parse(text)));
     } catch {
-      return new StudioConfig(path, { enabled: {}, folders: [] });
+      return new StudioConfig(path, { enabled: {}, folders: [], madeIn: {} });
     }
   }
 
@@ -42,6 +44,18 @@ export class StudioConfig {
     await this.#save({
       ...this.#stored,
       enabled: on ? { ...others, [id]: true } : others,
+    });
+  }
+
+  /** The conversation an agent made the studio in, if one did. */
+  madeIn(id: string): number | undefined {
+    return this.#stored.madeIn[id];
+  }
+
+  async setMadeIn(id: string, conversationId: number): Promise<void> {
+    await this.#save({
+      ...this.#stored,
+      madeIn: { ...this.#stored.madeIn, [id]: conversationId },
     });
   }
 

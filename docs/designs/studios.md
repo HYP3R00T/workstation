@@ -17,7 +17,9 @@ A new studio starts as a copy of `apps/core/src/studios/template`: a small list 
 
 Either part can be left out. Both export `activate(ctx)`. They never talk to each other directly: screens call the studio's routes on Core. A client without screens can still use the Core part, so the real work belongs there.
 
-Core looks in `~/.workstation/studios` and in the folders added in Preferences, Studios. It looks again every two seconds, so a studio folder that is added, changed or removed is noticed without a restart, and open pages are told. A `studio.json` that cannot be read is named with the reason, and the studio it broke keeps running as it was. Every studio is off until switched on. A studio's data is in `studios/<id>/` in the owner's folder, never in its code.
+Core looks in `~/.workstation/studios` and in the folders added in Preferences, Studios. It looks again every two seconds, so a studio folder that is added, changed or removed is noticed without a restart, and open pages are told. A `studio.json` that cannot be read is named with the reason, and the studio it broke keeps running as it was. Every studio is off until switched on. Agents have the `studios` tool, on by default, which makes a studio from the template in `~/.workstation/studios`, switches studios on and off, reloads them and reads their errors. A studio the agent made in the same conversation needs no question. Switching on any other waits for the owner's yes, since its code runs as them; an agent that cannot ask is refused.
+
+A studio's data is in `studios/<id>/` in the owner's folder, never in its code.
 
 ## What a studio may reach
 

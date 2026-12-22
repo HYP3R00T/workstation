@@ -4,7 +4,7 @@
 // studios; one that crashes is started again a few times. The design note is docs/designs/studios.md.
 
 import { type FSWatcher, watch } from "node:fs";
-import { mkdir } from "node:fs/promises";
+import { mkdir, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import type {
@@ -22,6 +22,7 @@ import { buildWeb } from "./build.ts";
 import { StudioConfig } from "./config.ts";
 import { studioProject } from "./conversations.ts";
 import { CorePart } from "./core-part.ts";
+import { copyTemplate, studioId } from "./create.ts";
 import { messageOf } from "./helpers.ts";
 import {
   apiMisfit,
@@ -206,6 +207,34 @@ export class StudioHost {
     else await this.#stop(entry);
     this.#tellList();
     return this.#info(entry);
+  }
+
+  /** Makes a studio from the template in Core's own studio folder, and switches it on. */
+  async create(input: {
+    name: string;
+    description?: string;
+    conversationId: number;
+  }): Promise<StudioInfo> {
+    const id = studioId(input.name);
+    const folder = join(this.#options.home, id);
+    if (
+      this.#entries.has(id) ||
+      (await stat(folder).catch(() => undefined)) !== undefined
+    )
+      throw new StudioError(409, `There is already a studio ${id}.`);
+    await copyTemplate(folder, {
+      id,
+      name: input.name,
+      description: input.description ?? "",
+    });
+    await this.#config.setMadeIn(id, input.conversationId);
+    await this.scan();
+    return this.setEnabled(id, true);
+  }
+
+  /** The conversation an agent made the studio in, if one did. */
+  madeIn(id: string): number | undefined {
+    return this.#config.madeIn(id);
   }
 
   async setFolders(folders: string[]): Promise<StudioList> {

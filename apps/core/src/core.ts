@@ -17,6 +17,7 @@ import {
   Scheduler,
   scheduleItem,
   scheduling,
+  studioTools,
 } from "./builtins/kernel.ts";
 import { ActivityLog } from "./conversation/activity-log.ts";
 import { harnessSettingsFrom } from "./conversation/harness-settings.ts";
@@ -367,6 +368,7 @@ export async function startCore(
       ...options.studios,
     });
     studioHost = studios;
+    studioTools.host = studios;
     const usageDays = await UsageDays.open(home.usageDays, async () => {
       const { total, models } = await opened.usage.usage();
       return { tokens: total.totalTokens, cost: total.cost, models };
@@ -487,6 +489,7 @@ export async function startCore(
           await new Promise<void>((resolve) => http.close(() => resolve()));
           await runningScheduler.close();
           scheduling.scheduler = undefined;
+          studioTools.host = undefined;
           await studios.close();
           providerHost.close();
           await opened.close();

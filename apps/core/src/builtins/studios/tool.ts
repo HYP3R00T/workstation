@@ -1,0 +1,196 @@
+// The `studios` tool: an agent makes a studio from the template, switches studios on and off, reloads them and reads
+// their errors. A studio's code runs as the owner, so switching on one the agent did not make in this conversation
+// waits for the owner's yes. The design note is docs/designs/studios.md.
+import { fileURLToPath } from "node:url";
+import type {
+  AskQuestion,
+  StudioInfo,
+  StudioProblem,
+} from "@workstation/protocol";
+import type { Context } from "../../engine/chord-context.ts";
+import {
+  defineExtension,
+  defineTool,
+  type ToolExecutionApi,
+  type ToolExecutionResult,
+} from "../../engine/durable.ts";
+import { obj, oneOf, opt, str } from "../../engine/schema.ts";
+import type { StudioHost } from "../../studios/host.ts";
+import { ASK_TOOL, AskSignal } from "../../tools/ask.ts";
+import type { ToolGroupEntry } from "../../tools/catalog.ts";
+
+/** What Core lends the tool. Set while Core runs. */
+export const studioTools: { host: StudioHost | undefined } = {
+  host: undefined,
+};
+
+const NAME = "studios";
+const API_TYPES = fileURLToPath(import.meta.resolve("@workstation/studio-api"));
+
+const text = (value: string): ToolExecutionResult<never> => ({
+  output: [{ type: "text" as const, text: value }],
+});
+const refusal = (value: string): ToolExecutionResult<never> => ({
+  ...text(value),
+  isError: true as const,
+});
+
+const stateOf = (studio: StudioInfo) =>
+  !studio.enabled ? "off" : studio.running ? "running" : "on, not running";
+
+const show = (studio: StudioInfo): string =>
+  [
+    `${studio.id}  "${studio.name}"  ${stateOf(studio)}  ${studio.folder}`,
+    ...(studio.description === "" ? [] : [`  ${studio.description}`]),
+    ...(studio.error === undefined ? [] : [`  Error: ${studio.error}`]),
+  ].join("\n");
+
+const showProblem = (problem: StudioProblem): string =>
+  [
+    `${new Date(problem.at).toISOString()}  ${problem.kind}${problem.times === 1 ? "" : `, ${problem.times} times`}: ${problem.message}`,
+    ...(problem.stack === undefined ? [] : [problem.stack]),
+  ].join("\n");
+
+/** Core's question while a call to switch a studio on waits for the owner. */
+export function studioQuestion(
+  tool: string,
+  args: unknown,
+): AskQuestion | undefined {
+  if (tool !== NAME) return undefined;
+  const { id } = (args ?? {}) as { id?: string };
+  const studio = studioTools.host
+    ?.list()
+    .studios.find((item) => item.id === id);
+  return {
+    title: `Switch on ${studio?.name ?? id ?? "the studio"}?`,
+    message: `Its code runs on this computer as you, with no sandbox.${studio === undefined ? "" : ` It is in ${studio.folder}.`}`,
+    kind: "confirm",
+  };
+}
+
+/** Whether the studio may be switched on: "yes", "wait" for the owner's answer, or why not. */
+async function mayStart(
+  host: StudioHost,
+  id: string,
+  api: ToolExecutionApi,
+  context: Context,
+): Promise<"yes" | "wait" | { why: string }> {
+  if (host.get(id).enabled || host.madeIn(id) === Number(api.conversationId))
+    return "yes";
+  const { tools } = await api.agent(context);
+  if (!tools.some((tool) => tool.name === ASK_TOOL))
+    return {
+      why: "Switching on a studio you did not make here needs the person's yes, and you cannot ask them. Say so in your answer.",
+    };
+  const state = await api.readSignal(AskSignal, "answer", context);
+  if (state === undefined) return "wait";
+  return state.kind === "value" &&
+    state.value.outcome === "answered" &&
+    state.value.value === true
+    ? "yes"
+    : {
+        why: "The person did not agree to switch it on. Do not ask again unless they tell you to.",
+      };
+}
+
+const studiosTool = defineTool({
+  name: NAME,
+  description:
+    'Studios are small apps inside Workstation, each a folder of code with screens for the person and tools for agents. When someone wants a place to do a kind of work (edit videos, track reading, sort photos), make one. action "list": every studio, its state, folder and error. "create": a new working studio from the template, switched on; give its name and a one-line description, then edit its files, which load as you save. "on" and "off" switch one; "on" for a studio you did not make in this conversation asks the person first. "reload": load it again now. "errors": its newest errors, with their place in its code. Those of its screens in the browser are not among them.',
+  parameters: obj({
+    action: oneOf(["list", "create", "on", "off", "reload", "errors"]),
+    id: opt(str({ description: "on, off, reload, errors: its id from list." })),
+    name: opt(
+      str({
+        description:
+          "create: what the person calls it, such as Video editor. Its id comes from this.",
+        maxLength: 80,
+      }),
+    ),
+    description: opt(
+      str({ description: "create: what it is for.", maxLength: 400 }),
+    ),
+  }),
+  replay: "unsafe",
+  execute: async (args, api, context) => {
+    const { host } = studioTools;
+    if (host === undefined) return refusal("Studios are not running.");
+    try {
+      if (args.action === "list") {
+        const { studios, unreadable, home } = host.list();
+        return text(
+          [
+            studios.map(show).join("\n") || "No studios yet.",
+            ...unreadable.map(({ folder, error }) => `${folder}: ${error}`),
+            `New ones are made in ${home}. What a studio may use is typed in ${API_TYPES}.`,
+          ].join("\n"),
+        );
+      }
+      if (args.action === "create") {
+        const name = args.name?.trim() ?? "";
+        if (name === "") return refusal("Give the studio's name.");
+        const made = await host.create({
+          name,
+          description: args.description?.trim() ?? "",
+          conversationId: Number(api.conversationId),
+        });
+        return text(
+          `Made and switched on.\n${show(made)}\nIt now holds the template: read its AGENTS.md first, then change it. What a studio may use is typed in ${API_TYPES}. The person opens it under Studios. Its own tools are offered only in the conversations of its project, "${made.name}".`,
+        );
+      }
+      const id = args.id?.trim() ?? "";
+      if (id === "") return refusal("Give the studio's id from list.");
+      switch (args.action) {
+        case "on": {
+          const may = await mayStart(host, id, api, context);
+          if (may === "wait")
+            return { kind: "sleep", signals: [AskSignal.key("answer")] };
+          if (may !== "yes") return refusal(may.why);
+          return text(show(await host.setEnabled(id, true)));
+        }
+        case "off":
+          return text(show(await host.setEnabled(id, false)));
+        case "reload":
+          return text(show(await host.reload(id)));
+        case "errors":
+          return text(
+            [
+              show(host.get(id)),
+              ...host.problems(id).map(showProblem),
+              ...(host.problems(id).length === 0
+                ? ["No errors since Workstation started."]
+                : []),
+            ].join("\n\n"),
+          );
+      }
+    } catch (error) {
+      return refusal(error instanceof Error ? error.message : String(error));
+    }
+  },
+});
+
+/** Studios, on by default: an agent asked for a place to do some work can make one. */
+export function studiosGroup(): ToolGroupEntry {
+  return {
+    id: "studios",
+    name: "Studios",
+    description:
+      "Make a studio, a small app inside Workstation, and look after the ones there are.",
+    kind: "builtin",
+    needsFolder: false,
+    tools: [
+      {
+        name: NAME,
+        label: "Studios",
+        description:
+          "List, create, reload and switch studios, and read their errors.",
+        enabledByDefault: true,
+      },
+    ],
+    extension: defineExtension({
+      name: "workstation-studios",
+      tools: [studiosTool],
+    }),
+    registrations: [studiosTool],
+  };
+}

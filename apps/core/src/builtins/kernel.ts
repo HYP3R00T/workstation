@@ -2,12 +2,13 @@
 // its extension, and builtins/door.test.ts fails if the kernel imports it directly. Removing or moving a built-in
 // then means changing this file, not the kernel.
 export { ADMIN_TOOLS, adminTools, isAdminTool } from "./admin/admin.ts";
-export { adminQuestion } from "./admin/admin-mode.ts";
 export { admin, type ProjectReport } from "./admin/ops.ts";
 export { extraModels } from "./models/tool.ts";
+export { builtinQuestion } from "./questions.ts";
 export {
   ScheduleError,
   Scheduler,
   scheduleItem,
 } from "./schedule/scheduler.ts";
 export { scheduling } from "./schedule/tool.ts";
+export { studioTools } from "./studios/tool.ts";
