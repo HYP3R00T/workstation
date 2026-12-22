@@ -123,7 +123,6 @@ export function MiniApp({
       : font !== undefined
         ? `Trying ${font.name}`
         : shown.name;
-  const initial = (nickname?.trim()[0] ?? "Y").toUpperCase();
   return (
     <figure aria-label="Preview" className="flex h-full min-h-0 flex-col gap-2">
       <figcaption className="flex h-5 shrink-0 items-center gap-2 text-xs text-muted-foreground">
@@ -162,10 +161,6 @@ export function MiniApp({
               {item.icon}
             </Hint>
           ))}
-          <span className="flex-1" />
-          <span className="grid size-6 place-items-center rounded-full bg-primary text-[10px] font-semibold text-primary-foreground">
-            {initial}
-          </span>
         </nav>
         <div className="flex min-w-0 flex-1">
           {page === "home" ? (
