@@ -1,4 +1,5 @@
-// A project's overview: its status note, what needs the owner, the latest results, the repository and what comes up.
+// A project's overview: its status note, what needs the owner, the latest results, the repository, what comes up, and the open pull
+// requests and issues.
 
 import type { Workspace } from "@workstation/protocol";
 import {
@@ -10,10 +11,12 @@ import {
 } from "@workstation/ui";
 import { CircleCheckIcon } from "lucide-react";
 import { ago } from "@/lib/ago.ts";
+import { prefillComposer } from "@/state/prefill.ts";
 import { Block } from "./Block.tsx";
 import type { Board } from "./board.ts";
 import { LatestResults } from "./LatestResults.tsx";
 import { BoardCard, usePreviews } from "./ProjectBoard.tsx";
+import { ProjectGitHub } from "./ProjectGitHub.tsx";
 import { ComingUp, Repositories } from "./Repositories.tsx";
 
 export function Overview({
@@ -45,6 +48,19 @@ export function Overview({
         <Repositories projectId={projectId} now={now} />
         <ComingUp workspace={workspace} projectId={projectId} now={now} />
       </div>
+      <Block title="Pull requests and issues">
+        <ProjectGitHub
+          projectId={projectId}
+          onAsk={
+            onNew === undefined
+              ? undefined
+              : (text) => {
+                  prefillComposer(text);
+                  onNew();
+                }
+          }
+        />
+      </Block>
     </div>
   );
 }

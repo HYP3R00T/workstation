@@ -1,8 +1,8 @@
 // A project's settings, as a page of Preferences under Projects: its name, icon and folders (each with Open in terminal
-// and editor), its repository's open pull requests and issues, the model and thinking level its new conversations
+// and editor), the model and thinking level its new conversations
 // start with, its context choices, workers, its own secrets, commands and instructions, and its tool
 // and skill switches. Each choice either follows the machine's ("Machine (…)") or is set for the project,
-// with a reset. On the right, the whole prompt the project's coordinator receives, which follows the instructions as typed.
+// with a reset. On the right, the whole prompt the project's Lead receives, which follows the instructions as typed.
 
 import type {
   AgentDefCatalog,
@@ -35,11 +35,9 @@ import { PromptView } from "@/features/setup/PromptView.tsx";
 import { ThresholdRows } from "@/features/setup/ThresholdRows.tsx";
 import { useFetched } from "@/lib/use-fetched.ts";
 import { usePreferences } from "@/state/preferences.tsx";
-import { prefillComposer } from "@/state/prefill.ts";
 import { closeProjectSettings } from "@/state/project-settings.ts";
 import { workspaceApi } from "@/state/workspace.ts";
 import { ProjectCoordinator } from "./ProjectCoordinator.tsx";
-import { ProjectGitHub } from "./ProjectGitHub.tsx";
 import { ProjectHow } from "./ProjectHow.tsx";
 import { ProjectToolsSkills } from "./ProjectToolsSkills.tsx";
 import { Choice, Group, NameField, TextSetting } from "./project-fields.tsx";
@@ -49,13 +47,10 @@ export function ProjectSettings({
   projectId,
   workspace,
   providers,
-  onNew,
 }: {
   projectId: string | undefined;
   workspace: Workspace | undefined;
   providers: ProviderState | undefined;
-  /** Opens a new conversation in one of the project's sections. */
-  onNew: (sectionId: string) => void;
 }) {
   const project = workspace?.projects.find((item) => item.id === projectId);
   const [confirm, setConfirm] = useState<ConfirmSpec>();
@@ -172,24 +167,6 @@ export function ProjectSettings({
                   }
                 />
               </Section>
-            </Group>
-
-            <Group title="GitHub">
-              <p className="text-xs text-muted-foreground">
-                Open pull requests and issues of this project's repository, read
-                with gh. Details open on GitHub.
-              </p>
-              <ProjectGitHub
-                projectId={project.id}
-                onAsk={(text) => {
-                  const section = workspace?.sections.find(
-                    (item) => item.projectId === project.id,
-                  );
-                  if (section === undefined) return;
-                  prefillComposer(text);
-                  onNew(section.id);
-                }}
-              />
             </Group>
 
             <ProjectHow

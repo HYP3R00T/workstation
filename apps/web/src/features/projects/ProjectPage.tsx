@@ -1,5 +1,5 @@
 // A project's page in the main area, with two tabs. Overview says what is happening: what
-// needs you, the latest results, the repository and the schedules coming up. Board lays every conversation out by state.
+// needs you, the latest results, the repository, the schedules coming up and the open pull requests and issues. Board lays every conversation out by state.
 
 import type { Workspace } from "@workstation/protocol";
 import { Button, PageHeader } from "@workstation/ui";

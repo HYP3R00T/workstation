@@ -2,11 +2,7 @@
 
 import { PreferencesPage } from "@/features/preferences/PreferencesPage.tsx";
 import { ProjectSettings } from "@/features/projects/ProjectSettings.tsx";
-import { closeProjectPage } from "@/state/project-page.ts";
-import {
-  closeProjectSettings,
-  useProjectSettingsTarget,
-} from "@/state/project-settings.ts";
+import { useProjectSettingsTarget } from "@/state/project-settings.ts";
 import { useShell } from "@/state/shell.ts";
 import type { Conversation } from "./App.tsx";
 
@@ -25,12 +21,6 @@ export function Preferences({
         projectId={projectId}
         workspace={conversation.workspace}
         providers={conversation.providers}
-        onNew={(sectionId) => {
-          closeProjectSettings();
-          shell.closePreferences();
-          closeProjectPage();
-          conversation.startDraft(sectionId);
-        }}
       />
     );
   return (

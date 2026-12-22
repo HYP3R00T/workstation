@@ -45,7 +45,7 @@ export function ProjectGitHub({
 }: {
   projectId: string;
   /** Starts a conversation in the project with this text. */
-  onAsk: (text: string) => void;
+  onAsk: ((text: string) => void) | undefined;
 }) {
   const { value, reload } = useFetched<GitHubList>(
     `/api/projects/${encodeURIComponent(projectId)}/github`,
@@ -125,16 +125,18 @@ export function ProjectGitHub({
           >
             <ExternalLinkIcon />
           </IconButton>
-          <IconButton
-            label="Ask an agent about it"
-            onClick={() =>
-              onAsk(
-                `${item.kind === "pull" ? "Pull request" : "Issue"} #${item.number}: ${item.title}\n${item.url}\n\n`,
-              )
-            }
-          >
-            <MessageSquarePlusIcon />
-          </IconButton>
+          {onAsk === undefined ? null : (
+            <IconButton
+              label="Ask an agent about it"
+              onClick={() =>
+                onAsk(
+                  `${item.kind === "pull" ? "Pull request" : "Issue"} #${item.number}: ${item.title}\n${item.url}\n\n`,
+                )
+              }
+            >
+              <MessageSquarePlusIcon />
+            </IconButton>
+          )}
         </li>
       ))}
     </ul>
