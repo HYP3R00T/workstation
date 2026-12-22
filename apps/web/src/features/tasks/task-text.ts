@@ -11,10 +11,14 @@ const KIND: Record<string, string> = {
   "workstation.agent-message": "Message to an agent",
 };
 
+/** Whether it sleeps until the owner answers its question. */
+export function asksOwner(task: TaskInfo): boolean {
+  return task.signals?.includes("workstation.ask-answer") === true;
+}
+
 export function label(task: TaskInfo): string {
   if (task.conversations.length > 0) return "Subagent";
-  if (task.signals?.includes("workstation.ask-answer"))
-    return "Question for you";
+  if (asksOwner(task)) return "Question for you";
   return KIND[task.kind] ?? task.kind;
 }
 

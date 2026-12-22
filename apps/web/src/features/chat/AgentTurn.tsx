@@ -7,6 +7,7 @@ import {
   MessageContent,
   MessageFooter,
   Spinner,
+  STATUS,
   Trace,
   TraceCollapsible,
   TraceCollapsibleContent,
@@ -234,7 +235,7 @@ export function AgentTurn({
       .join("\n\n") ?? "";
   const last = items.findLast((item) => item.kind === "assistant");
   const status = waiting
-    ? "Waiting for your answer"
+    ? STATUS.waiting.label
     : working
       ? "Working"
       : answer !== undefined

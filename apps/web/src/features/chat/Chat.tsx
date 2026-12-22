@@ -5,7 +5,15 @@
 // /reset and /continue in the box, and a card for each question the agent waits on.
 
 import type { ImageAttachment } from "@workstation/protocol";
-import { Button, ErrorLine, Hint, Spinner, StatusIcon } from "@workstation/ui";
+import {
+  Button,
+  cn,
+  ErrorLine,
+  Hint,
+  Spinner,
+  StatusIcon,
+  STATUS as WORK,
+} from "@workstation/ui";
 import { AlertTriangleIcon, ArrowDownIcon } from "lucide-react";
 import {
   Fragment,
@@ -198,6 +206,13 @@ export function Chat({
     useTranscriptScroll({ items, text, live, outbox, before, loadOlder });
   const allTurns = turns(items);
   const lastTurn = allTurns.at(-1);
+  // The same state the lists and the status bar give it: a question of its own means it waits, not that it works.
+  const doing =
+    (live.asks?.length ?? 0) === 0
+      ? "working"
+      : place.conversation?.parked === true
+        ? "parked"
+        : "waiting";
   const activeTools = live.tools.filter(
     (tool) => !live.asks?.some((ask) => ask.callId === tool.callId),
   );
@@ -391,9 +406,15 @@ export function Chat({
           )}
           {draft === undefined && live.busy ? (
             <div className="mx-auto flex w-full max-w-3xl items-center gap-1.5 px-5 pb-1.5 text-xs">
-              <span className="flex items-center gap-1.5 rounded-md bg-info/12 px-2 py-0.5 text-info">
-                <StatusIcon status="working" dot />
-                Running
+              <span
+                className={cn(
+                  "flex items-center gap-1.5 rounded-md px-2 py-0.5",
+                  WORK[doing].tint,
+                  WORK[doing].text,
+                )}
+              >
+                <StatusIcon status={doing} dot />
+                {WORK[doing].label}
               </span>
               {activeAgent === undefined ? null : (
                 <span className="rounded-md bg-muted px-2 py-0.5 text-muted-foreground">

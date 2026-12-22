@@ -1,4 +1,4 @@
-// Activity: what the agents do and did. What runs now is on top, each piece with Stop; under it, by day, every answer
+// Activity: what the agents do and did. What is under way is on top, each piece with Stop, by whether it waits on you or runs; under it, by day, every answer
 // that ended (how it went, how long, what it spent), work moving to another subscription, and Workstation starting.
 // Failed keeps only what went wrong; Errors are the failures Core handled without failing an answer. What agents spent
 // is Usage, its own space beside this one.
