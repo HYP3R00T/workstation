@@ -12,7 +12,8 @@ export type TaskTimes = ReadonlyMap<
 >;
 
 const LINE = 200;
-const oneLine = (text: string) => {
+/** `text` on one line, cut short. */
+export const oneLine = (text: string) => {
   const line = text.replace(/\s+/g, " ").trim();
   return line.length > LINE ? `${line.slice(0, LINE - 1)}…` : line;
 };
@@ -125,4 +126,39 @@ export function runsOf(
   }
   close();
   return runs;
+}
+
+export const when = (at: number) => new Date(at).toISOString().slice(0, 19);
+export const took = (ms: number | undefined) =>
+  ms === undefined ? "" : ms < 1000 ? `${ms}ms` : `${(ms / 1000).toFixed(1)}s`;
+
+const sum = (run: RunTrace, of: "input" | "cached" | "output") =>
+  run.steps.reduce((total, step) => total + (step[of] ?? 0), 0);
+
+/** A run in one line, for an agent. */
+export function showRun(run: RunTrace): string {
+  const failed = run.steps.filter((step) => step.error !== undefined).length;
+  const tools = run.steps.filter((step) => step.kind === "tool").length;
+  return `run ${run.id}  ${when(run.at)}  ${took(run.ms)}  ${run.steps.length - tools} model steps, ${tools} tool calls${failed === 0 ? "" : `, ${failed} failed`}  tokens in ${sum(run, "input")} (cached ${sum(run, "cached")}), out ${sum(run, "output")}  "${run.text}"`;
+}
+
+/** A step for an agent: when it began, what it was, and what came of it. */
+export function showStep(step: TraceStep, start: number): string {
+  const facts = [
+    `+${took(Math.max(0, step.at - start))}`,
+    step.kind === "model" ? `model ${step.name}` : step.name,
+    took(step.ms),
+    step.input === undefined
+      ? ""
+      : `in ${step.input} (cached ${step.cached}), out ${step.output}`,
+    step.size === undefined ? "" : `gave ${step.size} characters`,
+    step.conversationId === undefined
+      ? ""
+      : `conversation ${step.conversationId}`,
+  ].filter((fact) => fact !== "");
+  return [
+    facts.join("  "),
+    ...(step.text === undefined ? [] : [`    ${step.text}`]),
+    ...(step.error === undefined ? [] : [`    Failed: ${step.error}`]),
+  ].join("\n");
 }

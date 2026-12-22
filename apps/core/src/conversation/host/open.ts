@@ -28,6 +28,7 @@ import {
   WorkspaceDoc,
   type WorkspaceState,
 } from "../workspace.ts";
+import { habitPoints } from "./habits.ts";
 import { hookPoints } from "./hook-points.ts";
 import { context } from "./part.ts";
 import type { HostParts } from "./parts.ts";
@@ -99,6 +100,7 @@ export async function openEngine(
           ],
         }),
         hookPoints(() => host()?.hooks),
+        habitPoints(() => host()?.habits),
         providerOptionsExtension(
           (id) => host()?.models.providerOptionsOf(id) ?? undefined,
         ),

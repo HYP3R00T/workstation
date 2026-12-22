@@ -11,7 +11,8 @@
 //   thoughts and tool calls, for checking how the chat groups them;
 // - "write the file <path>" makes it call the `write` tool;
 // - "run the command: <command>" makes it call the `bash` tool;
-// - "call the tool <name> <json>" makes it call any tool by name with those arguments (a studio's, say);
+// - "call the tool <name> <json>" makes it call any tool by name with those arguments (a studio's, say),
+//   and with "<n> times" before it, that many times in one answer;
 // - "delegate <task>" hands "<task>" to a subagent with the `subagent` tool;
 // - "delegate to <name>: <task>" hands it to the named agent definition with the `subagent` tool;
 // - "in the background <task>", "wait for agent <id>", "stop agent <id>" and "list agents" use `background_agent`;
@@ -144,6 +145,15 @@ export const answer: FauxResponseFactory = (context) => {
       });
     }
   }
+  const times = Number(
+    /\b(\d+) times, call the tool\b/i.exec(askedText)?.[1] ?? 1,
+  );
+  if (
+    last?.role === "toolResult" &&
+    resultsSinceUser(context.messages) < times &&
+    toolCallIn(askedText) !== undefined
+  )
+    return toolCallIn(askedText) as ReturnType<typeof fauxAssistantMessage>;
   if (last?.role === "toolResult" && last.toolName !== "stub_report")
     return fauxAssistantMessage(
       `The ${last.toolName} tool returned: ${textOf(last).slice(0, 500)}`,
@@ -161,9 +171,9 @@ export const answer: FauxResponseFactory = (context) => {
   const prompt = textOf(last);
   // "reply with: <text>" answers with that text (the last such line): a scripted answer for passes that read
   // conversations.
-  const call = /\bcall the tool (\w+) (\{.*\})\s*$/im.exec(prompt);
+  const call = toolCallIn(prompt);
   const reply =
-    call === null
+    call === undefined
       ? [...prompt.matchAll(/\breply with: (.+)$/gim)].at(-1)
       : undefined;
   if (reply !== undefined) return fauxAssistantMessage(reply[1] ?? "");
@@ -200,16 +210,7 @@ export const answer: FauxResponseFactory = (context) => {
       ],
       { stopReason: "toolUse" },
     );
-  if (call !== null) {
-    let args: Parameters<typeof fauxToolCall>[1] = {};
-    try {
-      args = JSON.parse(call[2] ?? "{}") as Parameters<typeof fauxToolCall>[1];
-    } catch {}
-    return fauxAssistantMessage(
-      [fauxText("Calling it."), fauxToolCall(call[1] ?? "", args)],
-      { stopReason: "toolUse" },
-    );
-  }
+  if (call !== undefined) return call;
   const write = /\bwrite the file (\S+)/i.exec(prompt);
   if (write !== null)
     return fauxAssistantMessage(
@@ -437,3 +438,19 @@ export const answer: FauxResponseFactory = (context) => {
     return fauxAssistantMessage(`Short answer to: ${prompt.slice(0, 200)}`);
   return fauxAssistantMessage(longAnswer(prompt));
 };
+
+/** The call a prompt asks for with "call the tool <name> <json>". */
+function toolCallIn(
+  prompt: string,
+): ReturnType<typeof fauxAssistantMessage> | undefined {
+  const call = /\bcall the tool (\w+) (\{.*\})\s*$/im.exec(prompt);
+  if (call === null) return undefined;
+  let args: Parameters<typeof fauxToolCall>[1] = {};
+  try {
+    args = JSON.parse(call[2] ?? "{}") as Parameters<typeof fauxToolCall>[1];
+  } catch {}
+  return fauxAssistantMessage(
+    [fauxText("Calling it."), fauxToolCall(call[1] ?? "", args)],
+    { stopReason: "toolUse" },
+  );
+}

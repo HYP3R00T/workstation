@@ -68,6 +68,16 @@ The `trace` tool gives an agent the same, with recent activity and errors. An ag
 
 A provider's error is put in plain words with a next step by `failures.ts` in the protocol package, for the chat, the lists and Activity alike: the sign-in, a limit, no credit, an overloaded or faulty provider, a conversation that is too long, a model that is not offered, or the network. An error it does not know keeps the provider's own words, and the raw text is always behind the row. When a subscription's limit is reached, Core adds the time it resets if the provider gave one.
 
+## Habits
+
+Core notices three things for the agents. Each has a switch in Preferences, Conversations.
+
+- An answer promises something for later, and nothing in the run set it up: the agent offers to schedule it.
+- The person corrects the same thing a second time, in the same project or outside every project: the agent offers a hook, a skill or a note for it.
+- The same tool call fails three times in a run: its result carries the earlier tries and tells the agent to find another way.
+
+The words are checked in code first (`conversation/habits.ts`). Only what that picks out is put to the decision model, or the background model in its place, and a no ends it. With no model to ask, words that plainly match are enough. So an ordinary turn costs no extra call, an offer costs one small call and one short answer, and the third habit never asks a model. None applies to helpers' answers, and none waits longer than ten seconds.
+
 ## Agent files
 
 A Markdown file with frontmatter, in the format Claude Code reads. The body is the agent's instructions.

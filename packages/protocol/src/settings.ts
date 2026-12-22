@@ -846,6 +846,42 @@ export const SETTINGS = [
     type: "boolean",
     default: true,
   },
+  {
+    key: "habits.promises",
+    tab: "conversations",
+    title: "Offer to schedule what is promised",
+    description:
+      "An answer that says it will do something later offers to schedule it.",
+    place: "machine",
+    scopes: ["backend"],
+    applies: "live",
+    type: "boolean",
+    default: true,
+  },
+  {
+    key: "habits.corrections",
+    tab: "conversations",
+    title: "Offer to remember a repeated correction",
+    description:
+      "When you correct the same thing twice, you are offered a hook, a skill or a note for it.",
+    place: "machine",
+    scopes: ["backend"],
+    applies: "live",
+    type: "boolean",
+    default: true,
+  },
+  {
+    key: "habits.failures",
+    tab: "conversations",
+    title: "Stop repeating a failing step",
+    description:
+      "After the same tool call fails three times, the agent sees its tries and looks for another way.",
+    place: "machine",
+    scopes: ["backend"],
+    applies: "live",
+    type: "boolean",
+    default: true,
+  },
 ] as const satisfies readonly SettingDefinition[];
 
 export type SettingKey = (typeof SETTINGS)[number]["key"];

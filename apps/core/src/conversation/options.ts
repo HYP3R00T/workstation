@@ -35,6 +35,19 @@ export const DEFAULT_RUN: RunDefaults = {
   retries: 3,
 };
 
+/** What an agent is held to without being told, see host/habits.ts. */
+export type HabitSwitches = {
+  promises: boolean;
+  corrections: boolean;
+  failures: boolean;
+};
+
+export const NO_HABITS: HabitSwitches = {
+  promises: false,
+  corrections: false,
+  failures: false,
+};
+
 export type ConversationOptions = {
   /** A shorter-output form of a shell command (rtk), or undefined to run it as it is. */
   shorten?: (command: string) => Promise<string | undefined>;
@@ -72,6 +85,8 @@ export type ConversationOptions = {
   subscriptions?: () => string | undefined;
   /** Whether the background model reads each coordinator or Lead turn and keeps notes from it (Preferences, coordinator). */
   learning?: () => boolean;
+  /** Which habits are on (Preferences, Conversations); read at every use. */
+  habits?: () => HabitSwitches;
   /** Continue turns the last process left unfinished; on unless false (a preview on a copy of the data). */
   resume?: boolean;
   /**

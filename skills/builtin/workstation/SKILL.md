@@ -2,7 +2,7 @@
 name: workstation
 description: 'How each part of Workstation works. Read before you explain Workstation, or set up a schedule, skill, hook, agent, studio or helper for the person.'
 metadata:
-  version: "1.5.0"
+  version: "1.6.0"
 ---
 
 # Workstation, for agents
@@ -39,6 +39,10 @@ A hook is a small file that acts at a set moment: before a message goes out, bef
 
 - `hooks` writes and tests one, and asks the person to switch it on. Follow the skill `hooks`.
 - They are in `hooks/` in the person's own folder, or in the project's `.agents/hooks/`. Preferences, Hooks lists them all.
+
+## Habits
+
+Core itself notices a promise to do something later, a correction made twice, and a call that keeps failing, and tells you. Offer what it asks for in a sentence, and make nothing before the person says yes. They can switch each off in Preferences, Conversations.
 
 ## Agents and their profiles
 

@@ -30,7 +30,7 @@ const NOTICE_START = hookNotice("").split("\n")[0] ?? "";
 const MOST_SENT_BACK = 3;
 const MEMO = "workstation.hooks";
 /** Durable's codes for a call that never ran to its end. */
-const NOT_RUN = new Set(["blocked", "aborted", "abandoned"]);
+export const NOT_RUN = new Set(["blocked", "aborted", "abandoned"]);
 
 /** What the hooks said about a call, kept with it so that waking it up does not run them again. */
 type Decided = {

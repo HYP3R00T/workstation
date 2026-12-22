@@ -1,6 +1,6 @@
 // Preferences › Conversations: how long an answer may go on and what happens to messages sent meanwhile (Answers),
-// how much of the model's window a conversation uses and when older messages become a summary (Context), and how
-// archived conversations go (Archive), with the archived ones listed to restore or delete.
+// how much of the model's window a conversation uses and when older messages become a summary (Context), what Core
+// notices for the agents (Habits), and how archived conversations go (Archive), with the archived ones listed to restore or delete.
 
 import type { ConversationInfo, Workspace } from "@workstation/protocol";
 import type { PreferenceTab } from "@workstation/protocol/settings";
@@ -104,6 +104,16 @@ export function ConversationsPage({
             Used by /compact. Automatic summaries use Durable's own prompt,
             which cannot be changed.
           </Fact>
+        </SettingsGroup>
+      </Section>
+      <Section
+        title="Habits"
+        info="Core notices these itself. An ordinary answer costs no extra model call."
+      >
+        <SettingsGroup>
+          <DeclaredRows
+            keys={["habits.promises", "habits.corrections", "habits.failures"]}
+          />
         </SettingsGroup>
       </Section>
       <Section

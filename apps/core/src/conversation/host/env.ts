@@ -15,6 +15,8 @@ import type { ToolCatalog } from "../../tools/catalog.ts";
 import {
   type ConversationOptions,
   DEFAULT_RUN,
+  type HabitSwitches,
+  NO_HABITS,
   type RunDefaults,
 } from "../options.ts";
 import type { SearchIndex } from "../search.ts";
@@ -30,6 +32,7 @@ export type HostEnv = {
   readonly decisions: Pick<ExtraModelChoice, "chosen"> | undefined;
   readonly subscriptions: () => string | undefined;
   readonly learning: () => boolean;
+  readonly habits: () => HabitSwitches;
   readonly newConversation: () => { model: string; thinking: string };
   readonly runDefaults: () => RunDefaults;
   readonly tools: ToolCatalog;
@@ -76,6 +79,7 @@ export function hostEnv(
     decisions: options.decisions,
     subscriptions: options.subscriptions ?? (() => undefined),
     learning: options.learning ?? (() => false),
+    habits: options.habits ?? (() => NO_HABITS),
     newConversation:
       options.newConversation ?? (() => ({ model: "", thinking: "last" })),
     runDefaults: options.runDefaults ?? (() => DEFAULT_RUN),

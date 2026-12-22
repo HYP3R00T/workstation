@@ -1,12 +1,12 @@
 // The `trace` tool: an agent looks back at what it, or another agent near it, did: the steps of a run with their times,
 // tokens and sizes, what happened lately, and what went wrong. It only reads.
-import type { RunTrace, TraceStep } from "@workstation/protocol";
 import {
   defineExtension,
   defineTool,
   type ToolExecutionResult,
 } from "../../engine/durable.ts";
 import { int, obj, oneOf, opt } from "../../engine/schema.ts";
+import { showRun, showStep, took, when } from "../../engine/trace.ts";
 import type { ToolGroupEntry } from "../../tools/catalog.ts";
 import { type AdminOps, admin } from "../admin/ops.ts";
 import { studioTools } from "../studios/tool.ts";
@@ -18,39 +18,6 @@ const refusal = (value: string): ToolExecutionResult<never> => ({
   ...text(value),
   isError: true as const,
 });
-
-const when = (at: number) => new Date(at).toISOString().slice(0, 19);
-const took = (ms: number | undefined) =>
-  ms === undefined ? "" : ms < 1000 ? `${ms}ms` : `${(ms / 1000).toFixed(1)}s`;
-
-const sum = (run: RunTrace, of: "input" | "cached" | "output") =>
-  run.steps.reduce((total, step) => total + (step[of] ?? 0), 0);
-
-export function showRun(run: RunTrace): string {
-  const failed = run.steps.filter((step) => step.error !== undefined).length;
-  const tools = run.steps.filter((step) => step.kind === "tool").length;
-  return `run ${run.id}  ${when(run.at)}  ${took(run.ms)}  ${run.steps.length - tools} model steps, ${tools} tool calls${failed === 0 ? "" : `, ${failed} failed`}  tokens in ${sum(run, "input")} (cached ${sum(run, "cached")}), out ${sum(run, "output")}  "${run.text}"`;
-}
-
-function showStep(step: TraceStep, start: number): string {
-  const facts = [
-    `+${took(Math.max(0, step.at - start))}`,
-    step.kind === "model" ? `model ${step.name}` : step.name,
-    took(step.ms),
-    step.input === undefined
-      ? ""
-      : `in ${step.input} (cached ${step.cached}), out ${step.output}`,
-    step.size === undefined ? "" : `gave ${step.size} characters`,
-    step.conversationId === undefined
-      ? ""
-      : `conversation ${step.conversationId}`,
-  ].filter((fact) => fact !== "");
-  return [
-    facts.join("  "),
-    ...(step.text === undefined ? [] : [`    ${step.text}`]),
-    ...(step.error === undefined ? [] : [`    Failed: ${step.error}`]),
-  ].join("\n");
-}
 
 /** The conversations an agent may look at: Athena all, one in a project its project's, any other itself and its own. */
 function near(ops: AdminOps, caller: number): (id: number) => boolean {

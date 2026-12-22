@@ -260,6 +260,11 @@ export async function startCore(
       background: () => background.chosen(),
       decisions: extras,
       learning: () => preferences.value("coordinator.learning") !== false,
+      habits: () => ({
+        promises: preferences.value("habits.promises") !== false,
+        corrections: preferences.value("habits.corrections") !== false,
+        failures: preferences.value("habits.failures") !== false,
+      }),
       newConversation: () => ({
         model: String(preferences.value("models.defaultModel") ?? ""),
         thinking: String(preferences.value("models.defaultThinking") ?? "last"),

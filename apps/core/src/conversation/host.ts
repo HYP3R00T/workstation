@@ -16,6 +16,7 @@ import { CoordinatorProfiles } from "./host/coordinator-profile.ts";
 import { Coordinators } from "./host/coordinators.ts";
 import { type HostEnv, hostEnv, openHooks } from "./host/env.ts";
 import { Folders } from "./host/folders.ts";
+import { Habits } from "./host/habits.ts";
 import { Handoffs } from "./host/handoffs.ts";
 import { Inbox } from "./host/inbox.ts";
 import { Instructions } from "./host/instructions.ts";
@@ -70,6 +71,7 @@ export class ConversationHost implements HostParts {
   readonly review = new MemoryReview(this);
   readonly background = new BackgroundModel(this);
   readonly hooks = new OwnerHooks(this);
+  readonly habits = new Habits(this);
   readonly commands = new BackgroundCommands(this);
   readonly coordinatorFiles = new CoordinatorProfiles(this);
   readonly models = new ModelChoices(this);
