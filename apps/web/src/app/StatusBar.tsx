@@ -63,7 +63,9 @@ export function StatusBar({
   return (
     <footer
       // The same solid surface as the rail, so the two frame the page together; a hairline marks where they meet it.
-      className="flex h-7 shrink-0 items-center gap-0.5 border-border/70 border-t bg-sidebar px-2 text-xs text-muted-foreground"
+      // It never widens the page: on a narrow screen it clips what does not fit, and the machine's load, the least
+      // urgent fact, is left to the Activity screen.
+      className="flex h-7 min-w-0 shrink-0 items-center gap-0.5 overflow-hidden border-border/70 border-t bg-sidebar px-2 text-xs text-muted-foreground"
     >
       <Segment
         label={`${machine?.hostname ?? "This computer"}: ${connected ? "connected" : status}`}
@@ -164,6 +166,7 @@ export function StatusBar({
       {machine === undefined ? null : (
         <Segment
           label="Machine load"
+          className="max-sm:hidden"
           onClick={() => shell.selectActivity("activity")}
         >
           <span className={cn(machine.cpu >= 85 && "text-warning")}>
