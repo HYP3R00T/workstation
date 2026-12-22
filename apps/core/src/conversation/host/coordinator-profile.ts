@@ -17,7 +17,7 @@ import {
   ensureCoordinatorFolder,
   type FileEdit,
   leadFile,
-  operatingOutdated,
+  operatingClashed,
   parsePersona,
   readText,
   renderPersona,
@@ -184,7 +184,7 @@ export class CoordinatorProfiles extends HostPart {
       const persona = await readText(coordinatorFile(root, "persona"));
       const operating = await readText(coordinatorFile(root, "operating"));
       setOperating(operating);
-      const outdated = await operatingOutdated(root);
+      const clashed = await operatingClashed(root);
       await this.store.update(async (state) => {
         const parsed =
           persona === undefined
@@ -203,8 +203,8 @@ export class CoordinatorProfiles extends HostPart {
         }
         if (operating === undefined) delete next.operating;
         else next.operating = operating;
-        if (outdated) next.operatingOutdated = true;
-        else delete next.operatingOutdated;
+        if (clashed) next.operatingClashed = true;
+        else delete next.operatingClashed;
         if (JSON.stringify(next) === JSON.stringify(state.profile))
           return state;
         return withProfile(state, next);

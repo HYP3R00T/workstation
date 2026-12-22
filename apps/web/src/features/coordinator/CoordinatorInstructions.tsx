@@ -199,23 +199,23 @@ export function Instructions({
           </span>
         }
         action={
-          profile.operatingOutdated === true ? (
-            <span className="inline-flex items-center gap-0.5">
-              <InfoTip label="Workstation's version changed">
-                Workstation's built-in version changed since this file was made.
-                Replace it with the new one; yours stays in your git history if
-                you track your folder.
-              </InfoTip>
-              <IconButton
-                label="Replace with Workstation's new version"
-                onClick={() => void save({ resetOperating: true })}
-              >
-                <RefreshCwIcon />
-              </IconButton>
-            </span>
+          profile.operatingClashed === true ? (
+            <IconButton
+              label="Replace with Workstation's new version"
+              onClick={() => void save({ resetOperating: true })}
+            >
+              <RefreshCwIcon />
+            </IconButton>
           ) : undefined
         }
       >
+        {profile.operatingClashed === true ? (
+          <p role="status" className="mb-2 text-xs text-warning">
+            An update and an edit of yours changed the same lines, so both are
+            in here. {profile.name} tidies it at the next message, or edit it
+            here.
+          </p>
+        ) : null}
         <Words
           label="operating.md"
           saved={profile.operating ?? ""}

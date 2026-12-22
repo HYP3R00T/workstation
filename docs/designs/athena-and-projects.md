@@ -36,7 +36,7 @@ Athena's files are in `coordinator/` in the owner's folder. The files are the tr
 | File           | What it holds                                                                             |
 | -------------- | ----------------------------------------------------------------------------------------- |
 | `persona.md`   | Her name, voice and focus                                                                 |
-| `operating.md` | How she works: a copy of `profiles/athena.md` that takes Workstation's updates by a merge |
+| `operating.md` | How she works: a copy of `profiles/athena.md` that takes Workstation's updates by a merge. Where both changed the same lines both stay, and Athena is asked to tidy them |
 | `notes.md`     | One fact per line, at most 4,000 characters, always in her prompt                         |
 | `topics/*.md`  | Details, read when a task needs them                                                      |
 

@@ -23,8 +23,8 @@ export const CoordinatorProfile = z.object({
   folder: z.string().optional(),
   /** operating.md as it is now: how she works, frontmatter and all. */
   operating: z.string().optional(),
-  /** Set when Workstation's built-in operating file changed since operating.md was made from it. */
-  operatingOutdated: z.boolean().optional(),
+  /** Set while an update and her own edits of operating.md both stand in it, where they changed the same lines. */
+  operatingClashed: z.boolean().optional(),
 });
 
 export type CoordinatorProfile = z.infer<typeof CoordinatorProfile>;

@@ -87,25 +87,30 @@ test("a built-in change that clashes with her edits is hers to merge, and then s
       JSON.stringify({ operating: hashOf(base), base }),
     );
     await writeFile(operating, base.replace("- The old line.", "- Mine."));
-    const outdated = async () =>
-      (await s.workspace()).profile.operatingOutdated;
+    const clashed = async () => (await s.workspace()).profile.operatingClashed;
     // Any edit of hers reads the folder again.
     await s.tool(coordinator, "admin_update_coordinator", {
       file: "topics/x.md",
       write: "x",
     });
-    assert.equal(await outdated(), true);
+    assert.equal(await clashed(), true);
+    // The update is in use meanwhile, tools included, and both versions of the line stand.
+    const both = await readFile(operating, "utf8");
+    assert.ok(both.includes(line) && both.includes("- Mine."), both);
     const preview = await s.request<unknown>(
       "GET",
       `/api/conversations/${coordinator}/prompt`,
     );
     if (preview.status === 200)
-      assert.match(JSON.stringify(preview.body), /changed in lines you had/);
+      assert.match(
+        JSON.stringify(preview.body),
+        /changed lines of your instructions/,
+      );
     await s.tool(coordinator, "admin_update_coordinator", {
       file: "operating",
       write: shipped.replace(line, `${line}\n- Mine.`),
     });
-    assert.notEqual(await outdated(), true);
+    assert.notEqual(await clashed(), true);
     assert.match(await readFile(operating, "utf8"), /- Mine\./);
   } finally {
     await s.close();

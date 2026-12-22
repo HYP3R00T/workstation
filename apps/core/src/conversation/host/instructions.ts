@@ -83,7 +83,7 @@ export class Instructions extends HostPart {
         ),
       }) || undefined;
     const clash =
-      profile === PROFILES.athena && state.profile.operatingOutdated === true
+      profile === PROFILES.athena && state.profile.operatingClashed === true
         ? clashNote(this.store.root())
         : undefined;
     return (
