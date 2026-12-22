@@ -8,6 +8,7 @@
 // - Sign-ins. A sign-in runs inside Core. Its questions and links go to the web app as `LoginState`; the answers
 //   come back over HTTP. A secret answer is passed to Pi and never stored in the state, shown back or logged.
 // - The model choice, which is the conversation's own setting in Durable, so it survives restarts.
+
 import { randomUUID } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import type {
@@ -36,6 +37,7 @@ import {
 } from "../engine/ai.ts";
 import { builtinModels } from "../engine/ai-providers.ts";
 import { isFreeModel } from "../engine/free-models.ts";
+import { RequestError } from "../errors.ts";
 import type { Logger } from "../logging/logger.ts";
 import { FileCredentialStore } from "./credentials.ts";
 import { keyPageOf } from "./key-links.ts";
@@ -74,13 +76,7 @@ export type ProviderHostOptions = {
   log: Logger;
 };
 
-export class ProviderError extends Error {
-  readonly status: number;
-  constructor(status: number, message: string) {
-    super(message);
-    this.status = status;
-  }
-}
+export class ProviderError extends RequestError {}
 
 type PendingPrompt = {
   id: string;

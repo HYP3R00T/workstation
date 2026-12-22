@@ -1,6 +1,7 @@
 // Schedules: one record each, kept in Core's own file, with one timer set to the next due time. A schedule sends its
 // prompt (exactly as typed, so `$skill` and `#agent` expand) into an existing conversation or a fresh one each run.
 // The owner (the web app) and an agent (the `schedule` tool) use the same store.
+
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import type {
@@ -10,6 +11,7 @@ import type {
 } from "@workstation/protocol";
 import { provenance, Schedule, type ScheduleWhen } from "@workstation/protocol";
 import { z } from "zod";
+import { RequestError } from "../../errors.ts";
 import type { Logger } from "../../logging/logger.ts";
 import { writePrivateFile } from "../../storage/home.ts";
 import { checkWhen, nextDue } from "./next.ts";
@@ -65,13 +67,7 @@ export function scheduleItem(
   return { kind: "schedule", conversationId, title: name, text };
 }
 
-export class ScheduleError extends Error {
-  readonly status: number;
-  constructor(status: number, message: string) {
-    super(message);
-    this.status = status;
-  }
-}
+export class ScheduleError extends RequestError {}
 
 const File = z.object({ schedules: z.array(z.unknown()) });
 

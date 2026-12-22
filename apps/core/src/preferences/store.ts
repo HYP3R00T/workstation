@@ -7,6 +7,7 @@
 // Client settings (theme, key rules, how the message box sends) live in each client and are refused here. Until
 // 2026-12-10 Core kept them too; what an older file holds of them is kept, read-only, as `earlierClient`, so a
 // client with none of its own can start from them and nothing set earlier is lost.
+
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import {
@@ -19,15 +20,14 @@ import {
   validSettingValue,
 } from "@workstation/protocol/settings";
 import { z } from "zod";
+import { RequestError } from "../errors.ts";
 import { writePrivateFile } from "../storage/home.ts";
 
-export class PreferencesError extends Error {
-  readonly status: number;
+export class PreferencesError extends RequestError {
   /** The current preferences, sent back with a 409 so the client can redo its change. */
   readonly current: Preferences | undefined;
   constructor(status: number, message: string, current?: Preferences) {
-    super(message);
-    this.status = status;
+    super(status, message);
     this.current = current;
   }
 }

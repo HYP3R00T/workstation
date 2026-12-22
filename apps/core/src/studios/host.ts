@@ -39,6 +39,7 @@ import {
   type ToolRegistration,
 } from "../engine/durable.ts";
 import { unsafe } from "../engine/schema.ts";
+import { RequestError } from "../errors.ts";
 import type { Logger } from "../logging/logger.ts";
 import { writePrivateFile } from "../storage/home.ts";
 import type { ToolGroupEntry } from "../tools/catalog.ts";
@@ -68,13 +69,7 @@ const SHARED = /^(react|react-dom|@workstation\/ui|lucide-react)(\/|$)/;
 const IGNORED = /(^|[/\\])(node_modules|\.git|dist|\.build)([/\\]|$)/;
 const SETTLE_MS = 250;
 
-export class StudioError extends Error {
-  readonly status: number;
-  constructor(status: number, message: string) {
-    super(message);
-    this.status = status;
-  }
-}
+export class StudioError extends RequestError {}
 
 type Running = {
   tools: StudioTool<Record<string, unknown>>[];

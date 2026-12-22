@@ -31,6 +31,7 @@ import {
   defineDoc,
   type JsonObject,
 } from "../engine/durable.ts";
+import { RequestError } from "../errors.ts";
 import { PROFILES, type Profile, renderProfile } from "../profiles/profiles.ts";
 import { checkoutNote } from "./checkouts.ts";
 import { WORKSTATION_REPO } from "./dev.ts";
@@ -388,13 +389,7 @@ export function toStored(state: WorkspaceState): JsonObject {
 }
 
 /** A request Core refuses, with the status and message the browser gets. */
-export class WorkspaceError extends Error {
-  readonly status: number;
-  constructor(status: number, message: string) {
-    super(message);
-    this.status = status;
-  }
-}
+export class WorkspaceError extends RequestError {}
 
 export const newId = (): string => randomUUID();
 

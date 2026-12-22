@@ -3,9 +3,11 @@
 // value is written, replaced or removed, never read back: the web app learns only names and dates. Agents get them
 // as environment variables in `bash`, and every tool result has their values masked before the model sees it. A secret
 // may belong to one project: that project's conversations get it, over a machine-wide one of the same name.
+
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import type { SecretInfo } from "@workstation/protocol";
+import { RequestError } from "../errors.ts";
 import { writePrivateFile } from "../storage/home.ts";
 
 /** UPPER_CASE, as an environment variable. */
@@ -14,13 +16,7 @@ export const SECRET_NAME = /^[A-Z][A-Z0-9_]{0,63}$/;
 type Stored = SecretInfo & { iv: string; tag: string; data: string };
 type FileShape = { version: 1; secrets: Stored[] };
 
-export class SecretError extends Error {
-  readonly status: number;
-  constructor(status: number, message: string) {
-    super(message);
-    this.status = status;
-  }
-}
+export class SecretError extends RequestError {}
 
 export class SecretStore {
   readonly #path: string;

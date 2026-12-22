@@ -1,8 +1,10 @@
 // Open in terminal / Open in editor: the terminal apps and editors found on Core's PATH, and starting one in a folder.
 // Each app is started directly with its arguments (no shell parses them), detached, so it outlives the request and Core.
 // An editor that runs inside a terminal (Neovim, Helix) is started in the chosen terminal.
+
 import { spawn } from "node:child_process";
 import { stat } from "node:fs/promises";
+import { RequestError } from "../errors.ts";
 import { findCommands } from "./commands.ts";
 
 export type OpenApp = {
@@ -84,13 +86,7 @@ const EDITORS: readonly (OpenApp & Launch)[] = [
 
 export type OpenInApps = { terminals: OpenApp[]; editors: OpenApp[] };
 
-export class OpenInError extends Error {
-  readonly status: number;
-  constructor(status: number, message: string) {
-    super(message);
-    this.status = status;
-  }
-}
+export class OpenInError extends RequestError {}
 
 const listing = ({ id, name, inTerminal }: OpenApp): OpenApp => ({
   id,
