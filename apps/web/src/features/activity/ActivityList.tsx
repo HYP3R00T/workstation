@@ -1,20 +1,16 @@
-// The activity page's tabs and today's figures, in the side column.
+// The activity page's tabs, in the side column.
 
 import type { Workspace } from "@workstation/protocol";
-import { cn } from "@workstation/ui";
 import { ActivityIcon, CircleXIcon, TriangleAlertIcon } from "lucide-react";
 import type { ReactNode } from "react";
-import { gigabytes, useMachine } from "@/state/machine.ts";
 import { setTab, type Tab, TITLES, tabStore } from "./activity-tabs.ts";
 
-/** The side column: the pages, then this computer's load. */
 export function ActivityList({
   workspace,
 }: {
   workspace: Workspace | undefined;
 }) {
   const tab = tabStore.use();
-  const machine = useMachine();
   const reports = workspace?.reports?.length ?? 0;
   const item = (value: Tab, icon: ReactNode, count?: number) => (
     <li>
@@ -45,65 +41,6 @@ export function ActivityList({
         {item("failed", <CircleXIcon />)}
         {item("errors", <TriangleAlertIcon />, reports)}
       </ul>
-      <section aria-label="This computer" className="flex flex-col gap-3 px-2">
-        <h3 className="text-xs text-muted-foreground">
-          {machine?.hostname ?? "This computer"}
-        </h3>
-        <Meter
-          label="CPU"
-          value={machine === undefined ? undefined : machine.cpu / 100}
-          text={machine === undefined ? "…" : `${machine.cpu}%`}
-        />
-        <Meter
-          label="Memory"
-          value={
-            machine === undefined
-              ? undefined
-              : machine.memoryUsed / machine.memoryTotal
-          }
-          text={
-            machine === undefined
-              ? "…"
-              : `${gigabytes(machine.memoryUsed)} of ${gigabytes(machine.memoryTotal)}`
-          }
-        />
-        {machine?.diskTotal === undefined ||
-        machine.diskUsed === undefined ? null : (
-          <Meter
-            label="Disk"
-            value={machine.diskUsed / machine.diskTotal}
-            text={`${Math.round((machine.diskUsed / machine.diskTotal) * 100)}%`}
-          />
-        )}
-      </section>
-    </div>
-  );
-}
-
-function Meter({
-  label: name,
-  value,
-  text,
-}: {
-  label: string;
-  value: number | undefined;
-  text: string;
-}) {
-  return (
-    <div className="flex flex-col gap-1 text-xs">
-      <div className="flex items-baseline justify-between">
-        <span>{name}</span>
-        <span className="text-muted-foreground tabular-nums">{text}</span>
-      </div>
-      <div className="h-1 overflow-hidden rounded-full bg-muted">
-        <div
-          className={cn(
-            "h-full rounded-full bg-foreground/60 transition-[width]",
-            (value ?? 0) >= 0.85 && "bg-warning",
-          )}
-          style={{ width: `${Math.round((value ?? 0) * 100)}%` }}
-        />
-      </div>
     </div>
   );
 }

@@ -1,12 +1,11 @@
 // The machine's load and today's tokens, read from Core on one timer each however many parts of the page show them
-// (the status bar, Home and Activity all do): a second reader shares the first one's result instead of polling again.
+// (the status bar and Home both do): a second reader shares the first one's result instead of polling again.
 // Reading stops while the page is hidden and while nothing shows them.
 
 import type {
   MachineLoad,
   SubscriptionUsage,
   UsageDay,
-  UsageSummary,
 } from "@workstation/protocol";
 import { useSyncExternalStore } from "react";
 import { read as fetchJson } from "@/lib/api.ts";
@@ -50,7 +49,6 @@ function polled<T>(url: string, every: number) {
 }
 
 const machine = polled<MachineLoad>("/api/machine", 5000);
-const usage = polled<UsageSummary>("/api/usage", 60_000);
 const month = polled<{ days: UsageDay[] }>("/api/usage/days?count=30", 60_000);
 
 const subscriptions = polled<{ subscriptions: SubscriptionUsage[] }>(
@@ -78,11 +76,6 @@ export const compactTokens = (count: number) => tokens.format(count);
 /** "9.0 of 32 GB": memory in use. */
 export function memoryText(used: number, total: number): string {
   return `${(used / 1024 ** 3).toFixed(1)} of ${Math.round(total / 1024 ** 3)} GB`;
-}
-
-/** Every token spent on this machine, read from Core each minute. */
-export function useUsageTotal(): UsageSummary | undefined {
-  return usage();
 }
 
 /** The last thirty days' spend, today last, read from Core each minute. */

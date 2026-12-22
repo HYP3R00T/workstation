@@ -22,7 +22,7 @@ import { openProjectPage } from "@/state/project-page.ts";
 import { useUnreadSet } from "@/state/run-state.ts";
 import { useShell } from "@/state/shell.ts";
 import { Customize } from "./Customize.tsx";
-import { Machine, UsageCard } from "./facts-cards.tsx";
+import { UsageCard } from "./facts-cards.tsx";
 import { GitActivityCard, GitHubCard } from "./git-cards.tsx";
 import { HomeComposer } from "./HomeComposer.tsx";
 import { type CardId, greetingText, homeRows, useHome } from "./home.ts";
@@ -94,7 +94,6 @@ export function HomePage({
             />
           ),
           studios: <Studios />,
-          machine: <Machine />,
           git: <GitActivityCard />,
           pulls: <GitHubCard kind="pulls" />,
           issues: <GitHubCard kind="issues" />,
@@ -108,7 +107,10 @@ export function HomePage({
             />
           ),
         };
-  const rows = homeRows(home.hidden);
+  // Working now is there only while something works.
+  const rows = homeRows(
+    board?.working.length === 0 ? [...home.hidden, "working"] : home.hidden,
+  );
   const needsYou = useNeedsYou(workspace);
   const openEntry = (entry?: Entry) => {
     if (entry !== undefined) chooseEntry(entry.key);

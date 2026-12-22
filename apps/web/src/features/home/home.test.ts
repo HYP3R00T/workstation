@@ -7,9 +7,10 @@ test("a stored Home layout drops unknown cards and hides Latest results by defau
     "git",
   ]);
   // Cards Home no longer has.
-  assert.deepEqual(layoutFrom({ hidden: ["inbox", "studios"] }).hidden, [
-    "studios",
-  ]);
+  assert.deepEqual(
+    layoutFrom({ hidden: ["inbox", "machine", "studios"] }).hidden,
+    ["studios"],
+  );
   assert.deepEqual(layoutFrom(undefined).hidden, ["results"]);
 });
 
@@ -17,15 +18,14 @@ test("Home's rows keep their places and close up around a hidden card", () => {
   assert.deepEqual(homeRows(["results"]), [
     [["working"], ["usage", "projects"]],
     [["git"], ["pulls"], ["issues"]],
-    [["studios"], ["machine"]],
-    [["schedules"]],
+    [["studios"], ["schedules"]],
   ]);
   // Hiding Issues leaves Git activity and Pull requests sharing their row.
   assert.deepEqual(homeRows(["issues"])[1], [["git"], ["pulls"]]);
   // Without Working now, Usage and Projects sit side by side.
   assert.deepEqual(homeRows(["working"])[0], [["usage"], ["projects"]]);
   // A row with every card hidden goes.
-  assert.equal(homeRows(["schedules", "results"]).length, 3);
+  assert.equal(homeRows(["studios", "schedules", "results"]).length, 2);
 });
 
 test("the scene and greeting fall back to the sand and the question", () => {

@@ -10,7 +10,6 @@ export const HOME_CARDS = [
   { id: "git", title: "Git activity" },
   { id: "pulls", title: "Pull requests" },
   { id: "issues", title: "Issues" },
-  { id: "machine", title: "This computer" },
   { id: "studios", title: "Studios" },
   { id: "schedules", title: "Coming up" },
   { id: "results", title: "Latest results" },
@@ -82,12 +81,14 @@ const DEFAULT_HIDDEN: CardId[] = ["results"];
 const ROWS: CardId[][][] = [
   [["working"], ["usage", "projects"]],
   [["git"], ["pulls"], ["issues"]],
-  [["studios"], ["machine"]],
-  [["schedules"]],
+  [["studios"], ["schedules"]],
   [["results"]],
 ];
 
-/** The rows with the hidden cards taken out: an empty column or row goes, and a lone stack spreads into columns. */
+/**
+ * The rows with the hidden cards taken out, those the owner hid and those with nothing to show now: an empty column or
+ * row goes, and a lone stack spreads into columns.
+ */
 export function homeRows(hidden: readonly CardId[]): CardId[][][] {
   return ROWS.map((row) => {
     const columns = row
