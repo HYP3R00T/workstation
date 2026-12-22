@@ -1,5 +1,7 @@
 import type { Provenance } from "@workstation/protocol";
 import {
+  Bubble,
+  BubbleContent,
   Trace,
   TraceCollapsible,
   TraceCollapsibleContent,
@@ -89,11 +91,18 @@ export function ActivityMessage({
       </TraceTitle>
     </TraceLine>
   );
+  const bubble = (
+    <Bubble variant="muted" className="max-w-[85%]">
+      <BubbleContent className="flex flex-col gap-2 rounded-2xl px-4 py-2.5 text-(length:--chat-text)">
+        {details}
+      </BubbleContent>
+    </Bubble>
+  );
   if (visible)
     return (
-      <div className="flex flex-col gap-2">
+      <div className="flex min-w-0 flex-col gap-2">
         {heading}
-        <div className="flex flex-col gap-2 pl-6 text-sm">{details}</div>
+        {bubble}
       </div>
     );
   return (
@@ -101,7 +110,7 @@ export function ActivityMessage({
       <TraceCollapsible>
         <TraceCollapsibleTrigger>{heading}</TraceCollapsibleTrigger>
         <TraceCollapsibleContent className="ml-0 flex flex-col gap-2 border-l-0 pl-6 text-sm">
-          {details}
+          {bubble}
         </TraceCollapsibleContent>
       </TraceCollapsible>
     </Trace>

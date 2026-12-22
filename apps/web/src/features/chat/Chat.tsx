@@ -1285,7 +1285,7 @@ function EditableUserMessage({
  * A small icon button on a message, muted until its message is hovered so a long transcript stays calm. Its tooltip
  * names it.
  */
-function UserMessage({
+export function UserMessage({
   text,
   note,
   action,
@@ -1303,7 +1303,7 @@ function UserMessage({
       variant="secondary"
       align="end"
       // A soft tint of the accent, mixed into the background, as your own messages' colour.
-      className="min-w-0 *:data-[slot=bubble-content]:bg-[color-mix(in_oklab,var(--primary)_18%,var(--background))] *:data-[slot=bubble-content]:text-foreground"
+      className="max-w-full min-w-0 *:data-[slot=bubble-content]:bg-[color-mix(in_oklab,var(--primary)_18%,var(--background))] *:data-[slot=bubble-content]:text-foreground"
     >
       <BubbleContent className="rounded-2xl px-4 py-2.5 text-(length:--chat-text) whitespace-pre-wrap">
         <MarkedText text={text} skills={skillNames} agents={agentNames} />
@@ -1317,15 +1317,14 @@ function UserMessage({
         {action}
       </div>
     );
-  const row =
-    actions === null ? (
-      <div className="max-w-[85%]">{bubble}</div>
-    ) : (
-      <div className="flex max-w-[85%] items-center justify-end gap-1">
-        {actions}
-        {bubble}
-      </div>
-    );
+  // Give the percentage limit a stable containing block, independent of the
+  // number of actions. The bubble can then shrink alongside them on narrow screens.
+  const row = (
+    <div className="flex w-full max-w-[85%] min-w-0 items-center justify-end gap-1">
+      {actions}
+      {bubble}
+    </div>
+  );
   return (
     <Message align="end" className="group flex-col items-end gap-1">
       {row}

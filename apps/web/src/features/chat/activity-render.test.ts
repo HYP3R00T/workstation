@@ -30,6 +30,8 @@ test("handoff text and attribution render visibly, including follow-ups", async 
       );
       assert.match(html, /Delegated by Athena/);
       assert.match(html, /Actual instruction/);
+      assert.match(html, /data-slot="bubble" data-variant="muted"/);
+      assert.match(html, /max-w-\[85%\]/);
       assert.match(html, /The owner&#x27;s original request/);
       assert.equal(html.includes("follow-up"), relatesTo !== undefined);
       assert.equal((html.match(/Actual instruction/g) ?? []).length, 1);
