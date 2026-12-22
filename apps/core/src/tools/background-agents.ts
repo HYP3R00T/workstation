@@ -216,6 +216,11 @@ export const AgentMessage = defineTask<
         report = { ...report, text: `${report.text}\n\n${grade.note}` };
       // A worker taking turns for a folder outside git lets the next one start.
       endTurn(String(task.input.anchor));
+      const outcome = report.failed
+        ? ("stopped" as const)
+        : report.asks
+          ? ("questions" as const)
+          : ("answered" as const);
       const body = `${report.text}${branchLine(task.input.child)}`;
       const text = report.asks ? `${body}\n\n${ANSWER_HOW}` : body;
       // An aborted submission that never reached the child is not another failed run.
@@ -236,11 +241,7 @@ export const AgentMessage = defineTask<
             parentId: runtime.conversationId,
             childId: task.input.child,
             text: report.text,
-            outcome: report.failed
-              ? "stopped"
-              : report.asks
-                ? "questions"
-                : "answered",
+            outcome,
             deliveredToWaiter: true,
           });
         // A live waiter collects the reporter's terminal outcome. A failed or stopped waiter leaves the report to the parent.
@@ -296,11 +297,7 @@ export const AgentMessage = defineTask<
           parentId: runtime.conversationId,
           childId: task.input.child,
           text: report.text,
-          outcome: report.failed
-            ? "stopped"
-            : report.asks
-              ? "questions"
-              : "answered",
+          outcome,
         });
       }
       await runtime.commit(

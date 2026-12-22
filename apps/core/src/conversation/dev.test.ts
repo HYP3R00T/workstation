@@ -5,13 +5,33 @@ import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
 import type { ConversationInfo, Project } from "@workstation/protocol";
+import { adminTools } from "../builtins/admin/admin.ts";
 import { adminQuestion } from "../builtins/kernel.ts";
 import { scriptedCore } from "../testing/scripted-core.ts";
 
 test("a merge asks the owner to confirm it, whatever the Admin mode", () => {
-  const question = adminQuestion("admin_merge");
+  const question = adminQuestion("admin_merge", { action: "now" });
   assert.equal(question?.kind, "confirm");
   assert.match(question?.title ?? "", /Merge the dev worktree/);
+});
+
+test("a call above the Admin mode asks for the mode that very call needs", () => {
+  const title = (tool: string, args: object) =>
+    adminQuestion(tool, args)?.title;
+  assert.match(title("admin_cleanup", { action: "delete" }) ?? "", /to Full/);
+  assert.match(
+    title("admin_cleanup", { action: "archive" }) ?? "",
+    /to Organize/,
+  );
+  assert.match(
+    title("admin_update_coordinator", { clear: true }) ?? "",
+    /to Full/,
+  );
+  assert.match(title("admin_work", { action: "list" }) ?? "", /to Inspect/);
+  // Every admin tool has a question; without one a parked call would wait forever.
+  for (const tool of adminTools)
+    assert.notEqual(title(tool.name, {}), undefined, tool.name);
+  assert.equal(title("bash", {}), undefined);
 });
 
 test("only Athena merges, with a time she can read, and she lists merges without asking", async () => {

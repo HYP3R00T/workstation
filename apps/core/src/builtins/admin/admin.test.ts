@@ -631,6 +631,15 @@ describe("admin tools", () => {
     );
     assert.equal(orgSetting.isError, true);
     assert.equal(await mode(), "organize");
+    // What an action needs can depend on the action: deleting old conversations asks for "full".
+    const cleanup = await asked(
+      global,
+      "admin_cleanup",
+      { action: "delete", olderThanDays: "3650" },
+      false,
+    );
+    assert.equal(cleanup.isError, true);
+    assert.match(cleanup.text, /did not switch Admin mode/);
 
     // "settings" allows setting changes and lowering adminMode; the agent can never raise it by a setting.
     await setMode("settings");

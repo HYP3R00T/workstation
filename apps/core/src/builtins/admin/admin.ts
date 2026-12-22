@@ -46,6 +46,7 @@ import { arr, bool, int, obj, oneOf, opt, str } from "../../engine/schema.ts";
 import { AskSignal, type askTool } from "../../tools/ask.ts";
 import type { ToolGroupEntry } from "../../tools/catalog.ts";
 import { readOwnerRequest } from "../../tools/child-agent.ts";
+import { neededMode } from "./question.ts";
 
 export const ADMIN_TOOLS = [
   "admin_list",
@@ -296,7 +297,7 @@ export const adminList = defineTool({
   }),
   replay: "safe",
   execute: (args, api, context) =>
-    run(api, context, "read", (w) => {
+    run(api, context, neededMode("admin_list", args), (w) => {
       const { workspace, scope } = w;
       const mine = (projectId: string | undefined) =>
         scope.kind === "global" || projectId === scope.projectId;
@@ -380,7 +381,7 @@ export const adminRename = defineTool({
   }),
   replay: "safe",
   execute: (args, api, context) =>
-    run(api, context, "organize", async (w, ops) => {
+    run(api, context, neededMode("admin_rename", args), async (w, ops) => {
       const name = args.name.trim();
       if (name === "") throw new Refused("Give it a name.");
       if (args.kind === "conversation") {
@@ -413,7 +414,7 @@ export const adminDelete = defineTool({
   // A rerun would find it gone and say so.
   replay: "safe",
   execute: (args, api, context) =>
-    run(api, context, "full", async (w, ops) => {
+    run(api, context, neededMode("admin_delete", args), async (w, ops) => {
       const { workspace } = w;
       if (args.kind === "conversation") {
         const trimmed = args.id.trim();
@@ -499,7 +500,7 @@ export const adminCreate = defineTool({
   }),
   replay: "unsafe",
   execute: (args, api, context) =>
-    run(api, context, "organize", async (w, ops) => {
+    run(api, context, neededMode("admin_create", args), async (w, ops) => {
       const name = args.name.trim();
       if (args.kind === "project") {
         if (w.scope.kind === "project")
@@ -574,68 +575,73 @@ export const adminUpdateProject = defineTool({
   }),
   replay: "safe",
   execute: (args, api, context) =>
-    run(api, context, "organize", async (w, ops) => {
-      const found = projectFor(w, args.project);
-      const patch: UpdateProject = {};
-      const done: string[] = [];
-      if (args.name !== undefined) {
-        const name = args.name.trim();
-        if (name === "") throw new Refused("Give it a name.");
-        patch.name = name;
-        done.push(`renamed to "${name}"`);
-      }
-      if (args.icon !== undefined) {
-        patch.icon = parseIcon(args.icon);
-        done.push(`icon set to ${patch.icon}`);
-      }
-      if (args.color !== undefined) {
-        patch.color = parseColor(args.color);
-        done.push(`color set to ${patch.color}`);
-      }
-      if (args.instructions !== undefined) {
-        patch.instructions = args.instructions;
-        done.push("instructions changed");
-      }
-      if (args.status !== undefined) {
-        patch.status = args.status;
-        done.push(
-          args.status.trim() === ""
-            ? "status note removed"
-            : "status note updated",
-        );
-      }
-      if (args.autoCompaction !== undefined) {
-        patch.autoCompaction = args.autoCompaction;
-        done.push(`auto-compaction ${args.autoCompaction ? "on" : "off"}`);
-      }
-      if (args.addFolder !== undefined || args.removeFolder !== undefined) {
-        if (w.scope.kind === "project")
-          throw new Refused(
-            "A project coordinator cannot change the project's folders.",
+    run(
+      api,
+      context,
+      neededMode("admin_update_project", args),
+      async (w, ops) => {
+        const found = projectFor(w, args.project);
+        const patch: UpdateProject = {};
+        const done: string[] = [];
+        if (args.name !== undefined) {
+          const name = args.name.trim();
+          if (name === "") throw new Refused("Give it a name.");
+          patch.name = name;
+          done.push(`renamed to "${name}"`);
+        }
+        if (args.icon !== undefined) {
+          patch.icon = parseIcon(args.icon);
+          done.push(`icon set to ${patch.icon}`);
+        }
+        if (args.color !== undefined) {
+          patch.color = parseColor(args.color);
+          done.push(`color set to ${patch.color}`);
+        }
+        if (args.instructions !== undefined) {
+          patch.instructions = args.instructions;
+          done.push("instructions changed");
+        }
+        if (args.status !== undefined) {
+          patch.status = args.status;
+          done.push(
+            args.status.trim() === ""
+              ? "status note removed"
+              : "status note updated",
           );
-        const folders = found.folders.filter(
-          (item) => item !== args.removeFolder,
-        );
-        if (args.addFolder !== undefined && !folders.includes(args.addFolder))
-          folders.push(args.addFolder);
-        if (folders.length === 0)
-          throw new Refused("A project keeps at least one folder.");
-        patch.folders = folders;
-        done.push(`folders now ${folders.join(", ")}`);
-      }
-      if (args.report !== undefined) {
-        if (found.coordinator !== w.caller)
-          throw new Refused(
-            "Only the project's coordinator can send its update to Athena.",
+        }
+        if (args.autoCompaction !== undefined) {
+          patch.autoCompaction = args.autoCompaction;
+          done.push(`auto-compaction ${args.autoCompaction ? "on" : "off"}`);
+        }
+        if (args.addFolder !== undefined || args.removeFolder !== undefined) {
+          if (w.scope.kind === "project")
+            throw new Refused(
+              "A project coordinator cannot change the project's folders.",
+            );
+          const folders = found.folders.filter(
+            (item) => item !== args.removeFolder,
           );
-        await ops.reportProject(w.caller, args.report);
-        done.push("update delivered to Athena");
-      }
-      if (done.length === 0) throw new Refused("Nothing to change.");
-      if (Object.keys(patch).length > 0)
-        await ops.host.updateProject(found.id, patch);
-      return `Project "${found.name}": ${done.join("; ")}.`;
-    }),
+          if (args.addFolder !== undefined && !folders.includes(args.addFolder))
+            folders.push(args.addFolder);
+          if (folders.length === 0)
+            throw new Refused("A project keeps at least one folder.");
+          patch.folders = folders;
+          done.push(`folders now ${folders.join(", ")}`);
+        }
+        if (args.report !== undefined) {
+          if (found.coordinator !== w.caller)
+            throw new Refused(
+              "Only the project's coordinator can send its update to Athena.",
+            );
+          await ops.reportProject(w.caller, args.report);
+          done.push("update delivered to Athena");
+        }
+        if (done.length === 0) throw new Refused("Nothing to change.");
+        if (Object.keys(patch).length > 0)
+          await ops.host.updateProject(found.id, patch);
+        return `Project "${found.name}": ${done.join("; ")}.`;
+      },
+    ),
 });
 
 function optionsText({
@@ -688,7 +694,7 @@ export const adminGetSettings = defineTool({
   }),
   replay: "safe",
   execute: (args, api, context) =>
-    run(api, context, "read", (w, ops) => {
+    run(api, context, neededMode("admin_get_settings", args), (w, ops) => {
       if (w.scope.kind !== "global")
         throw new Refused("Only the global coordinator can inspect settings.");
       const values = ops.getSettings?.() ?? {};
@@ -720,7 +726,7 @@ export const adminSetSetting = defineTool({
   }),
   replay: "safe",
   execute: (args, api, context) =>
-    run(api, context, "settings", async (w, ops) => {
+    run(api, context, neededMode("admin_set_setting", args), async (w, ops) => {
       if (w.scope.kind !== "global")
         throw new Refused("Only the global coordinator can change settings.");
       if (ops.setSetting === undefined)
@@ -788,7 +794,7 @@ export const adminDelegate = defineTool({
   }),
   replay: "safe",
   execute: (args, api, context) =>
-    run(api, context, "organize", async (w, ops) => {
+    run(api, context, neededMode("admin_delegate", args), async (w, ops) => {
       if (w.scope.kind !== "global")
         throw new Refused("Only the global coordinator can delegate work.");
       const prompt = args.prompt.trim();
@@ -945,58 +951,63 @@ export const adminUpdateCoordinator = defineTool({
   }),
   replay: "safe",
   execute: (args, api, context) =>
-    run(api, context, args.clear ? "full" : "settings", async (w, ops) => {
-      const file = args.file?.trim();
-      const edit =
-        args.write !== undefined
-          ? { write: args.write }
-          : args.replace !== undefined
-            ? { replace: args.replace, with: args.with ?? "" }
-            : undefined;
-      if (file !== undefined && file !== "") {
-        if (edit === undefined)
-          throw new Refused("Give `write`, or `replace` with `with`.");
-        if (w.scope.kind === "project") {
-          if (file !== "lead" && file !== "lead.md")
-            throw new Refused('A Lead changes only its own file: "lead".');
-          const path = await ops.host.editLead(w.scope.projectId, edit);
-          return `Changed ${path}. It applies from your next answer.`;
+    run(
+      api,
+      context,
+      neededMode("admin_update_coordinator", args),
+      async (w, ops) => {
+        const file = args.file?.trim();
+        const edit =
+          args.write !== undefined
+            ? { write: args.write }
+            : args.replace !== undefined
+              ? { replace: args.replace, with: args.with ?? "" }
+              : undefined;
+        if (file !== undefined && file !== "") {
+          if (edit === undefined)
+            throw new Refused("Give `write`, or `replace` with `with`.");
+          if (w.scope.kind === "project") {
+            if (file !== "lead" && file !== "lead.md")
+              throw new Refused('A Lead changes only its own file: "lead".');
+            const path = await ops.host.editLead(w.scope.projectId, edit);
+            return `Changed ${path}. It applies from your next answer.`;
+          }
+          try {
+            const path = await ops.host.editCoordinatorFile(file, edit);
+            return `Changed ${path}. It applies from your next answer.`;
+          } catch (error) {
+            throw new Refused((error as Error).message);
+          }
         }
-        try {
-          const path = await ops.host.editCoordinatorFile(file, edit);
-          return `Changed ${path}. It applies from your next answer.`;
-        } catch (error) {
-          throw new Refused((error as Error).message);
+        if (w.scope.kind !== "global")
+          throw new Refused(
+            'Only the global coordinator can update itself; a Lead changes its file "lead".',
+          );
+        if (args.clear) {
+          setTimeout(() => void ops.host.clearCoordinator(), 0);
+          return "Clearing the coordinator conversation now.";
         }
-      }
-      if (w.scope.kind !== "global")
-        throw new Refused(
-          'Only the global coordinator can update itself; a Lead changes its file "lead".',
-        );
-      if (args.clear) {
-        setTimeout(() => void ops.host.clearCoordinator(), 0);
-        return "Clearing the coordinator conversation now.";
-      }
-      const patch: UpdateCoordinator = {};
-      const done: string[] = [];
-      if (args.name !== undefined) {
-        const name = args.name.trim();
-        if (name === "") throw new Refused("Give it a name.");
-        patch.name = name;
-        done.push(`renamed to "${name}"`);
-      }
-      if (args.instructions !== undefined) {
-        patch.instructions = args.instructions;
-        done.push("instructions updated");
-      }
-      if (args.color !== undefined) {
-        patch.color = parseColor(args.color);
-        done.push(`color set to ${patch.color}`);
-      }
-      if (done.length === 0) throw new Refused("Nothing to change.");
-      await ops.host.updateCoordinator(patch);
-      return `Coordinator updated: ${done.join("; ")}.`;
-    }),
+        const patch: UpdateCoordinator = {};
+        const done: string[] = [];
+        if (args.name !== undefined) {
+          const name = args.name.trim();
+          if (name === "") throw new Refused("Give it a name.");
+          patch.name = name;
+          done.push(`renamed to "${name}"`);
+        }
+        if (args.instructions !== undefined) {
+          patch.instructions = args.instructions;
+          done.push("instructions updated");
+        }
+        if (args.color !== undefined) {
+          patch.color = parseColor(args.color);
+          done.push(`color set to ${patch.color}`);
+        }
+        if (done.length === 0) throw new Refused("Nothing to change.");
+        await ops.host.updateCoordinator(patch);
+        return `Coordinator updated: ${done.join("; ")}.`;
+      },
+    ),
 });
 
 const scopeId = (w: Where): string =>
@@ -1011,7 +1022,7 @@ export const adminRemember = defineTool({
   }),
   replay: "safe",
   execute: (args, api, context) =>
-    run(api, context, "read", async (w, ops) => {
+    run(api, context, neededMode("admin_remember", args), async (w, ops) => {
       const text = args.text.trim();
       if (text === "") throw new Refused("Write the note.");
       if (text.length > 2000)
@@ -1029,7 +1040,7 @@ export const adminForget = defineTool({
   }),
   replay: "safe",
   execute: (args, api, context) =>
-    run(api, context, "read", async (w, ops) => {
+    run(api, context, neededMode("admin_forget", args), async (w, ops) => {
       await ops.host.forget(args.id.trim().replace(/^\[|\]$/g, ""), scopeId(w));
       return `Forgot [${args.id}].`;
     }),
@@ -1097,64 +1108,55 @@ export const adminCleanup = defineTool({
   }),
   replay: "safe",
   execute: (args, api, context) =>
-    run(
-      api,
-      context,
-      args.action === "list"
-        ? "read"
-        : args.action === "archive"
-          ? "organize"
-          : "full",
-      async (w, ops) => {
-        const archived =
-          args.archived ?? (args.action === "archive" ? "exclude" : "include");
-        let found = oldConversations(
-          w,
-          args.olderThanDays,
-          args.project,
-          archived,
-          Date.now(),
-        );
-        if (args.action === "list") {
-          if (found.length === 0)
-            return `No conversations untouched for ${args.olderThanDays} days or more.`;
-          const lines = found
-            .slice(0, CLEANUP_LIMIT)
-            .map((item) => {
-              const project = w.workspace.projects.find(
-                (p) => p.id === projectOfSection(w, item.sectionId),
-              );
-              const age = Math.floor((Date.now() - item.updatedAt) / DAY_MS);
-              return `${item.id}  ${item.title}  (${project?.name ?? "no project"}, ${age} days${item.archived === true ? ", archived" : ""})`;
-            })
-            .join("\n");
-          const more =
-            found.length > CLEANUP_LIMIT
-              ? `\n…and ${found.length - CLEANUP_LIMIT} more.`
-              : "";
-          return `${found.length} conversation${found.length === 1 ? "" : "s"} untouched for ${args.olderThanDays} days or more:\n${lines}${more}`;
-        }
-        if (args.ids === undefined || args.ids.length === 0)
-          throw new Refused(
-            'List them first (action "list"), show the owner, then pass their ids.',
-          );
-        const wanted = new Set(args.ids);
-        found = found.filter((item) => wanted.has(item.id));
+    run(api, context, neededMode("admin_cleanup", args), async (w, ops) => {
+      const archived =
+        args.archived ?? (args.action === "archive" ? "exclude" : "include");
+      let found = oldConversations(
+        w,
+        args.olderThanDays,
+        args.project,
+        archived,
+        Date.now(),
+      );
+      if (args.action === "list") {
         if (found.length === 0)
-          throw new Refused("None of those still match; list them again.");
-        const done: number[] = [];
-        for (const item of found) {
-          if (args.action === "archive") {
-            if (item.archived === true) continue;
-            await ops.host.updateConversation(item.id, { archived: true });
-          } else await ops.host.deleteConversation(item.id);
-          done.push(item.id);
-        }
-        const verb = args.action === "archive" ? "Archived" : "Deleted";
-        const skipped = args.ids.length - done.length;
-        return `${verb} ${done.length} conversation${done.length === 1 ? "" : "s"}${done.length === 0 ? "" : `: ${done.join(", ")}`}.${skipped > 0 ? ` ${skipped} no longer matched or were already done, and were left alone.` : ""}`;
-      },
-    ),
+          return `No conversations untouched for ${args.olderThanDays} days or more.`;
+        const lines = found
+          .slice(0, CLEANUP_LIMIT)
+          .map((item) => {
+            const project = w.workspace.projects.find(
+              (p) => p.id === projectOfSection(w, item.sectionId),
+            );
+            const age = Math.floor((Date.now() - item.updatedAt) / DAY_MS);
+            return `${item.id}  ${item.title}  (${project?.name ?? "no project"}, ${age} days${item.archived === true ? ", archived" : ""})`;
+          })
+          .join("\n");
+        const more =
+          found.length > CLEANUP_LIMIT
+            ? `\n…and ${found.length - CLEANUP_LIMIT} more.`
+            : "";
+        return `${found.length} conversation${found.length === 1 ? "" : "s"} untouched for ${args.olderThanDays} days or more:\n${lines}${more}`;
+      }
+      if (args.ids === undefined || args.ids.length === 0)
+        throw new Refused(
+          'List them first (action "list"), show the owner, then pass their ids.',
+        );
+      const wanted = new Set(args.ids);
+      found = found.filter((item) => wanted.has(item.id));
+      if (found.length === 0)
+        throw new Refused("None of those still match; list them again.");
+      const done: number[] = [];
+      for (const item of found) {
+        if (args.action === "archive") {
+          if (item.archived === true) continue;
+          await ops.host.updateConversation(item.id, { archived: true });
+        } else await ops.host.deleteConversation(item.id);
+        done.push(item.id);
+      }
+      const verb = args.action === "archive" ? "Archived" : "Deleted";
+      const skipped = args.ids.length - done.length;
+      return `${verb} ${done.length} conversation${done.length === 1 ? "" : "s"}${done.length === 0 ? "" : `: ${done.join(", ")}`}.${skipped > 0 ? ` ${skipped} no longer matched or were already done, and were left alone.` : ""}`;
+    }),
 });
 
 const fmtTokens = (value: number): string =>
@@ -1184,7 +1186,7 @@ export const adminUsage = defineTool({
   }),
   replay: "safe",
   execute: (args, api, context) =>
-    run(api, context, "read", async (w, ops) => {
+    run(api, context, neededMode("admin_usage", args), async (w, ops) => {
       const limit = args.limit ?? 20;
       const usage = await ops.host.usageBreakdown();
       const inScope = (projectId: string | undefined) =>
@@ -1303,7 +1305,7 @@ export const adminQuestions = defineTool({
     return run(
       api,
       context,
-      args.action === "list" ? "read" : "organize",
+      neededMode("admin_questions", args),
       async (w, ops) => {
         if (w.scope.kind !== "global")
           throw new Refused("Only the global coordinator handles these.");
@@ -1412,73 +1414,68 @@ export const adminWork = defineTool({
   }),
   replay: "safe",
   execute: (args, api, context) =>
-    run(
-      api,
-      context,
-      args.action === "list" ? "read" : "organize",
-      async (w, ops) => {
-        const own = w.scope.kind === "project" ? w.scope.projectId : undefined;
-        if (args.action === "add") {
-          const title = args.title?.trim() ?? "";
-          if (title === "") throw new Refused("Say what the work is.");
-          const projectId =
-            args.project === undefined ? own : projectFor(w, args.project).id;
-          const row = await ops.host.recordWork({
-            title,
-            owner: args.owner ?? (own === undefined ? "athena" : "lead"),
-            projectId,
-            requestedBy: w.caller,
-            state: args.state ?? "queued",
-            result: args.result,
-            ...(args.kind === undefined ? {} : { kind: args.kind }),
-          });
-          return `Added [work:${row.id}] ${row.title} (${row.state}).`;
-        }
-        if (args.action === "update") {
-          const id = (args.id ?? "").trim().replace(/^\[?work:|\]$/g, "");
-          if (id === "") throw new Refused("Give the row's id.");
-          if (
-            args.state === undefined &&
-            args.result === undefined &&
-            args.kind === undefined &&
-            args.outcome === undefined
-          )
-            throw new Refused("Give a state, result, kind or outcome.");
-          const row = await ops.host.updateWork(
-            id,
-            {
-              ...(args.state === undefined ? {} : { state: args.state }),
-              ...(args.result === undefined ? {} : { result: args.result }),
-              ...(args.kind === undefined ? {} : { kind: args.kind }),
-              ...(args.outcome === undefined ? {} : { outcome: args.outcome }),
-            },
-            own,
-          );
-          return `[work:${row.id}] is ${row.state.replaceAll("_", " ")}.`;
-        }
+    run(api, context, neededMode("admin_work", args), async (w, ops) => {
+      const own = w.scope.kind === "project" ? w.scope.projectId : undefined;
+      if (args.action === "add") {
+        const title = args.title?.trim() ?? "";
+        if (title === "") throw new Refused("Say what the work is.");
         const projectId =
           args.project === undefined ? own : projectFor(w, args.project).id;
-        const rows = (w.workspace.work ?? [])
-          .filter(
-            (row) =>
-              (projectId === undefined || row.projectId === projectId) &&
-              (args.state !== undefined
-                ? row.state === args.state
-                : args.all === true ||
-                  (row.state !== "done" && row.state !== "failed")),
-          )
-          .slice(0, 60);
-        if (rows.length === 0) return "No work in the ledger matches.";
-        const name = (id: string | undefined) =>
-          w.workspace.projects.find((item) => item.id === id)?.name;
-        return rows
-          .map(
-            (row) =>
-              `[work:${row.id}] ${row.title} | ${row.state.replaceAll("_", " ")}${row.outcome === undefined ? "" : ` (${row.outcome})`}${row.kind === undefined ? "" : ` | ${row.kind}`}${row.model === undefined ? "" : ` on ${row.model}`} | ${row.owner}${row.conversationId === undefined ? "" : ` [conversation:${row.conversationId}]`}${name(row.projectId) === undefined ? "" : ` | ${name(row.projectId)}`} | updated ${new Date(row.updatedAt).toISOString()}${row.result === undefined ? "" : `\n  ${row.result}`}`,
-          )
-          .join("\n");
-      },
-    ),
+        const row = await ops.host.recordWork({
+          title,
+          owner: args.owner ?? (own === undefined ? "athena" : "lead"),
+          projectId,
+          requestedBy: w.caller,
+          state: args.state ?? "queued",
+          result: args.result,
+          ...(args.kind === undefined ? {} : { kind: args.kind }),
+        });
+        return `Added [work:${row.id}] ${row.title} (${row.state}).`;
+      }
+      if (args.action === "update") {
+        const id = (args.id ?? "").trim().replace(/^\[?work:|\]$/g, "");
+        if (id === "") throw new Refused("Give the row's id.");
+        if (
+          args.state === undefined &&
+          args.result === undefined &&
+          args.kind === undefined &&
+          args.outcome === undefined
+        )
+          throw new Refused("Give a state, result, kind or outcome.");
+        const row = await ops.host.updateWork(
+          id,
+          {
+            ...(args.state === undefined ? {} : { state: args.state }),
+            ...(args.result === undefined ? {} : { result: args.result }),
+            ...(args.kind === undefined ? {} : { kind: args.kind }),
+            ...(args.outcome === undefined ? {} : { outcome: args.outcome }),
+          },
+          own,
+        );
+        return `[work:${row.id}] is ${row.state.replaceAll("_", " ")}.`;
+      }
+      const projectId =
+        args.project === undefined ? own : projectFor(w, args.project).id;
+      const rows = (w.workspace.work ?? [])
+        .filter(
+          (row) =>
+            (projectId === undefined || row.projectId === projectId) &&
+            (args.state !== undefined
+              ? row.state === args.state
+              : args.all === true ||
+                (row.state !== "done" && row.state !== "failed")),
+        )
+        .slice(0, 60);
+      if (rows.length === 0) return "No work in the ledger matches.";
+      const name = (id: string | undefined) =>
+        w.workspace.projects.find((item) => item.id === id)?.name;
+      return rows
+        .map(
+          (row) =>
+            `[work:${row.id}] ${row.title} | ${row.state.replaceAll("_", " ")}${row.outcome === undefined ? "" : ` (${row.outcome})`}${row.kind === undefined ? "" : ` | ${row.kind}`}${row.model === undefined ? "" : ` on ${row.model}`} | ${row.owner}${row.conversationId === undefined ? "" : ` [conversation:${row.conversationId}]`}${name(row.projectId) === undefined ? "" : ` | ${name(row.projectId)}`} | updated ${new Date(row.updatedAt).toISOString()}${row.result === undefined ? "" : `\n  ${row.result}`}`,
+        )
+        .join("\n");
+    }),
 });
 
 export const adminSearch = defineTool({
@@ -1496,7 +1493,7 @@ export const adminSearch = defineTool({
   }),
   replay: "safe",
   execute: (args, api, context) =>
-    run(api, context, "read", async (w, ops) => {
+    run(api, context, neededMode("admin_search", args), async (w, ops) => {
       const projectId =
         w.scope.kind === "project"
           ? w.scope.projectId
@@ -1534,27 +1531,22 @@ export const adminReview = defineTool({
   }),
   replay: "safe",
   execute: (args, api, context) =>
-    run(
-      api,
-      context,
-      args.action === "list" ? "read" : "organize",
-      async (w, ops) => {
-        if (w.scope.kind !== "global")
-          throw new Refused("Only the global coordinator runs reviews.");
-        if (args.action === "memory") {
-          const made = await ops.host.reviewMemory();
-          return made.length === 0
-            ? "The review proposed nothing new."
-            : `The review proposed ${made.length} change${made.length === 1 ? "" : "s"}, waiting for the owner in the Inbox:\n${made.map(proposalLine).join("\n")}`;
-        }
-        const list = ops
-          .proposals()
-          .filter((item) => args.all === true || item.state === "pending");
-        return list.length === 0
-          ? "No proposals."
-          : list.slice(0, 40).map(proposalLine).join("\n");
-      },
-    ),
+    run(api, context, neededMode("admin_review", args), async (w, ops) => {
+      if (w.scope.kind !== "global")
+        throw new Refused("Only the global coordinator runs reviews.");
+      if (args.action === "memory") {
+        const made = await ops.host.reviewMemory();
+        return made.length === 0
+          ? "The review proposed nothing new."
+          : `The review proposed ${made.length} change${made.length === 1 ? "" : "s"}, waiting for the owner in the Inbox:\n${made.map(proposalLine).join("\n")}`;
+      }
+      const list = ops
+        .proposals()
+        .filter((item) => args.all === true || item.state === "pending");
+      return list.length === 0
+        ? "No proposals."
+        : list.slice(0, 40).map(proposalLine).join("\n");
+    }),
 });
 
 export const adminDev = defineTool({
@@ -1566,18 +1558,13 @@ export const adminDev = defineTool({
   }),
   replay: "unsafe",
   execute: (args, api, context) =>
-    run(
-      api,
-      context,
-      args.action === "status" ? "read" : "organize",
-      async (w, ops) => {
-        if (w.scope.kind !== "global")
-          throw new Refused(
-            "Only the global coordinator works on Workstation itself.",
-          );
-        return ops.dev(args.action);
-      },
-    ),
+    run(api, context, neededMode("admin_dev", args), async (w, ops) => {
+      if (w.scope.kind !== "global")
+        throw new Refused(
+          "Only the global coordinator works on Workstation itself.",
+        );
+      return ops.dev(args.action);
+    }),
 });
 
 export const adminMerge = defineTool({
@@ -1625,27 +1612,32 @@ export const adminMerge = defineTool({
           );
       }
     }
-    return run(api, context, "organize", async (w, ops) => {
-      let work: string | undefined;
-      if (args.action === "now" || args.action === "schedule")
-        work = (
-          await ops.host.recordWork({
-            title:
-              args.action === "now"
-                ? "Merge dev"
-                : `Merge dev at ${args.at?.trim()}`,
-            owner: "athena",
-            requestedBy: w.caller,
-            state: args.action === "now" ? "running" : "queued",
-          })
-        ).id;
-      return ops.merge({
-        action: args.action,
-        at: args.at,
-        unit: args.unit,
-        work,
-      });
-    });
+    return run(
+      api,
+      context,
+      neededMode("admin_merge", args),
+      async (w, ops) => {
+        let work: string | undefined;
+        if (args.action === "now" || args.action === "schedule")
+          work = (
+            await ops.host.recordWork({
+              title:
+                args.action === "now"
+                  ? "Merge dev"
+                  : `Merge dev at ${args.at?.trim()}`,
+              owner: "athena",
+              requestedBy: w.caller,
+              state: args.action === "now" ? "running" : "queued",
+            })
+          ).id;
+        return ops.merge({
+          action: args.action,
+          at: args.at,
+          unit: args.unit,
+          work,
+        });
+      },
+    );
   },
 });
 

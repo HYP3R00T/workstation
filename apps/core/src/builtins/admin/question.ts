@@ -2,48 +2,78 @@
 // web app shows it as a card, and a "yes" switches the mode and lets the same call go on in the same turn.
 
 import type { AskQuestion } from "@workstation/protocol";
-import type { AdminMode } from "@workstation/protocol/settings";
+import {
+  type AdminMode,
+  settingDefinition,
+} from "@workstation/protocol/settings";
 
-const TIER_LABELS: Record<Exclude<AdminMode, "off">, string> = {
-  read: "Inspect",
-  organize: "Organize",
-  settings: "Settings",
-  full: "Full",
-};
+type Needed = Exclude<AdminMode, "off">;
+type Args = { action?: unknown; clear?: unknown; [name: string]: unknown };
 
-/** The mode each admin tool needs; `admin_update_coordinator` needs "full" only to clear, which the tool itself asks for. */
-export const REQUIRED_MODE: Record<string, Exclude<AdminMode, "off">> = {
+/** Looking is "read"; every other action of the tool is "organize". */
+const looksWith =
+  (action: string) =>
+  (args: Args): Needed =>
+    args.action === action ? "read" : "organize";
+
+/** The Admin mode each tool needs, some by what the call does. The tool's own check and its card both read it here. */
+const NEEDS = {
   admin_list: "read",
   admin_get_settings: "read",
+  admin_remember: "read",
+  admin_forget: "read",
+  admin_usage: "read",
+  admin_search: "read",
   admin_rename: "organize",
   admin_create: "organize",
   admin_update_project: "organize",
   admin_delegate: "organize",
+  admin_questions: looksWith("list"),
+  admin_work: looksWith("list"),
+  admin_review: looksWith("list"),
+  admin_dev: looksWith("status"),
+  admin_merge: looksWith("list"),
   admin_set_setting: "settings",
-  admin_update_coordinator: "settings",
+  admin_update_coordinator: (args) =>
+    args.clear === true ? "full" : "settings",
+  admin_cleanup: (args) =>
+    args.action === "delete" ? "full" : looksWith("list")(args),
   admin_delete: "full",
-};
+} satisfies Record<string, Needed | ((args: Args) => Needed)>;
+export type AdminToolName = keyof typeof NEEDS;
+
+export function neededMode(tool: AdminToolName, args: Args): Needed {
+  const needs: Needed | ((args: Args) => Needed) = NEEDS[tool];
+  return typeof needs === "string" ? needs : needs(args);
+}
 
 /** The question for a parked admin call, or undefined for a tool that is not an admin tool. */
 export function adminQuestion(
-  toolName: string,
-  clear?: boolean,
+  tool: string,
+  args: unknown,
 ): AskQuestion | undefined {
-  if (toolName === "admin_merge")
+  if (!Object.hasOwn(NEEDS, tool)) return undefined;
+  const given = (args ?? {}) as Args;
+  // A merge is confirmed for itself, not for the mode (admin.ts).
+  if (
+    tool === "admin_merge" &&
+    (given.action === "now" || given.action === "schedule")
+  )
     return {
       title: "Merge the dev worktree into Workstation?",
       message:
         "Athena's changes on dev get merged after the checks pass, and Core restarts on them; it moves back if Core does not come back healthy. Say yes to merge, now or at the time Athena named.",
       kind: "confirm",
     };
-  const required =
-    toolName === "admin_update_coordinator" && clear === true
-      ? "full"
-      : REQUIRED_MODE[toolName];
-  if (required === undefined) return undefined;
+  const mode = neededMode(tool as AdminToolName, given);
+  const setting = settingDefinition("coordinator.adminMode");
+  const label =
+    (setting?.type === "enum"
+      ? setting.options.find((option) => option.value === mode)?.label
+      : undefined) ?? mode;
   return {
-    title: `Switch Admin mode to ${TIER_LABELS[required]}?`,
-    message: `This action needs Admin mode "${TIER_LABELS[required]}". Say yes and it goes ahead right away.`,
+    title: `Switch Admin mode to ${label}?`,
+    message: `This action needs Admin mode "${label}". Say yes and it goes ahead right away.`,
     kind: "confirm",
   };
 }

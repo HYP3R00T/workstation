@@ -2,36 +2,20 @@
 // create, update, list), the target it named, and the result Core reported, which says exactly what changed or was
 // removed. A refusal, such as a project coordinator reaching outside its project, shows as a failed card.
 
-import type { AdminMode } from "@workstation/protocol/settings";
 import { Button, cn, Spinner } from "@workstation/ui";
 import {
   ArrowUpRightIcon,
-  CheckIcon,
   CircleAlertIcon,
   ListIcon,
   PanelRightOpenIcon,
   PencilIcon,
   PlusIcon,
   SettingsIcon,
-  ShieldCheckIcon,
   SlidersHorizontalIcon,
   Trash2Icon,
 } from "lucide-react";
 import { useShell } from "@/app/shell.tsx";
-import { usePreferences } from "@/features/preferences/use-preferences.tsx";
 import type { ToolStep } from "./ToolSteps.tsx";
-
-export const ADMIN_STEPS = new Set([
-  "admin_list",
-  "admin_rename",
-  "admin_delete",
-  "admin_create",
-  "admin_update_project",
-  "admin_get_settings",
-  "admin_set_setting",
-  "admin_delegate",
-  "admin_update_coordinator",
-]);
 
 const ACTIONS: Record<string, { label: string; Icon: typeof ListIcon }> = {
   admin_list: { label: "List", Icon: ListIcon },
@@ -48,40 +32,11 @@ const ACTIONS: Record<string, { label: string; Icon: typeof ListIcon }> = {
   },
 };
 
-const TIER_LABELS: Record<Exclude<AdminMode, "off">, string> = {
-  read: "Inspect",
-  organize: "Organize",
-  settings: "Settings",
-  full: "Full",
-};
-
-const REQUIRED_FOR_TOOL: Record<string, Exclude<AdminMode, "off">> = {
-  admin_list: "read",
-  admin_get_settings: "read",
-  admin_rename: "organize",
-  admin_create: "organize",
-  admin_update_project: "organize",
-  admin_delegate: "organize",
-  admin_set_setting: "settings",
-  admin_update_coordinator: "settings",
-  admin_delete: "full",
-};
-
-function requiredModeForError(
-  toolName: string,
-  text: string,
-): Exclude<AdminMode, "off"> | undefined {
-  const match = text.match(/requires "(read|organize|settings|full)" mode/);
-  if (match) return match[1] as Exclude<AdminMode, "off">;
-  if (text.startsWith("Admin mode is off.")) {
-    return REQUIRED_FOR_TOOL[toolName] ?? "organize";
-  }
-  return undefined;
-}
+/** The admin tools drawn as cards; the others show as ordinary steps. */
+export const ADMIN_STEPS = new Set(Object.keys(ACTIONS));
 
 export function AdminCard({ step }: { step: ToolStep }) {
   const shell = useShell();
-  const preferences = usePreferences();
   const action = ACTIONS[step.name] ?? { label: step.name, Icon: SettingsIcon };
   const running = step.running === true;
   const failed = step.result?.isError === true;
@@ -100,12 +55,6 @@ export function AdminCard({ step }: { step: ToolStep }) {
   const delegatedId =
     !failed && conversationMatch ? Number(conversationMatch[1]) : undefined;
   const displayOutput = rawOutput.replace(/\s*\[conversation:\d+\]/g, "");
-  const requiredMode = failed
-    ? requiredModeForError(step.name, rawOutput)
-    : undefined;
-  const currentMode = preferences.preferences?.values["coordinator.adminMode"];
-  const alreadySwitched =
-    requiredMode !== undefined && currentMode === requiredMode;
   const Icon = failed ? CircleAlertIcon : action.Icon;
   return (
     <div
@@ -155,27 +104,6 @@ export function AdminCard({ step }: { step: ToolStep }) {
               <PanelRightOpenIcon className="size-3.5" />
               Open conversation
             </Button>
-          </div>
-        )}
-        {requiredMode === undefined ? null : (
-          <div className="mt-2">
-            {alreadySwitched ? (
-              <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-                <CheckIcon className="size-3.5 text-muted-foreground" />
-                Admin mode set to {TIER_LABELS[requiredMode]}
-              </span>
-            ) : (
-              <Button
-                size="xs"
-                variant="outline"
-                onClick={() => {
-                  void preferences.set("coordinator.adminMode", requiredMode);
-                }}
-              >
-                <ShieldCheckIcon className="size-3.5" />
-                Switch to {TIER_LABELS[requiredMode]}
-              </Button>
-            )}
           </div>
         )}
       </span>
