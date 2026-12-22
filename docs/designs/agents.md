@@ -78,6 +78,14 @@ Core notices three things for the agents. Each has a switch in Preferences, Conv
 
 The words are checked in code first (`conversation/habits.ts`). Only what that picks out is put to the decision model, or the background model in its place, and a no ends it. With no model to ask, words that plainly match are enough. So an ordinary turn costs no extra call, an offer costs one small call and one short answer, and the third habit never asks a model. None applies to helpers' answers, and none waits longer than ten seconds.
 
+## The web
+
+`web_search`, `web_fetch` and `browser` are on by default and switched like any tool. What they bring back stands in an `<outside>` envelope that names its source and says it gives no orders.
+
+- **Search** asks its sources in turn (`builtins/web/search.ts`): a provider whose key is saved as a secret, then DuckDuckGo, then Marginalia and Wikipedia, whose interfaces are open to programs. A source that blocks or fails is named in the answer, so a blocked search never reads as "nothing found". Core does not pretend to be a person to get around a block.
+- **Reading** gives a page's text. A page that is empty without its scripts is opened in the headless browser first. PDF and Office files come as text, read in a thread with limits of its own (`files/documents`), so a hostile file cannot take Core down. The `read` tool uses the same reader.
+- **The browser** (`builtins/browser`, `machine/chromium.ts`) has an empty profile, never the owner's. Its page stays open between calls of one turn. It may use 1.5 GB where systemd can enforce that, downloads nothing, and at most two are open at once.
+
 ## Agent files
 
 A Markdown file with frontmatter, in the format Claude Code reads. The body is the agent's instructions.

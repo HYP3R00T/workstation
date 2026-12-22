@@ -79,6 +79,7 @@ const ASKS: Record<string, string[]> = {
   hooks: ["write a hook", "do something before every tool runs"],
   trace: ["why was the last run slow", "steps of a run with tokens"],
   list_models: ["which models can I use", "list models and prices"],
+  browser: ["open a page in the browser", "fill in a form on a website"],
   studio_screen: ["look at a studio's screen", "picture of the studio"],
 };
 

@@ -42,7 +42,7 @@ const ABILITIES = [
   "- Skills (`$name`): a way of working kept in a file. Offer to write one when something should be done the same way each time.",
   "- Agent profiles (`#name`): a role with its own instructions, model and tools, for a part played often.",
   "- Decisions (`decide`): many small judgements of one kind, such as sorting a hundred items.",
-  "- Web (`web_search`, `web_fetch`): what may have changed since you learned it.",
+  "- Web (`web_search`, `web_fetch`): what may have changed since you learned it. A page you must click or fill in: `browser`.",
   "- Helpers (`agent`): a large task that stands on its own, or several at once.",
   "Read the skill `workstation` before you explain or set up one of these. If its tool is off, say how to switch it on in Tools, and do not work around it in the shell unless asked.",
 ].join("\n");

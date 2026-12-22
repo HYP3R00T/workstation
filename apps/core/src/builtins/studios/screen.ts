@@ -7,8 +7,9 @@ import {
   type ToolExecutionResult,
   type ToolRegistration,
 } from "../../engine/durable.ts";
-import { arr, obj, opt, str } from "../../engine/schema.ts";
+import { obj, opt, str } from "../../engine/schema.ts";
 import { type Page, withPage } from "../../machine/chromium.ts";
+import { type Step, steps, takeAll } from "../../machine/page-steps.ts";
 import type { StudioHost } from "../../studios/host.ts";
 
 export const SCREEN_TOOL = "studio_screen";
@@ -19,12 +20,6 @@ export type Visit = {
   cookie: { name: string; value: string };
   /** Ends the session. */
   leave: () => Promise<unknown>;
-};
-
-type Step = {
-  click?: string | undefined;
-  fill?: string | undefined;
-  text?: string | undefined;
 };
 
 const SIZE = { width: 1280, height: 800 };
@@ -43,48 +38,15 @@ const MISSING = "document.querySelector('[data-studio-missing]')";
 
 const SETUP = "document.querySelector('[data-onboarding-body]')";
 
-/**
- * In the page: finds a control by its name, scrolls to it and says where it is; or names those there are. It looks in
- * the studio's screen and in the dialogs and menus opened over the page, never in the app around it.
- */
-const FIND = `(wanted, fields) => {
-  const areas = [${SCREEN}, ...[...document.body.children].filter((item) => item.id !== 'root')].filter(Boolean);
-  const kinds = fields ? 'input, textarea, [contenteditable=true]' : 'button, a, input, select, textarea, label, summary, video, audio, [role], [tabindex]';
-  const names = (item) => [item.getAttribute('aria-label'), item.getAttribute('placeholder'), item.getAttribute('title'), ...[...(item.labels ?? [])].map((label) => label.innerText), item.innerText]
-    .map((name) => (name ?? '').trim()).filter((name) => name !== '');
-  const all = areas.flatMap((area) => [...area.querySelectorAll(kinds)]).filter((item) => item.checkVisibility());
-  const want = wanted.trim().toLowerCase();
-  const found = all.find((item) => names(item).some((name) => name.toLowerCase() === want))
-    ?? all.find((item) => names(item).some((name) => name.toLowerCase().includes(want)));
-  if (found === undefined)
-    return { there: [...new Set(all.map((item) => names(item)[0]).filter(Boolean))].slice(0, 40).map((name) => name.slice(0, 60)) };
-  found.scrollIntoView({ block: 'center' });
-  if (fields) { found.focus(); found.select?.(); }
-  const box = found.getBoundingClientRect();
-  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-}`;
-
-async function take(page: Page, step: Step): Promise<string | undefined> {
-  const wanted = step.fill ?? step.click;
-  if (wanted === undefined) return "a step needs click or fill";
-  const fields = step.fill !== undefined;
-  const found = await page.run<
-    { x: number; y: number } | { there: readonly string[] }
-  >(`(${FIND})(${JSON.stringify(wanted)}, ${fields})`);
-  if ("there" in found)
-    return `there is no ${fields ? "field" : "control"} "${wanted}". There are: ${found.there.join(", ") || "none"}`;
-  if (fields) await page.send("Input.insertText", { text: step.text ?? "" });
-  else await page.click(found.x, found.y);
-  await delay(SETTLE_MS);
-  return undefined;
-}
+/** Where its controls are: the studio's screen, and the dialogs and menus over the page, never the app around it. */
+const AREAS = `[${SCREEN}, ...[...document.body.children].filter((item) => item.id !== 'root')].filter(Boolean)`;
 
 /** What one look at a screen gives: its words, the errors, the picture, and what went wrong on the way. */
 async function look(
   page: Page,
   visit: Visit,
   address: string,
-  steps: readonly Step[],
+  todo: readonly Step[],
 ): Promise<{ notes: string[]; words: string; picture: string }> {
   await page.send("Network.setCookie", {
     ...visit.cookie,
@@ -101,12 +63,8 @@ async function look(
     );
   else if (await page.run<boolean>(`!!${SCREEN}`)) {
     await delay(SETTLE_MS);
-    for (const [index, step] of steps.entries()) {
-      const failed = await take(page, step);
-      if (failed === undefined) continue;
-      notes.push(`Stopped at step ${index + 1}: ${failed}.`);
-      break;
-    }
+    const failed = await takeAll(page, todo, AREAS);
+    if (failed !== undefined) notes.push(failed);
   } else
     notes.push(
       "The screen did not open. Either the studio has no screen of that id, or its screens failed to load.",
@@ -141,29 +99,7 @@ export function screenTool(core: {
             "The screen's id, as its code adds it. The first one if absent.",
         }),
       ),
-      steps: opt(
-        arr(
-          obj({
-            click: opt(
-              str({
-                description:
-                  "Click the control with this name: its label, its words or its placeholder.",
-              }),
-            ),
-            fill: opt(
-              str({
-                description:
-                  "Put text in the field with this name, in place of what is there.",
-              }),
-            ),
-            text: opt(str({ description: "With fill: the text." })),
-          }),
-          {
-            description: "What to do before the picture, in order.",
-            maxItems: 20,
-          },
-        ),
-      ),
+      steps: steps("What to do before the picture, in order."),
     }),
     replay: "unsafe",
     execute: async (args, _api, context) => {
