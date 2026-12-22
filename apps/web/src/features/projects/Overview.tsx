@@ -1,5 +1,5 @@
-// A project's overview: its status note, what needs the owner, the latest results, the repository, what comes up, and the open pull
-// requests and issues.
+// A project's overview: its status note, what needs the owner, the latest results, the repository, what comes up, the open
+// pull requests and issues, and the widgets put there.
 
 import type { Workspace } from "@workstation/protocol";
 import {
@@ -10,6 +10,9 @@ import {
   EmptyTitle,
 } from "@workstation/ui";
 import { CircleCheckIcon } from "lucide-react";
+import { useContext, useMemo } from "react";
+import { WidgetGrid } from "@/features/widgets/WidgetGrid.tsx";
+import { WidgetPlaceContext } from "@/features/widgets/widgets.ts";
 import { ago } from "@/lib/ago.ts";
 import type { Board } from "@/state/board.ts";
 import { prefillComposer } from "@/state/prefill.ts";
@@ -34,6 +37,8 @@ export function Overview({
   onOpen: (id: number) => void;
   onNew: (() => void) | undefined;
 }) {
+  const app = useContext(WidgetPlaceContext);
+  const place = useMemo(() => ({ ...app, projectId }), [app, projectId]);
   return (
     <div className="flex min-w-0 flex-col gap-4">
       <StatusNote
@@ -61,6 +66,9 @@ export function Overview({
           }
         />
       </Block>
+      <WidgetPlaceContext.Provider value={place}>
+        <WidgetGrid surface={`project:${projectId}`} />
+      </WidgetPlaceContext.Provider>
     </div>
   );
 }

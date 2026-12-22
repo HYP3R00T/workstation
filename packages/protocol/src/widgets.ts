@@ -84,6 +84,9 @@ export type OwnWidget = z.infer<typeof OwnWidget>;
 
 export const OWN_WIDGET = "own/";
 
+/** The agents' tool. A call of it with the action "show" draws the widget in the chat. */
+export const WIDGETS_TOOL = "widgets";
+
 /** The most a widget's data may be, as JSON. */
 export const WIDGET_DATA_MOST = 100_000;
 

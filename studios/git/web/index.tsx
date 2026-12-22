@@ -1,6 +1,9 @@
 // Git as widgets: the person's commits per day across every project, their open pull requests and the issues assigned to
-// them, read by Core from git and the person's own `gh`. Nothing is made up while it loads or when a source is missing.
-import type { StudioWebContext } from "@workstation/studio-api";
+// them, or on a project's page what that project has; read by Core from git and the person's own `gh`. Nothing is made up while it loads or when a source is missing.
+import type {
+  StudioWebContext,
+  StudioWidgetProps,
+} from "@workstation/studio-api";
 import { cn, Hint } from "@workstation/ui";
 import {
   CircleDotIcon,
@@ -23,7 +26,9 @@ type GitHubItems = {
     url: string;
     title: string;
     number: number;
-    repository: string;
+    /** Absent where all are of one project. */
+    repository?: string;
+    kind?: "pull" | "issue";
     updatedAt: number;
     draft?: boolean;
   }[];
@@ -88,8 +93,10 @@ const dateOf = (day: string) => new Date(`${day}T12:00:00`);
 const count = new Intl.NumberFormat();
 
 /** The owner's commits over the last fourteen days, a bar for each day. */
-function Activity() {
-  const value = useKept<GitActivity>("/api/git/activity?days=14");
+function Activity({ projectId }: StudioWidgetProps) {
+  const value = useKept<GitActivity>(
+    `/api/git/activity?days=14${projectId === undefined ? "" : `&project=${projectId}`}`,
+  );
   const top = Math.max(1, ...(value?.days.map((day) => day.commits) ?? [1]));
   return (
     <>
@@ -169,9 +176,19 @@ function Activity() {
   );
 }
 
-/** Open pull requests the owner wrote, or open issues assigned to them. */
-function GitHubList({ kind }: { kind: "pulls" | "issues" }) {
-  const value = useKept<GitHubItems>(`/api/github/${kind}`);
+/** Open pull requests the owner wrote, or open issues assigned to them; on a project's page, all of that project. */
+function GitHubList({
+  kind,
+  projectId,
+}: { kind: "pulls" | "issues" } & StudioWidgetProps) {
+  const value = useKept<GitHubItems>(
+    projectId === undefined
+      ? `/api/github/${kind}`
+      : `/api/projects/${projectId}/github`,
+  );
+  const items = value?.items.filter(
+    (item) => item.kind === undefined || kind === `${item.kind}s`,
+  );
   const now = Date.now();
   return (
     <>
@@ -179,15 +196,17 @@ function GitHubList({ kind }: { kind: "pulls" | "issues" }) {
         <Quiet>Reading…</Quiet>
       ) : value.problem !== undefined ? (
         <Quiet>{value.problem}</Quiet>
-      ) : value.items.length === 0 ? (
+      ) : items === undefined || items.length === 0 ? (
         <Quiet>
           {kind === "pulls"
             ? "No open pull requests."
-            : "No open issues assigned to you."}
+            : projectId === undefined
+              ? "No open issues assigned to you."
+              : "No open issues."}
         </Quiet>
       ) : (
         <ul className="-mx-1 flex flex-col">
-          {value.items.slice(0, 5).map((item) => (
+          {items.slice(0, 5).map((item) => (
             <li key={item.url}>
               <a
                 href={item.url}
@@ -205,7 +224,7 @@ function GitHubList({ kind }: { kind: "pulls" | "issues" }) {
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="truncate">{item.title}</span>
                   <span className="truncate text-xs text-muted-foreground">
-                    {item.repository.split("/").at(-1)} #{item.number} ·{" "}
+                    {item.repository?.split("/").at(-1)} #{item.number} ·{" "}
                     {longAgo(item.updatedAt, now)}
                   </span>
                 </span>
@@ -221,6 +240,6 @@ function GitHubList({ kind }: { kind: "pulls" | "issues" }) {
 export default function activate(context: StudioWebContext) {
   ctx = context;
   ctx.widgets.add("activity", Activity);
-  ctx.widgets.add("pulls", () => <GitHubList kind="pulls" />);
-  ctx.widgets.add("issues", () => <GitHubList kind="issues" />);
+  ctx.widgets.add("pulls", (props) => <GitHubList kind="pulls" {...props} />);
+  ctx.widgets.add("issues", (props) => <GitHubList kind="issues" {...props} />);
 }

@@ -3,7 +3,7 @@
 
 import type { Workspace } from "@workstation/protocol";
 import { ErrorBoundary } from "@workstation/ui";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CommandProvider } from "@/commands/CommandProvider.tsx";
 import { HookQuestion } from "@/components/HookQuestion.tsx";
 import { StopEverythingDialog } from "@/components/StopEverything.tsx";
@@ -33,6 +33,7 @@ import { StudioMain } from "@/features/studios/StudioMain.tsx";
 import { StudiosGallery } from "@/features/studios/StudiosGallery.tsx";
 import { WithTerminal } from "@/features/terminal/WithTerminal.tsx";
 import { UsageSpace } from "@/features/usage/UsageSpace.tsx";
+import { WidgetPlaceContext } from "@/features/widgets/widgets.ts";
 import { appearanceFrom, setAppearance } from "@/lib/theme.ts";
 import { useReadInbox } from "@/state/inbox.ts";
 import { useKeepAwake } from "@/state/keep-awake.ts";
@@ -295,207 +296,219 @@ function Workbench({ conversation }: { conversation: Conversation }) {
   const firstRunDue = useFirstRunDue(
     conversation.preferences !== undefined && workspace !== undefined,
   );
+  const openRef = useRef(openThread);
+  openRef.current = openThread;
+  const widgetPlace = useMemo(
+    () => ({ workspace, onOpen: (id: number) => openRef.current(id) }),
+    [workspace],
+  );
   /** The shell, for callbacks made outside it (Home's composer, Inbox and Activity). */
   const shellRef = useRef<Shell | undefined>(undefined);
   return (
     <CommandProvider userRules={preferences.preferences?.keybindings}>
-      <ShellLayout
-        primary={<Rail needsYou={needsYouCount} />}
-        backdrop={(activity, tab) =>
-          activity === "home" && tab === undefined ? (
-            <HomeBackdrop />
-          ) : undefined
-        }
-        // Home, Schedules and Usage are pages of their own, and so is Studios until there is one to list; every other
-        // area has its list in the side column.
-        secondary={(activity, tab) =>
-          activity === "schedules" ||
-          activity === "home" ||
-          activity === "usage" ||
-          (activity === "studios" &&
-            !studios.list?.studios.length) ? undefined : (
-            <ErrorBoundary where="list" key={activity}>
-              <Secondary
-                activity={activity}
-                tab={tab}
-                conversation={conversation}
-              />
-            </ErrorBoundary>
-          )
-        }
-        main={(tab, activity) => (
-          <WithTerminal
-            cwd={terminalFolder(workspace, conversation.selected)}
-            commands={
-              placeOf(workspace, conversation.selected).project?.commands ?? []
-            }
-          >
-            <ErrorBoundary
-              where="main"
-              key={
-                tab ??
-                (activity === "gallery" ||
-                activity === "schedules" ||
-                activity === "home" ||
-                activity === "inbox" ||
-                activity === "activity" ||
-                activity === "usage"
-                  ? activity
-                  : activity === "studios"
-                    ? studioView
-                      ? "studio"
-                      : "studios"
-                    : board !== undefined
-                      ? `project:${board.projectId}`
-                      : "conversation")
+      <WidgetPlaceContext.Provider value={widgetPlace}>
+        <ShellLayout
+          primary={<Rail needsYou={needsYouCount} />}
+          backdrop={(activity, tab) =>
+            activity === "home" && tab === undefined ? (
+              <HomeBackdrop />
+            ) : undefined
+          }
+          // Home, Schedules and Usage are pages of their own, and so is Studios until there is one to list; every other
+          // area has its list in the side column.
+          secondary={(activity, tab) =>
+            activity === "schedules" ||
+            activity === "home" ||
+            activity === "usage" ||
+            (activity === "studios" &&
+              !studios.list?.studios.length) ? undefined : (
+              <ErrorBoundary where="list" key={activity}>
+                <Secondary
+                  activity={activity}
+                  tab={tab}
+                  conversation={conversation}
+                />
+              </ErrorBoundary>
+            )
+          }
+          main={(tab, activity) => (
+            <WithTerminal
+              cwd={terminalFolder(workspace, conversation.selected)}
+              commands={
+                placeOf(workspace, conversation.selected).project?.commands ??
+                []
               }
             >
-              {activity === "home" && tab === undefined ? (
-                <HomePage
-                  workspace={workspace}
-                  providers={conversation.providers}
-                  onOpen={(id) => {
-                    closeProjectPage();
-                    conversation.select(id);
-                  }}
-                />
-              ) : activity === "inbox" && tab === undefined ? (
-                <InboxPage workspace={workspace} onOpen={openThread} />
-              ) : activity === "activity" && tab === undefined ? (
-                <ActivityPage workspace={workspace} onOpen={openThread} />
-              ) : activity === "usage" && tab === undefined ? (
-                <UsageSpace onOpen={openThread} />
-              ) : activity === "gallery" ? (
-                <GalleryPage />
-              ) : activity === "schedules" ? (
-                <SchedulesPage workspace={workspace} />
-              ) : activity === "studios" && tab === undefined && studioView ? (
-                // A studio's screen, full-bleed; its conversation opens beside it on demand.
-                <SplitMain
-                  panel={chat}
-                  open={studioChat}
-                  onOpenChange={setStudioChat}
-                >
-                  <StudioMain
-                    chatOpen={studioChat}
-                    onToggleChat={() => setStudioChat(!studioChat)}
+              <ErrorBoundary
+                where="main"
+                key={
+                  tab ??
+                  (activity === "gallery" ||
+                  activity === "schedules" ||
+                  activity === "home" ||
+                  activity === "inbox" ||
+                  activity === "activity" ||
+                  activity === "usage"
+                    ? activity
+                    : activity === "studios"
+                      ? studioView
+                        ? "studio"
+                        : "studios"
+                      : board !== undefined
+                        ? `project:${board.projectId}`
+                        : "conversation")
+                }
+              >
+                {activity === "home" && tab === undefined ? (
+                  <HomePage
+                    workspace={workspace}
+                    providers={conversation.providers}
+                    onOpen={(id) => {
+                      closeProjectPage();
+                      conversation.select(id);
+                    }}
                   />
-                </SplitMain>
-              ) : activity === "studios" && tab === undefined ? (
-                <StudiosGallery />
-              ) : tab === undefined && board !== undefined ? (
-                <ProjectPage
-                  workspace={workspace}
-                  projectId={board.projectId}
-                  tab={board.tab}
-                  onOpen={(id) => {
-                    closeProjectPage();
-                    conversation.select(id);
-                  }}
-                  onNew={(sectionId) => {
-                    closeProjectPage();
-                    conversation.startDraft(sectionId);
-                  }}
-                />
-              ) : tab === undefined ? (
-                chat
-              ) : (
-                <Preferences tab={tab} conversation={conversation} />
-              )}
-            </ErrorBoundary>
-          </WithTerminal>
-        )}
-        hideRight={
-          conversation.conversationId === undefined ||
-          board !== undefined ||
-          studioView ||
-          // In a split, each pane has its toolbox inside it.
-          (side !== undefined && side !== conversation.selected)
-        }
-        right={<ErrorBoundary where="sidebar">{toolbox}</ErrorBoundary>}
-        statusBar={
-          <>
-            <AppCommands
-              onSelectTheme={openThemePicker}
-              onQuickPick={setQuickPick}
-              onOpenCoordinator={coordinator.open}
-              onOpenCoordinatorSide={coordinator.openSide}
-              {...(workspace === undefined
-                ? {}
-                : { coordinatorName: workspace.profile.name })}
-            />
-            <ModelQuickPicks
-              pick={quickPick}
-              onClose={() => setQuickPick(undefined)}
-              conversation={conversation}
-            />
-            <ProjectSettingsHost conversation={conversation} />
-            <HistoryHost
-              coordinator={workspace?.coordinator}
-              selected={conversation.selected}
-              draftSection={conversation.draftSection}
-              select={conversation.select}
-              startDraft={conversation.startDraft}
-            />
-            <StudiosHost conversation={conversation} />
-            <HookQuestion />
-            <TraceDialog />
-            <ChangesDialog />
-            {firstRunDue && workspace !== undefined ? (
-              <FirstRun
-                profile={workspace.profile}
-                nickname={workspace.personalization?.nickname}
-                style={workspace.personalization?.style}
-                providers={conversation.providers}
+                ) : activity === "inbox" && tab === undefined ? (
+                  <InboxPage workspace={workspace} onOpen={openThread} />
+                ) : activity === "activity" && tab === undefined ? (
+                  <ActivityPage workspace={workspace} onOpen={openThread} />
+                ) : activity === "usage" && tab === undefined ? (
+                  <UsageSpace onOpen={openThread} />
+                ) : activity === "gallery" ? (
+                  <GalleryPage />
+                ) : activity === "schedules" ? (
+                  <SchedulesPage workspace={workspace} />
+                ) : activity === "studios" &&
+                  tab === undefined &&
+                  studioView ? (
+                  // A studio's screen, full-bleed; its conversation opens beside it on demand.
+                  <SplitMain
+                    panel={chat}
+                    open={studioChat}
+                    onOpenChange={setStudioChat}
+                  >
+                    <StudioMain
+                      chatOpen={studioChat}
+                      onToggleChat={() => setStudioChat(!studioChat)}
+                    />
+                  </SplitMain>
+                ) : activity === "studios" && tab === undefined ? (
+                  <StudiosGallery />
+                ) : tab === undefined && board !== undefined ? (
+                  <ProjectPage
+                    workspace={workspace}
+                    projectId={board.projectId}
+                    tab={board.tab}
+                    onOpen={(id) => {
+                      closeProjectPage();
+                      conversation.select(id);
+                    }}
+                    onNew={(sectionId) => {
+                      closeProjectPage();
+                      conversation.startDraft(sectionId);
+                    }}
+                  />
+                ) : tab === undefined ? (
+                  chat
+                ) : (
+                  <Preferences tab={tab} conversation={conversation} />
+                )}
+              </ErrorBoundary>
+            </WithTerminal>
+          )}
+          hideRight={
+            conversation.conversationId === undefined ||
+            board !== undefined ||
+            studioView ||
+            // In a split, each pane has its toolbox inside it.
+            (side !== undefined && side !== conversation.selected)
+          }
+          right={<ErrorBoundary where="sidebar">{toolbox}</ErrorBoundary>}
+          statusBar={
+            <>
+              <AppCommands
+                onSelectTheme={openThemePicker}
+                onQuickPick={setQuickPick}
+                onOpenCoordinator={coordinator.open}
+                onOpenCoordinatorSide={coordinator.openSide}
+                {...(workspace === undefined
+                  ? {}
+                  : { coordinatorName: workspace.profile.name })}
               />
-            ) : null}
-            <CommandPalette
-              threads={(workspace?.conversations ?? [])
-                .filter(
-                  (item) =>
-                    item.archived !== true && item.coordinatorOf === undefined,
-                )
-                .map((item) => ({
+              <ModelQuickPicks
+                pick={quickPick}
+                onClose={() => setQuickPick(undefined)}
+                conversation={conversation}
+              />
+              <ProjectSettingsHost conversation={conversation} />
+              <HistoryHost
+                coordinator={workspace?.coordinator}
+                selected={conversation.selected}
+                draftSection={conversation.draftSection}
+                select={conversation.select}
+                startDraft={conversation.startDraft}
+              />
+              <StudiosHost conversation={conversation} />
+              <HookQuestion />
+              <TraceDialog />
+              <ChangesDialog />
+              {firstRunDue && workspace !== undefined ? (
+                <FirstRun
+                  profile={workspace.profile}
+                  nickname={workspace.personalization?.nickname}
+                  style={workspace.personalization?.style}
+                  providers={conversation.providers}
+                />
+              ) : null}
+              <CommandPalette
+                threads={(workspace?.conversations ?? [])
+                  .filter(
+                    (item) =>
+                      item.archived !== true &&
+                      item.coordinatorOf === undefined,
+                  )
+                  .map((item) => ({
+                    id: item.id,
+                    title: item.title,
+                    where: placeOf(workspace, item.id).project?.name ?? "Loose",
+                    state: runState(item, false).kind,
+                  }))}
+                studios={(studios.list?.studios ?? []).map((item) => ({
                   id: item.id,
-                  title: item.title,
-                  where: placeOf(workspace, item.id).project?.name ?? "Loose",
-                  state: runState(item, false).kind,
+                  name: item.name,
+                  state: !item.enabled
+                    ? "off"
+                    : item.running
+                      ? "awake"
+                      : "asleep",
                 }))}
-              studios={(studios.list?.studios ?? []).map((item) => ({
-                id: item.id,
-                name: item.name,
-                state: !item.enabled
-                  ? "off"
-                  : item.running
-                    ? "awake"
-                    : "asleep",
-              }))}
-              onThread={openThread}
-              onStudio={(id) => {
-                const screen = studios.loaded[id]?.screens[0];
-                shellRef.current?.selectActivity("studios");
-                if (screen !== undefined)
-                  openStudio({ studio: id, screen: screen.id, params: {} });
-              }}
-            />
-            <ShortcutSheet />
-            <StopEverythingDialog />
-            <ThemePicker open={themePicker} onOpenChange={setThemePicker} />
-            <ShellRef target={shellRef} />
-            <StatusBar
-              status={conversation.status}
-              workspace={workspace}
-              onOpen={openThread}
-              studio={
-                studioView && studios.view !== undefined
-                  ? (studios.loaded[studios.view.studio]?.info.name ??
-                    studios.view.studio)
-                  : undefined
-              }
-            />
-          </>
-        }
-      />
+                onThread={openThread}
+                onStudio={(id) => {
+                  const screen = studios.loaded[id]?.screens[0];
+                  shellRef.current?.selectActivity("studios");
+                  if (screen !== undefined)
+                    openStudio({ studio: id, screen: screen.id, params: {} });
+                }}
+              />
+              <ShortcutSheet />
+              <StopEverythingDialog />
+              <ThemePicker open={themePicker} onOpenChange={setThemePicker} />
+              <ShellRef target={shellRef} />
+              <StatusBar
+                status={conversation.status}
+                workspace={workspace}
+                onOpen={openThread}
+                studio={
+                  studioView && studios.view !== undefined
+                    ? (studios.loaded[studios.view.studio]?.info.name ??
+                      studios.view.studio)
+                    : undefined
+                }
+              />
+            </>
+          }
+        />
+      </WidgetPlaceContext.Provider>
     </CommandProvider>
   );
 }

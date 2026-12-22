@@ -29,9 +29,15 @@ export function repositoriesRoutes({ on, projectOf, options }: Api): void {
         branches.set(item.checkout.branch, item.id);
     return projectGitHub(folder, branches);
   });
-  on("GET", "/api/git/activity", (c) =>
-    gitActivity(conversation.workspace().projects, c.count("days", 90)),
-  );
+  on("GET", "/api/git/activity", (c) => {
+    const project = c.query("project");
+    return gitActivity(
+      project === undefined
+        ? conversation.workspace().projects
+        : [projectOf(project)],
+      c.count("days", 90),
+    );
+  });
   on("GET", "/api/github/pulls", () => githubItems("pulls"));
   on("GET", "/api/github/issues", () => githubItems("issues"));
 }

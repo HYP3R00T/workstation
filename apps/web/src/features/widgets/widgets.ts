@@ -4,9 +4,22 @@ import type { WidgetInfo, Workspace } from "@workstation/protocol";
 import type { Component, StudioWidgetProps } from "@workstation/studio-api";
 import { createContext, createElement, useContext, useMemo } from "react";
 import { useStudios } from "@/features/studios/runtime.ts";
-import type { Board } from "@/state/board.ts";
+import { type Board, boardOf } from "@/state/board.ts";
+import { useUnreadSet } from "@/state/run-state.ts";
 import { OwnWidgetView } from "./OwnWidgetView.tsx";
 import { useWidgetState } from "./surfaces.ts";
+
+/** Where widgets are drawn: the whole app, or a project's page. */
+export type WidgetPlace = {
+  workspace: Workspace | undefined;
+  projectId?: string;
+  onOpen: (conversation: number) => void;
+};
+
+export const WidgetPlaceContext = createContext<WidgetPlace>({
+  workspace: undefined,
+  onOpen: () => {},
+});
 
 /** What the app's own widgets draw from. */
 export type WidgetHost = {
@@ -15,12 +28,22 @@ export type WidgetHost = {
   onOpen: (conversation: number) => void;
 };
 
-export const WidgetHostContext = createContext<WidgetHost | undefined>(
-  undefined,
-);
+/** Undefined until the workspace is in. */
+export function useWidgetHostSoon(): WidgetHost | undefined {
+  const { workspace, projectId, onOpen } = useContext(WidgetPlaceContext);
+  const unread = useUnreadSet();
+  return useMemo(
+    () =>
+      workspace === undefined
+        ? undefined
+        : { workspace, board: boardOf(workspace, projectId, unread), onOpen },
+    [workspace, projectId, unread, onOpen],
+  );
+}
 
+/** For a widget, which is drawn only once the workspace is in. */
 export function useWidgetHost(): WidgetHost {
-  const host = useContext(WidgetHostContext);
+  const host = useWidgetHostSoon();
   if (host === undefined) throw new Error("A widget is drawn outside a page.");
   return host;
 }

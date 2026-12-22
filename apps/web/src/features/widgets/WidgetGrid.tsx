@@ -22,6 +22,7 @@ import {
 import {
   type CSSProperties,
   type ReactNode,
+  useContext,
   useLayoutEffect,
   useRef,
   useState,
@@ -31,10 +32,10 @@ import { arrange, deleteWidget, useWidgetState } from "./surfaces.ts";
 import { WidgetFrame } from "./WidgetFrame.tsx";
 import { WidgetIcon } from "./WidgetIcon.tsx";
 import {
+  useWidgetHostSoon,
   useWidgets,
   type Widget,
-  type WidgetHost,
-  WidgetHostContext,
+  WidgetPlaceContext,
 } from "./widgets.ts";
 
 type Drag = {
@@ -53,15 +54,15 @@ type Drag = {
 
 export function WidgetGrid({
   surface,
-  host,
   tools,
 }: {
   surface: string;
-  host: WidgetHost;
   /** More to choose while arranging. */
   tools?: ReactNode;
 }) {
   const state = useWidgetState();
+  const host = useWidgetHostSoon();
+  const { projectId } = useContext(WidgetPlaceContext);
   const widgets = useWidgets();
   const [arranging, setArranging] = useState(false);
   /** The layout as a drag has it so far. */
@@ -77,7 +78,7 @@ export function WidgetGrid({
     cellOf(grid.current, focused.current)?.focus();
     focused.current = undefined;
   });
-  if (state === undefined)
+  if (state === undefined || host === undefined)
     return <p className="text-sm text-muted-foreground">Reading…</p>;
   const layout = draft ?? layoutOf(state, surface);
   const placed = layout.flatMap(({ widget: id, size }) => {
@@ -170,161 +171,157 @@ export function WidgetGrid({
     setDrag(undefined);
   };
   return (
-    <WidgetHostContext.Provider value={host}>
-      <div className="@container flex min-w-0 flex-col gap-3">
-        <div className="flex max-w-full flex-wrap items-center gap-1 self-end rounded-lg bg-card/85 p-0.5 backdrop-blur-md">
-          {problem === undefined ? null : (
-            <p role="alert" className="px-2 text-xs text-destructive">
-              {problem}
-            </p>
-          )}
-          {arranging ? (
-            <>
-              <InfoTip label="Arranging">
-                Drag to move, or use the arrow keys. Shift and arrows resize.
-                Delete takes one off.
-              </InfoTip>
-              <AddWidget
-                widgets={others}
-                onAdd={({ info }) => {
-                  setSaid(`${info.title} added.`);
-                  void save([...layout, { widget: info.id, size: info.size }]);
-                }}
-              />
-              {tools}
-              <Button
-                variant="ghost"
-                size="sm"
-                disabled={state.surfaces[surface] === undefined}
-                onClick={() => void save(undefined)}
-              >
-                Reset
-              </Button>
-              <Button size="sm" onClick={() => setArranging(false)}>
-                Done
-              </Button>
-            </>
-          ) : (
+    <div className="@container flex min-w-0 flex-col gap-3">
+      <div className="flex max-w-full flex-wrap items-center gap-1 self-end rounded-lg bg-card/85 p-0.5 backdrop-blur-md">
+        {problem === undefined ? null : (
+          <p role="alert" className="px-2 text-xs text-destructive">
+            {problem}
+          </p>
+        )}
+        {arranging ? (
+          <>
+            <InfoTip label="Arranging">
+              Drag to move, or use the arrow keys. Shift and arrows resize.
+              Delete takes one off.
+            </InfoTip>
+            <AddWidget
+              widgets={others}
+              onAdd={({ info }) => {
+                setSaid(`${info.title} added.`);
+                void save([...layout, { widget: info.id, size: info.size }]);
+              }}
+            />
+            {tools}
             <Button
               variant="ghost"
               size="sm"
-              onClick={() => setArranging(true)}
+              disabled={state.surfaces[surface] === undefined}
+              onClick={() => void save(undefined)}
             >
-              <SlidersHorizontalIcon />
-              Customize
+              Reset
             </Button>
-          )}
-        </div>
-        <p aria-live="polite" className="sr-only">
-          {said}
-        </p>
-        <div
-          ref={grid}
-          className="grid auto-rows-[4.5rem] grid-cols-1 gap-3 grid-flow-dense @xl:grid-cols-12"
-          onPointerMove={onMove}
-          onPointerUp={() => endDrag(true)}
-          onPointerCancel={() => endDrag(false)}
-        >
-          {placed.map((item, at) => {
-            const { info } = item.widget;
-            return (
-              <div
-                key={info.id}
-                data-cell={info.id}
-                {...(arranging
-                  ? {
-                      role: "group",
-                      tabIndex: 0,
-                      "aria-label": `${info.title}: arrows move, Shift and arrows resize, Delete takes it off`,
-                      onKeyDown: (event) => onKey(event, at, item),
-                      onPointerDown: (event) => {
-                        const on = event.target as Element;
-                        const grip = on.closest("[data-grip]") !== null;
-                        // A finger on the card scrolls the page; on the grip it moves the card.
-                        if (
-                          !grip &&
-                          (on.closest("button") ||
-                            event.pointerType === "touch")
-                        )
-                          return;
-                        grid.current?.setPointerCapture(event.pointerId);
-                        setDrag({ widget: info.id, over: info.id });
-                      },
-                    }
-                  : {})}
-                className={cn(
-                  "relative min-w-0 rounded-xl outline-none [grid-row:span_var(--rows)] @xl:[grid-column:span_var(--columns)]",
-                  arranging &&
-                    "cursor-grab select-none ring-1 ring-border focus-visible:ring-2 focus-visible:ring-ring",
-                  drag?.widget === info.id &&
-                    "cursor-grabbing opacity-70 ring-2 ring-ring",
-                )}
-                style={
-                  {
-                    "--columns": item.size[0],
-                    "--rows": item.size[1],
-                  } as CSSProperties
-                }
-              >
-                <div className="h-full" inert={arranging}>
-                  <WidgetFrame widget={item.widget} />
-                </div>
-                {arranging ? (
-                  <>
-                    <span className="absolute top-2 right-2 flex items-center rounded-md bg-card">
-                      <span
-                        data-grip
-                        className="grid size-7 touch-none place-items-center text-muted-foreground"
-                      >
-                        <GripVerticalIcon aria-hidden className="size-3.5" />
-                      </span>
-                      <IconButton
-                        label={`Take off ${info.title}`}
-                        onClick={() => remove(item.widget)}
-                      >
-                        <XIcon />
-                      </IconButton>
-                    </span>
-                    <button
-                      type="button"
-                      tabIndex={-1}
-                      aria-label={`Resize ${info.title}`}
-                      onPointerDown={(event) => {
-                        const box = cellOf(
-                          grid.current,
-                          info.id,
-                        )?.getBoundingClientRect();
-                        if (box === undefined) return;
-                        event.preventDefault();
-                        event.stopPropagation();
-                        grid.current?.setPointerCapture(event.pointerId);
-                        setDrag({
-                          widget: info.id,
-                          resize: {
-                            x: event.clientX,
-                            y: event.clientY,
-                            from: item.size,
-                            // One column has no width to choose.
-                            column:
-                              box.width / item.size[0] >
-                                (grid.current?.clientWidth ?? 0) / 11 &&
-                              item.size[0] < 12
-                                ? Number.POSITIVE_INFINITY
-                                : box.width / item.size[0],
-                            row: box.height / item.size[1],
-                          },
-                        });
-                      }}
-                      className="absolute right-0 bottom-0 size-6 cursor-nwse-resize touch-none after:absolute after:right-1.5 after:bottom-1.5 after:size-2.5 after:rounded-br after:border-r-2 after:border-b-2 after:border-muted-foreground"
-                    />
-                  </>
-                ) : null}
-              </div>
-            );
-          })}
-        </div>
+            <Button size="sm" onClick={() => setArranging(false)}>
+              Done
+            </Button>
+          </>
+        ) : (
+          <Button variant="ghost" size="sm" onClick={() => setArranging(true)}>
+            {layout.length === 0 ? <PlusIcon /> : <SlidersHorizontalIcon />}
+            {layout.length === 0 ? "Add widgets" : "Customize"}
+          </Button>
+        )}
       </div>
-    </WidgetHostContext.Provider>
+      <p aria-live="polite" className="sr-only">
+        {said}
+      </p>
+      <div
+        ref={grid}
+        className="grid auto-rows-[4.5rem] grid-cols-1 gap-3 grid-flow-dense @xl:grid-cols-12"
+        onPointerMove={onMove}
+        onPointerUp={() => endDrag(true)}
+        onPointerCancel={() => endDrag(false)}
+      >
+        {placed.map((item, at) => {
+          const { info } = item.widget;
+          return (
+            <div
+              key={info.id}
+              data-cell={info.id}
+              {...(arranging
+                ? {
+                    role: "group",
+                    tabIndex: 0,
+                    "aria-label": `${info.title}: arrows move, Shift and arrows resize, Delete takes it off`,
+                    onKeyDown: (event) => onKey(event, at, item),
+                    onPointerDown: (event) => {
+                      const on = event.target as Element;
+                      const grip = on.closest("[data-grip]") !== null;
+                      // A finger on the card scrolls the page; on the grip it moves the card.
+                      if (
+                        !grip &&
+                        (on.closest("button") || event.pointerType === "touch")
+                      )
+                        return;
+                      grid.current?.setPointerCapture(event.pointerId);
+                      setDrag({ widget: info.id, over: info.id });
+                    },
+                  }
+                : {})}
+              className={cn(
+                "relative min-w-0 rounded-xl outline-none [grid-row:span_var(--rows)] @xl:[grid-column:span_var(--columns)]",
+                arranging &&
+                  "cursor-grab select-none ring-1 ring-border focus-visible:ring-2 focus-visible:ring-ring",
+                drag?.widget === info.id &&
+                  "cursor-grabbing opacity-70 ring-2 ring-ring",
+              )}
+              style={
+                {
+                  "--columns": item.size[0],
+                  "--rows": item.size[1],
+                } as CSSProperties
+              }
+            >
+              <div className="h-full" inert={arranging}>
+                <WidgetFrame
+                  widget={item.widget}
+                  {...(projectId === undefined ? {} : { projectId })}
+                />
+              </div>
+              {arranging ? (
+                <>
+                  <span className="absolute top-2 right-2 flex items-center rounded-md bg-card">
+                    <span
+                      data-grip
+                      className="grid size-7 touch-none place-items-center text-muted-foreground"
+                    >
+                      <GripVerticalIcon aria-hidden className="size-3.5" />
+                    </span>
+                    <IconButton
+                      label={`Take off ${info.title}`}
+                      onClick={() => remove(item.widget)}
+                    >
+                      <XIcon />
+                    </IconButton>
+                  </span>
+                  <button
+                    type="button"
+                    tabIndex={-1}
+                    aria-label={`Resize ${info.title}`}
+                    onPointerDown={(event) => {
+                      const box = cellOf(
+                        grid.current,
+                        info.id,
+                      )?.getBoundingClientRect();
+                      if (box === undefined) return;
+                      event.preventDefault();
+                      event.stopPropagation();
+                      grid.current?.setPointerCapture(event.pointerId);
+                      setDrag({
+                        widget: info.id,
+                        resize: {
+                          x: event.clientX,
+                          y: event.clientY,
+                          from: item.size,
+                          // One column has no width to choose.
+                          column:
+                            box.width / item.size[0] >
+                              (grid.current?.clientWidth ?? 0) / 11 &&
+                            item.size[0] < 12
+                              ? Number.POSITIVE_INFINITY
+                              : box.width / item.size[0],
+                          row: box.height / item.size[1],
+                        },
+                      });
+                    }}
+                    className="absolute right-0 bottom-0 size-6 cursor-nwse-resize touch-none after:absolute after:right-1.5 after:bottom-1.5 after:size-2.5 after:rounded-br after:border-r-2 after:border-b-2 after:border-muted-foreground"
+                  />
+                </>
+              ) : null}
+            </div>
+          );
+        })}
+      </div>
+    </div>
   );
 }
 

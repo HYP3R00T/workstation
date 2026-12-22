@@ -5,6 +5,7 @@ import {
   type Item,
   type Live,
   type Text,
+  WIDGETS_TOOL,
 } from "@workstation/protocol";
 import {
   IconButton,
@@ -32,6 +33,7 @@ import { type ReactNode, useEffect, useState } from "react";
 import { Markdown } from "@/components/Markdown.tsx";
 import { CardView } from "@/features/cards/CardView.tsx";
 import { cardFrom } from "@/features/cards/card.ts";
+import { shownWidget, WidgetInChat } from "@/features/widgets/WidgetInChat.tsx";
 import { askedTrace } from "@/state/trace.ts";
 import { ActivityMessage } from "./ActivityMessage.tsx";
 import { ErrorGroupRow } from "./ErrorGroupRow.tsx";
@@ -214,6 +216,20 @@ export function AgentTurn({
             render: () => (
               <CardView callId={block.callId} itemId={item.id} card={card} />
             ),
+          });
+          return;
+        }
+        const shown =
+          block.name === WIDGETS_TOOL &&
+          results.get(block.callId)?.isError === false
+            ? shownWidget(block.arguments)
+            : undefined;
+        if (shown !== undefined) {
+          flush();
+          parts.push({
+            key: block.callId,
+            answer: true,
+            render: () => <WidgetInChat id={shown} />,
           });
           return;
         }

@@ -17,8 +17,6 @@ import {
 } from "@/features/inbox/inbox-entries.ts";
 import { arrange, useWidgetState } from "@/features/widgets/surfaces.ts";
 import { WidgetGrid } from "@/features/widgets/WidgetGrid.tsx";
-import { boardOf } from "@/state/board.ts";
-import { useUnreadSet } from "@/state/run-state.ts";
 import { useShell } from "@/state/shell.ts";
 import "./app-widgets.tsx";
 import { HomeComposer } from "./HomeComposer.tsx";
@@ -54,12 +52,9 @@ export function HomePage({
     shell.selectActivity("conversations");
     open(id);
   };
-  const unread = useUnreadSet();
   const home = useHome();
   const { run } = useCommands();
   const paletteKey = useShortcut("palette.show");
-  const board =
-    workspace === undefined ? undefined : boardOf(workspace, undefined, unread);
   const date = useClock();
   const question = greetingText(
     home,
@@ -146,15 +141,7 @@ export function HomePage({
         )}
       </section>
       <div className="mx-auto px-6 pb-10 lg:w-2/3">
-        {workspace === undefined || board === undefined ? (
-          <p className="text-sm text-muted-foreground">Reading…</p>
-        ) : (
-          <WidgetGrid
-            surface="home"
-            host={{ workspace, board, onOpen }}
-            tools={<ScenePopover />}
-          />
-        )}
+        <WidgetGrid surface="home" tools={<ScenePopover />} />
       </div>
     </div>
   );
