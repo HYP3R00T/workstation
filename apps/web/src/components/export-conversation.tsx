@@ -125,6 +125,10 @@ export async function exportConversation(
       "text/markdown",
       made.markdown.replace(PICTURE, "*Picture*"),
     );
-  else save(`${made.name}.html`, "text/html", await page(id, made));
+  else {
+    const html = await page(id, made).catch(() => undefined);
+    if (html === undefined) return "The page could not be made.";
+    save(`${made.name}.html`, "text/html", html);
+  }
   return undefined;
 }
