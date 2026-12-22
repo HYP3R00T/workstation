@@ -13,10 +13,9 @@ import { Channels } from "./host/channels.ts";
 import { Conversations } from "./host/conversations.ts";
 import { CoordinatorProfiles } from "./host/coordinator-profile.ts";
 import { Coordinators } from "./host/coordinators.ts";
-import { type HostEnv, hostEnv } from "./host/env.ts";
+import { type HostEnv, hostEnv, openHooks } from "./host/env.ts";
 import { Folders } from "./host/folders.ts";
 import { Handoffs } from "./host/handoffs.ts";
-import { connectTools } from "./host/hooks.ts";
 import { Inbox } from "./host/inbox.ts";
 import { Instructions } from "./host/instructions.ts";
 import { MemoryReview } from "./host/memory-review.ts";
@@ -25,6 +24,7 @@ import { Messages } from "./host/messages.ts";
 import { ModelChoices } from "./host/models.ts";
 import { Notes } from "./host/notes.ts";
 import { openEngine, openingError, openWorkspace } from "./host/open.ts";
+import { OwnerHooks } from "./host/owner-hooks.ts";
 import { context } from "./host/part.ts";
 import type { HostParts } from "./host/parts.ts";
 import { Projects } from "./host/projects.ts";
@@ -37,6 +37,7 @@ import { Skills } from "./host/skills.ts";
 import { WorkspaceStore } from "./host/store.ts";
 import { Subagents } from "./host/subagents.ts";
 import { Switches } from "./host/switches.ts";
+import { connectTools } from "./host/tool-slots.ts";
 import { ToolSwitches } from "./host/tool-switches.ts";
 import { UsageTotals } from "./host/usage.ts";
 import { WorkLedger } from "./host/work-ledger.ts";
@@ -65,6 +66,7 @@ export class ConversationHost implements HostParts {
   readonly notes = new Notes(this);
   readonly review = new MemoryReview(this);
   readonly background = new BackgroundModel(this);
+  readonly hooks = new OwnerHooks(this);
   readonly coordinatorFiles = new CoordinatorProfiles(this);
   readonly models = new ModelChoices(this);
   readonly instructions = new Instructions(this);
@@ -118,7 +120,7 @@ export class ConversationHost implements HostParts {
       );
       const env = hostEnv(
         options,
-        { ...engine, search },
+        { ...engine, search, hooks: await openHooks(options) },
         () => host?.store.state ?? state,
       );
       host = new ConversationHost(env, state, options, reports);
@@ -188,6 +190,7 @@ export class ConversationHost implements HostParts {
     await this.channels.closeAll();
     await this.store.queue;
     this.env.search.close();
+    await this.env.hooks.close();
     await this.env.harness.close(context);
   }
 }

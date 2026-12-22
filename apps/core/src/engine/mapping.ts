@@ -10,6 +10,7 @@ import {
   type Usage,
   type UsageSummary,
 } from "@workstation/protocol";
+import { unwrap } from "../provenance/envelope.ts";
 import type { Usage as PiUsage } from "./ai.ts";
 import type { JsonValue } from "./chord-json.ts";
 import type {
@@ -135,7 +136,7 @@ export function toItem(entry: EntryRecord, full = false): Item | undefined {
         kind: "user",
         id: entry.id,
         text: clip(
-          message ? textOf(message.content as Content) : "",
+          message ? unwrap(textOf(message.content as Content)) : "",
           limits.text,
         ),
         from: UNTAGGED_INPUT,

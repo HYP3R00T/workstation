@@ -16,6 +16,7 @@ import type { MemoryReview } from "./memory-review.ts";
 import type { Messages } from "./messages.ts";
 import type { ModelChoices } from "./models.ts";
 import type { Notes } from "./notes.ts";
+import type { OwnerHooks } from "./owner-hooks.ts";
 import type { Projects } from "./projects.ts";
 import type { Prompt } from "./prompt.ts";
 import type { Questions } from "./questions.ts";
@@ -45,6 +46,7 @@ export type HostParts = {
   readonly notes: Notes;
   readonly review: MemoryReview;
   readonly background: BackgroundModel;
+  readonly hooks: OwnerHooks;
   readonly coordinatorFiles: CoordinatorProfiles;
   readonly models: ModelChoices;
   readonly instructions: Instructions;

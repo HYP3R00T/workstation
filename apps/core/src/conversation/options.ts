@@ -52,6 +52,8 @@ export type ConversationOptions = {
   storagePath: string;
   /** The search index's SQLite file; beside the storage unless given. */
   searchPath?: string;
+  /** Where the hooks the owner said yes to are kept; in memory only unless given. */
+  hooksPath?: string;
   /** The owner's folder was used on another computer, never on this one: Athena is told to check its setup/. */
   newComputer?: boolean;
   /** Every provider and its auth; see providers.ts. */

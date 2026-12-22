@@ -249,6 +249,7 @@ export async function startCore(
           : rtk.rewrite(command),
       storagePath: data.durable,
       searchPath: home.search,
+      hooksPath: home.hooks,
       newComputer,
       models: providers.models,
       defaultModel: providers.defaultModel,

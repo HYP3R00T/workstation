@@ -206,6 +206,12 @@ export const workers: {
     outcome: "answered" | "questions" | "stopped";
     deliveredToWaiter?: boolean;
   }) => Promise<void>;
+  /** What the owner's hooks add to a report before its parent reads it, or nothing. */
+  finished: (
+    parentId: number,
+    text: string,
+    failed: boolean,
+  ) => Promise<string>;
   /**
    * Grades a child's finished answer against its tool calls (src/conversation/grade.ts) and records the outcome on its
    * work row. `retry` is what to send it back with, when the grade failed and it was not sent back already; `note` is
@@ -220,6 +226,7 @@ export const workers: {
   register: async () => {},
   checkoutOf: () => undefined,
   reported: async () => {},
+  finished: async () => "",
   grade: async () => undefined,
   asking: async () => {},
   senderOf: (conversationId) => ({ kind: "agent", conversationId }),

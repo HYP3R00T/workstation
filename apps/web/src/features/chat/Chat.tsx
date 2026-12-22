@@ -463,7 +463,8 @@ export function Chat({
               setProblem(undefined);
               if (draft === undefined) {
                 setSent((count) => count + 1);
-                return send(message, mode, images);
+                void send(message, mode, images).then(setProblem);
+                return;
               }
               setStarting(message);
               setProblem(undefined);

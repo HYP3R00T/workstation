@@ -37,6 +37,14 @@ export const AskSignal = defineSignal({
   }),
 });
 
+/** What a hook's question about a call adds to the call's id, and the signal key its answer comes under. */
+export const HOOK_ASK = "#hook";
+export const HOOK_SIGNAL = "hook";
+
+/** The key a waiting question's answer goes to: a hook's question and the tool's own may wait in the same call. */
+export const answerKey = (callId: string): string =>
+  callId.endsWith(HOOK_ASK) ? HOOK_SIGNAL : "answer";
+
 const Parameters = obj({
   title: str({ description: "The question, short." }),
   message: opt(str({ description: "Context the owner needs to answer." })),

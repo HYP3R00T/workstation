@@ -15,10 +15,15 @@ import {
 } from "../../engine/durable.ts";
 import { prompts } from "../../prompts/registry.ts";
 import { WorkspaceError } from "../../shared/workspace-error.ts";
-import { AskSignal } from "../../tools/ask.ts";
+import { AskSignal, answerKey } from "../../tools/ask.ts";
+import type { Channel } from "../channel.ts";
 import { replaced } from "../edits.ts";
 import { type StoredConversation, titleFrom } from "../workspace.ts";
+import { hookNotice } from "./hook-points.ts";
 import { context, HostPart } from "./part.ts";
+
+/** A hook held the message back: 422 with its reason, or 428 when the owner's yes would let it through. */
+export class HookRefusal extends WorkspaceError {}
 
 export class Messages extends HostPart {
   /**
@@ -27,7 +32,7 @@ export class Messages extends HostPart {
    */
   async send(
     id: number,
-    message: SendMessage,
+    written: SendMessage,
     from: Provenance,
   ): Promise<SendResult> {
     if (this.host.runs.draining)
@@ -36,6 +41,7 @@ export class Messages extends HostPart {
         "Workstation is restarting: send this again in a minute.",
       );
     const channel = await this.host.channels.channel(id);
+    const { message, notices } = await this.#hooked(channel, written, from);
     // `#name text` becomes that agent (Be) or hands the text to it as a child (Ask); the model never sees the `#name`.
     const hash = await this.host.activeAgent.hashCommand(id, message);
     const expanded = await this.host.skills.expandSkill(id, hash.text);
@@ -56,6 +62,7 @@ export class Messages extends HostPart {
       from,
       this.env.images,
       modelText,
+      notices,
     );
     // The owner wrote in the chat while a question waited: in a conversation of its own, that is their reply. The
     // question steps aside, the agent's turn ends, and it reads the message next. A coordinated question (a project
@@ -83,7 +90,7 @@ export class Messages extends HostPart {
         await this.env.harness.signal(
           ask.taskId,
           AskSignal,
-          "answer",
+          answerKey(ask.callId),
           { outcome: "discuss" },
           context,
         );
@@ -130,6 +137,33 @@ export class Messages extends HostPart {
         named,
       );
     return result;
+  }
+
+  /** The message as the owner's hooks leave it, with what they tell the model beside it, or a refusal. */
+  async #hooked(
+    channel: Channel,
+    message: SendMessage,
+    from: Provenance,
+  ): Promise<{ message: SendMessage; notices: string[] }> {
+    const step = { text: message.text, from: from.source.kind };
+    const { hooks } = this.host;
+    const said = await hooks.run("before-prompt", channel.id, step);
+    const owner = from.trust === "owner";
+    if (said?.stop !== undefined) throw new HookRefusal(422, said.stop);
+    // Only the owner can say yes, and only to what they sent themself.
+    if (said?.ask !== undefined && !(owner && message.confirmed === true))
+      throw new HookRefusal(owner ? 428 : 422, said.ask);
+    const first = (await channel.page(undefined, 1)).items.length === 0;
+    const start = first
+      ? await hooks.run("conversation-start", channel.id, step)
+      : undefined;
+    return {
+      message:
+        typeof said?.change === "string"
+          ? { ...message, text: said.change }
+          : message,
+      notices: [...(start?.add ?? []), ...(said?.add ?? [])].map(hookNotice),
+    };
   }
 
   async stop(id: number): Promise<void> {

@@ -84,6 +84,13 @@ export function connectTools(
   workers.senderOf = (id) => host.store.senderOf(id);
   workers.asking = (id, asking) => host.coordinators.setAsking(id, asking);
   workerDecisions.hold = (question) => host.questions.holdQuestion(question);
+  workers.finished = async (parentId, text, failed) => {
+    const said = await host.hooks.run("helper-finish", parentId, {
+      text,
+      failed,
+    });
+    return (said?.add ?? []).map((line) => `\n\n${line}`).join("");
+  };
   workers.grade = (childId, text, retried) =>
     host.work.grade(childId, text, retried);
   workers.reported = async (report) => {

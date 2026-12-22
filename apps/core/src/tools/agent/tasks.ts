@@ -209,7 +209,12 @@ export const AgentMessage = defineTask<
         : report.asks
           ? ("questions" as const)
           : ("answered" as const);
-      const body = `${report.text}${branchLine(task.input.child)}`;
+      const added = await workers.finished(
+        Number(runtime.conversationId),
+        report.text,
+        report.failed,
+      );
+      const body = `${report.text}${branchLine(task.input.child)}${added}`;
       const text = report.asks ? `${body}\n\n${ANSWER_HOW}` : body;
       // An aborted submission that never reached the child is not another failed run.
       const cancelledBeforeStart =

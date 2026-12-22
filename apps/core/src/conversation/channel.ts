@@ -36,7 +36,12 @@ import {
 } from "../engine/mapping.ts";
 import type { Logger } from "../logging/logger.ts";
 import { envelope, referenceNotice } from "../provenance/envelope.ts";
-import { ASK_TOOL, linkedAgent, parseQuestion } from "../tools/ask.ts";
+import {
+  ASK_TOOL,
+  HOOK_ASK,
+  linkedAgent,
+  parseQuestion,
+} from "../tools/ask.ts";
 
 const DEFAULT_PAGE_SIZE = 30;
 
@@ -53,8 +58,20 @@ export type WaitingAsks = {
   sleeping: ReadonlySet<string>;
 };
 
+/** Who follows a conversation's questions. */
+export type AskWatch = {
+  /** Told what it waits on whenever that changes, and once when it opens. */
+  changed: (waiting: WaitingAsks) => void;
+  /** The question a hook holds a call back with. */
+  hook: (callId: string) => AskQuestion | undefined;
+};
+
 /** How long a conversation nobody watches keeps its watch, in case someone comes back to it. */
 export const IDLE_CHANNEL_MS = 60_000;
+
+/** The call a waiting question is about. */
+const ownCall = (callId: string): string =>
+  callId.endsWith(HOOK_ASK) ? callId.slice(0, -HOOK_ASK.length) : callId;
 
 /** What a call puts to the owner while it sleeps: `ask_human`'s question, or a built-in tool's own. */
 function questionOf(tool: string, args: unknown): AskQuestion | undefined {
@@ -77,8 +94,7 @@ export class Channel {
   readonly #questions = new Map<string, AskQuestion>();
   /** The background agent each of those calls links its question to, when it names one. */
   readonly #links = new Map<string, number>();
-  /** Told what the conversation waits on whenever that changes, and once when it opens. */
-  readonly #onAsks: ((waiting: WaitingAsks) => void) | undefined;
+  readonly #askWatch: AskWatch | undefined;
   #asksJson = "";
   /** Tool tasks by call ID in the current round, for delivering answers. */
   #toolTasks = new Map<string, TaskId>();
@@ -86,14 +102,10 @@ export class Channel {
   readonly #gone = new Set<() => void>();
   idleTimer: ReturnType<typeof setTimeout> | undefined;
 
-  constructor(
-    conversation: Conversation,
-    log: Logger,
-    onAsks?: (waiting: WaitingAsks) => void,
-  ) {
+  constructor(conversation: Conversation, log: Logger, askWatch?: AskWatch) {
     this.#conversation = conversation;
     this.#log = log;
-    this.#onAsks = onAsks;
+    this.#askWatch = askWatch;
   }
 
   /** How many questions it waits on now: a channel with any stays open for Core's question index. */
@@ -212,8 +224,8 @@ export class Channel {
     callId: string,
   ): { question: AskQuestion; taskId: TaskId } | undefined {
     const parked = this.#live.asks?.find((ask) => ask.callId === callId);
-    const question = this.#questions.get(callId) ?? parked?.question;
-    const taskId = this.#toolTasks.get(callId);
+    const question = parked?.question ?? this.#questions.get(callId);
+    const taskId = this.#toolTasks.get(ownCall(callId));
     return parked !== undefined &&
       question !== undefined &&
       taskId !== undefined
@@ -224,7 +236,7 @@ export class Channel {
   /** The calls waiting on the owner's answer now. */
   waitingAsks(): { callId: string; taskId: TaskId }[] {
     return (this.#live.asks ?? []).flatMap((ask) => {
-      const taskId = this.#toolTasks.get(ask.callId);
+      const taskId = this.#toolTasks.get(ownCall(ask.callId));
       return taskId === undefined ? [] : [{ callId: ask.callId, taskId }];
     });
   }
@@ -243,7 +255,18 @@ export class Channel {
       view.docs["pi.inbox"] as InboxState | undefined,
       view.docs["pi.usage"] as UsageState | undefined,
     );
+    // A hook may hold back any call, also one whose tool would ask something itself.
+    const held = [
+      ...(liveDoc?.tools ?? []),
+      ...(liveDoc?.nestedTools ?? []),
+    ].flatMap(({ callId, status }) => {
+      const question =
+        status === "sleeping" ? this.#askWatch?.hook(callId) : undefined;
+      return question === undefined ? [] : [{ callId, question }];
+    });
+    const holds = new Set(held.map((ask) => ask.callId));
     const asks = live.tools.flatMap((tool) => {
+      if (holds.has(tool.callId)) return [];
       const question = this.#questions.get(tool.callId);
       return tool.status === "sleeping" && question !== undefined
         ? [{ callId: tool.callId, question }]
@@ -252,7 +275,7 @@ export class Channel {
     // A script's `tools.ask_human(...)` has no assistant entry: its question is the call's own arguments.
     const nestedLinks = new Map<string, number>();
     for (const nested of liveDoc?.nestedTools ?? []) {
-      if (nested.status !== "sleeping") continue;
+      if (nested.status !== "sleeping" || holds.has(nested.callId)) continue;
       const question = questionOf(nested.name, nested.arguments);
       if (question === undefined) continue;
       asks.push({ callId: nested.callId, question });
@@ -260,11 +283,18 @@ export class Channel {
         nested.name === ASK_TOOL ? linkedAgent(nested.arguments) : undefined;
       if (agent !== undefined) nestedLinks.set(nested.callId, agent);
     }
+    for (const { callId, question } of held)
+      asks.push({ callId: `${callId}${HOOK_ASK}`, question });
     if (asks.length > 0) live.asks = asks;
-    if (this.#onAsks !== undefined) {
+    if (this.#askWatch !== undefined) {
       const sleeping = new Set(
         [...(liveDoc?.tools ?? []), ...(liveDoc?.nestedTools ?? [])].flatMap(
-          (tool) => (tool.status === "sleeping" ? [tool.callId] : []),
+          (tool) =>
+            tool.status !== "sleeping"
+              ? []
+              : holds.has(tool.callId)
+                ? [`${tool.callId}${HOOK_ASK}`]
+                : [tool.callId],
         ),
       );
       const waiting: WaitingAsks = {
@@ -278,7 +308,7 @@ export class Channel {
       const json = JSON.stringify([waiting.asks, [...sleeping].sort()]);
       if (json !== this.#asksJson) {
         this.#asksJson = json;
-        this.#onAsks(waiting);
+        this.#askWatch.changed(waiting);
       }
     }
     const json = JSON.stringify(live);
@@ -559,6 +589,8 @@ export class Channel {
     images?: ImageProcessor,
     /** What the model gets instead of the text, such as a skill put in by `/skill:name`; the owner still sees the text. */
     modelText?: string,
+    /** Notices of Core's own the model gets beside the message. */
+    notices: readonly string[] = [],
   ): Promise<SendResult> {
     const data: UserEntryData = {
       text: message.text,
@@ -595,7 +627,7 @@ export class Channel {
       .filter((part) => part !== "")
       .join("\n\n");
     // A quote of the owner's original request travels beside the message as a notice, never inside it.
-    const text = [envelope(from, body), referenceNotice(from)]
+    const text = [envelope(from, body), referenceNotice(from), ...notices]
       .filter((part) => part !== undefined)
       .join("\n");
     const content: string | (TextContent | ImageContent)[] =

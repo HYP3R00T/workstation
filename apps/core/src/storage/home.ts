@@ -50,6 +50,8 @@ export type Home = {
   readonly subscriptions: string;
   /** What happened, for the Activity page. */
   readonly activity: string;
+  /** Which hooks the owner said yes to on this computer, and what hooks did last. */
+  readonly hooks: string;
 };
 
 const defaultMachineHome = (userHome: string) => join(userHome, ".workstation");
@@ -77,6 +79,7 @@ export function resolveHome(
     usageDays: join(core, "usage-days.json"),
     subscriptions: join(core, "subscriptions.json"),
     activity: join(core, "activity.json"),
+    hooks: join(core, "hooks.json"),
   };
 }
 
@@ -92,6 +95,8 @@ export type DataFolder = {
   readonly studioConfig: string;
   /** `setup/`: what a new computer needs, for the owner and Athena to check. */
   readonly setup: string;
+  /** `hooks/`: the owner's own hooks, one file each. */
+  readonly hooks: string;
   /** `studio-code/`: the code of the studios the owner and their agents make. */
   readonly studioCode: string;
   /** `studios/`: each studio's data, kept apart from its code. */
@@ -117,6 +122,7 @@ export function dataFolderAt(root: string): DataFolder {
     schedules: join(settings, "schedules.json"),
     studioConfig: join(settings, "studios.json"),
     setup: join(root, "setup"),
+    hooks: join(root, "hooks"),
     studioCode: join(root, "studio-code"),
     studioData: join(root, "studios"),
     state,

@@ -19,6 +19,7 @@ Losing the machine folder costs sign-ins and logs, never work. Everything is rea
   conversations/<name>/ outputs/, scratch/
   settings/             preferences.json, schedules.json, studios.json
   setup/                what a new computer needs
+  hooks/<name>.md       the owner's hooks
   studio-code/<id>/     each studio's code
   studios/<id>/         each studio's data
   state/                durable.sqlite, the conversation store; not for git

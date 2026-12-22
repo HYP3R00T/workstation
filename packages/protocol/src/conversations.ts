@@ -122,6 +122,8 @@ export const SendMessage = z
     text: z.string().trim().max(100_000),
     mode: SendMode.optional(),
     images: z.array(ImageAttachment).max(8).optional(),
+    /** The owner's yes to what a hook asked about this message (a 428 answer). */
+    confirmed: z.boolean().optional(),
   })
   .refine(
     (message) => message.text !== "" || (message.images?.length ?? 0) > 0,

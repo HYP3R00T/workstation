@@ -459,6 +459,8 @@ describe("shared questions", () => {
   });
 
   test("a question cannot be linked to an agent that is not waiting on one", async () => {
+    // Earlier tests left answered questions here.
+    const before = await allItems(core.url, cookie, 100, coordinator.id);
     await sendTo(
       coordinator.id,
       `call the tool ask_human ${JSON.stringify({ title: "Unlinked", kind: "confirm", agent: 999999 })}`,
@@ -466,7 +468,10 @@ describe("shared questions", () => {
     const result = await until(
       async () =>
         (await allItems(core.url, cookie, 100, coordinator.id)).findLast(
-          (item) => item.kind === "toolResult" && item.name === "ask_human",
+          (item) =>
+            item.kind === "toolResult" &&
+            item.name === "ask_human" &&
+            item.id > (before.at(-1)?.id ?? 0),
         ),
       30_000,
       "the refused link",

@@ -36,6 +36,7 @@ Name a file for the one thing it holds, and begin it with a comment that says wh
 | `engine/`                              | The only code that imports Pi                                                                                     |
 | `tools/`, `builtins/`                  | The tools agents call: `agent` and `ask_human` in `tools`; admin, schedule, studios, models and web in `builtins` |
 | `agents/`, `skills/`, `profiles/`      | Finding agent files and skills; Workstation's own three profiles                                                  |
+| `hooks/`                               | Finding, agreeing to and running the owner's hooks                                                                |
 | `providers/`, `usage/`                 | Model providers and their sign-ins; tokens, cost and subscription limits                                          |
 | `scripted/`                            | The scripted model that tests and drills run on                                                                   |
 | `studios/`                             | The studio loader                                                                                                 |

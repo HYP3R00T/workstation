@@ -70,7 +70,8 @@ export function useConversation(
     [outboxKey, state.outbox],
   );
 
-  const post = useCallback(async (message: Outgoing): Promise<void> => {
+  /** Sends a message; resolves to why Core refused it, or undefined. */
+  const post = useCallback(async (message: Outgoing) => {
     const answer = await request<SendResult>(
       "POST",
       `/api/conversations/${message.conversationId}/messages`,
@@ -81,7 +82,8 @@ export function useConversation(
         ...(message.images === undefined ? {} : { images: message.images }),
       },
     );
-    if (!answer.ok && (answer.status === 0 || answer.status >= 500)) return; // Sent again after the next reconnect.
+    if (!answer.ok && (answer.status === 0 || answer.status >= 500))
+      return undefined; // Sent again after the next reconnect.
     if (!answer.ok) {
       // The conversation is gone, or Core refused the message: sending again would not help.
       dispatch({
@@ -90,7 +92,10 @@ export function useConversation(
           (queued) => queued.clientId !== message.clientId,
         ),
       });
-      return;
+      // A hook refused it, or the person said no to its question: they get their words back.
+      if (answer.status === 422 || answer.status === 428)
+        prefillComposer(message.text);
+      return answer.problem;
     }
     const outbox = stateRef.current.outbox.map((queued) =>
       queued.clientId === message.clientId
@@ -105,6 +110,7 @@ export function useConversation(
         stateRef.current.live,
       ),
     });
+    return undefined;
   }, []);
 
   const openStream = useCallback(
@@ -293,9 +299,13 @@ export function useConversation(
   }, [split, requested, openStream]);
 
   const send = useCallback(
-    (text: string, mode?: SendMode, images?: readonly ImageAttachment[]) => {
+    async (
+      text: string,
+      mode?: SendMode,
+      images?: readonly ImageAttachment[],
+    ) => {
       const conversationId = stateRef.current.conversationId;
-      if (conversationId === undefined) return;
+      if (conversationId === undefined) return undefined;
       const message: Outgoing = {
         conversationId,
         clientId: crypto.randomUUID(),
@@ -308,7 +318,7 @@ export function useConversation(
         type: "outbox",
         outbox: [...stateRef.current.outbox, message],
       });
-      void post(message);
+      return post(message);
     },
     [post],
   );

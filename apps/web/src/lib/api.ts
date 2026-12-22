@@ -14,6 +14,19 @@ export type Answer<T> =
       body?: unknown;
     };
 
+/** Asks the person about a message a hook held back; the page fills this in (components/HookQuestion.tsx). */
+export const hookQuestions: { ask: (why: string) => Promise<boolean> } = {
+  ask: async () => false,
+};
+
+/** The same request with the person's yes in its message. */
+function confirmed(body: unknown): unknown {
+  const { message } = body as { message?: object };
+  return message === undefined
+    ? { ...(body as object), confirmed: true }
+    : { ...(body as object), message: { ...message, confirmed: true } };
+}
+
 export async function request<T>(
   method: string,
   path: string,
@@ -36,6 +49,12 @@ export async function request<T>(
     };
   const value = (await response.json().catch(() => undefined)) as unknown;
   if (response.ok) return { ok: true, value: value as T };
+  // Only a hook answers so: it wants the person's word first.
+  if (
+    response.status === 428 &&
+    (await hookQuestions.ask((value as { error?: string }).error ?? ""))
+  )
+    return request<T>(method, path, confirmed(body));
   return {
     ok: false,
     problem:

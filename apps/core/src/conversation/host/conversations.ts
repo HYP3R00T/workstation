@@ -6,6 +6,7 @@ import {
   OWNER_MESSAGE,
   type Provenance,
   type RunOverrides,
+  type SendMessage,
   type UpdateConversation,
 } from "@workstation/protocol";
 import type { ConversationId, EntryId } from "../../engine/durable.ts";
@@ -25,6 +26,7 @@ import {
   titleOf,
   type WorkspaceState,
 } from "../workspace.ts";
+import { HookRefusal } from "./messages.ts";
 import { context, HostPart } from "./part.ts";
 
 export class Conversations extends HostPart {
@@ -38,11 +40,34 @@ export class Conversations extends HostPart {
   ): Promise<ConversationInfo> {
     const created = await this.#create(input);
     if (input.message === undefined) return created;
-    await this.host.messages.send(created.id, input.message, from);
+    await this.#sendFirst(created.id, input.message, from, true);
     return this.info(
       this.store.state,
       this.store.stored(this.store.state, created.id),
     );
+  }
+
+  /** Sends a new conversation's first message; when a hook holds it back, there is no conversation. */
+  async #sendFirst(
+    id: number,
+    message: SendMessage,
+    from: Provenance,
+    ownFolder: boolean,
+  ): Promise<void> {
+    try {
+      await this.host.messages.send(id, message, from);
+    } catch (error) {
+      if (error instanceof HookRefusal)
+        await this.deleteConversation(id, ownFolder);
+      throw error;
+    }
+  }
+
+  /** A conversation the owner put away or deleted has ended, for the hooks that run then. */
+  #ended(stored: StoredConversation): void {
+    // Nothing was ever sent in it.
+    if (stored.updatedAt === stored.createdAt) return;
+    void this.host.hooks.run("conversation-end", stored.id, {});
   }
 
   #create(input: CreateConversation): Promise<ConversationInfo> {
@@ -153,6 +178,7 @@ export class Conversations extends HostPart {
             409,
             "It is answering now. Stop it or wait for it to finish, then archive it.",
           );
+        if (conversation.archived !== true) this.#ended(conversation);
         conversation.archived = true;
         conversation.archivedAt = Date.now();
       } else if (patch.archived === false) {
@@ -232,6 +258,7 @@ export class Conversations extends HostPart {
       const stored = this.store.stored(state, id);
       if (id === this.store.coordinatorId)
         throw new WorkspaceError(409, "The coordinator cannot be deleted.");
+      if (stored.archived !== true) this.#ended(stored);
       await this.retire([id]);
       const folder = stored.folder;
       if (files && folder !== undefined) {
@@ -365,7 +392,8 @@ export class Conversations extends HostPart {
     });
     if (input.message === undefined) return created;
     // Only the owner edits a message, from the transcript.
-    await this.host.messages.send(created.id, input.message, OWNER_MESSAGE);
+    // A fork works in the folder of the conversation it came from: that one stays.
+    await this.#sendFirst(created.id, input.message, OWNER_MESSAGE, false);
     return this.info(
       this.store.state,
       this.store.stored(this.store.state, created.id),

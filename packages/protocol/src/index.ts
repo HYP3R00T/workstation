@@ -8,6 +8,7 @@ export * from "./base.ts";
 export * from "./conversations.ts";
 export * from "./coordinator.ts";
 export * from "./folders.ts";
+export * from "./hooks.ts";
 export * from "./machine.ts";
 export * from "./memory.ts";
 export * from "./models.ts";

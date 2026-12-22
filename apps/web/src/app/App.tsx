@@ -5,6 +5,7 @@ import type { Workspace } from "@workstation/protocol";
 import { ErrorBoundary } from "@workstation/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CommandProvider } from "@/commands/CommandProvider.tsx";
+import { HookQuestion } from "@/components/HookQuestion.tsx";
 import { SignedOut } from "@/features/account/SignedOut.tsx";
 import { ActivityPage } from "@/features/activity/ActivityPage.tsx";
 import { DEFAULT_FONT, useAppliedFonts } from "@/features/appearance/fonts.ts";
@@ -434,6 +435,7 @@ function Workbench({ conversation }: { conversation: Conversation }) {
               startDraft={conversation.startDraft}
             />
             <StudiosHost conversation={conversation} />
+            <HookQuestion />
             {firstRunDue && workspace !== undefined ? (
               <FirstRun
                 profile={workspace.profile}

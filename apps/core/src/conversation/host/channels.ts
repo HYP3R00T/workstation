@@ -2,7 +2,7 @@
 import type { Item, Page, ServerEvent } from "@workstation/protocol";
 import type { ConversationId } from "../../engine/durable.ts";
 import { WorkspaceError } from "../../shared/workspace-error.ts";
-import { Channel, IDLE_CHANNEL_MS, type WaitingAsks } from "../channel.ts";
+import { type AskWatch, Channel, IDLE_CHANNEL_MS } from "../channel.ts";
 import { context, HostPart } from "./part.ts";
 
 export type Client = (event: ServerEvent) => void;
@@ -13,19 +13,19 @@ export class Channels extends HostPart {
 
   async channel(id: number): Promise<Channel> {
     this.store.stored(this.store.state, id);
-    return this.openChannel(id, (waiting) => {
-      void this.host.questions
-        .syncQuestions(id, waiting)
-        .catch((error: unknown) =>
-          this.env.log.warn("could not update the questions", { error }),
-        );
+    return this.openChannel(id, {
+      changed: (waiting) => {
+        void this.host.questions
+          .syncQuestions(id, waiting)
+          .catch((error: unknown) =>
+            this.env.log.warn("could not update the questions", { error }),
+          );
+      },
+      hook: (callId) => this.host.hooks.question(id, callId),
     });
   }
 
-  openChannel(
-    id: number,
-    onWaiting?: (waiting: WaitingAsks) => void,
-  ): Promise<Channel> {
+  openChannel(id: number, asks?: AskWatch): Promise<Channel> {
     const open = this.open.get(id);
     if (open !== undefined) return open;
     const channel = (async () => {
@@ -35,7 +35,7 @@ export class Channels extends HostPart {
       );
       if (conversation === undefined)
         throw new WorkspaceError(404, "No such conversation.");
-      const opened = new Channel(conversation, this.env.log, onWaiting);
+      const opened = new Channel(conversation, this.env.log, asks);
       await opened.open();
       return opened;
     })();

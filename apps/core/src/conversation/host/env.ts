@@ -1,10 +1,11 @@
 // What the pieces of the host share and never change: Durable, the models, the tool catalog and the preferences.
-import { dirname } from "node:path";
+import { dirname, join } from "node:path";
 import type { ModelRef } from "@workstation/protocol";
 import { AgentService } from "../../agents/service.ts";
 import type { Models } from "../../engine/ai.ts";
 import type { Harness } from "../../engine/durable.ts";
 import type { ImageProcessor } from "../../engine/durable-tools.ts";
+import { HookService } from "../../hooks/service.ts";
 import type { Logger } from "../../logging/logger.ts";
 import type { BackgroundChoice } from "../../providers/background.ts";
 import type { ExtraModelChoice } from "../../providers/extra-models.ts";
@@ -34,6 +35,7 @@ export type HostEnv = {
   readonly tools: ToolCatalog;
   readonly skills: SkillService;
   readonly agents: AgentService;
+  readonly hooks: HookService;
   readonly secrets: SecretStore | undefined;
   readonly workstationFolder: (() => string) | undefined;
   /** The owner's folder was used on another computer, never on this one. */
@@ -48,9 +50,17 @@ export type HostEnv = {
 export const ownerFolder = (options: ConversationOptions): string =>
   options.workstationHome ?? dirname(dirname(options.storagePath));
 
+export const openHooks = (options: ConversationOptions): Promise<HookService> =>
+  HookService.open({
+    folder: join(ownerFolder(options), "hooks"),
+    file: options.hooksPath,
+    userHome: options.userHome,
+    log: options.log,
+  });
+
 export function hostEnv(
   options: ConversationOptions,
-  opened: Pick<HostEnv, "harness" | "tools" | "search" | "images">,
+  opened: Pick<HostEnv, "harness" | "tools" | "search" | "images" | "hooks">,
   state: () => WorkspaceState,
 ): HostEnv {
   const userHome =

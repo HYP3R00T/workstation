@@ -27,6 +27,7 @@ import {
   WorkspaceDoc,
   type WorkspaceState,
 } from "../workspace.ts";
+import { hookPoints } from "./hook-points.ts";
 import { context } from "./part.ts";
 import type { HostParts } from "./parts.ts";
 import { SIDE_LACKS } from "./tool-switches.ts";
@@ -95,6 +96,7 @@ export async function openEngine(
             }),
           ],
         }),
+        hookPoints(() => host()?.hooks),
         providerOptionsExtension(
           (id) => host()?.models.providerOptionsOf(id) ?? undefined,
         ),

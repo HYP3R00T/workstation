@@ -18,6 +18,7 @@ import {
 } from "../../tools/agent/tasks.ts";
 import {
   AskSignal,
+  answerKey,
   answerSummary,
   checkAnswer,
   decisionText,
@@ -452,7 +453,7 @@ export class Questions extends HostPart {
       const result = await this.env.harness.signal(
         waiting.taskId,
         AskSignal,
-        "answer",
+        answerKey(request.callId),
         {
           outcome,
           ...(value === undefined ? {} : { value }),
