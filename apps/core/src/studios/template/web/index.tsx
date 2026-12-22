@@ -10,21 +10,12 @@ import {
   Input,
 } from "@workstation/ui";
 import { ListTodoIcon, PlusIcon } from "lucide-react";
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, useState } from "react";
 import type { Item } from "../core/items.ts";
 
 export default function activate(ctx: StudioWebContext) {
-  /** The list as it is now, whoever changes it. */
-  function useItems() {
-    const [items, setItems] = useState<Item[]>();
-    useEffect(() => {
-      void ctx.api.get<Item[]>("/items").then(setItems, () => {});
-      return ctx.events.on((type, data) => {
-        if (type === "items") setItems(data as Item[]);
-      });
-    }, []);
-    return items;
-  }
+  /** The list as it is now, whoever changes it or takes a change back. */
+  const useItems = () => ctx.api.use<Item[]>("/items").data;
 
   function List() {
     const items = useItems();
@@ -45,7 +36,7 @@ export default function activate(ctx: StudioWebContext) {
 
     const add = async (event: FormEvent) => {
       event.preventDefault();
-      if (await run(() => ctx.api.post("/items", { text }))) setText("");
+      if (await run(() => ctx.actions.run("add_item", { text }))) setText("");
     };
 
     return (

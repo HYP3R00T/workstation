@@ -56,7 +56,11 @@ test("the template builds, and its screens and an agent share one list", async (
   assert.equal(on.webVersion, 1);
   assert.equal(on.widgets?.[0]?.id, "my-studio/open");
   const api = "/api/studios/my-studio/api";
-  await request("POST", `${api}/items`, { text: "From the screen" });
+  const add = (text: string) =>
+    request("POST", "/api/studios/my-studio/actions/add_item", {
+      args: { text },
+    });
+  await add("From the screen");
   const workspace = (await request<Workspace>("GET", "/api/workspace")).body;
   const sectionId = workspace.sections.find(
     (item) => item.projectId === on.projectId,
@@ -79,5 +83,16 @@ test("the template builds, and its screens and an agent share one list", async (
   assert.deepEqual((await request("GET", `${api}/items`)).body, [
     { id: 1, text: "From the screen", done: true },
     { id: 2, text: "From an agent", done: false },
+  ]);
+
+  // What is taken back stays so, also after the next change.
+  const undo = (redo = false) =>
+    request("POST", "/api/studios/my-studio/undo", { redo });
+  await undo();
+  await undo();
+  await add("Later");
+  assert.deepEqual((await request("GET", `${api}/items`)).body, [
+    { id: 1, text: "From the screen", done: false },
+    { id: 2, text: "Later", done: false },
   ]);
 });

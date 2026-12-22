@@ -1,23 +1,15 @@
-// The Core part: it keeps the list, serves it to the screens, and lets an agent add to it.
+// The Core part: it keeps the list in the studio's database, serves it to the screens, and lets the person and an agent
+// add to it with the same code.
 import type { StudioContext } from "@workstation/studio-api";
-import { addItem, type Item, setDone } from "./items.ts";
+import { addItem, listItems, setDone, TABLES } from "./items.ts";
 
-export default async function activate(ctx: StudioContext) {
-  let items = await ctx.storage.read<Item[]>("items", []);
-  const save = async (next: Item[]) => {
-    items = next;
-    await ctx.storage.write("items", items);
-    ctx.events.emit("items", items);
-    return items;
-  };
+export default function activate(ctx: StudioContext) {
+  ctx.db.migrate(TABLES);
 
-  ctx.routes.get("/items", () => items);
-  ctx.routes.post("/items", (request) =>
-    save(addItem(items, (request.body as { text: string }).text)),
-  );
+  ctx.routes.get("/items", () => listItems(ctx.db));
   ctx.routes.post("/done", (request) => {
     const { id, done } = request.body as { id: number; done: boolean };
-    return save(setDone(items, id, done));
+    setDone(ctx.db, id, done);
   });
 
   ctx.tools.register<{ text: string }>({
@@ -29,9 +21,10 @@ export default async function activate(ctx: StudioContext) {
       properties: { text: { type: "string", description: "The item." } },
       required: ["text"],
     },
-    run: async ({ text }) => {
-      const all = await save(addItem(items, text));
-      return `Added. The list now has ${all.length}.`;
+    action: { icon: "plus" },
+    run: ({ text }) => {
+      addItem(ctx.db, text);
+      return `Added. The list now has ${listItems(ctx.db).length}.`;
     },
   });
 }

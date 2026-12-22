@@ -4,11 +4,11 @@ A Workstation studio: a folder that adds screens and tools to Workstation. Keep 
 
 - `studio.json`: its name, the studio API it is written for, its two parts, and `programs`, the names of the programs it runs (such as `ffmpeg`), so that a missing one is pointed out. It can also name what else the studio brings: `widgets`, `skills`, `agents`, `hooks`, `settings`, `commands`, `schedules`, `providers`.
 - `core/items.ts`: what it does, as plain functions, tested in `core/items.test.ts`. Run the tests with `node --test` in this folder.
-- `core/index.ts`: runs in a process of its own. It keeps the data with `ctx.storage`, answers the screens with `ctx.routes`, and gives agents tools with `ctx.tools`.
-- `web/index.tsx`: the screens, and a widget for Home (`ctx.widgets.add`). They reach the data only through the routes, and follow changes with `ctx.events`.
+- `core/index.ts`: runs in a process of its own. It keeps the data in a database, `ctx.db` (a few values fit `ctx.storage`), answers the screens with `ctx.routes`, and gives agents tools with `ctx.tools`. A tool with `action` is the person's too: `ctx.actions.run`, `<ctx.actions.Button>` and the palette.
+- `web/index.tsx`: the screens, and a widget for Home (`ctx.widgets.add`). They read the data with `ctx.api.use("/items")`, which reads it again when it changes, and `ctx.select` tells the agent what is selected.
 
 A saved change is loaded within a second. When it fails, the last version that worked keeps running and the error is kept: read it with the `studios` tool.
 
 - Import types from `@workstation/studio-api`, always with `import type`. The screens may also import `react`, `lucide-react` and `@workstation/ui`, whose components and theme colors match the app (`bg-card`, `text-muted-foreground`). Style with Tailwind classes.
-- Keep nothing that matters in a variable alone: a reload loses it. Files the studio makes go in `ctx.dataFolder`, never beside its code.
+- Keep no data in a variable: a reload loses it, and undo, which works by itself for the database and `ctx.storage`, does not reach it. Files the studio makes go in `ctx.dataFolder`, never beside its code.
 - A program the studio starts must not hold up a route for more than 30 seconds: answer at once, and emit an event when it is done.
