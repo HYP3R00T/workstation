@@ -1,9 +1,8 @@
 ---
-
 name: workstation
 description: 'How each part of Workstation works. Read before you explain Workstation, or set up a schedule, skill, agent, studio or helper for the person.'
 metadata:
-version: "1.1.0"
+  version: "1.1.1"
 ---
 
 # Workstation, for agents

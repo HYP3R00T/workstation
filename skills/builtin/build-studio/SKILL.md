@@ -1,9 +1,8 @@
 ---
-
 name: build-studio
 description: 'Build or change a studio, a small app inside Workstation with screens of its own. Use when the person wants a place to do some work, such as editing videos, tracking reading or sorting photos.'
 metadata:
-version: "1.0.0"
+  version: "1.0.1"
 ---
 
 # Build a studio
