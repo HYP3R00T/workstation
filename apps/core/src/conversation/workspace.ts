@@ -52,6 +52,8 @@ export type StoredConversation = Omit<
 > & {
   /** Set once the owner named it, or it took its first message's words. */
   titled: boolean;
+  /** Stable key for replaying a standalone delegation without creating a second conversation. */
+  delegationKey?: string;
   /** Its own model and thinking level, copied from the default for new conversations when it was created. */
   model?: ModelRef;
   thinkingLevel?: string;

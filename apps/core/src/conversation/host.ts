@@ -645,7 +645,8 @@ export class ConversationHost {
             getSettings: options.admin.getSettings,
             setSetting: options.admin.setSetting,
           }),
-      createConversation: (input, from) => this.createConversation(input, from),
+      createConversation: (input, from, delegationKey) =>
+        this.createConversation(input, from, delegationKey),
       openProjectCoordinator: (projectId) =>
         this.openProjectCoordinator(projectId, {}),
       reportProject: (id, report) => this.#reportProject(id, report),
@@ -1801,7 +1802,7 @@ export class ConversationHost {
         ...(patch.result === undefined
           ? {}
           : { result: patch.result.trim().slice(0, 2000) }),
-        updatedAt: Date.now(),
+        updatedAt: Math.max(Date.now(), row.updatedAt + 1),
       };
       return { state: { ...state, work: putWork(work, item) }, result: item };
     });
@@ -1905,6 +1906,8 @@ export class ConversationHost {
         conversation.workerOf === undefined &&
         row.result === undefined &&
         row.state === "running" &&
+        // An edited/reopened row is ambiguous: never replace an intentional change with an old answer.
+        row.updatedAt === row.createdAt &&
         (ids === undefined || ids.includes(row.conversationId))
       );
     });
@@ -1956,7 +1959,8 @@ export class ConversationHost {
         (item) =>
           item.id === row.id &&
           item.state === "running" &&
-          item.result === undefined,
+          item.result === undefined &&
+          item.updatedAt === item.createdAt,
         report.failed ? "failed" : report.asks ? "blocked" : "done",
         report.text,
       );
@@ -2438,19 +2442,33 @@ export class ConversationHost {
   async createConversation(
     input: CreateConversation,
     from: Provenance,
+    delegationKey?: string,
   ): Promise<ConversationInfo> {
-    const created = await this.#create(input);
+    // The key is filed with the conversation before sending. A replay finds it and submit deduplicates by client ID.
+    const created = await this.#create(input, delegationKey);
     if (input.message === undefined) return created;
     await this.send(created.id, input.message, from);
     return this.#info(this.#state, this.#stored(this.#state, created.id));
   }
 
-  #create(input: CreateConversation): Promise<ConversationInfo> {
+  #create(
+    input: CreateConversation,
+    delegationKey?: string,
+  ): Promise<ConversationInfo> {
     return this.#change(async (state) => {
+      const existing =
+        delegationKey === undefined
+          ? undefined
+          : state.conversations.find(
+              (item) => item.delegationKey === delegationKey,
+            );
+      if (existing !== undefined)
+        return { state, result: this.#info(state, existing) };
       if (input.sectionId !== undefined) this.#section(state, input.sectionId);
       const now = Date.now();
       const draft: StoredConversation = {
         id: 0,
+        ...(delegationKey === undefined ? {} : { delegationKey }),
         ...(input.sectionId === undefined
           ? {}
           : { sectionId: input.sectionId }),
@@ -4174,6 +4192,7 @@ export class ConversationHost {
   #info(state: WorkspaceState, stored: StoredConversation): ConversationInfo {
     const {
       titled: _titled,
+      delegationKey: _delegationKey,
       model: own,
       thinkingLevel: _level,
       tools: _tools,

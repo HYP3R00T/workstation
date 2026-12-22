@@ -100,6 +100,7 @@ test("restart recovers a legacy standalone answer without overwriting a delibera
       const row = workspace.work.find((item) => item.id === id);
       assert.ok(row);
       row.state = "running";
+      row.updatedAt = row.createdAt; // the original row has not been manually changed
       delete row.outcome;
       delete row.result;
       delete row.handoffs; // historical standalone rows had only the client ID in the input entry
@@ -156,6 +157,214 @@ test("restart recovers a legacy standalone answer without overwriting a delibera
   } finally {
     await core.close();
     const { rm } = await import("node:fs/promises");
+    await rm(s.base, { recursive: true, force: true });
+  }
+});
+
+for (const point of ["before submission", "after submission"] as const) {
+  test(`standalone creation replays after interruption ${point}`, async () => {
+    const { startCore } = await import("../core.ts");
+    const { silentLogger } = await import("../logging/logger.ts");
+    const { join } = await import("node:path");
+    const { mkdtemp, rm } = await import("node:fs/promises");
+    const { tmpdir } = await import("node:os");
+    const { spawn } = await import("node:child_process");
+    const { fileURLToPath } = await import("node:url");
+    const { signIn, allItems } = await import("../testing/helpers.ts");
+    const base = await mkdtemp(join(tmpdir(), "ws-standalone-crash-"));
+    let core: Awaited<ReturnType<typeof startCore>> | undefined;
+    try {
+      const script = `
+      import { startCore } from "./apps/core/src/core.ts";
+      import { silentLogger } from "./apps/core/src/logging/logger.ts";
+      import { signIn } from "./apps/core/src/testing/helpers.ts";
+      import { ConversationHost } from "./apps/core/src/conversation/host.ts";
+      import { randomUUID } from "node:crypto";
+      import { writeSync } from "node:fs";
+      const core = await startCore({ scripted: true, home: process.argv[1], port: 0, stubTokensPerSecond: 0, stubToolLineDelayMs: 0, log: silentLogger, picker: null, opener: null });
+      const cookie = await signIn(core.url, core.home.token);
+      const request = (path, method = "GET", body) => fetch(core.url + path, { method, headers: { cookie, origin: core.url, "content-type": "application/json" }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+      const prefs = await (await request("/api/preferences")).json();
+      await request("/api/preferences", "PATCH", { revision: prefs.revision, set: { "coordinator.adminMode": "full" } });
+      const workspace = await (await request("/api/workspace")).json();
+      if (process.argv[2] === "before submission") {
+        const send = ConversationHost.prototype.send;
+        ConversationHost.prototype.send = async function (id, message, from) {
+          if (from.wake === "delegation") {
+            writeSync(1, "CRASH:" + id + ":" + workspace.coordinator + "\\n");
+            process.exit(42);
+          }
+          return await send.call(this, id, message, from);
+        };
+      } else {
+        const original = ConversationHost.prototype.createConversation;
+        ConversationHost.prototype.createConversation = async function (...args) {
+          const conversation = await original.apply(this, args);
+          writeSync(1, "CRASH:" + conversation.id + ":" + workspace.coordinator + "\\n");
+          process.exit(42);
+        };
+      }
+      await request("/api/conversations/" + workspace.coordinator + "/messages", "POST", { clientId: randomUUID(), text: 'admin admin_delegate {"title":"Crash replay","prompt":"short: replay original"}' });
+      await new Promise(() => {});
+    `;
+      const child = spawn(
+        process.execPath,
+        ["--input-type=module", "-e", script, join(base, "data"), point],
+        {
+          cwd: fileURLToPath(new URL("../../../../", import.meta.url)),
+          timeout: 15000,
+        },
+      );
+      let output = "";
+      child.stdout.on("data", (chunk: Buffer) => {
+        output += chunk.toString();
+      });
+      child.stderr.on("data", (chunk: Buffer) => {
+        output += chunk.toString();
+      });
+      const code = await new Promise<number | null>((resolve) =>
+        child.on("close", resolve),
+      );
+      assert.equal(code, 42, output);
+      const match = /CRASH:(\d+):(\d+)/.exec(output);
+      assert.ok(match, output);
+      const originalId = Number(match[1]);
+      const athena = Number(match[2]);
+      core = await startCore({
+        scripted: true,
+        home: join(base, "data"),
+        port: 0,
+        stubTokensPerSecond: 0,
+        stubToolLineDelayMs: 0,
+        log: silentLogger,
+        picker: null,
+        opener: null,
+      });
+      const cookie = await signIn(core.url, core.home.token);
+      const coreUrl = core.url;
+      const result = await until(
+        async () =>
+          (await allItems(coreUrl, cookie, 100, athena)).find(
+            (item) =>
+              item.kind === "toolResult" && item.name === "admin_delegate",
+          ),
+        10000,
+        "replayed delegation",
+      );
+      assert.equal(result.kind, "toolResult");
+      assert.match(
+        result.output.text,
+        new RegExp(`\\[conversation:${originalId}\\]`),
+      );
+      const workspace = (await (
+        await fetch(`${core.url}/api/workspace`, { headers: { cookie } })
+      ).json()) as {
+        conversations: Array<{ id: number; title: string }>;
+        work: Array<{ conversationId?: number }>;
+      };
+      assert.equal(
+        workspace.conversations.filter((c) => c.title === "Crash replay")
+          .length,
+        1,
+      );
+      const rows = workspace.work.filter(
+        (w) => w.conversationId === originalId,
+      );
+      assert.equal(rows.length, 1);
+      const handoff = (rows[0] as { handoffs?: string[] }).handoffs?.[0];
+      assert.ok(handoff);
+      const database = core.data.durable;
+      await core.close();
+      const { DatabaseSync } = await import("node:sqlite");
+      const db = new DatabaseSync(database, { readOnly: true });
+      try {
+        const count = db
+          .prepare(
+            "SELECT COUNT(*) AS count FROM submissions WHERE request_id = ?",
+          )
+          .get(handoff) as { count: number };
+        assert.equal(count.count, 1);
+      } finally {
+        db.close();
+      }
+    } finally {
+      await core?.close();
+      await rm(base, { recursive: true, force: true });
+    }
+  });
+}
+
+test("restart does not overwrite a manually reopened row without a result", async () => {
+  const { DatabaseSync } = await import("node:sqlite");
+  const { join } = await import("node:path");
+  const { rm } = await import("node:fs/promises");
+  const { startCore } = await import("../core.ts");
+  const { silentLogger } = await import("../logging/logger.ts");
+  const { signIn } = await import("../testing/helpers.ts");
+  const s = await scriptedCore({ adminMode: "full" });
+  let core = s.core;
+  try {
+    const result = await s.tool(
+      (await s.workspace()).coordinator,
+      "admin_delegate",
+      { title: "Reopened", prompt: "short: original answer" },
+    );
+    const id = /\[work:([^\]]+)\]/.exec(result.text)?.[1];
+    assert.ok(id);
+    await until(
+      async () =>
+        (await s.workspace()).work?.find(
+          (row) => row.id === id && row.state === "done",
+        ),
+      10000,
+      "initial settlement",
+    );
+    const database = core.data.durable;
+    await core.close();
+    const db = new DatabaseSync(database);
+    try {
+      const stored = db
+        .prepare(
+          `SELECT r.content FROM document_revisions r JOIN documents d ON d.id = r.document_id WHERE d.kind = 'workstation.workspace' ORDER BY r.seq DESC LIMIT 1`,
+        )
+        .get() as { content: string };
+      const workspace = JSON.parse(stored.content) as {
+        work: Array<Record<string, unknown>>;
+      };
+      const row = workspace.work.find((item) => item.id === id);
+      assert.ok(row);
+      row.state = "running";
+      row.updatedAt = Number(row.createdAt) + 1;
+      delete row.outcome;
+      delete row.result;
+      db.prepare(
+        `UPDATE document_revisions SET content = ? WHERE document_id = (SELECT id FROM documents WHERE kind = 'workstation.workspace')`,
+      ).run(JSON.stringify(workspace));
+    } finally {
+      db.close();
+    }
+    core = await startCore({
+      scripted: true,
+      home: join(s.base, "data"),
+      port: 0,
+      stubTokensPerSecond: 0,
+      stubToolLineDelayMs: 0,
+      log: silentLogger,
+      picker: null,
+      opener: null,
+    });
+    const cookie = await signIn(core.url, core.home.token);
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    const workspace = (await (
+      await fetch(`${core.url}/api/workspace`, { headers: { cookie } })
+    ).json()) as {
+      work: Array<{ id: string; state: string; result?: string }>;
+    };
+    const row = workspace.work.find((item) => item.id === id);
+    assert.equal(row?.state, "running");
+    assert.equal(row?.result, undefined);
+  } finally {
+    await core.close();
     await rm(s.base, { recursive: true, force: true });
   }
 });
