@@ -107,7 +107,7 @@ test("the folder is made once, never overwritten, and is no git repository of it
   }
 });
 
-test("an untouched operating.md follows the built-in one; an edited one waits for the owner", async () => {
+test("an untouched operating.md follows the built-in one; an edited one without a known base waits for the owner", async () => {
   const root = await mkdtemp(join(tmpdir(), "ws-coordinator-"));
   const profile = {
     name: "Athena",
@@ -138,6 +138,61 @@ test("an untouched operating.md follows the built-in one; an edited one waits fo
     assert.equal(
       await readFile(coordinatorFile(root, "operating"), "utf8"),
       "mine",
+    );
+    assert.equal(await operatingOutdated(root), true);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("an edited operating.md takes the built-in file's changes by a three-way merge; a conflict waits for the owner", async () => {
+  const root = await mkdtemp(join(tmpdir(), "ws-coordinator-"));
+  const profile = {
+    name: "Athena",
+    avatar: "Briar",
+    color: "default" as const,
+  };
+  const shipped = builtinOperating();
+  const line = "Report completion only when you have a result.";
+  assert.ok(shipped.includes(line));
+  // The built-in file as it was when operating.md was made: one line differs from today's.
+  const base = shipped.replace(line, "Report back when you can.");
+  const seedFrom = (text: string) =>
+    writeFile(
+      join(coordinatorFolder(root), ".workstation.json"),
+      JSON.stringify({ operating: hashOf(text), base: text }),
+    );
+  try {
+    await ensureCoordinatorFolder(root, { profile });
+    // Her own line added at the end: both her line and the new built-in text stay.
+    await writeFile(
+      coordinatorFile(root, "operating"),
+      `${base}- Her own rule.\n`,
+    );
+    await seedFrom(base);
+    assert.equal(await operatingOutdated(root), true);
+    await ensureCoordinatorFolder(root, { profile });
+    assert.equal(
+      await readFile(coordinatorFile(root, "operating"), "utf8"),
+      `${shipped}- Her own rule.\n`,
+    );
+    assert.equal(await operatingOutdated(root), false);
+    // The next built-in change merges from the text kept this time.
+    const seedText = JSON.parse(
+      await readFile(
+        join(coordinatorFolder(root), ".workstation.json"),
+        "utf8",
+      ),
+    ) as { base?: string };
+    assert.equal(seedText.base, shipped);
+    // She changed the very line the built-in file changed: a conflict, so the file stays and the page says so.
+    const hers = base.replace("Report back when you can.", "Report hourly.");
+    await writeFile(coordinatorFile(root, "operating"), hers);
+    await seedFrom(base);
+    await ensureCoordinatorFolder(root, { profile });
+    assert.equal(
+      await readFile(coordinatorFile(root, "operating"), "utf8"),
+      hers,
     );
     assert.equal(await operatingOutdated(root), true);
   } finally {

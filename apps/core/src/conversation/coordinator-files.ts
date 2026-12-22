@@ -9,10 +9,21 @@
 // The folder is part of the owner's folder, which they may track with git as one repository; Core makes no commits of
 // its own. The files are the truth; Core keeps a copy in the workspace and reads them before she answers.
 // A project's Lead has one such file, `lead.md` beside the project's notes. See docs/discovery/coordinator-files.md.
+import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { mkdir, readFile, rename, stat, writeFile } from "node:fs/promises";
+import {
+  mkdir,
+  mkdtemp,
+  readFile,
+  rename,
+  rm,
+  stat,
+  writeFile,
+} from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve, sep } from "node:path";
+import { promisify } from "node:util";
 import type {
   CoordinatorProfile,
   InstructionSection,
@@ -40,7 +51,7 @@ export function leadFile(root: string, projectName: string): string {
   return join(root, "projects", folderName(projectName, "project"), "lead.md");
 }
 
-/** Where Core records what it seeded the folder from: the built-in operating file's hash. */
+/** Where Core records what it seeded the folder from: the built-in operating file's hash, and its text. */
 const SEED_FILE = ".workstation.json";
 
 /** The built-in operating instructions, as shipped. */
@@ -198,8 +209,8 @@ export type Seed = {
 /**
  * Makes her folder and its files when missing: persona.md from her name and the owner's instructions for her,
  * operating.md from the built-in profile, and topics/. A file that is already there is left alone, so this can run on
- * every start; the one exception is an operating.md nobody has changed since it was made, which follows the built-in
- * file when that changes.
+ * every start. When the built-in operating file changes, an operating.md nobody changed follows it, and an edited one
+ * takes its changes with a three-way merge; only a conflicting one waits for the owner.
  */
 export async function ensureCoordinatorFolder(
   root: string,
@@ -215,15 +226,13 @@ export async function ensureCoordinatorFolder(
   if (current === undefined) {
     const shipped = builtinOperating();
     await writeText(operating, shipped);
-    await writeSeed(root, hashOf(shipped));
+    await writeSeed(root, shipped);
   } else {
     const seeded = await seedOf(root);
-    if (
-      seeded !== undefined &&
-      hashOf(current) === seeded &&
-      seeded !== hashOf(builtinOperating())
-    ) {
-      await resetOperating(root);
+    const shipped = builtinOperating();
+    if (seeded !== undefined && seeded !== hashOf(shipped)) {
+      if (hashOf(current) === seeded) await resetOperating(root);
+      else await mergeOperating(root, current, seeded, shipped);
     }
   }
   const topics = join(folder, "topics", "README.md");
@@ -234,22 +243,111 @@ export async function ensureCoordinatorFolder(
     );
 }
 
-/** The hash of the built-in operating file operating.md was made from, when Core recorded one. */
-async function seedOf(root: string): Promise<string | undefined> {
+type SeedRecord = { operating?: string; base?: string };
+
+async function readSeed(root: string): Promise<SeedRecord | undefined> {
   const text = await readText(join(coordinatorFolder(root), SEED_FILE));
   if (text === undefined) return undefined;
   try {
-    return (JSON.parse(text) as { operating?: string }).operating;
+    return JSON.parse(text) as SeedRecord;
   } catch {
     return undefined;
   }
 }
 
-async function writeSeed(root: string, operating: string): Promise<void> {
+/** The hash of the built-in operating file operating.md was made from, when Core recorded one. */
+async function seedOf(root: string): Promise<string | undefined> {
+  return (await readSeed(root))?.operating;
+}
+
+/** Records the built-in file operating.md now stands on: its hash, and its text for the next three-way merge. */
+async function writeSeed(root: string, shipped: string): Promise<void> {
   await writeText(
     join(coordinatorFolder(root), SEED_FILE),
-    `${JSON.stringify({ operating }, null, 2)}\n`,
+    `${JSON.stringify({ operating: hashOf(shipped), base: shipped }, null, 2)}\n`,
   );
+}
+
+const run = promisify(execFile);
+
+/**
+ * The built-in text operating.md was made from: kept beside it since Core began recording it, or found by its hash in
+ * the history of the repository Workstation runs from.
+ */
+async function baseOf(
+  root: string,
+  seeded: string,
+): Promise<string | undefined> {
+  const kept = (await readSeed(root))?.base;
+  if (kept !== undefined && hashOf(kept) === seeded) return kept;
+  const file = profileFile("athena");
+  const folder = dirname(file);
+  try {
+    const { stdout } = await run(
+      "git",
+      ["-C", folder, "log", "--format=%H", "-n", "200", "--", file],
+      { maxBuffer: 1 << 20 },
+    );
+    const { stdout: top } = await run("git", [
+      "-C",
+      folder,
+      "rev-parse",
+      "--show-toplevel",
+    ]);
+    const path = relative(top.trim(), file).split(sep).join("/");
+    for (const commit of stdout.split("\n").filter(Boolean)) {
+      const { stdout: text } = await run(
+        "git",
+        ["-C", folder, "show", `${commit}:${path}`],
+        { maxBuffer: 1 << 22 },
+      );
+      if (hashOf(text) === seeded) return text;
+    }
+  } catch {
+    // Not a git checkout, or git is missing: there is no base to merge from.
+  }
+  return undefined;
+}
+
+/**
+ * Brings the built-in file's changes into an operating.md someone edited, with a three-way merge from the built-in
+ * text it was made from. Clean, the edits and the new built-in text both stay. On a conflict, or without that base,
+ * nothing changes and the page offers the replacement as before.
+ */
+async function mergeOperating(
+  root: string,
+  current: string,
+  seeded: string,
+  shipped: string,
+): Promise<void> {
+  const base = await baseOf(root, seeded);
+  if (base === undefined) return;
+  const folder = await mkdtemp(join(tmpdir(), "ws-operating-"));
+  try {
+    const paths = {
+      current: join(folder, "current.md"),
+      base: join(folder, "base.md"),
+      shipped: join(folder, "shipped.md"),
+    };
+    await writeFile(paths.current, current);
+    await writeFile(paths.base, base);
+    await writeFile(paths.shipped, shipped);
+    let merged: string;
+    try {
+      ({ stdout: merged } = await run(
+        "git",
+        ["merge-file", "-p", paths.current, paths.base, paths.shipped],
+        { maxBuffer: 1 << 22 },
+      ));
+    } catch {
+      // A conflict (a positive exit) or a failure: leave the file to the owner.
+      return;
+    }
+    await writeText(coordinatorFile(root, "operating"), merged);
+    await writeSeed(root, shipped);
+  } finally {
+    await rm(folder, { recursive: true, force: true });
+  }
 }
 
 /** Whether the built-in operating file changed since operating.md was made from it. */
@@ -262,5 +360,5 @@ export async function operatingOutdated(root: string): Promise<boolean> {
 export async function resetOperating(root: string): Promise<void> {
   const shipped = builtinOperating();
   await writeText(coordinatorFile(root, "operating"), shipped);
-  await writeSeed(root, hashOf(shipped));
+  await writeSeed(root, shipped);
 }
