@@ -13,7 +13,7 @@ export function schedulesRoutes({ on, options }: Api): void {
   on("GET", "/api/schedules", () => ({ schedules: scheduler.list() }));
   on("POST", "/api/schedules/preview", async (c) => {
     const { when } = await c.body(z.object({ when: ScheduleWhen }));
-    const nextAt = scheduler.preview(when);
+    const nextAt = await scheduler.preview(when);
     return nextAt === undefined ? {} : { nextAt };
   });
   on(

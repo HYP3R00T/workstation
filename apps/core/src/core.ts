@@ -13,6 +13,7 @@ import {
 import { Auth, sessionCookieName } from "./auth/auth.ts";
 import { admin } from "./builtins/admin/ops.ts";
 import {
+  createLook,
   extraModels,
   Scheduler,
   scheduleItem,
@@ -350,9 +351,28 @@ export async function startCore(
             from,
           );
           await opened.inbox.addInbox(scheduleItem(created.id, text, from));
+          return { conversationId: created.id };
         },
+        look: createLook(
+          (id) =>
+            opened.workspace().projects.find((item) => item.id === id)
+              ?.folders ?? [],
+        ),
+        failing: (item) =>
+          opened.inbox.addInbox({
+            kind: "schedule",
+            conversationId:
+              item.where.kind === "conversation"
+                ? item.where.conversationId
+                : opened.workspace().coordinator,
+            title: item.title ?? "Schedule",
+            text: item.lastError ?? "It failed twice in a row.",
+            outcome: "stopped",
+            scheduleId: item.id,
+          }),
       },
     });
+    opened.runs.onEnded = (id, error) => void scheduler?.ended(id, error);
     scheduling.scheduler = scheduler;
     scheduling.workspace = () => opened.workspace();
     let url = "";

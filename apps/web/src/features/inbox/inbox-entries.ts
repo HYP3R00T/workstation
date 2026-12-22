@@ -157,14 +157,19 @@ export function useEntries(workspace: Workspace | undefined) {
         key: `i${item.id}`,
         conversationId: item.conversationId,
         title: item.title,
-        from: where(item.conversationId),
+        from:
+          item.scheduleId === undefined
+            ? where(item.conversationId)
+            : "Schedules",
         line:
-          item.kind === "worker_report" && item.outcome !== undefined
-            ? `${SAYS[item.outcome]}: ${item.text}`
-            : item.text,
+          item.scheduleId !== undefined
+            ? `Failed again: ${item.text}`
+            : item.kind === "worker_report" && item.outcome !== undefined
+              ? `${SAYS[item.outcome]}: ${item.text}`
+              : item.text,
         at: item.at,
         kind:
-          item.kind === "schedule"
+          item.kind === "schedule" && item.outcome === undefined
             ? "schedule"
             : item.kind === "studio"
               ? "studio"

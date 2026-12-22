@@ -26,7 +26,13 @@ import {
 } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { chosenSchedule } from "./chosen.ts";
-import { friendlyTime, missedText, nextText, whenText } from "./form.ts";
+import {
+  friendlyTime,
+  missedText,
+  nextText,
+  onEvent,
+  whenText,
+} from "./form.ts";
 import { ScheduleDialog } from "./ScheduleDialog.tsx";
 import { useSchedules } from "./use-schedules.ts";
 
@@ -284,7 +290,8 @@ export function SchedulesPage({
             <Field title="When">
               <p>{whenText(chosen.when)}</p>
               <p className="text-xs text-muted-foreground">
-                Next: {nextText(chosen, now)}
+                {onEvent(chosen.when) ? "" : "Next: "}
+                {nextText(chosen, now)}
                 {missedText(chosen) === undefined
                   ? ""
                   : ` · ${missedText(chosen)}`}

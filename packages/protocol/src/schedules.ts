@@ -1,9 +1,15 @@
 // Schedules: work that starts by itself.
 import { z } from "zod";
 
+/** What on GitHub starts a schedule. */
+export const GitHubEvent = z.enum(["issue", "pull", "comment", "check"]);
+
+export type GitHubEvent = z.infer<typeof GitHubEvent>;
+
 /**
- * When a schedule fires: once at a time, every so many minutes or hours, or on a cron expression (five fields:
- * minute, hour, day of month, month, day of week) in a time zone.
+ * When a schedule fires: once at a time, every so many minutes or hours, on a cron expression (five fields: minute,
+ * hour, day of month, month, day of week) in a time zone, or on an event: a new file in a folder, or a new issue, pull
+ * request, comment by someone else or failed check in a project's GitHub repository.
  */
 export const ScheduleWhen = z.discriminatedUnion("kind", [
   z.object({
@@ -21,6 +27,17 @@ export const ScheduleWhen = z.discriminatedUnion("kind", [
     expression: z.string().trim().min(1).max(120),
     /** An IANA zone such as `Europe/Berlin`; this computer's own when left out. */
     timezone: z.string().trim().min(1).max(80).optional(),
+  }),
+  z.object({
+    kind: z.literal("file"),
+    folder: z.string().trim().min(1, "Choose a folder.").max(4096),
+    /** Only names like this, such as `*.pdf`. */
+    match: z.string().trim().min(1).max(200).optional(),
+  }),
+  z.object({
+    kind: z.literal("github"),
+    projectId: z.string().min(1),
+    event: GitHubEvent,
   }),
 ]);
 
@@ -90,12 +107,14 @@ export const Schedule = z.object({
   missed: ScheduleMissed,
   enabled: z.boolean(),
   createdAt: z.number(),
-  /** The next run, or none for one that is off or finished. */
+  /** The next run, or none for one that is off, finished or starts on an event. */
   nextAt: z.number().optional(),
   lastRunAt: z.number().optional(),
   /** What the last run did: `started`, `queued` (the conversation was busy) or `failed`. */
   lastStatus: z.enum(["started", "queued", "failed"]).optional(),
   lastError: z.string().optional(),
+  /** How often in a row it failed: it could not start, or its run ended with an error. */
+  failures: z.number().int().optional(),
   /** A one-off that has run. */
   done: z.boolean().optional(),
   /** Its recent runs, newest first, at most ten; Run now's among them. */

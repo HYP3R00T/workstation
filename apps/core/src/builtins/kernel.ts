@@ -5,6 +5,7 @@ export { ADMIN_TOOLS, adminTools, isAdminTool } from "./admin/admin.ts";
 export { admin, type ProjectReport } from "./admin/ops.ts";
 export { extraModels } from "./models/tool.ts";
 export { builtinQuestion } from "./questions.ts";
+export { createLook } from "./schedule/events.ts";
 export {
   ScheduleError,
   Scheduler,

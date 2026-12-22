@@ -2,7 +2,7 @@
 name: workstation
 description: 'How each part of Workstation works. Read before you explain Workstation, or set up a schedule, skill, hook, agent, studio or helper for the person.'
 metadata:
-  version: "1.3.0"
+  version: "1.4.0"
 ---
 
 # Workstation, for agents
@@ -19,6 +19,8 @@ A studio is a small app inside Workstation with screens of its own, a project fo
 ## Schedules
 
 `schedule` sends a prompt later or again and again: a reminder, a check, a weekly report. The prompt runs as a message to an agent, so write it complete: what to look at, what to do, what to say when there is nothing to say. It may use `$skill` and `#agent`. The person sees them all under Schedules, and what they produced in the Inbox.
+
+A schedule can also start on an event: a new file in a folder, or a new issue, pull request, comment or failed check in a project's GitHub repository. What is new is added to the prompt. When the work writes files, let it write into another folder than the one it watches, or name only the wanted files with `match`.
 
 A schedule runs while Workstation runs. Work that must happen when it is off belongs to the system's own timers.
 

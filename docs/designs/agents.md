@@ -48,6 +48,16 @@ Output is kept in `~/.workstation/core/commands` for a week, the newest 5 to 10 
 
 A folder counts with everything in it, but hidden files, `node_modules` and `__pycache__`.
 
+## Schedules
+
+A schedule sends its prompt at a time, on a repeat, or on an event, into a conversation or a new one each time (`builtins/schedule`). The Schedules page and the `schedule` tool use the same store.
+
+An event is a new file in a folder, or a new issue, pull request, comment by someone else or failed check in a project's GitHub repository. Core looks for it: in a folder every 30 seconds, on GitHub every five minutes through the owner's `gh`. A schedule remembers what it has seen, and what was there when it was made is not news. The prompt gets a list of what is new, all of it in one run. A file that is still being written waits for the next look. Nothing listens for calls from outside.
+
+An event schedule can start itself, such as when its work writes into the folder it watches. One that ran ten times within half an hour is switched off, and the owner is told. The owner's own comments never count, because an agent comments as the owner.
+
+A schedule fails when it cannot start, cannot look, or its run ends with an error. The second failure in a row puts one item in the Inbox, and no more until it has worked again. Being offline is not a failure.
+
 ## Agent files
 
 A Markdown file with frontmatter, in the format Claude Code reads. The body is the agent's instructions.

@@ -10,6 +10,7 @@ import type {
 import {
   cn,
   DialogShell,
+  IconButton,
   Input,
   Label,
   Segmented,
@@ -23,6 +24,9 @@ import {
 import {
   CalendarClockIcon,
   ClockIcon,
+  FilePlusIcon,
+  FolderOpenIcon,
+  GitPullRequestIcon,
   HistoryIcon,
   MessageSquarePlusIcon,
   MessageSquareTextIcon,
@@ -32,12 +36,15 @@ import {
   SlidersHorizontalIcon,
 } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
+import { FolderChooser } from "@/components/FolderChooser.tsx";
 import { request } from "@/lib/api.ts";
 import {
   emptyForm,
   type FormState,
   formOf,
   friendlyTime,
+  GITHUB_EVENTS,
+  onEvent,
   requestOf,
   whenOf,
 } from "./form.ts";
@@ -186,8 +193,10 @@ function usePreview(form: FormState): {
         key,
         text:
           nextAt === undefined
-            ? "It would not run."
-            : `${friendlyTime(nextAt, Date.now())} (${new Date(nextAt).toLocaleDateString()})`,
+            ? onEvent(rule)
+              ? "Starts with the next one"
+              : "It would not run."
+            : `Next run ${friendlyTime(nextAt, Date.now())} (${new Date(nextAt).toLocaleDateString()})`,
       });
     }, 300);
     return () => {
@@ -195,6 +204,9 @@ function usePreview(form: FormState): {
       clearTimeout(timer);
     };
   }, [key]);
+  // Nothing chosen yet is not a mistake; Create says what is missing.
+  if (form.kind === "file" && form.folder === "") return {};
+  if (form.kind === "github" && form.projectId === "") return {};
   if ("error" in when) return { problem: when.error };
   return state?.key === key ? state : {};
 }
@@ -219,6 +231,7 @@ export function ScheduleDialog({
   );
   const [problem, setProblem] = useState<string>();
   const [busy, setBusy] = useState(false);
+  const [choosing, setChoosing] = useState(false);
   const set = (patch: Partial<FormState>) =>
     setForm((current) => ({ ...current, ...patch }));
   const preview = usePreview(form);
@@ -285,6 +298,18 @@ export function ScheduleDialog({
               hint: "A cron rule",
             },
             { value: "once", label: "Once", icon: <CalendarClockIcon /> },
+            {
+              value: "file",
+              label: "New file",
+              icon: <FilePlusIcon />,
+              hint: "When a file appears in a folder",
+            },
+            {
+              value: "github",
+              label: "GitHub",
+              icon: <GitPullRequestIcon />,
+              hint: "When something is new on GitHub",
+            },
           ]}
           onChange={(kind) => set({ kind })}
         />
@@ -347,6 +372,75 @@ export function ScheduleDialog({
             </Field>
           </div>
         ) : null}
+        {form.kind === "file" ? (
+          <div className="grid grid-cols-[1fr_auto_10rem] items-end gap-2">
+            <Field label="Folder" htmlFor="schedule-folder">
+              <Input
+                id="schedule-folder"
+                className="h-10 font-mono text-xs"
+                value={form.folder}
+                onChange={(event) => set({ folder: event.target.value })}
+              />
+            </Field>
+            <IconButton
+              type="button"
+              label="Choose a folder"
+              className="size-10"
+              onClick={() => setChoosing(true)}
+            >
+              <FolderOpenIcon />
+            </IconButton>
+            <Field label="Only names like" htmlFor="schedule-match">
+              <Input
+                id="schedule-match"
+                className="h-10 font-mono text-xs"
+                value={form.match}
+                placeholder="*.pdf"
+                onChange={(event) => set({ match: event.target.value })}
+              />
+            </Field>
+            <FolderChooser
+              open={choosing}
+              start={form.folder === "" ? undefined : form.folder}
+              onChoose={([folder]) => {
+                setChoosing(false);
+                if (folder !== undefined) set({ folder });
+              }}
+              onClose={() => setChoosing(false)}
+            />
+          </div>
+        ) : null}
+        {form.kind === "github" ? (
+          <div className="grid grid-cols-2 gap-4">
+            <Field label="Project" htmlFor="schedule-project">
+              <Choose
+                id="schedule-project"
+                label="Project"
+                value={form.projectId}
+                items={(workspace?.projects ?? []).map((item) => ({
+                  value: item.id,
+                  label: item.name,
+                }))}
+                placeholder="Choose a project"
+                onChange={(projectId) => set({ projectId })}
+              />
+            </Field>
+            <Field label="Event" htmlFor="schedule-event">
+              <Choose
+                id="schedule-event"
+                label="Event"
+                value={form.event}
+                items={Object.entries(GITHUB_EVENTS).map(([value, label]) => ({
+                  value,
+                  label,
+                }))}
+                onChange={(event) =>
+                  set({ event: event as FormState["event"] })
+                }
+              />
+            </Field>
+          </div>
+        ) : null}
         <p
           role={preview.problem === undefined ? undefined : "alert"}
           className={cn(
@@ -361,7 +455,7 @@ export function ScheduleDialog({
           ) : preview.text === undefined ? null : (
             <>
               <ClockIcon />
-              Next run {preview.text}
+              {preview.text}
             </>
           )}
         </p>

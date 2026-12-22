@@ -16,8 +16,10 @@ import {
 } from "@workstation/ui";
 import { CheckIcon, ExternalLinkIcon, InboxIcon } from "lucide-react";
 import { useEffect } from "react";
+import { chosenSchedule } from "@/features/schedules/chosen.ts";
 import { ago } from "@/lib/ago.ts";
 import { markInboxRead, updateWork } from "@/state/inbox.ts";
+import { useShell } from "@/state/shell.ts";
 import { ProposalCard, Question } from "./entry-cards.tsx";
 import { EntryIcon } from "./InboxList.tsx";
 import {
@@ -37,10 +39,19 @@ export function InboxPage({
   onOpen: (conversationId: number) => void;
 }) {
   const { entries, now } = useEntries(workspace);
+  const shell = useShell();
   const tab = tabStore.use();
   const list = entries[tab];
   const chosen = useChosen(list);
   const index = chosen === undefined ? -1 : list.indexOf(chosen);
+  const openEntry = (entry: Entry) => {
+    const scheduleId = entry.item?.scheduleId;
+    if (scheduleId === undefined) return onOpen(entry.conversationId);
+    chosenSchedule.set(scheduleId);
+    shell.selectActivity("schedules");
+  };
+  const openLabel =
+    chosen?.item?.scheduleId === undefined ? "Open thread" : "Open schedule";
   const done = (entry: Entry) => {
     if (entry.item !== undefined) void markInboxRead({ ids: [entry.item.id] });
     else if (entry.kind === "error")
@@ -64,7 +75,7 @@ export function InboxPage({
         const next = list[index + (event.key === "j" ? 1 : -1)];
         if (next !== undefined) chosenStore.set(next.key);
       } else if (event.key === "Enter" && chosen !== undefined)
-        onOpen(chosen.conversationId);
+        openEntry(chosen);
       else if (event.key === "e" && chosen !== undefined) done(chosen);
       else return;
       event.preventDefault();
@@ -97,13 +108,9 @@ export function InboxPage({
       <PageHeader
         trail={[chosen.from, chosen.title]}
         actions={
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => onOpen(chosen.conversationId)}
-          >
+          <Button variant="ghost" size="sm" onClick={() => openEntry(chosen)}>
             <ExternalLinkIcon />
-            Open thread
+            {openLabel}
           </Button>
         }
       />
@@ -136,8 +143,8 @@ export function InboxPage({
                 {chosen.line}
               </p>
               <div className="flex gap-2 pt-1">
-                <Button size="sm" onClick={() => onOpen(chosen.conversationId)}>
-                  Open thread
+                <Button size="sm" onClick={() => openEntry(chosen)}>
+                  {openLabel}
                 </Button>
                 {!chosen.unread ? null : (
                   <Button

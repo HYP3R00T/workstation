@@ -3,6 +3,7 @@
 // its prompt exactly as typed, so `$skill` and `#agent` in it expand when it runs.
 import type {
   CreateSchedule,
+  GitHubEvent,
   Schedule,
   ScheduleWhen,
   ScheduleWhere,
@@ -15,6 +16,7 @@ import {
 } from "../../engine/durable.ts";
 import { int, obj, oneOf, opt, str } from "../../engine/schema.ts";
 import type { ToolGroupEntry } from "../../tools/catalog.ts";
+import { isEvent } from "./events.ts";
 import { describeWhen } from "./next.ts";
 import { ScheduleError, type Scheduler } from "./scheduler.ts";
 
@@ -59,6 +61,10 @@ function whenFrom(args: {
   everyHours?: number | undefined;
   cron?: string | undefined;
   timezone?: string | undefined;
+  folder?: string | undefined;
+  match?: string | undefined;
+  github?: GitHubEvent | undefined;
+  projectId?: string | undefined;
 }): ScheduleWhen {
   const given = [
     args.at,
@@ -66,11 +72,24 @@ function whenFrom(args: {
     args.everyMinutes,
     args.everyHours,
     args.cron,
+    args.folder,
+    args.github,
   ].filter((value) => value !== undefined);
   if (given.length !== 1)
     throw new Refused(
-      "Give exactly one of: at, inMinutes, everyMinutes, everyHours or cron.",
+      "Give exactly one of: at, inMinutes, everyMinutes, everyHours, cron, folder or github.",
     );
+  if (args.folder !== undefined)
+    return {
+      kind: "file",
+      folder: args.folder,
+      ...(args.match === undefined ? {} : { match: args.match }),
+    };
+  if (args.github !== undefined) {
+    if (args.projectId === undefined)
+      throw new Refused("This conversation is in no project.");
+    return { kind: "github", projectId: args.projectId, event: args.github };
+  }
   if (args.at !== undefined) return { kind: "once", at: parseAt(args.at) };
   // Counted from the moment of the call: the model does not know what time it is.
   if (args.inMinutes !== undefined)
@@ -124,7 +143,9 @@ const show = (item: Schedule): string => {
       : !item.enabled
         ? "off"
         : item.nextAt === undefined
-          ? "no next time"
+          ? isEvent(item.when)
+            ? "watching"
+            : "no next time"
           : `next ${new Date(item.nextAt).toISOString()}`;
   const where =
     item.where.kind === "conversation"
@@ -136,7 +157,7 @@ const show = (item: Schedule): string => {
 const scheduleTool = defineTool({
   name: "schedule",
   description:
-    'Schedule a prompt to be sent later or on a repeat: a reminder, a check, a regular report. action "create" needs the prompt and exactly one time rule: inMinutes (once, that many minutes from now: use this for "in a minute" or "in an hour", you do not know the current time), at (once, a date and time such as 2026-12-15T09:00 in this computer\'s time zone; only when the person gave the exact time), everyMinutes, everyHours, or cron (five fields, with an optional timezone). The prompt is sent exactly as written when it is due, so it may use $skill and #agent. A one-off goes back to this conversation by default; a repeating one starts a fresh conversation each time (in this conversation\'s section, or the one named). Set where "here" or "new" to choose. If the conversation is busy when it fires, the prompt waits and runs after. action "list" shows every schedule; "cancel" removes one by id.',
+    'Schedule a prompt to be sent later or on a repeat: a reminder, a check, a regular report, or work that starts when a file appears or something happens on GitHub. action "create" needs the prompt and exactly one rule: inMinutes (once, that many minutes from now: use this for "in a minute" or "in an hour", you do not know the current time), at (once, a date and time such as 2026-12-15T09:00 in this computer\'s time zone; only when the person gave the exact time), everyMinutes, everyHours, cron (five fields, with an optional timezone), folder (a new file in it, with match such as *.pdf), or github (a new issue, pull request, comment by someone else or failed check in this project\'s repository); what is new is added to the prompt. The prompt is sent exactly as written when it is due, so it may use $skill and #agent. A one-off goes back to this conversation by default; a repeating one starts a fresh conversation each time (in this conversation\'s section, or the one named). Set where "here" or "new" to choose. If the conversation is busy when it fires, the prompt waits and runs after. action "list" shows every schedule; "cancel" removes one by id.',
   parameters: obj({
     action: oneOf(["create", "list", "cancel"]),
     prompt: opt(str({ description: "create: the message to send when due." })),
@@ -158,6 +179,15 @@ const scheduleTool = defineTool({
     timezone: opt(
       str({
         description: "create, with cron: an IANA zone such as Europe/Berlin.",
+      }),
+    ),
+    folder: opt(str({ description: "create: the folder to watch." })),
+    match: opt(
+      str({ description: "create, with folder: only names like this." }),
+    ),
+    github: opt(
+      oneOf(["issue", "pull", "comment", "check"], {
+        description: "create: what on GitHub starts it.",
       }),
     ),
     where: opt(
@@ -200,12 +230,19 @@ const scheduleTool = defineTool({
       }
       if (args.prompt === undefined || args.prompt.trim() === "")
         throw new Refused("Give the prompt to send.");
-      const when = whenFrom(args);
+      const own = workspace();
+      const section = own.conversations.find(
+        (item) => item.id === api.conversationId,
+      )?.sectionId;
+      const projectId = own.sections.find(
+        (item) => item.id === section,
+      )?.projectId;
+      const when = whenFrom({ ...args, projectId });
       const input: CreateSchedule = {
         prompt: args.prompt.trim(),
         when,
         where: whereFrom(
-          workspace(),
+          own,
           api.conversationId,
           when.kind === "once",
           args.where,

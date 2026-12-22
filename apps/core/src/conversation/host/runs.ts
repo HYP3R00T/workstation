@@ -47,6 +47,8 @@ export class Runs extends HostPart {
   readonly #taskSeen = new Map<number, number>();
   #tasksJson = "[]";
   graph: TaskGraphWatch | undefined;
+  /** Told when a conversation's run ended, with why when it failed. */
+  onEnded: (id: number, error: string | undefined) => void = () => {};
 
   /** Stops one live task and the work it owns, such as a subagent and its child. */
   async stopTask(id: number): Promise<void> {
@@ -155,8 +157,15 @@ export class Runs extends HostPart {
       this.store.publish();
       if (stopped.length > 0)
         void this.readFailures(stopped).then((found) => {
-          for (const [id, failure] of found)
+          for (const [id, failure] of found) {
             void this.#logAnswer(id, failure, before.get(id)?.since);
+            this.onEnded(
+              id,
+              failure?.reason === "aborted"
+                ? undefined
+                : (failure?.detail ?? failure?.reason),
+            );
+          }
           return this.host.handoffs.tellDelegators(found);
         });
       for (const id of stopped) {

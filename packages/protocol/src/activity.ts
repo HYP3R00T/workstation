@@ -49,8 +49,10 @@ export const InboxItem = z.object({
   title: z.string(),
   /** Its start, on one line. */
   text: z.string(),
-  /** For a worker's report: it answered, it has questions, or it stopped without finishing. */
+  /** For a worker's report: it answered, it has questions, or it stopped without finishing. A schedule that keeps failing is `stopped`. */
   outcome: z.enum(["answered", "questions", "stopped"]).optional(),
+  /** The schedule that keeps failing. */
+  scheduleId: z.string().optional(),
   read: z.boolean().optional(),
 });
 

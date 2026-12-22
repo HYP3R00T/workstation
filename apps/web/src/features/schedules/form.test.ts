@@ -61,6 +61,36 @@ test("a one-off and a cron form, into a section and into a conversation", () => 
   assert.equal(cron.missed, "skip");
 });
 
+test("an event form, there and back, and how a list shows it", () => {
+  const form = {
+    ...emptyForm(NOW, "UTC"),
+    prompt: "x",
+    kind: "file",
+    folder: "/home/me/In/",
+    match: "*.pdf",
+  } as const;
+  const made = requestOf(form);
+  assert.ok(!("error" in made));
+  assert.deepEqual(made.when, {
+    kind: "file",
+    folder: "/home/me/In/",
+    match: "*.pdf",
+  });
+  const schedule: Schedule = {
+    ...made,
+    id: "a",
+    missed: "run",
+    enabled: true,
+    createdAt: NOW,
+  };
+  assert.equal(formOf(schedule, "UTC").match, "*.pdf");
+  assert.equal(whenText(schedule.when), "New *.pdf in In");
+  assert.equal(nextText(schedule, NOW), "Watching");
+  assert.deepEqual(requestOf({ ...form, kind: "github" }), {
+    error: "Choose a project.",
+  });
+});
+
 test("a form says what is wrong", () => {
   const base = { ...emptyForm(NOW, "UTC"), prompt: "x" };
   assert.match(

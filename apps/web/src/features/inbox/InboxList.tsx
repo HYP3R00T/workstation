@@ -24,7 +24,7 @@ import {
 
 function KindIcon({ item }: { item: InboxItem }) {
   const className = "size-4 shrink-0";
-  if (item.kind === "schedule")
+  if (item.kind === "schedule" && item.outcome === undefined)
     return <ClockIcon className={cn(className, "text-muted-foreground")} />;
   if (item.kind === "studio")
     return (
