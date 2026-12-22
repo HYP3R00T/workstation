@@ -4,7 +4,7 @@ import { readdir, stat } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import type { FolderListing } from "@workstation/protocol";
-import { WorkspaceError } from "./workspace.ts";
+import { WorkspaceError } from "../shared/workspace-error.ts";
 
 /** Expands `~`, makes the path absolute and checks it is a folder Core can see. */
 export async function checkFolder(folder: string): Promise<string> {

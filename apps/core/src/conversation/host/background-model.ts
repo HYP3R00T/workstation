@@ -1,6 +1,7 @@
 import { prompts } from "../../prompts/registry.ts";
+import { WorkspaceError } from "../../shared/workspace-error.ts";
 import { replaced } from "../edits.ts";
-import { titleFrom, WorkspaceError } from "../workspace.ts";
+import { titleFrom } from "../workspace.ts";
 import { HostPart } from "./part.ts";
 
 /** How much of the first message the title model reads: enough to know the subject, and cheap. */

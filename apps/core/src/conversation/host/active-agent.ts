@@ -9,21 +9,17 @@ import {
 import { resolveAgents, switchedOn } from "../../agents/switches.ts";
 import { narrowTools } from "../../agents/tools.ts";
 import { agentDefs, findAgent } from "../../agents/use.ts";
-import { given } from "../../given.ts";
 import {
   expandTools,
   type Profile,
   startsOf,
 } from "../../profiles/profiles.ts";
+import { given } from "../../shared/given.ts";
+import { WorkspaceError } from "../../shared/workspace-error.ts";
 import { skillText } from "../../skills/skills.ts";
 import { AGENT_TOOL } from "../../tools/agent/tool.ts";
 import { replaced } from "../edits.ts";
-import {
-  folderFor,
-  projectOf,
-  type StoredConversation,
-  WorkspaceError,
-} from "../workspace.ts";
+import { folderFor, projectOf, type StoredConversation } from "../workspace.ts";
 import { HostPart } from "./part.ts";
 
 export class ActiveAgents extends HostPart {

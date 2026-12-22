@@ -23,9 +23,9 @@ import {
   type ImageProcessor,
 } from "../engine/durable-tools.ts";
 import { createSecretsExtension } from "../secrets/mask.ts";
+import { switchAt } from "../shared/switches.ts";
 import { agentsGroup } from "./agent/tool.ts";
 import { askGroup } from "./ask.ts";
-import { switchAt } from "./switches.ts";
 
 /** A group with its code. Later an "agent" group wraps another agent installed on the machine; see the design note. */
 export type ToolGroupEntry = ToolGroup & {

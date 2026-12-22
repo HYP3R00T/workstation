@@ -10,7 +10,7 @@ import type {
 } from "@workstation/protocol";
 import { defineExtension, type Extension, section } from "../engine/durable.ts";
 import { prompts } from "../prompts/registry.ts";
-import { switchAt } from "../tools/switches.ts";
+import { switchAt } from "../shared/switches.ts";
 import { folderFilesSection } from "./folder-files.ts";
 import {
   type FoundSkill,

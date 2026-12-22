@@ -13,6 +13,7 @@ import type {
 } from "@workstation/protocol";
 import { startCore } from "../core.ts";
 import { silentLogger } from "../logging/logger.ts";
+import { listOf } from "../skills/lists.ts";
 import {
   allItems,
   assistantText,
@@ -21,7 +22,7 @@ import {
   until,
 } from "../testing/helpers.ts";
 import { askMessage, parseHash } from "./be.ts";
-import { agentRoots, listOf, scanAgents } from "./scan.ts";
+import { agentRoots, scanAgents } from "./scan.ts";
 import { resolveAgents } from "./switches.ts";
 import { mapToolName, narrowTools } from "./tools.ts";
 import { toneText, voiceText } from "./voice.ts";

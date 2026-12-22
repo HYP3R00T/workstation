@@ -9,13 +9,13 @@ import {
   getSupportedThinkingLevels,
   type ModelThinkingLevel,
 } from "../../engine/ai.ts";
-import { given } from "../../given.ts";
+import { given } from "../../shared/given.ts";
+import { WorkspaceError } from "../../shared/workspace-error.ts";
 import { replaced } from "../edits.ts";
 import {
   type ModelOptionValues,
   projectOf,
   type StoredConversation,
-  WorkspaceError,
   type WorkspaceState,
 } from "../workspace.ts";
 import { HostPart } from "./part.ts";

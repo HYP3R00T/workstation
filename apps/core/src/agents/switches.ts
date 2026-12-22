@@ -2,7 +2,7 @@
 // the conversation; a found, usable agent is on unless a level switches it off. The design note is
 // docs/discovery/agents-registry-and-modes.md, section 1.
 import type { AgentDef, AgentSource, AgentState } from "@workstation/protocol";
-import { switchAt } from "../tools/switches.ts";
+import { switchAt } from "../shared/switches.ts";
 
 /** Agent switches by name, one level of them. */
 export type AgentSwitches = Readonly<Record<string, boolean>>;

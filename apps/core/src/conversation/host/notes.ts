@@ -1,6 +1,7 @@
 // The coordinators' notes: files in the owner's folder, with Core's copy kept in line.
 import { randomUUID } from "node:crypto";
 import type { MemoryNote } from "@workstation/protocol";
+import { WorkspaceError } from "../../shared/workspace-error.ts";
 import {
   ATHENA_NOTES_LIMIT,
   athenaNotesFile,
@@ -9,7 +10,6 @@ import {
   readNotes,
   writeNotes,
 } from "../notes-file.ts";
-import { WorkspaceError } from "../workspace.ts";
 import { HostPart } from "./part.ts";
 
 export class Notes extends HostPart {

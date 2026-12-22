@@ -7,10 +7,11 @@ import type {
   UpdateProject,
   UpdateSection,
 } from "@workstation/protocol";
+import { WorkspaceError } from "../../shared/workspace-error.ts";
 import { replaced, setInstructions } from "../edits.ts";
 import { checkFolders } from "../folder-picker.ts";
 import { makeProjectFolder } from "../folders.ts";
-import { GENERAL, newId, WorkspaceError } from "../workspace.ts";
+import { GENERAL, newId } from "../workspace.ts";
 import { HostPart } from "./part.ts";
 
 export class Projects extends HostPart {

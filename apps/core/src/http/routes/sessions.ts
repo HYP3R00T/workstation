@@ -7,7 +7,7 @@ import {
   type SessionList,
 } from "@workstation/protocol";
 import type { SessionInfo } from "../../auth/auth.ts";
-import { RequestError } from "../../errors.ts";
+import { RequestError } from "../../shared/errors.ts";
 import { type Api, type Call, SENT } from "../router.ts";
 
 export function sessionsRoutes({

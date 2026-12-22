@@ -25,13 +25,13 @@ import {
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { connect } from "../cli/client.ts";
 import {
   type DataFolder,
   type Home,
   resolveDataFolder,
   resolveHome,
 } from "../storage/home.ts";
+import { connect } from "./client.ts";
 
 export type Outcome = {
   ok: boolean;

@@ -1,7 +1,7 @@
 // Studios: the list and switches, and each one's screens, routes and stream (studios/host.ts).
 
 import { SetStudio, SetStudioFolders } from "@workstation/protocol";
-import { RequestError } from "../../errors.ts";
+import { RequestError } from "../../shared/errors.ts";
 import type { StudioHost } from "../../studios/host.ts";
 import type { HttpOptions } from "../handler.ts";
 import { type Api, type Call, have, SENT } from "../router.ts";

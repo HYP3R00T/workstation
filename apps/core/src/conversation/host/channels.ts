@@ -1,12 +1,8 @@
 // One watch per conversation somebody follows, and what clients read through it: the stream, pages, items and images.
 import type { Item, Page, ServerEvent } from "@workstation/protocol";
-import {
-  Channel,
-  IDLE_CHANNEL_MS,
-  type WaitingAsks,
-} from "../../engine/channel.ts";
 import type { ConversationId } from "../../engine/durable.ts";
-import { WorkspaceError } from "../workspace.ts";
+import { WorkspaceError } from "../../shared/workspace-error.ts";
+import { Channel, IDLE_CHANNEL_MS, type WaitingAsks } from "../channel.ts";
 import { context, HostPart } from "./part.ts";
 
 export type Client = (event: ServerEvent) => void;

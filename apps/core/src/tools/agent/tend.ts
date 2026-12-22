@@ -7,7 +7,7 @@ import type {
   ToolExecutionApi,
   ToolExecutionResult,
 } from "../../engine/durable.ts";
-import { given } from "../../given.ts";
+import { given } from "../../shared/given.ts";
 import type { AgentArgs } from "./args.ts";
 import { hasOpenQuestions } from "./child.ts";
 import { NO_OWNER_REQUEST, requestFor } from "./owner-request.ts";

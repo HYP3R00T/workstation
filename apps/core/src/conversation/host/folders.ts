@@ -10,12 +10,12 @@ import type {
 } from "@workstation/protocol";
 import { projectFilePath, readProjectFile } from "../../files/project-files.ts";
 import { listProjectPaths } from "../../files/project-paths.ts";
+import { WorkspaceError } from "../../shared/workspace-error.ts";
 import { projectScratch } from "../folders.ts";
 import {
   folderFor,
   projectOf,
   type StoredConversation,
-  WorkspaceError,
   type WorkspaceState,
 } from "../workspace.ts";
 import { HostPart } from "./part.ts";

@@ -11,11 +11,11 @@ import {
 } from "../../engine/durable.ts";
 import { subtractUsage, toUsage, ZERO_USAGE } from "../../engine/mapping.ts";
 import { toTaskInfo } from "../../engine/tasks.ts";
-import { given } from "../../given.ts";
+import { given } from "../../shared/given.ts";
+import { WorkspaceError } from "../../shared/workspace-error.ts";
+import { devPath, devWorktree, mainTree } from "../../worktrees/checkouts.ts";
+import { endTurn, takeFreeTurn } from "../../worktrees/folder-lock.ts";
 import { type ActivityLog, answersIn, oneLine } from "../activity-log.ts";
-import { devPath, devWorktree, mainTree } from "../checkouts.ts";
-import { endTurn, takeFreeTurn } from "../folder-lock.ts";
-import { WorkspaceError } from "../workspace.ts";
 import { context, HostPart } from "./part.ts";
 
 /** The signal a question for the owner parks on: `ask_human`, and admin steps waiting for approval. */

@@ -13,7 +13,7 @@ import {
   settingDefinition,
   validSettingValue,
 } from "@workstation/protocol/settings";
-import { RequestError } from "../errors.ts";
+import { RequestError } from "../shared/errors.ts";
 import { writePrivateFile } from "../storage/home.ts";
 
 export class PreferencesError extends RequestError {

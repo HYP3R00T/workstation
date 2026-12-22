@@ -1,11 +1,11 @@
 // The three levels of switches (defaults, project, conversation) that tools, skills and agents share.
 import type { Project } from "@workstation/protocol";
+import { WorkspaceError } from "../../shared/workspace-error.ts";
 import { applySwitches } from "../../tools/catalog.ts";
 import { replaced } from "../edits.ts";
 import {
   projectOf,
   type StoredConversation,
-  WorkspaceError,
   type WorkspaceState,
 } from "../workspace.ts";
 import { HostPart } from "./part.ts";

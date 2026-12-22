@@ -9,8 +9,8 @@ import {
   StartLogin,
   ThinkingChoice,
 } from "@workstation/protocol";
-import { RequestError } from "../../errors.ts";
 import { prunePicker } from "../../providers/picker.ts";
+import { RequestError } from "../../shared/errors.ts";
 import type { Api } from "../router.ts";
 
 export function modelsRoutes({ on, options }: Api): void {

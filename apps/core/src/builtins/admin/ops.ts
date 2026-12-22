@@ -29,9 +29,9 @@ export type AdminOps = {
   proposals(): readonly Proposal[];
   /** Set once Core counts days. */
   usageDays?: (count: number) => Promise<UsageDay[]>;
-  /** One action on Workstation's own dev worktree (conversation/dev.ts). */
+  /** One action on Workstation's own dev worktree (worktrees/dev.ts). */
   dev(action: "status" | "sync" | "preview" | "stop_preview"): Promise<string>;
-  /** Merges Workstation's dev branch back, now or later, or lists and cancels scheduled merges (conversation/dev.ts). */
+  /** Merges Workstation's dev branch back, now or later, or lists and cancels scheduled merges (worktrees/dev.ts). */
   merge(request: {
     action: "now" | "schedule" | "list" | "cancel";
     at?: string | undefined;

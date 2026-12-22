@@ -1,7 +1,7 @@
 // Core's API: the routes of each topic are one file in routes/, each entry with its method, its path and what it
 // answers. A handler's value is sent as JSON, nothing as `{ ok: true }`, and `SENT` says it wrote the answer itself. In
 // a path, `:n` is a number and any other name is text.
-import { RequestError } from "../errors.ts";
+import { RequestError } from "../shared/errors.ts";
 import type { HttpOptions } from "./handler.ts";
 import { type Api, answer, type Call, routeList, type SENT } from "./router.ts";
 import { conversationsRoutes } from "./routes/conversations.ts";

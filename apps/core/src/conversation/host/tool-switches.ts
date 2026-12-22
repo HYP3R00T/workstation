@@ -5,15 +5,15 @@ import type {
   ToolSourceFile,
 } from "@workstation/protocol";
 import { ADMIN_TOOLS, isAdminTool } from "../../builtins/kernel.ts";
-import { given } from "../../given.ts";
 import type { Profile } from "../../profiles/profiles.ts";
+import { given } from "../../shared/given.ts";
+import { WorkspaceError } from "../../shared/workspace-error.ts";
 import type { ToolGroupEntry } from "../../tools/catalog.ts";
 import { readOrigin, toolOrigin } from "../../tools/origins.ts";
 import {
   profileOf,
   projectOf,
   type StoredConversation,
-  WorkspaceError,
   type WorkspaceState,
 } from "../workspace.ts";
 import { HostPart } from "./part.ts";

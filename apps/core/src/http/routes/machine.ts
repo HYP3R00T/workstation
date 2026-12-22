@@ -3,10 +3,10 @@
 import { statfs } from "node:fs/promises";
 import { cpus, freemem, homedir, hostname, loadavg, totalmem } from "node:os";
 import { OpenIn } from "@workstation/protocol";
-import { RequestError } from "../../errors.ts";
 import { aboutInfo, listLicences } from "../../machine/about.ts";
 import { findCommands } from "../../machine/commands.ts";
 import { findOpenInApps, openIn } from "../../machine/open-in.ts";
+import { RequestError } from "../../shared/errors.ts";
 import type { Api } from "../router.ts";
 
 export function machineRoutes({ on, options }: Api): void {

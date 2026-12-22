@@ -4,7 +4,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Project } from "@workstation/protocol";
 import type { z } from "zod";
 import type { SessionInfo } from "../auth/auth.ts";
-import { RequestError } from "../errors.ts";
+import { RequestError } from "../shared/errors.ts";
 import type { HttpOptions } from "./handler.ts";
 import { parse, readJson, type Streams } from "./wire.ts";
 

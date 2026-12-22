@@ -4,9 +4,9 @@ import { resolveAgents, switchedOn } from "../../agents/switches.ts";
 import { agentDefs, workers } from "../../agents/use.ts";
 import { admin } from "../../builtins/kernel.ts";
 import { workerDecisions } from "../../tools/ask.ts";
-import { devWorktree, syncDev } from "../checkouts.ts";
-import { devAction, mergeAction } from "../dev.ts";
-import { takeTurn } from "../folder-lock.ts";
+import { devWorktree, syncDev } from "../../worktrees/checkouts.ts";
+import { devAction, mergeAction } from "../../worktrees/dev.ts";
+import { takeTurn } from "../../worktrees/folder-lock.ts";
 import type { ConversationHost } from "../host.ts";
 import type { ConversationOptions } from "../options.ts";
 import {

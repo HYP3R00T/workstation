@@ -7,7 +7,7 @@
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import type { SecretInfo } from "@workstation/protocol";
-import { RequestError } from "../errors.ts";
+import { RequestError } from "../shared/errors.ts";
 import { writePrivateFile } from "../storage/home.ts";
 
 /** UPPER_CASE, as an environment variable. */

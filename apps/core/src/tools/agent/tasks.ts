@@ -6,7 +6,6 @@
 
 import type { ModelRef } from "@workstation/protocol";
 import { agentDefs, branchLine, workers } from "../../agents/use.ts";
-import { endTurn } from "../../conversation/folder-lock.ts";
 import type { Context } from "../../engine/chord-context.ts";
 import type { JsonValue } from "../../engine/chord-json.ts";
 import {
@@ -19,6 +18,7 @@ import {
   type TaskRuntime,
 } from "../../engine/durable.ts";
 import { num, obj } from "../../engine/schema.ts";
+import { endTurn } from "../../worktrees/folder-lock.ts";
 import {
   type AnswerMessage,
   agentInput,

@@ -6,13 +6,13 @@ import type {
   Section,
   Workspace,
 } from "@workstation/protocol";
+import { WorkspaceError } from "../../shared/workspace-error.ts";
 import { workstationRoot } from "../folders.ts";
 import {
   projectOf,
   type StoredConversation,
   store,
   WorkspaceDoc,
-  WorkspaceError,
   type WorkspaceState,
 } from "../workspace.ts";
 import { context, HostPart } from "./part.ts";

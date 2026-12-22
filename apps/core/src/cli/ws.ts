@@ -1,4 +1,4 @@
-// `ws`: Workstation in a terminal. It signs in to the running Core (cli/client.ts), opens Athena's conversation (or
+// `ws`: Workstation in a terminal. It signs in to the running Core (lifecycle/client.ts), opens Athena's conversation (or
 // the one given), streams her answers, sends what is typed, and puts her questions as prompts.
 //
 //   mise run ws                       talk with Athena; /quit or Ctrl-D leaves
@@ -15,7 +15,7 @@ import type {
   ServerEvent,
   Workspace,
 } from "@workstation/protocol";
-import { type CoreClient, connect } from "./client.ts";
+import { type CoreClient, connect } from "../lifecycle/client.ts";
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,

@@ -3,7 +3,6 @@
 
 import { type Provenance, provenance } from "@workstation/protocol";
 import { type Cast, configureChild, workers } from "../../agents/use.ts";
-import type { Checkout } from "../../conversation/checkouts.ts";
 import type {
   ConversationId,
   TaskId,
@@ -13,6 +12,7 @@ import type {
 import { userEntry } from "../../engine/mapping.ts";
 import { prompts } from "../../prompts/registry.ts";
 import { envelope } from "../../provenance/envelope.ts";
+import type { Checkout } from "../../worktrees/checkouts.ts";
 import type { OwnerRequest } from "./owner-request.ts";
 
 /** The tools a child is left without: those that start more agents or ask the owner. tool.ts fills it. */

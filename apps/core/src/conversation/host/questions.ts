@@ -5,11 +5,11 @@ import {
   type QuestionInfo,
   questionKey,
 } from "@workstation/protocol";
-import type { WaitingAsks } from "../../engine/channel.ts";
 import type { ConversationId, TaskId } from "../../engine/durable.ts";
 import { QUESTION_ANSWER_ENTRY } from "../../engine/mapping.ts";
-import { given } from "../../given.ts";
 import { envelope } from "../../provenance/envelope.ts";
+import { given } from "../../shared/given.ts";
+import { WorkspaceError } from "../../shared/workspace-error.ts";
 import { decisionMessage } from "../../tools/agent/decisions.ts";
 import {
   AgentMessage,
@@ -24,11 +24,8 @@ import {
   type HeldQuestion,
   type WorkerLink,
 } from "../../tools/ask.ts";
-import {
-  type StoredQuestion,
-  WorkspaceError,
-  type WorkspaceState,
-} from "../workspace.ts";
+import type { WaitingAsks } from "../channel.ts";
+import type { StoredQuestion, WorkspaceState } from "../workspace.ts";
 import { context, HostPart } from "./part.ts";
 import { projectAround } from "./question-view.ts";
 

@@ -10,8 +10,8 @@ import {
   personalSections,
 } from "@workstation/protocol";
 import { PROFILES, type Profile, renderProfile } from "../profiles/profiles.ts";
-import { checkoutNote } from "./checkouts.ts";
-import { WORKSTATION_REPO } from "./dev.ts";
+import { checkoutNote } from "../worktrees/checkouts.ts";
+import { WORKSTATION_REPO } from "../worktrees/dev.ts";
 import { BASE, DELETE_RULE, SIDE_CHAT_RULE } from "./instruction-text.ts";
 import { ATHENA_NOTES_LIMIT } from "./notes-file.ts";
 import {

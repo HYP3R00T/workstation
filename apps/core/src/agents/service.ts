@@ -5,8 +5,8 @@ import { mkdir, rm, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import type { SaveAgentDef } from "@workstation/protocol";
-import { WorkspaceError } from "../conversation/workspace.ts";
 import { replaceProfiles } from "../profiles/profiles.ts";
+import { WorkspaceError } from "../shared/workspace-error.ts";
 import { parseFrontmatter } from "../skills/frontmatter.ts";
 import {
   type AgentScan,

@@ -15,6 +15,7 @@ import type {
   AgentDefScope,
 } from "@workstation/protocol";
 import { parseFrontmatter } from "../skills/frontmatter.ts";
+import { listOf } from "../skills/lists.ts";
 import { projectDirs } from "../skills/scan.ts";
 
 export type AgentRoot = {
@@ -37,7 +38,9 @@ export type AgentSources = { claude?: boolean; plugins?: boolean };
 
 /** A definition larger than this is not loaded. */
 export const MAX_AGENT_BYTES = 128 * 1024;
+
 const NAME = /^[a-z0-9][a-z0-9._-]{0,63}$/i;
+
 const tokens = (chars: number) => Math.ceil(chars / 4);
 
 /** One definition's line in the agents list the model gets. */
@@ -45,17 +48,6 @@ export function agentLine(
   agent: Pick<AgentDef, "name" | "description">,
 ): string {
   return `- ${agent.name}: ${agent.description.replace(/\s+/g, " ").trim()}`;
-}
-
-/** A list written as `a, b` or as YAML lines `- a`, as the loose frontmatter reader joins them. */
-export function listOf(value: string | undefined): string[] | undefined {
-  if (value === undefined) return undefined;
-  const items = value
-    .replace(/^\[|\]$/g, "")
-    .split(/\s*,\s*|\s+-\s+|^-\s+/)
-    .map((item) => item.trim().replace(/^["']|["']$/g, ""))
-    .filter((item) => item !== "");
-  return items.length === 0 ? undefined : items;
 }
 
 async function exists(path: string): Promise<boolean> {

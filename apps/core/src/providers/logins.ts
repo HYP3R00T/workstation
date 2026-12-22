@@ -11,8 +11,8 @@ import type {
   MutableModels,
   Provider,
 } from "../engine/ai.ts";
-import { RequestError } from "../errors.ts";
 import type { Logger } from "../logging/logger.ts";
+import { RequestError } from "../shared/errors.ts";
 
 export const MAX_ERROR_CHARS = 400;
 

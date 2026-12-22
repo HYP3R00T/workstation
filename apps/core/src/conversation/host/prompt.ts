@@ -9,9 +9,9 @@ import {
 } from "@workstation/protocol";
 import { resolveAgents, switchedOn } from "../../agents/switches.ts";
 import { agentsList } from "../../agents/use.ts";
-import { given } from "../../given.ts";
 import { PROFILES, withOperating } from "../../profiles/profiles.ts";
 import { envelope } from "../../provenance/envelope.ts";
+import { given } from "../../shared/given.ts";
 import { folderFilesSection } from "../../skills/folder-files.ts";
 import { READ_TOOL, skillsList } from "../../skills/skills.ts";
 import { AGENT_TOOL } from "../../tools/agent/tool.ts";

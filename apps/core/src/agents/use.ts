@@ -3,7 +3,6 @@
 // docs/discovery/agents-personas-and-project-coordinator.md, section 4.3.
 
 import type { AgentDef, MessageSource, ModelRef } from "@workstation/protocol";
-import { type Checkout, checkoutNote } from "../conversation/checkouts.ts";
 import type { Models } from "../engine/ai.ts";
 import {
   AgentDoc,
@@ -12,6 +11,7 @@ import {
   type ToolRegistration,
   type Tx,
 } from "../engine/durable.ts";
+import { type Checkout, checkoutNote } from "../worktrees/checkouts.ts";
 
 export { checkoutNote };
 

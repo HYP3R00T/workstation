@@ -9,7 +9,6 @@ import type { LoginLink } from "@workstation/protocol";
 import { type Auth, readCookie, SESSION_COOKIE } from "../auth/auth.ts";
 import type { Scheduler } from "../builtins/kernel.ts";
 import type { ConversationHost } from "../conversation/host.ts";
-import { RequestError } from "../errors.ts";
 import type { NativePicker } from "../files/native-picker.ts";
 import type { PathOpener } from "../files/open-path.ts";
 import type { Terminals } from "../files/terminals.ts";
@@ -22,6 +21,7 @@ import {
 import type { ExtraModelChoice } from "../providers/extra-models.ts";
 import type { ProviderHost } from "../providers/host.ts";
 import type { SecretStore } from "../secrets/store.ts";
+import { RequestError } from "../shared/errors.ts";
 import type { StudioHost } from "../studios/host.ts";
 import type { Rtk } from "../tools/rtk.ts";
 import type { UsageDays } from "../usage/days.ts";

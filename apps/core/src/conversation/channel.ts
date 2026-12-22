@@ -11,11 +11,8 @@ import {
   type ServerEvent,
 } from "@workstation/protocol";
 import { adminQuestion } from "../builtins/kernel.ts";
-import type { Logger } from "../logging/logger.ts";
-import { envelope, referenceNotice } from "../provenance/envelope.ts";
-import { ASK_TOOL, linkedAgent, parseQuestion } from "../tools/ask.ts";
-import type { ImageContent, TextContent } from "./ai.ts";
-import { BACKGROUND_CONTEXT, type Context } from "./chord-context.ts";
+import type { ImageContent, TextContent } from "../engine/ai.ts";
+import { BACKGROUND_CONTEXT, type Context } from "../engine/chord-context.ts";
 import type {
   Conversation,
   ConversationView,
@@ -27,20 +24,23 @@ import type {
   TaskId,
   UsageState,
   WatchHandle,
-} from "./durable.ts";
-import { fitImage } from "./durable-images-fit.ts";
-import { type ImageProcessor, imageLimits } from "./durable-tools.ts";
+} from "../engine/durable.ts";
+import { fitImage } from "../engine/durable-images-fit.ts";
+import { type ImageProcessor, imageLimits } from "../engine/durable-tools.ts";
 import {
   liveText,
   toItem,
   toLive,
   type UserEntryData,
   userEntry,
-} from "./mapping.ts";
+} from "../engine/mapping.ts";
+import type { Logger } from "../logging/logger.ts";
+import { envelope, referenceNotice } from "../provenance/envelope.ts";
+import { ASK_TOOL, linkedAgent, parseQuestion } from "../tools/ask.ts";
 
 export const DEFAULT_PAGE_SIZE = 30;
 
-export const context: Context = BACKGROUND_CONTEXT;
+const context: Context = BACKGROUND_CONTEXT;
 
 type Client = (event: ServerEvent) => void;
 

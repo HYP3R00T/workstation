@@ -6,7 +6,8 @@ import {
   type UserEntryData,
 } from "../../engine/mapping.ts";
 import { toolRuns } from "../../engine/tool-runs.ts";
-import { given } from "../../given.ts";
+import { given } from "../../shared/given.ts";
+import { WorkspaceError } from "../../shared/workspace-error.ts";
 import { type AnswerMessage, reportOf } from "../../tools/agent/child.ts";
 import { gradeReport, retryMessage } from "../grade.ts";
 import {
@@ -18,7 +19,7 @@ import {
   workTitle,
   workView,
 } from "../work.ts";
-import { newId, WorkspaceError, type WorkspaceState } from "../workspace.ts";
+import { newId, type WorkspaceState } from "../workspace.ts";
 import { context, HostPart } from "./part.ts";
 
 export class WorkLedger extends HostPart {

@@ -5,8 +5,9 @@ import type {
   WorkItem,
 } from "@workstation/protocol";
 import { voiceText } from "../../agents/voice.ts";
-import { given } from "../../given.ts";
-import type { Checkout } from "../checkouts.ts";
+import { given } from "../../shared/given.ts";
+import { WorkspaceError } from "../../shared/workspace-error.ts";
+import type { Checkout } from "../../worktrees/checkouts.ts";
 import { replaced } from "../edits.ts";
 import { putWork, workKind, workTitle } from "../work.ts";
 import {
@@ -14,7 +15,6 @@ import {
   profileOf,
   projectOf,
   type StoredConversation,
-  WorkspaceError,
   type WorkspaceState,
 } from "../workspace.ts";
 import { HostPart } from "./part.ts";

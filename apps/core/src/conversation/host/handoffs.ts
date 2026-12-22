@@ -6,15 +6,11 @@ import {
   USER_ENTRY,
   type UserEntryData,
 } from "../../engine/mapping.ts";
-import { given } from "../../given.ts";
 import { envelope } from "../../provenance/envelope.ts";
+import { given } from "../../shared/given.ts";
+import { WorkspaceError } from "../../shared/workspace-error.ts";
 import { finished, putWork, settled } from "../work.ts";
-import {
-  store,
-  WorkspaceDoc,
-  WorkspaceError,
-  type WorkspaceState,
-} from "../workspace.ts";
+import { store, WorkspaceDoc, type WorkspaceState } from "../workspace.ts";
 import { context, HostPart } from "./part.ts";
 
 export class Handoffs extends HostPart {

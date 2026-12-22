@@ -19,7 +19,7 @@ import {
   ThinkingChoice,
   UpdateConversation,
 } from "@workstation/protocol";
-import { RequestError } from "../../errors.ts";
+import { RequestError } from "../../shared/errors.ts";
 import { type Api, created } from "../router.ts";
 import { parse } from "../wire.ts";
 

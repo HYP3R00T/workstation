@@ -22,8 +22,8 @@ import type {
 } from "@workstation/studio-api";
 import { z } from "zod";
 import type { ConversationHost } from "../conversation/host.ts";
-import { RequestError } from "../errors.ts";
 import type { Logger } from "../logging/logger.ts";
+import { RequestError } from "../shared/errors.ts";
 import { writePrivateFile } from "../storage/home.ts";
 import { buildCore, buildWeb } from "./build.ts";
 import { studioConversations, studioProject } from "./conversations.ts";

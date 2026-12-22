@@ -7,6 +7,7 @@ import type {
   SkillFile,
   SkillFileContent,
 } from "@workstation/protocol";
+import { WorkspaceError } from "../../shared/workspace-error.ts";
 import {
   type ConversationSkills,
   expandSkillCommand,
@@ -14,7 +15,7 @@ import {
   resolveSkills,
 } from "../../skills/skills.ts";
 import { rootChoices, SkillsAdmin } from "../skills-admin.ts";
-import { folderFor, WorkspaceError } from "../workspace.ts";
+import { folderFor } from "../workspace.ts";
 import { HostPart } from "./part.ts";
 
 export class Skills extends HostPart {

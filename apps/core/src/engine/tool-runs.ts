@@ -1,5 +1,5 @@
 // What an agent did in a conversation: its tool calls and their output.
-import { context } from "./channel.ts";
+import { BACKGROUND_CONTEXT } from "./chord-context.ts";
 import type { Conversation, Cursor } from "./durable.ts";
 
 /**
@@ -25,7 +25,7 @@ export async function toolRuns(
       { order: "ascending" },
       200,
       cursor,
-      context,
+      BACKGROUND_CONTEXT,
     );
     for (const entry of page.items)
       for (const raw of entry.model ?? []) {

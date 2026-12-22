@@ -5,7 +5,7 @@
 import { dirname, join } from "node:path";
 import type { Workspace } from "@workstation/protocol";
 import type { Report } from "../engine/durable.ts";
-import { given } from "../given.ts";
+import { given } from "../shared/given.ts";
 import { ActiveAgents } from "./host/active-agent.ts";
 import { AgentCatalog } from "./host/agents.ts";
 import { BackgroundModel } from "./host/background-model.ts";

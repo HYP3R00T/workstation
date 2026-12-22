@@ -10,7 +10,7 @@ import {
   SetWorkspaceFolders,
 } from "@workstation/protocol";
 import { listFolders } from "../../conversation/folder-picker.ts";
-import { RequestError } from "../../errors.ts";
+import { RequestError } from "../../shared/errors.ts";
 import { type Api, SENT } from "../router.ts";
 
 /** What `GET /api/files/media` sends, by extension. */

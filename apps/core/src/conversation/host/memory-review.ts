@@ -2,9 +2,10 @@
 // request, and after a coordinator's turn.
 import type { Proposal } from "@workstation/protocol";
 import { prompts } from "../../prompts/registry.ts";
+import { WorkspaceError } from "../../shared/workspace-error.ts";
 import { athenaNotesFile, notesFile } from "../notes-file.ts";
 import { parseSuggestions, putProposal, samePending } from "../proposals.ts";
-import { newId, WorkspaceError, type WorkspaceState } from "../workspace.ts";
+import { newId, type WorkspaceState } from "../workspace.ts";
 import { HostPart } from "./part.ts";
 
 export class MemoryReview extends HostPart {

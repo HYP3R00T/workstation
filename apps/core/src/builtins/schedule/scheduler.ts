@@ -11,8 +11,8 @@ import type {
 } from "@workstation/protocol";
 import { provenance, Schedule, type ScheduleWhen } from "@workstation/protocol";
 import { z } from "zod";
-import { RequestError } from "../../errors.ts";
 import type { Logger } from "../../logging/logger.ts";
+import { RequestError } from "../../shared/errors.ts";
 import { writePrivateFile } from "../../storage/home.ts";
 import { checkWhen, nextDue } from "./next.ts";
 

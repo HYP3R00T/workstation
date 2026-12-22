@@ -9,14 +9,14 @@ import {
   castAgent,
   workers,
 } from "../../agents/use.ts";
-import { endTurn } from "../../conversation/folder-lock.ts";
 import type { Context } from "../../engine/chord-context.ts";
 import {
   SubmissionSettled,
   type ToolExecutionApi,
   type ToolExecutionResult,
 } from "../../engine/durable.ts";
-import { given } from "../../given.ts";
+import { given } from "../../shared/given.ts";
+import { endTurn } from "../../worktrees/folder-lock.ts";
 import type { AgentArgs } from "./args.ts";
 import {
   type AnswerMessage,

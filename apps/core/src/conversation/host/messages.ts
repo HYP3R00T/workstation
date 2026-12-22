@@ -14,13 +14,10 @@ import {
   type Harness,
 } from "../../engine/durable.ts";
 import { prompts } from "../../prompts/registry.ts";
+import { WorkspaceError } from "../../shared/workspace-error.ts";
 import { AskSignal } from "../../tools/ask.ts";
 import { replaced } from "../edits.ts";
-import {
-  type StoredConversation,
-  titleFrom,
-  WorkspaceError,
-} from "../workspace.ts";
+import { type StoredConversation, titleFrom } from "../workspace.ts";
 import { context, HostPart } from "./part.ts";
 
 export class Messages extends HostPart {

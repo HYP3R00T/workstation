@@ -9,7 +9,7 @@ import {
   SetSkills,
   SetTools,
 } from "@workstation/protocol";
-import { RequestError } from "../../errors.ts";
+import { RequestError } from "../../shared/errors.ts";
 import type { Api } from "../router.ts";
 
 export function switchesRoutes({ on, options }: Api): void {

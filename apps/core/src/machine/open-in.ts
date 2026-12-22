@@ -4,7 +4,7 @@
 
 import { spawn } from "node:child_process";
 import { stat } from "node:fs/promises";
-import { RequestError } from "../errors.ts";
+import { RequestError } from "../shared/errors.ts";
 import { findCommands } from "./commands.ts";
 
 export type OpenApp = {

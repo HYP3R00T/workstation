@@ -7,6 +7,7 @@ import type {
   UpdateCoordinator,
 } from "@workstation/protocol";
 import { parseProfile, setOperating } from "../../profiles/profiles.ts";
+import { WorkspaceError } from "../../shared/workspace-error.ts";
 import {
   applyEdit as applyFileEdit,
   coordinatorFile,
@@ -25,7 +26,7 @@ import {
   writeText,
 } from "../coordinator-files.ts";
 import { setInstructions } from "../edits.ts";
-import { WorkspaceError, type WorkspaceState } from "../workspace.ts";
+import type { WorkspaceState } from "../workspace.ts";
 import { HostPart } from "./part.ts";
 
 /** The workspace with the coordinator's new profile; her conversation's title follows her name. */

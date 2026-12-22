@@ -23,7 +23,6 @@ import {
   defineDoc,
   type JsonObject,
 } from "../engine/durable.ts";
-import { RequestError } from "../errors.ts";
 import { PROFILES, type Profile } from "../profiles/profiles.ts";
 
 /** A conversation as stored: the protocol's, less what Core works out live. */
@@ -201,9 +200,6 @@ export function store(doc: JsonObject, state: WorkspaceState): void {
   for (const key of Object.keys(doc)) if (!(key in next)) delete doc[key];
   Object.assign(doc, next);
 }
-
-/** A request Core refuses, with the status and message the browser gets. */
-export class WorkspaceError extends RequestError {}
 
 export const newId = (): string => randomUUID();
 

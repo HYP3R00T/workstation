@@ -8,8 +8,8 @@ import { test } from "node:test";
 import type { Project } from "@workstation/protocol";
 import { until } from "../testing/helpers.ts";
 import { scriptedCore } from "../testing/scripted-core.ts";
-import { devWorktree } from "./checkouts.ts";
-import { endTurn, takeTurn, turns } from "./folder-lock.ts";
+import { devWorktree } from "../worktrees/checkouts.ts";
+import { endTurn, takeTurn, turns } from "../worktrees/folder-lock.ts";
 
 test("she edits the dev worktree, not the owner's folder, and not while a worker has it", async () => {
   const s = await scriptedCore({ adminMode: "full" });
