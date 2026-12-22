@@ -11,6 +11,7 @@ import { Personalization } from "./personalization.ts";
 import { Preferences } from "./preferences.ts";
 import { Project, Section } from "./projects.ts";
 import { QuestionInfo } from "./questions.ts";
+import { StudioList } from "./studios.ts";
 import { Item, Live, LiveText, Page } from "./transcript.ts";
 import { WorkItem } from "./work.ts";
 
@@ -63,6 +64,8 @@ export const ServerEvent = z.discriminatedUnion("type", [
   z.object({ type: z.literal("providers"), state: ProviderState }),
   z.object({ type: z.literal("preferences"), preferences: Preferences }),
   z.object({ type: z.literal("workspace"), workspace: Workspace }),
+  /** The studios: at first, and when one comes, goes or is switched. */
+  z.object({ type: z.literal("studios"), list: StudioList }),
 ]);
 
 export type ServerEvent = z.infer<typeof ServerEvent>;

@@ -49,6 +49,11 @@ export function StudiosPage() {
         sandbox: switch on only studios whose code you trust.
       </p>
       <ErrorLine className="text-sm">{problem}</ErrorLine>
+      {list.unreadable.map(({ folder, error }) => (
+        <ErrorLine key={folder} className="text-sm">
+          {`${folder}: ${error}`}
+        </ErrorLine>
+      ))}
       {list.studios.length === 0 ? (
         <Empty>
           <EmptyHeader>

@@ -4,8 +4,8 @@
 // all of it back. The design note is docs/designs/studios.md.
 
 import { type FSWatcher, watch } from "node:fs";
-import { mkdir, readdir, readFile, stat } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { mkdir, readFile } from "node:fs/promises";
+import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import type {
   Project,
@@ -20,29 +20,25 @@ import type {
   StudioRequest,
   StudioTool,
 } from "@workstation/studio-api";
-import { z } from "zod";
 import type { ConversationHost } from "../conversation/host.ts";
 import type { Logger } from "../logging/logger.ts";
 import { RequestError } from "../shared/errors.ts";
 import { writePrivateFile } from "../storage/home.ts";
 import { buildCore, buildWeb } from "./build.ts";
+import { StudioConfig } from "./config.ts";
 import { studioConversations, studioProject } from "./conversations.ts";
 import { answerOf, dataPath, messageOf } from "./helpers.ts";
-import { readManifest } from "./manifest.ts";
+import { type FoundStudio, findStudios, readStudio } from "./manifest.ts";
 import { studioStyles, webFolder } from "./styles.ts";
 import { groupId, toolGroup } from "./tool-group.ts";
-
-const Config = z.object({
-  enabled: z.record(z.string(), z.boolean()).default({}),
-  folders: z.array(z.string()).default([]),
-});
-
-type Config = z.infer<typeof Config>;
 
 /** Changes to these are never a studio's code. */
 const IGNORED = /(^|[/\\])(node_modules|\.git|dist|\.build)([/\\]|$)/;
 
 const SETTLE_MS = 250;
+
+/** How often Core looks for studio folders that came, changed or went. */
+const LOOK_MS = 2_000;
 
 class StudioError extends RequestError {}
 
@@ -79,61 +75,82 @@ type StudioHostOptions = {
   config: string;
   conversations: ConversationHost;
   log: Logger;
-  /** Watch studio folders and reload on change. On by default; tests turn it off and call `reload`. */
+  /** Notice new and removed studio folders, and reload on change. On by default; tests turn it off and call `reload`. */
   watch?: boolean;
 };
 
 export class StudioHost {
   readonly #options: StudioHostOptions;
-  #config: Config = { enabled: {}, folders: [] };
+  readonly #config: StudioConfig;
   readonly #entries = new Map<string, Entry>();
   #closed = false;
+  /** What the last look found. */
+  #found: readonly FoundStudio[] = [];
+  /** Scans one after another, never two at once. */
+  #scans: Promise<void> = Promise.resolve();
+  #looking: NodeJS.Timeout | undefined;
+  readonly #listListeners = new Set<(list: StudioList) => void>();
 
-  private constructor(options: StudioHostOptions) {
+  private constructor(options: StudioHostOptions, config: StudioConfig) {
     this.#options = options;
+    this.#config = config;
   }
 
   static async open(options: StudioHostOptions): Promise<StudioHost> {
-    const host = new StudioHost(options);
-    try {
-      host.#config = Config.parse(
-        JSON.parse(await readFile(options.config, "utf8")),
-      );
-    } catch {
-      host.#config = { enabled: {}, folders: [] };
-    }
+    const host = new StudioHost(
+      options,
+      await StudioConfig.open(options.config),
+    );
     await mkdir(options.home, { recursive: true });
     await host.scan();
+    if (options.watch !== false) host.#lookLater();
     return host;
   }
 
+  /** Looks for studio folders now and then: a look reads a few small files, and works where watching a folder does not. */
+  #lookLater(): void {
+    if (this.#closed) return;
+    this.#looking = setTimeout(async () => {
+      const found = await findStudios(this.#parents());
+      if (
+        JSON.stringify(found) !== JSON.stringify(this.#found) &&
+        !this.#closed
+      )
+        await this.scan().catch((error: unknown) =>
+          this.#options.log.warn("could not take the studios", { error }),
+        );
+      this.#lookLater();
+    }, LOOK_MS);
+    this.#looking.unref();
+  }
+
+  #parents(): string[] {
+    return [this.#options.home, ...this.#config.folders];
+  }
+
   /** Finds the studios in every folder, starts those switched on, and stops those gone or switched off. */
-  async scan(): Promise<void> {
-    const found = new Map<
-      string,
-      { manifest: StudioManifest; folder: string }
-    >();
-    for (const parent of [this.#options.home, ...this.#config.folders]) {
-      // A folder may itself be a studio, or hold studio folders.
-      const candidates = [parent];
-      try {
-        for (const item of await readdir(parent, { withFileTypes: true }))
-          if (item.isDirectory()) candidates.push(join(parent, item.name));
-      } catch {
-        continue;
-      }
-      for (const folder of candidates) {
-        const manifest = await readManifest(folder);
-        if (manifest === undefined || found.has(manifest.id)) continue;
-        found.set(manifest.id, { manifest, folder });
-      }
-    }
-    for (const [id, entry] of this.#entries)
-      if (!found.has(id) || found.get(id)?.folder !== entry.folder) {
+  scan(): Promise<void> {
+    const scan = this.#scans.then(async () => {
+      this.#found = await findStudios(this.#parents());
+      await this.#take(this.#found);
+      this.#tellList();
+    });
+    this.#scans = scan.catch(() => {});
+    return scan;
+  }
+
+  async #take(found: readonly FoundStudio[]): Promise<void> {
+    for (const [id, entry] of this.#entries) {
+      // A studio.json that an edit broke keeps the studio as it was.
+      const now = found.find((item) => item.folder === entry.folder);
+      if (now === undefined || (now.manifest && now.manifest.id !== id)) {
         await this.#stop(entry);
         this.#entries.delete(id);
       }
-    for (const [id, { manifest, folder }] of found) {
+    }
+    for (const { manifest, folder } of found) {
+      if (manifest === undefined) continue;
+      const { id } = manifest;
       let entry = this.#entries.get(id);
       if (entry === undefined) {
         entry = {
@@ -146,17 +163,40 @@ export class StudioHost {
         };
         this.#entries.set(id, entry);
       } else entry.manifest = manifest;
-      if (this.#config.enabled[id] === true) await this.#start(entry);
+      if (this.#config.isOn(id)) await this.#start(entry);
       else await this.#stop(entry);
     }
   }
 
+  /** Why the studio.json in a folder cannot be read, if it cannot. */
+  #unreadable(folder: string): string | undefined {
+    return this.#found.find((item) => item.folder === folder)?.error;
+  }
+
   list(): StudioList {
+    const entries = [...this.#entries.values()];
     return {
-      studios: [...this.#entries.values()].map((entry) => this.#info(entry)),
+      studios: entries.map((entry) => this.#info(entry)),
       folders: this.#config.folders,
       home: this.#options.home,
+      unreadable: this.#found.flatMap(({ folder, error }) =>
+        error === undefined || entries.some((item) => item.folder === folder)
+          ? []
+          : [{ folder, error }],
+      ),
     };
+  }
+
+  /** Sends the list now, and again whenever a studio comes, goes or is switched. */
+  subscribe(listener: (list: StudioList) => void): () => void {
+    this.#listListeners.add(listener);
+    listener(this.list());
+    return () => this.#listListeners.delete(listener);
+  }
+
+  #tellList(): void {
+    const list = this.list();
+    for (const listener of this.#listListeners) listener(list);
   }
 
   get(id: string): StudioInfo {
@@ -165,31 +205,15 @@ export class StudioHost {
 
   async setEnabled(id: string, enabled: boolean): Promise<StudioInfo> {
     const entry = this.#entry(id);
-    this.#config = {
-      ...this.#config,
-      enabled: { ...this.#config.enabled, [id]: enabled },
-    };
-    if (!enabled) delete this.#config.enabled[id];
-    await this.#save();
+    await this.#config.setOn(id, enabled);
     if (enabled) await this.#start(entry);
     else await this.#stop(entry);
+    this.#tellList();
     return this.#info(entry);
   }
 
   async setFolders(folders: string[]): Promise<StudioList> {
-    const checked: string[] = [];
-    for (const folder of folders) {
-      const path = resolve(folder);
-      const info = await stat(path).catch(() => undefined);
-      if (info?.isDirectory() !== true)
-        throw new StudioError(
-          400,
-          `${folder} is not a folder on this machine.`,
-        );
-      if (!checked.includes(path)) checked.push(path);
-    }
-    this.#config = { ...this.#config, folders: checked };
-    await this.#save();
+    await this.#config.setFolders(folders);
     await this.scan();
     return this.list();
   }
@@ -244,7 +268,7 @@ export class StudioHost {
   /** Reloads a studio now, as a change to its files would: for tests, and the studios page's reload button. */
   async reload(id: string): Promise<StudioInfo> {
     const entry = this.#entry(id);
-    if (this.#config.enabled[id] === true) {
+    if (this.#config.isOn(id)) {
       entry.changed.add("studio.json");
       await this.#flush(entry);
     }
@@ -253,6 +277,8 @@ export class StudioHost {
 
   async close(): Promise<void> {
     this.#closed = true;
+    clearTimeout(this.#looking);
+    await this.#scans;
     for (const entry of this.#entries.values()) await this.#stop(entry);
   }
 
@@ -266,14 +292,15 @@ export class StudioHost {
   #info(entry: Entry): StudioInfo {
     const { manifest } = entry;
     const project = this.#project(manifest.id);
-    const error = entry.error ?? entry.webError;
+    const error =
+      this.#unreadable(entry.folder) ?? entry.error ?? entry.webError;
     return {
       id: manifest.id,
       name: manifest.name,
       description: manifest.description ?? "",
       version: manifest.version ?? "0.0.0",
       folder: entry.folder,
-      enabled: this.#config.enabled[manifest.id] === true,
+      enabled: this.#config.isOn(manifest.id),
       ...(project === undefined ? {} : { projectId: project.id }),
       hasWeb: manifest.web !== undefined,
       ...(entry.web === undefined ? {} : { webVersion: entry.web.version }),
@@ -284,13 +311,6 @@ export class StudioHost {
 
   #project(id: string): Project | undefined {
     return studioProject(this.#options.conversations, id);
-  }
-
-  async #save(): Promise<void> {
-    await writePrivateFile(
-      this.#options.config,
-      `${JSON.stringify(this.#config, null, 2)}\n`,
-    );
   }
 
   #publish(entry: Entry, event: StudioStreamEvent): void {
@@ -357,9 +377,8 @@ export class StudioHost {
       entry.changed.clear();
       if (changed.length === 0 || this.#closed) return;
       if (changed.includes("studio.json")) {
-        const manifest = await readManifest(entry.folder);
-        if (manifest !== undefined && manifest.id === entry.manifest.id)
-          entry.manifest = manifest;
+        const manifest = (await readStudio(entry.folder))?.manifest;
+        if (manifest?.id === entry.manifest.id) entry.manifest = manifest;
       }
       const { manifest } = entry;
       const inWeb = (name: string) =>

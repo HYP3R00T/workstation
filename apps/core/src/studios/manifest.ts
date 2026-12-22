@@ -1,9 +1,10 @@
-// A studio's studio.json.
+// Finding studios: a folder with a studio.json, in each folder Core looks in or one level down.
 
-import { readFile } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { StudioManifest } from "@workstation/studio-api";
 import { z } from "zod";
+import { messageOf } from "./helpers.ts";
 
 const Manifest = z.object({
   id: z
@@ -17,9 +18,16 @@ const Manifest = z.object({
   web: z.string().optional(),
 });
 
-export async function readManifest(
+/** A studio folder: its studio.json, or why that cannot be read. */
+export type FoundStudio = { folder: string } & (
+  | { manifest: StudioManifest; error?: never }
+  | { error: string; manifest?: never }
+);
+
+/** The studio in `folder`, or undefined when it has no studio.json. */
+export async function readStudio(
   folder: string,
-): Promise<StudioManifest | undefined> {
+): Promise<FoundStudio | undefined> {
   let text: string;
   try {
     text = await readFile(join(folder, "studio.json"), "utf8");
@@ -28,12 +36,37 @@ export async function readManifest(
   }
   try {
     const parsed = Manifest.parse(JSON.parse(text));
-    const strip = <T extends object>(value: T) =>
-      Object.fromEntries(
-        Object.entries(value).filter(([, item]) => item !== undefined),
-      ) as T;
-    return strip(parsed) as StudioManifest;
-  } catch {
-    return undefined;
+    const manifest = Object.fromEntries(
+      Object.entries(parsed).filter(([, item]) => item !== undefined),
+    ) as StudioManifest;
+    return { folder, manifest };
+  } catch (error) {
+    const why =
+      error instanceof z.ZodError
+        ? error.issues
+            .map((issue) => `${issue.path.join(".")}: ${issue.message}`)
+            .join("; ")
+        : messageOf(error);
+    return { folder, error: `Its studio.json cannot be read: ${why}` };
   }
+}
+
+/** Every studio in `parents`: each may be a studio itself, or hold studio folders. The first of an ID wins. */
+export async function findStudios(
+  parents: readonly string[],
+): Promise<FoundStudio[]> {
+  const found = new Map<string, FoundStudio>();
+  for (const parent of parents) {
+    const names = await readdir(parent).catch(() => []);
+    for (const folder of [
+      parent,
+      ...names.sort().map((name) => join(parent, name)),
+    ]) {
+      const studio = await readStudio(folder);
+      if (studio === undefined) continue;
+      const key = studio.manifest?.id ?? studio.folder;
+      if (!found.has(key)) found.set(key, studio);
+    }
+  }
+  return [...found.values()];
 }

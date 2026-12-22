@@ -81,6 +81,10 @@ export function sessionsRoutes({
         send({ type: "preferences", preferences: current }),
       ),
     );
+    if (options.studios !== undefined)
+      stream.onClose(
+        options.studios.subscribe((list) => send({ type: "studios", list })),
+      );
     return SENT;
   });
 }

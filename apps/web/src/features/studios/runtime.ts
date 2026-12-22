@@ -314,7 +314,11 @@ async function apply(info: StudioInfo): Promise<void> {
 /** Reads the list from Core and loads every switched-on studio's screens. */
 export async function refreshStudios(): Promise<void> {
   const list = await read<StudioList>("/api/studios");
-  if (list === undefined) return;
+  if (list !== undefined) await showStudios(list);
+}
+
+/** Takes the list of studios from Core: loads the screens of those switched on, and drops those of the rest. */
+export async function showStudios(list: StudioList): Promise<void> {
   set({ list });
   for (const id of Object.keys(state.loaded))
     if (!list.studios.some((item) => item.id === id && item.enabled))

@@ -13,7 +13,7 @@ AGENTS.md        how an agent edits this studio
 
 Either part can be left out. Both export `activate(ctx)`. They never talk to each other directly: screens call the studio's routes on Core. A client without screens can still use the Core part, so the real work belongs there.
 
-Core looks in `~/.workstation/studios` and in the folders added in Preferences, Studios. Every studio is off until switched on. A studio's data is in `studios/<id>/` in the owner's folder, never in its code.
+Core looks in `~/.workstation/studios` and in the folders added in Preferences, Studios. It looks again every two seconds, so a studio folder that is added, changed or removed is noticed without a restart, and open pages are told. A `studio.json` that cannot be read is named with the reason, and the studio it broke keeps running as it was. Every studio is off until switched on. A studio's data is in `studios/<id>/` in the owner's folder, never in its code.
 
 ## What a studio may reach
 

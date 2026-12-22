@@ -31,6 +31,8 @@ export const StudioList = z.object({
   folders: z.array(z.string()),
   /** Core's own studio folder, always looked in. */
   home: z.string(),
+  /** Other folders whose studio.json cannot be read, and why. */
+  unreadable: z.array(z.object({ folder: z.string(), error: z.string() })),
 });
 
 export type StudioList = z.infer<typeof StudioList>;
