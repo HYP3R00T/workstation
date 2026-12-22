@@ -44,7 +44,7 @@ With a managed preview already running, capture a signed-in Workstation page wit
 node scripts/preview.ts screenshot --route '/#/gallery' --width 390 --height 844 --theme dark --out /tmp/gallery-dark.png
 ```
 
-This requires Chromium on `PATH` and Linux's `ss`. It verifies the preview for the selected machine home (`--home` or `WORKSTATION_HOME`) and rejects the live Core port. The route defaults to `/`; other pages use Workstation's `/#/...` addresses. The viewport defaults to 1440 × 900 in light mode. Use a new `.png` path, open it to check what actually rendered, and stop the preview when you are done with it. Screenshots may show data from the preview snapshot; keep them private unless you have permission to share them.
+This requires Chromium on `PATH`. It opens only the managed preview for the selected machine home (`--home` or `WORKSTATION_HOME`): the loopback port from that preview's `preview.json`, never the live Core port, signed in with the preview's own owner token. The route defaults to `/`; other pages use Workstation's `/#/...` addresses. The viewport defaults to 1440 × 900 in light mode. Use a new `.png` path, open it to check what actually rendered, and stop the preview when you are done with it. Screenshots may show data from the preview snapshot; keep them private unless you have permission to share them.
 
 ## Workspace
 
