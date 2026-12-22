@@ -28,8 +28,3 @@ export function answerOf(response: StudioResponse): {
   }
   return { status: 200, body: response ?? null };
 }
-
-export function messageOf(error: unknown): string {
-  if (error instanceof Error) return error.message;
-  return String(error);
-}

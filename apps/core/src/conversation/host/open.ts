@@ -14,13 +14,13 @@ import { durableVersion } from "../../engine/durable-info.ts";
 import { createNodePiImages } from "../../engine/durable-pi-images.ts";
 import { openNodeSqliteStorage } from "../../engine/durable-sqlite.ts";
 import type { ImageProcessor } from "../../engine/durable-tools.ts";
+import { providerOptionsExtension } from "../../providers/provider-options.ts";
 import { createStubToolGroup } from "../../scripted/tools.ts";
 import type { SecretStore } from "../../secrets/store.ts";
 import { given } from "../../shared/given.ts";
 import { skillsExtension } from "../../skills/skills.ts";
 import { createToolCatalog, type ToolCatalog } from "../../tools/catalog.ts";
 import { type ConversationOptions, DEFAULT_RUN } from "../options.ts";
-import { providerOptionsExtension } from "../provider-options.ts";
 import {
   fromStored,
   store,

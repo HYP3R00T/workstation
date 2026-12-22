@@ -223,6 +223,7 @@ export async function startCore(
     await readChoices();
     extraModels.choice = extras;
     extraModels.picker = pickerModels;
+    extraModels.background = () => background.chosen();
     const readCatalogs = () =>
       void signIns
         .refreshCatalogs()
@@ -254,6 +255,7 @@ export async function startCore(
       subscriptions: () => subscriptions.line(),
       stubToolLineDelayMs: options.stubToolLineDelayMs ?? 15,
       background: () => background.chosen(),
+      decisions: extras,
       learning: () => preferences.value("coordinator.learning") !== false,
       newConversation: () => ({
         model: String(preferences.value("models.defaultModel") ?? ""),

@@ -7,6 +7,7 @@ import type { Harness } from "../../engine/durable.ts";
 import type { ImageProcessor } from "../../engine/durable-tools.ts";
 import type { Logger } from "../../logging/logger.ts";
 import type { BackgroundChoice } from "../../providers/background.ts";
+import type { ExtraModelChoice } from "../../providers/extra-models.ts";
 import type { SecretStore } from "../../secrets/store.ts";
 import { SkillService } from "../../skills/service.ts";
 import type { ToolCatalog } from "../../tools/catalog.ts";
@@ -24,6 +25,8 @@ export type HostEnv = {
   readonly models: Models;
   readonly defaultModel: ModelRef;
   readonly background: BackgroundChoice["chosen"];
+  /** The decision models of the owner's accounts. */
+  readonly decisions: Pick<ExtraModelChoice, "chosen"> | undefined;
   readonly subscriptions: () => string | undefined;
   readonly learning: () => boolean;
   readonly newConversation: () => { model: string; thinking: string };
@@ -60,6 +63,7 @@ export function hostEnv(
     background:
       options.background ??
       (() => ({ missing: "There is no background model" })),
+    decisions: options.decisions,
     subscriptions: options.subscriptions ?? (() => undefined),
     learning: options.learning ?? (() => false),
     newConversation:

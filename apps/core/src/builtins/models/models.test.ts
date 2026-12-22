@@ -67,7 +67,7 @@ test("questions become what a decision model takes, or say what is wrong", () =>
     "q: two options have the same name.",
   );
   assert.equal(
-    answerLine("q", { type: "bool", probability: 0.8 }),
+    answerLine("q", { type: "bool", answer: true, probability: 0.8 }),
     "q: yes (80% yes)",
   );
 });
@@ -153,6 +153,48 @@ describe("the image and decision tools", () => {
   after(async () => {
     await core.close();
     await rm(home, { recursive: true, force: true });
+  });
+
+  test("without a decision model, the background model decides, without odds", async () => {
+    const { revision } = await call<Preferences>("GET", "/api/preferences");
+    await call("PATCH", "/api/preferences", {
+      revision,
+      set: { "models.background": "stub/stub-1" },
+    });
+    const { id } = await start();
+    assert.equal((await toolState(id, "decide"))?.unavailable, undefined);
+    const questions = [
+      {
+        id: "kind",
+        kind: "choice",
+        ask: "What is it?",
+        options: [
+          { name: "bug", meaning: "something broke" },
+          { name: "wish", meaning: "something new" },
+        ],
+      },
+      { id: "done", kind: "yes-no", ask: "Is it finished?" },
+    ];
+    // The stub model answers what the text tells it to.
+    const answered = await run(id, "decide", {
+      about: 'reply with: {"kind": "bug", "done": "no"}',
+      questions,
+    });
+    assert.equal(
+      answered.output.text,
+      "kind: bug\ndone: no\nAnswered by stub/stub-1, the background model, which gives no odds.",
+    );
+    const odd = await run(id, "decide", {
+      about: 'reply with: {"kind": "neither", "done": "no"}',
+      questions,
+    });
+    assert.equal(odd.isError, true);
+    assert.match(odd.output.text, /not answer in the shape/);
+    const back = await call<Preferences>("GET", "/api/preferences");
+    await call("PATCH", "/api/preferences", {
+      revision: back.revision,
+      set: { "models.background": null },
+    });
   });
 
   test("neither is offered until an account has such models", async () => {
@@ -251,7 +293,7 @@ describe("the image and decision tools", () => {
     });
     assert.equal(
       answered.output.text,
-      "kind: bug (90%; wish 10%)\ndone: no (20% yes)",
+      "kind: bug (90%; wish 10%)\ndone: no (20% yes)\nAnswered by fake-extras/decider.",
     );
   });
 
@@ -265,7 +307,7 @@ describe("the image and decision tools", () => {
       questions: [{ id: "ok", kind: "yes-no", ask: "Is it?" }],
     };
     const named = await run(id, "decide", { ...ask, model: "decider:free" });
-    assert.equal(named.output.text, "ok: no (20% yes)");
+    assert.match(named.output.text, /^ok: no \(20% yes\)\nAnswered by .*:free/);
     const unknown = await run(id, "decide", { ...ask, model: "oracle" });
     assert.equal(unknown.isError, true);
     assert.match(unknown.output.text, /called oracle: list_models/);

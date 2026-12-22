@@ -17,13 +17,12 @@ import type {
 import type { StudioManifest, StudioRequest } from "@workstation/studio-api";
 import type { ConversationHost } from "../conversation/host.ts";
 import type { Logger } from "../logging/logger.ts";
-import { RequestError } from "../shared/errors.ts";
+import { messageOf, RequestError } from "../shared/errors.ts";
 import { buildWeb } from "./build.ts";
 import { StudioConfig } from "./config.ts";
 import { studioProject } from "./conversations.ts";
 import { CorePart } from "./core-part.ts";
 import { copyTemplate, studioId } from "./create.ts";
-import { messageOf } from "./helpers.ts";
 import {
   apiMisfit,
   type FoundStudio,

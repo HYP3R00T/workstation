@@ -7,8 +7,8 @@ import {
   type ToolRegistration,
 } from "../engine/durable.ts";
 import { unsafe } from "../engine/schema.ts";
+import { messageOf } from "../shared/errors.ts";
 import type { ToolGroupEntry } from "../tools/catalog.ts";
-import { messageOf } from "./helpers.ts";
 import type { StudioToolInfo } from "./wire.ts";
 
 export const groupId = (id: string) => `studio:${id}`;

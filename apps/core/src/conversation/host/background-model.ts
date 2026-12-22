@@ -1,6 +1,13 @@
 import type { Usage as PiUsage } from "../../engine/ai.ts";
 import { type ConversationId, recordUsage } from "../../engine/durable.ts";
 import { prompts } from "../../prompts/registry.ts";
+import {
+  type Asked,
+  chooseDecider,
+  type Decided,
+  decide,
+} from "../../providers/decisions.ts";
+import { messageOf } from "../../shared/errors.ts";
 import { WorkspaceError } from "../../shared/workspace-error.ts";
 import { replaced } from "../edits.ts";
 import { titleFrom } from "../workspace.ts";
@@ -73,6 +80,24 @@ export class BackgroundModel extends HostPart {
     return answer.content
       .map((part) => (part.type === "text" ? part.text : ""))
       .join("");
+  }
+
+  /**
+   * Answers typed questions about some data for a part of Core itself, and counts what it cost: with a decision model
+   * when there is one, else with the background model. What it cannot decide comes back as an error, never a guess.
+   */
+  async decide(
+    conversation: number | undefined,
+    asked: Asked,
+  ): Promise<Decided | { error: string }> {
+    const decider = chooseDecider(this.env.decisions, this.env.background);
+    if ("missing" in decider) return { error: decider.missing };
+    const decided = await decide(this.env.models, decider, asked).catch(
+      (error: unknown) => ({ error: messageOf(error) }),
+    );
+    if ("usage" in decided)
+      await this.record("decisions", decided.usage, conversation);
+    return decided;
   }
 
   /**

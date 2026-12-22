@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { STUDIO_API, type StudioManifest } from "@workstation/studio-api";
 import { z } from "zod";
 import { findOnPath } from "../machine/commands.ts";
-import { messageOf } from "./helpers.ts";
+import { messageOf } from "../shared/errors.ts";
 
 const Manifest = z.object({
   id: z

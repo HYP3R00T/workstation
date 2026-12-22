@@ -1,8 +1,9 @@
 // The model picker's provider controls, applied to the request body pi-ai builds: the Fast switch asks OpenAI for
 // priority processing (`service_tier: "priority"`) on an OpenAI API key or ChatGPT sign-in, and Answer length sets a ChatGPT
 // (Codex) sign-in's text verbosity. Every other provider's body is left as it is, so a switch can never break one.
+
+import type { ModelOptionValues } from "../conversation/workspace.ts";
 import { defineExtension, GenerationTask, hook } from "../engine/durable.ts";
-import type { ModelOptionValues } from "./workspace.ts";
 
 /**
  * The providers and request APIs the Fast switch applies to: OpenAI's own, by API key or ChatGPT sign-in. Other

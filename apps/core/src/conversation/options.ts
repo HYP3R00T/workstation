@@ -5,6 +5,7 @@ import type { AdminMode } from "@workstation/protocol/settings";
 import type { Models } from "../engine/ai.ts";
 import type { Logger } from "../logging/logger.ts";
 import type { BackgroundChoice } from "../providers/background.ts";
+import type { ExtraModelChoice } from "../providers/extra-models.ts";
 import type { SecretStore } from "../secrets/store.ts";
 import type { ActivityLog } from "./activity-log.ts";
 import type { ExtraSettings } from "./harness-settings.ts";
@@ -61,6 +62,8 @@ export type ConversationOptions = {
   stubToolLineDelayMs: number;
   /** The model for Core's own small jobs (Preferences, Background model), or why there is none. */
   background?: BackgroundChoice["chosen"];
+  /** The decision models of the owner's accounts, for decisions Core makes itself. */
+  decisions?: Pick<ExtraModelChoice, "chosen">;
   /** A line on the subscriptions at or near their limit, for Athena and the coordinators; undefined when none is. */
   subscriptions?: () => string | undefined;
   /** Whether the background model reads each coordinator or Lead turn and keeps notes from it (Preferences, coordinator). */

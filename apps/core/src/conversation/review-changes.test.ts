@@ -7,6 +7,10 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { checksOf } from "../files/git-home.ts";
 import {
+  controlsFor,
+  withProviderOptions,
+} from "../providers/provider-options.ts";
+import {
   folderName,
   makeConversationFolder,
   makeProjectFolder,
@@ -14,7 +18,6 @@ import {
   workstationRoot,
 } from "./folders.ts";
 import { reserveFor } from "./host/run-config.ts";
-import { controlsFor, withProviderOptions } from "./provider-options.ts";
 
 test("Fast asks OpenAI for priority, answer length sets Codex verbosity, others are left alone", () => {
   const openai = { provider: "openai", api: "openai-responses" };

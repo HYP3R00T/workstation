@@ -3,7 +3,7 @@
 name: workstation
 description: 'How each part of Workstation works. Read before you explain Workstation, or set up a schedule, skill, agent, studio or helper for the person.'
 metadata:
-version: "1.0.0"
+version: "1.1.0"
 ---
 
 # Workstation, for agents
@@ -41,7 +41,7 @@ An agent is a Markdown file with a role, and if wanted a model, tools and skills
 
 ## Decisions
 
-`decide` puts typed questions about some data to a small, fast model and gives each answer with how sure it is. It fits many small judgements of one kind: sort a hundred messages, label issues, check each row. For one judgement, just make it. With code mode on, a script can ask it for every item. It needs an account that has such a model: `list_models` says which there are.
+`decide` puts typed questions about some data to a small, fast model. A decision model also says how sure it is of each answer; without one the person's background model answers, and gives no odds. It fits many small judgements of one kind: sort a hundred messages, label issues, check each row. For one judgement, just make it. With code mode on, a script can ask it for every item.
 
 ## Pictures
 

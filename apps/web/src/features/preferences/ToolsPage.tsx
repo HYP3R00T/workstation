@@ -5,6 +5,7 @@
 // the web tools, code mode's settings, the image and decision models, and the limits Durable fixes.
 
 import type {
+  BackgroundModel,
   ExtraModelKind,
   ExtraModels,
   ToolCatalog,
@@ -278,12 +279,21 @@ function ExtraModelRow({
 }) {
   const preferences = usePreferences();
   const { value: found } = useFetched<ExtraModels>(`/api/extra-models/${kind}`);
+  const { value: background } = useFetched<BackgroundModel>(
+    kind === "decision" ? "/api/background-model" : undefined,
+  );
   const setting = settingDefinition(settingKey);
   if (found === undefined || setting === undefined) return null;
   const picked = String(preferences.value(settingKey) ?? "");
   // With no account that has such a model there is nothing to choose: say what is needed instead.
   if (found.models.length === 0 && picked === "")
-    return <Fact title={setting.title}>{found.missing}.</Fact>;
+    return (
+      <Fact title={setting.title}>
+        {background?.using === undefined
+          ? `${found.missing}.`
+          : `The background model (${background.using.slice(background.using.indexOf("/") + 1)}), as no account has a decision model.`}
+      </Fact>
+    );
   const items = [
     {
       value: AUTOMATIC,

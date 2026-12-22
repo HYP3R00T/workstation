@@ -117,9 +117,9 @@ function BackgroundModelRow({ state }: { state: ProviderState | undefined }) {
         state={state}
         value={picked}
         none={
-          picked === "" && using !== undefined
-            ? `Automatic (${using.slice(using.indexOf("/") + 1)})`
-            : "Automatic"
+          picked !== "" || found === undefined
+            ? "Automatic"
+            : `Automatic (${using?.slice(using.indexOf("/") + 1) ?? "none yet"})`
         }
         off={BACKGROUND_OFF}
         onChange={(next) => void preferences.set("models.background", next)}

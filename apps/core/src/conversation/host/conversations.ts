@@ -10,6 +10,7 @@ import {
 } from "@workstation/protocol";
 import type { ConversationId, EntryId } from "../../engine/durable.ts";
 import { USER_ENTRY, type UserEntryData } from "../../engine/mapping.ts";
+import { controlsFor } from "../../providers/provider-options.ts";
 import { given } from "../../shared/given.ts";
 import { WorkspaceError } from "../../shared/workspace-error.ts";
 import { replaced, setInstructions } from "../edits.ts";
@@ -17,7 +18,6 @@ import {
   makeConversationFolder,
   removeConversationFolder,
 } from "../folders.ts";
-import { controlsFor } from "../provider-options.ts";
 import {
   projectOf,
   type StoredConversation,

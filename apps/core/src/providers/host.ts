@@ -18,7 +18,6 @@ import type {
   ProviderInfo,
   ProviderState,
 } from "@workstation/protocol";
-import { controlsFor } from "../conversation/provider-options.ts";
 import {
   type AnyModel,
   type AuthContext,
@@ -36,6 +35,7 @@ import type { Logger } from "../logging/logger.ts";
 import { FileCredentialStore } from "./credentials.ts";
 import { keyPageOf } from "./key-links.ts";
 import { OPENAI_DECISIONS, openaiDecisions } from "./openai-decisions.ts";
+import { controlsFor } from "./provider-options.ts";
 
 /** Providers whose auth comes only from other tools' files (AWS profiles, gcloud application default credentials). */
 const LEFT_OUT = new Set(["amazon-bedrock", "google-vertex"]);
