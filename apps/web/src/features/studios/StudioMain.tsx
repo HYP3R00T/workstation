@@ -2,6 +2,7 @@
 // side column, and its chat beside it on demand.
 
 import {
+  Button,
   cn,
   Empty,
   EmptyDescription,
@@ -14,7 +15,7 @@ import {
 import { LayoutGridIcon, MessageSquareIcon } from "lucide-react";
 import { useEffect } from "react";
 import { undo } from "./actions.tsx";
-import { useStudios } from "./runtime.ts";
+import { retryStudio, useStudios } from "./runtime.ts";
 import { StudioFrame } from "./StudioFrame.tsx";
 import { select } from "./selection.ts";
 
@@ -68,6 +69,15 @@ export function StudioMain({
           <EmptyTitle>{studio?.error ?? "Choose a screen"}</EmptyTitle>
           <EmptyDescription>A studio's screens open here.</EmptyDescription>
         </EmptyHeader>
+        {studio?.error !== undefined && (
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => void retryStudio(studio.info.id)}
+          >
+            Retry
+          </Button>
+        )}
       </Empty>
     );
   return (

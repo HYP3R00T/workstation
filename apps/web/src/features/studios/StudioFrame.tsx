@@ -1,7 +1,13 @@
 // A studio's screen, widget or card, drawn in a frame of its own (frame.ts). It shows once it is drawn, so it never
 // flashes.
-import { ErrorLine } from "@workstation/ui";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { Button, ErrorLine } from "@workstation/ui";
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { call } from "@/lib/api.ts";
 import { DEFAULT_FONT } from "@/lib/fonts.ts";
 import { usePreferences } from "@/state/preferences.tsx";
@@ -15,6 +21,9 @@ import {
 } from "./runtime.ts";
 import { select } from "./selection.ts";
 
+/** How long a frame may stay empty before the app says so. It is drawn all the same when it comes later. */
+const LATE_MS = 10_000;
+
 /** Whether the person is doing something now: a frame's own code cannot press the app's keys or open pages. */
 const pressing = () => navigator.userActivation?.isActive !== false;
 
@@ -24,16 +33,24 @@ export function StudioFrame(props: {
   /** Drawn instead when it fails. */
   fallback?: ReactNode;
 }) {
-  const { info, version } = props.studio;
-  // Another build is another page.
-  return <Frame key={`${info.id} ${version}`} {...props} />;
+  const { info, run } = props.studio;
+  const [attempt, setAttempt] = useState(0);
+  // Other screens are another page: a frame says that it is there once, to whoever opened it.
+  return (
+    <Frame
+      key={`${info.id} ${run} ${attempt}`}
+      retry={() => setAttempt(attempt + 1)}
+      {...props}
+    />
+  );
 }
 
 function Frame({
   studio: { info, web },
   part,
   fallback,
-}: Parameters<typeof StudioFrame>[0]) {
+  retry,
+}: Parameters<typeof StudioFrame>[0] & { retry: () => void }) {
   const frame = useRef<HTMLIFrameElement>(null);
   const link = useRef<ReturnType<typeof connect>>(undefined);
   const values = usePreferences().preferences?.values;
@@ -42,10 +59,20 @@ function Frame({
   const [drawn, setDrawn] = useState(false);
   const [height, setHeight] = useState<number>();
   const [problem, setProblem] = useState<string>();
+  const [late, setLate] = useState<string>();
   const latest = useRef({ info, part, uiFont, codeFont });
   latest.current = { info, part, uiFont, codeFont };
   const { kind } = part;
   const { id } = info;
+
+  const log = useCallback(
+    (message: string) =>
+      void call("POST", "/api/client-errors", {
+        where: `studio ${id}, ${kind}`,
+        message,
+      }),
+    [id, kind],
+  );
 
   useEffect(() => {
     const element = frame.current;
@@ -57,6 +84,7 @@ function Frame({
         case "height":
           return setHeight(said.height);
         case "failed":
+          log(said.problem);
           return setProblem(said.problem);
         case "open":
           return openStudio({
@@ -114,7 +142,17 @@ function Frame({
       stop();
       made.end();
     };
-  }, [id, web, kind]);
+  }, [id, web, kind, log]);
+
+  useEffect(() => {
+    if (drawn || problem !== undefined) return;
+    const timer = setTimeout(() => {
+      const message = link.current?.waits() ?? "It has nothing to draw.";
+      setLate(message);
+      log(message);
+    }, LATE_MS);
+    return () => clearTimeout(timer);
+  }, [drawn, problem, log]);
 
   const mark = JSON.stringify(part);
   // biome-ignore lint/correctness/useExhaustiveDependencies: the mark is the part's contents
@@ -131,26 +169,41 @@ function Frame({
     return () => observer.disconnect();
   }, [uiFont, codeFont]);
 
-  if (problem !== undefined)
-    return fallback ?? <ErrorLine className="p-4 text-sm">{problem}</ErrorLine>;
+  const trouble = problem ?? (drawn ? undefined : late);
+  const notice =
+    trouble === undefined
+      ? null
+      : (fallback ?? (
+          <div className="flex items-center gap-3 p-4">
+            <ErrorLine className="text-sm">{trouble}</ErrorLine>
+            <Button size="sm" variant="outline" onClick={retry}>
+              Retry
+            </Button>
+          </div>
+        ));
+  if (problem !== undefined) return notice;
   return (
-    <iframe
-      ref={frame}
-      {...FRAME}
-      // Core's `studio_screen` tool finds the screen's page by this name.
-      name={`studio-${kind}`}
-      title={info.name}
-      referrerPolicy="no-referrer"
-      // A little wider than its place, with the same room inside: what sticks out of a list, such as the ground under
-      // the row the pointer is on, is not cut off.
-      className={kind === "screen" ? "block w-full" : "-mx-2 block"}
-      style={{
-        ...(kind === "screen" ? {} : { width: "calc(100% + 1rem)" }),
-        height: kind === "card" ? (height ?? 0) : "100%",
-        visibility: drawn ? "visible" : "hidden",
-        colorScheme: document.documentElement.style.colorScheme,
-      }}
-    />
+    <>
+      {notice}
+      <iframe
+        ref={frame}
+        {...FRAME}
+        // Core's `studio_screen` tool finds the screen's page by this name.
+        name={`studio-${kind}`}
+        title={info.name}
+        referrerPolicy="no-referrer"
+        // A little wider than its place, with the same room inside: what sticks out of a list, such as the ground under
+        // the row the pointer is on, is not cut off.
+        className={kind === "screen" ? "block w-full" : "-mx-2 block"}
+        style={{
+          ...(kind === "screen" ? {} : { width: "calc(100% + 1rem)" }),
+          height:
+            notice !== null ? 0 : kind === "card" ? (height ?? 0) : "100%",
+          visibility: drawn ? "visible" : "hidden",
+          colorScheme: document.documentElement.style.colorScheme,
+        }}
+      />
+    </>
   );
 }
 

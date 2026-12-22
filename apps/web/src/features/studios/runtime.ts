@@ -22,6 +22,8 @@ export type LoadedStudio = {
   web?: StudioWeb;
   /** The build these screens came from; screens remount when it changes. */
   version: number | undefined;
+  /** Another for every time they were loaded: a frame runs what it was opened with, so other screens need another. */
+  run: number;
   /** Why its screens could not be loaded here. */
   error?: string;
 };
@@ -164,11 +166,14 @@ function whatItAdds(studio: StudioInfo, web: StudioWeb): Promise<Added> {
   }).finally(() => ended());
 }
 
+let runs = 0;
+
 async function loadScreens(info: StudioInfo): Promise<LoadedStudio> {
   const base: LoadedStudio = {
     info,
     added: NOTHING,
     version: info.webVersion,
+    run: ++runs,
   };
   if (!info.hasWeb || info.webVersion === undefined) return base;
   const answer = await request<StudioWeb>("GET", `/api/studios/${info.id}/web`);
@@ -177,11 +182,31 @@ async function loadScreens(info: StudioInfo): Promise<LoadedStudio> {
   try {
     return { ...base, web, added: await whatItAdds(info, web) };
   } catch (error) {
-    return {
-      ...base,
-      error: error instanceof Error ? error.message : String(error),
-    };
+    const message = error instanceof Error ? error.message : String(error);
+    void request("POST", "/api/client-errors", {
+      where: `studio ${info.id}`,
+      message,
+    });
+    return { ...base, error: message };
   }
+}
+
+/**
+ * The builds being loaded now. A page that opens hears of the studios several times at once, from the list and from
+ * Core's events; each build is loaded and run one time all the same.
+ */
+const loading = new Map<
+  string,
+  { version: number | undefined; done: Promise<LoadedStudio> }
+>();
+
+/** Loads a studio's screens again, after they could not be. */
+export async function retryStudio(id: string): Promise<void> {
+  const info = state.loaded[id]?.info;
+  if (info === undefined) return;
+  const { [id]: _failed, ...rest } = state.loaded;
+  set({ loaded: rest });
+  await apply(info);
 }
 
 /** What Core says of one studio: a new build loads its screens again; its events go to its screens. */
@@ -213,6 +238,7 @@ async function apply(info: StudioInfo): Promise<void> {
     });
   if (!info.enabled) {
     eventListeners.delete(info.id);
+    loading.delete(info.id);
     const { [info.id]: _gone, ...rest } = state.loaded;
     set({
       loaded: rest,
@@ -225,8 +251,17 @@ async function apply(info: StudioInfo): Promise<void> {
     set({ loaded: { ...state.loaded, [info.id]: { ...current, info } } });
     return;
   }
-  const loaded = await loadScreens(info);
-  set({ loaded: { ...state.loaded, [info.id]: loaded } });
+  let load = loading.get(info.id);
+  if (load === undefined || load.version !== info.webVersion) {
+    load = { version: info.webVersion, done: loadScreens(info) };
+    loading.set(info.id, load);
+  }
+  const loaded = await load.done;
+  // Taken already, or a newer build came or it was switched off meanwhile.
+  if (loading.get(info.id) !== load) return;
+  loading.delete(info.id);
+  const now = state.list?.studios.find((item) => item.id === info.id) ?? info;
+  set({ loaded: { ...state.loaded, [info.id]: { ...loaded, info: now } } });
 }
 
 /** Reads the list from Core and loads every switched-on studio's screens. */

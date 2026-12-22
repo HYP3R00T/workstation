@@ -52,8 +52,14 @@ export function connect(
     part?: StudioPart;
   },
   hear: (said: Exclude<FromFrame, Ask>) => void,
-): { tell: (message: ToFrame) => void; end: () => void } {
+): {
+  tell: (message: ToFrame) => void;
+  /** Why nothing is drawn yet. */
+  waits: () => string;
+  end: () => void;
+} {
   let port: MessagePort | undefined;
+  let waits = "Its page did not open.";
   let loads = 0;
   const end = () => {
     window.removeEventListener("message", onMessage);
@@ -68,7 +74,9 @@ export function connect(
     const { studio, web, look, part } = start();
     const channel = new MessageChannel();
     port = channel.port1;
+    waits = "Its page opened, but its screens did not start.";
     port.onmessage = ({ data: said }: MessageEvent<FromFrame>) => {
+      if (said.say === "added") waits = "It started, but drew nothing.";
       if (said.say !== "ask") return hear(said);
       const { id } = said;
       void answer(studio.id, said).then(
@@ -99,7 +107,11 @@ export function connect(
   };
   window.addEventListener("message", onMessage);
   frame.addEventListener("load", onLoad);
-  return { tell: (message) => port?.postMessage(message), end };
+  return {
+    tell: (message) => port?.postMessage(message),
+    waits: () => waits,
+    end,
+  };
 }
 
 /** How the app looks now. */

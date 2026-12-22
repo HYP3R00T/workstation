@@ -4,6 +4,7 @@
 import { FitAddon } from "@xterm/addon-fit";
 import { Terminal } from "@xterm/xterm";
 import { call } from "@/lib/api.ts";
+import { whileShown } from "@/lib/while-shown.ts";
 import "@xterm/xterm/css/xterm.css";
 import { useEffect, useRef } from "react";
 
@@ -82,24 +83,29 @@ export function TerminalView({
     const observer = new ResizeObserver(() => resize());
     observer.observe(element);
     resize();
-    const stream = new EventSource(`/api/terminals/${id}/stream`);
-    // Each connection starts with everything the shell has kept, so the screen starts again from blank.
-    stream.addEventListener("open", () => terminal.reset());
-    stream.addEventListener("output", (event) => {
-      const { data } = JSON.parse((event as MessageEvent<string>).data) as {
-        data: string;
-      };
-      terminal.write(data);
-    });
-    stream.addEventListener("exit", (event) => {
-      const { exitCode } = JSON.parse((event as MessageEvent<string>).data) as {
-        exitCode: number;
-      };
-      stream.close();
-      exited.current(exitCode);
+    const unfollow = whileShown(() => {
+      const stream = new EventSource(`/api/terminals/${id}/stream`);
+      // Each connection starts with everything the shell has kept, so the screen starts again from blank.
+      stream.addEventListener("open", () => terminal.reset());
+      stream.addEventListener("output", (event) => {
+        const { data } = JSON.parse((event as MessageEvent<string>).data) as {
+          data: string;
+        };
+        terminal.write(data);
+      });
+      stream.addEventListener("exit", (event) => {
+        const { exitCode } = JSON.parse(
+          (event as MessageEvent<string>).data,
+        ) as {
+          exitCode: number;
+        };
+        stream.close();
+        exited.current(exitCode);
+      });
+      return () => stream.close();
     });
     return () => {
-      stream.close();
+      unfollow();
       observer.disconnect();
       typed.dispose();
       terminal.dispose();

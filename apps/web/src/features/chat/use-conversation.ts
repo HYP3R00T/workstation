@@ -21,6 +21,7 @@ import { showStudios, studioSaid } from "@/features/studios/runtime.ts";
 import { showWidgetData, showWidgets } from "@/features/widgets/surfaces.ts";
 import { call, compactConversation, create, read, request } from "@/lib/api.ts";
 import { holdKey } from "@/lib/page-key.ts";
+import { whileShown } from "@/lib/while-shown.ts";
 import type { Status } from "@/state/connection.ts";
 import { prefillComposer, unsent } from "@/state/prefill.ts";
 import {
@@ -292,33 +293,39 @@ export function useConversation(
   // and keeps both on one stream (`split` false).
   useEffect(() => {
     if (split) return;
-    return openStream({
-      url: `/api/events?conversation=${requested ?? "none"}`,
-      app: true,
-      conversation: true,
-      first: () => dispatch({ type: "switch", requested, keepStatus: false }),
-      requested,
-    });
+    return whileShown(() =>
+      openStream({
+        url: `/api/events?conversation=${requested ?? "none"}`,
+        app: true,
+        conversation: true,
+        first: () => dispatch({ type: "switch", requested, keepStatus: false }),
+        requested,
+      }),
+    );
   }, [split, requested, openStream]);
   useEffect(() => {
     if (!split) return;
-    return openStream({
-      url: "/api/events?conversation=none",
-      app: true,
-      conversation: false,
-      requested: undefined,
-    });
+    return whileShown(() =>
+      openStream({
+        url: "/api/events?conversation=none",
+        app: true,
+        conversation: false,
+        requested: undefined,
+      }),
+    );
   }, [split, openStream]);
   useEffect(() => {
     if (!split) return;
     dispatch({ type: "switch", requested, keepStatus: true });
     if (requested === undefined) return;
-    return openStream({
-      url: `/api/events?conversation=${requested}`,
-      app: false,
-      conversation: true,
-      requested,
-    });
+    return whileShown(() =>
+      openStream({
+        url: `/api/events?conversation=${requested}`,
+        app: false,
+        conversation: true,
+        requested,
+      }),
+    );
   }, [split, requested, openStream]);
 
   const send = useCallback(
