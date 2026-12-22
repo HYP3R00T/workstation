@@ -15,7 +15,7 @@ import {
   type ToolExecutionApi,
   type ToolExecutionResult,
 } from "../../engine/durable.ts";
-import { obj, oneOf, opt, str } from "../../engine/schema.ts";
+import { bool, obj, oneOf, opt, str } from "../../engine/schema.ts";
 import type { StudioHost } from "../../studios/host.ts";
 import { ASK_TOOL, AskSignal } from "../../tools/ask.ts";
 import type { ToolGroupEntry } from "../../tools/catalog.ts";
@@ -42,14 +42,21 @@ const refusal = (value: string): ToolExecutionResult<never> => ({
 const stateOf = (studio: StudioInfo) =>
   !studio.enabled ? "off" : studio.running ? "running" : "on";
 
-const show = (studio: StudioInfo): string =>
-  [
+const show = (studio: StudioInfo): string => {
+  const { tools = [], where = [] } =
+    studioTools.host?.offeredIn(studio.id) ?? {};
+  return [
     `${studio.id}  "${studio.name}"  ${stateOf(studio)}  ${studio.folder}`,
     ...(studio.description === "" ? [] : [`  ${studio.description}`]),
     ...(studio.parts.length === 0
       ? []
       : [
           `  Brings: ${studio.parts.map((part) => STUDIO_PARTS[part].toLowerCase()).join(", ")}`,
+        ]),
+    ...(tools.length === 0
+      ? []
+      : [
+          `  Tools: ${tools.join(", ")}, on in ${["its own project", ...where].join(", ")}`,
         ]),
     ...(studio.settings ?? []).map(
       ({ key, label, type, value }) =>
@@ -60,6 +67,7 @@ const show = (studio: StudioInfo): string =>
       ? []
       : [`  Needs programs not installed here: ${studio.missing.join(", ")}`]),
   ].join("\n");
+};
 
 const showProblem = (problem: StudioProblem): string =>
   [
@@ -112,14 +120,25 @@ async function mayStart(
 const studiosTool = defineTool({
   name: NAME,
   description:
-    'Studios are small apps inside Workstation, each a folder of code with screens for the person and tools for agents. When someone wants a place to do a kind of work (edit videos, track reading, sort photos), make one. action "list": every studio, its state, folder, error, and the programs it needs that are not installed. "create": a new working studio from the template, switched on; give its name and a one-line description, then edit its files, which load as you save. "on" and "off" switch one; "on" for a studio you did not make in this conversation asks the person first. "reload": load it again now. "errors": its newest errors, with their place in its code. Errors its screens make in the browser are not among them: see studio_screen. "set": change one of its settings, but not a secret, which the person gives in Preferences, Studios.',
+    'Studios are small apps inside Workstation, each a folder of code with screens for the person and tools for agents. When someone wants a place to do a kind of work (edit videos, track reading, sort photos), make one. action "list": every studio, its state, folder, error, and the programs it needs that are not installed. "create": a new working studio from the template, switched on; give its name and a one-line description, then edit its files, which load as you save. "on" and "off" switch one; "on" for a studio you did not make in this conversation asks the person first. "reload": load it again now. "errors": its newest errors, with their place in its code. Errors its screens make in the browser are not among them: see studio_screen. "set": change one of its settings, but not a secret, which the person gives in Preferences, Studios. "offer": its tools are on in its own project only; switch them on elsewhere too, or off again.',
   parameters: obj({
-    action: oneOf(["list", "create", "on", "off", "reload", "errors", "set"]),
+    action: oneOf([
+      "list",
+      "create",
+      "on",
+      "off",
+      "reload",
+      "errors",
+      "set",
+      "offer",
+    ]),
     id: opt(str({ description: "All but list and create: its id." })),
     setting: opt(str({ description: "set: its key from list." })),
     value: opt(
       str({ description: "set: the new value as JSON; null for the default." }),
     ),
+    to: opt(str({ description: 'offer: "everywhere", or a project.' })),
+    offered: opt(bool({ description: "offer: false takes them away again." })),
     name: opt(
       str({
         description:
@@ -155,7 +174,7 @@ const studiosTool = defineTool({
           conversationId: Number(api.conversationId),
         });
         return text(
-          `Made and switched on.\n${show(made)}\nIt now holds the template: read its AGENTS.md first, then change it. What a studio may use is typed in ${API_TYPES}. The person opens it under Studios. Its own tools are offered only in the conversations of its project, "${made.name}".`,
+          `Made and switched on.\n${show(made)}\nIt now holds the template: read its AGENTS.md first, then change it. What a studio may use is typed in ${API_TYPES}. The person opens it under Studios. Its own tools are on in the conversations of its project, "${made.name}"; "offer" switches them on elsewhere.`,
         );
       }
       const id = args.id?.trim() ?? "";
@@ -184,6 +203,9 @@ const studiosTool = defineTool({
             show(await host.set(id, { [setting]: JSON.parse(value) })),
           );
         }
+        case "offer":
+          await host.offer(id, args.to ?? "everywhere", args.offered !== false);
+          return text(show(host.get(id)));
         case "off":
           return text(show(await host.setEnabled(id, false)));
         case "reload":

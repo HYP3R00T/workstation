@@ -8,6 +8,7 @@ import type {
   SkillCatalog,
   ToolCatalog,
 } from "@workstation/protocol";
+import { onByDefault } from "@workstation/protocol";
 import { ErrorLine } from "@workstation/ui";
 import { type ReactNode, useState } from "react";
 import {
@@ -48,10 +49,10 @@ export function ProjectToolsSkills({ project }: { project: Project }) {
   const toolGroups = toolItems(
     // Groups only coordinators have are not switches of a project.
     (tools?.groups ?? []).filter((group) => group.scope === undefined),
-    (tool) =>
+    (tool, group) =>
       look(
         project.tools?.[tool.name],
-        tools?.defaults[tool.name] ?? tool.enabledByDefault,
+        tools?.defaults[tool.name] ?? onByDefault(tool, group, project.id),
       ),
   );
   const skillGroups = skillItems(

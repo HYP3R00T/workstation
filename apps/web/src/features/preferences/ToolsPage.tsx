@@ -10,8 +10,10 @@ import type {
   ExtraModels,
   SecretInfo,
   ToolCatalog,
+  ToolGroup,
   ToolInfo,
 } from "@workstation/protocol";
+import { onByDefault } from "@workstation/protocol";
 import { settingDefinition } from "@workstation/protocol/settings";
 import {
   ErrorLine,
@@ -71,24 +73,25 @@ export function ToolsPage() {
   const allGroups = (catalog?.groups ?? []).filter(
     (group) => group.scope === undefined,
   );
-  const allTools = allGroups.flatMap((group) => group.tools);
-  const isOn = (tool: ToolInfo) =>
-    (catalog?.defaults[tool.name] ?? tool.enabledByDefault) === true;
+  const isOn = (tool: ToolInfo, group: ToolGroup) =>
+    catalog?.defaults[tool.name] ?? onByDefault(tool, group);
   const matches = (item: SwitchItem) =>
     needle === "" ||
     item.name.toLowerCase().includes(needle) ||
     item.label.toLowerCase().includes(needle);
-  const groups = toolItems(allGroups, (tool) => ({
-    on: isOn(tool),
+  const items = toolItems(allGroups, (tool, group) => ({
+    on: isOn(tool, group),
     switchLabel: `${tool.label} on the machine`,
     row: {
       titleClassName: "w-44 shrink-0",
       meta: tool.name,
       label: `${tool.label} details`,
-      muted: !isOn(tool),
+      muted: !isOn(tool, group),
       children: <ToolDetails tool={tool} />,
     },
-  }))
+  }));
+  const all = items.flatMap((group) => group.items);
+  const groups = items
     .map((group) => ({ ...group, shown: group.items.filter(matches) }))
     .filter((group) => group.shown.length > 0);
 
@@ -109,7 +112,7 @@ export function ToolsPage() {
           foldId="tools-list"
           title="Tools"
           info="Each is on or off for the whole machine until a project or conversation sets its own. Open a tool to see what it does."
-          count={`${allTools.filter(isOn).length}/${allTools.length}`}
+          count={`${all.filter((item) => item.on).length}/${all.length}`}
           countLabel="tools switched on for the machine"
           className="px-2 pt-6"
         >

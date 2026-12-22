@@ -190,8 +190,22 @@ export class ToolSwitches extends HostPart {
 
   setDefaultTools(change: SetTools): Promise<ToolCatalogInfo> {
     this.#checkTools(change);
+    // A studio's tool switched off for the machine is one no longer offered elsewhere: its own project keeps it.
+    const studios = new Set(
+      this.env.tools.groups.flatMap((group) =>
+        group.projectId === undefined
+          ? []
+          : group.tools.map((tool) => tool.name),
+      ),
+    );
+    const tools = Object.fromEntries(
+      Object.entries(change.tools).map(([name, on]) => [
+        name,
+        on === false && studios.has(name) ? null : on,
+      ]),
+    );
     return this.host.switches
-      .setDefaultSwitches("tools", change.tools)
+      .setDefaultSwitches("tools", tools)
       .then(() => this.toolCatalog());
   }
 
@@ -215,12 +229,6 @@ export class ToolSwitches extends HostPart {
     return (
       this.env.tools
         .resolve(this.#levelsFor(state, stored), folder !== undefined)
-        // A studio's tools are listed only in its own project.
-        .filter(
-          (group) =>
-            group.projectId === undefined ||
-            group.projectId === projectOf(state, stored).project?.id,
-        )
         // The admin tools: switches like any, except that outside a project and for workers they cannot be used.
         .map((group) => {
           if (group.scope === undefined) return group;

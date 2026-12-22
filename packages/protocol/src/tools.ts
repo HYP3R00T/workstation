@@ -67,12 +67,21 @@ export const ToolGroup = z.object({
   needsFolder: z.boolean(),
   /** Who may use it: everyone (absent), or only coordinators: the global one on everything, a project's on its project. */
   scope: z.enum(["coordinators"]).optional(),
-  /** Offered only in this project's conversations: a studio's tools, in the studio's project. */
+  /** A studio's tools: on by default in this project, the studio's own, and off elsewhere until switched on there. */
   projectId: z.string().optional(),
   tools: z.array(ToolInfo),
 });
 
 export type ToolGroup = z.infer<typeof ToolGroup>;
+
+/** Whether a tool is on in a project, or outside every project, where nobody switched it. */
+export const onByDefault = (
+  tool: Pick<ToolInfo, "enabledByDefault">,
+  group: Pick<ToolGroup, "projectId">,
+  projectId?: string,
+): boolean =>
+  tool.enabledByDefault &&
+  (group.projectId === undefined || group.projectId === projectId);
 
 /** Every tool Core has: `GET /api/tools`, with the switches for new conversations outside projects. */
 export const ToolCatalog = z.object({

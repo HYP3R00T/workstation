@@ -32,6 +32,7 @@ import {
   findStudios,
   readStudio,
 } from "./manifest.ts";
+import { offer, offeredIn } from "./offer.ts";
 import { Problems } from "./problems.ts";
 import { type SettingValue, StudioSettings } from "./settings.ts";
 import { studioStyles, webFolder } from "./styles.ts";
@@ -236,6 +237,21 @@ export class StudioHost {
     entry.core.settingsChanged();
     this.#tellList();
     return this.#info(entry);
+  }
+
+  /** Its tools, and where else than in its own project they are on. */
+  offeredIn(id: string) {
+    return offeredIn(this.#options.conversations, id);
+  }
+
+  /** Switches its tools on or off in another project, or everywhere. */
+  offer(id: string, to: string, on: boolean): Promise<void> {
+    return offer(
+      this.#options.conversations,
+      this.#entry(id).manifest.id,
+      to,
+      on,
+    );
   }
 
   /** Puts what the studios that are on bring in its places (brings.ts), and tells the list. */

@@ -45,7 +45,7 @@ A studio's data is in `studios/<id>/` in the owner's folder, never in its code. 
 
 ## What a studio may reach
 
-- A studio with code has one project of its own, made when it is first switched on. Its conversations are that project's, and its tools are offered only there.
+- A studio with code has one project of its own, made when it is first switched on. Its conversations are that project's, and its tools are on there. Everywhere else they are off until someone switches them on, for the machine, a project or a conversation, with the switches every tool has. Athena then uses them like her own. An agent does it with the `studios` tool. Switching one off for the machine takes it from the others and leaves it in its own project (`offer.ts`).
 - `ctx.conversations.open(key, title)` finds the conversation it opened under that key or makes one. It cannot reach another project's or another studio's.
 - What a studio sends has `system` trust: information, never the owner's approval.
 - Its routes are under `/api/studios/<id>/api/`, behind the same sign-in.

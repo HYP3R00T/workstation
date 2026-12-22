@@ -1,4 +1,4 @@
-// A studio's tools as a tool group, for the conversations of its own project.
+// A studio's tools as a tool group: on in its own project, and elsewhere where someone switches them on.
 
 import type { StudioManifest, ToolResult } from "@workstation/studio-api";
 import {

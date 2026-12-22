@@ -2,7 +2,12 @@
 // conversation. Durable holds the code: each group is one extension in its registry, and a conversation's switches
 // become its agent's `tools` list. The design note is docs/designs/agents.md.
 
-import type { ToolGroup, ToolSource, ToolState } from "@workstation/protocol";
+import {
+  onByDefault,
+  type ToolGroup,
+  type ToolSource,
+  type ToolState,
+} from "@workstation/protocol";
 import { BUILTINS } from "../builtins/index.ts";
 import type { CodemodeSandboxBase } from "../engine/codemode-sandbox.ts";
 import {
@@ -60,7 +65,7 @@ type ToolLevels = {
   /** Its profile's defaults (Athena's tools that start off): its own switches still win. */
   profile?: ToolSwitches | undefined;
   conversation?: ToolSwitches | undefined;
-  /** The conversation's project, for groups offered only in one project (a studio's). */
+  /** The conversation's project, where a studio's tools are on by default. */
   projectId?: string | undefined;
   /** Another agent started this one, so the tools for workers are its too. */
   worker?: boolean;
@@ -142,8 +147,8 @@ export class ToolCatalog {
   /**
    * Tells the model which tools exist but are switched off here, so it says what it needs instead of pretending to use
    * them or asking the person to confirm something it cannot do. One line per group, and only what the owner can
-   * switch on in this conversation: a group marked `unlisted` (the coordinators' admin tools, tool search), a studio's
-   * outside its project, and the tools this conversation's profile leaves out are not mentioned. Helpers of a group
+   * switch on in this conversation: a group marked `unlisted` (the coordinators' admin tools, tool search), a
+   * studio's, and the tools this conversation's profile leaves out are not mentioned. Helpers of a group
    * (code mode's) are left out.
    */
   #switchedOffExtension(): Extension {
@@ -170,7 +175,7 @@ export class ToolCatalog {
   /** The note on switched-off tools for a conversation offered `offered`, as its prompt gets it; undefined for none. */
   switchedOffNote(offered: ReadonlySet<string>): string | undefined {
     const lines = this.#groups
-      // A studio's tools belong to its project: elsewhere they are not mentioned at all.
+      // A studio's tools are for its project: where nobody switched them on they are not mentioned at all.
       .filter(
         (group) =>
           group.projectId === undefined &&
@@ -241,23 +246,20 @@ export class ToolCatalog {
           const { enabled, source } = switchAt<ToolSource>(
             tool.name,
             levels,
-            tool.enabledByDefault,
+            onByDefault(tool, group, levels.projectId),
             "tool",
           );
           return {
             ...tool,
             enabled,
             source,
-            ...(group.projectId !== undefined &&
-            group.projectId !== levels.projectId
-              ? { unavailable: "Only in its studio's project" }
-              : tool.workersOnly === true && levels.worker !== true
-                ? { unavailable: "Only for workers" }
-                : group.needsFolder && !hasFolder
-                  ? { unavailable: "Needs a project folder" }
-                  : why !== undefined
-                    ? { unavailable: why }
-                    : {}),
+            ...(tool.workersOnly === true && levels.worker !== true
+              ? { unavailable: "Only for workers" }
+              : group.needsFolder && !hasFolder
+                ? { unavailable: "Needs a project folder" }
+                : why !== undefined
+                  ? { unavailable: why }
+                  : {}),
           };
         }),
       }),

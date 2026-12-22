@@ -15,6 +15,8 @@ import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import type {
   ConversationInfo,
+  ConversationSetup,
+  Project,
   StudioInfo,
   Workspace,
 } from "@workstation/protocol";
@@ -171,6 +173,50 @@ test("a studio made elsewhere is switched on only after the person's yes", async
     ).body.studios.find((item) => item.id === "video-editor")?.enabled,
     false,
   );
+});
+
+test("an agent offers a studio's tools outside its project, Athena among them", async () => {
+  const here = await chat();
+  const { coordinator } = (await request<Workspace>("GET", "/api/workspace"))
+    .body;
+  const isOn = async (id: number | undefined) =>
+    (
+      await request<ConversationSetup>("GET", `/api/conversations/${id}/setup`)
+    ).body.groups
+      .flatMap((group) => group.tools)
+      .find((tool) => tool.name === "hello_greet")?.enabled;
+  assert.match(
+    (await studios(here, { action: "list" })).text,
+    /Tools: hello_greet, on in its own project\n/,
+  );
+  assert.equal(await isOn(coordinator), false);
+  const offered = await studios(here, {
+    action: "offer",
+    id: "hello",
+    to: "everywhere",
+  });
+  assert.match(offered.text, /on in its own project, everywhere/);
+  assert.equal(await isOn(coordinator), true);
+  assert.equal(await isOn(here), true);
+  await studios(here, { action: "offer", id: "hello", offered: false });
+  assert.equal(await isOn(coordinator), false);
+  const project = (
+    await request<Project>("POST", "/api/projects", {
+      name: "Garden",
+      folders: [],
+    })
+  ).body;
+  assert.match(
+    (await studios(here, { action: "offer", id: "hello", to: "Garden" })).text,
+    /its own project, Garden/,
+  );
+  const { projects } = (await request<Workspace>("GET", "/api/workspace")).body;
+  assert.equal(
+    projects.find((item) => item.id === project.id)?.tools?.hello_greet,
+    true,
+  );
+  const none = await studios(here, { action: "offer", id: "hello", to: "Sea" });
+  assert.equal(none.isError, true);
 });
 
 test("where the agent cannot ask, another's studio stays off", async () => {

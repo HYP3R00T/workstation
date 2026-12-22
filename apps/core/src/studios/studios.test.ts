@@ -182,7 +182,7 @@ describe("studios in a running Core", () => {
     await outside.text();
   });
 
-  test("its tool is offered only in its project's conversations", async () => {
+  test("its tool is on in its project, and off elsewhere until switched on", async () => {
     const studio = (await request<StudioInfo>("GET", "/api/studios/hello"))
       .body;
     const tools = (await request<ToolCatalog>("GET", "/api/tools")).body;
@@ -215,17 +215,31 @@ describe("studios in a running Core", () => {
       "the greeting",
     );
     assert.equal(result, "Hello, Ada!");
+    // Elsewhere it is there to switch on, and off until someone does.
     const elsewhere = (
       await request<ConversationInfo>("POST", "/api/conversations", {})
     ).body.id;
-    const setup = await request<ConversationSetup>(
-      "GET",
-      `/api/conversations/${elsewhere}/setup`,
-    );
-    assert.equal(
-      setup.body.groups.some((item) => item.id === "studio:hello"),
-      false,
-    );
+    const greet = async () =>
+      (
+        await request<ConversationSetup>(
+          "GET",
+          `/api/conversations/${elsewhere}/setup`,
+        )
+      ).body.groups
+        .find((item) => item.id === "studio:hello")
+        ?.tools.find((tool) => tool.name === "hello_greet");
+    assert.equal((await greet())?.enabled, false);
+    assert.equal((await greet())?.unavailable, undefined);
+    await request("PUT", "/api/tools", { tools: { hello_greet: true } });
+    assert.equal((await greet())?.enabled, true);
+    // Off for the machine is off elsewhere: its own project keeps it.
+    const { defaults } = (
+      await request<ToolCatalog>("PUT", "/api/tools", {
+        tools: { hello_greet: false },
+      })
+    ).body;
+    assert.equal(defaults.hello_greet, undefined);
+    assert.equal((await greet())?.enabled, false);
   });
 
   test("its conversations are found again by key, and its messages come from the studio", async () => {

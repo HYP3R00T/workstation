@@ -16,6 +16,7 @@ import type {
   UsageSummary,
   Workspace,
 } from "@workstation/protocol";
+import { onByDefault } from "@workstation/protocol";
 import { ErrorLine } from "@workstation/ui";
 import { type ReactNode, useMemo, useState } from "react";
 import { UsageChip } from "@/features/chat/UsageChip.tsx";
@@ -264,7 +265,7 @@ function draftGroups(
         const fallback = catalog.defaults[tool.name];
         return {
           ...tool,
-          enabled: own ?? fallback ?? tool.enabledByDefault,
+          enabled: own ?? fallback ?? onByDefault(tool, group, project?.id),
           source:
             own !== undefined
               ? "project"

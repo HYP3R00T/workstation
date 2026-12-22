@@ -6,17 +6,18 @@ import { groupSkills, switchable } from "./skill-groups.ts";
 import { toolGroupIcon } from "./tool-icons.ts";
 
 /** What a level says about one thing: whether it is on there, and anything else its row shows. */
-type Look<T> = (
+type Look<T, G = undefined> = (
   thing: T,
+  group: G,
 ) => Pick<SwitchItem, "on" | "follow" | "switchLabel" | "row">;
 
 /** Tool groups; `T` is a tool with whatever the level knows about it. */
-export function toolItems<T extends { name: string; label: string }>(
-  groups: readonly (Pick<ToolGroup, "id" | "name" | "description"> & {
+export function toolItems<
+  T extends { name: string; label: string },
+  G extends Pick<ToolGroup, "id" | "name" | "description"> & {
     tools: readonly T[];
-  })[],
-  look: Look<T>,
-): SwitchItems[] {
+  },
+>(groups: readonly G[], look: Look<G["tools"][number], G>): SwitchItems[] {
   return groups.map((group) => {
     const Icon = toolGroupIcon(group.id);
     return {
@@ -27,7 +28,7 @@ export function toolItems<T extends { name: string; label: string }>(
       items: group.tools.map((tool) => ({
         name: tool.name,
         label: tool.label,
-        ...look(tool),
+        ...look(tool, group),
       })),
     };
   });
@@ -45,7 +46,7 @@ export function skillItems(
       key: skill.path,
       label: skill.name,
       fixed: !switchable(skill),
-      ...look(skill),
+      ...look(skill, undefined),
     })),
   }));
 }
@@ -58,7 +59,7 @@ export function agentItems(
   return agents
     .filter((agent) => agent.status === "ok" && agent.scope !== "builtin")
     .map((agent) => {
-      const { row, ...rest } = look(agent);
+      const { row, ...rest } = look(agent, undefined);
       return {
         name: agent.name,
         key: agent.path,
