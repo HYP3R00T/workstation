@@ -194,6 +194,7 @@ export class ConversationHost implements HostParts {
     await this.store.queue;
     this.env.search.close();
     await this.env.hooks.close();
+    this.env.tools.waits.close();
     await this.env.tools.commands.close();
     await this.env.harness.close(context);
   }

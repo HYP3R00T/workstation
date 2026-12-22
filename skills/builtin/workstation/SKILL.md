@@ -2,7 +2,7 @@
 name: workstation
 description: 'How each part of Workstation works. Read before you explain Workstation, or set up a schedule, skill, hook, agent, studio or helper for the person.'
 metadata:
-  version: "1.2.0"
+  version: "1.3.0"
 ---
 
 # Workstation, for agents
@@ -60,6 +60,10 @@ An agent is a Markdown file with a role, and if wanted a model, tools and skills
 ## Helpers
 
 `agent` starts another agent on a task, in front of you or in the background, and brings back its answer. It fits a large piece of work that stands on its own, several at once, or a second look at yours. It sees none of this conversation, so give it everything. Each one is paid for as a whole answer: do small things yourself.
+
+## Long work and waiting
+
+`bash` with `background` starts a server, a watcher or a long build and returns at once; `commands` reads and stops it, and you are told when it ends. `wait` sleeps until a command ends, a file changes or a time comes, and costs nothing: use it instead of checking again and again. For something hours or days away that needs none of this conversation, a schedule is better.
 
 ## Asking the person
 

@@ -42,6 +42,8 @@ export type CommandOptions = {
   /** The owner's secrets for a conversation, put in the shell's environment. */
   env: (conversationId: number) => Readonly<Record<string, string>>;
   mask: (text: string) => string;
+  /** Told once a conversation was sent a message. */
+  told: (conversationId: number) => void;
   /** A shorter-output form of a command (rtk). */
   shorten?: ((command: string) => Promise<string | undefined>) | undefined;
 };

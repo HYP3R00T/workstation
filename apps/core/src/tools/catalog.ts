@@ -28,6 +28,8 @@ import { agentsGroup } from "./agent/tool.ts";
 import { askGroup } from "./ask.ts";
 import { Commands } from "./command/process.ts";
 import { commandsGroup } from "./command/tool.ts";
+import { waitGroup } from "./wait/tool.ts";
+import { Waits } from "./wait/waits.ts";
 
 /** A group with its code. Later an "agent" group wraps another agent installed on the machine; see the design note. */
 export type ToolGroupEntry = ToolGroup & {
@@ -59,15 +61,19 @@ export class ToolCatalog {
   readonly support: readonly Extension[];
   /** The commands running in the background. */
   readonly commands: Commands;
+  /** The calls that sleep until something happens. */
+  readonly waits: Waits;
   readonly #byName = new Map<string, ToolGroupEntry>();
   #registry: Registry | undefined;
   constructor(
     groups: readonly ToolGroupEntry[],
     support: readonly Extension[] = [],
     commands: Commands = new Commands(),
+    waits: Waits = new Waits(),
   ) {
     this.#groups = groups;
     this.commands = commands;
+    this.waits = waits;
     this.support = support;
     this.#index();
   }
@@ -376,14 +382,17 @@ export function createToolCatalog(
   options: CatalogOptions = {},
 ) {
   const commands = options.commands ?? new Commands();
+  const waits = new Waits();
   return new ToolCatalog(
     [
       ...folderGroups(options.images),
       commandsGroup(commands, {
         env: (id) => options.secrets?.values(id) ?? {},
         mask: (text) => maskSecrets(text, options.secrets?.all() ?? {}),
+        told: (id) => waits.messageCame(id),
         shorten: options.shorten,
       }),
+      waitGroup(waits, commands),
       askGroup(),
       agentsGroup(),
       ...BUILTINS.map((builtin) => builtin.group()),
@@ -401,5 +410,6 @@ export function createToolCatalog(
         : [createSecretsExtension(options.secrets.all)]),
     ],
     commands,
+    waits,
   );
 }

@@ -64,6 +64,7 @@ export class Messages extends HostPart {
       modelText,
       notices,
     );
+    this.env.tools.waits.messageCame(id);
     // The owner wrote in the chat while a question waited: in a conversation of its own, that is their reply. The
     // question steps aside, the agent's turn ends, and it reads the message next. A coordinated question (a project
     // coordinator's, or one a worker waits on) and a saved one stay waiting: only an answer to them settles them.

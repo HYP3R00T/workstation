@@ -32,9 +32,14 @@ export function label(task: TaskInfo): string {
   }
 }
 
+/** Whether it sleeps until something happens, such as a command's end or a file's change. */
+const sleeps = (task: TaskInfo): boolean =>
+  task.signals?.includes("workstation.wake") === true;
+
 function doing(task: TaskInfo): string {
   if (task.stopping) return "Stopping";
   if (asksOwner(task)) return "Waiting on your answer";
+  if (sleeps(task)) return "Waiting";
   if (task.conversations.length > 0) return "Subagent working";
   switch (task.kind) {
     case "pi.generation":
@@ -85,6 +90,8 @@ export function taskRows(
     .map((task) => ({
       task,
       says:
-        tasks.find((item) => item.owner === task.id && asksOwner(item)) ?? task,
+        tasks.find((item) => item.owner === task.id && asksOwner(item)) ??
+        tasks.find((item) => item.owner === task.id && sleeps(item)) ??
+        task,
     }));
 }

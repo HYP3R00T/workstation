@@ -52,6 +52,8 @@ export function commandTask(
     env: (conversationId: number) => Readonly<Record<string, string>>;
     /** Takes secrets out of what is quoted to the agent. */
     mask: (text: string) => string;
+    /** Told once a conversation was sent a message. */
+    told: (conversationId: number) => void;
   },
 ): CommandTask {
   return defineTask<CommandInput, CommandState, null>({
@@ -105,6 +107,7 @@ export function commandTask(
             },
             context,
           );
+          options.told(record.conversationId);
         }
         await runtime.commit(
           () => ({

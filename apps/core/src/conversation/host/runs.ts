@@ -14,6 +14,7 @@ import { toTaskInfo } from "../../engine/tasks.ts";
 import { given } from "../../shared/given.ts";
 import { WorkspaceError } from "../../shared/workspace-error.ts";
 import { COMMAND_TASK } from "../../tools/command/task.ts";
+import { WAIT_SIGNAL } from "../../tools/wait/tool.ts";
 import { devPath, devWorktree, mainTree } from "../../worktrees/checkouts.ts";
 import { endTurn, takeFreeTurn } from "../../worktrees/folder-lock.ts";
 import { type ActivityLog, answersIn, oneLine } from "../activity-log.ts";
@@ -26,7 +27,10 @@ export const ASK_SIGNAL = "workstation.ask-answer";
 export class Runs extends HostPart {
   busy = new Set<number>();
   /** Busy conversations' state for the lists: when their work started and whether it waits on the owner. */
-  activity = new Map<number, { since: number; waiting: boolean }>();
+  activity = new Map<
+    number,
+    { since: number; waiting: boolean; parked: boolean }
+  >();
   /** What each busy conversation had spent when it started, for what the answer cost. */
   readonly #spentAt = new Map<number, Promise<Usage>>();
   /** What happened on this machine, for the Activity page. */
@@ -108,7 +112,7 @@ export class Runs extends HostPart {
       const live = new Set(tasks.map((task) => task.id));
       for (const id of this.#taskSeen.keys())
         if (!live.has(id)) this.#taskSeen.delete(id);
-      const activity = new Map<number, { since: number; waiting: boolean }>();
+      const activity: Runs["activity"] = new Map();
       for (const task of tasks) {
         if (task.background) continue;
         const waiting =
@@ -118,6 +122,9 @@ export class Runs extends HostPart {
         activity.set(task.conversationId, {
           since: Math.min(known?.since ?? now, task.since),
           waiting: (known?.waiting ?? false) || waiting,
+          parked:
+            known?.parked === true ||
+            task.signals?.includes(WAIT_SIGNAL) === true,
         });
       }
       const tasksJson = JSON.stringify(tasks);
@@ -312,7 +319,7 @@ export class Runs extends HostPart {
   }
 
   /**
-   * Stops starting new turns and waits until every turn has ended or waits on the owner, at most `timeoutMs`. A turn
+   * Stops starting new turns and waits until every turn has ended or sleeps, on the owner or on `wait`, at most `timeoutMs`. A turn
    * still running then is cut off by the close that follows and continues when Core starts again. Returns the
    * conversations that were still running.
    */
@@ -321,7 +328,7 @@ export class Runs extends HostPart {
     const deadline = Date.now() + timeoutMs;
     const running = () =>
       [...this.activity]
-        .filter(([, activity]) => !activity.waiting)
+        .filter(([, activity]) => !activity.waiting && !activity.parked)
         .map(([id]) => id);
     while (running().length > 0 && Date.now() < deadline)
       await new Promise((done) => setTimeout(done, 250));

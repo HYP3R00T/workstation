@@ -8,6 +8,7 @@ import {
   FlaskConicalIcon,
   FolderOpenIcon,
   GlobeIcon,
+  HourglassIcon,
   ImageIcon,
   type LucideIcon,
   MessageCircleQuestionIcon,
@@ -23,6 +24,7 @@ import { SkillIcon } from "@/components/icons.ts";
 const ICONS: Record<string, LucideIcon> = {
   files: FolderOpenIcon,
   commands: SquareTerminalIcon,
+  wait: HourglassIcon,
   ask: MessageCircleQuestionIcon,
   agents: BotIcon,
   delegate: UsersIcon,

@@ -94,6 +94,8 @@ export function connectTools(
   workers.grade = (childId, text, retried) =>
     host.work.grade(childId, text, retried);
   workers.reported = async (report) => {
+    if (!report.deliveredToWaiter)
+      host.env.tools.waits.messageCame(report.parentId);
     await host.work.settleWork(
       (row) => row.conversationId === report.childId,
       report.outcome === "answered"
