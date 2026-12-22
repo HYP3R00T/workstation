@@ -22,6 +22,7 @@ import type {
 } from "@workstation/protocol";
 import { useCallback, useEffect, useMemo, useReducer, useRef } from "react";
 import { call } from "@/lib/api.ts";
+import { prefillComposer, unsent } from "./prefill.ts";
 
 export type Status = "connecting" | "live" | "offline" | "signed-out";
 export type Outgoing = {
@@ -585,15 +586,25 @@ export function useConversation(
     [state.items],
   );
 
-  /** Stop the answer being written. Resolves to a problem to show, or undefined. */
-  const stop = useCallback(
-    () =>
-      call(
-        "POST",
-        `/api/conversations/${stateRef.current.conversationId}/stop`,
-      ),
-    [],
-  );
+  /**
+   * Stop the answer being written. What the owner sent and the agent had not read yet goes back to the message box.
+   * Resolves to a problem to show, or undefined.
+   */
+  const stop = useCallback(async () => {
+    const { conversationId, live } = stateRef.current;
+    const back = unsent(live.queued).map((item) => item.text);
+    const problem = await call(
+      "POST",
+      `/api/conversations/${conversationId}/stop`,
+    );
+    if (
+      problem === undefined &&
+      back.length > 0 &&
+      stateRef.current.conversationId === conversationId
+    )
+      prefillComposer(back.join("\n\n"));
+    return problem;
+  }, []);
 
   // Durable's other controls. Each resolves to a problem to show, or undefined.
   /** Take back a queued message before the agent gets it. */

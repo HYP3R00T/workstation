@@ -283,7 +283,7 @@ describe("Durable's conversation controls", () => {
     );
   });
 
-  test("Durable's tool search and code mode are offered, off until switched on", async () => {
+  test("Durable's tool search and code mode are offered, and code mode can be switched off", async () => {
     const catalog = (
       await request<{ groups: { id: string; tools: { name: string }[] }[] }>(
         "GET",
@@ -307,12 +307,12 @@ describe("Durable's conversation controls", () => {
       await sendTo(id, text);
       return assistantText((await answered(id, count)).at(-1));
     };
-    assert.doesNotMatch(await prompt("system prompt, before", 1), /<codemode>/);
+    assert.match(await prompt("system prompt, before", 1), /<codemode>/);
     const switched = await request("PUT", `/api/conversations/${id}/tools`, {
-      tools: { codemode: true },
+      tools: { codemode: false },
     });
     assert.equal(switched.status, 200);
-    assert.match(await prompt("system prompt, after", 2), /<codemode>/);
+    assert.doesNotMatch(await prompt("system prompt, after", 2), /<codemode>/);
   });
 
   test("a conversation's own turn limit ends a run after that many tool steps", async () => {

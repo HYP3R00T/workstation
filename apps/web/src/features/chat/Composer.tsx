@@ -254,7 +254,9 @@ export function Composer({
     const take = () => {
       const text = takePrefill();
       if (text === undefined) return;
-      setDraft(text);
+      setDraft((current) =>
+        current.trim() === "" ? text : `${text}\n\n${current}`,
+      );
       setTimeout(() => box.current?.focus(), 0);
     };
     take();

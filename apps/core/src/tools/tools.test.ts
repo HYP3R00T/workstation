@@ -306,5 +306,6 @@ describe("tools and a conversation's setup", () => {
       codemode.tools.map((tool) => tool.name),
       ["codemode"],
     );
+    assert.equal(codemode.tools[0]?.enabledByDefault, true);
   });
 });
