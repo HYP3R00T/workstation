@@ -21,7 +21,7 @@ import {
   MessageSquarePlusIcon,
   RefreshCwIcon,
 } from "lucide-react";
-import { ago } from "@/lib/ago.ts";
+import { agoPhrase } from "@/lib/ago.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
 
 const CHECKS: Record<
@@ -95,7 +95,7 @@ export function ProjectGitHub({
               {[
                 item.draft === true ? "Draft" : undefined,
                 item.author,
-                `updated ${ago(item.updatedAt, now)}`,
+                `updated ${agoPhrase(item.updatedAt, now)}`,
                 item.kind === "issue" && item.comments
                   ? `${item.comments} comments`
                   : undefined,

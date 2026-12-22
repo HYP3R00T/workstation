@@ -10,6 +10,12 @@ export function ago(at: number, now: number): string {
   return hours < 24 ? `${hours}h` : `${Math.floor(hours / 24)}d`;
 }
 
+/** The same after a verb: "just now", "5m ago". */
+export function agoPhrase(at: number, now: number): string {
+  const time = ago(at, now);
+  return time === "now" ? "just now" : `${time} ago`;
+}
+
 /** How long ago in words: "just now", "5 min ago", "2 h ago", then the date. */
 export function agoInWords(time: number, now: number): string {
   const minutes = Math.round((now - time) / 60_000);

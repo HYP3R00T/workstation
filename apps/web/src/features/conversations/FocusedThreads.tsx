@@ -4,7 +4,7 @@ import type { ConversationInfo, Workspace } from "@workstation/protocol";
 import { cn } from "@workstation/ui";
 import { BotIcon, HistoryIcon } from "lucide-react";
 import { useEffect, useState } from "react";
-import { ago } from "@/lib/ago.ts";
+import { ago, agoPhrase } from "@/lib/ago.ts";
 import { elapsed, type RunState, runState } from "@/state/run-state.ts";
 import { Row } from "./ConversationRow.tsx";
 import { inProject } from "./in-project.ts";
@@ -187,7 +187,10 @@ function factOf(
 ): { text: string; tone?: "warning" | "danger" } | undefined {
   switch (state.kind) {
     case "waiting":
-      return { text: `Asked ${ago(info.updatedAt, now)} ago`, tone: "warning" };
+      return {
+        text: `Asked ${agoPhrase(info.updatedAt, now)}`,
+        tone: "warning",
+      };
     case "parked":
       return { text: "Question parked" };
     case "failed":
@@ -212,7 +215,7 @@ function factOf(
       return {
         text:
           info.workerOf === undefined
-            ? `Finished ${ago(info.updatedAt, now)} ago`
+            ? `Finished ${agoPhrase(info.updatedAt, now)}`
             : `Started by ${info.workerOf === workspace.coordinator ? workspace.profile.name : "the coordinator"}`,
       };
     default:
