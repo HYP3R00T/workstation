@@ -4,7 +4,7 @@ import { z } from "zod";
 
 /** Its width in twelfths of the page and its height in rows. */
 export const WidgetSize = z.tuple([
-  z.number().int().min(2).max(12),
+  z.number().int().min(3).max(12),
   z.number().int().min(1).max(12),
 ]);
 
@@ -40,3 +40,50 @@ export const APP_WIDGETS: readonly WidgetInfo[] = [
     size: [12, 5],
   },
 ];
+
+/** A page that widgets sit on: Home, or a project's page. */
+export const Surface = z
+  .string()
+  .regex(/^(home|project:[\w-]+)$/, "home, or project: and the project's ID");
+
+export type Surface = z.infer<typeof Surface>;
+
+/** One widget where it sits. They flow in order, left to right and down, each taking its size. */
+export const Placed = z.object({
+  widget: z.string().min(1).max(100),
+  size: WidgetSize,
+});
+
+export type Placed = z.infer<typeof Placed>;
+
+export const Surfaces = z.record(Surface, z.array(Placed).max(60));
+
+export type Surfaces = z.infer<typeof Surfaces>;
+
+/** What a page needs to know of widgets, beyond those its studios bring. */
+export const WidgetState = z.object({
+  /** The surfaces someone arranged; any other is as it starts. */
+  surfaces: Surfaces,
+});
+
+export type WidgetState = z.infer<typeof WidgetState>;
+
+/** `PUT /api/surfaces`. Without a layout the surface goes back to how it starts. */
+export const ArrangeSurface = z.object({
+  surface: Surface,
+  layout: z.array(Placed).max(60).optional(),
+});
+
+/** How a surface is before anyone arranged it; one not named here is empty. */
+export const START_LAYOUTS: Readonly<Record<string, readonly Placed[]>> = {
+  home: [
+    { widget: "app/working", size: [6, 4] },
+    { widget: "app/usage", size: [6, 2] },
+    { widget: "app/projects", size: [6, 2] },
+    { widget: "git/activity", size: [4, 3] },
+    { widget: "git/pulls", size: [4, 3] },
+    { widget: "git/issues", size: [4, 3] },
+    { widget: "app/studios", size: [6, 3] },
+    { widget: "app/schedules", size: [6, 3] },
+  ],
+};

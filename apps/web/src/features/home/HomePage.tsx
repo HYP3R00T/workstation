@@ -2,12 +2,12 @@
 // fold until you want it. The scene behind it (drawn by the shell, under the rail and status bar) is lit by the real
 // time of day. The composer sits on the horizon and talks only to Athena: Enter hands her the message and
 // opens her conversation. Pills under it say what needs you: the Inbox's own entries, each opened there. Below the
-// fold, the cards are yours: Customize shows or hides each one, and picks the scene.
+// fold are its widgets, arranged as the owner likes.
 
 import type { ProviderState, Workspace } from "@workstation/protocol";
 import { Button, Kbd, StatusIcon } from "@workstation/ui";
 import { SearchIcon } from "lucide-react";
-import { type CSSProperties, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { useCommands, useShortcut } from "@/commands/CommandProvider.tsx";
 import {
   chooseEntry,
@@ -15,16 +15,17 @@ import {
   entryStatus,
   useNeedsYou,
 } from "@/features/inbox/inbox-entries.ts";
-import { boardOf } from "@/features/projects/board.ts";
-import { WidgetFrame } from "@/features/widgets/WidgetFrame.tsx";
-import { useWidgets, WidgetHostContext } from "@/features/widgets/widgets.ts";
+import { arrange, useWidgetState } from "@/features/widgets/surfaces.ts";
+import { WidgetGrid } from "@/features/widgets/WidgetGrid.tsx";
+import { boardOf } from "@/state/board.ts";
 import { useUnreadSet } from "@/state/run-state.ts";
 import { useShell } from "@/state/shell.ts";
-import { Customize } from "./Customize.tsx";
 import "./app-widgets.tsx";
 import { HomeComposer } from "./HomeComposer.tsx";
-import { greetingText, HOME_WIDGETS, homeRows, useHome } from "./home.ts";
+import { greetingText, useHome } from "./home.ts";
+import { takeOldLayout } from "./old-hidden.ts";
 import { dayAndTime, Scene } from "./Scene.tsx";
+import { ScenePopover } from "./ScenePopover.tsx";
 
 /** How many pills name what needs you before the rest become a count. */
 const PILLS = 3;
@@ -65,21 +66,12 @@ export function HomePage({
     workspace?.personalization?.nickname,
     workspace?.profile.name ?? "Athena",
   );
-  const widgets = useWidgets();
-  const host =
-    workspace === undefined || board === undefined
-      ? undefined
-      : { workspace, board, onOpen };
-  const rows = homeRows([
-    ...home.hidden,
-    ...HOME_WIDGETS.filter((id) => {
-      const widget = widgets.get(id);
-      return (
-        widget === undefined ||
-        (host !== undefined && widget.idle?.(host) === true)
-      );
-    }),
-  ]);
+  const placed = useWidgetState();
+  useEffect(() => {
+    if (placed === undefined || placed.surfaces.home !== undefined) return;
+    const old = takeOldLayout();
+    if (old !== undefined) void arrange("home", old);
+  }, [placed]);
   const needsYou = useNeedsYou(workspace);
   const openEntry = (entry?: Entry) => {
     if (entry !== undefined) chooseEntry(entry.key);
@@ -153,42 +145,15 @@ export function HomePage({
           </ul>
         )}
       </section>
-      <div className="mx-auto flex flex-col gap-3 px-6 pb-10 lg:w-2/3">
-        <div className="flex justify-end">
-          <Customize />
-        </div>
-        {host === undefined ? (
+      <div className="mx-auto px-6 pb-10 lg:w-2/3">
+        {workspace === undefined || board === undefined ? (
           <p className="text-sm text-muted-foreground">Reading…</p>
         ) : (
-          <WidgetHostContext.Provider value={host}>
-            {
-              // Fixed rows: each card keeps its place, and the cards left in a row share it evenly. A column may stack
-              // cards (Usage over Projects, beside Working now); cells in a row stretch to its tallest.
-              rows.map((row) => (
-                <div
-                  key={row.flat().join()}
-                  className="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-[repeat(var(--columns),minmax(0,1fr))]"
-                  style={{ "--columns": row.length } as CSSProperties}
-                >
-                  {row.map((column) => (
-                    <div
-                      key={column.join()}
-                      className="flex min-w-0 flex-col gap-3 *:flex-1"
-                    >
-                      {column.map((id) => {
-                        const widget = widgets.get(id);
-                        return widget === undefined ? null : (
-                          <div key={id} className="min-w-0">
-                            <WidgetFrame widget={widget} />
-                          </div>
-                        );
-                      })}
-                    </div>
-                  ))}
-                </div>
-              ))
-            }
-          </WidgetHostContext.Provider>
+          <WidgetGrid
+            surface="home"
+            host={{ workspace, board, onOpen }}
+            tools={<ScenePopover />}
+          />
         )}
       </div>
     </div>

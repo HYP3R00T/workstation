@@ -13,6 +13,7 @@ import { Project, Section } from "./projects.ts";
 import { QuestionInfo } from "./questions.ts";
 import { StudioList, StudioStreamEvent } from "./studios.ts";
 import { Item, Live, LiveText, Page } from "./transcript.ts";
+import { WidgetState } from "./widgets.ts";
 import { WorkItem } from "./work.ts";
 
 export const Workspace = z.object({
@@ -72,6 +73,8 @@ export const ServerEvent = z.discriminatedUnion("type", [
     id: z.string(),
     event: StudioStreamEvent,
   }),
+  /** Where the widgets sit: at first, and on each change. */
+  z.object({ type: z.literal("widgets"), state: WidgetState }),
 ]);
 
 export type ServerEvent = z.infer<typeof ServerEvent>;

@@ -98,6 +98,8 @@ export type DataFolder = {
   readonly settings: string;
   readonly preferences: string;
   readonly schedules: string;
+  /** Where the widgets sit on Home and the projects' pages. */
+  readonly surfaces: string;
   readonly studioConfig: string;
   /** `setup/`: what a new computer needs, for the owner and Athena to check. */
   readonly setup: string;
@@ -127,6 +129,7 @@ export function dataFolderAt(root: string): DataFolder {
     preferences: join(settings, "preferences.json"),
     schedules: join(settings, "schedules.json"),
     studioConfig: join(settings, "studios.json"),
+    surfaces: join(settings, "surfaces.json"),
     setup: join(root, "setup"),
     hooks: join(root, "hooks"),
     studioCode: join(root, "studio-code"),

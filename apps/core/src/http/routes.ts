@@ -18,6 +18,7 @@ import { studioCall, studiosRoutes } from "./routes/studios.ts";
 import { switchesRoutes } from "./routes/switches.ts";
 import { terminalsRoutes } from "./routes/terminals.ts";
 import { usageRoutes } from "./routes/usage.ts";
+import { widgetsRoutes } from "./routes/widgets.ts";
 import { workspaceRoutes } from "./routes/workspace.ts";
 import type { Streams } from "./wire.ts";
 
@@ -50,6 +51,7 @@ export function apiRoutes(
     terminalsRoutes,
     secretsRoutes,
     studiosRoutes,
+    widgetsRoutes,
     machineRoutes,
     usageRoutes,
     modelsRoutes,

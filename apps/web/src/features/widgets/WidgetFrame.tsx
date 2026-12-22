@@ -17,20 +17,22 @@ export function WidgetFrame({
     <section
       aria-label={info.title}
       data-widget={info.id}
-      className="flex h-full min-h-36 min-w-0 flex-col gap-3 rounded-xl bg-card/85 p-4 backdrop-blur-md"
+      className="flex h-full min-w-0 flex-col gap-3 rounded-xl bg-card/85 p-4 backdrop-blur-md"
     >
       <h2 className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
         <WidgetIcon name={info.icon} />
-        <span className="flex-1">{info.title}</span>
+        <span className="min-w-0 flex-1 truncate">{info.title}</span>
       </h2>
-      <ErrorBoundary
-        where={`widget ${info.id}`}
-        fallback={
-          <p className="text-sm text-destructive">This widget failed.</p>
-        }
-      >
-        <Content {...(projectId === undefined ? {} : { projectId })} />
-      </ErrorBoundary>
+      <div className="-mx-1 min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-1">
+        <ErrorBoundary
+          where={`widget ${info.id}`}
+          fallback={
+            <p className="text-sm text-destructive">This widget failed.</p>
+          }
+        >
+          <Content {...(projectId === undefined ? {} : { projectId })} />
+        </ErrorBoundary>
+      </div>
     </section>
   );
 }

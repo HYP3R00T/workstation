@@ -67,6 +67,7 @@ import { StudioHost, type StudioTiming } from "./studios/host.ts";
 import { Rtk } from "./tools/rtk.ts";
 import { UsageDays } from "./usage/days.ts";
 import { Subscriptions } from "./usage/subscriptions.ts";
+import { WidgetHost } from "./widgets/host.ts";
 
 export const DEFAULT_PORT = 7431;
 /** Core listens on loopback only. */
@@ -408,6 +409,7 @@ export async function startCore(
     // Athena's admin_usage reads the daily totals too.
     if (admin.ops !== undefined)
       admin.ops.usageDays = (count) => usageDays.list(count);
+    const widgets = await WidgetHost.open(data);
     const terminals = new Terminals();
     const updates = new Updates(home.core);
     const backups = new Backups(home, data.root, preferences);
@@ -442,6 +444,7 @@ export async function startCore(
       }),
       logs: home.logs,
       studios,
+      widgets,
       usageDays,
       subscriptions,
       extras,

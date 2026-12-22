@@ -1,18 +1,10 @@
-// Home's choices, kept in this browser: which cards show below the fold, the scene, and the greeting. The cards keep
-// fixed places in fixed rows; hiding one lets the others in its row share the space.
+// Home's look, kept in this browser: the scene, the greeting and the clock. Its widgets are arranged in Core
+// (features/widgets/surfaces.ts).
 import { useSyncExternalStore } from "react";
 import type { SceneId } from "./Scene.tsx";
 
-/** The ids a widget had before every widget had one of its own form. */
-const OLD_IDS: Record<string, string> = {
-  git: "git/activity",
-  pulls: "git/pulls",
-  issues: "git/issues",
-};
-
 export type Greeting = "question" | "athena" | "own" | "none";
-type HomeLayout = {
-  hidden: string[];
+type HomeLook = {
   scene: SceneId;
   greeting: Greeting;
   /** The owner's own words, for the "own" greeting; {name} stands for their nickname. */
@@ -40,7 +32,7 @@ export const OWN_WORDS = "Good to see you, {name}.";
  * there is none, the greeting reads without it.
  */
 export function greetingText(
-  home: HomeLayout,
+  home: HomeLook,
   nickname: string | undefined,
   assistant: string,
 ): string | undefined {
@@ -65,60 +57,15 @@ export function greetingText(
 }
 
 const KEY = "workstation.home.v2";
-const DEFAULT_HIDDEN: string[] = ["app/results"];
-
-/**
- * Home's rows, top to bottom. Each row is its columns, and each column a stack of widgets: Working now stands tall on
- * the left with Usage and Projects stacked beside it.
- */
-const ROWS: string[][][] = [
-  [["app/working"], ["app/usage", "app/projects"]],
-  [["git/activity"], ["git/pulls"], ["git/issues"]],
-  [["app/studios"], ["app/schedules"]],
-  [["app/results"]],
-];
-
-/** The widgets Home has a place for. */
-export const HOME_WIDGETS: readonly string[] = ROWS.flat(2);
-
-/**
- * The rows with the hidden cards taken out, those the owner hid and those with nothing to show now: an empty column or
- * row goes, and a lone stack spreads into columns.
- */
-export function homeRows(hidden: readonly string[]): string[][][] {
-  return ROWS.map((row) => {
-    const columns = row
-      .map((column) => column.filter((id) => !hidden.includes(id)))
-      .filter((column) => column.length > 0);
-    return columns.length === 1
-      ? (columns[0] ?? []).map((id) => [id])
-      : columns;
-  }).filter((row) => row.length > 0);
-}
-
-/** A stored layout made whole: unknown cards dropped. */
-export function layoutFrom(value: unknown): HomeLayout {
-  const known = (list: unknown): string[] =>
-    Array.isArray(list)
-      ? list.flatMap((id) => {
-          const now = HOME_WIDGETS.find(
-            (item) => item === (OLD_IDS[id] ?? id) || item === `app/${id}`,
-          );
-          return now === undefined ? [] : [now];
-        })
-      : [];
+/** A stored look made whole. */
+export function lookFrom(value: unknown): HomeLook {
   const raw = (value ?? {}) as {
-    hidden?: unknown;
     scene?: unknown;
     greeting?: unknown;
     words?: unknown;
     clock?: unknown;
   };
   return {
-    hidden:
-      raw.hidden === undefined
-        ? [...DEFAULT_HIDDEN]
-        : [...new Set(known(raw.hidden))],
     scene: SCENE_IDS.includes(raw.scene as SceneId)
       ? (raw.scene as SceneId)
       : "sand",
@@ -130,34 +77,29 @@ export function layoutFrom(value: unknown): HomeLayout {
   };
 }
 
-function read(): HomeLayout {
+function read(): HomeLook {
   try {
-    return layoutFrom(JSON.parse(localStorage.getItem(KEY) ?? "null"));
+    return lookFrom(JSON.parse(localStorage.getItem(KEY) ?? "null"));
   } catch {
-    return layoutFrom(undefined);
+    return lookFrom(undefined);
   }
 }
 
-let layout = read();
+let look = read();
 const listeners = new Set<() => void>();
 
-/** The cards Home shows when nothing was changed. */
-export function defaultHidden(): string[] {
-  return [...DEFAULT_HIDDEN];
-}
-
-export function setHome(next: HomeLayout): void {
-  layout = layoutFrom(next);
-  localStorage.setItem(KEY, JSON.stringify(layout));
+export function setHome(next: HomeLook): void {
+  look = lookFrom(next);
+  localStorage.setItem(KEY, JSON.stringify(look));
   for (const listener of listeners) listener();
 }
 
-export function useHome(): HomeLayout {
+export function useHome(): HomeLook {
   return useSyncExternalStore(
     (listener) => {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
-    () => layout,
+    () => look,
   );
 }

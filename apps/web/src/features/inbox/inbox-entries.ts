@@ -10,9 +10,9 @@ import type {
 import type { Status } from "@workstation/ui";
 import { useMemo } from "react";
 import { failureText } from "@/features/conversations/RunStateMark.tsx";
-import { boardOf } from "@/features/projects/board.ts";
 import { createStore } from "@/lib/store.ts";
 import { useNow } from "@/lib/use-now.ts";
+import { boardOf } from "@/state/board.ts";
 import { useUnreadSet } from "@/state/run-state.ts";
 import { placeOf } from "@/state/workspace.ts";
 

@@ -1,14 +1,11 @@
-// The test studio's screen: the count, and a button that adds one.
-import type {
-  StudioScreenProps,
-  StudioWebContext,
-} from "@workstation/studio-api";
+// The test studio's screen, which is its widget too: the count, and a button that adds one.
+import type { StudioWebContext } from "@workstation/studio-api";
 import { Button } from "@workstation/ui";
 import { PlusIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 
 export default function activate(ctx: StudioWebContext) {
-  function Counter(_props: StudioScreenProps) {
+  function Counter() {
     const [count, setCount] = useState<number>();
     useEffect(() => {
       void ctx.api
@@ -32,4 +29,5 @@ export default function activate(ctx: StudioWebContext) {
     );
   }
   ctx.screens.add({ id: "counter", title: "Counter", component: Counter });
+  ctx.widgets.add("count", Counter);
 }

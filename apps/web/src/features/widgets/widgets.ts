@@ -3,8 +3,8 @@
 import type { WidgetInfo, Workspace } from "@workstation/protocol";
 import type { Component, StudioWidgetProps } from "@workstation/studio-api";
 import { createContext, useContext, useMemo } from "react";
-import type { Board } from "@/features/projects/board.ts";
 import { useStudios } from "@/features/studios/runtime.ts";
+import type { Board } from "@/state/board.ts";
 
 /** What the app's own widgets draw from. */
 export type WidgetHost = {

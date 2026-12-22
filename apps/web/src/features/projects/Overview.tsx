@@ -11,9 +11,9 @@ import {
 } from "@workstation/ui";
 import { CircleCheckIcon } from "lucide-react";
 import { ago } from "@/lib/ago.ts";
+import type { Board } from "@/state/board.ts";
 import { prefillComposer } from "@/state/prefill.ts";
 import { Block } from "./Block.tsx";
-import type { Board } from "./board.ts";
 import { LatestResults } from "./LatestResults.tsx";
 import { BoardCard, usePreviews } from "./ProjectBoard.tsx";
 import { ProjectGitHub } from "./ProjectGitHub.tsx";

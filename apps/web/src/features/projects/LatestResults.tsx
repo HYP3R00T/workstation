@@ -17,8 +17,8 @@ import {
 import { MessageSquareIcon, SquarePenIcon } from "lucide-react";
 import type { ComponentProps } from "react";
 import { ago } from "@/lib/ago.ts";
+import type { Board } from "@/state/board.ts";
 import { Block } from "./Block.tsx";
-import type { Board } from "./board.ts";
 import { usePreviews } from "./ProjectBoard.tsx";
 
 const RESULTS = 5;

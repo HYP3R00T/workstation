@@ -30,6 +30,7 @@ import type { StudioHost } from "../studios/host.ts";
 import type { Rtk } from "../tools/rtk.ts";
 import type { UsageDays } from "../usage/days.ts";
 import type { Subscriptions } from "../usage/subscriptions.ts";
+import type { WidgetHost } from "../widgets/host.ts";
 import { Call, SENT } from "./router.ts";
 import { apiRoutes } from "./routes.ts";
 import { Streams, sendError, sendJson } from "./wire.ts";
@@ -68,6 +69,8 @@ export type HttpOptions = {
   terminals?: Terminals | undefined;
   /** The studios Core found, their routes, screens and streams. */
   studios?: StudioHost | undefined;
+  /** Where the widgets sit. */
+  widgets: WidgetHost;
   /** Tokens and cost per day (usage/days.ts). */
   usageDays?: UsageDays | undefined;
   /** What each subscription has used (usage/subscriptions.ts). */

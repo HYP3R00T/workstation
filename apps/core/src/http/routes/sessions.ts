@@ -81,6 +81,7 @@ export function sessionsRoutes({
         send({ type: "preferences", preferences: current }),
       ),
     );
+    stream.onClose(options.widgets.subscribe(send));
     if (options.studios !== undefined)
       stream.onClose(options.studios.subscribe(send));
     return SENT;
