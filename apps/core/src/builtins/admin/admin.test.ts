@@ -877,6 +877,22 @@ describe("admin tools", () => {
     assert.equal(input.from?.trust, "peer");
     assert.match(input.from?.reference?.text ?? "", /^admin admin_delegate /);
     assert.equal(input.from?.reference?.conversationId, global);
+    // The coordinator answers the handoff without reporting, so Core tells Athena first (work-ended.test.ts).
+    await until(async () => {
+      const items = await allItems(core.url, cookie, 100, global);
+      const quiet = items.find(
+        (item) =>
+          item.kind === "note" &&
+          item.projectUpdate?.handoff === input.clientId &&
+          item.text.startsWith("went idle without reporting"),
+      );
+      return items.some(
+        (item) =>
+          item.kind === "assistant" && item.id > (quiet?.id ?? Infinity),
+      )
+        ? true
+        : undefined;
+    });
     await until(async () => {
       const current = (await workspace()).conversations.find(
         (item) => item.id === global,

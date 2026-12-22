@@ -71,7 +71,11 @@ export function briefing(
             ? "coordinator waiting on the owner"
             : coordinator.busy
               ? "coordinator working"
-              : "coordinator idle";
+              : coordinator.stopped === true
+                ? "coordinator stopped by the owner"
+                : coordinator.failure !== undefined
+                  ? `coordinator's last run failed (${coordinator.failure})`
+                  : "coordinator idle";
       const status =
         project.status === undefined
           ? ""

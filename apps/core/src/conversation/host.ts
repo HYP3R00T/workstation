@@ -2128,7 +2128,10 @@ export class ConversationHost {
       this.#tasks = tasks;
       this.#tasksJson = tasksJson;
       this.#publish();
-      if (stopped.length > 0) void this.#readFailures(stopped);
+      if (stopped.length > 0)
+        void this.#readFailures(stopped).then((found) =>
+          this.#tellDelegators(found),
+        );
       for (const id of stopped) this.#learnFrom(id);
       this.#watchQuestions();
       void this.#expireOrphaned(live).catch((error: unknown) =>
@@ -2144,8 +2147,17 @@ export class ConversationHost {
     });
   }
 
-  /** Reads why each conversation's last run failed, if it did, and tells clients when that changed. */
-  async #readFailures(ids: readonly number[]): Promise<void> {
+  /**
+   * Reads why each conversation's last run failed, if it did, and tells clients when that changed. Returns each
+   * conversation still idle with its failure (reason and detail), or undefined when its run ended without one.
+   */
+  async #readFailures(
+    ids: readonly number[],
+  ): Promise<Map<number, { reason: string; detail?: string } | undefined>> {
+    const idle = new Map<
+      number,
+      { reason: string; detail?: string } | undefined
+    >();
     try {
       const found = await this.#harness.commit(async (tx) => {
         const result = new Map<number, string | undefined>();
@@ -2154,6 +2166,18 @@ export class ConversationHost {
           const reason = live.runFailure?.reason;
           // A reset is the owner's own doing, not a failure to point out; a stop is kept apart from failures.
           result.set(id, reason === "reset" ? undefined : reason);
+          if (!this.#busy.has(id))
+            idle.set(
+              id,
+              reason === undefined || reason === "reset"
+                ? undefined
+                : {
+                    reason,
+                    ...(live.runFailure?.detail === undefined
+                      ? {}
+                      : { detail: live.runFailure.detail }),
+                  },
+            );
         }
         return result;
       }, context);
@@ -2168,6 +2192,117 @@ export class ConversationHost {
       if (changed) this.#publish();
     } catch (error) {
       this.#log.warn("could not read how runs ended", { error });
+    }
+    return idle;
+  }
+
+  /**
+   * A project coordinator went idle with Athena's handoff still open and no report: wakes the conversation that handed
+   * it out with how it ended (failed, stopped by the owner, or quiet), and moves the row to match. A coordinator whose
+   * background worker still runs is not idle (the worker's reporter task is its own, not a background one), so it is
+   * checked when the worker's answer has been handled; one waiting on a question to the owner is left alone, since the
+   * question's card is the update. A settled row is no longer open, so each end wakes once.
+   */
+  async #tellDelegators(
+    ended: Map<number, { reason: string; detail?: string } | undefined>,
+  ): Promise<void> {
+    for (const [id, failure] of ended) {
+      try {
+        await this.#tellDelegator(id, failure);
+      } catch (error) {
+        this.#log.warn("could not tell the delegator how work ended", {
+          error,
+        });
+      }
+    }
+  }
+
+  async #tellDelegator(
+    id: number,
+    failure: { reason: string; detail?: string } | undefined,
+  ): Promise<void> {
+    const project = this.#state.projects.find(
+      (item) => item.coordinator === id,
+    );
+    if (project === undefined || this.#busy.has(id)) return;
+    const rows = (this.#state.work ?? []).filter(
+      (row) =>
+        row.owner === "lead" &&
+        row.conversationId === id &&
+        row.requestedBy !== undefined &&
+        (row.handoffs?.length ?? 0) > 0 &&
+        (row.state === "running" || row.state === "queued"),
+    );
+    if (rows.length === 0) return;
+    if (this.#waitsOnOwner(id)) return;
+    const how =
+      failure === undefined
+        ? "went idle without reporting"
+        : failure.reason === "aborted"
+          ? "stopped by the owner"
+          : "failed";
+    const detail = failure?.detail?.replace(/\s+/g, " ");
+    const why =
+      failure === undefined
+        ? "Its turn ended with this handoff still open and no report."
+        : failure.reason === "aborted"
+          ? "The owner stopped it. That is his decision: know it, and do not restart or resend this work unless he asks."
+          : `Its run failed (${failure.reason}${detail === undefined ? "" : `: ${detail.length > 300 ? `${detail.slice(0, 300)}…` : detail}`}).`;
+    const next =
+      failure?.reason === "aborted"
+        ? ""
+        : ` Read [conversation:${id}] for where it stands, then route around it (a follow-up handoff) or tell the owner what you cannot settle.`;
+    for (const row of rows) {
+      const handoff = row.handoffs?.at(-1) ?? row.id;
+      const origin = row.requestedBy as number;
+      const delegator = (await this.#channel(origin)).conversation;
+      const summary = `${how}. ${why}`;
+      // One wake per handoff: a row reopened by hand that goes quiet again is left as it is.
+      const requestId = `project-ended:${id}:${handoff}`;
+      const woken = await delegator.commit(async (tx) => {
+        if (
+          (await tx.submissionByRequest(
+            origin as ConversationId,
+            requestId,
+          )) !== undefined
+        )
+          return false;
+        await delegator.admit(tx, {
+          type: "input",
+          requestId,
+          whenBusy: "followUp",
+          onAbort: "keep",
+          entry: {
+            kind: PROJECT_UPDATE_ENTRY,
+            data: {
+              project: project.name,
+              conversationId: id,
+              outcome: "blocked",
+              task: row.title,
+              summary,
+              handoff,
+            },
+          },
+          content: envelope(
+            {
+              source: { kind: "system", id: "work-ended" },
+              trust: "system",
+              wake: "notice",
+              handoff,
+            },
+            `Project work in ${project.name} ${how}: ${row.title} [work:${row.id}]. ${why}${next}`,
+          ),
+        });
+        return true;
+      }, context);
+      if (woken)
+        await this.#settleWork(
+          (item) => item.id === row.id,
+          failure !== undefined && failure.reason !== "aborted"
+            ? "failed"
+            : "blocked",
+          `Coordinator ${summary}`,
+        );
     }
   }
 
@@ -2562,6 +2697,22 @@ export class ConversationHost {
     );
   }
 
+  /** Whether a question for the owner waits on this coordinator or one of its workers: its card is the update. */
+  #waitsOnOwner(id: number): boolean {
+    const workers = new Set(
+      this.#state.conversations
+        .filter((item) => item.workerOf === id)
+        .map((item) => item.id),
+    );
+    return (this.#state.questions ?? []).some(
+      (item) =>
+        item.resolution === undefined &&
+        (item.conversationId === id ||
+          (item.worker !== undefined &&
+            workers.has(item.worker.conversationId))),
+    );
+  }
+
   /**
    * Posts a project coordinator's milestone to Athena's chat as an update entry and wakes her, without writing an owner
    * message. One update per request and outcome: a retry or a repeat finds the first, and a blocked update after the
@@ -2589,25 +2740,11 @@ export class ConversationHost {
         "That Athena handoff does not belong to this coordinator.",
       );
     // A question waiting on the owner is already the blocked update: its card shows in Athena.
-    if (report.outcome === "blocked") {
-      const workers = new Set(
-        this.#state.conversations
-          .filter((item) => item.workerOf === id)
-          .map((item) => item.id),
+    if (report.outcome === "blocked" && this.#waitsOnOwner(id))
+      throw new WorkspaceError(
+        409,
+        "A question for the owner is waiting: its card in Athena is the update. Report again when the work is done or blocked on something else.",
       );
-      const waiting = (this.#state.questions ?? []).some(
-        (item) =>
-          item.resolution === undefined &&
-          (item.conversationId === id ||
-            (item.worker !== undefined &&
-              workers.has(item.worker.conversationId))),
-      );
-      if (waiting)
-        throw new WorkspaceError(
-          409,
-          "A question for the owner is waiting: its card in Athena is the update. Report again when the work is done or blocked on something else.",
-        );
-    }
     const request =
       given === undefined ? await this.#currentRequest(id) : undefined;
     const handoff = given ?? request?.handoff;
