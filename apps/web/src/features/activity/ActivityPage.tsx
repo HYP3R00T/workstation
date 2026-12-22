@@ -1,7 +1,8 @@
-// Activity: what this machine is doing. Resources lists the live work by who owns it (each thread's answer, tool calls
-// and subagents) with Stop, beside the machine's load; Errors are the failures Core handled without failing a call.
-// What agents spent is Usage, its own space beside this one.
-import type { TaskInfo, Workspace } from "@workstation/protocol";
+// Activity: what the agents do and did. What runs now is on top, each piece with Stop; under it, by day, every answer
+// that ended (how it went, how long, what it spent), work moving to another subscription, and Workstation starting.
+// Failed keeps only what went wrong; Errors are the failures Core handled without failing an answer. What agents spent
+// is Usage, its own space beside this one.
+import type { ActivityEvent, TaskInfo, Workspace } from "@workstation/protocol";
 import {
   Button,
   cn,
@@ -17,17 +18,19 @@ import {
 } from "@workstation/ui";
 import {
   ActivityIcon,
+  ArrowRightLeftIcon,
   BrushCleaningIcon,
-  CpuIcon,
+  CircleXIcon,
+  PowerIcon,
   SquareIcon,
   TriangleAlertIcon,
 } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
+import { shortCount } from "@/features/chat/UsageChip.tsx";
 import { elapsed } from "@/features/conversations/run-state.ts";
 import { placeOf } from "@/features/conversations/workspace.ts";
 import { gigabytes, useMachine } from "@/features/machines/use-machine.ts";
 import { useNow } from "@/features/projects/ProjectPage.tsx";
-import { useStudios } from "@/features/studios/runtime.ts";
 import { label, state } from "@/features/tasks/task-text.ts";
 import { call } from "@/lib/api.ts";
 import { createStore } from "@/lib/store.ts";
@@ -44,13 +47,13 @@ const REPORT_KIND: Record<string, string> = {
   listener_error: "A listener failed",
 };
 
-type Tab = "resources" | "errors";
+type Tab = "all" | "failed" | "errors";
 const TAB_KEY = "workstation.activity.tab";
 
 const tabStore = createStore<Tab>(
   (() => {
     const stored = localStorage.getItem(TAB_KEY);
-    return stored === "errors" ? stored : "resources";
+    return stored === "errors" || stored === "failed" ? stored : "all";
   })(),
 );
 const setTab = (next: Tab) => {
@@ -58,11 +61,12 @@ const setTab = (next: Tab) => {
   localStorage.setItem(TAB_KEY, next);
 };
 const TITLES: Record<Tab, string> = {
-  resources: "Resources",
+  all: "Everything",
+  failed: "Failed",
   errors: "Errors",
 };
 
-/** The side column: the two pages, then this computer's load. */
+/** The side column: the pages, then this computer's load. */
 export function ActivityList({
   workspace,
 }: {
@@ -96,7 +100,8 @@ export function ActivityList({
         <h2 className="text-sm font-semibold">Activity</h2>
       </div>
       <ul className="flex flex-col gap-px">
-        {item("resources", <CpuIcon />)}
+        {item("all", <ActivityIcon />)}
+        {item("failed", <CircleXIcon />)}
         {item("errors", <TriangleAlertIcon />, reports)}
       </ul>
       <section aria-label="This computer" className="flex flex-col gap-3 px-2">
@@ -175,10 +180,20 @@ export function ActivityPage({
       <PageHeader trail={["Activity", TITLES[tab]]} />
       <div className="min-h-0 flex-1 overflow-y-auto px-6 py-4">
         <div className="mx-auto flex w-full max-w-5xl flex-col gap-5">
-          {tab === "resources" ? (
-            <Resources workspace={workspace} onOpen={onOpen} />
-          ) : (
+          {tab === "errors" ? (
             <Errors workspace={workspace} onOpen={onOpen} />
+          ) : (
+            <>
+              {tab === "all" ? (
+                <Running workspace={workspace} onOpen={onOpen} />
+              ) : null}
+              <Timeline
+                key={tab}
+                workspace={workspace}
+                failed={tab === "failed"}
+                onOpen={onOpen}
+              />
+            </>
           )}
         </div>
       </div>
@@ -186,14 +201,227 @@ export function ActivityPage({
   );
 }
 
-function Resources({
+const time = (at: number) =>
+  new Date(at).toLocaleTimeString(undefined, {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+
+/** "Today", "Yesterday" or the date. */
+function dayName(at: number, now: number): string {
+  const day = (value: number) => new Date(value).toDateString();
+  if (day(at) === day(now)) return "Today";
+  if (day(at) === day(now - 24 * 60 * 60 * 1000)) return "Yesterday";
+  return new Date(at).toLocaleDateString(undefined, {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+  });
+}
+
+/** The newest events, read again when a conversation starts or stops working, and every half minute. */
+function useEvents(workspace: Workspace | undefined) {
+  const [events, setEvents] = useState<ActivityEvent[]>();
+  const [problem, setProblem] = useState<string>();
+  const busy = (workspace?.conversations ?? [])
+    .flatMap((item) => (item.busy ? [item.id] : []))
+    .join();
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a change of what is working is the reason
+  useEffect(() => {
+    const read = async () => {
+      const response = await fetch("/api/activity?count=500").catch(
+        () => undefined,
+      );
+      if (response?.ok !== true)
+        return setProblem("Core did not answer with its activity.");
+      setProblem(undefined);
+      setEvents(
+        ((await response.json()) as { events: ActivityEvent[] }).events,
+      );
+    };
+    void read();
+    // Core writes an answer down a moment after it ends.
+    const soon = setTimeout(() => void read(), 1500);
+    const timer = setInterval(() => void read(), 30_000);
+    return () => {
+      clearTimeout(soon);
+      clearInterval(timer);
+    };
+  }, [busy]);
+  return { events, problem };
+}
+
+/** How many events show before "Show more". */
+const FIRST = 60;
+
+function Timeline({
+  workspace,
+  failed,
+  onOpen,
+}: {
+  workspace: Workspace | undefined;
+  /** Only the answers that failed. */
+  failed: boolean;
+  onOpen: (id: number) => void;
+}) {
+  const now = useNow(60_000);
+  const { events, problem } = useEvents(workspace);
+  const [shown, setShown] = useState(FIRST);
+  if (problem !== undefined)
+    return <ErrorLine className="text-sm">{problem}</ErrorLine>;
+  if (events === undefined)
+    return <p className="text-sm text-muted-foreground">Reading…</p>;
+  const list = failed
+    ? events.filter((event) => event.outcome === "failed")
+    : events;
+  if (list.length === 0)
+    return (
+      <Empty>
+        <EmptyHeader>
+          <EmptyMedia variant="icon">
+            {failed ? <CircleXIcon /> : <ActivityIcon />}
+          </EmptyMedia>
+          <EmptyTitle>
+            {failed ? "Nothing failed" : "Nothing happened yet"}
+          </EmptyTitle>
+          <EmptyDescription>
+            {failed
+              ? "Answers that end in an error are listed here, with the reason."
+              : "Every answer your agents finish is listed here."}
+          </EmptyDescription>
+        </EmptyHeader>
+      </Empty>
+    );
+  const days = new Map<string, ActivityEvent[]>();
+  for (const event of list.slice(0, shown)) {
+    const day = dayName(event.at, now);
+    days.set(day, [...(days.get(day) ?? []), event]);
+  }
+  return (
+    <>
+      {[...days].map(([day, of]) => (
+        <section key={day} aria-label={day} className="flex flex-col gap-1">
+          <h3 className="px-2 text-xs font-semibold text-foreground/80">
+            {day}
+          </h3>
+          <ul className="flex flex-col">
+            {of.map((event) => (
+              <li key={event.id}>
+                <Row event={event} workspace={workspace} onOpen={onOpen} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+      {list.length > shown ? (
+        <Button
+          variant="ghost"
+          size="sm"
+          className="self-center"
+          onClick={() => setShown(shown + 100)}
+        >
+          Show more
+        </Button>
+      ) : null}
+    </>
+  );
+}
+
+const ICON = "size-4 shrink-0 text-muted-foreground";
+
+function Row({
+  event,
+  workspace,
+  onOpen,
+}: {
+  event: ActivityEvent;
+  workspace: Workspace | undefined;
+  onOpen: (id: number) => void;
+}) {
+  const { conversationId: id, kind } = event;
+  const info = workspace?.conversations.find((item) => item.id === id);
+  const facts = [
+    id === undefined
+      ? undefined
+      : info === undefined
+        ? "deleted"
+        : placeOf(workspace, id).project?.name,
+    event.ms === undefined || kind !== "answer" ? undefined : elapsed(event.ms),
+    event.tokens ? `${shortCount(event.tokens)} tokens` : undefined,
+    kind === "answer" ? event.model?.split("/").slice(1).join("/") : undefined,
+  ].filter(Boolean);
+  const body = (
+    <>
+      <span className="mt-0.5 flex">
+        {kind === "switch" ? (
+          <ArrowRightLeftIcon className={ICON} />
+        ) : kind === "started" ? (
+          <PowerIcon className={ICON} />
+        ) : (
+          <StatusIcon
+            status={
+              event.outcome === "failed"
+                ? "failed"
+                : event.outcome === "stopped"
+                  ? "stopped"
+                  : "done"
+            }
+          />
+        )}
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="flex min-w-0 items-baseline gap-3">
+          <span className="min-w-0 flex-1 truncate text-sm">
+            {kind === "started"
+              ? "Workstation started"
+              : kind === "switch"
+                ? `Work moved from ${event.title} to ${event.model}`
+                : (info?.title ?? event.title)}
+          </span>
+          <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+            {[...facts, time(event.at)].join(" · ")}
+          </span>
+        </span>
+        {event.text === undefined ? null : (
+          <span
+            className={cn(
+              "truncate text-xs",
+              event.outcome === "failed"
+                ? "text-destructive"
+                : "text-muted-foreground",
+            )}
+          >
+            {kind === "switch" ? `It was ${event.text}` : event.text}
+          </span>
+        )}
+      </span>
+    </>
+  );
+  const className = "flex w-full items-start gap-2.5 rounded-lg px-2 py-2";
+  return id === undefined || info === undefined ? (
+    <div className={className}>{body}</div>
+  ) : (
+    <button
+      type="button"
+      onClick={() => onOpen(id)}
+      className={cn(
+        className,
+        "text-left outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring",
+      )}
+    >
+      {body}
+    </button>
+  );
+}
+
+/** What runs now, by the thread that owns it, each piece with Stop. */
+function Running({
   workspace,
   onOpen,
 }: {
   workspace: Workspace | undefined;
   onOpen: (id: number) => void;
 }) {
-  const machine = useMachine();
   const now = useNow(1000);
   const [problem, setProblem] = useState<string>();
   const tasks = workspace?.tasks ?? [];
@@ -211,139 +439,67 @@ function Resources({
   );
   const stop = (id: number) =>
     void call("POST", `/api/tasks/${id}/stop`).then(setProblem);
-  const studios = useStudios();
-  const awake = Object.keys(studios.loaded).length;
+  if (groups.length === 0) return null;
   return (
-    <div className="flex flex-col gap-5">
-      <section
-        aria-label="Summary"
-        className="grid grid-cols-2 gap-3 lg:grid-cols-4"
-      >
-        <Fact
-          label="Threads working"
-          value={String(groups.length)}
-          note={`${tasks.length} task${tasks.length === 1 ? "" : "s"} running`}
-        />
-        <Fact
-          label="Studios awake"
-          value={String(awake)}
-          note={`${studios.list?.studios.length ?? 0} installed`}
-        />
-        <Fact
-          label="CPU"
-          value={machine === undefined ? "…" : `${machine.cpu}%`}
-          note="one-minute load"
-          warn={(machine?.cpu ?? 0) >= 85}
-        />
-        <Fact
-          label="Memory"
-          value={machine === undefined ? "…" : gigabytes(machine.memoryUsed)}
-          note={
-            machine === undefined ? "" : `of ${gigabytes(machine.memoryTotal)}`
-          }
-          warn={
-            machine !== undefined &&
-            machine.memoryUsed / machine.memoryTotal >= 0.85
-          }
-        />
-      </section>
+    <section aria-label="Running now" className="flex flex-col gap-2">
+      <h3 className="px-2 text-xs font-semibold text-foreground/80">
+        Running now
+      </h3>
       <ErrorLine className="text-sm">{problem}</ErrorLine>
-      {groups.length === 0 ? (
-        <Empty>
-          <EmptyHeader>
-            <EmptyMedia variant="icon">
-              <ActivityIcon />
-            </EmptyMedia>
-            <EmptyTitle>Nothing running</EmptyTitle>
-            <EmptyDescription>
-              Answers, tool calls, subagents and reminders show here while they
-              run, each with Stop.
-            </EmptyDescription>
-          </EmptyHeader>
-        </Empty>
-      ) : (
-        <ul className="flex flex-col gap-3">
-          {groups.map(([conversationId, list]) => {
-            const info = workspace?.conversations.find(
-              (item) => item.id === conversationId,
-            );
-            const project = placeOf(workspace, conversationId).project;
-            return (
-              <li key={conversationId} className="rounded-xl bg-card p-3">
-                <button
-                  type="button"
-                  onClick={() => onOpen(conversationId)}
-                  className="flex w-full items-center gap-2 rounded-md px-1 text-left text-sm font-medium outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  <StatusIcon status="working" />
-                  <span className="min-w-0 flex-1 truncate">
-                    {conversationId === workspace?.coordinator
-                      ? workspace.profile.name
-                      : (info?.title ?? `Conversation ${conversationId}`)}
-                  </span>
-                  <span className="shrink-0 text-xs font-normal text-muted-foreground">
-                    {project?.name ?? "Loose"}
-                  </span>
-                </button>
-                <ul className="mt-2 flex flex-col">
-                  {list.map((task) => (
-                    <li
-                      key={task.id}
-                      className="flex items-center gap-2 py-1 pl-6 text-sm"
+      <ul className="flex flex-col gap-3">
+        {groups.map(([conversationId, list]) => {
+          const info = workspace?.conversations.find(
+            (item) => item.id === conversationId,
+          );
+          const project = placeOf(workspace, conversationId).project;
+          return (
+            <li key={conversationId} className="rounded-xl bg-card p-3">
+              <button
+                type="button"
+                onClick={() => onOpen(conversationId)}
+                className="flex w-full items-center gap-2 rounded-md px-1 text-left text-sm font-medium outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <StatusIcon status="working" />
+                <span className="min-w-0 flex-1 truncate">
+                  {conversationId === workspace?.coordinator
+                    ? workspace.profile.name
+                    : (info?.title ?? `Conversation ${conversationId}`)}
+                </span>
+                <span className="shrink-0 text-xs font-normal text-muted-foreground">
+                  {project?.name ?? "Loose"}
+                </span>
+              </button>
+              <ul className="mt-2 flex flex-col">
+                {list.map((task) => (
+                  <li
+                    key={task.id}
+                    className="flex items-center gap-2 py-1 pl-6 text-sm"
+                  >
+                    <span className="min-w-0 flex-1 truncate">
+                      {label(task)}
+                      {task.phase === undefined ? "" : ` · ${task.phase}`}
+                    </span>
+                    <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+                      {state(task)}
+                      {task.since === undefined
+                        ? ""
+                        : ` · ${elapsed(now - task.since)}`}
+                    </span>
+                    <IconButton
+                      label={`Stop ${label(task)}`}
+                      disabled={task.stopping}
+                      onClick={() => stop(task.id)}
                     >
-                      <span className="min-w-0 flex-1 truncate">
-                        {label(task)}
-                        {task.phase === undefined ? "" : ` · ${task.phase}`}
-                      </span>
-                      <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-                        {state(task)}
-                        {task.since === undefined
-                          ? ""
-                          : ` · ${elapsed(now - task.since)}`}
-                      </span>
-                      <IconButton
-                        label={`Stop ${label(task)}`}
-                        disabled={task.stopping}
-                        onClick={() => stop(task.id)}
-                      >
-                        <SquareIcon />
-                      </IconButton>
-                    </li>
-                  ))}
-                </ul>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-    </div>
-  );
-}
-
-function Fact({
-  label: name,
-  value,
-  note,
-  warn = false,
-}: {
-  label: string;
-  value: string;
-  note: string;
-  warn?: boolean;
-}) {
-  return (
-    <div className="flex flex-col gap-1 rounded-xl bg-card p-3.5">
-      <span className="text-xs text-muted-foreground">{name}</span>
-      <span
-        className={cn(
-          "text-xl font-semibold tabular-nums",
-          warn && "text-warning",
-        )}
-      >
-        {value}
-      </span>
-      <span className="truncate text-xs text-muted-foreground">{note}</span>
-    </div>
+                      <SquareIcon />
+                    </IconButton>
+                  </li>
+                ))}
+              </ul>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
 

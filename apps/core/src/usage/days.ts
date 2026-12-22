@@ -2,10 +2,16 @@
 // it grew by to the day it grew: days before Core first looked are unknown, not zero. Kept owner-only beside Core's
 // other files, at most a year of days.
 import { readFile } from "node:fs/promises";
-import type { UsageDay } from "@workstation/protocol";
+import type { Usage, UsageDay } from "@workstation/protocol";
+import { addUsage, subtractUsage, ZERO_USAGE } from "../engine/mapping.ts";
 import { writePrivateFile } from "../storage/home.ts";
 
-type Totals = { tokens: number; cost: number };
+type Totals = {
+  tokens: number;
+  cost: number;
+  /** The same per `provider/model`; absent in what an older Core wrote. */
+  models?: Record<string, Usage>;
+};
 type Stored = {
   /** The running total when Core last looked. */
   last?: Totals;
@@ -33,13 +39,22 @@ export function book(stored: Stored, now: Totals, day: string): Stored {
     tokens: now.tokens - last.tokens,
     cost: now.cost - last.cost,
   };
-  if (grew.tokens === 0 && grew.cost === 0) return { ...stored, since };
+  if (grew.tokens === 0 && grew.cost === 0)
+    return { ...stored, since, last: now };
   const before = stored.days[day] ?? { tokens: 0, cost: 0 };
+  const models = { ...before.models };
+  if (last.models !== undefined)
+    for (const [model, usage] of Object.entries(now.models ?? {})) {
+      const more = subtractUsage(usage, last.models[model] ?? ZERO_USAGE);
+      if (more.totalTokens > 0 || more.cost > 0)
+        models[model] = addUsage(models[model] ?? ZERO_USAGE, more);
+    }
   const days = {
     ...stored.days,
     [day]: {
       tokens: before.tokens + grew.tokens,
       cost: before.cost + grew.cost,
+      ...(Object.keys(models).length === 0 ? {} : { models }),
     },
   };
   const kept = Object.keys(days).sort().slice(-KEEP_DAYS);
@@ -112,9 +127,7 @@ export class UsageDays {
       const spent = this.#stored.days[day];
       out.push({
         date: day,
-        ...(known
-          ? { tokens: spent?.tokens ?? 0, cost: spent?.cost ?? 0 }
-          : {}),
+        ...(known ? { tokens: 0, cost: 0, ...spent } : {}),
       });
     }
     return out;

@@ -286,6 +286,8 @@ export const UsageDay = z.object({
   date: z.string(),
   tokens: z.number().optional(),
   cost: z.number().optional(),
+  /** What each `provider/model` spent that day; days counted before Core split them have none. */
+  models: z.record(z.string(), Usage).optional(),
 });
 export type UsageDay = z.infer<typeof UsageDay>;
 
@@ -1012,11 +1014,37 @@ export const InboxItem = z.object({
 });
 export type InboxItem = z.infer<typeof InboxItem>;
 
-/** `POST /api/inbox/read`: marks these items read, or every item when `ids` is absent. */
+/**
+ * `POST /api/inbox/read`: marks these items read, and these conversations' failures seen; everything when both are
+ * absent. A failure once seen no longer counts as needing the owner, until a later run fails.
+ */
 export const MarkInboxRead = z.object({
   ids: z.array(z.number().int()).optional(),
+  failures: z.array(ConversationId).optional(),
 });
 export type MarkInboxRead = z.infer<typeof MarkInboxRead>;
+
+/** One thing that happened on this machine. `GET /api/activity?count=N`, newest first. */
+export const ActivityEvent = z.object({
+  id: z.number().int(),
+  /** When it ended. */
+  at: z.number(),
+  /** An answer that ended, a subscription handing its work to another, or Core starting. */
+  kind: z.enum(["answer", "switch", "started"]),
+  conversationId: ConversationId.optional(),
+  /** The conversation's title then, so a deleted one still says what it was. */
+  title: z.string(),
+  outcome: z.enum(["answered", "failed", "stopped"]).optional(),
+  /** Its last words, or why it failed, on one line. */
+  text: z.string().optional(),
+  ms: z.number().nonnegative().optional(),
+  /** What the run spent; absent for answers from before Core kept this. */
+  tokens: z.number().nonnegative().optional(),
+  cost: z.number().nonnegative().optional(),
+  /** "provider/model". */
+  model: z.string().optional(),
+});
+export type ActivityEvent = z.infer<typeof ActivityEvent>;
 
 export const CoreReport = z.object({
   id: z.number().int(),

@@ -46,11 +46,19 @@ export function Subscriptions() {
                 </span>
               )}
             </div>
-            <div className="grid gap-x-8 gap-y-2 sm:grid-cols-2">
-              {item.windows.map((window) => (
-                <Meter key={window.hours} window={window} />
-              ))}
-            </div>
+            {item.windows.every(
+              (window) => window.usedPercent === undefined && !window.tokens,
+            ) ? (
+              <p className="text-muted-foreground text-xs">
+                The share used shows after its next answer.
+              </p>
+            ) : (
+              <div className="grid gap-x-8 gap-y-2 sm:grid-cols-2">
+                {item.windows.map((window) => (
+                  <Meter key={window.hours} window={window} />
+                ))}
+              </div>
+            )}
             {item.standIn === undefined ? null : (
               <p className="text-muted-foreground text-xs">
                 {item.out === undefined ? "New work" : "Its work"} goes to{" "}
@@ -72,9 +80,7 @@ function Meter({ window }: { window: SubscriptionUsage["windows"][number] }) {
       <div className="flex justify-between gap-3">
         <span>{windowName(window.hours)}</span>
         <span className="text-muted-foreground tabular-nums">
-          {usedPercent === undefined
-            ? "Share unknown"
-            : `${Math.round(usedPercent)}% used`}
+          {usedPercent === undefined ? "" : `${Math.round(usedPercent)}% used`}
         </span>
       </div>
       {usedPercent === undefined ? null : (

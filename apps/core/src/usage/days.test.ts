@@ -24,3 +24,28 @@ test("a total that shrank starts over from it", () => {
   stored = book(stored, { tokens: 150, cost: 0.3 }, "2026-12-17");
   assert.equal(stored.days["2026-12-17"]?.tokens, 50);
 });
+
+test("growth is split by model once a look has the split", () => {
+  const usage = (totalTokens: number) => ({
+    input: totalTokens,
+    output: 0,
+    cacheRead: 0,
+    cacheWrite: 0,
+    totalTokens,
+    cost: 0,
+  });
+  let stored = book(
+    { days: {}, last: { tokens: 100, cost: 0 } },
+    { tokens: 150, cost: 0, models: { "a/x": usage(150) } },
+    "2026-12-17",
+  );
+  assert.equal(stored.days["2026-12-17"]?.models, undefined);
+  stored = book(
+    stored,
+    { tokens: 250, cost: 0, models: { "a/x": usage(170), "b/y": usage(80) } },
+    "2026-12-17",
+  );
+  assert.equal(stored.days["2026-12-17"]?.tokens, 150);
+  assert.equal(stored.days["2026-12-17"]?.models?.["a/x"]?.totalTokens, 20);
+  assert.equal(stored.days["2026-12-17"]?.models?.["b/y"]?.totalTokens, 80);
+});

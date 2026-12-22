@@ -1,7 +1,12 @@
-// Usage: what this machine's agents have spent, from Core's ledger. Totals, then by project, by model, the
-// work ledger's last week by kind and model, the conversations that spent most, and by tool. Cost is what the providers' price lists say; a subscription's real cost
-// differs.
-import type { OutcomeRow, Usage, UsageBreakdown } from "@workstation/protocol";
+// Usage: what this machine's agents have spent, from Core's ledger. For a period you pick: the totals, each day and by
+// model. Then, for all time, by project, the conversations that spent most and by tool, and the work ledger's last week
+// by kind and model. Cost is what the providers' price lists say; a subscription's real cost differs.
+import type {
+  OutcomeRow,
+  Usage,
+  UsageBreakdown,
+  UsageDay,
+} from "@workstation/protocol";
 import {
   Empty,
   EmptyDescription,
@@ -11,13 +16,66 @@ import {
   ErrorLine,
   Hint,
   IconButton,
+  InfoTip,
   Section,
+  Segmented,
   SettingsGroup,
 } from "@workstation/ui";
 import { CoinsIcon, RefreshCwIcon } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { money, shortCount } from "@/features/chat/UsageChip.tsx";
 import { useUsageDays } from "@/features/machines/use-machine.ts";
+import { createStore } from "@/lib/store.ts";
+
+type Period = "1" | "7" | "30" | "all";
+const PERIODS: { value: Period; label: string }[] = [
+  { value: "1", label: "Today" },
+  { value: "7", label: "7 days" },
+  { value: "30", label: "30 days" },
+  { value: "all", label: "All time" },
+];
+
+const periodStore = createStore<Period>("7");
+
+const ZERO: Usage = {
+  input: 0,
+  output: 0,
+  cacheRead: 0,
+  cacheWrite: 0,
+  totalTokens: 0,
+  cost: 0,
+};
+
+/** Every number of `list` added up. */
+function sum(list: readonly Usage[]): Usage {
+  const total = { ...ZERO };
+  for (const usage of list)
+    for (const key of Object.keys(total) as (keyof Usage)[])
+      total[key] += usage[key];
+  return total;
+}
+
+/** What some days spent by model, and how many tokens of theirs were counted before Core split days by model. */
+function byModel(days: readonly UsageDay[]) {
+  const models: Record<string, Usage> = {};
+  for (const day of days)
+    for (const [model, usage] of Object.entries(day.models ?? {}))
+      models[model] = sum([models[model] ?? ZERO, usage]);
+  const split = sum(Object.values(models));
+  const tokens = days.reduce((all, day) => all + (day.tokens ?? 0), 0);
+  const cost = days.reduce((all, day) => all + (day.cost ?? 0), 0);
+  return {
+    models,
+    split,
+    tokens,
+    cost,
+    rest: {
+      ...ZERO,
+      totalTokens: Math.max(0, tokens - split.totalTokens),
+      cost: Math.max(0, cost - split.cost),
+    },
+  };
+}
 
 /** What a row is ranked and drawn by: its cost, or its tokens where nothing has a price. */
 function measure(priced: boolean) {
@@ -27,6 +85,8 @@ function measure(priced: boolean) {
 export function UsagePage() {
   const [data, setData] = useState<UsageBreakdown>();
   const [problem, setProblem] = useState<string>();
+  const days = useUsageDays() ?? [];
+  const period = periodStore.use();
   const load = useCallback(async () => {
     setProblem(undefined);
     const response = await fetch("/api/usage/breakdown").catch(() => undefined);
@@ -58,31 +118,76 @@ export function UsagePage() {
     );
   const priced = total.cost > 0;
   const by = measure(priced);
-  const models = Object.entries(data.summary.models)
+  const of = byModel(period === "all" ? [] : days.slice(-Number(period)));
+  // A period that covers everything spent has the totals' own split, which is always whole.
+  const all = period === "all" || of.tokens >= total.totalTokens * 0.99;
+  const kinds = all ? total : of.split;
+  const read = kinds.input + kinds.cacheRead + kinds.cacheWrite;
+  const models = Object.entries(all ? data.summary.models : of.models)
     .filter(([, usage]) => usage.totalTokens > 0 || usage.cost > 0)
-    .sort((a, b) => by(b[1]) - by(a[1]));
+    .sort((a, b) => by(b[1]) - by(a[1]))
+    .map(([key, usage]) => ({ key, label: key, usage }));
+  if (!all && of.rest.totalTokens > of.tokens / 100)
+    models.push({
+      key: "",
+      label: "Counted before models were split by day",
+      usage: of.rest,
+    });
   const tools = Object.entries(data.summary.tools)
     .filter(([, usage]) => usage.totalTokens > 0 || usage.cost > 0)
     .sort((a, b) => by(b[1]) - by(a[1]));
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex items-start gap-3">
-        <div className="grid flex-1 grid-cols-2 gap-3 sm:grid-cols-4">
-          <Tile label="Cost" value={money(total.cost)} />
-          <Tile label="Tokens" value={shortCount(total.totalTokens)} />
-          <Tile label="Input" value={shortCount(total.input)} />
-          <Tile label="Output" value={shortCount(total.output)} />
-        </div>
+      <div className="flex items-center gap-2">
+        <Segmented
+          label="Period"
+          value={period}
+          options={PERIODS}
+          onChange={(next) => periodStore.set(next)}
+        />
+        <InfoTip label="About cost">
+          At the providers' listed prices, whatever the sign-in. A subscription
+          bills its own price, not this.
+        </InfoTip>
+        <span className="flex-1" />
         <IconButton label="Read again" onClick={() => void load()}>
           <RefreshCwIcon />
         </IconButton>
       </div>
-      <p className="-mt-3 text-xs text-muted-foreground">
-        {shortCount(total.cacheRead)} tokens read from the providers' caches,{" "}
-        {shortCount(total.cacheWrite)} written to them. Cost is at the
-        providers' listed prices; a subscription bills differently.
-      </p>
-      <PerDay />
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <Tile
+          label="Tokens"
+          value={shortCount(all ? total.totalTokens : of.tokens)}
+        />
+        <Tile
+          label="Cost at list prices"
+          value={money(all ? total.cost : of.cost)}
+        />
+        <Tile
+          label="Read from cache"
+          hint={`${shortCount(kinds.cacheRead)} of ${shortCount(read)} tokens sent. Cached tokens cost about a tenth.`}
+          value={
+            read === 0 ? "–" : `${Math.round((kinds.cacheRead / read) * 100)}%`
+          }
+        />
+        <Tile
+          label="Written"
+          hint="Tokens the models wrote, thinking included."
+          value={kinds.totalTokens === 0 ? "–" : shortCount(kinds.output)}
+        />
+      </div>
+      <PerDay
+        days={days}
+        chosen={period === "all" ? days.length : Number(period)}
+      />
+      {models.length === 0 ? null : (
+        <Section title="By model">
+          <Bars rows={models} by={by} priced={priced} mono />
+        </Section>
+      )}
+      <h2 className="-mb-3 text-xs font-semibold text-foreground/80">
+        All time
+      </h2>
       <Section title="By project">
         <Bars
           rows={data.projects.map((row) => ({
@@ -97,22 +202,6 @@ export function UsagePage() {
           priced={priced}
         />
       </Section>
-      <Section title="By model">
-        <Bars
-          rows={models.map(([key, usage]) => ({ key, label: key, usage }))}
-          by={by}
-          priced={priced}
-          mono
-        />
-      </Section>
-      {data.outcomes === undefined ? null : (
-        <Section
-          title="Work, last 7 days"
-          info="Each finished piece of work in the ledger, by kind and the model that did it: good, ok, redo (the same task came back within a day) or failed."
-        >
-          <Outcomes rows={data.outcomes} />
-        </Section>
-      )}
       <Section title="Conversations that spent most">
         <Bars
           rows={data.conversations.map((row) => ({
@@ -133,6 +222,14 @@ export function UsagePage() {
             priced={priced}
             mono
           />
+        </Section>
+      )}
+      {data.outcomes === undefined ? null : (
+        <Section
+          title="Work, last 7 days"
+          info="Each finished piece of work in the ledger, by kind and the model that did it: good, ok, redo (the same task came back within a day) or failed."
+        >
+          <Outcomes rows={data.outcomes} />
         </Section>
       )}
     </div>
@@ -189,12 +286,25 @@ function Outcomes({ rows }: { rows: OutcomeRow[] }) {
   );
 }
 
-function Tile({ label, value }: { label: string; value: string }) {
+function Tile({
+  label,
+  value,
+  hint,
+}: {
+  label: string;
+  value: string;
+  hint?: string;
+}) {
   return (
-    <div className="flex flex-col gap-1 rounded-xl bg-muted/40 px-4 py-3">
+    <Hint
+      label={hint}
+      render={
+        <div className="flex flex-col gap-1 rounded-xl bg-muted/40 px-4 py-3" />
+      }
+    >
       <span className="text-xs text-muted-foreground">{label}</span>
       <span className="text-xl font-semibold tabular-nums">{value}</span>
-    </div>
+    </Hint>
   );
 }
 
@@ -261,13 +371,18 @@ function Bars({
   );
 }
 
-/** The last fortnight as bars, today last and darkest; days before Core started counting are left blank. */
-function PerDay() {
-  const days = useUsageDays();
-  if (days === undefined) return null;
+/** The last thirty days as bars, those in the period darker; days before Core started counting are left blank. */
+function PerDay({
+  days,
+  chosen,
+}: {
+  days: readonly UsageDay[];
+  /** How many of the newest days the period covers. */
+  chosen: number;
+}) {
+  if (days.length === 0) return null;
   const known = days.filter((day) => day.tokens !== undefined);
   const most = Math.max(1, ...known.map((day) => day.tokens ?? 0));
-  const week = days.slice(-7).reduce((sum, day) => sum + (day.tokens ?? 0), 0);
   const first = known[0]?.date;
   const label = (date: string) =>
     new Date(`${date}T12:00:00`).toLocaleDateString(undefined, {
@@ -276,16 +391,11 @@ function PerDay() {
     });
   return (
     <section aria-label="Tokens per day" className="flex flex-col gap-2">
-      <div className="flex items-baseline gap-3">
-        <h3 className="flex-1 text-sm font-medium">Tokens per day</h3>
-        <span className="text-xs text-muted-foreground tabular-nums">
-          {shortCount(week)} in the last 7 days
-        </span>
-      </div>
+      <h3 className="text-sm font-medium">Tokens per day</h3>
       <div className="flex flex-col gap-2 rounded-xl bg-card p-4">
         <div className="flex h-32 items-end gap-1.5">
           {days.map((day, index) => {
-            const today = index === days.length - 1;
+            const inside = index >= days.length - chosen;
             return (
               <Hint
                 key={day.date}
@@ -305,7 +415,7 @@ function PerDay() {
                 ) : (
                   <div
                     className={
-                      today
+                      inside
                         ? "rounded-sm bg-foreground/80"
                         : "rounded-sm bg-foreground/20"
                     }

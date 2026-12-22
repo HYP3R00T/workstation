@@ -153,6 +153,8 @@ export type SubscriptionsOptions = {
   switchAt: () => number;
   /** Whether the provider is signed in with a subscription, not an API key. */
   isSubscription: (provider: string) => Promise<boolean>;
+  /** Told when work starts going to another subscription's model, both as "provider/model". */
+  onSwitch?: (from: string, to: string, why: string) => void;
   log: Logger;
   now?: () => number;
 };
@@ -365,10 +367,12 @@ export class Subscriptions {
   #movedTo(from: Model, to: Model, why: string): void {
     const ref = `${to.provider}/${to.id}`;
     const record = this.#record(from.provider);
-    if (record.standIn !== ref)
+    if (record.standIn !== ref) {
       this.#options.log.info(
         `${from.provider}/${from.id}: ${why}, so this request goes to ${ref}`,
       );
+      this.#options.onSwitch?.(`${from.provider}/${from.id}`, ref, why);
+    }
     record.standIn = ref;
     this.#save();
   }

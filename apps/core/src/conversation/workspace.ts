@@ -62,6 +62,8 @@ export type StoredConversation = Omit<
   agents?: Record<string, boolean>;
   /** Its own instructions, after its project's and section's. */
   instructions?: string;
+  /** The owner has seen that its last run failed: it no longer needs them. Cleared when it runs again. */
+  failureSeen?: boolean;
 };
 
 /** The model picker's provider controls, where set. */

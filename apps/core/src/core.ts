@@ -18,6 +18,7 @@ import {
   scheduleItem,
   scheduling,
 } from "./builtins/kernel.ts";
+import { ActivityLog } from "./conversation/activity-log.ts";
 import { harnessSettingsFrom } from "./conversation/harness-settings.ts";
 import { ConversationHost } from "./conversation/host.ts";
 import type { Provider } from "./engine/ai.ts";
@@ -180,11 +181,20 @@ export async function startCore(
     });
     // Before the conversations open: an unfinished turn may ask a model at once.
     const signIns = providers;
+    const activity = await ActivityLog.open(home.activity, log);
     const subscriptions = await Subscriptions.open({
       path: home.subscriptions,
       models: signIns.models,
       picker: () => preferences.value("models.enabled"),
       switchAt: () => Number(preferences.value("usage.switchAt")),
+      onSwitch: (from, to, why) =>
+        activity.add({
+          at: Date.now(),
+          kind: "switch",
+          title: from,
+          model: to,
+          text: why,
+        }),
       isSubscription: (id) => signIns.isSubscription(id),
       log,
     });
@@ -267,6 +277,7 @@ export async function startCore(
           Number.POSITIVE_INFINITY,
       },
       log,
+      activity,
       workstationHome: data.root,
       machineHome: home.root,
       ...(options.userHome === undefined ? {} : { userHome: options.userHome }),
@@ -347,8 +358,8 @@ export async function startCore(
     });
     studioHost = studios;
     const usageDays = await UsageDays.open(home.usageDays, async () => {
-      const total = (await opened.usage()).total;
-      return { tokens: total.totalTokens, cost: total.cost };
+      const { total, models } = await opened.usage();
+      return { tokens: total.totalTokens, cost: total.cost, models };
     });
     // Athena's admin_usage reads the daily totals too.
     if (admin.ops !== undefined)
@@ -422,6 +433,7 @@ export async function startCore(
       home.discovery,
       `${JSON.stringify(discovery, null, 2)}\n`,
     );
+    activity.add({ at: Date.now(), kind: "started", title: "Workstation" });
     await scheduler.start();
     // Archived conversations older than Preferences' days are deleted: once now, then every hour.
     const sweepArchives = () =>
@@ -465,6 +477,7 @@ export async function startCore(
           providerHost.close();
           await opened.close();
           await subscriptions.close();
+          await activity.close();
           await auth.flush();
           await removeFile(home.discovery);
           dataLock?.release();

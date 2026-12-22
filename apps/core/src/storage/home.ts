@@ -48,6 +48,8 @@ export type Home = {
   readonly usageDays: string;
   /** What each subscription has used, and which are at their limit. */
   readonly subscriptions: string;
+  /** What happened, for the Activity page. */
+  readonly activity: string;
 };
 
 const defaultMachineHome = (userHome: string) => join(userHome, ".workstation");
@@ -74,6 +76,7 @@ export function resolveHome(
     studios: join(root, "studios"),
     usageDays: join(core, "usage-days.json"),
     subscriptions: join(core, "subscriptions.json"),
+    activity: join(core, "activity.json"),
   };
 }
 
