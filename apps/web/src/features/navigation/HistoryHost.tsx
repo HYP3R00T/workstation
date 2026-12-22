@@ -2,7 +2,7 @@
 // conversation, Athena, a studio screen, a Preferences page) adds a history entry; going back or forward (the
 // browser's arrows, a mouse's side buttons) takes you to the place that entry names, and a reload opens it again.
 import { useEffect, useRef } from "react";
-import { useShell } from "@/app/shell.tsx";
+import { useShell } from "@/app/shell-context.ts";
 import {
   openProjectSettings,
   useProjectSettingsTarget,

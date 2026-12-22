@@ -44,6 +44,7 @@ test("settings rows have no reset of their own", () => {
       (name) =>
         ![
           "KeyboardTab.tsx",
+          "ShortcutRow.tsx",
           "InstructionsPage.tsx",
           "ToolDescriptions.tsx",
         ].includes(name),

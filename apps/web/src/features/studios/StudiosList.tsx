@@ -5,7 +5,7 @@ import type { StudioInfo } from "@workstation/protocol";
 import { cn, Hint, StatusIcon } from "@workstation/ui";
 import { ChevronLeftIcon, MonitorIcon, PlusIcon } from "lucide-react";
 import type { ReactNode } from "react";
-import { useShell } from "@/app/shell.tsx";
+import { useShell } from "@/app/shell-context.ts";
 import { closeStudio, openStudio, useStudios } from "./runtime.ts";
 
 /** A cover from the studio's name: two hues of the same seed, so each studio keeps its own. */

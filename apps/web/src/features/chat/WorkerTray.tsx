@@ -20,7 +20,7 @@ import {
 } from "@workstation/ui";
 import { SquareIcon, XIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { useShell } from "@/app/shell.tsx";
+import { useShell } from "@/app/shell-context.ts";
 import {
   failureText,
   RunStateTimer,

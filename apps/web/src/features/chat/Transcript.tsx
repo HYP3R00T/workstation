@@ -1,0 +1,166 @@
+// One item of a transcript, and what shows before there are any.
+
+import type { Item } from "@workstation/protocol";
+import {
+  Skeleton,
+  StatusIcon,
+  Trace,
+  TraceCollapsible,
+  TraceCollapsibleContent,
+  TraceCollapsibleTrigger,
+  TraceIcon,
+  TraceLine,
+  TraceTitle,
+} from "@workstation/ui";
+import { ScrollTextIcon } from "lucide-react";
+import { Logo } from "@/components/Logo.tsx";
+import { ActivityMessage } from "./ActivityMessage.tsx";
+import { AgentTurn } from "./AgentTurn.tsx";
+import { imageUrl, MessageImages } from "./MessageImages";
+import { More, TRACE_BODY } from "./transcript-parts.tsx";
+import { EditableUserMessage, UserMessage } from "./UserMessage.tsx";
+import { visibleHandoff } from "./work-groups.ts";
+
+export function LoadingTranscript() {
+  return (
+    <div
+      role="status"
+      aria-label="Loading the conversation"
+      className="flex flex-col gap-6"
+    >
+      <Skeleton className="ml-auto h-9 w-2/5 rounded-2xl" />
+      <div className="flex flex-col gap-2">
+        <Skeleton className="h-4 w-11/12" />
+        <Skeleton className="h-4 w-4/5" />
+        <Skeleton className="h-4 w-3/5" />
+      </div>
+    </div>
+  );
+}
+
+export function EmptyConversation() {
+  return (
+    <div className="flex flex-col items-center gap-3 py-[18vh] text-center">
+      <Logo size={40} className="text-muted-foreground" />
+      <h2 className="text-2xl font-medium">What shall we work on?</h2>
+    </div>
+  );
+}
+
+export function ItemView({
+  item,
+  conversationId,
+  loadFull,
+  onBranch,
+  onOpen,
+}: {
+  item: Item;
+  /** For the images a message carries. */
+  conversationId?: number | undefined;
+  loadFull: (id: number) => Promise<void>;
+  /** Fork at this item; with text, edit this user message in a fork. Absent while the agent works. */
+  onBranch?: (at: number, edited?: string) => void;
+  onOpen?: (id: number) => void;
+}) {
+  switch (item.kind) {
+    case "user": {
+      const urls =
+        item.images === undefined || conversationId === undefined
+          ? []
+          : Array.from({ length: item.images }, (_, n) =>
+              imageUrl(conversationId, item.id, n),
+            );
+      if (item.from !== undefined && item.from.trust !== "owner")
+        return (
+          <ActivityMessage
+            text={item.text.text}
+            from={item.from}
+            visible={visibleHandoff(item)}
+          >
+            {urls.length > 0 ? <MessageImages urls={urls} /> : null}
+            <More text={item.text} onMore={() => loadFull(item.id)} />
+          </ActivityMessage>
+        );
+      if (urls.length > 0)
+        return (
+          <div className="flex flex-col items-end gap-1">
+            <MessageImages urls={urls} />
+            {item.text.text === "" ? null : (
+              <UserMessage text={item.text.text} />
+            )}
+          </div>
+        );
+      return onBranch === undefined || item.text.truncated ? (
+        <UserMessage text={item.text.text} />
+      ) : (
+        <EditableUserMessage
+          text={item.text.text}
+          onEdit={(edited) => onBranch(item.id, edited)}
+        />
+      );
+    }
+    case "assistant":
+    case "toolResult":
+      return (
+        <AgentTurn
+          items={[item]}
+          loadFull={loadFull}
+          {...(onBranch === undefined ? {} : { onBranch })}
+        />
+      );
+    case "note":
+      if (item.projectUpdate !== undefined) {
+        const { project, outcome, task, summary, conversationId } =
+          item.projectUpdate;
+        return (
+          <div className="flex flex-col gap-1 border-l-2 border-border pl-3">
+            <div className="flex items-center gap-2 text-xs text-muted-foreground">
+              <StatusIcon
+                status={outcome === "blocked" ? "waiting" : "done"}
+                dot
+              />
+              {onOpen === undefined ? (
+                project
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => onOpen(conversationId)}
+                  className="rounded-sm text-foreground outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  {project}
+                </button>
+              )}
+              <span>{outcome === "blocked" ? "Blocked" : "Done"}</span>
+            </div>
+            <p className="text-sm">
+              <strong>{task}</strong> · {summary}
+            </p>
+          </div>
+        );
+      }
+      return item.detail === undefined ? (
+        <p className="text-center text-xs text-muted-foreground">{item.text}</p>
+      ) : (
+        <Trace>
+          <TraceCollapsible>
+            <TraceCollapsibleTrigger>
+              <TraceLine className="justify-center text-xs">
+                <TraceIcon>
+                  <ScrollTextIcon className="size-3.5" />
+                </TraceIcon>
+                <TraceTitle className="font-normal text-muted-foreground">
+                  {item.text}
+                </TraceTitle>
+              </TraceLine>
+            </TraceCollapsibleTrigger>
+            <TraceCollapsibleContent
+              className={`${TRACE_BODY} text-sm whitespace-pre-wrap`}
+            >
+              {item.detail.text}
+              <More text={item.detail} onMore={() => loadFull(item.id)} />
+            </TraceCollapsibleContent>
+          </TraceCollapsible>
+        </Trace>
+      );
+  }
+}

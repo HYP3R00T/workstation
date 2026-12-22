@@ -14,7 +14,7 @@ import {
   useMemo,
   useState,
 } from "react";
-import { useShell } from "@/app/shell.tsx";
+import { useShell } from "@/app/shell-context.ts";
 import { createStore } from "@/lib/store.ts";
 
 export type ToolboxView = "files" | "review" | "git" | "agents" | "setup";

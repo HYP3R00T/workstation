@@ -20,7 +20,7 @@ import {
 } from "lucide-react";
 import { STATUS } from "@/components/status.ts";
 import { signOut } from "@/features/account/sign-out.ts";
-import type { Status } from "@/features/chat/use-conversation.ts";
+import type { Status } from "@/features/chat/conversation-state.ts";
 import { knownMachines, LOCAL_MACHINE } from "./machines.ts";
 
 export function MachinesPanel({

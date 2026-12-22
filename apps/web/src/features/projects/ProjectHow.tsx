@@ -5,7 +5,7 @@
 import type { Project, ProviderState, Workspace } from "@workstation/protocol";
 import { LayoutGridIcon } from "lucide-react";
 import { useState } from "react";
-import { useShell } from "@/app/shell.tsx";
+import { useShell } from "@/app/shell-context.ts";
 import { Notes, notesFor } from "@/features/memory/Notes.tsx";
 import { pickerChoices } from "@/features/models/ModelPicker.tsx";
 import { chooseModel } from "@/features/models/ThinkingPicker.tsx";

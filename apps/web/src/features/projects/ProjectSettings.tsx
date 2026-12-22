@@ -15,14 +15,11 @@ import {
   ErrorLine,
   Hint,
   IconButton,
-  InfoTip,
-  Input,
   Section,
   Switch,
-  Textarea,
 } from "@workstation/ui";
 import { FolderIcon, Trash2Icon } from "lucide-react";
-import { type ReactNode, useEffect, useId, useState } from "react";
+import { useState } from "react";
 import { AppFolders } from "@/components/AppFolders.tsx";
 import { OpenIn } from "@/components/OpenIn.tsx";
 import { SCOPES } from "@/components/scopes.tsx";
@@ -36,7 +33,7 @@ import {
 import { workspaceApi } from "@/features/conversations/workspace.ts";
 import { pickerChoices } from "@/features/models/ModelPicker.tsx";
 import { THINKING_LABELS } from "@/features/models/thinking.ts";
-import { SettingSelect, SettingsRow } from "@/features/preferences/layout.tsx";
+import { SettingsRow } from "@/features/preferences/layout.tsx";
 import { SecretsList } from "@/features/preferences/SecretsPage.tsx";
 import { usePreferences } from "@/features/preferences/use-preferences.tsx";
 import { PromptView } from "@/features/setup/PromptView.tsx";
@@ -47,9 +44,14 @@ import { ProjectCoordinator } from "./ProjectCoordinator.tsx";
 import { ProjectGitHub } from "./ProjectGitHub.tsx";
 import { ProjectHow } from "./ProjectHow.tsx";
 import { ProjectToolsSkills } from "./ProjectToolsSkills.tsx";
+import {
+  Choice,
+  Group,
+  NameField,
+  startChoices,
+  TextSetting,
+} from "./project-fields.tsx";
 import { SavedCommands } from "./SavedCommands.tsx";
-
-const MACHINE = "machine";
 
 export function ProjectSettings({
   projectId,
@@ -376,148 +378,5 @@ export function ProjectSettings({
       </div>
       <ConfirmDialog spec={confirm} onClose={() => setConfirm(undefined)} />
     </section>
-  );
-}
-
-function Group({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section aria-label={title} className="flex flex-col gap-2">
-      <h3 className="text-sm font-semibold">{title}</h3>
-      {children}
-    </section>
-  );
-}
-
-/** A select whose first choice follows the machine's value. */
-/** The agents a new conversation can start as: usable, switched on, and not ones that only run as a child. */
-export function startChoices(
-  catalog: AgentDefCatalog | undefined,
-  current: string | undefined,
-): { value: string; label: string }[] {
-  const names = (catalog?.agents ?? [])
-    .filter(
-      (agent) =>
-        agent.scope !== "builtin" &&
-        agent.status === "ok" &&
-        agent.enabled &&
-        agent.mode !== "ask",
-    )
-    .map((agent) => agent.name);
-  // A choice whose agent is gone stays in the list, so it can be seen and changed.
-  if (current !== undefined && current !== "none" && !names.includes(current))
-    names.push(current);
-  return names.map((name) => ({ value: name, label: name }));
-}
-
-function Choice({
-  label,
-  value,
-  machine,
-  options,
-  onChange,
-}: {
-  label: string;
-  value: string | undefined;
-  machine: string | undefined;
-  options: { value: string; label: string }[];
-  onChange: (value: string | null) => void;
-}) {
-  return (
-    <SettingSelect
-      label={label}
-      value={value ?? MACHINE}
-      items={[
-        { value: MACHINE, label: `Machine (${machine ?? "default"})` },
-        ...options,
-      ]}
-      onChange={(next) => onChange(next === MACHINE ? null : next)}
-    />
-  );
-}
-
-/** Text saved when the field loses focus, if it changed. Empty removes it. */
-function TextSetting({
-  label,
-  info,
-  value,
-  multiline = false,
-  onSave,
-  onDraft,
-}: {
-  label: string;
-  /** A line or two behind an info button beside the label. */
-  info?: string;
-  value: string;
-  multiline?: boolean;
-  onSave: (value: string) => void;
-  /** What is being typed, before it is saved. */
-  onDraft?: (value: string) => void;
-}) {
-  const id = useId();
-  const [draft, setDraft] = useState(value);
-  useEffect(() => setDraft(value), [value]);
-  const save = () => {
-    if (draft !== value) onSave(draft);
-  };
-  return (
-    <div className="flex flex-col gap-1.5 text-sm">
-      <span className="inline-flex items-center gap-1">
-        <label htmlFor={id}>{label}</label>
-        {info === undefined ? null : (
-          <InfoTip label={`About ${label}`}>{info}</InfoTip>
-        )}
-      </span>
-      {multiline ? (
-        <Textarea
-          id={id}
-          value={draft}
-          rows={5}
-          onChange={(event) => {
-            setDraft(event.target.value);
-            onDraft?.(event.target.value);
-          }}
-          onBlur={save}
-        />
-      ) : (
-        <Input
-          id={id}
-          value={draft}
-          onChange={(event) => setDraft(event.target.value)}
-          onBlur={save}
-          onKeyDown={(event) => {
-            if (event.key === "Enter") save();
-          }}
-        />
-      )}
-    </div>
-  );
-}
-
-/** The project's name, saved when the field loses focus; an empty name goes back to the saved one. */
-function NameField({
-  value,
-  onSave,
-}: {
-  value: string;
-  onSave: (name: string) => void;
-}) {
-  const [draft, setDraft] = useState(value);
-  const save = () => {
-    const next = draft.trim();
-    if (next === "") setDraft(value);
-    else if (next !== value) onSave(next);
-  };
-  return (
-    <Input
-      aria-label="Project name"
-      value={draft}
-      maxLength={80}
-      className="h-9 flex-1 text-base font-medium"
-      onChange={(event) => setDraft(event.target.value)}
-      onBlur={save}
-      onKeyDown={(event) => {
-        if (event.key === "Enter") event.currentTarget.blur();
-      }}
-    />
   );
 }

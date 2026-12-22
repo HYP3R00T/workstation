@@ -11,7 +11,7 @@ test("user bubble has the same width constraints with and without edit actions",
   });
   try {
     const { UserMessage } = await vite.ssrLoadModule(
-      "/src/features/chat/Chat.tsx",
+      "/src/features/chat/UserMessage.tsx",
     );
     for (const text of ["A short message", "long".repeat(500)]) {
       for (const action of [

@@ -12,7 +12,7 @@ import { openShortcutSheet } from "@/features/palette/ShortcutSheet.tsx";
 import { usePreferences } from "@/features/preferences/use-preferences.tsx";
 import { toggleTerminal } from "@/features/terminal/panel.ts";
 import { activeTheme } from "@/lib/theme.ts";
-import { type Shell, useShell } from "./shell.tsx";
+import { type Shell, useShell } from "./shell-context.ts";
 
 /** Focus the chat's message box. */
 export function focusChatInput(): void {

@@ -1,0 +1,239 @@
+// One agent: its marks, switch and actions, opening to its file.
+
+import type { AgentState, ProviderState } from "@workstation/protocol";
+import {
+  Badge,
+  CodeBlock,
+  CodeBlockActions,
+  CodeBlockContent,
+  CodeBlockCopyButton,
+  Hint,
+  IconButton,
+  ListRow,
+  SettingsRow,
+} from "@workstation/ui";
+import {
+  CopyPlusIcon,
+  PencilIcon,
+  SquareArrowOutUpRightIcon,
+  Trash2Icon,
+} from "lucide-react";
+import { AgentFace } from "@/features/agents/AgentFace.tsx";
+import { ModelSelect } from "@/features/models/ModelSelect.tsx";
+
+const SCOPES: Record<AgentState["scope"], string> = {
+  project: "Project",
+  user: "Yours",
+  plugin: "Plugin",
+  custom: "Added",
+  builtin: "Workstation",
+};
+
+export function AgentRow({
+  agent,
+  providers,
+  onModel,
+  onEdit,
+  onCopy,
+  onRemove,
+  onToggle,
+  onAthena,
+}: {
+  agent: AgentState;
+  providers: ProviderState | undefined;
+  onModel: (model: string | null) => void;
+  onEdit: () => void;
+  onCopy: () => void;
+  onRemove: () => void;
+  onToggle: (value: boolean) => void;
+  /** Opens Athena's own page, from her profile. */
+  onAthena?: () => void;
+}) {
+  const own = agent.scope === "builtin";
+  const usable = agent.status === "ok";
+  const mine = agent.editable && agent.scope === "user";
+  return (
+    <ListRow
+      icon={<AgentFace agent={agent} className="size-5" />}
+      title={agent.name}
+      hint={agent.description}
+      label={`${agent.name} details`}
+      muted={!usable}
+      status={
+        <>
+          <Hint label={agent.label} render={<Badge variant="secondary" />}>
+            {SCOPES[agent.scope]}
+          </Hint>
+          {agent.mode === "ask" ? (
+            <Hint
+              label="Always runs as a subagent"
+              render={<Badge variant="secondary" />}
+            >
+              Ask
+            </Hint>
+          ) : null}
+          {agent.role === "coordinator" ? (
+            <Badge variant="secondary">Coordinator</Badge>
+          ) : null}
+          {usable ? null : (
+            <Hint
+              label={
+                agent.status === "problem"
+                  ? agent.problem
+                  : `Shadowed by ${agent.shadowedBy}`
+              }
+              render={
+                <Badge
+                  variant={
+                    agent.status === "problem" ? "destructive" : "secondary"
+                  }
+                />
+              }
+            >
+              {agent.status === "problem"
+                ? "Problem"
+                : own
+                  ? "Replaced by yours"
+                  : "Shadowed"}
+            </Hint>
+          )}
+        </>
+      }
+      actions={
+        mine ? (
+          <>
+            <IconButton label={`Edit ${agent.name}`} onClick={onEdit}>
+              <PencilIcon />
+            </IconButton>
+            <IconButton
+              danger
+              label={`Delete ${agent.name}`}
+              onClick={onRemove}
+            >
+              <Trash2Icon />
+            </IconButton>
+          </>
+        ) : (
+          <>
+            {onAthena === undefined ? null : (
+              <IconButton
+                label="Athena's name, face and your instructions for her"
+                onClick={onAthena}
+              >
+                <SquareArrowOutUpRightIcon />
+              </IconButton>
+            )}
+            <IconButton
+              label={
+                own
+                  ? `Copy ${agent.name} to ~/.agents/agents to change it`
+                  : `Copy ${agent.name} to ~/.agents/agents`
+              }
+              onClick={onCopy}
+            >
+              <CopyPlusIcon />
+            </IconButton>
+          </>
+        )
+      }
+      {...(own
+        ? {}
+        : {
+            switchProps: {
+              checked: agent.enabled && usable,
+              disabled: !usable,
+              onChange: onToggle,
+              label: `${agent.name} in new conversations`,
+            },
+          })}
+    >
+      <p className="text-xs text-foreground/80">{agent.description}</p>
+      <dl className="grid grid-cols-[6rem_1fr] gap-x-2 gap-y-1 text-xs text-muted-foreground">
+        <dt>File</dt>
+        <Hint label={agent.path} render={<dd className="truncate font-mono" />}>
+          {agent.path}
+        </Hint>
+        <dt>Model</dt>
+        <dd>{agent.model ?? "Same as the conversation"}</dd>
+        <dt>Tools</dt>
+        <dd>
+          {agent.tools?.join(", ") ??
+            (own ? "Whatever is switched on" : "All the caller has")}
+        </dd>
+        {agent.disallowedTools === undefined ? null : (
+          <>
+            <dt>Never has</dt>
+            <dd>{agent.disallowedTools.join(", ")}</dd>
+          </>
+        )}
+        {agent.on === undefined ? null : (
+          <>
+            <dt>On by default</dt>
+            <dd>{agent.on.join(", ")}</dd>
+          </>
+        )}
+        {agent.agents === undefined ? null : (
+          <>
+            <dt>Lists agents</dt>
+            <dd>{agent.agents.join(", ")}</dd>
+          </>
+        )}
+        {agent.workers === undefined ? null : (
+          <>
+            <dt>Workers run as</dt>
+            <dd>{agent.workers}</dd>
+          </>
+        )}
+        {own ? null : (
+          <>
+            <dt>Mode</dt>
+            <dd>
+              {agent.mode === "ask"
+                ? "Ask: #name runs it as a subagent"
+                : "Be: #name makes the conversation this agent"}
+            </dd>
+          </>
+        )}
+        {agent.tone === undefined ? null : (
+          <>
+            <dt>Tone</dt>
+            <dd>{agent.tone}</dd>
+          </>
+        )}
+        {agent.skills === undefined ? null : (
+          <>
+            <dt>Skills</dt>
+            <dd>{agent.skills.join(", ")}</dd>
+          </>
+        )}
+      </dl>
+      {mine ? (
+        <div className="flex flex-col gap-1">
+          <SettingsRow
+            label="Model"
+            info="Only models in your picker, from providers you're signed in to. Empty: the same as the conversation."
+          >
+            <ModelSelect
+              label={`${agent.name} model`}
+              state={providers}
+              value={agent.model ?? ""}
+              none="Same as the conversation"
+              onChange={onModel}
+            />
+          </SettingsRow>
+        </div>
+      ) : null}
+      <CodeBlock size="sm" aria-label={`${agent.name} instructions`}>
+        <CodeBlockActions>
+          <CodeBlockCopyButton
+            value={agent.instructions}
+            aria-label={`Copy ${agent.name} instructions`}
+          />
+        </CodeBlockActions>
+        <CodeBlockContent wrap className="max-h-80 text-xs">
+          {agent.instructions}
+        </CodeBlockContent>
+      </CodeBlock>
+    </ListRow>
+  );
+}

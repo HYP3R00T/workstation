@@ -29,7 +29,7 @@ import { ArrowLeftIcon, MonitorIcon, RotateCcwIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { SCOPES } from "@/components/scopes.tsx";
 import { AppearanceTab } from "@/features/appearance/AppearanceTab.tsx";
-import type { Status } from "@/features/chat/use-conversation.ts";
+import type { Status } from "@/features/chat/conversation-state.ts";
 import {
   ConfirmDialog,
   type ConfirmSpec,

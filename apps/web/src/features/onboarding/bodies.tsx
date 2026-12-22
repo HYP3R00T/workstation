@@ -29,11 +29,9 @@ import { AVATAR_SEEDS, Avatar } from "@/features/coordinator/Avatar.tsx";
 import { setHome, useHome } from "@/features/home/home.ts";
 import { useOwnPicture } from "@/features/home/own-picture.ts";
 import { SCENES } from "@/features/home/Scene.tsx";
-import {
-  LoginDialog,
-  ModelsPanel,
-  type Run,
-} from "@/features/models/ModelsPanel.tsx";
+import { LoginDialog } from "@/features/models/LoginDialog.tsx";
+import { ModelsPanel } from "@/features/models/ModelsPanel.tsx";
+import type { Run } from "@/features/models/model-lists.ts";
 import { ProviderLogo } from "@/features/models/ProviderLogo.tsx";
 import {
   STYLE_OPTIONS,

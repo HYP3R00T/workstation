@@ -3,12 +3,12 @@
 // are, and a file the form cannot read stays in the file view with the reason. Saving writes `~/.agents/agents/<name>.md`
 // through the page. The file format is in docs/discovery/agents-registry-and-modes.md, section 2.
 
-import type {
-  ProviderState,
-  SkillCatalog,
-  ToolCatalog,
+import {
+  ProjectColor,
+  type ProviderState,
+  type SkillCatalog,
+  type ToolCatalog,
 } from "@workstation/protocol";
-import { ProjectColor } from "@workstation/protocol";
 import {
   Button,
   Collapsible,
@@ -16,176 +16,26 @@ import {
   CollapsibleTrigger,
   ErrorLine,
   GlyphChoice,
-  Hint,
   IconButton,
-  InfoTip,
   Input,
   PickerGroup,
   Segmented,
   Textarea,
 } from "@workstation/ui";
-import { cn } from "cn";
 import {
   ChevronRightIcon,
   FileCodeIcon,
   SlidersHorizontalIcon,
   Undo2Icon,
-  XIcon,
 } from "lucide-react";
 import { useState } from "react";
 import { AgentFace } from "@/features/agents/AgentFace.tsx";
-import { useProjectColor } from "@/features/conversations/ProjectIcon.tsx";
 import { AVATAR_SEEDS, Avatar } from "@/features/coordinator/Avatar.tsx";
 import { ModelSelect } from "@/features/models/ModelSelect.tsx";
 import { useFetched } from "@/lib/use-fetched.ts";
+import { type AgentForm, agentFile, NAME, parseAgent } from "./agent-file.ts";
+import { Chips, Field, Swatch } from "./editor-fields.tsx";
 
-/** What the form edits. Empty strings and `undefined` lists are "not set": left out of the file. */
-export type AgentForm = {
-  name: string;
-  description: string;
-  instructions: string;
-  tools: string[] | undefined;
-  model: string;
-  skills: string[] | undefined;
-  mode: "" | "be" | "ask";
-  tone: string;
-  avatar: string;
-  color: string;
-  maxTurns: string;
-  /** Tools it never has, whatever is switched on. */
-  disallowedTools: string[] | undefined;
-  /** Tools switched on for it without a switch. */
-  on: string[] | undefined;
-  /** Who its prompt lists: empty (none), `all`, or names separated by commas. */
-  agents: string;
-  /** The profile its children run as. */
-  workers: string;
-  /** Lines of the frontmatter the form has no field for, kept as written. */
-  extra: [string, string][];
-};
-
-const KNOWN = [
-  "name",
-  "description",
-  "tools",
-  "model",
-  "skills",
-  "mode",
-  "tone",
-  "avatar",
-  "color",
-  "maxTurns",
-  "disallowedTools",
-  "on",
-  "agents",
-  "workers",
-];
-
-export const NEW_AGENT: AgentForm = {
-  name: "new-agent",
-  description: "",
-  instructions: "You are ...",
-  tools: undefined,
-  model: "",
-  skills: undefined,
-  mode: "",
-  tone: "",
-  avatar: "",
-  color: "",
-  maxTurns: "",
-  disallowedTools: undefined,
-  on: undefined,
-  agents: "",
-  workers: "",
-  extra: [],
-};
-
-const list = (value: string): string[] | undefined => {
-  const items = value
-    .replace(/^\[|\]$/g, "")
-    .split(/\s*,\s*/)
-    .map((item) => item.trim().replace(/^["']|["']$/g, ""))
-    .filter((item) => item !== "");
-  return items.length === 0 ? undefined : items;
-};
-
-/** The form from a file's text; a string says why it cannot be read. */
-export function parseAgent(text: string): AgentForm | string {
-  const match = /^﻿?---\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/.exec(text);
-  if (match === null)
-    return "The file must start with a --- frontmatter block.";
-  const fields = new Map<string, string>();
-  const extra: [string, string][] = [];
-  for (const line of (match[1] ?? "").split(/\r?\n/)) {
-    const field = /^([A-Za-z][\w-]*):\s*(.*)$/.exec(line);
-    if (field === null) {
-      if (line.trim() !== "" && extra.length > 0 && /^\s/.test(line)) {
-        const last = extra[extra.length - 1];
-        if (last !== undefined) last[1] += `\n${line}`;
-      } else if (line.trim() !== "")
-        return `This line is not a "key: value": ${line.trim()}`;
-      continue;
-    }
-    const key = field[1] ?? "";
-    const value = field[2] ?? "";
-    if (KNOWN.includes(key)) fields.set(key, value.trim());
-    else extra.push([key, value]);
-  }
-  const mode = fields.get("mode")?.toLowerCase();
-  return {
-    name: fields.get("name") ?? "",
-    description: fields.get("description") ?? "",
-    instructions: text
-      .slice(match[0].length)
-      .replace(/^\r?\n/, "")
-      .trimEnd(),
-    tools: list(fields.get("tools") ?? ""),
-    model: fields.get("model") ?? "",
-    skills: list(fields.get("skills") ?? ""),
-    mode: mode === "be" || mode === "ask" ? mode : "",
-    tone: fields.get("tone") ?? "",
-    avatar: fields.get("avatar") ?? "",
-    color: fields.get("color") ?? "",
-    maxTurns: fields.get("maxTurns") ?? "",
-    disallowedTools: list(fields.get("disallowedTools") ?? ""),
-    on: list(fields.get("on") ?? ""),
-    agents: (list(fields.get("agents") ?? "") ?? []).join(", "),
-    workers: fields.get("workers") ?? "",
-    extra,
-  };
-}
-
-/** The file's text from the form: only what is set is written. */
-export function agentFile(form: AgentForm): string {
-  const line = (key: string, value: string | undefined) =>
-    value === undefined || value.trim() === ""
-      ? []
-      : [`${key}: ${value.replace(/\s*\r?\n\s*/g, " ").trim()}`];
-  return [
-    "---",
-    `name: ${form.name.trim()}`,
-    `description: ${form.description.replace(/\s*\r?\n\s*/g, " ").trim()}`,
-    ...line("tools", form.tools?.join(", ")),
-    ...line("model", form.model),
-    ...line("skills", form.skills?.join(", ")),
-    ...line("mode", form.mode),
-    ...line("tone", form.tone),
-    ...line("avatar", form.avatar),
-    ...line("color", form.color),
-    ...line("maxTurns", form.maxTurns),
-    ...line("disallowedTools", form.disallowedTools?.join(", ")),
-    ...line("on", form.on?.join(", ")),
-    ...line("agents", form.agents),
-    ...line("workers", form.workers),
-    ...form.extra.map(([key, value]) => `${key}: ${value}`),
-    "---",
-    "",
-    form.instructions.trim(),
-    "",
-  ].join("\n");
-}
-
-const NAME = /^[a-z0-9][a-z0-9._-]{0,63}$/i;
 const TONES = ["concise", "friendly", "formal"];
 
 export function AgentEditor({
@@ -589,137 +439,5 @@ export function AgentEditor({
         </div>
       )}
     </section>
-  );
-}
-
-function Swatch({ color, chosen }: { color: ProjectColor; chosen: boolean }) {
-  const shade = useProjectColor(color);
-  return (
-    <GlyphChoice value={color} name={color} chosen={chosen} round>
-      <span
-        className="size-5 rounded-full border border-foreground/20"
-        style={shade === undefined ? undefined : { backgroundColor: shade }}
-      />
-    </GlyphChoice>
-  );
-}
-
-function Field({
-  label,
-  tag,
-  hint,
-  problem,
-  wide = false,
-  children,
-}: {
-  label: string;
-  tag: "Required" | "Optional";
-  hint: string;
-  problem?: string | undefined;
-  wide?: boolean;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className={cn("flex flex-col gap-1.5", wide && "col-span-full")}>
-      <div className="flex items-center gap-1.5">
-        <span className="text-sm font-medium">{label}</span>
-        <InfoTip label={`About ${label}`}>{hint}</InfoTip>
-        <span
-          className={cn(
-            "text-xs",
-            tag === "Required" ? "text-foreground" : "text-muted-foreground",
-          )}
-        >
-          {tag}
-        </span>
-      </div>
-      {children}
-      {problem === undefined ? null : (
-        <p className="text-xs text-destructive">{problem}</p>
-      )}
-    </div>
-  );
-}
-
-/** A set of choices as chips: each toggles; names the file has that are not offered show with a remove cross. */
-function Chips({
-  groups,
-  value,
-  onChange,
-  foreign,
-  label,
-}: {
-  groups: { title: string; items: { value: string; label: string }[] }[];
-  value: string[] | undefined;
-  onChange: (next: string[] | undefined) => void;
-  foreign: string[];
-  label: string;
-}) {
-  const chosen = new Set(value ?? []);
-  const toggle = (name: string) => {
-    const next = new Set(chosen);
-    if (next.has(name)) next.delete(name);
-    else next.add(name);
-    onChange(next.size === 0 ? undefined : [...next]);
-  };
-  const chip = (on: boolean) =>
-    cn(
-      "inline-flex h-6 items-center gap-1 rounded-full px-2.5 text-xs transition-colors",
-      on
-        ? "bg-primary text-primary-foreground"
-        : "bg-muted/70 text-foreground/80 hover:bg-muted",
-    );
-  return (
-    <fieldset
-      aria-label={label}
-      className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0"
-    >
-      {groups.map((group) =>
-        group.items.length === 0 ? null : (
-          <div key={group.title} className="flex flex-wrap items-center gap-1">
-            <span className="w-20 shrink-0 text-xs text-muted-foreground">
-              {group.title}
-            </span>
-            {group.items.map((item) => (
-              <button
-                key={item.value}
-                type="button"
-                aria-pressed={chosen.has(item.value)}
-                className={chip(chosen.has(item.value))}
-                onClick={() => toggle(item.value)}
-              >
-                {item.label}
-              </button>
-            ))}
-          </div>
-        ),
-      )}
-      {foreign.length === 0 ? null : (
-        <div className="flex flex-wrap items-center gap-1">
-          <Hint
-            label={
-              "Names from the file that are not tools here; Core maps Claude's Read, Grep and Glob."
-            }
-            render={
-              <span className="w-20 shrink-0 text-xs text-muted-foreground" />
-            }
-          >
-            Other names
-          </Hint>
-          {foreign.map((name) => (
-            <button
-              key={name}
-              type="button"
-              aria-label={`Remove ${name}`}
-              className={chip(true)}
-              onClick={() => toggle(name)}
-            >
-              {name}
-              <XIcon className="size-3" />
-            </button>
-          ))}
-        </div>
-      )}
-    </fieldset>
   );
 }
