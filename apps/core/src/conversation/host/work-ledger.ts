@@ -1,11 +1,11 @@
 import type { UpdateWork, WorkItem, WorkOutcome } from "@workstation/protocol";
-import { toolRuns } from "../../engine/channel.ts";
 import { type ConversationId, UsageDoc } from "../../engine/durable.ts";
 import {
   toUsage,
   USER_ENTRY,
   type UserEntryData,
 } from "../../engine/mapping.ts";
+import { toolRuns } from "../../engine/tool-runs.ts";
 import { given } from "../../given.ts";
 import { type AnswerMessage, reportOf } from "../../tools/agent/child.ts";
 import { gradeReport, retryMessage } from "../grade.ts";

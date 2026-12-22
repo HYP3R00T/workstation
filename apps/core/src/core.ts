@@ -42,7 +42,7 @@ import {
   offerNewVersions,
   prunePicker,
 } from "./providers/picker.ts";
-import { createStubProvider } from "./providers/stub.ts";
+import { createStubProvider } from "./scripted/provider.ts";
 import { SecretStore } from "./secrets/store.ts";
 import {
   type DataFolder,
@@ -57,7 +57,8 @@ import {
   writePrivateFile,
 } from "./storage/home.ts";
 import { acquireLock } from "./storage/lock.ts";
-import { clearBuilds, StudioHost } from "./studios/host.ts";
+import { clearBuilds } from "./studios/build.ts";
+import { StudioHost } from "./studios/host.ts";
 import { Rtk } from "./tools/rtk.ts";
 import { UsageDays } from "./usage/days.ts";
 import { Subscriptions } from "./usage/subscriptions.ts";

@@ -1,7 +1,6 @@
 import { homedir } from "node:os";
 import { resolve } from "node:path";
 import type { ConversationInfo, TaskInfo, Usage } from "@workstation/protocol";
-import { toTaskInfo } from "../../engine/channel.ts";
 import {
   type ConversationId,
   LiveDoc,
@@ -11,6 +10,7 @@ import {
   UsageDoc,
 } from "../../engine/durable.ts";
 import { subtractUsage, toUsage, ZERO_USAGE } from "../../engine/mapping.ts";
+import { toTaskInfo } from "../../engine/tasks.ts";
 import { given } from "../../given.ts";
 import { type ActivityLog, answersIn, oneLine } from "../activity-log.ts";
 import { devPath, devWorktree, mainTree } from "../checkouts.ts";

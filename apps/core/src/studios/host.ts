@@ -3,17 +3,9 @@
 // its code runs inside Core as the owner. What it registers through its context is tracked so a stop or a reload takes
 // all of it back. The design note is docs/discovery/studio-plugins.md.
 
-import { randomUUID } from "node:crypto";
 import { type FSWatcher, watch } from "node:fs";
-import {
-  mkdir,
-  readdir,
-  readFile,
-  rm,
-  stat,
-  writeFile,
-} from "node:fs/promises";
-import { join, relative, resolve, sep } from "node:path";
+import { mkdir, readdir, readFile, stat } from "node:fs/promises";
+import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import type {
   Project,
@@ -21,52 +13,35 @@ import type {
   StudioList,
   StudioStreamEvent,
 } from "@workstation/protocol";
-import { provenance } from "@workstation/protocol";
 import type {
   RouteHandler,
   StudioContext,
   StudioManifest,
   StudioRequest,
-  StudioResponse,
   StudioTool,
 } from "@workstation/studio-api";
-import { build } from "rolldown";
 import { z } from "zod";
 import type { ConversationHost } from "../conversation/host.ts";
-import {
-  defineExtension,
-  defineTool,
-  type ToolRegistration,
-} from "../engine/durable.ts";
-import { unsafe } from "../engine/schema.ts";
 import { RequestError } from "../errors.ts";
 import type { Logger } from "../logging/logger.ts";
 import { writePrivateFile } from "../storage/home.ts";
-import type { ToolGroupEntry } from "../tools/catalog.ts";
+import { buildCore, buildWeb } from "./build.ts";
+import { studioConversations, studioProject } from "./conversations.ts";
+import { answerOf, dataPath, messageOf } from "./helpers.ts";
+import { readManifest } from "./manifest.ts";
 import { studioStyles, webFolder } from "./styles.ts";
-
-const Manifest = z.object({
-  id: z
-    .string()
-    .regex(/^[a-z][a-z0-9-]{0,39}$/, "lower-case letters, digits and dashes"),
-  name: z.string().min(1).max(80),
-  description: z.string().max(400).optional(),
-  version: z.string().max(40).optional(),
-  workstation: z.string().optional(),
-  core: z.string().optional(),
-  web: z.string().optional(),
-});
+import { groupId, toolGroup } from "./tool-group.ts";
 
 const Config = z.object({
   enabled: z.record(z.string(), z.boolean()).default({}),
   folders: z.array(z.string()).default([]),
 });
+
 type Config = z.infer<typeof Config>;
 
-/** Imports the screens may use from the app, which hands them over instead of each studio bundling its own copy. */
-const SHARED = /^(react|react-dom|@workstation\/ui|lucide-react)(\/|$)/;
 /** Changes to these are never a studio's code. */
 const IGNORED = /(^|[/\\])(node_modules|\.git|dist|\.build)([/\\]|$)/;
+
 const SETTLE_MS = 250;
 
 export class StudioError extends RequestError {}
@@ -308,9 +283,7 @@ export class StudioHost {
   }
 
   #project(id: string): Project | undefined {
-    return this.#options.conversations
-      .workspace()
-      .projects.find((project) => project.studio === id);
+    return studioProject(this.#options.conversations, id);
   }
 
   async #save(): Promise<void> {
@@ -400,7 +373,7 @@ export class StudioHost {
           changed.some(inWeb) ||
           changed.includes("studio.json"))
       )
-        await this.#buildWeb(entry);
+        await this.#loadWeb(entry);
       this.#publish(entry, { kind: "info", studio: this.#info(entry) });
     });
     return entry.queue;
@@ -416,24 +389,11 @@ export class StudioHost {
     const log = this.#options.log;
     let activate: (ctx: StudioContext) => unknown;
     try {
-      const out = await build({
-        input: join(entry.folder, manifest.core),
-        cwd: entry.folder,
-        platform: "node",
-        write: false,
-        logLevel: "silent",
-        external: (id) =>
-          id.startsWith("node:") || id === "@workstation/studio-api",
-        output: { format: "esm" },
-      });
-      const code = out.output[0]?.type === "chunk" ? out.output[0].code : "";
-      const dir = join(this.#options.data, manifest.id, ".build");
-      await mkdir(dir, { recursive: true });
-      const file = join(
-        dir,
-        `core-${Date.now()}-${randomUUID().slice(0, 8)}.mjs`,
+      const file = await buildCore(
+        entry.folder,
+        manifest.core,
+        join(this.#options.data, manifest.id, ".build"),
       );
-      await writeFile(file, code);
       const module = (await import(pathToFileURL(file).href)) as {
         default?: unknown;
       };
@@ -516,7 +476,11 @@ export class StudioHost {
         emit: (type, data) =>
           this.#publish(entry, { kind: "event", type, data: data ?? null }),
       },
-      conversations: this.#conversations(entry, dataFolder),
+      conversations: studioConversations(
+        this.#options.conversations,
+        manifest,
+        dataFolder,
+      ),
       storage: {
         read: async (name, fallback) => {
           try {
@@ -569,105 +533,12 @@ export class StudioHost {
     running.routes.clear();
   }
 
-  /** The studio's conversations: only in its own project, found again by key in its data folder. */
-  #conversations(
-    entry: Entry,
-    dataFolder: string,
-  ): StudioContext["conversations"] {
-    const host = this.#options.conversations;
-    const file = join(dataFolder, "conversations.json");
-    const read = async (): Promise<Record<string, number>> => {
-      try {
-        return JSON.parse(await readFile(file, "utf8")) as Record<
-          string,
-          number
-        >;
-      } catch {
-        return {};
-      }
-    };
-    const live = (id: number | undefined) => {
-      if (id === undefined) return undefined;
-      const project = this.#project(entry.manifest.id);
-      const workspace = host.workspace();
-      const found = workspace.conversations.find((item) => item.id === id);
-      const section = workspace.sections.find(
-        (item) => item.id === found?.sectionId,
-      );
-      return found !== undefined &&
-        found.archived !== true &&
-        section?.projectId === project?.id
-        ? found
-        : undefined;
-    };
-    const from = () =>
-      provenance(
-        { kind: "studio", id: entry.manifest.id, name: entry.manifest.name },
-        "studio_event",
-      );
-    const open = async (key: string, title?: string) => {
-      const keys = await read();
-      const existing = live(keys[key]);
-      if (existing !== undefined) return { id: existing.id, created: false };
-      const project = this.#project(entry.manifest.id);
-      const section = host
-        .workspace()
-        .sections.find((item) => item.projectId === project?.id);
-      if (section === undefined)
-        throw new Error("The studio's project has no section.");
-      const created = await host.conversations.createConversation(
-        { sectionId: section.id, ...(title === undefined ? {} : { title }) },
-        from(),
-      );
-      await writePrivateFile(
-        file,
-        `${JSON.stringify({ ...keys, [key]: created.id }, null, 2)}\n`,
-      );
-      return { id: created.id, created: true };
-    };
-    return {
-      open,
-      send: async (key, text, options) => {
-        const { id } = await open(key, options?.title);
-        await host.messages.send(
-          id,
-          { clientId: randomUUID(), text, mode: "followUp" },
-          from(),
-        );
-        return { id };
-      },
-      list: async () => {
-        const keys = await read();
-        return Object.entries(keys).flatMap(([key, id]) => {
-          const found = live(id);
-          return found === undefined
-            ? []
-            : [{ key, id, title: found.title, busy: found.busy }];
-        });
-      },
-    };
-  }
-
   /** Bundles the screens; a build that fails keeps the last good bundle and says why. */
-  async #buildWeb(entry: Entry): Promise<void> {
+  async #loadWeb(entry: Entry): Promise<void> {
     const { manifest } = entry;
     if (manifest.web === undefined) return;
     try {
-      const out = await build({
-        input: join(entry.folder, manifest.web),
-        cwd: entry.folder,
-        write: false,
-        logLevel: "silent",
-        external: (id) => SHARED.test(id) || id === "@workstation/studio-api",
-        transform: { jsx: "react-jsx" },
-        output: {
-          format: "iife",
-          name: globalName(manifest.id),
-          globals: (id) => `__workstationShared[${JSON.stringify(id)}]`,
-          exports: "named",
-        },
-      });
-      const code = out.output[0]?.type === "chunk" ? out.output[0].code : "";
+      const code = await buildWeb(manifest.id, entry.folder, manifest.web);
       const css = await studioStyles(webFolder(entry.folder, manifest.web));
       entry.builds += 1;
       entry.web = { code, css, version: entry.builds };
@@ -679,136 +550,4 @@ export class StudioHost {
       });
     }
   }
-}
-
-/** The global a studio's screens bundle assigns itself to, which the app reads after loading it. */
-export function globalName(id: string): string {
-  return `__workstationStudio_${id.replace(/-/g, "_")}`;
-}
-
-const groupId = (id: string) => `studio:${id}`;
-
-/** A studio's tool as the model calls it: the studio's id first, so two studios' tools never share a name. */
-export function studioToolName(id: string, name: string): string {
-  return `${id.replace(/-/g, "_")}_${name}`;
-}
-
-function toolGroup(
-  manifest: StudioManifest,
-  projectId: string,
-  tools: StudioTool<Record<string, unknown>>[],
-): ToolGroupEntry {
-  const registrations: ToolRegistration[] = tools.map((tool) =>
-    defineTool({
-      name: studioToolName(manifest.id, tool.name),
-      description: tool.description,
-      parameters: unsafe<Record<string, unknown>>(tool.parameters),
-      replay: "unsafe",
-      execute: async (args, api, context) => {
-        try {
-          const result = await tool.run(args as Record<string, unknown>, {
-            signal: context.abortSignal,
-            conversationId: api.conversationId,
-          });
-          const text = typeof result === "string" ? result : result.text;
-          const isError =
-            typeof result === "string" ? false : result.isError === true;
-          return {
-            output: [{ type: "text" as const, text }],
-            ...(isError ? { isError: true as const } : {}),
-          };
-        } catch (error) {
-          return {
-            output: [
-              {
-                type: "text" as const,
-                text: `The studio's tool failed: ${messageOf(error)}`,
-              },
-            ],
-            isError: true as const,
-          };
-        }
-      },
-    }),
-  );
-  return {
-    id: groupId(manifest.id),
-    name: manifest.name,
-    description: manifest.description ?? `The ${manifest.name} studio's tools.`,
-    kind: "studio",
-    needsFolder: false,
-    projectId,
-    tools: tools.map((tool) => ({
-      name: studioToolName(manifest.id, tool.name),
-      label: tool.label ?? tool.name,
-      description: tool.description,
-      enabledByDefault: true,
-    })),
-    extension: defineExtension({
-      name: `workstation-studio-${manifest.id}`,
-      tools: registrations,
-    }),
-    registrations,
-  };
-}
-
-async function readManifest(
-  folder: string,
-): Promise<StudioManifest | undefined> {
-  let text: string;
-  try {
-    text = await readFile(join(folder, "studio.json"), "utf8");
-  } catch {
-    return undefined;
-  }
-  try {
-    const parsed = Manifest.parse(JSON.parse(text));
-    const strip = <T extends object>(value: T) =>
-      Object.fromEntries(
-        Object.entries(value).filter(([, item]) => item !== undefined),
-      ) as T;
-    return strip(parsed) as StudioManifest;
-  } catch {
-    return undefined;
-  }
-}
-
-/** A file in a studio's data folder; a name that climbs out of it is refused. */
-function dataPath(folder: string, name: string): string {
-  const path = resolve(folder, name.endsWith(".json") ? name : `${name}.json`);
-  const inside = relative(folder, path);
-  if (inside === "" || inside.startsWith("..") || inside.includes(`..${sep}`))
-    throw new Error(`${name} is outside the studio's data folder.`);
-  return path;
-}
-
-function answerOf(response: StudioResponse): { status: number; body: unknown } {
-  if (
-    response !== null &&
-    typeof response === "object" &&
-    !Array.isArray(response) &&
-    typeof (response as { status?: unknown }).status === "number" &&
-    Object.keys(response).every((key) => key === "status" || key === "body")
-  ) {
-    const { status, body } = response as { status: number; body?: unknown };
-    return { status, body: body ?? null };
-  }
-  return { status: 200, body: response ?? null };
-}
-
-function messageOf(error: unknown): string {
-  if (error instanceof Error) return error.message;
-  return String(error);
-}
-
-/** Old builds of a studio's Core part, from earlier runs of Core. Removed at start, never while Core runs. */
-export async function clearBuilds(data: string): Promise<void> {
-  try {
-    for (const item of await readdir(data, { withFileTypes: true }))
-      if (item.isDirectory())
-        await rm(join(data, item.name, ".build"), {
-          recursive: true,
-          force: true,
-        });
-  } catch {}
 }

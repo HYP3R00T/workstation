@@ -34,7 +34,7 @@ const CORE_FILES: Record<string, string> = {
   ask: "./ask.ts",
   agents: "./agent/tool.ts",
   skills: "../skills/skills.ts",
-  stub: "../providers/stub.ts",
+  stub: "../scripted/tools.ts",
 };
 
 /** A tool's origin, by its group and name. */

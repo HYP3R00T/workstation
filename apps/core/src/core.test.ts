@@ -8,7 +8,7 @@ import { after, before, describe, test } from "node:test";
 import type { SessionList } from "@workstation/protocol";
 import { type RunningCore, startCore } from "./core.ts";
 import { silentLogger } from "./logging/logger.ts";
-import { longAnswer } from "./providers/stub.ts";
+import { longAnswer } from "./scripted/answers.ts";
 import { CoreAlreadyRunning } from "./storage/lock.ts";
 import {
   allItems,

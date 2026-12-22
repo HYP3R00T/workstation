@@ -51,12 +51,12 @@ export function modelsRoutes({ on, options }: Api): void {
   });
   on("POST", "/api/logins/:id/answer", async (c, id) => {
     const { promptId, value } = await c.body(LoginAnswer);
-    providers.answer(id, promptId, value);
+    providers.logins.answer(id, promptId, value);
   });
   on("POST", "/api/logins/:id/cancel", (_, id) => {
-    providers.cancel(id);
+    providers.logins.cancel(id);
   });
   on("DELETE", "/api/logins/:id", (_, id) => {
-    providers.dismiss(id);
+    providers.logins.dismiss(id);
   });
 }

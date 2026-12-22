@@ -9,8 +9,6 @@
 //   come back over HTTP. A secret answer is passed to Pi and never stored in the state, shown back or logged.
 // - The model choice, which is the conversation's own setting in Durable, so it survives restarts.
 
-import { randomUUID } from "node:crypto";
-import { readFileSync, writeFileSync } from "node:fs";
 import type {
   AnswerLength,
   LoginState,
@@ -21,25 +19,19 @@ import type {
   ProviderState,
 } from "@workstation/protocol";
 import { controlsFor } from "../conversation/provider-options.ts";
-import type {
-  AnyModel,
-  AuthContext,
-  AuthEvent,
-  AuthInteraction,
-  AuthPrompt,
-  AuthType,
-  MutableModels,
-  Provider,
-} from "../engine/ai.ts";
 import {
+  type AnyModel,
+  type AuthContext,
+  type AuthType,
   clampThinkingLevel,
   getSupportedThinkingLevels,
   isModelType,
   type ModelThinkingLevel,
+  type MutableModels,
+  type Provider,
 } from "../engine/ai.ts";
 import { builtinModels } from "../engine/ai-providers.ts";
 import { isFreeModel } from "../engine/free-models.ts";
-import { RequestError } from "../errors.ts";
 import type { Logger } from "../logging/logger.ts";
 import { FileCredentialStore } from "./credentials.ts";
 import { keyPageOf } from "./key-links.ts";
@@ -54,9 +46,8 @@ const SEALED_AUTH_CONTEXT: AuthContext = {
   fileExists: async () => false,
 };
 
-const MAX_ERROR_CHARS = 400;
-
 /** The model and thinking level new conversations start with, which the conversations keep. */
+import { Logins, ProviderError } from "./logins.ts";
 export type ModelSetting = {
   get(): Promise<ModelRef | undefined>;
   set(model: ModelRef): Promise<void>;
@@ -79,32 +70,18 @@ export type ProviderHostOptions = {
   log: Logger;
 };
 
-export class ProviderError extends RequestError {}
-
-type PendingPrompt = {
-  id: string;
-  resolve: (value: string) => void;
-  reject: (error: Error) => void;
-};
-
-type ActiveLogin = {
-  state: LoginState;
-  abort: AbortController;
-  pending: PendingPrompt | undefined;
-};
-
 export class ProviderHost {
   readonly models: MutableModels;
   readonly #credentials: FileCredentialStore;
   readonly #builtin: ReadonlySet<string>;
   readonly #default: ModelRef;
-  readonly #deviceIdPath: string;
   readonly #log: Logger;
+  /** The sign-in running now. */
+  readonly logins: Logins;
   readonly #clients = new Set<(state: ProviderState) => void>();
   /** Told when a provider is signed in to or disconnected. */
   onCredential: (providerId: string) => void = () => {};
   #setting: ModelSetting | undefined;
-  #login: ActiveLogin | undefined;
 
   private constructor(
     models: MutableModels,
@@ -120,8 +97,14 @@ export class ProviderHost {
       throw new Error("ProviderHost needs a built-in provider with a model.");
     }
     this.#default = { provider: first.id, modelId: firstModel.id };
-    this.#deviceIdPath = options.deviceIdPath;
     this.#log = options.log;
+    this.logins = new Logins({
+      models,
+      deviceIdPath: options.deviceIdPath,
+      log: options.log,
+      changed: () => this.#changed(),
+      connected: (providerId) => this.onCredential(providerId),
+    });
   }
 
   static async open(options: ProviderHostOptions): Promise<ProviderHost> {
@@ -220,7 +203,7 @@ export class ProviderHost {
             Number(a.connected !== undefined) ||
           a.name.localeCompare(b.name),
       );
-    const login = this.#login?.state;
+    const login = this.logins.state;
     const model = await this.currentModel();
     const thinking = await this.#thinking(model);
     return {
@@ -387,142 +370,12 @@ export class ProviderHost {
         `${provider.name} has no ${method === "oauth" ? "sign-in" : "API key"} option.`,
       );
     }
-    this.#cancelActive();
-    const login: ActiveLogin = {
-      state: {
-        id: randomUUID(),
-        provider: provider.id,
-        method,
-        status: "running",
-      },
-      abort: new AbortController(),
-      pending: undefined,
-    };
-    this.#login = login;
-    const isActive = () => this.#login === login;
-    const changed = () => {
-      if (isActive()) void this.#changed();
-    };
-
-    const interaction: AuthInteraction = {
-      signal: login.abort.signal,
-      prompt: (prompt: AuthPrompt) =>
-        new Promise<string>((resolve, reject) => {
-          const id = randomUUID();
-          login.pending = { id, resolve, reject };
-          login.state.prompt = {
-            id,
-            kind: prompt.type,
-            message: prompt.message,
-            ...("placeholder" in prompt && prompt.placeholder !== undefined
-              ? { placeholder: prompt.placeholder }
-              : {}),
-            ...(prompt.type === "select"
-              ? { options: prompt.options.map((option) => ({ ...option })) }
-              : {}),
-          };
-          prompt.signal?.addEventListener(
-            "abort",
-            () => {
-              if (login.pending?.id !== id) return;
-              login.pending = undefined;
-              delete login.state.prompt;
-              reject(new Error("The question was withdrawn."));
-              changed();
-            },
-            { once: true },
-          );
-          changed();
-        }),
-      notify: (event: AuthEvent) => {
-        applyEvent(login.state, event);
-        changed();
-      },
-    };
-
-    this.#log.info(`signing in to provider ${provider.id} (${method})`);
-    this.models
-      .login(provider.id, method, interaction, {
-        getDeviceId: () => this.#deviceId(),
-      })
-      .then(
-        () => {
-          this.onCredential(provider.id);
-          finish(login, "done");
-          this.#log.info(`signed in to provider ${provider.id}`);
-        },
-        (error: unknown) => {
-          if (login.abort.signal.aborted) {
-            finish(login, "cancelled");
-            this.#log.info(`sign-in to provider ${provider.id} cancelled`);
-            return;
-          }
-          const message =
-            error instanceof Error ? error.message : String(error);
-          finish(login, "failed", redact(message).slice(0, MAX_ERROR_CHARS));
-          this.#log.warn(`sign-in to provider ${provider.id} failed`, {
-            error,
-          });
-        },
-      )
-      .finally(changed);
-    await this.#changed();
-    return structuredClone(login.state);
-  }
-
-  answer(loginId: string, promptId: string, value: string): void {
-    const login = this.#activeLogin(loginId);
-    const pending = login.pending;
-    if (pending === undefined || pending.id !== promptId) {
-      throw new ProviderError(409, "That question is no longer open.");
-    }
-    login.pending = undefined;
-    delete login.state.prompt;
-    pending.resolve(value);
-    void this.#changed();
-  }
-
-  cancel(loginId: string): void {
-    this.#activeLogin(loginId);
-    this.#cancelActive();
-    void this.#changed();
-  }
-
-  /** Clear a finished sign-in from the state. */
-  dismiss(loginId: string): void {
-    if (this.#login?.state.id !== loginId) {
-      throw new ProviderError(404, "No such sign-in.");
-    }
-    if (this.#login.state.status === "running") {
-      throw new ProviderError(409, "The sign-in is still running.");
-    }
-    this.#login = undefined;
-    void this.#changed();
+    return this.logins.start(provider, method);
   }
 
   close(): void {
-    this.#cancelActive();
+    this.logins.cancelActive();
     this.#clients.clear();
-  }
-
-  #cancelActive(): void {
-    const login = this.#login;
-    if (login === undefined || login.state.status !== "running") return;
-    login.abort.abort();
-    login.pending?.reject(new Error("The sign-in was cancelled."));
-    login.pending = undefined;
-    finish(login, "cancelled");
-  }
-
-  #activeLogin(loginId: string): ActiveLogin {
-    const login = this.#login;
-    if (login === undefined || login.state.id !== loginId) {
-      throw new ProviderError(404, "No such sign-in.");
-    }
-    if (login.state.status !== "running") {
-      throw new ProviderError(409, "The sign-in has ended.");
-    }
-    return login;
   }
 
   #provider(id: string): Provider {
@@ -540,27 +393,11 @@ export class ProviderHost {
     return this.#setting;
   }
 
-  /** The stable ID of this install, made on first use; some sign-ins send it to the provider. */
-  #deviceId(): string {
-    try {
-      const id = readFileSync(this.#deviceIdPath, "utf8").trim();
-      if (id !== "") return id;
-    } catch {}
-    const id = randomUUID();
-    writeFileSync(this.#deviceIdPath, `${id}\n`, { mode: 0o600 });
-    return id;
-  }
-
   async #changed(): Promise<void> {
     if (this.#clients.size === 0) return;
     const state = await this.state();
     for (const send of this.#clients) send(state);
   }
-}
-
-/** Hide anything shaped like a token or key in an error a provider's sign-in gave, before it is shown or kept. */
-export function redact(text: string): string {
-  return text.replace(/[A-Za-z0-9_\-.~+/=]{24,}/g, "[hidden]");
 }
 
 function infoOf(model: AnyModel): ModelInfo {
@@ -576,46 +413,4 @@ function infoOf(model: AnyModel): ModelInfo {
     images: model.input?.includes("image") === true,
     free: isFreeModel(model.provider, model),
   };
-}
-
-function applyEvent(state: LoginState, event: AuthEvent): void {
-  switch (event.type) {
-    case "auth_url":
-      state.authUrl = {
-        url: event.url,
-        ...(event.instructions === undefined
-          ? {}
-          : { instructions: event.instructions }),
-      };
-      return;
-    case "device_code":
-      state.deviceCode = {
-        userCode: event.userCode,
-        verificationUri: event.verificationUri,
-        ...(event.expiresInSeconds === undefined
-          ? {}
-          : { expiresAt: Date.now() + event.expiresInSeconds * 1000 }),
-      };
-      return;
-    case "info":
-      state.message = event.message;
-      if (event.links !== undefined) {
-        state.links = event.links.map((link) => ({ ...link }));
-      }
-      return;
-    case "progress":
-      state.message = event.message;
-      return;
-  }
-}
-
-function finish(
-  login: ActiveLogin,
-  status: LoginState["status"],
-  error?: string,
-): void {
-  if (login.state.status !== "running") return;
-  login.state.status = status;
-  delete login.state.prompt;
-  if (error !== undefined) login.state.error = error;
 }

@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { longAnswer } from "./providers/stub.ts";
+import { longAnswer } from "./scripted/answers.ts";
 import { resolveHome } from "./storage/home.ts";
 import {
   allItems,

@@ -15,7 +15,7 @@ import { createNodePiImages } from "../../engine/durable-pi-images.ts";
 import { openNodeSqliteStorage } from "../../engine/durable-sqlite.ts";
 import type { ImageProcessor } from "../../engine/durable-tools.ts";
 import { given } from "../../given.ts";
-import { createStubToolGroup } from "../../providers/stub.ts";
+import { createStubToolGroup } from "../../scripted/tools.ts";
 import type { SecretStore } from "../../secrets/store.ts";
 import { skillsExtension } from "../../skills/skills.ts";
 import { createToolCatalog, type ToolCatalog } from "../../tools/catalog.ts";
