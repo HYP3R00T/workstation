@@ -37,6 +37,7 @@ import { createStubProvider } from "./providers/stub.ts";
 import { SecretStore } from "./secrets/store.ts";
 import {
   type DataFolder,
+  dataUserHome,
   type Home,
   noteComputer,
   prepareDataFolder,
@@ -115,12 +116,7 @@ export async function startCore(
   // Everything Core creates, Durable's storage included, is owner-only.
   process.umask(0o077);
   await prepareHome(home);
-  // A Core with a machine folder of its own (tests, a second instance) keeps the owner's folder inside it too.
-  const userHome =
-    options.userHome ??
-    (options.home === undefined && process.env.WORKSTATION_HOME === undefined
-      ? homedir()
-      : join(home.root, "user"));
+  const userHome = options.userHome ?? dataUserHome(home);
   const data = await resolveDataFolder(
     home,
     userHome,

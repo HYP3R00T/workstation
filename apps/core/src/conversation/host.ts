@@ -674,7 +674,7 @@ export class ConversationHost {
       proposals: () => this.#state.proposals ?? [],
       reviewMemory: () => this.reviewMemory(),
       reviewImprovements: () => this.reviewImprovements(),
-      dev: (action) => devAction(action, machineHome),
+      dev: (action) => devAction(action, machineHome, options.workstationHome),
       merge: (request) => mergeAction(request, machineHome),
       search: (query, projectId, limit) =>
         this.searchConversations(query, { projectId, limit }),

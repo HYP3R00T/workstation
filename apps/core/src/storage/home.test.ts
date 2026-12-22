@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { PreferencesStore } from "../preferences/store.ts";
 import {
+  dataUserHome,
   noteComputer,
   prepareDataFolder,
   resolveDataFolder,
@@ -43,6 +44,37 @@ test("the owner's folder is WORKSTATION_DATA, else the machine's setting, else ~
   } finally {
     await rm(base, { recursive: true, force: true });
   }
+});
+
+test("naming the default machine home still resolves owner data under the user's home", async (t) => {
+  const user = await mkdtemp(join(tmpdir(), "ws-preview-home-"));
+  t.after(() => rm(user, { recursive: true, force: true }));
+  const machine = resolveHome(`${user}/.workstation/`);
+  const separate = resolveHome(join(user, "test-machine"));
+  const locate = async (home: typeof machine, override = "") =>
+    (await resolveDataFolder(home, dataUserHome(home, user), override)).root;
+  assert.equal(await locate(machine), join(user, "Workstation"));
+  assert.equal(
+    await locate(separate),
+    join(separate.root, "user", "Workstation"),
+  );
+  for (const home of [machine, separate]) {
+    await mkdir(home.core, { recursive: true });
+    await writeFile(
+      home.localPreferences,
+      JSON.stringify({ values: { "workstation.folder": "~/configured" } }),
+    );
+  }
+  assert.equal(await locate(machine), join(user, "configured"));
+  assert.equal(
+    await locate(separate),
+    join(separate.root, "user", "configured"),
+  );
+  assert.equal(await locate(machine, "~/override"), join(user, "override"));
+  assert.equal(
+    await locate(separate, "~/override"),
+    join(separate.root, "user", "override"),
+  );
 });
 
 test("local settings stay on this computer, the rest go to the owner's folder", async () => {

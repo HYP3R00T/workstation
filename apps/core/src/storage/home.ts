@@ -50,8 +50,10 @@ export type Home = {
   readonly routing: string;
 };
 
+const defaultMachineHome = (userHome: string) => join(userHome, ".workstation");
+
 export function resolveHome(
-  root = process.env.WORKSTATION_HOME ?? join(homedir(), ".workstation"),
+  root = process.env.WORKSTATION_HOME ?? defaultMachineHome(homedir()),
 ): Home {
   const core = join(root, "core");
   return {
@@ -114,6 +116,12 @@ export function dataFolderAt(root: string): DataFolder {
     state,
     durable: join(state, "durable.sqlite"),
   };
+}
+
+/** An alternate machine folder gets its own `~` for owner data; naming the default leaves `~` alone. */
+export function dataUserHome(home: Home, userHome = homedir()): string {
+  const root = resolve(home.root);
+  return root === defaultMachineHome(userHome) ? userHome : join(root, "user");
 }
 
 /** `~` expanded against `userHome`; a relative or empty path means the default. */

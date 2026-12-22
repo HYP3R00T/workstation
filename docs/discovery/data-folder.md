@@ -34,7 +34,7 @@ Core makes what is missing on every start and never overwrites a file that is th
 2. Otherwise the machine's setting, Preferences › General › Workstation folder (`workstation.folder`), kept in the machine folder's `core/preferences.json`. It cannot live in the folder it points to.
 3. Otherwise `~/Workstation`.
 
-A change takes effect when Core restarts. A Core with a machine folder of its own (`WORKSTATION_HOME`, tests, a preview) defaults to `user/Workstation` inside it. One Core per owner's folder: `state/core.lock` is held like the machine folder's lock.
+A change takes effect when Core restarts. A Core using a machine folder other than `~/.workstation` (for example, a test or preview) defaults to `user/Workstation` inside it. Naming `~/.workstation` explicitly still uses the regular `~/Workstation` default. One Core per owner's folder: `state/core.lock` is held like the machine folder's lock.
 
 ## Settings that stay on one computer
 

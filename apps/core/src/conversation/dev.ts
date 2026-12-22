@@ -30,6 +30,7 @@ export type DevAction = "status" | "sync" | "preview" | "stop_preview";
 async function preview(
   args: string[],
   home: string,
+  data?: string,
 ): Promise<Record<string, unknown>> {
   try {
     const { stdout } = await run(
@@ -40,7 +41,13 @@ async function preview(
         "--home",
         home,
       ],
-      { cwd: WORKSTATION_REPO, timeout: 20 * 60 * 1000 },
+      {
+        cwd: WORKSTATION_REPO,
+        timeout: 20 * 60 * 1000,
+        ...(data === undefined
+          ? {}
+          : { env: { ...process.env, WORKSTATION_DATA: data } }),
+      },
     );
     return JSON.parse(stdout.trim().split("\n").at(-1) ?? "{}");
   } catch (error) {
@@ -50,10 +57,11 @@ async function preview(
   }
 }
 
-/** One admin_dev action, answered in a few lines for the agent. `home` is this Core's data home, never copied over. */
+/** One admin_dev action. `home` is the machine folder; `data` is the owner folder the running Core actually opened. */
 export async function devAction(
   action: DevAction,
   home: string,
+  data?: string,
 ): Promise<string> {
   const dev = await existingDevWorktree(WORKSTATION_REPO);
   const none = `No dev worktree: development happens in ${WORKSTATION_REPO}${(await mainTree(WORKSTATION_REPO)) === undefined ? "" : `, on its checked-out branch`}.`;
@@ -66,7 +74,7 @@ export async function devAction(
   }
   const tree = dev?.path ?? WORKSTATION_REPO;
   if (action === "preview") {
-    const result = await preview(["start", "--tree", tree], home);
+    const result = await preview(["start", "--tree", tree], home, data);
     if (result.ok !== true)
       return `The preview did not start: ${String(result.error)}`;
     return [

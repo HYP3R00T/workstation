@@ -27,12 +27,12 @@ import {
   writeFileSync,
 } from "node:fs";
 import { createServer } from "node:net";
-import { homedir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { parseArgs } from "node:util";
 import {
   dataFolderAt,
+  dataUserHome,
   resolveDataFolder,
   resolveHome,
 } from "../apps/core/src/storage/home.ts";
@@ -56,11 +56,7 @@ const { positionals, values } = parseArgs({
   },
 });
 const action = positionals[0] ?? "status";
-const live = resolve(
-  values.home ??
-    process.env.WORKSTATION_HOME ??
-    join(homedir(), ".workstation"),
-);
+const live = resolve(resolveHome(values.home).root);
 const preview = `${live}-preview`;
 const stateFile = join(preview, "preview.json");
 
@@ -148,11 +144,11 @@ async function snapshot(): Promise<void> {
       recursive: true,
     });
   // The owner's folder stays theirs: the preview keeps its own copy, at the default place inside the copied home.
-  const ownerHome =
-    values.home === undefined && process.env.WORKSTATION_HOME === undefined
-      ? homedir()
-      : join(live, "user");
-  const from = (await resolveDataFolder(resolveHome(live), ownerHome)).root;
+  const machine = resolveHome(live);
+  const { root: from, durable } = await resolveDataFolder(
+    machine,
+    dataUserHome(machine),
+  );
   const local = join(preview, "core", "preferences.json");
   if (existsSync(local)) {
     const stored = JSON.parse(readFileSync(local, "utf8")) as {
@@ -185,7 +181,6 @@ async function snapshot(): Promise<void> {
       cpSync(join(from, part), join(to.root, part), { recursive: true });
     }
   rmSync(to.schedules, { force: true });
-  const durable = join(from, "state", "durable.sqlite");
   if (existsSync(durable)) {
     mkdirSync(to.state, { recursive: true });
     copyDatabase(durable, to.durable);
