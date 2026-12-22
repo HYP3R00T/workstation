@@ -2,7 +2,8 @@
 // a screen an agent shows.
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { cp } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { cp, readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import type {
@@ -52,7 +53,23 @@ test("an action is a tool, a button and a command, with one code", async () => {
   assert.deepEqual(actions, [
     { name: "add", title: "Count one more", icon: "plus", palette: true },
   ]);
-  assert.deepEqual((await act("add")).body, { text: "1, by the person" });
+  const count = async () =>
+    (await s.request<{ count: number }>("GET", "/api/studios/hello/api/count"))
+      .body.count;
+  const undo = async (which = {}) =>
+    (
+      await s.request<StudioActionResult>(
+        "POST",
+        "/api/studios/hello/undo",
+        which,
+      )
+    ).body.text;
+  const { step, ...did } = (await act("add")).body;
+  assert.deepEqual(did, { text: "1, by the person" });
+  assert.equal(await undo({ step }), "Undone: Count one more");
+  assert.equal(await count(), 0);
+  assert.equal(await undo({ redo: true }), "Done again: Count one more");
+  assert.equal(await count(), 1);
   await s.tool(id, "studios", {
     action: "offer",
     id: "hello",
@@ -98,6 +115,50 @@ test("what is selected goes with the message, for the agent and in the transcrip
   assert.match(text, /id="studio-selection"/);
   assert.match(text, /The count, 3\nid: count&lt;\/message>/);
   assert.doesNotMatch(text, /^<message from="owner">/m);
+});
+
+test("its data goes out as a file and comes back, with the old data kept", async () => {
+  const api = "/api/studios/hello";
+  const notes = async () =>
+    (await s.request<{ text: string }[]>("GET", `${api}/api/notes`)).body.map(
+      ({ text }) => text,
+    );
+  await s.request("POST", `${api}/api/notes`, { text: "one" });
+  const saved = await fetch(`${s.core.url}${api}/data`, {
+    headers: { cookie },
+  });
+  assert.match(
+    saved.headers.get("content-disposition") ?? "",
+    /hello-data\.tar\.gz/,
+  );
+  const file = await saved.arrayBuffer();
+  await s.request("POST", `${api}/api/notes`, { text: "two" });
+  await s.request("POST", `${api}/undo`, {});
+  assert.deepEqual(await notes(), ["one"]);
+  await s.request("POST", `${api}/api/notes`, { text: "three" });
+  const put = async (body: ArrayBuffer | string) => {
+    const answer = await fetch(`${s.core.url}${api}/data`, {
+      method: "POST",
+      headers: { cookie, origin: s.core.url },
+      body,
+    });
+    return {
+      status: answer.status,
+      body: (await answer.json()) as { old: string; error: string },
+    };
+  };
+  assert.equal((await put("not an archive")).status, 400);
+  assert.deepEqual(await notes(), ["one", "three"]);
+  const back = await put(file);
+  assert.equal(back.status, 200, back.body.error);
+  assert.deepEqual(await notes(), ["one"]);
+  assert.ok(existsSync(join(back.body.old, "data.sqlite")));
+  assert.deepEqual(
+    (await readdir(s.core.data.studioData)).filter((name) =>
+      /export|import/.test(name),
+    ),
+    [],
+  );
 });
 
 test("an agent shows a screen where the person is", async () => {

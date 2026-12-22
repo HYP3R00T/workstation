@@ -63,6 +63,14 @@ A screen tells what is open or selected with `ctx.select({ label, detail })`. Th
 
 An agent opens a screen, or moves it with new `params`, with the `studios` tool's `show`. It happens only in a window that has that conversation or that studio in view, and the chat stays beside it.
 
+## Data
+
+`ctx.storage` keeps small JSON files. `ctx.db` is a SQLite database, `data.sqlite` in the data folder, made when first used; `ctx.db.migrate` brings its tables up to date. The screens are told of every change to either (the event `data`), and `ctx.api.use(path)` reads a route again then.
+
+Every tool call and every call of a route is a step, and what it changed can be taken back: the line that says what an action did has Undo, Ctrl+Z and Ctrl+Shift+Z work on a studio's screen, and an agent has the `studios` tool's `undo`. For the database, triggers that live only in the studio's connection note the statement that puts each row back, and an update puts back only the columns it changed (`database.ts`, `steps.ts`). A stored file goes back only when nothing changed it since. A tool that changes anything else can return its own `undo`. Work a studio does by itself is no step, the newest hundred are kept, and a restart of the studio forgets them. Tables `WITHOUT ROWID` are left out.
+
+Preferences, Studios saves a studio's data as one file and puts one back, on this computer or another (`data-file.ts`). The old data moves to `studios/.replaced/`. Settings, secrets and the list of its conversations are not in the file. A backup copies the databases whole, also while they are written to.
+
 ## Events
 
 A page holds one stream from Core, `/api/events`, and everything a studio says comes on it: the list, a rebuild, and the events its Core part emits. A browser allows six connections to one address over all its tabs, so a stream for each studio would soon leave none for the rest of the app.

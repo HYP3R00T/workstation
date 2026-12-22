@@ -36,6 +36,14 @@ export default function activate(ctx: StudioContext) {
       return `${count}, by ${conversationId === undefined ? "the person" : "an agent"}`;
     },
   });
+  ctx.db.migrate(["CREATE TABLE notes(id INTEGER PRIMARY KEY, text TEXT)"]);
+  ctx.routes.get("/notes", () => ctx.db.all("SELECT text FROM notes"));
+  ctx.routes.post("/notes", ({ body }) =>
+    ctx.db.run(
+      "INSERT INTO notes(text) VALUES (?)",
+      (body as { text: string }).text,
+    ),
+  );
   ctx.routes.post("/ask", async (request) => {
     const { key, text } = request.body as { key: string; text: string };
     return ctx.conversations.send(key, text, { title: `Asked about ${key}` });

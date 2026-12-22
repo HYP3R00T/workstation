@@ -29,6 +29,7 @@ import {
   useStudios,
 } from "@/features/studios/runtime.ts";
 import { call } from "@/lib/api.ts";
+import { StudioData } from "./StudioData.tsx";
 import { StudioSettings } from "./StudioSettings.tsx";
 
 export function StudiosPage() {
@@ -194,6 +195,7 @@ function StudioRow({
             <RefreshCwIcon />
           </IconButton>
         ) : null}
+        <StudioData studio={studio} />
         <Switch
           aria-label={`${studio.name} on`}
           checked={studio.enabled}

@@ -15,7 +15,12 @@ import type {
   StudioWidgetProps,
   ToolCardProps,
 } from "@workstation/studio-api";
-import { createElement, useSyncExternalStore } from "react";
+import {
+  createElement,
+  useEffect,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { read, request } from "@/lib/api.ts";
 import { ActionButton, runAction } from "./actions.tsx";
 import { select } from "./selection.ts";
@@ -171,6 +176,48 @@ async function call<T>(
   return answer.value;
 }
 
+/** What a studio's route answers, read again when the studio's data changes. */
+function useRoute<T>(id: string, path: string) {
+  const [answer, setAnswer] = useState<{
+    path?: string;
+    data: T | undefined;
+    error?: string;
+  }>({ data: undefined });
+  useEffect(() => {
+    let live = true;
+    const read = () =>
+      void call<T>(id, "GET", path).then(
+        (data) => live && setAnswer({ path, data }),
+        (error: Error) =>
+          live &&
+          setAnswer((last) => ({
+            path,
+            data: last.data,
+            error: error.message,
+          })),
+      );
+    read();
+    const stop = listen(id, (type) => type === "data" && read());
+    return () => {
+      live = false;
+      stop();
+    };
+  }, [id, path]);
+  // Never the answer of another path.
+  return answer.path === path ? answer : { data: undefined };
+}
+
+/** Hears a studio's events; returns what stops it. */
+function listen(
+  id: string,
+  listener: (type: string, data: unknown) => void,
+): () => void {
+  const own = eventListeners.get(id) ?? new Set();
+  eventListeners.set(id, own);
+  own.add(listener);
+  return () => own.delete(listener);
+}
+
 /** Puts the stylesheet of a studio's build in the page, in place of its last one. */
 function applyStyles(id: string, version: number): void {
   const marker = `studio-styles-${id}`;
@@ -254,17 +301,13 @@ async function loadScreens(info: StudioInfo): Promise<LoadedStudio> {
         post: (path, body) => call(info.id, "POST", path, body ?? {}),
         put: (path, body) => call(info.id, "PUT", path, body ?? {}),
         delete: (path) => call(info.id, "DELETE", path),
+        use: (path) => useRoute(info.id, path),
       },
       events: {
-        on: (listener) => {
-          const own = eventListeners.get(info.id) ?? new Set();
-          eventListeners.set(info.id, own);
-          own.add(listener);
-          return () => own.delete(listener);
-        },
+        on: (listener) => listen(info.id, listener),
       },
       actions: {
-        run: (name, args) => runAction(info.id, name, args),
+        run: async (name, args) => (await runAction(info.id, name, args)).text,
         Button: (props) =>
           createElement(ActionButton, {
             ...props,

@@ -13,16 +13,19 @@ import type {
   StudioList,
   StudioProblem,
   StudioStreamEvent,
+  UndoStudio,
 } from "@workstation/protocol";
 import type { StudioManifest, StudioRequest } from "@workstation/studio-api";
 import type { ConversationHost } from "../conversation/host.ts";
 import type { Logger } from "../logging/logger.ts";
 import type { SecretStore } from "../secrets/store.ts";
 import { messageOf, RequestError } from "../shared/errors.ts";
+import { given } from "../shared/given.ts";
 import { type Bringing, bring } from "./brings.ts";
 import { StudioConfig } from "./config.ts";
 import { studioProject } from "./conversations.ts";
 import { copyTemplate, studioId } from "./create.ts";
+import { packData } from "./data-file.ts";
 import { apiMisfit, type FoundStudio, findStudios } from "./manifest.ts";
 import { offer, offeredIn } from "./offer.ts";
 import { type SettingValue, StudioSettings } from "./settings.ts";
@@ -347,11 +350,43 @@ export class StudioHost {
     if (!actionsOf(core.tools).some((action) => action.name === name))
       throw new StudioError(404, `${id} has no action ${name} now.`);
     try {
-      const said = await core.tool({ name, args, conversationId: undefined });
-      return typeof said === "string" ? { text: said } : said;
+      return await core.tool({ name, args, conversationId: undefined });
     } catch (error) {
       return { text: messageOf(error), isError: true };
     }
+  }
+
+  /** Takes back the newest change, or the step given; or does again what was taken back. */
+  async undo(id: string, which: UndoStudio): Promise<StudioActionResult> {
+    const { redo = false } = which;
+    try {
+      const done = await this.#entry(id).core.undo({
+        redo,
+        ...given({ id: which.step }),
+      });
+      if (done === undefined)
+        return {
+          text: redo ? "Nothing to redo." : "Nothing to undo.",
+          isError: true,
+        };
+      const what = redo ? "Done again" : "Undone";
+      return {
+        text: done.label === "" ? `${what}.` : `${what}: ${done.label}`,
+        step: done.step,
+      };
+    } catch (error) {
+      return { text: messageOf(error), isError: true };
+    }
+  }
+
+  /** Its data as one file, for the caller to send and remove with its folder. */
+  async packData(id: string): Promise<string> {
+    const { manifest, dataFolder } = this.#entry(id);
+    return packData(manifest, dataFolder);
+  }
+
+  takeData(id: string, file: string): Promise<string> {
+    return this.#entry(id).takeData(file);
   }
 
   /** Shows one of its screens to a person who has the conversation, or the studio, open. */

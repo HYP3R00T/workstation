@@ -5,13 +5,18 @@ import type {
   StudioConversations,
   StudioRequest,
   StudioTool,
-  ToolResult,
 } from "@workstation/studio-api";
 
 type SettingValue = string | number | boolean;
 
 /** A tool as Core needs it: all but the code, which stays in the studio's process. */
 export type StudioToolInfo = Omit<StudioTool, "run">;
+
+/** The event the screens get when the studio's database or storage changed. */
+export const DATA_CHANGED = "data";
+
+/** What a tool said, and the step that takes back what it changed. */
+export type ToolAnswer = { text: string; isError?: boolean; step?: number };
 
 /** What Core asks of a studio's process (runner.ts). */
 export type StudioSide = {
@@ -33,7 +38,12 @@ export type StudioSide = {
   tool(
     call: { name: string; args: unknown; conversationId: number | undefined },
     signal: AbortSignal,
-  ): Promise<ToolResult>;
+  ): Promise<ToolAnswer>;
+  /** Takes a step back, or does one again; undefined when there is none. */
+  undo(which: {
+    id?: number;
+    redo?: boolean;
+  }): Promise<{ label: string; step: number } | undefined>;
   /** Its project's folders changed. */
   folders(folders: string[]): void;
   /** The person changed its settings. */

@@ -1,6 +1,10 @@
 // How a route is written: its method and path, and a handler that gets the request as a `Call` and the path's values.
 
+import { createReadStream, createWriteStream } from "node:fs";
+import { stat } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { basename } from "node:path";
+import { pipeline } from "node:stream/promises";
 import type { Project } from "@workstation/protocol";
 import type { z } from "zod";
 import type { SessionInfo } from "../auth/auth.ts";
@@ -62,6 +66,23 @@ export class Call {
   }
 
   /** Sends text or bytes as they are. */
+  /** Sends a file to be saved under its own name. */
+  async sendFile(path: string): Promise<typeof SENT> {
+    this.res.writeHead(200, {
+      "content-type": "application/octet-stream",
+      "content-length": (await stat(path)).size,
+      "content-disposition": `attachment; filename="${basename(path)}"`,
+      "cache-control": "no-store",
+    });
+    await pipeline(createReadStream(path), this.res);
+    return SENT;
+  }
+
+  /** Writes the request's body to a file, whatever it is. */
+  async saveBody(path: string): Promise<void> {
+    await pipeline(this.req, createWriteStream(path, { mode: 0o600 }));
+  }
+
   send(type: string, body: string | Buffer, headers = {}): typeof SENT {
     this.res.writeHead(200, {
       "content-type": type,

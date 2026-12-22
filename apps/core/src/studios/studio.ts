@@ -16,6 +16,7 @@ import { hasScreens, partsOf, widgetsOf } from "./brings.ts";
 import type { StudioConfig } from "./config.ts";
 import { studioProject } from "./conversations.ts";
 import { CorePart } from "./core-part.ts";
+import { unpackData } from "./data-file.ts";
 import { apiMisfit, readStudio } from "./manifest.ts";
 import { Problems } from "./problems.ts";
 import type { StudioSettings } from "./settings.ts";
@@ -184,6 +185,20 @@ export class Studio {
       this.#changed.clear();
       this.web.drop();
       this.publishInfo();
+    });
+  }
+
+  /** Puts the data in `file` in place of its own; gives where the old data went. */
+  takeData(file: string): Promise<string> {
+    return this.turn(async () => {
+      const { running } = this.core;
+      await this.core.stop();
+      try {
+        return await unpackData(this.id, file, this.dataFolder);
+      } finally {
+        if (running) await this.core.load();
+        this.publishInfo();
+      }
     });
   }
 

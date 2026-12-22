@@ -23,6 +23,7 @@ import { pipeline } from "node:stream/promises";
 import { promisify } from "node:util";
 import { durableVersion } from "../engine/durable-info.ts";
 import { SecretStore } from "../secrets/store.ts";
+import { copyDatabase, STUDIO_DATABASE } from "../storage/database-copy.ts";
 import type { DataFolder, Home } from "../storage/home.ts";
 
 const FORMAT = 1;
@@ -32,6 +33,8 @@ const NAME =
   /^workstation-(\d{4}-\d\d-\d\d)T(\d\d)-(\d\d)-(\d\d)(-daily)?\.tar\.gz$/;
 
 /** Folders that are built or installed again from what is beside them. */
+/** A studio's database with the files SQLite keeps beside it. */
+const DATABASE_FILE = /^studios\/[^/]+\/data\.sqlite(-wal|-shm)?$/;
 const REBUILT = new Set(["node_modules", ".build", ".venv", "__pycache__"]);
 /** What is kept of the machine folder, from its `core/`. */
 const MACHINE = ["secrets.json", "usage-days.json", "activity.json"];
@@ -93,8 +96,9 @@ const inside = (folder: string, path: string): boolean => {
 /** Every file, link and empty folder below `root`, from it, with their size together. */
 async function filesOf(
   root: string,
-): Promise<{ paths: string[]; bytes: number }> {
+): Promise<{ paths: string[]; databases: string[]; bytes: number }> {
   const paths: string[] = [];
+  const databases: string[] = [];
   let bytes = 0;
   const walk = async (folder: string): Promise<void> => {
     const entries = await readdir(join(root, folder), { withFileTypes: true });
@@ -104,8 +108,15 @@ async function filesOf(
       if (entry.isDirectory()) {
         // The live store changes as it is copied; a copy of its own goes in instead.
         if (REBUILT.has(entry.name) || path === "state") continue;
+        // Studios' old data and half-made copies of it.
+        if (folder === "studios" && entry.name.startsWith(".")) continue;
         await walk(path);
       } else if (entry.isFile() || entry.isSymbolicLink()) {
+        // A studio's database may change as it is copied too.
+        if (DATABASE_FILE.test(path)) {
+          if (path.endsWith(STUDIO_DATABASE)) databases.push(path);
+          continue;
+        }
         paths.push(path);
         bytes +=
           (await lstat(join(root, path)).catch(() => undefined))?.size ?? 0;
@@ -113,7 +124,7 @@ async function filesOf(
     }
   };
   await walk("");
-  return { paths, bytes };
+  return { paths, databases, bytes };
 }
 
 /** Makes a backup in `into` while Core may be running, then removes daily ones beyond `keep`; returns its file. */
@@ -134,14 +145,7 @@ export async function makeBackup(options: {
     await mkdir(join(stage, "machine"), { recursive: true, mode: 0o700 });
     const store = join(stage, STORE);
     const kept = existsSync(data.durable);
-    if (kept) {
-      const db = new DatabaseSync(data.durable, { readOnly: true });
-      try {
-        db.exec(`VACUUM INTO '${store.replaceAll("'", "''")}'`);
-      } finally {
-        db.close();
-      }
-    }
+    if (kept) copyDatabase(data.durable, store);
     for (const name of MACHINE)
       await cp(join(home.core, name), join(stage, "machine", name)).catch(
         (error: NodeJS.ErrnoException) => {
@@ -154,18 +158,24 @@ export async function makeBackup(options: {
         verbatimSymlinks: true,
         filter: (path) => !REBUILT.has(basename(path)),
       });
-    const { paths, bytes } = await filesOf(data.root);
+    const { paths, databases, bytes } = await filesOf(data.root);
     const { bavail, bsize } = await statfs(into);
     if (bavail * bsize < bytes)
       throw new Error("There is not enough free space for a backup.");
     const now = options.now ?? new Date();
     const folder = basename(data.root);
+    const copies = join(stage, "copies");
+    await mkdir(copies);
+    for (const path of databases) {
+      await mkdir(join(copies, folder, dirname(path)), { recursive: true });
+      copyDatabase(join(data.root, path), join(copies, folder, path));
+    }
     const manifest: Manifest = {
       format: FORMAT,
       at: now.getTime(),
       pi: durableVersion,
       folder,
-      files: paths.length,
+      files: paths.length + databases.length,
       bytes,
       ...(kept ? { store: { sha256: await sha256(store) } } : {}),
     };
@@ -184,6 +194,9 @@ export async function makeBackup(options: {
       MANIFEST,
       ...(kept ? [STORE] : []),
       "machine",
+      "-C",
+      copies,
+      ...databases.map((path) => join(folder, path)),
       "-C",
       dirname(data.root),
       "--no-recursion",

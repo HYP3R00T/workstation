@@ -1,11 +1,15 @@
 // Studios: the list and switches, and each one's screens and routes (studios/host.ts).
 
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
 import {
   DoStudioAction,
   SetStudio,
   SetStudioFolders,
   SetStudioSettings,
   type StudioProblems,
+  UndoStudio,
 } from "@workstation/protocol";
 import { RequestError } from "../../shared/errors.ts";
 import type { StudioHost } from "../../studios/host.ts";
@@ -29,6 +33,28 @@ export function studiosRoutes({ on, options }: Api): void {
   on("POST", "/api/studios/:id/actions/:name", async (c, id, name) =>
     studios().act(id, name, (await c.body(DoStudioAction)).args),
   );
+  on("POST", "/api/studios/:id/undo", async (c, id) =>
+    studios().undo(id, await c.body(UndoStudio)),
+  );
+  on("GET", "/api/studios/:id/data", async (c, id) => {
+    const file = await studios().packData(id);
+    try {
+      return await c.sendFile(file);
+    } finally {
+      await rm(dirname(file), { recursive: true, force: true });
+    }
+  });
+  on("POST", "/api/studios/:id/data", async (c, id) => {
+    studios().get(id);
+    const folder = await mkdtemp(join(tmpdir(), "workstation-data-"));
+    try {
+      const file = join(folder, "data.tar.gz");
+      await c.saveBody(file);
+      return { old: await studios().takeData(id, file) };
+    } finally {
+      await rm(folder, { recursive: true, force: true });
+    }
+  });
   on("POST", "/api/studios/:id/reload", (_, id) => studios().reload(id));
   on(
     "GET",

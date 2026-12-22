@@ -52,7 +52,17 @@ export type DoStudioAction = z.infer<typeof DoStudioAction>;
 export const StudioActionResult = z.object({
   text: z.string(),
   isError: z.boolean().optional(),
+  /** What it changed can be taken back with this. */
+  step: z.number().int().optional(),
 });
+
+/** `POST /api/studios/:id/undo`: the newest change, or `step`; `redo` does again what was taken back last. */
+export const UndoStudio = z.object({
+  step: z.number().int().optional(),
+  redo: z.boolean().optional(),
+});
+
+export type UndoStudio = z.infer<typeof UndoStudio>;
 
 export type StudioActionResult = z.infer<typeof StudioActionResult>;
 

@@ -16,6 +16,7 @@ import {
 } from "@workstation/ui";
 import { LayoutGridIcon, MessageSquareIcon } from "lucide-react";
 import { createElement, type FunctionComponent, useEffect } from "react";
+import { undo } from "./actions.tsx";
 import { useStudios } from "./runtime.ts";
 import { select } from "./selection.ts";
 
@@ -36,6 +37,26 @@ export function StudioMain({
   // What was selected on a screen is not selected once another is open.
   // biome-ignore lint/correctness/useExhaustiveDependencies: the screen is the trigger
   useEffect(() => () => select(undefined), [view?.studio, screen?.id]);
+  const id = studio?.info.id;
+  // Ctrl+Z takes back the last change to the studio's data; in a field it stays the field's own.
+  useEffect(() => {
+    if (id === undefined) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (
+        event.defaultPrevented ||
+        !(event.ctrlKey || event.metaKey) ||
+        event.key.toLowerCase() !== "z" ||
+        (event.target as Element | null)?.closest?.(
+          "input, textarea, [contenteditable]",
+        )
+      )
+        return;
+      event.preventDefault();
+      void undo(id, { redo: event.shiftKey });
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [id]);
   if (view === undefined || studio === undefined || screen === undefined)
     return (
       <Empty

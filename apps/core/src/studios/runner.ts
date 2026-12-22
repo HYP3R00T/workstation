@@ -1,7 +1,8 @@
 // A studio's own process: it loads the studio's Core part, gives it its context, and answers Core's calls to it. What
 // needs Core (conversations, events, the log) goes over the channel; storage is files, written from here. Started by
 // process.ts.
-import { readFile } from "node:fs/promises";
+import { readFile, rm } from "node:fs/promises";
+import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { Worker } from "node:worker_threads";
 import type {
@@ -10,9 +11,18 @@ import type {
   StudioRequest,
   StudioTool,
 } from "@workstation/studio-api";
+import { STUDIO_DATABASE } from "../storage/database-copy.ts";
 import { writePrivateFile } from "../storage/home.ts";
+import { studioDatabase } from "./database.ts";
 import { answerOf, dataPath } from "./helpers.ts";
-import { type CoreSide, failureOf, Line, type StudioSide } from "./wire.ts";
+import { Steps } from "./steps.ts";
+import {
+  type CoreSide,
+  DATA_CHANGED,
+  failureOf,
+  Line,
+  type StudioSide,
+} from "./wire.ts";
 
 new Worker(new URL("./watchdog.ts", import.meta.url), {
   workerData: process.ppid,
@@ -22,6 +32,17 @@ let about: Parameters<StudioSide["load"]>[0];
 let activate: (ctx: StudioContext) => unknown;
 const tools = new Map<string, StudioTool>();
 const routes = new Map<string, RouteHandler>();
+const steps = new Steps();
+let database: ReturnType<typeof studioDatabase> | undefined;
+let telling: NodeJS.Immediate | undefined;
+/** Tells the screens once for all that changes in one go. */
+const changed = () => {
+  if (telling !== undefined) return;
+  telling = setImmediate(() => {
+    telling = undefined;
+    core.tell("event", { type: DATA_CHANGED, data: null });
+  });
+};
 const settingListeners: (() => void)[] = [];
 const stops: (() => void | Promise<void>)[] = [];
 
@@ -41,15 +62,36 @@ const mine: StudioSide = {
   },
   route: async (request) => {
     const handler = routes.get(`${request.method} ${request.path}`);
-    return handler === undefined ? undefined : answerOf(await handler(request));
+    if (handler === undefined) return undefined;
+    const { value } = await steps.during({ label: "", by: "person" }, () =>
+      handler(request),
+    );
+    return answerOf(value);
   },
   tool: async ({ name, args, conversationId }, signal) => {
     const tool = tools.get(name);
     if (tool === undefined) throw new Error(`There is no tool ${name}.`);
-    return tool.run(args as Record<string, unknown>, {
-      signal,
-      conversationId,
-    });
+    const { value, step } = await steps.during(
+      {
+        label: tool.label ?? tool.name,
+        by: conversationId === undefined ? "person" : "agent",
+      },
+      async () => {
+        const said = await tool.run(args as Record<string, unknown>, {
+          signal,
+          conversationId,
+        });
+        if (typeof said === "string") return { text: said };
+        const { undo, ...result } = said;
+        if (undo !== undefined) steps.now?.back.push(undo);
+        return result;
+      },
+    );
+    return { ...value, ...(step === undefined ? {} : { step: step.id }) };
+  },
+  undo: async (which) => {
+    const done = await steps.undo(which);
+    return done && { label: done.label, step: done.step.id };
   },
   folders: (folders) => {
     about.project.folders = folders;
@@ -60,6 +102,8 @@ const mine: StudioSide = {
   },
   ping: () => {},
   stop: async () => {
+    // Its database closes last, when its own `onStop` has written what it wants to.
+    stops.unshift(() => database?.close());
     for (const stop of stops.reverse()) {
       try {
         await stop();
@@ -81,8 +125,25 @@ process.on("uncaughtException", (error) => {
   );
 });
 
+/** Puts a stored file back as it was, unless something else changed it since. Undefined is no file. */
+function putBack(
+  path: string,
+  before: string | undefined,
+  after: string | undefined,
+) {
+  return async (): Promise<void> => {
+    if ((await readFile(path, "utf8").catch(() => undefined)) !== after)
+      throw new Error("It changed since, so it cannot be undone.");
+    if (before === undefined) await rm(path);
+    else await writePrivateFile(path, before);
+    steps.now?.back.push(putBack(path, after, before));
+    changed();
+  };
+}
+
 function context(): StudioContext {
   const { id, folder, dataFolder, project } = about;
+  database = studioDatabase(join(dataFolder, STUDIO_DATABASE), steps, changed);
   const route =
     (method: StudioRequest["method"]) =>
     (path: string, handler: RouteHandler) => {
@@ -128,12 +189,17 @@ function context(): StudioContext {
           return fallback;
         }
       },
-      write: (name, value) =>
-        writePrivateFile(
-          dataPath(dataFolder, name),
-          `${JSON.stringify(value, null, 2)}\n`,
-        ),
+      write: async (name, value) => {
+        const path = dataPath(dataFolder, name);
+        const now = `${JSON.stringify(value, null, 2)}\n`;
+        const step = steps.now;
+        const before = await readFile(path, "utf8").catch(() => undefined);
+        await writePrivateFile(path, now);
+        step?.back.push(putBack(path, before, now));
+        changed();
+      },
     },
+    db: database,
     settings: {
       get: (key) => about.settings[key] as never,
       onChange: (listener) => {

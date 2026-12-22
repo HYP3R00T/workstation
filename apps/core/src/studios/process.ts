@@ -160,6 +160,9 @@ export class StudioProcess {
     signal: AbortSignal | undefined,
   ) => this.#line.ask("tool", call, signal);
 
+  readonly undo = (which: Parameters<StudioSide["undo"]>[0]) =>
+    this.#line.ask("undo", which);
+
   setFolders(folders: string[]): void {
     this.#line.tell("folders", folders);
   }

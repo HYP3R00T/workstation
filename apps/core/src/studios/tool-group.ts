@@ -1,7 +1,7 @@
 // A studio's tools as a tool group: on in its own project, and elsewhere where someone switches them on.
 
 import type { StudioActionInfo } from "@workstation/protocol";
-import type { StudioManifest, ToolResult } from "@workstation/studio-api";
+import type { StudioManifest } from "@workstation/studio-api";
 import {
   defineExtension,
   defineTool,
@@ -11,7 +11,7 @@ import { unsafe } from "../engine/schema.ts";
 import { messageOf } from "../shared/errors.ts";
 import { given } from "../shared/given.ts";
 import type { ToolGroupEntry } from "../tools/catalog.ts";
-import type { StudioToolInfo } from "./wire.ts";
+import type { StudioToolInfo, ToolAnswer } from "./wire.ts";
 
 export const groupId = (id: string) => `studio:${id}`;
 
@@ -28,7 +28,7 @@ export function toolGroup(
   run: (
     call: { name: string; args: unknown; conversationId: number | undefined },
     signal: AbortSignal | undefined,
-  ) => Promise<ToolResult>,
+  ) => Promise<ToolAnswer>,
 ): ToolGroupEntry {
   const registrations: ToolRegistration[] = tools.map((tool) =>
     defineTool({
@@ -42,9 +42,7 @@ export function toolGroup(
             { name: tool.name, args, conversationId: api.conversationId },
             context.abortSignal,
           );
-          const text = typeof result === "string" ? result : result.text;
-          const isError =
-            typeof result === "string" ? false : result.isError === true;
+          const { text, isError = false } = result;
           return {
             output: [{ type: "text" as const, text }],
             ...(isError ? { isError: true as const } : {}),

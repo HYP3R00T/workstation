@@ -15,6 +15,7 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { after, before, test } from "node:test";
 import type { SecretInfo, Workspace } from "@workstation/protocol";
 import { type RunningCore, startCore } from "../core.ts";
@@ -73,6 +74,12 @@ test("everything comes back, and what was there is kept", async () => {
   await writeFile(join(root(), "projects/one/a file\nwith a line.txt"), "one");
   await writeFile(join(root(), "projects/one/-T"), "not an option");
   await symlink("empty", join(root(), "projects/one/link"));
+  // A studio's database, open and not yet written into its main file.
+  await mkdir(join(root(), "studios/one"), { recursive: true });
+  const db = new DatabaseSync(join(root(), "studios/one/data.sqlite"));
+  db.exec(
+    "PRAGMA journal_mode = WAL; CREATE TABLE t(a); INSERT INTO t VALUES (7)",
+  );
   // While Core runs.
   const { home, data } = core;
   const file = await makeBackup({ home, data, into });
@@ -95,6 +102,10 @@ test("everything comes back, and what was there is kept", async () => {
   });
   assert.equal(all.includes("secret-value-1"), false, "secrets stay encrypted");
 
+  assert.match(listed, /studios\/one\/data\.sqlite\n/);
+  assert.doesNotMatch(listed, /data\.sqlite-/);
+  db.exec("DELETE FROM t");
+  db.close();
   await request("POST", "/api/conversations", { title: "After" });
   await request("PUT", "/api/secrets/OTHER", { value: "secret-value-2" });
   await writeFile(join(root(), "projects/one/later.txt"), "later");
@@ -108,6 +119,9 @@ test("everything comes back, and what was there is kept", async () => {
   const now = await titles();
   assert.equal(now.includes("Before"), true);
   assert.equal(now.includes("After"), false);
+  const notes = new DatabaseSync(join(root(), "studios/one/data.sqlite"));
+  assert.equal(notes.prepare("SELECT a FROM t").get()?.a, 7);
+  notes.close();
   assert.deepEqual(await secrets(), ["MY_TOKEN"]);
   assert.equal(
     await readFile(

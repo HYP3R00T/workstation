@@ -113,7 +113,26 @@ export type StudioProvider = {
 export type JsonSchema = { readonly [keyword: string]: unknown };
 
 /** What a tool's call returns: text for the model, or a refusal it reads as an error. */
-export type ToolResult = string | { text: string; isError?: boolean };
+export type ToolResult =
+  | string
+  | {
+      text: string;
+      isError?: boolean;
+      /**
+       * Takes back what it did outside the database and the storage, such as a file it moved. Changes in those two are
+       * taken back without it.
+       */
+      undo?: () => void | Promise<void>;
+    };
+
+export type DatabaseValue =
+  | string
+  | number
+  | bigint
+  | boolean
+  | null
+  | undefined
+  | Uint8Array;
 
 export type StudioTool<Args = Record<string, unknown>> = {
   /** As the model calls it. Core puts the studio's id in front: `video_cut` for a tool `cut` of studio `video`. */
@@ -210,6 +229,34 @@ export type StudioContext = {
     read<T>(name: string, fallback: T): Promise<T>;
     write(name: string, value: unknown): Promise<void>;
   };
+  /**
+   * A SQLite database of its own, `data.sqlite` in its data folder, made when first used. The screens hear of every
+   * change (`ctx.api.use` reads again), and what an action or a route changed can be undone.
+   */
+  db: {
+    /**
+     * Brings the tables up to date, at the start of `activate`: each entry runs once, ever, in order. Never change one
+     * that has run; add another.
+     */
+    migrate(changes: string[]): void;
+    /** Every row. Values take the place of each `?`. */
+    all<T = Record<string, unknown>>(
+      sql: string,
+      ...values: DatabaseValue[]
+    ): T[];
+    /** The first row. */
+    get<T = Record<string, unknown>>(
+      sql: string,
+      ...values: DatabaseValue[]
+    ): T | undefined;
+    /** Changes rows; `id` is the rowid of the last one added. */
+    run(
+      sql: string,
+      ...values: DatabaseValue[]
+    ): { changes: number; id: number };
+    /** All of `work` or none of it. It cannot wait for anything. */
+    transaction<T>(work: () => T): T;
+  };
   /** The values of its settings: what the person set, else each one's default. A secret not given is undefined. */
   settings: {
     get<T = unknown>(key: string): T | undefined;
@@ -283,6 +330,8 @@ export type StudioWebContext = {
     post<T = unknown>(path: string, body?: unknown): Promise<T>;
     put<T = unknown>(path: string, body?: unknown): Promise<T>;
     delete<T = unknown>(path: string): Promise<T>;
+    /** A React hook: what a route answers, read again whenever the database changes. */
+    use<T = unknown>(path: string): { data: T | undefined; error?: string };
   };
   events: {
     /** Events the Core part emits; returns a function that stops listening. */

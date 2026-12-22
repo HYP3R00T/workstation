@@ -4,11 +4,7 @@
 import { mkdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import type { Project } from "@workstation/protocol";
-import type {
-  StudioManifest,
-  StudioRequest,
-  ToolResult,
-} from "@workstation/studio-api";
+import type { StudioManifest, StudioRequest } from "@workstation/studio-api";
 import type { ConversationHost } from "../conversation/host.ts";
 import type { Logger } from "../logging/logger.ts";
 import { messageOf } from "../shared/errors.ts";
@@ -18,7 +14,7 @@ import type { Problems } from "./problems.ts";
 import { StudioProcess } from "./process.ts";
 import type { SettingValue } from "./settings.ts";
 import { groupId, toolGroup } from "./tool-group.ts";
-import type { StudioSide, StudioToolInfo } from "./wire.ts";
+import type { StudioSide, StudioToolInfo, ToolAnswer } from "./wire.ts";
 
 /** How long after a crash a studio starts again, each time longer; after the last it waits for a change or a reload. */
 const PAUSES_MS = [1_000, 5_000, 30_000, 120_000];
@@ -82,7 +78,7 @@ export class CorePart {
   async tool(
     call: Parameters<StudioSide["tool"]>[0],
     signal?: AbortSignal,
-  ): Promise<ToolResult> {
+  ): Promise<ToolAnswer> {
     if (this.#process === undefined)
       throw new Error(this.error ?? "It is not running.");
     try {
@@ -91,6 +87,12 @@ export class CorePart {
       this.#options.problems.add("run", `Tool ${call.name}`, error);
       throw error;
     }
+  }
+
+  undo(which: Parameters<StudioSide["undo"]>[0]) {
+    if (this.#process === undefined)
+      throw new Error(this.error ?? "It is not running.");
+    return this.#process.undo(which);
   }
 
   /** Calls one of its routes; undefined when it has none by that method and path. */

@@ -121,7 +121,7 @@ async function mayStart(
 const studiosTool = defineTool({
   name: NAME,
   description:
-    'Studios are small apps inside Workstation, each a folder of code with screens for the person and tools for agents. When someone wants a place to do a kind of work (edit videos, track reading, sort photos), make one. action "list": every studio, its state, folder, error, and the programs it needs that are not installed. "create": a new working studio from the template, switched on; give its name and a one-line description, then edit its files, which load as you save. "on" and "off" switch one; "on" for a studio you did not make in this conversation asks the person first. "reload": load it again now. "errors": its newest errors, with their place in its code. Errors its screens make in the browser are not among them: see studio_screen. "set": change one of its settings, but not a secret, which the person gives in Preferences, Studios. "show": open one of its screens for the person, or move it to another place with params, while they watch. "offer": its tools are on in its own project only; switch them on elsewhere too, or off again.',
+    'Studios are small apps inside Workstation, each a folder of code with screens for the person and tools for agents. When someone wants a place to do a kind of work (edit videos, track reading, sort photos), make one. action "list": every studio, its state, folder, error, and the programs it needs that are not installed. "create": a new working studio from the template, switched on; give its name and a one-line description, then edit its files, which load as you save. "on" and "off" switch one; "on" for a studio you did not make in this conversation asks the person first. "reload": load it again now. "errors": its newest errors, with their place in its code. Errors its screens make in the browser are not among them: see studio_screen. "set": change one of its settings, but not a secret, which the person gives in Preferences, Studios. "show": open one of its screens for the person, or move it to another place with params, while they watch. "undo": take back the last change made to its data, by whoever made it. "offer": its tools are on in its own project only; switch them on elsewhere too, or off again.',
   parameters: obj({
     action: oneOf([
       "list",
@@ -133,6 +133,7 @@ const studiosTool = defineTool({
       "set",
       "offer",
       "show",
+      "undo",
     ]),
     id: opt(str({ description: "All but list and create: its id." })),
     setting: opt(str({ description: "set: its key from list." })),
@@ -228,6 +229,10 @@ const studiosTool = defineTool({
           return text(
             "Shown to the person, if they have this conversation or the studio open.",
           );
+        case "undo": {
+          const { text: said, isError } = await host.undo(id, {});
+          return isError === true ? refusal(said) : text(said);
+        }
         case "off":
           return text(show(await host.setEnabled(id, false)));
         case "reload":
