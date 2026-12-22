@@ -444,6 +444,7 @@ function Review({ video }: { video: Video }) {
             )}
             <Hint
               label={version?.path}
+              whenCut
               render={
                 <p className="truncate font-mono text-muted-foreground text-xs" />
               }

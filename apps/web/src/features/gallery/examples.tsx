@@ -559,6 +559,7 @@ export function HintExample() {
         <Bar className="w-20 bg-foreground/15" />
         <Hint
           label="~/Projects/workstation/apps/web/src/features"
+          whenCut
           render={
             <span className="min-w-0 flex-1 truncate font-mono text-xs text-muted-foreground" />
           }

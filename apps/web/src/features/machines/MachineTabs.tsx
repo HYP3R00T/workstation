@@ -23,7 +23,7 @@ export function MachineTabs({
     const onlyStatus: Status = only.kind === "local" ? status : "offline";
     return (
       <Hint
-        label={`${only.name}: ${STATUS[onlyStatus].label}`}
+        label={onlyStatus === "live" ? undefined : STATUS[onlyStatus].label}
         render={
           <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground" />
         }
@@ -50,7 +50,7 @@ export function MachineTabs({
           return (
             <Hint
               key={item.id}
-              label={`${item.name}: ${STATUS[itemStatus].label}`}
+              label={STATUS[itemStatus].label}
               render={
                 <TabsTrigger
                   value={item.id}

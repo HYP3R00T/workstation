@@ -15,7 +15,6 @@ import {
 } from "@workstation/protocol/settings";
 import {
   ErrorLine,
-  Hint,
   IconButton,
   ScrollArea,
   Select,
@@ -144,12 +143,10 @@ export function PreferencesPage({
             </IconButton>
           ) : null}
           {current?.place === "client" ? (
-            <Hint label={SCOPES.client.hint}>
-              <span className="flex items-center gap-1.5 text-xs text-muted-foreground [&_svg]:size-3.5">
-                <MonitorIcon />
-                {SCOPES.client.label}
-              </span>
-            </Hint>
+            <span className="flex items-center gap-1.5 text-xs text-muted-foreground [&_svg]:size-3.5">
+              <MonitorIcon />
+              {SCOPES.client.label}
+            </span>
           ) : null}
           {current?.place === "machine" ? (
             <MachineTabs

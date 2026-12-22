@@ -61,7 +61,12 @@ export function AgentRow({
       muted={!usable}
       status={
         <>
-          <Hint label={agent.label} render={<Badge variant="secondary" />}>
+          <Hint
+            label={
+              agent.label === SCOPES[agent.scope] ? undefined : agent.label
+            }
+            render={<Badge variant="secondary" />}
+          >
             {SCOPES[agent.scope]}
           </Hint>
           {agent.mode === "ask" ? (
@@ -150,7 +155,11 @@ export function AgentRow({
       <p className="text-xs text-foreground/80">{agent.description}</p>
       <dl className="grid grid-cols-[6rem_1fr] gap-x-2 gap-y-1 text-xs text-muted-foreground">
         <dt>File</dt>
-        <Hint label={agent.path} render={<dd className="truncate font-mono" />}>
+        <Hint
+          label={agent.path}
+          whenCut
+          render={<dd className="truncate font-mono" />}
+        >
           {agent.path}
         </Hint>
         <dt>Model</dt>

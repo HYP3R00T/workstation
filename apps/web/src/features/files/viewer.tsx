@@ -222,6 +222,7 @@ export function FileCard({ path }: { path: string }) {
   return (
     <Hint
       label={path}
+      whenCut
       render={
         <button
           type="button"

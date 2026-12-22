@@ -258,7 +258,11 @@ function ThreadRow({
           className="flex min-w-0 flex-1 items-start gap-2 rounded-lg py-1.5 pr-8 pl-2.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
         >
           <span className="mt-0.5 flex">
-            <RunStateIcon state={state} stopped={info.stopped === true} />
+            <RunStateIcon
+              state={state}
+              stopped={info.stopped === true}
+              named={fact !== undefined}
+            />
           </span>
           <span className="flex min-w-0 flex-1 flex-col">
             <span

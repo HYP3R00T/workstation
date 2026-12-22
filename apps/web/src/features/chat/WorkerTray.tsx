@@ -187,13 +187,10 @@ export function WorkerTray({
       </ul>
       <ErrorLine className="self-center">{problem}</ErrorLine>
       {active.length > 0 ? (
-        <Hint
-          label="Stop every worker that is still running"
-          render={<Button variant="ghost" size="xs" onClick={stopAll} />}
-        >
+        <Button variant="ghost" size="xs" onClick={stopAll}>
           <SquareIcon />
           Stop all
-        </Hint>
+        </Button>
       ) : (
         <IconButton
           label="Close the workers"

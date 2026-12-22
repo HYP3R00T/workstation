@@ -1,7 +1,6 @@
 // The title bar of a conversation: where it is, its title, the agent it has become and the skills it has loaded.
 
 import type { ActiveAgent, Workspace } from "@workstation/protocol";
-import { Hint } from "@workstation/ui";
 import { MessageSquareIcon, SquarePenIcon } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
 import { Avatar } from "@/components/Avatar.tsx";
@@ -84,21 +83,16 @@ export function ChatHeader({
               {place.project.name}
             </span>
           ) : (
-            <Hint
-              label="Open the project's overview"
-              render={
-                <button
-                  type="button"
-                  onClick={() =>
-                    place.project !== undefined &&
-                    openProjectPage(place.project.id, "overview")
-                  }
-                  className="truncate rounded-sm text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-                />
+            <button
+              type="button"
+              onClick={() =>
+                place.project !== undefined &&
+                openProjectPage(place.project.id, "overview")
               }
+              className="truncate rounded-sm text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
             >
               {place.project.name}
-            </Hint>
+            </button>
           )}
           <span className="text-sm text-muted-foreground/60">/</span>
         </>

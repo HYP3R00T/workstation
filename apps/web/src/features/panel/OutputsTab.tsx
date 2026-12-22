@@ -46,6 +46,7 @@ export function OutputsTab({
                     />
                     <Hint
                       label={output.path}
+                      whenCut
                       render={
                         <span className="min-w-0 flex-1 truncate font-mono text-xs" />
                       }

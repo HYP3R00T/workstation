@@ -65,6 +65,7 @@ export function PickerColumn({
               />
               <Hint
                 label={ref}
+                whenCut
                 render={<span className="min-w-0 flex-1 leading-snug" />}
               >
                 <span className="block truncate">{modelId}</span>

@@ -134,6 +134,7 @@ export function SkillViewer({
         <div className="flex h-9 shrink-0 items-center gap-1 border-b pr-1 pl-2">
           <Hint
             label={file.dir}
+            whenCut
             render={
               <span className="min-w-0 flex-1 truncate font-mono text-xs text-muted-foreground" />
             }

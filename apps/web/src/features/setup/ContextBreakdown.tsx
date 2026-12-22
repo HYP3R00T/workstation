@@ -241,6 +241,7 @@ function PartRow({
               <Hint
                 key={item.key}
                 label={item.label}
+                whenCut
                 render={<li className="flex items-center gap-2 py-0.5" />}
               >
                 <span className="min-w-0 flex-1 truncate text-muted-foreground">

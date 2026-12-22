@@ -9,7 +9,6 @@ import {
   CodeBlockHeader,
   CodeBlockLine,
   CodeBlockTitle,
-  Hint,
 } from "@workstation/ui";
 import { type ComponentProps, memo } from "react";
 import ReactMarkdown from "react-markdown";
@@ -48,18 +47,13 @@ function InlineCode({ children }: { children: string }) {
   if (open === undefined || !looksLikeFile(children))
     return <code className={cls}>{children}</code>;
   return (
-    <Hint
-      label={`Open ${children}`}
-      render={
-        <button
-          type="button"
-          onClick={() => open(pathOfLink(children))}
-          className={`${cls} cursor-pointer underline decoration-dotted underline-offset-2 hover:bg-accent`}
-        />
-      }
+    <button
+      type="button"
+      onClick={() => open(pathOfLink(children))}
+      className={`${cls} cursor-pointer underline decoration-dotted underline-offset-2 hover:bg-accent`}
     >
       {children}
-    </Hint>
+    </button>
   );
 }
 

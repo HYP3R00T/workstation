@@ -201,7 +201,7 @@ export function BoardCard({
               className="mx-0.5 size-3 fill-current"
             />
           ) : idle ? null : (
-            <RunStateIcon state={state} />
+            <RunStateIcon state={state} named={state.kind === "failed"} />
           )}
           {state.kind === "working"
             ? null

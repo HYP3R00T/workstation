@@ -135,6 +135,7 @@ function StudioRow({
         )}
         <Hint
           label={studio.folder}
+          whenCut
           render={
             <span className="truncate font-mono text-xs text-muted-foreground" />
           }

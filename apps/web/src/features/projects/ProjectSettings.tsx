@@ -111,7 +111,7 @@ export function ProjectSettings({
           </Hint>
         </h1>
         <Hint
-          label={SCOPES.project.hint}
+          label="This project's conversations; over the machine's defaults"
           render={<Badge variant="secondary" className="ml-auto" />}
         >
           <FolderIcon />

@@ -121,7 +121,6 @@ export function StatusBar({
       )}
       {parked.length === 0 ? null : (
         <Segment
-          label={`${parked.length} parked: open ${parked.length === 1 ? "it" : "the first"}`}
           onClick={() => {
             const first = parked[0];
             if (first !== undefined) onOpen?.(first.id);
@@ -132,10 +131,7 @@ export function StatusBar({
         </Segment>
       )}
       {studio === undefined ? null : (
-        <Segment
-          label={`${studio}: open`}
-          onClick={() => shell.selectActivity("studios")}
-        >
+        <Segment onClick={() => shell.selectActivity("studios")}>
           <LayoutGridIcon className="size-3" />
           {studio}
         </Segment>
@@ -143,11 +139,6 @@ export function StatusBar({
       <div className="flex-1" />
       {update?.status === "behind" || update?.running === true ? (
         <Segment
-          label={
-            update.running === true
-              ? "Updating Workstation"
-              : "An update is ready: open About"
-          }
           className="text-foreground"
           onClick={() => shell.openPreferences("about")}
         >
@@ -160,7 +151,11 @@ export function StatusBar({
       {tight.map((item) => (
         <Segment
           key={item.provider}
-          label={`${item.name} ${item.out === undefined ? "is nearly used up" : "reached its limit"}${item.standIn === undefined ? "" : `: work goes to ${item.standIn}`}`}
+          hint={
+            item.standIn === undefined
+              ? undefined
+              : `Work goes to ${item.standIn}`
+          }
           className="text-warning"
           onClick={() => shell.selectActivity("usage")}
         >
@@ -201,23 +196,23 @@ export function StatusBar({
 
 /** One fact: a button that opens the screen behind it. */
 function Segment({
-  label,
+  hint,
   onClick,
   className,
   children,
 }: {
-  label: string;
+  /** A fact its words leave out. */
+  hint?: string | undefined;
   onClick: () => void;
   className?: string;
   children: ReactNode;
 }) {
   return (
     <Hint
-      label={label}
+      label={hint}
       render={
         <button
           type="button"
-          aria-label={label}
           onClick={onClick}
           className={cn(SEGMENT, className)}
         />

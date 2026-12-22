@@ -89,9 +89,9 @@ export const NAV_TITLES: Record<PreferenceTab, string> = {
 };
 
 const PLACE_TITLES = {
-  client: { title: "This browser", hint: "Kept in this browser only" },
-  machine: { title: "Machine", hint: "Kept by the machine's Core" },
-  projects: { title: "Projects", hint: "Each project's own settings" },
+  client: "This browser",
+  machine: "Machine",
+  projects: "Projects",
 } as const;
 
 const OPEN_KEY = "workstation.preferences.groups";
@@ -110,7 +110,7 @@ function storedGroups(): Record<string, boolean> {
 function Group({
   place,
   title = place in PLACE_TITLES
-    ? PLACE_TITLES[place as keyof typeof PLACE_TITLES].title
+    ? PLACE_TITLES[place as keyof typeof PLACE_TITLES]
     : place,
   children,
 }: {

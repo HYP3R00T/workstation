@@ -78,9 +78,8 @@ export function InboxList({ workspace }: { workspace: Workspace | undefined }) {
             {
               value: "needs",
               label: `For you${entries.needs.length === 0 ? "" : ` ${entries.needs.length}`}`,
-              hint: "What needs you",
             },
-            { value: "today", label: "Today", hint: "Done today" },
+            { value: "today", label: "Today" },
             { value: "all", label: "All" },
             {
               value: "work",
