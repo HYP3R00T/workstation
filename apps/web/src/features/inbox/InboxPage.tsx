@@ -1,7 +1,8 @@
 // The Inbox: a list in the side column (Needs you, Done today, All) and the chosen item in the main area, answered in
 // place. A question shows its options there and the answer goes straight to the thread, which keeps running; a
 // failure or a report says what happened and opens its thread. The Work tab is the work ledger: what was handed out
-// and where it stands. Keys: J and K move, 1 to 9 answer, E marks it done, Enter opens the thread.
+// and where it stands. Its keys are listed in
+// the shortcut sheet (palette/page-keys.ts).
 
 import type { Workspace } from "@workstation/protocol";
 import {
@@ -17,7 +18,7 @@ import { CheckIcon, ExternalLinkIcon, InboxIcon } from "lucide-react";
 import { useEffect } from "react";
 import { ago } from "@/lib/ago.ts";
 import { markInboxRead, updateWork } from "@/state/inbox.ts";
-import { Keys, ProposalCard, Question } from "./entry-cards.tsx";
+import { ProposalCard, Question } from "./entry-cards.tsx";
 import { EntryIcon } from "./InboxList.tsx";
 import {
   chosenStore,
@@ -151,14 +152,6 @@ export function InboxPage({
               </div>
             </div>
           )}
-          <p className="flex flex-wrap items-center gap-3 px-1 text-[11px] text-muted-foreground">
-            {chosen.kind === "question" ? (
-              <Keys keys={["1", "–", "9"]} label="answer" />
-            ) : null}
-            <Keys keys={["J", "K"]} label="next and previous" />
-            <Keys keys={["E"]} label="done" />
-            <Keys keys={["↵"]} label="open thread" />
-          </p>
         </div>
       </div>
     </div>

@@ -1,4 +1,4 @@
-// The shortcut sheet (Mod+/): every command that has a key, grouped by area, with the keys in effect now (yours where
+// The shortcut sheet (Mod+/): every command that has a key and the keys of single pages, grouped by area, with the keys in effect now (yours where
 // you changed them). A box finds one by name or key; "Change shortcuts" opens Preferences › Keyboard.
 import {
   Button,
@@ -15,6 +15,7 @@ import { KeyboardIcon, SearchIcon } from "lucide-react";
 import { useState, useSyncExternalStore } from "react";
 import { keysFor, useCommands } from "@/commands/CommandProvider.tsx";
 import { displayChord } from "@/commands/keys.ts";
+import { PAGE_KEYS } from "./page-keys.ts";
 
 let open = false;
 const listeners = new Set<() => void>();
@@ -40,28 +41,25 @@ export function ShortcutSheet() {
   const { registry, rules, platform, run } = useCommands();
   const [query, setQuery] = useState("");
   const words = query.trim().toLowerCase();
-  const rows = registry
+  const commands = registry
     .all()
-    .map((command) => ({
-      command,
-      keys: keysFor(command.id, rules).map((key) =>
-        displayChord(key, platform),
-      ),
+    .map(({ id, category, title }) => ({
+      category,
+      title,
+      keys: keysFor(id, rules).map((key) => displayChord(key, platform)),
     }))
+    .sort((a, b) => a.title.localeCompare(b.title));
+  const rows = [...commands, ...PAGE_KEYS]
     .filter(
-      ({ command, keys }) =>
+      ({ category, title, keys }) =>
         keys.length > 0 &&
         (words === "" ||
-          command.title.toLowerCase().includes(words) ||
-          command.category.toLowerCase().includes(words) ||
+          title.toLowerCase().includes(words) ||
+          category.toLowerCase().includes(words) ||
           keys.some((key) => key.toLowerCase().includes(words))),
     )
-    .sort(
-      (a, b) =>
-        a.command.category.localeCompare(b.command.category) ||
-        a.command.title.localeCompare(b.command.title),
-    );
-  const categories = [...new Set(rows.map((row) => row.command.category))];
+    .sort((a, b) => a.category.localeCompare(b.category));
+  const categories = [...new Set(rows.map((row) => row.category))];
   const close = () => {
     setOpen(false);
     setQuery("");
@@ -111,15 +109,13 @@ export function ShortcutSheet() {
                   </h3>
                   <ul className="flex flex-col">
                     {rows
-                      .filter((row) => row.command.category === category)
-                      .map(({ command, keys }) => (
+                      .filter((row) => row.category === category)
+                      .map(({ title, keys }) => (
                         <li
-                          key={command.id}
+                          key={title}
                           className="flex items-center gap-3 py-1 text-sm"
                         >
-                          <span className="min-w-0 flex-1">
-                            {command.title}
-                          </span>
+                          <span className="min-w-0 flex-1">{title}</span>
                           <span className="flex shrink-0 flex-col items-end gap-1">
                             {keys.map((key) => (
                               <KbdGroup key={key}>

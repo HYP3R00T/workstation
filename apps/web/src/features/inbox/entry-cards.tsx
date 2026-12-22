@@ -1,7 +1,7 @@
 // What an open entry asks of the owner: to decide a proposal or answer a question.
 
 import type { Proposal } from "@workstation/protocol";
-import { Button, Kbd, StatusIcon } from "@workstation/ui";
+import { Button, StatusIcon } from "@workstation/ui";
 import { CheckIcon, Undo2Icon } from "lucide-react";
 import { AskCard } from "@/features/chat/AskCard.tsx";
 import { useConversation } from "@/features/chat/use-conversation.ts";
@@ -129,16 +129,5 @@ export function Question({
         ))
       )}
     </div>
-  );
-}
-
-export function Keys({ keys, label }: { keys: string[]; label: string }) {
-  return (
-    <span className="flex items-center gap-1">
-      {keys.map((key) => (
-        <Kbd key={key}>{key}</Kbd>
-      ))}
-      <span className="ml-0.5">{label}</span>
-    </span>
   );
 }
