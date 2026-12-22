@@ -5,7 +5,7 @@
 import { fileURLToPath } from "node:url";
 import type { ToolGroupEntry } from "../tools/catalog.ts";
 import { adminGroup } from "./admin/admin.ts";
-import { decisionsGroup, imagesGroup } from "./models/tool.ts";
+import { decisionsGroup, imagesGroup, modelsGroup } from "./models/tool.ts";
 import { scheduleGroup } from "./schedule/tool.ts";
 import { webGroup } from "./web/tool.ts";
 
@@ -46,6 +46,14 @@ export const BUILTINS: readonly BuiltinManifest[] = [
       "Lets an agent search the web and read pages as text. Off by default.",
     file: here("./web/tool.ts"),
     group: webGroup,
+  },
+  {
+    id: "models",
+    name: "Models",
+    description:
+      "Lets an agent see which chat, image and decision models it can use.",
+    file: here("./models/tool.ts"),
+    group: modelsGroup,
   },
   {
     id: "images",

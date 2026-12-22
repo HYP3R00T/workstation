@@ -922,8 +922,8 @@ export function apiRoutes(
     if (!known.success) throw new RequestError(404, "No such kind of model.");
     return options.extras.list(known.data);
   });
-  on("GET", "/api/providers/:id/models", (_, id) => ({
-    models: providers.modelsOf(id),
+  on("GET", "/api/providers/:id/models", async (_, id) => ({
+    models: await providers.catalogOf(id),
   }));
   on("POST", "/api/providers/:id/login", async (c, id) =>
     providers.startLogin(id, (await c.body(StartLogin)).method),

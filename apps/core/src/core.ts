@@ -207,13 +207,21 @@ export async function startCore(
     );
     await extras.refresh();
     extraModels.choice = extras;
+    extraModels.picker = () =>
+      preferences.value("models.enabled") as readonly string[];
+    const readCatalogs = () =>
+      void signIns
+        .refreshCatalogs()
+        .then(() => extras.refresh())
+        .catch((error: unknown) =>
+          logger.warn("could not list the image and decision models", {
+            error,
+          }),
+        );
+    readCatalogs();
     signIns.onCredential = (id) => {
       subscriptions.forget(id);
-      void extras.refresh().catch((error: unknown) =>
-        logger.warn("could not list the image and decision models", {
-          error,
-        }),
-      );
+      readCatalogs();
     };
     const secrets = await SecretStore.open(home.secrets, home.secretsKey);
     const rtk = new Rtk();

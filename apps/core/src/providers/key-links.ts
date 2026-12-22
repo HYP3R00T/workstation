@@ -3,6 +3,7 @@
 export const KEY_PAGES: Readonly<Record<string, string>> = {
   anthropic: "https://platform.claude.com/keys/api-keys",
   openai: "https://platform.openai.com/api-keys",
+  "openai-decisions": "https://platform.openai.com/api-keys",
   google: "https://aistudio.google.com/apikey",
   openrouter: "https://openrouter.ai/settings/keys",
   groq: "https://console.groq.com/keys",

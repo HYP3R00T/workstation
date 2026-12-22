@@ -21,6 +21,11 @@ import {
   createFakeExtras,
   FAKE_EXTRAS,
 } from "../../testing/fake-extra-models.ts";
+import {
+  createFakeProvider,
+  FAKE_MODEL,
+  FAKE_PROVIDER,
+} from "../../testing/fake-provider.ts";
 import { allItems, signIn, until } from "../../testing/helpers.ts";
 import { answerLine, picturePath, toQuestion } from "./tool.ts";
 
@@ -111,6 +116,27 @@ describe("the image and decision tools", () => {
       .flatMap((group) => group.tools)
       .find((tool) => tool.name === name);
 
+  const connect = async (provider: string) => {
+    const { login } = await call<{ login?: unknown } & { id: string }>(
+      "POST",
+      `/api/providers/${provider}/login`,
+      { method: "api_key" },
+    ).then(async (started) => ({
+      login: await until(
+        async () => {
+          const state = await call<ProviderState>("GET", "/api/providers");
+          return state.login?.prompt === undefined ? undefined : state.login;
+        },
+        5_000,
+        `the key question of ${started.id}`,
+      ),
+    }));
+    await call("POST", `/api/logins/${login.id}/answer`, {
+      promptId: login.prompt?.id,
+      value: "a-test-key",
+    });
+  };
+
   before(async () => {
     home = await mkdtemp(join(tmpdir(), "workstation-extra-models-test-"));
     core = await startCore({
@@ -119,7 +145,7 @@ describe("the image and decision tools", () => {
       port: 0,
       stubTokensPerSecond: 0,
       stubToolLineDelayMs: 0,
-      extraProviders: [createFakeExtras(calls)],
+      extraProviders: [createFakeExtras(calls), createFakeProvider()],
       log: silentLogger,
     });
     cookie = await signIn(core.url, core.home.token);
@@ -141,24 +167,7 @@ describe("the image and decision tools", () => {
   });
 
   test("connecting an account offers them and picks a model", async () => {
-    const { login } = await call<{ login?: unknown } & { id: string }>(
-      "POST",
-      `/api/providers/${FAKE_EXTRAS}/login`,
-      { method: "api_key" },
-    ).then(async (started) => ({
-      login: await until(
-        async () => {
-          const state = await call<ProviderState>("GET", "/api/providers");
-          return state.login?.prompt === undefined ? undefined : state.login;
-        },
-        5_000,
-        `the key question of ${started.id}`,
-      ),
-    }));
-    await call("POST", `/api/logins/${login.id}/answer`, {
-      promptId: login.prompt?.id,
-      value: "a-test-key",
-    });
+    await connect(FAKE_EXTRAS);
     const found = await until(
       async () => {
         const list = await call<ExtraModels>(
@@ -244,6 +253,47 @@ describe("the image and decision tools", () => {
       answered.output.text,
       "kind: bug (90%; wish 10%)\ndone: no (20% yes)",
     );
+  });
+
+  test("a call can name another model, and list_models says which there are", async () => {
+    const { id } = await start();
+    const listed = await run(id, "list_models", { kind: "decision" });
+    assert.match(listed.output.text, /fake-extras\/decider: the usual one/);
+    assert.match(listed.output.text, /fake-extras\/decider:free: /);
+    const ask = {
+      about: "x",
+      questions: [{ id: "ok", kind: "yes-no", ask: "Is it?" }],
+    };
+    const named = await run(id, "decide", { ...ask, model: "decider:free" });
+    assert.equal(named.output.text, "ok: no (20% yes)");
+    const unknown = await run(id, "decide", { ...ask, model: "oracle" });
+    assert.equal(unknown.isError, true);
+    assert.match(unknown.output.text, /called oracle: list_models/);
+    const picture = await run(id, "decide", { ...ask, images: ["a.png"] });
+    assert.match(picture.output.text, /reads only text/);
+  });
+
+  test("a worker runs on the model its task names", async () => {
+    await connect(FAKE_PROVIDER);
+    await until(
+      async () => {
+        const state = await call<ProviderState>("GET", "/api/providers");
+        return state.providers.find((item) => item.id === FAKE_PROVIDER)
+          ?.connected;
+      },
+      5_000,
+      "the fake account",
+    );
+    await call("PUT", "/api/model", { provider: "stub", modelId: "stub-1" });
+    const { id } = await start();
+    await call("PUT", `/api/conversations/${id}/tools`, {
+      tools: { agent: true },
+    });
+    const done = await run(id, "agent", { task: "Sum up.", model: FAKE_MODEL });
+    assert.match(done.output.text, /^Fake answer to: /);
+    const unknown = await run(id, "agent", { task: "Sum.", model: "oracle" });
+    assert.equal(unknown.isError, true);
+    assert.match(unknown.output.text, /No chat model here is called oracle/);
   });
 
   test("a picked model that is gone is named, not replaced", async () => {

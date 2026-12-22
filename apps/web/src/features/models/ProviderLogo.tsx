@@ -22,6 +22,7 @@ const ICON: Record<string, string> = {
   moonshotai: "moonshot",
   "moonshotai-cn": "moonshot",
   "openai-codex": "codex",
+  "openai-decisions": "openai",
   "opencode-go": "opencode",
   "vercel-ai-gateway": "vercel",
   xiaomi: "xiaomimimo",

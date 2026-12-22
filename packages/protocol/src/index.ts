@@ -403,6 +403,9 @@ export const ProviderInfo = z.object({
   methods: z.array(AuthMethod),
   connected: z.enum(["oauth", "api_key"]).optional(),
   models: z.number().int().nonnegative(),
+  /** How many of those models draw pictures and how many make decisions; the rest chat. */
+  imageModels: z.number().int().nonnegative(),
+  decisionModels: z.number().int().nonnegative(),
   /** How many of those models cost nothing to use (see Core's free-models list). */
   freeModels: z.number().int().nonnegative(),
   /** A page where a person gets an API key for this provider, when Core knows one. */
@@ -418,10 +421,17 @@ export const ModelRef = z.object({
 });
 export type ModelRef = z.infer<typeof ModelRef>;
 
+/** What a model does: answers in a conversation, draws a picture, or answers typed questions about data with odds. */
+export const ModelKind = z.enum(["chat", "image", "decision"]);
+export type ModelKind = z.infer<typeof ModelKind>;
+
 /** `GET /api/providers/:id/models`. */
 export const ModelInfo = z.object({
   id: z.string(),
   name: z.string(),
+  kind: ModelKind,
+  /** The provider to connect to use it, when the sign-in in use here does not reach it. */
+  connectAt: z.string().optional(),
   reasoning: z.boolean(),
   contextWindow: z.number().optional(),
   images: z.boolean(),
@@ -1304,7 +1314,7 @@ export type UpdateSection = z.infer<typeof UpdateSection>;
  * first message's.
  */
 /** Models that do something other than chat: draw a picture, or answer typed questions about some data. */
-export const ExtraModelKind = z.enum(["image", "decision"]);
+export const ExtraModelKind = ModelKind.exclude(["chat"]);
 export type ExtraModelKind = z.infer<typeof ExtraModelKind>;
 
 /** `GET /api/extra-models/:kind`: the models of a kind the owner's accounts reach, and the one its tool uses. */

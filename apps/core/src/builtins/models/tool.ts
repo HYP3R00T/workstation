@@ -1,31 +1,46 @@
-// The tools for models that do not chat: `generate_image` draws a picture into a file, and `decide` asks a decision
-// model typed questions about some data. Each uses the model picked in Preferences › Tools, and neither is offered
-// until an account that has such a model is connected.
+// The tools for the models an agent can use: `generate_image` draws a picture into a file, `decide` asks a decision
+// model typed questions about some data, and `list_models` says which models there are. The first two use the model
+// picked in Preferences › Tools unless the call names another, and are not offered until an account that has such a
+// model is connected.
 import type { ExtraModelKind } from "@workstation/protocol";
 import type {
   ClassifierAnswer,
   ClassifierQuestion,
   ImageContent,
 } from "../../engine/ai.ts";
+import type { Context } from "../../engine/chord-context.ts";
+import type { JsonValue } from "../../engine/chord-json.ts";
 import {
   defineExtension,
   defineTool,
+  type ToolExecutionApi,
   type ToolExecutionResult,
 } from "../../engine/durable.ts";
 import { arr, obj, oneOf, opt, str } from "../../engine/schema.ts";
 import type { ExtraModelChoice } from "../../providers/extra-models.ts";
 import type { ToolGroupEntry } from "../../tools/catalog.ts";
 
-/** What Core lends the tools: which models there are. Set when Core starts. */
-export const extraModels: { choice: ExtraModelChoice | undefined } = {
+/** What Core lends the tools: which models there are, and the owner's model picker. Set when Core starts. */
+export const extraModels: {
+  choice: ExtraModelChoice | undefined;
+  picker: () => readonly string[];
+} = {
   choice: undefined,
+  picker: () => [],
 };
 
 const NOT_READY = "Core is still starting: try again in a moment";
 
-function chosen<K extends ExtraModelKind>(kind: K) {
-  return extraModels.choice?.chosen(kind) ?? { missing: NOT_READY };
+function chosen<K extends ExtraModelKind>(kind: K, asked?: string) {
+  return extraModels.choice?.chosen(kind, asked) ?? { missing: NOT_READY };
 }
+
+const ModelName = opt(
+  str({
+    description:
+      "Another model than the usual one, by a name list_models gives. Leave out unless the task calls for it.",
+  }),
+);
 
 /** Why a group's tools cannot run now, or undefined when they can. */
 const blockedBy = (kind: ExtraModelKind) => () => {
@@ -50,6 +65,31 @@ const formatOf = (bytes: Uint8Array) => {
   return FORMATS.find((format) => start.startsWith(format.starts));
 };
 const MOST_REFERENCE_BYTES = 15 * 1024 * 1024;
+
+/** The pictures at `paths` as a model takes them, or why one cannot be used. */
+async function pictures(
+  paths: readonly string[],
+  env: ToolExecutionApi["env"],
+  context: Context,
+): Promise<ImageContent[] | string> {
+  if (env === undefined) return "There is no folder to read pictures from.";
+  const found: ImageContent[] = [];
+  for (const path of paths) {
+    const read = await env.readBinaryFile(path, context);
+    if (!read.ok) return `Could not read ${path}.`;
+    const format = formatOf(read.value);
+    if (format === undefined)
+      return `${path} is not a PNG, JPEG, WebP or GIF picture.`;
+    if (read.value.byteLength > MOST_REFERENCE_BYTES)
+      return `${path} is over 15 MB.`;
+    found.push({
+      type: "image",
+      mimeType: format.mimeType,
+      data: Buffer.from(read.value).toString("base64"),
+    });
+  }
+  return found;
+}
 
 /**
  * Where picture `n` of an answer is saved: the path asked for, with the ending its format really has (a model asked
@@ -87,34 +127,24 @@ export const generateImage = defineTool({
       }),
     ),
     size: opt(str({ description: "Such as 1K, 2K or 4K. Bigger costs more." })),
+    model: ModelName,
   }),
   subject: ({ path }) => ({ path }),
   execute: async (args, api, context) => {
-    const found = chosen("image");
+    const found = chosen("image", args.model);
     if ("missing" in found) return refusal(`${found.missing}.`);
     const { model } = found;
     const { env } = api;
     if (env === undefined) return refusal("There is no folder to save it in.");
-    const references: ImageContent[] = [];
+    let references: ImageContent[] = [];
     if (args.from !== undefined && args.from.length > 0) {
       if (!model.input.includes("image"))
         return refusal(
-          `${model.name} draws only from a description. Leave out from, or ask the owner to pick another image model in Preferences, Tools.`,
+          `${model.name} draws only from a description. Leave out from, or name a model that takes pictures (list_models says which).`,
         );
-      for (const path of args.from) {
-        const read = await env.readBinaryFile(path, context);
-        if (!read.ok) return refusal(`Could not read ${path}.`);
-        const format = formatOf(read.value);
-        if (format === undefined)
-          return refusal(`${path} is not a PNG, JPEG, WebP or GIF picture.`);
-        if (read.value.byteLength > MOST_REFERENCE_BYTES)
-          return refusal(`${path} is over 15 MB.`);
-        references.push({
-          type: "image",
-          mimeType: format.mimeType,
-          data: Buffer.from(read.value).toString("base64"),
-        });
-      }
+      const read = await pictures(args.from, env, context);
+      if (typeof read === "string") return refusal(read);
+      references = read;
     }
     const result = await api.models.generateImages(
       model,
@@ -138,12 +168,12 @@ export const generateImage = defineTool({
         ),
         ...usage,
       };
-    const pictures = result.output.filter((block) => block.type === "image");
+    const drawn = result.output.filter((block) => block.type === "image");
     const words = result.output
       .flatMap((block) => (block.type === "text" ? [block.text.trim()] : []))
       .filter((text) => text !== "")
       .join("\n");
-    if (pictures.length === 0)
+    if (drawn.length === 0)
       return {
         ...refusal(
           `${model.name} answered without a picture${words === "" ? "." : `: ${words}`}`,
@@ -151,7 +181,7 @@ export const generateImage = defineTool({
         ...usage,
       };
     const saved: string[] = [];
-    for (const [n, picture] of pictures.entries()) {
+    for (const [n, picture] of drawn.entries()) {
       const bytes = Buffer.from(picture.data, "base64");
       const ext =
         formatOf(bytes)?.ext ?? picture.mimeType.split("/")[1] ?? "png";
@@ -170,7 +200,7 @@ export const generateImage = defineTool({
           type: "text" as const,
           text: `Saved ${saved.join(", ")}, drawn by ${model.name}.${words === "" ? "" : `\n${words}`}`,
         },
-        ...pictures,
+        ...drawn,
       ],
       ...usage,
     };
@@ -259,7 +289,7 @@ export function toQuestion(question: {
 export const decide = defineTool({
   name: "decide",
   description:
-    "Ask a small, fast decision model typed questions about some text or data, and get each answer with how sure it is. Good for sorting, labelling, scoring or checking many things the same way, cheaply. It only reads what you give it: no files, tools or conversation. For hard reasoning decide yourself, and a decision that is the owner's stays the owner's.",
+    "Ask a small, fast decision model typed questions about some text or data, and get each answer with how sure it is. Better and far cheaper than judging one by one yourself when many things need the same call: sorting, labelling, scoring, ranking, checking against a rule. In code mode, call it once per item in a loop: each answer comes back as data with its probabilities. It only reads what you give it: no files, tools or conversation. For hard reasoning decide yourself, and a decision that is the owner's stays the owner's.",
   parameters: obj({
     about: str({
       description:
@@ -267,10 +297,20 @@ export const decide = defineTool({
       minLength: 1,
     }),
     questions: arr(Question, { minItems: 1, maxItems: 20 }),
+    images: opt(
+      arr(str(), {
+        description:
+          "Paths of pictures to judge together with about. Not every model takes them.",
+        maxItems: 8,
+      }),
+    ),
+    model: ModelName,
   }),
+  // What a script gets: by question, `choice` or `score` or `probability` (of yes), and how sure the model is.
+  structuredOutputSchema: { type: "object" } as const,
   replay: "safe",
   execute: async (args, api, context) => {
-    const found = chosen("decision");
+    const found = chosen("decision", args.model);
     if ("missing" in found) return refusal(`${found.missing}.`);
     const { model } = found;
     const questions: Record<string, ClassifierQuestion> = {};
@@ -281,9 +321,23 @@ export const decide = defineTool({
       if (typeof question === "string") return refusal(question);
       questions[item.id] = question;
     }
+    let images: ImageContent[] = [];
+    if (args.images !== undefined && args.images.length > 0) {
+      if (!model.input.includes("image"))
+        return refusal(
+          `${model.name} reads only text. Leave out images, or name a model that takes pictures (list_models says which).`,
+        );
+      const read = await pictures(args.images, api.env, context);
+      if (typeof read === "string") return refusal(read);
+      images = read;
+    }
     const result = await api.models.classify(
       model,
-      { state: { about: args.about }, questions },
+      {
+        state: { about: args.about },
+        ...(images.length === 0 ? {} : { images }),
+        questions,
+      },
       context.abortSignal === undefined ? {} : { signal: context.abortSignal },
     );
     const usage = result.usage === undefined ? {} : { usage: result.usage };
@@ -303,10 +357,114 @@ export const decide = defineTool({
             .join("\n"),
         },
       ],
+      structuredOutput: result.answers as unknown as JsonValue,
       ...usage,
     };
   },
 });
+
+const MOST_LISTED = 40;
+const price = (dollars: number) => `$${Number(dollars.toFixed(2))}`;
+
+/** A model as a line the agent reads: its name to pass on, and what sets it apart. */
+function modelLine(
+  model: {
+    provider: string;
+    id: string;
+    input: readonly string[];
+    cost: { input: number; output: number };
+    contextWindow?: number;
+  },
+  usual: boolean,
+): string {
+  const { input, output } = model.cost;
+  return `- ${model.provider}/${model.id}: ${[
+    ...(usual ? ["the usual one"] : []),
+    ...(model.input.includes("image") ? ["takes pictures"] : []),
+    ...(model.contextWindow === undefined
+      ? []
+      : [`${Math.round(model.contextWindow / 1000)}K context`]),
+    ...(input + output > 0
+      ? [`${price(input)} in, ${price(output)} out per million tokens`]
+      : []),
+  ].join(", ")}`;
+}
+
+export const listModels = defineTool({
+  name: "list_models",
+  description:
+    "The models you can use here, by what they do. chat: for a worker you start with the agent tool. image: for generate_image. decision: for decide, small models that only answer typed questions with odds, which makes them the cheapest and steadiest at it. Prices are list prices; a subscription is not billed by them. Look here before building something that needs a model, or when the usual one does not fit.",
+  parameters: obj({
+    kind: oneOf(["chat", "image", "decision"]),
+    find: opt(str({ description: "Only names with this in them." })),
+  }),
+  replay: "safe",
+  execute: async ({ kind, find = "" }, api) => {
+    let models: readonly Parameters<typeof modelLine>[0][];
+    let usual: string | undefined;
+    if (kind === "chat") {
+      const picker = extraModels.picker();
+      const available = await api.models.getAvailable();
+      // The owner's picker first: those are the ones they work with.
+      const rank = (model: { provider: string; id: string }) => {
+        const at = picker.indexOf(`${model.provider}/${model.id}`);
+        return at < 0 ? picker.length : at;
+      };
+      models = [...available].sort((a, b) => rank(a) - rank(b));
+      if (find === "" && picker.length > 0)
+        models = models.filter((model) => rank(model) < picker.length);
+    } else {
+      models = extraModels.choice?.reachable(kind) ?? [];
+      const found = chosen(kind);
+      if (models.length === 0 && "missing" in found)
+        return refusal(`${found.missing}.`);
+      if ("model" in found) usual = `${found.model.provider}/${found.model.id}`;
+    }
+    const matches = models.filter((model) =>
+      `${model.provider}/${model.id}`.includes(find.toLowerCase()),
+    );
+    const more = matches.length - MOST_LISTED;
+    const lines = matches
+      .slice(0, MOST_LISTED)
+      .map((model) =>
+        modelLine(model, `${model.provider}/${model.id}` === usual),
+      );
+    return {
+      output: [
+        {
+          type: "text" as const,
+          text:
+            lines.length === 0
+              ? "No model matches."
+              : `${lines.join("\n")}${more > 0 ? `\n${more} more: narrow it with find.` : ""}`,
+        },
+      ],
+    };
+  },
+});
+
+export function modelsGroup(): ToolGroupEntry {
+  return {
+    id: "models",
+    name: "Models",
+    description: "See which chat, image and decision models can be used.",
+    kind: "builtin",
+    needsFolder: false,
+    tools: [
+      {
+        name: listModels.name,
+        label: "List models",
+        description: "List the models by what they do, with their prices.",
+        enabledByDefault: true,
+      },
+    ],
+    extension: defineExtension({
+      name: "workstation-models",
+      tools: [listModels],
+    }),
+    registrations: [listModels],
+  };
+}
 
 export function imagesGroup(): ToolGroupEntry {
   return {

@@ -22,6 +22,7 @@ import type {
 } from "@workstation/protocol";
 import { controlsFor } from "../conversation/provider-options.ts";
 import type {
+  AnyModel,
   AuthContext,
   AuthEvent,
   AuthInteraction,
@@ -33,6 +34,7 @@ import type {
 import {
   clampThinkingLevel,
   getSupportedThinkingLevels,
+  isModelType,
   type ModelThinkingLevel,
 } from "../engine/ai.ts";
 import { builtinModels } from "../engine/ai-providers.ts";
@@ -41,6 +43,7 @@ import { RequestError } from "../errors.ts";
 import type { Logger } from "../logging/logger.ts";
 import { FileCredentialStore } from "./credentials.ts";
 import { keyPageOf } from "./key-links.ts";
+import { OPENAI_DECISIONS, openaiDecisions } from "./openai-decisions.ts";
 
 /** Providers whose auth comes only from other tools' files (AWS profiles, gcloud application default credentials). */
 const LEFT_OUT = new Set(["amazon-bedrock", "google-vertex"]);
@@ -128,7 +131,12 @@ export class ProviderHost {
       authContext: SEALED_AUTH_CONTEXT,
     });
     for (const id of LEFT_OUT) models.deleteProvider(id);
-    for (const provider of [...options.builtin, ...(options.extra ?? [])]) {
+    const openai = models.getProvider("openai");
+    for (const provider of [
+      ...options.builtin,
+      ...(openai === undefined ? [] : [openaiDecisions(openai)]),
+      ...(options.extra ?? []),
+    ]) {
       models.setProvider(provider);
     }
     return new ProviderHost(models, credentials, options);
@@ -182,15 +190,18 @@ export class ProviderHost {
           });
         }
         const connected = stored.get(provider.id);
+        const models = this.models.getAllModels(provider.id);
+        const count = (test: (model: AnyModel) => boolean) =>
+          models.filter(test).length;
         return {
           id: provider.id,
           name: provider.name,
           methods,
           ...(connected === undefined ? {} : { connected }),
-          models: safeModels(provider).length,
-          freeModels: safeModels(provider).filter((model) =>
-            isFreeModel(provider.id, model),
-          ).length,
+          models: models.length,
+          imageModels: count((model) => isModelType(model, "image")),
+          decisionModels: count((model) => isModelType(model, "classifier")),
+          freeModels: count((model) => isFreeModel(provider.id, model)),
           builtin,
           ...(keyPageOf(provider.id) === undefined ||
           !methods.some((m) => m.type === "api_key")
@@ -277,18 +288,41 @@ export class ProviderHost {
     return () => this.#clients.delete(send);
   }
 
+  /** A provider's chat models. */
   modelsOf(providerId: string): ModelInfo[] {
-    const provider = this.#provider(providerId);
-    return safeModels(provider).map((model) => ({
-      id: model.id,
-      name: model.name,
-      reasoning: model.reasoning === true,
-      ...(typeof model.contextWindow === "number"
-        ? { contextWindow: model.contextWindow }
-        : {}),
-      images: model.input?.includes("image") === true,
-      free: isFreeModel(provider.id, model),
-    }));
+    return this.models
+      .getModels(this.#provider(providerId).id)
+      .map((model) => infoOf(model));
+  }
+
+  /**
+   * Every model of a provider. A picture or decision model the sign-in in use does not reach is
+   * left out, or says where to connect it.
+   */
+  async catalogOf(providerId: string): Promise<ModelInfo[]> {
+    const { id } = this.#provider(providerId);
+    const all = this.models.getAllModels(id);
+    const connected = (await this.#credentials.read(id)) !== undefined;
+    const reached = new Set(
+      connected ? await this.models.getAllAvailable(id) : all,
+    );
+    return all.flatMap((model) => {
+      const info = infoOf(model);
+      if (info.kind === "chat" || reached.has(model)) return [info];
+      return id === "openai" && info.kind === "decision"
+        ? [{ ...info, connectAt: OPENAI_DECISIONS }]
+        : [];
+    });
+  }
+
+  /** Reads the model lists that come from the provider itself (Radius): when Core starts and after a sign-in. */
+  async refreshCatalogs(): Promise<void> {
+    const { errors } = await this.models.refresh();
+    for (const [id, error] of errors)
+      this.#log.warn(`could not read the model list of provider ${id}`, {
+        error,
+      });
+    await this.#changed();
   }
 
   /** Refuses a model that does not exist, or whose provider is not connected. */
@@ -529,12 +563,19 @@ export function redact(text: string): string {
   return text.replace(/[A-Za-z0-9_\-.~+/=]{24,}/g, "[hidden]");
 }
 
-function safeModels(provider: Provider) {
-  try {
-    return provider.getModels();
-  } catch {
-    return [];
-  }
+function infoOf(model: AnyModel): ModelInfo {
+  const chat = isModelType(model, "chat");
+  return {
+    id: model.id,
+    name: model.name,
+    kind: chat ? "chat" : isModelType(model, "image") ? "image" : "decision",
+    reasoning: chat && model.reasoning === true,
+    ...("contextWindow" in model && typeof model.contextWindow === "number"
+      ? { contextWindow: model.contextWindow }
+      : {}),
+    images: model.input?.includes("image") === true,
+    free: isFreeModel(model.provider, model),
+  };
 }
 
 function applyEvent(state: LoginState, event: AuthEvent): void {

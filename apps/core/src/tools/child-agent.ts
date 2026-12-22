@@ -7,7 +7,7 @@ import {
   type Provenance,
   provenance,
 } from "@workstation/protocol";
-import { configureChild, workers } from "../agents/use.ts";
+import { type Cast, configureChild, workers } from "../agents/use.ts";
 import type { Checkout } from "../conversation/checkouts.ts";
 import type { Context } from "../engine/chord-context.ts";
 import type {
@@ -50,20 +50,20 @@ export function withPreface(task: string): string {
 
 /**
  * A new child conversation owned by `ownerTaskId`: a copy of the parent's agent without the tools in `remove`
- * (those that start more agents or ask the owner, which nobody would see in the child), playing `role` when given.
+ * (those that start more agents or ask the owner, which nobody would see in the child), cast as `cast` says.
  */
 export async function createChild(
   tx: Tx,
   parentId: number,
   ownerTaskId: TaskId,
   remove: readonly ToolRegistration[],
-  role?: string,
+  cast: Cast = {},
   checkout?: Checkout,
 ): Promise<ConversationId> {
   const created = await tx.createConversation({
     ownership: { kind: "task", taskId: ownerTaskId },
   });
-  await configureChild(tx, parentId, created.id, remove, role, checkout);
+  await configureChild(tx, parentId, created.id, remove, cast, checkout);
   return created.id;
 }
 

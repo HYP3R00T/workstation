@@ -94,6 +94,21 @@ describe("Model providers", () => {
     assert.ok(models.length > 0);
   });
 
+  test("OpenAI's decision models take a key of their own beside ChatGPT", async () => {
+    const own = (await providers()).providers.find(
+      (p) => p.id === "openai-decisions",
+    );
+    assert.deepEqual(
+      own?.methods.map((m) => m.type),
+      ["api_key"],
+    );
+    assert.equal(own?.models, own?.decisionModels);
+    const kinds = new Set(
+      (await modelsOf("openai-decisions")).map((model) => model.kind),
+    );
+    assert.deepEqual([...kinds], ["decision"]);
+  });
+
   test("ignores API keys in the environment", async () => {
     process.env.OPENAI_API_KEY = "sk-from-the-shell";
     try {

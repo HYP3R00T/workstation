@@ -52,6 +52,12 @@ export const agentTool = defineTool({
           "start: who does it, by an agent's name to play its role. Leave out for a fresh worker.",
       }),
     ),
+    model: opt(
+      str({
+        description:
+          "start: the model it runs on, by a name list_models (chat) gives, such as a cheaper one for routine work. Leave out for its role's own, else yours.",
+      }),
+    ),
     background: opt(
       bool({
         description:
@@ -98,6 +104,7 @@ export const agentTool = defineTool({
           action: "spawn",
           task,
           ...(args.agent === undefined ? {} : { agent: args.agent }),
+          ...(args.model === undefined ? {} : { model: args.model }),
           ...(args.forwardOwnerRequest !== true
             ? {}
             : { forwardOwnerRequest: true }),
@@ -109,6 +116,7 @@ export const agentTool = defineTool({
       {
         task,
         ...(args.agent === undefined ? {} : { agent: args.agent }),
+        ...(args.model === undefined ? {} : { model: args.model }),
         ...(args.forwardOwnerRequest !== true
           ? {}
           : { forwardOwnerRequest: true }),

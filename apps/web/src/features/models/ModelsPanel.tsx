@@ -4,8 +4,11 @@
 // and keeps the credentials; this page only shows what Core asks and sends back the answers. A secret answer is typed
 // into a password field and never shown again.
 import type {
+  ExtraModelKind,
+  ExtraModels,
   LoginState,
   ModelInfo,
+  ModelKind,
   ProviderInfo,
   ProviderState,
 } from "@workstation/protocol";
@@ -33,18 +36,56 @@ import {
   CheckIcon,
   ExternalLinkIcon,
   GiftIcon,
+  ImageIcon,
+  KeyRoundIcon,
+  type LucideIcon,
   PlusIcon,
+  ScaleIcon,
   UnplugIcon,
   XIcon,
 } from "lucide-react";
 import { type FormEvent, type ReactNode, useEffect, useState } from "react";
 import { usePreferences } from "@/features/preferences/use-preferences.tsx";
 import { call } from "../../lib/api.ts";
+import { useFetched } from "../../lib/use-fetched.ts";
 import { ModelLogo, ProviderLogo } from "./ProviderLogo.tsx";
 
 /** "Echo" or "OpenAI · gpt-5.6-sol", for the header. */
 const SELECTED_KEY = "workstation.providers.selected";
-const FREE_ONLY_KEY = "workstation.providers.freeOnly";
+const ONLY_KEY = "workstation.providers.only";
+
+/** What the lists can be narrowed to. */
+type Only = "free" | ExtraModelKind;
+const ONLY: Record<
+  Only,
+  {
+    icon: LucideIcon;
+    label: string;
+    count: (provider: ProviderInfo) => number;
+    has: (model: ModelInfo) => boolean;
+  }
+> = {
+  free: {
+    icon: GiftIcon,
+    label: "Free models",
+    count: (provider) => provider.freeModels,
+    has: (model) => model.free,
+  },
+  decision: {
+    icon: ScaleIcon,
+    label: "Decision models: answer typed questions with odds, for decide",
+    count: (provider) => provider.decisionModels,
+    has: (model) => model.kind === "decision",
+  },
+  image: {
+    icon: ImageIcon,
+    label: "Image models: draw pictures, for generate_image",
+    count: (provider) => provider.imageModels,
+    has: (model) => model.kind === "image",
+  },
+};
+const isOnly = (value: string | null): value is Only =>
+  value !== null && value in ONLY;
 
 export type Run = (
   method: string,
@@ -92,13 +133,14 @@ export function ModelsPanel({ state }: { state: ProviderState | undefined }) {
   );
   const [view, setView] = useState<View>("providers");
   const [list] = usePickerList();
-  // Display only: it hides paid providers and models from these lists, and changes no connection.
-  const [freeOnly, setFreeOnly] = useState(
-    () => localStorage.getItem(FREE_ONLY_KEY) === "1",
-  );
-  const toggleFreeOnly = () => {
-    setFreeOnly(!freeOnly);
-    localStorage.setItem(FREE_ONLY_KEY, freeOnly ? "0" : "1");
+  // Display only: it narrows these lists, and changes no connection.
+  const [only, setOnly] = useState<Only | undefined>(() => {
+    const kept = localStorage.getItem(ONLY_KEY);
+    return isOnly(kept) ? kept : undefined;
+  });
+  const narrow = (next: Only | undefined) => {
+    setOnly(next);
+    localStorage.setItem(ONLY_KEY, next ?? "");
   };
 
   const run: Run = async (method, path, body) => {
@@ -110,7 +152,8 @@ export function ModelsPanel({ state }: { state: ProviderState | undefined }) {
 
   // Core leaves the built-in echo model out once a real provider is connected.
   const all = state?.providers ?? [];
-  const providers = freeOnly ? all.filter((p) => p.freeModels > 0) : all;
+  const providers =
+    only === undefined ? all : all.filter((p) => ONLY[only].count(p) > 0);
   const selected =
     providers.find((provider) => provider.id === selectedId) ??
     providers.find((provider) => provider.id === state?.model.provider) ??
@@ -160,8 +203,8 @@ export function ModelsPanel({ state }: { state: ProviderState | undefined }) {
             providers={providers}
             selected={selected}
             onSelect={select}
-            freeOnly={freeOnly}
-            onToggleFree={toggleFreeOnly}
+            only={only}
+            onOnly={narrow}
             className={shownOn("providers")}
           />
           {selected !== undefined ? (
@@ -169,7 +212,8 @@ export function ModelsPanel({ state }: { state: ProviderState | undefined }) {
               key={selected.id}
               provider={selected}
               state={state}
-              freeOnly={freeOnly}
+              only={only}
+              onProvider={select}
               run={run}
               onBack={() => setView("providers")}
               className={shownOn("models")}
@@ -186,15 +230,15 @@ function ProviderColumn({
   providers,
   selected,
   onSelect,
-  freeOnly,
-  onToggleFree,
+  only,
+  onOnly,
   className,
 }: {
   providers: ProviderInfo[];
   selected: ProviderInfo | undefined;
   onSelect: (id: string) => void;
-  freeOnly: boolean;
-  onToggleFree: () => void;
+  only: Only | undefined;
+  onOnly: (only: Only | undefined) => void;
   className: string;
 }) {
   const [filter, setFilter] = useState("");
@@ -225,7 +269,9 @@ function ProviderColumn({
           </span>
           {provider.builtin ? null : (
             <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-              {freeOnly ? provider.freeModels : provider.models}
+              {only === undefined
+                ? provider.models
+                : ONLY[only].count(provider)}
             </span>
           )}
         </Button>
@@ -245,18 +291,24 @@ function ProviderColumn({
     <div className={`flex min-h-0 min-w-0 flex-col gap-2 ${className}`}>
       <div className="flex items-center gap-2">
         <h3 className="flex-1 text-base font-semibold">Providers</h3>
-        <IconButton
-          label={
-            freeOnly ? "Showing free models only" : "Show free models only"
-          }
-          aria-pressed={freeOnly}
-          className={
-            freeOnly ? "bg-muted text-foreground" : "text-muted-foreground"
-          }
-          onClick={onToggleFree}
-        >
-          <GiftIcon />
-        </IconButton>
+        {(Object.keys(ONLY) as Only[]).map((id) => {
+          const { icon: Icon, label } = ONLY[id];
+          return (
+            <IconButton
+              key={id}
+              label={label}
+              aria-pressed={only === id}
+              className={
+                only === id
+                  ? "bg-muted text-foreground"
+                  : "text-muted-foreground"
+              }
+              onClick={() => onOnly(only === id ? undefined : id)}
+            >
+              <Icon />
+            </IconButton>
+          );
+        })}
       </div>
       <Input
         value={filter}
@@ -275,17 +327,26 @@ function ProviderColumn({
   );
 }
 
+/** What models do, the special ones first: they are few and easily missed among the chat models. */
+const KINDS: { kind: ModelKind; title: string }[] = [
+  { kind: "decision", title: "Make decisions" },
+  { kind: "image", title: "Draw pictures" },
+  { kind: "chat", title: "Chat and work" },
+];
+
 function ModelColumn({
   provider,
   state,
-  freeOnly,
+  only,
+  onProvider,
   run,
   onBack,
   className,
 }: {
   provider: ProviderInfo;
   state: ProviderState;
-  freeOnly: boolean;
+  only: Only | undefined;
+  onProvider: (id: string) => void;
   run: Run;
   onBack: () => void;
   className: string;
@@ -293,6 +354,7 @@ function ModelColumn({
   const [models, setModels] = useState<ModelInfo[] | undefined>();
   const [filter, setFilter] = useState("");
   const [list, setList] = usePickerList();
+  // biome-ignore lint/correctness/useExhaustiveDependencies: what a sign-in reaches changes when it is made or ended.
   useEffect(() => {
     let live = true;
     void fetch(`/api/providers/${provider.id}/models`)
@@ -306,9 +368,11 @@ function ModelColumn({
     return () => {
       live = false;
     };
-  }, [provider.id]);
+  }, [provider.id, provider.connected, provider.models]);
   const words = filter.trim().toLowerCase();
-  const visible = (models ?? []).filter((model) => !freeOnly || model.free);
+  const visible = (models ?? []).filter(
+    (model) => only === undefined || ONLY[only].has(model),
+  );
   const shown = visible.filter(
     (model) =>
       words === "" ||
@@ -316,6 +380,77 @@ function ModelColumn({
       model.name.toLowerCase().includes(words),
   );
   const signingIn = state.login?.status === "running";
+  const groups = KINDS.map((group) => ({
+    ...group,
+    models: shown.filter((model) => model.kind === group.kind),
+  })).filter((group) => group.models.length > 0);
+  const row = (model: ModelInfo) => {
+    const ref = `${provider.id}/${model.id}`;
+    const added = provider.builtin || list.includes(ref);
+    return (
+      <Hint
+        key={model.id}
+        label={model.id}
+        render={
+          <li className="flex min-h-9 items-center gap-3 rounded-md px-2 hover:bg-muted/60" />
+        }
+      >
+        <ModelLogo
+          provider={provider.id}
+          providerName={provider.name}
+          modelId={model.id}
+        />
+        <span className="min-w-0 flex-1 truncate">{model.name}</span>
+        <span className="hidden shrink-0 gap-1 @lg/models:flex">
+          {model.kind === "decision" ? <Trait>Decides</Trait> : null}
+          {model.kind === "image" ? <Trait>Draws</Trait> : null}
+          {model.free && only !== "free" ? <Trait>Free</Trait> : null}
+          {model.reasoning ? <Trait>Thinks</Trait> : null}
+          {model.images ? <Trait>Sees images</Trait> : null}
+          {model.contextWindow === undefined ? null : (
+            <Trait>{contextLabel(model.contextWindow)}</Trait>
+          )}
+        </span>
+        {provider.builtin ? (
+          <span className="w-28 shrink-0 text-right text-xs text-muted-foreground">
+            Always in your picker
+          </span>
+        ) : model.connectAt !== undefined ? (
+          <Hint
+            label="This sign-in does not reach it: it needs an API key of its own, which leaves the sign-in as it is."
+            render={
+              <Button
+                variant="ghost"
+                size="xs"
+                className="w-28 shrink-0 justify-start text-muted-foreground"
+                onClick={() => onProvider(model.connectAt as string)}
+              />
+            }
+          >
+            <KeyRoundIcon />
+            Needs a key
+          </Hint>
+        ) : provider.connected === undefined ? null : model.kind !== "chat" ? (
+          <UseButton kind={model.kind} model={ref} />
+        ) : (
+          <Button
+            variant={added ? "secondary" : "ghost"}
+            size="xs"
+            aria-pressed={added}
+            className={`w-28 shrink-0 justify-start ${added ? "" : "text-muted-foreground"}`}
+            onClick={() =>
+              setList(
+                added ? list.filter((item) => item !== ref) : [...list, ref],
+              )
+            }
+          >
+            {added ? <CheckIcon /> : <PlusIcon />}
+            {added ? "In your picker" : "Add to picker"}
+          </Button>
+        )}
+      </Hint>
+    );
+  };
   return (
     <div
       className={`@container/models flex min-h-0 min-w-0 flex-col gap-3 ${className}`}
@@ -419,62 +554,67 @@ function ModelColumn({
             : "No model matches."}
         </p>
       ) : null}
-      <ul
-        aria-label={`${provider.name} models`}
-        className="relative -mx-2 flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-2"
-      >
-        {shown.map((model) => {
-          const ref = `${provider.id}/${model.id}`;
-          const added = provider.builtin || list.includes(ref);
-          return (
-            <Hint
-              key={model.id}
-              label={model.id}
-              render={
-                <li className="flex min-h-9 items-center gap-3 rounded-md px-2 hover:bg-muted/60" />
-              }
+      <div className="relative -mx-2 min-h-0 flex-1 overflow-y-auto px-2">
+        {groups.map(({ kind, title, models: items }) => (
+          <div key={kind} className="pb-3">
+            {groups.length > 1 ? (
+              <h5 className="px-2 pt-1 pb-1 text-xs font-semibold text-foreground/80">
+                {title}
+              </h5>
+            ) : null}
+            <ul
+              aria-label={`${provider.name}: ${title}`}
+              className="flex flex-col gap-0.5"
             >
-              <ModelLogo
-                provider={provider.id}
-                providerName={provider.name}
-                modelId={model.id}
-              />
-              <span className="min-w-0 flex-1 truncate">{model.name}</span>
-              <span className="hidden shrink-0 gap-1 @lg/models:flex">
-                {model.free && !freeOnly ? <Trait>Free</Trait> : null}
-                {model.reasoning ? <Trait>Thinks</Trait> : null}
-                {model.images ? <Trait>Images</Trait> : null}
-                {model.contextWindow === undefined ? null : (
-                  <Trait>{contextLabel(model.contextWindow)}</Trait>
-                )}
-              </span>
-              {provider.builtin ? (
-                <span className="w-28 shrink-0 text-right text-xs text-muted-foreground">
-                  Always in your picker
-                </span>
-              ) : provider.connected === undefined ? null : (
-                <Button
-                  variant={added ? "secondary" : "ghost"}
-                  size="xs"
-                  aria-pressed={added}
-                  className={`w-28 shrink-0 justify-start ${added ? "" : "text-muted-foreground"}`}
-                  onClick={() =>
-                    setList(
-                      added
-                        ? list.filter((item) => item !== ref)
-                        : [...list, ref],
-                    )
-                  }
-                >
-                  {added ? <CheckIcon /> : <PlusIcon />}
-                  {added ? "In your picker" : "Add to picker"}
-                </Button>
-              )}
-            </Hint>
-          );
-        })}
-      </ul>
+              {items.map(row)}
+            </ul>
+          </div>
+        ))}
+      </div>
     </div>
+  );
+}
+
+const USES = {
+  decision: { key: "tools.decisionModel", use: "Decide with", used: "Decides" },
+  image: { key: "tools.imageModel", use: "Draw with", used: "Draws" },
+} as const;
+
+/** Makes a model the one its tool uses, or gives the choice back to Core. */
+function UseButton({ kind, model }: { kind: ExtraModelKind; model: string }) {
+  const preferences = usePreferences();
+  const { key, use, used } = USES[kind];
+  const picked = String(preferences.value(key) ?? "");
+  const { value } = useFetched<ExtraModels>(
+    `/api/extra-models/${kind}`,
+    0,
+    picked,
+  );
+  const on = (picked === "" ? value?.using : picked) === model;
+  return (
+    <Hint
+      label={
+        !on
+          ? "Agents use it unless they name another"
+          : picked === ""
+            ? "Core picked it: agents use it unless they name another"
+            : "Your choice: press to let Core pick again"
+      }
+      render={
+        <Button
+          variant={on ? "secondary" : "ghost"}
+          size="xs"
+          aria-pressed={on}
+          className={`w-28 shrink-0 justify-start ${on ? "" : "text-muted-foreground"}`}
+          onClick={() =>
+            void preferences.set(key, picked === model ? null : model)
+          }
+        />
+      }
+    >
+      {on ? <CheckIcon /> : <PlusIcon />}
+      {on ? used : use}
+    </Hint>
   );
 }
 
@@ -618,7 +758,11 @@ export function LoginDialog({
             </DialogTitle>
             <DialogDescription>
               {login.status === "done"
-                ? "Add its models to the model picker from the list beside it."
+                ? provider !== undefined &&
+                  provider.imageModels + provider.decisionModels >=
+                    provider.models
+                  ? "Agents can use its models from their next message."
+                  : "Add its models to the model picker from the list beside it."
                 : login.status === "running"
                   ? "Core runs the sign-in and keeps the credential; it is never shown back here."
                   : "Nothing was saved."}

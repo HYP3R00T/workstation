@@ -3,13 +3,7 @@
 // parent stops it too, and the call parks on Durable's `SubmissionSettled` signal while the child works, so it holds
 // no process and survives a restart. Durable's README, "Abort and Subagents".
 
-import {
-  agentDefs,
-  agentRole,
-  branchLine,
-  findAgent,
-  workers,
-} from "../agents/use.ts";
+import { agentDefs, branchLine, castAgent, workers } from "../agents/use.ts";
 import { adminTools } from "../builtins/kernel.ts";
 import { endTurn } from "../conversation/folder-lock.ts";
 import {
@@ -54,24 +48,20 @@ export const subagentTool = defineTool({
           "The name of an agent from the agents list, to play its role on this task.",
       }),
     ),
+    model: opt(str()),
   }),
   // A rerun after a crash finds the same child and the same submission.
   replay: "safe",
   async execute(args, api, context) {
     const task = args.task;
-    let role: string | undefined;
-    if (args.agent !== undefined) {
-      const found = findAgent(
-        await agentDefs.lookup(api.conversationId),
-        args.agent,
-      );
-      if ("error" in found)
-        return {
-          output: [{ type: "text", text: found.error }],
-          isError: true,
-        };
-      role = agentRole(found.agent);
-    }
+    const cast = await castAgent(
+      api.conversationId,
+      args.agent,
+      args.model,
+      api.models,
+    );
+    if ("error" in cast)
+      return { output: [{ type: "text", text: cast.error }], isError: true };
     const settled = await api.readSignal(
       SubmissionSettled,
       "answered",
@@ -145,7 +135,7 @@ export const subagentTool = defineTool({
         api.conversationId,
         api.taskId,
         withoutStarters(),
-        role,
+        cast,
         checkout,
       );
     }, context);
