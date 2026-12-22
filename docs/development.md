@@ -30,6 +30,7 @@ Mise tasks are the front door. Run `mise tasks` to list them.
 - `mise run server:core` starts Core alone, at <http://127.0.0.1:7431>, and restarts it when a file changes.
 - `mise run server:web` starts the web UI dev server alone, at <http://127.0.0.1:5173>. It passes `/api` and `/login` to Core.
 - `mise run start` builds the web UI, then runs Core serving it at <http://127.0.0.1:7431>.
+- `mise run pi:news` lists what is new in pi since the version Workstation runs. See [Upgrading pi](pi-upgrades.md).
 - `mise run login` prints a fresh login link for the running Core.
 - `mise run check` runs every prek hook, type-checks, tests and builds.
 - `mise run typecheck`, `mise run test`, `mise run lint` and `mise run build` run one step each.
