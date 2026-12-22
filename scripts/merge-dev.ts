@@ -13,8 +13,8 @@
 //    fast-forward, a graceful restart and a health check; if Core is not healthy, the snapshot and the previous commit
 //    come back and Core starts again.
 //
-// Every run appends one JSON line to `<home>/core/merges.jsonl`, prints it, and settles the ledger row given with
-// --work. Only one merge runs at a time.
+// Every run appends one JSON line to `<home>/core/merges.jsonl` and prints it. Core replays managed outcomes
+// to notify and settle the ledger row given with --work. Only one merge runs at a time.
 import { execFileSync } from "node:child_process";
 import {
   appendFileSync,
@@ -28,7 +28,6 @@ import {
 import { homedir, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { settleMerge } from "../apps/core/src/conversation/merge-settle.ts";
 import {
   alive,
   git,
@@ -193,12 +192,5 @@ const line = JSON.stringify({
 });
 // A leading newline separates this record from an earlier append interrupted mid-line.
 appendFileSync(report, `\n${line}\n`, { mode: 0o600 });
-if (
-  values.work !== undefined &&
-  !(await settleMerge(home, values.work, outcome))
-)
-  console.error(
-    `Could not settle work ${values.work}; the merge outcome is in ${report}.`,
-  );
 console.log(line);
 process.exitCode = outcome.ok ? 0 : 1;
