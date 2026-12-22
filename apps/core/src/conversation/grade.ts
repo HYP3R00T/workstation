@@ -28,6 +28,8 @@ const FAILED =
 
 const ok = (run: ToolRun) => !run.isError && !FAILED.test(run.output);
 
+const PUSH_CLAIM = /\bpushed\b/i;
+
 /** What a claim in a report looks like, and the tool run that would back it up. */
 const CLAIMS: {
   claim: RegExp;
@@ -45,7 +47,7 @@ const CLAIMS: {
       "The report says the work was committed, but no git commit succeeded in the tool output.",
   },
   {
-    claim: /\bpushed\b/i,
+    claim: PUSH_CLAIM,
     evidence: (run) =>
       /\bgit\b[^\n]*\bpush\b/.test(run.command) &&
       !run.isError &&
@@ -74,8 +76,15 @@ const WRITES = new Set(["write", "edit"]);
 
 /** Grades a worker's report against its tool runs. */
 export function gradeReport(report: string, runs: readonly ToolRun[]): Grade {
+  // A denial is not a claim that a push happened. Keep other sentences (including positive claims) intact.
+  const pushClaims = report.replace(
+    /\b(?:(?:not|never)\s+(?:been\s+)?pushed|(?:nothing|no\s+(?:changes|commits|files|code))\s+(?:was|were|has been|have been)\s+pushed)\b/gi,
+    "",
+  );
   const failures = CLAIMS.filter(
-    (item) => item.claim.test(report) && !runs.some(item.evidence),
+    (item) =>
+      item.claim.test(item.claim === PUSH_CLAIM ? pushClaims : report) &&
+      !runs.some(item.evidence),
   ).map((item) => item.missing);
   const changed = runs.some(
     (run) =>

@@ -93,6 +93,18 @@ export const subagentTool = defineTool({
         false,
       );
       await workers.asking(record.conversationId, report.asks);
+      await workers.reported({
+        key: `subagent:${api.taskId}`,
+        parentId: api.conversationId,
+        childId: record.conversationId,
+        text: report.text,
+        outcome: report.failed
+          ? "stopped"
+          : report.asks
+            ? "questions"
+            : "answered",
+        deliveredToWaiter: true,
+      });
       const branch = branchLine(record.conversationId);
       return {
         output: [
@@ -143,11 +155,20 @@ export const subagentTool = defineTool({
     await workers.register(api.conversationId, child, task, checkout);
     await api.details({ conversationId: child }, context);
     const handle = await api.conversation(child, context);
-    if (handle === undefined)
+    if (handle === undefined) {
+      await workers.reported({
+        key: `subagent:${api.taskId}`,
+        parentId: api.conversationId,
+        childId: child,
+        text: "The subagent could not start.",
+        outcome: "stopped",
+        deliveredToWaiter: true,
+      });
       return {
         output: [{ type: "text", text: "The subagent could not start." }],
         isError: true,
       };
+    }
     await handle.submit(
       {
         type: "input",

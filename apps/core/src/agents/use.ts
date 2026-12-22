@@ -182,6 +182,7 @@ export const workers: {
     childId: number;
     text: string;
     outcome: "answered" | "questions" | "stopped";
+    deliveredToWaiter?: boolean;
   }) => Promise<void>;
   /**
    * Grades a child's finished answer against its tool calls (src/conversation/grade.ts) and records the outcome on its

@@ -251,7 +251,6 @@ import {
 } from "./proposals.ts";
 import { type SearchHit, SearchIndex } from "./search.ts";
 import {
-  markRedo,
   outcomeOf,
   outcomeRollup,
   putWork,
@@ -730,6 +729,7 @@ export class ConversationHost {
             : "failed",
         report.text,
       );
+      if (report.deliveredToWaiter) return;
       await this.addInbox({
         key: report.key,
         kind: "worker_report",
@@ -1444,10 +1444,15 @@ export class ConversationHost {
           : workByHandoff(work, input.handoff);
       if (same !== undefined) return { state, result: same };
       const now = Date.now();
-      const earlier =
+      const previous =
         input.followUp === undefined
           ? undefined
           : workByHandoff(work, input.followUp);
+      // A completed handoff is a separate piece of work; keep its result intact.
+      const earlier =
+        previous?.state === "done" || previous?.state === "failed"
+          ? undefined
+          : previous;
       const item: WorkItem =
         earlier !== undefined
           ? {
@@ -1483,13 +1488,16 @@ export class ConversationHost {
               createdAt: now,
               updatedAt: now,
             };
+      if (
+        earlier !== undefined &&
+        item.state !== "done" &&
+        item.state !== "failed"
+      )
+        delete item.outcome;
       return {
         state: {
           ...state,
-          work: putWork(
-            earlier === undefined ? markRedo(work, item, now) : work,
-            item,
-          ),
+          work: putWork(work, item),
         },
         result: item,
       };
@@ -1645,6 +1653,7 @@ export class ConversationHost {
               ? {}
               : {
                   state: item.ok ? "done" : "failed",
+                  outcome: item.ok ? "good" : "failed",
                   result,
                   updatedAt: Date.now(),
                 }),
@@ -1818,6 +1827,7 @@ export class ConversationHost {
         ...(outcome === undefined ? {} : { outcome }),
         updatedAt: Date.now(),
       };
+      if (!ends) delete item.outcome;
       if (
         (next === "done" || next === "failed") &&
         ["after-work", "both"].includes(this.#improvements())
@@ -2599,6 +2609,7 @@ export class ConversationHost {
             ...(outcome === undefined ? {} : { outcome }),
             updatedAt: Date.now(),
           };
+          if (next !== "done") delete settled.outcome;
           changed = {
             ...this.#state,
             work: putWork(this.#state.work ?? [], settled),
@@ -3278,7 +3289,7 @@ export class ConversationHost {
         state: {
           ...state,
           conversations: [...state.conversations, worker],
-          work: putWork(markRedo(state.work ?? [], row, now), row),
+          work: putWork(state.work ?? [], row),
         },
         result: undefined,
       };

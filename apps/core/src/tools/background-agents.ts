@@ -229,6 +229,20 @@ export const AgentMessage = defineTask<
       const waited = await runtime.readSignal(AgentWaited, "waited", context);
       if (waited?.kind === "value") {
         const waiter = waited.value.taskId as TaskId;
+        // Settle before the reporter becomes terminal, so a crash cannot strand the row after delivery.
+        if (!cancelledBeforeStart)
+          await workers.reported({
+            key: `agent-report:${runtime.taskId}`,
+            parentId: runtime.conversationId,
+            childId: task.input.child,
+            text: report.text,
+            outcome: report.failed
+              ? "stopped"
+              : report.asks
+                ? "questions"
+                : "answered",
+            deliveredToWaiter: true,
+          });
         // A live waiter collects the reporter's terminal outcome. A failed or stopped waiter leaves the report to the parent.
         let taken = false;
         await runtime.commit(async (tx) => {

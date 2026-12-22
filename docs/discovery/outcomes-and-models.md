@@ -12,7 +12,7 @@ Each work row (`state.work`, `apps/core/src/conversation/work.ts`) carries:
 | `model`, `thinking`, `tokens` | Taken when the row ends from the conversation that did it: its model, thinking level and the tokens its usage document counted. |
 | `outcome`                     | good, ok, redo or failed. Set when the row ends: done is good and failed is failed, unless the grade or the coordinator set it. |
 
-The same task recorded again for the same project within 24 hours (titles sharing most of their words) marks the earlier finished row as redo: a task that comes back did not hold. A row with no conversation of its own counts under its owner.
+A later task, even with the same title, does not change an earlier row’s outcome. A follow-up to completed work gets its own row. A row with no conversation of its own counts under its owner. Existing historical outcomes are not rewritten.
 
 `outcomeRollup` groups the last seven days of finished rows by kind and model. One line of it goes into the coordinator's briefing (a Lead sees only its project), and the Usage page shows it as a bar per kind and model.
 
