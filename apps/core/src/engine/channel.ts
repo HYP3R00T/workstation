@@ -49,17 +49,6 @@ const context: Context = BACKGROUND_CONTEXT;
 
 type Client = (event: ServerEvent) => void;
 
-/** Whether two tool lists hold the same tools in the same order. */
-function _sameNames(
-  have: readonly { name: string }[],
-  want: readonly { name: string }[],
-): boolean {
-  return (
-    have.length === want.length &&
-    have.every((tool, index) => tool.name === want[index]?.name)
-  );
-}
-
 /**
  * The questions a conversation waits on now, for Core's question index: each with the background agent its call links
  * it to, and every call that is still asleep (a question whose call no longer sleeps is not waiting anymore).

@@ -14,7 +14,8 @@ import type {
 /** Finished rows kept, newest first; open rows are always kept. */
 const FINISHED_KEEP = 200;
 
-const finished = (state: WorkState) => state === "done" || state === "failed";
+export const finished = (state: WorkState) =>
+  state === "done" || state === "failed";
 
 /** The title of a row from a task's text: its first line, cut to fit. */
 export function workTitle(task: string): string {

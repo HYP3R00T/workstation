@@ -149,11 +149,13 @@ import { createNodePiImages } from "../engine/durable-pi-images.ts";
 import { openNodeSqliteStorage } from "../engine/durable-sqlite.ts";
 import type { ImageProcessor } from "../engine/durable-tools.ts";
 import {
+  addUsage,
   PROJECT_UPDATE_ENTRY,
   QUESTION_ANSWER_ENTRY,
   toUsage,
   USER_ENTRY,
   type UserEntryData,
+  ZERO_USAGE,
 } from "../engine/mapping.ts";
 import { projectFilePath, readProjectFile } from "../files/project-files.ts";
 import { listProjectPaths } from "../files/project-paths.ts";
@@ -281,6 +283,7 @@ import {
   workstationRoot,
 } from "./folders.ts";
 import type { ExtraSettings } from "./harness-settings.ts";
+import { MergeRecovery } from "./merge-recovery.ts";
 import { mergeOutcomeMessage } from "./merge-settle.ts";
 import { controlsFor, providerOptionsExtension } from "./provider-options.ts";
 import { Reports } from "./reports.ts";
@@ -464,6 +467,17 @@ type WorkspaceClient = (workspace: Workspace) => void;
 /** A rough token estimate: four characters a token. */
 const tokens = (chars: number) => Math.ceil(chars / 4);
 
+/** `items` with the one called `id` changed. */
+function replaced<T extends { id: string | number }>(
+  items: readonly T[],
+  id: T["id"],
+  next: T | ((item: T) => T),
+): T[] {
+  return items.map((item) =>
+    item.id !== id ? item : typeof next === "function" ? next(item) : next,
+  );
+}
+
 /** Whether two tool lists hold the same tools in the same order. */
 function sameNames(
   have: readonly { name: string }[],
@@ -510,11 +524,7 @@ export class ConversationHost {
   #activity = new Map<number, { since: number; waiting: boolean }>();
   /** Set while Core stops gracefully: no new turns start. */
   #draining = false;
-  #mergeTimer: ReturnType<typeof setInterval> | undefined;
-  #mergeScan: Promise<void> | undefined;
-  readonly #mergeJournal: string;
-  readonly #replayedMerges = new Set<string>();
-  readonly #interruptedMerges = new Set<string>();
+  readonly #merges: MergeRecovery;
   /** The folders Athena's own edits hold now (refuseEdit). */
   readonly #editTurns = new Set<string>();
   /** Why each conversation's last run ended without an answer, read from Durable when it stops being busy. */
@@ -556,7 +566,41 @@ export class ConversationHost {
     const home =
       options.workstationHome ?? dirname(dirname(options.storagePath));
     const machineHome = options.machineHome ?? home;
-    this.#mergeJournal = join(machineHome, "core", "merges.jsonl");
+    this.#merges = new MergeRecovery(
+      join(machineHome, "core", "merges.jsonl"),
+      {
+        work: () => this.#state.work ?? [],
+        stopping: () => this.#draining,
+        exists: (id) => this.resolve(id) !== undefined,
+        tell: async (id, requestId, text) => {
+          const { conversation } = await this.#channel(id);
+          await conversation.commit(async (tx) => {
+            await conversation.admit(tx, {
+              type: "input",
+              requestId,
+              whenBusy: "followUp",
+              onAbort: "keep",
+              entry: { kind: QUESTION_ANSWER_ENTRY, data: { text } },
+              content: mergeOutcomeMessage(text),
+            });
+          }, context);
+        },
+        update: (id, update) =>
+          this.#change(async (state) => {
+            const work = state.work ?? [];
+            const row = work.find((item) => item.id === id);
+            const next = row && update(row);
+            return {
+              state:
+                next === undefined
+                  ? state
+                  : { ...state, work: putWork(work, next) },
+              result: undefined,
+            };
+          }),
+      },
+      options.log,
+    );
     this.#skills = new SkillService({
       ...(options.userHome === undefined ? {} : { userHome: options.userHome }),
       workstationHome: home,
@@ -899,7 +943,7 @@ export class ConversationHost {
       // Continue whatever the last process left unfinished, such as an answer a crash cut off.
       if (options.resume !== false) {
         harness.resume();
-        host.#startMergeRecovery();
+        host.#merges.start();
       }
       void ended.then((found) => host.#closeEndedWorkers(found));
       return host;
@@ -1102,7 +1146,11 @@ export class ConversationHost {
   }
 
   /** Asks the background model one question and returns its text. */
-  async #askBackground(system: string, text: string): Promise<string> {
+  async #askBackground(
+    system: string,
+    text: string,
+    limits = { maxTokens: 2000, timeout: 120_000 },
+  ): Promise<string> {
     const model = this.#backgroundModel();
     if (model === undefined)
       throw new WorkspaceError(
@@ -1115,7 +1163,10 @@ export class ConversationHost {
         systemPrompt: system,
         messages: [{ role: "user", content: text, timestamp: Date.now() }],
       },
-      { maxTokens: 2000, signal: AbortSignal.timeout(120_000) },
+      {
+        maxTokens: limits.maxTokens,
+        signal: AbortSignal.timeout(limits.timeout),
+      },
     );
     if (answer.stopReason === "error")
       throw new WorkspaceError(
@@ -1331,232 +1382,6 @@ export class ConversationHost {
     )
       await this.#reconcileStandalone([row.conversationId]);
     return row;
-  }
-
-  /** Replay the detached merge journal until each managed result has a durable conversation submission. */
-  #startMergeRecovery(): void {
-    const scan = () => {
-      if (this.#draining || this.#mergeScan !== undefined) return;
-      this.#mergeScan = this.#recoverMerges()
-        .catch((error: unknown) =>
-          this.#log.warn("merge recovery failed", { error }),
-        )
-        .finally(() => {
-          this.#mergeScan = undefined;
-        });
-    };
-    scan();
-    this.#mergeTimer = setInterval(scan, 5000).unref();
-  }
-
-  async #recoverMerges(): Promise<void> {
-    let contents: string;
-    try {
-      contents = await readFile(this.#mergeJournal, "utf8");
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === "ENOENT") return;
-      throw error;
-    }
-    // Check all terminal records first: an attempt may have completed since its start was written.
-    const started = new Map<string, number[]>();
-    const completed = new Set<string>();
-    for (const line of contents.split("\n").slice(0, -1)) {
-      try {
-        const item = JSON.parse(line) as Record<string, unknown>;
-        if (typeof item.work !== "string") continue;
-        if (
-          item.event === "started" &&
-          Number.isSafeInteger(item.pid) &&
-          (item.pid as number) > 0
-        ) {
-          started.set(item.work, [
-            ...(started.get(item.work) ?? []),
-            item.pid as number,
-          ]);
-        } else if (
-          typeof item.ok === "boolean" &&
-          typeof item.step === "string" &&
-          typeof item.detail === "string"
-        )
-          completed.add(item.work);
-      } catch {
-        /* An incomplete or malformed record cannot prove an outcome. */
-      }
-    }
-    // Only complete JSON lines are visible: an append interrupted midway can finish on the next scan.
-    for (const line of contents.split("\n").slice(0, -1)) {
-      let value: unknown;
-      try {
-        value = JSON.parse(line);
-      } catch {
-        continue;
-      }
-      if (typeof value !== "object" || value === null) continue;
-      const item = value as Record<string, unknown>;
-      if (
-        typeof item.work !== "string" ||
-        typeof item.ok !== "boolean" ||
-        typeof item.step !== "string" ||
-        typeof item.detail !== "string"
-      )
-        continue;
-      if (this.#replayedMerges.has(item.work)) continue;
-      try {
-        const row = (this.#state.work ?? []).find(
-          (work) => work.id === item.work,
-        );
-        if (
-          row?.owner !== "athena" ||
-          row.requestedBy === undefined ||
-          this.resolve(row.requestedBy) === undefined
-        )
-          continue;
-        if (row.mergeRecovery === "outcome") {
-          this.#replayedMerges.add(item.work);
-          continue;
-        }
-        const recipient = row.requestedBy;
-        const result = `${item.step}: ${item.detail}`.slice(0, 2000);
-        const text = `Managed merge ${item.ok ? "succeeded" : "failed"} [work:${row.id}]: ${result}`;
-        const conversation = (await this.#channel(recipient)).conversation;
-        await conversation.commit(async (tx) => {
-          await conversation.admit(tx, {
-            type: "input",
-            requestId: `merge-outcome:${row.id}`,
-            whenBusy: "followUp",
-            onAbort: "keep",
-            entry: { kind: QUESTION_ANSWER_ENTRY, data: { text } },
-            content: mergeOutcomeMessage(text),
-          });
-        }, context);
-        // Admission is durable before settlement. A crash between them is repaired by replaying this journal line.
-        await this.#change(async (workspace) => {
-          const current = (workspace.work ?? []).find(
-            (work) => work.id === row.id,
-          );
-          if (current === undefined || current.mergeRecovery === "outcome")
-            return { state: workspace, result: undefined };
-          const terminal =
-            current.state === "done" || current.state === "failed";
-          const updated: WorkItem = {
-            ...current,
-            mergeRecovery: "outcome",
-            ...(terminal
-              ? {}
-              : {
-                  state: item.ok ? "done" : "failed",
-                  outcome: item.ok ? "good" : "failed",
-                  result,
-                  updatedAt: Date.now(),
-                }),
-          };
-          return {
-            state: {
-              ...workspace,
-              work: putWork(workspace.work ?? [], updated),
-            },
-            result: undefined,
-          };
-        });
-        this.#replayedMerges.add(item.work);
-      } catch (error) {
-        this.#log.warn(
-          `merge outcome ${item.work} could not be delivered; will retry`,
-          { error },
-        );
-      }
-    }
-    for (const [work, pids] of started) {
-      if (completed.has(work) || this.#interruptedMerges.has(work)) continue;
-      // A live (or inaccessible) process might still append a final result. Never rerun the merge.
-      const alive = (pid: number) => {
-        try {
-          process.kill(pid, 0);
-          return true;
-        } catch (error) {
-          return (error as NodeJS.ErrnoException).code !== "ESRCH";
-        }
-      };
-      if (pids.some(alive)) continue;
-      try {
-        // Close the race where the script appended its outcome after our first read, then exited.
-        const latest = await readFile(this.#mergeJournal, "utf8");
-        const hasOutcome = latest
-          .split("\n")
-          .slice(0, -1)
-          .some((line) => {
-            try {
-              const record = JSON.parse(line) as Record<string, unknown>;
-              return (
-                record.work === work &&
-                typeof record.ok === "boolean" &&
-                typeof record.step === "string" &&
-                typeof record.detail === "string"
-              );
-            } catch {
-              return false;
-            }
-          });
-        if (hasOutcome) continue;
-        const row = (this.#state.work ?? []).find((item) => item.id === work);
-        if (
-          row?.owner !== "athena" ||
-          row.requestedBy === undefined ||
-          this.resolve(row.requestedBy) === undefined
-        )
-          continue;
-        if (row.mergeRecovery !== undefined) {
-          this.#interruptedMerges.add(work);
-          continue;
-        }
-        const text = `Managed merge outcome unknown [work:${work}]: the merge process exited without recording an outcome. Do not assume success or failure; inspect the checkout, Core health, and merge log before taking further action.`;
-        const conversation = (await this.#channel(row.requestedBy))
-          .conversation;
-        await conversation.commit(async (tx) => {
-          await conversation.admit(tx, {
-            type: "input",
-            requestId: `merge-interrupted:${work}`,
-            whenBusy: "followUp",
-            onAbort: "keep",
-            entry: { kind: QUESTION_ANSWER_ENTRY, data: { text } },
-            content: mergeOutcomeMessage(text),
-          });
-        }, context);
-        await this.#change(async (workspace) => {
-          const current = (workspace.work ?? []).find(
-            (item) => item.id === work,
-          );
-          if (current === undefined || current.mergeRecovery !== undefined)
-            return { state: workspace, result: undefined };
-          const terminal =
-            current.state === "done" || current.state === "failed";
-          const updated: WorkItem = {
-            ...current,
-            mergeRecovery: "interrupted",
-            ...(terminal
-              ? {}
-              : {
-                  state: "blocked",
-                  result: text.slice(0, 2000),
-                  updatedAt: Date.now(),
-                }),
-          };
-          return {
-            state: {
-              ...workspace,
-              work: putWork(workspace.work ?? [], updated),
-            },
-            result: undefined,
-          };
-        });
-        this.#interruptedMerges.add(work);
-      } catch (error) {
-        this.#log.warn(
-          `interrupted merge ${work} could not be reported; will retry`,
-          { error },
-        );
-      }
-    }
   }
 
   /** Changes one row: its state, result or title. `projectId` limits it to one project's rows. */
@@ -2247,9 +2072,7 @@ export class ConversationHost {
       return {
         state: {
           ...state,
-          projects: state.projects.map((item) =>
-            item.id === id ? project : item,
-          ),
+          projects: replaced(state.projects, id, project),
         },
         result: project,
       };
@@ -2319,9 +2142,7 @@ export class ConversationHost {
       return {
         state: {
           ...state,
-          sections: state.sections.map((item) =>
-            item.id === id ? section : item,
-          ),
+          sections: replaced(state.sections, id, section),
         },
         result: section,
       };
@@ -2454,41 +2275,53 @@ export class ConversationHost {
       );
       if (old === undefined)
         throw new WorkspaceError(404, "This project has no coordinator yet.");
-      const now = Date.now();
-      const draft: StoredConversation = {
-        ...old,
-        id: 0,
-        createdAt: now,
-        updatedAt: now,
-      };
-      const created = await this.#harness.createConversation(
-        {
-          ownership: { kind: "ownerless" },
-          agent: this.#agentFor(state, draft),
-        },
-        context,
-      );
-      const fresh = { ...draft, id: created.id };
-      const gone = new Set([
-        old.id,
-        ...state.conversations
-          .filter((item) => item.workerOf === old.id)
-          .map((item) => item.id),
-      ]);
-      await this.#retire([...gone]);
-      this.#log.info(`cleared coordinator ${old.id} → ${fresh.id}`);
-      const next = {
-        ...state,
-        projects: state.projects.map((item) =>
-          item.id === project.id ? { ...item, coordinator: fresh.id } : item,
-        ),
-        conversations: [
-          ...state.conversations.filter((item) => !gone.has(item.id)),
-          fresh,
-        ],
-      };
-      return { state: next, result: this.#info(next, fresh) };
+      return this.#startAfresh(state, old, old, (next, id) => ({
+        ...next,
+        projects: replaced(next.projects, project.id, {
+          ...project,
+          coordinator: id,
+        }),
+      }));
     });
+  }
+
+  /** A new, empty conversation takes `old`'s place, keeping what `kept` says; `old` and its workers leave the lists. */
+  async #startAfresh(
+    state: WorkspaceState,
+    old: StoredConversation,
+    kept: Omit<StoredConversation, "id" | "createdAt" | "updatedAt">,
+    place: (state: WorkspaceState, id: number) => WorkspaceState,
+  ) {
+    const now = Date.now();
+    const draft = { ...kept, id: 0, createdAt: now, updatedAt: now };
+    const { id } = await this.#harness.createConversation(
+      {
+        ownership: { kind: "ownerless" },
+        agent: this.#agentFor(state, draft),
+      },
+      context,
+    );
+    const fresh = { ...draft, id };
+    // The transcripts stay in the store.
+    const gone = new Set([
+      old.id,
+      ...state.conversations
+        .filter((item) => item.workerOf === old.id)
+        .map((item) => item.id),
+    ]);
+    await this.#retire([...gone]);
+    this.#log.info(`cleared coordinator ${old.id} → ${id}`);
+    const next = place(
+      {
+        ...state,
+        conversations: [
+          fresh,
+          ...state.conversations.filter((item) => !gone.has(item.id)),
+        ],
+      },
+      id,
+    );
+    return { state: next, result: this.#info(next, fresh) };
   }
 
   #titleOf(id: number): string {
@@ -3227,9 +3060,7 @@ export class ConversationHost {
       return {
         state: {
           ...state,
-          conversations: state.conversations.map((item) =>
-            item.id === id ? next : item,
-          ),
+          conversations: replaced(state.conversations, id, next),
         },
         result: undefined,
       };
@@ -3351,9 +3182,10 @@ export class ConversationHost {
       this.#log.info(`created coordinator ${created.id} for ${project.id}`);
       const next = {
         ...state,
-        projects: state.projects.map((item) =>
-          item.id === project.id ? { ...item, coordinator: created.id } : item,
-        ),
+        projects: replaced(state.projects, project.id, (item) => ({
+          ...item,
+          coordinator: created.id,
+        })),
         conversations: [...state.conversations, stored],
       };
       return { state: next, result: this.#info(next, stored) };
@@ -3430,9 +3262,7 @@ export class ConversationHost {
       }
       const next = {
         ...state,
-        conversations: state.conversations.map((item) =>
-          item.id === id ? conversation : item,
-        ),
+        conversations: replaced(state.conversations, id, conversation),
         questions,
       };
       return { state: next, result: this.#info(next, conversation) };
@@ -3446,48 +3276,22 @@ export class ConversationHost {
   clearCoordinator(): Promise<ConversationInfo> {
     return this.#change(async (state) => {
       const old = this.#stored(state, this.coordinatorId);
-      const now = Date.now();
-      const draft: StoredConversation = {
-        id: 0,
-        title: old.title,
-        titled: true,
-        createdAt: now,
-        updatedAt: now,
-        // The coordinator keeps its model and thinking level through a clear.
-        ...this.#defaults(state),
-        ...(old.model === undefined ? {} : { model: old.model }),
-        ...(old.thinkingLevel === undefined
-          ? {}
-          : { thinkingLevel: old.thinkingLevel }),
-        // Its tool switches, such as which admin tools it has, survive a clear too.
-        ...(old.tools === undefined ? {} : { tools: old.tools }),
-      };
-      const conversation = await this.#harness.createConversation(
+      return this.#startAfresh(
+        state,
+        old,
         {
-          ownership: { kind: "ownerless" },
-          agent: this.#agentFor(state, draft),
+          title: old.title,
+          titled: true,
+          // The coordinator keeps its model, thinking level and tool switches through a clear.
+          ...this.#defaults(state),
+          ...(old.model === undefined ? {} : { model: old.model }),
+          ...(old.thinkingLevel === undefined
+            ? {}
+            : { thinkingLevel: old.thinkingLevel }),
+          ...(old.tools === undefined ? {} : { tools: old.tools }),
         },
-        context,
+        (next, coordinator) => ({ ...next, coordinator }),
       );
-      const fresh = { ...draft, id: conversation.id };
-      // Clearing takes its workers' entries out of the lists too; their transcripts stay in the store.
-      const gone = new Set([
-        old.id,
-        ...state.conversations
-          .filter((item) => item.workerOf === old.id)
-          .map((item) => item.id),
-      ]);
-      await this.#retire([...gone]);
-      this.#log.info(`cleared the coordinator: ${old.id} → ${fresh.id}`);
-      const next = {
-        ...state,
-        coordinator: fresh.id,
-        conversations: [
-          fresh,
-          ...state.conversations.filter((item) => !gone.has(item.id)),
-        ],
-      };
-      return { state: next, result: this.#info(next, fresh) };
     });
   }
 
@@ -4144,9 +3948,7 @@ export class ConversationHost {
       };
       const next = {
         ...state,
-        conversations: state.conversations.map((item) =>
-          item.id === id ? conversation : item,
-        ),
+        conversations: replaced(state.conversations, id, conversation),
       };
       this.#log.info(
         `conversation ${id} model set to ${model.provider}/${model.modelId}`,
@@ -4174,9 +3976,7 @@ export class ConversationHost {
       const conversation = { ...current, thinkingLevel: level };
       const next = {
         ...state,
-        conversations: state.conversations.map((item) =>
-          item.id === id ? conversation : item,
-        ),
+        conversations: replaced(state.conversations, id, conversation),
       };
       return { state: next, result: this.#info(next, conversation) };
     });
@@ -4560,9 +4360,7 @@ export class ConversationHost {
       return {
         state: {
           ...state,
-          projects: state.projects.map((item) =>
-            item.id === id ? project : item,
-          ),
+          projects: replaced(state.projects, id, project),
         },
         result: project,
       };
@@ -4582,9 +4380,7 @@ export class ConversationHost {
       return {
         state: {
           ...state,
-          conversations: state.conversations.map((item) =>
-            item.id === id ? conversation : item,
-          ),
+          conversations: replaced(state.conversations, id, conversation),
         },
         result: undefined,
       };
@@ -4937,9 +4733,7 @@ export class ConversationHost {
       return {
         state: {
           ...state,
-          conversations: state.conversations.map((item) =>
-            item.id === id ? conversation : item,
-          ),
+          conversations: replaced(state.conversations, id, conversation),
         },
         result: undefined,
       };
@@ -5200,13 +4994,6 @@ export class ConversationHost {
     return this.#setConversationSwitches(id, "skills", change.skills);
   }
 
-  /**
-   * Switches skill folders on or off, adds a folder by path, or forgets an added one. Only folders Core lists for the
-   * machine or a project are accepted; an added folder must exist.
-   */
-  /** A found skill's `SKILL.md` and files, read-only; a path no scan found is refused. */
-  /** One file of a found skill, read-only; a file outside the skill's folder is refused. */
-  /** The folder of a found skill, or one file in it, to show in the file manager; anything else is refused. */
   // ---- Instructions: Workstation's fixed layer and the owner's own
 
   promptList(): PromptList {
@@ -5671,26 +5458,32 @@ export class ConversationHost {
 
   async #channel(id: number): Promise<Channel> {
     this.#stored(this.#state, id);
-    let channel = this.#channels.get(id);
-    if (channel === undefined) {
-      channel = (async () => {
-        const conversation = await this.#harness.conversation(
-          id as ConversationId,
-          context,
-        );
-        if (conversation === undefined)
-          throw new WorkspaceError(404, "No such conversation.");
-        const opened = new Channel(conversation, this.#log, (waiting) => {
-          void this.#syncQuestions(id, waiting).catch((error: unknown) =>
-            this.#log.warn("could not update the questions", { error }),
-          );
-        });
-        await opened.open();
-        return opened;
-      })();
-      this.#channels.set(id, channel);
-      channel.catch(() => this.#channels.delete(id));
-    }
+    return this.#openChannel(id, (waiting) => {
+      void this.#syncQuestions(id, waiting).catch((error: unknown) =>
+        this.#log.warn("could not update the questions", { error }),
+      );
+    });
+  }
+
+  #openChannel(
+    id: number,
+    onWaiting?: (waiting: WaitingAsks) => void,
+  ): Promise<Channel> {
+    const open = this.#channels.get(id);
+    if (open !== undefined) return open;
+    const channel = (async () => {
+      const conversation = await this.#harness.conversation(
+        id as ConversationId,
+        context,
+      );
+      if (conversation === undefined)
+        throw new WorkspaceError(404, "No such conversation.");
+      const opened = new Channel(conversation, this.#log, onWaiting);
+      await opened.open();
+      return opened;
+    })();
+    this.#channels.set(id, channel);
+    channel.catch(() => this.#channels.delete(id));
     return channel;
   }
 
@@ -5833,22 +5626,7 @@ export class ConversationHost {
     );
     if (record?.owner === undefined)
       throw new WorkspaceError(404, "No such subagent.");
-    const open = this.#channels.get(id);
-    if (open !== undefined) return open;
-    const channel = (async () => {
-      const conversation = await this.#harness.conversation(
-        id as ConversationId,
-        context,
-      );
-      if (conversation === undefined)
-        throw new WorkspaceError(404, "No such subagent.");
-      const opened = new Channel(conversation, this.#log);
-      await opened.open();
-      return opened;
-    })();
-    this.#channels.set(id, channel);
-    channel.catch(() => this.#channels.delete(id));
-    return channel;
+    return this.#openChannel(id);
   }
 
   /**
@@ -5959,9 +5737,7 @@ export class ConversationHost {
       return {
         state: {
           ...state,
-          conversations: state.conversations.map((item) =>
-            item.id === id ? next : item,
-          ),
+          conversations: replaced(state.conversations, id, next),
         },
         result: title,
       };
@@ -5980,65 +5756,35 @@ export class ConversationHost {
    * message is sent and never holds it up; the title changes only if nobody renamed the conversation meanwhile.
    */
   async #nameWithModel(id: number, text: string, first: string): Promise<void> {
-    const ref = this.#titleModel().trim();
-    const slash = ref.indexOf("/");
-    if (slash <= 0) return;
-    const model = this.#models.getModel(
-      ref.slice(0, slash),
-      ref.slice(slash + 1),
-    );
-    if (model === undefined) {
-      this.#log.warn(`no title model ${ref}; titles use the first message`);
-      return;
-    }
+    if (this.#titleModel().trim() === "") return;
     try {
-      const answer = await this.#models.completeSimple(
-        model,
-        {
-          systemPrompt: prompts.text("title.prompt"),
-          messages: [
-            {
-              role: "user",
-              content: text.slice(0, TITLE_INPUT_CHARS),
-              timestamp: Date.now(),
-            },
-          ],
-        },
-        { maxTokens: 40, signal: AbortSignal.timeout(30_000) },
-      );
-      const said = answer.content
-        .map((part) => (part.type === "text" ? part.text : ""))
-        .join("")
+      const said = (
+        await this.#askBackground(
+          prompts.text("title.prompt"),
+          text.slice(0, TITLE_INPUT_CHARS),
+          { maxTokens: 40, timeout: 30_000 },
+        )
+      )
         .split("\n")
         .find((line) => line.trim() !== "");
       const title =
         said === undefined
           ? undefined
           : titleFrom(said.replace(/^["'“”‘’*#\s]+|["'“”‘’*.\s]+$/g, ""));
-      if (
-        answer.stopReason === "error" ||
-        title === undefined ||
-        title === ""
-      ) {
-        this.#log.warn(`the title model gave no title`, {
-          error: answer.errorMessage,
-        });
+      if (title === undefined || title === "") {
+        this.#log.warn("the title model gave no title");
         return;
       }
-      this.#log.debug("conversation titled", {
-        id,
-        tokensIn: answer.usage.input,
-        tokensOut: answer.usage.output,
-      });
       await this.#change(async (state) => {
         const stored = state.conversations.find((item) => item.id === id);
         if (stored?.title !== first) return { state, result: undefined };
         return {
           state: {
             ...state,
-            conversations: state.conversations.map((item) =>
-              item.id === id ? { ...item, title } : item,
-            ),
+            conversations: replaced(state.conversations, id, (item) => ({
+              ...item,
+              title,
+            })),
           },
           result: undefined,
         };
@@ -6314,9 +6060,7 @@ export class ConversationHost {
       }
       const next = {
         ...state,
-        conversations: state.conversations.map((item) =>
-          item.id === id ? conversation : item,
-        ),
+        conversations: replaced(state.conversations, id, conversation),
       };
       return { state: next, result: this.#info(next, conversation) };
     });
@@ -6410,14 +6154,7 @@ export class ConversationHost {
   async usage(): Promise<UsageSummary> {
     return (
       toUsage(await this.#harness.usage(context)) ?? {
-        total: {
-          input: 0,
-          output: 0,
-          cacheRead: 0,
-          cacheWrite: 0,
-          totalTokens: 0,
-          cost: 0,
-        },
+        total: ZERO_USAGE,
         models: {},
         tools: {},
       }
@@ -6442,8 +6179,7 @@ export class ConversationHost {
   }
 
   async close(): Promise<void> {
-    if (this.#mergeTimer !== undefined) clearInterval(this.#mergeTimer);
-    await this.#mergeScan;
+    await this.#merges.stop();
     this.#workspaceClients.clear();
     await this.#graph?.stop();
     for (const channel of this.#channels.values())
@@ -6497,26 +6233,6 @@ export class ConversationHost {
         };
       });
   }
-}
-
-const ZERO_USAGE: Usage = {
-  input: 0,
-  output: 0,
-  cacheRead: 0,
-  cacheWrite: 0,
-  totalTokens: 0,
-  cost: 0,
-};
-
-function addUsage(a: Usage, b: Usage): Usage {
-  return {
-    input: a.input + b.input,
-    output: a.output + b.output,
-    cacheRead: a.cacheRead + b.cacheRead,
-    cacheWrite: a.cacheWrite + b.cacheWrite,
-    totalTokens: a.totalTokens + b.totalTokens,
-    cost: a.cost + b.cost,
-  };
 }
 
 /** `a` less `b`, never below zero. */

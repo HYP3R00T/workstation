@@ -241,7 +241,7 @@ export function liveText(
   return { generation: `${run.taskId}:${generation.attempt}`, text };
 }
 
-const ZERO: Usage = {
+export const ZERO_USAGE: Usage = {
   input: 0,
   output: 0,
   cacheRead: 0,
@@ -250,7 +250,7 @@ const ZERO: Usage = {
   cost: 0,
 };
 
-function add(sum: Usage, usage: PiUsage | Usage): Usage {
+export function addUsage(sum: Usage, usage: PiUsage | Usage): Usage {
   return {
     input: sum.input + usage.input,
     output: sum.output + usage.output,
@@ -268,13 +268,13 @@ export function toUsage(
   state: Readonly<UsageState> | undefined,
 ): UsageSummary | undefined {
   if (state === undefined) return undefined;
-  let total = ZERO;
+  let total = ZERO_USAGE;
   const bucket = (from: Readonly<Record<string, unknown>>) => {
     const out: Record<string, Usage> = {};
     for (const [key, value] of Object.entries(from)) {
-      const usage = add(ZERO, value as PiUsage);
+      const usage = addUsage(ZERO_USAGE, value as PiUsage);
       out[key] = usage;
-      total = add(total, usage);
+      total = addUsage(total, usage);
     }
     return out;
   };
