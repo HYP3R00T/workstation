@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { chmod, mkdir, readFile, rm, writeFile } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 import type { Workspace } from "@workstation/protocol";
 import { startCore } from "../core.ts";
 import { silentLogger } from "../logging/logger.ts";
@@ -30,7 +31,9 @@ test("a killed merge with a started record recovers as unknown, without rerunnin
     child = spawn(
       process.execPath,
       [
-        resolve("scripts/merge-dev.ts"),
+        fileURLToPath(
+          new URL("../../../../scripts/merge-dev.ts", import.meta.url),
+        ),
         "--repo",
         s.base,
         "--home",
@@ -106,6 +109,12 @@ test("a killed merge with a started record recovers as unknown, without rerunnin
       15_000,
       "interrupted merge ledger",
     );
+    const reopened = await fetch(`${core.url}/api/work/${id}`, {
+      method: "PATCH",
+      headers: { cookie, "content-type": "application/json" },
+      body: JSON.stringify({ state: "running", result: "Checking manually" }),
+    });
+    assert.equal(reopened.status, 200);
     const record = await readFile(journal, "utf8");
     assert.equal(record.includes('"ok":'), false);
     await core.close();
@@ -122,6 +131,9 @@ test("a killed merge with a started record recovers as unknown, without rerunnin
     cookie = await signIn(core.url, core.home.token);
     await new Promise((done) => setTimeout(done, 5500));
     assert.equal((await notes()).length, 1);
+    const row = (await workspace()).work?.find((item) => item.id === id);
+    assert.equal(row?.state, "running");
+    assert.equal(row?.result, "Checking manually");
     assert.equal(
       (await readFile(journal, "utf8")).trim().split("\n").filter(Boolean)
         .length,

@@ -1611,6 +1611,10 @@ export class ConversationHost {
           this.resolve(row.requestedBy) === undefined
         )
           continue;
+        if (row.mergeRecovery === "outcome") {
+          this.#replayedMerges.add(item.work);
+          continue;
+        }
         const recipient = row.requestedBy;
         const result = `${item.step}: ${item.detail}`.slice(0, 2000);
         const text = `Managed merge ${item.ok ? "succeeded" : "failed"} [work:${row.id}]: ${result}`;
@@ -1630,17 +1634,20 @@ export class ConversationHost {
           const current = (workspace.work ?? []).find(
             (work) => work.id === row.id,
           );
-          if (
-            current === undefined ||
-            current.state === "done" ||
-            current.state === "failed"
-          )
+          if (current === undefined || current.mergeRecovery === "outcome")
             return { state: workspace, result: undefined };
+          const terminal =
+            current.state === "done" || current.state === "failed";
           const updated: WorkItem = {
             ...current,
-            state: item.ok ? "done" : "failed",
-            result,
-            updatedAt: Date.now(),
+            mergeRecovery: "outcome",
+            ...(terminal
+              ? {}
+              : {
+                  state: item.ok ? "done" : "failed",
+                  result,
+                  updatedAt: Date.now(),
+                }),
           };
           return {
             state: {
@@ -1697,6 +1704,10 @@ export class ConversationHost {
           this.resolve(row.requestedBy) === undefined
         )
           continue;
+        if (row.mergeRecovery !== undefined) {
+          this.#interruptedMerges.add(work);
+          continue;
+        }
         const text = `Managed merge outcome unknown [work:${work}]: the merge process exited without recording an outcome. Do not assume success or failure; inspect the checkout, Core health, and merge log before taking further action.`;
         const conversation = (await this.#channel(row.requestedBy))
           .conversation;
@@ -1714,17 +1725,20 @@ export class ConversationHost {
           const current = (workspace.work ?? []).find(
             (item) => item.id === work,
           );
-          if (
-            current === undefined ||
-            current.state === "done" ||
-            current.state === "failed"
-          )
+          if (current === undefined || current.mergeRecovery !== undefined)
             return { state: workspace, result: undefined };
+          const terminal =
+            current.state === "done" || current.state === "failed";
           const updated: WorkItem = {
             ...current,
-            state: "blocked",
-            result: text.slice(0, 2000),
-            updatedAt: Date.now(),
+            mergeRecovery: "interrupted",
+            ...(terminal
+              ? {}
+              : {
+                  state: "blocked",
+                  result: text.slice(0, 2000),
+                  updatedAt: Date.now(),
+                }),
           };
           return {
             state: {

@@ -104,11 +104,21 @@ test("managed merge outcomes recover after restart and are admitted once", async
       (await workspace()).work?.find((w) => w.id === ids[2])?.state,
       "done",
     );
+    // Reopening after durable admission and settlement is a new human decision, not a crash to repair.
+    const reopened = await fetch(`${core.url}/api/work/${ids[0]}`, {
+      method: "PATCH",
+      headers: { cookie, "content-type": "application/json" },
+      body: JSON.stringify({ state: "running", result: "Investigating again" }),
+    });
+    assert.equal(reopened.status, 200);
     await core.close();
     core = await restart();
     cookie = await signIn(core.url, core.home.token);
     await new Promise((resolve) => setTimeout(resolve, 5500));
     assert.equal((await notes()).length, 3);
+    const row = (await workspace()).work?.find((w) => w.id === ids[0]);
+    assert.equal(row?.state, "running");
+    assert.equal(row?.result, "Investigating again");
   } finally {
     await core.close();
     await rm(s.base, { recursive: true, force: true });
