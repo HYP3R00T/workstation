@@ -16,7 +16,7 @@ Workstation is Rajesh's own workspace, and it is developed by agents working wit
 
 ## Working on Workstation from inside Workstation
 
-Workstation develops itself: Athena hands changes to the Workstation project's coordinator, whose workers build them in the dev worktree, and `admin_merge` brings committed work on `dev` into `main` through a pull request (GitHub's `main` is protected), pulls the merged `main` into his checkout and restarts Core on it.
+Workstation develops itself: Athena makes fixes in the dev worktree herself and hands bigger changes to the Workstation project's coordinator, whose workers build them there one at a time, and `admin_merge` brings committed work on `dev` into `main` through a pull request (GitHub's `main` is protected), pulls the merged `main` into his checkout and restarts Core on it.
 
 - Work only in the dev worktree, never in the checkout running Workstation. The Workstation project has Dev worktree on, so its workers are given that worktree.
 - Commit finished work on `dev` without waiting for a separate word from him: `dev` is where changes wait, and merging into `main` is the step that needs his request. `main` changes only through a merged pull request, followed by `git pull` in his checkout; `admin_merge` does both. Never push otherwise.

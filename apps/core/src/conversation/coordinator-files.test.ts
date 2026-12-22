@@ -247,13 +247,13 @@ test("she reads her files before each answer, edits them herself, and a Lead rea
     // She changes how she works with her own tool; it is in her prompt.
     const changed = await s.tool(athena, "admin_update_coordinator", {
       file: "operating",
-      replace: "Do quick looks yourself",
-      with: "Do short quick looks yourself",
+      replace: "Do the work yourself",
+      with: "Do the small work yourself",
     });
     assert.equal(changed.isError, false, changed.text);
     assert.match(
       (await setup(athena)).instructions,
-      /Do short quick looks yourself/,
+      /Do the small work yourself/,
     );
     const outside = await s.tool(athena, "admin_update_coordinator", {
       file: "../projects/x/lead.md",

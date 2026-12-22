@@ -233,7 +233,7 @@ export type Seed = {
  * Makes her folder and its files when missing: persona.md from her name and the owner's instructions for her,
  * operating.md from the built-in profile, and topics/. A file that is already there is left alone, so this can run on
  * every start. When the built-in operating file changes, an operating.md nobody changed follows it, and an edited one
- * takes its changes with a three-way merge; only a conflicting one waits for the owner.
+ * takes its changes with a three-way merge; only a conflicting one waits, for her to merge it (`clashNote`) or the owner to replace it.
  */
 export async function ensureCoordinatorFolder(
   root: string,
@@ -377,6 +377,16 @@ async function mergeOperating(
 export async function operatingOutdated(root: string): Promise<boolean> {
   const seeded = await seedOf(root);
   return seeded !== undefined && seeded !== hashOf(builtinOperating());
+}
+
+/** Records that operating.md, just rewritten whole, takes the built-in file as it ships now into account. */
+export async function settleOperating(root: string): Promise<void> {
+  await writeSeed(root, builtinOperating());
+}
+
+/** What she is told while a built-in change clashes with her own edits: only she can say what both should become. */
+export function clashNote(root: string): string {
+  return `Your built-in instructions changed in lines you had edited, so the new version is not in use yet, its tools included. Before other work, read ${profileFile("athena")} (new) and ${coordinatorFile(root, "operating")} (yours), then write the merged file whole with admin_update_coordinator (file operating, write): the new text and tools, plus your edits that still add something. Tell the owner in a line.`;
 }
 
 /** Replaces operating.md with the built-in file as it ships now; the old one stays in the owner's git history, if any. */

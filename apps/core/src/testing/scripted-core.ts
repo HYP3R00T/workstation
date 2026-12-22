@@ -78,7 +78,7 @@ export async function scriptedCore(
       seen.set(key, count);
       await request("POST", `/api/conversations/${conversation}/messages`, {
         clientId: randomUUID(),
-        text: `admin ${name} ${JSON.stringify(args)}`,
+        text: `${name.startsWith("admin_") ? "admin" : "call the tool"} ${name} ${JSON.stringify(args)}`,
       });
       const result = await until(
         async () => {
@@ -101,7 +101,12 @@ export async function scriptedCore(
             )
           ).body.output.text
         : result.output.text;
-      return { text: full, isError: result.isError === true };
+      // Why Core refused or cut a call, which the model reads after the output.
+      const remarks = (result.diagnostics ?? []).map((item) => item.message);
+      return {
+        text: [full, ...remarks].filter(Boolean).join("\n"),
+        isError: result.isError === true,
+      };
     },
     close: async () => {
       await core.close();

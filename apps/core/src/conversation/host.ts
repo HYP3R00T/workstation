@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { mkdir, readFile, rm, stat } from "node:fs/promises";
+import { homedir } from "node:os";
 import {
   basename,
   dirname,
@@ -136,13 +137,16 @@ import {
   ConversationBusy,
   type ConversationId,
   createRegistry,
+  defineExtension,
   type EntryId,
   Harness,
+  hook,
   LiveDoc,
   type Report,
   type TaskGraph,
   type TaskGraphWatch,
   type TaskId,
+  ToolTask,
   UsageDoc,
 } from "../engine/durable.ts";
 import { NodeExecutionEnv } from "../engine/durable-env.ts";
@@ -207,13 +211,16 @@ import { type AnswerMessage, reportOf } from "../tools/child-agent.ts";
 import { type BriefingWork, briefing } from "./briefing.ts";
 import {
   type Checkout,
+  devPath,
   devWorktree,
   existingDevWorktree,
+  mainTree,
   removeCheckout,
   syncDev,
 } from "./checkouts.ts";
 import {
   applyEdit as applyFileEdit,
+  clashNote,
   coordinatorFile,
   coordinatorFolder,
   editablePath,
@@ -226,6 +233,7 @@ import {
   readText,
   renderPersona,
   resetOperating,
+  settleOperating,
   writeText,
 } from "./coordinator-files.ts";
 import {
@@ -234,7 +242,7 @@ import {
   mergeAction,
   WORKSTATION_REPO,
 } from "./dev.ts";
-import { takeTurn } from "./folder-lock.ts";
+import { endTurn, takeFreeTurn, takeTurn } from "./folder-lock.ts";
 import { gradeReport, retryMessage } from "./grade.ts";
 import { nextRung, type Rung, rungsOf, startingRung } from "./ladder.ts";
 import {
@@ -565,6 +573,8 @@ export class ConversationHost {
     },
     30 * 60 * 1000,
   ).unref();
+  /** The folders Athena's own edits hold now (refuseEdit). */
+  readonly #editTurns = new Set<string>();
   /** Why each conversation's last run ended without an answer, read from Durable when it stops being busy. */
   readonly #failures = new Map<number, string>();
   #reports = new Reports();
@@ -826,6 +836,22 @@ export class ConversationHost {
           skillsExtension(
             async (id) => created?.conversationSkills(id) ?? undefined,
           ),
+          defineExtension({
+            name: "workstation-edit-turns",
+            hooks: [
+              hook(ToolTask, {
+                beforeTool: async (call, api) => {
+                  if (call.name !== "write" && call.name !== "edit")
+                    return undefined;
+                  const block = await created?.refuseEdit(
+                    Number(api.conversationId),
+                    String(call.arguments.path ?? ""),
+                  );
+                  return block === undefined ? undefined : { block };
+                },
+              }),
+            ],
+          }),
           providerOptionsExtension(
             (id) => created?.providerOptionsOf(id) ?? undefined,
           ),
@@ -2088,6 +2114,33 @@ export class ConversationHost {
     for (const client of this.#workspaceClients) client(workspace);
   }
 
+  /**
+   * Why Athena may not edit `path` now, or undefined when she may. In a project with Dev worktree on she edits only that
+   * worktree, and takes the turn its workers take, until her own turn ends (#watchBusy).
+   */
+  async refuseEdit(id: number, path: string): Promise<string | undefined> {
+    if (id !== this.coordinatorId) return undefined;
+    const target = resolve(this.#root(), path.replace(/^~(?=\/)/, homedir()));
+    const inside = (folder: string) => target.startsWith(`${folder}/`);
+    for (const project of this.#state.projects) {
+      const folder = project.folders[0];
+      if (project.isolation !== true || folder === undefined) continue;
+      const top = (await mainTree(folder)) ?? folder;
+      if (inside(top)) {
+        const dev = await devWorktree(folder);
+        if (dev !== undefined)
+          return `${project.name} is changed only in its dev worktree: use ${dev.path} instead of ${top}.`;
+      }
+      const place = inside(devPath(top)) ? devPath(top) : inside(top) && top;
+      if (place === false) continue;
+      const key = `edits:${place}`;
+      if (!takeFreeTurn(place, key))
+        return `A worker of ${project.name} is changing ${place} now. Wait for its report, or send this change to that work as a follow-up; do not make it another way.`;
+      this.#editTurns.add(key);
+    }
+    return undefined;
+  }
+
   /** Busy conversations are the ones with live work: Durable's task graph says which. */
   async #watchBusy(): Promise<void> {
     const watch = await this.#harness.watchTaskGraph(context);
@@ -2126,6 +2179,10 @@ export class ConversationHost {
         [...busy].every((id) => this.#busy.has(id));
       if (same && tasksJson === this.#tasksJson) return;
       const stopped = [...this.#busy].filter((id) => !busy.has(id));
+      if (stopped.includes(this.coordinatorId)) {
+        for (const key of this.#editTurns) endTurn(key);
+        this.#editTurns.clear();
+      }
       // A new run clears the last one's failure, as Durable does.
       for (const id of busy) this.#failures.delete(id);
       this.#activity = activity;
@@ -3967,6 +4024,8 @@ export class ConversationHost {
         );
       return next;
     });
+    if (path === coordinatorFile(root, "operating") && "write" in edit)
+      await settleOperating(root);
     await this.#syncCoordinator();
     return path;
   }
@@ -4546,9 +4605,14 @@ export class ConversationHost {
           ),
         ),
       }) || undefined;
+    const clash =
+      profile === PROFILES.athena && state.profile.operatingOutdated === true
+        ? clashNote(this.#root())
+        : undefined;
     return (
-      [setup, text, this.#subscriptions()].filter(Boolean).join("\n\n") ||
-      undefined
+      [setup, clash, text, this.#subscriptions()]
+        .filter(Boolean)
+        .join("\n\n") || undefined
     );
   }
 

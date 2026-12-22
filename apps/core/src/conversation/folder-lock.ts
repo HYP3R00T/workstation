@@ -35,6 +35,13 @@ export function takeTurn(folder: string, key: string): Promise<void> {
   });
 }
 
+/** Takes the folder's turn for `key` only if it is free or already `key`'s, without waiting. */
+export function takeFreeTurn(folder: string, key: string): boolean {
+  const current = folders.get(folder);
+  if (current === undefined) void takeTurn(folder, key);
+  return current === undefined || current.holder === key;
+}
+
 /** Ends `key`'s turn, if it has one, and starts the next waiting worker's. Unknown keys are ignored. */
 export function endTurn(key: string): void {
   const folder = heldBy.get(key);

@@ -12,7 +12,7 @@ Code: `apps/core/src/conversation/briefing.ts`, passed into `instructionLayers` 
 
 ## 2. Small actions
 
-Athena and Leads now have `read` and `bash` on by default; `write` and `edit` start off. All four stay switchable per conversation, as every tool is. The prompt rule, in `athena.md` and `coordinator.md`: do quick looks yourself (read a file, `rg`, `git status`, a log); hand off anything long-running or anything that changes files or state. Athena without folders of her own now works in the Workstation folder (`~/Workstation`), so her file and shell tools have somewhere to run.
+Athena and Leads now have `read` and `bash` on by default; `write` and `edit` start off (since 2026-12-22 Athena has them on, to make fixes herself; a Lead still has them off). All four stay switchable per conversation, as every tool is. The prompt rule, in `athena.md` and `coordinator.md`: do quick looks yourself (read a file, `rg`, `git status`, a log); hand off anything long-running or anything that changes files or state. Athena without folders of her own now works in the Workstation folder (`~/Workstation`), so her file and shell tools have somewhere to run.
 
 ## 3. The work ledger
 
