@@ -9,7 +9,7 @@ What Workstation keeps is split by whether it goes with the owner or stays with 
 | Owner's folder, `~/Workstation` unless moved | Athena's files, projects, what conversations made, settings, studios' data, the conversation store                                               | Yes   |
 | Machine folder, `~/.workstation`             | Sign-ins, the owner token, browser sessions, secrets and their key, settings for this computer, the search index, logs, usage, installed studios | No    |
 
-Losing the machine folder costs sign-ins and logs, never work. Everything is readable by the owner only.
+Losing the machine folder costs sign-ins, logs and the code of the studios kept there, never other work. Everything is readable by the owner only.
 
 ```text
 ~/Workstation/

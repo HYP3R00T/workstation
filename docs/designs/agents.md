@@ -24,7 +24,7 @@ Nothing asks before a tool runs. A tool that is on is allowed, and the agent ask
 
 Durable puts these sections first: the folder's `AGENTS.md` and `CLAUDE.md`, the skills list, the agents list, and a note on tools that are off. Then come the instructions, built by `instructionLayers` in `apps/core/src/conversation/instruction-layers.ts`:
 
-1. **Base.** Workstation's own text, the same for everyone.
+1. **Base.** Workstation's own text, the same for everyone: what Workstation offers in one line per ability, how to work, and how to read a message. The longer text on each ability is the built-in skill `workstation`, read when needed.
 2. **Owner.** Personalization, then the owner's instructions for every conversation.
 3. **Profile.** Who the agent is, then the role it plays when it was started with one.
 4. **Place.** The project, its folders, where files go; then the project's, the section's and the conversation's own instructions.

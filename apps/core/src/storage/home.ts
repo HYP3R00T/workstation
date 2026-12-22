@@ -2,7 +2,8 @@
 //
 //   The machine folder, `~/.workstation` (or `WORKSTATION_HOME`), Core's own data in `core/`: sign-ins, the owner
 //   token, browser sessions, this install's ID, the secrets key, settings that only make sense here, the search index,
-//   logs, usage counts and installed studios. Fixed in place; losing it costs sign-ins, never the owner's work.
+//   logs, usage counts and installed studios. Fixed in place; losing it costs sign-ins and the studios' code, never the
+//   owner's other work.
 //
 //   The owner's folder (`resolveDataFolder`, `~/Workstation` unless moved): the coordinator's files, projects, conversations'
 //   outputs, settings, setup notes and the conversation store. Any name, anywhere, theirs to track with git or back up.
