@@ -13,23 +13,19 @@ import { useFetched } from "@/lib/use-fetched.ts";
 import type { Status } from "@/state/connection.ts";
 import {
   CPU_BUSY,
+  compactTokens,
   fullest,
   gigabytes,
   useMachine,
   useSubscriptions,
   useSwitchAt,
   useUsageDays,
-  useUsageTotal,
 } from "@/state/machine.ts";
 import { runState } from "@/state/run-state.ts";
 import { useShell } from "@/state/shell.ts";
 import { MachinePopup } from "./MachinePopup.tsx";
 import { Readout, SEGMENT } from "./Readout.tsx";
-
-const compact = new Intl.NumberFormat(undefined, {
-  notation: "compact",
-  maximumFractionDigits: 0,
-});
+import { TokensPopup } from "./TokensPopup.tsx";
 
 export function StatusBar({
   status,
@@ -46,8 +42,7 @@ export function StatusBar({
 }) {
   const shell = useShell();
   const machine = useMachine();
-  const spent = useUsageTotal();
-  const today = useUsageDays()?.at(-1);
+  const days = useUsageDays();
   // Only what is nearly used up or out; the rest is on the Usage page.
   const switchAt = useSwitchAt();
   const tight = useSubscriptions().filter(
@@ -151,24 +146,19 @@ export function StatusBar({
         >
           {item.name}{" "}
           {item.out === undefined
-            ? `${Math.round(fullest(item) ?? 0)}%`
+            ? `${Math.max(0, Math.round(100 - (fullest(item) ?? 0)))}% left`
             : "at its limit"}
         </Segment>
       ))}
-      {today?.tokens !== undefined ? (
-        <Segment
-          label="Tokens spent on this machine today"
+      {days === undefined ? null : (
+        <Readout
+          title="Tokens"
+          align="end"
           onClick={() => shell.selectActivity("usage")}
+          popup={() => <TokensPopup days={days} />}
         >
-          {compact.format(today.tokens)} today
-        </Segment>
-      ) : spent === undefined || spent.total.totalTokens === 0 ? null : (
-        <Segment
-          label="Tokens spent on this machine, all time"
-          onClick={() => shell.selectActivity("usage")}
-        >
-          {compact.format(spent.total.totalTokens)} tokens
-        </Segment>
+          {compactTokens(days.at(-1)?.tokens ?? 0)} today
+        </Readout>
       )}
       {machine === undefined ? null : (
         <Readout

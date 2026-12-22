@@ -67,6 +67,14 @@ export function gigabytes(bytes: number): string {
   return `${(bytes / 1024 ** 3).toFixed(1)}G`;
 }
 
+const tokens = new Intl.NumberFormat(undefined, {
+  notation: "compact",
+  maximumFractionDigits: 0,
+});
+
+/** "80M": tokens, in few letters. */
+export const compactTokens = (count: number) => tokens.format(count);
+
 /** "9.0 of 32 GB": memory in use. */
 export function memoryText(used: number, total: number): string {
   return `${(used / 1024 ** 3).toFixed(1)} of ${Math.round(total / 1024 ** 3)} GB`;

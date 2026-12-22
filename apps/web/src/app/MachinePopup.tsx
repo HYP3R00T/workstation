@@ -8,11 +8,12 @@ import type {
 } from "@workstation/protocol";
 import { cn } from "@workstation/ui";
 import { type ReactNode, useState } from "react";
+import { ThinBar } from "@/components/ThinBar.tsx";
 import { useFetched } from "@/lib/use-fetched.ts";
 import { CPU_BUSY, gigabytes, memoryText } from "@/state/machine.ts";
 import { elapsed } from "@/state/run-state.ts";
 import { along, linePath, nearest } from "./load-graph.ts";
-import { PopupHeader, ThinBar } from "./Readout.tsx";
+import { PopupHeader } from "./Readout.tsx";
 
 const WIDTH = 296;
 const HEIGHT = 44;
