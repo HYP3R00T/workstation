@@ -20,10 +20,9 @@ import {
   Hint,
   Kbd,
   PageHeader,
+  Segmented,
   type Status,
   StatusIcon,
-  ToggleGroup,
-  ToggleGroupItem,
 } from "@workstation/ui";
 import {
   CheckCheckIcon,
@@ -279,19 +278,11 @@ export function InboxList({ workspace }: { workspace: Workspace | undefined }) {
             </Hint>
           )}
         </div>
-        <ToggleGroup
-          variant="segmented"
-          aria-label="Show"
-          value={[tab]}
-          onValueChange={(values) => {
-            const next = values[0];
-            if (next === undefined) return;
-            tabStore.set(next);
-            chosenStore.set(undefined);
-          }}
+        <Segmented
+          label="Show"
           className="self-start"
-        >
-          {[
+          value={tab}
+          options={[
             {
               value: "needs",
               label: `Needs you${entries.needs.length === 0 ? "" : ` ${entries.needs.length}`}`,
@@ -302,12 +293,12 @@ export function InboxList({ workspace }: { workspace: Workspace | undefined }) {
               value: "work",
               label: `Work${openWork === 0 ? "" : ` ${openWork}`}`,
             },
-          ].map((option) => (
-            <ToggleGroupItem key={option.value} value={option.value}>
-              {option.label}
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
+          ]}
+          onChange={(next) => {
+            tabStore.set(next);
+            chosenStore.set(undefined);
+          }}
+        />
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
         {list.length === 0 ? (

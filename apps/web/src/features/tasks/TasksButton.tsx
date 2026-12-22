@@ -3,6 +3,7 @@
 import type { ConversationInfo, TaskInfo } from "@workstation/protocol";
 import {
   Button,
+  ErrorLine,
   Hint,
   IconButton,
   Popover,
@@ -149,11 +150,7 @@ export function TasksButton({
         <span className="tabular-nums">{tasks.length}</span>
       </PopoverTrigger>
       <PopoverContent side="top" align="start" className="w-80 gap-2 p-2">
-        {problem === undefined ? null : (
-          <p role="alert" className="px-1 text-xs text-destructive">
-            {problem}
-          </p>
-        )}
+        <ErrorLine className="px-1">{problem}</ErrorLine>
         {[...byConversation].map(([conversationId, top]) => (
           <section key={conversationId} className="flex flex-col gap-0.5">
             <h3 className="truncate px-1 text-xs font-semibold text-foreground/80">

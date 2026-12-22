@@ -7,10 +7,8 @@ import {
   CodeBlockContent,
   CodeBlockCopyButton,
   ErrorBoundary,
-  Hint,
   IconButton,
-  ToggleGroup,
-  ToggleGroupItem,
+  Segmented,
 } from "@workstation/ui";
 import {
   CodeXmlIcon,
@@ -94,32 +92,16 @@ function Viewer({ entry }: { entry: GalleryEntry }) {
   return (
     <div className="flex h-full min-h-0 flex-col">
       <header className="flex h-11 shrink-0 items-center gap-3 border-b border-border/50 px-4">
-        <ToggleGroup
-          variant="segmented"
-          aria-label="Preview or code"
-          value={[tab]}
-          onValueChange={(next) => {
-            if (next[0] !== undefined) setTab(next[0]);
-          }}
-        >
-          {[
+        <Segmented
+          iconsOnly
+          label="Preview or code"
+          value={tab}
+          options={[
             { value: "preview", label: "Preview", icon: <EyeIcon /> },
             { value: "code", label: "Code", icon: <CodeXmlIcon /> },
-          ].map((option) => (
-            <Hint
-              key={option.value}
-              label={option.label}
-              render={
-                <ToggleGroupItem
-                  value={option.value}
-                  aria-label={option.label}
-                />
-              }
-            >
-              {option.icon}
-            </Hint>
-          ))}
-        </ToggleGroup>
+          ]}
+          onChange={setTab}
+        />
         <div className="min-w-0 flex-1">
           <h1 className="truncate text-sm leading-tight font-semibold">
             {entry.title}
@@ -133,17 +115,11 @@ function Viewer({ entry }: { entry: GalleryEntry }) {
             >
               {shown === undefined ? "" : `${shown} px`}
             </span>
-            <ToggleGroup
-              variant="segmented"
-              aria-label="Width"
-              value={[preset]}
-              onValueChange={(values) => {
-                const next = values[0];
-                if (next === undefined) return;
-                if (next !== "custom") setWidth(PRESETS[next]);
-              }}
-            >
-              {[
+            <Segmented
+              iconsOnly
+              label="Width"
+              value={preset}
+              options={[
                 {
                   value: "desktop",
                   label: "Fill the area",
@@ -159,21 +135,11 @@ function Viewer({ entry }: { entry: GalleryEntry }) {
                   label: "Phone, 375 px",
                   icon: <SmartphoneIcon />,
                 },
-              ].map((option) => (
-                <Hint
-                  key={option.value}
-                  label={option.label}
-                  render={
-                    <ToggleGroupItem
-                      value={option.value}
-                      aria-label={option.label}
-                    />
-                  }
-                >
-                  {option.icon}
-                </Hint>
-              ))}
-            </ToggleGroup>
+              ]}
+              onChange={(next) => {
+                if (next !== "custom") setWidth(PRESETS[next]);
+              }}
+            />
             <IconButton
               label="Reload the preview"
               side="bottom"

@@ -6,6 +6,7 @@ import type { ConversationSetup, UsageSummary } from "@workstation/protocol";
 import {
   Button,
   cn,
+  ErrorLine,
   Hint,
   Popover,
   PopoverContent,
@@ -196,11 +197,7 @@ export function ContextMeter({
             />
           )}
         </ContextRows>
-        {problem === undefined ? null : (
-          <p role="alert" className="text-xs text-destructive">
-            {problem}
-          </p>
-        )}
+        <ErrorLine>{problem}</ErrorLine>
         <div className="flex items-center gap-2 pt-1">
           <Hint
             label={busy ? "Wait for the answer to finish" : undefined}

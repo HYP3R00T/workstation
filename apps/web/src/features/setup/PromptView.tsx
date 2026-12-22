@@ -6,7 +6,7 @@ import type {
   PromptPreview,
   PromptPreviewRequest,
 } from "@workstation/protocol";
-import { IconButton, InfoTip } from "@workstation/ui";
+import { ErrorLine, IconButton, InfoTip } from "@workstation/ui";
 import { FolderOpenIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { call } from "@/lib/api.ts";
@@ -89,11 +89,7 @@ export function PromptView({
           </span>
         )}
       </div>
-      {problem === undefined ? null : (
-        <p role="alert" className="text-xs text-destructive">
-          {problem}
-        </p>
-      )}
+      <ErrorLine>{problem}</ErrorLine>
       {preview?.segments.map((segment, index) => (
         <section
           // Two parts can share a level (a profile and its role); their place keeps them apart.

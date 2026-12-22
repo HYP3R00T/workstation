@@ -3,6 +3,7 @@
 import type { ConversationInfo, CoreReport } from "@workstation/protocol";
 import {
   Button,
+  ErrorLine,
   Hint,
   IconButton,
   Popover,
@@ -85,11 +86,7 @@ export function ReportsButton({
             );
           })}
         </ul>
-        {problem === undefined ? null : (
-          <p role="alert" className="px-1 text-xs text-destructive">
-            {problem}
-          </p>
-        )}
+        <ErrorLine className="px-1">{problem}</ErrorLine>
         <IconButton
           label="Clear"
           className="self-end"

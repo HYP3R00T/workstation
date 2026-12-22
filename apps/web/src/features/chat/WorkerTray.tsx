@@ -11,6 +11,7 @@ import type {
 import {
   Button,
   cn,
+  ErrorLine,
   Hint,
   IconButton,
   STATUS,
@@ -184,11 +185,7 @@ export function WorkerTray({
           </li>
         ))}
       </ul>
-      {problem === undefined ? null : (
-        <p role="alert" className="self-center text-xs text-destructive">
-          {problem}
-        </p>
-      )}
+      <ErrorLine className="self-center">{problem}</ErrorLine>
       {active.length > 0 ? (
         <Hint
           label="Stop every worker that is still running"

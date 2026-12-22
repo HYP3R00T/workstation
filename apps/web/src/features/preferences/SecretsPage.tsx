@@ -13,6 +13,7 @@ import {
   EmptyHeader,
   EmptyMedia,
   EmptyTitle,
+  ErrorLine,
   IconButton,
   Input,
   Section,
@@ -132,11 +133,7 @@ export function SecretsList({
         taken={secrets?.map((item) => item.name) ?? []}
         onSave={(name, value) => run(call("PUT", path(name), { value }))}
       />
-      {problem === undefined ? null : (
-        <p role="alert" className="text-sm text-destructive">
-          {problem}
-        </p>
-      )}
+      <ErrorLine className="text-sm">{problem}</ErrorLine>
       {secrets === undefined ? null : secrets.length === 0 ? (
         <Empty className="flex-none px-4 py-6">
           <EmptyHeader>

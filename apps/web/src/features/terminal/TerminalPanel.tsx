@@ -9,6 +9,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
+  ErrorLine,
   Hint,
 } from "@workstation/ui";
 import { PlayIcon, PlusIcon, SquareTerminalIcon, XIcon } from "lucide-react";
@@ -241,11 +242,7 @@ export function TerminalPanel({
           <XIcon />
         </Hint>
       </div>
-      {error === undefined ? null : (
-        <p role="alert" className="px-4 py-2 text-sm text-destructive">
-          {error}
-        </p>
-      )}
+      <ErrorLine className="px-4 py-2 text-sm">{error}</ErrorLine>
       <div className="min-h-0 flex-1">
         {(shells ?? []).map((shell) => (
           <TerminalView

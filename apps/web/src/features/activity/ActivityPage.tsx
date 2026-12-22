@@ -10,6 +10,7 @@ import {
   EmptyHeader,
   EmptyMedia,
   EmptyTitle,
+  ErrorLine,
   IconButton,
   PageHeader,
   StatusIcon,
@@ -235,11 +236,7 @@ function Resources({
           }
         />
       </section>
-      {problem === undefined ? null : (
-        <p role="alert" className="text-sm text-destructive">
-          {problem}
-        </p>
-      )}
+      <ErrorLine className="text-sm">{problem}</ErrorLine>
       {groups.length === 0 ? (
         <Empty>
           <EmptyHeader>
@@ -375,11 +372,7 @@ function Errors({
           Clear
         </Button>
       </div>
-      {problem === undefined ? null : (
-        <p role="alert" className="text-sm text-destructive">
-          {problem}
-        </p>
-      )}
+      <ErrorLine className="text-sm">{problem}</ErrorLine>
       <ul className="flex flex-col gap-1">
         {reports.map((report) => (
           <li

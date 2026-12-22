@@ -3,6 +3,7 @@
 // the project's coordinator alone.
 
 import type { Project, ToolCatalog } from "@workstation/protocol";
+import { ErrorLine } from "@workstation/ui";
 import { useState } from "react";
 import { AdminToolSwitches } from "@/features/coordinator/AdminToolSwitches.tsx";
 import { call } from "@/lib/api.ts";
@@ -30,11 +31,7 @@ export function ProjectCoordinator({ project }: { project: Project }) {
           }).then((failed) => setError(failed));
         }}
       />
-      {error === undefined ? null : (
-        <p role="alert" className="text-sm text-destructive">
-          {error}
-        </p>
-      )}
+      <ErrorLine className="text-sm">{error}</ErrorLine>
     </section>
   );
 }

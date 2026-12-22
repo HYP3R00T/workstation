@@ -18,6 +18,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  ErrorLine,
   Hint,
   IconButton,
   Input,
@@ -134,11 +135,7 @@ export function ModelsPanel({ state }: { state: ProviderState | undefined }) {
         provider={all.find((p) => p.id === state?.login?.provider)}
         run={run}
       />
-      {error !== undefined ? (
-        <p role="alert" className="text-xs text-destructive">
-          {error}
-        </p>
-      ) : null}
+      {error !== undefined ? <ErrorLine>{error}</ErrorLine> : null}
       {/* Only on a narrow page, where one column shows at a time; a wide one shows all three. */}
       <div className="shrink-0 @3xl/page:hidden">
         <Tabs
@@ -688,9 +685,7 @@ export function LoginDialog({
               <PromptForm key={login.prompt.id} login={login} run={run} />
             ) : null}
             {login.status === "failed" && login.error !== undefined ? (
-              <p role="alert" className="text-xs text-destructive">
-                {login.error}
-              </p>
+              <ErrorLine>{login.error}</ErrorLine>
             ) : null}
           </div>
           <DialogFooter>

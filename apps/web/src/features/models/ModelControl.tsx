@@ -3,16 +3,15 @@
 // shows a short list, with "More models" for the rest. Under a line, only what the model in use supports: its effort
 // steps, which widen with their cost, and the provider's own controls it really has (Fast, Answer length). Connecting
 // providers lives in Preferences.
-import type { AnswerLength, ProviderState } from "@workstation/protocol";
+import type { ProviderState } from "@workstation/protocol";
 import {
   Button,
   cn,
   Popover,
   PopoverContent,
   PopoverTrigger,
+  Segmented,
   Switch,
-  ToggleGroup,
-  ToggleGroupItem,
 } from "@workstation/ui";
 import {
   CheckIcon,
@@ -296,29 +295,18 @@ function ProviderControls({
       {controls.answerLength ? (
         <div className="flex flex-col gap-1.5">
           <span className="text-sm">Answer length</span>
-          <ToggleGroup
-            variant="segmented"
-            aria-label="Answer length"
-            value={[state.answerLength ?? "medium"]}
-            onValueChange={(values) => {
-              const next = values[0];
-              if (next !== undefined)
-                void chooseOptions(
-                  { answerLength: next as AnswerLength },
-                  conversation,
-                );
-            }}
-          >
-            {[
+          <Segmented
+            label="Answer length"
+            value={state.answerLength ?? "medium"}
+            options={[
               { value: "low", label: "Short" },
               { value: "medium", label: "Medium" },
               { value: "high", label: "Long" },
-            ].map((option) => (
-              <ToggleGroupItem key={option.value} value={option.value}>
-                {option.label}
-              </ToggleGroupItem>
-            ))}
-          </ToggleGroup>
+            ]}
+            onChange={(answerLength) =>
+              void chooseOptions({ answerLength }, conversation)
+            }
+          />
         </div>
       ) : null}
     </div>

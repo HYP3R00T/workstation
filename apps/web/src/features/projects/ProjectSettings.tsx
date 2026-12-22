@@ -13,6 +13,7 @@ import type {
 import {
   Badge,
   ComingSoonRow,
+  ErrorLine,
   Hint,
   IconButton,
   InfoTip,
@@ -372,11 +373,7 @@ export function ProjectSettings({
 
             <ProjectCoordinator project={project} />
 
-            {error === undefined ? null : (
-              <p role="alert" className="text-sm text-destructive">
-                {error}
-              </p>
-            )}
+            <ErrorLine className="text-sm">{error}</ErrorLine>
           </div>
           <PromptView
             name="its Lead"

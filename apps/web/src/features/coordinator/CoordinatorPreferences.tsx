@@ -20,17 +20,16 @@ import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
+  ErrorLine,
   GlyphChoice,
-  Hint,
   IconButton,
   InfoTip,
   Input,
   Label,
   PickerGroup,
+  Segmented,
   SettingsGroup,
   SettingsRow,
-  ToggleGroup,
-  ToggleGroupItem,
 } from "@workstation/ui";
 import {
   ChevronRightIcon,
@@ -233,9 +232,7 @@ function ProfileForm({
           </PickerGroup>
         </div>
         {problem !== undefined ? (
-          <p role="alert" className="text-sm text-destructive">
-            {problem}
-          </p>
+          <ErrorLine className="text-sm">{problem}</ErrorLine>
         ) : null}
         <SettingsGroup>
           {onTab === undefined ? null : (
@@ -256,26 +253,14 @@ function ProfileForm({
             info="Sets the maximum blast radius for the global coordinator."
             wide
           >
-            <ToggleGroup
-              variant="segmented"
-              aria-label="Admin mode"
-              value={[adminMode]}
-              onValueChange={(values) => {
-                const next = values[0];
-                if (next !== undefined)
-                  void preferences.set("coordinator.adminMode", next);
-              }}
-            >
-              {ADMIN_MODE_OPTIONS.map((option) => (
-                <Hint
-                  key={option.value}
-                  label={option.hint}
-                  render={<ToggleGroupItem value={option.value} />}
-                >
-                  {option.label}
-                </Hint>
-              ))}
-            </ToggleGroup>
+            <Segmented
+              label="Admin mode"
+              value={adminMode}
+              options={ADMIN_MODE_OPTIONS}
+              onChange={(next) =>
+                void preferences.set("coordinator.adminMode", next)
+              }
+            />
           </SettingsRow>
           <Collapsible>
             <CollapsibleTrigger className="group/admin-details flex w-full items-center gap-2 px-4 py-2.5 text-left text-xs text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">

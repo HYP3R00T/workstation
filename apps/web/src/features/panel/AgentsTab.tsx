@@ -9,7 +9,7 @@ import type {
   TaskInfo,
   Workspace,
 } from "@workstation/protocol";
-import { cn, IconButton, StatusIcon } from "@workstation/ui";
+import { cn, ErrorLine, IconButton, StatusIcon } from "@workstation/ui";
 import { ArrowLeftIcon, SquareIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { ActivityMessage } from "@/features/chat/ActivityMessage.tsx";
@@ -134,11 +134,7 @@ export function AgentsTab({
       }
     >
       <div className="flex flex-col gap-3 text-sm">
-        {problem === undefined ? null : (
-          <p role="alert" className="text-xs text-destructive">
-            {problem}
-          </p>
-        )}
+        <ErrorLine>{problem}</ErrorLine>
         {total === 0 ? null : (
           <ul className="flex flex-col">
             {(agents ?? []).map((agent) => {
@@ -286,11 +282,7 @@ function AgentTranscript({
         </span>
         {agent.running ? <StatusIcon status="working" /> : null}
       </div>
-      {problem === undefined ? null : (
-        <p role="alert" className="text-xs text-destructive">
-          {problem}
-        </p>
-      )}
+      <ErrorLine>{problem}</ErrorLine>
       {(items ?? []).map((item) => {
         if (
           item.kind === "user" &&

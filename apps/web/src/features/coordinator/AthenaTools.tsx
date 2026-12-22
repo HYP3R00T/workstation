@@ -11,6 +11,7 @@ import {
   CodeBlockActions,
   CodeBlockContent,
   CodeBlockCopyButton,
+  ErrorLine,
   Hint,
   ListRow,
   onePerPath,
@@ -191,11 +192,7 @@ export function AthenaTools({
             </SwitchGroup>
           );
         })}
-        {error === undefined ? null : (
-          <p role="alert" className="px-2 text-xs text-destructive">
-            {error}
-          </p>
-        )}
+        <ErrorLine className="px-2">{error}</ErrorLine>
       </Section>
     </>
   );

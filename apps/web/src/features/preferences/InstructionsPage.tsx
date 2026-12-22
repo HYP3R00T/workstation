@@ -6,6 +6,7 @@ import type { PromptList } from "@workstation/protocol";
 import type { PreferenceTab } from "@workstation/protocol/settings";
 import {
   Button,
+  ErrorLine,
   Hint,
   IconButton,
   ListRow,
@@ -49,9 +50,9 @@ export function InstructionsPage({
   return (
     <div className="flex flex-col gap-6 py-2">
       {failed ? (
-        <p role="alert" className="px-2 text-xs text-destructive">
+        <ErrorLine className="px-2">
           Core did not answer. Is it running?
-        </p>
+        </ErrorLine>
       ) : null}
       <Section
         title="Found and listed"

@@ -13,6 +13,7 @@ import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
+  ErrorLine,
   FilterBox,
   Hint,
   IconButton,
@@ -78,15 +79,9 @@ export function SkillsPage() {
         <FilterBox label="Filter skills" value={filter} onChange={setFilter} />
       </div>
       {unread && error === undefined ? (
-        <p role="alert" className="px-2 text-xs text-destructive">
-          Core did not answer.
-        </p>
+        <ErrorLine className="px-2">Core did not answer.</ErrorLine>
       ) : null}
-      {error === undefined ? null : (
-        <p role="alert" className="px-2 text-xs text-destructive">
-          {error}
-        </p>
-      )}
+      <ErrorLine className="px-2">{error}</ErrorLine>
       <Section
         foldId="skills-list"
         title="Skills"
