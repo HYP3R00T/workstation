@@ -1,6 +1,7 @@
 // Widgets: the cards of Home and of a project's page. The app's own, those a studio brings and those an agent wrote are
 // told of and drawn in the same way. The design is docs/designs/widgets.md.
 import { z } from "zod";
+import { ConversationId } from "./base.ts";
 
 /** Its width in twelfths of the page and its height in rows. */
 export const WidgetSize = z.tuple([
@@ -60,8 +61,41 @@ export const Surfaces = z.record(Surface, z.array(Placed).max(60));
 
 export type Surfaces = z.infer<typeof Surfaces>;
 
+/** A widget kept as one file in the owner's `widgets/` folder. An agent writes them, so its page runs apart from the app. */
+export const OwnWidget = WidgetInfo.extend({
+  /** Changes with its page, so that a frame loads the new one. */
+  version: z.string(),
+  /** The conversation its answers go to. */
+  conversation: ConversationId.optional(),
+  /** A command that makes its data. It runs only once the person allowed it as it is now. */
+  refresh: z
+    .object({
+      command: z.string(),
+      minutes: z.number(),
+      hash: z.string(),
+      state: z.enum(["on", "off", "changed"]),
+    })
+    .optional(),
+  /** Why it cannot be drawn, or what went wrong with its command. */
+  problem: z.string().optional(),
+});
+
+export type OwnWidget = z.infer<typeof OwnWidget>;
+
+export const OWN_WIDGET = "own/";
+
+/** The most a widget's data may be, as JSON. */
+export const WIDGET_DATA_MOST = 100_000;
+
+/** `POST /api/widgets/:name/answer`: what the person did in it. */
+export const WidgetAnswer = z.object({ value: z.json() });
+
+/** `PUT /api/widgets/:name/refresh`: the person's word on its command with this fingerprint. */
+export const AllowRefresh = z.object({ on: z.boolean(), hash: z.string() });
+
 /** What a page needs to know of widgets, beyond those its studios bring. */
 export const WidgetState = z.object({
+  own: z.array(OwnWidget),
   /** The surfaces someone arranged; any other is as it starts. */
   surfaces: Surfaces,
 });

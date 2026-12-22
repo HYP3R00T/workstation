@@ -2,9 +2,11 @@
 // place that shows widgets (Home) asks here and does not know where one came from.
 import type { WidgetInfo, Workspace } from "@workstation/protocol";
 import type { Component, StudioWidgetProps } from "@workstation/studio-api";
-import { createContext, useContext, useMemo } from "react";
+import { createContext, createElement, useContext, useMemo } from "react";
 import { useStudios } from "@/features/studios/runtime.ts";
 import type { Board } from "@/state/board.ts";
+import { OwnWidgetView } from "./OwnWidgetView.tsx";
+import { useWidgetState } from "./surfaces.ts";
 
 /** What the app's own widgets draw from. */
 export type WidgetHost = {
@@ -37,9 +39,22 @@ export function addWidgets(widgets: readonly Widget[]): void {
   own.push(...widgets);
 }
 
+const views = new Map<string, Widget["component"]>();
+
+/** One component for each of the owner's own widgets, kept so that a change of the list does not start them again. */
+function viewOf(id: string): Widget["component"] {
+  const view =
+    views.get(id) ??
+    ((props: StudioWidgetProps) =>
+      createElement(OwnWidgetView, { id, ...props }));
+  views.set(id, view);
+  return view;
+}
+
 /** Every widget there is now, by its id. */
 export function useWidgets(): ReadonlyMap<string, Widget> {
   const { loaded } = useStudios();
+  const made = useWidgetState()?.own;
   return useMemo(
     () =>
       new Map(
@@ -51,8 +66,9 @@ export function useWidgets(): ReadonlyMap<string, Widget> {
               return component === undefined ? [] : [{ info: item, component }];
             }),
           ),
+          ...(made ?? []).map((info) => ({ info, component: viewOf(info.id) })),
         ].map((widget) => [widget.info.id, widget]),
       ),
-    [loaded],
+    [loaded, made],
   );
 }

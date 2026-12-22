@@ -1,4 +1,4 @@
-import type { Provenance } from "@workstation/protocol";
+import { OWN_WIDGET, type Provenance } from "@workstation/protocol";
 import {
   Bubble,
   BubbleContent,
@@ -52,7 +52,7 @@ export function ActivityMessage({
           : source.kind === "schedule"
             ? `Scheduled input${source.name ? ` · ${source.name}` : ""}`
             : source.kind === "studio"
-              ? `Studio input${source.name ? ` · ${source.name}` : ""}`
+              ? `${source.id?.startsWith(OWN_WIDGET) ? "Widget" : "Studio"} input${source.name ? ` · ${source.name}` : ""}`
               : `Workstation input${source.name ? ` · ${source.name}` : ""}`;
   const details = (
     <>

@@ -4,6 +4,7 @@ A widget is a card on Home. All are shown in the same way, whoever made them: `p
 
 - **The app's own**, such as Usage, are described in the protocol, so that Core can name them to an agent, and drawn in `features/home/app-widgets.tsx`.
 - **A studio's** are named in its `studio.json` and drawn by its web part with `ctx.widgets.add(id, component)`. The three Git widgets are the shipped studio `studios/git`, the first of the app's own cards to be moved there.
+- **The owner's own** are files in the `widgets/` folder of theirs, mostly written by an agent: see below.
 
 A widget has an id that says where it is from (`app/usage`, `git/pulls`), a title, a Lucide icon and a size: its width in twelfths of the page and its height in rows. It draws only its content; the frame with the title is drawn around it, and one that fails says so in its own card. A widget may be idle, as Working now is while nothing works, and then takes no place.
 
@@ -16,3 +17,13 @@ A page that holds widgets is a surface: `home`, or `project:` and a project's ID
 Core keeps the layouts of all surfaces in `settings/surfaces.json` in the owner's folder and tells every open page of a change on the app's stream, so they are the same in each browser and an agent can arrange them too. A surface nobody arranged is as `START_LAYOUTS` in the protocol says. Every widget there is can be put on any surface, once on each. One whose studio is off keeps its place for when it is back.
 
 **Customize** arranges them: drag a widget, pull its corner, take it off, or add one. The keys do the same on the one in focus: arrows move it, Shift and arrows resize it, Delete takes it off.
+
+## One file
+
+`widgets/disk.html` is the widget `own/disk`: fields between two `---` lines, then a piece of HTML with its own styles and scripts. `apps/core/src/widgets/own.ts` lists the fields. A studio is a program with a folder, a build and tools; most wishes for Home are one number or a short list, and those need no more than this file.
+
+- **Data** is apart from the page, in `widgets/disk.json`. Core follows the folder, so whatever writes the file changes what the widget shows: an agent with its tool, a scheduled one, a script. The page reads it with `widget.data` and `widget.onData(listener)`.
+- **A command** can make the data instead (`refresh`, and `every` in minutes). Core runs it while a page is open, and takes what it writes, JSON or text. It runs as the owner, so it waits for their yes in the widget, given to the command and the files it names exactly as they are; a change in any asks again. The yes is kept on this computer, not in the owner's folder, so a copied folder starts nothing.
+- **An answer** goes back with `widget.answer(value)`: a button, a tick, a field. Core sends it to the conversation the file names. It is marked as information from a studio, not as the owner's word, because the page's own code decides what it says; and the app takes one only while the owner is really pressing something there.
+
+The page runs apart, as HTML cards in the chat do: a frame with an origin of its own, no network, no session and no way into the app. It gets the theme's colours as CSS variables and simple styles for text, tables and controls. When its script fails, the error stands in its own card.

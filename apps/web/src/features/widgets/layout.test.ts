@@ -25,7 +25,7 @@ test("a size stays within the grid", () => {
 });
 
 test("a surface nobody arranged is as it starts, and one arranged empty stays empty", () => {
-  assert.equal(layoutOf({ surfaces: {} }, "home"), START_LAYOUTS.home);
-  assert.deepEqual(layoutOf({ surfaces: { home: [] } }, "home"), []);
-  assert.deepEqual(layoutOf({ surfaces: {} }, "project:x"), []);
+  assert.equal(layoutOf({ own: [], surfaces: {} }, "home"), START_LAYOUTS.home);
+  assert.deepEqual(layoutOf({ own: [], surfaces: { home: [] } }, "home"), []);
+  assert.deepEqual(layoutOf({ own: [], surfaces: {} }, "project:x"), []);
 });

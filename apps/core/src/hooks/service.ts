@@ -1,17 +1,9 @@
 // The hooks there are and which of them the owner said yes to. A hook runs only while its file, and the files its command
 // names, are exactly what the owner agreed to on this computer: a cloned repository or an agent may bring a hook, and
 // neither can start one. What each did last is kept beside the yeses.
-import { createHash } from "node:crypto";
-import {
-  mkdir,
-  readdir,
-  readFile,
-  rm,
-  stat,
-  writeFile,
-} from "node:fs/promises";
+import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join } from "node:path";
 import {
   HOOK_EVENTS,
   type HookInfo,
@@ -19,6 +11,7 @@ import {
   type HookRun,
 } from "@workstation/protocol";
 import type { Logger } from "../logging/logger.ts";
+import { fingerprint } from "../shared/fingerprint.ts";
 import type { StudioRoots } from "../shared/studio-roots.ts";
 import { WorkspaceError } from "../shared/workspace-error.ts";
 import { projectDirs } from "../skills/scan.ts";
@@ -48,37 +41,8 @@ export type FoundHook = {
 const FRESH_MS = 2_000;
 const KEEP_RUNS = 500;
 const RUNS_SHOWN = 10;
-const MOST_FILE = 1024 * 1024;
 
 type Kept = { on: Record<string, string>; runs: HookRun[] };
-
-/** The files a command names, so a change in one asks for a new yes. */
-async function namedFiles(body: string, base: string): Promise<string[]> {
-  const words = new Set(
-    body.split(/[\s"'`;|&()<>=]+/).filter((word) => /[./]/.test(word)),
-  );
-  const found: string[] = [];
-  for (const word of [...words].slice(0, 200)) {
-    const path = resolve(base, word.replace(/^~(?=\/)/, homedir()));
-    const info = await stat(path).catch(() => undefined);
-    if (info?.isFile() === true && info.size <= MOST_FILE) found.push(path);
-  }
-  return found.sort();
-}
-
-async function fingerprint(
-  text: string,
-  hook: FoundHook["hook"],
-  base: string,
-): Promise<string> {
-  const hash = createHash("sha256").update(text);
-  if ("action" in hook && hook.action === "command")
-    for (const path of await namedFiles(hook.body, base))
-      hash
-        .update(`\0${path.slice(base.length)}\0`)
-        .update(await readFile(path).catch(() => ""));
-  return hash.digest("hex");
-}
 
 type HookServiceOptions = {
   folder: string;
@@ -183,7 +147,13 @@ export class HookService {
             key: `${from}/${name}`,
             path,
             text,
-            hash: await fingerprint(text, hook, base ?? folder),
+            hash: await fingerprint(
+              text,
+              "action" in hook && hook.action === "command"
+                ? hook.body
+                : undefined,
+              base ?? folder,
+            ),
             ...(project === undefined ? {} : { project }),
             ...(base === undefined ? {} : { base }),
             hook,

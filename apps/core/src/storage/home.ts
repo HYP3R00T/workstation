@@ -54,6 +54,8 @@ export type Home = {
   readonly activity: string;
   /** Which hooks the owner said yes to on this computer, and what hooks did last. */
   readonly hooks: string;
+  /** Which widgets' commands the owner allowed, on this computer. */
+  readonly widgets: string;
   /** What background commands printed, for a week. */
   readonly commands: string;
 };
@@ -85,6 +87,7 @@ export function resolveHome(
     subscriptions: join(core, "subscriptions.json"),
     activity: join(core, "activity.json"),
     hooks: join(core, "hooks.json"),
+    widgets: join(core, "widgets.json"),
     commands: join(core, "commands"),
   };
 }
@@ -103,6 +106,8 @@ export type DataFolder = {
   readonly studioConfig: string;
   /** `setup/`: what a new computer needs, for the owner and Athena to check. */
   readonly setup: string;
+  /** `widgets/`: the widgets made for the owner, one file each, their data beside. */
+  readonly widgets: string;
   /** `hooks/`: the owner's own hooks, one file each. */
   readonly hooks: string;
   /** `studio-code/`: the code of the studios the owner and their agents make. */
@@ -132,6 +137,7 @@ export function dataFolderAt(root: string): DataFolder {
     surfaces: join(settings, "surfaces.json"),
     setup: join(root, "setup"),
     hooks: join(root, "hooks"),
+    widgets: join(root, "widgets"),
     studioCode: join(root, "studio-code"),
     studioData: join(root, "studios"),
     state,

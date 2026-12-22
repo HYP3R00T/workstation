@@ -73,8 +73,10 @@ export const ServerEvent = z.discriminatedUnion("type", [
     id: z.string(),
     event: StudioStreamEvent,
   }),
-  /** Where the widgets sit: at first, and on each change. */
+  /** The owner's widgets and where all sit: at first, and on each change. */
   z.object({ type: z.literal("widgets"), state: WidgetState }),
+  /** The data of one of the owner's widgets: at first, and on each change. */
+  z.object({ type: z.literal("widget"), id: z.string(), data: z.json() }),
 ]);
 
 export type ServerEvent = z.infer<typeof ServerEvent>;

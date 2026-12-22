@@ -1,8 +1,8 @@
-// The widgets of one page, as a grid of twelve columns that they flow through in order, each taking its size and filling a gap it fits; a narrow
-// page has one column. While arranging, a widget is dragged to where another one sits, resized by its corner, taken off
-// or added, and the same is done with the keys on the one in focus: arrows move it, Shift and arrows resize it, Delete
-// takes it off. What a widget draws scrolls inside it, so none changes the size of the page.
-import type { Placed } from "@workstation/protocol";
+// The widgets of one page, as a grid of twelve columns that they flow through in order, each taking its size and filling
+// a gap it fits; a narrow page has one column. While arranging, a widget is dragged to where another one sits, resized by
+// its corner, taken off or added, and the same is done with the keys on the one in focus: arrows move it, Shift and
+// arrows resize it, Delete takes it off. What a widget draws scrolls inside it, so none changes the size of the page.
+import { OWN_WIDGET, type Placed } from "@workstation/protocol";
 import {
   Button,
   cn,
@@ -16,6 +16,7 @@ import {
   GripVerticalIcon,
   PlusIcon,
   SlidersHorizontalIcon,
+  Trash2Icon,
   XIcon,
 } from "lucide-react";
 import {
@@ -26,7 +27,7 @@ import {
   useState,
 } from "react";
 import { layoutOf, movedTo, resized, sized } from "./layout.ts";
-import { arrange, useWidgetState } from "./surfaces.ts";
+import { arrange, deleteWidget, useWidgetState } from "./surfaces.ts";
 import { WidgetFrame } from "./WidgetFrame.tsx";
 import { WidgetIcon } from "./WidgetIcon.tsx";
 import {
@@ -354,23 +355,33 @@ function AddWidget({
         className="max-h-(--available-height) w-64 gap-0 overflow-y-auto p-1"
       >
         {widgets.map((widget) => (
-          <Button
-            key={widget.info.id}
-            variant="ghost"
-            size="sm"
-            className="w-full justify-start font-normal"
-            onClick={() => onAdd(widget)}
-          >
-            <WidgetIcon name={widget.info.icon} />
-            <span className="min-w-0 flex-1 truncate text-left">
-              {widget.info.title}
-            </span>
-            {widget.info.studio === undefined ? null : (
-              <span className="text-xs text-muted-foreground">
-                {widget.info.studio}
+          <div key={widget.info.id} className="flex items-center">
+            <Button
+              variant="ghost"
+              size="sm"
+              className="min-w-0 flex-1 justify-start font-normal"
+              onClick={() => onAdd(widget)}
+            >
+              <WidgetIcon name={widget.info.icon} />
+              <span className="min-w-0 flex-1 truncate text-left">
+                {widget.info.title}
               </span>
-            )}
-          </Button>
+              {widget.info.studio === undefined ? null : (
+                <span className="text-xs text-muted-foreground">
+                  {widget.info.studio}
+                </span>
+              )}
+            </Button>
+            {widget.info.id.startsWith(OWN_WIDGET) ? (
+              <IconButton
+                danger
+                label={`Delete ${widget.info.title}`}
+                onClick={() => void deleteWidget(widget.info.id)}
+              >
+                <Trash2Icon />
+              </IconButton>
+            ) : null}
+          </div>
         ))}
       </PopoverContent>
     </Popover>

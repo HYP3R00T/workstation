@@ -1,8 +1,8 @@
 // Runs one hook on one step, and reads what it wants done. Whatever goes wrong is thrown: the caller writes it down and
 // the step goes on without the hook.
-import { spawn } from "node:child_process";
 import type { HookEffect, HookEvent } from "@workstation/protocol";
 import type { Asked, Decided } from "../providers/decisions.ts";
+import { endedWith, runBash } from "../shared/bash.ts";
 import { type DecisionHook, type Hook, mayDo } from "./file.ts";
 
 /** The step as a hook gets it: a command as JSON on its input, a decision as the text it judges. */
@@ -38,7 +38,6 @@ export type RunWith = {
   signal?: AbortSignal | undefined;
 };
 
-const MOST_OUTPUT = 200_000;
 const MOST_TEXT = 20_000;
 
 const cut = (text: string) =>
@@ -131,56 +130,19 @@ export function readOutput(output: string): Effects {
 }
 
 /** Exit code 2 stops the step, with what the command wrote as the reason; any other failure is the hook's own. */
-function runCommand(
+async function runCommand(
   hook: Hook,
   input: HookInput,
   cwd: string,
   signal: AbortSignal,
 ): Promise<Effects> {
-  return new Promise((resolve, reject) => {
-    // A group of its own, so what it started ends with it.
-    const child = spawn("bash", ["-c", hook.body], { cwd, detached: true });
-    const end = () => {
-      if (child.pid === undefined) return;
-      try {
-        process.kill(-child.pid, "SIGKILL");
-      } catch {
-        // It ended already.
-      }
-    };
-    signal.addEventListener("abort", end);
-    if (signal.aborted) end();
-    let out = "";
-    let err = "";
-    child.stdout.setEncoding("utf8").on("data", (text: string) => {
-      if (out.length < MOST_OUTPUT) out += text;
-    });
-    child.stderr.setEncoding("utf8").on("data", (text: string) => {
-      if (err.length < MOST_OUTPUT) err += text;
-    });
-    child.stdin.on("error", () => {}); // It need not read its input.
-    child.stdin.end(`${JSON.stringify(input)}\n`);
-    child.on("error", reject);
-    child.on("exit", end);
-    child.on("close", (code) => {
-      signal.removeEventListener("abort", end);
-      if (code === 2) {
-        resolve({ stop: cut(err.trim() || out.trim() || "It said no.") });
-        return;
-      }
-      if (code !== 0) {
-        reject(
-          new Error(
-            `It ended with code ${code}${err.trim() === "" ? "" : `: ${cut(err.trim())}`}`,
-          ),
-        );
-        return;
-      }
-      try {
-        resolve(readOutput(out));
-      } catch (error) {
-        reject(error as Error);
-      }
-    });
+  const { code, out, err } = await runBash(hook.body, {
+    cwd,
+    signal,
+    input: `${JSON.stringify(input)}\n`,
   });
+  if (code === 2)
+    return { stop: cut(err.trim() || out.trim() || "It said no.") };
+  if (code !== 0) throw new Error(endedWith(code, cut(err.trim())));
+  return readOutput(out);
 }

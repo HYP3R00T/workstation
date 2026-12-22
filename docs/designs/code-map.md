@@ -40,6 +40,7 @@ Name a file for the one thing it holds, and begin it with a comment that says wh
 | `providers/`, `usage/`                 | Model providers and their sign-ins; tokens, cost and subscription limits                                          |
 | `scripted/`                            | The scripted model that tests and drills run on                                                                   |
 | `studios/`                             | The studio loader                                                                                                 |
+| `widgets/`                             | Where widgets sit, and the owner's own ones with their data and commands                                          |
 | `storage/`, `preferences/`, `secrets/` | Files on disk, settings, secrets                                                                                  |
 | `files/`                               | Folders and files: pickers, git summaries, terminals, documents as text, copies for undo                          |
 | `lifecycle/`, `worktrees/`, `cli/`     | Restarting and updating Core safely; dev worktrees; the commands behind the Mise tasks                            |

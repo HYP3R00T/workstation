@@ -1,6 +1,12 @@
-// Widgets: where they sit (widgets/host.ts).
+// Widgets: where they sit, and the owner's own ones (widgets/host.ts).
 
-import { ArrangeSurface } from "@workstation/protocol";
+import {
+  AllowRefresh,
+  ArrangeSurface,
+  WidgetAnswer,
+} from "@workstation/protocol";
+import { widgetPage } from "../../widgets/page.ts";
+import { apartHeaders } from "../apart.ts";
 import type { Api } from "../router.ts";
 
 export function widgetsRoutes({ on, options }: Api): void {
@@ -10,4 +16,19 @@ export function widgetsRoutes({ on, options }: Api): void {
     const { surface, layout } = await c.body(ArrangeSurface);
     await widgets.arrange(surface, layout);
   });
+  on("GET", "/api/widgets/:name/page", (c, name) =>
+    c.send(
+      "text/html; charset=utf-8",
+      widgetPage(widgets.own.get(name).file.html, c.flag("dark")),
+      apartHeaders(true),
+    ),
+  );
+  on("POST", "/api/widgets/:name/answer", async (c, name) =>
+    widgets.answer(name, (await c.body(WidgetAnswer)).value),
+  );
+  on("PUT", "/api/widgets/:name/refresh", async (c, name) => {
+    const { on, hash } = await c.body(AllowRefresh);
+    await widgets.own.allow(name, on, hash);
+  });
+  on("DELETE", "/api/widgets/:name", (_, name) => widgets.own.remove(name));
 }

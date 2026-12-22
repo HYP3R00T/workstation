@@ -409,7 +409,19 @@ export async function startCore(
     // Athena's admin_usage reads the daily totals too.
     if (admin.ops !== undefined)
       admin.ops.usageDays = (count) => usageDays.list(count);
-    const widgets = await WidgetHost.open(data);
+    const widgets = await WidgetHost.open({
+      data,
+      yeses: home.widgets,
+      conversations: opened,
+      fromStudios: () =>
+        studios
+          .list()
+          .studios.flatMap(({ enabled, widgets }) =>
+            enabled ? (widgets ?? []) : [],
+          ),
+      log,
+      watch: options.studios?.watch !== false,
+    });
     const terminals = new Terminals();
     const updates = new Updates(home.core);
     const backups = new Backups(home, data.root, preferences);
@@ -522,6 +534,7 @@ export async function startCore(
         closing ??= (async () => {
           clearInterval(archiveSweep);
           load.close();
+          widgets.close();
           updates.close();
           backups.close();
           await terminals.closeAll();

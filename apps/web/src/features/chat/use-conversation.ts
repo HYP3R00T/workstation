@@ -17,7 +17,7 @@ import type {
 } from "@workstation/protocol";
 import { useCallback, useEffect, useMemo, useReducer, useRef } from "react";
 import { showStudios, studioSaid } from "@/features/studios/runtime.ts";
-import { showWidgets } from "@/features/widgets/surfaces.ts";
+import { showWidgetData, showWidgets } from "@/features/widgets/surfaces.ts";
 import { call, compactConversation, create, read, request } from "@/lib/api.ts";
 import type { Status } from "@/state/connection.ts";
 import { prefillComposer, unsent } from "@/state/prefill.ts";
@@ -213,6 +213,13 @@ export function useConversation(
           "widgets",
           (event) =>
             app && event.type === "widgets" && showWidgets(event.state),
+        );
+        on(
+          "widget",
+          (event) =>
+            app &&
+            event.type === "widget" &&
+            showWidgetData(event.id, event.data),
         );
         on("snapshot", (event) => {
           if (!conversation || event.type !== "snapshot") return;
