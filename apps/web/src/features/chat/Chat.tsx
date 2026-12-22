@@ -102,6 +102,7 @@ import {
   finalAnswer,
   splitActivity,
   turns,
+  visibleHandoff,
   workTime,
 } from "./work-groups.ts";
 
@@ -780,7 +781,11 @@ function ItemView({
             );
       if (item.from !== undefined && item.from.trust !== "owner")
         return (
-          <ActivityMessage text={item.text.text} from={item.from}>
+          <ActivityMessage
+            text={item.text.text}
+            from={item.from}
+            visible={visibleHandoff(item)}
+          >
             {urls.length > 0 ? <MessageImages urls={urls} /> : null}
             <More text={item.text} onMore={() => loadFull(item.id)} />
           </ActivityMessage>

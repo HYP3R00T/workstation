@@ -22,10 +22,12 @@ export function ActivityMessage({
   text,
   from,
   children,
+  visible = false,
 }: {
   text: string;
   from: Provenance;
   children?: ReactNode;
+  visible?: boolean;
 }) {
   const { source, wake } = from;
   const Icon =
@@ -48,45 +50,58 @@ export function ActivityMessage({
           : source.kind === "studio"
             ? `Studio input${source.name ? ` · ${source.name}` : ""}`
             : `Workstation input${source.name ? ` · ${source.name}` : ""}`;
+  const details = (
+    <>
+      <Markdown text={text} />
+      {children}
+      {from.reference === undefined ? null : (
+        // Evidence of the owner's words, not a new message from them.
+        <figure className="flex flex-col gap-1 rounded-lg bg-muted/50 px-3 py-2">
+          <figcaption className="text-xs text-muted-foreground">
+            The owner's original request
+          </figcaption>
+          <blockquote className="whitespace-pre-wrap text-sm">
+            {from.reference.text}
+          </blockquote>
+        </figure>
+      )}
+      {from.handoff === undefined ? null : (
+        <p className="text-xs text-muted-foreground">
+          Handoff <code className="font-mono">{from.handoff}</code>
+          {from.relatesTo === undefined ? null : (
+            <>
+              {" "}
+              follows <code className="font-mono">{from.relatesTo}</code>
+            </>
+          )}
+        </p>
+      )}
+    </>
+  );
+  const heading = (
+    <TraceLine className="text-xs">
+      <TraceIcon>
+        <Icon className="size-3.5" />
+      </TraceIcon>
+      <TraceTitle className="truncate font-normal text-muted-foreground">
+        {label}
+        {from.relatesTo === undefined ? "" : " · follow-up"}
+      </TraceTitle>
+    </TraceLine>
+  );
+  if (visible)
+    return (
+      <div className="flex flex-col gap-2">
+        {heading}
+        <div className="flex flex-col gap-2 pl-6 text-sm">{details}</div>
+      </div>
+    );
   return (
     <Trace>
       <TraceCollapsible>
-        <TraceCollapsibleTrigger>
-          <TraceLine className="text-xs">
-            <TraceIcon>
-              <Icon className="size-3.5" />
-            </TraceIcon>
-            <TraceTitle className="truncate font-normal text-muted-foreground">
-              {label}
-              {from.relatesTo === undefined ? "" : " · follow-up"}
-            </TraceTitle>
-          </TraceLine>
-        </TraceCollapsibleTrigger>
+        <TraceCollapsibleTrigger>{heading}</TraceCollapsibleTrigger>
         <TraceCollapsibleContent className="ml-0 flex flex-col gap-2 border-l-0 pl-6 text-sm">
-          <Markdown text={text} />
-          {children}
-          {from.reference === undefined ? null : (
-            // A read-only quote Core copied from the owner's stored message: evidence, not a new message from them.
-            <figure className="flex flex-col gap-1 rounded-lg bg-muted/50 px-3 py-2">
-              <figcaption className="text-xs text-muted-foreground">
-                The owner's original request
-              </figcaption>
-              <blockquote className="whitespace-pre-wrap text-sm">
-                {from.reference.text}
-              </blockquote>
-            </figure>
-          )}
-          {from.handoff === undefined ? null : (
-            <p className="text-xs text-muted-foreground">
-              Handoff <code className="font-mono">{from.handoff}</code>
-              {from.relatesTo === undefined ? null : (
-                <>
-                  {" "}
-                  follows <code className="font-mono">{from.relatesTo}</code>
-                </>
-              )}
-            </p>
-          )}
+          {details}
         </TraceCollapsibleContent>
       </TraceCollapsible>
     </Trace>

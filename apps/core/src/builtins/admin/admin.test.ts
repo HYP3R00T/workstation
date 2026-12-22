@@ -808,6 +808,55 @@ describe("admin tools", () => {
     assert.equal(standaloneConv?.sectionId, undefined);
   });
 
+  test("project handoffs and follow-ups persist their actual text and peer provenance", async () => {
+    const global = (await workspace()).coordinator;
+    const firstText = "Initial handoff: verify the fixture";
+    const result = await admin(global, "admin_delegate", {
+      project: alpha.id,
+      prompt: firstText,
+    });
+    assert.equal(result.isError, false);
+    const first = await until(async () =>
+      (await allItems(core.url, cookie, 100, alphaCoordinator.id)).find(
+        (item) => item.kind === "user" && item.text.text === firstText,
+      ),
+    );
+    assert.ok(first.kind === "user" && first.from?.handoff);
+    assert.equal(first.from.trust, "peer");
+    assert.equal(first.from.source.kind, "agent");
+    assert.equal(first.from.source.conversationId, global);
+    assert.equal(first.from.wake, "delegation");
+    const followText = "Follow-up: include the second fixture";
+    const followResult = await admin(global, "admin_delegate", {
+      project: alpha.id,
+      prompt: followText,
+      followUp: first.from.handoff,
+    });
+    assert.equal(followResult.isError, false);
+    const follow = await until(async () =>
+      (await allItems(core.url, cookie, 100, alphaCoordinator.id)).find(
+        (item) => item.kind === "user" && item.text.text === followText,
+      ),
+    );
+    assert.ok(follow.kind === "user");
+    assert.equal(follow.from?.relatesTo, first.from.handoff);
+    assert.equal(follow.from?.trust, "peer");
+    assert.equal(follow.from?.source.conversationId, global);
+    const stored = await allItems(core.url, cookie, 100, alphaCoordinator.id);
+    assert.equal(
+      stored.filter(
+        (item) => item.kind === "user" && item.text.text === firstText,
+      ).length,
+      1,
+    );
+    assert.equal(
+      stored.filter(
+        (item) => item.kind === "user" && item.text.text === followText,
+      ).length,
+      1,
+    );
+  });
+
   test("project coordinators post one update per Athena handoff outcome, and each wakes Athena", async () => {
     const global = (await workspace()).coordinator;
     const task = "short note about verifying the queue";

@@ -15,12 +15,25 @@ export function finalAnswer(items: readonly Item[]): Answer | undefined {
     : undefined;
 }
 
+/** Athena handoffs have their own provenance and should not be hidden in activity. */
+export function visibleHandoff(item: Item): boolean {
+  return (
+    item.kind === "user" &&
+    item.from?.source.kind === "agent" &&
+    item.from.trust === "peer" &&
+    item.from.wake === "delegation" &&
+    item.from.handoff !== undefined
+  );
+}
+
 /** A retry stays with the interrupted turn. A report after a reply can start a fresh update. */
 export function turns(items: readonly Item[]): Turn[] {
   const out: Turn[] = [];
   for (const item of items) {
     const last = out.at(-1);
-    if (
+    if (visibleHandoff(item)) {
+      out.push({ kind: "item", item });
+    } else if (
       item.kind === "user" &&
       item.from !== undefined &&
       item.from.trust !== "owner"
