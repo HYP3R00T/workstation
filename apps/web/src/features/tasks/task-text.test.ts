@@ -53,3 +53,15 @@ test("an answer and its tool calls are one row, which says what it waits on; a s
     ],
   );
 });
+
+test("a question deep inside a call, as a step of a tool asks it, is what the answer waits on", () => {
+  const rows = taskRows([
+    task(1, { phase: "tools" }),
+    task(2, { kind: "pi.tool", owner: 1 }),
+    task(3, { ...asking, owner: 2 }),
+  ]);
+  assert.deepEqual(
+    rows.map((row) => [row.task.id, row.says.id]),
+    [[1, 3]],
+  );
+});

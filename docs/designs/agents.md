@@ -210,9 +210,9 @@ What a conversation is sent before its first message, in tokens, counted as four
 
 | | 5 skills and 5 tools, before | after | 100 skills and 100 tools, before | after |
 | --- | --- | --- | --- | --- |
-| Ordinary conversation | 9,961 | 5,334 | 17,238 | 6,337 |
-| Project's Lead | 15,431 | 7,863 | 22,708 | 8,828 |
-| Athena | 15,623 | 8,581 | 22,900 | 9,546 |
+| Ordinary conversation | 9,961 | 5,433 | 17,238 | 6,434 |
+| Project's Lead | 15,431 | 7,946 | 22,708 | 8,908 |
+| Athena | 15,623 | 8,185 | 22,900 | 9,148 |
 
 ## The `agent` tool
 

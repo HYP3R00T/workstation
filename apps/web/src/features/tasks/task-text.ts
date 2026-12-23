@@ -85,13 +85,20 @@ export function taskRows(
     task.conversations.length === 0 &&
     task.owner !== undefined &&
     ids.has(task.owner);
+  // The row a call belongs to: a call can make calls of its own, as a tool made of steps does.
+  const rowOf = (task: TaskInfo): number => {
+    const owner = partOf(task) && tasks.find(({ id }) => id === task.owner);
+    return owner ? rowOf(owner) : task.id;
+  };
   return tasks
     .filter((task) => !partOf(task))
-    .map((task) => ({
-      task,
-      says:
-        tasks.find((item) => item.owner === task.id && asksOwner(item)) ??
-        tasks.find((item) => item.owner === task.id && sleeps(item)) ??
+    .map((task) => {
+      const within = tasks.filter(
+        (item) => item !== task && rowOf(item) === task.id,
+      );
+      return {
         task,
-    }));
+        says: within.find(asksOwner) ?? within.find(sleeps) ?? task,
+      };
+    });
 }
