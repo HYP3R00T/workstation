@@ -87,12 +87,12 @@ export const changed = (then: Marks, now: Marks): boolean =>
     return later !== mark;
   });
 
-/** The newest thing in the conversation store, to count from. */
+/** The newest record in the conversation store, to count from: messages, and those that wait for an answer to end. */
 export const newestIn = (data: DataFolder): number =>
   reading(data.durable, (db) => {
     try {
       return Number(
-        db.prepare("SELECT max(id) AS id FROM entries").get()?.id ?? 0,
+        db.prepare("SELECT max(id) AS id FROM record_ids").get()?.id ?? 0,
       );
     } catch {
       return 0;
@@ -106,14 +106,18 @@ export const writtenSince = (
 ): number | undefined =>
   reading(data.durable, (db) => {
     try {
-      return Number(
-        db
-          .prepare(
-            `SELECT count(*) AS n FROM entries WHERE id > ?
+      const count = (sql: string) => Number(db.prepare(sql).get(newest)?.n);
+      return (
+        count(
+          `SELECT count(*) AS n FROM entries WHERE id > ?1
              AND json_extract(record, '$.kind') = 'workstation.user'
-             AND json_extract(record, '$.data.from.source.kind') = 'owner'`,
-          )
-          .get(newest)?.n,
+             AND json_extract(record, '$.data.from.source.kind') = 'owner'
+             AND NOT EXISTS (SELECT 1 FROM submissions s WHERE s.id <= ?1
+               AND json_extract(s.record, '$.entry') = entries.id)`,
+        ) +
+        count(
+          "SELECT count(*) AS n FROM submissions WHERE id > ?1 AND status = 'queued'",
+        )
       );
     } catch {
       return undefined;

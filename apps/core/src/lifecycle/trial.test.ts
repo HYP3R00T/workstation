@@ -40,9 +40,27 @@ function store(work: (db: DatabaseSync) => void): void {
   work(db);
   db.close();
 }
+const nextId = (db: DatabaseSync) =>
+  db.prepare("INSERT INTO record_ids DEFAULT VALUES").run().lastInsertRowid;
+/** A message that waits until a running answer ends. */
+const queue = () =>
+  store((db) =>
+    db
+      .prepare("INSERT INTO submissions VALUES (?, 'queued', '{}')")
+      .run(nextId(db)),
+  );
+/** It gets its turn. */
+const place = () =>
+  store((db) => {
+    const { id } = db.prepare("SELECT max(id) AS id FROM entries").get() ?? {};
+    db.prepare(
+      "UPDATE submissions SET status = 'done', record = json_object('entry', ?)",
+    ).run(id as number);
+  });
 const write = (from: "owner" | "agent") =>
   store((db) =>
-    db.prepare("INSERT INTO entries (record) VALUES (?)").run(
+    db.prepare("INSERT INTO entries (id, record) VALUES (?, ?)").run(
+      nextId(db),
       JSON.stringify({
         kind: "workstation.user",
         data: { from: { source: { kind: from } } },
@@ -84,7 +102,9 @@ describe("a trial", { skip }, () => {
     assert.equal((await update(home, undefined, repo)).ok, true);
     assert.equal(await startApp(home), undefined);
     store((db) =>
-      db.exec(`CREATE TABLE entries (id INTEGER PRIMARY KEY, record TEXT);
+      db.exec(`CREATE TABLE record_ids (id INTEGER PRIMARY KEY);
+        CREATE TABLE entries (id INTEGER PRIMARY KEY, record TEXT);
+        CREATE TABLE submissions (id INTEGER PRIMARY KEY, status TEXT, record TEXT);
         CREATE TABLE documents (id INTEGER PRIMARY KEY, kind TEXT);
         CREATE TABLE document_revisions (document_id INTEGER, version INTEGER);
         INSERT INTO documents VALUES (1, 'plan');
@@ -118,9 +138,14 @@ describe("a trial", { skip }, () => {
 
   test("goes back with everything when data is stored as before", async () => {
     const was = read();
+    queue();
     assert.match(await tried("next"), /Trying.*keep.*back/);
+    // One from before gets its turn, one is written, and one waits.
     write("owner");
+    place();
+    assert.equal((await wayBack(home))?.messages, 0);
     write("agent");
+    queue();
     const way = await wayBack(home);
     assert.deepEqual([way?.to, way?.data, way?.messages], [one, false, 1]);
     assert.match(asideText(way ?? assert.fail()), /stays/);

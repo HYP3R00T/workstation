@@ -258,14 +258,15 @@ async function settle(
       older && join(app.versions, older.slice(0, 12)),
     ].filter((folder) => folder !== undefined),
   );
-  const start = trial
-    ? " When you know: workstation keep, or workstation back"
-    : core === undefined && !back
-      ? " Start it: workstation start"
-      : "";
+  const start =
+    core === undefined && !back && !trial ? " Start it: workstation start" : "";
+  const choose =
+    trial && "When you know: workstation keep, or workstation back";
   return {
     ...{ ok: true, step: "done", ...steps },
-    detail: [`${what}.${start}`, said, desktop].filter(Boolean).join(" "),
+    detail: [`${what}.${start}`, said, desktop, choose]
+      .filter(Boolean)
+      .join(" "),
   };
 }
 
