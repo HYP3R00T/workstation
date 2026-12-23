@@ -39,6 +39,7 @@ import { closeProjectSettings } from "@/state/project-settings.ts";
 import { workspaceApi } from "@/state/workspace.ts";
 import { ProjectCoordinator } from "./ProjectCoordinator.tsx";
 import { ProjectHow } from "./ProjectHow.tsx";
+import { ProjectNetwork } from "./ProjectNetwork.tsx";
 import { ProjectToolsSkills } from "./ProjectToolsSkills.tsx";
 import { Choice, Group, NameField, TextSetting } from "./project-fields.tsx";
 import { SavedCommands } from "./SavedCommands.tsx";
@@ -263,9 +264,9 @@ export function ProjectSettings({
 
             <Group title="Safety">
               <SettingsRow
-                label="Run commands in a sandbox"
+                label="Run in a sandbox"
                 htmlFor={`${project.id}-sandbox`}
-                info="What agents run in this project's folders can change only those folders, a scratch folder and tool caches of its own. Your other folders are not there, but settings and sign-ins in hidden folders can be read, and the network is open. From the next command on."
+                info="What agents run in this project's folders can change only those folders, a scratch folder and tool caches of its own. Your other folders are not there, but settings and sign-ins in hidden folders can be read. From the next command on."
               >
                 <Switch
                   id={`${project.id}-sandbox`}
@@ -273,6 +274,9 @@ export function ProjectSettings({
                   onCheckedChange={(sandbox) => patch({ sandbox })}
                 />
               </SettingsRow>
+              {project.sandbox === true ? (
+                <ProjectNetwork network={project.network} onChange={patch} />
+              ) : null}
             </Group>
 
             <Group title="Workers">

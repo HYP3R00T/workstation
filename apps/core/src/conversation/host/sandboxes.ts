@@ -1,9 +1,11 @@
 // The sandboxes of the projects that ask for one (../../fence/sandbox.ts), worked out from the workspace at every use.
 import { mkdirSync } from "node:fs";
+import { rm } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import type { Project } from "@workstation/protocol";
 import { fenceState } from "../../fence/fence.ts";
+import { limitNetwork } from "../../fence/network.ts";
 import { clearTemp, holdSandboxes, type Sandbox } from "../../fence/sandbox.ts";
 import { WorkspaceError } from "../../shared/workspace-error.ts";
 import { dataFolderAt } from "../../storage/home.ts";
@@ -20,15 +22,46 @@ export class Sandboxes extends HostPart {
   #release = () => {};
 
   /** Holds projects to their sandboxes, whose own folders are in `machineHome`. */
-  start(machineHome: string | undefined): void {
+  async start(machineHome: string | undefined): Promise<void> {
     if (machineHome === undefined) return;
     this.#root = join(machineHome, "sandbox");
     this.#release = holdSandboxes(() => this.#all());
-    for (const sandbox of this.#all()) clearTemp(sandbox);
+    for (const project of this.store.state.projects) {
+      if (project.sandbox !== true) continue;
+      clearTemp(this.#of(project));
+      // Without it, nothing runs there.
+      await this.limit(project).catch((error: unknown) =>
+        this.env.log.error(`no limited network for project ${project.id}`, {
+          error,
+        }),
+      );
+    }
   }
 
-  stop(): void {
+  async stop(): Promise<void> {
     this.#release();
+    for (const { id } of this.store.state.projects)
+      await limitNetwork(this.#scratch(id), undefined);
+  }
+
+  #scratch(id: string): string {
+    return join(this.#root ?? "", id);
+  }
+
+  /** Makes the network of a project as its settings say, before they count. */
+  async limit(project: Project): Promise<void> {
+    if (this.#root === undefined) return;
+    await limitNetwork(
+      this.#scratch(project.id),
+      project.sandbox === true ? project.network : undefined,
+    );
+  }
+
+  /** A deleted project's temporary folder and caches go with it. */
+  async forget(id: string): Promise<void> {
+    if (this.#root === undefined) return;
+    await limitNetwork(this.#scratch(id), undefined);
+    await rm(this.#scratch(id), { recursive: true, force: true });
   }
 
   /** Refuses where a sandbox cannot be made, so that a project never seems to have one. */
@@ -54,7 +87,8 @@ export class Sandboxes extends HostPart {
     if (this.env.workstationFolder !== undefined)
       mkdirSync(scratch, { recursive: true });
     return {
-      scratch: join(this.#root ?? "", project.id),
+      scratch: this.#scratch(project.id),
+      sites: project.network,
       write: [
         ...project.folders,
         ...(this.env.workstationFolder === undefined ? [] : [scratch]),

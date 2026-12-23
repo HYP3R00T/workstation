@@ -13,6 +13,7 @@ import {
   createBashTool,
 } from "../../engine/durable-tools.ts";
 import { bool, num, obj, oneOf, opt, str } from "../../engine/schema.ts";
+import { whyBoxed } from "../../fence/sandbox.ts";
 import type { ToolGroupEntry } from "../catalog.ts";
 import type { CommandRecord, Commands } from "./process.ts";
 import { commandTask, outcomeOf } from "./task.ts";
@@ -147,7 +148,10 @@ export function commandsGroup(
               ? "Nothing new."
               : "It printed nothing."
             : output,
-        ].join("\n"),
+          whyBoxed(record.cwd, record.command, output, record.startedAt) ?? "",
+        ]
+          .join("\n")
+          .trimEnd(),
       );
     },
   });

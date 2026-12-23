@@ -15,8 +15,8 @@ import { WORKSTATION_REPO } from "../worktrees/dev.ts";
 import {
   BASE,
   DELETE_RULE,
-  SANDBOX_NOTE,
   SIDE_CHAT_RULE,
+  sandboxNote,
 } from "./instruction-text.ts";
 import { ATHENA_NOTES_LIMIT } from "./notes-file.ts";
 import {
@@ -156,7 +156,7 @@ export function instructionLayers(
       place,
       folders,
       folderNote,
-      project?.sandbox === true ? SANDBOX_NOTE : undefined,
+      project?.sandbox === true ? sandboxNote(project.network) : undefined,
       project?.commands === undefined
         ? undefined
         : `Commands the owner saved for this project, run from its folder (use them to build and check your work):\n${project.commands.map((item) => `- ${item.name}: \`${item.command}\``).join("\n")}`,

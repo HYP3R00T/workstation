@@ -2,42 +2,15 @@
 // owner's home, their other folder and their files are all in one new folder, so an attack that works harms nothing.
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
-import {
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-} from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { mkdir, readFile, symlink, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
-import { homedir } from "node:os";
-import { delimiter, dirname, join } from "node:path";
+import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
-import { fileURLToPath } from "node:url";
 import type { Project, Workspace } from "@workstation/protocol";
 import type { ScriptedCore } from "../testing/scripted-core.ts";
 
-// Not in /tmp, which is another folder inside the sandbox.
-const base = mkdtempSync(
-  join(
-    fileURLToPath(new URL("../../node_modules", import.meta.url)),
-    ".sandbox-test-",
-  ),
-);
-const home = join(base, "home");
-mkdirSync(join(home, ".cache"), { recursive: true });
-mkdirSync(join(home, ".local/bin"), { recursive: true });
-mkdirSync(join(home, "Documents"));
-mkdirSync(join(base, "tmp"));
-process.env.HOME = home;
-process.env.TMPDIR = join(base, "tmp");
-process.env.PATH = [dirname(process.execPath), process.env.PATH].join(
-  delimiter,
-);
-delete process.env.PNPM_HOME;
-if (homedir() !== home) throw new Error("The home folder is not the test's.");
-
+const { home, removeHome } = await import("../testing/throwaway-home.ts");
 // These read where home is as they load.
 const { repositorySummary } = await import("../files/git-summary.ts");
 const { NoBrowser } = await import("../machine/chromium.ts");
@@ -91,7 +64,7 @@ before(async () => {
 });
 after(async () => {
   await s.close();
-  rmSync(base, { recursive: true, force: true });
+  removeHome();
 });
 
 const bash = (command: string) => s.tool(id, "bash", { command });

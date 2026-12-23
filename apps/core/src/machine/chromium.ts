@@ -2,7 +2,7 @@
 // agent looks at, and for screenshots of a preview (scripts/preview-screenshot.ts). It never touches the owner's own
 // browser, and it is closed when the work ends, fails or runs out of time.
 import { spawn } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -10,10 +10,10 @@ import type { Readable, Writable } from "node:stream";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { fenced } from "../fence/fence.ts";
-import { sandboxOf, tempOf } from "../fence/sandbox.ts";
-import { systemProgram } from "../fence/system-programs.ts";
+import { PROXY_PORT, sandboxOf, tempOf } from "../fence/sandbox.ts";
 import { messageOf } from "../shared/errors.ts";
 import { findOnPath } from "./commands.ts";
+import { limited } from "./memory-limit.ts";
 
 const BROWSERS = [
   "chromium",
@@ -23,8 +23,6 @@ const BROWSERS = [
 ];
 /** How long a browser asked to end has before it is killed. */
 const END_MS = 3_000;
-/** What the browser and all its pages may use together. */
-const MOST_MEMORY = "1500M";
 
 export class NoBrowser extends Error {}
 
@@ -416,30 +414,6 @@ export type OpenPage = {
   close: () => Promise<void>;
 };
 
-/** Runs the browser in a systemd scope with a memory limit, where there is a systemd to ask. */
-function limited(command: string): [string, string[]] {
-  const runtime = process.env.XDG_RUNTIME_DIR;
-  const scope = systemProgram("systemd-run");
-  if (
-    scope === undefined ||
-    runtime === undefined ||
-    !existsSync(join(runtime, "systemd", "private"))
-  )
-    return [command, []];
-  return [
-    scope,
-    [
-      "--user",
-      "--scope",
-      "--quiet",
-      "--collect",
-      `--property=MemoryMax=${MOST_MEMORY}`,
-      "--property=MemorySwapMax=0",
-      command,
-    ],
-  ];
-}
-
 export async function openPage({
   width,
   height,
@@ -466,6 +440,9 @@ export async function openPage({
       `--user-data-dir=${profile}`,
       "--no-first-run",
       "--disable-background-networking",
+      ...(sandbox?.sites === undefined
+        ? []
+        : [`--proxy-server=127.0.0.1:${PROXY_PORT}`]),
       // A frame with an origin of its own stays in the page's process, so what it logs is heard with the page's.
       "--disable-features=IsolateSandboxedIframes",
       "about:blank",

@@ -105,6 +105,7 @@ export class FencedEnv extends NodeExecutionEnv {
   override async exec(...[command, options, context]: Parameters<Env["exec"]>) {
     if (typeof command === "string") {
       let end = "";
+      const since = Date.now();
       const tell = options?.onOutput;
       const result = await super.exec(
         [
@@ -126,7 +127,7 @@ export class FencedEnv extends NodeExecutionEnv {
         context,
       );
       const why =
-        whyBoxed(this.cwd, command, end) ??
+        whyBoxed(this.cwd, command, end, since) ??
         (fenceState().on && FENCED.test(end) ? WHY : undefined);
       if (why !== undefined)
         tell?.(`${end.endsWith("\n") ? "" : "\n"}${why}\n`, context, {

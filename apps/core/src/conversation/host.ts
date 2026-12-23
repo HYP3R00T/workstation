@@ -124,7 +124,6 @@ export class ConversationHost implements HostParts {
     this.#reports = reports;
     this.#merges = mergeRecovery(this, options);
     connectTools(this, options);
-    this.sandboxes.start(options.machineHome);
     if (options.machineHome !== undefined)
       this.changes.start(options.machineHome);
   }
@@ -159,7 +158,7 @@ export class ConversationHost implements HostParts {
         () => host?.store.state ?? state,
       );
       host = new ConversationHost(env, state, options, reports);
-      await host.#start(options.resume !== false);
+      await host.#start(options.resume !== false, options.machineHome);
       return host;
     } catch (error) {
       await close?.().catch(() => {});
@@ -167,7 +166,8 @@ export class ConversationHost implements HostParts {
     }
   }
 
-  async #start(resume: boolean): Promise<void> {
+  async #start(resume: boolean, machineHome?: string): Promise<void> {
+    await this.sandboxes.start(machineHome);
     await this.coordinatorFiles.syncCoordinator();
     await this.runs.watchBusy();
     await this.work.reconcileStandalone();
@@ -229,7 +229,7 @@ export class ConversationHost implements HostParts {
     await this.store.queue;
     await this.changes.close();
     this.env.search.close();
-    this.sandboxes.stop();
+    await this.sandboxes.stop();
     await this.env.hooks.close();
     await this.env.servers.close();
     this.env.tools.waits.close();

@@ -77,6 +77,10 @@ export class Projects extends HostPart {
         if (patch[key] === true) project[key] = true;
         else if (patch[key] === false) delete project[key];
       }
+      if (patch.network === null) delete project.network;
+      else if (patch.network !== undefined) project.network = patch.network;
+      if (patch.sandbox !== undefined || patch.network !== undefined)
+        await this.host.sandboxes.limit(project);
       if (patch.commands !== undefined) {
         if (patch.commands.length === 0) delete project.commands;
         else project.commands = patch.commands;
@@ -138,6 +142,7 @@ export class Projects extends HostPart {
         (item) => item.sectionId !== undefined && sections.has(item.sectionId),
       );
       await this.host.conversations.retire(removed.map((item) => item.id));
+      await this.host.sandboxes.forget(id);
       this.env.log.info(`deleted project ${id}`);
       return {
         ...state,

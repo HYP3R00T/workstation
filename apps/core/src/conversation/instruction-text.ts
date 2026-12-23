@@ -64,6 +64,6 @@ export const SIDE_CHAT_RULE = [
   "- Do not change files or run commands that change anything; the write and edit tools are off. If the owner wants a change, say what to tell the original conversation.",
 ].join("\n");
 
-/** For work in a project that asks for a sandbox (fence/sandbox.ts). */
-export const SANDBOX_NOTE =
-  "Your work here runs in a sandbox: it can change the project's folders, its scratch folder and /tmp, and the person's other folders are not there. When that stops you, say what you need and ask; do not look for a way round it.";
+/** For work in a project that asks for a sandbox (fence/sandbox.ts), whose network may be off or limited. */
+export const sandboxNote = (sites: readonly string[] | undefined): string =>
+  `Your work here runs in a sandbox: it can change the project's folders, its scratch folder and /tmp, and the person's other folders are not there.${sites === undefined ? "" : sites.length === 0 ? " Its network is off." : ` It reaches only these sites: ${sites.join(", ")}.`} When that stops you, say what you need and ask; do not look for a way round it.`;

@@ -75,6 +75,21 @@ export type ProjectColor = z.infer<typeof ProjectColor>;
 
 /** A project: a name, an icon and the folders its conversations work in. */
 /** A shell command saved with a name, such as "Tests": `pnpm test`. */
+/** A site by name, `api.example.com`, or `*.example.com` for all below it. */
+export const Site = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .transform((text) => text.replace(/^https?:\/\//, "").replace(/[/:].*$/, ""))
+  .pipe(
+    z
+      .string()
+      .regex(
+        /^(\*\.)?[a-z0-9]([a-z0-9.-]*[a-z0-9])?$/,
+        "Name sites such as github.com.",
+      ),
+  );
+
 export const SavedCommand = z.object({
   name: z.string().trim().min(1).max(60),
   command: z.string().trim().min(1).max(2000),
@@ -120,6 +135,8 @@ export const Project = z.object({
   isolation: z.boolean().optional(),
   /** What runs in its folders changes only those, and sees no other folder of the owner's. */
   sandbox: z.boolean().optional(),
+  /** With `sandbox`: the only sites its work may reach, none when empty. Left out, the network is open. */
+  network: z.array(Site).optional(),
   /** With `isolation`: a worker that would wait for the dev worktree gets one of its own, merged into dev at the end. */
   parallel: z.boolean().optional(),
   /** The agent its new conversations start as, by name; absent follows the machine's. `none` starts them as none. */
@@ -186,6 +203,8 @@ export const UpdateProject = z.object({
   isolation: z.boolean().optional(),
   parallel: z.boolean().optional(),
   sandbox: z.boolean().optional(),
+  /** `null` opens the network. */
+  network: z.array(Site).max(200).nullable().optional(),
   /** The project's saved commands, the whole list; empty removes them. */
   commands: z.array(SavedCommand).max(50).optional(),
   /** The status note's new text; empty removes it. */

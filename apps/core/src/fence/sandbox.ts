@@ -24,7 +24,17 @@ export type Sandbox = {
   write: readonly string[];
   /** Folders it may read that would otherwise not be there. */
   read: readonly string[];
+  /** The only sites it may reach, none when empty (network.ts). Left out, the network is open. */
+  sites?: readonly string[] | undefined;
 };
+
+/** The process that holds a sandbox's closed-off network open, by the sandbox's own folder. */
+export const joins = new Map<string, number>();
+/** Where the way out is in there. */
+export const PROXY_PORT = 19131;
+const PROXY = `http://127.0.0.1:${PROXY_PORT}`;
+/** What was refused lately, for the agent to be told. */
+export const refusedSites: { scratch: string; host: string; at: number }[] = [];
 
 const HOME = realSync(homedir());
 const KEEP_MS = 3 * 24 * 60 * 60 * 1000;
@@ -217,8 +227,23 @@ export function boxed(sandbox: Sandbox): {
       last.push("--remount-ro", path);
     } else view.push("--ro-bind", "/dev/null", path);
   };
-  for (const path of open()) empty(path);
-  if (existsSync("/run/dbus")) empty("/run/dbus");
+  if (sandbox.sites !== undefined) {
+    // Services there, such as the one that looks up names, would ask the network for it.
+    empty("/run");
+    for (const path of ["/run/current-system", "/run/opengl-driver"])
+      if (existsSync(path)) view.push("--ro-bind", path, path);
+    for (const name of ["HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY"])
+      for (const one of [name, name.toLowerCase()])
+        view.push("--setenv", one, PROXY);
+    for (const one of ["NO_PROXY", "no_proxy"])
+      view.push("--setenv", one, "localhost,127.0.0.1,::1");
+    view.push("--setenv", "NODE_USE_ENV_PROXY", "1");
+  } else if (existsSync("/run/dbus")) empty("/run/dbus");
+  const read = reads(sandbox);
+  const write = writable(sandbox);
+  // One that is its own to use, or inside such a one, stays.
+  for (const path of open())
+    if (![...read, ...write].some((at) => within(path, at))) empty(path);
   for (const path of caches()) {
     const own = join(
       scratch,
@@ -239,8 +264,7 @@ export function boxed(sandbox: Sandbox): {
   for (const path of TMP) view.push("--bind", temp, path);
   empty(dirname(scratch));
   view.push("--bind", temp, temp);
-  for (const path of reads(sandbox)) view.push("--ro-bind", path, path);
-  const write = writable(sandbox);
+  for (const path of read) view.push("--ro-bind", path, path);
   for (const path of write) view.push("--bind", path, path);
   view.push("--setenv", "TMPDIR", "/tmp");
   return { view, last, write };
@@ -248,6 +272,8 @@ export function boxed(sandbox: Sandbox): {
 
 /** What programs say when they may not write somewhere. */
 const REFUSED = /Read-only file system|EROFS|os error 30\b/i;
+const UNREACHED =
+  /Could not resolve|ENOTFOUND|EAI_AGAIN|name resolution|Name or service not known|Network is unreachable|ENETUNREACH/i;
 const MISSING = /No such file or directory|ENOENT|not found|cannot access/i;
 
 /** So that the agent asks instead of looking for a way round: said after a command the sandbox was in the way of. */
@@ -255,9 +281,18 @@ export function whyBoxed(
   folder: string | undefined,
   command: string,
   output: string,
+  /** When it started. */
+  since: number,
 ): string | undefined {
   const sandbox = sandboxOf(folder);
   if (sandbox === undefined) return undefined;
+  if (sandbox.sites !== undefined) {
+    const refused = refusedSites
+      .filter((item) => item.scratch === sandbox.scratch && item.at >= since)
+      .map((item) => item.host);
+    if (refused.length > 0 || UNREACHED.test(output))
+      return `[The network of this project is ${sandbox.sites.length === 0 ? "off" : `limited to ${sandbox.sites.join(", ")}`}, through the proxy in HTTPS_PROXY.${refused.length === 0 ? "" : ` Refused: ${[...new Set(refused)].join(", ")}.`} Do not look for a way round it: if the work needs a site, ask the person to add it.]`;
+  }
   const named = () =>
     (
       `${command}\n${output}`.match(/(?:~|\$HOME|\/)[^\s'"`:;,)(]*/g) ?? []

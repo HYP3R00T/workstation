@@ -380,7 +380,8 @@ export class McpServers {
       secretsOf(file).map((name) => [name, secrets[name] ?? ""]),
     );
     // In a project's sandbox it is another program than outside it.
-    const boxed = sandboxOf(cwd) !== undefined;
+    const sandbox = sandboxOf(cwd);
+    const boxed = sandbox && [sandbox.scratch, sandbox.sites];
     const id = sha256(JSON.stringify([key, cwd, text, own, boxed]));
     let open = this.#lines.get(id);
     if (open === undefined) {

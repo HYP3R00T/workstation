@@ -28,7 +28,7 @@ A preview an agent starts (`admin_dev`, or `scripts/preview.ts` in its shell) ru
 
 ## A project's sandbox
 
-The fence keeps programs from answering for the owner; it does not keep them from the owner's files. A project can ask for more with Run commands in a sandbox, in its settings (`fence/sandbox.ts`). It goes over the fence, is bubblewrap's work too, and goes by the folder something runs in. So it holds commands, background commands, hooks, tools from files, MCP servers, the agents' browser and the git that Core runs there, and the file tools follow the same rule.
+The fence keeps programs from answering for the owner; it does not keep them from the owner's files. A project can ask for more with Run in a sandbox, in its settings (`fence/sandbox.ts`). It goes over the fence, is bubblewrap's work too, and goes by the folder something runs in. So it holds commands, background commands, hooks, tools from files, MCP servers, the agents' browser and the git that Core runs there, and the file tools follow the same rule.
 
 - **It can change** the project's folders with their worktrees and git folder, the project's scratch folder, and a `/tmp` of its own.
 - **Tool caches are the project's own** (`~/.cache`, npm, pnpm's store, Cargo, Go, Bun), kept in `~/.workstation/sandbox`. Something left in one cannot run in another project or for the owner. The price is that a project downloads its packages once more.
@@ -37,15 +37,26 @@ The fence keeps programs from answering for the owner; it does not keep them fro
 - **When it stops something, the output says so** and tells the agent to ask. The prompt has one line about it.
 - **Only the owner switches it** or changes the folders of a project that has it. Where it cannot be made, the switch is refused, and work in a project that has it does not run.
 
-What it leaves open:
+### Its network
 
-- **The network**, and with it what can be read: hidden folders hold sign-ins.
+The network is on, off, or open to named sites only (`fence/network.ts`). Off or limited, the project's work has a network of its own with nothing in it, which its commands and browser share. A program that ignores the limit reaches nothing, and no name is looked up. The one way out is a proxy in Core, which passes on what goes to a named site and refuses a name that leads back to this computer. Common tools (git over https, gh, curl, npm, pnpm, uv, Go, Node) use it by themselves. Web search needs an open network; `web_fetch` and MCP servers at an address follow the list. A server started in there is offered on this computer under the same port.
+
+What the limit cannot do:
+
+- **Judge what is sent.** The proxy sees which site is asked for, not what goes there. A site that takes uploads, such as github.com with the owner's sign-in, can take anything.
+- **Tell sites behind one address apart.** A network that serves many sites may pass a request on to another of them.
+- **Hold back the model.** What the agent reads goes to the model's provider.
+- **Serve every program.** One that knows no proxy, such as git over ssh, does not work with named sites.
+
+### What the sandbox leaves open
+
+- **What can be read, when the network is on:** hidden folders hold sign-ins.
 - **What the project's own files do later outside.** A git hook, a `package.json` script or a build file runs with everything when the owner runs it in their terminal.
 - **Other agents.** One in a sandbox can still ask Athena for something, who works outside it.
 - **MCP servers at a web address,** which run elsewhere, and commands that ran before the switch.
 - **A folder in two projects** has the sandbox for both when one asks for it.
 
-`fence/sandbox.test.ts` tries to get out, in a home folder made for the test.
+`fence/sandbox.test.ts` and `network.test.ts` try to get out, in a home folder made for the test.
 
 ## The page
 

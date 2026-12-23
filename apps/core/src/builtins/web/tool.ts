@@ -3,6 +3,7 @@
 
 import { defineExtension, defineTool } from "../../engine/durable.ts";
 import { int, obj, opt, str } from "../../engine/schema.ts";
+import { barred } from "../../fence/network.ts";
 import { documentKind, documentText } from "../../files/documents/document.ts";
 import { withPage } from "../../machine/chromium.ts";
 import type { ToolGroupEntry } from "../../tools/catalog.ts";
@@ -62,6 +63,25 @@ function signalFor(outer: AbortSignal | undefined): AbortSignal {
   return outer === undefined ? timeout : AbortSignal.any([outer, timeout]);
 }
 
+/** Fetches an address, held at each step to the sites the project may reach. */
+async function reach(
+  url: URL,
+  folder: string | undefined,
+  options: RequestInit,
+): Promise<Response> {
+  for (let at = url, steps = 0; steps < 20; steps++) {
+    const why = barred(folder, at.hostname);
+    if (why !== undefined) throw new Error(why);
+    const response = await fetch(at, { ...options, redirect: "manual" });
+    const next = response.headers.get("location");
+    if (response.status < 300 || response.status > 399 || next === null)
+      return response;
+    await response.body?.cancel();
+    at = new URL(next, at);
+  }
+  throw new Error("it leads on and on");
+}
+
 type Reading = { whole: string; title?: string | undefined; note?: string };
 
 async function readDocument(
@@ -82,6 +102,7 @@ async function readPage(
   response: Response,
   type: string,
   signal: AbortSignal | undefined,
+  folder: string | undefined,
 ): Promise<Reading> {
   const { body, cut } = await readBody(response, MOST_BYTES);
   const html = body.toString("utf8");
@@ -100,7 +121,7 @@ async function readPage(
     return plain;
   try {
     const { ran, url } = await withPage(
-      { width: 1280, height: 900, timeoutMs: TIMEOUT_MS, signal },
+      { width: 1280, height: 900, timeoutMs: TIMEOUT_MS, signal, folder },
       async (page) => {
         await page.open(response.url);
         await page.settle();
@@ -143,7 +164,7 @@ export const webFetch = defineTool({
     ),
   }),
   replay: "safe",
-  execute: async (args, _api, context) => {
+  execute: async (args, api, context) => {
     let url: URL;
     try {
       url = new URL(args.url.trim());
@@ -154,12 +175,11 @@ export const webFetch = defineTool({
       return refusal("Only http and https addresses can be read.");
     let response: Response;
     try {
-      response = await fetch(url, {
+      response = await reach(url, api.env?.cwd, {
         headers: {
           "user-agent": AGENT,
           accept: "text/html,application/json,text/*;q=0.9,*/*;q=0.5",
         },
-        redirect: "follow",
         signal: signalFor(context.abortSignal),
       });
     } catch (error) {
@@ -183,7 +203,7 @@ export const webFetch = defineTool({
       read =
         document !== undefined && response.ok && !/html/.test(type)
           ? await readDocument(response, document, context.abortSignal)
-          : await readPage(response, type, context.abortSignal);
+          : await readPage(response, type, context.abortSignal, api.env?.cwd);
     } catch (error) {
       return refusal(
         `Could not read ${response.url}: ${error instanceof Error ? error.message : String(error)}`,
@@ -225,7 +245,9 @@ const webSearch = defineTool({
     count: opt(int({ description: "How many results, 1 to 20. Default 8." })),
   }),
   replay: "safe",
-  execute: async (args, _api, context) => {
+  execute: async (args, api, context) => {
+    const why = barred(api.env?.cwd, "Web search");
+    if (why !== undefined) return refusal(why);
     const query = args.query.trim();
     if (query === "") return refusal("Give something to search for.");
     const { results, by, notes } = await searchWeb(

@@ -21,7 +21,7 @@ import {
 import { homedir, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { guardedPaths, realSync, within } from "./guard.ts";
-import { boxed, sandboxOf } from "./sandbox.ts";
+import { boxed, joins, sandboxOf } from "./sandbox.ts";
 import { systemProgram } from "./system-programs.ts";
 
 export type FenceState = { on: true } | { on: false; why: string };
@@ -34,6 +34,9 @@ let bus: ChildProcess | undefined;
 
 const RUNTIME = process.env.XDG_RUNTIME_DIR;
 /** What programs may use of the folder where the desktop's sockets are. */
+/** The same in a project's sandbox, and with its network limited. */
+const BOX_KEPT = /^(gnupg|keyring|p11-kit|pnpm-.*)$/;
+const LIMITED_KEPT = /^keyring$/;
 const RUNTIME_KEPT = /^(pulse|pipewire-0|gnupg|keyring|p11-kit|pnpm-.*|dconf)$/;
 /** On the desktop bus: passwords kept in the keyring, which git and gh use, and notifications. */
 const BUS_NAMES = ["org.freedesktop.secrets", "org.freedesktop.Notifications"];
@@ -199,13 +202,16 @@ const without = (path: string, empty = false): string[] =>
       ]
     : ["--ro-bind", "/dev/null", path];
 
-function mounts(box: ReturnType<typeof boxed> | undefined): string[] {
+function mounts(
+  box: ReturnType<typeof boxed> | undefined,
+  keep = RUNTIME_KEPT,
+): string[] {
   const uid = process.getuid?.() ?? 0;
   const args = box === undefined ? ["--dev-bind", "/", "/"] : [];
   // The sandbox comes first, so that what the fence takes out stays out, also in a folder it may change.
   if (box !== undefined) args.push(...box.view);
   if (RUNTIME !== undefined && existsSync(RUNTIME)) {
-    const kept = readdirSync(RUNTIME).filter((name) => RUNTIME_KEPT.test(name));
+    const kept = readdirSync(RUNTIME).filter((name) => keep.test(name));
     args.push("--perms", "0700", "--tmpfs", RUNTIME);
     for (const name of kept)
       args.push("--bind-try", join(RUNTIME, name), join(RUNTIME, name));
@@ -269,16 +275,32 @@ export function fenced(
       );
     return [program, [...args]];
   }
-  return [
+  const run: [string, string[]] = [
     bwrap,
     [
       ...mounts(
         sandbox && boxed({ ...sandbox, write: [...sandbox.write, ...write] }),
+        sandbox && (sandbox.sites === undefined ? BOX_KEPT : LIMITED_KEPT),
       ),
       ...(outlives ? [] : ["--die-with-parent"]),
       "--",
       program,
       ...args,
+    ],
+  ];
+  if (sandbox?.sites === undefined) return run;
+  const net = joins.get(sandbox.scratch);
+  const nsenter = systemProgram("nsenter");
+  if (net === undefined || nsenter === undefined)
+    throw new Error(
+      "This project's network is limited, and that limit is not in place yet. Try again in a moment.",
+    );
+  return [
+    nsenter,
+    [
+      ...["--preserve-credentials", "--user", "--net", "--target", String(net)],
+      "--",
+      ...run.flat(),
     ],
   ];
 }
