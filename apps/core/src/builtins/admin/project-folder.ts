@@ -41,7 +41,7 @@ export async function folderToAdd(
   const closed = cannotBe(path);
   if (closed !== undefined)
     throw new Error(`${path} cannot be a project's folder: ${closed}.`);
-  if (!mayChange(path, { lasting: true })) {
+  if (!mayChange(path)) {
     const asked = question(path, project);
     const said = await askPerson(asked, "New project", api, context);
     if (said.kind === "wait") return WAITING;

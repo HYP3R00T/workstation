@@ -8,6 +8,7 @@ import { after, before, describe, test } from "node:test";
 import type { Preferences, RecordPage } from "@workstation/protocol";
 import { type ScriptedCore, scriptedCore } from "../testing/scripted-core.ts";
 import { home, removeHome } from "../testing/throwaway-home.ts";
+import { runBash } from "./bash.ts";
 import { fenced, openFence } from "./fence.ts";
 
 const state = await openFence();
@@ -94,6 +95,28 @@ describe("the whole home folder", {
       record.body.entries.find((entry) => entry.kind === "yes")?.text ?? "",
       /Set agents\.wholeHome to true\nGiven in: /,
     );
+  });
+
+  test("it opens nothing to a hook, a widget's command, an MCP server or a tool from a file", async () => {
+    const at = join(home, "Documents/hook");
+    const said = await runBash(`echo x > ${at}; echo IT RAN`, {
+      cwd: home,
+      signal: AbortSignal.timeout(20_000),
+    });
+    assert.match(said.out, /IT RAN/);
+    assert.equal(existsSync(at), false);
+    const [program, args] = fenced("bash", [
+      "-c",
+      `echo x > ${at}; echo IT RAN`,
+    ]);
+    assert.match(
+      execFileSync(program, args, {
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "ignore"],
+      }),
+      /IT RAN/,
+    );
+    assert.equal(existsSync(at), false);
   });
 
   test("it opens nothing to a studio or to a project with a sandbox", async () => {

@@ -53,7 +53,7 @@ What it costs: an agent can then change a start file, a program in `~/.local/bin
 
 It does not touch a project with a sandbox of its own, nor a studio's process: both keep to what they were given. An agent that a studio writes to is held as any other agent.
 
-What runs without a conversation has the same places, and the switch counts for it, but no yes does: hooks, widgets' commands, MCP servers, tools from files, and the git that Core runs. A studio has only what it asked for, and never what starts programs outside the fence, such as `~/.config/hypr` or `~/.bashrc`, when that lies in a folder it was given (`fence/starts.ts`).
+What runs without a conversation has the first list of places and nothing more, also with the switch on: hooks, widgets' commands, MCP servers, tools from files, and the git that Core runs. Some of them come from other people, and nobody sees what they write. A studio has only what it asked for, and never what starts programs outside the fence, such as `~/.config/hypr` or `~/.bashrc`, when that lies in a folder it was given (`fence/starts.ts`).
 
 `fence/reach.test.ts` tries each way in, in a home folder made for the test.
 

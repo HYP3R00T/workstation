@@ -1,6 +1,7 @@
 // Where agents, and what else runs in the fence, may change things. The rest of the owner's home folder, and of the
 // computer, is there to read only. For another place an agent asks, on a card (builtins/change). One switch of the
-// owner's, off until they turn it on, opens their whole home folder.
+// owner's, off until they turn it on, opens their whole home folder to agents. What runs without a conversation, such as
+// a hook, a widget or an MCP server, has neither.
 //
 // A project's own sandbox and a studio's are stricter, and the switch does not touch them (sandbox.ts).
 import { existsSync } from "node:fs";
@@ -110,24 +111,23 @@ export const given = (conversation: number | undefined): string[] =>
         .flatMap((source) => source().given(conversation))
         .filter(isStill);
 
-type For = {
-  conversation?: number | undefined;
-  /** Only what stays allowed: without the switch and without a conversation's yeses. */
-  lasting?: boolean;
-};
-
-/** The folders and files that may be changed, besides temporary ones. None lies in another. */
-export function places({ conversation, lasting = false }: For = {}): string[] {
+/**
+ * The folders and files that may be changed, besides temporary ones. None lies in another. Without a conversation it is
+ * what stays allowed: the switch and a yes are for agents.
+ */
+export function places(conversation?: number): string[] {
   const home = homeNow();
   const all = [...sources].map((source) => source());
   const found = [
-    ...(!lasting && all.some((reach) => reach.home) ? [home] : []),
+    ...(conversation !== undefined && all.some((reach) => reach.home)
+      ? [home]
+      : []),
     ...caches(),
     ...NOTES.map((name) => join(home, name)),
     // Where the owner keeps temporary files in their home folder.
     realSync(tmpdir()),
     ...all.flatMap((reach) => reach.folders),
-    ...(lasting ? [] : given(conversation)),
+    ...given(conversation),
   ].filter((path) => isStill(path) && !inTemp(path, home));
   return outermost(found);
 }
@@ -139,8 +139,9 @@ export const outermost = (paths: readonly string[]): string[] =>
   );
 
 /** Whether a real path may be changed, as far as this goes: what guard.ts closes stays closed. */
-export const mayChange = (real: string, about: For = {}): boolean =>
-  inTemp(real, homeNow()) || places(about).some((at) => within(real, at));
+export const mayChange = (real: string, conversation?: number): boolean =>
+  inTemp(real, homeNow()) ||
+  places(conversation).some((at) => within(real, at));
 
 /** The tool an agent asks with (builtins/change). */
 export const ASK_TO_CHANGE = "ask_to_change";
@@ -150,7 +151,7 @@ const ASK = `Agents can only read it. If the work needs a change there, ask the 
 export const reachRule =
   (conversation: number | undefined): Rule =>
   (real, change) => {
-    if (change && !mayChange(real, { conversation }))
+    if (change && !mayChange(real, conversation))
       throw new NotForAgents(real, change, ASK);
   };
 

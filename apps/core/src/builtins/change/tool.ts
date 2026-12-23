@@ -68,9 +68,7 @@ const changeTool = defineTool({
     const path = namedPath(named, cwd);
     const box = sandboxOf(cwd, id);
     const open =
-      box === undefined
-        ? mayChange(path, { conversation: id })
-        : allows(box, path, true);
+      box === undefined ? mayChange(path, id) : allows(box, path, true);
     if (open && !isGuarded(path))
       return text(`You can change ${path} already.`);
     const closed = cannotBe(path);

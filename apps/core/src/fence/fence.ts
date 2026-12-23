@@ -366,7 +366,7 @@ export function fenced(
         sandbox === undefined
           ? ordinary(
               outermost([
-                ...places({ conversation }),
+                ...places(conversation),
                 ...write.filter(existsSync).map(realSync),
               ]),
             )
