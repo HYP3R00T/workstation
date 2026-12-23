@@ -30,7 +30,7 @@ const TRIES = 3;
 
 type UserItem = Extract<Item, { kind: "user" }>;
 
-const byOwner = (item: Item | undefined): item is UserItem =>
+export const byOwner = (item: Item | undefined): item is UserItem =>
   item?.kind === "user" &&
   (item.from === undefined || item.from.trust === "owner");
 

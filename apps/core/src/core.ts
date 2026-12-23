@@ -39,7 +39,7 @@ import { LoadHistory } from "./machine/load.ts";
 import { ownLoginStart } from "./machine/login-start.ts";
 import { Updates } from "./machine/updates.ts";
 import { PreferencesStore } from "./preferences/store.ts";
-import { BackgroundChoice } from "./providers/background.ts";
+import { smallModelChoices } from "./providers/background.ts";
 import { createEchoProvider } from "./providers/echo.ts";
 import { ExtraModelChoice } from "./providers/extra-models.ts";
 import { ProviderHost } from "./providers/host.ts";
@@ -223,15 +223,17 @@ export async function startCore(
     );
     const pickerModels = () =>
       preferences.value("models.enabled") as readonly string[];
-    const background = new BackgroundChoice({
-      models: signIns.models,
-      setting: () => preferences.value("models.background") as string,
-      picker: pickerModels,
-      isSubscription: (id) => signIns.isSubscription(id),
-      builtin: signIns.defaultModel.provider,
-    });
+    const { background, learner } = smallModelChoices(
+      {
+        models: signIns.models,
+        picker: pickerModels,
+        isSubscription: (id) => signIns.isSubscription(id),
+        builtin: signIns.defaultModel.provider,
+      },
+      (key) => String(preferences.value(key) ?? ""),
+    );
     const readChoices = () =>
-      Promise.all([extras.refresh(), background.refresh()]);
+      Promise.all([extras, background, learner].map((item) => item.refresh()));
     await readChoices();
     extraModels.choice = extras;
     extraModels.picker = pickerModels;
@@ -278,6 +280,9 @@ export async function startCore(
       background: () => background.chosen(),
       decisions: extras,
       learning: () => preferences.value("coordinator.learning") !== false,
+      learner: () => learner.chosen(),
+      reviews: () =>
+        preferences.value("learning.review") as "off" | "daily" | "weekly",
       habits: () => ({
         promises: preferences.value("habits.promises") !== false,
         corrections: preferences.value("habits.corrections") !== false,

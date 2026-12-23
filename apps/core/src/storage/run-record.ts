@@ -188,6 +188,22 @@ export class RunRecord {
     }
   }
 
+  /** The calls of agents that failed since then, newest first. */
+  failed(
+    since: number,
+  ): { conversation: number; tool: string; text: string; at: number }[] {
+    return this.#db
+      .prepare(
+        "SELECT conversation, tool, text, at FROM record WHERE at >= ? AND kind = 'ran' AND outcome = 'failed' AND conversation IS NOT NULL AND tool IS NOT NULL ORDER BY id DESC LIMIT 5000",
+      )
+      .all(since) as {
+      conversation: number;
+      tool: string;
+      text: string;
+      at: number;
+    }[];
+  }
+
   close(): void {
     this.#db.close();
   }

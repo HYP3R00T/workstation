@@ -30,6 +30,7 @@ import { AppearanceTab } from "@/features/appearance/AppearanceTab.tsx";
 import { CoordinatorPreferences } from "@/features/coordinator/CoordinatorPreferences.tsx";
 import { MachineTabs } from "@/features/machines/MachineTabs.tsx";
 import { usePreferenceMachine } from "@/features/machines/preference-machine.ts";
+import { MemoryPage } from "@/features/memory/MemoryPage.tsx";
 import { PersonalizationPage } from "@/features/personalization/PersonalizationPage.tsx";
 import type { Status } from "@/state/connection.ts";
 import { usePreferences } from "@/state/preferences.tsx";
@@ -185,6 +186,8 @@ function pageFor(
       return <KeyboardTab />;
     case "personalization":
       return <PersonalizationPage workspace={workspace} />;
+    case "memory":
+      return <MemoryPage state={providers} />;
     case "coordinator":
       return (
         <CoordinatorPreferences

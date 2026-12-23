@@ -103,8 +103,12 @@ export type ConversationOptions = {
   subscriptions?: () => string | undefined;
   /** What paid keys cost and the limits on it; nothing is limited without it. */
   spending?: Spending;
-  /** Whether the background model reads each coordinator or Lead turn and keeps notes from it (Preferences, coordinator). */
+  /** Whether each turn of Athena or a Lead is read for notes (Preferences, Memory). */
   learning?: () => boolean;
+  /** The model that learns from past work, or why there is none. */
+  learner?: BackgroundChoice["chosen"];
+  /** How often past work is reviewed; never unless given. */
+  reviews?: () => "off" | "daily" | "weekly";
   /** Which habits are on (Preferences, Conversations); read at every use. */
   habits?: () => HabitSwitches;
   /** Whether copies of files are kept so that an agent's changes can be undone; on unless given. */

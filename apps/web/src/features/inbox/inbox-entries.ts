@@ -148,27 +148,19 @@ export function useEntries(workspace: Workspace | undefined) {
         spending: wait,
       }),
     );
-    const proposals = (workspace.proposals ?? [])
-      .filter(
-        (item) =>
-          item.state === "pending" ||
-          (item.auto === true &&
-            item.state === "applied" &&
-            item.decidedAt === undefined),
-      )
-      .map(
-        (item): Entry => ({
-          key: `p${item.id}`,
-          conversationId: item.conversationId ?? workspace.coordinator,
-          title: proposalTitle(item),
-          from: "Proposal",
-          line: item.reason,
-          at: item.createdAt,
-          kind: "proposal",
-          unread: true,
-          proposal: item,
-        }),
-      );
+    const proposals = (workspace.proposals ?? []).map(
+      (item): Entry => ({
+        key: `p${item.id}`,
+        conversationId: item.conversationId ?? workspace.coordinator,
+        title: proposalTitle(item),
+        from: "Proposal",
+        line: item.reason,
+        at: item.createdAt,
+        kind: "proposal",
+        unread: true,
+        proposal: item,
+      }),
+    );
     const arrived = (workspace.inbox ?? []).map(
       (item): Entry => ({
         key: `i${item.id}`,
@@ -263,7 +255,9 @@ export function useChosen(list: Entry[]) {
 
 /** What a proposal does, in a few words; one Core already made says so. */
 export function proposalTitle(proposal: Proposal): string {
-  const made = proposal.auto === true;
-  if (proposal.note.action === "remove") return "Drop a note";
+  const { edit, note, auto: made } = proposal;
+  if (edit !== undefined)
+    return `${edit.before === undefined ? "Add to" : "Change"} ${edit.kind === "instructions" ? `what ${edit.name} is told` : `${edit.kind} ${edit.name}`}`;
+  if (note?.action === "remove") return "Drop a note";
   return made ? "Learned a note" : "Keep a note";
 }

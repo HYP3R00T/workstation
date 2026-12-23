@@ -41,6 +41,7 @@ import { context } from "./host/part.ts";
 import type { HostParts } from "./host/parts.ts";
 import { Projects } from "./host/projects.ts";
 import { Prompt } from "./host/prompt.ts";
+import { Proposals } from "./host/proposals.ts";
 import { Questions } from "./host/questions.ts";
 import { RunConfig } from "./host/run-config.ts";
 import { Runs } from "./host/runs.ts";
@@ -58,6 +59,7 @@ import { Traces } from "./host/traces.ts";
 import { UsageTotals } from "./host/usage.ts";
 import { FolderVersions } from "./host/versions.ts";
 import { WorkLedger } from "./host/work-ledger.ts";
+import { WorkReview } from "./host/work-review.ts";
 import { WorkerPlaces } from "./host/worker-places.ts";
 import { WorkerRuns } from "./host/worker-runs.ts";
 import type { MergeRecovery } from "./merge-recovery.ts";
@@ -92,6 +94,8 @@ export class ConversationHost implements HostParts {
   readonly versions = new FolderVersions(this);
   readonly notes = new Notes(this);
   readonly review = new MemoryReview(this);
+  readonly proposals = new Proposals(this);
+  readonly workReview = new WorkReview(this);
   readonly background = new BackgroundModel(this);
   readonly hooks = new OwnerHooks(this);
   readonly habits = new Habits(this);
@@ -193,6 +197,7 @@ export class ConversationHost implements HostParts {
     if (resume) {
       this.env.harness.resume();
       this.#merges.start();
+      this.workReview.start();
     }
     void ended.then((found) => this.work.closeEndedWorkers(found));
     void this.runs.fillActivity();
@@ -223,7 +228,7 @@ export class ConversationHost implements HostParts {
       ...this.questions.questionsShown(state),
       ...this.work.workShown(state),
       ...this.spending.shown(),
-      ...this.review.proposalsShown(state),
+      ...this.proposals.shown(state),
     };
   }
 
@@ -233,6 +238,7 @@ export class ConversationHost implements HostParts {
   }
 
   async close(): Promise<void> {
+    this.workReview.stop();
     await this.#merges.stop();
     this.store.workspaceClients.clear();
     await this.runs.graph?.stop();

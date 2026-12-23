@@ -117,6 +117,8 @@ export type WorkspaceState = {
   versionsOffered?: boolean | undefined;
   /** When the last memory review read up to. */
   reviewedAt?: number | undefined;
+  /** When past work was last reviewed. */
+  workReviewedAt?: number | undefined;
 };
 
 /**

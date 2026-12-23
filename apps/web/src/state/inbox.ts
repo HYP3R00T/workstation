@@ -1,10 +1,17 @@
 // The inbox's calls: marking items read, deciding proposals, and moving a work ledger row along. The items come with the workspace.
-import type { MarkInboxRead, UpdateWork } from "@workstation/protocol";
+import type {
+  DecideProposal,
+  MarkInboxRead,
+  UpdateWork,
+} from "@workstation/protocol";
 import { useEffect } from "react";
 import { call } from "@/lib/api.ts";
 
 /** The owner's decision on a proposed change: approving applies it. */
-export function decideProposal(id: string, decision: "approve" | "reject") {
+export function decideProposal(
+  id: string,
+  decision: DecideProposal["decision"],
+) {
   return call("POST", `/api/proposals/${id}`, { decision });
 }
 

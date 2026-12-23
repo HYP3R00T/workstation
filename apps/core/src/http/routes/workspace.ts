@@ -66,11 +66,13 @@ export function workspaceRoutes({ on, options }: Api): void {
     await conversation.inbox.markInboxRead(await c.body(MarkInboxRead));
   });
   on("POST", "/api/proposals/:id", async (c, id) =>
-    conversation.review.decideProposal(
-      id,
-      (await c.body(DecideProposal)).decision,
-    ),
+    conversation.proposals.decide(id, (await c.body(DecideProposal)).decision),
   );
+  // What was learned, and a review of past work now.
+  on("GET", "/api/learning", () => conversation.workReview.learning());
+  on("POST", "/api/learning/review", async () => ({
+    made: (await conversation.workReview.review()).length,
+  }));
   on("PATCH", "/api/work/:id", async (c, id) =>
     conversation.work.updateWork(id, await c.body(UpdateWork)),
   );

@@ -160,6 +160,22 @@ export class SearchIndex {
     ];
   }
 
+  /** Each message to an agent since `since`, newest first. */
+  said(
+    since: number,
+  ): { conversation: number; entry: number; text: string; at: number }[] {
+    return this.#db
+      .prepare(
+        "SELECT conversation, entry, text, at FROM lines WHERE at >= ? AND role = 'user' ORDER BY at DESC LIMIT 5000",
+      )
+      .all(since) as {
+      conversation: number;
+      entry: number;
+      text: string;
+      at: number;
+    }[];
+  }
+
   /** What was said since `since`, oldest first per conversation, newest conversations first, up to `chars`. */
   recent(
     since: number,

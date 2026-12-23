@@ -34,6 +34,8 @@ const PAGE_WORDS: Record<PreferenceTab, string> = {
     "personalize personalise style tone voice warm friendly efficient professional candid emoji headers lists about me nickname occupation traits about you",
   coordinator:
     "assistant profile avatar athena instructions sections name face own",
+  memory:
+    "memory notes remember forget learn learned knows about me review past work corrections undo search meaning",
   providers:
     "models provider api key sign in login openai anthropic default thinking fast answer length verbosity conversation titles naming retries accounts",
   agentdefs:

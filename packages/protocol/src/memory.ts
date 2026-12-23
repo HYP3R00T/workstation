@@ -24,17 +24,44 @@ export const SaveNote = z.object({
 
 export type SaveNote = z.infer<typeof SaveNote>;
 
-/** A note an agent proposes to keep or drop. Nothing changes until the owner approves, unless it is `auto`. */
+/** What Core counted in past work: the reason for a change, and what tells later whether it helped. */
+export const Evidence = z.object({
+  kind: z.enum(["correction", "failure"]),
+  /** The owner's words, or the call that failed. */
+  text: z.string(),
+  times: z.number(),
+  /** For a failure: the tool. */
+  tool: z.string().optional(),
+});
+
+export type Evidence = z.infer<typeof Evidence>;
+
+/**
+ * A change an agent proposes: a note to keep or drop, or an edit of a text agents work by. Nothing changes until the
+ * owner approves, unless it is `auto`.
+ */
 export const Proposal = z.object({
   id: z.string(),
-  /** The notes file it changes. */
+  /** The file it changes. */
   target: z.string(),
   /** Whose notes ("global" for Athena's, else a project's id), and whether to add or drop it. */
-  note: z.object({
-    scope: z.string(),
-    action: z.enum(["add", "remove"]),
-    text: z.string(),
-  }),
+  note: z
+    .object({
+      scope: z.string(),
+      action: z.enum(["add", "remove"]),
+      text: z.string(),
+    })
+    .optional(),
+  /** A passage of a skill, a persona or the instructions, and what replaces it; with none before, a new file. */
+  edit: z
+    .object({
+      kind: z.enum(["skill", "persona", "instructions"]),
+      name: z.string(),
+      before: z.string().optional(),
+      after: z.string(),
+    })
+    .optional(),
+  because: Evidence.optional(),
   /** Why, in a sentence or two. */
   reason: z.string(),
   state: z.enum([
@@ -46,7 +73,7 @@ export const Proposal = z.object({
     "reverted",
   ]),
   /**
-   * Applied by Core without asking: a note learned after a turn. It waits in the Inbox until the owner keeps it (approve) or reverts it (reject); `decidedAt` is set then.
+   * Applied by Core without asking: a note learned after a turn. It waits in the Inbox until the owner keeps it (approve) or reverts it (undo); `decidedAt` is set then.
    */
   auto: z.literal(true).optional(),
   /** Why applying it failed. */
@@ -59,9 +86,32 @@ export const Proposal = z.object({
 
 export type Proposal = z.infer<typeof Proposal>;
 
-/** `POST /api/proposals/:id`: the owner's decision on a proposal. */
+/** `POST /api/proposals/:id`: the owner's decision on a proposal. What was applied can be undone at any time. */
 export const DecideProposal = z.object({
-  decision: z.enum(["approve", "reject"]),
+  decision: z.enum(["approve", "reject", "undo"]),
 });
 
 export type DecideProposal = z.infer<typeof DecideProposal>;
+
+/** What was learned and applied, newest first. */
+export const LearnedChange = z.object({
+  proposal: Proposal,
+  /** How often what it was made for came up in the days since, and in as many days before. */
+  effect: z
+    .object({ before: z.number(), since: z.number(), days: z.number() })
+    .optional(),
+});
+
+export type LearnedChange = z.infer<typeof LearnedChange>;
+
+/** `GET /api/learning`. */
+export const Learning = z.object({
+  /** The model it uses, or why there is none. */
+  using: z.string().optional(),
+  missing: z.string().optional(),
+  /** When past work was last reviewed. */
+  reviewedAt: z.number().optional(),
+  learned: z.array(LearnedChange),
+});
+
+export type Learning = z.infer<typeof Learning>;

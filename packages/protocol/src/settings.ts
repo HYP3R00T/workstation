@@ -30,6 +30,8 @@ export const PREFERENCE_TABS = [
     place: "machine",
     group: "agents",
   },
+  /** What is remembered and learned, and how. */
+  { id: "memory", title: "Memory", place: "machine", group: "agents" },
   {
     id: "providers",
     title: "Models & providers",
@@ -347,7 +349,7 @@ export const SETTINGS = [
     tab: "providers",
     title: "Background model",
     description:
-      "Names conversations, keeps notes after a turn, and decides when you have no decision model. Empty: a small model of your accounts. Off: none of these ask a model.",
+      "Names conversations, and decides when you have no decision model. Empty: a small model of your accounts. Off: none of these ask a model.",
     place: "machine",
     scopes: ["backend"],
     applies: "next-request",
@@ -982,15 +984,46 @@ export const SETTINGS = [
   },
   {
     key: "coordinator.learning",
-    tab: "coordinator",
+    tab: "memory",
     title: "Learn after each turn",
     description:
-      "After Athena or a project's Lead answers, the background model reads the turn and keeps facts worth remembering as notes at once; each waits in the Inbox, where you keep or revert it. Dropping a note waits for your approval.",
+      "After Athena or a project's Lead answers, a small model keeps facts worth remembering as notes. Each waits in the Inbox, where you keep or undo it.",
     place: "machine",
     scopes: ["backend"],
     applies: "live",
     type: "boolean",
     default: true,
+  },
+  {
+    key: "learning.review",
+    tab: "memory",
+    title: "Review past work",
+    description:
+      "Reads what was said and what failed, and proposes changes to notes, skills and instructions. Nothing changes until you approve it in the Inbox. Spending limits apply.",
+    place: "machine",
+    scopes: ["backend"],
+    applies: "live",
+    type: "enum",
+    default: "off",
+    options: [
+      { value: "off", label: "Off" },
+      { value: "daily", label: "Every day" },
+      { value: "weekly", label: "Every week" },
+    ],
+  },
+  {
+    key: "learning.model",
+    tab: "memory",
+    title: "Learning model",
+    description:
+      "Reads your work to learn from it. Empty: the cheapest small model of your accounts.",
+    place: "machine",
+    scopes: ["backend"],
+    applies: "next-request",
+    type: "string",
+    default: "",
+    maxLength: 300,
+    custom: true,
   },
   {
     key: "habits.promises",

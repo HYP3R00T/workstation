@@ -46,7 +46,11 @@ export const adminForget = adminTool({
 
 /** One proposal on a line or two, for the model. */
 function proposalLine(item: Proposal): string {
-  const what = `${item.note.action} note (${item.note.scope}): ${item.note.text}`;
+  const { note, edit } = item;
+  const what =
+    edit === undefined
+      ? `${note?.action} note (${note?.scope}): ${note?.text}`
+      : `${edit.before === undefined ? "add to" : "change"} ${edit.kind} ${edit.name}: ${edit.after.slice(0, 600)}`;
   return `[proposal:${item.id}] ${item.state}: ${what}\n  Why: ${item.reason}${item.error === undefined ? "" : `\n  Failed: ${item.error}`}`;
 }
 
@@ -56,17 +60,20 @@ export const adminReview = adminTool({
   globalOnly: true,
   label: "Review and proposals",
   summary:
-    "Run the memory review, and list the changes proposed for the owner to approve.",
+    "Review notes or past work, and list the changes proposed for the owner to approve.",
   description:
-    "Proposals: notes to keep or drop that wait for the owner's approval in the Inbox. Action memory runs the memory review now: the owner's background model reads what was said since the last review and proposes notes to keep or drop. Action list shows the proposals and what became of them. You cannot approve a proposal: the owner does, in the Inbox. To review every night, schedule a message asking you to run it.",
+    "Proposals wait for the owner's approval in the Inbox; you cannot approve one. memory: a small model reads what was said since the last review and proposes notes to keep or drop. work: it reads past work, corrections and failures, and proposes changes to skills, personas and instructions. list: the proposals and what became of them. The owner sets how often work is reviewed in Preferences, Memory.",
   parameters: obj({
-    action: oneOf(["memory", "list"] as const),
+    action: oneOf(["memory", "work", "list"] as const),
     all: opt(bool({ description: "With list, include decided ones." })),
   }),
   replay: "safe",
   act: async (args, _w, ops) => {
-    if (args.action === "memory") {
-      const made = await ops.host.review.reviewMemory();
+    if (args.action !== "list") {
+      const made =
+        args.action === "memory"
+          ? await ops.host.review.reviewMemory()
+          : await ops.host.workReview.review();
       return made.length === 0
         ? "The review proposed nothing new."
         : `The review proposed ${plural(made.length, "change")}, waiting for the owner in the Inbox:\n${made.map(proposalLine).join("\n")}`;

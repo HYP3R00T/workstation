@@ -1,11 +1,8 @@
-// Changes to the notes that agents suggest, which the owner approves or reverts, and the reviews that suggest them: on
-// request, and after a coordinator's turn.
+// The reviews that suggest changes to the notes: on request, and after a coordinator's turn.
 import type { Proposal } from "@workstation/protocol";
 import { prompts } from "../../prompts/registry.ts";
-import { WorkspaceError } from "../../shared/workspace-error.ts";
 import { athenaNotesFile, notesFile } from "../notes-file.ts";
-import { parseSuggestions, putProposal, samePending } from "../proposals.ts";
-import { newId, type WorkspaceState } from "../workspace.ts";
+import { parseSuggestions } from "../proposals.ts";
 import { HostPart } from "./part.ts";
 
 export class MemoryReview extends HostPart {
@@ -13,120 +10,7 @@ export class MemoryReview extends HostPart {
   readonly #learnedAt = new Map<number, number>();
   readonly #learning = new Set<number>();
 
-  proposalsShown(state: WorkspaceState): { proposals?: Proposal[] } {
-    return state.proposals === undefined || state.proposals.length === 0
-      ? {}
-      : { proposals: state.proposals };
-  }
-
-  /** Adds a pending proposal, unless the same one is pending already. */
-  propose(
-    input: Omit<Proposal, "id" | "state" | "createdAt" | "decidedAt" | "error">,
-  ): Promise<Proposal | undefined> {
-    return this.store.change(async (state) => {
-      const list = state.proposals ?? [];
-      if (samePending(list, input)) return { state, result: undefined };
-      const item: Proposal = {
-        ...input,
-        id: newId().slice(0, 8),
-        state: "pending",
-        createdAt: Date.now(),
-      };
-      return {
-        state: { ...state, proposals: putProposal(list, item) },
-        result: item,
-      };
-    });
-  }
-
-  /** The owner's decision: approving applies the change at once, and a failure is kept with its reason. */
-  async decideProposal(
-    id: string,
-    decision: "approve" | "reject",
-  ): Promise<Proposal> {
-    const found = (this.store.state.proposals ?? []).find(
-      (item) => item.id === id,
-    );
-    if (found === undefined) throw new WorkspaceError(404, "No such proposal.");
-    // A change Core made itself waits for the owner too: keeping it changes nothing, rejecting it reverts it.
-    const made =
-      found.auto === true &&
-      found.state === "applied" &&
-      found.decidedAt === undefined;
-    if (found.state !== "pending" && !made)
-      throw new WorkspaceError(409, `That proposal is already ${found.state}.`);
-    const decided = { ...found, decidedAt: Date.now() };
-    if (!made)
-      return decision === "reject"
-        ? this.#putProposal({ ...decided, state: "rejected" })
-        : this.#carryOut(decided, "applied");
-    return decision === "reject"
-      ? this.#carryOut(decided, "reverted")
-      : this.#putProposal(decided);
-  }
-
-  #putProposal(next: Proposal): Promise<Proposal> {
-    return this.store.change(async (state) => ({
-      state: { ...state, proposals: putProposal(state.proposals ?? [], next) },
-      result: next,
-    }));
-  }
-
-  /** Applies or reverts a proposal and keeps how it went: a failure with its reason. */
-  async #carryOut(
-    proposal: Proposal,
-    to: "applied" | "reverted",
-  ): Promise<Proposal> {
-    let next: Proposal = { ...proposal, state: to };
-    try {
-      await this.#applyProposal(proposal, to === "reverted");
-    } catch (error) {
-      const why = error instanceof Error ? error.message : String(error);
-      next = {
-        ...proposal,
-        state: "failed",
-        decidedAt: proposal.decidedAt ?? Date.now(),
-        error: to === "reverted" ? `Could not revert: ${why}` : why,
-      };
-    }
-    return this.#putProposal(next);
-  }
-
-  /** Keeps or drops a proposal's note, or with `undo` the opposite. */
-  async #applyProposal(proposal: Proposal, undo = false): Promise<void> {
-    const { scope, text } = proposal.note;
-    const action = undo
-      ? proposal.note.action === "add"
-        ? "remove"
-        : "add"
-      : proposal.note.action;
-    if (action === "add") {
-      await this.host.notes.remember(scope, text);
-      return;
-    }
-    await this.host.notes.readNotes(scope);
-    const note = (this.store.state.notes ?? []).find(
-      (item) => item.scope === scope && item.text === text.trim(),
-    );
-    if (note === undefined) throw new Error("That note is no longer there.");
-    await this.host.notes.forget(note.id, scope);
-  }
-
-  /**
-   * Makes a change at once and keeps it as a proposal the owner may revert from the Inbox. Returns it, or undefined
-   * when the same change is pending already.
-   */
-  async #applyNow(
-    input: Omit<
-      Proposal,
-      "id" | "state" | "createdAt" | "decidedAt" | "error" | "auto"
-    >,
-  ): Promise<Proposal | undefined> {
-    const made = await this.propose({ ...input, auto: true });
-    return made === undefined ? undefined : this.#carryOut(made, "applied");
-  }
-
-  /** After a coordinator or Lead turn: the background model reads it and keeps what is worth remembering. */
+  /** After a coordinator or Lead turn: the learning model reads it and keeps what is worth remembering. */
   learnFrom(id: number): void {
     const stored = this.store.find(id);
     const lead = stored?.coordinatorOf;
@@ -134,7 +18,7 @@ export class MemoryReview extends HostPart {
       !this.env.learning() ||
       this.host.runs.draining ||
       this.#learning.has(id) ||
-      "missing" in this.env.background() ||
+      "missing" in this.env.learner() ||
       (id !== this.store.coordinatorId && lead === undefined)
     )
       return;
@@ -147,7 +31,7 @@ export class MemoryReview extends HostPart {
   }
 
   /**
-   * The memory review: the background model reads what was said since the last review (a day back at most, the first
+   * The memory review: the learning model reads what was said since the last review (a day back at most, the first
    * time) and the notes as they are, and proposes notes to add or drop. Returns the proposals it made.
    */
   async reviewMemory(
@@ -241,8 +125,8 @@ export class MemoryReview extends HostPart {
         // After a turn, a fact is kept at once; dropping a note always waits for the owner.
         const proposal =
           only !== undefined && action === "add"
-            ? await this.#applyNow(change)
-            : await this.propose(change);
+            ? await this.host.proposals.applyNow(change)
+            : await this.host.proposals.propose(change);
         if (proposal !== undefined) made.push(proposal);
       }
     }

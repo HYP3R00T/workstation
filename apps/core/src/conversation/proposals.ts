@@ -1,5 +1,6 @@
-// Proposals: notes to keep or drop, which the owner approves or rejects in the Inbox. A review pass (the owner's cheap
-// background model) reads recent conversations and proposes them. The design note is docs/designs/athena-and-projects.md.
+// Proposals: changes to notes, skills, personas and instructions, which the owner approves or rejects in the Inbox. A
+// review pass (a cheap model) reads recent conversations and proposes them. The design is docs/designs/learning.md.
+import { isDeepStrictEqual } from "node:util";
 import type { Proposal } from "@workstation/protocol";
 
 /** Decided proposals kept, newest first; pending ones are always kept. */
@@ -22,24 +23,32 @@ export function putProposal(
 /** Whether `list` already has a pending proposal saying the same. */
 export function samePending(
   list: readonly Proposal[],
-  item: Pick<Proposal, "target" | "note">,
+  item: Pick<Proposal, "target" | "note" | "edit">,
 ): boolean {
   return list.some(
     (old) =>
       old.state === "pending" &&
       old.target === item.target &&
-      old.note.action === item.note.action &&
-      old.note.text === item.note.text,
+      isDeepStrictEqual([old.note, old.edit], [item.note, item.edit]),
   );
 }
 
 /** One suggestion as a review model writes it, before Core checks it. */
-type Suggested = {
-  scope?: string;
-  action?: string;
-  text?: string;
-  reason?: string;
-};
+type Suggested = Partial<
+  Record<
+    | "scope"
+    | "action"
+    | "text"
+    | "reason"
+    | "do"
+    | "file"
+    | "replace"
+    | "with"
+    | "name"
+    | "signal",
+    string
+  >
+>;
 
 /**
  * The suggestions in a review model's answer: a JSON array, alone, in a fenced block or after some words; the first
@@ -57,9 +66,16 @@ export function parseSuggestions(answer: string): Suggested[] {
     try {
       const parsed = JSON.parse(raw.slice(start, end + 1)) as unknown;
       if (Array.isArray(parsed))
-        return parsed.filter(
-          (item): item is Suggested =>
-            typeof item === "object" && item !== null,
+        return parsed.flatMap((item): Suggested[] =>
+          typeof item === "object" && item !== null
+            ? [
+                Object.fromEntries(
+                  Object.entries(item).filter(
+                    ([, value]) => typeof value === "string",
+                  ),
+                ),
+              ]
+            : [],
         );
     } catch {}
   }

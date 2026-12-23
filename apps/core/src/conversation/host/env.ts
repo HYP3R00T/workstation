@@ -42,6 +42,10 @@ export type HostEnv = {
   readonly subscriptions: () => string | undefined;
   readonly spending: Spending | undefined;
   readonly learning: () => boolean;
+  /** The model that learns from past work. */
+  readonly learner: BackgroundChoice["chosen"];
+  /** How often past work is reviewed. */
+  readonly reviews: () => "off" | "daily" | "weekly";
   readonly habits: () => HabitSwitches;
   /** Whether what agents change in files can be undone. */
   readonly undo: () => boolean;
@@ -169,6 +173,9 @@ export function hostEnv(
     subscriptions: options.subscriptions ?? (() => undefined),
     spending: options.spending,
     learning: options.learning ?? (() => false),
+    learner:
+      options.learner ?? (() => ({ missing: "There is no learning model" })),
+    reviews: options.reviews ?? (() => "off"),
     habits: options.habits ?? (() => NO_HABITS),
     undo: options.undo ?? (() => true),
     versions: options.versions ?? (() => false),

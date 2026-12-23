@@ -1,6 +1,6 @@
 // Preferences, Personalization: the base every conversation, coordinator and agent starts from, like ChatGPT's. On the
 // left, how they talk (a style and four traits) and what they know about you; on the right, the sections this makes,
-// as every agent reads them before anything else. Memory is not built yet: its row says so.
+// as every agent reads them before anything else.
 import {
   mergeSections,
   PERSONAL_TRAITS,

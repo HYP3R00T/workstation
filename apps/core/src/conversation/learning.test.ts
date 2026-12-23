@@ -1,0 +1,159 @@
+// The review of past work: what is counted, and the changes it proposes, which only the owner makes and can undo.
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { test } from "node:test";
+import type {
+  ConversationInfo,
+  Learning,
+  Proposal,
+} from "@workstation/protocol";
+import { allItems, until } from "../testing/helpers.ts";
+import { type ScriptedCore, scriptedCore } from "../testing/scripted-core.ts";
+import { countOf, type Moment, signalsIn } from "./learning.ts";
+
+const at = (text: string, conversation: number, tool?: string): Moment => ({
+  text,
+  conversation,
+  at: conversation,
+  tool,
+});
+
+test("a correction counts from the second time, a failure from the third", () => {
+  const said = [
+    at("No, use pnpm, never npm.", 1),
+    at("I told you: use pnpm instead of npm here", 2),
+    at("Please add a login page", 3),
+    at("No, make the header blue", 4),
+  ];
+  const failed = [
+    at("pnpm test --port 41", 1, "bash"),
+    at("pnpm test --port 42", 1, "bash"),
+    at("pnpm test --port 43", 2, "bash"),
+    at("ls", 2, "bash"),
+  ];
+  const signals = signalsIn(said, failed);
+  assert.deepEqual(
+    signals.map(({ kind, times, conversations }) => [
+      kind,
+      times,
+      conversations,
+    ]),
+    [
+      ["failure", 3, 2],
+      ["correction", 2, 2],
+    ],
+  );
+  const [failure, correction] = signals;
+  assert.ok(failure && correction);
+  assert.equal(countOf(failure, failed), 3);
+  assert.equal(countOf(correction, said), 2);
+});
+
+const say = async (s: ScriptedCore, text: string) => {
+  const { id } = (
+    await s.request<ConversationInfo>("POST", "/api/conversations", {
+      message: { clientId: randomUUID(), text },
+    })
+  ).body;
+  await until(async () =>
+    (await allItems(s.core.url, s.cookie, 20, id)).some(
+      (item) => item.kind === "assistant",
+    )
+      ? true
+      : undefined,
+  );
+};
+
+const set = async (s: ScriptedCore, values: Record<string, unknown>) => {
+  const { revision } = (
+    await s.request<{ revision: string }>("GET", "/api/preferences")
+  ).body;
+  await s.request("PATCH", "/api/preferences", { revision, set: values });
+};
+
+const decide = (s: ScriptedCore, id: string, decision: string) =>
+  s.request<Proposal>("POST", `/api/proposals/${id}`, { decision });
+
+test("a review proposes changes and makes none; each is made on a yes, measured, and can be undone", async () => {
+  const s = await scriptedCore();
+  try {
+    const folder = join(s.core.data.root, "skills", "tidy");
+    const file = join(folder, "SKILL.md");
+    const skill =
+      "---\nname: tidy\ndescription: Tidy up.\n---\n\nRun npm test.\n";
+    await mkdir(folder, { recursive: true });
+    await writeFile(file, skill);
+    await set(s, { "learning.model": "stub/stub-1" });
+    await say(s, "No, use pnpm, never npm.");
+    // The scripted model answers what the last conversation says; F2 is the skill, after Athena's own instructions.
+    await say(
+      s,
+      `I told you to use pnpm, not npm. reply with: ${JSON.stringify([
+        {
+          do: "change",
+          file: "F2",
+          replace: "Run npm test.",
+          with: "Run pnpm test.",
+          reason: "Corrected twice.",
+          signal: "S1",
+        },
+        {
+          do: "instruct",
+          text: "Use pnpm.",
+          reason: "Holds everywhere.",
+          signal: "S1",
+        },
+        {
+          do: "change",
+          file: "F2",
+          replace: "Not in the file",
+          with: "x",
+          reason: "Cannot be done.",
+        },
+      ])}`,
+    );
+    const made = await s.request<{ made: number }>(
+      "POST",
+      "/api/learning/review",
+    );
+    assert.equal(made.body.made, 2);
+    assert.equal(await readFile(file, "utf8"), skill);
+    const proposals = (await s.workspace()).proposals ?? [];
+    const edit = proposals.find((item) => item.edit?.kind === "skill");
+    const line = proposals.find((item) => item.edit?.kind === "instructions");
+    assert.ok(edit && line);
+    assert.equal(edit.because?.times, 2);
+
+    assert.equal((await decide(s, edit.id, "approve")).body.state, "applied");
+    assert.match(await readFile(file, "utf8"), /pnpm test/);
+    assert.equal((await decide(s, line.id, "approve")).body.state, "applied");
+    const told = async () =>
+      (await s.request<{ everyone: string }>("GET", "/api/prompts")).body
+        .everyone;
+    assert.equal(await told(), "Use pnpm.");
+
+    const { learned, using } = (
+      await s.request<Learning>("GET", "/api/learning")
+    ).body;
+    assert.equal(using, "stub/stub-1");
+    assert.equal(learned.length, 2);
+    assert.deepEqual(learned[0]?.effect, { before: 2, since: 0, days: 0 });
+
+    assert.equal((await decide(s, edit.id, "undo")).body.state, "reverted");
+    assert.equal(await readFile(file, "utf8"), skill);
+    await decide(s, line.id, "undo");
+    assert.equal(await told(), "");
+    assert.equal((await decide(s, line.id, "undo")).status, 409);
+
+    // Nothing was said since: nothing is asked.
+    assert.equal(
+      (await s.request<{ made: number }>("POST", "/api/learning/review")).body
+        .made,
+      0,
+    );
+  } finally {
+    await s.close();
+  }
+});

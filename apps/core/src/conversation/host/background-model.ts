@@ -20,6 +20,7 @@ const TITLE_INPUT_CHARS = 1500;
 export type BackgroundPurpose =
   | "titles"
   | "notes"
+  | "learning"
   | "decisions"
   /** A studio's Core part asked, by its name. */
   | { studio: string };
@@ -64,7 +65,7 @@ export class BackgroundModel extends HostPart {
     );
   }
 
-  /** Asks the background model one question and returns its text. */
+  /** Asks the background model one question, or the learning model for what is learned, and returns its text. */
   async askBackground(
     purpose: BackgroundPurpose,
     conversation: number | undefined,
@@ -72,7 +73,10 @@ export class BackgroundModel extends HostPart {
     text: string,
     limits = { maxTokens: 2000, timeout: 120_000 },
   ): Promise<string> {
-    const chosen = this.env.background();
+    const chosen =
+      purpose === "notes" || purpose === "learning"
+        ? this.env.learner()
+        : this.env.background();
     if ("missing" in chosen)
       throw new WorkspaceError(409, `${chosen.missing}.`);
     const limit = await this.#limit(chosen.model, purpose);

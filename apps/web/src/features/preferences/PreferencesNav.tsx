@@ -22,6 +22,7 @@ import {
 } from "@workstation/ui";
 import {
   BotIcon,
+  BrainIcon,
   ChevronRightIcon,
   FolderIcon,
   GaugeIcon,
@@ -61,6 +62,7 @@ const TAB_ICONS: Record<PreferenceTab, typeof PaletteIcon> = {
   keyboard: KeyboardIcon,
   personalization: UserRoundPenIcon,
   coordinator: SparklesIcon,
+  memory: BrainIcon,
   providers: BotIcon,
   agentdefs: UsersIcon,
   instructions: ScrollTextIcon,
@@ -83,6 +85,7 @@ export const NAV_TITLES: Record<PreferenceTab, string> = {
   keyboard: "Shortcuts",
   personalization: "Personalization",
   coordinator: "Athena",
+  memory: "Memory",
   providers: "Models & providers",
   agentdefs: "Agents",
   instructions: "Instructions",

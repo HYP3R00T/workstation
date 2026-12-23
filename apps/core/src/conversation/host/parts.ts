@@ -23,6 +23,7 @@ import type { Notes } from "./notes.ts";
 import type { OwnerHooks } from "./owner-hooks.ts";
 import type { Projects } from "./projects.ts";
 import type { Prompt } from "./prompt.ts";
+import type { Proposals } from "./proposals.ts";
 import type { Questions } from "./questions.ts";
 import type { RunConfig } from "./run-config.ts";
 import type { Runs } from "./runs.ts";
@@ -39,6 +40,7 @@ import type { Traces } from "./traces.ts";
 import type { UsageTotals } from "./usage.ts";
 import type { FolderVersions } from "./versions.ts";
 import type { WorkLedger } from "./work-ledger.ts";
+import type { WorkReview } from "./work-review.ts";
 import type { WorkerPlaces } from "./worker-places.ts";
 import type { WorkerRuns } from "./worker-runs.ts";
 
@@ -64,6 +66,8 @@ export type HostParts = {
   readonly versions: FolderVersions;
   readonly notes: Notes;
   readonly review: MemoryReview;
+  readonly proposals: Proposals;
+  readonly workReview: WorkReview;
   readonly background: BackgroundModel;
   readonly hooks: OwnerHooks;
   readonly habits: Habits;

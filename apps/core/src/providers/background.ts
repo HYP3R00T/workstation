@@ -1,6 +1,7 @@
 // The model Core uses for its own small jobs: naming conversations, keeping notes after a turn, and decisions when no
 // account has a decision model. It is the one picked in Preferences › Models & providers, else a small, cheap one of the
-// owner's accounts: from a subscription before a paid key, and from the owner's picker before the rest.
+// owner's accounts: from a subscription before a paid key, and from the owner's picker before the rest. Learning has a
+// choice of its own of the same kind, where the lowest price decides among those.
 import type { BackgroundModel } from "@workstation/protocol";
 import { BACKGROUND_OFF } from "@workstation/protocol/settings";
 import type { Models } from "../engine/ai.ts";
@@ -19,23 +20,21 @@ const SMALL = [
 const refOf = (model: { provider: string; id: string }) =>
   `${model.provider}/${model.id}`;
 
-/** The model "Automatic" uses among `refs` ("provider/model"): the newest small one of the best group that has one. */
-export function smallModel(
+/** The models "Automatic" chooses from among `refs` ("provider/model"): the newest of each small family, of the best group that has one. */
+export function smallModels(
   refs: readonly string[],
   picker: readonly string[],
   subscribed: (provider: string) => boolean,
-): string | undefined {
+): string[] {
   const rank = (ref: string) =>
     (subscribed(ref.slice(0, ref.indexOf("/"))) ? 0 : 2) +
     (picker.includes(ref) ? 0 : 1);
   for (const group of [0, 1, 2, 3]) {
     const pool = refs.filter((ref) => rank(ref) === group);
-    for (const family of SMALL) {
-      const found = newestOf(family, pool);
-      if (found !== undefined) return found;
-    }
+    const found = SMALL.flatMap((family) => newestOf(family, pool) ?? []);
+    if (found.length > 0) return found;
   }
-  return undefined;
+  return [];
 }
 
 type BackgroundOptions = {
@@ -46,6 +45,10 @@ type BackgroundOptions = {
   isSubscription: (provider: string) => Promise<boolean>;
   /** The provider that ships with Workstation and only answers with what was typed: never picked automatically. */
   builtin: string;
+  /** Of the small ones, the lowest price is chosen, not the best family. */
+  cheapest?: true;
+  /** What is used when there is no small one. */
+  otherwise?: () => { model: ChatModel } | { missing: string };
 };
 
 export class BackgroundChoice {
@@ -88,14 +91,19 @@ export class BackgroundChoice {
     }
     const { builtin, picker } = this.#options;
     const own = this.#reachable.filter((model) => model.provider !== builtin);
-    const small = smallModel(own.map(refOf), picker(), (provider) =>
+    const byPrice = (a: ChatModel, b: ChatModel) =>
+      a.cost.output - b.cost.output;
+    const small = smallModels(own.map(refOf), picker(), (provider) =>
       this.#subscribed.has(provider),
-    );
+    ).flatMap((ref) => find(ref) ?? []);
+    if (this.#options.cheapest === true) small.sort(byPrice);
+    if (small.length === 0 && this.#options.otherwise !== undefined)
+      return this.#options.otherwise();
     // No small one by name: the cheapest the owner picked.
     const [cheapest] = own
       .filter((model) => picker().includes(refOf(model)))
-      .sort((a, b) => a.cost.output - b.cost.output);
-    const model = small === undefined ? cheapest : find(small);
+      .sort(byPrice);
+    const model = small[0] ?? cheapest;
     return model === undefined
       ? {
           missing:
@@ -111,4 +119,24 @@ export class BackgroundChoice {
       ? { using: refOf(chosen.model) }
       : { missing: chosen.missing };
   }
+}
+
+/** The model for Core's small jobs, and the one that learns: off with the first unless one was picked for it. */
+export function smallModelChoices(
+  options: Omit<BackgroundOptions, "setting" | "cheapest" | "otherwise">,
+  setting: (key: "models.background" | "learning.model") => string,
+): { background: BackgroundChoice; learner: BackgroundChoice } {
+  const background = new BackgroundChoice({
+    ...options,
+    setting: () => setting("models.background"),
+  });
+  const learner = new BackgroundChoice({
+    ...options,
+    setting: () =>
+      setting("learning.model") ||
+      (setting("models.background") === BACKGROUND_OFF ? BACKGROUND_OFF : ""),
+    cheapest: true,
+    otherwise: () => background.chosen(),
+  });
+  return { background, learner };
 }

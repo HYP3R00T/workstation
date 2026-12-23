@@ -33,7 +33,6 @@ import { useEffect, useState } from "react";
 import { AVATAR_SEEDS, Avatar } from "@/components/Avatar.tsx";
 import { ConfirmDialog, type ConfirmSpec } from "@/components/dialogs.tsx";
 import { OpenIn } from "@/components/OpenIn.tsx";
-import { DeclaredRows } from "@/components/settings/DeclaredRows.tsx";
 import { PromptView } from "@/features/setup/PromptView.tsx";
 import { usePreferences } from "@/state/preferences.tsx";
 import { workspaceApi } from "@/state/workspace.ts";
@@ -213,9 +212,6 @@ export function ProfileForm({
           >
             <OpenIn folder={profile.folder} />
           </SettingsRow>
-        </SettingsGroup>
-        <SettingsGroup>
-          <DeclaredRows keys={["coordinator.learning"]} />
         </SettingsGroup>
         <Instructions profile={profile} save={save} onDraft={setDraft} />
         <AthenaTools

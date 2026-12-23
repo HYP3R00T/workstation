@@ -41,9 +41,12 @@ export function ProposalCard({
         </span>
       </div>
       <p className="text-sm text-muted-foreground">{proposal.reason}</p>
-      <pre className="rounded-lg bg-muted p-3 text-xs whitespace-pre-wrap">
-        {`${proposal.note.action === "add" ? "+" : "−"} ${proposal.note.text}`}
-      </pre>
+      <ProposedChange proposal={proposal} />
+      {proposal.because === undefined ? null : (
+        <p className="text-xs text-muted-foreground">
+          {`${proposal.because.kind === "failure" ? "Failed" : "Corrected"} ${proposal.because.times} times: ${proposal.because.text}`}
+        </p>
+      )}
       <div className="flex gap-2 pt-1">
         <Button size="sm" onClick={() => decide("approve")}>
           <CheckIcon />
@@ -51,9 +54,32 @@ export function ProposalCard({
         </Button>
         <Button size="sm" variant="ghost" onClick={() => decide("reject")}>
           {made ? <Undo2Icon /> : null}
-          {made ? "Revert" : "Reject"}
+          {made ? "Undo" : "Reject"}
         </Button>
       </div>
+    </div>
+  );
+}
+
+/** What goes, and what comes in its place. */
+export function ProposedChange({ proposal }: { proposal: Proposal }) {
+  const { note, edit } = proposal;
+  const gone = note?.action === "remove" ? note.text : edit?.before;
+  const comes = note?.action === "add" ? note.text : edit?.after;
+  return (
+    <div className="overflow-hidden rounded-lg bg-muted font-mono text-xs">
+      {gone === undefined ? null : (
+        <pre className="bg-destructive/10 px-3 py-2 whitespace-pre-wrap">
+          <span className="select-none">− </span>
+          {gone}
+        </pre>
+      )}
+      {comes === undefined ? null : (
+        <pre className="bg-success/10 px-3 py-2 whitespace-pre-wrap">
+          <span className="select-none">+ </span>
+          {comes}
+        </pre>
+      )}
     </div>
   );
 }
