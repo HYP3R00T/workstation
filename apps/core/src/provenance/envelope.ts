@@ -44,6 +44,7 @@ export function envelopeOpen(from: Provenance): string {
   const { source } = from;
   const attributes: [string, string | undefined][] = [
     ["from", source.kind],
+    ["via", source.via],
     ["name", source.name],
     ["id", source.id],
     [

@@ -122,10 +122,13 @@ async function main(client: CoreClient): Promise<void> {
           if (once !== "") finished();
           return;
         }
-        await client.request("POST", `/api/conversations/${id}/answer`, {
-          callId: item.callId,
-          answer: { outcome: "answered", value },
-        });
+        const sent = await client.request<{ error?: string }>(
+          "POST",
+          `/api/conversations/${id}/answer`,
+          { callId: item.callId, answer: { outcome: "answered", value } },
+        );
+        if (sent.status >= 400)
+          stdout.write(`${dim(`! ${sent.body.error ?? sent.status}`)}\n`);
       });
     }
     if (live.busy) started = true;

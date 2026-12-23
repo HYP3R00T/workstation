@@ -17,6 +17,11 @@ export const MessageSource = z.object({
   name: z.string().optional(),
   /** The conversation the sender speaks from, for an agent. */
   conversationId: z.number().int().positive().optional(),
+  /**
+   * For the owner: written through a program that signed in with the owner token alone, such as `workstation chat`. It
+   * asks for work as the owner does, and is no yes to anything, since any program of theirs could have written it.
+   */
+  via: z.literal("program").optional(),
 });
 export type MessageSource = z.infer<typeof MessageSource>;
 
@@ -99,6 +104,12 @@ export function provenance(
 /** The owner writing in a conversation. Also how a message stored before provenance existed reads. */
 export const OWNER_MESSAGE: Provenance = provenance(
   { kind: "owner" },
+  "owner_message",
+);
+
+/** The owner writing through a program, such as `workstation chat`. */
+export const PROGRAM_MESSAGE: Provenance = provenance(
+  { kind: "owner", via: "program" },
   "owner_message",
 );
 

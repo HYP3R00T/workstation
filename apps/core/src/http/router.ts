@@ -11,6 +11,7 @@ import type { SessionInfo } from "../auth/auth.ts";
 import { RequestError } from "../shared/errors.ts";
 import { apartHeaders } from "./apart.ts";
 import type { HttpOptions } from "./handler.ts";
+import { refuseProgram } from "./owner-only.ts";
 import { previewOrigin, refuseInPreview } from "./preview-site.ts";
 import { parse, readBytes, readJson, type Streams } from "./wire.ts";
 
@@ -195,6 +196,7 @@ export async function answer(
     if (match === null) continue;
     if (call.session.preview !== undefined)
       refuseInPreview(call.req, route.name);
+    else refuseProgram(call.req, call.session, route.name);
     const values = route.numbers.map((number, index) =>
       number ? Number(match[index + 1]) : match[index + 1],
     );

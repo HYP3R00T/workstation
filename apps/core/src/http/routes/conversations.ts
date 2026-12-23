@@ -11,6 +11,7 @@ import {
   OWNER_MESSAGE,
   PageQuery,
   PREVIEW_MESSAGE,
+  PROGRAM_MESSAGE,
   ResetRequest,
   RunOverrides,
   SaveQuestion,
@@ -28,6 +29,7 @@ import { z } from "zod";
 import { signedInAs } from "../../auth/auth.ts";
 import { RequestError } from "../../shared/errors.ts";
 import { cardPage } from "../apart.ts";
+import { isOwners } from "../owner-only.ts";
 import { type Api, created } from "../router.ts";
 import { parse } from "../wire.ts";
 
@@ -40,7 +42,7 @@ const TraceQuery = z.object({
 /** Messages may carry images. */
 const MAX_MESSAGE_BYTES = 64 * 1024 * 1024;
 
-/** What a preview may say: an answer on a card, a studio's selection and a yes are the owner's. */
+/** What a preview or a program may say: an answer on a card, a studio's selection and a yes are the owner's. */
 const wordsOf = ({ clientId, text, images, files }: SendMessage) => ({
   clientId,
   text,
@@ -83,12 +85,13 @@ export function conversationsRoutes({ on, options }: Api): void {
   });
   on("POST", "/api/conversations/:n/messages", async (c, id) => {
     const message = await c.body(SendMessage, MAX_MESSAGE_BYTES);
-    if (c.session.preview === undefined)
+    const preview = c.session.preview !== undefined;
+    if (!preview && isOwners(c.session))
       return conversation.messages.send(id, message, OWNER_MESSAGE);
     return conversation.messages.send(
       id,
       { ...wordsOf(message), mode: message.mode },
-      PREVIEW_MESSAGE,
+      preview ? PREVIEW_MESSAGE : PROGRAM_MESSAGE,
     );
   });
   on("GET", "/api/conversations/:n/messages/:n", async (_, id, entry) => {

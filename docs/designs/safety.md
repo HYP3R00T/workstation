@@ -1,6 +1,6 @@
 # Safety
 
-An agent works as the owner: it can read and change their files, use their sign-ins to GitHub, and reach the network. What it must not be able to do is answer for them. A yes on a card, a switch in Preferences and a message in a conversation count as the owner's own word, so anything that lets a program act as the owner's browser undoes every other protection.
+An agent works as the owner: it can read and change their files, use their sign-ins to GitHub, and reach the network. What it must not be able to do is answer for them. A yes on a card, a switch in Preferences and a message written in the app count as the owner's own word, so anything that lets a program act as the owner's browser undoes every other protection.
 
 ## The fence
 
@@ -134,6 +134,8 @@ A browser sends the sign-in's cookie to every port of the computer, so also to a
 An agent that needs something switched on, or a password or key, asks on a card, and its call waits (`apps/core/src/builtins/agree.ts`).
 
 - **A yes is a click on that card.** `switch_ability`, `studios` and `hooks` name the one thing and where it applies, and act on what the card showed, also when it changed meanwhile. Athena may pass on what the owner wrote for an ordinary question, never for one of these. A helper cannot ask: it is refused, and says so in its report.
+- **The owner token alone gives no yes.** A program that can read it signs in to talk and to look. Of what changes something it may ask for what `FOR_PROGRAMS` lists (`http/owner-only.ts`), and a route made later is refused until it is listed: answers on cards, permissions of studios, tools, hooks, widgets and computers, settings, secrets, sign-ins, updates and restores are the owner's. The look an agent takes at a studio's screen has such a sign-in too, so nothing it presses there is a yes.
+- **What a program writes for the owner approves nothing.** Agents see it as theirs with `via="program"`. It asks for work, and no merge, no answer and no quoted request goes by it.
 - **A secret has a card of its own** (`ask_secret`), which no other question can look like. Core takes what was typed out of the answer before the answer goes anywhere, and puts it in the secret store or a studio's setting. The agent learns the name. Tool results have secrets taken out before a hook or a model reads them.
 
 ## Spending

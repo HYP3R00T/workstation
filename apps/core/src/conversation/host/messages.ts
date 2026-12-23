@@ -64,7 +64,7 @@ export class Messages extends HostPart {
     const wanted = this.env.tools.groups
       .filter((group) => expanded?.enable?.includes(group.id))
       .flatMap((group) => group.tools.map((tool) => tool.name));
-    if (wanted.length > 0)
+    if (wanted.length > 0 && from.source.via === undefined)
       await this.host.tools.setConversationTools(id, {
         tools: Object.fromEntries(wanted.map((name) => [name, true])),
       });
