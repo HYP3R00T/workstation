@@ -110,6 +110,7 @@ export function picturePath(path: string, ext: string, n: number): string {
 
 const generateImage = defineTool({
   name: "generate_image",
+  deferred: true,
   description:
     "Draw a picture from a description, or change pictures you give it, and save it as a file. The owner sees it in the conversation and you see it in the result. Describe the subject, style, composition, colours and any exact words to show. For diagrams, icons or anything better written as SVG, HTML or code, write that instead. Each call costs money: draw one, look at it, then change it if needed.",
   parameters: obj({

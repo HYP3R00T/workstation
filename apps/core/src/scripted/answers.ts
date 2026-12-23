@@ -35,6 +35,8 @@
 //   instructions about <words>" only its paragraphs that have those words (answers are cut when long);
 // - a message containing "system prompt" gets back the instructions the model was given, so they can be checked;
 // - anything else gets a long answer, streamed at `tokensPerSecond`.
+import { randomUUID } from "node:crypto";
+import { ABILITIES_TOOL } from "@workstation/protocol";
 import {
   type FauxResponseFactory,
   fauxAssistantMessage,
@@ -77,7 +79,53 @@ const failedOnce = new Set<string>();
 /** How many times the showcase has failed after each tool result, so each fails twice and then goes on. */
 const showcaseFailures = new Map<string, number>();
 
-export const answer: FauxResponseFactory = (context) => {
+/** The start of the id of a call that only looks for a tool. */
+export const FINDS = "find-";
+
+/**
+ * What the model says. A tool that it wants and was not sent is looked for first, as an agent does, unless the prompt
+ * says "without looking"; the rest of the answers know nothing of that step.
+ */
+export const answer: FauxResponseFactory = async (context, ...rest) => {
+  const found = context.messages.filter(
+    (message) =>
+      message.role === "toolResult" && message.toolCallId.startsWith(FINDS),
+  );
+  const messages = context.messages.filter(
+    (message) =>
+      !found.includes(message) &&
+      !(
+        message.role === "assistant" &&
+        message.content.some(
+          (block) => block.type === "toolCall" && block.id.startsWith(FINDS),
+        )
+      ),
+  );
+  const reply = await chosen({ ...context, messages }, ...rest);
+  const offered = toolsOffered(messages);
+  const wanted = reply.content.find(
+    (block) => block.type === "toolCall" && !offered.has(block.name),
+  );
+  if (
+    wanted?.type !== "toolCall" ||
+    !offered.has(ABILITIES_TOOL) ||
+    lastPrompt(context.messages) === found.at(-1) ||
+    /\bwithout looking\b/i.test(lastUserText(messages))
+  )
+    return reply;
+  return fauxAssistantMessage(
+    [
+      fauxToolCall(
+        ABILITIES_TOOL,
+        { query: wanted.name },
+        { id: `${FINDS}${randomUUID()}` },
+      ),
+    ],
+    { stopReason: "toolUse" },
+  );
+};
+
+const chosen: FauxResponseFactory = (context) => {
   const last = lastPrompt(context.messages);
   if (isShowcase(lastUserText(context.messages)) && last !== undefined) {
     const steps = showcaseTurns(new Set(toolsOffered(context.messages).keys()));

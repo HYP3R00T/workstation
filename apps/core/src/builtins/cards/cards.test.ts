@@ -2,8 +2,8 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { after, before, test } from "node:test";
-import type { ConversationInfo, Item, Page } from "@workstation/protocol";
-import { signIn, until } from "../../testing/helpers.ts";
+import type { ConversationInfo } from "@workstation/protocol";
+import { allItems, signIn, until } from "../../testing/helpers.ts";
 import {
   type ScriptedCore,
   scriptedCore,
@@ -22,9 +22,7 @@ before(async () => {
 });
 after(() => s.close());
 
-const items = async (): Promise<Item[]> =>
-  (await s.request<Page>("GET", `/api/conversations/${id}/messages?limit=100`))
-    .body.items;
+const items = () => allItems(s.core.url, s.cookie, 100, id);
 
 test("a card that fits is shown whole, one that does not says why", async () => {
   const html = `<p>${"long ".repeat(1000)}</p>`;

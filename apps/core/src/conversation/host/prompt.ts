@@ -158,7 +158,7 @@ export class Prompt extends HostPart {
       ...segment(
         "tools_found",
         this.env.tools.toFindNote(agent.tools),
-        "Tool search",
+        "Rarely used tools",
       ),
     ];
     const root =

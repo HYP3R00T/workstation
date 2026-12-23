@@ -1,15 +1,19 @@
 // Finding abilities by their cards, and the rarely used tools an agent loads with tool search.
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
-import { searchCatalog } from "../../engine/codemode-discovery.ts";
+import type { Item } from "@workstation/protocol";
+import { allItems, until } from "../../testing/helpers.ts";
 import {
   type ScriptedCore,
   scriptedCore,
 } from "../../testing/scripted-core.ts";
 import { createToolCatalog } from "../../tools/catalog.ts";
+import { admin } from "../admin/ops.ts";
+import { findAbilities } from "./tool.ts";
 
 let s: ScriptedCore;
 let home: string;
@@ -42,7 +46,7 @@ test("an agent finds a tool or a skill by the job, with its card", async () => {
   const tool = await s.tool(id, "abilities", {
     query: "do something later on a repeat",
   });
-  assert.match(tool.text, /^tool schedule \(on\)/);
+  assert.match(tool.text, /^tool schedule \(loaded/);
   const none = await s.tool(id, "abilities", { query: "zzqx" });
   assert.match(none.text, /Nothing here is made for that/);
 });
@@ -96,6 +100,9 @@ const ASKS: Record<string, string[]> = {
   ],
   hooks: ["write a hook", "do something before every tool runs"],
   trace: ["why was the last run slow", "steps of a run with tokens"],
+  schedule: ["remind me tomorrow", "run this every morning"],
+  studios: ["make a studio", "open a studio's screen", "build an app"],
+  generate_image: ["draw a picture", "make an image"],
   list_models: ["which models can I use", "list models and prices"],
   browser: ["open a page in the browser", "fill in a form on a website"],
   studio_screen: ["look at a studio's screen", "picture of the studio"],
@@ -104,7 +111,7 @@ const ASKS: Record<string, string[]> = {
   widgets: ["show the weather on Home", "add a widget to the project page"],
 };
 
-test("tool search finds every rarely used tool, by its name and by the job", () => {
+test("the search finds every rarely used tool among all there is, by its name and by the job", async () => {
   const rare = createToolCatalog()
     .groups.flatMap((group) => group.registrations)
     .filter((tool) => tool.deferred === true);
@@ -112,39 +119,52 @@ test("tool search finds every rarely used tool, by its name and by the job", () 
     rare.map((tool) => tool.name).sort(),
     Object.keys(ASKS).sort(),
   );
-  const tools = rare.map((tool) => ({
-    name: tool.name,
-    description: tool.description,
-    inputSchema: tool.parameters as never,
-  }));
-  const missed = Object.entries(ASKS).flatMap(([name, asks]) =>
-    [name, ...asks].filter(
-      (ask) =>
-        !searchCatalog({ tools, namespaces: [] }, ask, 8).some(
-          (found) => found.name === name,
-        ),
-    ),
+  assert.ok(admin.ops);
+  const { coordinator } = await s.workspace();
+  const asks = Object.entries(ASKS).flatMap(([name, asks]) =>
+    [name, ...asks].map((ask) => ({ name, ask })),
   );
+  const found = await findAbilities(
+    admin.ops,
+    coordinator,
+    new Map(rare.map((tool) => [tool.name, tool])),
+    asks.map(({ ask }) => ask),
+  );
+  const missed = asks
+    .filter(({ name }, at) => found[at]?.includes(name) !== true)
+    .map(({ name, ask }) => `${name}: ${ask}`);
   assert.deepEqual(missed, []);
 });
 
-test("with tool search on, a rarely used tool is loaded before its first use; off, it is sent", async () => {
+test("a rarely used tool is loaded before its first use; without the search it is sent", async () => {
   const id = await chat();
-  assert.equal((await s.tool(id, "trace", { action: "runs" })).isError, false);
-  const search = (on: boolean) =>
-    s.request("PUT", `/api/conversations/${id}/tools`, {
-      tools: { tool_search: on },
+  const trace = async (words: string) => {
+    const before = (await results(id)).length;
+    await s.request("POST", `/api/conversations/${id}/messages`, {
+      clientId: randomUUID(),
+      text: `${words} call the tool trace {"action":"runs"}`,
     });
-  await search(true);
-  const early = await s.tool(id, "trace", { action: "runs" });
+    return until(async () => (await results(id))[before]);
+  };
+  const early = await trace("without looking");
   assert.equal(early.isError, true);
-  assert.match(early.text, /not available/);
-  const found = await s.tool(id, "tool_search", { query: "steps of a run" });
-  assert.match(found.text, /trace/);
-  assert.equal((await s.tool(id, "trace", { action: "runs" })).isError, false);
-  await search(false);
+  const found = await s.tool(id, "abilities", { query: "steps of a run" });
+  assert.match(
+    found.text,
+    /^tool trace \(loaded, use it from your next step\)/m,
+  );
+  assert.notEqual((await trace("without looking")).isError, true);
+  await s.request("PUT", `/api/conversations/${id}/tools`, {
+    tools: { abilities: false },
+  });
   assert.equal(
     (await s.tool(id, "list_models", { kind: "chat" })).isError,
     false,
   );
 });
+
+/** What `trace` answered so far. */
+const results = async (id: number) =>
+  (await allItems(s.core.url, s.cookie, 100, id)).filter(
+    (item) => item.kind === "toolResult" && item.name === "trace",
+  ) as Extract<Item, { kind: "toolResult" }>[];

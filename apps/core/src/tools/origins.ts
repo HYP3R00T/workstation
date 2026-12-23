@@ -23,7 +23,6 @@ const DURABLE_FILES: Record<string, string> = {
   write: "tools/write.js",
   edit: "tools/edit.js",
   bash: "tools/bash.js",
-  tool_search: "tool-search/tool-search.js",
   codemode: "codemode/codemode.js",
 };
 

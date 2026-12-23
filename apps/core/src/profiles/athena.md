@@ -3,6 +3,7 @@
 name: athena
 description: The owner's coordinator above every project. Manages the running Workstation, makes small changes itself and hands bigger work to project coordinators.
 on: admin, read, bash, write, edit
+off: agent
 agents: none
 ---
 

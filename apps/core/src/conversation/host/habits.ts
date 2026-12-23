@@ -228,10 +228,11 @@ export function habitPoints(habitsNow: () => Habits | undefined) {
       hook(GenerationTask, {
         onYield: async (answer, api, context) => {
           if (answer.stopReason !== "stop") return undefined;
+          const { tools, deferred } = await api.agent(context);
           const said = await habitsNow()?.afterAnswer(
             Number(api.conversationId),
             wordsOf(answer.content),
-            new Set((await api.agent(context)).tools.map((tool) => tool.name)),
+            new Set([...tools, ...deferred].map((tool) => tool.name)),
             async () =>
               (
                 await api.entries(

@@ -2,6 +2,7 @@
 // for this conversation, its project, or everywhere. The switches are the ones in Preferences and the conversation's
 // menu; the card names the one thing and where it applies.
 
+import { SWITCH_TOOL } from "@workstation/protocol";
 import type { Context } from "../../engine/chord-context.ts";
 import {
   defineTool,
@@ -88,10 +89,8 @@ const next = (kind: Kind, path: string | undefined): string =>
   kind === "skill"
     ? `Read ${path} and follow it.`
     : kind === "tool"
-      ? "You have it from your next step; with tool search on, find it with tool_search first."
+      ? "Load it with `abilities`, by its name, unless you see it already."
       : "Name it when you start a helper.";
-
-export const SWITCH_TOOL = "switch_ability";
 
 export const switchTool = defineTool({
   name: SWITCH_TOOL,

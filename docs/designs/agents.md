@@ -186,11 +186,21 @@ A new conversation starts as the agent its project names, or else the machine's,
 
 Tools, skills, agents and hooks are switched at three levels: the machine, a project, a conversation. The most specific level that says something wins, and clearing it goes back to the level below. All three are read by `apps/core/src/shared/switches.ts`.
 
-## Cards and tool search
+## Cards and the search
 
-A tool, a skill and a studio can each have a card: when to use it, when something else is better, and what it goes well with. A tool's is beside its entry in its group, a skill's is `when-to-use`, `when-not-to-use` and `goes-with` in its frontmatter, and a studio's is `card` in `studio.json`. Cards are not part of the prompt. People see them where they switch the thing, and agents look them up with the `abilities` tool.
+A tool, a skill and a studio can each have a card: when to use it, when something else is better, and what it goes well with. A tool's is beside its entry in its group, a skill's is `when-to-use`, `when-not-to-use` and `goes-with` in its frontmatter, and a studio's is `card` in `studio.json`. Cards are not part of the prompt. People see them where they switch the thing.
 
-Rarely used tools are marked `deferred`, Durable's word for them. With the `tool_search` tool on, their names stand on one line of the prompt and an agent loads one before its first use. With it off, which is the default, they are sent like any other tool. A test shows that the search finds each of them; that models think to search has not been shown.
+**One search.** The `abilities` tool searches everything there is by the job: tools, MCP servers' tools, skills, agent profiles, widgets and studios, on or off. The prompt holds only short lists: the nearest skills and agents with a line each, more by name, and the rest as a number (`shared/short-list.ts`).
+
+**Rarely used tools** are marked `deferred`, Durable's word for them; tools from files and from MCP servers always are. Their names stand on one line of the prompt, and `abilities` loads what it finds for the next step. Where `abilities` is off, they are all sent in full. A test shows that the search finds each built-in one among all there is; how well real models look is still to be seen in use.
+
+What a conversation is sent before its first message, in tokens, counted as four characters each on 23 December 2026:
+
+| | 5 skills and 5 tools, before | after | 100 skills and 100 tools, before | after |
+| --- | --- | --- | --- | --- |
+| Ordinary conversation | 9,961 | 5,334 | 17,238 | 6,337 |
+| Project's Lead | 15,431 | 7,863 | 22,708 | 8,828 |
+| Athena | 15,623 | 8,581 | 22,900 | 9,546 |
 
 ## The `agent` tool
 

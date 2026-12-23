@@ -33,6 +33,7 @@ const idle = (id: number) =>
 
 test("a run's steps have times, tokens and sizes", async () => {
   const id = await chat();
+  await s.tool(id, "abilities", { query: "schedule" });
   await s.tool(id, "schedule", { action: "list" });
   await idle(id);
   const first = await trace(id);

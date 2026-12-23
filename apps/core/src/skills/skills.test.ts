@@ -177,10 +177,24 @@ describe("finding skills", () => {
     assert.match(listed.text ?? "", /- humanizer: The project's own version/);
     assert.doesNotMatch(listed.text ?? "", /manual/);
     assert.doesNotMatch(listed.text ?? "", /Make prose/);
-    // A window so small that not every skill fits: the last ones are dropped, and the list says how many.
-    const tight = skillsList(resolved, 300);
-    assert.ok(tight.dropped.length > 0);
-    assert.match(tight.text ?? "", /more skills? (is|are) not listed/);
+    // However many there are, the list stays short: the nearest have a line, more a name, and the rest are counted.
+    const [one] = resolved.filter((item) => item.status === "ok");
+    assert.ok(one);
+    const many = Array.from({ length: 400 }, (_, at) => ({
+      ...one,
+      enabled: true,
+      modelInvocable: true,
+      name: `skill-${at}`,
+      description: "What it is for, and when to use it. ".repeat(4),
+    }));
+    const short = skillsList(many);
+    assert.ok((short.text ?? "").length < 6_500, `${short.text?.length}`);
+    assert.match(short.text ?? "", /- skill-0: What it is for/);
+    assert.match(
+      short.text ?? "",
+      /\d+ more skills: skill-\d+, .* and \d+ others\. Find the one for a job with `abilities`/,
+    );
+    assert.equal(short.dropped.at(-1), "skill-399");
   });
 
   test("folder files come from the folder up to the repository's root, broadest first", async () => {

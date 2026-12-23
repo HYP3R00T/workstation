@@ -12,6 +12,7 @@ import {
   DEFAULT_PROFILE,
   type WorkspaceState,
 } from "../conversation/workspace.ts";
+import { FINDS } from "../scripted/answers.ts";
 
 export async function signIn(url: string, tokenPath: string): Promise<string> {
   const token = (await readFile(tokenPath, "utf8")).trim();
@@ -120,7 +121,10 @@ export async function page(
   return (await response.json()) as Page;
 }
 
-/** Every item of the conversation, oldest first, read page by page. */
+/**
+ * Every item of the conversation, oldest first, read page by page, without the scripted model's looking for a tool it
+ * was not sent.
+ */
 export async function allItems(
   url: string,
   cookie: string,
@@ -135,7 +139,15 @@ export async function allItems(
     items.unshift(...next.items);
     before = next.before;
   } while (before !== undefined);
-  return items;
+  return items.filter((item) =>
+    item.kind === "toolResult"
+      ? !item.callId.startsWith(FINDS)
+      : item.kind !== "assistant" ||
+        !item.blocks.some(
+          (block) =>
+            block.type === "toolCall" && block.callId.startsWith(FINDS),
+        ),
+  );
 }
 
 export async function until<T>(

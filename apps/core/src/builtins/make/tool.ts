@@ -108,7 +108,7 @@ async function allow(
   const channel = await host.channels.channel(id);
   await host.config.prepare(channel.conversation);
   return text(
-    `Allowed. You have ${made.kind === "server" ? "its tools" : made.name} from your next step; with tool search on, find it with tool_search first.`,
+    `Allowed. You have ${made.kind === "server" ? "its tools" : made.name} from your next step: load ${made.kind === "server" ? "them" : "it"} with \`abilities\`.`,
   );
 }
 

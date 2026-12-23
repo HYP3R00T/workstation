@@ -3,7 +3,9 @@
 // become its agent's `tools` list. The design note is docs/designs/agents.md.
 
 import {
+  ABILITIES_TOOL,
   onByDefault,
+  SWITCH_TOOL,
   type ToolGroup,
   type ToolInfo,
   type ToolSource,
@@ -21,10 +23,6 @@ import {
 import { createCodemodeExtension } from "../engine/durable-codemode.ts";
 import { createFitImagesExtension } from "../engine/durable-images-fit.ts";
 import {
-  createToolSearchExtension,
-  TOOL_SEARCH_TOOL_NAME,
-} from "../engine/durable-tool-search.ts";
-import {
   createEditTool,
   createWriteTool,
   type ImageProcessor,
@@ -32,6 +30,7 @@ import {
 import { Pages } from "../machine/pages.ts";
 import { createSecretsExtension } from "../secrets/mask.ts";
 import { maskSecrets } from "../secrets/store.ts";
+import { fewNames, shortList } from "../shared/short-list.ts";
 import { switchAt } from "../shared/switches.ts";
 import { agentsGroup } from "./agent/tool.ts";
 import { askGroup } from "./ask.ts";
@@ -56,7 +55,7 @@ export type ToolGroupEntry = ToolGroup & {
 
 /** Whether an agent with these tools looks for the rarely used ones (`deferred`) itself, instead of being sent them. */
 export const hasSearch = (tools: readonly { name: string }[]): boolean =>
-  tools.some((tool) => tool.name === TOOL_SEARCH_TOOL_NAME);
+  tools.some((tool) => tool.name === ABILITIES_TOOL);
 
 /** Tool switches by tool name, one level of them. */
 export type ToolSwitches = Readonly<Record<string, boolean>>;
@@ -217,8 +216,7 @@ export class ToolCatalog {
   /**
    * Tells the model which tools exist but are switched off here, so it says what it needs instead of pretending to use
    * them or asking the person to confirm something it cannot do. One line per group, and only what the owner can
-   * switch on in this conversation: a group marked `unlisted` (the coordinators' admin tools, tool search), a
-   * studio's, and the tools this conversation's profile leaves out are not mentioned. Helpers of a group
+   * switch on in this conversation: a group marked `unlisted`, a studio's, and the tools this conversation's profile leaves out are not mentioned. Helpers of a group
    * (code mode's) are left out.
    */
   #switchedOffExtension(): Extension {
@@ -244,7 +242,7 @@ export class ToolCatalog {
 
   /** The note on switched-off tools for a conversation offered `offered`, as its prompt gets it; undefined for none. */
   switchedOffNote(offered: ReadonlySet<string>): string | undefined {
-    const lines = this.#groups
+    const groups = this.#groups
       // A studio's tools are for its project: where nobody switched them on they are not mentioned at all.
       .filter(
         (group) =>
@@ -261,15 +259,21 @@ export class ToolCatalog {
         );
         if (off.length === 0) return [];
         const why = group.blockedBy?.();
+        const names = off.map((tool) => tool.name);
         return [
-          `- ${group.name} (${off.map((tool) => tool.name).join(", ")}): ${group.description}${why === undefined ? "" : ` ${why}.`}`,
+          {
+            name: group.name,
+            line: `- ${group.name} (${fewNames(names, 200).named}): ${group.description}${why === undefined ? "" : ` ${why}.`}`,
+          },
         ];
       });
-    if (lines.length === 0) return undefined;
+    if (groups.length === 0) return undefined;
+    const { lines, rest } = shortList(groups, ({ line }) => line, "groups");
     return [
       "These tools exist but are switched off in this conversation, so you cannot call them:",
-      ...lines,
-      "If the task needs one, say which and stop: the person can switch it on in the sidebar under Tools. Never claim to have run a tool you were not given.",
+      ...lines.map(({ line }) => line),
+      ...(rest === undefined ? [] : [rest]),
+      `If the task needs one, ${offered.has(SWITCH_TOOL) ? `ask for it with ${SWITCH_TOOL}` : "say which and stop: the person can switch it on in the sidebar under Tools"}. Never claim to have run a tool you were not given.`,
     ].join("\n");
   }
 
@@ -289,7 +293,7 @@ export class ToolCatalog {
     for (const [server, count] of servers)
       names.push(`${count} of the MCP server ${server}`);
     if (names.length === 0 || !hasSearch(tools)) return undefined;
-    return `You also have these tools. Load one with ${TOOL_SEARCH_TOOL_NAME}, by its name or by what you want to do, before its first use: ${names.join(", ")}.`;
+    return `You also have these tools. Load one with \`${ABILITIES_TOOL}\`, by its name or by what you want to do, before its first use: ${fewNames(names).named}.`;
   }
 
   /**
@@ -454,38 +458,13 @@ function folderGroups(images: ImageProcessor | undefined): ToolGroupEntry[] {
 }
 
 /**
- * Durable's tools that work on other tools: `tool_search`, which finds and loads tools marked deferred, and
- * `codemode`, which runs a script that calls the conversation's tools in a QuickJS sandbox. Search starts off, and the
- * deferred tools are then sent like any other: whether a model looks for them is not yet known. Code mode starts on: it is how an agent does one thing to many items (a decision on each of a hundred
- * issues) without a model round for each, for about 600 tokens of prompt.
+ * Durable's code mode: a script that calls the conversation's tools in a QuickJS sandbox. It is how an agent does one
+ * thing to many items (a decision on each of a hundred issues) without a model round for each.
  */
-function durableGroups(
+function codeModeGroup(
   sandbox: CodemodeSandboxBase | undefined,
 ): ToolGroupEntry[] {
   const groups: ToolGroupEntry[] = [];
-  const search = createToolSearchExtension();
-  const searchTools = search.tools ?? [];
-  groups.push({
-    id: "tool-search",
-    // Off, there is nothing to find: every tool is sent. So the model is not told about it.
-    unlisted: true,
-    name: "Tool search",
-    description: "Find and load tools kept out of the prompt until needed.",
-    kind: "builtin",
-    needsFolder: false,
-    tools: searchTools.map((tool) => ({
-      name: tool.name,
-      label: "Search tools",
-      description: "Search the tools not offered yet, and load the matches.",
-      enabledByDefault: false,
-      card: {
-        use: "Keeping prompts small: rarely used tools are then left out until an agent looks for them.",
-        avoid: "An agent that uses those tools all day.",
-      },
-    })),
-    extension: search,
-    registrations: searchTools,
-  });
   if (sandbox !== undefined) {
     const codemode = createCodemodeExtension({ sandbox });
     const codemodeTools = codemode.tools ?? [];
@@ -567,7 +546,7 @@ export function createToolCatalog(
       askGroup(),
       agentsGroup(),
       ...BUILTINS.map((builtin) => builtin.group({ pages })),
-      ...durableGroups(options.codemode),
+      ...codeModeGroup(options.codemode),
       madeGroup(),
       ...extra,
     ],

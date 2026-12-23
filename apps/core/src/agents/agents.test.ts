@@ -858,7 +858,10 @@ describe("#name through Core", () => {
             text,
           },
         );
-      // Subagents are off by default: the hand-over says so instead of failing in the model.
+      // With subagents off, the hand-over says so instead of failing in the model.
+      await request("PUT", `/api/conversations/${id}/tools`, {
+        tools: { agent: false },
+      });
       const off = await post("#reviewer a short note");
       assert.equal(off.status, 409);
       assert.equal((await post("#reviewer")).status, 409);

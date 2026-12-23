@@ -12,6 +12,7 @@ import {
   type Tx,
 } from "../engine/durable.ts";
 import { given } from "../shared/given.ts";
+import { shortList } from "../shared/short-list.ts";
 import { type Checkout, checkoutNote } from "../worktrees/checkouts.ts";
 import { isOwn } from "../worktrees/worker-trees.ts";
 
@@ -160,24 +161,15 @@ export async function castAgent(
 }
 
 /** The agents list for the prompt, within a budget of characters; undefined when there are none. */
-export function agentsList(
-  defs: readonly AgentDef[],
-  budget = 6000,
-): string | undefined {
+export function agentsList(defs: readonly AgentDef[]): string | undefined {
   const usable = defs.filter((def) => def.status === "ok");
   if (usable.length === 0) return undefined;
-  const lines: string[] = [];
-  let size = 0;
-  for (const def of usable) {
-    const line = agentLine(def);
-    if (size + line.length + 1 > budget) break;
-    lines.push(line);
-    size += line.length + 1;
-  }
+  const { lines, rest } = shortList(usable, agentLine, "agents");
   return [
     "Agents you can start by name with the agent tool's `agent` argument; each plays its role on the task you give it:",
     "",
-    ...lines,
+    ...lines.map(agentLine),
+    ...(rest === undefined ? [] : [rest]),
   ].join("\n");
 }
 

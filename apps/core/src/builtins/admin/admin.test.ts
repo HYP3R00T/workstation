@@ -352,8 +352,6 @@ describe("admin tools", () => {
         admin_update_project: true,
       },
     });
-    const text = await toolsOf(alphaChat.id);
-    assert.match(text, /admin_rename/);
     const other = await make(beta, "Beta other");
     const otherSection = await section(beta);
     const listed = await admin(alphaChat.id, "admin_list", {

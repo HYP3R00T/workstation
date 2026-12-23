@@ -2,6 +2,11 @@
 import { z } from "zod";
 import { AbilityCard } from "./ability.ts";
 
+/** The tool that finds everything there is for a job, and loads the tools that are kept out of the prompt. */
+export const ABILITIES_TOOL = "abilities";
+/** Asks the person to switch something on. */
+export const SWITCH_TOOL = "switch_ability";
+
 /**
  * Where a tool comes from. "builtin" tools run inside Core. "agent" is kept for later: another agent installed on the
  * machine, such as Codex or Claude Code, offered as one tool that hands it a task. "made" ones are files in `tools/`.

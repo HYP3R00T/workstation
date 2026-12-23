@@ -1,21 +1,28 @@
-// The `abilities` tool: an agent looks up which tool, skill or studio fits a job, by what their cards say. The prompt
-// holds one line about each at most; when to use one, when not to and what it goes well with is read here.
-import type { AbilityCard } from "@workstation/protocol";
+// The `abilities` tool: the one search over everything there is, by what it is for and what its card says. The prompt
+// holds only short lists, however much there is; a tool that is only named there is loaded when it is found here.
+import {
+  ABILITIES_TOOL,
+  type AbilityCard,
+  SWITCH_TOOL,
+} from "@workstation/protocol";
 import { searchCatalog } from "../../engine/codemode-discovery.ts";
 import {
   defineExtension,
   defineTool,
   type ToolExecutionResult,
+  type ToolRegistration,
 } from "../../engine/durable.ts";
 import { obj, str } from "../../engine/schema.ts";
+import { fewNames } from "../../shared/short-list.ts";
 import type { ToolGroupEntry } from "../../tools/catalog.ts";
 import { type AdminOps, admin } from "../admin/ops.ts";
 import { studioTools } from "../studios/tool.ts";
+import { widgetTools } from "../widgets/tool.ts";
 import { SECRET_TOOL, secretTool } from "./secret.ts";
-import { SWITCH_TOOL, switchTool } from "./switch.ts";
+import { switchTool } from "./switch.ts";
 
 type Ability = {
-  kind: "tool" | "skill" | "agent profile" | "studio";
+  kind: "tool" | "skill" | "agent profile" | "widget" | "studio";
   name: string;
   /** "on", "off", or why it cannot be used here. */
   state: string;
@@ -67,7 +74,13 @@ async function abilities(ops: AdminOps, id: number): Promise<Ability[]> {
       description: agent.description,
     }),
   );
-  return [...tools, ...skills, ...agents, ...studios];
+  const widgets = (widgetTools.host?.all() ?? []).map((widget) => ({
+    kind: "widget" as const,
+    name: widget.id,
+    state: "for Home and a project's page",
+    description: `${widget.title}${widget.studio === undefined ? "" : `, of the studio ${widget.studio}`}`,
+  }));
+  return [...tools, ...skills, ...agents, ...widgets, ...studios];
 }
 
 const show = ({ kind, name, state, description, card }: Ability): string =>
@@ -84,36 +97,91 @@ const text = (value: string): ToolExecutionResult<never> => ({
   output: [{ type: "text" as const, text: value }],
 });
 
+const MOST = 8;
+
+type Kept = ReadonlyMap<
+  string,
+  Pick<ToolRegistration, "description" | "parameters">
+>;
+
+/** What fits the words best; `kept` has the tools the model was not sent, whose own words say more. */
+function search(all: readonly Ability[], kept: Kept, query: string): Ability[] {
+  // An exact name is no question.
+  const named = all.filter(({ name }) => name === query.trim());
+  if (named.length > 0) return named;
+  return searchCatalog(
+    {
+      namespaces: [],
+      tools: all.map((item, index) => {
+        const tool = item.kind === "tool" ? kept.get(item.name) : undefined;
+        return {
+          name: `${index}_${item.name}`,
+          description: `${tool?.description ?? item.description} ${item.card?.use ?? ""}`,
+          inputSchema: (tool?.parameters ?? {}) as never,
+        };
+      }),
+    },
+    query,
+    MOST,
+  ).flatMap((match) => all[Number.parseInt(match.name, 10)] ?? []);
+}
+
+/** The same search, for the test that every tool can be found. */
+export const findAbilities = async (
+  ops: AdminOps,
+  id: number,
+  kept: Kept,
+  queries: readonly string[],
+) => {
+  const all = await abilities(ops, id);
+  return queries.map((query) =>
+    search(all, kept, query).map(({ name }) => name),
+  );
+};
+
 const abilitiesTool = defineTool({
-  name: "abilities",
+  name: ABILITIES_TOOL,
   description:
-    "Find which tool, skill, agent profile or studio fits a job, on or off: when to use each, when not to, and what it goes well with. switch_ability asks the person to switch one on.",
+    "Find what there is for a job, on or off: tools, MCP servers' tools, skills, agent profiles, widgets and studios, with when to use each and when not. A tool you have but were not sent, which the instructions only name, is loaded with it and is yours from your next step. switch_ability asks the person to switch on what is off.",
   parameters: obj({
-    query: str({ description: "The job, in a few words.", maxLength: 300 }),
+    query: str({
+      description: "The job in a few words, or a name.",
+      maxLength: 300,
+    }),
   }),
+  // It changes what the model is offered; scripts have a search of their own.
+  callers: ["model"],
   outputLimits: { retain: "head" },
   replay: "safe",
-  execute: async ({ query }, api) => {
+  execute: async ({ query }, api, context) => {
     const { ops } = admin;
     if (ops === undefined)
       return { ...text("Workstation is not ready."), isError: true as const };
-    const all = await abilities(ops, Number(api.conversationId));
-    const found = searchCatalog(
-      {
-        namespaces: [],
-        tools: all.map((item, index) => ({
-          name: `${index}_${item.name}`,
-          description: `${item.description} ${item.card?.use ?? ""}`,
-          inputSchema: {},
-        })),
-      },
-      query,
-      6,
-    ).flatMap((match) => all[Number.parseInt(match.name, 10)] ?? []);
-    return text(
-      found.map(show).join("\n") ||
-        `Nothing here is made for that. There are: ${all.map((item) => item.name).join(", ")}.`,
+    const kept = new Map(
+      (await api.agent(context)).deferred.map((tool) => [tool.name, tool]),
     );
+    const all = await abilities(ops, Number(api.conversationId));
+    const matches = search(all, kept, query);
+    const loaded = matches.flatMap((item) =>
+      item.kind === "tool" && item.state === "on" && kept.has(item.name)
+        ? [item.name]
+        : [],
+    );
+    return {
+      ...text(
+        matches
+          .map((item) =>
+            show(
+              loaded.includes(item.name) && item.kind === "tool"
+                ? { ...item, state: "loaded, use it from your next step" }
+                : item,
+            ),
+          )
+          .join("\n") ||
+          `Nothing here is made for that. There are: ${fewNames(all.map((item) => item.name)).named}.`,
+      ),
+      ...(loaded.length === 0 ? {} : { control: { addTools: loaded } }),
+    };
   },
 });
 
@@ -130,12 +198,12 @@ export function abilitiesGroup(): ToolGroupEntry {
         name: abilitiesTool.name,
         label: "Find an ability",
         description:
-          "Look up when to use a tool, skill or studio, and when not to.",
+          "Search tools, skills, agents, widgets and studios. Off, every tool is sent in full.",
         enabledByDefault: true,
         card: {
           use: "Not knowing which of several tools, skills or studios fits.",
           avoid: "A job one of your tools plainly does.",
-          with: ["tool_search", SWITCH_TOOL],
+          with: [SWITCH_TOOL],
         },
       },
       {

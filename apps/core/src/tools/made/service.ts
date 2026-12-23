@@ -59,6 +59,8 @@ export const madeGroup = (
     return [
       defineTool({
         name: tool.name,
+        // However many there are, only their names are sent.
+        deferred: true,
         description: tool.description,
         parameters: unsafe<Record<string, unknown>>(tool.parameters),
         replay: "unsafe",
