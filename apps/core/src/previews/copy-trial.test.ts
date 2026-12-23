@@ -1,7 +1,13 @@
 // A trial of the installed Workstation, seen from a whole copy of it: the copy shows none and can end none, neither its
 // own way nor with the owner's sign-in at the installed one.
 import assert from "node:assert/strict";
-import { mkdir, readFile, readlink, symlink, writeFile } from "node:fs/promises";
+import {
+  mkdir,
+  readFile,
+  readlink,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import type { UpdateCheck } from "@workstation/protocol";
