@@ -1,8 +1,8 @@
 {
   "id": "video",
   "name": "Video studio",
-  "description": "Review a video with notes pinned to moments; an agent makes the next version from them",
-  "version": "0.1.0",
+  "description": "Review a video with notes pinned to moments, cut it on a timeline, and have an agent make the next version",
+  "version": "0.2.0",
   "api": 1,
   "core": "core/index.ts",
   "web": "web/index.tsx",

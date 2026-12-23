@@ -1,6 +1,8 @@
 // The video studio's library as pure functions: each takes the library and returns a new one, or throws a
 // `VideoError` that the routes and tools answer with. The one writer is core/index.ts, which saves the result.
 
+import { checked, type Piece } from "./cut.ts";
+
 export type Version = {
   /** 1 is the original; each new version is one more. */
   n: number;
@@ -33,6 +35,8 @@ export type Video = {
   status: "editing" | "done";
   versions: Version[];
   notes: Note[];
+  /** What is kept of the last version, while the next is cut from it. */
+  cut?: { version: number; pieces: Piece[] };
   createdAt: number;
 };
 
@@ -227,6 +231,43 @@ export function removeNote(
   });
 }
 
+/** Sets what is kept of the last version; no pieces takes the cut away. */
+export function setCut(
+  library: Library,
+  id: string,
+  pieces: readonly Piece[],
+): { library: Library; video: Video } {
+  const { cut: _, ...video } = find(library, id);
+  const { n, duration } = latest(video);
+  if (video.status === "done")
+    throw new VideoError(409, `${video.title} is finished.`);
+  if (duration === undefined)
+    throw new VideoError(
+      400,
+      "Its length is not known, so it cannot be cut. Is ffprobe installed?",
+    );
+  const next: Video =
+    pieces.length === 0
+      ? video
+      : { ...video, cut: { version: n, pieces: kept(pieces, duration) } };
+  return { library: replace(library, next), video: next };
+}
+
+function kept(pieces: readonly Piece[], duration: number): Piece[] {
+  try {
+    return checked(pieces, duration);
+  } catch (error) {
+    throw new VideoError(
+      400,
+      error instanceof Error ? error.message : String(error),
+    );
+  }
+}
+
+/** The cut of the last version, if there is one. */
+export const cutOf = (video: Video): Piece[] | undefined =>
+  video.cut?.version === latest(video).n ? video.cut.pieces : undefined;
+
 /** The open notes, oldest version first: what the next version should answer. */
 export function openNotes(video: Video): Note[] {
   return video.notes.filter((item) => item.status === "open");
@@ -260,7 +301,7 @@ export function finish(
 }
 
 /** Where version `n` goes: a renders folder beside the original, so the studio's own folder never holds media. */
-function renderPath(video: Video, n: number): string {
+export function renderPath(video: Video, n: number): string {
   const original = video.versions[0]?.path ?? "";
   const cut = original.lastIndexOf("/");
   const folder = cut < 0 ? "." : original.slice(0, cut);

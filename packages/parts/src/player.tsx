@@ -41,6 +41,7 @@ export type PlayerHandle = {
   pause(): void;
   seek(time: number): void;
   time(): number;
+  playing(): boolean;
 };
 
 export type PlayerProps<Marker extends PlayerMarker> = {
@@ -51,7 +52,7 @@ export type PlayerProps<Marker extends PlayerMarker> = {
   markers?: readonly Marker[];
   /** A marker was chosen; it goes to its time by itself. */
   onMarker?(marker: Marker): void;
-  /** Where it is, as it plays, about four times a second. */
+  /** Where it is, as it plays, about twenty times a second. */
   onTime?(time: number): void;
   onLength?(seconds: number): void;
   ref?: Ref<PlayerHandle>;
@@ -102,6 +103,17 @@ function One<Marker extends PlayerMarker>({
     setTime(next);
     onTime?.(next);
   };
+  const tell = useRef(at);
+  tell.current = at;
+  // The browser tells it only four times a second, which is too seldom to cut by.
+  useEffect(() => {
+    if (!playing) return;
+    const tick = setInterval(
+      () => tell.current(media.current?.currentTime ?? 0),
+      50,
+    );
+    return () => clearInterval(tick);
+  }, [playing]);
   const seek = (to: number) => {
     const element = media.current;
     if (element === null) return;
@@ -116,6 +128,7 @@ function One<Marker extends PlayerMarker>({
     pause: () => media.current?.pause(),
     seek,
     time: () => media.current?.currentTime ?? 0,
+    playing: () => media.current?.paused === false,
   }));
 
   const press = (event: React.KeyboardEvent) => {
@@ -180,8 +193,10 @@ function One<Marker extends PlayerMarker>({
         preload="metadata"
         onClick={turn}
         onPlay={() => setPlaying(true)}
-        onPause={() => setPlaying(false)}
-        onTimeUpdate={(event) => at(event.currentTarget.currentTime)}
+        onPause={(event) => {
+          setPlaying(false);
+          at(event.currentTarget.currentTime);
+        }}
         onError={() => setProblem(true)}
         onLoadedMetadata={(event) => {
           event.currentTarget.playbackRate = speed;
