@@ -213,7 +213,7 @@ describe("a trial", { skip }, () => {
     assert.deepEqual([way?.data, way?.messages], [true, 2]);
     assert.match(
       asideText(way ?? assert.fail()),
-      /The 2 messages.*set aside in .*-before-restore-/,
+      /files, settings and secrets\. You wrote 2 messages\. .*set aside in .*-before-restore-/,
     );
     const back = await goBack(home);
     assert.equal(back.ok, true, back.detail);

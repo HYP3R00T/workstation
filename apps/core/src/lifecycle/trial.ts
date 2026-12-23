@@ -152,15 +152,13 @@ export async function wayBack(home: Home): Promise<WayBack | undefined> {
 /** What going back would do with what was written since, for the owner. */
 export function asideText({ data, messages, aside }: WayBack): string {
   if (!data) return "Everything you wrote since stays.";
-  const what =
+  const wrote =
     messages === undefined
-      ? "What you wrote since is"
+      ? ""
       : messages === 0
-        ? "You wrote no message since. What else changed is"
-        : messages === 1
-          ? "The 1 message you wrote since, and the answer to it, are"
-          : `The ${messages} messages you wrote since, and what was answered, are`;
-  return `The data from before the trial comes back. ${what} set aside in ${aside.replace(homedir(), "~")}<time>.`;
+        ? " You wrote no message."
+        : ` You wrote ${messages} message${messages === 1 ? "" : "s"}.`;
+  return `The data from before the trial comes back: conversations, files, settings and secrets.${wrote} Everything since is set aside in ${aside.replace(homedir(), "~")}<time>.`;
 }
 
 /** Makes the version on trial the one that is installed. The one from before stays, for `workstation back`. */
