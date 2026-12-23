@@ -2,15 +2,21 @@
 // only the owner may do.
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+import { EventEmitter } from "node:events";
 import { existsSync } from "node:fs";
 import { mkdir, readFile, symlink, writeFile } from "node:fs/promises";
+import type { ServerResponse } from "node:http";
 import { request as httpRequest, type IncomingHttpHeaders } from "node:http";
 import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
 import type { Item, Preview } from "@workstation/protocol";
+import { Auth } from "../auth/auth.ts";
 import { FOR_PREVIEWS, NOT_IN_PREVIEW } from "../http/preview-site.ts";
+import { silentLogger } from "../logging/logger.ts";
+import { resolveHome } from "../storage/home.ts";
 import { until } from "../testing/helpers.ts";
 import { type ScriptedCore, scriptedCore } from "../testing/scripted-core.ts";
+import { Previews } from "./previews.ts";
 
 type Answer = { status: number; headers: IncomingHttpHeaders; text: string };
 
@@ -379,6 +385,41 @@ describe("a preview of a changed page", () => {
     assert.equal(existsSync(join(s.core.home.core, "previews", id)), false);
     const kept = await readFile(s.core.home.sessions, "utf8");
     assert.doesNotMatch(kept, /preview/);
+  });
+
+  test("one that nobody uses ends by itself, but not while its page is open", async () => {
+    const home = resolveHome(join(s.base, "unused"));
+    await mkdir(home.core, { recursive: true });
+    const previews = new Previews({
+      home,
+      data: join(s.base, "unused-data"),
+      auth: await Auth.open({
+        tokenPath: home.token,
+        sessionsPath: home.sessions,
+      }),
+      port: () => port,
+      log: silentLogger,
+      unusedMs: 300,
+    });
+    await previews.open();
+    try {
+      const { id } = await previews.start(source, "page", true);
+      assert.equal((await previews.made(id)).state, "ready");
+      const page = new EventEmitter();
+      const files = previews.shown(id, page as ServerResponse)?.files ?? "";
+      assert.ok(existsSync(files));
+      await new Promise((done) => setTimeout(done, 900));
+      assert.equal(previews.list().length, 1);
+      page.emit("close");
+      await until(
+        async () =>
+          previews.list().length === 0 && !existsSync(files) ? true : undefined,
+        5_000,
+        "the end",
+      );
+    } finally {
+      await previews.close();
+    }
   });
 
   test("only a folder with Workstation's source has one", async () => {

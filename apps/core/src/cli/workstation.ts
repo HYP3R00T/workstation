@@ -334,6 +334,8 @@ async function run(): Promise<void> {
         const ended = await endPreviews();
         return say(ended === 0 ? "No preview is open." : "Ended.", { ended });
       }
+      if (!whole && !webIsOn(home.root))
+        return fail("The browser version is off: workstation web on");
       if (!json) say("Making it. The first time takes some minutes.");
       const link = await makePreview(rest[0], whole ? "core" : "page");
       if (!json && show(link)) return say("Opened.");
