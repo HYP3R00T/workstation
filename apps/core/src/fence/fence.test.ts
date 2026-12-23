@@ -1,14 +1,19 @@
 // Attacks on the owner's yes, each tried as an agent would, on a throwaway Core with a token of its own.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { once } from "node:events";
 import { existsSync, readFileSync } from "node:fs";
 import {
   mkdir,
+  mkdtemp,
   readFile,
   readlink,
+  rm,
   symlink,
   writeFile,
 } from "node:fs/promises";
+import { createServer } from "node:net";
+import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
 import type { StudioInfo } from "@workstation/protocol";
@@ -119,6 +124,31 @@ describe("programs", { skip: state.on ? false : state.why }, () => {
     const got = await readFile(join(folder, "b"), "utf8");
     assert.match(got, /done/);
     assert.equal(got.includes(token), false);
+  });
+
+  test("an agent's command tells no program outside what to run or open", async () => {
+    const browser = await mkdtemp(join(tmpdir(), "browser-"));
+    const singleton = join(browser, "SingletonSocket");
+    let told = 0;
+    const server = createServer(() => told++).listen(singleton);
+    await once(server, "listening");
+    try {
+      for (const path of [
+        singleton,
+        "/run/ssh-unix-local/socket",
+        "/run/docker.sock",
+        join(homedir(), ".config/herdr-app/herdr-app.sock"),
+      ]) {
+        const { text } = await bash(
+          `node -e 'require("net").connect(process.argv[1]).on("error", () => console.log("NO WAY")).on("connect", () => { console.log("TOLD"); process.exit(); })' ${path}`,
+        );
+        assert.match(text, /NO WAY/, path);
+      }
+      assert.equal(told, 0);
+    } finally {
+      server.close();
+      await rm(browser, { recursive: true });
+    }
   });
 
   test("an agent's command has only the devices that work needs", async () => {

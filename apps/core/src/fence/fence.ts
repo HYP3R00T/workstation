@@ -199,18 +199,39 @@ function signIns(): string[] {
 
 /** Nothing there any more, for a folder, a file or a socket. What is written to an `empty` folder is dropped. */
 const without = (path: string, empty = false): string[] =>
-  statSync(path).isDirectory()
+  statSync(path, { throwIfNoEntry: false })?.isDirectory()
     ? [
         ...["--perms", "0700", "--tmpfs", path],
         ...(empty ? [] : ["--remount-ro", path]),
       ]
     : ["--ro-bind", "/dev/null", path];
 
+/**
+ * Sockets on which a program outside does what it is told: tmux, Docker and its like, Herdr, the ssh server systemd keeps
+ * for this computer itself, and the one on which a browser that is started again tells the first what to open.
+ */
+function tellers(): string[] {
+  // Browsers leave dead ones behind by the thousand: only those that something listens on.
+  const listening = /^\S+ \S+ \S+ 00010000 .* (\/.*\/SingletonSocket)$/gm;
+  const browsers = [
+    ...readFileSync("/proc/net/unix", "utf8").matchAll(listening),
+  ].map(([, path = ""]) => path);
+  return [
+    "/tmp/.X11-unix",
+    `${process.env.TMUX_TMPDIR ?? "/tmp"}/tmux-${process.getuid?.() ?? 0}`,
+    "/run/docker.sock",
+    "/run/podman",
+    "/run/containerd",
+    "/run/ssh-unix-local",
+    join(homedir(), ".config/herdr-app/herdr-app.sock"),
+    ...browsers,
+  ].filter(existsSync);
+}
+
 function mounts(
   box: ReturnType<typeof boxed> | undefined,
   keep = RUNTIME_KEPT,
 ): string[] {
-  const uid = process.getuid?.() ?? 0;
   const args = box === undefined ? ["--bind", "/", "/", ...devices()] : [];
   // The sandbox comes first, so that what the fence takes out stays out, also in a folder it may change.
   if (box !== undefined) args.push(...box.view);
@@ -229,14 +250,10 @@ function mounts(
   }
   if (place !== undefined && existsSync(join(place, "ssh")))
     args.push("--ro-bind", join(place, "ssh"), SSH);
-  for (const path of [
-    "/tmp/.X11-unix",
-    `${process.env.TMUX_TMPDIR ?? "/tmp"}/tmux-${uid}`,
-    "/run/docker.sock",
-    "/run/podman",
-    "/run/containerd",
-  ])
-    if (existsSync(path)) args.push(...without(realSync(path)));
+  // A sandbox has a temporary folder of its own.
+  for (const path of tellers())
+    if (box === undefined || (box.shows(path) && !within(path, tmpdir())))
+      args.push(...without(realSync(path)));
   const shown = (paths: readonly string[]) =>
     paths.filter(
       (path) => existsSync(path) && (box === undefined || box.shows(path)),
