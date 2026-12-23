@@ -116,6 +116,16 @@ export class Call {
   }
 }
 
+/**
+ * The sign-in the owner's yes comes from. Every route that takes one asks this first: the answer to a card, and Keep and
+ * Go back on a trial. What counts as the owner's yes is said here alone.
+ */
+export function ownersYes({ session }: Call): SessionInfo {
+  if (session.preview !== undefined)
+    throw new RequestError(403, "Only the owner can say yes to this.");
+  return session;
+}
+
 type Value<Name> = Name extends "n" ? number : string;
 /** What a path's `:names` hand the handler, in order. */
 type Values<Path> = Path extends `${string}:${infer Name}/${infer Rest}`

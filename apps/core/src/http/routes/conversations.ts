@@ -27,7 +27,7 @@ import {
 import { z } from "zod";
 import { RequestError } from "../../shared/errors.ts";
 import { cardPage } from "../apart.ts";
-import { type Api, created } from "../router.ts";
+import { type Api, created, ownersYes } from "../router.ts";
 import { parse } from "../wire.ts";
 
 /** Which run: the one this entry is part of, or the one going on then. */
@@ -218,9 +218,10 @@ export function conversationsRoutes({ on, options }: Api): void {
   on("POST", "/api/conversations/:n/reset", async (c, id) =>
     conversation.messages.reset(id, await c.body(ResetRequest)),
   );
-  on("POST", "/api/conversations/:n/answer", async (c, id) =>
-    conversation.questions.answer(id, await c.body(AnswerAsk)),
-  );
+  on("POST", "/api/conversations/:n/answer", async (c, id) => {
+    ownersYes(c);
+    return conversation.questions.answer(id, await c.body(AnswerAsk));
+  });
   on("PUT", "/api/conversations/:n/run", async (c, id) =>
     conversation.conversations.setRun(id, await c.body(RunOverrides)),
   );
