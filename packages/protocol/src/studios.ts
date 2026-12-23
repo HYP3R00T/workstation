@@ -82,6 +82,17 @@ export const STUDIO_PARTS = {
 
 export type StudioPart = keyof typeof STUDIO_PARTS;
 
+/** What a studio asks for beyond its own two folders, in a few words each. */
+export const StudioAsks = z.object({
+  words: z.array(z.string()),
+  /** What a yes is to. */
+  mark: z.string(),
+  /** Without this it does not run. */
+  agreed: z.boolean(),
+});
+
+export type StudioAsks = z.infer<typeof StudioAsks>;
+
 /** A studio Core found in its studio folders: `GET /api/studios`. The design note is docs/designs/studios.md. */
 export const StudioInfo = z.object({
   /** Its folder-safe name, from its manifest. */
@@ -108,6 +119,7 @@ export const StudioInfo = z.object({
   actions: z.array(StudioActionInfo).optional(),
   /** Bumped by every good build of its screens; the app reloads them when it changes. */
   webVersion: z.number().int().nonnegative().optional(),
+  asks: StudioAsks.optional(),
   /** Why it is not running, or why its last change was not taken: a load error or a build error. */
   error: z.string().optional(),
   /** Its Core part is running. */
@@ -150,7 +162,11 @@ export const StudioProblems = z.object({ problems: z.array(StudioProblem) });
 export type StudioProblems = z.infer<typeof StudioProblems>;
 
 /** `PUT /api/studios/:id`. */
-export const SetStudio = z.object({ enabled: z.boolean() });
+export const SetStudio = z.object({
+  enabled: z.boolean(),
+  /** The mark of what it asks for, as the person saw it: their yes. */
+  agreed: z.string().optional(),
+});
 
 export type SetStudio = z.infer<typeof SetStudio>;
 

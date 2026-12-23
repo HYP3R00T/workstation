@@ -53,6 +53,8 @@ export type HostEnv = {
   readonly hooks: HookService;
   readonly made: MadeTools;
   readonly servers: McpServers;
+  /** What the owner agreed to on this computer. */
+  readonly yeses: Yeses;
   readonly secrets: SecretStore | undefined;
   readonly workstationFolder: (() => string) | undefined;
   /** The owner's folder was used on another computer, never on this one. */
@@ -81,18 +83,19 @@ export async function openMade(
   options: ConversationOptions,
   catalog: ToolCatalog,
   host: () => HostParts | undefined,
-): Promise<Pick<HostEnv, "made" | "servers">> {
+): Promise<Pick<HostEnv, "made" | "servers" | "yeses">> {
   const home =
     options.machineHome === undefined
       ? undefined
       : resolveHome(options.machineHome);
   const secrets = (project?: string) => options.secrets?.values(project) ?? {};
   const projectOf = (id: number) => host()?.store.projectIdOf(id);
+  const yeses = await Yeses.open(home?.yeses);
   const shared = {
     owner: ownerFolder(options),
     userHome: options.userHome,
     studios: options.studioRoots,
-    yeses: await Yeses.open(home?.yeses),
+    yeses,
     catalog,
     folderOf: (id: number) => {
       const parts = host();
@@ -103,6 +106,7 @@ export async function openMade(
     },
   };
   return {
+    yeses,
     made: new MadeTools({ ...shared, secrets: (id) => secrets(projectOf(id)) }),
     servers: await McpServers.open({
       ...shared,
@@ -121,7 +125,14 @@ export function hostEnv(
   options: ConversationOptions,
   opened: Pick<
     HostEnv,
-    "harness" | "tools" | "search" | "images" | "hooks" | "made" | "servers"
+    | "harness"
+    | "tools"
+    | "search"
+    | "images"
+    | "hooks"
+    | "made"
+    | "servers"
+    | "yeses"
   >,
   state: () => WorkspaceState,
 ): HostEnv {

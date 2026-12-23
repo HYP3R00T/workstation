@@ -2,7 +2,7 @@
 name: build-studio
 description: 'Build or change a studio, a small app inside Workstation for work such as editing videos or tracking reading, or a widget on Home for something to see at a glance.'
 metadata:
-  version: "1.9.0"
+  version: "1.10.0"
 ---
 
 # Build a studio
@@ -45,11 +45,12 @@ What to know:
 - **Data.** A list, or anything searched or sorted, goes in the database: tables with `ctx.db.migrate([...])` at the start of `activate`, then `ctx.db.all`, `get`, `run` and `transaction`. A few values fit `ctx.storage`, and files the studio makes go in `ctx.dataFolder`. In a screen, `ctx.api.use("/items")` reads a route and reads it again when the data changes. A reload forgets variables.
 - **What both can do.** Give a tool `action: { icon }` and the person has it too, as `<ctx.actions.Button action="name" args={…} />` and in the palette. Changes to the database and storage can be undone without any work; for anything else, return `undo`.
 - **What "this" is.** Call `ctx.select({ label, detail })` when the person selects something, with its id in `detail`, so that they can write "make this shorter". Use the `studios` tool's `show` to bring them to what you talk about.
-- **Files of the person.** A route takes JSON, so a file comes as its path on this computer, typed or pasted into a field. Check it exists and say so on the screen when it does not. Never change or delete the original: work on a copy or write a new file.
+- **Files of the person.** A route takes JSON, so a file comes as its path on this computer, typed or pasted into a field. It is there only when its folder is one the studio asked for. Check it exists and say so on the screen when it does not. Never change or delete the original: work on a copy or write a new file.
 - **The screens' frame.** Screens, widgets and cards run in a frame without the network, the page around them or storage that lasts. Call your own routes with `ctx.api`, let the Core part fetch from the network, keep everything in the database, and open other pages with a plain link.
 - **Showing media.** `ctx.mediaUrl(path)` shows a video, sound or picture from the studio's data folder or its project's folders. For a file elsewhere, copy it into the data folder first.
 - **Long work.** Start the program with `execFile` or `spawn` and an array of arguments, never a shell string. Answer the route at once, tell the screen with `ctx.events.emit` how it goes and when it is done or failed, and stop the program in `ctx.onStop`.
 - **Thinking.** `ctx.models.ask(prompt)` asks the person's small model for a text, and `ctx.models.decide(about, questions)` answers yes or no, a choice or a score, such as "is this mail urgent?". They cost a little each time and count in Usage: ask when the person does something, not on a timer, and keep the answer in the database. Say on the screen when no model is there. Work that needs tools or many steps is for an agent, with `ctx.conversations.send`.
+- **What it may reach.** The Core part has the studio's code, its data folder and no network. Ask for the rest in `studio.json`, as little as does the job: `"folders": [{ "path": "~/Music", "write": true, "why": "your songs" }]` (or `{ "setting": "place" }`, `{ "project": true }`), `"network": ["api.example.com"]`, `"programs": ["ffmpeg"]`, `"asksAgents": true` for `ctx.conversations`. The person agrees first: `studios` with action `on` asks them, and until then the last version goes on. Settle this early, in one go, and not one at a time. A site it was refused is among its errors.
 - **Outside services.** The screens can load nothing from other sites. Ask them from the Core part.
 - **Screens.** Use the components of `@workstation/ui` and the theme's colors, so that it fits the app in light and dark. Show what is happening, what failed and why, and what to do when there is nothing yet. Prefer a clear icon to a line of explanation, and give every button and field a name (`aria-label`).
 - **Packages.** Do without where you can. If one is needed, add it with a package.json in the studio's own folder.

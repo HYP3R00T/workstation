@@ -6,5 +6,7 @@
   "api": 1,
   "core": "core/index.ts",
   "web": "web/index.tsx",
-  "programs": ["ffmpeg", "ffprobe"]
+  "programs": ["ffmpeg", "ffprobe"],
+  "folders": [{ "project": true, "write": true, "why": "your videos" }],
+  "asksAgents": true
 }

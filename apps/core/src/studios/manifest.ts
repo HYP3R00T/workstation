@@ -7,6 +7,7 @@ import {
   AbilityCard,
   OwnModel,
   ScheduleWhen,
+  Site,
   WidgetSize,
 } from "@workstation/protocol";
 import { STUDIO_API, type StudioManifest } from "@workstation/studio-api";
@@ -122,6 +123,19 @@ const Provider = z.object({
     .max(200),
 });
 
+const folderBase = {
+  write: z.boolean().optional(),
+  why: z.string().max(80).optional(),
+};
+const Folder = z.union([
+  z.strictObject({
+    path: z.string().regex(/^(~?\/|~$)/, "a full path, or one from ~"),
+    ...folderBase,
+  }),
+  z.strictObject({ setting: z.string(), ...folderBase }),
+  z.strictObject({ project: z.literal(true), ...folderBase }),
+]);
+
 const Manifest = z.object({
   id: Id,
   name: z.string().min(1).max(80),
@@ -140,6 +154,9 @@ const Manifest = z.object({
     .array(z.string().regex(/^[\w.+-]+$/, "a program's name, without a path"))
     .max(30)
     .optional(),
+  folders: z.array(Folder).max(20).optional(),
+  network: z.union([z.literal(true), z.array(Site).max(50)]).optional(),
+  asksAgents: z.boolean().optional(),
   screens: z.boolean().optional(),
   widgets: once(Widget, 40).optional(),
   skills: Inside.optional(),

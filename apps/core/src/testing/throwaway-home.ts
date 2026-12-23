@@ -5,13 +5,10 @@ import { homedir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-// Not in /tmp, which is another folder inside the sandbox.
-const base = mkdtempSync(
-  join(
-    fileURLToPath(new URL("../../node_modules", import.meta.url)),
-    ".sandbox-test-",
-  ),
-);
+// Not in /tmp, which is another folder inside the sandbox, nor where Core's own code is, which a studio may read.
+const place = fileURLToPath(new URL("../../../../.cache", import.meta.url));
+mkdirSync(place, { recursive: true });
+const base = mkdtempSync(join(place, "sandbox-test-"));
 export const home = join(base, "home");
 for (const name of ["home/.cache", "home/.local/bin", "home/Documents", "tmp"])
   mkdirSync(join(base, name), { recursive: true });

@@ -5,13 +5,17 @@ import { type FSWatcher, watch } from "node:fs";
 import { join } from "node:path";
 import type {
   Project,
+  StudioAsks,
   StudioInfo,
   StudioStreamEvent,
 } from "@workstation/protocol";
 import type { StudioManifest } from "@workstation/studio-api";
 import type { ConversationHost } from "../conversation/host.ts";
 import type { Logger } from "../logging/logger.ts";
+import { RequestError } from "../shared/errors.ts";
 import { given } from "../shared/given.ts";
+import type { Yeses } from "../storage/yeses.ts";
+import { askedBy } from "./asks.ts";
 import { hasScreens, partsOf, widgetsOf } from "./brings.ts";
 import type { StudioConfig } from "./config.ts";
 import { studioProject } from "./conversations.ts";
@@ -31,6 +35,10 @@ const SETTLE_MS = 250;
 type StudioOptions = {
   /** Where each studio's data folder goes. */
   data: string;
+  /** Where the sandboxes' own folders are. */
+  sandboxes: string;
+  /** The person's yes to what each asks for, on this computer. */
+  yeses: Yeses;
   watch?: boolean;
   pauses?: readonly number[];
   stuckMs?: number;
@@ -73,6 +81,7 @@ export class Studio {
       id: manifest.id,
       studio: () => this,
       dataFolder: this.dataFolder,
+      scratch: join(options.sandboxes, `studio-${manifest.id}`),
       conversations: options.conversations,
       settings: () => options.settings.values(this.manifest),
       log: options.log,
@@ -93,6 +102,22 @@ export class Studio {
     return this.#options.config.isOn(this.id);
   }
 
+  /** What it asks for, and whether the person agreed to exactly that. */
+  get asks(): StudioAsks | undefined {
+    return askedBy(this.manifest, this.#options);
+  }
+
+  get waits(): boolean {
+    return this.asks?.agreed === false;
+  }
+
+  /** Keeps the person's yes to what they were shown. */
+  async agree(mark: string): Promise<void> {
+    if (this.asks?.mark !== mark)
+      throw new RequestError(409, "What it asks for has changed. Look again.");
+    await this.#options.yeses.set(`studio:${this.id}`, mark);
+  }
+
   get project(): Project | undefined {
     return studioProject(this.#options.conversations, this.id);
   }
@@ -102,6 +127,11 @@ export class Studio {
     const error =
       this.#options.unreadable(this.folder) ??
       (enabled ? apiMisfit(manifest) : undefined) ??
+      (enabled && this.waits
+        ? core.running
+          ? "It asks for something new. Until you agree, it runs as it was."
+          : "It waits for your yes to what it asks for: Preferences, Studios."
+        : undefined) ??
       core.error ??
       web.error;
     return {
@@ -116,6 +146,7 @@ export class Studio {
       running: core.running,
       ...given({
         card: manifest.card,
+        asks: this.asks,
         projectId: project?.id,
         settings:
           manifest.settings === undefined
@@ -249,6 +280,10 @@ export class Studio {
     const misfit = apiMisfit(manifest);
     if (misfit !== undefined) {
       this.problems.add("start", "It cannot run", misfit);
+      this.publishInfo();
+      return;
+    }
+    if (this.waits) {
       this.publishInfo();
       return;
     }

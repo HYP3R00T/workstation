@@ -26,6 +26,8 @@ export type Sandbox = {
   read: readonly string[];
   /** The only sites it may reach, none when empty (network.ts). Left out, the network is open. */
   sites?: readonly string[] | undefined;
+  /** Of the owner's home, only what `read` and `write` name is there, and nothing they are signed in to: a studio's. */
+  alone?: boolean;
 };
 
 /** The process that holds a sandbox's closed-off network open, by the sandbox's own folder. */
@@ -35,6 +37,8 @@ export const PROXY_PORT = 19131;
 const PROXY = `http://127.0.0.1:${PROXY_PORT}`;
 /** What was refused lately, for the agent to be told. */
 export const refusedSites: { scratch: string; host: string; at: number }[] = [];
+/** Told of each refusal at once, by the sandbox's own folder. */
+export const onRefused = new Map<string, (host: string) => void>();
 
 const HOME = realSync(homedir());
 const KEEP_MS = 3 * 24 * 60 * 60 * 1000;
@@ -95,8 +99,9 @@ function caches(): string[] {
 const PROGRAMS = ["ms-playwright", "puppeteer", "mise"];
 
 /** What lies open in the owner's home and on other disks: their documents and other projects. Tools use dot folders. */
-function open(): string[] {
+function open(alone = false): string[] {
   const found = ["/mnt", "/media", "/run/media"].filter(existsSync);
+  if (alone) return [...found, HOME];
   for (const entry of readdirSync(HOME, { withFileTypes: true }))
     if (
       !entry.name.startsWith(".") &&
@@ -211,6 +216,8 @@ export function boxed(sandbox: Sandbox): {
   view: string[];
   last: string[];
   write: string[];
+  /** Whether a path of the owner's is there at all, or lies above something that is. */
+  shows(path: string): boolean;
 } {
   const scratch = realSync(sandbox.scratch);
   const temp = tempOf(sandbox);
@@ -242,7 +249,7 @@ export function boxed(sandbox: Sandbox): {
   const read = reads(sandbox);
   const write = writable(sandbox);
   // One that is its own to use, or inside such a one, stays.
-  for (const path of open())
+  for (const path of open(sandbox.alone))
     if (![...read, ...write].some((at) => within(path, at))) empty(path);
   for (const path of caches()) {
     const own = join(
@@ -262,12 +269,29 @@ export function boxed(sandbox: Sandbox): {
     if (existsSync(path)) view.push("--ro-bind", path, path);
   }
   for (const path of TMP) view.push("--bind", temp, path);
-  empty(dirname(scratch));
+  const all = dirname(scratch);
+  const bind = (above: boolean) => {
+    for (const path of read)
+      if (within(all, path) === above) view.push("--ro-bind", path, path);
+    for (const path of write)
+      if (within(all, path) === above) view.push("--bind", path, path);
+  };
+  // What the other sandboxes keep stays out, also of a folder around it.
+  bind(true);
+  empty(all);
   view.push("--bind", temp, temp);
-  for (const path of read) view.push("--ro-bind", path, path);
-  for (const path of write) view.push("--bind", path, path);
+  bind(false);
   view.push("--setenv", "TMPDIR", "/tmp");
-  return { view, last, write };
+  const there = [...read, ...write];
+  return {
+    view,
+    last,
+    write,
+    shows: (path) =>
+      sandbox.alone !== true ||
+      !within(path, HOME) ||
+      there.some((at) => within(path, at) || within(at, path)),
+  };
 }
 
 /** What programs say when they may not write somewhere. */

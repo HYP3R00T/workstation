@@ -14,7 +14,6 @@ export default async function activate(ctx: StudioContext) {
   if (await ctx.storage.read("always", false)) crash();
 
   ctx.routes.get("/state", () => ({
-    pid: process.pid,
     starts,
     folders: ctx.project.folders,
   }));
@@ -26,9 +25,9 @@ export default async function activate(ctx: StudioContext) {
   ctx.routes.post("/loop", () => {
     for (;;);
   });
-  ctx.routes.post("/program", () => ({
-    pid: spawn("sleep", ["600"], { stdio: "ignore" }).pid,
-  }));
+  ctx.routes.post("/program", () => {
+    spawn("sleep", ["600"], { stdio: "ignore" });
+  });
   ctx.routes.get("/leave", () => process.exit(3));
   ctx.onStop(() => ctx.storage.write("stopped", true));
 }

@@ -25,11 +25,12 @@ export function studiosRoutes({ on, options }: Api): void {
     studios().setFolders((await c.body(SetStudioFolders)).folders),
   );
   on("GET", "/api/studios/:id", (_, id) => studios().get(id));
-  on("PUT", "/api/studios/:id", async (c, id) =>
-    studios().setEnabled(id, (await c.body(SetStudio)).enabled),
-  );
+  on("PUT", "/api/studios/:id", async (c, id) => {
+    const { enabled, agreed } = await c.body(SetStudio);
+    return studios().setEnabled(id, enabled, agreed);
+  });
   on("PUT", "/api/studios/:id/settings", async (c, id) =>
-    studios().set(id, (await c.body(SetStudioSettings)).settings),
+    studios().set(id, (await c.body(SetStudioSettings)).settings, true),
   );
   on("POST", "/api/studios/:id/actions/:name", async (c, id, name) =>
     studios().act(id, name, (await c.body(DoStudioAction)).args),

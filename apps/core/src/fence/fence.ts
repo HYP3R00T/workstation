@@ -21,7 +21,7 @@ import {
 import { homedir, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { guardedPaths, realSync, within } from "./guard.ts";
-import { boxed, joins, sandboxOf } from "./sandbox.ts";
+import { boxed, joins, type Sandbox, sandboxOf } from "./sandbox.ts";
 import { systemProgram } from "./system-programs.ts";
 
 export type FenceState = { on: true } | { on: false; why: string };
@@ -33,10 +33,11 @@ let place: string | undefined;
 let bus: ChildProcess | undefined;
 
 const RUNTIME = process.env.XDG_RUNTIME_DIR;
-/** What programs may use of the folder where the desktop's sockets are. */
 /** The same in a project's sandbox, and with its network limited. */
 const BOX_KEPT = /^(gnupg|keyring|p11-kit|pnpm-.*)$/;
 const LIMITED_KEPT = /^keyring$/;
+const ALONE_KEPT = /^$/;
+/** What programs may use of the folder where the desktop's sockets are. */
 const RUNTIME_KEPT = /^(pulse|pipewire-0|gnupg|keyring|p11-kit|pnpm-.*|dconf)$/;
 /** On the desktop bus: passwords kept in the keyring, which git and gh use, and notifications. */
 const BUS_NAMES = ["org.freedesktop.secrets", "org.freedesktop.Notifications"];
@@ -215,7 +216,7 @@ function mounts(
     args.push("--perms", "0700", "--tmpfs", RUNTIME);
     for (const name of kept)
       args.push("--bind-try", join(RUNTIME, name), join(RUNTIME, name));
-    if (bus?.exitCode === null && place !== undefined)
+    if (bus?.exitCode === null && place !== undefined && keep !== ALONE_KEPT)
       args.push("--bind", join(place, "bus"), join(RUNTIME, "bus"));
   }
   if (place !== undefined && existsSync(join(place, "ssh")))
@@ -228,8 +229,14 @@ function mounts(
     "/run/containerd",
   ])
     if (existsSync(path)) args.push(...without(realSync(path)));
-  const { hidden, readOnly } = guardedPaths();
-  const guarded = [...hidden, ...readOnly].filter(existsSync);
+  const shown = (paths: readonly string[]) =>
+    paths.filter(
+      (path) => existsSync(path) && (box === undefined || box.shows(path)),
+    );
+  const all = guardedPaths();
+  const hidden = shown(all.hidden);
+  const readOnly = shown(all.readOnly);
+  const guarded = [...hidden, ...readOnly];
   // In the sandbox, only folders it may change need this: no other can be renamed.
   const open = box?.write.filter((at) =>
     guarded.some((path) => within(path, at)),
@@ -238,16 +245,18 @@ function mounts(
     if (open === undefined) args.push("--bind", path, path);
     else if (open.some((at) => path !== at && within(path, at)))
       args.push("--bind", path, path);
-  for (const path of readOnly)
-    if (existsSync(path)) args.push("--ro-bind", path, path);
-  for (const path of hidden) if (existsSync(path)) args.push(...without(path));
+  for (const path of readOnly) args.push("--ro-bind", path, path);
+  for (const path of hidden) args.push(...without(path));
   // A browser started inside finds an empty profile there, which it can use.
-  for (const path of signIns())
-    if (existsSync(path)) args.push(...without(path, true));
+  for (const path of shown(signIns())) args.push(...without(path, true));
   for (const name of LEFT_OUT) args.push("--unsetenv", name);
   if (box !== undefined) args.push(...box.last);
   return args;
 }
+
+/** One process and what it starts, with no way out: a network of its own does, which nothing else joins. */
+export const closed = ({ alone, sites }: Sandbox): boolean =>
+  alone === true && sites?.length === 0;
 
 /**
  * The command line that runs a program inside the fence. Where there is none, the program as it is. It ends with Core
@@ -261,13 +270,15 @@ export function fenced(
     outlives = false,
     folder,
     write = [],
+    sandbox = sandboxOf(folder),
   }: {
     outlives?: boolean;
     folder?: string | undefined;
     write?: readonly string[];
+    /** Its own, in place of the folder's. */
+    sandbox?: Sandbox | undefined;
   } = {},
 ): [program: string, args: string[]] {
-  const sandbox = sandboxOf(folder);
   if (state?.on !== true) {
     if (sandbox !== undefined)
       throw new Error(
@@ -280,15 +291,21 @@ export function fenced(
     [
       ...mounts(
         sandbox && boxed({ ...sandbox, write: [...sandbox.write, ...write] }),
-        sandbox && (sandbox.sites === undefined ? BOX_KEPT : LIMITED_KEPT),
+        sandbox &&
+          (sandbox.alone === true
+            ? ALONE_KEPT
+            : sandbox.sites === undefined
+              ? BOX_KEPT
+              : LIMITED_KEPT),
       ),
+      ...(sandbox !== undefined && closed(sandbox) ? ["--unshare-net"] : []),
       ...(outlives ? [] : ["--die-with-parent"]),
       "--",
       program,
       ...args,
     ],
   ];
-  if (sandbox?.sites === undefined) return run;
+  if (sandbox?.sites === undefined || closed(sandbox)) return run;
   const net = joins.get(sandbox.scratch);
   const nsenter = systemProgram("nsenter");
   if (net === undefined || nsenter === undefined)

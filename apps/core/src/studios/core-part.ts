@@ -2,12 +2,15 @@
 // started again after a crash, and stopped. Its calls come one after another; the loader (host.ts) sees to that.
 
 import { mkdir, rm } from "node:fs/promises";
-import { join } from "node:path";
 import type { Project } from "@workstation/protocol";
 import type { StudioManifest } from "@workstation/studio-api";
 import type { ConversationHost } from "../conversation/host.ts";
+import { closed } from "../fence/fence.ts";
+import { limitNetwork } from "../fence/network.ts";
+import { onRefused } from "../fence/sandbox.ts";
 import type { Logger } from "../logging/logger.ts";
 import { messageOf } from "../shared/errors.ts";
+import { asksOf, buildsOf, environmentFor, sandboxFor } from "./asks.ts";
 import { buildCore } from "./build.ts";
 import { studioConversations, studioProject } from "./conversations.ts";
 import { studioModels } from "./models.ts";
@@ -26,8 +29,10 @@ type CorePartOptions = {
   id: string;
   /** Its folder and studio.json, as they are now. */
   studio(): { folder: string; manifest: StudioManifest };
-  /** Where its data and builds go. */
+  /** Where its data goes. */
   dataFolder: string;
+  /** Its own folder among Core's, for builds, caches and what is temporary. */
+  scratch: string;
   conversations: ConversationHost;
   /** The values of its settings now. */
   settings(): Record<string, SettingValue>;
@@ -113,14 +118,14 @@ export class CorePart {
    * the last good version running.
    */
   async load(): Promise<void> {
-    const { id, log, problems, dataFolder } = this.#options;
+    const { id, log, problems, scratch } = this.#options;
     const { folder, manifest } = this.#options.studio();
     if (manifest.core === undefined) return;
     const old = this.#file;
     let file: string | undefined;
     let fresh: StudioProcess;
     try {
-      file = await buildCore(folder, manifest.core, join(dataFolder, ".build"));
+      file = await buildCore(folder, manifest.core, buildsOf(scratch));
       fresh = await this.#prepare(file);
     } catch (error) {
       this.error = `Its Core part did not load: ${messageOf(error)}`;
@@ -165,6 +170,8 @@ export class CorePart {
     await this.#end();
     this.#dropTools();
     if (this.#file !== undefined) await rm(this.#file, { force: true });
+    onRefused.delete(this.#options.scratch);
+    await limitNetwork(this.#options.scratch, undefined);
     this.#file = undefined;
     this.#crashes = 0;
     this.error = undefined;
@@ -185,12 +192,34 @@ export class CorePart {
 
   /** A process with the studio's code loaded and not started. */
   async #prepare(file: string): Promise<StudioProcess> {
-    const { id, conversations, log, dataFolder, event } = this.#options;
+    const { id, conversations, log, dataFolder, scratch, event } =
+      this.#options;
     const { folder, manifest } = this.#options.studio();
     const project = this.#project();
     await mkdir(dataFolder, { recursive: true });
+    const settings = this.#options.settings();
+    const asks = asksOf(manifest, settings);
+    const sandbox = await sandboxFor(asks, {
+      folder,
+      dataFolder,
+      scratch,
+      projectFolders: project.folders,
+    });
+    const env = await environmentFor(asks);
+    await limitNetwork(scratch, closed(sandbox) ? undefined : sandbox.sites);
+    onRefused.set(scratch, (host) =>
+      this.#options.problems.add(
+        "run",
+        `${host} is out of reach`,
+        new Error("Name the sites it needs under `network` in studio.json."),
+      ),
+    );
     if (this.#closed) throw new Error("Core is stopping.");
     const own = studioConversations(conversations, manifest, dataFolder);
+    const named = () => {
+      if (!asks.agents)
+        throw new Error('Add "asksAgents": true to studio.json first.');
+    };
     const fresh = new StudioProcess({
       about: {
         id,
@@ -198,14 +227,18 @@ export class CorePart {
         folder,
         dataFolder,
         project: { id: project.id, folders: [...project.folders] },
-        settings: this.#options.settings(),
+        settings,
       },
+      sandbox,
+      env,
       core: {
         event: ({ type, data }) => event(type, data),
         log: ({ message, detail }) =>
           log.info(`studio ${id}: ${message}`, detail),
-        open: ({ key, title }) => own.open(key, title),
-        send: ({ key, text, ...options }) => own.send(key, text, options),
+        open: async ({ key, title }) => (named(), own.open(key, title)),
+        send: async ({ key, text, ...options }) => (
+          named(), own.send(key, text, options)
+        ),
         list: () => own.list(),
         ...studioModels(conversations, manifest.name),
       },
@@ -250,6 +283,13 @@ export class CorePart {
     const unfollow = conversations.store.subscribeWorkspace(() => {
       const now = studioProject(conversations, id)?.folders ?? [];
       if (folders !== now.join("\n")) fresh.setFolders([...now]);
+      // What it may reach is settled when it starts.
+      if (
+        folders !== undefined &&
+        folders !== now.join("\n") &&
+        this.#options.studio().manifest.folders?.some((it) => "project" in it)
+      )
+        void this.#options.turn(() => this.load());
       folders = now.join("\n");
     });
     void fresh.ended.then((error) => {

@@ -3,7 +3,8 @@ import { randomUUID } from "node:crypto";
 import { mkdir, readdir, rm, writeFile } from "node:fs/promises";
 import { dirname, isAbsolute, join } from "node:path";
 import { build, type Plugin } from "rolldown";
-import { realSync, refuseGuarded } from "../fence/guard.ts";
+import { realSync, refuseGuarded, within } from "../fence/guard.ts";
+import { buildsOf, CODE } from "./asks.ts";
 import { PAGE_ENTRY, readPage } from "./page.ts";
 
 /** Imports the screens may use from the app, which hands them over instead of each studio bundling its own copy. */
@@ -14,29 +15,38 @@ function globalName(id: string): string {
   return `__workstationStudio_${id.replace(/-/g, "_")}`;
 }
 
-/** Old builds of a studio's Core part, from earlier runs of Core. Removed at start, never while Core runs. */
-export async function clearBuilds(data: string): Promise<void> {
+/** Old builds of the studios' Core parts, from earlier runs of Core. Removed at start, never while Core runs. */
+export async function clearBuilds(sandboxes: string): Promise<void> {
   try {
-    for (const item of await readdir(data, { withFileTypes: true }))
+    for (const item of await readdir(sandboxes, { withFileTypes: true }))
       if (item.isDirectory())
-        await rm(join(data, item.name, ".build"), {
+        await rm(buildsOf(join(sandboxes, item.name)), {
           recursive: true,
           force: true,
         });
   } catch {}
 }
 
-/** Keeps Core's own files out of what it builds for a studio: an import may name any file. */
-const outOfReach: Plugin = {
+/** Keeps what the studio may not read out of what Core builds for it: an import may name any file. */
+const outOfReach = (folder: string): Plugin => ({
   name: "out-of-reach",
   load: {
     order: "pre",
     handler: (id) => {
-      if (isAbsolute(id)) refuseGuarded(realSync(id.replace(/\?.*$/, "")));
+      if (!isAbsolute(id)) return null;
+      const real = realSync(id.replace(/\?.*$/, ""));
+      refuseGuarded(real);
+      if (
+        ![realSync(folder), ...CODE].some((at) => within(real, at)) &&
+        !real.includes("/node_modules/")
+      )
+        throw new Error(
+          `${id} is outside the studio's folder. Copy it in, or read it with a folder named in studio.json.`,
+        );
       return null;
     },
   },
-};
+});
 
 /** Bundles the Core part into a module of its own in `dir`, so importing it again gets the new code. */
 export async function buildCore(
@@ -50,7 +60,7 @@ export async function buildCore(
     platform: "node",
     write: false,
     logLevel: "silent",
-    plugins: [outOfReach],
+    plugins: [outOfReach(folder)],
     external: (id) =>
       id.startsWith("node:") || id === "@workstation/studio-api",
     output: { format: "esm", sourcemap: "inline" },
@@ -77,7 +87,7 @@ export async function buildPage(
     cwd: dirname(join(folder, input)),
     write: false,
     logLevel: "silent",
-    plugins: [plugin, outOfReach],
+    plugins: [plugin, outOfReach(folder)],
     transform: {
       jsx: "react-jsx",
       define: {
@@ -110,7 +120,7 @@ export async function buildWeb(
     cwd: folder,
     write: false,
     logLevel: "silent",
-    plugins: [outOfReach],
+    plugins: [outOfReach(folder)],
     external: (id) => SHARED.test(id) || id === "@workstation/studio-api",
     transform: { jsx: "react-jsx" },
     output: {

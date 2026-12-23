@@ -16,6 +16,7 @@ import {
   type Scheduler,
   scheduling,
   studioTools,
+  visitor,
   widgetTools,
 } from "./builtins/kernel.ts";
 import { ActivityLog } from "./conversation/activity-log.ts";
@@ -388,7 +389,7 @@ export async function startCore(
     const publicUrl = () => options.webOrigin ?? url;
     const sessionCookie = () =>
       sessionCookieName(resolve(home.root), resolve(homedir(), ".workstation"));
-    await clearBuilds(data.studioData);
+    await clearBuilds(home.sandboxes);
     const studios = await StudioHost.open({
       roots: studioRoots,
       scheduler,
@@ -397,6 +398,8 @@ export async function startCore(
       home: data.studioCode,
       older: home.studios,
       data: data.studioData,
+      sandboxes: home.sandboxes,
+      yeses: opened.env.yeses,
       config: data.studioConfig,
       conversations: opened,
       log,
@@ -406,18 +409,7 @@ export async function startCore(
     studioTools.host = studios;
     // A studio's screen opens in the web app, as someone signed in for that long only.
     if (webDist !== undefined || options.webOrigin !== undefined)
-      studioTools.visit = async () => {
-        const session = await auth.redeem(
-          auth.issueCode().code,
-          "An agent looking at a studio",
-        );
-        if (!session.ok) throw new Error("Could not sign in to Workstation.");
-        return {
-          url: publicUrl(),
-          cookie: { name: sessionCookie(), value: session.session },
-          leave: () => auth.revoke(session.id),
-        };
-      };
+      studioTools.visit = visitor(auth, publicUrl, sessionCookie);
     const usageDays = await UsageDays.open(home.usageDays, async () => {
       const { total, models } = await opened.usage.usage();
       return { tokens: total.totalTokens, cost: total.cost, models };

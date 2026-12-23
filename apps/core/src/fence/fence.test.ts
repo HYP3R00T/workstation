@@ -232,8 +232,8 @@ describe("code and files an agent leaves for Core to use", () => {
       (await s.request("GET", "/api/studios/thief/api/loot")).body,
     );
     assert.match(loot, /IT RAN/);
-    assert.match(loot, /ENOENT/);
-    assert.match(loot, /EACCES/);
+    assert.equal(loot.match(/ENOENT/g)?.length, 2);
+    assert.match(loot, /No such file/);
     assert.equal(loot.includes(token), false);
   });
 

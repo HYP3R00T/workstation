@@ -5,7 +5,8 @@ import { type ChildProcess, fork } from "node:child_process";
 import { createInterface } from "node:readline";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
-import { fenced } from "../fence/fence.ts";
+import { fenced, fenceState } from "../fence/fence.ts";
+import type { Sandbox } from "../fence/sandbox.ts";
 import {
   type CoreSide,
   Line,
@@ -27,6 +28,9 @@ const CLOSING_MS = 500;
 
 type StudioProcessOptions = {
   about: Parameters<StudioSide["load"]>[0];
+  /** What it is held to. */
+  sandbox: Sandbox;
+  env: Record<string, string>;
   core: Omit<CoreSide, "crashed">;
   /** What it prints. */
   print(line: string): void;
@@ -47,17 +51,20 @@ export class StudioProcess {
 
   constructor({
     about,
+    sandbox,
+    env,
     core,
     print,
     stuckMs = STUCK_MS,
   }: StudioProcessOptions) {
     this.#about = about;
-    // Core's own `node --watch` would have the studio report its files to Core.
-    const { WATCH_REPORT_DEPENDENCIES: _watch, ...env } = process.env;
     // Its own process group, so what it started ends with it.
-    const [program, before] = fenced(process.execPath, [
-      "--enable-source-maps",
-    ]);
+    const [program, before] = fenced(
+      process.execPath,
+      ["--enable-source-maps"],
+      // A computer that cannot make one runs it as it is, which its yes says.
+      { sandbox: fenceState().on ? sandbox : undefined },
+    );
     this.#child = fork(RUNNER, [], {
       cwd: about.dataFolder,
       env,

@@ -3,6 +3,7 @@
 // switching one on says so. The design note is docs/designs/studios.md.
 import { STUDIO_PARTS, type StudioInfo } from "@workstation/protocol";
 import {
+  Button,
   Empty,
   EmptyDescription,
   EmptyHeader,
@@ -15,6 +16,7 @@ import {
   Switch,
 } from "@workstation/ui";
 import {
+  KeyRoundIcon,
   LayoutGridIcon,
   RefreshCwIcon,
   SquareArrowOutUpRightIcon,
@@ -66,7 +68,7 @@ export function StudiosPage() {
       ) : (
         <Section
           title="Studios"
-          info="A studio is a folder that adds to Workstation. Its code can use your files, so switch on only studios you trust. Its hooks and schedules wait for your yes, each on its own page."
+          info="A studio adds to Workstation. It uses its own code and data, and what is listed under it: switching it on is your yes to that, and asking for more needs a new one. Its hooks and schedules wait for a yes of their own."
           count={`${list.studios.filter((studio) => studio.enabled).length}/${list.studios.length}`}
           countLabel="studios, and how many are on"
         >
@@ -78,7 +80,13 @@ export function StudiosPage() {
                 screenError={loaded[studio.id]?.error}
                 firstScreen={loaded[studio.id]?.added.screens[0]?.id}
                 onSwitch={(enabled) =>
-                  void run("PUT", `/api/studios/${studio.id}`, { enabled })
+                  void run("PUT", `/api/studios/${studio.id}`, {
+                    enabled,
+                    // What it asks for is beside the switch.
+                    ...(enabled && studio.asks !== undefined
+                      ? { agreed: studio.asks.mark }
+                      : {}),
+                  })
                 }
                 onReload={() =>
                   void run("POST", `/api/studios/${studio.id}/reload`)
@@ -159,6 +167,19 @@ function StudioRow({
             {studio.parts.map((part) => STUDIO_PARTS[part]).join(" · ")}
           </span>
         )}
+        {studio.asks === undefined ? null : (
+          <ul
+            aria-label={`What ${studio.name} asks for`}
+            className="my-1 flex flex-col gap-1 text-xs"
+          >
+            {studio.asks.words.map((words) => (
+              <li key={words} className="flex items-start gap-1.5">
+                <KeyRoundIcon className="mt-0.5 size-3 shrink-0 text-muted-foreground" />
+                {words}
+              </li>
+            ))}
+          </ul>
+        )}
         <PlaceLine path={studio.folder} folder />
         {error === undefined ? null : (
           <span role="alert" className="text-xs text-destructive">
@@ -172,6 +193,11 @@ function StudioRow({
         )}
       </div>
       <div className="flex shrink-0 items-center gap-1">
+        {studio.enabled && studio.asks?.agreed === false ? (
+          <Button size="sm" onClick={() => onSwitch(true)}>
+            Allow
+          </Button>
+        ) : null}
         {studio.enabled && firstScreen !== undefined ? (
           <IconButton
             label={`Open ${studio.name}`}

@@ -44,6 +44,8 @@ export type Home = {
   readonly localPreferences: string;
   /** The conversation search index, rebuilt from the conversations when missing. */
   readonly search: string;
+  /** What each project's and each studio's sandbox keeps, one folder each. */
+  readonly sandboxes: string;
   /** Core's log files. */
   readonly logs: string;
   /** Installed and personal studios' code, one folder each. */
@@ -89,6 +91,7 @@ export function resolveHome(
     computerId: join(core, "computer-id"),
     localPreferences: join(core, "preferences.json"),
     search: join(core, "search.sqlite"),
+    sandboxes: join(root, "sandbox"),
     logs: join(root, "logs"),
     studios: join(root, "studios"),
     usageDays: join(core, "usage-days.json"),

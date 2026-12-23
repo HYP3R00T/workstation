@@ -2,9 +2,17 @@
 // started again a few times, and a stop leaves nothing of it.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { cp, mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
+import {
+  cp,
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  readlink,
+  rm,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import type {
@@ -19,7 +27,7 @@ import { client, signIn, until } from "../testing/helpers.ts";
 const FIXTURES = fileURLToPath(new URL("./fixtures", import.meta.url));
 const MAIN = fileURLToPath(new URL("../main.ts", import.meta.url));
 
-type State = { pid: number; starts: number[]; folders: string[] };
+type State = { starts: number[]; folders: string[] };
 
 let base: string;
 let core: RunningCore;
@@ -33,16 +41,24 @@ const state = async () => (await rough<State>("GET", "/state")).body;
 const count = () => request("GET", "/api/studios/hello/api/count");
 const running = () =>
   until(async () => ((await info()).running ? true : undefined), 15_000, "it");
-const alive = (pid: number) => {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch {
-    return false;
+/** The programs that run in a studio's data folder: inside, their numbers are others. */
+const inside = async (data = core.data.studioData): Promise<string[]> => {
+  const found: string[] = [];
+  for (const pid of await readdir("/proc")) {
+    if (!/^\d+$/.test(pid)) continue;
+    const at = await readlink(`/proc/${pid}/cwd`).catch(() => "");
+    if (at === join(data, "rough")) found.push(pid);
   }
+  return found;
 };
-const gone = (pid: number) =>
-  until(() => (alive(pid) ? undefined : true), 10_000, `the end of ${pid}`);
+/** Waits until none of these run any more. */
+const gone = (pids: string[], data?: string) =>
+  until(
+    async () =>
+      (await inside(data)).some((pid) => pids.includes(pid)) ? undefined : true,
+    10_000,
+    `the end of ${pids.join(", ")}`,
+  );
 
 before(async () => {
   base = await mkdtemp(join(tmpdir(), "ws-studio-process-"));
@@ -74,7 +90,6 @@ after(async () => {
 
 test("an error thrown in a studio's timer ends only that studio, which starts again", async () => {
   const before = await state();
-  assert.notEqual(before.pid, process.pid);
   await rough("POST", "/crash", { always: false });
   const down = await until(
     async () => {
@@ -88,7 +103,7 @@ test("an error thrown in a studio's timer ends only that studio, which starts ag
   assert.equal((await count()).status, 200);
   await running();
   const now = await state();
-  assert.notEqual(now.pid, before.pid);
+  assert.equal(now.starts.length, before.starts.length + 1);
   assert.equal((await info()).error, undefined);
 });
 
@@ -132,7 +147,8 @@ test("its errors are kept, with where in its code they came from", async () => {
 });
 
 test("a studio that never pauses holds up nothing else, and is ended", async () => {
-  const { pid } = await state();
+  const pids = await inside();
+  assert.notEqual(pids.length, 0);
   const looping = rough<{ error: string }>("POST", "/loop");
   await new Promise((done) => setTimeout(done, 100));
   let slowest = 0;
@@ -145,7 +161,7 @@ test("a studio that never pauses holds up nothing else, and is ended", async () 
   const answer = await looping;
   assert.equal(answer.status, 500);
   assert.match(answer.body.error, /runs without a pause/);
-  await gone(pid);
+  await gone(pids);
   await running();
 });
 
@@ -169,12 +185,12 @@ test("it knows the folders its project has now", async () => {
 });
 
 test("switching it off runs its onStop, and ends its process and the programs it started", async () => {
-  const { pid } = await state();
-  const program = (await rough<{ pid: number }>("POST", "/program")).body.pid;
-  assert.ok(alive(pid) && alive(program));
+  const before = await inside();
+  await rough("POST", "/program");
+  const pids = await inside();
+  assert.ok(pids.length > before.length && before.length > 0);
   await request("PUT", "/api/studios/rough", { enabled: false });
-  assert.equal(alive(pid), false);
-  await gone(program);
+  await gone(pids);
   const stopped = join(core.data.studioData, "rough", "stopped.json");
   assert.equal(await readFile(stopped, "utf8"), "true\n");
   await request("PUT", "/api/studios/rough", { enabled: true });
@@ -191,7 +207,7 @@ test("Core's stop ends a studio that never pauses, and one is ended even when Co
       env: {
         ...process.env,
         WORKSTATION_HOME: home,
-        WORKSTATION_DATA: "",
+        WORKSTATION_DATA: join(home, "mine"),
         WORKSTATION_SCRIPTED: "1",
       },
       stdio: "ignore",
@@ -212,12 +228,17 @@ test("Core's stop ends a studio that never pauses, and one is ended even when Co
     const ask = client(() => ({ url, cookie: own }));
     await ask("PUT", "/api/studios/rough", { enabled: true });
     const path = "/api/studios/rough/api";
-    const { pid } = (await ask<State>("GET", `${path}/state`)).body;
     void ask("POST", `${path}/loop`).catch(() => {});
     await new Promise((done) => setTimeout(done, 200));
-    assert.ok(alive(pid));
+    const data = join(
+      home,
+      "mine",
+      relative(core.data.root, core.data.studioData),
+    );
+    const pids = await inside(data);
+    assert.notEqual(pids.length, 0);
     child.kill(signal);
     await ended;
-    await gone(pid);
+    await gone(pids, data);
   }
 });

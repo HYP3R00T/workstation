@@ -53,6 +53,9 @@ describe("studios in a running Core", () => {
     base = await mkdtemp(join(tmpdir(), "ws-studios-"));
     folder = join(base, "mine", "hello");
     await cp(FIXTURE, folder, { recursive: true });
+    const file = join(folder, "studio.json");
+    const manifest = JSON.parse(await readFile(file, "utf8"));
+    await writeFile(file, JSON.stringify({ ...manifest, asksAgents: true }));
     core = await startCore({
       scripted: true,
       home: join(base, "data"),
@@ -79,8 +82,16 @@ describe("studios in a running Core", () => {
     const found = listed.body.studios.find((item) => item.id === "hello");
     assert.equal(found?.enabled, false);
     assert.equal(found?.running, false);
+    // It asks for something, so it waits for a yes to exactly that.
+    const waits = await request<StudioInfo>("PUT", "/api/studios/hello", {
+      enabled: true,
+    });
+    assert.equal(waits.body.running, false);
+    assert.equal(waits.body.webVersion, undefined);
+    assert.match(waits.body.error ?? "", /waits for your yes/);
     const on = await request<StudioInfo>("PUT", "/api/studios/hello", {
       enabled: true,
+      agreed: waits.body.asks?.mark,
     });
     assert.equal(on.status, 200);
     assert.equal(on.body.running, true, on.body.error);

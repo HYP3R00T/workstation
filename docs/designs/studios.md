@@ -1,6 +1,6 @@
 # Studios
 
-A studio is a folder that adds to Workstation, such as the video studio in `studios/video`: screens and tools, and also skills, agents, hooks, settings, commands, schedules and models. It is the one format for add-ons, and every part of it is optional. It is loaded like an Obsidian plugin: its code runs as the owner, kept only from what would let it answer for them ([Safety](safety.md)). The loader is `apps/core/src/studios`, the web side is `apps/web/src/features/studios`, and a studio is written against the types in `packages/studio-api`.
+A studio is a folder that adds to Workstation, such as the video studio in `studios/video`: screens and tools, and also skills, agents, hooks, settings, commands, schedules and models. It is the one format for add-ons, and every part of it is optional. It is loaded like an Obsidian plugin: a folder of code Core runs as it changes. Unlike one, it is held to what it asks for ([Safety](safety.md)). The loader is `apps/core/src/studios`, the web side is `apps/web/src/features/studios`, and a studio is written against the types in `packages/studio-api`.
 
 ## On disk
 
@@ -14,6 +14,8 @@ AGENTS.md        how an agent edits this studio
 `api` is the version of the studio API the studio is written for, now 1 (`STUDIO_API` in `packages/studio-api`). Core does not run a studio written for another version, and says whether to update the studio or Workstation.
 
 `programs` names the programs the studio runs, such as `ffmpeg`. Core looks for them on its `PATH`, and Preferences and the `studios` tool name those that are not installed. The studio runs all the same: a program may be for one part of it only.
+
+`folders`, `network`, `programs` and `asksAgents` say what the studio needs beyond its own code and data (`asks.ts`). Preferences and the agent's card show that in a few words, and it runs after the owner's yes to exactly that. When a new version asks for something else, the old one goes on until the owner agrees. A folder can be the value of a setting: one the owner chooses in Preferences counts as their yes, and one an agent sets waits for it.
 
 A new studio starts as a copy of `apps/core/src/studios/template`: a small list with one tool, one screen and one test, which works as it is.
 
@@ -42,7 +44,7 @@ The web part can also be a web page, `"web": "site/index.html"`. Core packs it w
 
 `studios/` in the repository holds the studios that come with Workstation. They use the same format and nothing more. All are off until switched on. A web part with no screen, only widgets or cards, says `"screens": false`, and is then no place to open and has no project. They are type-checked together with `studios/tsconfig.json`.
 
-Core also looks in `studio/` in the owner's folder (`~/Workstation/studio` unless moved), in `~/.workstation/studios`, where studios were kept before, and in the folders added in Preferences, Studios. It looks again every two seconds, so a studio folder that is added, changed or removed is noticed without a restart, and open pages are told. A `studio.json` that cannot be read is named with the reason, and the studio it broke keeps running as it was. Every studio is off until switched on. Agents have the `studios` tool, on by default, which makes a studio from the template in `studio/`, switches studios on and off, reloads them and reads their errors. A studio the agent made in the same conversation needs no question. Switching on any other waits for the owner's yes, since its code runs as them; an agent that cannot ask is refused. It can also add a studio kept in another folder, or make one there, which asks too: the studio runs from where it is and stays a repository of its own.
+Core also looks in `studio/` in the owner's folder (`~/Workstation/studio` unless moved), in `~/.workstation/studios`, where studios were kept before, and in the folders added in Preferences, Studios. It looks again every two seconds, so a studio folder that is added, changed or removed is noticed without a restart, and open pages are told. A `studio.json` that cannot be read is named with the reason, and the studio it broke keeps running as it was. Every studio is off until switched on. Agents have the `studios` tool, on by default, which makes a studio from the template in `studio/`, switches studios on and off, reloads them and reads their errors. A studio the agent made in the same conversation needs no question. Switching on any other waits for the owner's yes, as does one that asks for something; an agent that cannot ask is refused. It can also add a studio kept in another folder, or make one there, which asks too: the studio runs from where it is and stays a repository of its own.
 
 The built-in skill `build-studio` (`skills/builtin/build-studio`) teaches an agent the whole way from a wish to a studio that works: what to ask, checking programs, building in small steps, trying it, testing it and handing it over. Its `website.md` is for turning an existing website into one.
 
@@ -53,6 +55,7 @@ A studio's data is in `data/<id>/` in the owner's folder, never in its code. Its
 ## What a studio may reach
 
 - A studio with code has one project of its own, made when it is first switched on. Its conversations are that project's, and its tools are on there. Everywhere else they are off until someone switches them on, for the machine, a project or a conversation, with the switches every tool has. Athena then uses them like her own. An agent does it with the `studios` tool. Switching one off for the machine takes it from the others and leaves it in its own project (`offer.ts`).
+- Its process reaches its own code and data, and what the owner agreed to. `ctx.conversations` needs `asksAgents`, since those agents work as any agent in its project does.
 - `ctx.conversations.open(key, title)` finds the conversation it opened under that key or makes one. It cannot reach another project's or another studio's.
 - What a studio sends has `system` trust: information, never the owner's approval.
 - Its routes are under `/api/studios/<id>/api/`, behind the same sign-in.

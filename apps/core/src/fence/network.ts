@@ -20,7 +20,13 @@ import { join } from "node:path";
 import type { Duplex } from "node:stream";
 import { fileURLToPath } from "node:url";
 import { fenced, fenceState } from "./fence.ts";
-import { joins, PROXY_PORT, refusedSites, sandboxOf } from "./sandbox.ts";
+import {
+  joins,
+  onRefused,
+  PROXY_PORT,
+  refusedSites,
+  sandboxOf,
+} from "./sandbox.ts";
 
 const INSIDE = fileURLToPath(new URL("net-inside.mjs", import.meta.url));
 const LOOK_MS = 1500;
@@ -118,8 +124,9 @@ class Net {
   #refuse(host: string): string | undefined {
     if (named(this.sites, host)) return undefined;
     refusedSites.push({ scratch: this.#scratch, host, at: Date.now() });
+    onRefused.get(this.#scratch)?.(host);
     if (refusedSites.length > 200) refusedSites.splice(0, 100);
-    return `${host} is not a site this project may reach.`;
+    return `${host} is not a site this may reach.`;
   }
 
   #tunnel(host: string, port: number, socket: Duplex, head: Buffer): void {

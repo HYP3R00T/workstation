@@ -17,5 +17,6 @@ export {
   scheduleItem,
 } from "./schedule/scheduler.ts";
 export { scheduling } from "./schedule/tool.ts";
+export { visitor } from "./studios/look.ts";
 export { studioTools } from "./studios/tool.ts";
 export { widgetTools } from "./widgets/tool.ts";

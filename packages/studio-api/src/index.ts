@@ -28,8 +28,20 @@ export type StudioManifest = {
   screens?: boolean;
   /** Cards for Home and for a project's page. Its web part draws each with `ctx.widgets.add`. */
   widgets?: StudioWidget[];
-  /** The programs it runs, by the name typed in a shell, such as `ffmpeg`. Those not installed are pointed out. */
+  /**
+   * The programs it runs, by the name typed in a shell, such as `ffmpeg`. Those not installed are pointed out. What each
+   * keeps under its own name in the home folder, such as a sign-in, is there to read.
+   */
   programs?: string[];
+  /**
+   * Folders beside its own two: its code, which it reads, and `ctx.dataFolder`, which it changes. Nothing else of the
+   * person's is there. A folder is a path (`~/Music`), the value of a text setting, or those added to its project.
+   */
+  folders?: StudioFolder[];
+  /** The sites its Core part and its programs reach, such as `api.github.com` or `*.github.com`, or `true` for any. None if absent. */
+  network?: string[] | true;
+  /** It uses `ctx.conversations`: agents it gives work to are not held to the limits above. */
+  asksAgents?: boolean;
   /** A folder of skills, each a folder with a SKILL.md, found while the studio is on. */
   skills?: string;
   /** A folder of agent profiles, one Markdown file each, found while the studio is on. */
@@ -49,6 +61,13 @@ export type StudioManifest = {
   /** Servers of models that speak OpenAI's chat API. */
   providers?: StudioProvider[];
 };
+
+/** The person agrees to these before the studio runs, and again when they change. `why` is shown to them. */
+export type StudioFolder = (
+  | { path: string }
+  | { setting: string }
+  | { project: true }
+) & { write?: boolean; why?: string };
 
 export type StudioWidget = {
   id: string;

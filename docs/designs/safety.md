@@ -58,6 +58,22 @@ What the limit cannot do:
 
 `fence/sandbox.test.ts` and `network.test.ts` try to get out, in a home folder made for the test.
 
+## A studio
+
+A studio's process runs in a sandbox of its own, made from what its `studio.json` asks for (`studios/asks.ts`). It is stricter than a project's: of the owner's home folder only these are there.
+
+- **Its own code** to read, and its data folder to change. Core builds its code elsewhere, where a link the studio plants cannot lead Core's writing.
+- **The folders it named**, to read or to change.
+- **The sites it named**, through the same proxy as a project's. One that names none has no network at all.
+- **What the programs it named keep under their own name**, such as `~/.config/ffmpeg`. The keyring stays shut. For `gh`, Core hands over `gh`'s own sign-in alone.
+- **The programs themselves**, and Workstation's code, to read.
+
+It does not get Core's environment, where keys may be. Its build cannot take in files from elsewhere either. What it was refused on the network is among its errors.
+
+The owner sees what it asks for beside its switch, and a yes is to exactly that. The yes is kept with Core's own records on this computer.
+
+What this leaves open: `programs` does not stop it from running another program of the system, which reaches no more than it does. A program that is named gives the studio its sign-in, to use for anything. A studio with `asksAgents` can write to agents that are not held to its limits; Run in a sandbox in its project's settings limits those. Where the computer cannot make a sandbox, a studio runs without one, and the list says so.
+
 ## The page
 
 The app's page can do all the owner can, so code that agents wrote never runs in it. A studio's screens, widgets and cards, an agent's HTML and the owner's own widgets each run in a sandboxed frame with an origin of its own, without the sign-in and without a network, and ask the app for what they may have ([Studios](studios.md), [Widgets](widgets.md)). A click or key counts only while the person is really pressing something.

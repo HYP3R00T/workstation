@@ -1,5 +1,5 @@
 // The `studios` tool: an agent makes a studio from the template, switches studios on and off, reloads them and reads
-// their errors; `studio_screen` (screen.ts) looks at one. A studio's code runs as the owner, so switching on one the agent did not make in this conversation
+// their errors; `studio_screen` (screen.ts) looks at one. Switching on one the agent did not make in this conversation, or one that asks for something,
 // waits for the owner's yes. The design note is docs/designs/studios.md.
 import { homedir } from "node:os";
 import { isAbsolute, resolve } from "node:path";
@@ -64,6 +64,11 @@ const show = (studio: StudioInfo): string => {
       ({ key, label, type, value }) =>
         `  Setting ${key} (${label}, ${type}): ${type === "secret" ? (value === true ? "given" : "not given") : JSON.stringify(value ?? null)}`,
     ),
+    ...(studio.asks === undefined
+      ? []
+      : [
+          `  Asks for: ${studio.asks.words.join("; ")}${studio.asks.agreed ? "" : ` (not agreed to yet: "on" asks the person)`}`,
+        ]),
     ...(studio.error === undefined ? [] : [`  Error: ${studio.error}`]),
     ...(studio.missing === undefined
       ? []
@@ -77,7 +82,23 @@ const showProblem = (problem: StudioProblem): string =>
     ...(problem.stack === undefined ? [] : [problem.stack]),
   ].join("\n");
 
-/** Switches a studio. On asks the person first, unless the agent made it in this conversation. */
+/** What the person says yes to when a studio is switched on. */
+const asksText = ({
+  asks,
+  folder,
+}: {
+  asks?: StudioInfo["asks"] | undefined;
+  folder: string;
+}): string =>
+  [
+    ...(asks?.words ?? ["It uses only its own code and data."]).map((words) =>
+      asks === undefined ? words : `- ${words}`,
+    ),
+    "",
+    `It is in ${folder}.`,
+  ].join("\n");
+
+/** Switches a studio. On asks the person first, unless the agent made it in this conversation and it asks for nothing. */
 export async function switchStudio(
   id: string,
   on: boolean,
@@ -87,11 +108,17 @@ export async function switchStudio(
   const { host } = studioTools;
   if (host === undefined) return refusal("Studios are not running.");
   const studio = host.get(id);
-  if (on && !studio.enabled && host.madeIn(id) !== Number(api.conversationId)) {
+  const waits = studio.asks?.agreed === false;
+  const others = host.madeIn(id) !== Number(api.conversationId);
+  const message = asksText(studio);
+  if (on && (waits || (!studio.enabled && others))) {
     const said = await askPerson(
       {
-        title: `Switch on ${studio.name}?`,
-        message: `Its code can read and change your files, and use the network. It is in ${studio.folder}.`,
+        title:
+          studio.enabled && waits
+            ? `Let ${studio.name} do this?`
+            : `Switch on ${studio.name}?`,
+        message,
         kind: "confirm",
       },
       "Studios",
@@ -100,8 +127,12 @@ export async function switchStudio(
     );
     if (said.kind === "wait") return WAITING;
     if (said.kind === "no") return refusal(said.why);
+    if (said.question.message !== asksText(host.get(id)))
+      return refusal("What it asks for changed meanwhile. Ask again.");
   }
-  return text(show(await host.setEnabled(id, on)));
+  return text(
+    show(await host.setEnabled(id, on, on ? studio.asks?.mark : undefined)),
+  );
 }
 
 /** Where the agent says a studio is or goes, outside the owner's studio folder. */
@@ -120,14 +151,15 @@ async function elsewhere(
 ) {
   const { host } = studioTools;
   if (host === undefined) return refusal("Studios are not running.");
-  const { name } = make ?? (await host.at(folder));
+  const there = make === undefined ? await host.at(folder) : undefined;
+  const { name } = make ?? there ?? { name: "" };
   const said = await askPerson(
     {
       title:
         make === undefined ? `Add the studio ${name}?` : `Make ${name} there?`,
       message:
         make === undefined
-          ? `It stays in ${folder} and is switched on. Its code can read and change your files, and use the network.`
+          ? asksText({ ...there, folder })
           : `In ${folder}, outside your studio folder.`,
       kind: "confirm",
     },
@@ -137,9 +169,14 @@ async function elsewhere(
   );
   if (said.kind === "wait") return WAITING;
   if (said.kind === "no") return refusal(said.why);
+  if (
+    there !== undefined &&
+    said.question.message !== asksText({ ...there, folder })
+  )
+    return refusal("What it asks for changed meanwhile. Ask again.");
   const studio =
     make === undefined
-      ? await host.add(folder)
+      ? await host.add(folder, there?.asks?.mark)
       : await host.create({
           ...make,
           folder,
@@ -182,7 +219,7 @@ const studiosTool = defineTool({
   name: NAME,
   deferred: true,
   description:
-    'Studios are small apps inside Workstation, each a folder of code with screens for the person and tools for agents. When someone wants a place to do a kind of work (edit videos, track reading, sort photos), make one. action "list": every studio, its state, folder, error, and the programs it needs that are not installed. "create": a new working studio from the template, switched on; give its name and a one-line description, then edit its files, which load as you save; a folder too when it belongs elsewhere, such as a repository of its own, which asks the person. "add": run a studio that is kept in another folder, from there, which asks the person; "forget" takes it off the list and leaves its folder. "on" and "off" switch one; "on" for a studio you did not make in this conversation asks the person first. "reload": load it again now. "errors": its newest errors, with their place in its code. Errors its screens make in the browser are not among them: see studio_screen. "set": change one of its settings, but not a secret, which the person gives in Preferences, Studios. "show": open one of its screens for the person, or move it to another place with params, while they watch. "undo": take back the last change made to its data, by whoever made it. "offer": its tools are on in its own project only; switch them on elsewhere too, which asks the person, or off again.',
+    'Studios are small apps inside Workstation, each a folder of code with screens for the person and tools for agents. When someone wants a place to do a kind of work (edit videos, track reading, sort photos), make one. action "list": every studio, its state, folder, error, and the programs it needs that are not installed. "create": a new working studio from the template, switched on; give its name and a one-line description, then edit its files, which load as you save; a folder too when it belongs elsewhere, such as a repository of its own, which asks the person. "add": run a studio that is kept in another folder, from there, which asks the person; "forget" takes it off the list and leaves its folder. "on" and "off" switch one; "on" asks the person first for a studio you did not make in this conversation, or when its studio.json asks for something new (folders, network, programs, asksAgents), without which it uses only its own code and data. "reload": load it again now. "errors": its newest errors, with their place in its code. Errors its screens make in the browser are not among them: see studio_screen. "set": change one of its settings, but not a secret, which the person gives in Preferences, Studios. "show": open one of its screens for the person, or move it to another place with params, while they watch. "undo": take back the last change made to its data, by whoever made it. "offer": its tools are on in its own project only; switch them on elsewhere too, which asks the person, or off again.',
   parameters: obj({
     action: oneOf([
       "list",

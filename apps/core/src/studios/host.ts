@@ -1,6 +1,6 @@
 // The studio loader: finds studios in Core's studio folder and the owner's extra folders, runs the Core part of each one
 // switched on in a process of its own, builds its screens for the app, and reloads both when its files change. A studio
-// runs as the owner, inside the fence (../fence). Its process keeps a crash or an endless loop from reaching Core and the other
+// is held to what the owner agreed to (asks.ts). Its process keeps a crash or an endless loop from reaching Core and the other
 // studios; one that crashes is started again a few times. The design note is docs/designs/studios.md.
 
 import { mkdir, stat } from "node:fs/promises";
@@ -9,6 +9,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import type {
   ServerEvent,
   StudioActionResult,
+  StudioAsks,
   StudioInfo,
   StudioList,
   StudioProblem,
@@ -21,6 +22,8 @@ import type { Logger } from "../logging/logger.ts";
 import type { SecretStore } from "../secrets/store.ts";
 import { messageOf, RequestError } from "../shared/errors.ts";
 import { given } from "../shared/given.ts";
+import type { Yeses } from "../storage/yeses.ts";
+import { askedBy } from "./asks.ts";
 import { type Bringing, bring } from "./brings.ts";
 import { StudioConfig } from "./config.ts";
 import { studioProject } from "./conversations.ts";
@@ -65,6 +68,8 @@ type StudioHostOptions = StudioTiming & {
   older?: string;
   /** Where each studio's data folder goes. */
   data: string;
+  sandboxes: string;
+  yeses: Yeses;
   /** Which are switched on, and the extra folders. */
   config: string;
   conversations: ConversationHost;
@@ -203,23 +208,40 @@ export class StudioHost {
     return this.#entry(id).info();
   }
 
-  async setEnabled(id: string, enabled: boolean): Promise<StudioInfo> {
+  /** `agreed` is the mark of what the person was shown it asks for, when they said yes to that. */
+  async setEnabled(
+    id: string,
+    enabled: boolean,
+    agreed?: string,
+  ): Promise<StudioInfo> {
     const entry = this.#entry(id);
+    const waited = entry.waits && entry.core.running;
+    if (agreed !== undefined) await entry.agree(agreed);
     await this.#config.setOn(id, enabled);
     if (enabled) await entry.start();
     else await entry.stop();
+    if (enabled && waited && !entry.waits) await entry.reload();
     await this.#bring();
     return entry.info();
   }
 
-  /** Sets a studio's settings; null goes back to the default, or takes a secret away. */
+  /**
+   * Sets a studio's settings; null goes back to the default, or takes a secret away. A folder the person chooses here is
+   * their yes to it; one an agent sets waits for that.
+   */
   async set(
     id: string,
     change: Record<string, SettingValue | null>,
+    byPerson = false,
   ): Promise<StudioInfo> {
     const entry = this.#entry(id);
+    const before = entry.asks;
     await this.#settings.set(entry.manifest, change);
-    entry.core.settingsChanged();
+    const { asks } = entry;
+    if (asks !== undefined && asks.mark !== before?.mark) {
+      if (byPerson && before?.agreed !== false) await entry.agree(asks.mark);
+      if (entry.enabled) await entry.reload();
+    } else entry.core.settingsChanged();
     this.#tellList();
     return entry.info();
   }
@@ -303,7 +325,9 @@ export class StudioHost {
   }
 
   /** What a folder kept elsewhere holds, which `add` would bring here. */
-  async at(folder: string): Promise<StudioManifest> {
+  async at(
+    folder: string,
+  ): Promise<{ id: string; name: string; asks?: StudioAsks | undefined }> {
     const found = await readStudio(folder);
     if (found?.manifest === undefined)
       throw new StudioError(
@@ -316,14 +340,22 @@ export class StudioHost {
         409,
         `There is already a studio ${known.manifest.id}, in ${known.folder}.`,
       );
-    return found.manifest;
+    const { id, name } = found.manifest;
+    return {
+      id,
+      name,
+      asks: askedBy(found.manifest, {
+        settings: this.#settings,
+        yeses: this.#options.yeses,
+      }),
+    };
   }
 
   /** Runs a studio from where it is: its folder stays there, a repository of its own if it is one. */
-  async add(folder: string): Promise<StudioInfo> {
+  async add(folder: string, agreed?: string): Promise<StudioInfo> {
     const { id } = await this.at(folder);
     await this.setFolders([...this.#config.folders, folder]);
-    return this.setEnabled(id, true);
+    return this.setEnabled(id, true, agreed);
   }
 
   /** Forgets a studio kept elsewhere. Its folder and its data stay. */
