@@ -2,7 +2,7 @@
 name: build-studio
 description: 'Build or change a studio, a small app inside Workstation for work such as editing videos or tracking reading, or a widget on Home for something to see at a glance.'
 metadata:
-  version: "1.19.0"
+  version: "1.20.0"
 ---
 
 # Build a studio
@@ -80,7 +80,7 @@ Do with `studio_screen` steps what the person will do first, with a small sample
 
 ## 6. Test it
 
-Put the rules that matter in plain functions with a test beside them, in place of the template's, and run `node --test` in the studio's folder. Bring its `AGENTS.md` up to date with what the studio now is.
+Put the rules that matter in plain functions with a test beside them, in place of the template's. Test each tool and route too, what it refuses as well, as `core/index.test.ts` does with `core/testing.ts`. When you add to the tables, keep the test that what an earlier version kept is still there. Run `node --test` in the studio's folder. Bring its `AGENTS.md` up to date with what the studio now is.
 
 ## 7. Hand it over
 
