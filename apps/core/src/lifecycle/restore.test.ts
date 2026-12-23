@@ -9,6 +9,7 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -18,9 +19,9 @@ import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { dataFolderAt, resolveHome } from "../storage/home.ts";
 import { acquireLock } from "../storage/lock.ts";
-import { type Cut, everyCut } from "../testing/cut-off.ts";
+import { type Cut, changesOf, cutAt, everyCut } from "../testing/cut-off.ts";
 import { makeBackup } from "./backup.ts";
-import { finishRestore } from "./restore.ts";
+import { finishRestore, prepareRestore } from "./restore.ts";
 
 const base = mkdtempSync(join(tmpdir(), "ws-restore-"));
 const home = resolveHome(join(base, "machine"));
@@ -40,6 +41,10 @@ const put = (text: string) => {
     writeFileSync(path, text);
   }
 };
+const finish = `
+  import { finishRestore } from ${JSON.stringify(new URL("./restore.ts", import.meta.url).href)};
+  import { resolveHome } from ${JSON.stringify(new URL("../storage/home.ts", import.meta.url).href)};
+  await finishRestore(resolveHome(${JSON.stringify(home.root)}));`;
 const said = () => PLACES.map((path) => readFileSync(path, "utf8"));
 const kept = () =>
   readdirSync(beside).filter((name) => name.includes("-before-restore-"));
@@ -158,6 +163,133 @@ test("what a Core began in an empty folder meanwhile is kept too", async () => {
     "kill",
     fresh,
   );
+});
+
+test("cut off again while the rest is done, it is still done later", async () => {
+  // Every third change of the first, and what finishes that at each one.
+  for (const taking of [false, true]) {
+    const code = program(
+      taking ? 'process.env.CUT_FROM = "restoring"; await done.revert();' : "",
+    );
+    const from = taking ? "never" : "restoring.json";
+    let last = false;
+    for (let first = 1; !last; first += 3)
+      await everyCut(
+        finish,
+        "restor",
+        async (at, run) => {
+          await finishRestore(home);
+          isWhole(`cut ${first}, then ${at}: ${run.said}`);
+        },
+        "kill",
+        async () => {
+          await fresh();
+          last = (await cutAt(code, from, first)).signal === null;
+        },
+      );
+  }
+});
+
+test("the owner's folder may be on another disk", async (t) => {
+  const shared = "/dev/shm";
+  if (!existsSync(shared) || statSync(shared).dev === statSync(base).dev)
+    return t.skip("there is no other disk here");
+  const other = mkdtempSync(join(shared, "ws-restore-"));
+  try {
+    const far = dataFolderAt(join(other, "Workstation"));
+    mkdirSync(far.root);
+    writeFileSync(join(far.root, "note"), "far");
+    const done = await (await prepareRestore(file, home, far)).swap();
+    assert.equal(readFileSync(join(far.root, "note"), "utf8"), "then");
+    await done.revert();
+    assert.equal(readFileSync(join(far.root, "note"), "utf8"), "far");
+    assert.deepEqual(said(), all("now"));
+  } finally {
+    rmSync(other, { recursive: true, force: true });
+  }
+});
+
+test("a full disk, and cut off while the restore is taken back: that is done later", async () => {
+  // The last copy has no room, and then each change is the last one.
+  await everyCut(
+    `import fs from "node:fs";
+     import { syncBuiltinESMExports } from "node:module";
+     const { cp } = fs.promises;
+     fs.promises.cp = async (from, to, options) => {
+       if (!String(to).includes("studios")) return cp(from, to, options);
+       process.env.CUT_FROM = "restoring";
+       throw Object.assign(new Error("ENOSPC"), { code: "ENOSPC" });
+     };
+     syncBuiltinESMExports();
+     ${program()}`,
+    "never",
+    async (at, run) => {
+      await finishRestore(home);
+      if (at > 0) assert.equal(isWhole(`cut ${at}: ${run.said}`), "now");
+      else isWhole(`cut ${at}: ${run.said}`);
+    },
+    "kill",
+    fresh,
+  );
+});
+
+test("each step is on the disk before the one that relies on it", async () => {
+  const changes = await changesOf(program("await done.revert();"));
+  const find = (what: string, match: RegExp, from = 0) => {
+    const at = changes.findIndex(
+      ([name, ...paths], index) =>
+        index >= from && name === what && match.test(paths.join(" ")),
+    );
+    assert.ok(at >= 0, `no ${what} ${match} after ${from}`);
+    return at;
+  };
+  const inOrder = (...steps: [string, RegExp][]) => {
+    let at = -1;
+    for (const [what, match] of steps) at = find(what, match, at + 1);
+    return at;
+  };
+  const note = find("rename", /tmp .*restoring\.json$/);
+  const stage = /\.restoring-[^/]+/.source;
+  // All that was unpacked, before the note.
+  for (const path of [
+    "Workstation/note",
+    "Workstation",
+    "machine/usage-days.json",
+    "machine/studios/one/code",
+  ])
+    assert.ok(find("flush", new RegExp(`${stage}/${path}$`)) < note, path);
+  assert.ok(find("flush", new RegExp(`${stage}$`)) < note);
+  const gone = find("rm", /restoring\.json$/, note);
+  // The note, both folders in their places, and what was copied, before the note goes; that before the unpacked rest.
+  const after = inOrder(
+    ["rename", /tmp .*restoring\.json$/],
+    ["flush", /core$/],
+    ["rename", /-before-restore-/],
+    ["rename", new RegExp(`${stage}/Workstation .*Workstation$`)],
+    ["flush", /mine$/],
+    ["flush", /usage-days\.json\.part$/],
+    ["rename", /usage-days\.json\.part/],
+    ["flush", /core$/],
+    ["flush", /machine\/studios\/one\/code$/],
+    ["rm", /restoring\.json$/],
+    ["flush", /core$/],
+    ["rm", new RegExp(`${stage}$`)],
+  );
+  assert.ok(gone < after);
+  // Taken back: the note by a rename, which needs no room, and what is dropped only after its place is taken.
+  let at = find("rename", /restoring-undo\.json .*restoring\.json$/, after);
+  for (const [what, match] of [
+    ["flush", /core$/],
+    ["rename", /-before-restore-[^/]+\/machine\/usage-days/],
+    ["flush", /core$/],
+    ["rm", /-before-restore-[^/]+\/machine$/],
+    ["rename", /-before-restore-[^/]+ .*Workstation$/],
+    ["flush", /mine$/],
+    ["rm", /-undone$/],
+    ["rm", /restoring\.json$/],
+    ["flush", /core$/],
+  ] as [string, RegExp][])
+    at = find(what, match, at + 1);
 });
 
 /** Cuts a restore off where the owner's folder is away, and leaves it so. */

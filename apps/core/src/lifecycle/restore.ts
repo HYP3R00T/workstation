@@ -3,12 +3,13 @@
 // The folder changes places in two steps, and more is copied after them. Cut off in between, as by a power cut, there
 // would be no folder, and the next Core would begin with an empty one. So what is under way is written down first
 // (core/restoring.json), and whatever comes next does the rest: Core before it opens anything, and each program here
-// that moves the data. Every step can be done again.
+// that moves the data. Every step can be done again, and each is on the disk before the one that relies on it.
 import { existsSync } from "node:fs";
 import { cp, mkdir, readFile, rename, rm } from "node:fs/promises";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { SecretStore } from "../secrets/store.ts";
 import { readJson } from "../storage/app.ts";
+import { flush, flushAll } from "../storage/flush.ts";
 import {
   type DataFolder,
   dataFolderAt,
@@ -65,9 +66,30 @@ type Work = {
 };
 
 const workFile = (home: Home) => join(home.core, "restoring.json");
-const begin = (home: Home, work: Work) =>
-  writePrivateFile(workFile(home), `${JSON.stringify(work)}\n`);
-const end = (home: Home) => rm(workFile(home), { force: true });
+/** The same with `undo`, ready beforehand: taking a restore back is then a rename, for which a full disk has room. */
+const undoFile = (home: Home) => join(home.core, "restoring-undo.json");
+
+/** Leaves no note when it fails. What was unpacked is on the disk by now, and nothing was moved yet. */
+async function begin(home: Home, work: Work): Promise<void> {
+  try {
+    await writePrivateFile(
+      undoFile(home),
+      `${JSON.stringify({ ...work, undo: true })}\n`,
+    );
+    await writePrivateFile(workFile(home), `${JSON.stringify(work)}\n`);
+    await flush(home.core);
+  } catch (error) {
+    await end(home);
+    throw error;
+  }
+}
+
+/** The note goes for good before what was unpacked does: it would be read as a restore with nothing to put in place. */
+async function end(home: Home): Promise<void> {
+  await rm(workFile(home), { force: true });
+  await flush(home.core);
+}
+
 const drop = (path: string) => rm(path, { recursive: true, force: true });
 
 /** Copies a file or folder whole or not at all. */
@@ -75,7 +97,19 @@ async function copyWhole(from: string, to: string): Promise<void> {
   const part = `${to}.part`;
   await drop(part);
   await cp(from, part, { recursive: true, verbatimSymlinks: true });
+  await flushAll(part);
   await rename(part, to);
+  await flush(dirname(to));
+}
+
+/** Moves a file or folder back, also from another disk: the owner's folder may be on one. */
+async function moveBack(from: string, to: string): Promise<void> {
+  try {
+    await rename(from, to);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "EXDEV") throw error;
+    await copyWhole(from, to);
+  }
 }
 
 /** Puts what was unpacked in place. */
@@ -90,9 +124,12 @@ async function place(home: Home, work: Work): Promise<void> {
         existsSync(before) ? `${before}-between-${Date.now()}` : before,
       );
     await rename(restored, root);
+    await flush(stage);
+    await flush(dirname(root));
   }
   const kept = join(before, "machine");
   await mkdir(kept, { recursive: true, mode: 0o700 });
+  await flush(before);
   for (const name of work.machine) {
     const now = join(home.core, name);
     if (work.had.includes(name) && !existsSync(join(kept, name)))
@@ -107,6 +144,7 @@ async function place(home: Home, work: Work): Promise<void> {
       recursive: true,
       verbatimSymlinks: true,
     });
+    await flushAll(home.studios);
   }
   const record = join(stage, "machine", RECORD);
   if (existsSync(record) && !existsSync(home.record))
@@ -130,18 +168,22 @@ async function putBack(home: Home, work: Work): Promise<void> {
       if (!work.had.includes(name))
         await rm(join(home.core, name), { force: true });
       else if (existsSync(join(kept, name)))
-        await rename(join(kept, name), join(home.core, name));
+        await moveBack(join(kept, name), join(home.core, name));
     if (existsSync(join(kept, "studios"))) {
       await drop(home.studios);
-      await rename(join(kept, "studios"), home.studios);
+      await moveBack(join(kept, "studios"), home.studios);
     }
     await dropSearch(home);
+    // Out of there for good before it goes.
+    for (const folder of [home.core, dirname(home.studios)])
+      await flush(folder);
     await drop(kept);
     if (existsSync(root)) {
       await drop(undone);
       await rename(root, undone);
     }
     await rename(before, root);
+    await flush(dirname(root));
   }
   await drop(undone);
 }
@@ -162,9 +204,7 @@ export async function finishRestore(home: Home): Promise<void> {
   await alone(home, async () => {
     const work = readJson<Work>(workFile(home));
     if (work === undefined) return;
-    // Without what was unpacked it was being taken back too, and there was no room to write that down.
-    const back = work.undo === true || !existsSync(work.stage);
-    await (back ? putBack(home, work) : place(home, work));
+    await (work.undo === true ? putBack(home, work) : place(home, work));
     await end(home);
     await drop(work.stage);
   });
@@ -224,19 +264,22 @@ export async function prepareRestore(
         before: `${data.root}-before-restore-${stamp}`,
         had: machine.filter((name) => existsSync(join(home.core, name))),
       };
+      // All that was unpacked, and its own name.
+      await flushAll(stage);
+      await flush(dirname(stage));
       const undo = async () => {
-        // A full disk may not even take the note; putting back needs no room.
-        await begin(home, { ...work, undo: true }).catch(() => {});
+        await rename(undoFile(home), workFile(home));
+        await flush(home.core);
         await putBack(home, work);
         await end(home);
       };
       try {
         await begin(home, work);
-        await place(home, work);
+        await place(home, work).catch(async (error) => {
+          await undo();
+          throw error;
+        });
         await end(home);
-      } catch (error) {
-        await undo();
-        throw error;
       } finally {
         await drop(stage);
       }
