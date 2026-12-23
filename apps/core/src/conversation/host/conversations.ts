@@ -304,7 +304,11 @@ export class Conversations extends HostPart {
    * A new conversation beside this one with its messages up to item `at`. With a message, it edits user message `at`:
    * the fork stops just before it, and the new text is sent there instead.
    */
-  async fork(id: number, input: ForkConversation): Promise<ConversationInfo> {
+  async fork(
+    id: number,
+    input: ForkConversation,
+    from = OWNER_MESSAGE,
+  ): Promise<ConversationInfo> {
     // Coordinators only delegate and can be cleared: nothing sensible could open a fork of one.
     if (
       id === this.store.coordinatorId ||
@@ -395,7 +399,7 @@ export class Conversations extends HostPart {
     if (input.message === undefined) return created;
     // Only the owner edits a message, from the transcript.
     // A fork works in the folder of the conversation it came from: that one stays.
-    await this.#sendFirst(created.id, input.message, OWNER_MESSAGE, false);
+    await this.#sendFirst(created.id, input.message, from, false);
     return this.info(
       this.store.state,
       this.store.stored(this.store.state, created.id),

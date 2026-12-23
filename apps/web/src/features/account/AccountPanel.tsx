@@ -8,6 +8,7 @@ import { agoInWords } from "@/lib/ago.ts";
 import { call } from "@/lib/api.ts";
 import { HERE, here } from "@/lib/here.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
+import { useSignIns } from "@/state/sign-ins.ts";
 import { shortClient } from "./format.ts";
 import { signOut } from "./sign-out.ts";
 
@@ -16,7 +17,7 @@ export function AccountPanel() {
     value,
     failed,
     reload: load,
-  } = useFetched<SessionList>("/api/sessions");
+  } = useFetched<SessionList>("/api/sessions", 0, useSignIns());
   const sessions = value?.sessions;
   const [problem, setProblem] = useState<string>();
   const error =
@@ -30,6 +31,11 @@ export function AccountPanel() {
       return;
     }
     setProblem(failure);
+    load();
+  };
+
+  const allow = async (session: Session) => {
+    setProblem(await call("POST", `/api/sessions/${session.id}/allow`));
     load();
   };
 
@@ -68,9 +74,12 @@ export function AccountPanel() {
                   label={session.client}
                   render={<p className="truncate font-medium" />}
                 >
-                  {shortClient(session.client)}
+                  {shortClient(session)}
                   {session.current ? (
                     <Badge className="ml-2">{HERE}</Badge>
+                  ) : null}
+                  {session.waits ? (
+                    <Badge className="ml-2">Cannot answer</Badge>
                   ) : null}
                 </Hint>
                 <p className="text-xs text-muted-foreground">
@@ -78,6 +87,16 @@ export function AccountPanel() {
                   {agoInWords(session.lastSeenAt, now)}
                 </p>
               </div>
+              {session.waits && !session.current ? (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="ml-auto"
+                  onClick={() => void allow(session)}
+                >
+                  Allow
+                </Button>
+              ) : null}
               <IconButton
                 danger
                 label={session.current ? `Sign out of ${here}` : "Sign it out"}

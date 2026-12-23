@@ -11,9 +11,49 @@ import type {
   Session,
 } from "@workstation/protocol";
 import { FOR_PROGRAMS } from "../http/owner-only.ts";
-import { allItems, client, signIn, until } from "../testing/helpers.ts";
+import { type Api, type Call, routeList } from "../http/router.ts";
+import { machineRoutes } from "../http/routes/machine.ts";
+import { RunRecord } from "../storage/run-record.ts";
+import {
+  allItems,
+  client,
+  EventStream,
+  signIn,
+  until,
+} from "../testing/helpers.ts";
 import { type ScriptedCore, scriptedCore } from "../testing/scripted-core.ts";
 import type { OwnClient } from "./auth.ts";
+
+test("the Update button is a yes: it needs one who may, and is written down with what gave it", async () => {
+  const { routes, on } = routeList();
+  let ran = 0;
+  const record = new RunRecord();
+  machineRoutes({
+    on,
+    options: {
+      conversation: { env: { record } },
+      updates: {
+        state: async () => ({ latest: "abc1234" }),
+        run: async () => ++ran,
+      },
+    },
+  } as unknown as Api);
+  const press = async (session: object, waits: boolean) =>
+    routes
+      .find((route) => route.name === "POST /api/about/update")
+      ?.handle({ session, waits } as unknown as Call);
+  const of = { id: "s1", createdAt: 0 };
+  await assert.rejects(press({ ...of, kind: "command" }, true), /Only you can/);
+  await assert.rejects(press({ ...of, preview: {} }, false), /Only the owner/);
+  assert.equal(ran, 0);
+  await press({ ...of, kind: "desktop" }, false);
+  assert.equal(ran, 1);
+  assert.match(
+    record.find({}).entries[0]?.text ?? "",
+    /^Update Workstation to abc1234\nGiven in: desktop app, signed in .*\(s1\)$/,
+  );
+  record.close();
+});
 
 describe("the owner's yes", () => {
   let s: ScriptedCore;
@@ -28,6 +68,8 @@ describe("the owner's yes", () => {
     const session = (await request<Session>("GET", "/api/session")).body;
     return { cookie, request, session };
   };
+  const mine = async () =>
+    (await s.request<Session>("GET", "/api/session")).body;
   const questionOf = (id: number, state: QuestionInfo["state"]) =>
     until(
       async () =>
@@ -148,6 +190,95 @@ describe("the owner's yes", () => {
     }
   });
 
+  test("a new sign-in waits for the window that is open, also after a restart", async () => {
+    // Nobody to ask: the first one's window is closed, as after a login link on a computer where nothing is open.
+    const early = await signedIn();
+    const first = await asked();
+    const url = (id: number) => `/api/conversations/${id}/answer`;
+    assert.equal(
+      (await early.request("POST", url(first.id), yes(first.callId))).status,
+      200,
+    );
+    const window = await EventStream.open(s.core.url, s.cookie);
+    try {
+      const made = await signedIn("desktop");
+      const second = await asked();
+      for (const one of [early, made]) {
+        const refused = await one.request<{ error: string }>(
+          "POST",
+          url(second.id),
+          yes(second.callId),
+        );
+        assert.equal(refused.status, 403);
+        assert.match(refused.body.error, /^This sign-in is new/);
+        // Nor does it allow itself, or send away the one that could.
+        for (const [method, path] of [
+          ["POST", `/api/sessions/${one.session.id}/allow`],
+          ["DELETE", `/api/sessions/${(await mine()).id}`],
+        ] as const)
+          assert.equal((await one.request(method, path)).status, 403);
+      }
+      // The open window is told, and what it allows may answer.
+      const told = await window.next("sign-ins", (event) =>
+        event.waiting.some((one) => one.id === made.session.id),
+      );
+      assert.ok(told.waiting.every((one) => one.waits === true));
+      const stored = JSON.parse(await readFile(s.core.home.sessions, "utf8"));
+      const kept = Object.values(stored) as { id: string; waits?: true }[];
+      assert.equal(kept.find((one) => one.id === made.session.id)?.waits, true);
+      await s.request("POST", `/api/sessions/${made.session.id}/allow`);
+      assert.equal(
+        (await made.request("POST", url(second.id), yes(second.callId))).status,
+        200,
+      );
+    } finally {
+      await window.close();
+    }
+  });
+
+  test("a program answers once the owner lets it, and asks for that only while it is there", async () => {
+    const window = await EventStream.open(s.core.url, s.cookie);
+    const chat = await signedIn("command");
+    const line = await EventStream.open(s.core.url, chat.cookie);
+    try {
+      const named = (waiting: readonly Session[]) =>
+        waiting.some((one) => one.id === chat.session.id);
+      const from = window.events.length;
+      await chat.request("POST", "/api/session/ask");
+      const told = await window.next(
+        "sign-ins",
+        (event) => named(event.waiting),
+        5_000,
+        from,
+      );
+      assert.equal(
+        told.waiting.find((one) => one.id === chat.session.id)?.program,
+        true,
+      );
+      const { id, callId } = await asked();
+      await line.close();
+      await window.next(
+        "sign-ins",
+        (event) => !named(event.waiting),
+        5_000,
+        window.events.indexOf(told) + 1,
+      );
+      await s.request("POST", `/api/sessions/${chat.session.id}/allow`);
+      const { status } = await chat.request(
+        "POST",
+        `/api/conversations/${id}/answer`,
+        yes(callId),
+      );
+      assert.equal(status, 200);
+      assert.equal(
+        (await questionOf(id, "resolved")).resolution?.by?.client,
+        "terminal",
+      );
+    } finally {
+      await window.close();
+    }
+  });
+
   test("what a program writes asks for work, and is no yes", async () => {
     const program = await signedIn("command");
     const { coordinator } = await s.workspace();
@@ -176,10 +307,29 @@ describe("the owner's yes", () => {
     );
     assert.ok(mail?.kind === "user");
     assert.deepEqual(mail.from?.source, { kind: "owner", via: "program" });
+    assert.deepEqual(mail.from?.by, {
+      client: "terminal",
+      session: program.session.id,
+      signedInAt: program.session.createdAt,
+    });
+    // An answer on an agent's card is one, also as a message.
+    const chosen = await program.request(
+      "POST",
+      `/api/conversations/${coordinator}/messages`,
+      {
+        clientId: randomUUID(),
+        text: "Which? a",
+        card: { callId: "x", title: "Which?", chosen: ["a"] },
+      },
+    );
+    assert.equal(chosen.status, 403);
     // The owner's own message does it, and the answer says how it came.
     await said(s.request, passOn);
+    const me = await mine();
     assert.deepEqual((await questionOf(id, "resolved")).resolution?.by, {
       client: "message",
+      session: me.id,
+      signedInAt: me.createdAt,
     });
   });
 });

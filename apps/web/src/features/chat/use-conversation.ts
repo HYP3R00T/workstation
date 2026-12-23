@@ -24,6 +24,7 @@ import { openLine } from "@/lib/live.ts";
 import { holdKey } from "@/lib/page-key.ts";
 import type { Status } from "@/state/connection.ts";
 import { prefillComposer, unsent } from "@/state/prefill.ts";
+import { showSignIns } from "@/state/sign-ins.ts";
 import {
   EMPTY_LIVE,
   loadOutbox,
@@ -193,6 +194,8 @@ export function useConversation(
               return showWidgets(event.state);
             case "widget":
               return showWidgetData(event.id, event.data);
+            case "sign-ins":
+              return showSignIns(event.waiting);
           }
         };
         const ofConversation = (event: ServerEvent) => {

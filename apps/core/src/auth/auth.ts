@@ -7,6 +7,8 @@
 // - A browser sends its cookie to every port of this computer, so also to a page an agent serves on 127.0.0.1. The
 //   cookie alone therefore only reads: the first page that opens with a session takes a key, keeps it for its own
 //   address, and sends it with every change.
+// - A new sign-in gives no yes while a window that may is open: it waits for that window to allow it. One that a program
+//   made with the owner token (`command`) waits always.
 // - Sign-in attempts are rate limited.
 import {
   createHash,
@@ -109,6 +111,10 @@ type StoredSession = {
   kind?: OwnClient;
   /** Good only in this preview, for the little a preview may do (http/preview-site.ts); ends with the sign-in `by`. */
   preview?: Pass;
+  /** It was not allowed to give the owner's yes yet. */
+  waits?: true;
+  /** A program asked to be allowed. */
+  asks?: true;
 };
 
 /** What a preview's page signs in with: which preview, and the sign-in that opened it. */
@@ -153,6 +159,9 @@ export class Auth {
   #saveTimer: ReturnType<typeof setTimeout> | undefined;
   #saving: Promise<void> = Promise.resolve();
   readonly signIn: RateLimit;
+  /** Whether a sign-in has a window open now. Set by what keeps their lines. */
+  isOpen: (id: string) => boolean = () => false;
+  readonly #watchers = new Set<() => void>();
 
   private constructor(token: string, sessionsPath: string, now: () => number) {
     this.#token = token;
@@ -234,9 +243,14 @@ export class Auth {
       client: client.slice(0, 300),
       ...(stored.kind === undefined ? {} : { kind: stored.kind }),
       ...(stored.preview === undefined ? {} : { preview: stored.preview }),
+      // The first there is has nobody to ask.
+      ...(stored.kind === "command" || this.list().some((one) => !one.waits)
+        ? { waits: true }
+        : {}),
     };
     this.#sessions.set(hash(session), info);
     await this.#saveSessions();
+    this.changed();
     return { ok: true, session, id: info.id, expiresAt: info.expiresAt };
   }
 
@@ -264,7 +278,7 @@ export class Auth {
 
   /** Takes the key the page of a session made. The first one holds: false for another. */
   async holdPage(id: string, key: string): Promise<boolean> {
-    const stored = [...this.#sessions.values()].find((one) => one.id === id);
+    const stored = this.#find(id);
     if (stored === undefined) return false;
     if (stored.page === undefined) {
       stored.page = hash(key);
@@ -276,6 +290,61 @@ export class Auth {
   /** Whether a change comes from the page that holds the session's key. Before a page took one, any may. */
   isPage(session: SessionInfo, key: string | undefined): boolean {
     return session.page === undefined || hash(key ?? "") === session.page;
+  }
+
+  /**
+   * Whether what this sign-in says and presses is the owner's yes. One that waits gives none while a window that may
+   * is open, which can allow it; without one there is nobody to ask, and only a program goes on waiting.
+   */
+  mayAnswer({ id, kind, waits }: SessionInfo): boolean {
+    if (waits !== true) return true;
+    if (kind === "command") return false;
+    return !this.list().some(
+      (one) => one.id !== id && one.waits !== true && this.isOpen(one.id),
+    );
+  }
+
+  /** The sign-ins to ask the owner about: every new one, and a program that asked and is still there. */
+  waiting(): SessionInfo[] {
+    return this.list().filter(
+      (one) =>
+        one.waits &&
+        (one.kind !== "command" || (one.asks && this.isOpen(one.id))),
+    );
+  }
+
+  /** A program asks the owner to let it answer here. */
+  ask(id: string): void {
+    const stored = this.#find(id);
+    if (stored?.waits !== true) return;
+    stored.asks = true;
+    this.changed();
+  }
+
+  /** The owner allows a sign-in; false when it is gone. */
+  async allow(id: string): Promise<boolean> {
+    const stored = this.#find(id);
+    if (stored === undefined || stored.preview !== undefined) return false;
+    delete stored.waits;
+    delete stored.asks;
+    await this.#saveSessions();
+    this.changed();
+    return true;
+  }
+
+  /** Runs `then` whenever a sign-in comes, goes, asks or is allowed. */
+  watch(then: () => void): () => void {
+    this.#watchers.add(then);
+    return () => this.#watchers.delete(then);
+  }
+
+  /** Something about the sign-ins or their windows changed. */
+  changed(): void {
+    for (const then of this.#watchers) then();
+  }
+
+  #find(id: string): StoredSession | undefined {
+    return [...this.#sessions.values()].find((one) => one.id === id);
   }
 
   /** Every valid session, newest first. A preview's belongs to the one that opened it. */
@@ -302,6 +371,7 @@ export class Auth {
     const ended = [...this.#sessions].filter(([, one]) => which(one));
     for (const [key] of ended) this.#sessions.delete(key);
     if (ended.length > 0) await this.#saveSessions();
+    this.changed();
     return ended.map(([, { id }]) => id);
   }
 
@@ -343,6 +413,9 @@ export class Auth {
         client: session.client ?? "unknown browser",
         ...(session.page === undefined ? {} : { page: session.page }),
         ...(session.kind === undefined ? {} : { kind: session.kind }),
+        ...(session.waits === true || session.kind === "command"
+          ? { waits: true }
+          : {}),
       });
     }
   }

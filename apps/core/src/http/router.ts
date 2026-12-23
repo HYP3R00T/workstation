@@ -11,7 +11,7 @@ import type { SessionInfo } from "../auth/auth.ts";
 import { RequestError } from "../shared/errors.ts";
 import { apartHeaders } from "./apart.ts";
 import type { HttpOptions } from "./handler.ts";
-import { refuseProgram } from "./owner-only.ts";
+import { FOR_PROGRAMS } from "./owner-only.ts";
 import { previewOrigin, refuseInPreview } from "./preview-site.ts";
 import { parse, readBytes, readJson, type Streams } from "./wire.ts";
 
@@ -24,16 +24,20 @@ export class Call {
   readonly res: ServerResponse;
   readonly url: URL;
   readonly session: SessionInfo;
+  /** It gives no yes until the owner allows it (`mayAnswer` in auth/auth.ts). */
+  readonly waits: boolean;
   constructor(
     req: IncomingMessage,
     res: ServerResponse,
     url: URL,
     session: SessionInfo,
+    waits: boolean,
   ) {
     this.req = req;
     this.res = res;
     this.url = url;
     this.session = session;
+    this.waits = waits;
   }
 
   query(name: string): string | undefined {
@@ -117,6 +121,23 @@ export class Call {
   }
 }
 
+/**
+ * The sign-in the owner's yes comes from. Every change that may be one asks this first, and what counts as the owner's
+ * yes is said here alone: not a preview's page, and not a sign-in that waits to be allowed.
+ */
+export function ownersYes({ session, waits }: Call): SessionInfo {
+  if (session.preview !== undefined)
+    throw new RequestError(403, "Only the owner can say yes to this.");
+  if (waits)
+    throw new RequestError(
+      403,
+      session.kind === "command"
+        ? "Only you can do this, in the Workstation app. A program that signed in with the owner key can read and chat, and cannot give your yes."
+        : "This sign-in is new. Allow it first in the Workstation window that is open already: New sign-in, at its foot.",
+    );
+  return session;
+}
+
 type Value<Name> = Name extends "n" ? number : string;
 /** What a path's `:names` hand the handler, in order. */
 type Values<Path> = Path extends `${string}:${infer Name}/${infer Rest}`
@@ -196,7 +217,8 @@ export async function answer(
     if (match === null) continue;
     if (call.session.preview !== undefined)
       refuseInPreview(call.req, route.name);
-    else refuseProgram(call.req, call.session, route.name);
+    else if (route.method !== "GET" && !FOR_PROGRAMS.has(route.name))
+      ownersYes(call);
     const values = route.numbers.map((number, index) =>
       number ? Number(match[index + 1]) : match[index + 1],
     );

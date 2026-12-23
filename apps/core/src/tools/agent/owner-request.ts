@@ -1,6 +1,6 @@
 // The owner's own words behind a piece of work, quoted by Core for the agent that does it, so it can see what was asked.
 
-import type { MessageReference } from "@workstation/protocol";
+import type { AnsweredBy, MessageReference } from "@workstation/protocol";
 import type { Context } from "../../engine/chord-context.ts";
 import type { EntryRecord, ToolExecutionApi } from "../../engine/durable.ts";
 import {
@@ -9,12 +9,15 @@ import {
   USER_ENTRY,
   type UserEntryData,
 } from "../../engine/mapping.ts";
+import { given } from "../../shared/given.ts";
 
 export type OwnerRequest = {
   conversationId: number;
   text: string;
   /** The owner's entry the text was read from, where there is one. */
   entryId?: number;
+  /** What they wrote it with. */
+  by?: { client: AnsweredBy["client"]; session?: string; signedInAt?: number };
   /**
    * The owner's words from earlier handoffs this one follows up, oldest first: "try again" carries the request it
    * retries, so the worker sees what was actually authorized.
@@ -96,6 +99,17 @@ export function ownerRequestOf(
         conversationId: entry.conversationId,
         text: data.text,
         entryId: entry.id,
+        ...(from.by === undefined
+          ? {}
+          : {
+              by: {
+                client: from.by.client,
+                ...given({
+                  session: from.by.session,
+                  signedInAt: from.by.signedInAt,
+                }),
+              },
+            }),
       };
     }
     if (entry.head === entry.id && !isOwnNote(entry)) return undefined;

@@ -3,6 +3,7 @@
 // Core decides all three; nothing a client or a model sends can set them. The design note is
 // docs/designs/athena-and-projects.md.
 import { z } from "zod";
+import { AnsweredBy } from "./sign-in.ts";
 
 /**
  * Who sent a message: the owner, another agent (a coordinator, a parent, a worker), Core itself, a schedule, or a
@@ -71,6 +72,8 @@ export const Provenance = z.object({
   source: MessageSource,
   trust: MessageTrust,
   wake: WakeReason,
+  /** What the owner wrote it with. */
+  by: AnsweredBy.optional(),
   /** The handoff ID this message carries, such as an Athena delegation's. Set by Core. */
   handoff: z.string().optional(),
   /** An earlier handoff this message follows up, checked by Core to come from the same sender to the same recipient. */

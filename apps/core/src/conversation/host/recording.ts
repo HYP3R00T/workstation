@@ -124,7 +124,11 @@ export function recordPoints(host: () => HostParts | undefined) {
 }
 
 /** "Given in: desktop app, signed in 2026-12-23 21:06 (3fa9…)". */
-const givenIn = ({ client, session, signedInAt }: AnsweredBy): string => {
+export const givenIn = ({
+  client,
+  session,
+  signedInAt,
+}: AnsweredBy): string => {
   const from = `Given in: ${ANSWERED_BY[client]}`;
   if (session === undefined || signedInAt === undefined) return from;
   const at = new Date(signedInAt).toLocaleString("sv").slice(0, 16);

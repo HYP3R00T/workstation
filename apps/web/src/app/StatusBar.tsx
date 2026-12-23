@@ -5,9 +5,10 @@
 // they belong (the toolbox from the thread's bar, the terminal from the toolbox).
 import type { UpdateCheck, Workspace } from "@workstation/protocol";
 import { cn, Hint, StatusDot, StatusIcon } from "@workstation/ui";
-import { ArrowUpCircleIcon, LayoutGridIcon } from "lucide-react";
+import { ArrowUpCircleIcon, KeyRoundIcon, LayoutGridIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { STATUS as CONNECTION } from "@/components/status.ts";
+import { shortClient } from "@/features/account/format.ts";
 import { useNeedsYou } from "@/features/inbox/inbox-entries.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
 import type { Status } from "@/state/connection.ts";
@@ -23,6 +24,7 @@ import {
 } from "@/state/machine.ts";
 import { runState } from "@/state/run-state.ts";
 import { useShell } from "@/state/shell.ts";
+import { useSignIns } from "@/state/sign-ins.ts";
 import { MachinePopup } from "./MachinePopup.tsx";
 import { Readout, SEGMENT } from "./Readout.tsx";
 import { TokensPopup } from "./TokensPopup.tsx";
@@ -54,6 +56,7 @@ export function StatusBar({
     (item) => runState(item, false).kind === "working",
   );
   const needsYou = useNeedsYou(workspace);
+  const signIns = useSignIns();
   const parked = conversations.filter(
     (item) => item.archived !== true && runState(item, false).kind === "parked",
   );
@@ -119,6 +122,18 @@ export function StatusBar({
           <StatusIcon status="waiting" dot />
           {needsYou.length} need{needsYou.length === 1 ? "s" : ""} you
         </Readout>
+      )}
+      {signIns.length === 0 ? null : (
+        <Segment
+          className="text-warning"
+          hint={signIns.map((one) => shortClient(one)).join(", ")}
+          onClick={() => shell.openPreferences("advanced")}
+        >
+          <KeyRoundIcon className="size-3" />
+          {signIns.length === 1
+            ? "New sign-in"
+            : `${signIns.length} new sign-ins`}
+        </Segment>
       )}
       {parked.length === 0 ? null : (
         <Segment

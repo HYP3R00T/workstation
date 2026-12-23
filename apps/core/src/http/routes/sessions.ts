@@ -26,6 +26,8 @@ export function sessionsRoutes({
     lastSeenAt: session.lastSeenAt,
     expiresAt: session.expiresAt,
     current: session.id === current.id,
+    ...(session.kind === "command" ? { program: true } : {}),
+    ...(auth.mayAnswer(session) ? {} : { waits: true }),
     ...(session.preview !== undefined
       ? { preview: "page" }
       : COPY === undefined
@@ -56,6 +58,12 @@ export function sessionsRoutes({
   );
   on("POST", "/api/logout", (c) => signOut(c, c.session.id));
   on("DELETE", "/api/sessions/:id", signOut);
+  on("POST", "/api/sessions/:id/allow", async (_, id) => {
+    if (!(await auth.allow(id)))
+      throw new RequestError(404, "No such session.");
+    log.info(`allowed session ${id} to give the owner's yes`);
+  });
+  on("POST", "/api/session/ask", (c) => auth.ask(c.session.id));
   on("POST", "/api/client-errors", async (c) => {
     const error = await c.body(ClientError);
     log.warn(`the web app failed to draw ${error.where}`, {
@@ -106,6 +114,19 @@ export function sessionsRoutes({
       return SENT;
     }
     stream.onClose(options.widgets.subscribe(send));
+    const signIns = () => {
+      const mine = auth.mayAnswer(c.session) ? auth.waiting() : [];
+      send({
+        type: "sign-ins",
+        waiting: mine
+          .filter((one) => one.id !== c.session.id)
+          .map((one) => describe(one, c.session)),
+      });
+    };
+    signIns();
+    stream.onClose(auth.watch(signIns));
+    // One that asked and went away is asked about no longer.
+    stream.onClose(() => auth.changed());
     if (options.studios !== undefined)
       stream.onClose(options.studios.subscribe(send));
     return SENT;

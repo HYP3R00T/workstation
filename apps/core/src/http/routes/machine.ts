@@ -10,6 +10,8 @@ import {
   OpenIn,
   SetLoginStart,
 } from "@workstation/protocol";
+import { signedInAs } from "../../auth/auth.ts";
+import { givenIn } from "../../conversation/host/recording.ts";
 import { fenceState } from "../../fence/fence.ts";
 import { aboutInfo } from "../../machine/about.ts";
 import { findCommands } from "../../machine/commands.ts";
@@ -17,7 +19,7 @@ import { licences } from "../../machine/licences.ts";
 import { findOpenInApps, openIn } from "../../machine/open-in.ts";
 import { Programs } from "../../machine/programs.ts";
 import { RequestError } from "../../shared/errors.ts";
-import type { Api } from "../router.ts";
+import { type Api, ownersYes } from "../router.ts";
 
 const unfenced = () => {
   const fence = fenceState();
@@ -35,7 +37,22 @@ export function machineRoutes({ on, options }: Api): void {
   // Updates: the last check (the status bar's), a check now, and Update now, which runs apart from Core.
   on("GET", "/api/about/updates", () => updates.state());
   on("POST", "/api/about/updates", () => updates.check());
-  on("POST", "/api/about/update", () => updates.run(), 202);
+  on(
+    "POST",
+    "/api/about/update",
+    async (c) => {
+      const by = signedInAs(ownersYes(c));
+      const { latest } = await updates.state();
+      const started = await updates.run();
+      conversation.env.record.add({
+        kind: "yes",
+        who: "You",
+        text: `Update Workstation${latest === undefined ? "" : ` to ${latest}`}\n${givenIn(by)}`,
+      });
+      return started;
+    },
+    202,
+  );
   // Backups: made and restored apart from Core. A restore restarts it.
   on("GET", "/api/backups", () => options.backups.state());
   on("POST", "/api/backups", () => options.backups.make(), 202);

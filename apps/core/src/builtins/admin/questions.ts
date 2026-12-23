@@ -118,7 +118,7 @@ export const adminQuestions = adminTool({
           note: `Answered in Athena. The owner's words: "${owner.text.slice(0, 500)}"`,
         },
       },
-      { client: "message" },
+      { ...owner.by, client: "message" },
     );
     return `Answered "${found.title}". The waiting work resumes with it.`;
   },
