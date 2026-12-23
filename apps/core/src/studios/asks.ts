@@ -30,6 +30,8 @@ export type Asks = {
   uses?: readonly StudioUse[] | undefined;
   /** It plays sound. */
   sound?: true;
+  /** It records, from a microphone or what plays. */
+  microphone?: true;
 };
 
 /** What it asks for now: a folder may be the value of one of its settings. */
@@ -45,6 +47,7 @@ export function asksOf(
     uses: manifest.uses,
     // Left out when not asked for, so that a yes given before stays one.
     ...(manifest.sound === true ? { sound: true as const } : {}),
+    ...(manifest.microphone === true ? { microphone: true as const } : {}),
   };
   for (const item of manifest.folders ?? []) {
     const { write = false, why } = item;
@@ -110,8 +113,9 @@ export function wordsOf(asks: Asks): string[] {
       ({ studio, offer, change = false, why: reason }) =>
         `${change ? "Use and change" : "Use"} ${offer} of the studio ${studio}${why(reason)}`,
     ),
-    ...(asks.sound === true
-      ? ["Use this computer's sound: play it, and it could also record"]
+    ...(asks.sound === true ? ["Play sound"] : []),
+    ...(asks.microphone === true
+      ? ["Record sound: the microphone, and what plays here"]
       : []),
     ...(asks.agents ? ["Give work to your agents, who may do more"] : []),
   ];
@@ -196,7 +200,11 @@ export async function sandboxFor(
       ...wanted.filter((item) => !item.write).map((item) => item.path),
     ].filter(existsSync),
     sites: asks.network === true ? undefined : asks.network,
-    ...(asks.sound === true ? { sound: true } : {}),
+    ...(asks.microphone === true
+      ? { sound: "record" as const }
+      : asks.sound === true
+        ? { sound: "play" as const }
+        : {}),
   };
 }
 

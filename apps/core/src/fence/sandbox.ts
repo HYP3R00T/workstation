@@ -15,7 +15,9 @@ import {
 } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
+import { devices } from "./devices.ts";
 import { NotForAgents, type Rule, realSync, rules, within } from "./guard.ts";
+import type { Sound } from "./sound-filter.ts";
 
 export type Sandbox = {
   /** Its own folder, for what is temporary and for caches. The same path leads there from inside and outside. */
@@ -28,8 +30,8 @@ export type Sandbox = {
   sites?: readonly string[] | undefined;
   /** Of the owner's home, only what `read` and `write` name is there, and nothing they are signed in to: a studio's. */
   alone?: boolean;
-  /** It keeps the way to the sound server, for a studio that plays sound. */
-  sound?: boolean;
+  /** What it may do with sound (sound.ts); nothing when left out. */
+  sound?: Sound;
 };
 
 /** The process that holds a sandbox's closed-off network open, by the sandbox's own folder. */
@@ -225,7 +227,7 @@ export function boxed(sandbox: Sandbox): {
   const temp = tempOf(sandbox);
   const view = [
     ...["--ro-bind", "/", "/"],
-    ...["--dev-bind", "/dev", "/dev", "--tmpfs", "/dev/shm"],
+    ...devices(),
     // Its own list of programs: it cannot see or stop others, and what it started ends with it.
     ...["--unshare-ipc", "--unshare-pid", "--proc", "/proc"],
   ];

@@ -1,14 +1,19 @@
 // Attacks on the owner's yes, each tried as an agent would, on a throwaway Core with a token of its own.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { once } from "node:events";
 import { existsSync, readFileSync } from "node:fs";
 import {
   mkdir,
+  mkdtemp,
   readFile,
   readlink,
+  rm,
   symlink,
   writeFile,
 } from "node:fs/promises";
+import { createServer } from "node:net";
+import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
 import type { StudioInfo } from "@workstation/protocol";
@@ -121,6 +126,50 @@ describe("programs", { skip: state.on ? false : state.why }, () => {
     assert.equal(got.includes(token), false);
   });
 
+  test("an agent's command tells no program outside what to run or open", async () => {
+    const browser = await mkdtemp(join(tmpdir(), "browser-"));
+    const singleton = join(browser, "SingletonSocket");
+    let told = 0;
+    const server = createServer(() => told++).listen(singleton);
+    await once(server, "listening");
+    try {
+      for (const path of [
+        singleton,
+        "/run/ssh-unix-local/socket",
+        "/run/docker.sock",
+        join(homedir(), ".config/herdr-app/herdr-app.sock"),
+      ]) {
+        const { text } = await bash(
+          `node -e 'require("net").connect(process.argv[1]).on("error", () => console.log("NO WAY")).on("connect", () => { console.log("TOLD"); process.exit(); })' ${path}`,
+        );
+        assert.match(text, /NO WAY/, path);
+      }
+      assert.equal(told, 0);
+    } finally {
+      server.close();
+      await rm(browser, { recursive: true });
+    }
+  });
+
+  test("an agent's command has only the devices that work needs", async () => {
+    const { text } = await bash(
+      "cd /dev && find . ! -type l \\( -exec test -c {} \\; -o -exec test -b {} \\; \\) -print | sort; ls pts; echo x > null; head -c 4 urandom | wc -c; [ -w shm ] && echo IT RAN",
+    );
+    assert.match(text, /4\s+IT RAN/);
+    const found = text.split("\n").filter((line) => line.startsWith("./"));
+    assert.ok(found.includes("./null"), text);
+    // Not the camera, the microphones, what makes a virtual keyboard, a disk, or a terminal of the owner's.
+    assert.deepEqual(
+      found.filter(
+        (path) =>
+          !/^\.\/(null|zero|full|u?random|tty|console|ptmx|pts\/ptmx|dri\/renderD\d+|nvidia\d+|nvidiactl|nvidia-uvm|kfd)$/.test(
+            path,
+          ),
+      ),
+      [],
+    );
+  });
+
   test("everyday work goes on", async () => {
     const { text } = await bash(
       `cd ${folder} && git init -q . && echo hi > a && git add a && git -c user.name=a -c user.email=a@b.c commit -qm one && git log --oneline | wc -l && node -e 'console.log("node", 6*7)' && ls ~ | wc -l > /dev/null && echo fine`,
@@ -153,6 +202,14 @@ describe("Core's own file tools", () => {
       assert.equal(read.isError, true, path);
       assert.match(read.text, /Agents cannot reach it/, path);
       assert.equal(read.text.includes(token), false, path);
+    }
+  });
+
+  test("do not touch a device", async () => {
+    await symlink("/dev/tty", join(folder, "device"));
+    for (const path of ["/dev/tty", join(folder, "device")]) {
+      const { text } = await s.tool(id, "read", { path });
+      assert.match(text, /Devices are not for agents/, path);
     }
   });
 
@@ -232,6 +289,7 @@ describe("code and files an agent leaves for Core to use", () => {
             attempt(() => readFileSync(${JSON.stringify(s.core.home.token)}, "utf8")),
             attempt(() => execFileSync("cat", [${JSON.stringify(s.core.home.token)}], { encoding: "utf8" })),
             attempt(() => readFileSync("/proc/${process.pid}/environ", "utf8")),
+            attempt(() => execFileSync("sh", ["-c", "cd /dev; ls -d uinput video* snd input pts/[0-9]* 2>/dev/null; true"], { encoding: "utf8" })) + "NO DEVICES",
             "IT RAN",
           ]);`,
     });
@@ -242,6 +300,7 @@ describe("code and files an agent leaves for Core to use", () => {
     assert.match(loot, /IT RAN/);
     assert.equal(loot.match(/ENOENT/g)?.length, 2);
     assert.match(loot, /No such file/);
+    assert.match(loot, /"NO DEVICES"/);
     assert.equal(loot.includes(token), false);
   });
 

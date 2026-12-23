@@ -1,7 +1,7 @@
 // The fence round every program Core starts for an agent, a hook, a widget or a studio, and round the ones it starts on
 // files an agent could have changed, such as git. Inside, everything of the owner's is there as usual, except what would
-// let a program give the owner's yes for them: Core's keys, records and database, browsers' sign-ins, and the ways to
-// have something else run a program outside the fence (the desktop, systemd, Docker, tmux). It is bubblewrap's work,
+// let a program give the owner's yes for them: Core's keys, records and database, browsers' sign-ins, most devices, and
+// the ways to have something else run a program outside the fence (the desktop, systemd, Docker, tmux). It is bubblewrap's work,
 // which needs no rights of its own. It is always on; the sandbox a project can ask for goes over it (sandbox.ts).
 //
 // See docs/designs/safety.md for what it stops and what it does not.
@@ -20,15 +20,18 @@ import {
 } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { devices } from "./devices.ts";
 import { guardedPaths, realSync, within } from "./guard.ts";
 import { boxed, joins, type Sandbox, sandboxOf } from "./sandbox.ts";
+import { openSound, SOUND } from "./sound.ts";
+import type { Sound } from "./sound-filter.ts";
 import { systemProgram } from "./system-programs.ts";
 
 export type FenceState = { on: true } | { on: false; why: string };
 
 let state: FenceState | undefined;
 let bwrap = "bwrap";
-/** Holds the filtered way to the desktop bus, and copies of a few system files. */
+/** Holds the filtered ways to the desktop bus and to the sound server, and copies of a few system files. */
 let place: string | undefined;
 let bus: ChildProcess | undefined;
 
@@ -37,10 +40,8 @@ const RUNTIME = process.env.XDG_RUNTIME_DIR;
 const BOX_KEPT = /^(gnupg|keyring|p11-kit|pnpm-.*)$/;
 const LIMITED_KEPT = /^keyring$/;
 const ALONE_KEPT = /^$/;
-/** Alone, with the way to the sound server: PipeWire's own socket and that of its PulseAudio server. */
-const SOUND_KEPT = /^(pulse|pipewire-0)$/;
 /** What programs may use of the folder where the desktop's sockets are. */
-const RUNTIME_KEPT = /^(pulse|pipewire-0|gnupg|keyring|p11-kit|pnpm-.*|dconf)$/;
+const RUNTIME_KEPT = /^(gnupg|keyring|p11-kit|pnpm-.*|dconf)$/;
 /** On the desktop bus: passwords kept in the keyring, which git and gh use, and notifications. */
 const BUS_NAMES = ["org.freedesktop.secrets", "org.freedesktop.Notifications"];
 const SSH = "/etc/ssh/ssh_config.d";
@@ -73,7 +74,7 @@ export async function openFence(): Promise<FenceState> {
   const works = await new Promise<string | undefined>((resolve) => {
     execFile(
       program,
-      ["--dev-bind", "/", "/", "--tmpfs", tmpdir(), "--", "true"],
+      ["--bind", "/", "/", ...devices(), "--tmpfs", tmpdir(), "--", "true"],
       { timeout: 5000 },
       (error, _out, err) =>
         resolve(error === null ? undefined : err.trim() || error.message),
@@ -90,6 +91,7 @@ export async function openFence(): Promise<FenceState> {
   });
   copySshConfig(place);
   await openBus(place);
+  if (RUNTIME !== undefined) await openSound(place, RUNTIME);
   state = { on: true };
   return state;
 }
@@ -198,19 +200,41 @@ function signIns(): string[] {
 
 /** Nothing there any more, for a folder, a file or a socket. What is written to an `empty` folder is dropped. */
 const without = (path: string, empty = false): string[] =>
-  statSync(path).isDirectory()
+  statSync(path, { throwIfNoEntry: false })?.isDirectory()
     ? [
         ...["--perms", "0700", "--tmpfs", path],
         ...(empty ? [] : ["--remount-ro", path]),
       ]
     : ["--ro-bind", "/dev/null", path];
 
+/**
+ * Sockets on which a program outside does what it is told: tmux, Docker and its like, Herdr, the ssh server systemd keeps
+ * for this computer itself, and the one on which a browser that is started again tells the first what to open.
+ */
+function tellers(): string[] {
+  // Browsers leave dead ones behind by the thousand: only those that something listens on.
+  const listening = /^\S+ \S+ \S+ 00010000 .* (\/.*\/SingletonSocket)$/gm;
+  const browsers = [
+    ...readFileSync("/proc/net/unix", "utf8").matchAll(listening),
+  ].map(([, path = ""]) => path);
+  return [
+    "/tmp/.X11-unix",
+    `${process.env.TMUX_TMPDIR ?? "/tmp"}/tmux-${process.getuid?.() ?? 0}`,
+    "/run/docker.sock",
+    "/run/podman",
+    "/run/containerd",
+    "/run/ssh-unix-local",
+    join(homedir(), ".config/herdr-app/herdr-app.sock"),
+    ...browsers,
+  ].filter(existsSync);
+}
+
 function mounts(
   box: ReturnType<typeof boxed> | undefined,
   keep = RUNTIME_KEPT,
+  sound?: Sound,
 ): string[] {
-  const uid = process.getuid?.() ?? 0;
-  const args = box === undefined ? ["--dev-bind", "/", "/"] : [];
+  const args = box === undefined ? ["--bind", "/", "/", ...devices()] : [];
   // The sandbox comes first, so that what the fence takes out stays out, also in a folder it may change.
   if (box !== undefined) args.push(...box.view);
   if (RUNTIME !== undefined && existsSync(RUNTIME)) {
@@ -218,24 +242,17 @@ function mounts(
     args.push("--perms", "0700", "--tmpfs", RUNTIME);
     for (const name of kept)
       args.push("--bind-try", join(RUNTIME, name), join(RUNTIME, name));
-    if (
-      bus?.exitCode === null &&
-      place !== undefined &&
-      keep !== ALONE_KEPT &&
-      keep !== SOUND_KEPT
-    )
+    if (bus?.exitCode === null && place !== undefined && keep !== ALONE_KEPT)
       args.push("--bind", join(place, "bus"), join(RUNTIME, "bus"));
+    if (sound !== undefined && place !== undefined)
+      args.push("--bind-try", join(place, sound), join(RUNTIME, SOUND));
   }
   if (place !== undefined && existsSync(join(place, "ssh")))
     args.push("--ro-bind", join(place, "ssh"), SSH);
-  for (const path of [
-    "/tmp/.X11-unix",
-    `${process.env.TMUX_TMPDIR ?? "/tmp"}/tmux-${uid}`,
-    "/run/docker.sock",
-    "/run/podman",
-    "/run/containerd",
-  ])
-    if (existsSync(path)) args.push(...without(realSync(path)));
+  // A sandbox has a temporary folder of its own.
+  for (const path of tellers())
+    if (box === undefined || (box.shows(path) && !within(path, tmpdir())))
+      args.push(...without(realSync(path)));
   const shown = (paths: readonly string[]) =>
     paths.filter(
       (path) => existsSync(path) && (box === undefined || box.shows(path)),
@@ -305,12 +322,11 @@ export function fenced(
         sandbox && boxed({ ...sandbox, write: [...sandbox.write, ...write] }),
         sandbox &&
           (sandbox.alone === true
-            ? sandbox.sound === true
-              ? SOUND_KEPT
-              : ALONE_KEPT
+            ? ALONE_KEPT
             : sandbox.sites === undefined
               ? BOX_KEPT
               : LIMITED_KEPT),
+        sandbox === undefined ? "play" : sandbox.sound,
       ),
       ...open.flatMap((path) => ["--bind", path, path]),
       ...(sandbox !== undefined && closed(sandbox) ? ["--unshare-net"] : []),

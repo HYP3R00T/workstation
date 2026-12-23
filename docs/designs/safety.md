@@ -12,12 +12,14 @@ Inside, everything is as usual, except:
 - **The settings can only be read.** Agents change a setting with the admin tools, which refuse what is the owner's to change.
 - **The installed app can only be read,** with its Node, its older versions, the link to the one that runs and the desktop app. It is apart from the folder Workstation is developed in ([The installed app](data-and-settings.md#the-installed-app)). The file of the command, `~/.local/bin/workstation`, and the desktop app's entry among the applications can only be read too.
 - **Browsers' profiles are empty,** since they hold the sign-in to Workstation.
-- **Nothing else can be asked to run a program outside:** the desktop and its launchers, systemd, Docker, Podman, tmux and `sudo`. The desktop bus passes through a filter (`xdg-dbus-proxy`) that lets only the keyring and notifications through, because git and gh keep their sign-ins in the keyring.
+- **Only the devices work needs are there** (`fence/devices.ts`): those every program expects, such as `/dev/null`, terminals of its own, and the graphics cards for computing and drawing. The camera, the microphones, the owner's terminals, disks and what makes a virtual keyboard or mouse are not, and neither is a device that is plugged in later. The file tools open no device at all.
+- **Sound can be played and not recorded.** The sound server runs outside and does everything for everyone who reaches it: it records, shows the camera, and loads modules, one of which opens it to the network. So its own sockets are not there. Programs find one of Core's, where each command passes a filter and only what playing needs goes on (`fence/sound-filter.ts`). The filter is a process that runs only while something plays.
+- **Nothing else can be asked to run a program outside:** the desktop and its launchers, systemd, Docker, Podman, tmux, Herdr, the ssh server systemd keeps for this computer itself, a browser that is open, and `sudo`. The desktop bus passes through a filter (`xdg-dbus-proxy`) that lets only the keyring and notifications through, because git and gh keep their sign-ins in the keyring.
 - **Core and other programs outside cannot be looked into** with a debugger or through `/proc`.
 
 Core notes where it runs in two places. `~/.workstation/core.json` is for any program to read. A program that then sends the owner token there, or stops that process, goes by `core/running.json`, which agents cannot reach: a read-only file stays read-only for a program only until Core writes it anew.
 
-The few programs Core starts outside it (bubblewrap itself and the bus filter, systemd, tar, the file manager and the file picker) are taken only from folders that the owner's account cannot change, by their full path (`system-programs.ts`). Core's PATH begins with folders an agent can write, such as `~/.local/bin`, and a program left there under one of those names would otherwise run with everything the owner has.
+The few programs Core starts outside it (bubblewrap itself and the filters for the bus and for sound, systemd, tar, the file manager and the file picker) are taken only from folders that the owner's account cannot change, by their full path (`system-programs.ts`). Core's PATH begins with folders an agent can write, such as `~/.local/bin`, and a program left there under one of those names would otherwise run with everything the owner has.
 
 When a command fails for one of these reasons, its output says so and tells the agent to ask the person.
 
@@ -113,7 +115,7 @@ A studio's process runs in a sandbox of its own, made from what its `studio.json
 - **The sites it named**, through the same proxy as a project's. One that names none has no network at all.
 - **What the programs it named keep under their own name**, such as `~/.config/ffmpeg`. The keyring stays shut. For `gh`, Core hands over `gh`'s own sign-in alone.
 - **The programs themselves**, and Workstation's code, to read.
-- **The sound server**, for one that asks for `sound`: the PipeWire and PulseAudio sockets alone, with the desktop bus still shut. It can play sound, and could record from a microphone through the same server.
+- **The speakers**, for one that asks for `sound`, through the same filter as every program in the fence. Recording, from a microphone or from what plays, is a request of its own (`microphone`): a yes to playing is none to that. No request opens the camera or the screen.
 
 It does not get Core's environment, where keys may be. Its build cannot take in files from elsewhere either. What it was refused on the network is among its errors.
 
@@ -170,9 +172,12 @@ What this leaves open: without bubblewrap the fence is not there, and an agent's
   - Workstation's development folder, for whoever runs its scripts there by hand or starts Core from it, as `mise run server` does on data of its own. `workstation` starts nothing from there.
   - The way to the command. Its file cannot change, but `~/.local/bin` is a folder of the owner's: an agent could move all of it away and put another in its place, or put another `workstation` first through a shell's start files. Start at login runs the app itself. `~/.workstation/app/current/bin/workstation` is the command by a path no agent can change.
   - The systemd service of Start at login, programs that start with the desktop, and a shell's start files, which the terminal panel reads too.
+  - The settings of the desktop itself, such as `~/.config/hypr`. Hyprland reads them anew at once and runs the commands they name, so an agent that changes them can start a program outside the fence, which could press keys or look at the screen. They stay open because agents are asked to change them.
+  - An ssh server on this computer, if the owner runs one that others can reach: an agent could add a key of its own to `~/.ssh/authorized_keys`.
   - An editor or terminal app that Open in starts from a folder of the owner's, and a project's scripts when the owner runs them.
 - **A command that is still running from before** the owner starts a preview of their own, or before the owner's folder is first made: it does not have those behind the fence yet.
 - **Other sign-ins of the owner's.** Agents can use git, gh and the keyring, which is what makes them useful.
+- **What the graphics card and the bus still give.** A program on the graphics card shares it with the desktop, and rests on the driver to keep the two apart. The keyring gives any program in the fence every password in it, and notifications can be shown that look like another program's.
 - **Harm that needs no yes,** such as deleting files or stopping Core.
 - **A computer without bubblewrap,** with it only in a folder of the owner's, or where the system forbids it. Programs run without the fence there; Preferences, About says so, and so does the log. Without `xdg-dbus-proxy` the fence stands, and the keyring cannot be reached inside it.
 - **X11 programs** on a desktop where the X server listens on an abstract socket.
