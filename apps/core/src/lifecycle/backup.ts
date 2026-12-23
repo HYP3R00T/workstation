@@ -25,7 +25,12 @@ import { durableVersion } from "../engine/durable-info.ts";
 import { needSystemProgram } from "../fence/system-programs.ts";
 import { SecretStore } from "../secrets/store.ts";
 import { copyDatabase, STUDIO_DATABASE } from "../storage/database-copy.ts";
-import type { DataFolder, Home } from "../storage/home.ts";
+import {
+  type DataFolder,
+  dataFolderAt,
+  type Home,
+  writePrivateFile,
+} from "../storage/home.ts";
 
 const FORMAT = 1;
 const STORE = "durable.sqlite";
@@ -145,6 +150,8 @@ export async function makeBackup(options: {
   into: string;
   kind?: BackupKind | undefined;
   keep?: number;
+  /** One that is still needed, however old. */
+  spare?: string | undefined;
   now?: Date;
 }): Promise<string> {
   const { home, data, into, kind } = options;
@@ -228,7 +235,8 @@ export async function makeBackup(options: {
     if (kind !== undefined && options.keep !== undefined)
       for (const old of (await listBackups(into))
         .filter((item) => item[kind])
-        .slice(options.keep))
+        .slice(options.keep)
+        .filter(({ name }) => join(into, name) !== options.spare))
         await rm(join(into, old.name), { force: true });
     return join(into, name);
   } finally {
@@ -291,6 +299,28 @@ export async function checkBackup(
   }
 }
 
+/** Switches off one-off schedules whose time has passed: most ran after the backup was made, and would run again. */
+async function holdPast(path: string): Promise<void> {
+  const text = await readFile(path, "utf8").catch(() => undefined);
+  if (text === undefined) return;
+  try {
+    const file = JSON.parse(text) as {
+      schedules: { when?: { kind?: string }; nextAt?: number }[];
+    };
+    const schedules = file.schedules.map((item) =>
+      item.when?.kind === "once" && (item.nextAt ?? 0) <= Date.now()
+        ? { ...item, enabled: false }
+        : item,
+    );
+    await writePrivateFile(
+      path,
+      `${JSON.stringify({ ...file, schedules }, null, 2)}\n`,
+    );
+  } catch {
+    // Core says what is wrong with it.
+  }
+}
+
 export type Restored = {
   /** Where what was there is kept. */
   before: string;
@@ -327,6 +357,7 @@ export async function prepareRestore(
     await mkdir(state, { recursive: true, mode: 0o700 });
     if (manifest.store !== undefined)
       await rename(join(stage, STORE), join(state, STORE));
+    await holdPast(dataFolderAt(restored).schedules);
     const before = `${data.root}-before-restore-${stamp}`;
     const machineBefore = join(before, "machine");
     const leftOut: string[] = [];

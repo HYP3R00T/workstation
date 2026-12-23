@@ -133,3 +133,21 @@ test("a setting with a new name keeps the value stored under the old one", async
   assert.equal(store.value("models.background"), "stub/stub-1");
   await rm(dir, { recursive: true, force: true });
 });
+
+test("a setting of a newer version stays in the file", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "workstation-preferences-test-"));
+  try {
+    const path = join(dir, "preferences.json");
+    await writeFile(path, JSON.stringify({ values: { "of.later": 1 } }));
+    const store = await PreferencesStore.open(path);
+    const { revision, values } = store.get();
+    assert.deepEqual(values, {});
+    await store.patch({ revision, set: { "logging.level": "debug" } });
+    assert.deepEqual(JSON.parse(await readFile(path, "utf8")).values, {
+      "of.later": 1,
+      "logging.level": "debug",
+    });
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});

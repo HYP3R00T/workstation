@@ -240,6 +240,39 @@ test("what was built there stays, and what is gone here goes there", {
   assert.doesNotMatch(said.text, /^a\.txt$/m);
 });
 
+test("what was changed here meanwhile is not written over", {
+  skip,
+}, async () => {
+  await mkdir(join(folder, "src"));
+  for (const name of ["a [1].txt", "b.txt"])
+    await writeFile(join(folder, "src", name), "first\n");
+  const running = run(
+    'sleep 3; for f in src/*; do echo there > "$f"; done; echo new > src/c.txt',
+    { bring: ["src"] },
+  );
+  await until(async () => existsSync(join(await copy(), "src/b.txt")));
+  await writeFile(join(folder, "src/a [1].txt"), "mine\n");
+  const said = await running;
+  assert.match(said.text, /Left alone.*src\/a \[1\]\.txt/);
+  const now = (name: string) => readFile(join(folder, "src", name), "utf8");
+  assert.deepEqual(
+    [await now("a [1].txt"), await now("b.txt"), await now("c.txt")],
+    ["mine\n", "there\n", "new\n"],
+  );
+});
+
+test("nothing is removed there through a folder that is a link now", {
+  skip,
+}, async () => {
+  const other = join(base, "other");
+  await mkdir(other);
+  await writeFile(join(other, "b.txt"), "theirs");
+  await run(`rm -r src && ln -s ${other} src`);
+  await rm(join(folder, "src"), { recursive: true });
+  await run("true");
+  assert.equal(await readFile(join(other, "b.txt"), "utf8"), "theirs");
+});
+
 test("no secret or key goes along, and nothing outside the folder is brought", {
   skip,
 }, async () => {

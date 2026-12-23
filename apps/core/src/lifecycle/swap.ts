@@ -141,7 +141,7 @@ export function dataFolderOf(
 }
 
 /** Stops Core gracefully: SIGTERM lets running turns end (90 s by default), then it is killed. */
-export async function stopCore(core: Running): Promise<void> {
+export async function stopCore(core: Pick<Running, "pid">): Promise<void> {
   if (!alive(core.pid)) return;
   process.kill(core.pid, "SIGTERM");
   for (let waited = 0; alive(core.pid) && waited < 150_000; waited += 500)

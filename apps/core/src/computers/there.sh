@@ -81,9 +81,12 @@ end() {
 }
 main() {
   cd -- "$place/files" || exit 125
+  here=$(pwd -P)
   # What is gone on the other side since the last time goes here too; what was built here stays.
   [ -f ../sent ] && LC_ALL=C comm -23 ../sent ../sent.new | while IFS= read -r gone; do
-    rm -f -- "$gone" 2>/dev/null
+    # Not through a folder that is a link now.
+    case $gone in */*) at=/${gone%/*} ;; *) at= ;; esac
+    [ "$(cd -- "./$at" 2>/dev/null && pwd -P)" = "$here$at" ] && rm -f -- "$gone" 2>/dev/null
   done
   mv -f ../sent.new ../sent
   exec 3<&0 </dev/null
@@ -119,7 +122,15 @@ fi
 if [ $# -gt 0 ]; then
   from=()
   for path in "$@"; do from+=("$host:$place/files/./$path"); done
-  if rsync -rlptzR -s --safe-links --exclude=.git -e "${ssh[*]}" "${from[@]}" ./; then
+  # What was changed here since it was sent is newer than what the command started from.
+  touch "$tmp/newer"
+  for path in "$@"; do
+    [ -e "$path" ] && find "./$path" ! -type d -newer "$tmp/list" -print
+  done | sed 's|^\.||; s|//*|/|g' | sort -u >"$tmp/newer"
+  sed 's|[][*?\\]|\\&|g' "$tmp/newer" >"$tmp/leave"
+  [ -s "$tmp/newer" ] &&
+    say "Left alone, as they changed here meanwhile: $(head -5 "$tmp/newer" | sed 's|^/||' | paste -sd ' ' -)"
+  if rsync -rlptzR -s --safe-links --exclude=.git --exclude-from="$tmp/leave" -e "${ssh[*]}" "${from[@]}" ./; then
     say "Brought back: $*"
   else
     say "Not all of this could be brought back: $*"

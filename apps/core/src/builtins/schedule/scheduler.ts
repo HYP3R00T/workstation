@@ -3,7 +3,7 @@
 // The owner (the web app) and an agent (the `schedule` tool) use the same store.
 
 import { randomUUID } from "node:crypto";
-import { readFile } from "node:fs/promises";
+import { copyFile, readFile } from "node:fs/promises";
 import type {
   CreateSchedule,
   Provenance,
@@ -119,6 +119,8 @@ export class Scheduler {
   readonly #log: Logger;
   readonly #now: () => number;
   #items: Stored[] = [];
+  /** Of a newer version: kept as they are, for when it is back. */
+  #unread: unknown[] = [];
   /** Event rules that take what is there now as seen at their next look. */
   readonly #afresh = new Set<string>();
   /** The schedule whose run is going in a conversation. */
@@ -151,13 +153,17 @@ export class Scheduler {
     }
     try {
       const file = File.parse(JSON.parse(text));
-      // A record that no longer reads is dropped, and logged, rather than stopping Core.
+      // A record that does not read here is left alone.
       for (const raw of file.schedules) {
         const parsed = Stored.safeParse(raw);
         if (parsed.success) this.#items.push(parsed.data);
-        else this.#log.warn("dropped a schedule that could not be read");
+        else {
+          this.#unread.push(raw);
+          this.#log.warn("left a schedule alone that could not be read");
+        }
       }
     } catch (error) {
+      await copyFile(this.#path, `${this.#path}.unread`);
       this.#log.warn("could not read the schedules file", {
         error: String(error),
       });
@@ -174,7 +180,7 @@ export class Scheduler {
       .then(() =>
         writePrivateFile(
           this.#path,
-          `${JSON.stringify({ schedules: this.#items }, null, 2)}\n`,
+          `${JSON.stringify({ schedules: [...this.#items, ...this.#unread] }, null, 2)}\n`,
         ),
       );
     this.#saving = write;
