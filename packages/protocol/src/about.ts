@@ -35,6 +35,14 @@ export const UpdateCheck = z.object({
   message: z.string().optional(),
   /** An update is running now (Update now, or `workstation update`). */
   running: z.boolean().optional(),
+  /** The version that runs is on trial: no update comes until the owner keeps it or goes back. */
+  trial: z
+    .object({
+      commit: z.string(),
+      subject: z.string(),
+      startedAt: z.string(),
+    })
+    .optional(),
   /** How the last update ended. */
   last: z
     .object({ at: z.string(), ok: z.boolean(), detail: z.string() })
@@ -42,6 +50,9 @@ export const UpdateCheck = z.object({
 });
 
 export type UpdateCheck = z.infer<typeof UpdateCheck>;
+
+/** `GET /api/trial/back`: what going back from the trial would do, in words for the owner. */
+export type TrialWayBack = { to: string; text: string };
 
 export type UpdateOutcome = NonNullable<UpdateCheck["last"]>;
 

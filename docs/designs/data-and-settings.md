@@ -85,6 +85,8 @@ The trial is written down with the way back (`left.json`, `lifecycle/left.ts`), 
 
 A version from before trials existed cannot be tried: it could not say that it is one. Only the owner can start, keep or leave a trial. An agent commits the work and asks them to.
 
+While one runs, the status bar says Trial in the place of Update, with Keep and Go back in its pop-up; Preferences, About has the same. Go back says first what it costs. What is on trial comes from Core, so the notice is right also in a window that still shows the page from before.
+
 ## The installed app
 
 The Workstation the owner uses is an app in `~/.workstation/app`, never the folder it is developed in. Saving a file while developing therefore restarts nothing, and agents, who can write to the development folder, cannot change what runs ([Safety](safety.md)). What is in it, its command and its parts are in [The app and its parts](parts.md).

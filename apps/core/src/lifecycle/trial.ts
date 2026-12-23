@@ -6,6 +6,7 @@
 // the backup from before, and what was written since is set aside. Otherwise the older version goes on with everything.
 import { homedir } from "node:os";
 import {
+  type App,
   type AppAbout,
   appAt,
   packageIn,
@@ -44,8 +45,8 @@ export async function planTrial(home: Home, want?: string): Promise<Plan> {
   if (now === undefined) throw new Error("Workstation is not installed.");
   if (about === undefined)
     throw new Error("There is no folder of source to try a version from.");
-  const running = trialOf(app);
-  if (running !== undefined) throw new Error(heldBy(running));
+  const held = heldByTrial(app);
+  if (held !== undefined) throw new Error(held);
   const core = runningCore(home);
   if (core !== undefined && !isApp(core, home))
     throw new Error(`Workstation runs from ${core.cwd}. Stop it there first.`);
@@ -78,13 +79,13 @@ export const beginTrial = (
   ...{ marks: marksOf(data), newest: newestIn(data), former, before },
 });
 
-const heldBy = ({ commit }: Trial) =>
-  `A trial of ${short(commit)} is running. First: workstation keep, or workstation back`;
-
 /** Why the app cannot move to another version now. */
-export function heldByTrial(home: Home): string | undefined {
-  const trial = trialOf(appAt(home.app));
-  return trial && heldBy(trial);
+export function heldByTrial(app: App): string | undefined {
+  const trial = trialOf(app);
+  return (
+    trial &&
+    `A trial of ${short(trial.commit)} is running. First: workstation keep, or workstation back`
+  );
 }
 
 export type WayBack = {

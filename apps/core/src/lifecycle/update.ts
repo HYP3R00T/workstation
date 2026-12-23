@@ -313,8 +313,8 @@ async function endedTrial(home: Home, app: App): Promise<Outcome> {
 }
 
 /** No other version comes while one is on trial; what one that is over left behind goes. */
-async function noTrial(home: Home, app: App): Promise<Outcome | undefined> {
-  const held = heldByTrial(home);
+async function noTrial(app: App): Promise<Outcome | undefined> {
+  const held = heldByTrial(app);
   if (held !== undefined) return { ok: false, step: "start", detail: held };
   await forgetTrial(app);
   return undefined;
@@ -335,7 +335,7 @@ export async function installPackage(
   const folder = join(app.versions, about.commit.slice(0, 12) || about.version);
   if (versionAt(app, "current")?.folder === folder)
     return { ok: true, step: "start", detail: "It is installed." };
-  const held = await noTrial(home, app);
+  const held = await noTrial(app);
   if (held !== undefined) return held;
   rmSync(folder, { recursive: true, force: true });
   mkdirSync(app.build, { recursive: true, mode: 0o700 });
@@ -407,7 +407,7 @@ async function updateCore(
 ): Promise<Outcome> {
   await fenceFor(home);
   const [app, about] = await prepareApp(home, source);
-  const held = await noTrial(home, app);
+  const held = await noTrial(app);
   if (held !== undefined) return held;
   const now = versionAt(app, "current")?.commit;
   const target = await finished(about.source, want ?? about.branch, now);

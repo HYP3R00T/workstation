@@ -5,9 +5,21 @@ import { openSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { UpdateCheck, UpdateOutcome } from "@workstation/protocol";
+import type {
+  TrialWayBack,
+  UpdateCheck,
+  UpdateOutcome,
+} from "@workstation/protocol";
 import { lastLine } from "../lifecycle/backup.ts";
-import { lockHeld } from "../lifecycle/lock.ts";
+import { trialOf } from "../lifecycle/left.ts";
+import { lockHeld, oneAtATime } from "../lifecycle/lock.ts";
+import type { Outcome } from "../lifecycle/swap.ts";
+import {
+  asideText,
+  heldByTrial,
+  keepTrial,
+  wayBack,
+} from "../lifecycle/trial.ts";
 import { RequestError } from "../shared/errors.ts";
 import {
   APP,
@@ -17,7 +29,7 @@ import {
   readJson,
 } from "../storage/app.ts";
 import type { Home } from "../storage/home.ts";
-import { type Finished, finished } from "../worktrees/finished.ts";
+import { type Finished, finished, noUpdate } from "../worktrees/finished.ts";
 
 const NO_APP =
   "This Workstation runs from a folder of code, which does not update itself.";
@@ -25,8 +37,8 @@ const NO_APP =
 /** How often Core looks on its own: the status bar shows when there is an update. */
 const CHECK_EVERY_MS = 60 * 60 * 1000;
 
-const updateRuns = (home: Home): boolean =>
-  lockHeld(join(home.core, "update.lock"));
+const lockOf = (home: Home) => join(home.core, "update.lock");
+const updateRuns = (home: Home): boolean => lockHeld(lockOf(home));
 
 export const lastUpdate = async (
   home: Home,
@@ -43,24 +55,40 @@ export async function nextVersion(want?: string): Promise<Finished> {
   const now = packageIn(CODE)?.commit;
   if (about === undefined || now === undefined)
     throw new RequestError(409, NO_APP);
+  const held = APP && heldByTrial(APP);
+  if (held !== undefined) throw new RequestError(409, held);
   return finished(about.source, want ?? about.branch, now);
 }
 
-/** Starts the update apart from Core, which it restarts; its output goes to the logs. */
-export async function startUpdate(home: Home, commit?: string): Promise<void> {
-  if (APP === undefined) throw new RequestError(409, NO_APP);
+/** Runs a program that moves the app, apart from Core, which it restarts; its output goes to the logs. */
+async function apart(home: Home, program: string, args: string[]) {
   if (updateRuns(home)) throw new RequestError(409, "An update is running.");
   await mkdir(home.logs, { recursive: true });
   const log = openSync(join(home.logs, "update.log"), "a", 0o600);
-  spawn(
-    process.execPath,
-    [
-      fileURLToPath(new URL("../cli/update.ts", import.meta.url)),
-      ...(commit === undefined ? [] : [commit]),
-      ...["--home", home.root],
-    ],
-    { cwd: CODE, detached: true, stdio: ["ignore", log, log] },
-  ).unref();
+  spawn(program, args, {
+    ...{ cwd: CODE, detached: true, stdio: ["ignore", log, log] },
+    env: { ...process.env, WORKSTATION_HOME: home.root },
+  }).unref();
+}
+
+export async function startUpdate(home: Home, commit?: string): Promise<void> {
+  if (APP === undefined) throw new RequestError(409, NO_APP);
+  const held = heldByTrial(APP);
+  if (held !== undefined) throw new RequestError(409, held);
+  await apart(home, process.execPath, [
+    fileURLToPath(new URL("../cli/update.ts", import.meta.url)),
+    ...(commit === undefined ? [] : [commit]),
+    ...["--home", home.root],
+  ]);
+}
+
+/** As the command does: the version from before runs it. */
+async function leaveTrial(home: Home): Promise<void> {
+  if (APP === undefined || trialOf(APP) === undefined)
+    throw new RequestError(409, "No trial is running.");
+  await apart(home, join(APP.previous, "bin/workstation"), [
+    ...["back", "--yes", "--json"],
+  ]);
 }
 
 export class Updates {
@@ -86,9 +114,13 @@ export class Updates {
   async check(): Promise<UpdateCheck> {
     const at = Date.now();
     try {
-      const { commit, branch, subjects, newer } = await nextVersion();
+      const next = await nextVersion();
+      const { commit, branch, subjects, newer, lacks } = next;
       this.#last = !newer
-        ? { at, status: "current", upstream: branch }
+        ? {
+            ...{ at, status: "current", upstream: branch },
+            ...(lacks > 0 && { message: noUpdate(next) }),
+          }
         : {
             ...{ at, status: "behind", upstream: branch },
             latest: commit.slice(0, 7),
@@ -106,6 +138,8 @@ export class Updates {
   /** The last look with what is happening now. */
   async state(): Promise<UpdateCheck> {
     const last = await lastUpdate(this.#home);
+    const trial = APP && trialOf(APP);
+    const { subject = "" } = packageIn(CODE) ?? {};
     return {
       ...(this.#last ?? {
         ...{ at: 0, status: "unknown" as const },
@@ -113,12 +147,42 @@ export class Updates {
       }),
       running: updateRuns(this.#home),
       ...(last === undefined ? {} : { last }),
+      ...(trial && {
+        trial: {
+          ...{ commit: trial.commit.slice(0, 7), subject },
+          startedAt: trial.startedAt,
+        },
+      }),
     };
   }
 
   /** Update now: the owner's click. */
   async run(): Promise<UpdateCheck> {
     await startUpdate(this.#home);
+    return { ...(await this.state()), running: true };
+  }
+
+  /** What going back from the trial would do. */
+  async wayBack(): Promise<TrialWayBack> {
+    const way = APP && (await wayBack(this.#home));
+    if (way === undefined) throw new RequestError(409, "No trial is running.");
+    return { to: way.to.slice(0, 7), text: asideText(way) };
+  }
+
+  /** Keep, on the trial's notice. */
+  async keep(): Promise<UpdateCheck> {
+    const outcome = await oneAtATime<Outcome>(
+      lockOf(this.#home),
+      { ok: false, step: "start", detail: "An update is running." },
+      () => keepTrial(this.#home),
+    );
+    if (!outcome.ok) throw new RequestError(409, outcome.detail);
+    return this.check();
+  }
+
+  /** Go back, there. */
+  async back(): Promise<UpdateCheck> {
+    await leaveTrial(this.#home);
     return { ...(await this.state()), running: true };
   }
 }

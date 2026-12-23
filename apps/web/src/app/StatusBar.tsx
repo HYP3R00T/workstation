@@ -4,11 +4,16 @@
 // message box. A count shows only while there is something to count. No view toggles: the panes are opened from where
 // they belong (the toolbox from the thread's bar, the terminal from the toolbox).
 import type { UpdateCheck, Workspace } from "@workstation/protocol";
-import { cn, Hint, StatusDot, StatusIcon } from "@workstation/ui";
-import { ArrowUpCircleIcon, LayoutGridIcon } from "lucide-react";
+import { cn, ErrorLine, Hint, StatusDot, StatusIcon } from "@workstation/ui";
+import {
+  ArrowUpCircleIcon,
+  FlaskConicalIcon,
+  LayoutGridIcon,
+} from "lucide-react";
 import type { ReactNode } from "react";
 import { STATUS as CONNECTION } from "@/components/status.ts";
 import { useNeedsYou } from "@/features/inbox/inbox-entries.ts";
+import { useTrial } from "@/features/preferences/use-trial.tsx";
 import { useFetched } from "@/lib/use-fetched.ts";
 import type { Status } from "@/state/connection.ts";
 import {
@@ -21,10 +26,10 @@ import {
   useSwitchAt,
   useUsageDays,
 } from "@/state/machine.ts";
-import { runState } from "@/state/run-state.ts";
+import { elapsed, runState } from "@/state/run-state.ts";
 import { useShell } from "@/state/shell.ts";
 import { MachinePopup } from "./MachinePopup.tsx";
-import { Readout, SEGMENT } from "./Readout.tsx";
+import { PopupHeader, Readout, SEGMENT } from "./Readout.tsx";
 import { TokensPopup } from "./TokensPopup.tsx";
 import { NeedsYouPopup, RunningPopup } from "./WorkPopups.tsx";
 
@@ -58,10 +63,14 @@ export function StatusBar({
     (item) => item.archived !== true && runState(item, false).kind === "parked",
   );
   // Core checks for an update every few hours; this reads its last answer now and then.
-  const update = useFetched<UpdateCheck>(
+  const updates = useFetched<UpdateCheck>(
     "/api/about/updates",
-    10 * 60 * 1000,
-  ).value;
+    60 * 1000,
+    // Another version may be there after a restart.
+    status,
+  );
+  const update = updates.value;
+  const trial = useTrial(update, updates.reload);
   return (
     <footer
       // The same solid surface as the rail, so the two frame the page together; a hairline marks where they meet it.
@@ -138,7 +147,37 @@ export function StatusBar({
         </Segment>
       )}
       <div className="flex-1" />
-      {update?.status === "behind" || update?.running === true ? (
+      {trial.dialog}
+      {update?.trial !== undefined ? (
+        <Readout
+          title="Trial"
+          align="end"
+          className="text-foreground"
+          onClick={() => shell.openPreferences("about")}
+          popup={() => (
+            <div className="flex flex-col gap-2">
+              <PopupHeader
+                title={`Trying ${update.trial?.commit}`}
+                aside={elapsed(
+                  Date.now() - Date.parse(update.trial?.startedAt ?? ""),
+                )}
+              />
+              <p className="line-clamp-2 text-muted-foreground">
+                {update.trial?.subject}
+              </p>
+              {trial.problem === undefined ? null : (
+                <ErrorLine>{trial.problem}</ErrorLine>
+              )}
+              <div className="flex justify-end">{trial.buttons}</div>
+            </div>
+          )}
+        >
+          <FlaskConicalIcon
+            className={cn("size-3", update.running === true && "animate-pulse")}
+          />
+          {update.running === true ? "Going back" : "Trial"}
+        </Readout>
+      ) : update?.status === "behind" || update?.running === true ? (
         <Segment
           className="text-foreground"
           onClick={() => shell.openPreferences("about")}

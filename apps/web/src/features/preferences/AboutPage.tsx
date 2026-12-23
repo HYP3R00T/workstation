@@ -23,6 +23,7 @@ import { here } from "@/lib/here.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
 import { version as webVersion } from "../../../package.json";
 import { Previews } from "./Previews.tsx";
+import { useTrial } from "./use-trial.tsx";
 
 const PI_REPO = "https://github.com/earendil-works/pi";
 
@@ -199,14 +200,29 @@ function Updates() {
     );
     fetched.reload();
   };
+  const trial = useTrial(shown, () => {
+    setCheck(undefined);
+    fetched.reload();
+  });
   const running = shown?.running === true;
+  if (shown?.trial !== undefined)
+    return (
+      <Fact title="Trial" action={trial.buttons}>
+        {running
+          ? "Going back. Workstation restarts."
+          : (trial.problem ??
+            `You are trying ${shown.trial.commit}: ${shown.trial.subject}`)}
+        {trial.dialog}
+      </Fact>
+    );
   const last = shown?.last;
   const text = running
     ? "Making and trying the new version. Then Workstation restarts."
     : shown === undefined || shown.at === 0
       ? "Not checked yet."
       : shown.status === "current"
-        ? `Up to date with ${shown.upstream ?? "its source"}.`
+        ? (shown.message ??
+          `Up to date with ${shown.upstream ?? "its source"}.`)
         : shown.status === "behind"
           ? `${shown.ahead ?? "New"} ${shown.ahead === 1 ? "change" : "changes"} on ${shown.upstream ?? "its source"}, up to ${shown.latest ?? "now"}.`
           : (shown.message ?? "Could not tell.");

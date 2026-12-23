@@ -36,6 +36,10 @@ export function machineRoutes({ on, options }: Api): void {
   on("GET", "/api/about/updates", () => updates.state());
   on("POST", "/api/about/updates", () => updates.check());
   on("POST", "/api/about/update", () => updates.run(), 202);
+  // A trial: what going back would cost, and the owner's Keep and Go back.
+  on("GET", "/api/trial/back", () => updates.wayBack());
+  on("POST", "/api/trial/keep", () => updates.keep());
+  on("POST", "/api/trial/back", () => updates.back(), 202);
   // Backups: made and restored apart from Core. A restore restarts it.
   on("GET", "/api/backups", () => options.backups.state());
   on("POST", "/api/backups", () => options.backups.make(), 202);

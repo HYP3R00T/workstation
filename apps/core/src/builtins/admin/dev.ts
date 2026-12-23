@@ -35,7 +35,7 @@ async function askUpdate(
   const said = await askPerson(
     {
       title: `Update Workstation to ${commit}?`,
-      message: `It restarts once running answers have ended, and goes back by itself if it does not run well.\n\n${next.subjects.map((subject) => `- ${subject}`).join("\n")}`,
+      message: `It restarts once running answers have ended, and goes back by itself if it does not run well.${next.lacks ? ` It leaves out ${next.lacks} ${next.lacks === 1 ? "change" : "changes"} that run now.` : ""}\n\n${next.subjects.map((subject) => `- ${subject}`).join("\n")}`,
       kind: "confirm",
     },
     "Preferences, About",

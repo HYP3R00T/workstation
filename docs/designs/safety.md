@@ -160,7 +160,7 @@ What this leaves open: without bubblewrap the fence is not there, and an agent's
 ## What it does not stop
 
 - **An agent changing code that runs outside the fence later.** Everything here is a file of the owner's that agents can write:
-  - What an update brings. It is code agents wrote, and once it runs it has everything Core has. That is why only the owner's yes starts one, on a card that names the commit and its changes. A version on trial is the same, and has no card: the owner starts it in a terminal.
+  - What an update brings. It is code agents wrote, and once it runs it has everything Core has. That is why only the owner's yes starts one, on a card that names the commit and its changes. A version on trial is the same, and has no card: the owner starts it in a terminal. An agent's command cannot write to the app's folder, and a preview's page may not ask for Keep or Go back.
   - Workstation's development folder, for whoever runs its scripts there by hand or starts Core from it, as `mise run server` does on data of its own. `workstation` starts nothing from there.
   - The way to the command. Its file cannot change, but `~/.local/bin` is a folder of the owner's: an agent could move all of it away and put another in its place, or put another `workstation` first through a shell's start files. Start at login runs the app itself. `~/.workstation/app/current/bin/workstation` is the command by a path no agent can change.
   - The systemd service of Start at login, programs that start with the desktop, and a shell's start files, which the terminal panel reads too.
