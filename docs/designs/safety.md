@@ -38,6 +38,12 @@ What is left: the page can look like something it is not, which is why the mark 
 
 `apps/core/src/fence/fence.test.ts` tries each of these as an attack, `lifecycle/update.test.ts` the installed app, and `planted.test.ts` what an agent leaves for Core to pick up.
 
+## Installing
+
+What comes into Workstation itself waits for a yes on a card that says what it is: an add-on, an MCP server, a tool, a hook. A program for the whole computer needs `sudo`, which the fence does not have, so only the owner can install one. In a project's sandbox nothing lands outside the project's own folders and caches.
+
+What is left is a package in a project's folder, which is ordinary work, and a program in the owner's home folder, such as with `npm install --global`, in a project without the sandbox. Agents are told to ask before the second, and nothing enforces it: a file can get there in too many ways for a list of commands to hold, and one folder that can only be read would leave the others. Run in a sandbox is the answer where that matters.
+
 ## A project's sandbox
 
 The fence keeps programs from answering for the owner; it does not keep them from the owner's files. A project can ask for more with Run in a sandbox, in its settings (`fence/sandbox.ts`). It goes over the fence, is bubblewrap's work too, and goes by the folder something runs in. So it holds commands, background commands, hooks, tools from files, MCP servers, the agents' browser and the git that Core runs there, and the file tools follow the same rule.
