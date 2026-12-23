@@ -506,7 +506,8 @@ describe("the installed app, from everything that runs what agents write", {
     const said = JSON.stringify(
       (await s.request("GET", "/api/studios/changer/api/try")).body,
     );
-    assert.match(said, /EROFS.*IT RAN/);
+    // In a home folder, of which a studio sees nothing, it is not even there.
+    assert.match(said, /(?:EROFS|ENOENT).*IT RAN/);
     assert.doesNotMatch(said, /CHANGED/);
     await unchanged();
   });

@@ -249,10 +249,6 @@ function mounts(
   }
   if (place !== undefined && existsSync(join(place, "ssh")))
     args.push("--ro-bind", join(place, "ssh"), SSH);
-  // A sandbox has a temporary folder of its own.
-  for (const path of tellers())
-    if (box === undefined || (box.shows(path) && !within(path, tmpdir())))
-      args.push(...without(realSync(path)));
   const shown = (paths: readonly string[]) =>
     paths.filter(
       (path) => existsSync(path) && (box === undefined || box.shows(path)),
@@ -272,6 +268,11 @@ function mounts(
   // A mount of the folder round a held file would cut it off for links and moves, which package managers make.
   for (const path of [...readOnly, ...shown(all.held)])
     args.push("--ro-bind", path, path);
+  // From here on things are taken out. That comes last: a folder mounted above would show again what is in it.
+  if (box !== undefined) args.push(...box.out);
+  for (const path of tellers())
+    if (box === undefined || (box.shows(path) && !box.apart(path)))
+      args.push(...without(realSync(path)));
   for (const path of hidden) args.push(...without(path));
   // A browser started inside finds an empty profile there, which it can use.
   for (const path of shown(signIns())) args.push(...without(path, true));
