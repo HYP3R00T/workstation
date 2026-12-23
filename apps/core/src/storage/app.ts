@@ -76,6 +76,8 @@ export type Part = {
   arch: string;
   /** What starts it, from its folder. */
   program: string;
+  /** Its picture among the computer's applications, from its folder. */
+  icon?: string;
 };
 
 export const appAt = (root: string): App => {

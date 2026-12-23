@@ -51,6 +51,7 @@ import { openSide, sideNow, useSide } from "@/state/side.ts";
 import { placeOf, storedSelection, storeSelection } from "@/state/workspace.ts";
 import { AppCommands } from "./commands.ts";
 import type { CoordinatorControl } from "./coordinator-control.ts";
+import { DesktopNews } from "./DesktopNews.tsx";
 import { ProjectSettingsHost, StudiosHost } from "./hosts.tsx";
 import { Preferences } from "./Preferences.tsx";
 import { Rail } from "./Rail.tsx";
@@ -65,6 +66,7 @@ import {
 } from "./SplitView.tsx";
 import { StatusBar } from "./StatusBar.tsx";
 import { ShellLayout } from "./shell.tsx";
+import { WindowCommands } from "./window-commands.ts";
 
 export type Conversation = ReturnType<typeof useConversation> & {
   /** Opens another conversation. */
@@ -460,6 +462,8 @@ function Workbench({ conversation }: { conversation: Conversation }) {
                 conversation={conversation}
                 onShowChat={showStudioChat}
               />
+              <WindowCommands conversation={conversation} />
+              <DesktopNews />
               <NoticeLine />
               <HookQuestion />
               <TraceDialog />

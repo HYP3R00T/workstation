@@ -26,6 +26,7 @@ import type { AgentRef } from "@/state/agents.ts";
 import { usePreferences } from "@/state/preferences.tsx";
 import { onPrefill, takePrefill } from "@/state/prefill.ts";
 import type { SkillRef } from "@/state/skills.ts";
+import { useKeepTyped } from "@/state/typed.ts";
 import { AddMenu } from "./AddMenu.tsx";
 import { AttachedRow } from "./AttachedRow.tsx";
 import { ComposerButtons } from "./ComposerButtons.tsx";
@@ -91,6 +92,7 @@ export function Composer({
 }) {
   const [whenBusy, setWhenBusy] = useState<WhenBusy>("steer");
   const [draft, setDraft] = useState("");
+  useKeepTyped(draft);
   const [highlight, setHighlight] = useState(0);
   const [problem, setProblem] = useState<string>();
   const [picking, setPicking] = useState(false);

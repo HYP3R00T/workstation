@@ -56,6 +56,8 @@ export type Home = {
   /** The installed app, which the owner's Core runs from (storage/app.ts), and its command. No agent can change them. */
   readonly app: string;
   readonly command: string;
+  /** The desktop app among the computer's own applications. No agent can change it: the owner starts what it names. */
+  readonly launcher: string;
   /** What the desktop app keeps, its sign-in among it: out of agents' reach. */
   readonly desktop: string;
   /** Core's log files. */
@@ -122,6 +124,9 @@ export function resolveHome(
     command: isUsual({ root })
       ? join(homedir(), ".local", "bin", "workstation")
       : join(root, "app", "workstation"),
+    launcher: isUsual({ root })
+      ? join(homedir(), ".local/share/applications/workstation.desktop")
+      : join(root, "app", "workstation.desktop"),
     desktop: join(core, "desktop"),
     logs: join(root, "logs"),
     studios: join(root, "studios"),
@@ -227,7 +232,7 @@ export function guardedOf(home: Home, data: DataFolder): Guarded {
       ...[data.settings, data.marker, home.discovery],
       ...new Set([home.app, join(usual, "app")]),
     ],
-    held: [resolveHome(usual).command],
+    held: [resolveHome(usual).command, resolveHome(usual).launcher],
   };
 }
 

@@ -10,7 +10,7 @@ Inside, everything is as usual, except:
 
 - **Core's keys and records are not there:** the owner token, browser sessions, sign-ins to models, the secrets and their key, the yeses, the logs and Core's backups, all in `~/.workstation`, and the conversation store in `state/`.
 - **The settings can only be read.** Agents change a setting with the admin tools, which refuse what is the owner's to change.
-- **The installed app can only be read,** with its Node, its older versions, the link to the one that runs and the desktop app. It is apart from the folder Workstation is developed in ([The installed app](data-and-settings.md#the-installed-app)). The file of the command, `~/.local/bin/workstation`, can only be read too.
+- **The installed app can only be read,** with its Node, its older versions, the link to the one that runs and the desktop app. It is apart from the folder Workstation is developed in ([The installed app](data-and-settings.md#the-installed-app)). The file of the command, `~/.local/bin/workstation`, and the desktop app's entry among the applications can only be read too.
 - **Browsers' profiles are empty,** since they hold the sign-in to Workstation.
 - **Nothing else can be asked to run a program outside:** the desktop and its launchers, systemd, Docker, Podman, tmux and `sudo`. The desktop bus passes through a filter (`xdg-dbus-proxy`) that lets only the keyring and notifications through, because git and gh keep their sign-ins in the keyring.
 - **Core and other programs outside cannot be looked into** with a debugger or through `/proc`.
@@ -37,6 +37,18 @@ What is left: the page can look like something it is not, which is why the mark 
 `admin_merge` runs outside the fence with git and gh, so it runs only from the installed app, with its script and its Node; the checks of what it merges run inside. An update runs what it builds inside the fence too, where that can write only to its own new version (`lifecycle/update.ts`).
 
 `apps/core/src/fence/fence.test.ts` tries each of these as an attack, `lifecycle/update.test.ts` the installed app, and `planted.test.ts` what an agent leaves for Core to pick up.
+
+## The desktop app
+
+The desktop app holds a sign-in as a browser does, and it is a program that can be started with switches. So:
+
+- **What it keeps is out of agents' reach,** in `core/desktop`: its cookies, and the socket on which a second start speaks to the one that runs. The app moves that socket out of `/tmp` itself.
+- **It is started with three arguments and no others.** Anything else ends it before it opens a window or a port. What would make Node of it, or open its inspector by a signal or a variable, is taken out of the program (Electron's fuses).
+- **The page is a page:** in Chromium's sandbox, without Node, and with the few calls of `src/bridge.ts`, which the app answers only to the top frame of the owner's own Workstation.
+- **It loads from Core's address alone.** Links to other sites open in the owner's browser, and every other request is refused, another port of this computer included.
+- **A preview has a window of its own,** with its own storage, no bridge, and a bar that says Preview. The bar is the app's: agents wrote the page, and it could paint over anything in it.
+
+An agent can start the app, but inside the fence it finds no sign-in and does not reach the window that is open. `apps/desktop/src/fence.test.ts` tries these on the packed app, and `reach.test.ts` and `arguments.test.ts` the rules.
 
 ## A project's sandbox
 

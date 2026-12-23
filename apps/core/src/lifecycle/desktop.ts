@@ -14,6 +14,7 @@ import {
   renameSync,
   rmSync,
   symlinkSync,
+  writeFileSync,
 } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { Readable, Transform } from "node:stream";
@@ -147,10 +148,35 @@ export async function closeDesktop(home: Home): Promise<boolean> {
   return true;
 }
 
+/** The app among the computer's applications. It starts the command, which knows the version to open. */
+function launch(home: Home, part: Part): void {
+  if (process.platform !== "linux") return;
+  // As the desktop entry format asks: quoted, with its own marks escaped, and % doubled.
+  const command = `"${home.command.replace(/["`$\\]/g, "\\$&")}"`
+    .replaceAll("\\", "\\\\")
+    .replaceAll("%", "%%");
+  const icon = part.icon && join(desktopOf(home).current, part.icon);
+  mkdirSync(dirname(home.launcher), { recursive: true });
+  writeFileSync(
+    home.launcher,
+    `${[
+      "[Desktop Entry]",
+      "Type=Application",
+      "Name=Workstation",
+      "Comment=Your agents, projects and studios",
+      `Exec=${command} desktop open`,
+      ...(icon ? [`Icon=${icon}`] : []),
+      "Categories=Development;",
+      "StartupWMClass=workstation",
+    ].join("\n")}\n`,
+  );
+}
+
 /** Takes the app away. What it kept stays, as the owner's data does. */
 export async function removeDesktop(home: Home): Promise<void> {
   await closeDesktop(home);
   rmSync(desktopOf(home).root, { recursive: true, force: true });
+  rmSync(home.launcher, { force: true });
 }
 
 async function checksum(file: string): Promise<string> {
@@ -233,6 +259,7 @@ export async function installDesktop(
     rmSync(folder, { recursive: true, force: true });
     renameSync(fresh, folder);
     point(current, folder);
+    launch(home, part);
     // The one from before may still run, and is what going back needs.
     for (const name of readdirSync(versions))
       if (![folder, before].includes(join(versions, name)))

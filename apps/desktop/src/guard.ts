@@ -1,0 +1,80 @@
+// What a page in the app may reach and ask for: its own Workstation and nothing else. The page is the owner's, but it
+// shows what agents write, and here a mistake in it would have the owner's sign-in.
+import { type Session, shell, type WebContents } from "electron";
+import { isOutside, mayLoad } from "./reach.ts";
+
+/** What the page uses: the notifications of Preferences, copying, dictation and keeping the screen on. */
+const ALLOWED = new Set([
+  "notifications",
+  "clipboard-sanitized-write",
+  "fullscreen",
+  "screen-wake-lock",
+]);
+
+export function openOutside(url: string): void {
+  if (isOutside(url)) void shell.openExternal(url);
+}
+
+/** Holds a session to one Workstation, whose address `origin` gives once it is known. */
+export function guardSession(
+  session: Session,
+  origin: () => string | undefined,
+  own: string,
+): void {
+  session.webRequest.onBeforeRequest((details, answer) =>
+    answer({ cancel: !mayLoad(details.url, origin(), own) }),
+  );
+  const isPage = (url: string | undefined) =>
+    url !== undefined && URL.canParse(url) && new URL(url).origin === origin();
+  session.setPermissionRequestHandler((_page, what, answer, details) => {
+    const audio =
+      what === "media" &&
+      "mediaTypes" in details &&
+      details.mediaTypes?.every((type) => type === "audio") === true;
+    answer(
+      details.isMainFrame &&
+        isPage(details.requestingUrl) &&
+        (ALLOWED.has(what) || audio),
+    );
+  });
+  session.setPermissionCheckHandler(
+    (_page, what, from, details) =>
+      isPage(from) &&
+      details.isMainFrame &&
+      (ALLOWED.has(what) ||
+        (what === "media" && details.mediaType === "audio")),
+  );
+  session.setDevicePermissionHandler(() => false);
+}
+
+/** Keeps a page at its Workstation; links to elsewhere open in the owner's browser. */
+export function guardPage(
+  page: WebContents,
+  origin: () => string | undefined,
+): void {
+  const here = (url: string) =>
+    URL.canParse(url) && new URL(url).origin === origin();
+  const stay = (event: { preventDefault(): void }, url: string) => {
+    if (here(url)) return;
+    event.preventDefault();
+    openOutside(url);
+  };
+  page.on("will-navigate", (event) => stay(event, event.url));
+  page.on("will-redirect", (event) => {
+    if (event.isMainFrame) stay(event, event.url);
+  });
+  page.on("will-attach-webview", (event) => event.preventDefault());
+  page.setWindowOpenHandler(({ url }) => {
+    // A picture of the owner's, for example, which only a window that is signed in can show.
+    if (here(url))
+      return {
+        action: "allow",
+        overrideBrowserWindowOptions: { autoHideMenuBar: true },
+      };
+    openOutside(url);
+    return { action: "deny" };
+  });
+  page.on("did-create-window", (window) =>
+    guardPage(window.webContents, origin),
+  );
+}

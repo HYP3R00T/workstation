@@ -1,0 +1,20 @@
+{
+  "name": "@workstation/desktop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The desktop app: a window on the page Core serves",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc",
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "@electron/fuses": "^2.0.0",
+    "@types/node": "catalog:",
+    "@workstation/protocol": "workspace:*",
+    "electron": "45.8.2",
+    "rolldown": "1.4.0",
+    "typescript": "catalog:"
+  }
+}

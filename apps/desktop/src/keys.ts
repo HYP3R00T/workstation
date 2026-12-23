@@ -1,0 +1,65 @@
+// What a browser gives every page and an app has to bring itself: zoom, full screen, reload, and the menu of the right
+// mouse button. All other keys, Ctrl+T, Ctrl+N, Ctrl+W and Ctrl+Tab among them, go to the page and its commands.
+import {
+  app,
+  type BaseWindow,
+  clipboard,
+  Menu,
+  type MenuItemConstructorOptions,
+  type WebContents,
+} from "electron";
+import { openOutside } from "./guard.ts";
+import { isOutside } from "./reach.ts";
+
+type Key = { key: string; control: boolean; alt: boolean; shift: boolean };
+export type Deed = "in" | "out" | "usual" | "full" | "reload" | "quit";
+
+export function deedOf({ key, control, alt, shift }: Key): Deed | undefined {
+  if (alt) return undefined;
+  if (!control) return { F11: "full", F5: "reload" }[key] as Deed | undefined;
+  if (key === "+" || key === "=") return "in";
+  if (shift) return undefined;
+  return { "-": "out", "0": "usual", r: "reload", q: "quit" }[key] as
+    | Deed
+    | undefined;
+}
+
+export function bringKeys(window: BaseWindow, page: WebContents): void {
+  page.on("before-input-event", (event, input) => {
+    if (input.type !== "keyDown") return;
+    const deed = deedOf(input);
+    if (deed === undefined) return;
+    event.preventDefault();
+    if (deed === "in")
+      page.setZoomLevel(Math.min(page.getZoomLevel() + 0.5, 5));
+    else if (deed === "out")
+      page.setZoomLevel(Math.max(page.getZoomLevel() - 0.5, -4));
+    else if (deed === "usual") page.setZoomLevel(0);
+    else if (deed === "full") window.setFullScreen(!window.isFullScreen());
+    else if (deed === "reload") page.reload();
+    else app.quit();
+  });
+  // Not there when the page shows a menu of its own.
+  page.on("context-menu", (_event, at) => {
+    const items: MenuItemConstructorOptions[] = [];
+    if (isOutside(at.linkURL))
+      items.push(
+        { label: "Open link", click: () => openOutside(at.linkURL) },
+        { label: "Copy link", click: () => clipboard.writeText(at.linkURL) },
+      );
+    if (at.mediaType === "image" && at.hasImageContents)
+      items.push({
+        label: "Copy image",
+        click: () => page.copyImageAt(at.x, at.y),
+      });
+    if (at.isEditable)
+      items.push(
+        { role: "cut", enabled: at.editFlags.canCut },
+        { role: "copy", enabled: at.editFlags.canCopy },
+        { role: "paste", enabled: at.editFlags.canPaste },
+        { role: "selectAll" },
+      );
+    else if (at.selectionText.trim() !== "") items.push({ role: "copy" });
+    if (items.length > 0) Menu.buildFromTemplate(items).popup({ window });
+  });
+}
