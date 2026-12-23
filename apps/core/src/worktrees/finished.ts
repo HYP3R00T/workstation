@@ -82,6 +82,6 @@ export function noUpdate({ branch, lacks, subjects }: Finished): string {
   const changes = (count: number) =>
     `${count} ${count === 1 ? "change" : "changes"}`;
   return subjects.length === 0
-    ? `Already up to date. ${branch} does not have ${changes(lacks)} that run here yet.`
-    : `${branch} has ${changes(subjects.length)} for you, but not ${changes(lacks)} that run here. To move anyway: workstation update ${branch}`;
+    ? `Already up to date. ${branch} does not have ${changes(lacks)} running here yet.`
+    : `${branch} has ${changes(subjects.length)} for you, but not ${changes(lacks)} running here. To move anyway: workstation update ${branch}`;
 }

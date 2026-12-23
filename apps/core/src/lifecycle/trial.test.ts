@@ -322,7 +322,7 @@ describe("a trial", { skip }, () => {
     assert.equal((await keepTrial(home)).ok, false);
     assert.match(
       (await update(home)).detail,
-      /up to date\. main does not have 1 change that run/,
+      /up to date\. main does not have 1 change running here/,
     );
     commit("main went on");
     assert.match(
