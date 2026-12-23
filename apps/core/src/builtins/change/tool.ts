@@ -26,14 +26,12 @@ function question(path: string, folder: boolean, why: string): AskQuestion {
   return {
     title: `Let me change ${shortPath(path)}?`,
     message: [
-      why
-        .split("\n")
-        .map((line) => `> ${line}`)
-        .join("\n"),
       folder
         ? "Everything in this folder, in this conversation, for a day."
         : "This file, in this conversation, for a day.",
       ...startsLine(path),
+      // Last, so that no words of the agent's stand before Core's.
+      `Why: ${why}`,
     ].join("\n\n"),
     kind: "confirm",
     cardOnly: true,

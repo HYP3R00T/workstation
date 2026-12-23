@@ -28,8 +28,7 @@ export function MayChange({
             key={path}
             icon={<FolderPenIcon />}
             title={name}
-            meta={`until ${time.format(until)}`}
-            hint={path}
+            hint={`${path}\nUntil ${time.format(until)}`}
             actions={
               <IconButton
                 danger

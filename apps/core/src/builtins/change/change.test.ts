@@ -93,7 +93,10 @@ test("a yes to a folder opens it to commands and files, in that conversation alo
     { path: "~/Documents", why: "To sort your letters by year." },
     (question) => {
       assert.equal(question.title, "Let me change ~/Documents?");
-      assert.match(question.message ?? "", /> To sort your letters by year\./);
+      assert.match(
+        question.message ?? "",
+        /\n\nWhy: To sort your letters by year\.$/,
+      );
       assert.match(question.message ?? "", /Everything in this folder/);
       assert.doesNotMatch(question.message ?? "", /start programs/);
       assert.equal(question.cardOnly, true);
