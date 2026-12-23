@@ -5,7 +5,7 @@ import { stat } from "node:fs/promises";
 import { join } from "node:path";
 import type { FolderFile } from "@workstation/protocol";
 import { readOpen } from "../fence/guard.ts";
-import { projectDirs } from "./scan.ts";
+import { projectDirs } from "../shared/places.ts";
 
 const NAMES = ["AGENTS.md", "CLAUDE.md"] as const;
 /** A larger file is cut at this many characters. */

@@ -1,6 +1,5 @@
 // Finds agent definitions on the machine: `*.md` files with `name` and `description` in their frontmatter, as Claude
-// Code reads them. Roots are read nearest first: a project's `.agents/agents` (from its folder up to the repository's
-// root), then the owner's `~/.agents/agents`, then the read-only extras, each switchable off in Advanced: a project's
+// Code reads them. Roots are read nearest first (shared/places.ts), then the read-only extras, each switchable off in Advanced: a project's
 // and the owner's `.claude/agents`, and the `agents` folders of plugins found under `~/.claude/plugins`. A file
 // without a `name` is documentation, as in Claude Code; a later definition with a name already taken is listed as
 // shadowed. The design note is docs/designs/agents.md.
@@ -15,9 +14,9 @@ import type {
   AgentDefScope,
 } from "@workstation/protocol";
 import { readOpen } from "../fence/guard.ts";
+import { ownerPlaces, projectPlaces } from "../shared/places.ts";
 import { parseFrontmatter } from "../skills/frontmatter.ts";
 import { listOf } from "../skills/lists.ts";
-import { projectDirs } from "../skills/scan.ts";
 
 type AgentRoot = {
   path: string;
@@ -84,14 +83,12 @@ const BUILTIN_AGENTS = fileURLToPath(
   new URL("../profiles/", import.meta.url),
 ).replace(/\/$/, "");
 
-/** The folder the owner's own agents are written to, and read from first after a project's. */
-export const userAgentsFolder = (userHome: string): string =>
-  join(userHome, ".agents", "agents");
-
 /** Every root, nearest first. */
 export async function agentRoots(options: {
   folder?: string | undefined;
   userHome: string;
+  /** The owner's folder. */
+  owner: string;
   sources?: AgentSources | undefined;
   /** Folders the owner added, read last. */
   custom?: readonly string[] | undefined;
@@ -105,30 +102,28 @@ export async function agentRoots(options: {
   const { userHome } = options;
   const claude = options.sources?.claude !== false;
   const plugins = options.sources?.plugins !== false;
-  const dirs =
+  const theirs =
     options.folder === undefined
       ? []
-      : await projectDirs(options.folder, userHome);
-  const roots: AgentRoot[] = [];
-  for (const dir of dirs)
-    roots.push({
-      path: join(dir, ".agents", "agents"),
-      scope: "project",
-      label: "Project .agents",
-      editable: false,
-      extra: false,
-    });
-  roots.push({
-    path: userAgentsFolder(userHome),
-    scope: "user",
-    label: "Your .agents",
-    editable: true,
-    extra: false,
-  });
+      : await projectPlaces("agents", options.folder, userHome);
+  const roots: AgentRoot[] = [
+    ...theirs.map(({ path, label }) => ({
+      ...{ path, label, scope: "project" as const },
+      ...{ editable: false, extra: false },
+    })),
+    ...ownerPlaces("agents", options.owner, userHome).map(
+      ({ path, label, level }) => ({
+        path,
+        scope: "user" as const,
+        label: level === "home" ? "Your .agents" : label,
+        ...{ editable: true, extra: false },
+      }),
+    ),
+  ];
   if (claude) {
-    for (const dir of dirs)
+    for (const base of new Set(theirs.map((place) => place.base)))
       roots.push({
-        path: join(dir, ".claude", "agents"),
+        path: join(base, ".claude", "agents"),
         scope: "project",
         label: "Project .claude",
         editable: false,
@@ -166,7 +161,7 @@ export async function agentRoots(options: {
     {
       path: BUILTIN_AGENTS,
       scope: "builtin" as const,
-      label: "Workstation",
+      label: "Built in",
       editable: false,
       extra: false,
     },

@@ -97,6 +97,8 @@ export const Project = z.object({
   skills: z.record(z.string(), z.boolean()).optional(),
   /** Agents switched on or off for this project's conversations, by agent name, over the defaults. */
   agents: z.record(z.string(), z.boolean()).optional(),
+  /** Hooks switched on or off in this project, by name, over the machine's. */
+  hooks: z.record(z.string(), z.boolean()).optional(),
   /** The model and thinking level its new conversations start with, over the machine's. */
   model: ModelRef.optional(),
   thinkingLevel: z.string().optional(),

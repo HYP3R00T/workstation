@@ -108,7 +108,7 @@ export const switchTool = defineTool({
     where: opt(
       oneOf(["conversation", "project", "everywhere"], {
         description:
-          "Where it applies; this conversation without it. A hook or a studio is on or off as a whole.",
+          "Where it applies; this conversation without it. A studio is on or off as a whole.",
       }),
     ),
     why: opt(
@@ -125,7 +125,8 @@ export const switchTool = defineTool({
     if (ops === undefined) return refusal("Workstation is not ready.");
     const id = Number(api.conversationId);
     try {
-      if (kind === "hook") return await switchHook(name, on, api, context);
+      if (kind === "hook")
+        return await switchHook(name, on, where, api, context);
       if (kind === "studio") return await switchStudio(name, on, api, context);
       const { host } = ops;
       const found = await find(ops, id, kind, name);

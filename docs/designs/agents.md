@@ -120,7 +120,17 @@ A Markdown file with frontmatter, in the format Claude Code reads. The body is t
 
 Claude's tool names are read as Workstation's: `Read`, `Write`, `Edit` and `Bash` as they are, `Grep` and `Glob` as `read`, so an agent that only reads is not handed the shell.
 
-Files are looked for nearest first: `.agents/agents` in the project's folder and its parents up to the repository's root, `~/.agents/agents`, then `.claude/agents` and the agents of Claude plugins, then Workstation's own profiles. The first file with a name wins, and the others show as shadowed. Workstation writes only to `~/.agents/agents`. A file there named `athena`, `coordinator` or `worker` replaces that profile; a project's or a plugin's file cannot.
+Files are looked for in the places below, then in `.claude/agents` and the agents of Claude plugins, then among Workstation's own profiles. Workstation writes a new one to `agents/` in the owner's folder, and changes one in `~/.agents/agents` where it is. An owner's file named `athena`, `coordinator` or `worker` replaces that profile; a project's or a plugin's file cannot.
+
+## Places
+
+Skills, personas (agent files) and hooks are looked for in the same places, nearest first (`shared/places.ts`):
+
+1. `.agents/<kind>` in the project's folder and its parents up to the repository's root. In a studio's folder its own `<kind>` folder counts as well, whether or not the studio is on: a studio that is on and names the folder in `studio.json` brings it to every project.
+2. `<kind>` in the owner's folder, for every project.
+3. `~/.agents/<kind>`, for skills and personas, which other agent programs read too.
+
+Of two with one name the nearest is used. The interface marks it as replacing the other, and the other as replaced. What came with a project's folder is only text until something runs it: a hook also needs the owner's yes to its exact file, and until then the owner's own hook of that name keeps running, so a cloned repository can't stop one by its name.
 
 ## Be and ask
 
@@ -133,7 +143,7 @@ A new conversation starts as the agent its project names, or else the machine's,
 
 ## Switches
 
-Tools, skills and agents are switched at three levels: the machine, a project, a conversation. The most specific level that says something wins, and clearing it goes back to the level below. All three are read by `apps/core/src/shared/switches.ts`.
+Tools, skills, agents and hooks are switched at three levels: the machine, a project, a conversation. The most specific level that says something wins, and clearing it goes back to the level below. All three are read by `apps/core/src/shared/switches.ts`.
 
 ## Cards and tool search
 

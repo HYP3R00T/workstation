@@ -441,6 +441,7 @@ export class Conversations extends HostPart {
       tools: _tools,
       skills: _skills,
       agents: _agents,
+      hooks: _hooks,
       instructions: _instructions,
       failureSeen,
       ...rest

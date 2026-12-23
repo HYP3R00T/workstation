@@ -70,12 +70,16 @@ export const HookInfo = z.object({
   state: z.enum(["on", "off", "changed"]),
   /** Why the file cannot be used. */
   problem: z.string().optional(),
+  /** The nearer hook of its name that runs in its place here. */
+  replacedBy: z.string().optional(),
+  /** With a project: whether it is on where nothing else is said. */
+  everywhere: z.boolean().optional(),
   /** Newest first. */
   runs: z.array(HookRun),
 });
 export type HookInfo = z.infer<typeof HookInfo>;
 
-/** `GET /api/hooks`. */
+/** `GET /api/hooks`, or `?project=<id>` for those of one project: the owner's, the studios' and its own. */
 export const HookList = z.object({
   /** The folder the owner's own hooks are in. */
   folder: z.string(),
@@ -83,11 +87,15 @@ export const HookList = z.object({
 });
 export type HookList = z.infer<typeof HookList>;
 
-/** `PUT /api/hooks/switch`: on is a yes to the file with this fingerprint. */
+/**
+ * `PUT /api/hooks/switch`: on is a yes to the file with this fingerprint. With `project` it counts there only, and null
+ * follows the machine again.
+ */
 export const SwitchHook = z.object({
   key: z.string(),
   hash: z.string(),
-  on: z.boolean(),
+  on: z.boolean().nullable(),
+  project: z.string().optional(),
 });
 export type SwitchHook = z.infer<typeof SwitchHook>;
 

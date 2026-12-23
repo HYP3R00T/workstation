@@ -2,7 +2,7 @@
 name: hooks
 description: 'Write a hook, and tell whether a hook, a note or a skill fits. Read when something must happen every time, or must never happen.'
 metadata:
-  version: "1.0.0"
+  version: "1.1.0"
 ---
 
 # Hooks
@@ -53,6 +53,6 @@ npx prettier --check . >/dev/null 2>&1 || echo "Some files are not formatted: ru
 
 1. `hooks` with `create`. It is off. Say `project: true` for one that belongs to this project.
 2. `test` it with an `input` it should act on, and one it should let pass.
-3. `on`. The person sees the file and says yes or no. If they say no, leave it.
+3. `on`, with `where` for this conversation or its project alone, and everywhere without it. The person sees the file and says yes or no. If they say no, leave it.
 
 A hook that is on cannot be written over. Ask to switch it off, change it, and ask again.

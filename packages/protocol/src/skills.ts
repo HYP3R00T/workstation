@@ -36,7 +36,7 @@ export type SkillGroup = z.infer<typeof SkillGroup>;
 /** The groups in the order they are listed, with their names. */
 export const SKILL_GROUPS: readonly { id: SkillGroup; title: string }[] = [
   { id: "project", title: "This project" },
-  { id: "agnostic", title: "Shared (.agents)" },
+  { id: "agnostic", title: "Every project" },
   { id: "claude", title: "Claude Code" },
   { id: "codex", title: "Codex" },
   { id: "gemini", title: "Gemini" },

@@ -11,7 +11,7 @@ import {
 import { bool, obj, oneOf, opt, str } from "../../engine/schema.ts";
 import type { ToolGroupEntry } from "../../tools/catalog.ts";
 import { admin } from "../admin/ops.ts";
-import { askPerson, WAITING } from "../agree.ts";
+import { askPerson, projectHere, WAITING } from "../agree.ts";
 
 const NAME = "hooks";
 
@@ -26,7 +26,7 @@ const refusal = (value: string): ToolExecutionResult<never> => ({
 const show = (hook: HookInfo): string => {
   const [last] = hook.runs;
   return [
-    `${hook.key}  ${hook.state === "changed" ? "off: its file changed since the person agreed to it" : hook.state}  ${hook.when ?? ""}  ${hook.path}`,
+    `${hook.key}  ${hook.replacedBy !== undefined ? `on, but ${hook.replacedBy} runs in its place here` : hook.state === "changed" ? "off: its file changed since the person agreed to it" : hook.state}  ${hook.when ?? ""}  ${hook.path}`,
     ...(hook.description === "" ? [] : [`  ${hook.description}`]),
     ...(hook.problem === undefined ? [] : [`  Problem: ${hook.problem}`]),
     ...(last === undefined
@@ -37,8 +37,12 @@ const show = (hook: HookInfo): string => {
   ].join("\n");
 };
 
-const questionFor = (hook: HookInfo, on: boolean): AskQuestion => ({
-  title: `Switch ${on ? "on" : "off"} the hook ${hook.name}?`,
+const questionFor = (
+  hook: HookInfo,
+  on: boolean,
+  place: string,
+): AskQuestion => ({
+  title: `Switch ${on ? "on" : "off"} the hook ${hook.name}${place}?`,
   message: `${hook.when ?? "It has a problem"}${hook.project === undefined ? "" : `, in ${hook.project}`}\n\n${hook.text.trim()}`,
   kind: "confirm",
   revision: hook.hash,
@@ -49,6 +53,7 @@ const questionFor = (hook: HookInfo, on: boolean): AskQuestion => ({
 export async function switchHook(
   key: string,
   on: boolean,
+  where: "conversation" | "project" | "everywhere",
   api: ToolExecutionApi,
   context: Context,
 ) {
@@ -57,17 +62,43 @@ export async function switchHook(
   const id = Number(api.conversationId);
   const hook = await hooks.look(key, id);
   if (hook.problem !== undefined && on) return refusal(hook.problem);
-  if (on ? hook.state === "on" : hook.state === "off")
+  const project = projectHere(id);
+  if (where === "project" && project === undefined)
+    return refusal("This conversation is in no project.");
+  if (
+    where === "conversation" &&
+    (on ? hook.state === "on" : hook.state === "off")
+  )
     return text(`It is ${on ? "on" : "off"} already.`);
   const said = await askPerson(
-    questionFor(hook, on),
+    questionFor(
+      hook,
+      on,
+      where === "conversation"
+        ? " in this conversation"
+        : where === "project"
+          ? ` in the project ${project?.name}`
+          : hook.key.startsWith("project:")
+            ? ""
+            : " everywhere",
+    ),
     "Preferences, Hooks",
     api,
     context,
   );
   if (said.kind === "wait") return WAITING;
   if (said.kind === "no") return refusal(said.why);
-  await hooks.switch(hook.key, on, said.question.revision ?? "", id);
+  await hooks.switch(
+    hook.key,
+    on,
+    said.question.revision ?? "",
+    where === "conversation"
+      ? { conversation: id }
+      : where === "project" && project !== undefined
+        ? { project: project.id }
+        : {},
+    id,
+  );
   return text(show(await hooks.look(hook.key, id)));
 }
 
@@ -75,7 +106,7 @@ const hooksTool = defineTool({
   name: NAME,
   deferred: true,
   description:
-    'Hooks are small files that act at a set moment, such as before a tool runs: they always happen, where a note may be forgotten. Read the skill `hooks` before you write one. "list": every hook here, its state and last run. "create": write one, off. "test": run one on `input`, or on the latest thing it would have seen; nothing it says is done. "on" and "off" ask the person, who sees the file.',
+    'Hooks are small files that act at a set moment, such as before a tool runs: they always happen, where a note may be forgotten. Read the skill `hooks` before you write one. "list": every hook here, its state and last run. "create": write one, off. "test": run one on `input`, or on the latest thing it would have seen; nothing it says is done. "on" and "off" ask the person, who sees the file; `where` says for which place, everywhere without it.',
   parameters: obj({
     action: oneOf(["list", "create", "test", "on", "off"]),
     key: opt(str({ description: "test, on, off: its key from list." })),
@@ -87,6 +118,7 @@ const hooksTool = defineTool({
           "create: true to keep it with this project, in .agents/hooks. Otherwise it is the person's, for every conversation.",
       }),
     ),
+    where: opt(oneOf(["conversation", "project", "everywhere"])),
     input: opt(
       str({
         description:
@@ -132,7 +164,13 @@ const hooksTool = defineTool({
           `${run.effect}${run.text === undefined ? "" : `: ${run.text}`} (${run.ms} ms)`,
         );
       }
-      return await switchHook(hook.key, args.action === "on", api, context);
+      return await switchHook(
+        hook.key,
+        args.action === "on",
+        args.where ?? "everywhere",
+        api,
+        context,
+      );
     } catch (error) {
       return refusal(error instanceof Error ? error.message : String(error));
     }

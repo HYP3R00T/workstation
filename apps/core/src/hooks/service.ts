@@ -13,9 +13,9 @@ import {
 import { readOpen } from "../fence/guard.ts";
 import type { Logger } from "../logging/logger.ts";
 import { fingerprint } from "../shared/fingerprint.ts";
+import { projectPlaces } from "../shared/places.ts";
 import type { StudioRoots } from "../shared/studio-roots.ts";
 import { WorkspaceError } from "../shared/workspace-error.ts";
-import { projectDirs } from "../skills/scan.ts";
 import { writePrivateFile } from "../storage/home.ts";
 import { type Hook, parseHook } from "./file.ts";
 
@@ -54,6 +54,24 @@ type HookServiceOptions = {
   studios?: StudioRoots | undefined;
   log: Logger;
 };
+
+export const hookName = (key: string): string =>
+  key.slice(key.lastIndexOf("/") + 1);
+
+/** The hook of each name that is nearest: a project's, then the owner's, then one a studio brings. */
+export function nearestOf<T extends { key: string }>(
+  hooks: readonly T[],
+): Map<string, T> {
+  const far = ({ key }: T) =>
+    key.startsWith("studio:") ? 2 : key.startsWith("own/") ? 1 : 0;
+  const nearest = new Map<string, T>();
+  for (const hook of hooks) {
+    const other = nearest.get(hookName(hook.key));
+    if (other === undefined || far(hook) < far(other))
+      nearest.set(hookName(hook.key), hook);
+  }
+  return nearest;
+}
 
 export class HookService {
   /** The owner's own hooks. */
@@ -104,10 +122,14 @@ export class HookService {
       ])
     ).flat();
     if (place === undefined) return own;
-    const dirs = await projectDirs(place.folder, this.#userHome);
+    // One that a studio which is on brings everywhere is not read again in the studio's own project.
+    const known = new Set(own.map((hook) => hook.path));
     const theirs = await Promise.all(
-      dirs.map((dir) =>
-        this.#read(join(dir, ".agents", "hooks"), place.key, place.name, dir),
+      (await projectPlaces("hooks", place.folder, this.#userHome)).map(
+        async ({ path, base }) =>
+          (await this.#read(path, place.key, place.name, base)).filter(
+            (hook) => !known.has(hook.path),
+          ),
       ),
     );
     const names = new Set<string>();
@@ -181,7 +203,7 @@ export class HookService {
     const { hook } = found;
     return {
       key: found.key,
-      name: found.key.slice(found.key.lastIndexOf("/") + 1),
+      name: hookName(found.key),
       description: "problem" in hook ? "" : hook.description,
       ...(found.project === undefined ? {} : { project: found.project }),
       path: found.path,

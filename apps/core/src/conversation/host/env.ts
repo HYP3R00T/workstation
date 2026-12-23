@@ -98,6 +98,7 @@ export function hostEnv(
     }),
     agents: new AgentService({
       ...userHome,
+      owner: ownerFolder(options),
       studios: options.studioRoots,
       folders: () => ({
         custom: state().customAgentRoots ?? [],

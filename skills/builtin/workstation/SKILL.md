@@ -2,7 +2,7 @@
 name: workstation
 description: 'How each part of Workstation works. Read before you explain Workstation, or set up a schedule, skill, hook, agent, studio or helper for the person.'
 metadata:
-  version: "1.8.0"
+  version: "1.9.0"
 ---
 
 # Workstation, for agents
@@ -24,11 +24,21 @@ A schedule can also start on an event: a new file in a folder, or a new issue, p
 
 A schedule runs while Workstation runs. Work that must happen when it is off belongs to the system's own timers.
 
+## Where a skill, persona or hook counts
+
+Each can be made for everything or for one place. Choose from what the person wished, and say which you chose.
+
+- For every project: `skills/`, `agents/` or `hooks/` in the person's own folder. It can still be off, or on, in one project alone: `switch_ability` asks them.
+- For one project: the same names inside `.agents/` in its folder. For one studio: `.agents/` in the studio's folder.
+- Of two with one name the nearest is used. A project's hook takes that place only once the person has agreed to it.
+- To move one, move its file. A hook that moved needs a new yes.
+
+`~/.agents/skills` and `~/.agents/agents` are read too, and other agent programs share them.
+
 ## Skills
 
 A skill is a folder with a `SKILL.md`: a way of doing something, written down once. The prompt has one line for each, and the file is read when a task needs it. It fits what the person has explained twice, or wants done the same way each time.
 
-- Put it in the project's `.agents/skills/<name>/` when it is about that project, or in `~/.agents/skills/<name>/` when it is for everything.
 - Frontmatter: `name`, the same as the folder, and `description`, what it is for and when to use it, in under 200 characters. Then the steps. Scripts and longer notes go beside it.
 - If it could be taken for something else, add `when-to-use`, `when-not-to-use` and `goes-with` to the frontmatter: `abilities` shows them to an agent that is choosing.
 - The person can call it with `$name`, and switches it under Skills.
@@ -38,7 +48,7 @@ A skill is a folder with a `SKILL.md`: a way of doing something, written down on
 A hook is a small file that acts at a set moment: before a message goes out, before or after a tool, when a turn ends. It fits what must always happen, or never: a note can be forgotten, a hook cannot. It can add text, change the step, stop it, or ask the person.
 
 - `hooks` writes and tests one, and asks the person to switch it on. Follow the skill `hooks`.
-- They are in `hooks/` in the person's own folder, or in the project's `.agents/hooks/`. Preferences, Hooks lists them all.
+- Preferences, Hooks lists them all.
 
 ## Habits
 
@@ -48,7 +58,7 @@ Core itself notices a promise to do something later, a correction made twice, an
 
 An agent is a Markdown file with a role, and if wanted a model, tools and skills of its own. It fits a part played often, such as a reviewer or an editor.
 
-- Put it in the project's `.agents/agents/<name>.md` or in `~/.agents/agents/<name>.md`. Frontmatter: `name` and `description`; optional `model`, `tools`, `skills`, and `mode: ask` for one that works on the side and reports back. The text below is its instructions.
+- Its file is `<name>.md` in an `agents` folder. Frontmatter: `name` and `description`; optional `model`, `tools`, `skills`, and `mode: ask` for one that works on the side and reports back. The text below is its instructions.
 - `#name` at the start of a message turns a conversation into that agent. `#` alone turns it back.
 - Athena, each project's Lead and the workers are Workstation's own.
 

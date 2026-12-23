@@ -10,16 +10,23 @@ import {
   HookName,
   type HookRun,
   type HookSample,
-  type Item,
+  type Project,
   type TryHook,
 } from "@workstation/protocol";
 import type { Hook } from "../../hooks/file.ts";
 import { type Effects, type HookInput, runHook } from "../../hooks/run.ts";
-import type { FoundHook, HookPlace } from "../../hooks/service.ts";
+import {
+  type FoundHook,
+  type HookPlace,
+  hookName,
+  nearestOf,
+} from "../../hooks/service.ts";
 import { maskSecrets } from "../../secrets/store.ts";
 import { messageOf } from "../../shared/errors.ts";
+import { switchAt } from "../../shared/switches.ts";
 import { WorkspaceError } from "../../shared/workspace-error.ts";
 import { folderFor, projectOf } from "../workspace.ts";
+import { argumentsOf, type Step, stepsIn } from "./hook-steps.ts";
 import { HostPart } from "./part.ts";
 
 /** What the hooks of one moment want together. */
@@ -30,7 +37,10 @@ export type HooksSay = {
   ask?: string;
 };
 
-type Step = Omit<HookInput, "event" | "conversation" | "folder" | "helper">;
+/** Where a switch counts; everywhere without either. */
+export type HookWhere = { project?: string; conversation?: number };
+
+type Levels = Parameters<typeof switchAt>[1];
 
 const SAMPLE_CONVERSATIONS = 8;
 const SAMPLES = 30;
@@ -68,15 +78,60 @@ export class OwnerHooks extends HostPart {
     tool?: string,
   ): Promise<(FoundHook & { hook: Hook })[]> {
     const found = await this.env.hooks.scan(this.#place(id, cwd));
-    return found.filter(
+    return this.#running(found, this.#levels(id, cwd)).filter(
       (item): item is FoundHook & { hook: Hook } =>
         "event" in item.hook &&
         item.hook.event === event &&
         (tool === undefined ||
           item.hook.tools.length === 0 ||
-          item.hook.tools.includes(tool)) &&
-        this.env.hooks.state(item) === "on",
+          item.hook.tools.includes(tool)),
     );
+  }
+
+  /**
+   * Those that run: agreed to, switched on, and the nearest of their name. One that is off or not agreed to takes no
+   * other's place, so a cloned project cannot stop a hook of the owner's by its name.
+   */
+  #running(found: readonly FoundHook[], levels: Levels): FoundHook[] {
+    const on = found.filter((item) => this.#on(item, levels));
+    const nearest = nearestOf(on);
+    return on.filter((item) => nearest.get(hookName(item.key)) === item);
+  }
+
+  #on(item: FoundHook, levels: Levels): boolean {
+    return (
+      this.env.hooks.state(item) === "on" &&
+      switchAt(hookName(item.key), levels, true, "hook").enabled
+    );
+  }
+
+  /** The switches of a conversation's hooks; a helper without a record of its own has its folder's project's. */
+  #levels(id: number, cwd?: string): Levels {
+    const { state } = this.store;
+    const key = this.#place(id, cwd)?.key;
+    return {
+      defaults: state.hooks,
+      project: state.projects.find((item) => `project:${item.id}` === key)
+        ?.hooks,
+      conversation: this.store.find(id)?.hooks,
+    };
+  }
+
+  /** Each as it is with these switches. */
+  #infos(found: readonly FoundHook[], levels: Levels): HookInfo[] {
+    const nearest = nearestOf(this.#running(found, levels));
+    return found.map((item) => {
+      const info = this.env.hooks.info(item);
+      const winner = nearest.get(info.name);
+      const on = this.#on(item, levels);
+      return {
+        ...info,
+        ...(info.state === "on" && !on ? { state: "off" as const } : {}),
+        ...(on && winner !== undefined && winner !== item
+          ? { replacedBy: winner.path }
+          : {}),
+      };
+    });
   }
 
   /** Runs what is on for this moment; undefined when nothing is, or nothing wants anything. */
@@ -196,31 +251,45 @@ export class OwnerHooks extends HostPart {
     this.host.questions.asks(id, callId, question, "hook");
   }
 
-  /** The owner's hooks, the studios' and every project's. */
-  async #all(): Promise<FoundHook[]> {
-    const { hooks } = this.env;
-    const own = await hooks.scan();
-    const places = this.store.state.projects.flatMap((project) => {
-      const folder = project.folders[0];
-      return folder === undefined
-        ? []
-        : [{ key: `project:${project.id}`, name: project.name, folder }];
-    });
-    const theirs = await Promise.all(
-      places.map(async (place) =>
-        (await hooks.scan(place)).filter((item) =>
-          item.key.startsWith(`${place.key}/`),
-        ),
-      ),
-    );
-    return [...own, ...theirs.flat()];
+  /** The hooks of one project's folder. */
+  async #theirs({ id, name, folders }: Project): Promise<FoundHook[]> {
+    const [folder] = folders;
+    if (folder === undefined) return [];
+    const key = `project:${id}`;
+    const found = await this.env.hooks.scan({ key, name, folder });
+    return found.filter((item) => item.key.startsWith(`${key}/`));
   }
 
-  async list(): Promise<HookList> {
+  /** The owner's hooks and the studios', with every project's, or with one's as it has them. */
+  async list(projectId?: string): Promise<HookList> {
     const { hooks } = this.env;
+    const { state } = this.store;
+    const own = await hooks.scan();
+    const defaults = state.hooks;
+    if (projectId !== undefined) {
+      const project = this.store.project(state, projectId);
+      const here = [...own, ...(await this.#theirs(project))];
+      return {
+        folder: hooks.folder,
+        hooks: this.#infos(here, { defaults, project: project.hooks }).map(
+          (info, index) => ({
+            ...info,
+            everywhere: this.#on(here[index] as FoundHook, { defaults }),
+          }),
+        ),
+      };
+    }
+    const theirs = await Promise.all(
+      state.projects.map(async (project) =>
+        this.#infos(await this.#theirs(project), {
+          defaults,
+          project: project.hooks,
+        }),
+      ),
+    );
     return {
       folder: hooks.folder,
-      hooks: (await this.#all()).map((item) => hooks.info(item)),
+      hooks: [...this.#infos(own, { defaults }), ...theirs.flat()],
     };
   }
 
@@ -229,28 +298,92 @@ export class OwnerHooks extends HostPart {
       near === undefined
         ? []
         : await this.env.hooks.scan(this.#place(near)).catch(() => []);
-    const found = [...places, ...(await this.#all())].find(
+    const all = async () => [
+      ...(await this.env.hooks.scan()),
+      ...(
+        await Promise.all(
+          this.store.state.projects.map((project) => this.#theirs(project)),
+        )
+      ).flat(),
+    ];
+    const found = [...places, ...(await all())].find(
       (item) => item.key === key,
     );
     if (found === undefined) throw new WorkspaceError(404, "No such hook.");
     return found;
   }
 
+  /**
+   * Switches a hook, everywhere or in one place. On is also the owner's yes to the file with this fingerprint: one that
+   * was off everywhere and is agreed to for one place stays off everywhere else. Null follows the level below again.
+   */
   async switch(
     key: string,
-    on: boolean,
+    on: boolean | null,
     hash: string,
+    where: HookWhere = {},
     near?: number,
   ): Promise<void> {
-    this.env.hooks.refresh();
-    await this.env.hooks.switch(await this.find(key, near), on, hash);
+    const { hooks } = this.env;
+    const { switches } = this.host;
+    hooks.refresh();
+    const found = await this.find(key, near);
+    const name = hookName(key);
+    const agreed = hooks.state(found) === "on";
+    // A project's own hook is nowhere else, so "everywhere" is that project.
+    const home = /^project:(.+)\//.exec(key)?.[1];
+    const everywhere = key.startsWith("own/") || key.startsWith("studio:");
+    if (where.project !== undefined || where.conversation !== undefined) {
+      if (on === true && !agreed) {
+        if (everywhere)
+          await switches.setDefaultSwitches("hooks", { [name]: false });
+        await hooks.switch(found, true, hash);
+      }
+      if (where.conversation !== undefined)
+        await switches.setConversationSwitches(where.conversation, "hooks", {
+          [name]: on,
+        });
+      else if (where.project !== undefined)
+        await switches.setProjectSwitches(where.project, "hooks", {
+          [name]: on,
+        });
+      return;
+    }
+    if (on === true) {
+      await hooks.switch(found, true, hash);
+      if (everywhere)
+        await switches.setDefaultSwitches("hooks", { [name]: null });
+      else if (home !== undefined)
+        await switches.setProjectSwitches(home, "hooks", { [name]: true });
+      return;
+    }
+    // A place that has it on by itself keeps it, and the yes with it.
+    if (everywhere && this.#wanted(name)) {
+      await switches.setDefaultSwitches("hooks", { [name]: false });
+      return;
+    }
+    await hooks.switch(found, false, hash);
+    if (everywhere)
+      await switches.setDefaultSwitches("hooks", { [name]: null });
+    else if (home !== undefined)
+      await switches.setProjectSwitches(home, "hooks", { [name]: null });
   }
 
-  /** The hooks a conversation has: the owner's and those of its folder. */
+  /** Whether a project or conversation switched a hook of this name on for itself. */
+  #wanted(name: string): boolean {
+    const { projects, conversations } = this.store.state;
+    return [...projects, ...conversations].some(
+      (item) => item.hooks?.[name] === true,
+    );
+  }
+
+  /** The hooks a conversation has: the owner's, the studios' and those of its folder. */
   async near(id: number): Promise<HookInfo[]> {
     this.env.hooks.refresh();
-    const found = await this.env.hooks.scan(this.#place(id));
-    return found.map((item) => this.env.hooks.info(item));
+    return this.#infos(
+      await this.env.hooks.scan(this.#place(id)),
+      this.#levels(id),
+    );
   }
 
   /** One hook as it is now, for the conversation `id`. */
@@ -258,10 +391,10 @@ export class OwnerHooks extends HostPart {
     key: string,
     id: number,
   ): Promise<HookInfo & { runsCommand: boolean }> {
-    this.env.hooks.refresh();
+    const here = (await this.near(id)).find((item) => item.key === key);
     const found = await this.find(key, id);
     return {
-      ...this.env.hooks.info(found),
+      ...(here ?? this.env.hooks.info(found)),
       runsCommand: "action" in found.hook && found.hook.action === "command",
     };
   }
@@ -402,68 +535,4 @@ function summary(
       };
   }
   return { effect: "none" };
-}
-
-/** The steps in a page of a conversation that a moment is about. */
-function stepsIn(
-  event: HookEvent,
-  items: readonly Item[],
-): { id: number; label: string; input: Step }[] {
-  if (event === "before-tool" || event === "after-tool") {
-    const calls = new Map<string, { name: string; args: unknown }>();
-    for (const item of items)
-      if (item.kind === "assistant")
-        for (const block of item.blocks)
-          if (block.type === "toolCall")
-            calls.set(block.callId, {
-              name: block.name,
-              args: argumentsOf(block.arguments.text),
-            });
-    return items.flatMap((item) => {
-      if (item.kind !== "toolResult") return [];
-      const call = calls.get(item.callId);
-      if (call === undefined) return [];
-      const args = call.args as Record<string, unknown>;
-      return [
-        {
-          id: item.id,
-          label: `${call.name} ${JSON.stringify(args)}`,
-          input: {
-            tool: call.name,
-            arguments: args,
-            ...(event === "after-tool"
-              ? {
-                  result: item.output.text,
-                  failed: item.isError === true,
-                }
-              : {}),
-          },
-        },
-      ];
-    });
-  }
-  const answers = event === "turn-end" || event === "helper-finish";
-  return items.flatMap((item) => {
-    const text =
-      answers && item.kind === "assistant"
-        ? item.blocks
-            .flatMap((block) =>
-              block.type === "text" ? [block.text.text] : [],
-            )
-            .join("\n")
-        : !answers && item.kind === "user"
-          ? item.text.text
-          : "";
-    return text.trim() === ""
-      ? []
-      : [{ id: item.id, label: text, input: { text } }];
-  });
-}
-
-function argumentsOf(text: string): unknown {
-  try {
-    return JSON.parse(text) as unknown;
-  } catch {
-    return {};
-  }
 }

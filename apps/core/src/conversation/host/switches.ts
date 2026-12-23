@@ -1,4 +1,4 @@
-// The three levels of switches (defaults, project, conversation) that tools, skills and agents share.
+// The three levels of switches (defaults, project, conversation) that tools, skills, agents and hooks share.
 import type { Project } from "@workstation/protocol";
 import { WorkspaceError } from "../../shared/workspace-error.ts";
 import { applySwitches } from "../../tools/catalog.ts";
@@ -11,7 +11,7 @@ import {
 import { HostPart } from "./part.ts";
 
 /** What can be switched on or off at the three levels. */
-export type SwitchKind = "tools" | "skills" | "agents";
+export type SwitchKind = "tools" | "skills" | "agents" | "hooks";
 
 export class Switches extends HostPart {
   /** Sets one level's switches; `null` removes a switch so the level below decides again. */

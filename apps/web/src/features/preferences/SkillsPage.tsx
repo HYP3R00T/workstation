@@ -142,7 +142,7 @@ function skillRow(
     skill.status === "problem"
       ? { word: "Problem", why: skill.problem }
       : skill.status === "shadowed"
-        ? { word: "Shadowed", why: `Shadowed by ${skill.shadowedBy}` }
+        ? { word: "Replaced", why: `Replaced by ${skill.shadowedBy}` }
         : !skill.modelInvocable
           ? { word: "Manual", why: `Only with $${skill.name}` }
           : undefined;

@@ -2,8 +2,6 @@
 import type { HookInfo, HookRun, HookSample } from "@workstation/protocol";
 import {
   Badge,
-  CodeBlock,
-  CodeBlockContent,
   Hint,
   IconButton,
   ListRow,
@@ -11,6 +9,7 @@ import {
 } from "@workstation/ui";
 import { PencilIcon, PlayIcon, Trash2Icon } from "lucide-react";
 import { useState } from "react";
+import { HookFile } from "@/features/switches/HookFile.tsx";
 import { agoPhrase } from "@/lib/ago.ts";
 import { request } from "@/lib/api.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
@@ -64,6 +63,14 @@ export function HookRow({
               Failed
             </Hint>
           ) : null}
+          {hook.replacedBy === undefined ? null : (
+            <Hint
+              label={hook.replacedBy}
+              render={<Badge variant="secondary" />}
+            >
+              Replaced
+            </Hint>
+          )}
           {hook.when === undefined ? null : (
             <Badge variant="secondary">{hook.when}</Badge>
           )}
@@ -93,11 +100,7 @@ export function HookRow({
       {hook.problem === undefined ? null : (
         <p className="text-xs text-destructive">{hook.problem}</p>
       )}
-      <CodeBlock size="sm" aria-label={`${hook.name} file`}>
-        <CodeBlockContent wrap className="max-h-80 text-xs">
-          {hook.text}
-        </CodeBlockContent>
-      </CodeBlock>
+      <HookFile hook={hook} />
       {open && hook.event !== undefined ? (
         <Try hook={hook} event={hook.event} onTried={onTried} />
       ) : null}

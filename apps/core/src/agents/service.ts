@@ -1,9 +1,9 @@
-// Agent definitions as Core serves them: scans for a folder, kept for a moment, and the owner's own files in
-// `~/.agents/agents`, which is the only place the app writes.
+// Agent definitions as Core serves them: scans for a folder, kept for a moment, and the owner's own files. A new one is
+// written to `agents/` in their folder; one kept in `~/.agents/agents` is changed there.
 
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import type { SaveAgentDef } from "@workstation/protocol";
 import { replaceProfiles } from "../profiles/profiles.ts";
 import { rootsOf, type StudioRoots } from "../shared/studio-roots.ts";
@@ -14,13 +14,13 @@ import {
   type AgentSources,
   agentRoots,
   scanAgents,
-  userAgentsFolder,
 } from "./scan.ts";
 
 const FRESH_MS = 2_000;
 
 export class AgentService {
   readonly userHome: string;
+  readonly #owner: string;
   readonly #sources: () => AgentSources;
   readonly #folders: () => {
     custom: string[];
@@ -32,6 +32,8 @@ export class AgentService {
 
   constructor(options: {
     userHome?: string;
+    /** The owner's folder. */
+    owner: string;
     sources?: () => AgentSources;
     /** The folders the owner added and the ones switched off. */
     folders?: () => { custom: string[]; hidden: string[]; removed: string[] };
@@ -39,6 +41,7 @@ export class AgentService {
     studios?: StudioRoots | undefined;
   }) {
     this.userHome = options.userHome ?? homedir();
+    this.#owner = options.owner;
     this.#folders =
       options.folders ?? (() => ({ custom: [], hidden: [], removed: [] }));
     this.#sources = options.sources ?? (() => ({}));
@@ -56,6 +59,7 @@ export class AgentService {
     const scan = agentRoots({
       folder,
       userHome: this.userHome,
+      owner: this.#owner,
       sources,
       custom,
       studios,
@@ -80,8 +84,13 @@ export class AgentService {
     return scan;
   }
 
-  #file(name: string): string {
-    return join(userAgentsFolder(this.userHome), `${name}.md`);
+  /** The owner's file for an agent of this name: the one there is, else a new one in their folder. */
+  async #file(name: string): Promise<string> {
+    const { agents } = await this.scan(undefined);
+    return (
+      agents.find((agent) => agent.editable && agent.name === name)?.path ??
+      join(this.#owner, "agents", `${name}.md`)
+    );
   }
 
   async save(input: SaveAgentDef): Promise<void> {
@@ -98,15 +107,16 @@ export class AgentService {
       );
     if ((parsed.fields.description ?? "").trim() === "")
       throw new WorkspaceError(400, "Give it a description.");
-    await mkdir(userAgentsFolder(this.userHome), { recursive: true });
-    await writeFile(this.#file(input.name), input.text);
+    const path = await this.#file(input.name);
+    await mkdir(dirname(path), { recursive: true });
+    await writeFile(path, input.text);
     this.#scans.clear();
   }
 
   async remove(name: string): Promise<void> {
     if (!/^[a-z0-9][a-z0-9._-]{0,63}$/i.test(name))
       throw new WorkspaceError(400, "That is not an agent name.");
-    await rm(this.#file(name), { force: true });
+    await rm(await this.#file(name), { force: true });
     this.#scans.clear();
   }
 

@@ -50,6 +50,8 @@ export type StoredConversation = Omit<
   skills?: Record<string, boolean>;
   /** Agents switched on or off for this conversation alone, over its project's and the defaults. */
   agents?: Record<string, boolean>;
+  /** Hooks switched on or off for this conversation alone, over its project's and the defaults. */
+  hooks?: Record<string, boolean>;
   /** Its own instructions, after its project's and section's. */
   instructions?: string;
   /** The owner has seen that its last run failed: it no longer needs them. Cleared when it runs again. */
@@ -79,6 +81,8 @@ export type WorkspaceState = {
   skills: Record<string, boolean> | undefined;
   /** Agents switched on or off for every conversation, over each agent's own default. */
   agents: Record<string, boolean> | undefined;
+  /** Hooks switched off, or on again, everywhere, by name. Each also needs the owner's yes to its file. */
+  hooks?: Record<string, boolean> | undefined;
   /** Vendor skill folders the owner added, such as `~/.codex/skills`. */
   skillRoots: string[] | undefined;
   /** Skill folders the owner hid: listed and counted, not scanned. */

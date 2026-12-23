@@ -2,7 +2,7 @@
 
 A hook is a small file that acts at one fixed moment of a conversation, such as before a tool runs. A note tells an agent what to do and it may forget; a hook always happens.
 
-The owner's own are in `hooks/` in their folder, a project's in `.agents/hooks/` of its folder, a studio's in the folder its `studio.json` names (they run in every conversation, a command in the studio's folder). Each is one Markdown file, and its file name is its name.
+The owner's own are in `hooks/` in their folder, a project's in `.agents/hooks/` of its folder, a studio's in the folder its `studio.json` names (they run in every conversation, a command in the studio's folder). Of two with one name the nearest runs: the project's, then the owner's, then a studio's. One that is off or not agreed to takes no other's place. Each is one Markdown file, and its file name is its name.
 
 ```markdown
 ---
@@ -48,6 +48,8 @@ An agent cannot give the yes itself ([Safety](safety.md)). A hook that is on can
 Preferences, Hooks lists every hook with its file, its switch and its last runs, and tries one on a message or tool call from before; a try does nothing but show what the hook would say. A hook the owner edits there stays on, because what they save is what they agreed to.
 
 Agents have the `hooks` tool: list, write, test, and ask for one to be switched on or off. The question shows the whole file, and the yes covers that version only. A helper cannot ask, so it says so in its report. An agent may test a command that is off only when it has a shell anyway. The built-in skill `hooks` tells it when a hook fits better than a note.
+
+A hook can be on in one project only, or in all but one, with the switches tools and skills have ([Agents](agents.md)). They only narrow a yes or say where it counts: a hook agreed to for one project stays off everywhere else.
 
 ## When a hook breaks
 

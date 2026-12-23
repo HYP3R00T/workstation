@@ -99,17 +99,22 @@ describe("agent definitions", () => {
       ),
       agent("egm-style", "Copy editor."),
     );
-    const roots = await agentRoots({ folder: project, userHome: home });
+    const roots = await agentRoots({
+      folder: project,
+      userHome: home,
+      owner: join(home, "Workstation"),
+    });
     assert.deepEqual(
       roots.map((root) => [root.label, root.extra]),
       [
         ["Project .agents", false],
+        ["Workstation", false],
         ["Your .agents", false],
         ["Project .claude", true],
         ["Claude Code", true],
         ["egm", true],
         // Workstation's own profiles are read last, so any file above with the same name replaces one.
-        ["Workstation", false],
+        ["Built in", false],
       ],
     );
     const { agents, roots: info } = await scanAgents(roots);
@@ -162,7 +167,15 @@ describe("agent definitions", () => {
       agent("own", "Shared."),
     );
     const names = async (sources: { claude?: boolean; plugins?: boolean }) =>
-      (await scanAgents(await agentRoots({ userHome: home, sources }))).agents
+      (
+        await scanAgents(
+          await agentRoots({
+            userHome: home,
+            owner: join(home, "Workstation"),
+            sources,
+          }),
+        )
+      ).agents
         .filter(notBuiltin)
         .map((a) => a.name)
         .sort();
@@ -184,7 +197,14 @@ describe("agent definitions", () => {
       agent("added", "From an added folder."),
     );
     const scan = async (hidden: string[]) =>
-      scanAgents(await agentRoots({ userHome: home, custom: [extra], hidden }));
+      scanAgents(
+        await agentRoots({
+          userHome: home,
+          owner: join(home, "Workstation"),
+          custom: [extra],
+          hidden,
+        }),
+      );
     const shown = await scan([]);
     assert.deepEqual(
       shown.agents
@@ -215,7 +235,13 @@ describe("agent definitions", () => {
     );
     const claude = join(home, ".claude", "agents");
     const scan = async (removed: string[]) =>
-      scanAgents(await agentRoots({ userHome: home, removed }));
+      scanAgents(
+        await agentRoots({
+          userHome: home,
+          owner: join(home, "Workstation"),
+          removed,
+        }),
+      );
     const before = await scan([]);
     assert.ok(before.roots.some((root) => root.path === claude));
     const after = await scan([claude]);
@@ -368,7 +394,7 @@ describe("agent definitions through Core", () => {
       // It is written to the shared folder, not to Workstation's own.
       assert.equal(
         saved.body.agents.find((a) => a.name === "mine")?.path,
-        join(userHome, ".agents", "agents", "mine.md"),
+        join(userHome, "Workstation", "agents", "mine.md"),
       );
       const gone = await request<AgentDefCatalog>(
         "DELETE",

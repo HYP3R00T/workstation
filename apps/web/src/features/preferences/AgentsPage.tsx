@@ -1,6 +1,6 @@
 // Preferences › Agents: the named agents Core found (`.agents/agents`, and the read-only `.claude` and plugin folders
 // Advanced can switch off) with a switch for each, for every new conversation. Typing `#name` makes a conversation one;
-// skills and the `agent` tool start one as a child. Files in `~/.agents/agents` can be written, copied into and
+// skills and the `agent` tool start one as a child. The owner's files can be written, copied into and
 // removed here; the rest are read-only. Folders can be added. A new or edited agent
 // opens in AgentEditor (a form, or the raw file). Project switches live on the project's settings page. The design notes
 // are in docs/designs/agents.md.

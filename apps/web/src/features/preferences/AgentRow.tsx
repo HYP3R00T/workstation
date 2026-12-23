@@ -86,7 +86,7 @@ export function AgentRow({
               label={
                 agent.status === "problem"
                   ? agent.problem
-                  : `Shadowed by ${agent.shadowedBy}`
+                  : `Replaced by ${agent.shadowedBy}`
               }
               render={
                 <Badge
@@ -100,7 +100,7 @@ export function AgentRow({
                 ? "Problem"
                 : own
                   ? "Replaced by yours"
-                  : "Shadowed"}
+                  : "Replaced"}
             </Hint>
           )}
         </>
@@ -132,8 +132,8 @@ export function AgentRow({
             <IconButton
               label={
                 own
-                  ? `Copy ${agent.name} to ~/.agents/agents to change it`
-                  : `Copy ${agent.name} to ~/.agents/agents`
+                  ? `Copy ${agent.name} to your agents to change it`
+                  : `Copy ${agent.name} to your agents`
               }
               onClick={onCopy}
             >

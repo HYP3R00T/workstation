@@ -86,7 +86,10 @@ test("an agent writes a hook, tests it, and the person switches it on and off", 
   assert.equal(await state("short"), "off");
 
   const refused = await hooks({ action: "on", key: "own/short" }, (waiting) => {
-    assert.equal(waiting.question.title, "Switch on the hook short?");
+    assert.equal(
+      waiting.question.title,
+      "Switch on the hook short everywhere?",
+    );
     assert.match(waiting.question.message ?? "", /Answer in one line\./);
     return false;
   });

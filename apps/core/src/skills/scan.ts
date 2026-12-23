@@ -1,6 +1,6 @@
 // Finds skills on the machine: folders with a `SKILL.md`, in the Agent Skills format Claude Code, Codex and Pi share.
-// Roots are read in precedence order, nearest first: the project's `.agents/skills` and `.claude/skills` from its folder
-// up to the repository's root, then the owner's own folders, then vendor folders the owner added. The same folder
+// Roots are read in precedence order, nearest first (shared/places.ts), with the `.claude/skills` folders beside, then
+// what studios bring, the owner's added folders, Workstation's own and vendor folders that are switched on. The same folder
 // reached twice (by links) counts once; a later skill with a name already taken is listed as shadowed. Only
 // `SKILL.md` files are read. The design note is docs/designs/agents.md
 import { readdir, readFile, realpath, stat } from "node:fs/promises";
@@ -15,6 +15,7 @@ import type {
 } from "@workstation/protocol";
 import { readOpen } from "../fence/guard.ts";
 import { given } from "../shared/given.ts";
+import { ownerPlaces, projectPlaces } from "../shared/places.ts";
 import { parseFrontmatter, truthy } from "./frontmatter.ts";
 
 /** A root to look in. */
@@ -83,25 +84,6 @@ export function listingLine(
 export const listingRoot = (skill: Pick<SkillInfo, "path">): string =>
   dirname(dirname(skill.path));
 
-/** The folders a project folder's skills come from: the folder and each parent up to the repository's root. */
-export async function projectDirs(
-  folder: string,
-  userHome: string,
-): Promise<string[]> {
-  const dirs: string[] = [];
-  let current = folder;
-  for (;;) {
-    if (current === userHome) break;
-    dirs.push(current);
-    if (await exists(join(current, ".git"))) return dirs;
-    const parent = dirname(current);
-    if (parent === current) break;
-    current = parent;
-  }
-  // Outside a repository only the folder itself counts.
-  return dirs.slice(0, 1);
-}
-
 /** The owner's choices about roots: vendor roots switched on, roots hidden, and folders added by path. */
 export type RootChoices = {
   added: readonly string[];
@@ -126,33 +108,29 @@ export async function skillRoots(
   const { userHome } = options;
   const roots: RootSpec[] = [];
   if (options.folder !== undefined)
-    for (const dir of await projectDirs(options.folder, userHome)) {
-      roots.push({
-        path: join(dir, ".agents", "skills"),
-        scope: "project",
-        label: "Project .agents",
-        active: true,
-      });
-      roots.push({
-        path: join(dir, ".claude", "skills"),
-        scope: "project",
-        label: "Project .claude",
-        active: true,
-      });
+    for (const { path, base, label } of await projectPlaces(
+      "skills",
+      options.folder,
+      userHome,
+    )) {
+      roots.push({ path, scope: "project", label, active: true });
+      if (label === "Project .agents")
+        roots.push({
+          path: join(base, ".claude", "skills"),
+          scope: "project",
+          label: "Project .claude",
+          active: true,
+        });
     }
   roots.push(
-    {
-      path: join(options.workstationHome, "skills"),
-      scope: "user",
-      label: "Workstation",
-      active: true,
-    },
-    {
-      path: join(userHome, ".agents", "skills"),
-      scope: "user",
-      label: "Agents",
-      active: true,
-    },
+    ...ownerPlaces("skills", options.workstationHome, userHome).map(
+      ({ path, label }) => ({
+        path,
+        scope: "user" as const,
+        label,
+        active: true,
+      }),
+    ),
     {
       path: join(userHome, ".claude", "skills"),
       scope: "user",
@@ -167,6 +145,10 @@ export async function skillRoots(
       active: true,
     },
   );
+  for (const root of options.studios ?? [])
+    roots.push({ ...root, scope: "studio", active: true });
+  for (const path of options.custom ?? [])
+    roots.push({ path, scope: "custom", label: basename(path), active: true });
   if (options.builtIn !== undefined)
     roots.push({
       path: options.builtIn,
@@ -174,10 +156,6 @@ export async function skillRoots(
       label: "Built in",
       active: true,
     });
-  for (const root of options.studios ?? [])
-    roots.push({ ...root, scope: "studio", active: true });
-  for (const path of options.custom ?? [])
-    roots.push({ path, scope: "custom", label: basename(path), active: true });
   const hidden = new Set(options.hidden ?? []);
   for (const root of roots) if (hidden.has(root.path)) root.active = false;
   for (const [path, label] of [
