@@ -171,6 +171,8 @@ export class Updates {
 
   /** Keep, on the trial's notice. */
   async keep(): Promise<UpdateCheck> {
+    // One that runs from a folder of code, as a whole copy does, has no trial of its own to end.
+    if (APP === undefined) throw new RequestError(409, "No trial is running.");
     const outcome = await oneAtATime<Outcome>(
       lockOf(this.#home),
       { ok: false, step: "start", detail: "An update is running." },

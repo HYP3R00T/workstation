@@ -234,6 +234,8 @@ describe("a preview of a changed page", () => {
       ["POST", "/api/previews", { folder: source }],
       ["POST", `/api/previews/${id}/open`],
       ["POST", "/api/about/update"],
+      // Without this its page knows of no trial, and shows no Keep and no Go back.
+      ["GET", "/api/about/updates"],
       ["GET", "/api/trial/back"],
       ["POST", "/api/trial/keep"],
       ["POST", "/api/trial/back"],
