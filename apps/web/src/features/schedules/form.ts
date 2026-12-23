@@ -19,6 +19,8 @@ export type FormState = {
   timezone: string;
   folder: string;
   match: string;
+  /** Which mail, as one searches in Gmail. */
+  search: string;
   projectId: string;
   event: GitHubEvent;
   target: "conversation" | "fresh";
@@ -48,6 +50,7 @@ export function emptyForm(now: number, timezone: string): FormState {
     timezone,
     folder: "",
     match: "",
+    search: "",
     projectId: "",
     event: "issue",
     target: "fresh",
@@ -81,6 +84,9 @@ export function formOf(schedule: Schedule, timezone: string): FormState {
       : {}),
     ...(schedule.when.kind === "github"
       ? { projectId: schedule.when.projectId, event: schedule.when.event }
+      : {}),
+    ...(schedule.when.kind === "mail"
+      ? { search: schedule.when.match ?? "" }
       : {}),
     target: schedule.where.kind,
     conversationId:
@@ -119,6 +125,11 @@ export function whenOf(form: FormState): ScheduleWhen | { error: string } {
     if (form.projectId === "") return { error: "Choose a project." };
     return { kind: "github", projectId: form.projectId, event: form.event };
   }
+  if (form.kind === "mail")
+    return {
+      kind: "mail",
+      ...(form.search.trim() === "" ? {} : { match: form.search.trim() }),
+    };
   if (form.cron.trim() === "") return { error: "Write the cron expression." };
   return {
     kind: "cron",
@@ -190,7 +201,7 @@ export const GITHUB_EVENTS: Record<GitHubEvent, string> = {
 
 /** Whether it starts on an event, and so has no next time. */
 export const onEvent = (when: ScheduleWhen): boolean =>
-  when.kind === "file" || when.kind === "github";
+  when.kind === "file" || when.kind === "github" || when.kind === "mail";
 
 /** The rule in short words for a card. A one-off's time is shown as its next time instead. */
 export function whenText(when: ScheduleWhen): string {
@@ -202,6 +213,8 @@ export function whenText(when: ScheduleWhen): string {
   if (when.kind === "file")
     return `New ${when.match ?? "file"} in ${when.folder.split("/").findLast((part) => part !== "") ?? "/"}`;
   if (when.kind === "github") return GITHUB_EVENTS[when.event];
+  if (when.kind === "mail")
+    return when.match === undefined ? "New mail" : `New mail, ${when.match}`;
   return `Cron ${when.expression}${when.timezone === undefined ? "" : `, ${when.timezone}`}`;
 }
 

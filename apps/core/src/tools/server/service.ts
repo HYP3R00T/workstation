@@ -230,6 +230,24 @@ export class McpServers {
     return `It started. Its tools: ${line.tools.map(({ name }) => name).join(", ") || "none"}.`;
   }
 
+  /** One call by Core itself to a server of the owner's that they agreed to. Gives its data; throws why not. */
+  async ask(key: string, tool: string, args: Record<string, unknown>) {
+    await this.#again();
+    const found = this.list().find((item) => item.key === key);
+    const where = "in Preferences, MCP servers";
+    if (found?.state !== "on")
+      throw new Error(`Connect ${key.split("/")[1]} first, ${where}.`);
+    const line = await this.#line(found, this.#whereOf(found));
+    if (listMark(line.tools) !== listMark(found.tools))
+      throw new Error(`Its tools changed. Look at them again, ${where}.`);
+    const { timeoutMs } = line;
+    const answer = await line.client.callTool(tool, args, { timeoutMs });
+    const [first] = answer.content;
+    const said = first?.type === "text" ? first.text : "";
+    if (answer.isError === true) throw new Error(said.slice(0, 300));
+    return answer.structuredContent ?? (JSON.parse(said) as unknown);
+  }
+
   close(): Promise<unknown> {
     this.#signIns.close();
     return Promise.all([...this.#lines.keys()].map((id) => this.#end(id)));

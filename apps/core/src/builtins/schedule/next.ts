@@ -183,5 +183,7 @@ export function describeWhen(when: ScheduleWhen): string {
     return `on a new file in ${when.folder}${when.match === undefined ? "" : ` like ${when.match}`}`;
   if (when.kind === "github")
     return `on GitHub: a new ${when.event} in project ${when.projectId}`;
+  if (when.kind === "mail")
+    return `on new mail${when.match === undefined ? "" : ` like ${when.match}`}`;
   return `cron ${when.expression}${when.timezone === undefined ? "" : ` (${when.timezone})`}`;
 }

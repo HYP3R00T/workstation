@@ -11,6 +11,7 @@ import {
   cn,
   DialogShell,
   IconButton,
+  InfoTip,
   Input,
   Label,
   Segmented,
@@ -28,6 +29,7 @@ import {
   FolderOpenIcon,
   GitPullRequestIcon,
   HistoryIcon,
+  MailIcon,
   MessageSquarePlusIcon,
   MessageSquareTextIcon,
   RepeatIcon,
@@ -310,6 +312,12 @@ export function ScheduleDialog({
               icon: <GitPullRequestIcon />,
               hint: "When something is new on GitHub",
             },
+            {
+              value: "mail",
+              label: "Mail",
+              icon: <MailIcon />,
+              hint: "When mail comes to your Gmail",
+            },
           ]}
           onChange={(kind) => set({ kind })}
         />
@@ -440,6 +448,23 @@ export function ScheduleDialog({
               />
             </Field>
           </div>
+        ) : null}
+        {form.kind === "mail" ? (
+          <Field label="Only mail like" htmlFor="schedule-search">
+            <div className="flex items-center gap-1">
+              <Input
+                id="schedule-search"
+                className="h-10 font-mono text-xs"
+                value={form.search}
+                placeholder="from:bank subject:invoice"
+                onChange={(event) => set({ search: event.target.value })}
+              />
+              <InfoTip label="About mail">
+                A search as in Gmail. It looks every 5 minutes, and each run
+                costs what a message costs: say which mail matters.
+              </InfoTip>
+            </div>
+          </Field>
         ) : null}
         <p
           role={preview.problem === undefined ? undefined : "alert"}

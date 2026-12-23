@@ -15,14 +15,8 @@ import type { Logger } from "../../logging/logger.ts";
 import { RequestError } from "../../shared/errors.ts";
 import { given } from "../../shared/given.ts";
 import { writePrivateFile } from "../../storage/home.ts";
-import {
-  type EventWhen,
-  type Found,
-  isEvent,
-  type Look,
-  Offline,
-  promptWith,
-} from "./events.ts";
+import { type EventWhen, isEvent, type Look, promptWith } from "./events.ts";
+import { type Found, Offline } from "./found.ts";
 import { checkWhen, nextDue } from "./next.ts";
 
 /** What a schedule needs of Core to run: kept small so tests can stand in for the host. */
@@ -232,8 +226,12 @@ export class Scheduler {
   ): Promise<Schedule> {
     const now = this.#now();
     this.#check(input.when, now);
-    const seen = await this.#baseline(input.when);
     const enabled = input.enabled !== false;
+    // Nobody's mail is looked at for one that is off; switching it on looks first.
+    const seen =
+      enabled || input.when.kind !== "mail"
+        ? await this.#baseline(input.when)
+        : undefined;
     const item: Stored = {
       id: randomUUID().slice(0, 8),
       ...(input.title === undefined || input.title === ""

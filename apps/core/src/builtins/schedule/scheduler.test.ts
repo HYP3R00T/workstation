@@ -6,7 +6,7 @@ import { after, before, describe, test } from "node:test";
 import type { Provenance } from "@workstation/protocol";
 import { silentLogger } from "../../logging/logger.ts";
 import { until } from "../../testing/helpers.ts";
-import { type Found, Offline } from "./events.ts";
+import { type Found, Offline } from "./found.ts";
 import { type ScheduleRunner, Scheduler } from "./scheduler.ts";
 
 type Sent = { to: number | string; text: string };

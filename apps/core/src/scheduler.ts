@@ -39,6 +39,7 @@ export function openScheduler(
         (id) =>
           opened.workspace().projects.find((item) => item.id === id)?.folders ??
           [],
+        (key, tool, args) => opened.env.servers.ask(key, tool, args),
       ),
       failing: (item) =>
         opened.inbox.addInbox({

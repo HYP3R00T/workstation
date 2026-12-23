@@ -81,7 +81,10 @@ test("a changed studio.json is taken, and one that cannot be read leaves the stu
   };
   await writeFile(file, JSON.stringify(manifest));
   await until(
-    async () => (await hello())?.name === "Renamed",
+    async () => {
+      const now = await hello();
+      return now?.name === "Renamed" && now.running;
+    },
     10_000,
     "the new name",
   );
