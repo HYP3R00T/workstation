@@ -7,6 +7,7 @@ Workstation is Rajesh's own workspace, and it is developed by agents working wit
 - Development happens in `~/Projects/workstation`, on the branch `dev`. Others may be working there too: stage only your own files, by name, and never switch its branch.
 - The Workstation he uses is an installed app in `~/.workstation/app`, which only an update changes. Never write there. `workstation` is its command; `mise run server` runs this folder's code, on data of its own.
 - Build one increment at a time. After each one, tell him what changed and how to try it in the isolated dev instance, then wait for his feedback.
+- Never answer a card for him, by any way: no agent and no coding session gives his yes, not by a click, a key, a script or a request to Core, also when his wish seems clear. Ask him, and wait.
 - Commit only when he says so, in focused Conventional Commits. Never push without his word.
 - He decides when `dev` becomes a pull request into `main` and when it merges. Prefer small, frequent pull requests.
 - All packages share one version and are released together.
