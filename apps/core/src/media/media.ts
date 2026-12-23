@@ -243,6 +243,15 @@ export class Media {
     else this.#brought.set(studio, engines);
   }
 
+  /** One that is gone is picked for nothing any more. */
+  async forget(studio: string): Promise<void> {
+    this.bring(studio, []);
+    for (const job of Object.keys(this.#file.using) as MediaJob[])
+      if (this.#file.using[job]?.startsWith(`${studio}/`))
+        delete this.#file.using[job];
+    await this.#save();
+  }
+
   /** Why nothing here does this job, or undefined. */
   missing(job: MediaJob): string | undefined {
     return this.#chosen(job) === undefined ? NONE[job] : undefined;

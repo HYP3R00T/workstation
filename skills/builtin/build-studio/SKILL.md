@@ -2,7 +2,7 @@
 name: build-studio
 description: 'Build or change a studio, a small app inside Workstation for work such as editing videos or tracking reading, or a widget on Home for something to see at a glance.'
 metadata:
-  version: "1.16.0"
+  version: "1.17.0"
 ---
 
 # Build a studio
@@ -56,7 +56,8 @@ What to know:
 - **Outside services.** The screens can load nothing from other sites. Ask them from the Core part.
 - **Screens.** Use the components of `@workstation/ui` and the theme's colors, so that it fits the app in light and dark. Show what is happening, what failed and why, and what to do when there is nothing yet. Prefer a clear icon to a line of explanation, and give every button and field a name (`aria-label`).
 - **Large parts.** Take these from `@workstation/parts/<name>` and do not write your own: `board` (cards in columns), `calendar`, `timeline` (clips on tracks), `table` (sorted and edited), `editor` (Markdown or text), `player` (video or sound with marks), `canvas` (notes and drawings), `model` (3D), `chart`. Each only draws and tells what the person did: you keep the data. The answer to `create` says where they are; read a part's props before you use it. Workstation's own studios `board`, `scratch-pad` and `video` show them in use, with the change shown at once and kept by an action.
-- **Packages.** Do without where you can. If one is needed, add it with a package.json in the studio's own folder.
+- **Packages.** Do without where you can. If one is needed, add it with a package.json in the studio's own folder. Someone who installs the studio from a link gets no packages, so commit what the bundle needs, or do without.
+- **Sharing it.** To let others have it, the person puts its folder in a public git repository; its link then installs it (`studios` with action `install`). Nothing private belongs in the folder: its data and keys are kept elsewhere. Raise `version` in `studio.json` with each change they publish.
 - **Agents.** Give the studio a tool where an agent could help, such as making a cut the person described. Its tools are on in the conversations of its own project. When the person wants them elsewhere, such as in the main chat, use `studios` with action `offer`.
 
 ### More than screens and tools

@@ -12,18 +12,25 @@ import {
   DownloadIcon,
   EllipsisIcon,
   HistoryIcon,
+  RefreshCwIcon,
+  Trash2Icon,
   UploadIcon,
 } from "lucide-react";
 import { useRef, useState } from "react";
 import { ConfirmDialog } from "@/components/dialogs.tsx";
+import { refreshStudios } from "@/features/studios/runtime.ts";
+import { request } from "@/lib/api.ts";
 import { pageHeaders } from "@/lib/page-key.ts";
 import { notify } from "@/state/notice.ts";
+import { AddOnDialog } from "./AddOnDialog.tsx";
 import { StudioVersions } from "./StudioVersions.tsx";
 
 export function StudioData({ studio }: { studio: StudioInfo }) {
   const path = `/api/studios/${studio.id}/data`;
   const input = useRef<HTMLInputElement>(null);
   const [earlier, setEarlier] = useState(false);
+  const [updating, setUpdating] = useState(false);
+  const [removing, setRemoving] = useState(false);
   const [chosen, setChosen] = useState<File>();
   const put = async (file: File): Promise<string | undefined> => {
     const response = await fetch(path, {
@@ -38,6 +45,16 @@ export function StudioData({ studio }: { studio: StudioInfo }) {
     const answer = (await response.json()) as { error?: string; old: string };
     if (!response.ok) return answer.error;
     notify({ text: `Imported. The old data is in ${answer.old}` });
+    return undefined;
+  };
+  const remove = async (): Promise<string | undefined> => {
+    const answer = await request<{ aside: string[] }>(
+      "DELETE",
+      `/api/studios/${studio.id}`,
+    );
+    if (!answer.ok) return answer.problem;
+    notify({ text: `Removed. Put aside: ${answer.value.aside.join(", ")}` });
+    await refreshStudios();
     return undefined;
   };
   return (
@@ -68,6 +85,18 @@ export function StudioData({ studio }: { studio: StudioInfo }) {
             <UploadIcon />
             Import data…
           </DropdownMenuItem>
+          {studio.from === undefined ? null : (
+            <>
+              <DropdownMenuItem onClick={() => setUpdating(true)}>
+                <RefreshCwIcon />
+                Look for an update…
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setRemoving(true)}>
+                <Trash2Icon />
+                Remove…
+              </DropdownMenuItem>
+            </>
+          )}
         </DropdownMenuContent>
       </DropdownMenu>
       <input
@@ -84,6 +113,23 @@ export function StudioData({ studio }: { studio: StudioInfo }) {
       {earlier ? (
         <StudioVersions studio={studio} onClose={() => setEarlier(false)} />
       ) : null}
+      {updating ? (
+        <AddOnDialog update={studio} onClose={() => setUpdating(false)} />
+      ) : null}
+      <ConfirmDialog
+        spec={
+          removing
+            ? {
+                title: `Remove ${studio.name}?`,
+                description:
+                  "Its settings and keys are deleted. Its code and data are put aside, not deleted.",
+                confirm: "Remove",
+                run: remove,
+              }
+            : undefined
+        }
+        onClose={() => setRemoving(false)}
+      />
       <ConfirmDialog
         spec={
           chosen === undefined

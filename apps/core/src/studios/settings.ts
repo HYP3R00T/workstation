@@ -69,6 +69,17 @@ export class StudioSettings {
     );
   }
 
+  /** What a studio starts with, whatever is kept under its id. */
+  static fresh = {
+    values: ({ settings = [] }: StudioManifest) =>
+      Object.fromEntries(
+        settings.flatMap((setting) => {
+          const value = defaultOf(setting);
+          return value === undefined ? [] : [[setting.key, value]];
+        }),
+      ),
+  };
+
   /** What Preferences and agents see: a secret says only whether it is given. */
   shown(manifest: StudioManifest): StudioSettingInfo[] {
     const values = this.values(manifest);
@@ -87,6 +98,21 @@ export class StudioSettings {
             : values[setting.key],
       }),
     }));
+  }
+
+  /** Whether anything is kept under this id, whoever set it. */
+  any(id: string): boolean {
+    return (
+      Object.keys(this.#config.settings(id)).length > 0 ||
+      this.#secrets.list(scope(id)).length > 0
+    );
+  }
+
+  /** Deletes all that is kept under this id, its keys too. */
+  async clear(id: string): Promise<void> {
+    await this.#config.setSettings(id, {});
+    for (const { name } of this.#secrets.list(scope(id)))
+      await this.#secrets.remove(name, scope(id));
   }
 
   /** Sets values by key; null goes back to the default, or takes a secret away. */

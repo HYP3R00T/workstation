@@ -5,6 +5,8 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import {
   DoStudioAction,
+  InstallAddOn,
+  LookAtLink,
   SetStudio,
   SetStudioFolders,
   SetStudioSettings,
@@ -24,6 +26,16 @@ export function studiosRoutes({ on, options }: Api): void {
   on("PUT", "/api/studio-folders", async (c) =>
     studios().setFolders((await c.body(SetStudioFolders)).folders),
   );
+  on("POST", "/api/add-ons/look", async (c) =>
+    studios().addOns.look((await c.body(LookAtLink)).link),
+  );
+  on("POST", "/api/add-ons", async (c) =>
+    studios().addOns.install((await c.body(InstallAddOn)).mark),
+  );
+  on("POST", "/api/studios/:id/update/look", async (_, id) => ({
+    look: await studios().addOns.lookForUpdate(id),
+  }));
+  on("DELETE", "/api/studios/:id", (_, id) => studios().addOns.remove(id));
   on("GET", "/api/studios/:id", (_, id) => studios().get(id));
   on("PUT", "/api/studios/:id", async (c, id) => {
     const { enabled, agreed } = await c.body(SetStudio);

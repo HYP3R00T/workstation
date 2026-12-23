@@ -168,6 +168,8 @@ export const StudioInfo = z.object({
     )
     .optional(),
   asks: StudioAsks.optional(),
+  /** The link it was installed from, for one that was. */
+  from: z.string().optional(),
   /** Why it is not running, or why its last change was not taken: a load error or a build error. */
   error: z.string().optional(),
   /** Its Core part is running. */
@@ -189,6 +191,56 @@ export const StudioList = z.object({
 });
 
 export type StudioList = z.infer<typeof StudioList>;
+
+export const AddOnChange = z.object({
+  path: z.string(),
+  kind: z.enum(["added", "changed", "removed"]),
+});
+
+export type AddOnChange = z.infer<typeof AddOnChange>;
+
+/** What is behind a link, before it is installed or takes the place of what is. */
+export const AddOnLook = z.object({
+  /** What a yes is to: these files, and what they ask for. */
+  mark: z.string(),
+  url: z.string(),
+  ref: z.string().optional(),
+  path: z.string().optional(),
+  commit: z.string(),
+  id: z.string(),
+  name: z.string(),
+  description: z.string(),
+  version: z.string(),
+  parts: StudioInfo.shape.parts,
+  /** It has code that runs on this computer. */
+  runs: z.boolean(),
+  /** What it asks for beyond its own code and data. */
+  asks: z.array(z.string()),
+  /** What to know before a yes. */
+  notes: z.array(z.string()),
+  files: z.number().int(),
+  size: z.number(),
+  /** Against what is installed now. */
+  update: z
+    .object({
+      files: z.array(AddOnChange),
+      diff: z.string(),
+      asksNew: z.array(z.string()),
+    })
+    .optional(),
+});
+
+export type AddOnLook = z.infer<typeof AddOnLook>;
+
+/** `POST /api/add-ons/look` */
+export const LookAtLink = z.object({ link: z.string().min(1).max(2000) });
+
+export type LookAtLink = z.infer<typeof LookAtLink>;
+
+/** `POST /api/add-ons`: the person's yes to what they were shown. */
+export const InstallAddOn = z.object({ mark: z.string() });
+
+export type InstallAddOn = z.infer<typeof InstallAddOn>;
 
 /** One error of a studio. */
 export const StudioProblem = z.object({

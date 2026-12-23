@@ -5,7 +5,9 @@ import { readFile, stat } from "node:fs/promises";
 import { resolve } from "node:path";
 import { z } from "zod";
 import { RequestError } from "../shared/errors.ts";
+import { given } from "../shared/given.ts";
 import { writePrivateFile } from "../storage/home.ts";
+import type { Source } from "./link.ts";
 
 const Stored = z.object({
   enabled: z.record(z.string(), z.boolean()).default({}),
@@ -17,7 +19,22 @@ const Stored = z.object({
       z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])),
     )
     .default({}),
+  /** Those that came from a link: where from, and what it was then. */
+  installed: z
+    .record(
+      z.string(),
+      z.object({
+        url: z.string(),
+        ref: z.string().optional(),
+        path: z.string().optional(),
+        commit: z.string(),
+        tree: z.string(),
+      }),
+    )
+    .default({}),
 });
+
+type Installed = Source & { commit: string; tree: string };
 
 export class StudioConfig {
   readonly #path: string;
@@ -61,6 +78,36 @@ export class StudioConfig {
     await this.#save({
       ...this.#stored,
       madeIn: { ...this.#stored.madeIn, [id]: conversationId },
+    });
+  }
+
+  installed(id: string): Installed | undefined {
+    const from = this.#stored.installed[id];
+    return from === undefined
+      ? undefined
+      : ({
+          ...from,
+          ...given({ ref: from.ref, path: from.path }),
+        } as Installed);
+  }
+
+  async setInstalled(id: string, from: Installed): Promise<void> {
+    await this.#save({
+      ...this.#stored,
+      installed: { ...this.#stored.installed, [id]: from },
+    });
+  }
+
+  /** Everything set about a studio that is gone. */
+  async forget(id: string): Promise<void> {
+    const without = <T>({ [id]: _gone, ...others }: Record<string, T>) =>
+      others;
+    await this.#save({
+      folders: this.#stored.folders,
+      enabled: without(this.#stored.enabled),
+      madeIn: without(this.#stored.madeIn),
+      settings: without(this.#stored.settings),
+      installed: without(this.#stored.installed),
     });
   }
 

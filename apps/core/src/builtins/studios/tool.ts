@@ -21,6 +21,7 @@ import { bool, int, obj, oneOf, opt, str } from "../../engine/schema.ts";
 import type { StudioHost } from "../../studios/host.ts";
 import type { ToolGroupEntry } from "../../tools/catalog.ts";
 import { askPerson, WAITING } from "../agree.ts";
+import { type AddOnAnswer, installAddOn, removeAddOn } from "./add-on.ts";
 import type { Visit } from "./look.ts";
 import { SCREEN_TOOL, screenTool } from "./screen.ts";
 
@@ -45,6 +46,13 @@ const refusal = (value: string): ToolExecutionResult<never> => ({
   isError: true as const,
 });
 
+const answerOf = (answer: AddOnAnswer) =>
+  "kind" in answer
+    ? answer
+    : "refused" in answer
+      ? refusal(answer.refused)
+      : text("done" in answer ? show(answer.done) : answer.said);
+
 const stateOf = (studio: StudioInfo) =>
   !studio.enabled ? "off" : studio.running ? "running" : "on";
 
@@ -53,6 +61,7 @@ const show = (studio: StudioInfo): string => {
     studioTools.host?.offeredIn(studio.id) ?? {};
   return [
     `${studio.id}  "${studio.name}"  ${stateOf(studio)}  ${studio.folder}`,
+    ...(studio.from === undefined ? [] : [`  Installed from ${studio.from}`]),
     ...(studio.description === "" ? [] : [`  ${studio.description}`]),
     ...(studio.parts.length === 0
       ? []
@@ -234,13 +243,16 @@ const studiosTool = defineTool({
   name: NAME,
   deferred: true,
   description:
-    'Studios are small apps inside Workstation, each a folder of code with screens for the person and tools for agents. When someone wants a place to do a kind of work (edit videos, track reading, sort photos), make one. action "list": every studio, its state, folder, error, and the programs it needs that are not installed. "create": a new working studio from the template, switched on; give its name and a one-line description, then edit its files, which load as you save; a folder too when it belongs elsewhere, such as a repository of its own, which asks the person. "add": run a studio that is kept in another folder, from there, which asks the person; "forget" takes it off the list and leaves its folder. "on" and "off" switch one; "on" asks the person first for a studio you did not make in this conversation, or when its studio.json asks for something new (folders, network, programs, other studios, asksAgents), without which it uses only its own code and data. "reload": load it again now. "errors": its newest errors, with their place in its code. Errors its screens make in the browser are not among them: see studio_screen. "set": change one of its settings, but not a secret, which the person gives in Preferences, Studios. "show": open one of its screens for the person, or move it to another place with params, while they watch. "stop": stop one of its background jobs, by its number from list. "undo": take back the last change made to its data, by whoever made it. "saves": the save points of its code, one for each time it loaded without an error; "back": put the code back as it was at one, which can be taken back the same way. Its data stays. "offer": its tools are on in its own project only; switch them on elsewhere too, which asks the person, or off again.',
+    'Studios are small apps inside Workstation, each a folder of code with screens for the person and tools for agents. When someone wants a place to do a kind of work (edit videos, track reading, sort photos), make one. action "list": every studio, its state, folder, error, and the programs it needs that are not installed. "create": a new working studio from the template, switched on; give its name and a one-line description, then edit its files, which load as you save; a folder too when it belongs elsewhere, such as a repository of its own, which asks the person. "add": run a studio that is kept in another folder, from there, which asks the person; "forget" takes it off the list and leaves its folder. "install": an add-on someone shared, from its link (a git repository, or a folder in one); the person sees what it holds and asks for before anything of it is here. "update": look for a newer version of one that came from a link, and show the person what changes; "remove" takes such a one off. "on" and "off" switch one; "on" asks the person first for a studio you did not make in this conversation, or when its studio.json asks for something new (folders, network, programs, other studios, asksAgents), without which it uses only its own code and data. "reload": load it again now. "errors": its newest errors, with their place in its code. Errors its screens make in the browser are not among them: see studio_screen. "set": change one of its settings, but not a secret, which the person gives in Preferences, Studios. "show": open one of its screens for the person, or move it to another place with params, while they watch. "stop": stop one of its background jobs, by its number from list. "undo": take back the last change made to its data, by whoever made it. "saves": the save points of its code, one for each time it loaded without an error; "back": put the code back as it was at one, which can be taken back the same way. Its data stays. "offer": its tools are on in its own project only; switch them on elsewhere too, which asks the person, or off again.',
   parameters: obj({
     action: oneOf([
       "list",
       "create",
       "add",
       "forget",
+      "install",
+      "update",
+      "remove",
       "on",
       "off",
       "reload",
@@ -253,7 +265,10 @@ const studiosTool = defineTool({
       "saves",
       "back",
     ]),
-    id: opt(str({ description: "All but list, create and add: its id." })),
+    id: opt(
+      str({ description: "All but list, create, add and install: its id." }),
+    ),
+    link: opt(str({ description: "install: the https link." })),
     folder: opt(
       str({
         description:
@@ -328,12 +343,29 @@ const studiosTool = defineTool({
           api,
           context,
         );
+      if (args.action === "install")
+        return answerOf(
+          await installAddOn(
+            host.addOns,
+            { link: args.link ?? "" },
+            api,
+            context,
+          ),
+        );
       const id = args.id?.trim() ?? "";
       if (id === "") return refusal("Give the studio's id from list.");
       switch (args.action) {
         case "on":
         case "off":
           return await switchStudio(id, args.action === "on", api, context);
+        case "update":
+          return answerOf(
+            await installAddOn(host.addOns, { id }, api, context),
+          );
+        case "remove":
+          return answerOf(
+            await removeAddOn(host.addOns, host.get(id), api, context),
+          );
         case "forget":
           await host.forget(id);
           return text("Forgotten. Its folder and its data stay.");

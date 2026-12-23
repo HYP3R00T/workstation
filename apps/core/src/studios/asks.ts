@@ -59,7 +59,10 @@ export function asksOf(
 /** The same for the person to see, with whether they agreed; undefined when it asks for nothing. */
 export function askedBy(
   manifest: StudioManifest,
-  { settings, yeses }: { settings: StudioSettings; yeses: Yeses },
+  {
+    settings,
+    yeses,
+  }: { settings: Pick<StudioSettings, "values">; yeses: Yeses },
 ): StudioAsks | undefined {
   const asks = asksOf(manifest, settings.values(manifest));
   const words = wordsOf(asks);

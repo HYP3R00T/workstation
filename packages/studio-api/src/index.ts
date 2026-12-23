@@ -2,9 +2,9 @@
 // `import type`, so its code needs nothing at run time but what Core and the app hand it. The design note is
 // docs/designs/studios.md.
 
-/** The version of this API, for Core. Raise it when a change here breaks studios written before. */
 import type { StudioEngine, StudioSound } from "./engines.ts";
 
+/** The version of this API, for Core. Raise it when a change here breaks studios written before. */
 export const STUDIO_API = 1;
 
 /** `studio.json`, at the top of a studio's folder. */

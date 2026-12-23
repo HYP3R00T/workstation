@@ -25,6 +25,7 @@ import type { SecretStore } from "../secrets/store.ts";
 import { messageOf, RequestError } from "../shared/errors.ts";
 import { given } from "../shared/given.ts";
 import type { Yeses } from "../storage/yeses.ts";
+import { AddOns } from "./add-ons.ts";
 import { askedBy } from "./asks.ts";
 import { type Bringing, bring } from "./brings.ts";
 import { StudioConfig } from "./config.ts";
@@ -37,7 +38,7 @@ import {
   findStudios,
   readStudio,
 } from "./manifest.ts";
-import { offer, offeredIn, offerPlace } from "./offer.ts";
+import { offer, offeredIn, offerPlace, unoffer } from "./offer.ts";
 import { type SettingValue, StudioSettings } from "./settings.ts";
 import { askOther, tellUsers } from "./sharing.ts";
 import { Studio } from "./studio.ts";
@@ -62,6 +63,8 @@ export type StudioTiming = {
   stuckMs?: number;
   /** The folder of the studios that come with Workstation; without it there are none. */
   shipped?: string;
+  /** For tests: an add-on's link may be a repository on this computer. */
+  localLinks?: boolean;
 };
 
 type StudioHostOptions = StudioTiming & {
@@ -88,6 +91,8 @@ export class StudioHost {
   readonly #config: StudioConfig;
   readonly #settings: StudioSettings;
   readonly #entries = new Map<string, Studio>();
+  /** Those from a link. */
+  readonly addOns: AddOns;
   #closed = false;
   /** What the last look found. */
   #found: readonly FoundStudio[] = [];
@@ -100,6 +105,28 @@ export class StudioHost {
     this.#options = options;
     this.#config = config;
     this.#settings = new StudioSettings(config, options.secrets);
+    this.addOns = new AddOns({
+      ...options,
+      config,
+      settings: this.#settings,
+      files: options.localLinks === true,
+      folderOf: (id) => this.#entries.get(id)?.folder,
+      info: (id) => this.get(id),
+      forget: async (id) => {
+        await unoffer(options.conversations, id);
+        await options.media.forget(id);
+      },
+      enable: (id, on, agreed) => this.setEnabled(id, on, agreed),
+      agree: (id, mark) => this.#entry(id).agree(mark),
+      apart: async (id, work) => {
+        const turn = this.#scans.then(async () => {
+          await this.#entries.get(id)?.stop();
+          await work();
+        });
+        this.#scans = turn.catch(() => {});
+        await turn.finally(() => this.scan());
+      },
+    });
   }
 
   static async open(options: StudioHostOptions): Promise<StudioHost> {

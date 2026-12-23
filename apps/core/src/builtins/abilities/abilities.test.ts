@@ -101,7 +101,12 @@ const ASKS: Record<string, string[]> = {
   hooks: ["write a hook", "do something before every tool runs"],
   trace: ["why was the last run slow", "steps of a run with tokens"],
   schedule: ["remind me tomorrow", "run this every morning"],
-  studios: ["make a studio", "open a studio's screen", "build an app"],
+  studios: [
+    "make a studio",
+    "open a studio's screen",
+    "build an app",
+    "install an add-on from a link",
+  ],
   generate_image: ["draw a picture", "make an image"],
   make_video: ["make a video clip", "film a scene from a picture"],
   speak: ["read a text aloud", "narration for a video"],

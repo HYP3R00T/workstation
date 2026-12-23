@@ -18,6 +18,7 @@ import {
 import {
   KeyRoundIcon,
   LayoutGridIcon,
+  LinkIcon,
   RefreshCwIcon,
   SquareArrowOutUpRightIcon,
 } from "lucide-react";
@@ -31,12 +32,14 @@ import {
   useStudios,
 } from "@/features/studios/runtime.ts";
 import { call } from "@/lib/api.ts";
+import { AddOnDialog } from "./AddOnDialog.tsx";
 import { StudioData } from "./StudioData.tsx";
 import { StudioSettings } from "./StudioSettings.tsx";
 
 export function StudiosPage() {
   const { list, loaded } = useStudios();
   const [problem, setProblem] = useState<string>();
+  const [adding, setAdding] = useState(false);
   useEffect(() => void refreshStudios(), []);
   const run = async (method: string, path: string, body?: unknown) => {
     setProblem(undefined);
@@ -47,6 +50,11 @@ export function StudiosPage() {
   };
   if (list === undefined)
     return <p className="text-sm text-muted-foreground">Reading…</p>;
+  const add = (
+    <IconButton label="Add from a link" onClick={() => setAdding(true)}>
+      <LinkIcon />
+    </IconButton>
+  );
   return (
     <div className="flex flex-col gap-6">
       <ErrorLine className="text-sm">{problem}</ErrorLine>
@@ -55,6 +63,7 @@ export function StudiosPage() {
           {`${folder}: ${error}`}
         </ErrorLine>
       ))}
+      {adding ? <AddOnDialog onClose={() => setAdding(false)} /> : null}
       {list.studios.length === 0 ? (
         <Empty>
           <EmptyHeader>
@@ -64,6 +73,7 @@ export function StudiosPage() {
             <EmptyTitle>No studios found</EmptyTitle>
             <EmptyDescription>{`Put a studio folder in ${list.home}, or add a folder that holds studios below.`}</EmptyDescription>
           </EmptyHeader>
+          {add}
         </Empty>
       ) : (
         <Section
@@ -71,6 +81,7 @@ export function StudiosPage() {
           info="A studio adds to Workstation. It uses its own code and data, and what is listed under it: switching it on is your yes to that, and asking for more needs a new one. Its hooks and schedules wait for a yes of their own."
           count={`${list.studios.filter((studio) => studio.enabled).length}/${list.studios.length}`}
           countLabel="studios, and how many are on"
+          actions={add}
         >
           <SettingsGroup>
             {list.studios.map((studio) => (
@@ -179,6 +190,11 @@ function StudioRow({
               </li>
             ))}
           </ul>
+        )}
+        {studio.from === undefined ? null : (
+          <span className="text-xs break-all text-muted-foreground">
+            {studio.from}
+          </span>
         )}
         <PlaceLine path={studio.folder} folder />
         {error === undefined ? null : (

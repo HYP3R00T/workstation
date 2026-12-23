@@ -3,7 +3,7 @@
 import type { ToolGroup } from "@workstation/protocol";
 import type { ConversationHost } from "../conversation/host.ts";
 import { RequestError } from "../shared/errors.ts";
-import { groupId } from "./tool-group.ts";
+import { groupId, toolStart } from "./tool-group.ts";
 
 const toolsOf = (host: ConversationHost, id: string): string[] =>
   (
@@ -32,6 +32,25 @@ export function offeredIn(
           )
           .map((project) => project.name),
   };
+}
+
+/** Takes its switches away everywhere, also while it does not run: another of the same id starts with none. */
+export async function unoffer(host: ConversationHost, id: string) {
+  const mine = (tools: object | undefined) => {
+    const names = Object.keys(tools ?? {}).filter((name) =>
+      name.startsWith(toolStart(id)),
+    );
+    return names.length === 0
+      ? undefined
+      : { tools: Object.fromEntries(names.map((name) => [name, null])) };
+  };
+  const everywhere = mine(host.tools.toolCatalog().defaults);
+  if (everywhere !== undefined) await host.tools.setDefaultTools(everywhere);
+  for (const project of host.workspace().projects) {
+    const there = mine(project.tools);
+    if (there !== undefined)
+      await host.tools.setProjectTools(project.id, there);
+  }
 }
 
 /** The project meant by its id or name; undefined for everywhere. */

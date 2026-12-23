@@ -49,9 +49,14 @@ export function DiffLines({ url }: { url: string }) {
         {value.diff === undefined ? "Not text." : "No lines changed."}
       </p>
     );
+  return <Lines diff={value.diff} />;
+}
+
+/** The lines of a difference, as git writes them. */
+export function Lines({ diff }: { diff: string }) {
   return (
     <pre className="max-h-96 overflow-auto rounded-md bg-muted/40 py-2 font-mono text-xs leading-5">
-      {value.diff
+      {diff
         .trimEnd()
         .split("\n")
         .map((line, index) => (

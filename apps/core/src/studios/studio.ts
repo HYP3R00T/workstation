@@ -204,6 +204,7 @@ export class Studio {
       ...given({
         card: manifest.card,
         asks: this.asks,
+        from: this.#options.config.installed(this.id)?.url,
         offers: manifest.offers,
         jobs: core.jobs.length === 0 ? undefined : jobsShown(core.jobs),
         projectId: project?.id,

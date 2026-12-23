@@ -15,9 +15,11 @@ import type { StudioToolInfo, ToolAnswer } from "./wire.ts";
 
 export const groupId = (id: string) => `studio:${id}`;
 
+export const toolStart = (id: string) => `${id.replace(/-/g, "_")}_`;
+
 /** A studio's tool as the model calls it: the studio's id first, so two studios' tools never share a name. */
 function studioToolName(id: string, name: string): string {
-  return `${id.replace(/-/g, "_")}_${name}`;
+  return `${toolStart(id)}${name}`;
 }
 
 export function toolGroup(
