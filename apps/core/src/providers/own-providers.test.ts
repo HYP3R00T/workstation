@@ -2,7 +2,7 @@
 // Pi's catalog does not have.
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -15,7 +15,7 @@ import type {
   ProviderState,
 } from "@workstation/protocol";
 import { startCore } from "../core.ts";
-import type { AnyModel } from "../engine/ai.ts";
+import { type AnyModel, createProvider, fauxProvider } from "../engine/ai.ts";
 import { silentLogger } from "../logging/logger.ts";
 import {
   createFakeProvider,
@@ -29,6 +29,7 @@ import {
   signIn,
   until,
 } from "../testing/helpers.ts";
+import { scriptedCore } from "../testing/scripted-core.ts";
 import { accountOf } from "./accounts.ts";
 import { newModels, readList } from "./listed-models.ts";
 
@@ -393,4 +394,63 @@ test("Google's and Anthropic's lists are read too", () => {
     readList({ data: [{ id: "claude-x-9", display_name: "Claude X 9" }] }),
     [{ id: "claude-x-9", name: "Claude X 9" }],
   );
+});
+
+test("a provider with a list for its accounts is read again with a sign-in", async () => {
+  const home = await mkdtemp(join(tmpdir(), "ws-reread-"));
+  await mkdir(join(home, "core"));
+  await writeFile(
+    join(home, "core", "credentials.json"),
+    JSON.stringify({
+      version: 1,
+      credentials: {
+        gate: {
+          type: "oauth",
+          access: "a",
+          refresh: "r",
+          expires: Date.now() + 3_600_000,
+        },
+      },
+    }),
+  );
+  const faux = fauxProvider({ provider: "gate", models: [{ id: "one" }] });
+  const [one] = faux.provider.getModels();
+  assert.ok(one);
+  let listed: string[] | undefined = ["one"];
+  const gate = createProvider({
+    id: "gate",
+    name: "Gate",
+    auth: {
+      oauth: {
+        name: "Gate",
+        isSubscription: true,
+        login: () => Promise.reject(new Error("not here")),
+        refresh: async (credential) => credential,
+        toAuth: async ({ access }) => ({ apiKey: access }),
+      },
+    },
+    models: [one],
+    fetchModels: async () => {
+      if (listed === undefined) throw new Error("down");
+      return listed.map((id) => ({ ...one, id }));
+    },
+    api: faux.provider,
+  });
+  const core = await scriptedCore({ home, extraProviders: [gate] });
+  try {
+    const { body } = await core.request<ProviderState>("GET", "/api/providers");
+    const rereads = (id: string) =>
+      body.providers.find((item) => item.id === id)?.rereads;
+    assert.equal(rereads("gate"), true);
+    assert.equal(rereads("anthropic"), undefined);
+    listed = ["one", "two"];
+    const again = () => core.request("POST", "/api/providers/gate/refresh");
+    assert.deepEqual((await again()).body, { added: 1 });
+    assert.deepEqual((await again()).body, { added: 0 });
+    listed = undefined;
+    assert.equal((await again()).status, 502);
+  } finally {
+    await core.close();
+    await rm(home, { recursive: true, force: true });
+  }
 });

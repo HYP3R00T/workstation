@@ -40,6 +40,8 @@ export const ProviderInfo = z.object({
   studio: z.string().optional(),
   /** Added by the owner, at an own address or as another account, so it can be removed. */
   own: z.boolean().optional(),
+  /** Its list of models can be read again on request. */
+  rereads: z.boolean().optional(),
 });
 
 export type ProviderInfo = z.infer<typeof ProviderInfo>;

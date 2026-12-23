@@ -204,6 +204,10 @@ export class ProviderHost {
           builtin,
           ...(address === undefined ? {} : { address }),
           ...(this.#own.has(provider.id) ? { own: true } : {}),
+          ...(connected === "api_key" ||
+          (connected !== undefined && provider.refreshModels !== undefined)
+            ? { rereads: true }
+            : {}),
           ...given({ studio: this.#own.studioOf(provider.id) }),
           ...(keyPageOf(baseProvider(provider.id)) === undefined ||
           !methods.some((m) => m.type === "api_key")
@@ -364,9 +368,32 @@ export class ProviderHost {
 
   /** Reads a provider's list of models again, and says how many are new. */
   async refreshModels(providerId: string): Promise<number> {
-    const added = await this.#own.refresh(this.#provider(providerId).id);
+    const provider = this.#provider(providerId);
+    const added =
+      provider.refreshModels === undefined
+        ? await this.#own.refresh(provider.id)
+        : await this.#reread(provider);
     await this.#changed();
     return added;
+  }
+
+  /** The provider's own way to its list, which works with a sign-in too (Radius). */
+  async #reread(provider: Provider): Promise<number> {
+    const { id, name } = provider;
+    const ids = () => this.models.getAllModels(id).map((model) => model.id);
+    const before = new Set(ids());
+    const { errors } = await this.models.refresh({
+      providers: [id],
+      force: true,
+    });
+    const error = errors.get(id);
+    if (error !== undefined) {
+      this.#log.warn(`could not read the model list of provider ${id}`, {
+        error,
+      });
+      throw new ProviderError(502, `${name} gave no list of models.`);
+    }
+    return ids().filter((model) => !before.has(model)).length;
   }
 
   /** Changes, adds or removes a model at an own address. */

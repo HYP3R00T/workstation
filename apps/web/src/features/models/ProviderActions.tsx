@@ -120,7 +120,7 @@ export function ProviderActions({
           {found}
         </span>
       )}
-      {provider.connected === "api_key" ? (
+      {provider.rereads === true ? (
         <IconButton
           label="Read its list of models again"
           disabled={reading}
