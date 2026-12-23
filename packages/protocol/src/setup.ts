@@ -161,6 +161,10 @@ export const ConversationSetup = z.object({
       folderFiles: z.number().int().nonnegative().optional(),
     }),
   }),
+  /** Files and folders the owner let it change besides the usual ones, each until a time in milliseconds since the epoch. */
+  mayChange: z
+    .array(z.object({ path: z.string(), until: z.number() }))
+    .optional(),
   /** Every skill found for its folder, with its switch here. */
   skills: z.array(SkillState).optional(),
   /** Every agent found for its folder, with its switch here. */

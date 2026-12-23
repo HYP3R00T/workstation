@@ -90,6 +90,12 @@ export const workspaceApi = {
       callId,
       answer,
     }),
+  /** Takes back the owner's yes to a file or folder. */
+  takeBack: (id: number, path: string) =>
+    call(
+      "DELETE",
+      `/api/conversations/${id}/places?${new URLSearchParams({ path })}`,
+    ),
   /** With `files`, its own folder under the Workstation folder goes too. */
   deleteConversation: (id: number, files = false) =>
     call("DELETE", `/api/conversations/${id}${files ? "?files=1" : ""}`),

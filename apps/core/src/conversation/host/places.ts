@@ -5,11 +5,16 @@ import type { ConversationId } from "../../engine/durable.ts";
 import { realSync } from "../../fence/guard.ts";
 import { holdReach, whyNever } from "../../fence/reach.ts";
 import { gitFolderOf } from "../../fence/sandbox.ts";
+import { WorkspaceError } from "../../shared/workspace-error.ts";
 import { replaced } from "../edits.ts";
+import type { StoredConversation } from "../workspace.ts";
 import { context, HostPart } from "./part.ts";
 
 /** Of the machine folder, what studios' code and the sandboxes of projects are kept in. */
 const MACHINE = ["studios", "studio-saves", "sandbox"];
+
+/** How long a yes lasts: a conversation such as Athena's has no end of its own. */
+const DAY = 24 * 60 * 60 * 1000;
 
 export class Places extends HostPart {
   #release = () => {};
@@ -30,7 +35,7 @@ export class Places extends HostPart {
           : [realSync(this.store.root())]),
         ...this.#projects(),
       ],
-      given: (id) => this.store.find(this.#asker(id))?.mayChange ?? [],
+      given: (id) => this.given(id).map(({ path }) => path),
     }));
   }
 
@@ -73,19 +78,40 @@ export class Places extends HostPart {
     await this.know(Number(owner));
   }
 
-  /** The owner said yes to one file or folder, for as long as the conversation is there. */
-  allow(asking: number, path: string): Promise<void> {
+  /** What the owner said yes to in a conversation, as far as it still counts. */
+  given(id: number): NonNullable<StoredConversation["mayChange"]> {
+    const all = this.store.find(this.#asker(id))?.mayChange ?? [];
+    return all.filter(({ until }) => until > Date.now());
+  }
+
+  /** The owner said yes to one file or folder, for a day. */
+  allow(id: number, path: string): Promise<void> {
+    return this.#set(id, path, [{ path, until: Date.now() + DAY }]);
+  }
+
+  /** The owner takes a yes back. A command that is running keeps what it was started with. */
+  async takeBack(id: number, path: string): Promise<void> {
+    if (!this.given(id).some((item) => item.path === path))
+      throw new WorkspaceError(404, `It may not change ${path}.`);
+    await this.#set(id, path, []);
+  }
+
+  /** Puts `now` in the place of what was said about this path, and drops what has ended. */
+  #set(
+    asking: number,
+    path: string,
+    now: NonNullable<StoredConversation["mayChange"]>,
+  ): Promise<void> {
     const id = this.#asker(asking);
-    return this.store.update((state) => {
-      const stored = this.store.stored(state, id);
-      const mayChange = [...new Set([...(stored.mayChange ?? []), path])];
-      return {
-        ...state,
-        conversations: replaced(state.conversations, id, {
-          ...stored,
-          mayChange,
-        }),
-      };
-    });
+    return this.store.update((state) => ({
+      ...state,
+      conversations: replaced(state.conversations, id, {
+        ...this.store.stored(state, id),
+        mayChange: [
+          ...this.given(id).filter((item) => item.path !== path),
+          ...now,
+        ],
+      }),
+    }));
   }
 }

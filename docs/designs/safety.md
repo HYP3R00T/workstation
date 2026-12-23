@@ -41,7 +41,7 @@ A folder counts as the place it was when the owner added it. Refused as a projec
 
 For another file or folder an agent asks on a card, with `ask_to_change` (`builtins/change`). What it meets first is an error that names this tool. The card names the place and shows the agent's reason in its own words. It says so when what is changed there can start programs outside the fence, as with `~/.bashrc` or `~/.config/hypr`: a yes to one of those trusts the agent with more than the file.
 
-- **A yes holds for that place in that conversation,** and for its helpers, workers and background commands. It is kept with the conversation until that is deleted, or cleared as a coordinator's is. A project that is added is the lasting yes.
+- **A yes holds for that place in that conversation, for a day,** and for its helpers, workers and background commands. The day is there because Athena's conversation has no end. The conversation's panel lists the places under May change, and there the owner takes a yes back. The next command then has it no more, but one that is running keeps it until it ends. A project that is added is the lasting yes.
 - **Helpers and workers cannot ask.** They are refused, and say so in their report.
 - **When nobody is there, the card waits,** also in work that a schedule started. Hooks, widgets, MCP servers and studios have no conversation, so no yes reaches them.
 - **Some places are never asked for:** the home folder as a whole, Core's own files, the installed app, keys, and what the owner's own account cannot change.

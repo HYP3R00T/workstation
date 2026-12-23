@@ -34,9 +34,11 @@ import {
   setSwitches,
 } from "@/features/switches/switches.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
+import { workspaceApi } from "@/state/workspace.ts";
 import { compact } from "./ContextBreakdown.tsx";
 import { ContextTab } from "./ContextTab.tsx";
 import { FinalPromptButton } from "./FinalPrompt.tsx";
+import { MayChange } from "./MayChange.tsx";
 import { SetupSection } from "./SetupSection.tsx";
 
 /** What the main area shows: a conversation, or a new one in a project (or none) that is not sent yet. */
@@ -126,6 +128,18 @@ export function SetupPanel({
 
       {id === undefined ? null : (
         <ContextTab conversationId={id} workspace={workspace} usage={usage} />
+      )}
+
+      {id === undefined ? null : (
+        <MayChange
+          places={setup.value?.mayChange ?? []}
+          onTakeBack={(path) =>
+            void workspaceApi.takeBack(id, path).then((problem) => {
+              setError(problem);
+              setup.reload();
+            })
+          }
+        />
       )}
 
       <SetupSection

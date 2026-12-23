@@ -28,6 +28,7 @@ import {
 } from "@workstation/protocol";
 import { z } from "zod";
 import { signedInAs } from "../../auth/auth.ts";
+import { changed } from "../../conversation/host/recording.ts";
 import { RequestError } from "../../shared/errors.ts";
 import { cardPage } from "../apart.ts";
 import { type Api, type Call, created, ownersYes } from "../router.ts";
@@ -177,6 +178,17 @@ export function conversationsRoutes({ on, options }: Api): void {
   on("GET", "/api/conversations/:n/setup", (_, id) =>
     conversation.prompt.setup(id),
   );
+  // A yes to a file or folder, taken back.
+  on("DELETE", "/api/conversations/:n/places", async (c, id) => {
+    const path = c.query("path") ?? "";
+    await conversation.places.takeBack(id, path);
+    changed(
+      conversation.env.record,
+      `${path} in the conversation ${conversation.store.senderOf(id).name ?? id}`,
+      "read only",
+      signedInAs(c.session),
+    );
+  });
   on("PUT", "/api/conversations/:n/model", async (c, id) => {
     const model = await c.body(ModelRef);
     await providers.checkModel(model);

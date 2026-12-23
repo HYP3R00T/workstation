@@ -1,5 +1,5 @@
 // `ask_to_change`: an agent asks the person to let it change a file or folder that is there to read only (fence/reach.ts).
-// Their yes on the card counts in that conversation, for its helpers too.
+// Their yes on the card counts in that conversation for a day, for its helpers too.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import type { AskQuestion } from "@workstation/protocol";
@@ -31,8 +31,8 @@ function question(path: string, folder: boolean, why: string): AskQuestion {
         .map((line) => `> ${line}`)
         .join("\n"),
       folder
-        ? "Everything in this folder, in this conversation."
-        : "This file, in this conversation.",
+        ? "Everything in this folder, in this conversation, for a day."
+        : "This file, in this conversation, for a day.",
       ...startsLine(path),
     ].join("\n\n"),
     kind: "confirm",
@@ -43,7 +43,7 @@ function question(path: string, folder: boolean, why: string): AskQuestion {
 const changeTool = defineTool({
   name: ASK_TO_CHANGE,
   description:
-    "Ask the person to let you change a file or folder outside Workstation's and the projects' folders, which you can otherwise only read. After their yes you can change it for the rest of this conversation. Name the smallest place that does the job.",
+    "Ask the person to let you change a file or folder outside Workstation's and the projects' folders, which you can otherwise only read. After their yes you can change it in this conversation for a day. Name the smallest place that does the job.",
   parameters: obj({
     path: str({ description: "The file or folder." }),
     why: str({
@@ -101,7 +101,7 @@ const changeTool = defineTool({
     }
     await host.places.allow(id, path);
     return text(
-      `You can change ${path} now, in this conversation. ${there || make ? "Go on." : "Go on with write or edit: a command that replaces the file whole would need its folder."}`,
+      `You can change ${path} now, in this conversation, for a day. ${there || make ? "Go on." : "Go on with write or edit: a command that replaces the file whole would need its folder."}`,
     );
   },
 });
@@ -118,7 +118,7 @@ export function changeGroup(): ToolGroupEntry {
         name: changeTool.name,
         label: "Ask to change",
         description:
-          "Ask you to let it change a file or folder that is not in a project, for one conversation.",
+          "Ask you to let it change a file or folder that is not in a project, in one conversation, for a day.",
         enabledByDefault: true,
         card: {
           use: "A file or folder you can only read, or a command that said the file system is read-only.",

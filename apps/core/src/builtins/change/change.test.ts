@@ -13,8 +13,9 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
-import { after, before, test } from "node:test";
+import { after, before, mock, test } from "node:test";
 import type {
+  ConversationSetup,
   Project,
   QuestionInfo,
   RecordEntry,
@@ -122,6 +123,61 @@ test("a yes to a folder opens it to commands and files, in that conversation alo
   assert.equal(existsSync(join(home, ".local/bin/planted")), false);
   rmSync(papers);
   mkdirSync(papers);
+});
+
+test("a yes is shown with the conversation, and can be taken back or ends after a day", async () => {
+  const at = await chat();
+  const places = async () =>
+    (
+      await s.request<ConversationSetup>(
+        "GET",
+        `/api/conversations/${at}/setup`,
+      )
+    ).body.mayChange ?? [];
+  const back = async (path: string) =>
+    (
+      await s.request(
+        "DELETE",
+        `/api/conversations/${at}/places?${new URLSearchParams({ path })}`,
+      )
+    ).status;
+  const writes = async (name: string) => {
+    await bash(`echo x > ${papers}/${name}`, at);
+    return existsSync(join(papers, name));
+  };
+  assert.deepEqual(await places(), []);
+  await ask(
+    { path: papers, why: "To sort." },
+    (question) => {
+      assert.match(question.message ?? "", /for a day/);
+      return true;
+    },
+    at,
+  );
+  assert.deepEqual(
+    (await places()).map(({ path }) => path),
+    [papers],
+  );
+  assert.equal(await writes("while"), true);
+  assert.equal(await back(home), 404);
+  assert.equal(await back(papers), 200);
+  assert.deepEqual(await places(), []);
+  assert.equal(await writes("taken-back"), false);
+  const { body } = await s.request<{ entries: RecordEntry[] }>(
+    "GET",
+    "/api/record?q=read%20only",
+  );
+  assert.ok(body.entries.some(({ text }) => text.includes(papers)));
+
+  await ask({ path: papers, why: "To sort." }, () => true, at);
+  const now = Date.now();
+  const clock = mock.method(Date, "now", () => now + 25 * 60 * 60 * 1000);
+  try {
+    assert.deepEqual(await places(), []);
+    assert.equal(await writes("next-day"), false);
+  } finally {
+    clock.mock.restore();
+  }
 });
 
 test("after a no nothing changes, and the agent is told to leave it", async () => {

@@ -256,6 +256,7 @@ export class Prompt extends HostPart {
           folderFiles: folderTokens,
         },
       },
+      mayChange: this.host.places.given(id),
       skills: (found?.skills ?? []).map(({ dir: _dir, ...skill }) =>
         listing.dropped.includes(skill.name)
           ? { ...skill, dropped: true }
