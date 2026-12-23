@@ -24,7 +24,9 @@ const base = mkdtempSync(join(tmpdir(), "ws-planted-"));
 const bin = join(base, "bin");
 const notes = join(base, "notes");
 const OUTSIDE = readlinkSync("/proc/self/ns/mnt");
-const PLANTED = ["bwrap", "xdg-dbus-proxy", "systemd-run", "systemctl", "tar"];
+const PLANTED = [
+  ...["bwrap", "xdg-dbus-proxy", "systemd-run", "systemctl", "tar", "rtk"],
+];
 mkdirSync(bin);
 writeFileSync(notes, "");
 const real = process.env.PATH ?? "";
