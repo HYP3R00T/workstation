@@ -19,7 +19,7 @@ import { CHANNELS, type Screen, type ScreenDeed } from "./bridge.ts";
 import { isInstalled, type Step, start, status } from "./command.ts";
 import { CorePage } from "./core-page.ts";
 import { FindBar } from "./find-bar.ts";
-import { guardPage, guardPreview, guardSession } from "./guard.ts";
+import { guardPage, guardPreview, guardSession, pinSession } from "./guard.ts";
 import { type CorePackage, install } from "./install.ts";
 import { bringKeys } from "./keys.ts";
 import {
@@ -73,6 +73,8 @@ export class CoreWindow {
   #route: string | undefined;
   /** The path that signs in, once: for a preview that the owner's page opened. */
   #entry: string | undefined;
+  /** A preview opens only once it can reach nothing else. */
+  #pinned: Promise<void> = Promise.resolve();
 
   constructor(
     { route, address, entry }: Place,
@@ -118,6 +120,7 @@ export class CoreWindow {
     guardSession(page.session, origin, OWN, !isOwners);
     if (isOwners) guardPage(page, origin, onPreview);
     else guardPreview(page, origin);
+    if (address !== undefined) this.#pinned = pinSession(page.session, address);
     const top = isOwners ? 0 : LABEL.height;
     const find = new FindBar(this.window, page, top, OWN);
     this.window.on("focus", () => {
@@ -288,6 +291,7 @@ export class CoreWindow {
     this.#busy = true;
     const size = corePackage()?.size;
     try {
+      await this.#pinned;
       if (this.#linked && this.address !== undefined) {
         const entry = this.#entry;
         this.#entry = undefined;

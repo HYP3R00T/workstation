@@ -71,6 +71,29 @@ export function guardSession(
 }
 
 /**
+ * Lets a preview's session connect to its own address and no other. The rules above see requests, and not the connections
+ * a page has made by calls between browsers over TCP, or by looking an address up. All those go to a proxy, and there is
+ * none. Has to be done before the page loads.
+ */
+export async function pinSession(
+  session: Session,
+  address: string,
+): Promise<void> {
+  const { host } = new URL(address);
+  const frame = frameOf(address);
+  await session.setProxy({
+    mode: "fixed_servers",
+    proxyRules: "http://127.0.0.1:1",
+    // Without the first, this computer's own addresses go round a proxy.
+    proxyBypassRules: [
+      "<-loopback>",
+      host,
+      ...(frame === undefined ? [] : [new URL(frame).host]),
+    ].join(";"),
+  });
+}
+
+/**
  * Keeps a preview at its Workstation, with no way out: an address the owner's browser opens can carry away what the page
  * read, and a second window would not have the app's bar.
  */

@@ -48,7 +48,7 @@ The desktop app holds a sign-in as a browser does, and it is a program that can 
 - **It loads from Core's address alone.** Links to other sites open in the owner's browser, and every other request is refused, another port of this computer included. Chromium itself asks Google for one thing, a dictionary, and only when the owner turned on Spell check.
 - **A preview has a window of its own,** with storage in memory, no answer from the bridge, and a bar that says Preview. The bar is the app's: agents wrote the page, and it could paint over anything in it. The page is given nothing it asks for, and opens no address outside ([Its window](parts.md#its-window)). A page that agents changed is held to Core's address with that. A whole copy's own Core is not: agents wrote that too, and it has the network as any program of theirs.
 
-An agent can start the app, but inside the fence it finds no sign-in and does not reach the window that is open. `apps/desktop/src/fence.test.ts` tries these on the packed app, and `reach.test.ts` and `arguments.test.ts` the rules.
+An agent can start the app, but inside the fence it finds no sign-in and does not reach the window that is open. `apps/desktop/src/fence.test.ts` tries these on the packed app, `preview.test.ts` a preview whose page tries every way out, and `reach.test.ts` and `arguments.test.ts` the rules.
 
 ## A project's sandbox
 

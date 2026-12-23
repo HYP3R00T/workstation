@@ -26,19 +26,15 @@ import {
   guardedOf,
   resolveHome,
 } from "../../core/src/storage/home.ts";
+import { noDesk, openDesk } from "./testing/desk.ts";
 
 const APP = process.env.WORKSTATION_DESKTOP_APP;
-const RUNTIME = process.env.XDG_RUNTIME_DIR ?? "";
 const SECRET = "the-sign-in";
 const fence = await openFence();
 const skip =
   APP === undefined
     ? "no packed app was given"
-    : !existsSync("/usr/bin/sway")
-      ? "it needs sway for an invisible desktop"
-      : fence.on
-        ? false
-        : fence.why;
+    : (noDesk ?? (fence.on ? false : fence.why));
 
 const base = mkdtempSync(join(tmpdir(), "wsd-"));
 const root = join(base, "home");
@@ -47,9 +43,6 @@ const program = join(APP ?? "", "workstation-desktop");
 let desk: ChildProcess;
 let app: ChildProcess;
 let env: NodeJS.ProcessEnv;
-
-const displays = () =>
-  readdirSync(RUNTIME).filter((name) => /^wayland-\d+$/.test(name));
 
 /** The TCP ports a process and those it started listen on. */
 function ports(pid: number): number[] {
@@ -104,31 +97,8 @@ describe("an agent's program and the desktop app", { skip }, () => {
   before(async () => {
     mkdirSync(root);
     guard(guardedOf(resolveHome(root), dataFolderAt(join(base, "data"))));
-    const before = displays();
-    env = {
-      PATH: process.env.PATH,
-      HOME: base,
-      XDG_RUNTIME_DIR: RUNTIME,
-      XDG_SESSION_TYPE: "wayland",
-      WORKSTATION_HOME: root,
-      // Without a bus Chromium stays in the memory limit this runs under.
-      DBUS_SESSION_BUS_ADDRESS: "disabled:",
-    };
-    desk = spawn("/usr/bin/sway", ["-c", "/dev/null"], {
-      env: {
-        ...env,
-        ...{ WLR_BACKENDS: "headless", WLR_RENDERER: "pixman" },
-        WLR_LIBINPUT_NO_DEVICES: "1",
-      },
-      stdio: "ignore",
-    });
-    let display: string | undefined;
-    while (display === undefined) {
-      await delay(100);
-      assert.equal(desk.exitCode, null, "the desktop ended");
-      display = displays().find((name) => !before.includes(name));
-    }
-    env.WAYLAND_DISPLAY = display;
+    ({ desk, env } = await openDesk(base));
+    env.WORKSTATION_HOME = root;
     app = start("--open");
     while (!existsSync(join(kept, "Local Storage"))) {
       assert.equal(app.exitCode, null, "the app ended");
