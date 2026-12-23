@@ -2,6 +2,7 @@
 import { dirname, join } from "node:path";
 import type { ModelRef } from "@workstation/protocol";
 import { AgentService } from "../../agents/service.ts";
+import { Computers } from "../../computers/computers.ts";
 import type { Models } from "../../engine/ai.ts";
 import type { Harness } from "../../engine/durable.ts";
 import type { ImageProcessor } from "../../engine/durable-tools.ts";
@@ -64,6 +65,8 @@ export type HostEnv = {
   readonly servers: McpServers;
   /** What the owner agreed to on this computer. */
   readonly yeses: Yeses;
+  /** Other computers of the owner's, where heavy work can run. */
+  readonly computers: Computers;
   /** What ran, and what the owner agreed to. */
   readonly record: RunRecord;
   readonly secrets: SecretStore | undefined;
@@ -107,7 +110,7 @@ export async function openMade(
   catalog: ToolCatalog,
   host: () => HostParts | undefined,
   record: RunRecord,
-): Promise<Pick<HostEnv, "made" | "servers" | "yeses">> {
+): Promise<Pick<HostEnv, "made" | "servers" | "yeses" | "computers">> {
   const home =
     options.machineHome === undefined
       ? undefined
@@ -131,6 +134,7 @@ export async function openMade(
   };
   return {
     yeses,
+    computers: await Computers.open(home?.computers),
     made: new MadeTools({ ...shared, secrets: (id) => secrets(projectOf(id)) }),
     servers: await McpServers.open({
       ...shared,
@@ -157,6 +161,7 @@ export function hostEnv(
     | "made"
     | "servers"
     | "yeses"
+    | "computers"
     | "record"
   >,
   state: () => WorkspaceState,

@@ -64,6 +64,8 @@ export type Home = {
   readonly subscriptions: string;
   /** What paid keys have cost, and the yeses to go on past a limit. */
   readonly spending: string;
+  /** Other computers of the owner's, where heavy work can run. */
+  readonly computers: string;
   /** What happened, for the Activity page. */
   readonly activity: string;
   /** Which hooks the owner said yes to on this computer, and what hooks did last. */
@@ -101,6 +103,7 @@ export function resolveHome(
     deviceId: join(core, "device-id"),
     ownProviders: join(core, "providers.json"),
     media: join(core, "media.json"),
+    computers: join(core, "computers.json"),
     computerId: join(core, "computer-id"),
     localPreferences: join(core, "preferences.json"),
     search: join(core, "search.sqlite"),

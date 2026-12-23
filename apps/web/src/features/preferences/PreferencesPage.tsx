@@ -37,6 +37,7 @@ import { usePreferences } from "@/state/preferences.tsx";
 import { AboutPage } from "./AboutPage.tsx";
 import { AgentsPage } from "./AgentsPage.tsx";
 import { ApplicationPage } from "./ApplicationPage.tsx";
+import { ComputersPage } from "./ComputersPage.tsx";
 import { ConversationsPage } from "./ConversationsPage.tsx";
 import { GeneralPage } from "./GeneralPage.tsx";
 import { HooksPage } from "./HooksPage.tsx";
@@ -221,6 +222,8 @@ function pageFor(
       return <GeneralPage />;
     case "secrets":
       return <SecretsPage workspace={workspace} />;
+    case "computers":
+      return <ComputersPage />;
     case "studios":
       return <StudiosPage />;
     case "about":

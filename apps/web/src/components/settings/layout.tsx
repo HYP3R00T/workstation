@@ -21,6 +21,7 @@ export const PAGE_WIDTH: Record<PreferenceTab, "narrow" | "wide"> = {
   hooks: "wide",
   mcp: "wide",
   sound: "wide",
+  computers: "wide",
   widgets: "wide",
   conversations: "narrow",
   advanced: "narrow",

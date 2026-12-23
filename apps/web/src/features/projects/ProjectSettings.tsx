@@ -37,6 +37,7 @@ import { useFetched } from "@/lib/use-fetched.ts";
 import { usePreferences } from "@/state/preferences.tsx";
 import { closeProjectSettings } from "@/state/project-settings.ts";
 import { workspaceApi } from "@/state/workspace.ts";
+import { ProjectComputer } from "./ProjectComputer.tsx";
 import { ProjectCoordinator } from "./ProjectCoordinator.tsx";
 import { ProjectHow } from "./ProjectHow.tsx";
 import { ProjectNetwork } from "./ProjectNetwork.tsx";
@@ -277,6 +278,7 @@ export function ProjectSettings({
               {project.sandbox === true ? (
                 <ProjectNetwork network={project.network} onChange={patch} />
               ) : null}
+              <ProjectComputer project={project} onChange={patch} />
             </Group>
 
             <Group title="Workers">

@@ -42,6 +42,25 @@ export class Folders extends HostPart {
     state: WorkspaceState,
     conversation: StoredConversation,
   ): string | undefined {
+    const { project } = projectOf(state, conversation);
+    const heavy = this.env.computers.on.find(
+      (item) => item.id === project?.computer,
+    );
+    const own = this.#ownNote(state, conversation);
+    return heavy === undefined
+      ? own
+      : [
+          own,
+          `Run heavy commands of this project, such as long builds and big test runs, on ${heavy.name} with the tool run_there.`,
+        ]
+          .filter(Boolean)
+          .join("\n\n");
+  }
+
+  #ownNote(
+    state: WorkspaceState,
+    conversation: StoredConversation,
+  ): string | undefined {
     if (conversation.checkout !== undefined) return undefined;
     const project = projectOf(state, conversation).project;
     if (project === undefined) {

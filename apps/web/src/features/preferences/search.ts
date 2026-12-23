@@ -57,6 +57,8 @@ const PAGE_WORDS: Record<PreferenceTab, string> = {
     "general logging log level folder workstation open in terminal editor sessions browsers sign out devices security engine overrides folders apps logs backup back up restore daily copy start at login boot systemd service",
   secrets:
     "secret token key password env environment variable credential api keys agents may use",
+  computers:
+    "computer machine server remote ssh heavy work build run elsewhere laptop host",
   studios: "studio plugin extension screens folder video sleep limits folders",
   about: "version update licences licenses credits pi built with updates",
 };

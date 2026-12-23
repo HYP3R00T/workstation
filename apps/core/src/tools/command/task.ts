@@ -3,7 +3,13 @@
 // meanwhile and holds nothing. A restart ends the process, never starts it again, and wakes no agent.
 import { provenance } from "@workstation/protocol";
 
-import { defineSignal, defineTask, type Task } from "../../engine/durable.ts";
+import type { Context } from "../../engine/chord-context.ts";
+import {
+  defineSignal,
+  defineTask,
+  type Task,
+  type ToolExecutionApi,
+} from "../../engine/durable.ts";
 import { obj, str } from "../../engine/schema.ts";
 import { given } from "../../shared/given.ts";
 import { agentInput } from "../agent/child.ts";
@@ -17,7 +23,13 @@ export const CommandEnded = defineSignal({
   schema: obj({ how: str() }),
 });
 
-type CommandInput = { command: string; cwd: string; timeoutMs?: number };
+type CommandInput = {
+  command: string;
+  /** What bash runs, where that is not the command as it is shown. */
+  run?: string;
+  cwd: string;
+  timeoutMs?: number;
+};
 type CommandState = { phase: "start" } | { phase: "ended" };
 export type CommandTask = Task<CommandInput, CommandState, null, object>;
 
@@ -64,13 +76,13 @@ export function commandTask(
       start: async (task, runtime, context) => {
         const id = Number(runtime.taskId);
         const conversationId = Number(runtime.conversationId);
-        const { command, cwd, timeoutMs } = task.input;
+        const { command, run, cwd, timeoutMs } = task.input;
         const record = commands.start(id, {
           conversationId,
           command,
           cwd,
           env: options.env(conversationId),
-          ...given({ timeoutMs }),
+          ...given({ run, timeoutMs }),
         });
         await runtime.commit(
           () => ({
@@ -126,4 +138,29 @@ export function commandTask(
       );
     },
   });
+}
+
+/** Starts one as a task of the conversation, for a tool to return at once. */
+export async function inBackground(
+  task: CommandTask,
+  input: CommandInput,
+  api: ToolExecutionApi,
+  context: Context,
+) {
+  const id = await api.createTask(
+    task,
+    input,
+    {
+      ownership: { kind: "conversation" },
+      background: true,
+      abandonOnRestart: false,
+      key: "command",
+    },
+    context,
+  );
+  const said = `Started in the background as command ${id}.`;
+  return {
+    output: [{ type: "text" as const, text: said }],
+    structuredOutput: { output: said, truncated: false, exitCode: 0 },
+  };
 }

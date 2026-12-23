@@ -16,10 +16,10 @@ import { bool, num, obj, oneOf, opt, str } from "../../engine/schema.ts";
 import { whyBoxed } from "../../fence/sandbox.ts";
 import type { ToolGroupEntry } from "../catalog.ts";
 import type { CommandRecord, Commands } from "./process.ts";
-import { commandTask, outcomeOf } from "./task.ts";
+import { type CommandTask, inBackground, outcomeOf } from "./task.ts";
 
 /** How long a command may hold up a turn, unless the agent gives it longer. */
-const LIMIT_SECONDS = 600;
+export const LIMIT_SECONDS = 600;
 export const COMMANDS_TOOL = "commands";
 
 const text = (value: string): ToolExecutionResult<never> => ({
@@ -46,8 +46,8 @@ export type CommandOptions = {
 export function commandsGroup(
   commands: Commands,
   options: CommandOptions,
+  task: CommandTask,
 ): ToolGroupEntry {
-  const task = commandTask(commands, options);
   const bash = createBashTool({
     prepare: async (execution: BashExecution, api: ToolExecutionApi) => {
       Object.assign(execution.env, options.env(Number(api.conversationId)));
@@ -86,7 +86,7 @@ export function commandsGroup(
       if (cwd === undefined) return refusal("There is no folder to run it in.");
       if (args.timeout !== undefined && !(args.timeout > 0))
         return refusal("The timeout is a number of seconds.");
-      const id = await api.createTask(
+      return inBackground(
         task,
         {
           command: args.command,
@@ -95,19 +95,9 @@ export function commandsGroup(
             ? {}
             : { timeoutMs: args.timeout * 1000 }),
         },
-        {
-          ownership: { kind: "conversation" },
-          background: true,
-          abandonOnRestart: false,
-          key: "command",
-        },
+        api,
         context,
       );
-      const said = `Started in the background as command ${id}.`;
-      return {
-        ...text(said),
-        structuredOutput: { output: said, truncated: false, exitCode: 0 },
-      };
     },
   } as unknown as ToolRegistration;
 

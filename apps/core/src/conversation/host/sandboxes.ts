@@ -108,6 +108,8 @@ export class Sandboxes extends HostPart {
           ? []
           : [join(dataFolderAt(owner).studioData, project.studio)]),
         join(CODE, "skills"),
+        // The script that runs a command on another computer.
+        join(CODE, "apps/core/src/computers"),
         // Node may be in a folder that is otherwise not there.
         ...(process.execPath.startsWith(homedir())
           ? [dirname(dirname(process.execPath))]

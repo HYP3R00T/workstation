@@ -108,6 +108,7 @@ const ASKS: Record<string, string[]> = {
     "install an add-on from a link",
   ],
   generate_image: ["draw a picture", "make an image"],
+  run_there: ["run the tests on another computer", "compile this on my server"],
   make_video: ["make a video clip", "film a scene from a picture"],
   speak: ["read a text aloud", "narration for a video"],
   transcribe: ["write down a call", "turn a recording into text"],

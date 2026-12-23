@@ -62,6 +62,12 @@ export const PREFERENCE_TABS = [
   /** "advanced" is the General page of the machine. */
   { id: "advanced", title: "General", place: "machine", group: "machine" },
   { id: "secrets", title: "Secrets", place: "machine", group: "machine" },
+  {
+    id: "computers",
+    title: "Other computers",
+    place: "machine",
+    group: "machine",
+  },
   /** A sub-page of Application, not listed in the nav; machine-wide, since it names Core's version. */
   { id: "about", title: "About", place: "machine", group: "machine" },
 ] as const;

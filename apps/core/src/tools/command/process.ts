@@ -99,10 +99,13 @@ export class Commands {
     id: number,
     {
       env,
+      run,
       timeoutMs,
       ...about
     }: Pick<CommandRecord, "conversationId" | "command" | "cwd"> & {
       env: Readonly<Record<string, string>>;
+      /** What bash runs, where that is not the command as it is shown. */
+      run?: string | undefined;
       timeoutMs?: number | undefined;
     },
   ): CommandRecord {
@@ -116,7 +119,7 @@ export class Commands {
     this.#save(record);
 
     const child = spawn(
-      ...fenced("bash", ["-c", WITH_CORE, about.command], {
+      ...fenced("bash", ["-c", WITH_CORE, run ?? about.command], {
         folder: about.cwd,
       }),
       {

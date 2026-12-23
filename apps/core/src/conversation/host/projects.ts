@@ -65,6 +65,8 @@ export class Projects extends HostPart {
       if (patch.folders !== undefined)
         project.folders = await checkFolders(patch.folders);
       if (patch.sandbox === true) this.host.sandboxes.check();
+      if (typeof patch.computer === "string")
+        this.env.computers.get(patch.computer);
       if (patch.icon !== undefined) project.icon = patch.icon;
       if (patch.color !== undefined) project.color = patch.color;
       setInstructions(project, patch.instructions);
@@ -102,6 +104,7 @@ export class Projects extends HostPart {
         "thinkingLevel",
         "autoCompaction",
         "startAs",
+        "computer",
       ] as const) {
         const value = patch[key];
         if (value === null) delete project[key];

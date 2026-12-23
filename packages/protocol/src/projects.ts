@@ -137,6 +137,8 @@ export const Project = z.object({
   sandbox: z.boolean().optional(),
   /** With `sandbox`: the only sites its work may reach, none when empty. Left out, the network is open. */
   network: z.array(Site).optional(),
+  /** The other computer its agents may send its files to and run commands on, by id, without asking each time. */
+  computer: z.string().optional(),
   /** With `isolation`: a worker that would wait for the dev worktree gets one of its own, merged into dev at the end. */
   parallel: z.boolean().optional(),
   /** The agent its new conversations start as, by name; absent follows the machine's. `none` starts them as none. */
@@ -205,6 +207,7 @@ export const UpdateProject = z.object({
   sandbox: z.boolean().optional(),
   /** `null` opens the network. */
   network: z.array(Site).max(200).nullable().optional(),
+  computer: z.string().max(64).nullable().optional(),
   /** The project's saved commands, the whole list; empty removes them. */
   commands: z.array(SavedCommand).max(50).optional(),
   /** The status note's new text; empty removes it. */

@@ -61,6 +61,21 @@ What the limit cannot do:
 
 `fence/sandbox.test.ts` and `network.test.ts` try to get out, in a home folder made for the test.
 
+## Another computer
+
+`run_there` runs a command on another computer that the owner added in Preferences, Other computers (`computers/there.sh`). It is ssh and rsync, started inside the fence and the project's sandbox. A new one is switched off. Each run asks on a card, except in a project whose settings name that computer: that is a standing yes to send it the project's files and to run any command there.
+
+- **What goes there:** the folder the agent works in, without `.git`, `.env` files and what `.gitignore` names. A file with a secret in it that git knows goes too. Outside git the whole folder goes. The saved secrets, the sign-ins to models and Core's environment stay here, and neither the ssh agent nor a port is passed on. Nothing listens on this computer.
+- **What comes back:** only the paths the agent named, inside its folder, and no link that leads out of it.
+- **When it ends:** the other side ends the command when the connection closes, or after 90 seconds without a sign of life. So Stop, a time limit, Core's end or a closed laptop ends it there. On Linux this finds also what left the command's group; elsewhere such a program can stay.
+- **A changed address:** when the name leads to another computer than on the day it was switched on, nothing runs until the owner switches it on again.
+
+What is not protected: there is no fence there. The command can do all that the owner's account can do on that computer, use its network, and read what other work left there. The copies stay until the owner deletes them. Nor is this a wall around ssh itself: outside a project with a limited network, an agent's shell can use the owner's ssh keys as they can, with or without this tool. Because that computer has its own network, `run_there` refuses where the project's is off or limited.
+
+`builtins/computers/computers.test.ts` runs it against an ssh server made for the test.
+
+pi has `pi-env`, which puts a conversation's whole environment on another computer. It is not used: it installs a service there, and moves every file and command instead of the heavy one.
+
 ## A studio
 
 A studio's process runs in a sandbox of its own, made from what its `studio.json` asks for (`studios/asks.ts`). It is stricter than a project's: of the owner's home folder only these are there.

@@ -38,6 +38,7 @@ import {
   PlugIcon,
   ScrollTextIcon,
   SearchIcon,
+  ServerIcon,
   SparklesIcon,
   UserRoundPenIcon,
   UsersIcon,
@@ -76,6 +77,7 @@ const TAB_ICONS: Record<PreferenceTab, typeof PaletteIcon> = {
   conversations: MessagesSquareIcon,
   advanced: WrenchIcon,
   secrets: KeyRoundIcon,
+  computers: ServerIcon,
   studios: LayoutGridIcon,
   about: InfoIcon,
 };
@@ -100,6 +102,7 @@ export const NAV_TITLES: Record<PreferenceTab, string> = {
   conversations: "Conversations",
   advanced: "General",
   secrets: "Secrets",
+  computers: "Other computers",
   studios: "Studios",
   about: "About",
 };

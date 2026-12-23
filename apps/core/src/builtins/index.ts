@@ -5,11 +5,13 @@
 import { fileURLToPath } from "node:url";
 import type { Pages } from "../machine/pages.ts";
 import type { ToolGroupEntry } from "../tools/catalog.ts";
+import type { CommandTask } from "../tools/command/task.ts";
 import { abilitiesGroup } from "./abilities/tool.ts";
 import { adminGroup } from "./admin/admin.ts";
 import { afreshGroup } from "./afresh/tool.ts";
 import { browserGroup } from "./browser/tool.ts";
 import { cardsGroup } from "./cards/tool.ts";
+import { computersGroup } from "./computers/tool.ts";
 import { hooksGroup } from "./hooks/tool.ts";
 import { makeGroup } from "./make/tool.ts";
 import { filmingGroup, hearingGroup, speakingGroup } from "./media/tool.ts";
@@ -28,7 +30,7 @@ type BuiltinManifest = {
   description: string;
   /** The file its tools are written in, for Preferences to show. */
   file: string;
-  group: (core: { pages: Pages }) => ToolGroupEntry;
+  group: (core: { pages: Pages; command: CommandTask }) => ToolGroupEntry;
 };
 
 const here = (relative: string) =>
@@ -175,6 +177,14 @@ export const BUILTINS: readonly BuiltinManifest[] = [
       "Lets an agent make short clips, once an add-on that does is picked. Each one asks you first, with its cost.",
     file: here("./media/film.ts"),
     group: filmingGroup,
+  },
+  {
+    id: "computers",
+    name: "Other computers",
+    description:
+      "Lets an agent run a heavy command on another computer of yours, once you added one.",
+    file: here("./computers/tool.ts"),
+    group: computersGroup,
   },
   {
     id: "decisions",

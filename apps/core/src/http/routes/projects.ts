@@ -25,7 +25,7 @@ export function projectsRoutes({ on, options }: Api): void {
   on("PATCH", "/api/projects/:id", async (c, id) => {
     const patch = await c.body(UpdateProject);
     const project = await conversation.projects.updateProject(id, patch);
-    for (const key of ["folders", "sandbox", "network"] as const)
+    for (const key of ["folders", "sandbox", "network", "computer"] as const)
       if (patch[key] !== undefined)
         changed(
           conversation.env.record,

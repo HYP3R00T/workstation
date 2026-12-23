@@ -35,6 +35,7 @@ import { switchAt } from "../shared/switches.ts";
 import { agentsGroup } from "./agent/tool.ts";
 import { askGroup } from "./ask.ts";
 import { Commands } from "./command/process.ts";
+import { commandTask } from "./command/task.ts";
 import { commandsGroup } from "./command/tool.ts";
 import { madeGroup } from "./made/service.ts";
 import { readTool } from "./read.ts";
@@ -542,19 +543,21 @@ export function createToolCatalog(
   const commands = options.commands ?? new Commands();
   const waits = new Waits();
   const pages = new Pages();
+  const running = {
+    env: (id: number) => options.secrets?.values(id) ?? {},
+    mask: (text: string) => maskSecrets(text, options.secrets?.all() ?? {}),
+    told: (id: number) => waits.messageCame(id),
+    shorten: options.shorten,
+  };
+  const command = commandTask(commands, running);
   return new ToolCatalog(
     [
       ...folderGroups(options.images),
-      commandsGroup(commands, {
-        env: (id) => options.secrets?.values(id) ?? {},
-        mask: (text) => maskSecrets(text, options.secrets?.all() ?? {}),
-        told: (id) => waits.messageCame(id),
-        shorten: options.shorten,
-      }),
+      commandsGroup(commands, running, command),
       waitGroup(waits, commands),
       askGroup(),
       agentsGroup(),
-      ...BUILTINS.map((builtin) => builtin.group({ pages })),
+      ...BUILTINS.map((builtin) => builtin.group({ pages, command })),
       ...codeModeGroup(options.codemode),
       madeGroup(),
       ...extra,

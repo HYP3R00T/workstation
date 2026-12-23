@@ -286,7 +286,13 @@ export function summarize(json: string | undefined): string | undefined {
     "question",
   ]) {
     const value = record[key];
-    if (typeof value === "string" && value.trim() !== "") return oneLine(value);
+    if (typeof value === "string" && value.trim() !== "")
+      // `run_there` says where.
+      return oneLine(
+        key === "command" && typeof record.computer === "string"
+          ? `${record.computer}: ${value}`
+          : value,
+      );
   }
   const first = Object.values(record).find(
     (value): value is string =>
