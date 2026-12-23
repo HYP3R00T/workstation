@@ -97,7 +97,7 @@ type StoredSession = {
   lastSeenAt: number;
   /** What the browser said it was, for the list of signed-in browsers. */
   client: string;
-  /** The hash of the page's key, once a page asked for one. */
+  /** The hash of the page's key, once a page sent one. */
   page?: string;
   /** What signed in, when it is not a browser. */
   kind?: OwnClient;
@@ -245,14 +245,15 @@ export class Auth {
     return this.session(secret) !== undefined;
   }
 
-  /** The key for the page of a session, given once. Undefined when it was given before. */
-  async pageKey(id: string): Promise<string | undefined> {
+  /** Takes the key the page of a session made. The first one holds: false for another. */
+  async holdPage(id: string, key: string): Promise<boolean> {
     const stored = [...this.#sessions.values()].find((one) => one.id === id);
-    if (stored === undefined || stored.page !== undefined) return undefined;
-    const key = secret();
-    stored.page = hash(key);
-    await this.#saveSessions();
-    return key;
+    if (stored === undefined) return false;
+    if (stored.page === undefined) {
+      stored.page = hash(key);
+      await this.#saveSessions();
+    }
+    return stored.page === hash(key);
   }
 
   /** Whether a change comes from the page that holds the session's key. Before a page took one, any may. */

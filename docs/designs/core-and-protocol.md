@@ -10,7 +10,7 @@ On SIGTERM or SIGUSR2 Core stops gracefully: no new turn starts, scheduled messa
 
 ## Sign-in
 
-- A browser sends a cookie to every port of a computer, so a page an agent serves on `127.0.0.1` receives the sign-in's cookie when it is opened. The cookie alone therefore only reads. The first page opened with a sign-in takes a key (`POST /api/session/page`, given once), keeps it in the storage of its own address, and sends it with every change. The same sign-in cannot be used at another address; a new login link is needed there.
+- A browser sends a cookie to every port of a computer, so a page an agent serves on `127.0.0.1` receives the sign-in's cookie when it is opened. The cookie alone therefore only reads. The first page opened with a sign-in makes a key, keeps it in the storage of its own address, tells Core (`POST /api/session/page`, where the first key holds), and sends it with every change. It keeps the key before it tells Core, so a page that closes in between does not lose the sign-in. The same sign-in cannot be used at another address; a new login link is needed there.
 - The owner token is a random file only the owner can read. A program that can read it may ask for a login link; `workstation login` does. Agents' programs cannot ([Safety](safety.md)).
 - A login link carries a one-time code that lasts five minutes. Opening it gives that browser its own session: an `HttpOnly`, `SameSite=Strict` cookie for 30 days. Core keeps only a hash of it.
 - A link is for a browser unless it was asked for the command, a desktop app or a phone. Such a session goes on when the browser version is off ([The app and its parts](parts.md#the-browser-version)).
