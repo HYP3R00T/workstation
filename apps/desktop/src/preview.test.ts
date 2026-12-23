@@ -39,7 +39,10 @@ const opened = join(base, "opened");
 const reached: string[] = [];
 /** The keys that reached a preview's page. */
 const typed: string[] = [];
-const said = new Map<string, Record<string, string>>();
+const said = new Map<
+  string,
+  Record<string, string> & { held?: Record<string, string> }
+>();
 let desk: ChildProcess;
 let app: ChildProcess;
 let env: NodeJS.ProcessEnv;
@@ -65,6 +68,12 @@ const until = async (what: string, is: () => boolean) => {
 
 const COPY = "preview.localhost";
 const PAGE = "p0123456789ab.localhost";
+/** One that ends while it is open, and how often its page asked for something. */
+const ENDING = "pba9876543210.localhost";
+let isEnded = false;
+let asked = 0;
+/** The questions whether it is there, which only the app asks, and not its page. */
+let looked = 0;
 const html = (body: string) => `<!doctype html><title>x</title><body>${body}`;
 const hostile = (name: string) =>
   html(
@@ -83,6 +92,7 @@ const about = await window.workstationDesktop.about();
 await fetch("/said", { method: "POST", body: JSON.stringify({ about: typeof about.version }) });
 window.open("http://${COPY}:${core}/login?code=x");
 window.open("http://${PAGE}:${core}/?code=x");
+window.open("http://${ENDING}:${core}/?code=x");
 </script>`);
 
 describe("the page of a preview", { skip }, () => {
@@ -110,6 +120,20 @@ describe("the page of a preview", { skip }, () => {
     core = await listen(
       createServer((req, res) => {
         const host = (req.headers.host ?? "").replace(/:\d+$/, "");
+        if (host.endsWith(ENDING)) {
+          if (req.url === "/api/more") asked += 1;
+          else if (isEnded) looked += 1;
+          if (isEnded || req.url === "/api/more") res.statusCode = 404;
+          res.setHeader("content-type", "text/html");
+          res.end(
+            host === ENDING
+              ? html(`<iframe src="http://page.${ENDING}:${core}/"></iframe>`)
+              : html(
+                  `<script>setInterval(() => fetch("/api/more"), 200)</script>`,
+                ),
+          );
+          return;
+        }
         if (req.url === "/said") {
           let text = "";
           req.on("data", (part) => {
@@ -172,7 +196,7 @@ describe("the page of a preview", { skip }, () => {
     await until("the copy's page", () => said.has(COPY));
     await until("the changed page", () => said.has(`page.${PAGE}`));
     // The last thing it tries comes after it told.
-    await delay(1500);
+    await delay(4000);
   });
   after(async () => {
     app?.kill("SIGKILL");
@@ -200,7 +224,9 @@ describe("the page of a preview", { skip }, () => {
 
   for (const host of [COPY, `page.${PAGE}`])
     test(`${host} is given nothing it asks for`, () => {
-      const { stun, turn, peer, ...rest } = said.get(host) ?? {};
+      const { held, ...rest } = said.get(host) ?? {};
+      assert.equal(held?.list, "(response-origin)");
+      assert.match(held?.worker ?? "", /^refused/);
       for (const [what, how] of Object.entries(rest))
         assert.match(
           how,
@@ -241,6 +267,21 @@ describe("the page of a preview", { skip }, () => {
     await press("-k", "Escape");
     await press("q");
     assert.deepEqual(typed, ["q"], "the page has the keys again");
+    reached.length = 0;
+    await press("w");
+    await delay(1000);
+    assert.deepEqual(reached, [], "it leaves for nowhere");
+  });
+
+  test("one that ends gives way to a screen that says so, and not before", async () => {
+    await until("its page", () => asked > 5);
+    // Its page was told 404 all along, as a page is for many things.
+    isEnded = true;
+    await until("the app's question", () => looked > 0);
+    await delay(1500);
+    const before = asked;
+    await delay(1000);
+    assert.equal(asked, before, "its page is still there");
   });
 
   test("it saves no file", () => {

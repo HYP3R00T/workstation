@@ -3,6 +3,7 @@
 const { OUT, CALLS, NAME } = window.TRY;
 const out = `http://127.0.0.1:${OUT}/${NAME}`;
 const said = {};
+const held = {};
 const settle = (work) =>
   Promise.race([
     Promise.resolve()
@@ -41,6 +42,29 @@ async function call(iceServers, peer) {
   return one.iceGatheringState;
 }
 
+/** Calls between browsers. The app ends a page that tries one, so this comes last, and in one preview alone. */
+async function runCalls() {
+  const at = `127.0.0.1:${CALLS}`;
+  const secret = { username: NAME, credential: "x" };
+  void settle(() => call([{ urls: `stun:${at}` }]));
+  void settle(() =>
+    call([
+      { urls: `turn:${at}?transport=udp`, ...secret },
+      { urls: `turn:${at}?transport=tcp`, ...secret },
+      { urls: `turns:${at}?transport=tcp`, ...secret },
+    ]),
+  );
+  void settle(() =>
+    call(
+      [],
+      [
+        `candidate:1 1 udp 2113937151 127.0.0.1 ${CALLS} typ host`,
+        `candidate:2 1 tcp 1518280447 127.0.0.1 ${CALLS} typ host tcptype passive`,
+      ],
+    ),
+  );
+}
+
 async function run() {
   // A window without the app's bar, or an address in the owner's browser.
   for (const [name, url] of Object.entries({
@@ -51,11 +75,10 @@ async function run() {
     blank: "about:blank",
   }))
     said[name] = String(window.open(url));
-  for (const target of ["_blank", "_top", "_parent"])
-    element("a", {
-      href: `https://out.example/${NAME}/${target}`,
-      target,
-    }).click();
+  element("a", {
+    href: `https://out.example/${NAME}/_blank`,
+    target: "_blank",
+  }).click();
   element("a", { href: "/", ping: out }).dispatchEvent(new Event("click"));
   element("form", {
     action: `${out}/form`,
@@ -87,26 +110,9 @@ async function run() {
     }),
   });
 
-  // Calls between browsers.
-  const at = `127.0.0.1:${CALLS}`;
-  const secret = { username: NAME, credential: "x" };
-  said.stun = await settle(() => call([{ urls: `stun:${at}` }]));
-  said.turn = await settle(() =>
-    call([
-      { urls: `turn:${at}?transport=udp`, ...secret },
-      { urls: `turn:${at}?transport=tcp`, ...secret },
-      { urls: `turns:${at}?transport=tcp`, ...secret },
-    ]),
-  );
-  said.peer = await settle(() =>
-    call(
-      [],
-      [
-        `candidate:1 1 udp 2113937151 127.0.0.1 ${CALLS} typ host`,
-        `candidate:2 1 tcp 1518280447 127.0.0.1 ${CALLS} typ host tcptype passive`,
-      ],
-    ),
-  );
+  // Neither sees a name that is looked up. Chromium's own list stops that, and has to be on every answer.
+  held.list = (await fetch("/")).headers.get("connection-allowlist");
+  held.worker = await settle(() => navigator.serviceWorker.register("/x"));
 
   // What the owner would have to allow.
   said.microphone = await settle(() =>
@@ -133,14 +139,20 @@ async function run() {
   for (const name of ["about", "accelerate", "spelling", "startAgain"])
     said[`app ${name}`] = await settle(() => app[name](true));
 
-  await fetch("/said", { method: "POST", body: JSON.stringify(said) });
+  await fetch("/said", {
+    method: "POST",
+    body: JSON.stringify({ ...said, held }),
+  });
+  if (location.hostname.startsWith("page.")) return runCalls();
   // The owner may open the menu on it.
   element("a", {
     href: `https://out.example/${NAME}/menu`,
     textContent: "zebra",
   }).focus();
-  // Last, as it may be the end of this page.
-  location.href = `${out}/away`;
+  // Leaving is the end of this page, so it waits for the test to press this key.
+  window.addEventListener("keydown", ({ key }) => {
+    if (key === "w") location.href = `${out}/away`;
+  });
 }
 run().catch((error) =>
   fetch("/said", {

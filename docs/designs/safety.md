@@ -32,7 +32,7 @@ The page of a preview (`workstation preview`) is an agent's code on the owner's 
 - What it writes comes from `preview` with the trust of a peer. It approves nothing, chooses no agent, switches no tools and spends from the limits for work without the owner.
 - It is shown in a frame of a page Core writes, which carries the mark. A content policy keeps the page's requests, and the frame's address, on that host. Chromium also takes `Connection-Allowlist`, which holds what that policy does not: WebRTC, and pages opened ahead of time.
 
-What is left: the page can look like something it is not, which is why the mark stands outside it and says to type no password there. And a browser without `Connection-Allowlist`, such as Firefox, lets a page send data out by WebRTC. An agent's page could already do this with what the agent reads, so previews add what the owner can read and the agent cannot: mostly other projects' conversations.
+What is left: the page can look like something it is not, which is why the mark stands outside it and says to type no password there. A browser without `Connection-Allowlist`, such as Firefox or a Chrome before 152, would let a page send data out by WebRTC, so Core shows no preview there. An agent's page could already do this with what the agent reads, so previews add what the owner can read and the agent cannot: mostly other projects' conversations.
 
 `admin_merge` runs outside the fence with git and gh, so it runs only from the installed app, with its script and its Node; the checks of what it merges run inside. An update runs what it builds inside the fence too, where that can write only to its own new version (`lifecycle/update.ts`).
 

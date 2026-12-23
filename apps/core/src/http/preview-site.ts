@@ -92,6 +92,14 @@ const send = (
   res.end(text);
 };
 
+/**
+ * Whether a browser is known not to keep a page to `Connection-Allowlist`, which Chromium has since version 152. In
+ * others a page could send what it read out through calls between browsers. A page cannot change this first request.
+ */
+const cannotHold = (agent = "") =>
+  agent.startsWith("Mozilla/") &&
+  !(Number(/Chrome\/(\d+)/.exec(agent)?.[1]) >= 152);
+
 /** The page round a preview: the mark, and the frame it stays in. */
 export function sendAround(
   req: IncomingMessage,
@@ -101,6 +109,14 @@ export function sendAround(
   const url = new URL(req.url ?? "/", previewOrigin(id, port));
   if (req.method !== "GET" || url.pathname !== "/") {
     send(res, 404, "Not found.\n");
+    return;
+  }
+  if (cannotHold(req.headers["user-agent"])) {
+    send(
+      res,
+      403,
+      "This browser cannot keep a preview to itself. Open it in the desktop app, or in Chrome or Chromium 152 or newer.\n",
+    );
     return;
   }
   const code = /^[\w-]{20,80}$/.exec(url.searchParams.get("code") ?? "")?.[0];

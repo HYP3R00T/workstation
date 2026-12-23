@@ -13,6 +13,9 @@ const ALLOWED = new Set([
   "screen-wake-lock",
 ]);
 
+/** What a preview's own server has no say in. */
+const HOLDS = new Set(["connection-allowlist", "x-dns-prefetch-control"]);
+
 export function openOutside(url: string): void {
   if (isOutside(url)) void shell.openExternal(url);
 }
@@ -72,8 +75,9 @@ export function guardSession(
 
 /**
  * Lets a preview's session connect to its own address and no other. The rules above see requests, and not the connections
- * a page has made by calls between browsers over TCP, or by looking an address up. All those go to a proxy, and there is
- * none. Has to be done before the page loads.
+ * a page has made by calls between browsers over TCP: all those go to a proxy, and there is none. A name it has looked up
+ * goes round a proxy, and can carry away what the page read, so each answer also gets Chromium's own list of what its
+ * page may reach. Has to be done before the page loads.
  */
 export async function pinSession(
   session: Session,
@@ -81,6 +85,32 @@ export async function pinSession(
 ): Promise<void> {
   const { host } = new URL(address);
   const frame = frameOf(address);
+  const around =
+    frame === undefined
+      ? "(response-origin)"
+      : `(response-origin "${frame}"); redirects=allow`;
+  session.webRequest.onHeadersReceived((details, answer) => {
+    const kept = Object.entries(details.responseHeaders ?? {}).filter(
+      ([name]) => !HOLDS.has(name.toLowerCase()),
+    );
+    answer({
+      responseHeaders: {
+        ...Object.fromEntries(kept),
+        "connection-allowlist": [
+          details.resourceType === "mainFrame" ? around : "(response-origin)",
+        ],
+        "x-dns-prefetch-control": ["off"],
+      },
+    });
+  });
+  // One would answer in the place of the preview, without that list.
+  session.webRequest.onBeforeSendHeaders((details, answer) =>
+    answer({
+      cancel: Object.keys(details.requestHeaders).some(
+        (name) => name.toLowerCase() === "service-worker",
+      ),
+    }),
+  );
   await session.setProxy({
     mode: "fixed_servers",
     proxyRules: "http://127.0.0.1:1",
