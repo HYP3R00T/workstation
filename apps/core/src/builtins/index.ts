@@ -3,6 +3,7 @@
 // will use. The kernel keeps only what needs the host: the coding tools, `ask_human`, and the `agent` tool. The design note is
 // docs/designs/core-and-protocol.md.
 import { fileURLToPath } from "node:url";
+import type { Pages } from "../machine/pages.ts";
 import type { ToolGroupEntry } from "../tools/catalog.ts";
 import { abilitiesGroup } from "./abilities/tool.ts";
 import { adminGroup } from "./admin/admin.ts";
@@ -26,7 +27,7 @@ type BuiltinManifest = {
   description: string;
   /** The file its tools are written in, for Preferences to show. */
   file: string;
-  group: () => ToolGroupEntry;
+  group: (core: { pages: Pages }) => ToolGroupEntry;
 };
 
 const here = (relative: string) =>

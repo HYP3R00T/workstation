@@ -223,6 +223,7 @@ export class ConversationHost implements HostParts {
     await this.env.servers.close();
     this.env.tools.waits.close();
     await this.env.tools.commands.close();
+    await this.env.tools.pages.closeAll();
     await this.env.harness.close(context);
   }
 }

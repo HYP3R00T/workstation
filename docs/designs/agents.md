@@ -84,7 +84,25 @@ The words are checked in code first (`conversation/habits.ts`). Only what that p
 
 - **Search** asks its sources in turn (`builtins/web/search.ts`): a provider whose key is saved as a secret, then DuckDuckGo, then Marginalia and Wikipedia, whose interfaces are open to programs. A source that blocks or fails is named in the answer, so a blocked search never reads as "nothing found". Core does not pretend to be a person to get around a block.
 - **Reading** gives a page's text. A page that is empty without its scripts is opened in the headless browser first. PDF and Office files come as text, read in a thread with limits of its own (`files/documents`), so a hostile file cannot take Core down. The `read` tool uses the same reader.
-- **The browser** (`builtins/browser`, `machine/chromium.ts`) has an empty profile, never the owner's. Its page stays open between calls of one turn. It may use 1.5 GB where systemd can enforce that, downloads nothing, and at most two are open at once.
+- **The browser** (`builtins/browser`, `machine/chromium.ts`) has an empty profile, never the owner's. Each conversation has one page (`machine/pages.ts`), which stays open between turns and closes after ten quiet minutes. It may use 1.5 GB where systemd can enforce that and downloads nothing. At most two are open at once: a third closes the one longest unused. The agent reads the page as short lines with a ref for each thing it can use, and after its steps only what changed (`machine/in-page.js`, `page-view.ts`). It is also told of console errors, failed requests, and what a program can see is broken: controls that overlap, a page wider than its window, words cut off, pictures that did not load. `in-page.js` runs in a script world of its own, so the page cannot tamper with it. `studio_screen` reads studios' screens in the same way.
+
+### Why our own browser
+
+On 23 December 2026 we compared it with agent-browser 0.45.1 and Playwright CLI 0.1.27, each with the installed Chromium 159 on the same small page with three planted faults: buttons that overlap, a script error and a failed request.
+
+| | Ours | agent-browser | Playwright CLI |
+| --- | --- | --- | --- |
+| Memory with one page, of which its helper | 370 MB, 0 | 450 MB, 14 MB | 447 MB, 112 MB |
+| Memory with three pages in one browser | one page only | 470 MB | 495 MB |
+| Start | 0.2 s | 0.3 s | 0.7 s |
+| One look | 24 ms | 10 ms | 270 ms |
+| The page as text, faults included | 676 letters | 782, faults apart | 1242, faults apart |
+| Finds the overlap without a picture | says so | no | from the boxes |
+| Runs beside Core | no | a helper that opens a port for each session | a helper |
+| Asks what is under the pointer | yes | not documented | not documented |
+| Licence | ours | Apache-2.0 | Apache-2.0 |
+
+Both are good, and both can use the installed Chromium. We kept ours because it needs no program beside Core and no open port, stays under our memory limit and fence, and can say which element the owner points at. From agent-browser come the short refs and telling only what changed, and from Playwright the boxes and refusing to click what is covered.
 
 ## Undo
 

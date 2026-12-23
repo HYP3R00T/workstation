@@ -29,6 +29,7 @@ import {
   createWriteTool,
   type ImageProcessor,
 } from "../engine/durable-tools.ts";
+import { Pages } from "../machine/pages.ts";
 import { createSecretsExtension } from "../secrets/mask.ts";
 import { maskSecrets } from "../secrets/store.ts";
 import { switchAt } from "../shared/switches.ts";
@@ -81,6 +82,8 @@ export class ToolCatalog {
   readonly commands: Commands;
   /** The calls that sleep until something happens. */
   readonly waits: Waits;
+  /** The web pages agents have open. */
+  readonly pages: Pages;
   readonly #byName = new Map<string, ToolGroupEntry>();
   #registry: Registry | undefined;
   constructor(
@@ -88,10 +91,12 @@ export class ToolCatalog {
     support: readonly Extension[] = [],
     commands: Commands = new Commands(),
     waits: Waits = new Waits(),
+    pages: Pages = new Pages(),
   ) {
     this.#groups = groups;
     this.commands = commands;
     this.waits = waits;
+    this.pages = pages;
     this.support = support;
     this.#index();
   }
@@ -548,6 +553,7 @@ export function createToolCatalog(
 ) {
   const commands = options.commands ?? new Commands();
   const waits = new Waits();
+  const pages = new Pages();
   return new ToolCatalog(
     [
       ...folderGroups(options.images),
@@ -560,7 +566,7 @@ export function createToolCatalog(
       waitGroup(waits, commands),
       askGroup(),
       agentsGroup(),
-      ...BUILTINS.map((builtin) => builtin.group()),
+      ...BUILTINS.map((builtin) => builtin.group({ pages })),
       ...durableGroups(options.codemode),
       madeGroup(),
       ...extra,
@@ -577,5 +583,6 @@ export function createToolCatalog(
     ],
     commands,
     waits,
+    pages,
   );
 }

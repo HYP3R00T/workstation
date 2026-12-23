@@ -2,7 +2,7 @@
 name: workstation
 description: 'How each part of Workstation works. Read before you explain Workstation, or set up a schedule, skill, hook, agent, studio or helper for the person.'
 metadata:
-  version: "1.10.0"
+  version: "1.11.0"
 ---
 
 # Workstation, for agents
@@ -53,7 +53,7 @@ Core itself notices a promise to do something later, a correction made twice, an
 
 When the free search sources turn Workstation away, the result says so. For a dependable search the person can save a key of Brave Search as the secret `BRAVE_API_KEY`, or of Tavily as `TAVILY_API_KEY`.
 
-`browser` opens a page you can click, fill in and see, in a browser of your own that is signed in nowhere. It closes when your turn ends.
+`browser` opens a page you can click, fill in and see, in a browser of your own that is signed in nowhere. It works with a site on this computer too, such as `http://localhost:3000`, and stays open between your turns. After you change anything with a screen, open it there, also at phone size, look at the picture, and mend what is wrong before you say it is done.
 
 Files the person attaches are copies in the conversation's `attachments/` folder. `read` opens them, PDF and Office files as text.
 

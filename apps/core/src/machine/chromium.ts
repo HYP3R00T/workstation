@@ -2,7 +2,7 @@
 // agent looks at, and for screenshots of a preview (scripts/preview-screenshot.ts). It never touches the owner's own
 // browser, and it is closed when the work ends, fails or runs out of time.
 import { spawn } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -10,6 +10,7 @@ import type { Readable, Writable } from "node:stream";
 import { setTimeout as delay } from "node:timers/promises";
 import { fenced } from "../fence/fence.ts";
 import { systemProgram } from "../fence/system-programs.ts";
+import { messageOf } from "../shared/errors.ts";
 import { findOnPath } from "./commands.ts";
 
 const BROWSERS = [
@@ -34,6 +35,12 @@ type Reply = {
   error?: { message?: string };
 };
 
+/** What a page asked of a server and did not get. */
+export type FailedRequest = { method: string; url: string; why: string };
+
+/** Something the page wrote to its console, or an error nothing caught. */
+export type Said = { level: "error" | "warning" | "info"; text: string };
+
 /** An error a page logged, and the file the browser names for it, when it names one. */
 export type PageError = { text: string; url?: string | undefined };
 
@@ -45,7 +52,12 @@ export type PageOptions = {
   signal?: AbortSignal | undefined;
 };
 
-type Within = { of: Page; world: number; name: string };
+type Within = { of: Page; id: string; name: string };
+
+/** The script world of in-page.js, which every document gets before its own scripts run. */
+const APART = "workstation";
+const IN_PAGE = readFileSync(new URL("./in-page.js", import.meta.url), "utf8");
+const MOST_KEPT = 200;
 
 export class Page {
   readonly #send: (
@@ -55,13 +67,20 @@ export class Page {
   ) => Promise<any>;
   /** The errors the page logged since the last `open`. */
   errors: PageError[] = [];
-  /** The script world of each frame of the page. */
+  /** What it wrote to its console, and what it did not get from servers, since the last `open`. */
+  console: Said[] = [];
+  failed: FailedRequest[] = [];
+  readonly #asked = new Map<string, { method: string; url: string }>();
+  /** The script worlds of each frame of the page: the page's own, and the one apart. */
   readonly #worlds = new Map<string, number>();
+  readonly #apart = new Map<string, number>();
+  readonly #id: string;
   /** The frame this is of, when it is not the whole page. */
   readonly #frame: Within | undefined;
 
-  constructor(send: Page["send"], frame?: Within) {
+  constructor(send: Page["send"], id: string, frame?: Within) {
     this.#send = send;
+    this.#id = id;
     this.#frame = frame;
   }
 
@@ -72,10 +91,9 @@ export class Page {
     };
     const id = frameTree.childFrames?.find(({ frame }) => frame.name === name)
       ?.frame.id;
-    const world = this.#worlds.get(id ?? "");
-    return world === undefined
+    return id === undefined || !this.#worlds.has(id)
       ? undefined
-      : new Page(this.#send, { of: this, world, name });
+      : new Page(this.#send, id, { of: this, id, name });
   }
 
   // biome-ignore lint/suspicious/noExplicitAny: as above.
@@ -89,17 +107,21 @@ export class Page {
       const { context } = params as {
         context: {
           id: number;
+          name?: string;
           auxData?: { frameId?: string; isDefault?: boolean };
         };
       };
+      const frame = context.auxData?.frameId ?? "";
       if (context.auxData?.isDefault === true)
-        this.#worlds.set(context.auxData.frameId ?? "", context.id);
+        this.#worlds.set(frame, context.id);
+      else if (context.name === APART) this.#apart.set(frame, context.id);
     }
     // Nobody is there to answer a dialog, and an open one stops the page.
     if (method === "Page.javascriptDialogOpening")
       void this.send("Page.handleJavaScriptDialog", {
         accept: params.type === "beforeunload",
       }).catch(() => {});
+    this.#keep(method, params);
     const error = errorIn(method, params);
     if (
       error !== undefined &&
@@ -110,20 +132,87 @@ export class Page {
       this.errors.push(error);
   }
 
+  /** Keeps what it says on the console and what it fails to load. */
+  #keep(method: string, params: Record<string, unknown>): void {
+    const requestId = params.requestId as string;
+    if (method === "Network.requestWillBeSent") {
+      const { request } = params as {
+        request: { method: string; url: string };
+      };
+      if (this.#asked.size > 2_000) this.#asked.clear();
+      this.#asked.set(requestId, { method: request.method, url: request.url });
+      return;
+    }
+    let why: string | undefined;
+    if (method === "Network.responseReceived") {
+      const { status } = (params as { response: { status: number } }).response;
+      if (status >= 400) why = String(status);
+    }
+    if (method === "Network.loadingFailed" && params.canceled !== true)
+      why = String(params.blockedReason ?? params.errorText);
+    if (why !== undefined) {
+      const asked = this.#asked.get(requestId);
+      // Every page is asked for its icon, whether it has one or not.
+      if (asked !== undefined && !asked.url.endsWith("/favicon.ico"))
+        this.failed = [...this.failed, { ...asked, why }].slice(-MOST_KEPT);
+      return;
+    }
+    const said = saidIn(method, params);
+    if (said !== undefined)
+      this.console = [...this.console, said].slice(-MOST_KEPT);
+  }
+
+  /** The size of its window; a phone's also has touch and a page that scales. */
+  async size({ width, height, phone = false }: WindowSize): Promise<void> {
+    await this.send("Emulation.setDeviceMetricsOverride", {
+      width,
+      height,
+      deviceScaleFactor: phone ? 2 : 1,
+      mobile: phone,
+    });
+    await this.send("Emulation.setTouchEmulationEnabled", { enabled: phone });
+  }
+
+  /** Runs an expression beside the page's own scripts, which cannot reach it: there is `workstationPage`. */
+  async apart<T>(expression: string): Promise<T> {
+    const { of, id } = this.#frame ?? { of: this, id: this.#id };
+    // While a page is being replaced there may be no world yet.
+    for (let tries = 0; ; tries++)
+      try {
+        const contextId = of.#apart.get(id);
+        if (contextId === undefined) throw new Error("The page is not there.");
+        return await this.#evaluate<T>(expression, contextId);
+      } catch (error) {
+        if (tries === 20 || !/not there|context/i.test(messageOf(error)))
+          throw error;
+        await delay(100);
+      }
+  }
+
   /** Goes to an address as a new document, even where only its hash differs. */
   async open(url: string): Promise<void> {
     await this.send("Page.navigate", { url: "about:blank" });
     this.errors = [];
+    this.console = [];
+    this.failed = [];
     const { errorText } = await this.send("Page.navigate", { url });
     if (errorText) throw new Error(`The page did not open: ${errorText}.`);
   }
 
   async run<T>(expression: string): Promise<T> {
+    const { of, id } = this.#frame ?? {};
+    return this.#evaluate<T>(
+      expression,
+      of === undefined || id === undefined ? undefined : of.#worlds.get(id),
+    );
+  }
+
+  async #evaluate<T>(expression: string, contextId?: number): Promise<T> {
     const { result, exceptionDetails } = await this.send("Runtime.evaluate", {
       expression,
       returnByValue: true,
       awaitPromise: true,
-      ...(this.#frame === undefined ? {} : { contextId: this.#frame.world }),
+      ...(contextId === undefined ? {} : { contextId }),
     });
     if (exceptionDetails !== undefined)
       throw new Error(
@@ -185,6 +274,56 @@ export class Page {
     });
     return data;
   }
+}
+
+export type WindowSize = {
+  width: number;
+  height: number;
+  phone?: boolean | undefined;
+};
+
+/** What a DevTools event says of the page's console, except what `failed` has. */
+function saidIn(
+  method: string,
+  params: Record<string, unknown>,
+): Said | undefined {
+  if (method === "Runtime.consoleAPICalled") {
+    const { type, args } = params as {
+      type: string;
+      args: { value?: unknown; description?: string }[];
+    };
+    const text = args
+      .map((arg) =>
+        typeof arg.value === "object" && arg.value !== null
+          ? JSON.stringify(arg.value)
+          : String(arg.value ?? arg.description ?? "undefined"),
+      )
+      .join(" ");
+    return {
+      level:
+        type === "error" || type === "assert"
+          ? "error"
+          : type === "warning"
+            ? "warning"
+            : "info",
+      text,
+    };
+  }
+  if (method === "Log.entryAdded") {
+    const { entry } = params as {
+      entry: { level: string; source: string; text: string };
+    };
+    if (entry.source === "network") return undefined;
+    return {
+      level:
+        entry.level === "error" || entry.level === "warning"
+          ? entry.level
+          : "info",
+      text: entry.text.trim(),
+    };
+  }
+  const error = errorIn(method, params);
+  return error && { level: "error", text: error.text };
 }
 
 /** The error a DevTools event tells of, if it does. */
@@ -280,6 +419,8 @@ export async function openPage({
         ...process.env,
         XDG_CONFIG_HOME: profile,
         CHROMIUM_USER_FLAGS: "",
+        // With a desktop to ask, Chromium moves itself into a group of its own, out of the memory limit.
+        DBUS_SESSION_BUS_ADDRESS: "disabled:",
       },
     },
   );
@@ -338,17 +479,20 @@ export async function openPage({
       targetId,
       flatten: true,
     });
-    page = new Page((method, params = {}) => send(method, params, sessionId));
+    page = new Page(
+      (method, params = {}) => send(method, params, sessionId),
+      targetId,
+    );
     await send("Browser.setDownloadBehavior", { behavior: "deny" });
     await page.send("Page.enable");
+    await page.send("Page.addScriptToEvaluateOnNewDocument", {
+      source: IN_PAGE,
+      worldName: APART,
+    });
     await page.send("Runtime.enable");
     await page.send("Log.enable");
-    await page.send("Emulation.setDeviceMetricsOverride", {
-      width,
-      height,
-      deviceScaleFactor: 1,
-      mobile: false,
-    });
+    await page.send("Network.enable");
+    await page.size({ width, height });
     return {
       page,
       stopped: stopped.promise,

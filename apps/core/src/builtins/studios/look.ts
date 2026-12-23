@@ -5,6 +5,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import type { ToolExecutionResult } from "../../engine/durable.ts";
 import { type Page, withPage } from "../../machine/chromium.ts";
 import { type Step, takeAll } from "../../machine/page-steps.ts";
+import { linesText, type View } from "../../machine/page-view.ts";
 
 /** A sign-in to the web app for one look. */
 export type Visit = {
@@ -20,7 +21,7 @@ const LOOK_MS = 60_000;
 const LOAD_MS = 20_000;
 /** How long it gets to settle, after it opens and after each step. */
 const SETTLE_MS = 700;
-const MOST_WORDS = 3_000;
+const MOST_WORDS = 6_000;
 const MOST_ERRORS = 10;
 
 const SETUP = "document.querySelector('[data-onboarding-body]')";
@@ -60,7 +61,12 @@ async function look(
     close,
     frame,
   }: Sight,
-): Promise<{ notes: string[]; words: string; picture: string }> {
+): Promise<{
+  notes: string[];
+  faults: string[];
+  words: string;
+  picture: string;
+}> {
   await page.send("Network.setCookie", {
     ...visit.cookie,
     url: visit.url,
@@ -102,10 +108,15 @@ async function look(
       await delay(SETTLE_MS);
     }
   } else notes.push(missing);
-  const words = await (inside ?? page).run<string>(
-    `(${inside === undefined ? target : "null"} ?? document.querySelector('main') ?? document.body).innerText.trim()`,
+  const { lines, faults } = await (inside ?? page).apart<View>(
+    `workstationPage.view(${inside === undefined ? target : "null"} ?? document.querySelector('main') ?? document.body)`,
   );
-  return { notes, words, picture: await page.picture(clip) };
+  return {
+    notes,
+    faults,
+    words: linesText(lines),
+    picture: await page.picture(clip),
+  };
 }
 
 /** Looks one after another: a browser takes a few hundred megabytes. */
@@ -128,7 +139,7 @@ export async function takeALook(
     try {
       // The app's own files: what they do wrong, and their lines in a stack, are not the studio's.
       const app = `${signedIn.url}/assets/`;
-      const { notes, words, picture, errors } = await withPage(
+      const { notes, faults, words, picture, errors } = await withPage(
         { ...SIZE, timeoutMs: LOOK_MS, signal },
         async (page) => ({
           ...(await look(page, signedIn, at)),
@@ -148,7 +159,8 @@ export async function takeALook(
         errors.length === 0
           ? "The page logged no errors."
           : `The page logged ${errors.length === 1 ? "an error" : `${errors.length} errors`}:\n${errors.slice(0, MOST_ERRORS).join("\n")}`,
-        `On the screen:\n${words.slice(0, MOST_WORDS) || "(no words)"}`,
+        ...(faults.length === 0 ? [] : [`Looks broken:\n${faults.join("\n")}`]),
+        `On the screen:\n${words.slice(0, MOST_WORDS)}`,
       ].join("\n\n");
       return {
         output: [
