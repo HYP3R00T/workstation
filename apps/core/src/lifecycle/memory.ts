@@ -1,4 +1,4 @@
-// What a program and everything it started use of this computer's memory, shared parts counted once.
+// What a program and everything it started use of this computer: memory, shared parts counted once, and time to work.
 import { readdirSync, readFileSync } from "node:fs";
 
 const read = (path: string): string => {
@@ -23,6 +23,17 @@ export function family(pid: number): number[] {
   const all = [pid];
   for (const one of all) all.push(...(children.get(one) ?? []));
   return all;
+}
+
+/** How much they have worked, in the system's own units; undefined where the system does not say. */
+export function workOf(pid: number): number | undefined {
+  if (process.platform !== "linux") return undefined;
+  return family(pid)
+    .map((one) => {
+      const after = read(`/proc/${one}/stat`).split(") ").at(-1)?.split(" ");
+      return Number(after?.[11] ?? 0) + Number(after?.[12] ?? 0);
+    })
+    .reduce((sum, one) => sum + one, 0);
 }
 
 /** In megabytes; undefined where the system does not say. */
