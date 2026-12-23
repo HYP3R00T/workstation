@@ -58,4 +58,4 @@ The rules for agents are in [AGENTS.md](../../AGENTS.md). The mechanism:
 - **Merge.** `admin_merge` runs `scripts/merge-dev.ts`, and only on the owner's request. It merges in a temporary worktree, runs every check, puts the change through a pull request when the main branch has a remote, and moves the main branch here forward. What the owner runs does not change. Each run is written to `core/merges.jsonl`, from which Core settles the ledger row, also after a crash.
 - **Update.** What the owner runs is an [installed app](data-and-settings.md#the-installed-app) that agents can only read. `admin_dev` asks on a card to move it to a finished commit.
 
-`workstation chat` talks with Athena from a terminal.
+`workstation chat` talks with Athena from a terminal. A card that comes up can be answered there once the owner allowed that terminal in the app ([Safety](safety.md#the-cards)); until then it is answered in the app.
