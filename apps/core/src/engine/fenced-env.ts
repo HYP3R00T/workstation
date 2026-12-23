@@ -35,10 +35,10 @@ const TIDY = `trap 'c=$?; trap "" TERM; kill -TERM 0 2>/dev/null; exit $c' EXIT;
 
 /** What programs say when the fence is in their way. */
 const FENCED =
-  /Docker daemon at|"no new privileges" flag|DBus\.Error\.ServiceUnknown|Failed to connect to .*bus|(?:cannot open|no) display/i;
+  /Docker daemon at|"no new privileges" flag|DBus\.Error\.ServiceUnknown|Failed to connect to .*bus|(?:cannot open|no) display|\/dev\/(?:video|snd|input|uinput|kvm|fuse)/i;
 /** So that the agent asks instead of looking for a way round. */
 const WHY =
-  "[Workstation keeps Docker, sudo, systemd and the desktop out of agents' reach, because each could be used to answer for the person. If you need one, ask the person to run the command.]";
+  "[Workstation keeps Docker, sudo, systemd, the desktop and most devices out of agents' reach, because each could be used to answer for the person or to watch them. If you need one, ask the person to run the command.]";
 
 export class FencedEnv extends NodeExecutionEnv {
   #at(path: string): string {

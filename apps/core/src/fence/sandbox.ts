@@ -15,6 +15,7 @@ import {
 } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
+import { devices } from "./devices.ts";
 import { NotForAgents, type Rule, realSync, rules, within } from "./guard.ts";
 
 export type Sandbox = {
@@ -225,7 +226,7 @@ export function boxed(sandbox: Sandbox): {
   const temp = tempOf(sandbox);
   const view = [
     ...["--ro-bind", "/", "/"],
-    ...["--dev-bind", "/dev", "/dev", "--tmpfs", "/dev/shm"],
+    ...devices(),
     // Its own list of programs: it cannot see or stop others, and what it started ends with it.
     ...["--unshare-ipc", "--unshare-pid", "--proc", "/proc"],
   ];

@@ -12,6 +12,7 @@ Inside, everything is as usual, except:
 - **The settings can only be read.** Agents change a setting with the admin tools, which refuse what is the owner's to change.
 - **The installed app can only be read,** with its Node, its older versions, the link to the one that runs and the desktop app. It is apart from the folder Workstation is developed in ([The installed app](data-and-settings.md#the-installed-app)). The file of the command, `~/.local/bin/workstation`, and the desktop app's entry among the applications can only be read too.
 - **Browsers' profiles are empty,** since they hold the sign-in to Workstation.
+- **Only the devices work needs are there** (`fence/devices.ts`): those every program expects, such as `/dev/null`, terminals of its own, and the graphics cards for computing and drawing. The camera, the microphones, the owner's terminals, disks and what makes a virtual keyboard or mouse are not, and neither is a device that is plugged in later. The file tools open no device at all.
 - **Nothing else can be asked to run a program outside:** the desktop and its launchers, systemd, Docker, Podman, tmux and `sudo`. The desktop bus passes through a filter (`xdg-dbus-proxy`) that lets only the keyring and notifications through, because git and gh keep their sign-ins in the keyring.
 - **Core and other programs outside cannot be looked into** with a debugger or through `/proc`.
 

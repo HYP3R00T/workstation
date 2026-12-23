@@ -1,7 +1,7 @@
 // The fence round every program Core starts for an agent, a hook, a widget or a studio, and round the ones it starts on
 // files an agent could have changed, such as git. Inside, everything of the owner's is there as usual, except what would
-// let a program give the owner's yes for them: Core's keys, records and database, browsers' sign-ins, and the ways to
-// have something else run a program outside the fence (the desktop, systemd, Docker, tmux). It is bubblewrap's work,
+// let a program give the owner's yes for them: Core's keys, records and database, browsers' sign-ins, most devices, and
+// the ways to have something else run a program outside the fence (the desktop, systemd, Docker, tmux). It is bubblewrap's work,
 // which needs no rights of its own. It is always on; the sandbox a project can ask for goes over it (sandbox.ts).
 //
 // See docs/designs/safety.md for what it stops and what it does not.
@@ -20,6 +20,7 @@ import {
 } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { devices } from "./devices.ts";
 import { guardedPaths, realSync, within } from "./guard.ts";
 import { boxed, joins, type Sandbox, sandboxOf } from "./sandbox.ts";
 import { systemProgram } from "./system-programs.ts";
@@ -73,7 +74,7 @@ export async function openFence(): Promise<FenceState> {
   const works = await new Promise<string | undefined>((resolve) => {
     execFile(
       program,
-      ["--dev-bind", "/", "/", "--tmpfs", tmpdir(), "--", "true"],
+      ["--bind", "/", "/", ...devices(), "--tmpfs", tmpdir(), "--", "true"],
       { timeout: 5000 },
       (error, _out, err) =>
         resolve(error === null ? undefined : err.trim() || error.message),
@@ -210,7 +211,7 @@ function mounts(
   keep = RUNTIME_KEPT,
 ): string[] {
   const uid = process.getuid?.() ?? 0;
-  const args = box === undefined ? ["--dev-bind", "/", "/"] : [];
+  const args = box === undefined ? ["--bind", "/", "/", ...devices()] : [];
   // The sandbox comes first, so that what the fence takes out stays out, also in a folder it may change.
   if (box !== undefined) args.push(...box.view);
   if (RUNTIME !== undefined && existsSync(RUNTIME)) {

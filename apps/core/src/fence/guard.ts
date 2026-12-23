@@ -93,6 +93,8 @@ export function refuseGuarded(
   }: { change?: boolean; whole?: boolean; rule?: Rule | undefined } = {},
 ): void {
   rule?.(real, change);
+  if (within(real, "/dev"))
+    throw new NotForAgents(real, change, "Devices are not for agents.");
   const { hidden, readOnly, held } = guardedPaths();
   for (const path of change ? [...hidden, ...readOnly, ...held] : hidden)
     if (within(real, path) || (whole && within(path, real)))
