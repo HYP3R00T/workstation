@@ -10,6 +10,7 @@ import type { Readable, Writable } from "node:stream";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { fenced } from "../fence/fence.ts";
+import { sandboxOf, tempOf } from "../fence/sandbox.ts";
 import { systemProgram } from "../fence/system-programs.ts";
 import { messageOf } from "../shared/errors.ts";
 import { findOnPath } from "./commands.ts";
@@ -51,6 +52,8 @@ export type PageOptions = {
   /** All of the work must be done in this time. */
   timeoutMs: number;
   signal?: AbortSignal | undefined;
+  /** The folder of the work it is opened for, whose sandbox holds it. */
+  folder?: string | undefined;
 };
 
 type Within = { of: Page; id: string; name: string };
@@ -440,14 +443,18 @@ function limited(command: string): [string, string[]] {
 export async function openPage({
   width,
   height,
-}: Pick<PageOptions, "width" | "height">): Promise<OpenPage> {
+  folder,
+}: Pick<PageOptions, "width" | "height" | "folder">): Promise<OpenPage> {
   const command = (
     await Promise.all(BROWSERS.map((name) => findOnPath(name)))
   ).find((path) => path !== undefined);
   if (command === undefined)
     throw new NoBrowser("Neither Chromium nor Chrome is installed here.");
-  const profile = await mkdtemp(join(tmpdir(), "ws-page-"));
-  const [inside, fence] = fenced(command, []);
+  const sandbox = sandboxOf(folder);
+  const profile = await mkdtemp(
+    join(sandbox === undefined ? tmpdir() : tempOf(sandbox), "ws-page-"),
+  );
+  const [inside, fence] = fenced(command, [], { folder });
   const [program, before] = limited(inside);
   const browser = spawn(
     program,

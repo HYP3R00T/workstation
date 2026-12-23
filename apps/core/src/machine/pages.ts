@@ -91,8 +91,10 @@ export class Pages {
     id: number,
     signal: AbortSignal | undefined,
     work: (page: Page, session: Pick<Session, "size" | "told">) => Promise<T>,
+    /** Where the conversation works, for its project's sandbox. */
+    folder?: string,
   ): Promise<T> {
-    const session = this.#open.get(id) ?? (await this.#start(id));
+    const session = this.#open.get(id) ?? (await this.#start(id, folder));
     session.working += 1;
     const run = session.turn.then(async () => {
       const open = await session.open;
@@ -126,7 +128,7 @@ export class Pages {
     session.quiet.unref();
   }
 
-  async #start(id: number): Promise<Session> {
+  async #start(id: number, folder?: string): Promise<Session> {
     if (this.#open.size >= MOST_OPEN) {
       const [idle] = [...this.#open]
         .filter(
@@ -140,7 +142,7 @@ export class Pages {
       await this.close(idle[0]);
     }
     const session: Session = {
-      open: openPage(SIZES.desktop),
+      open: openPage({ ...SIZES.desktop, folder }),
       turn: Promise.resolve(),
       working: 0,
       quiet: undefined,

@@ -5,10 +5,11 @@
 // docs/designs/athena-and-projects.md.
 
 import { execFile } from "node:child_process";
-import { access } from "node:fs/promises";
+import { access, mkdir } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import { promisify } from "node:util";
 import { fenced } from "../fence/fence.ts";
+import { sandboxOf } from "../fence/sandbox.ts";
 
 const run = promisify(execFile);
 
@@ -20,10 +21,17 @@ export const DEV_BRANCH = "dev";
 export async function git(
   cwd: string,
   args: readonly string[],
+  /** Folders this command makes or removes, for a project in a sandbox. */
+  write: readonly string[] = [],
 ): Promise<string> {
-  const { stdout } = await run(...fenced("git", ["-C", cwd, ...args]), {
-    timeout: 120_000,
-  });
+  if (sandboxOf(cwd) !== undefined)
+    for (const path of write) await mkdir(path, { recursive: true });
+  const { stdout } = await run(
+    ...fenced("git", ["-C", cwd, ...args], { folder: cwd, write }),
+    {
+      timeout: 120_000,
+    },
+  );
   return stdout.trim();
 }
 
@@ -96,6 +104,7 @@ export async function devWorktree(
       branchExists
         ? ["worktree", "add", path, DEV_BRANCH]
         : ["worktree", "add", "-b", DEV_BRANCH, path, "HEAD"],
+      [path],
     );
     return checkout;
   } catch {

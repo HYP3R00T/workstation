@@ -1,7 +1,7 @@
 // A worktree of its own for a worker that starts while another has the dev worktree: made from dev's last commit, beside
 // it, on the branch `worker/<n>`. When the worker reports, its commits are merged into dev and the worktree goes; one
 // that conflicts, or that has work left in it, stays. Nothing here is ever forced, so nothing uncommitted is lost.
-import { access } from "node:fs/promises";
+import { access, rmdir } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { type Checkout, DEV_BRANCH, git } from "./checkouts.ts";
 
@@ -42,6 +42,7 @@ export async function openTree(dev: Checkout, own: Checkout): Promise<void> {
     kept
       ? ["worktree", "add", own.path, own.branch]
       : ["worktree", "add", "-b", own.branch, own.path, DEV_BRANCH],
+    [own.path],
   );
 }
 
@@ -59,7 +60,15 @@ export async function closeTree(dev: Checkout, own: Checkout): Promise<void> {
     `${DEV_BRANCH}..${own.branch}`,
   ]);
   if (left !== "0" || (await dirty(own.path)) > 0) return;
-  await git(dev.path, ["worktree", "remove", own.path]);
+  await git(dev.path, ["worktree", "remove", own.path], [own.path]).catch(
+    async (error: unknown) => {
+      // In a sandbox git empties the folder but cannot take it away; one with anything left in it stays.
+      await rmdir(own.path).catch(() => {
+        throw error;
+      });
+      await git(dev.path, ["worktree", "prune"]);
+    },
+  );
   await git(dev.path, ["branch", "-d", own.branch]);
 }
 

@@ -12,7 +12,12 @@ import {
 import { PROFILES, type Profile, renderProfile } from "../profiles/profiles.ts";
 import { checkoutNote } from "../worktrees/checkouts.ts";
 import { WORKSTATION_REPO } from "../worktrees/dev.ts";
-import { BASE, DELETE_RULE, SIDE_CHAT_RULE } from "./instruction-text.ts";
+import {
+  BASE,
+  DELETE_RULE,
+  SANDBOX_NOTE,
+  SIDE_CHAT_RULE,
+} from "./instruction-text.ts";
 import { ATHENA_NOTES_LIMIT } from "./notes-file.ts";
 import {
   profileOf,
@@ -151,6 +156,7 @@ export function instructionLayers(
       place,
       folders,
       folderNote,
+      project?.sandbox === true ? SANDBOX_NOTE : undefined,
       project?.commands === undefined
         ? undefined
         : `Commands the owner saved for this project, run from its folder (use them to build and check your work):\n${project.commands.map((item) => `- ${item.name}: \`${item.command}\``).join("\n")}`,

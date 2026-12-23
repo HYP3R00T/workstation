@@ -2,7 +2,7 @@
 // files an agent could have changed, such as git. Inside, everything of the owner's is there as usual, except what would
 // let a program give the owner's yes for them: Core's keys, records and database, browsers' sign-ins, and the ways to
 // have something else run a program outside the fence (the desktop, systemd, Docker, tmux). It is bubblewrap's work,
-// which needs no rights of its own. It is always on; it is not the sandbox a project can ask for.
+// which needs no rights of its own. It is always on; the sandbox a project can ask for goes over it (sandbox.ts).
 //
 // See docs/designs/safety.md for what it stops and what it does not.
 import { type ChildProcess, execFile, spawn } from "node:child_process";
@@ -20,7 +20,8 @@ import {
 } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { guardedPaths, realSync } from "./guard.ts";
+import { guardedPaths, realSync, within } from "./guard.ts";
+import { boxed, sandboxOf } from "./sandbox.ts";
 import { systemProgram } from "./system-programs.ts";
 
 export type FenceState = { on: true } | { on: false; why: string };
@@ -198,9 +199,11 @@ const without = (path: string, empty = false): string[] =>
       ]
     : ["--ro-bind", "/dev/null", path];
 
-function mounts(): string[] {
+function mounts(box: ReturnType<typeof boxed> | undefined): string[] {
   const uid = process.getuid?.() ?? 0;
-  const args = ["--dev-bind", "/", "/"];
+  const args = box === undefined ? ["--dev-bind", "/", "/"] : [];
+  // The sandbox comes first, so that what the fence takes out stays out, also in a folder it may change.
+  if (box !== undefined) args.push(...box.view);
   if (RUNTIME !== undefined && existsSync(RUNTIME)) {
     const kept = readdirSync(RUNTIME).filter((name) => RUNTIME_KEPT.test(name));
     args.push("--perms", "0700", "--tmpfs", RUNTIME);
@@ -220,8 +223,15 @@ function mounts(): string[] {
   ])
     if (existsSync(path)) args.push(...without(realSync(path)));
   const { hidden, readOnly } = guardedPaths();
-  for (const path of pinned([...hidden, ...readOnly].filter(existsSync)))
-    args.push("--bind", path, path);
+  const guarded = [...hidden, ...readOnly].filter(existsSync);
+  // In the sandbox, only folders it may change need this: no other can be renamed.
+  const open = box?.write.filter((at) =>
+    guarded.some((path) => within(path, at)),
+  );
+  for (const path of pinned(guarded))
+    if (open === undefined) args.push("--bind", path, path);
+    else if (open.some((at) => path !== at && within(path, at)))
+      args.push("--bind", path, path);
   for (const path of readOnly)
     if (existsSync(path)) args.push("--ro-bind", path, path);
   for (const path of hidden) if (existsSync(path)) args.push(...without(path));
@@ -229,23 +239,42 @@ function mounts(): string[] {
   for (const path of signIns())
     if (existsSync(path)) args.push(...without(path, true));
   for (const name of LEFT_OUT) args.push("--unsetenv", name);
+  if (box !== undefined) args.push(...box.last);
   return args;
 }
 
 /**
  * The command line that runs a program inside the fence. Where there is none, the program as it is. It ends with Core
- * unless it `outlives` it.
+ * unless it `outlives` it. What runs for a project's `folder` is held to that project's sandbox, and is refused where
+ * the sandbox cannot be made. `write` adds folders Core needs changed there, such as a new worktree's.
  */
 export function fenced(
   program: string,
   args: readonly string[],
-  { outlives = false } = {},
+  {
+    outlives = false,
+    folder,
+    write = [],
+  }: {
+    outlives?: boolean;
+    folder?: string | undefined;
+    write?: readonly string[];
+  } = {},
 ): [program: string, args: string[]] {
-  if (state?.on !== true) return [program, [...args]];
+  const sandbox = sandboxOf(folder);
+  if (state?.on !== true) {
+    if (sandbox !== undefined)
+      throw new Error(
+        `This project's work runs in a sandbox, which this computer cannot make: ${state?.why ?? "it has not started"}. Ask the person: the switch is in the project's settings.`,
+      );
+    return [program, [...args]];
+  }
   return [
     bwrap,
     [
-      ...mounts(),
+      ...mounts(
+        sandbox && boxed({ ...sandbox, write: [...sandbox.write, ...write] }),
+      ),
       ...(outlives ? [] : ["--die-with-parent"]),
       "--",
       program,

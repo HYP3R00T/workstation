@@ -261,6 +261,20 @@ export function ProjectSettings({
               />
             </Group>
 
+            <Group title="Safety">
+              <SettingsRow
+                label="Run commands in a sandbox"
+                htmlFor={`${project.id}-sandbox`}
+                info="What agents run in this project's folders can change only those folders, a scratch folder and tool caches of its own. Your other folders are not there, but settings and sign-ins in hidden folders can be read, and the network is open. From the next command on."
+              >
+                <Switch
+                  id={`${project.id}-sandbox`}
+                  checked={project.sandbox === true}
+                  onCheckedChange={(sandbox) => patch({ sandbox })}
+                />
+              </SettingsRow>
+            </Group>
+
             <Group title="Workers">
               <SettingsRow
                 label="Review changes"

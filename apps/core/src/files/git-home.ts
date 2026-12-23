@@ -14,10 +14,11 @@ function run(
   command: string,
   args: readonly string[],
   timeout = 5_000,
+  folder?: string,
 ): Promise<string> {
   return new Promise((resolve, reject) => {
     execFile(
-      ...fenced(command, args),
+      ...fenced(command, args, { folder }),
       {
         timeout,
         maxBuffer: 8 * 1024 * 1024,
@@ -38,7 +39,7 @@ function run(
 }
 
 const git = (folder: string, args: readonly string[], timeout?: number) =>
-  run("git", ["-C", folder, ...args], timeout);
+  run("git", ["-C", folder, ...args], timeout, folder);
 
 /** YYYY-MM-DD in local time. */
 export function dayOf(ms: number): string {
@@ -274,7 +275,7 @@ export async function projectGitHub(
   const gh = (args: readonly string[]) =>
     new Promise<string>((resolve, reject) => {
       execFile(
-        ...fenced("gh", args),
+        ...fenced("gh", args, { folder }),
         {
           cwd: folder,
           timeout: 15_000,

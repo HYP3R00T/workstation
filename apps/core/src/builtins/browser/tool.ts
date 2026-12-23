@@ -83,64 +83,72 @@ const browserTool = (pages: Pages) => {
           return refusal("Give a full http or https address.");
       }
       try {
-        return await pages.use(id, context.abortSignal, async (page, open) => {
-          if (args.size !== undefined)
-            await pages.resize(id, args.size as SizeName);
-          if (args.url !== undefined) {
-            await page.open(args.url.trim());
-            await page.settle();
-          }
-          const failed = await takeAll(page, args.steps ?? []);
-          const { url, title } = await page.run<{ url: string; title: string }>(
-            "({ url: location.href, title: document.title })",
-          );
-          const view = await viewOf(page, {
-            part: args.part,
-            boxes: also.has("boxes"),
-          });
-          if (view === undefined)
-            return refusal(`There is no part "${args.part}" on the page.`);
-          const plain = args.part === undefined && !also.has("boxes");
-          const changes =
-            plain &&
-            !also.has("whole") &&
-            args.url === undefined &&
-            open.told?.address === url
-              ? changesText(open.told.lines, view.lines)
-              : undefined;
-          if (plain) open.told = { address: url, lines: view.lines };
-          const log = also.has("log")
-            ? [
-                "Its console says:",
-                ...page.console
-                  .slice(-50)
-                  .map(({ level, text }) => `${level}: ${text.slice(0, 600)}`),
-              ]
-            : [];
-          const shown = [
-            title,
-            "",
-            changes ?? linesText(view.lines),
-            "",
-            ...log,
-            ...troubleText(page, view.faults),
-          ].join("\n");
-          return {
-            output: [
-              {
-                type: "text" as const,
-                text: [
-                  ...(failed === undefined ? [] : [failed]),
-                  outside(url, shown.trimEnd()),
-                ].join("\n"),
-              },
-              ...(also.has("picture")
-                ? await pictures(id, page, args.part)
-                : []),
-            ],
-            ...(failed === undefined ? {} : { isError: true as const }),
-          };
-        });
+        return await pages.use(
+          id,
+          context.abortSignal,
+          async (page, open) => {
+            if (args.size !== undefined)
+              await pages.resize(id, args.size as SizeName);
+            if (args.url !== undefined) {
+              await page.open(args.url.trim());
+              await page.settle();
+            }
+            const failed = await takeAll(page, args.steps ?? []);
+            const { url, title } = await page.run<{
+              url: string;
+              title: string;
+            }>("({ url: location.href, title: document.title })");
+            const view = await viewOf(page, {
+              part: args.part,
+              boxes: also.has("boxes"),
+            });
+            if (view === undefined)
+              return refusal(`There is no part "${args.part}" on the page.`);
+            const plain = args.part === undefined && !also.has("boxes");
+            const changes =
+              plain &&
+              !also.has("whole") &&
+              args.url === undefined &&
+              open.told?.address === url
+                ? changesText(open.told.lines, view.lines)
+                : undefined;
+            if (plain) open.told = { address: url, lines: view.lines };
+            const log = also.has("log")
+              ? [
+                  "Its console says:",
+                  ...page.console
+                    .slice(-50)
+                    .map(
+                      ({ level, text }) => `${level}: ${text.slice(0, 600)}`,
+                    ),
+                ]
+              : [];
+            const shown = [
+              title,
+              "",
+              changes ?? linesText(view.lines),
+              "",
+              ...log,
+              ...troubleText(page, view.faults),
+            ].join("\n");
+            return {
+              output: [
+                {
+                  type: "text" as const,
+                  text: [
+                    ...(failed === undefined ? [] : [failed]),
+                    outside(url, shown.trimEnd()),
+                  ].join("\n"),
+                },
+                ...(also.has("picture")
+                  ? await pictures(id, page, args.part)
+                  : []),
+              ],
+              ...(failed === undefined ? {} : { isError: true as const }),
+            };
+          },
+          api.env?.cwd,
+        );
       } catch (error) {
         return refusal(
           `${error instanceof Error ? error.message : String(error)} The browser is closed.`,

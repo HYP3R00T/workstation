@@ -115,12 +115,17 @@ export class Commands {
     writeFileSync(this.#log(id), "", { mode: 0o600 });
     this.#save(record);
 
-    const child = spawn(...fenced("bash", ["-c", WITH_CORE, about.command]), {
-      cwd: about.cwd,
-      detached: true,
-      env: { ...process.env, ...env },
-      stdio: ["ignore", "pipe", "pipe", "pipe"],
-    });
+    const child = spawn(
+      ...fenced("bash", ["-c", WITH_CORE, about.command], {
+        folder: about.cwd,
+      }),
+      {
+        cwd: about.cwd,
+        detached: true,
+        env: { ...process.env, ...env },
+        stdio: ["ignore", "pipe", "pipe", "pipe"],
+      },
+    );
     const kill = (signal: "SIGTERM" | "SIGKILL") => {
       if (child.pid === undefined) return;
       try {

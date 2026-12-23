@@ -22,6 +22,7 @@ import {
 } from "../../engine/mcp.ts";
 import { unsafe } from "../../engine/schema.ts";
 import { readOpen } from "../../fence/guard.ts";
+import { sandboxOf } from "../../fence/sandbox.ts";
 import type { Logger } from "../../logging/logger.ts";
 import { fingerprint, sha256 } from "../../shared/fingerprint.ts";
 import { given } from "../../shared/given.ts";
@@ -378,7 +379,9 @@ export class McpServers {
     const own = Object.fromEntries(
       secretsOf(file).map((name) => [name, secrets[name] ?? ""]),
     );
-    const id = sha256(JSON.stringify([key, cwd, text, own]));
+    // In a project's sandbox it is another program than outside it.
+    const boxed = sandboxOf(cwd) !== undefined;
+    const id = sha256(JSON.stringify([key, cwd, text, own, boxed]));
     let open = this.#lines.get(id);
     if (open === undefined) {
       const line = connect(file, {

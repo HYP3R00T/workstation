@@ -22,7 +22,7 @@ export function runProgram(
 ): Promise<{ code: number | null; out: string; err: string }> {
   return new Promise((resolve, reject) => {
     // A group of its own, so what it started ends with it.
-    const child = spawn(...fenced(program, args), {
+    const child = spawn(...fenced(program, args, { folder: cwd }), {
       cwd,
       env: { ...process.env, ...env },
       detached: true,

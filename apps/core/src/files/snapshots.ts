@@ -88,15 +88,20 @@ function run(
   });
 }
 
+/** Nothing the repository names is run. */
+const QUIET = ["-c", "core.fsmonitor=false"];
+
 /** The folder whose files are watched for work in `cwd`: its repository's top, or itself. */
 export async function rootOf(cwd: string): Promise<string> {
-  const found = await run("git", ["rev-parse", "--show-toplevel"], {
+  const found = await run("git", [...QUIET, "rev-parse", "--show-toplevel"], {
     cwd,
   }).catch(() => undefined);
   const top = found?.code === 0 ? found.out.toString().trim() : "";
   // Where the repository ignores the folder, such as a conversation's in the owner's folder, it has no say over it.
   if (top !== "" && top !== (await realpath(cwd))) {
-    const ignored = await run("git", ["check-ignore", "-q", "."], { cwd });
+    const ignored = await run("git", [...QUIET, "check-ignore", "-q", "."], {
+      cwd,
+    });
     if (ignored.code === 0) return realpath(cwd);
   }
   return realpath(top === "" ? cwd : top);

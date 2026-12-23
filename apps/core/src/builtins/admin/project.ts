@@ -100,6 +100,10 @@ export const adminUpdateProject = adminTool({
         throw new Error(
           "A project coordinator cannot change the project's folders.",
         );
+      if (found.sandbox === true)
+        throw new Error(
+          "This project works in a sandbox, which its folders decide. Only the person changes them, in the project's settings.",
+        );
       const folders = found.folders.filter(
         (item) => item !== args.removeFolder,
       );

@@ -106,7 +106,9 @@ export async function connect(
       : new PipeTransport({
           open: (handlers) =>
             open(
-              fenced(file.config.command, file.config.args ?? []),
+              fenced(file.config.command, file.config.args ?? [], {
+                folder: cwd,
+              }),
               {
                 cwd: resolve(
                   cwd,

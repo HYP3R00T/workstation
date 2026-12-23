@@ -69,7 +69,7 @@ async function lookInFolder(
 function gh(folder: string, args: readonly string[]): Promise<string> {
   return new Promise((resolve, reject) => {
     execFile(
-      ...fenced("gh", args),
+      ...fenced("gh", args, { folder }),
       {
         cwd: folder,
         timeout: 15_000,

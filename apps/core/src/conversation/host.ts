@@ -38,6 +38,7 @@ import { Prompt } from "./host/prompt.ts";
 import { Questions } from "./host/questions.ts";
 import { RunConfig } from "./host/run-config.ts";
 import { Runs } from "./host/runs.ts";
+import { Sandboxes } from "./host/sandboxes.ts";
 import { ConversationSearch } from "./host/search.ts";
 import { Skills } from "./host/skills.ts";
 import { StopAll } from "./host/stop-all.ts";
@@ -74,6 +75,7 @@ export class ConversationHost implements HostParts {
   readonly questions = new Questions(this);
   readonly inbox = new Inbox(this);
   readonly runs = new Runs(this);
+  readonly sandboxes = new Sandboxes(this);
   readonly workerRuns = new WorkerRuns(this);
   readonly workerPlaces = new WorkerPlaces(this);
   readonly stopAll = new StopAll(this);
@@ -122,6 +124,7 @@ export class ConversationHost implements HostParts {
     this.#reports = reports;
     this.#merges = mergeRecovery(this, options);
     connectTools(this, options);
+    this.sandboxes.start(options.machineHome);
     if (options.machineHome !== undefined)
       this.changes.start(options.machineHome);
   }
@@ -226,6 +229,7 @@ export class ConversationHost implements HostParts {
     await this.store.queue;
     await this.changes.close();
     this.env.search.close();
+    this.sandboxes.stop();
     await this.env.hooks.close();
     await this.env.servers.close();
     this.env.tools.waits.close();

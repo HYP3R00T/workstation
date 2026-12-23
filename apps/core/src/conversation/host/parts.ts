@@ -26,6 +26,7 @@ import type { Prompt } from "./prompt.ts";
 import type { Questions } from "./questions.ts";
 import type { RunConfig } from "./run-config.ts";
 import type { Runs } from "./runs.ts";
+import type { Sandboxes } from "./sandboxes.ts";
 import type { ConversationSearch } from "./search.ts";
 import type { Skills } from "./skills.ts";
 import type { StopAll } from "./stop-all.ts";
@@ -52,6 +53,7 @@ export type HostParts = {
   readonly questions: Questions;
   readonly inbox: Inbox;
   readonly runs: Runs;
+  readonly sandboxes: Sandboxes;
   readonly workerRuns: WorkerRuns;
   readonly workerPlaces: WorkerPlaces;
   readonly stopAll: StopAll;

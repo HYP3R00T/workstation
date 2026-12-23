@@ -42,17 +42,22 @@ export const guardedPaths = (): Guarded => ({
   readOnly: [...new Set([...guarded].flatMap((entry) => entry.readOnly))],
 });
 
-const within = (path: string, folder: string) =>
+export const within = (path: string, folder: string): boolean =>
   path === folder ||
   path.startsWith(folder.endsWith(sep) ? folder : folder + sep);
 
+/** A project's sandbox adds its own rule: throws for a real path that is out of reach there. */
+export type Rule = (real: string, change: boolean) => void;
+
 export class NotForAgents extends Error {
   readonly code = "EACCES";
-  constructor(path: string, change = false) {
+  constructor(path: string, change = false, why?: string) {
     super(
-      change
-        ? `${path} holds Workstation's own settings or records. Agents cannot change it; the person can, in Preferences.`
-        : `${path} holds Workstation's own keys and records. Agents cannot reach it.`,
+      why !== undefined
+        ? `${path} is out of reach. ${why}`
+        : change
+          ? `${path} holds Workstation's own settings or records. Agents cannot change it; the person can, in Preferences.`
+          : `${path} holds Workstation's own keys and records. Agents cannot reach it.`,
     );
   }
 }
@@ -60,8 +65,13 @@ export class NotForAgents extends Error {
 /** Refuses a real path that is guarded. `whole` also refuses a folder that holds something guarded. */
 export function refuseGuarded(
   real: string,
-  { change = false, whole = false } = {},
+  {
+    change = false,
+    whole = false,
+    rule,
+  }: { change?: boolean; whole?: boolean; rule?: Rule | undefined } = {},
 ): void {
+  rule?.(real, change);
   const { hidden, readOnly } = guardedPaths();
   for (const path of change ? [...hidden, ...readOnly] : hidden)
     if (within(real, path) || (whole && within(path, real)))
@@ -105,8 +115,9 @@ export async function withFile<T>(
   path: string,
   change: boolean,
   use: (path: string) => Promise<T>,
+  rule?: Rule,
 ): Promise<T> {
-  const found = await free(path, { change });
+  const found = await free(path, { change, rule });
   const file = await open(
     found,
     constants.O_NOFOLLOW |
@@ -115,7 +126,7 @@ export async function withFile<T>(
     0o666,
   );
   try {
-    refuseGuarded(placeOf(file, found), { change });
+    refuseGuarded(placeOf(file, found), { change, rule });
     return await use(steady(file, found));
   } finally {
     await file.close();
@@ -126,10 +137,11 @@ export async function withFile<T>(
 export async function withName<T>(
   path: string,
   use: (path: string) => Promise<T>,
+  rule?: Rule,
 ): Promise<T> {
   const name = basename(resolve(path));
   const parent = await free(dirname(resolve(path)));
-  refuseGuarded(join(parent, name), { change: true, whole: true });
+  refuseGuarded(join(parent, name), { change: true, whole: true, rule });
   const folder = await open(
     parent,
     constants.O_RDONLY | constants.O_DIRECTORY | constants.O_NOFOLLOW,
@@ -138,6 +150,7 @@ export async function withName<T>(
     refuseGuarded(join(placeOf(folder, parent), name), {
       change: true,
       whole: true,
+      rule,
     });
     return await use(join(steady(folder, parent), name));
   } finally {
@@ -145,13 +158,23 @@ export async function withName<T>(
   }
 }
 
+/** The rule of the sandbox a folder is in, which sandbox.ts sets: this file is below it. */
+export const rules: { of: (folder: string) => Rule | undefined } = {
+  of: () => undefined,
+};
+
 /** Reads a text that an agent may have put there, such as a skill, which could be a link to something guarded. */
 export const readOpen = (path: string): Promise<string> =>
-  withFile(path, false, async (steadyPath) => {
-    const file = await open(steadyPath, "r");
-    try {
-      return await file.readFile("utf8");
-    } finally {
-      await file.close();
-    }
-  });
+  withFile(
+    path,
+    false,
+    async (steadyPath) => {
+      const file = await open(steadyPath, "r");
+      try {
+        return await file.readFile("utf8");
+      } finally {
+        await file.close();
+      }
+    },
+    rules.of(dirname(path)),
+  );

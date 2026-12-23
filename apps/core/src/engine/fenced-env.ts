@@ -1,12 +1,19 @@
 // The files and the shell an agent's tools work with: Durable's own, with commands inside the fence and Core's keys and
 // records out of reach (../fence). Each file is opened and checked here, and Durable then works on what is open, so a
 // link that changes in between leads nowhere else.
-import { lstat, mkdir } from "node:fs/promises";
+import { lstat, mkdir, mkdtemp } from "node:fs/promises";
 import { homedir } from "node:os";
-import { dirname, isAbsolute, resolve } from "node:path";
+import { dirname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { fenced, fenceState } from "../fence/fence.ts";
 import { free, NotForAgents, withFile, withName } from "../fence/guard.ts";
+import {
+  fromInside,
+  ruleOf,
+  sandboxOf,
+  tempOf,
+  whyBoxed,
+} from "../fence/sandbox.ts";
 import { FileError, NodeExecutionEnv } from "./durable-env.ts";
 
 type Env = NodeExecutionEnv;
@@ -40,7 +47,15 @@ export class FencedEnv extends NodeExecutionEnv {
       : path === "~" || path.startsWith("~/")
         ? homedir() + path.slice(1)
         : path;
-    return isAbsolute(plain) ? resolve(plain) : resolve(this.cwd, plain);
+    const at = isAbsolute(plain) ? resolve(plain) : resolve(this.cwd, plain);
+    const sandbox = sandboxOf(this.cwd);
+    return sandbox === undefined ? at : fromInside(sandbox, at);
+  }
+
+  /** What the sandbox of the project here adds to what may be read and changed. */
+  get #rule() {
+    const sandbox = sandboxOf(this.cwd);
+    return sandbox && ruleOf(sandbox);
   }
 
   /** Does the work, and says what is wrong in terms of the path that was asked for. */
@@ -79,10 +94,11 @@ export class FencedEnv extends NodeExecutionEnv {
     work: (path: string) => ReturnType<Env["writeFile"]>,
   ): ReturnType<Env["writeFile"]> {
     return this.#do(path, async (at) => {
-      await mkdir(dirname(await free(at, { change: true })), {
+      const rule = this.#rule;
+      await mkdir(dirname(await free(at, { change: true, rule })), {
         recursive: true,
       });
-      return withFile(at, true, work);
+      return withFile(at, true, work, rule);
     });
   }
 
@@ -91,7 +107,13 @@ export class FencedEnv extends NodeExecutionEnv {
       let end = "";
       const tell = options?.onOutput;
       const result = await super.exec(
-        ["bash", "-c", TIDY, "bash", ...fenced("bash", ["-c", command]).flat()],
+        [
+          "bash",
+          "-c",
+          TIDY,
+          "bash",
+          ...fenced("bash", ["-c", command], { folder: this.cwd }).flat(),
+        ],
         tell === undefined
           ? options
           : {
@@ -103,19 +125,31 @@ export class FencedEnv extends NodeExecutionEnv {
             },
         context,
       );
-      if (fenceState().on && FENCED.test(end))
-        tell?.(`${end.endsWith("\n") ? "" : "\n"}${WHY}\n`, context, {
+      const why =
+        whyBoxed(this.cwd, command, end) ??
+        (fenceState().on && FENCED.test(end) ? WHY : undefined);
+      if (why !== undefined)
+        tell?.(`${end.endsWith("\n") ? "" : "\n"}${why}\n`, context, {
           stream: "stderr",
         });
       return result;
     }
     const [program = "", ...args] = command;
-    return super.exec(fenced(program, args).flat(), options, context);
+    return super.exec(
+      fenced(program, args, { folder: this.cwd }).flat(),
+      options,
+      context,
+    );
   }
 
   override readTextFile(...[path, context]: Parameters<Env["readTextFile"]>) {
     return this.#do(path, (at) =>
-      withFile(at, false, (held) => super.readTextFile(held, context)),
+      withFile(
+        at,
+        false,
+        (held) => super.readTextFile(held, context),
+        this.#rule,
+      ),
     );
   }
 
@@ -123,7 +157,12 @@ export class FencedEnv extends NodeExecutionEnv {
     ...[path, context]: Parameters<Env["readBinaryFile"]>
   ) {
     return this.#do(path, (at) =>
-      withFile(at, false, (held) => super.readBinaryFile(held, context)),
+      withFile(
+        at,
+        false,
+        (held) => super.readBinaryFile(held, context),
+        this.#rule,
+      ),
     );
   }
 
@@ -131,7 +170,12 @@ export class FencedEnv extends NodeExecutionEnv {
     ...[path, context]: Parameters<Env["openTextLineReader"]>
   ) {
     return this.#do(path, (at) =>
-      withFile(at, false, (held) => super.openTextLineReader(held, context)),
+      withFile(
+        at,
+        false,
+        (held) => super.openTextLineReader(held, context),
+        this.#rule,
+      ),
     );
   }
 
@@ -140,10 +184,19 @@ export class FencedEnv extends NodeExecutionEnv {
   ) {
     return this.#do(path, async (at) => {
       // Durable says why it does not follow a link.
+      await free(dirname(at), { rule: this.#rule });
       if (options?.noFollow === true && (await lstat(at)).isSymbolicLink())
         return super.openBinaryReader(at, options, context);
-      return withFile(at, false, (held) =>
-        super.openBinaryReader(held, { ...options, noFollow: false }, context),
+      return withFile(
+        at,
+        false,
+        (held) =>
+          super.openBinaryReader(
+            held,
+            { ...options, noFollow: false },
+            context,
+          ),
+        this.#rule,
       );
     });
   }
@@ -167,18 +220,28 @@ export class FencedEnv extends NodeExecutionEnv {
   ) {
     return this.#do(path, async (at) => {
       await lstat(at);
-      return withFile(at, true, (held) =>
-        super.truncateFile(held, size, context),
+      return withFile(
+        at,
+        true,
+        (held) => super.truncateFile(held, size, context),
+        this.#rule,
       );
     });
   }
 
   override renameFile(...[from, to, context]: Parameters<Env["renameFile"]>) {
     return this.#do(from, (source) =>
-      withName(source, (held) =>
-        this.#do(to, (target) =>
-          withName(target, (place) => super.renameFile(held, place, context)),
-        ),
+      withName(
+        source,
+        (held) =>
+          this.#do(to, (target) =>
+            withName(
+              target,
+              (place) => super.renameFile(held, place, context),
+              this.#rule,
+            ),
+          ),
+        this.#rule,
       ),
     );
   }
@@ -188,20 +251,24 @@ export class FencedEnv extends NodeExecutionEnv {
       // Nothing there, or no folder for it: Durable knows whether that matters.
       if ((await lstat(dirname(at)).catch(() => undefined)) === undefined)
         return super.remove(at, options, context);
-      return withName(at, (held) => super.remove(held, options, context));
+      return withName(
+        at,
+        (held) => super.remove(held, options, context),
+        this.#rule,
+      );
     });
   }
 
   override listDir(...[path, context]: Parameters<Env["listDir"]>) {
     return this.#do(path, async (at) => {
-      await free(at);
+      await free(at, { rule: this.#rule });
       return super.listDir(at, context);
     });
   }
 
   override openDirReader(...[path, context]: Parameters<Env["openDirReader"]>) {
     return this.#do(path, async (at) => {
-      await free(at);
+      await free(at, { rule: this.#rule });
       return super.openDirReader(at, context);
     });
   }
@@ -210,8 +277,25 @@ export class FencedEnv extends NodeExecutionEnv {
     ...[path, options, context]: Parameters<Env["createDir"]>
   ) {
     return this.#do(path, async (at) => {
-      await free(at, { change: true });
+      await free(at, { change: true, rule: this.#rule });
       return super.createDir(at, options, context);
     });
+  }
+
+  override fileInfo(...[path, context]: Parameters<Env["fileInfo"]>) {
+    return super.fileInfo(this.#at(path), context);
+  }
+
+  override canonicalPath(...[path, context]: Parameters<Env["canonicalPath"]>) {
+    return super.canonicalPath(this.#at(path), context);
+  }
+
+  override async createTempDir(
+    ...[prefix, context]: Parameters<Env["createTempDir"]>
+  ): ReturnType<Env["createTempDir"]> {
+    const sandbox = sandboxOf(this.cwd);
+    if (sandbox === undefined) return super.createTempDir(prefix, context);
+    const value = await mkdtemp(join(tempOf(sandbox), prefix ?? "tmp-"));
+    return { ok: true, value };
   }
 }

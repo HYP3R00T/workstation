@@ -7,7 +7,7 @@ import { fenced } from "../fence/fence.ts";
 function git(folder: string, args: readonly string[]): Promise<string> {
   return new Promise((resolve, reject) => {
     execFile(
-      ...fenced("git", ["-C", folder, ...args]),
+      ...fenced("git", ["-C", folder, ...args], { folder }),
       {
         timeout: 5_000,
         maxBuffer: 1024 * 1024,

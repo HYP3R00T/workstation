@@ -64,10 +64,16 @@ export class Projects extends HostPart {
       if (patch.name !== undefined) project.name = patch.name;
       if (patch.folders !== undefined)
         project.folders = await checkFolders(patch.folders);
+      if (patch.sandbox === true) this.host.sandboxes.check();
       if (patch.icon !== undefined) project.icon = patch.icon;
       if (patch.color !== undefined) project.color = patch.color;
       setInstructions(project, patch.instructions);
-      for (const key of ["review", "isolation", "parallel"] as const) {
+      for (const key of [
+        "review",
+        "isolation",
+        "parallel",
+        "sandbox",
+      ] as const) {
         if (patch[key] === true) project[key] = true;
         else if (patch[key] === false) delete project[key];
       }

@@ -26,6 +26,27 @@ A preview an agent starts (`admin_dev`, or `scripts/preview.ts` in its shell) ru
 
 `apps/core/src/fence/fence.test.ts` tries each of these as an attack, and `planted.test.ts` what an agent leaves for Core to pick up.
 
+## A project's sandbox
+
+The fence keeps programs from answering for the owner; it does not keep them from the owner's files. A project can ask for more with Run commands in a sandbox, in its settings (`fence/sandbox.ts`). It goes over the fence, is bubblewrap's work too, and goes by the folder something runs in. So it holds commands, background commands, hooks, tools from files, MCP servers, the agents' browser and the git that Core runs there, and the file tools follow the same rule.
+
+- **It can change** the project's folders with their worktrees and git folder, the project's scratch folder, and a `/tmp` of its own.
+- **Tool caches are the project's own** (`~/.cache`, npm, pnpm's store, Cargo, Go, Bun), kept in `~/.workstation/sandbox`. Something left in one cannot run in another project or for the owner. The price is that a project downloads its packages once more.
+- **The rest that lies open in the home folder, and other disks, are not there.** Hidden folders can be read, since tools, their settings and sign-ins are in them.
+- **Other programs are not there** to see or stop, and what a command started ends with it.
+- **When it stops something, the output says so** and tells the agent to ask. The prompt has one line about it.
+- **Only the owner switches it** or changes the folders of a project that has it. Where it cannot be made, the switch is refused, and work in a project that has it does not run.
+
+What it leaves open:
+
+- **The network**, and with it what can be read: hidden folders hold sign-ins.
+- **What the project's own files do later outside.** A git hook, a `package.json` script or a build file runs with everything when the owner runs it in their terminal.
+- **Other agents.** One in a sandbox can still ask Athena for something, who works outside it.
+- **MCP servers at a web address,** which run elsewhere, and commands that ran before the switch.
+- **A folder in two projects** has the sandbox for both when one asks for it.
+
+`fence/sandbox.test.ts` tries to get out, in a home folder made for the test.
+
 ## The page
 
 The app's page can do all the owner can, so code that agents wrote never runs in it. A studio's screens, widgets and cards, an agent's HTML and the owner's own widgets each run in a sandboxed frame with an origin of its own, without the sign-in and without a network, and ask the app for what they may have ([Studios](studios.md), [Widgets](widgets.md)). A click or key counts only while the person is really pressing something.
