@@ -25,6 +25,7 @@ import {
   UpdateConversation,
 } from "@workstation/protocol";
 import { z } from "zod";
+import { signedInAs } from "../../auth/auth.ts";
 import { RequestError } from "../../shared/errors.ts";
 import { cardPage } from "../apart.ts";
 import { type Api, created } from "../router.ts";
@@ -219,7 +220,11 @@ export function conversationsRoutes({ on, options }: Api): void {
     conversation.messages.reset(id, await c.body(ResetRequest)),
   );
   on("POST", "/api/conversations/:n/answer", async (c, id) =>
-    conversation.questions.answer(id, await c.body(AnswerAsk)),
+    conversation.questions.answer(
+      id,
+      await c.body(AnswerAsk),
+      signedInAs(c.session),
+    ),
   );
   on("PUT", "/api/conversations/:n/run", async (c, id) =>
     conversation.conversations.setRun(id, await c.body(RunOverrides)),

@@ -154,6 +154,7 @@ Activity, Record lists every tool call of an agent: the command or the arguments
 - **It is only added to.** It lies among Core's own files, which the fence keeps from every program an agent starts, and nothing in Core changes a line that is written, but for counting what a widget or hook does over and over.
 - **It cannot be flooded.** It keeps 200,000 lines. Beyond that the oldest go from whoever filled it most, and never a yes.
 - **It holds no secrets.** They are taken out as they are of tool results.
+- **An answer on a card says what gave it:** the desktop app, a browser, the phone or a terminal, with the public ID of its sign-in and when that was made, never its secret. The answered card shows it too. For an answer Athena passed on from a message, it says that.
 - **A yes to a file keeps the file's text,** so it shows what was agreed to after the file changed.
 
 What this leaves open: without bubblewrap the fence is not there, and an agent's command could change the file. What a command starts in turn, and what a studio does within its limits, is not listed by itself. The owner's own work in the terminal panel is not in it.

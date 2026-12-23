@@ -108,14 +108,18 @@ export const adminQuestions = adminTool({
       );
     const parsed = answerFrom(found.question, args.value ?? "");
     if ("error" in parsed) throw new Error(parsed.error);
-    await ops.host.questions.answer(found.conversationId, {
-      callId: found.callId,
-      answer: {
-        outcome: "answered",
-        value: parsed.value,
-        note: `Answered in Athena. The owner's words: "${owner.text.slice(0, 500)}"`,
+    await ops.host.questions.answer(
+      found.conversationId,
+      {
+        callId: found.callId,
+        answer: {
+          outcome: "answered",
+          value: parsed.value,
+          note: `Answered in Athena. The owner's words: "${owner.text.slice(0, 500)}"`,
+        },
       },
-    });
+      { client: "message" },
+    );
     return `Answered "${found.title}". The waiting work resumes with it.`;
   },
 });

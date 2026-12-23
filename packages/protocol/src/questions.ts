@@ -138,6 +138,24 @@ export const AnswerAsk = z.object({ callId: z.string(), answer: AskAnswer });
 
 export type AnswerAsk = z.infer<typeof AnswerAsk>;
 
+/** What gave the owner's answer: which client, and the sign-in it used, by its public ID and when it was made. */
+export const AnsweredBy = z.object({
+  /** `message`: Athena passed on what the owner wrote to her. */
+  client: z.enum(["desktop", "browser", "phone", "terminal", "message"]),
+  session: z.string().optional(),
+  signedInAt: z.number().optional(),
+});
+
+export type AnsweredBy = z.infer<typeof AnsweredBy>;
+
+export const ANSWERED_BY: Record<AnsweredBy["client"], string> = {
+  desktop: "desktop app",
+  browser: "browser",
+  phone: "phone",
+  terminal: "terminal",
+  message: "message to Athena",
+};
+
 /**
  * One question for the owner as every view shares it, keyed by `questionKey`. `pending` needs an answer, `saved` was set
  * aside with Answer later and still waits unanswered, `resolved` was answered, declined, or stopped waiting. Core keeps
@@ -188,8 +206,7 @@ export const QuestionInfo = z.object({
       /** The chosen option's label or a short answer. */
       label: z.string().optional(),
       at: z.number(),
-      /** The view it was answered from, informational. */
-      via: z.string().optional(),
+      by: AnsweredBy.optional(),
     })
     .optional(),
   askedAt: z.number(),

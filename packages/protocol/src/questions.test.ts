@@ -55,7 +55,12 @@ test("the workspace lists shared questions, and one without the list still parse
     worker: { conversationId: 4, anchor: 17 },
     handoff: "h-1",
     state: "resolved",
-    resolution: { outcome: "answered", label: "Ship", at: 2, via: "athena" },
+    resolution: {
+      outcome: "answered",
+      label: "Ship",
+      at: 2,
+      by: { client: "message" },
+    },
     askedAt: 1,
     savedAt: 1,
   };

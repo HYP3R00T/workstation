@@ -1,9 +1,11 @@
 // Writes each call of an agent's down in the record (../../storage/run-record.ts): what ran, in whose conversation, whose
 // message it answers and how it ended. Calls that were refused or stopped are in it too.
-import type {
-  AskAnswer,
-  AskQuestion,
-  QuestionInfo,
+import {
+  ANSWERED_BY,
+  type AnsweredBy,
+  type AskAnswer,
+  type AskQuestion,
+  type QuestionInfo,
 } from "@workstation/protocol";
 import {
   type ConversationId,
@@ -121,6 +123,14 @@ export function recordPoints(host: () => HostParts | undefined) {
   });
 }
 
+/** "Given in: desktop app, signed in 2026-12-23 21:06 (3fa9…)". */
+const givenIn = ({ client, session, signedInAt }: AnsweredBy): string => {
+  const from = `Given in: ${ANSWERED_BY[client]}`;
+  if (session === undefined || signedInAt === undefined) return from;
+  const at = new Date(signedInAt).toLocaleString("sv").slice(0, 16);
+  return `${from}, signed in ${at} (${session})`;
+};
+
 /** The owner's answer to a question, with what was asked. What was typed for a secret is not in its label. */
 export function answered(
   { env, store }: HostParts,
@@ -130,7 +140,7 @@ export function answered(
     question: AskQuestion;
     answer: AskAnswer;
   },
-  { outcome, label }: NonNullable<QuestionInfo["resolution"]>,
+  { outcome, label, by }: NonNullable<QuestionInfo["resolution"]>,
 ): void {
   if (outcome !== "answered" && outcome !== "declined") return;
   const { conversationId, question } = asked;
@@ -138,7 +148,12 @@ export function answered(
     kind: outcome === "answered" && asked.answer.value !== false ? "yes" : "no",
     who: "You",
     conversationId,
-    text: [question.title, question.message, `Answer: ${label}`]
+    text: [
+      question.title,
+      question.message,
+      `Answer: ${label}`,
+      by && givenIn(by),
+    ]
       .filter((part) => part !== undefined)
       .join("\n"),
     call: callOf(asked.callId),

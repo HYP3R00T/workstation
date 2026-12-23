@@ -15,6 +15,7 @@ import {
   timingSafeEqual,
 } from "node:crypto";
 import { readFile } from "node:fs/promises";
+import type { AnsweredBy } from "@workstation/protocol";
 import { writePrivateFile } from "../storage/home.ts";
 
 export const SESSION_COOKIE = "workstation_session";
@@ -88,6 +89,11 @@ export class RateLimit {
 /** What signs in and is no browser: `web off` does not hold for these. Only who reads the owner token can ask for one. */
 export const OWN_CLIENTS = ["command", "desktop", "phone"] as const;
 export type OwnClient = (typeof OWN_CLIENTS)[number];
+const CLIENTS = {
+  command: "terminal",
+  desktop: "desktop",
+  phone: "phone",
+} as const satisfies Record<OwnClient, AnsweredBy["client"]>;
 
 type StoredSession = {
   /** Public, harmless ID, for listing and revoking. The secret is never stored. */
@@ -109,6 +115,17 @@ type StoredSession = {
 export type Pass = { id: string; by: string };
 
 export type SessionInfo = Readonly<StoredSession>;
+
+/** A sign-in as what it does names it, never with its secret. */
+export const signedInAs = ({
+  id,
+  kind,
+  createdAt,
+}: SessionInfo): AnsweredBy => ({
+  client: kind === undefined ? "browser" : CLIENTS[kind],
+  session: id,
+  signedInAt: createdAt,
+});
 
 /** The header a page sends its key in. */
 export const PAGE_KEY = "x-workstation-page";
