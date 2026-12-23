@@ -33,6 +33,17 @@ async function answer(studio: string, ask: Ask): Promise<unknown> {
   switch (ask.what) {
     case "api":
       return asked(ask.method, studioPath(studio, ask.path), ask.body);
+    case "fetch": {
+      const said = await request(
+        ask.method,
+        studioPath(studio, ask.path),
+        ask.body,
+      );
+      if (!said.ok && said.status === 0) throw new Error(said.problem);
+      return said.ok
+        ? { status: said.value === undefined ? 204 : 200, body: said.value }
+        : { status: said.status, body: said.body ?? { error: said.problem } };
+    }
     case "workstation":
       return asked("GET", readable(ask.path));
     case "run":

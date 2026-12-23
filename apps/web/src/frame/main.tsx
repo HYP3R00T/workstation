@@ -22,6 +22,7 @@ import type {
 } from "@/features/studios/frame-words.ts";
 import { useAppliedFonts } from "@/lib/fonts.ts";
 import { type App, contextOf } from "./context.ts";
+import { pageTools } from "./page.ts";
 
 type Drawn = {
   studio: StudioInfo;
@@ -54,7 +55,7 @@ function closeNetwork(): void {
   document.head.append(policy);
 }
 
-async function shared(): Promise<void> {
+async function shared(app: App): Promise<void> {
   const [react, jsx, dom, client, ui, icons] = await Promise.all([
     import("react"),
     import("react/jsx-runtime"),
@@ -71,6 +72,7 @@ async function shared(): Promise<void> {
       "react-dom/client": client,
       "@workstation/ui": ui,
       "lucide-react": icons,
+      "@workstation/page": pageTools(app),
     },
   });
 }
@@ -103,7 +105,7 @@ async function start(
   { studio, code, css, media, look, part }: ToFrame & { say: "start" },
 ): Promise<void> {
   wear(look);
-  await shared();
+  await shared(app);
   closeNetwork();
   const style = document.createElement("style");
   style.textContent = css;

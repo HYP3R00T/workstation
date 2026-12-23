@@ -18,7 +18,11 @@ export type StudioManifest = {
   api: number;
   /** Its Core part, relative to the folder: a module whose default export is `activate(ctx: StudioContext)`. */
   core?: string;
-  /** Its screens, relative to the folder: a module whose default export is `activate(ctx: StudioWebContext)`. */
+  /**
+   * Its screens, relative to the folder: a module whose default export is `activate(ctx: StudioWebContext)`, or an HTML
+   * page, which becomes the one screen `main` as it is. What the page fetches from its own server goes to the studio's
+   * routes, and `window.workstation` is that `ctx`.
+   */
   web?: string;
   /** False when its web part has no screen, only widgets or cards: it is then no place to open. */
   screens?: boolean;
@@ -170,9 +174,11 @@ export type StudioTool<Args = Record<string, unknown>> = {
 
 /** A request to one of the studio's routes, as JSON. */
 export type StudioRequest = {
-  method: "GET" | "POST" | "PUT" | "DELETE";
+  method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   /** The path after the studio's own prefix, such as `/render`. */
   path: string;
+  /** What stands in the path's named parts: `{ id: "3" }` for `/items/:id`, and `*` for all that a last `*` takes. */
+  params: Record<string, string>;
   query: Record<string, string>;
   /** The parsed JSON body, if any. */
   body: unknown;
@@ -210,6 +216,43 @@ export type StudioConversations = {
   list(): Promise<{ key: string; id: number; title: string; busy: boolean }[]>;
 };
 
+/** A question with a fixed kind of answer. */
+export type StudioQuestion =
+  | {
+      type: "bool";
+      instructions: string;
+      criteria: { true: string; false: string };
+    }
+  /** `criteria` says what each choice means. */
+  | { type: "choice"; instructions: string; criteria: Record<string, string> }
+  /** `criteria` is the scale, from its lowest step. */
+  | { type: "score"; instructions: string; criteria: string[] };
+
+/** `confidence` and `probability` (of yes) only come from a decision model. */
+export type StudioAnswer =
+  | { type: "bool"; answer: boolean; probability?: number }
+  | { type: "choice"; choice: string; confidence?: number }
+  | { type: "score"; score: number; confidence?: number };
+
+export type StudioModels = {
+  /**
+   * Asks the person's background model, a small one, and gives its text. For writing and reading that needs no tools: work
+   * that does is for an agent, with `ctx.conversations.send`.
+   */
+  ask(
+    prompt: string,
+    options?: { system?: string; maxTokens?: number },
+  ): Promise<string>;
+  /**
+   * Answers typed questions about some text: with the person's decision model, else with the background model. It fails
+   * when it cannot decide, and never guesses.
+   */
+  decide<Name extends string>(
+    about: string,
+    questions: Record<Name, StudioQuestion>,
+  ): Promise<Record<Name, StudioAnswer>>;
+};
+
 /** What the studio's Core part is given. Everything it registers is taken back when it stops or reloads. */
 export type StudioContext = {
   id: string;
@@ -220,15 +263,19 @@ export type StudioContext = {
   /** Its project: the folders the owner gave it, the studio's own first. They are read afresh each time. */
   project: { id: string; folders: string[] };
   tools: { register<Args>(tool: StudioTool<Args>): void };
+  /** A path may have named parts, as in `/items/:id`, and end in `/*`. */
   routes: {
     get(path: string, handler: RouteHandler): void;
     post(path: string, handler: RouteHandler): void;
     put(path: string, handler: RouteHandler): void;
+    patch(path: string, handler: RouteHandler): void;
     delete(path: string, handler: RouteHandler): void;
   };
   /** Sent to the studio's open screens, which receive them with `ctx.events.on` in the web part. */
   events: { emit(type: string, data?: unknown): void };
   conversations: StudioConversations;
+  /** The person's models. What they cost counts in Usage under the studio's name. */
+  models: StudioModels;
   /** JSON files in its data folder, written whole and atomically. */
   storage: {
     read<T>(name: string, fallback: T): Promise<T>;

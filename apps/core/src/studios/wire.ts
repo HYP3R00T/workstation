@@ -2,7 +2,9 @@
 // other calls by name, and a call may be answered, fail, or be given up.
 
 import type {
+  StudioAnswer,
   StudioConversations,
+  StudioQuestion,
   StudioRequest,
   StudioTool,
 } from "@workstation/studio-api";
@@ -33,7 +35,7 @@ export type StudioSide = {
   activate(): Promise<StudioToolInfo[]>;
   /** Calls a route; undefined when it has none by that method and path. */
   route(
-    request: StudioRequest,
+    request: Omit<StudioRequest, "params">,
   ): Promise<{ status: number; body: unknown } | undefined>;
   tool(
     call: { name: string; args: unknown; conversationId: number | undefined },
@@ -69,6 +71,15 @@ export type CoreSide = {
     title?: string;
   }): ReturnType<StudioConversations["send"]>;
   list(): ReturnType<StudioConversations["list"]>;
+  ask(input: {
+    prompt: string;
+    system?: string;
+    maxTokens?: number;
+  }): Promise<string>;
+  decide(input: {
+    about: string;
+    questions: Record<string, StudioQuestion>;
+  }): Promise<Record<string, StudioAnswer>>;
 };
 
 type Failure = { message: string; stack?: string };

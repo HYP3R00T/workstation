@@ -17,7 +17,12 @@ import { context, HostPart } from "./part.ts";
 const TITLE_INPUT_CHARS = 1500;
 
 /** What Core asks a model on its own for. */
-export type BackgroundPurpose = "titles" | "notes" | "decisions";
+export type BackgroundPurpose =
+  | "titles"
+  | "notes"
+  | "decisions"
+  /** A studio's Core part asked, by its name. */
+  | { studio: string };
 
 export class BackgroundModel extends HostPart {
   /**
@@ -38,7 +43,7 @@ export class BackgroundModel extends HostPart {
             tx,
             conversation as ConversationId,
             "tools",
-            `background: ${purpose}`,
+            `background: ${typeof purpose === "string" ? purpose : purpose.studio}`,
             usage,
           ),
         context,
@@ -89,6 +94,7 @@ export class BackgroundModel extends HostPart {
   async decide(
     conversation: number | undefined,
     asked: Asked,
+    purpose: BackgroundPurpose = "decisions",
   ): Promise<Decided | { error: string }> {
     const decider = chooseDecider(this.env.decisions, this.env.background);
     if ("missing" in decider) return { error: decider.missing };
@@ -96,7 +102,7 @@ export class BackgroundModel extends HostPart {
       (error: unknown) => ({ error: messageOf(error) }),
     );
     if ("usage" in decided)
-      await this.record("decisions", decided.usage, conversation);
+      await this.record(purpose, decided.usage, conversation);
     return decided;
   }
 

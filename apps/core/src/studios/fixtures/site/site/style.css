@@ -1,0 +1,19 @@
+@import "base.css";
+.page > header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: #fff3d6 url("img/pot.svg") no-repeat right center;
+  padding: 16px;
+  border-bottom: 3px solid #d9822b;
+}
+li {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 6px 0;
+}
+li.done {
+  text-decoration: line-through;
+  opacity: 0.6;
+}

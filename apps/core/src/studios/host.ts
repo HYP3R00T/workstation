@@ -363,7 +363,7 @@ export class StudioHost {
   /** Calls one of a running studio's routes. */
   async call(
     id: string,
-    request: StudioRequest,
+    request: Omit<StudioRequest, "params">,
   ): Promise<{ status: number; body: unknown }> {
     const entry = this.#entry(id);
     if (!entry.enabled)

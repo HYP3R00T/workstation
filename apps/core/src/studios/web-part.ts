@@ -3,7 +3,7 @@
 import type { StudioManifest } from "@workstation/studio-api";
 import type { Logger } from "../logging/logger.ts";
 import { messageOf } from "../shared/errors.ts";
-import { buildWeb } from "./build.ts";
+import { buildPage, buildWeb, isPage } from "./build.ts";
 import type { Problems } from "./problems.ts";
 import { studioStyles, webFolder } from "./styles.ts";
 
@@ -24,9 +24,17 @@ export class WebPart {
   ): Promise<void> {
     if (web === undefined) return;
     try {
-      const code = await buildWeb(id, folder, web);
-      this.css = await studioStyles(webFolder(folder, web));
-      this.code = code;
+      if (isPage(web)) {
+        const { code, notes } = await buildPage(id, folder, web);
+        this.css = "";
+        this.code = code;
+        for (const note of notes)
+          problems.add("build", "Its page may not work whole", new Error(note));
+      } else {
+        const code = await buildWeb(id, folder, web);
+        this.css = await studioStyles(webFolder(folder, web));
+        this.code = code;
+      }
       this.#builds += 1;
       this.version = this.#builds;
       this.error = undefined;

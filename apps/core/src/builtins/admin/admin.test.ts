@@ -75,7 +75,13 @@ describe("admin tools", () => {
       },
       30_000,
       `${tool} result`,
-    );
+    ).catch(async (error: Error) => {
+      // It has happened once in many runs, only with every test at once: say what the conversation held.
+      const items = await allItems(core.url, cookie, 100, conversation);
+      throw new Error(
+        `${error.message}; its last items: ${JSON.stringify(items.slice(-6)).slice(0, 3000)}`,
+      );
+    });
     callsFor.set(
       `${conversation}:${tool}`,
       (callsFor.get(`${conversation}:${tool}`) ?? 0) + 1,

@@ -48,6 +48,8 @@ export type ToFrame =
 /** What a studio's screens may ask of the app; everything else they do inside their frame. */
 export type Asks = {
   api: { method: string; path: string; body?: unknown };
+  /** The same for a page's own `fetch`: a refusal is an answer too. */
+  fetch: { method: string; path: string; body?: unknown };
   workstation: { path: string };
   /** Does an action and gives its words. */
   run: { name: string; args?: Record<string, unknown> };

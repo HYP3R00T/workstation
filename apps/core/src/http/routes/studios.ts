@@ -87,11 +87,12 @@ export async function studioCall(
     method !== "GET" &&
     method !== "POST" &&
     method !== "PUT" &&
+    method !== "PATCH" &&
     method !== "DELETE"
   )
     throw new RequestError(
       405,
-      "Studio routes take GET, POST, PUT and DELETE.",
+      "Studio routes take GET, POST, PUT, PATCH and DELETE.",
     );
   const hasBody =
     (headers["content-type"] ?? "") !== "" && headers["content-length"] !== "0";

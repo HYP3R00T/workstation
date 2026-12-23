@@ -15,6 +15,7 @@ import { STUDIO_DATABASE } from "../storage/database-copy.ts";
 import { writePrivateFile } from "../storage/home.ts";
 import { studioDatabase } from "./database.ts";
 import { answerOf, dataPath } from "./helpers.ts";
+import { Routes } from "./routes.ts";
 import { Steps } from "./steps.ts";
 import {
   type CoreSide,
@@ -31,7 +32,7 @@ new Worker(new URL("./watchdog.ts", import.meta.url), {
 let about: Parameters<StudioSide["load"]>[0];
 let activate: (ctx: StudioContext) => unknown;
 const tools = new Map<string, StudioTool>();
-const routes = new Map<string, RouteHandler>();
+const routes = new Routes();
 const steps = new Steps();
 let database: ReturnType<typeof studioDatabase> | undefined;
 let telling: NodeJS.Immediate | undefined;
@@ -61,10 +62,10 @@ const mine: StudioSide = {
     return [...tools.values()].map(({ run: _run, ...tool }) => tool);
   },
   route: async (request) => {
-    const handler = routes.get(`${request.method} ${request.path}`);
-    if (handler === undefined) return undefined;
+    const found = routes.find(request.method, request.path);
+    if (found === undefined) return undefined;
     const { value } = await steps.during({ label: "", by: "person" }, () =>
-      handler(request),
+      found.handler({ ...request, params: found.params }),
     );
     return answerOf(value);
   },
@@ -148,10 +149,8 @@ function context(): StudioContext {
   database = studioDatabase(join(dataFolder, STUDIO_DATABASE), steps, changed);
   const route =
     (method: StudioRequest["method"]) =>
-    (path: string, handler: RouteHandler) => {
-      const full = path.startsWith("/") ? path : `/${path}`;
-      routes.set(`${method} ${full}`, handler);
-    };
+    (path: string, handler: RouteHandler) =>
+      routes.add(method, path, handler);
   return {
     id,
     folder,
@@ -172,6 +171,7 @@ function context(): StudioContext {
       get: route("GET"),
       post: route("POST"),
       put: route("PUT"),
+      patch: route("PATCH"),
       delete: route("DELETE"),
     },
     events: {
@@ -182,6 +182,11 @@ function context(): StudioContext {
         core.ask("open", { key, ...(title === undefined ? {} : { title }) }),
       send: (key, text, options) => core.ask("send", { key, text, ...options }),
       list: () => core.ask("list", undefined),
+    },
+    models: {
+      ask: (prompt, options) => core.ask("ask", { prompt, ...options }),
+      decide: async (about, questions) =>
+        (await core.ask("decide", { about, questions })) as never,
     },
     storage: {
       read: async (name, fallback) => {

@@ -4,12 +4,13 @@
 import { mkdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import type { Project } from "@workstation/protocol";
-import type { StudioManifest, StudioRequest } from "@workstation/studio-api";
+import type { StudioManifest } from "@workstation/studio-api";
 import type { ConversationHost } from "../conversation/host.ts";
 import type { Logger } from "../logging/logger.ts";
 import { messageOf } from "../shared/errors.ts";
 import { buildCore } from "./build.ts";
 import { studioConversations, studioProject } from "./conversations.ts";
+import { studioModels } from "./models.ts";
 import type { Problems } from "./problems.ts";
 import { StudioProcess } from "./process.ts";
 import type { SettingValue } from "./settings.ts";
@@ -97,7 +98,7 @@ export class CorePart {
 
   /** Calls one of its routes; undefined when it has none by that method and path. */
   async route(
-    request: StudioRequest,
+    request: Parameters<StudioSide["route"]>[0],
   ): Promise<{ status: number; body: unknown } | undefined> {
     if (this.#process === undefined)
       return {
@@ -206,6 +207,7 @@ export class CorePart {
         open: ({ key, title }) => own.open(key, title),
         send: ({ key, text, ...options }) => own.send(key, text, options),
         list: () => own.list(),
+        ...studioModels(conversations, manifest.name),
       },
       print: (line) => log.info(`studio ${id}: ${line}`),
       stuckMs: this.#options.stuckMs,

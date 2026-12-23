@@ -45,7 +45,10 @@ export function client(to: () => { url: string; cookie: string }) {
       },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
-    return { status: response.status, body: (await response.json()) as T };
+    return {
+      status: response.status,
+      body: (response.status === 204 ? undefined : await response.json()) as T,
+    };
   };
 }
 

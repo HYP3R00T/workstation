@@ -2,7 +2,7 @@
 name: build-studio
 description: 'Build or change a studio, a small app inside Workstation for work such as editing videos or tracking reading, or a widget on Home for something to see at a glance.'
 metadata:
-  version: "1.8.0"
+  version: "1.9.0"
 ---
 
 # Build a studio
@@ -10,6 +10,8 @@ metadata:
 A studio is a folder of code that Workstation runs: a Core part that keeps the data and does the work, and screens the person uses. You make it, try it and hand it over working. The person need not know any of these words: talk about what they can do with it.
 
 You need the `studios`, `studio_screen`, `read`, `write`, `edit` and `bash` tools. If one is off, say which, and that it can be switched on under Tools in the sidebar.
+
+**A website or web project that already exists**, which the person wants here: read `website.md` beside this file first, then come back.
 
 **Something only to see at a glance**, such as the weather, a count or a short list to tick, is a widget and needs no studio. Go to "A widget" at the end.
 
@@ -23,7 +25,7 @@ Do the work in this conversation rather than handing it on: a studio made here c
 
 ## 2. Check the programs
 
-Work that a program does well (video, sound, images, documents) belongs to that program, not to code you write. Check with `command -v` that each one is installed, and list it under `programs` in studio.json. If one is missing, tell the person what it is for and the command that installs it, and wait: never install a program yourself, and do not build on one that is not there.
+Work that a program does well (video, sound, images, documents) belongs to that program, not to code you write. Check with `command -v` that each one is installed, and list it under `programs` in studio.json. If one is missing, ask with `ask_human`, yes or no, naming the program, what it is for and the exact command that installs it. Run that command only after the yes, and nothing beyond it. If it wants a password, the person runs it: give them the command. Do not build on a program that is not there.
 
 ## 3. Create it
 
@@ -47,6 +49,7 @@ What to know:
 - **The screens' frame.** Screens, widgets and cards run in a frame without the network, the page around them or storage that lasts. Call your own routes with `ctx.api`, let the Core part fetch from the network, keep everything in the database, and open other pages with a plain link.
 - **Showing media.** `ctx.mediaUrl(path)` shows a video, sound or picture from the studio's data folder or its project's folders. For a file elsewhere, copy it into the data folder first.
 - **Long work.** Start the program with `execFile` or `spawn` and an array of arguments, never a shell string. Answer the route at once, tell the screen with `ctx.events.emit` how it goes and when it is done or failed, and stop the program in `ctx.onStop`.
+- **Thinking.** `ctx.models.ask(prompt)` asks the person's small model for a text, and `ctx.models.decide(about, questions)` answers yes or no, a choice or a score, such as "is this mail urgent?". They cost a little each time and count in Usage: ask when the person does something, not on a timer, and keep the answer in the database. Say on the screen when no model is there. Work that needs tools or many steps is for an agent, with `ctx.conversations.send`.
 - **Outside services.** The screens can load nothing from other sites. Ask them from the Core part.
 - **Screens.** Use the components of `@workstation/ui` and the theme's colors, so that it fits the app in light and dark. Show what is happening, what failed and why, and what to do when there is nothing yet. Prefer a clear icon to a line of explanation, and give every button and field a name (`aria-label`).
 - **Packages.** Do without where you can. If one is needed, add it with a package.json in the studio's own folder.
