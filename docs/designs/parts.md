@@ -131,7 +131,7 @@ Core serves the page itself. A web server apart from it would cost a Node of its
 A change is tried beside the Workstation that runs, which makes the preview, serves or starts it, and takes it away. Any folder with Workstation's source will do, such as a worktree.
 
 - **A page.** `workstation preview [folder]`, or Page in Preferences › About, builds the folder's web app inside the fence and serves it from the Core that runs, at a name of its own on the same port. It shows the owner's conversations live. They can read and chat there; everything else is refused by Core ([Safety](safety.md)).
-- **A whole copy.** With `--core`, or Whole copy, for a change to Core: a second Workstation on a copy of the data, at `preview.localhost` on a port of its own, with a mark on its page. One that an agent starts has no sign-ins and answers from the scripted model. The owner's has their sign-ins and spends from their plans. Project folders are the real ones in both.
+- **A whole copy.** With `--core`, or Whole copy, for a change to Core: a second Workstation on a copy of the data, at `preview.localhost` on a port of its own, with a mark on its page. One that an agent starts has no sign-ins and answers from the scripted model. The owner's has their sign-ins to models and spends from their plans, which it says before it starts. Project folders are the real ones in both.
 
 Both open through a link that works once and signs in by itself. Agents never get that link: `admin_dev` gives them the address of the button. A preview that nobody has used for half an hour ends, or after twelve hours with its page left open. `core/previews` and the folders of the copies go with it. Pages also end when Core stops; a copy goes on, and Core takes it up again when it starts.
 

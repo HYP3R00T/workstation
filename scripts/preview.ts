@@ -2,7 +2,7 @@
 // with a copy of the owner's data home, so the owner can try a change with their real projects and sign-ins before it
 // is merged. It never runs against the live home. Athena runs it with admin_dev; the owner can too:
 //
-//   node scripts/preview.ts start [--tree <checkout>] [--port 7531] [--empty]   (default: the dev worktree, else this
+//   node scripts/preview.ts start [--tree <checkout>] [--port 7531] [--empty | --agreed]   (default: the dev worktree, else this
 //                                                     checkout; the first free port from 7531 unless --port)
 //   node scripts/preview.ts stop [--empty]
 //   node scripts/preview.ts status [--empty]
@@ -11,8 +11,9 @@
 //
 // The copy is `<home>-preview` (`~/.workstation-preview`), owner-only, made fresh on each start: the machine folder's
 // files and the owner's folder (at `user/Workstation` inside the copy), the conversation store copied consistently
-// (VACUUM INTO), without the locks, the discovery file, the logs or the schedules (so the preview never repeats the
-// owner's scheduled work), and with interrupted turns left alone. Project folders
+// (VACUUM INTO), without secrets, the sign-ins of browsers and services, the logs or the schedules (so the preview never
+// repeats the owner's scheduled work), and with interrupted turns left alone. `--agreed` says that the owner knows that
+// it gets their sign-ins to models. Project folders
 // are the owner's real ones: what a preview agent changes there is real. Prints one JSON line.
 //
 // Started by an agent (`--agent`, or from an agent's shell) the copy is `<home>-try` instead, without the sign-ins,
@@ -45,6 +46,7 @@ import {
   resolveHome,
 } from "../apps/core/src/storage/home.ts";
 import { copyForPreview } from "../apps/core/src/worktrees/preview-copy.ts";
+import { COPY_GETS } from "../packages/protocol/src/previews.ts";
 import {
   LIVE_CORE_PORT,
   type PreviewState as State,
@@ -65,6 +67,7 @@ const { positionals, values } = parseArgs({
     empty: { type: "boolean", default: false },
     agent: { type: "boolean", default: false },
     copied: { type: "boolean", default: false },
+    agreed: { type: "boolean", default: false },
   },
 });
 const action = positionals[0] ?? "status";
@@ -201,6 +204,8 @@ async function start(): Promise<void> {
     );
   if (!existsSync(join(tree, "apps", "core", "src", "main.ts")))
     throw new Error(`No Workstation checkout at ${tree}.`);
+  if (!empty && !forAgent && values.agreed !== true)
+    throw new Error(`${COPY_GETS} Start it with --agreed.`);
   // Chosen before the old preview stops, so a refusal leaves it running; its own port counts as free.
   const port = await choosePort(readState());
   await stop();

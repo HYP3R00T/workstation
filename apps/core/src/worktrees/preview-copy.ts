@@ -12,7 +12,7 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { copyDatabase } from "../storage/database-copy.ts";
 import {
   dataFolderAt,
@@ -21,20 +21,25 @@ import {
   resolveHome,
 } from "../storage/home.ts";
 
-/** Sign-ins, secrets, and what the owner said yes to. */
-const KEYS = new Set([
-  "credentials.json",
-  "secrets.json",
-  "secrets.key",
-  "sessions.json",
-  "providers.json",
-  "hooks.json",
-  "widgets.json",
-]);
+/**
+ * What a copy gets of the machine folder. Everything else stays behind, also a file that is new there: secrets, browsers'
+ * sign-ins, those of services and of the desktop app, and what the owner said yes to.
+ */
+const TAKEN = [
+  "preferences.json",
+  "computer-id",
+  "usage-days.json",
+  "subscriptions.json",
+  "spending.json",
+  "activity.json",
+];
+/** What its models need besides, for the owner's own copy. */
+const SIGN_INS = ["credentials.json", "providers.json", "device-id"];
 /** Where a copy is made, out of agents' reach, so nothing in it is swapped for a link meanwhile. */
 const MAKING = "preview-new";
 
-/** Copies the machine folder `live` and the owner's folder to `to`; without the keys for a preview of an agent's. */
+/** Copies the machine folder `live` and the owner's folder to `to`; with the
+ * sign-ins to models only for the owner's own. */
 export async function copyForPreview({
   live,
   to,
@@ -58,24 +63,15 @@ export async function copyForPreview({
     mkdirSync(join(making, "core"), { recursive: true, mode: 0o700 });
   }
   chmodSync(making, 0o700);
-  // Copy machine settings and provider sign-ins, but let Core create a fresh owner token.
-  for (const name of readdirSync(core)) {
-    if (
-      name === "token" ||
-      name === MAKING ||
-      (!keys && KEYS.has(name)) ||
-      name.startsWith("core.lock") ||
-      name === "search.sqlite" ||
-      name === "record.sqlite" ||
-      /\.(sqlite-wal|sqlite-shm|tmp)$/.test(name)
-    )
-      continue;
-    cpSync(join(core, name), join(making, "core", name), { recursive: true });
-  }
+  for (const name of keys ? [...TAKEN, ...SIGN_INS] : TAKEN)
+    if (existsSync(join(core, name)))
+      cpSync(join(core, name), join(making, "core", name));
   if (keys) signInsOnly(join(making, "core", "credentials.json"));
   if (existsSync(join(live, "studios")))
     cpSync(join(live, "studios"), join(making, "studios"), {
       recursive: true,
+      // Where programs keep keys beside their code.
+      filter: (path) => !/^\.env(\.|$)/.test(basename(path)),
     });
   // The owner's folder stays theirs: the preview keeps its own copy, at the default place inside the copied home.
   const machine = resolveHome(live);
