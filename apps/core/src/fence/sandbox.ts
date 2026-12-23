@@ -17,6 +17,7 @@ import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { devices } from "./devices.ts";
 import { NotForAgents, type Rule, realSync, rules, within } from "./guard.ts";
+import { ASK_TO_CHANGE, caches, given, REFUSED } from "./reach.ts";
 import type { Sound } from "./sound-filter.ts";
 
 export type Sandbox = {
@@ -58,16 +59,27 @@ export function holdSandboxes(source: () => readonly Sandbox[]): () => void {
 
 /**
  * The sandbox for what runs in `folder`: that of the nearest folder around it which has one, or, in a worktree, that of
- * its repository, which may change the worktree too.
+ * its repository, which may change the worktree too. What the owner said yes to in the conversation is added.
  */
-export function sandboxOf(folder: string | undefined): Sandbox | undefined {
+export function sandboxOf(
+  folder: string | undefined,
+  conversation?: number,
+): Sandbox | undefined {
   if (folder === undefined || sources.size === 0) return undefined;
   const real = realSync(folder);
   const found = around(real);
-  if (found !== undefined) return found;
-  const tree = gitFolderOf(real);
-  const of = tree && around(tree.git);
-  return of && { ...of, write: [...of.write, tree.top] };
+  const tree = found === undefined ? gitFolderOf(real) : undefined;
+  const of = found ?? (tree && around(tree.git));
+  return (
+    of && {
+      ...of,
+      write: [
+        ...of.write,
+        ...(tree === undefined ? [] : [tree.top]),
+        ...given(conversation),
+      ],
+    }
+  );
 }
 
 function around(real: string): Sandbox | undefined {
@@ -82,23 +94,6 @@ function around(real: string): Sandbox | undefined {
   return found?.sandbox;
 }
 
-/** What tools keep between runs. Each project has its own, so nothing left in one runs in another or for the owner. */
-function caches(): string[] {
-  const pnpm = process.env.PNPM_HOME;
-  return [
-    ".cache",
-    ".npm",
-    ".bun/install",
-    ".cargo/git",
-    ".cargo/registry",
-    ".local/share/pnpm/store",
-    ".local/state/pnpm",
-    "go/pkg",
-  ]
-    .map((name) => join(HOME, name))
-    .concat(pnpm === undefined ? [] : [join(pnpm, "store")])
-    .filter((path) => existsSync(path) && realSync(path) === path);
-}
 /** In ~/.cache, programs that were put there to be run. They are there to read. */
 const PROGRAMS = ["ms-playwright", "puppeteer", "mise"];
 
@@ -120,7 +115,9 @@ function open(alone = false): string[] {
  * The repository's own folder when it lies outside `folder`, as for a worktree. A `.git` file is the project's to
  * change, so what it names counts only when the repository names it back.
  */
-function gitFolderOf(folder: string): { git: string; top: string } | undefined {
+export function gitFolderOf(
+  folder: string,
+): { git: string; top: string } | undefined {
   for (let at = folder; ; at = dirname(at)) {
     const dot = join(at, ".git");
     const found = lstatSync(dot, { throwIfNoEntry: false });
@@ -222,6 +219,8 @@ export function boxed(sandbox: Sandbox): {
   out: string[];
   last: string[];
   write: string[];
+  /** Whether it lies in a folder that may be changed, where it could be renamed. */
+  opens(path: string): boolean;
   /** Whether a path of the owner's is there at all, or lies above something that is. */
   shows(path: string): boolean;
   /** Whether it is in a temporary folder, of which there is another inside. */
@@ -299,6 +298,7 @@ export function boxed(sandbox: Sandbox): {
     out,
     last,
     write,
+    opens: (path) => write.some((at) => path !== at && within(path, at)),
     shows: (path) =>
       sandbox.alone !== true ||
       !within(path, HOME) ||
@@ -309,8 +309,6 @@ export function boxed(sandbox: Sandbox): {
   };
 }
 
-/** What programs say when they may not write somewhere. */
-const REFUSED = /Read-only file system|EROFS|os error 30\b/i;
 const UNREACHED =
   /Could not resolve|ENOTFOUND|EAI_AGAIN|name resolution|Name or service not known|Network is unreachable|ENETUNREACH/i;
 const MISSING = /No such file or directory|ENOENT|not found|cannot access/i;
@@ -322,8 +320,9 @@ export function whyBoxed(
   output: string,
   /** When it started. */
   since: number,
+  conversation?: number,
 ): string | undefined {
-  const sandbox = sandboxOf(folder);
+  const sandbox = sandboxOf(folder, conversation);
   if (sandbox === undefined) return undefined;
   if (sandbox.sites !== undefined) {
     const refused = refusedSites
@@ -349,4 +348,4 @@ export function whyBoxed(
 }
 
 export const boxNote = (sandbox: Sandbox): string =>
-  `[Workstation runs this project's work in a sandbox. It can change ${sandbox.write.join(", ")}, /tmp and tool caches, and other folders of the person's are not there. This was the reason. Do not look for a way round it: tell the person what you need, and ask.]`;
+  `[Workstation runs this project's work in a sandbox. It can change ${sandbox.write.join(", ")}, /tmp and tool caches, and other folders of the person's are not there. This was the reason. Do not look for a way round it: if the work needs another file or folder, ask the person with ${ASK_TO_CHANGE}.]`;

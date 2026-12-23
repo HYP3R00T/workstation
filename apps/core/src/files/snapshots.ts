@@ -65,19 +65,27 @@ type Ran = { code: number; out: Buffer; err: string };
 function run(
   command: string,
   args: readonly string[],
-  options: { cwd: string; input?: string; env?: Record<string, string> },
+  options: {
+    cwd: string;
+    input?: string;
+    env?: Record<string, string>;
+    write?: string[];
+  },
 ): Promise<Ran> {
   return new Promise((done, fail) => {
     // Core may itself have been started from a git hook: its GIT_ variables must not decide which repository this is.
     const env = Object.fromEntries(
       Object.entries(process.env).filter(([name]) => !name.startsWith("GIT_")),
     );
-    const child = spawn(...fenced(command, args), {
-      cwd: options.cwd,
-      env: { ...env, LC_ALL: "C", ...options.env },
-      timeout: TIMEOUT_MS,
-      killSignal: "SIGKILL",
-    });
+    const child = spawn(
+      ...fenced(command, args, { write: options.write ?? [] }),
+      {
+        cwd: options.cwd,
+        env: { ...env, LC_ALL: "C", ...options.env },
+        timeout: TIMEOUT_MS,
+        killSignal: "SIGKILL",
+      },
+    );
     const out: Buffer[] = [];
     let err = "";
     child.stdout.on("data", (data: Buffer) => out.push(data));
@@ -169,6 +177,7 @@ export class Snapshots {
       ],
       {
         cwd: root,
+        write: [store],
         ...(input === undefined ? {} : { input }),
         env: { GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" },
       },
@@ -188,6 +197,7 @@ export class Snapshots {
       ["init", "-q", "--bare", "--template=", store],
       {
         cwd: this.#home,
+        write: [store],
         env: { GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" },
       },
     );

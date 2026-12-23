@@ -1,6 +1,8 @@
 // That agents find the right ability from the owner's own words, and are told the habits the owner relies on: a card
 // for a choice, a look at each screen. What a real model then does is live/, which costs and is started by hand.
 import assert from "node:assert/strict";
+import { mkdir } from "node:fs/promises";
+import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { REQUESTS } from "../../testing/requests.ts";
 import {
@@ -36,9 +38,11 @@ test("the owner's own words find the right ability", async () => {
 
 test("every agent is told to ask on a card and to look at the screens it changes", async () => {
   const { coordinator } = await s.workspace();
+  const folder = join(s.base, "garden");
+  await mkdir(folder);
   const project = await s.request<{ id: string }>("POST", "/api/projects", {
     name: "Garden",
-    folders: [s.base],
+    folders: [folder],
   });
   const lead = await s.request<{ id: number }>(
     "POST",

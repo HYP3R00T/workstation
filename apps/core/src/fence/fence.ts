@@ -1,8 +1,9 @@
 // The fence round every program Core starts for an agent, a hook, a widget or a studio, and round the ones it starts on
-// files an agent could have changed, such as git. Inside, everything of the owner's is there as usual, except what would
-// let a program give the owner's yes for them: Core's keys, records and database, browsers' sign-ins, most devices, and
-// the ways to have something else run a program outside the fence (the desktop, systemd, Docker, tmux). It is bubblewrap's work,
-// which needs no rights of its own. It is always on; the sandbox a project can ask for goes over it (sandbox.ts).
+// files an agent could have changed, such as git. Inside, everything of the owner's is there to read, and some of it to
+// change (reach.ts), except what would let a program give the owner's yes for them: Core's keys, records and database,
+// browsers' sign-ins, most devices, and the ways to have something else run a program outside the fence (the desktop,
+// systemd, Docker, tmux). It is bubblewrap's work, which needs no rights of its own. It is always on; the sandbox a
+// project can ask for goes over it (sandbox.ts).
 //
 // See docs/designs/safety.md for what it stops and what it does not.
 import { type ChildProcess, execFile, spawn } from "node:child_process";
@@ -21,11 +22,19 @@ import {
 import { homedir, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { devices } from "./devices.ts";
-import { guardedPaths, realSync, startFiles, within } from "./guard.ts";
+import { guardedPaths, keyPlaces, realSync, within } from "./guard.ts";
+import {
+  homeNow,
+  inTemp,
+  knownHosts,
+  outermost,
+  places,
+  temps,
+} from "./reach.ts";
 import { boxed, joins, type Sandbox, sandboxOf } from "./sandbox.ts";
 import { openSound, SOUND } from "./sound.ts";
 import type { Sound } from "./sound-filter.ts";
-import "./starts.ts";
+import { startsWithin } from "./starts.ts";
 import { systemProgram } from "./system-programs.ts";
 
 export type FenceState = { on: true } | { on: false; why: string };
@@ -93,7 +102,7 @@ export async function openFence(): Promise<FenceState> {
   copySshConfig(place);
   await openBus(place);
   if (RUNTIME !== undefined) await openSound(place, RUNTIME);
-  // pnpm makes a new store elsewhere when it can make no links from its own, as from the folders that starts.ts closes.
+  // pnpm makes a new store elsewhere when it can make no links from its own, as between two folders of the fence.
   // Told where its store is it stays there, and copies: at no cost where the disk can share what copies have in common.
   const store = join(homedir(), ".local/share/pnpm/store");
   if (existsSync(store)) process.env.pnpm_config_store_dir ??= store;
@@ -234,14 +243,41 @@ function tellers(): string[] {
   ].filter(existsSync);
 }
 
+const bind = (path: string) => ["--bind", path, path];
+const readOnlyAt = (path: string) => ["--ro-bind", path, path];
+
+/** The ordinary view of the disk: all of it to read, and `write` and temporary folders to change. */
+const ordinary = (write: string[]): ReturnType<typeof boxed> => ({
+  view: [
+    ...readOnlyAt("/"),
+    ...devices(),
+    // Programs that make a sandbox of their own, as browsers do, write there.
+    ...bind("/proc"),
+    ...temps().flatMap(bind),
+    // It may lie in one of those, as in a test.
+    ...readOnlyAt(homeNow()),
+    ...write.flatMap(bind),
+  ],
+  out: [],
+  last: [],
+  write,
+  opens: (path) =>
+    inTemp(path) || write.some((at) => path !== at && within(path, at)),
+  shows: () => true,
+  apart: () => false,
+});
+
 function mounts(
-  box: ReturnType<typeof boxed> | undefined,
-  keep = RUNTIME_KEPT,
-  sound?: Sound,
+  box: ReturnType<typeof boxed>,
+  keep: RegExp,
+  sound: Sound | undefined,
+  /** Whether ssh may note the computers it meets for the owner. */
+  notes: boolean,
+  /** What stays closed in there besides. */
+  closed: readonly string[],
 ): string[] {
-  const args = box === undefined ? ["--bind", "/", "/", ...devices()] : [];
-  // The sandbox comes first, so that what the fence takes out stays out, also in a folder it may change.
-  if (box !== undefined) args.push(...box.view);
+  // This comes first, so that what the fence takes out stays out, also in a folder that may be changed.
+  const args = [...box.view];
   if (RUNTIME !== undefined && existsSync(RUNTIME)) {
     const kept = readdirSync(RUNTIME).filter((name) => keep.test(name));
     args.push("--perms", "0700", "--tmpfs", RUNTIME);
@@ -255,39 +291,33 @@ function mounts(
   if (place !== undefined && existsSync(join(place, "ssh")))
     args.push("--ro-bind", join(place, "ssh"), SSH);
   const shown = (paths: readonly string[]) =>
-    paths.filter(
-      (path) => existsSync(path) && (box === undefined || box.shows(path)),
-    );
+    paths.filter((path) => existsSync(path) && box.shows(path));
   const all = guardedPaths();
   const hidden = shown(all.hidden);
-  const readOnly = shown(all.readOnly);
-  const guarded = [...hidden, ...readOnly];
-  // In the sandbox, only folders it may change need this: no other can be renamed.
-  const open = box?.write.filter((at) =>
-    [...guarded, ...startFiles.now().readOnly].some((path) => within(path, at)),
-  );
-  // A project's sandbox can change nothing but its own folders, so only what lies in those is left to close there.
-  const starts = startFiles.now();
-  const inBox = (path: string) =>
-    box === undefined || box.write.some((at) => within(path, at));
-  const closed = starts.readOnly.filter(inBox);
-  for (const path of pinned([...guarded, ...closed]))
-    if (open === undefined) args.push("--bind", path, path);
-    else if (open.some((at) => path !== at && within(path, at)))
-      args.push("--bind", path, path);
-  for (const path of [...readOnly, ...closed])
-    args.push("--ro-bind", path, path);
-  for (const path of starts.open.filter(inBox)) args.push("--bind", path, path);
+  const readOnly = [
+    ...shown(all.readOnly),
+    ...closed,
+    // Elsewhere they are to read only anyway, or not there.
+    ...shown(keyPlaces()).filter((path) =>
+      box.write.some((at) => within(path, at)),
+    ),
+  ];
+  // Only in a folder that may be changed could one around them be renamed.
+  for (const path of pinned([...hidden, ...readOnly]))
+    if (box.opens(path)) args.push(...bind(path));
+  for (const path of readOnly) args.push(...readOnlyAt(path));
+  if (notes && existsSync(knownHosts()))
+    args.push(...bind(realSync(knownHosts())));
   // From here on things are taken out. That comes last: a folder mounted above would show again what is in it.
-  if (box !== undefined) args.push(...box.out);
+  args.push(...box.out);
   for (const path of tellers())
-    if (box === undefined || (box.shows(path) && !box.apart(path)))
+    if (box.shows(path) && !box.apart(path))
       args.push(...without(realSync(path)));
   for (const path of hidden) args.push(...without(path));
   // A browser started inside finds an empty profile there, which it can use.
   for (const path of shown(signIns())) args.push(...without(path, true));
   for (const name of LEFT_OUT) args.push("--unsetenv", name);
-  if (box !== undefined) args.push(...box.last);
+  args.push(...box.last);
   return args;
 }
 
@@ -298,8 +328,9 @@ export const closed = ({ alone, sites }: Sandbox): boolean =>
 /**
  * The command line that runs a program inside the fence. Where there is none, the program as it is. It ends with Core
  * unless it `outlives` it. What runs for a project's `folder` is held to that project's sandbox, and is refused where
- * the sandbox cannot be made. `write` adds folders Core needs changed there, such as a new worktree's. `open` lets this
- * one program change folders that are otherwise to read only, as when a version of the app is built.
+ * the sandbox cannot be made; elsewhere it may change what reach.ts says, with what the owner said yes to in its
+ * `conversation`. `write` adds folders Core needs changed there, such as a new worktree's. `open` lets this one program
+ * change also what no agent may, as when a version of the app is built.
  */
 export function fenced(
   program: string,
@@ -307,12 +338,14 @@ export function fenced(
   {
     outlives = false,
     folder,
+    conversation,
     write = [],
     open = [],
-    sandbox = sandboxOf(folder),
+    sandbox = sandboxOf(folder, conversation),
   }: {
     outlives?: boolean;
     folder?: string | undefined;
+    conversation?: number | undefined;
     write?: readonly string[];
     open?: readonly string[];
     /** Its own, in place of the folder's. */
@@ -330,14 +363,26 @@ export function fenced(
     bwrap,
     [
       ...mounts(
-        sandbox && boxed({ ...sandbox, write: [...sandbox.write, ...write] }),
-        sandbox &&
-          (sandbox.alone === true
+        sandbox === undefined
+          ? ordinary(
+              outermost([
+                ...places({ conversation }),
+                ...write.filter(existsSync).map(realSync),
+              ]),
+            )
+          : boxed({ ...sandbox, write: [...sandbox.write, ...write] }),
+        sandbox === undefined
+          ? RUNTIME_KEPT
+          : sandbox.alone === true
             ? ALONE_KEPT
             : sandbox.sites === undefined
               ? BOX_KEPT
-              : LIMITED_KEPT),
+              : LIMITED_KEPT,
         sandbox === undefined ? "play" : sandbox.sound,
+        sandbox === undefined,
+        sandbox?.alone === true
+          ? startsWithin(sandbox.write.map(realSync))
+          : [],
       ),
       ...open.flatMap((path) => ["--bind", path, path]),
       ...(sandbox !== undefined && closed(sandbox) ? ["--unshare-net"] : []),

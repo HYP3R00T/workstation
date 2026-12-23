@@ -52,6 +52,8 @@ export type HostEnv = {
   /** How often past work is reviewed. */
   readonly reviews: () => "off" | "daily" | "weekly";
   readonly habits: () => HabitSwitches;
+  /** Whether agents may change the owner's whole home folder. */
+  readonly wholeHome: () => boolean;
   /** Whether what agents change in files can be undone. */
   readonly undo: () => boolean;
   /** Whether what agents change in the owner's folder is committed there. */
@@ -188,6 +190,7 @@ export function hostEnv(
     offers: options.offers ?? (() => false),
     reviews: options.reviews ?? (() => "off"),
     habits: options.habits ?? (() => NO_HABITS),
+    wholeHome: options.wholeHome ?? (() => false),
     undo: options.undo ?? (() => true),
     versions: options.versions ?? (() => false),
     newConversation:

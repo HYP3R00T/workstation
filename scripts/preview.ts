@@ -13,15 +13,16 @@
 // files and the owner's folder (at `user/Workstation` inside the copy), the conversation store copied consistently
 // (VACUUM INTO), without secrets, the sign-ins of browsers and services, the logs or the schedules (so the preview never
 // repeats the owner's scheduled work), and with interrupted turns left alone. `--agreed` says that the owner knows that
-// it gets their sign-ins to models. Project folders
-// are the owner's real ones: what a preview agent changes there is real. Prints one JSON line.
+// it gets their sign-ins to models. Project folders are the owner's real ones. Agents in a preview can change only the
+// checkout it runs from and what `--folder <path>` names, which Core gives for each project: that is real. Prints one
+// JSON line.
 //
-// Started by an agent (`--agent`, or from an agent's shell) the copy is `<home>-try` instead, without the sign-ins,
+// Started by an agent (`--agent`, or from an agent's shell) the copy is `~/.cache/workstation-try` instead, without the sign-ins,
 // secrets and yeses, on the scripted model. What it builds and runs is inside the fence (docs/designs/safety.md). So is
 // this script when Core runs it for an agent; Core then makes the copy first (`--copied`). A copy does nothing by itself
 // and ends when nobody uses it (shared/copy.ts), and Core takes it away then (previews/copy.ts).
 //
-// `--empty` is for drills: a Core with an empty home of its own (`<home>-empty`, wiped on each start), nothing of the
+// `--empty` is for drills: a Core with an empty home of its own (`~/.cache/workstation-empty`, wiped on each start), nothing of the
 // owner's copied, and the scripted stub model. It runs beside a normal preview; pass `--empty` to stop it as well.
 import { execFileSync, spawn } from "node:child_process";
 import {
@@ -41,6 +42,7 @@ import { guard, readOpen } from "../apps/core/src/fence/guard.ts";
 import { alive } from "../apps/core/src/lifecycle/swap.ts";
 import { COPY_NAME } from "../apps/core/src/shared/copy.ts";
 import {
+  agentCopyOf,
   dataUserHome,
   guardedOf,
   resolveDataFolder,
@@ -69,6 +71,7 @@ const { positionals, values } = parseArgs({
     agent: { type: "boolean", default: false },
     copied: { type: "boolean", default: false },
     agreed: { type: "boolean", default: false },
+    folder: { type: "string", multiple: true },
   },
 });
 const action = positionals[0] ?? "status";
@@ -79,7 +82,10 @@ const empty = values.empty === true;
 const forAgent =
   values.agent === true ||
   (existsSync(join(live, "core")) && !existsSync(join(live, "core", "token")));
-const preview = `${live}-${empty ? "empty" : forAgent ? "try" : "preview"}`;
+const preview =
+  empty || forAgent
+    ? agentCopyOf(live, empty ? "empty" : "try")
+    : `${live}-preview`;
 // In the folder no agent can reach when the preview is the owner's own: it says where that preview's token is sent.
 const stateFile = join(preview, "core", "preview.json");
 
@@ -131,6 +137,7 @@ function defaultTree(): string {
 async function apart(
   command: string,
   args: string[],
+  tree: string,
 ): Promise<[string, string[]]> {
   const machine = resolveHome(live);
   guard(
@@ -140,6 +147,7 @@ async function apart(
   // The owner's own copy is out of agents' reach, but not out of its own.
   return fenced(command, args, {
     outlives: true,
+    write: [tree, preview, ...(values.folder ?? [])],
     open: forAgent ? [] : [preview],
   });
 }
@@ -212,14 +220,14 @@ async function start(): Promise<void> {
     ["install", "--frozen-lockfile", "--prefer-offline"],
     ["--filter", "@workstation/web", "build"],
   ])
-    run(...(await apart("pnpm", args)), tree);
+    run(...(await apart("pnpm", args, tree)), tree);
   const log = openSync(join(preview, "preview.log"), "a", 0o600);
   const child = spawn(
-    ...(await apart(process.execPath, [
-      join(tree, "apps", "core", "src", "main.ts"),
-      "--port",
-      String(port),
-    ])),
+    ...(await apart(
+      process.execPath,
+      [join(tree, "apps", "core", "src", "main.ts"), "--port", String(port)],
+      tree,
+    )),
     {
       cwd: tree,
       detached: true,

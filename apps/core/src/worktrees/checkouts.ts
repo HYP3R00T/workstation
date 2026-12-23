@@ -9,8 +9,7 @@ import { execFile } from "node:child_process";
 import { access, mkdir } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import { promisify } from "node:util";
-import { fenced } from "../fence/fence.ts";
-import { sandboxOf } from "../fence/sandbox.ts";
+import { fenced, fenceState } from "../fence/fence.ts";
 
 const run = promisify(execFile);
 
@@ -25,10 +24,10 @@ export const DEV_BRANCH = "dev";
 export async function git(
   cwd: string,
   args: readonly string[],
-  /** Folders this command makes or removes, for a project in a sandbox. */
+  /** Folders this command makes or removes: in the fence only what is there can be opened to it. */
   write: readonly string[] = [],
 ): Promise<string> {
-  if (sandboxOf(cwd) !== undefined)
+  if (fenceState().on)
     for (const path of write) await mkdir(path, { recursive: true });
   const { stdout } = await run(
     ...fenced("git", ["-C", cwd, ...args], { folder: cwd, write }),

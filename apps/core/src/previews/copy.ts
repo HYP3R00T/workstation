@@ -9,6 +9,7 @@ import { promisify } from "node:util";
 import { fenced } from "../fence/fence.ts";
 import { alive } from "../lifecycle/swap.ts";
 import { DEVELOPMENT, readJson } from "../storage/app.ts";
+import { agentCopyOf } from "../storage/home.ts";
 import { copyForPreview } from "../worktrees/preview-copy.ts";
 
 const SCRIPT = fileURLToPath(
@@ -31,7 +32,7 @@ export type CopyPlace = {
 };
 
 const folderOf = ({ home, mine }: CopyPlace) =>
-  `${home}-${mine ? "preview" : "try"}`;
+  mine ? `${home}-preview` : agentCopyOf(home, "try");
 
 /** What runs in a copy, by the note the script keeps there. */
 export function runningCopy(
@@ -53,7 +54,10 @@ async function script(
   const command = [SCRIPT, ...args, "--home", home];
   const [program, list] = mine
     ? [process.execPath, command]
-    : fenced(process.execPath, [...command, "--agent"], { outlives: true });
+    : fenced(process.execPath, [...command, "--agent"], {
+        outlives: true,
+        write: [folderOf({ home, data, mine })],
+      });
   const { stdout } = await promisify(execFile)(program, list, {
     cwd: DEVELOPMENT,
     timeout: 20 * 60_000,
@@ -68,6 +72,8 @@ async function script(
 export async function startCopy(
   place: CopyPlace,
   folder: string,
+  /** The projects' folders, which agents in the owner's own copy may change as usual. */
+  projects: readonly string[],
 ): Promise<void> {
   await stopCopy(place);
   // Inside the fence most of what is copied is not there, so Core copies it first.
@@ -81,7 +87,9 @@ export async function startCopy(
   const said = await script(place, [
     ...["start", "--tree", folder],
     // Their page or command told them (COPY_GETS in the protocol).
-    place.mine ? "--agreed" : "--copied",
+    ...(place.mine
+      ? ["--agreed", ...projects.flatMap((path) => ["--folder", path])]
+      : ["--copied"]),
   ]);
   if (said.ok === true) return;
   await dropCopy(place);

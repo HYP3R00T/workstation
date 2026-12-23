@@ -91,7 +91,7 @@ export async function closeTree(dev: Checkout, own: Checkout): Promise<void> {
     return;
   await git(dev.path, ["worktree", "remove", own.path], [own.path]).catch(
     async (error: unknown) => {
-      // In a sandbox git empties the folder but cannot take it away; one with anything left in it stays.
+      // In the fence git empties the folder but cannot take it away; one with anything left in it stays.
       await rmdir(own.path).catch(() => {
         throw error;
       });

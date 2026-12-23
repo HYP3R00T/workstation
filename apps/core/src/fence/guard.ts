@@ -4,7 +4,7 @@
 // A link may change between a check and its use, so a file is opened first and then asked where it really is.
 import { constants, readlinkSync, realpathSync } from "node:fs";
 import { type FileHandle, mkdtemp, open, realpath } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { basename, dirname, join, resolve, sep } from "node:path";
 
 export type Guarded = {
@@ -15,16 +15,6 @@ export type Guarded = {
   /** One of `readOnly`, where Core puts files down that it then uses itself. */
   staging?: string | undefined;
 };
-
-/** The owner's files that decide what runs later outside the fence, which starts.ts finds: this file is below it. */
-export const startFiles: {
-  now: () => {
-    /** Folders and files agents may read only. */
-    readOnly: readonly string[];
-    /** What in those they may change all the same. */
-    open: readonly string[];
-  };
-} = { now: () => ({ readOnly: [], open: [] }) };
 
 /** One entry per Core in this process: tests run several. */
 const guarded = new Set<Guarded>();
@@ -76,9 +66,10 @@ export const within = (path: string, folder: string): boolean =>
 /** A project's sandbox adds its own rule: throws for a real path that is out of reach there. */
 export type Rule = (real: string, change: boolean) => void;
 
-/** Why agents may not change a file that starts.ts found. */
-export const STARTS =
-  "It decides what runs on this computer outside Workstation, so agents can only read it. Do not look for a way round it: show the person the exact change you want there, and let them make it.";
+/** Where the owner's own keys and sign-ins are. Tools use them, so they are there to read; no yes opens them to change. */
+const KEYS = [".ssh", ".gnupg", ".local/share/keyrings", ".config/gh"];
+export const keyPlaces = (): string[] =>
+  KEYS.map((name) => realSync(join(homedir(), name)));
 
 export class NotForAgents extends Error {
   readonly code = "EACCES";
@@ -102,7 +93,6 @@ export function refuseGuarded(
     rule,
   }: { change?: boolean; whole?: boolean; rule?: Rule | undefined } = {},
 ): void {
-  rule?.(real, change);
   if (within(real, "/dev"))
     throw new NotForAgents(real, change, "Devices are not for agents.");
   const { hidden, readOnly } = guardedPaths();
@@ -111,10 +101,13 @@ export function refuseGuarded(
   for (const path of change ? [...hidden, ...readOnly] : hidden)
     if (meets(path))
       throw new NotForAgents(real, change && !hidden.includes(path));
-  if (!change) return;
-  const starts = startFiles.now();
-  if (starts.readOnly.some(meets) && !starts.open.includes(real))
-    throw new NotForAgents(real, change, STARTS);
+  if (change && keyPlaces().some(meets))
+    throw new NotForAgents(
+      real,
+      change,
+      "The person's keys and sign-ins are there, and only they change those.",
+    );
+  rule?.(real, change);
 }
 
 /** The real path of something that may not exist yet. */

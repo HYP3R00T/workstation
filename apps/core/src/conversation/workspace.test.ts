@@ -41,6 +41,7 @@ describe("projects, sections and conversations", () => {
     home = await mkdtemp(join(tmpdir(), "workstation-workspace-test-"));
     folder = join(home, "site");
     await mkdir(folder);
+    await mkdir(join(home, "more"));
     core = await startCore({
       scripted: true,
       home: join(home, "data"),
@@ -81,13 +82,13 @@ describe("projects, sections and conversations", () => {
 
     const created = await request<Project>("POST", "/api/projects", {
       name: "Site",
-      folders: [folder, join(home, "data"), folder],
+      folders: [folder, join(home, "more"), folder],
       icon: "rocket",
       color: "teal",
     });
     assert.equal(created.status, 201);
     // Repeats are dropped; the first folder is where agents start.
-    assert.deepEqual(created.body.folders, [folder, join(home, "data")]);
+    assert.deepEqual(created.body.folders, [folder, join(home, "more")]);
     assert.equal(created.body.icon, "rocket");
     assert.equal(created.body.color, "teal");
     const sections = (await workspace()).sections.filter(

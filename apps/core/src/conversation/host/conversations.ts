@@ -447,6 +447,7 @@ export class Conversations extends HostPart {
       agents: _agents,
       hooks: _hooks,
       instructions: _instructions,
+      mayChange: _mayChange,
       failureSeen,
       ...rest
     } = stored;

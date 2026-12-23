@@ -13,8 +13,8 @@ import {
   createBashTool,
 } from "../../engine/durable-tools.ts";
 import { bool, num, obj, oneOf, opt, str } from "../../engine/schema.ts";
+import { whyReadOnly } from "../../fence/reach.ts";
 import { whyBoxed } from "../../fence/sandbox.ts";
-import { whyClosed } from "../../fence/starts.ts";
 import type { ToolGroupEntry } from "../catalog.ts";
 import type { CommandRecord, Commands } from "./process.ts";
 import { type CommandTask, inBackground, outcomeOf } from "./task.ts";
@@ -139,8 +139,14 @@ export function commandsGroup(
               ? "Nothing new."
               : "It printed nothing."
             : output,
-          whyBoxed(record.cwd, record.command, output, record.startedAt) ??
-            whyClosed(record.command, output) ??
+          whyBoxed(
+            record.cwd,
+            record.command,
+            output,
+            record.startedAt,
+            record.conversationId,
+          ) ??
+            whyReadOnly(output) ??
             "",
         ]
           .join("\n")

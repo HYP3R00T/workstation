@@ -72,10 +72,10 @@ const bash = (command: string) => s.tool(id, "bash", { command });
 describe("a project's sandbox", { skip: state.on ? false : state.why }, () => {
   before(async () => {
     assert.match(
-      (await bash(`echo x > ${other}/before; echo RAN`)).text,
-      /RAN/,
+      (await bash(`cat ${other}/private.txt`)).text,
+      /PRIVATE/,
+      "without it, all is open to read",
     );
-    assert.ok(existsSync(join(other, "before")), "without it, all is open");
     const { status } = await s.request("PATCH", `/api/projects/${project.id}`, {
       sandbox: true,
     });

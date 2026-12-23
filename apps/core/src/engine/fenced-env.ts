@@ -7,6 +7,7 @@ import { dirname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { fenced, fenceState } from "../fence/fence.ts";
 import { free, NotForAgents, withFile, withName } from "../fence/guard.ts";
+import { reachRule, whyReadOnly } from "../fence/reach.ts";
 import {
   fromInside,
   ruleOf,
@@ -14,7 +15,6 @@ import {
   tempOf,
   whyBoxed,
 } from "../fence/sandbox.ts";
-import { whyClosed } from "../fence/starts.ts";
 import { FileError, NodeExecutionEnv } from "./durable-env.ts";
 
 type Env = NodeExecutionEnv;
@@ -42,6 +42,22 @@ const WHY =
   "[Workstation keeps Docker, sudo, systemd, the desktop and most devices out of agents' reach, because each could be used to answer for the person or to watch them. If you need one, ask the person to run the command.]";
 
 export class FencedEnv extends NodeExecutionEnv {
+  /** Whose yeses count (fence/reach.ts). */
+  readonly #conversation: number | undefined;
+
+  constructor({ cwd, conversation }: { cwd: string; conversation?: number }) {
+    super({ cwd });
+    this.#conversation = conversation;
+  }
+
+  get #where() {
+    return { folder: this.cwd, conversation: this.#conversation };
+  }
+
+  get #sandbox() {
+    return sandboxOf(this.cwd, this.#conversation);
+  }
+
   #at(path: string): string {
     const plain = path.startsWith("file://")
       ? fileURLToPath(path)
@@ -49,14 +65,16 @@ export class FencedEnv extends NodeExecutionEnv {
         ? homedir() + path.slice(1)
         : path;
     const at = isAbsolute(plain) ? resolve(plain) : resolve(this.cwd, plain);
-    const sandbox = sandboxOf(this.cwd);
+    const sandbox = this.#sandbox;
     return sandbox === undefined ? at : fromInside(sandbox, at);
   }
 
-  /** What the sandbox of the project here adds to what may be read and changed. */
+  /** What may be changed here, and in a project's sandbox also what may be read. */
   get #rule() {
-    const sandbox = sandboxOf(this.cwd);
-    return sandbox && ruleOf(sandbox);
+    const sandbox = this.#sandbox;
+    return sandbox === undefined
+      ? reachRule(this.#conversation)
+      : ruleOf(sandbox);
   }
 
   /** Does the work, and says what is wrong in terms of the path that was asked for. */
@@ -114,7 +132,7 @@ export class FencedEnv extends NodeExecutionEnv {
           "-c",
           TIDY,
           "bash",
-          ...fenced("bash", ["-c", command], { folder: this.cwd }).flat(),
+          ...fenced("bash", ["-c", command], this.#where).flat(),
         ],
         tell === undefined
           ? options
@@ -128,9 +146,9 @@ export class FencedEnv extends NodeExecutionEnv {
         context,
       );
       const why =
-        whyBoxed(this.cwd, command, end, since) ??
+        whyBoxed(this.cwd, command, end, since, this.#conversation) ??
         (fenceState().on
-          ? (whyClosed(command, end) ?? (FENCED.test(end) ? WHY : undefined))
+          ? (whyReadOnly(end) ?? (FENCED.test(end) ? WHY : undefined))
           : undefined);
       if (why !== undefined)
         tell?.(`${end.endsWith("\n") ? "" : "\n"}${why}\n`, context, {
@@ -140,7 +158,7 @@ export class FencedEnv extends NodeExecutionEnv {
     }
     const [program = "", ...args] = command;
     return super.exec(
-      fenced(program, args, { folder: this.cwd }).flat(),
+      fenced(program, args, this.#where).flat(),
       options,
       context,
     );
@@ -297,7 +315,7 @@ export class FencedEnv extends NodeExecutionEnv {
   override async createTempDir(
     ...[prefix, context]: Parameters<Env["createTempDir"]>
   ): ReturnType<Env["createTempDir"]> {
-    const sandbox = sandboxOf(this.cwd);
+    const sandbox = this.#sandbox;
     if (sandbox === undefined) return super.createTempDir(prefix, context);
     const value = await mkdtemp(join(tempOf(sandbox), prefix ?? "tmp-"));
     return { ok: true, value };

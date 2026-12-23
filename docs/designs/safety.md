@@ -1,12 +1,12 @@
 # Safety
 
-An agent works as the owner: it can read and change their files, use their sign-ins to GitHub, and reach the network. What it must not be able to do is answer for them. A yes on a card, a switch in Preferences and a message written in the app count as the owner's own word, so anything that lets a program act as the owner's browser undoes every other protection.
+An agent works as the owner: it can read their files, change their projects, use their sign-ins to GitHub, and reach the network. What it must not be able to do is answer for them. A yes on a card, a switch in Preferences and a message written in the app count as the owner's own word, so anything that lets a program act as the owner's browser undoes every other protection.
 
 ## The fence
 
 Every program Core starts for an agent, a hook, a widget or a studio runs inside a fence: shell commands in front and in the background, studios' processes with what they start, the agents' browser, and also what Core itself starts on files an agent can change: git and gh, because a repository's settings can name a program to run, `rtk`, the checks of an update or a merge, and the script behind `admin_dev`. The fence is [bubblewrap](https://github.com/containers/bubblewrap), which gives the program its own view of the disk. It is always on and has no setting. It lives in `apps/core/src/fence`.
 
-Inside, everything is as usual, except:
+Inside, what is there to read is as usual, except as listed here. What can be changed is in the next section.
 
 - **Core's keys and records are not there:** the owner token, browser sessions, sign-ins to models, the secrets and their key, the yeses, the logs and Core's backups, all in `~/.workstation`, and the conversation store in `state/`.
 - **The settings can only be read.** Agents change a setting with the admin tools, which refuse what is the owner's to change.
@@ -15,18 +15,33 @@ Inside, everything is as usual, except:
 - **Only the devices work needs are there** (`fence/devices.ts`): those every program expects, such as `/dev/null`, terminals of its own, and the graphics cards for computing and drawing. The camera, the microphones, the owner's terminals, disks and what makes a virtual keyboard or mouse are not, and neither is a device that is plugged in later. The file tools open no device at all.
 - **Sound can be played and not recorded.** The sound server runs outside and does everything for everyone who reaches it: it records, shows the camera, and loads modules, one of which opens it to the network. So its own sockets are not there. Programs find one of Core's, where each command passes a filter and only what playing needs goes on (`fence/sound-filter.ts`). The filter is a process that runs only while something plays.
 - **Nothing else can be asked to run a program outside:** the desktop and its launchers, systemd, Docker, Podman, tmux, Herdr, the ssh server systemd keeps for this computer itself, a browser that is open, and `sudo`. The desktop bus passes through a filter (`xdg-dbus-proxy`) that lets only the keyring and notifications through, because git and gh keep their sign-ins in the keyring.
-- **What decides which programs run later outside can only be read** (`fence/starts.ts`): the settings of the desktop such as `~/.config/hypr` with all that Omarchy's own files read, programs that start at login, systemd's and D-Bus's services, applications, start files of shells, settings of terminals, editors, git and ssh that can name a command, hooks of Claude Code, and the folders of programs on the owner's PATH, `~/.local/bin` among them. Files that those read, and where their links lead, belong to it. The folders round them cannot be moved away. Only what exists can be closed, so Core makes what is missing where that changes nothing for the owner's programs: empty folders for the desktop, systemd and D-Bus, and the empty start files of zsh for someone who uses it. An agent that tries is told to show the owner the change. Only `~/.ssh/known_hosts` stays open in there, for ssh.
 - **Core and other programs outside cannot be looked into** with a debugger or through `/proc`.
 
 Core notes where it runs in two places. `~/.workstation/core.json` is for any program to read. A program that then sends the owner token there, or stops that process, goes by `core/running.json`, which agents cannot reach: a read-only file stays read-only for a program only until Core writes it anew.
 
 The few programs Core starts outside it (bubblewrap itself and the filters for the bus and for sound, systemd, tar, the file manager and the file picker) are taken only from folders that the owner's account cannot change, by their full path (`system-programs.ts`). Core's PATH begins with folders an agent can write, such as `~/.local/bin`, and a program left there under one of those names would otherwise run with everything the owner has.
 
-When a command fails for one of these reasons, its output says so and tells the agent to ask the person.
+When a command fails for one of these reasons, its output says so.
 
 The file tools run in Core itself, so they are guarded there (`guard.ts`, `engine/fenced-env.ts`): the file is opened first and then checked where it really is, so a link that changes in between leads nowhere. The same guard holds for what Core reads from a place an agent can write, such as a skill, an `AGENTS.md`, a new file in a branch or a studio's code while it is built. And what Core writes to use a moment later, such as an add-on it fetched, is never in `/tmp`, where agents could change it or put a link in its way: it goes in `~/.workstation/staging`, which they can only read (`staged` in `guard.ts`). A studio's stylesheet cannot name a Tailwind plugin, which would be a script running in Core.
 
-A preview an agent starts (`admin_dev`, or `scripts/preview.ts` in its shell) runs code the agent wrote, and so does the script itself. Core makes it a copy of the data without sign-ins, secrets and yeses, in `~/.workstation-try`, from a list of what a copy gets (`worktrees/preview-copy.ts`), and everything else happens inside the fence. The owner's own (`workstation preview --core`, the button in Preferences › About, or the script) runs inside the fence too, and says before it starts what it gets: their sign-ins to models, which its Core, also written by agents, could read. No other sign-in, secret, service key or yes goes along. The sign-ins come without what renews them: a provider ends the old one at each renewal, so a copy that renews would sign the real Workstation out.
+## What agents can change
+
+The whole disk is there to read only, except these places (`fence/reach.ts`):
+
+- **Workstation's own working folders:** `~/Workstation`, without its settings and `state/`, and in `~/.workstation` the studios with their saves and the scratch folders.
+- **The projects' folders,** with their worktrees and a git folder that lies elsewhere.
+- **Temporary folders,** and a short list of what everyday tools write: `~/.cache`, the caches of npm, pnpm, Bun, Cargo and Go, what mise notes in `~/.local/state/mise`, and `~/.ssh/known_hosts`. It was made by running git, gh, mise, pnpm, npm, uv, prek and pi with the home folder closed, and has no other entries.
+
+So an agent cannot leave a program or a setting in the home folder that starts later outside the fence, and Core keeps no list of such places to hold it to. It makes nothing in the home folder for this either.
+
+A folder counts as the place it was when the owner added it. Refused as a project's folder are the home folder and what is above it, and a folder that holds the installed app, Core's own files, browsers' profiles or keys (`~/.ssh`, `~/.gnupg`, the keyring, `~/.config/gh`), also through a link. When a link stands in a folder's place later, the folder is closed until the owner adds it again, and a command cannot move a folder that is open away while it runs.
+
+What runs without a conversation has the same places: hooks, widgets' commands, MCP servers, tools from files, and the git that Core runs. A studio has only what it asked for, and never what starts programs outside the fence, such as `~/.config/hypr` or `~/.bashrc`, when that lies in a folder it was given (`fence/starts.ts`).
+
+`fence/reach.test.ts` tries each way in, in a home folder made for the test.
+
+A preview an agent starts (`admin_dev`, or `scripts/preview.ts` in its shell) runs code the agent wrote, and so does the script itself. Core makes it a copy of the data without sign-ins, secrets and yeses, in `~/.cache/workstation-try`, from a list of what a copy gets (`worktrees/preview-copy.ts`), and everything else happens inside the fence. The owner's own (`workstation preview --core`, the button in Preferences › About, or the script) runs inside the fence too, and says before it starts what it gets: their sign-ins to models, which its Core, also written by agents, could read. No other sign-in, secret, service key or yes goes along. The sign-ins come without what renews them: a provider ends the old one at each renewal, so a copy that renews would sign the real Workstation out.
 
 The page of a preview (`workstation preview`) is an agent's code on the owner's real conversations, so Core treats it as a stranger's:
 
@@ -46,7 +61,7 @@ What is left: the page can look like something it is not, which is why the mark 
 
 What comes into Workstation itself waits for a yes on a card that says what it is: an add-on, an MCP server, a tool, a hook. A program for the whole computer needs `sudo`, which the fence does not have, so only the owner can install one. In a project's sandbox nothing lands outside the project's own folders and caches.
 
-What is left is a package in a project's folder, which is ordinary work, and a program in the owner's home folder, such as with `npm install --global`, in a project without the sandbox. Agents are told to ask before the second, and nothing enforces it: a file can get there in too many ways for a list of commands to hold, and one folder that can only be read would leave the others. Run in a sandbox is the answer where that matters.
+A program in the owner's home folder, such as with `npm install --global` or `mise install`, is a change there like any other, so an agent cannot install one by itself. What is left is a package in a project's folder, which is ordinary work.
 
 ## The desktop app
 
@@ -62,7 +77,7 @@ An agent can start the app, but inside the fence it finds no sign-in and does no
 
 ## A project's sandbox
 
-The fence keeps programs from answering for the owner; it does not keep them from the owner's files. A project can ask for more with Run in a sandbox, in its settings (`fence/sandbox.ts`). It goes over the fence, is bubblewrap's work too, and goes by the folder something runs in. So it holds commands, background commands, hooks, tools from files, MCP servers, the agents' browser and the git that Core runs there, and the file tools follow the same rule.
+The fence lets a project's agents read the owner's other files and change the other projects. A project can ask for more with Run in a sandbox, in its settings (`fence/sandbox.ts`). It goes over the fence, is bubblewrap's work too, and goes by the folder something runs in. So it holds commands, background commands, hooks, tools from files, MCP servers, the agents' browser and the git that Core runs there, and the file tools follow the same rule.
 
 - **It can change** the project's folders with their worktrees and git folder, the project's scratch folder, and a `/tmp` of its own.
 - **Tool caches are the project's own** (`~/.cache`, npm, pnpm's store, Cargo, Go, Bun), kept in `~/.workstation/sandbox`. Something left in one cannot run in another project or for the owner. The price is that a project downloads its packages once more.
@@ -171,16 +186,11 @@ What this leaves open: without bubblewrap the fence is not there, and an agent's
 - **An agent changing code that runs outside the fence later.** Everything here is a file of the owner's that agents can write:
   - What an update brings. It is code agents wrote, and once it runs it has everything Core has. That is why only the owner's yes starts one, on a card that names the commit and its changes. The card says first what they newly allow, in the words of the commits, and which of them change what holds agents without saying it. An agent wrote those words, so they help the owner to ask and prove nothing. A version on trial is the same, and has no card: the owner starts it in a terminal, where the question says the same first (`trialText`, `lifecycle/trial.ts`). An agent's command cannot write to the app's folder, and Keep and Go back in the interface go through the check that a card's answer does (`ownersYes`, `http/router.ts`).
   - Workstation's development folder, for whoever runs its scripts there by hand or starts Core from it, as `mise run server` does on data of its own. `workstation` starts nothing from there.
-  - **Programs that mise installs** (`~/.local/share/mise`), such as Node. The owner calls them by name in every terminal, and agents install into the same folder each day, so it stays open. An agent could put another program in place of one. The same goes for what programs in a closed folder start from an open one: `~/.local/bin/hex` leads to `~/.local/share/hex`.
-  - Settings of programs that write them themselves: Codex, `gh`, Docker, `~/.claude.json`.
-  - **A start file or folder that is not there yet,** which an agent could make: `~/.gitconfig`, `~/.inputrc`, `~/.bash_profile`, `~/.tmux.conf`, or the settings of an editor or browser that has none. An empty one would hide another file, or change where a program writes, so Core makes none.
-  - A start file in the home folder that is a link: what it leads to is closed, and the link can be replaced.
-  - A theme for the desktop in a project's folder. It is copied when the owner chooses it.
-  - A single start file, for a program that has been running since before the owner saved it anew. Folders stay closed.
-  - An editor or terminal app that Open in starts from a folder of the owner's, and a project's scripts when the owner runs them.
+  - **What a project's folder holds that the owner runs or links to,** such as start files kept in a repository, a theme for the desktop, or its scripts and git hooks.
+  - **Caches.** A tool that keeps programs in its cache, such as `npx`, `uv` or prek, runs them for the owner too. What mise notes is open as well, so an agent could mark a project's mise settings as trusted.
 - **A command that is still running from before** the owner starts a preview of their own, or before the owner's folder is first made: it does not have those behind the fence yet.
 - **Other sign-ins of the owner's.** Agents can use git, gh and the keyring, which is what makes them useful.
 - **What the graphics card and the bus still give.** A program on the graphics card shares it with the desktop, and rests on the driver to keep the two apart. The keyring gives any program in the fence every password in it, and notifications can be shown that look like another program's.
-- **Harm that needs no yes,** such as deleting files or stopping Core.
-- **A computer without bubblewrap,** with it only in a folder of the owner's, or where the system forbids it. Programs run without the fence there; Preferences, About says so, and so does the log. Without `xdg-dbus-proxy` the fence stands, and the keyring cannot be reached inside it.
+- **Harm that needs no yes,** such as deleting a project's files or stopping Core.
+- **A computer without bubblewrap,** with it only in a folder of the owner's, or where the system forbids it. Programs run without the fence there and can change every file; only the file tools keep to the places above. Preferences, About says so, and so does the log. Without `xdg-dbus-proxy` the fence stands, and the keyring cannot be reached inside it.
 - **X11 programs** on a desktop where the X server listens on an abstract socket.

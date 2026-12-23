@@ -115,6 +115,8 @@ export type ConversationOptions = {
   reviews?: () => "off" | "daily" | "weekly";
   /** Which habits are on (Preferences, Conversations); read at every use. */
   habits?: () => HabitSwitches;
+  /** Whether agents may change the owner's whole home folder; not unless given. */
+  wholeHome?: () => boolean;
   /** Whether copies of files are kept so that an agent's changes can be undone; on unless given. */
   undo?: () => boolean;
   /** Whether what agents change in the owner's folder is committed there; off unless given. */

@@ -40,6 +40,7 @@ import { openEngine, openingError, openWorkspace } from "./host/open.ts";
 import { OwnerHooks } from "./host/owner-hooks.ts";
 import { context } from "./host/part.ts";
 import type { HostParts } from "./host/parts.ts";
+import { Places } from "./host/places.ts";
 import { Projects } from "./host/projects.ts";
 import { Prompt } from "./host/prompt.ts";
 import { Proposals } from "./host/proposals.ts";
@@ -85,6 +86,7 @@ export class ConversationHost implements HostParts {
   readonly questions = new Questions(this);
   readonly inbox = new Inbox(this);
   readonly runs = new Runs(this);
+  readonly places = new Places(this);
   readonly sandboxes = new Sandboxes(this);
   readonly spending = new SpendingLimits(this);
   readonly workerRuns = new WorkerRuns(this);
@@ -184,6 +186,7 @@ export class ConversationHost implements HostParts {
   }
 
   async #start(resume: boolean, machineHome?: string): Promise<void> {
+    this.places.start(machineHome);
     await this.sandboxes.start(machineHome);
     await this.coordinatorFiles.syncCoordinator();
     await this.runs.watchBusy();
@@ -249,6 +252,7 @@ export class ConversationHost implements HostParts {
     await this.store.queue;
     await this.changes.close();
     this.env.search.close();
+    this.places.stop();
     await this.sandboxes.stop();
     await this.env.hooks.close();
     await this.env.servers.close();

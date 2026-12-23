@@ -22,6 +22,7 @@ import type { ModelChoices } from "./models.ts";
 import type { Notes } from "./notes.ts";
 import type { Offers } from "./offers.ts";
 import type { OwnerHooks } from "./owner-hooks.ts";
+import type { Places } from "./places.ts";
 import type { Projects } from "./projects.ts";
 import type { Prompt } from "./prompt.ts";
 import type { Proposals } from "./proposals.ts";
@@ -57,6 +58,7 @@ export type HostParts = {
   readonly questions: Questions;
   readonly inbox: Inbox;
   readonly runs: Runs;
+  readonly places: Places;
   readonly sandboxes: Sandboxes;
   readonly spending: SpendingLimits;
   readonly workerRuns: WorkerRuns;

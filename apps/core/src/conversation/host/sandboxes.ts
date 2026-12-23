@@ -6,6 +6,7 @@ import { dirname, join } from "node:path";
 import type { Project } from "@workstation/protocol";
 import { fenceState } from "../../fence/fence.ts";
 import { limitNetwork } from "../../fence/network.ts";
+import { whyNever } from "../../fence/reach.ts";
 import { clearTemp, holdSandboxes, type Sandbox } from "../../fence/sandbox.ts";
 import { WorkspaceError } from "../../shared/workspace-error.ts";
 import { CODE } from "../../storage/app.ts";
@@ -90,7 +91,7 @@ export class Sandboxes extends HostPart {
       scratch: this.#scratch(project.id),
       sites: project.network,
       write: [
-        ...project.folders,
+        ...project.folders.filter((folder) => whyNever(folder) === undefined),
         ...(this.env.workstationFolder === undefined ? [] : [scratch]),
         // The dev worktree, and a worker's own.
         ...state.conversations.flatMap((item) =>

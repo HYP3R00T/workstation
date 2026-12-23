@@ -119,9 +119,11 @@ test("Core writes down calls, refusals, the owner's changes and yeses, and agent
           `/api/record?q=${encodeURIComponent(q)}`,
         )
       ).body.entries;
+    const garden = join(userHome, "garden");
+    await mkdir(garden);
     const project = await s.request<{ id: string }>("POST", "/api/projects", {
       name: "Garden",
-      folders: [userHome],
+      folders: [garden],
     });
     const { conversations } = (
       await s.request<{ conversations: { id: number }[] }>(

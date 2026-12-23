@@ -147,8 +147,12 @@ export async function openEngine(
       // No attribution headers: Workstation does not say its requests come from pi.
       identity: { attribution: null },
       // Folder tools run in the conversation's folder; a conversation without one gets none (see run-config.ts).
-      env: ({ cwd }) =>
-        cwd === undefined ? undefined : new FencedEnv({ cwd }),
+      env: async ({ conversationId, cwd }) => {
+        if (cwd === undefined) return undefined;
+        const conversation = Number(conversationId);
+        await host()?.places.know(conversation);
+        return new FencedEnv({ cwd, conversation });
+      },
     },
     context,
   );

@@ -121,6 +121,7 @@ export class Commands {
     const child = spawn(
       ...fenced("bash", ["-c", WITH_CORE, run ?? about.command], {
         folder: about.cwd,
+        conversation: about.conversationId,
       }),
       {
         cwd: about.cwd,

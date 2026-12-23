@@ -54,6 +54,8 @@ export type StoredConversation = Omit<
   hooks?: Record<string, boolean>;
   /** Its own instructions, after its project's and section's. */
   instructions?: string;
+  /** Files and folders the owner let its agent change besides the usual ones (host/places.ts). */
+  mayChange?: string[];
   /** The owner has seen that its last run failed: it no longer needs them. Cleared when it runs again. */
   failureSeen?: boolean;
 };

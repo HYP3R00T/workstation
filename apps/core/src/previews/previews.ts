@@ -33,6 +33,8 @@ type Options = {
   home: Home;
   /** The owner's folder that this Core opened. */
   data: string;
+  /** The projects' folders. */
+  projects?: () => string[];
   auth: Auth;
   /** Core's own port. */
   port: () => string;
@@ -149,7 +151,11 @@ export class Previews {
     const { home, log } = this.#options;
     try {
       if (kept.kind === "core")
-        await startCopy(this.#copy(kept.signedIn === true), kept.folder);
+        await startCopy(
+          this.#copy(kept.signedIn === true),
+          kept.folder,
+          this.#options.projects?.() ?? [],
+        );
       else
         await buildPage(
           kept.folder,

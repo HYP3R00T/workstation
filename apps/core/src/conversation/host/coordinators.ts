@@ -126,7 +126,9 @@ export class Coordinators extends HostPart {
     place: (state: WorkspaceState, id: number) => WorkspaceState,
   ) {
     const now = Date.now();
-    const draft = { ...kept, id: 0, createdAt: now, updatedAt: now };
+    // What the owner let the old one change was for that conversation.
+    const { mayChange: _mayChange, ...rest } = kept;
+    const draft = { ...rest, id: 0, createdAt: now, updatedAt: now };
     const { id } = await this.host.conversations.createFor(state, draft);
     const fresh = { ...draft, id };
     // The transcripts stay in the store.

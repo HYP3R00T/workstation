@@ -4,6 +4,8 @@ import { readdir, stat } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import type { FolderListing } from "@workstation/protocol";
+import { realSync } from "../fence/guard.ts";
+import { whyNever } from "../fence/reach.ts";
 import { WorkspaceError } from "../shared/workspace-error.ts";
 
 /** Expands `~`, makes the path absolute and checks it is a folder Core can see. */
@@ -27,13 +29,22 @@ async function checkFolder(folder: string): Promise<string> {
   return path;
 }
 
-/** Checks every folder, and drops repeats. */
+/**
+ * Checks the folders of a project, and drops repeats. Agents may change what is in them, so each is kept as the place
+ * it is now, and one that holds the owner's whole home folder, keys or Workstation itself is refused.
+ */
 export async function checkFolders(
   folders: readonly string[],
 ): Promise<string[]> {
   const checked: string[] = [];
   for (const folder of folders) {
-    const path = await checkFolder(folder);
+    const path = realSync(await checkFolder(folder));
+    const why = whyNever(path);
+    if (why !== undefined)
+      throw new WorkspaceError(
+        400,
+        `${path} cannot be a project's folder: ${why}. Agents may change everything in a project's folder, so choose a smaller one.`,
+      );
     if (!checked.includes(path)) checked.push(path);
   }
   return checked;
