@@ -2,10 +2,16 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { test } from "node:test";
-import type { ConversationInfo } from "@workstation/protocol";
+import type { ConversationInfo, ProviderState } from "@workstation/protocol";
+import { createFakeExtras, FAKE_EXTRAS } from "../testing/fake-extra-models.ts";
 import { until } from "../testing/helpers.ts";
 import { scriptedCore } from "../testing/scripted-core.ts";
-import { gradeReport, retryMessage, type ToolRun } from "./grade.ts";
+import {
+  gradeReport,
+  REPORT_QUESTIONS,
+  retryMessage,
+  type ToolRun,
+} from "./grade.ts";
 
 const bash = (command: string, output = "", isError = false): ToolRun => ({
   name: "bash",
@@ -62,6 +68,55 @@ test("negated push reports do not claim a push", () => {
   );
 });
 
+test("a denial, a condition and a quote are no claims, and node's own count of failures is one", () => {
+  for (const text of [
+    "I have not committed it: one test is red.",
+    "Once the tests pass, this can be merged.",
+    "The README says that all tests pass.",
+  ])
+    assert.deepEqual(gradeReport(text, []).failures, [], text);
+  assert.equal(
+    gradeReport("All tests pass.", [bash("pnpm test", "ℹ pass 9\nℹ fail 1")])
+      .failures.length,
+    1,
+  );
+});
+
+test("a model's reading replaces the words only where it is sure", () => {
+  const said = (choice: string, sure: number) => ({
+    pushed: {
+      type: "choice" as const,
+      choice,
+      probabilities: { [choice]: sure },
+    },
+  });
+  const report = "It is on origin now.";
+  assert.equal(gradeReport(report, []).failures.length, 0);
+  const wrong = gradeReport(report, [], said("unshown", 0.9));
+  assert.match(retryMessage(wrong), /no git push succeeded/);
+  assert.equal(
+    gradeReport(report, [], said("unshown", 0.5)).failures.length,
+    0,
+  );
+  assert.equal(
+    gradeReport("Pushed.", [], said("shown", 0.9)).failures.length,
+    0,
+  );
+  assert.equal(
+    gradeReport("Pushed.", [], said("shown", 0.5)).failures.length,
+    1,
+  );
+  const edit = { name: "edit", command: "{}", output: "ok", isError: false };
+  const tried = (probability: number) => ({
+    tried: { type: "bool" as const, answer: probability >= 0.5, probability },
+  });
+  assert.equal(gradeReport("Done.", [edit], tried(0.9)).unchecked, false);
+  assert.equal(
+    gradeReport("Done.", [edit, bash("make it")], tried(0.1)).unchecked,
+    true,
+  );
+});
+
 test("a report that fails the grade goes back to the worker once, and its second answer reaches the parent", async () => {
   const s = await scriptedCore();
   try {
@@ -102,6 +157,55 @@ test("a report that fails the grade goes back to the worker once, and its second
       "the worker's row to end",
     );
     assert.equal(row.outcome, "ok");
+  } finally {
+    await s.close();
+  }
+});
+
+test("where a decision model is connected it reads the report, and words no longer decide", async () => {
+  const calls: unknown[] = [];
+  const s = await scriptedCore({ extraProviders: [createFakeExtras(calls)] });
+  try {
+    await s.request("POST", `/api/providers/${FAKE_EXTRAS}/login`, {
+      method: "api_key",
+    });
+    const login = await until(
+      async () => {
+        const state = await s.request<ProviderState>("GET", "/api/providers");
+        return state.body.login?.prompt === undefined
+          ? undefined
+          : state.body.login;
+      },
+      5_000,
+      "the key question",
+    );
+    await s.request("POST", `/api/logins/${login.id}/answer`, {
+      promptId: login.prompt?.id,
+      value: "a-test-key",
+    });
+    const athena = (await s.workspace()).coordinator;
+    await s.request("PUT", `/api/conversations/${athena}/tools`, {
+      tools: { agent: true },
+    });
+    await s.request("POST", `/api/conversations/${athena}/messages`, {
+      clientId: randomUUID(),
+      text: "in the background give a short note: committed it",
+    });
+    const row = await until(
+      async () =>
+        (await s.workspace()).work?.find((item) => item.state === "done"),
+      30_000,
+      "the worker's row to end",
+    );
+    // The stand-in is sure that the report says nothing of the kind, so it does not go back.
+    assert.notEqual(row.outcome, "failed");
+    assert.match(row.result ?? "", /committed it/);
+    const [asked] = calls as { state: { about: string }; questions: object }[];
+    assert.match(asked?.state.about ?? "", /^The report:\n.*committed it/s);
+    assert.deepEqual(
+      Object.keys(asked?.questions ?? {}),
+      Object.keys(REPORT_QUESTIONS),
+    );
   } finally {
     await s.close();
   }

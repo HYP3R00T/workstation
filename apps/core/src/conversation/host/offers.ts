@@ -1,8 +1,14 @@
 // Offers to make something of work that repeats: the owner asks for the same in several conversations, and a card in the
-// Inbox offers to have a skill, a tool, a hook or a workflow made. It is counted without a model, and rare on purpose.
+// Inbox offers to have a skill, a tool, a hook or a workflow made. A decision model says which requests are the same
+// where one is connected, else the words they share do. Offers are rare on purpose.
 // docs/designs/learning.md.
 import type { Proposal } from "@workstation/protocol";
-import { requestsIn } from "../learning.ts";
+import {
+  type Moment,
+  mayRepeat,
+  requestsIn,
+  requestsToJudge,
+} from "../learning.ts";
 import { HostPart } from "./part.ts";
 
 const HOUR = 60 * 60_000;
@@ -14,6 +20,8 @@ const AGAIN = 60 * DAY;
 
 export class Offers extends HostPart {
   #timer: NodeJS.Timeout | undefined;
+  /** What a model was last asked about, so the same is not asked again. */
+  #judged = "";
 
   /** Looks now and then whether there is something to offer, or a review is due; not while Core is busy starting. */
   start(): void {
@@ -49,20 +57,18 @@ export class Offers extends HostPart {
     await this.host.search.searchConversations("", {});
     const since = now - COUNTED;
     // Counted first without asking who wrote each, then again with the owner's own words only.
-    const likely = requestsIn(this.env.search?.said(since) ?? []);
-    if (likely.length === 0) return undefined;
-    const asked = requestsIn(
-      await this.host.workReview.ownerSaid(since, () => true),
+    if (requestsToJudge(this.env.search?.said(since) ?? []) === undefined)
+      return undefined;
+    const asked = (
+      await this.#requests(
+        await this.host.workReview.ownerSaid(since, () => true),
+      )
     ).find(
       ({ signal }) =>
         !offers.some(
           ({ because, state, never, decidedAt = 0 }) =>
             because !== undefined &&
-            requestsIn([
-              { ...because, at: 0, conversation: 1 },
-              { ...signal, at: 0, conversation: 2 },
-              { ...signal, at: 0, conversation: 3 },
-            ]).length > 0 &&
+            mayRepeat(because.text, signal.text) &&
             (state === "applied" || never || now - decidedAt < AGAIN),
         ),
     );
@@ -75,5 +81,22 @@ export class Offers extends HostPart {
       reason: `You asked for this in ${conversations} conversations.`,
       conversationId: asked.last.conversation,
     });
+  }
+
+  /** What the owner asked for again and again, by what it means when a decision model is there to say. */
+  async #requests(
+    said: readonly Moment[],
+  ): Promise<ReturnType<typeof requestsIn>> {
+    const ask = requestsToJudge(said);
+    if (ask === undefined) return [];
+    const { about, questions, answered } = ask;
+    if (about === this.#judged) return [];
+    const answers = await this.host.background.judge(undefined, {
+      about,
+      questions,
+    });
+    if (answers === undefined) return requestsIn(said);
+    this.#judged = about;
+    return answered(answers);
   }
 }

@@ -2,11 +2,14 @@ import type { Usage as PiUsage } from "../../engine/ai.ts";
 import { type ConversationId, recordUsage } from "../../engine/durable.ts";
 import { prompts } from "../../prompts/registry.ts";
 import {
+  type Answer,
   type Asked,
   chooseDecider,
   type Decided,
+  type Decider,
   decide,
 } from "../../providers/decisions.ts";
+import { maskSecrets } from "../../secrets/store.ts";
 import { messageOf } from "../../shared/errors.ts";
 import { WorkspaceError } from "../../shared/workspace-error.ts";
 import { replaced } from "../edits.ts";
@@ -117,6 +120,39 @@ export class BackgroundModel extends HostPart {
   ): Promise<Decided | { error: string }> {
     const decider = chooseDecider(this.env.decisions, this.env.background);
     if ("missing" in decider) return { error: decider.missing };
+    return this.#decideWith(decider, conversation, asked, purpose);
+  }
+
+  /** The answers of a decision model, for what words decide without one; undefined when there is none or it fails. */
+  async judge(
+    conversation: number | undefined,
+    { about, ...asked }: Omit<Asked, "signal">,
+  ): Promise<Record<string, Answer> | undefined> {
+    const decider = chooseDecider(this.env.decisions, this.env.background);
+    if ("missing" in decider || decider.kind !== "decision") return undefined;
+    const said = await this.#decideWith(
+      decider,
+      conversation,
+      {
+        ...asked,
+        about: maskSecrets(about, this.env.secrets?.allValues() ?? {}),
+        signal: AbortSignal.timeout(20_000),
+      },
+      "decisions",
+    );
+    if ("answers" in said) return said.answers;
+    this.env.log.warn("the decision model did not answer", {
+      error: said.error,
+    });
+    return undefined;
+  }
+
+  async #decideWith(
+    decider: Decider,
+    conversation: number | undefined,
+    asked: Asked,
+    purpose: BackgroundPurpose,
+  ): Promise<Decided | { error: string }> {
     const limit = await this.#limit(decider.model, purpose);
     if (limit !== undefined) return { error: limit };
     const decided = await decide(this.env.models, decider, asked).catch(

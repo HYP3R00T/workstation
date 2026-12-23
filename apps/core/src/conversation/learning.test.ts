@@ -12,7 +12,13 @@ import type {
 import { admin } from "../builtins/admin/ops.ts";
 import { allItems, until } from "../testing/helpers.ts";
 import { type ScriptedCore, scriptedCore } from "../testing/scripted-core.ts";
-import { countOf, type Moment, requestsIn, signalsIn } from "./learning.ts";
+import {
+  countOf,
+  type Moment,
+  requestsIn,
+  requestsToJudge,
+  signalsIn,
+} from "./learning.ts";
 
 const at = (text: string, conversation: number, tool?: string): Moment => ({
   text,
@@ -172,6 +178,27 @@ test("the same request in three conversations is one; chat and what names a skil
     "$report weekly sales team",
   ])
     assert.deepEqual(requestsIn([1, 2, 3].map((id) => at(text, id))), []);
+});
+
+test("a model finds the same request in other words, and tells apart what only sounds the same", () => {
+  const reworded = [
+    at("Write the weekly sales report for the team", 1),
+    at("Put together the sales numbers for the team", 2),
+    at("The team needs its sales figures again", 3),
+  ];
+  assert.equal(requestsIn(reworded).length, 0);
+  const ask = requestsToJudge(reworded);
+  assert.ok(ask);
+  assert.deepEqual(Object.keys(ask.questions), ["B1", "B2"]);
+  assert.match(ask.about, /^A1: Write the weekly/m);
+  const answers = (...yes: boolean[]) =>
+    Object.fromEntries(
+      yes.map((answer, n) => [`B${n + 1}`, { type: "bool" as const, answer }]),
+    );
+  assert.equal(ask.answered(answers(true, true))[0]?.signal.conversations, 3);
+  assert.equal(ask.answered(answers(true, false)).length, 0);
+  // Nothing that may repeat: no model is asked.
+  assert.equal(requestsToJudge(reworded.slice(0, 2)), undefined);
 });
 
 test("one offer at a time, and what is turned down for good does not come back", async () => {

@@ -9,7 +9,12 @@ import { toolRuns } from "../../engine/tool-runs.ts";
 import { given } from "../../shared/given.ts";
 import { WorkspaceError } from "../../shared/workspace-error.ts";
 import { type AnswerMessage, reportOf } from "../../tools/agent/child.ts";
-import { gradeReport, retryMessage } from "../grade.ts";
+import {
+  aboutReport,
+  gradeReport,
+  REPORT_QUESTIONS,
+  retryMessage,
+} from "../grade.ts";
 import {
   finished,
   putWork,
@@ -329,7 +334,15 @@ export class WorkLedger extends HostPart {
         ? undefined
         : await toolRuns(child).catch(() => undefined);
     if (runs === undefined) return undefined;
-    const grade = gradeReport(text, runs);
+    // One that ran nothing and claims nothing is the answer to a question: there is nothing to check.
+    const said =
+      runs.length === 0 && gradeReport(text, runs).failures.length === 0
+        ? undefined
+        : await this.host.background.judge(childId, {
+            about: aboutReport(text, runs),
+            questions: REPORT_QUESTIONS,
+          });
+    const grade = gradeReport(text, runs, said);
     const failed = grade.failures.length > 0;
     if (failed && !retried) return { retry: retryMessage(grade) };
     const outcome: WorkOutcome | undefined = failed
