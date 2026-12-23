@@ -12,6 +12,15 @@ const tools = () => [
       required: ["text"],
     },
   },
+  {
+    name: "count",
+    inputSchema: { type: "object", properties: { as: { type: "string" } } },
+    outputSchema: {
+      type: "object",
+      properties: { count: { type: "number" } },
+      required: ["count"],
+    },
+  },
   { name: "surroundings", inputSchema: { type: "object" } },
   { name: "wait", inputSchema: { type: "object" } },
   ...(existsSync("EXTRA")
@@ -39,6 +48,11 @@ const answers = {
   }),
   "tools/list": () => ({ tools: tools() }),
   "tools/call": ({ name, arguments: given }) => {
+    if (name === "count")
+      return {
+        content: [{ type: "text", text: "Two notes" }],
+        structuredContent: { count: given.as === "words" ? "two" : 2 },
+      };
     const text = calls[name]?.(given);
     return text === undefined
       ? undefined

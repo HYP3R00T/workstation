@@ -29,11 +29,19 @@ export default function activate(ctx: StudioContext) {
     label: "Count one more",
     description: "Adds to the count.",
     parameters: { type: "object", properties: { by: { type: "number" } } },
+    returns: {
+      type: "object",
+      properties: { count: { type: "number" } },
+      required: ["count"],
+    },
     action: { icon: "plus" },
     run: async ({ by = 1 }, { conversationId }) => {
       if (by <= 0) throw new Error("It only counts up.");
       const { count } = await add(by);
-      return `${count}, by ${conversationId === undefined ? "the person" : "an agent"}`;
+      return {
+        text: `${count}, by ${conversationId === undefined ? "the person" : "an agent"}`,
+        data: { count },
+      };
     },
   });
   ctx.db.migrate(["CREATE TABLE notes(id INTEGER PRIMARY KEY, text TEXT)"]);

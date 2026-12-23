@@ -179,7 +179,7 @@ A file `mcp/<name>.json` is one entry of the `mcpServers` shape other programs s
 
 - **The yes is for the file and for the tools** the server offered then (`tools/server/service.ts`). When either changes, all its tools wait for a new yes, and the card says which are new, changed or gone. A package without a version can still change inside: the card points that out.
 - **Its tools are like any others**, `mcp__<server>__<tool>`, a group with the usual switches, and always found with `abilities`. The prompt only says how many there are.
-- **What it says is a stranger's text.** Each description and answer is introduced as the server's words. An answer is cut at 20 KB and masked.
+- **What it says is a stranger's text.** Each description and answer is introduced as the server's words. An answer is cut at 20 KB and masked. A script gets a tool's data too when the server says its shape, and that shape is part of the yes (`tools/server/data.ts`).
 - **It gets little.** A program runs inside the fence, as a studio does, with a short environment and only the secrets its file names as `${NAME}`. It starts at the first call and ends after some minutes without one. Its sign-in is in the machine folder, which agents cannot read, and goes when the yes is taken back.
 - **What it can still do:** a program can read what an agent's shell can read and use the network, and a server on the network keeps what agents send it.
 

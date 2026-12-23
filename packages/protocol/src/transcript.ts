@@ -92,6 +92,8 @@ export const Item = z.discriminatedUnion("kind", [
     /** The child conversation a subagent call ran in, when it recorded one. */
     conversationId: z.number().int().optional(),
     steps: z.array(RunStep).optional(),
+    /** A studio tool's answer as data, for its card. */
+    data: z.unknown().optional(),
     /** How many images it returned, served as a message's are. */
     images: z.number().int().positive().optional(),
   }),

@@ -13,6 +13,7 @@ export type StudioPart =
         name: string;
         args: Record<string, unknown>;
         result?: string;
+        data?: unknown;
         isError?: boolean;
         running: boolean;
       };
@@ -53,7 +54,7 @@ export type Asks = {
   /** The same for a page's own `fetch`: a refusal is an answer too. */
   fetch: { method: string; path: string; body?: unknown };
   workstation: { path: string };
-  /** Does an action and gives its words. */
+  /** Does an action and gives its words and its data. */
   run: { name: string; args?: Record<string, unknown> };
   stopJob: { job: number };
   /** A file of the studio, as bytes. */

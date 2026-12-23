@@ -170,6 +170,12 @@ export type ToolResult =
       text: string;
       isError?: boolean;
       /**
+       * The same as data, a JSON value: its card is drawn from it, a button's code reads it (`ctx.actions.data`), and a
+       * script gets it in place of the text when the tool says its shape in `returns`. A card gets at most 100,000
+       * characters of JSON, or none.
+       */
+      data?: unknown;
+      /**
        * Takes back what it did outside the database and the storage, such as a file it moved. Changes in those two are
        * taken back without it. For it to be done again after that, return what does so, and from that what takes it back.
        */
@@ -197,6 +203,8 @@ export type StudioTool<Args = Record<string, unknown>> = {
   description: string;
   /** JSON Schema of its arguments, an object. */
   parameters: JsonSchema;
+  /** JSON Schema of the `data` it returns, for scripts that call it. Each result that is no error must then fit it. */
+  returns?: JsonSchema;
   /**
    * The person can do it too, with the same code: a button on a screen (`ctx.actions`), and a command in the palette
    * when it needs no argument. `label` is what both say.
@@ -458,6 +466,8 @@ export type ToolCardProps = {
   args: Record<string, unknown>;
   /** The result's text, once it finished. */
   result?: string;
+  /** The result's `data`, if it gave any. */
+  data?: unknown;
   isError?: boolean;
   running: boolean;
   /** Opens one of the studio's screens beside the chat. */
@@ -525,6 +535,8 @@ export type StudioWebContext = {
   actions: {
     /** Does one; gives the text it answered, or fails with why not. */
     run(name: string, args?: Record<string, unknown>): Promise<string>;
+    /** Does one, and gives the `data` it returned instead of its text. */
+    data<T = unknown>(name: string, args?: Record<string, unknown>): Promise<T>;
     /** A button for one. It says at the foot of the window what came of it. */
     Button: Component<ActionButtonProps>;
   };

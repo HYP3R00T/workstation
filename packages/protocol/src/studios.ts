@@ -52,6 +52,8 @@ export type DoStudioAction = z.infer<typeof DoStudioAction>;
 export const StudioActionResult = z.object({
   text: z.string(),
   isError: z.boolean().optional(),
+  /** What it answered as data. */
+  data: z.unknown().optional(),
   /** What it changed can be taken back with this. */
   step: z.number().int().optional(),
 });

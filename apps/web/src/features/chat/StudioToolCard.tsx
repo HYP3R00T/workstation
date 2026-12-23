@@ -40,6 +40,7 @@ export function StudioToolCard({
             ? {}
             : {
                 result: step.result.output.text,
+                data: step.result.data,
                 isError: step.result.isError === true,
               }),
           running: step.running === true,

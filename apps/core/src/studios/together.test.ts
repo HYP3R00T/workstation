@@ -67,7 +67,7 @@ test("an action is a tool, a button and a command, with one code", async () => {
       )
     ).body.text;
   const { step, ...did } = (await act("add")).body;
-  assert.deepEqual(did, { text: "1, by the person" });
+  assert.deepEqual(did, { text: "1, by the person", data: { count: 1 } });
   assert.equal(await undo({ step }), "Undone: Count one more");
   assert.equal(await count(), 0);
   assert.equal(await undo({ redo: true }), "Done again: Count one more");
@@ -89,6 +89,15 @@ test("an action is a tool, a button and a command, with one code", async () => {
     (await s.tool(id, "hello_add", { by: 2 })).text,
     "3, by an agent",
   );
+  // The card of a call gets the data, and so does a script, in place of the text.
+  const card = (await allItems(s.core.url, s.cookie, 100, id)).find(
+    (item) => item.kind === "toolResult" && item.name === "hello_add",
+  );
+  assert.deepEqual(card?.kind === "toolResult" && card.data, { count: 3 });
+  const scripted = await s.tool(id, "codemode", {
+    code: "return (await tools.hello_add({ by: 4 })).count + 1",
+  });
+  assert.match(scripted.text, /\b8\b/);
   assert.deepEqual((await act("add", { by: -1 })).body, {
     text: "It only counts up.",
     isError: true,

@@ -353,7 +353,7 @@ test("an MCP server runs after the person's yes, with only what its file names, 
   assert.match(made.text, /server notes {2}everywhere {2}waits/);
   assert.match(
     (await make({ action: "test", kind: "server", name: "notes" })).text,
-    /add-note, surroundings, wait/,
+    /add-note, count, surroundings, wait/,
   );
   assert.equal(await has(id, "mcp__notes__add_note"), false);
   assert.match(
@@ -387,6 +387,13 @@ test("an MCP server runs after the person's yes, with only what its file names, 
     around.names.filter((name) => /WORKSTATION|OTHER/.test(name)),
     [],
   );
+  // A script gets the data, or the words alone when the data is not as the server said.
+  const counted = await call(id, "codemode", {
+    code: `const at = async (as) => (await tools.mcp__notes__count({ as }));
+      const [good, bad] = [await at("number"), await at("words")];
+      return [good.structuredContent.count + 1, "structuredContent" in bad, bad.content[0].text].join()`,
+  });
+  assert.match(counted.text, /3,false,Two notes/);
   const slow = await call(id, "mcp__notes__wait", {});
   assert.equal(slow.failed, true);
 

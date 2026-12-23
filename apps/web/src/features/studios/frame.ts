@@ -75,7 +75,7 @@ async function answer(
     case "workstation":
       return asked("GET", readable(ask.path));
     case "run":
-      return (await runAction(studio, ask.name, ask.args)).text;
+      return runAction(studio, ask.name, ask.args);
     case "stopJob":
       return asked(
         "POST",

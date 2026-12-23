@@ -1,5 +1,5 @@
 // What a studio's screens are given: `ctx`, each part of it a question to the app around the frame.
-import type { StudioInfo } from "@workstation/protocol";
+import type { StudioActionResult, StudioInfo } from "@workstation/protocol";
 import type {
   ActionButtonProps,
   StudioWebContext,
@@ -75,6 +75,8 @@ export function contextOf(
 ): StudioWebContext {
   const call = <T>(method: string, path: string, body?: object): Promise<T> =>
     app.ask("api", { method, path, ...body });
+  const act = (name: string, args?: Record<string, unknown>) =>
+    app.ask<"run", StudioActionResult>("run", { name, ...(args && { args }) });
   return {
     id: studio.id,
     projectId: studio.projectId,
@@ -89,7 +91,9 @@ export function contextOf(
     },
     events: { on: (listener) => listen(app, listener) },
     actions: {
-      run: (name, args) => app.ask("run", { name, ...(args && { args }) }),
+      run: async (name, args) => (await act(name, args)).text,
+      data: async <T>(name: string, args?: Record<string, unknown>) =>
+        (await act(name, args)).data as T,
       Button: (props: ActionButtonProps) =>
         createElement(ActionButton, {
           ...props,

@@ -45,7 +45,12 @@ export type EngineCall = { engine: string } & (
 export const DATA_CHANGED = "data";
 
 /** What a tool said, and the step that takes back what it changed. */
-export type ToolAnswer = { text: string; isError?: boolean; step?: number };
+export type ToolAnswer = {
+  text: string;
+  isError?: boolean;
+  data?: unknown;
+  step?: number;
+};
 
 /** What Core asks of a studio's process (runner.ts). */
 export type StudioSide = {

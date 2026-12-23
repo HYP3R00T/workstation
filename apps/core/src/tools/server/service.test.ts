@@ -66,21 +66,21 @@ test("a project's server takes the place of the owner's, and a studio's goes wit
       .some((group) => group.id === `mcp:${from}/notes`);
   await servers.read(projects);
   await allow("mcp:own/notes");
-  assert.equal(names("g").length, 3);
+  assert.equal(names("g").length, 4);
   // The project's waits, so the owner's goes on.
   assert.ok(has("g", "own") && has("g", "project:g"));
   await allow("mcp:project:g/notes");
   assert.ok(!has("g", "own") && has(undefined, "own"));
-  assert.equal(names("g").length, 3);
+  assert.equal(names("g").length, 4);
   assert.ok(!has(undefined, "project:g"));
 
   studios.list = [{ id: "s", name: "Sam", folder: base, mcp: studio }];
   await servers.read(projects);
   await allow("mcp:studio:s/more");
-  assert.equal(names().length, 6);
+  assert.equal(names().length, 8);
   studios.list = [];
   await servers.read(projects);
-  assert.equal(names().length, 3);
+  assert.equal(names().length, 4);
 });
 
 test("the file says what it reaches, and an unnamed version is pointed out", () => {

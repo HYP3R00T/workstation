@@ -40,6 +40,8 @@ export type ToolStep = {
   result?: {
     isError: boolean;
     output: Text;
+    /** The same as data, from a studio's tool. */
+    data?: unknown;
     /** Durable's remarks about the call, such as a cut output. */
     diagnostics?: readonly {
       severity: "info" | "warn" | "error";

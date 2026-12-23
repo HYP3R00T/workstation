@@ -13,6 +13,9 @@ import { given } from "../shared/given.ts";
 import type { ToolGroupEntry } from "../tools/catalog.ts";
 import type { StudioToolInfo, ToolAnswer } from "./wire.ts";
 
+/** More than this is not kept with the call for its card. */
+const MOST_DATA = 100_000;
+
 export const groupId = (id: string) => `studio:${id}`;
 
 export const toolStart = (id: string) => `${id.replace(/-/g, "_")}_`;
@@ -38,16 +41,26 @@ export function toolGroup(
       description: tool.description,
       parameters: unsafe<Record<string, unknown>>(tool.parameters),
       replay: "unsafe",
+      ...(tool.returns === undefined
+        ? {}
+        : { structuredOutputSchema: tool.returns }),
       execute: async (args, api, context) => {
         try {
           const result = await run(
             { name: tool.name, args, conversationId: api.conversationId },
             context.abortSignal,
           );
-          const { text, isError = false } = result;
+          const { text, isError = false, data } = result;
+          const json = data === undefined ? undefined : JSON.stringify(data);
           return {
             output: [{ type: "text" as const, text }],
             ...(isError ? { isError: true as const } : {}),
+            ...(json === undefined || tool.returns === undefined
+              ? {}
+              : { structuredOutput: JSON.parse(json) }),
+            ...(json === undefined || json.length > MOST_DATA
+              ? {}
+              : { details: { studioData: JSON.parse(json) } }),
           };
         } catch (error) {
           return {

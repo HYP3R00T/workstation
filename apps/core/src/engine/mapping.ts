@@ -223,6 +223,8 @@ export function toItem(entry: EntryRecord, full = false): Item | undefined {
       const child = (details as { conversationId?: unknown } | undefined)
         ?.conversationId;
       const steps = stepsIn(details);
+      const data = (details as { studioData?: unknown } | undefined)
+        ?.studioData;
       let text = textOf(message.content as Content);
       // Durable ends the model's copy with the remarks rendered; they are shown apart.
       if (diagnostics !== undefined && diagnostics.length > 0)
@@ -240,6 +242,7 @@ export function toItem(entry: EntryRecord, full = false): Item | undefined {
         ...(durationMs === undefined ? {} : { durationMs }),
         ...(typeof child === "number" ? { conversationId: child } : {}),
         ...(steps === undefined ? {} : { steps }),
+        ...(data === undefined ? {} : { data }),
         ...imageCount(message.content),
       };
     }

@@ -32,22 +32,14 @@ import { writePrivateFile } from "../../storage/home.ts";
 import type { Yeses } from "../../storage/yeses.ts";
 import type { ToolCatalog, ToolGroupEntry } from "../catalog.ts";
 import { type Scope, scopes, type ToolProject } from "../made/scopes.ts";
+import { type Shape, shapeOf } from "./data.ts";
 import { parseServer, reach, type ServerFile, secretsOf } from "./file.ts";
 import { connect, type Line } from "./line.ts";
+import { difference, type Kept, listMark, marks } from "./marks.ts";
 import { SignIns } from "./sign-in.ts";
 
 const IDLE_MS = 5 * 60_000;
 const MOST_DESCRIPTION = 1500;
-
-/** What a server offered last, and the mark of each tool the owner agreed to. */
-type Kept = { tools: Tool[]; agreed?: Record<string, string> };
-
-type FoundServer = MadeTool & {
-  name: string;
-  file?: ServerFile;
-  tools: Tool[];
-  scope: Scope;
-};
 
 type Options = {
   owner: string;
@@ -65,41 +57,14 @@ type Options = {
   log: Logger;
 };
 
+type FoundServer = MadeTool & {
+  name: string;
+  file?: ServerFile;
+  tools: Tool[];
+  scope: Scope;
+};
+
 type Where = { cwd: string; secrets: Readonly<Record<string, string>> };
-
-const markOf = ({ name, title, description, inputSchema }: Tool): string =>
-  sha256(JSON.stringify([name, title, description, inputSchema]));
-const marks = (tools: readonly Tool[]): Record<string, string> =>
-  Object.fromEntries(tools.map((tool) => [tool.name, markOf(tool)]).sort());
-const listMark = (tools: readonly Tool[] | undefined): string =>
-  tools === undefined ? "" : sha256(JSON.stringify(marks(tools)));
-
-/** What is different from the tools the owner agreed to. */
-function difference({ tools, agreed }: Kept): string | undefined {
-  if (agreed === undefined) return undefined;
-  const now = marks(tools);
-  const say = (what: string, names: string[]) =>
-    names.length === 0 ? [] : [`${what}: ${names.join(", ")}`];
-  const parts = [
-    ...say(
-      "New",
-      Object.keys(now).filter((name) => agreed[name] === undefined),
-    ),
-    ...say(
-      "Changed",
-      Object.keys(now).filter(
-        (name) => agreed[name] !== undefined && agreed[name] !== now[name],
-      ),
-    ),
-    ...say(
-      "Gone",
-      Object.keys(agreed).filter((name) => now[name] === undefined),
-    ),
-  ];
-  return parts.length === 0
-    ? undefined
-    : `Its tools changed. ${parts.join(". ")}.`;
-}
 
 const failure = (text: string): ToolExecutionResult<never> => ({
   output: [{ type: "text" as const, text }],
@@ -331,6 +296,7 @@ export class McpServers {
     args: Record<string, unknown>,
     conversation: number,
     signal: AbortSignal | undefined,
+    shape: Shape | undefined,
   ): Promise<ToolExecutionResult<never>> {
     const { key, name, scope, path } = found;
     const ask = "Ask the person again with make, allow.";
@@ -362,6 +328,20 @@ export class McpServers {
           },
           ...content,
         ],
+        // Data in another shape than the server said is left out: its words are there all the same.
+        ...(shape === undefined
+          ? {}
+          : {
+              structuredOutput: JSON.parse(
+                JSON.stringify({
+                  content,
+                  ...(result.structuredContent !== undefined &&
+                  shape.fits(result.structuredContent)
+                    ? { structuredContent: result.structuredContent }
+                    : {}),
+                }),
+              ),
+            }),
         ...(result.isError === true ? { isError: true as const } : {}),
       };
     } catch (error) {
@@ -528,6 +508,7 @@ export class McpServers {
                 taken.has(other),
               );
               taken.add(known);
+              const shape = shapeOf(tool);
               return defineTool({
                 name: known,
                 deferred: true,
@@ -536,6 +517,9 @@ export class McpServers {
                   normalizeMcpInputSchema(tool.inputSchema),
                 ),
                 replay: "unsafe",
+                ...(shape === undefined
+                  ? {}
+                  : { structuredOutputSchema: shape.schema }),
                 execute: (args, api, context) =>
                   this.#call(
                     found,
@@ -543,6 +527,7 @@ export class McpServers {
                     args,
                     Number(api.conversationId),
                     context.abortSignal,
+                    shape,
                   ),
               });
             });
