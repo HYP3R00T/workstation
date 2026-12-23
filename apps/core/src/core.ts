@@ -26,6 +26,7 @@ import { ConversationHost } from "./conversation/host.ts";
 import type { CoreOptions, Discovery, RunningCore } from "./core-types.ts";
 import { openFence } from "./fence/fence.ts";
 import { guard } from "./fence/guard.ts";
+import { makeStarts } from "./fence/starts.ts";
 import { findNativePicker } from "./files/native-picker.ts";
 import { findPathOpener } from "./files/open-path.ts";
 import { Terminals } from "./files/terminals.ts";
@@ -64,6 +65,7 @@ import {
   dataUserHome,
   emptyStaging,
   guardedOf,
+  isUsual,
   prepareHome,
   removeFile,
   resolveDataFolder,
@@ -142,6 +144,8 @@ export async function startCore(
         ...opening.moved,
       });
     const fence = await openFence();
+    // Only for the Core the owner uses: any other is a trial beside it.
+    if (fence.on && isUsual(home)) makeStarts();
     if (fence.on) logger.info("agents run inside the fence");
     else
       logger.warn("agents run without a fence, so they could answer for you", {

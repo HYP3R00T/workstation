@@ -12,11 +12,19 @@ export type Guarded = {
   hidden: readonly string[];
   /** Those they may read only. */
   readOnly: readonly string[];
-  /** Files to read only in a folder that is not Workstation's: the folder itself can still be moved away. */
-  held?: readonly string[];
   /** One of `readOnly`, where Core puts files down that it then uses itself. */
   staging?: string | undefined;
 };
+
+/** The owner's files that decide what runs later outside the fence, which starts.ts finds: this file is below it. */
+export const startFiles: {
+  now: () => {
+    /** Folders and files agents may read only. */
+    readOnly: readonly string[];
+    /** What in those they may change all the same. */
+    open: readonly string[];
+  };
+} = { now: () => ({ readOnly: [], open: [] }) };
 
 /** One entry per Core in this process: tests run several. */
 const guarded = new Set<Guarded>();
@@ -37,7 +45,6 @@ export function guard(paths: Guarded): () => void {
   const entry = {
     hidden: paths.hidden.map(realSync),
     readOnly: paths.readOnly.map(realSync),
-    held: (paths.held ?? []).map(realSync),
     staging: paths.staging,
   };
   guarded.add(entry);
@@ -47,7 +54,6 @@ export function guard(paths: Guarded): () => void {
 export const guardedPaths = (): Required<Omit<Guarded, "staging">> => ({
   hidden: [...new Set([...guarded].flatMap((entry) => entry.hidden))],
   readOnly: [...new Set([...guarded].flatMap((entry) => entry.readOnly))],
-  held: [...new Set([...guarded].flatMap((entry) => entry.held ?? []))],
 });
 
 /**
@@ -69,6 +75,10 @@ export const within = (path: string, folder: string): boolean =>
 
 /** A project's sandbox adds its own rule: throws for a real path that is out of reach there. */
 export type Rule = (real: string, change: boolean) => void;
+
+/** Why agents may not change a file that starts.ts found. */
+export const STARTS =
+  "It decides what runs on this computer outside Workstation, so agents can only read it. Do not look for a way round it: show the person the exact change you want there, and let them make it.";
 
 export class NotForAgents extends Error {
   readonly code = "EACCES";
@@ -95,10 +105,16 @@ export function refuseGuarded(
   rule?.(real, change);
   if (within(real, "/dev"))
     throw new NotForAgents(real, change, "Devices are not for agents.");
-  const { hidden, readOnly, held } = guardedPaths();
-  for (const path of change ? [...hidden, ...readOnly, ...held] : hidden)
-    if (within(real, path) || (whole && within(path, real)))
+  const { hidden, readOnly } = guardedPaths();
+  const meets = (path: string) =>
+    within(real, path) || (whole && within(path, real));
+  for (const path of change ? [...hidden, ...readOnly] : hidden)
+    if (meets(path))
       throw new NotForAgents(real, change && !hidden.includes(path));
+  if (!change) return;
+  const starts = startFiles.now();
+  if (starts.readOnly.some(meets) && !starts.open.includes(real))
+    throw new NotForAgents(real, change, STARTS);
 }
 
 /** The real path of something that may not exist yet. */

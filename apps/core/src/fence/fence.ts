@@ -21,10 +21,11 @@ import {
 import { homedir, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { devices } from "./devices.ts";
-import { guardedPaths, realSync, within } from "./guard.ts";
+import { guardedPaths, realSync, startFiles, within } from "./guard.ts";
 import { boxed, joins, type Sandbox, sandboxOf } from "./sandbox.ts";
 import { openSound, SOUND } from "./sound.ts";
 import type { Sound } from "./sound-filter.ts";
+import "./starts.ts";
 import { systemProgram } from "./system-programs.ts";
 
 export type FenceState = { on: true } | { on: false; why: string };
@@ -92,6 +93,10 @@ export async function openFence(): Promise<FenceState> {
   copySshConfig(place);
   await openBus(place);
   if (RUNTIME !== undefined) await openSound(place, RUNTIME);
+  // pnpm makes a new store elsewhere when it can make no links from its own, as from the folders that starts.ts closes.
+  // Told where its store is it stays there, and copies: at no cost where the disk can share what copies have in common.
+  const store = join(homedir(), ".local/share/pnpm/store");
+  if (existsSync(store)) process.env.pnpm_config_store_dir ??= store;
   state = { on: true };
   return state;
 }
@@ -259,15 +264,20 @@ function mounts(
   const guarded = [...hidden, ...readOnly];
   // In the sandbox, only folders it may change need this: no other can be renamed.
   const open = box?.write.filter((at) =>
-    guarded.some((path) => within(path, at)),
+    [...guarded, ...startFiles.now().readOnly].some((path) => within(path, at)),
   );
-  for (const path of pinned(guarded))
+  // A project's sandbox can change nothing but its own folders, so only what lies in those is left to close there.
+  const starts = startFiles.now();
+  const inBox = (path: string) =>
+    box === undefined || box.write.some((at) => within(path, at));
+  const closed = starts.readOnly.filter(inBox);
+  for (const path of pinned([...guarded, ...closed]))
     if (open === undefined) args.push("--bind", path, path);
     else if (open.some((at) => path !== at && within(path, at)))
       args.push("--bind", path, path);
-  // A mount of the folder round a held file would cut it off for links and moves, which package managers make.
-  for (const path of [...readOnly, ...shown(all.held)])
+  for (const path of [...readOnly, ...closed])
     args.push("--ro-bind", path, path);
+  for (const path of starts.open.filter(inBox)) args.push("--bind", path, path);
   // From here on things are taken out. That comes last: a folder mounted above would show again what is in it.
   if (box !== undefined) args.push(...box.out);
   for (const path of tellers())
