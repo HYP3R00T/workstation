@@ -26,6 +26,7 @@ import { useFetched } from "@/lib/use-fetched.ts";
 import { useNow } from "@/lib/use-now.ts";
 import { decideProposal } from "@/state/inbox.ts";
 import { usePreferences } from "@/state/preferences.tsx";
+import { MeaningRow } from "./MeaningRow.tsx";
 
 export function MemoryPage({ state }: { state: ProviderState | undefined }) {
   const preferences = usePreferences();
@@ -73,6 +74,11 @@ export function MemoryPage({ state }: { state: ProviderState | undefined }) {
           />
           <ReviewNow learning={value} onDone={reload} />
           <LearningModel state={state} learning={value} />
+        </SettingsGroup>
+      </Section>
+      <Section title="Search">
+        <SettingsGroup>
+          <MeaningRow />
         </SettingsGroup>
       </Section>
     </div>

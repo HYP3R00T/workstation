@@ -4,7 +4,11 @@
 // last one. See docs/designs/athena-and-projects.md.
 import { DatabaseSync } from "node:sqlite";
 import type { FoundLine } from "@workstation/protocol";
-import { ftsQuery } from "../shared/fts-query.ts";
+import { Meaning } from "../search/meaning.ts";
+import { MeaningModel } from "../search/model.ts";
+import { Pages } from "../search/pages.ts";
+import { type Row, together, Vectors } from "../search/vectors.ts";
+import { queries, SNIPPET } from "../shared/search-words.ts";
 
 type TranscriptLine = {
   id: number;
@@ -18,11 +22,20 @@ export type SearchHit = Omit<FoundLine, "title" | "project">;
 /** How many entries are read from a conversation at a time while indexing. */
 const BATCH = 200;
 
+/** What was said, among the vectors. */
+const SAID = "said";
+
 export class SearchIndex {
   readonly #db: DatabaseSync;
+  readonly #vectors: Vectors;
+  /** Notes and documents, beside what was said. */
+  readonly pages: Pages;
+  /** The owner's switch for search by meaning. */
+  readonly meaning: MeaningModel | undefined;
   #queue: Promise<unknown> = Promise.resolve();
 
-  constructor(path: string) {
+  /** `meaning` is the folder of the table for search by meaning. */
+  constructor(path: string, meaning?: string) {
     this.#db = new DatabaseSync(path);
     this.#db.exec(`
       PRAGMA journal_mode = WAL;
@@ -34,6 +47,13 @@ export class SearchIndex {
         conversation INTEGER PRIMARY KEY, last_entry INTEGER NOT NULL, updated_at INTEGER NOT NULL
       );
     `);
+    const table = meaning === undefined ? undefined : new Meaning(meaning);
+    this.#vectors = new Vectors(this.#db, table);
+    this.pages = new Pages(this.#db, this.#vectors);
+    this.meaning =
+      meaning === undefined || table === undefined
+        ? undefined
+        : new MeaningModel(meaning, table, () => this.#vectors.clear());
   }
 
   /**
@@ -96,46 +116,84 @@ export class SearchIndex {
         }
         mark.run(conversation.id, after, conversation.updatedAt);
       }
+      const rows = this.#db.prepare(
+        "SELECT rowid AS row, conversation AS place, text FROM lines WHERE rowid > ? ORDER BY rowid LIMIT 50",
+      );
+      await this.#vectors.fill(SAID, (after) =>
+        (rows.all(after) as Row[]).map((row) => ({
+          ...row,
+          place: String(row.place),
+        })),
+      );
     });
     this.#queue = run.catch(() => {});
     return run;
   }
 
-  /** The best matches for `query` among `allowed` conversations (all when undefined), best first. */
-  search(
+  /**
+   * The best matches for `query` among `allowed` conversations (all when undefined), best first: those with all its
+   * words, those with some, and, once the owner switched it on, those about the same thing.
+   */
+  async search(
     query: string,
     allowed: ReadonlySet<number> | undefined,
     limit = 10,
     typing = false,
-  ): SearchHit[] {
-    const select = this.#db.prepare(
-      "SELECT conversation, entry, role, at, snippet(lines, 0, '«', '»', '…', 24) AS snippet FROM lines WHERE lines MATCH ? AND (? IS NULL OR conversation IN (SELECT value FROM json_each(?))) ORDER BY bm25(lines) LIMIT ?",
-    );
+  ): Promise<SearchHit[]> {
+    const asked = queries(query, typing);
+    if (asked.length === 0) return [];
     const among = allowed === undefined ? null : JSON.stringify([...allowed]);
-    const find = (expression: string) =>
-      (
-        select.all(expression, among, among, limit) as {
-          conversation: number;
-          entry: number;
-          role: "user" | "assistant";
-          at: number | null;
-          snippet: string;
-        }[]
-      ).map(
-        (row): SearchHit => ({
+    const select = this.#db.prepare(
+      "SELECT rowid FROM lines WHERE lines MATCH ? AND (? IS NULL OR conversation IN (SELECT value FROM json_each(?))) ORDER BY bm25(lines) LIMIT ?",
+    );
+    const byWords: number[] = [];
+    for (const expression of asked)
+      for (const { rowid } of select.all(expression, among, among, limit) as {
+        rowid: number;
+      }[])
+        if (!byWords.includes(rowid)) byWords.push(rowid);
+    const near = await this.#vectors.nearest(
+      SAID,
+      query,
+      allowed && new Set([...allowed].map(String)),
+      limit,
+    );
+    // A number reaches SQLite as a fraction, which FTS5 does not take for a row.
+    const marked = this.#db.prepare(
+      `SELECT ${SNIPPET("lines")} AS snippet FROM lines WHERE lines MATCH ? AND rowid = CAST(? AS INTEGER)`,
+    );
+    return together([byWords, near], (row) => row)
+      .slice(0, limit)
+      .flatMap((rowid) => {
+        const row = this.#db
+          .prepare(
+            "SELECT conversation, entry, role, at, text FROM lines WHERE rowid = ?",
+          )
+          .get(rowid) as
+          | {
+              conversation: number;
+              entry: number;
+              role: "user" | "assistant";
+              at: number | null;
+              text: string;
+            }
+          | undefined;
+        if (row === undefined) return [];
+        const hit = asked
+          .map((expression) => marked.get(expression, rowid))
+          .find((found) => found !== undefined) as
+          | { snippet: string }
+          | undefined;
+        return {
           conversationId: Number(row.conversation),
           entryId: Number(row.entry),
           role: row.role,
           at: row.at === null ? undefined : Number(row.at),
-          snippet: row.snippet.replace(/\s+/g, " ").trim(),
-        }),
-      );
-    const all = ftsQuery(query, false, typing);
-    if (all === undefined) return [];
-    const hits = find(all);
-    if (hits.length > 0) return hits;
-    const any = ftsQuery(query, true, typing);
-    return any === undefined || any === all ? [] : find(any);
+          snippet: (hit?.snippet ?? row.text.slice(0, 200))
+            .replace(/\s+/g, " ")
+            .trim(),
+        };
+      });
   }
 
   /** A line, with up to `each` before and after it, oldest first. */
@@ -219,6 +277,7 @@ export class SearchIndex {
 
   /** Drops a deleted conversation's lines. */
   forget(conversationId: number): void {
+    this.#vectors.drop(SAID, String(conversationId));
     this.#db
       .prepare("DELETE FROM lines WHERE conversation = ?")
       .run(conversationId);

@@ -6,14 +6,21 @@ import {
   PromptPreviewRequest,
   SaveNote,
   SetInstructions,
+  SetMeaningSearch,
   UpdateCoordinator,
   UpdatePersonalization,
   UpdateWork,
 } from "@workstation/protocol";
+import { RequestError } from "../../shared/errors.ts";
 import type { Api } from "../router.ts";
 
 export function workspaceRoutes({ on, options }: Api): void {
   const { conversation } = options;
+  const meaning = () => {
+    const found = conversation.search.meaning;
+    if (found === undefined) throw new RequestError(404, "Not here.");
+    return found;
+  };
   on("GET", "/api/workspace", () => conversation.workspace());
   // What was said, for the palette and the thread list: everywhere, in one project, or outside every project (`none`).
   on("GET", "/api/search", async (c) => {
@@ -29,6 +36,10 @@ export function workspaceRoutes({ on, options }: Api): void {
       ),
     };
   });
+  on("GET", "/api/search/meaning", () => meaning().state());
+  on("PUT", "/api/search/meaning", async (c) =>
+    meaning().set((await c.body(SetMeaningSearch)).on),
+  );
   on("PATCH", "/api/personalization", async (c) =>
     conversation.instructions.updatePersonalization(
       await c.body(UpdatePersonalization),

@@ -44,6 +44,8 @@ export type Home = {
   readonly localPreferences: string;
   /** The conversation search index, rebuilt from the conversations when missing. */
   readonly search: string;
+  /** The table for search by meaning, once the owner got it. */
+  readonly meaning: string;
   /** What each project's and each studio's sandbox keeps, one folder each. */
   readonly sandboxes: string;
   /** Save points of the studios' code. Not in `core/`: git works on them inside the fence. */
@@ -99,6 +101,7 @@ export function resolveHome(
     computerId: join(core, "computer-id"),
     localPreferences: join(core, "preferences.json"),
     search: join(core, "search.sqlite"),
+    meaning: join(root, "models", "meaning"),
     sandboxes: join(root, "sandbox"),
     studioSaves: join(root, "studio-saves"),
     live: `${root}-live`,

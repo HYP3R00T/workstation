@@ -83,6 +83,8 @@ export type ConversationOptions = {
   storagePath: string;
   /** The search index's SQLite file; beside the storage unless given. */
   searchPath?: string;
+  /** Where the table for search by meaning is, once the owner got it. */
+  meaningPath?: string;
   /** Where the hooks the owner said yes to are kept; in memory only unless given. */
   hooksPath?: string;
   /** Where background commands keep their output; a temporary folder unless given. */

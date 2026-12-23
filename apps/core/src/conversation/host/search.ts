@@ -1,9 +1,17 @@
 // Search over what was said in past conversations.
+import { dirname } from "node:path";
 import type { FoundLine } from "@workstation/protocol";
+import { type FoundPage, textsIn } from "../../search/pages.ts";
+import { athenaNotesFile, notesFile } from "../notes-file.ts";
 import { projectOf, type StoredConversation, titleOf } from "../workspace.ts";
 import { HostPart } from "./part.ts";
 
 export class ConversationSearch extends HostPart {
+  /** The owner's switch for search by meaning. */
+  get meaning() {
+    return this.env.search?.meaning;
+  }
+
   #inScope(
     item: StoredConversation,
     projectId: string | null | undefined,
@@ -39,6 +47,29 @@ export class ConversationSearch extends HostPart {
     return this.env.search?.around(id, entry, 2) ?? [];
   }
 
+  /** Searches the notes and the documents of a project, or of all of them with Athena's own. */
+  async searchPages(
+    query: string,
+    projectId: string | null | undefined,
+    limit = 10,
+  ): Promise<FoundPage[]> {
+    const index = this.env.search;
+    if (index === undefined || projectId === null) return [];
+    const root = this.store.root();
+    const folders =
+      projectId === undefined ? [dirname(athenaNotesFile(root))] : [];
+    for (const project of this.store.state.projects)
+      if (projectId === undefined || project.id === projectId)
+        folders.push(
+          dirname(notesFile(root, project.name)),
+          ...project.folders,
+        );
+    const files = new Set<string>();
+    for (const folder of folders)
+      for (const file of await textsIn(folder)) files.add(file);
+    return index.pages.search(query, [...files], limit);
+  }
+
   /**
    * Searches what was said in past conversations: every conversation, or one project's (its coordinator, workers and
    * other conversations), or, with `null`, those outside every project. The index catches up on what is new first.
@@ -66,24 +97,29 @@ export class ConversationSearch extends HostPart {
       }
     });
     const byId = new Map(inScope.map((item) => [item.id, item]));
-    return index
-      .search(query, new Set(byId.keys()), options.limit ?? 10, options.typing)
-      .map((hit) => {
-        const conversation = byId.get(hit.conversationId);
-        const project =
+    if (query === "") return [];
+    const hits = await index.search(
+      query,
+      new Set(byId.keys()),
+      options.limit ?? 10,
+      options.typing,
+    );
+    return hits.map((hit) => {
+      const conversation = byId.get(hit.conversationId);
+      const project =
+        conversation === undefined
+          ? undefined
+          : (state.projects.find(
+              (item) => item.id === conversation.coordinatorOf,
+            ) ?? projectOf(state, conversation).project);
+      return {
+        ...hit,
+        title:
           conversation === undefined
-            ? undefined
-            : (state.projects.find(
-                (item) => item.id === conversation.coordinatorOf,
-              ) ?? projectOf(state, conversation).project);
-        return {
-          ...hit,
-          title:
-            conversation === undefined
-              ? `conversation ${hit.conversationId}`
-              : titleOf(conversation),
-          ...(project === undefined ? {} : { project: project.name }),
-        };
-      });
+            ? `conversation ${hit.conversationId}`
+            : titleOf(conversation),
+        ...(project === undefined ? {} : { project: project.name }),
+      };
+    });
   }
 }

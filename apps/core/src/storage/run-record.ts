@@ -4,8 +4,8 @@ import { existsSync, renameSync } from "node:fs";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 import type { RecordEntry, RecordPage } from "@workstation/protocol";
 import type { Logger } from "../logging/logger.ts";
-import { ftsQuery } from "../shared/fts-query.ts";
 import { given } from "../shared/given.ts";
+import { queries } from "../shared/search-words.ts";
 
 /** How many lines it keeps, and how many go at once beyond that. */
 const MOST = 200_000;
@@ -162,7 +162,7 @@ export class RunRecord {
     /** Only these conversations. */
     in?: (id: number) => boolean;
   }): RecordPage {
-    const words = ftsQuery(query, false, true);
+    const words = queries(query, true)[0];
     const entries: RecordEntry[] = [];
     let from = before ?? Number.MAX_SAFE_INTEGER;
     for (;;) {

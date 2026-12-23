@@ -160,6 +160,7 @@ export class ConversationHost implements HostParts {
       const search = new SearchIndex(
         options.searchPath ??
           join(dirname(options.storagePath), "search.sqlite"),
+        options.meaningPath,
       );
       const record = openRecord(options);
       const env = hostEnv(

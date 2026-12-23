@@ -11,18 +11,22 @@ import type {
   Project,
   Proposal,
 } from "@workstation/protocol";
-import { ftsQuery } from "../shared/fts-query.ts";
+import { queries } from "../shared/search-words.ts";
 import { allItems, signIn, until } from "../testing/helpers.ts";
 import { scriptedCore } from "../testing/scripted-core.ts";
 import { SearchIndex } from "./search.ts";
 
-test("a query's words are quoted, so punctuation never breaks the search", () => {
-  assert.equal(
-    ftsQuery('what about "X" (the plan)?'),
-    '"what" "about" "x" "the" "plan"',
-  );
-  assert.equal(ftsQuery("a b", true), '"a" OR "b"');
-  assert.equal(ftsQuery("  ?! "), undefined);
+test("a query is asked by the words that carry meaning, quoted, so punctuation never breaks the search", () => {
+  assert.deepEqual(queries('what about "X" (the plan)?'), [
+    '"x" AND "plan"',
+    '"x" OR "plan"',
+  ]);
+  assert.deepEqual(queries("that talk about caching"), ['"caching"']);
+  assert.deepEqual(queries("what we said"), [
+    '"what" AND "we" AND "said"',
+    '"what" OR "we" OR "said"',
+  ]);
+  assert.deepEqual(queries("  ?! "), []);
 });
 
 test("the index reads only what is new, and keeps to the allowed conversations", async () => {
@@ -50,9 +54,11 @@ test("the index reads only what is new, and keeps to the allowed conversations",
       ],
       read,
     );
-    assert.equal(index.search("zebra", undefined).length, 2);
+    assert.equal((await index.search("zebra", undefined)).length, 2);
     assert.deepEqual(
-      index.search("zebra", new Set([2])).map((hit) => hit.conversationId),
+      (await index.search("zebra", new Set([2]))).map(
+        (hit) => hit.conversationId,
+      ),
       [2],
     );
     reads.length = 0;
