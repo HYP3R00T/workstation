@@ -9,7 +9,7 @@ export function DesktopNews() {
   const spelling = usePreferences().value("appearance.spellCheck") === true;
   useEffect(() => {
     // It refuses a preview's page, which has no say in the app.
-    desktopApp?.spelling(spelling).catch(() => {});
+    desktopApp?.spelling?.(spelling).catch(() => {});
   }, [spelling]);
   useEffect(() => {
     let said: string | undefined;

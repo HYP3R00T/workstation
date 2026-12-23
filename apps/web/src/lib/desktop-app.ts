@@ -9,11 +9,12 @@ export type AboutApp = {
   newer?: string;
 };
 
+/** What came after the app's first version is optional: after an update, the window that is open is still the older app. */
 type DesktopApp = {
   about(): Promise<AboutApp>;
   accelerate(on: boolean): Promise<AboutApp>;
   /** Marks misspelt words. A browser does this by itself. */
-  spelling(on: boolean): Promise<void>;
+  spelling?(on: boolean): Promise<void>;
   /** Closes the app and opens it again, in its newest version. */
   startAgain(): Promise<void>;
   onChange(listener: (about: AboutApp) => void): void;
