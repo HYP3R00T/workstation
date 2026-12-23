@@ -14,6 +14,7 @@ import {
   tempOf,
   whyBoxed,
 } from "../fence/sandbox.ts";
+import { whyClosed } from "../fence/starts.ts";
 import { FileError, NodeExecutionEnv } from "./durable-env.ts";
 
 type Env = NodeExecutionEnv;
@@ -128,7 +129,9 @@ export class FencedEnv extends NodeExecutionEnv {
       );
       const why =
         whyBoxed(this.cwd, command, end, since) ??
-        (fenceState().on && FENCED.test(end) ? WHY : undefined);
+        (fenceState().on
+          ? (whyClosed(command, end) ?? (FENCED.test(end) ? WHY : undefined))
+          : undefined);
       if (why !== undefined)
         tell?.(`${end.endsWith("\n") ? "" : "\n"}${why}\n`, context, {
           stream: "stderr",

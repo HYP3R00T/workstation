@@ -248,7 +248,6 @@ export function guardedOf(home: Home, data: DataFolder): Guarded {
       home.staging,
     ],
     staging: home.staging,
-    held: [resolveHome(usual).command, resolveHome(usual).launcher],
   };
 }
 

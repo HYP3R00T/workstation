@@ -218,10 +218,14 @@ export function clearTemp(sandbox: Sandbox): void {
 /** The view of the disk a program in it has, before the fence takes its own part out. */
 export function boxed(sandbox: Sandbox): {
   view: string[];
+  /** What it leaves out again of the folders it may use. */
+  out: string[];
   last: string[];
   write: string[];
   /** Whether a path of the owner's is there at all, or lies above something that is. */
   shows(path: string): boolean;
+  /** Whether it is in a temporary folder, of which there is another inside. */
+  apart(path: string): boolean;
 } {
   const scratch = realSync(sandbox.scratch);
   const temp = tempOf(sandbox);
@@ -231,12 +235,13 @@ export function boxed(sandbox: Sandbox): {
     // Its own list of programs: it cannot see or stop others, and what it started ends with it.
     ...["--unshare-ipc", "--unshare-pid", "--proc", "/proc"],
   ];
+  const out: string[] = [];
   const last: string[] = [];
-  const empty = (path: string) => {
+  const empty = (path: string, to = view) => {
     if (statSync(path).isDirectory()) {
-      view.push("--perms", "0700", "--tmpfs", path);
+      to.push("--perms", "0700", "--tmpfs", path);
       last.push("--remount-ro", path);
-    } else view.push("--ro-bind", "/dev/null", path);
+    } else to.push("--ro-bind", "/dev/null", path);
   };
   if (sandbox.sites !== undefined) {
     // Services there, such as the one that looks up names, would ask the network for it.
@@ -274,27 +279,33 @@ export function boxed(sandbox: Sandbox): {
   }
   for (const path of TMP) view.push("--bind", temp, path);
   const all = dirname(scratch);
-  const bind = (above: boolean) => {
+  // One in the folder of all sandboxes comes after that folder is emptied, and all others before.
+  const bind = (inAll: boolean) => {
+    const to = inAll ? out : view;
     for (const path of read)
-      if (within(all, path) === above) view.push("--ro-bind", path, path);
+      if (within(path, all) === inAll) to.push("--ro-bind", path, path);
     for (const path of write)
-      if (within(all, path) === above) view.push("--bind", path, path);
+      if (within(path, all) === inAll) to.push("--bind", path, path);
   };
   // What the other sandboxes keep stays out, also of a folder around it.
-  bind(true);
-  empty(all);
-  view.push("--bind", temp, temp);
   bind(false);
+  empty(all, out);
+  out.push("--bind", temp, temp);
+  bind(true);
   view.push("--setenv", "TMPDIR", "/tmp");
   const there = [...read, ...write];
   return {
     view,
+    out,
     last,
     write,
     shows: (path) =>
       sandbox.alone !== true ||
       !within(path, HOME) ||
       there.some((at) => within(path, at) || within(at, path)),
+    apart: (path) =>
+      TMP.some((at) => within(path, at)) &&
+      !there.some((at) => within(path, at)),
   };
 }
 
