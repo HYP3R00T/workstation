@@ -29,7 +29,6 @@ type Outcome = Awaited<ReturnType<ToolRegistration["execute"]>>;
 const MOST_AGAIN = 3;
 /** How much of what a step gave the report of a run that stopped holds. */
 const MOST_SHOWN = 1500;
-const MOST_ASKED = 6000;
 
 const cut = (text: string, most: number) =>
   text.length > most ? `${text.slice(0, most)}\n…` : text;
@@ -223,16 +222,13 @@ export async function runSteps(
       if (step.ask !== undefined && !agreed) {
         const said = await ask(at, {
           title: step.ask,
-          message: cut(
-            step.kind === "agent"
-              ? String(next.args.task)
-              : step.kind === "command"
-                ? String(next.args.command)
-                : Object.entries(next.args)
-                    .map(([key, value]) => `${key}: ${words(value)}`)
-                    .join("\n"),
-            MOST_ASKED,
-          ),
+          // All of it, however long: the yes is for this.
+          message:
+            step.kind === "command"
+              ? String(next.args.command)
+              : Object.entries(next.args)
+                  .map(([key, value]) => `${key}: ${words(value)}`)
+                  .join("\n"),
           kind: "single",
           options: [
             { id: "yes", label: "Yes, go on" },
@@ -262,10 +258,7 @@ export async function runSteps(
         if (step.repeat && ++again <= MOST_AGAIN) continue;
         const said = await ask(at, {
           title: `A restart cut off ${step.name}. Run it again?`,
-          message: cut(
-            `It may have done its work already.\n\n${got.text}`,
-            MOST_ASKED,
-          ),
+          message: `It may have done its work already.\n\n${got.text}`,
           kind: "single",
           options: [
             { id: "again", label: "Run it again" },
@@ -282,7 +275,7 @@ export async function runSteps(
         if (verdict === undefined && hasOpenQuestions(got.text)) {
           const said = await ask(at, {
             title: `${step.name} has a question`,
-            message: cut(got.text, MOST_ASKED),
+            message: got.text,
             kind: "text",
           });
           feedback = {

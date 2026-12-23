@@ -41,7 +41,9 @@ export type RunWith = {
 const MOST_TEXT = 20_000;
 
 const cut = (text: string) =>
-  text.length > MOST_TEXT ? `${text.slice(0, MOST_TEXT)}…` : text;
+  text.length > MOST_TEXT
+    ? `${text.slice(0, MOST_TEXT)}…\n(${text.length - MOST_TEXT} more characters are not shown.)`
+    : text;
 
 export async function runHook(
   hook: Hook,

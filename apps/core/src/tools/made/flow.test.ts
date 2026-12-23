@@ -264,6 +264,30 @@ test("the owner says yes, no, or what to change", async () => {
   await assert.rejects(readFile(join(folder, "published.txt")));
 });
 
+test("the card shows all of what a yes lets run, however long", async () => {
+  await allowed(
+    s,
+    "long",
+    `---
+description: Much to read, and the end counts.
+run: steps
+---
+## note
+do: command
+ask: Run it?
+
+# ${"nothing to see here ".repeat(1000)}
+echo "the end" > end.txt
+`,
+  );
+  const id = await project(s, "long");
+  await begin(s, id, "long");
+  const { question, callId } = await asked(s, id);
+  assert.match(question.message ?? "", /echo "the end" > end\.txt\s*$/);
+  await answer(s, id, callId, "no");
+  await ended(s, id, "long");
+});
+
 test("a step whose tool is not there stops the run", async () => {
   await allowed(
     s,
