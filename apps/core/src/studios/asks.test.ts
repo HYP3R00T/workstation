@@ -1,6 +1,7 @@
 // What a studio asks for: it waits for a yes, a change waits for a new one, and its process cannot get past it. The
 // attacks aim at a home folder of the test's own.
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
 import {
   cp,
   mkdir,
@@ -228,6 +229,23 @@ describe("a studio's limits", { skip: state.on ? false : state.why }, () => {
     await agreeTo({ folders: [{ path: "~/Documents", write: true }] });
     await run(`echo x > ${documents}/x.txt`);
     assert.equal(await readFile(join(documents, "x.txt"), "utf8"), "x\n");
+  });
+
+  test("one that plays sound reaches the sound server and nothing else there", async () => {
+    const sockets = 'ls -A "$XDG_RUNTIME_DIR"';
+    assert.doesNotMatch((await run(sockets)) ?? "", /pulse|pipewire/);
+    await manifest({ sound: true });
+    const { asks } = await reload();
+    assert.deepEqual(asks?.words, [
+      "Use this computer's sound: play it, and it could also record",
+    ]);
+    await agreeTo({ sound: true });
+    const said = (await run(`${sockets}; echo IT RAN`)) ?? "";
+    assert.match(said, /IT RAN/);
+    assert.doesNotMatch(said, /^(bus|keyring|gnupg|dconf)$/m);
+    const host = process.env.XDG_RUNTIME_DIR;
+    if (host !== undefined && existsSync(join(host, "pipewire-0")))
+      assert.match(said, /^pipewire-0$/m);
   });
 
   test("a folder chosen in a setting: by the person at once, by an agent after a yes", async () => {
