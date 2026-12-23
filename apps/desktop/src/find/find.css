@@ -1,0 +1,73 @@
+/* The page's own colours come with the bar (find-bar.ts); these stand in for them. */
+:root {
+  color-scheme: light dark;
+  --fill: light-dark(#ffffff, #18181a);
+  --text: light-dark(#18181a, #fafafa);
+  --quiet: light-dark(#63636b, #a5a5ae);
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+}
+/* Not the body: its fill would spread to the corners. */
+main {
+  display: flex;
+  height: 100vh;
+  padding: 0 6px 0 14px;
+  align-items: center;
+  gap: 2px;
+  border: 1px solid color-mix(in srgb, var(--text) 14%, transparent);
+  border-radius: 10px;
+  background: var(--fill);
+  color: var(--text);
+  font:
+    13px / 1.5 system-ui,
+    sans-serif;
+  overflow: hidden;
+}
+input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+input::placeholder,
+output {
+  color: var(--quiet);
+}
+output {
+  padding: 0 6px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+button {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  place-items: center;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--quiet);
+}
+button:hover,
+button:focus-visible {
+  outline: 0;
+  background: color-mix(in srgb, var(--text) 10%, transparent);
+  color: var(--text);
+}
+svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}

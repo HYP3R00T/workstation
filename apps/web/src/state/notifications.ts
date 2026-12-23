@@ -3,6 +3,8 @@
 // notification settings on the Application page.
 import type { ConversationInfo } from "@workstation/protocol";
 import { useEffect, useRef } from "react";
+import { desktopApp } from "@/lib/desktop-app.ts";
+import { worded } from "@/lib/here.ts";
 import { alertsFor, needsYou, type Seen, seenOf, titleWith } from "./alerts.ts";
 import { usePreferences } from "./preferences.tsx";
 
@@ -17,9 +19,11 @@ export async function allowNotifications(): Promise<boolean> {
 /** Why desktop notifications cannot show, if they cannot. */
 export function notificationProblem(): string | undefined {
   if (typeof Notification === "undefined")
-    return "This browser does not show notifications.";
+    return worded("This browser does not show notifications.");
   if (Notification.permission === "denied")
-    return "The browser blocks notifications for this page. Allow them in the site settings, then switch this on.";
+    return desktopApp === undefined
+      ? "The browser blocks notifications for this page. Allow them in the site settings, then switch this on."
+      : "Notifications are not allowed here.";
   return undefined;
 }
 

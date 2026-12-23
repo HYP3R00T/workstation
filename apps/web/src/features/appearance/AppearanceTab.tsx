@@ -37,6 +37,7 @@ import {
 } from "lucide-react";
 import { useRef, useState } from "react";
 import { SettingRow } from "@/components/settings/SettingRow.tsx";
+import { here } from "@/lib/here.ts";
 import {
   type AppearanceMode,
   activeTheme,
@@ -296,7 +297,7 @@ export function AppearanceTab({
         <div ref={track("fonts")} className="flex flex-col gap-4">
           <Section
             title="Fonts"
-            info="A handful of fonts that read well, or your own. Font files you upload stay in this browser."
+            info={`A handful of fonts that read well, or your own. Font files you upload stay in ${here}.`}
           >
             <FontPicker />
           </Section>

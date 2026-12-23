@@ -11,6 +11,7 @@ import {
 import { useOpenInApps } from "@/components/OpenIn.tsx";
 import { DeclaredRows } from "@/components/settings/DeclaredRows.tsx";
 import { AccountPanel } from "@/features/account/AccountPanel.tsx";
+import { here } from "@/lib/here.ts";
 import { onCoreMachine } from "@/lib/same-machine.ts";
 import { usePreferences } from "@/state/preferences.tsx";
 import { BackupSection } from "./BackupSection.tsx";
@@ -34,7 +35,7 @@ export function GeneralPage() {
       <BackupSection />
       <Section
         title="Open in"
-        info={`Used by Open in terminal and Open in editor. Found on this machine${onCoreMachine() ? "" : "; greyed out here, because this browser is on another device"}.`}
+        info={`Used by Open in terminal and Open in editor. Found on this machine${onCoreMachine() ? "" : `; greyed out here, because ${here} is on another device`}.`}
       >
         <SettingsGroup>
           <OpenInRow kind="terminal" />

@@ -10,7 +10,7 @@ Inside, everything is as usual, except:
 
 - **Core's keys and records are not there:** the owner token, browser sessions, sign-ins to models, the secrets and their key, the yeses, the logs and Core's backups, all in `~/.workstation`, and the conversation store in `state/`.
 - **The settings can only be read.** Agents change a setting with the admin tools, which refuse what is the owner's to change.
-- **The installed app can only be read,** with its Node, its older versions, the link to the one that runs and the desktop app. It is apart from the folder Workstation is developed in ([The installed app](data-and-settings.md#the-installed-app)). The file of the command, `~/.local/bin/workstation`, can only be read too.
+- **The installed app can only be read,** with its Node, its older versions, the link to the one that runs and the desktop app. It is apart from the folder Workstation is developed in ([The installed app](data-and-settings.md#the-installed-app)). The file of the command, `~/.local/bin/workstation`, and the desktop app's entry among the applications can only be read too.
 - **Browsers' profiles are empty,** since they hold the sign-in to Workstation.
 - **Nothing else can be asked to run a program outside:** the desktop and its launchers, systemd, Docker, Podman, tmux and `sudo`. The desktop bus passes through a filter (`xdg-dbus-proxy`) that lets only the keyring and notifications through, because git and gh keep their sign-ins in the keyring.
 - **Core and other programs outside cannot be looked into** with a debugger or through `/proc`.
@@ -43,6 +43,18 @@ What is left: the page can look like something it is not, which is why the mark 
 What comes into Workstation itself waits for a yes on a card that says what it is: an add-on, an MCP server, a tool, a hook. A program for the whole computer needs `sudo`, which the fence does not have, so only the owner can install one. In a project's sandbox nothing lands outside the project's own folders and caches.
 
 What is left is a package in a project's folder, which is ordinary work, and a program in the owner's home folder, such as with `npm install --global`, in a project without the sandbox. Agents are told to ask before the second, and nothing enforces it: a file can get there in too many ways for a list of commands to hold, and one folder that can only be read would leave the others. Run in a sandbox is the answer where that matters.
+
+## The desktop app
+
+The desktop app holds a sign-in as a browser does, and it is a program that can be started with switches. So:
+
+- **What it keeps is out of agents' reach,** in `core/desktop`: its cookies, and the socket on which a second start speaks to the one that runs. The app moves that socket out of `/tmp` itself.
+- **It is started with three arguments and no others.** Anything else ends it before it opens a window or a port. What would make Node of it, or open its inspector by a signal or a variable, is taken out of the program (Electron's fuses).
+- **The page is a page:** in Chromium's sandbox, without Node, and with the few calls of `src/bridge.ts`, which the app answers only to the top frame of the owner's own Workstation.
+- **It loads from Core's address alone.** Links to other sites open in the owner's browser, and every other request is refused, another port of this computer included. Chromium itself asks Google for one thing, a dictionary, and only when the owner turned on Spell check.
+- **A preview has a window of its own,** with storage in memory, no answer from the bridge, and a bar that says Preview. The bar is the app's: agents wrote the page, and it could paint over anything in it. The page is given nothing it asks for, and opens no address outside ([Its window](parts.md#its-window)). A page that agents changed is held to Core's address with that. A whole copy's own Core is not: agents wrote that too, and it has the network as any program of theirs.
+
+An agent can start the app, but inside the fence it finds no sign-in and does not reach the window that is open. `apps/desktop/src/fence.test.ts` tries these on the packed app, `preview.test.ts` a preview whose page tries every way out, and `reach.test.ts` and `arguments.test.ts` the rules.
 
 ## A project's sandbox
 

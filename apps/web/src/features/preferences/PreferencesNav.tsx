@@ -50,6 +50,7 @@ import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { Avatar } from "@/components/Avatar.tsx";
 import { SkillIcon } from "@/components/icons.ts";
 import { ProjectIcon } from "@/components/ProjectIcon.tsx";
+import { HERE, worded } from "@/lib/here.ts";
 import { useProjectSettingsTarget } from "@/state/project-settings.ts";
 import {
   revealSetting,
@@ -108,7 +109,7 @@ export const NAV_TITLES: Record<PreferenceTab, string> = {
 };
 
 const PLACE_TITLES = {
-  client: "This browser",
+  client: HERE,
   machine: "Machine",
   projects: "Projects",
 } as const;
@@ -299,7 +300,7 @@ export function PreferencesNav({
           className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-1.5 pb-3"
         >
           {PREFERENCE_GROUPS.map((group) => (
-            <Group key={group.id} place={group.id} title={group.title}>
+            <Group key={group.id} place={group.id} title={worded(group.title)}>
               {PREFERENCE_TABS.filter(
                 (item) =>
                   item.group === group.id && SUB_PAGES[item.id] === undefined,

@@ -7,13 +7,14 @@ import {
   MonitorIcon,
   ServerIcon,
 } from "lucide-react";
+import { HERE } from "@/lib/here.ts";
 
 type Scope = "client" | "machine" | "project" | "conversation";
 
 export const SCOPES: Record<Scope, { icon: LucideIcon; label: string }> = {
   client: {
     icon: MonitorIcon,
-    label: "This browser",
+    label: HERE,
   },
   machine: {
     icon: ServerIcon,

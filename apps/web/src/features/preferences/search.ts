@@ -8,6 +8,7 @@ import {
   SETTINGS,
   type SettingDefinition,
 } from "@workstation/protocol/settings";
+import { HERE, worded } from "@/lib/here.ts";
 
 export type SearchEntry = {
   id: string;
@@ -149,14 +150,14 @@ export function searchEntries(projects: readonly Project[]): SearchEntry[] {
     id: `page.${page.id}`,
     title: page.id === "advanced" ? "General" : page.title,
     tab: page.id,
-    where: page.place === "client" ? "This browser" : "Machine",
+    where: page.place === "client" ? HERE : "Machine",
     words: PAGE_WORDS[page.id],
   }));
   const settings: SearchEntry[] = (SETTINGS as readonly SettingDefinition[])
     .filter((setting) => setting.hidden !== true)
     .map((setting) => ({
       id: `setting.${setting.key}`,
-      title: setting.title,
+      title: worded(setting.title),
       tab: setting.tab,
       where: titleOf(setting.tab),
       words: `${setting.description} ${setting.key.replace(/[.]/g, " ")} ${PAGE_WORDS[setting.tab]}`,

@@ -2,7 +2,6 @@
 // alone, also when a version is broken. And Core at rest stays small.
 import assert from "node:assert/strict";
 import { execFile, execFileSync } from "node:child_process";
-import { createHash } from "node:crypto";
 import {
   appendFileSync,
   constants,
@@ -21,7 +20,8 @@ import { after, before, test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 import { PROTOCOL_VERSION } from "@workstation/protocol";
 import { openFence } from "../fence/fence.ts";
-import { CODE } from "../storage/app.ts";
+import { CODE, type Download } from "../storage/app.ts";
+import { downloadOf } from "../storage/download.ts";
 import { pack } from "./pack.ts";
 
 /** What Core may hold when nothing happens, in MB. More of it means that something is loaded before it is needed. */
@@ -205,28 +205,33 @@ setInterval(() => {}, 1000);`,
   const file = join(base, "desk.tar.gz");
   execFileSync("tar", ["-C", from, "-czf", file, "app"]);
   const about = join(home, "app/current/package.json");
-  const offer = (sha256: string) =>
+  const offer = (desktop: Download) =>
     writeFileSync(
       about,
       JSON.stringify({
         ...JSON.parse(readFileSync(about, "utf8")),
-        desktop: {
-          ...{ version: "9.9.9", protocol: PROTOCOL_VERSION },
-          ...{ url: `file://${file}`, sha256 },
-        },
+        desktop,
       }),
     );
-  offer("0".repeat(64));
+  const meant = downloadOf(file);
+  assert.equal(meant.version, "9.9.9");
+  offer({ ...meant, sha256: "0".repeat(64) });
   assert.equal((await command("desktop", "install", "--yes")).ok, false);
-  offer(createHash("sha256").update(readFileSync(file)).digest("hex"));
+  offer(meant);
   const got = await command("desktop", "install", "--yes");
   assert.equal(got.ok, true, got.error);
+  const launcher = join(home, "app/workstation.desktop");
+  assert.match(
+    readFileSync(launcher, "utf8"),
+    /^Exec=".*\/app\/workstation" desktop open$/m,
+  );
   assert.equal((await command("desktop", "open")).ok, true);
   const { desktop } = await command("status");
   assert.equal(desktop?.running, true);
   assert.equal((await command("desktop", "close")).ok, true);
   assert.equal((await command("status")).desktop?.running, false);
   assert.equal((await command("desktop", "remove", "--yes")).ok, true);
+  assert.equal(existsSync(launcher), false);
   assert.equal((await core())?.running, true);
 });
 

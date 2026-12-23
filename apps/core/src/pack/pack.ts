@@ -26,10 +26,17 @@ import {
 } from "node:fs";
 import { createRequire } from "node:module";
 import { basename, dirname, join, relative } from "node:path";
+import { pathToFileURL } from "node:url";
 import { PROTOCOL_VERSION } from "@workstation/protocol";
 import { listLicences } from "../machine/licences.ts";
 import { LITTLE_MEMORY, LITTLE_MEMORY_ENV } from "../shared/little-memory.ts";
-import { PACKAGE_FORMAT, type Package } from "../storage/app.ts";
+import {
+  type Download,
+  PACKAGE_FORMAT,
+  type Package,
+  type Part,
+} from "../storage/app.ts";
+import { checksum } from "../storage/download.ts";
 import { BUNDLES, bundle, WHOLE } from "./bundle.ts";
 
 const ENV = Object.entries(LITTLE_MEMORY_ENV)
@@ -108,7 +115,7 @@ function takePackages(core: string, into: string): void {
 export async function pack(
   source: string,
   into: string,
-  from: Pick<Package, "commit" | "subject">,
+  from: Pick<Package, "commit" | "subject" | "desktop">,
   page = join(source, "apps/web/dist"),
 ): Promise<Package> {
   if (existsSync(into) && readdirSync(into).length > 0)
@@ -174,7 +181,6 @@ export function packFile(folder: string, into: string): string {
     `--transform=s,^${basename(folder)},${name},`,
     relative(dirname(folder), folder),
   ]);
-  const sum = createHash("sha256").update(readFileSync(file)).digest("hex");
-  writeFileSync(`${file}.sha256`, `${sum}  ${basename(file)}\n`);
+  writeFileSync(`${file}.sha256`, `${checksum(file)}  ${basename(file)}\n`);
   return file;
 }

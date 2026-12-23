@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self' file:; style-src 'self' file:"
+    />
+    <title>Workstation</title>
+    <link rel="stylesheet" href="screen.css" />
+  </head>
+  <body>
+    <main>
+      <svg width="48" height="48" viewBox="0 0 64 64" aria-hidden="true">
+        <path
+          d="M8 23.24A3 3 0 0 1 8.88 21.12L20.12 9.88A3 3 0 0 1 22.24 9L48.76 9A3 3 0 0 1 50.88 9.88L55.12 14.12A3 3 0 0 1 56 16.24L56 18.12A2.88 2.88 0 0 1 53.12 21L39.24 21A3 3 0 0 0 37.12 21.88L30.88 28.12A3 3 0 0 1 28.76 29L11 29A3 3 0 0 1 8 26Z"
+        />
+        <path
+          d="M8 40A3 3 0 0 1 11 37L32.07 37A3 3 0 0 0 34.19 36.12L40.44 29.88A3 3 0 0 1 42.56 29L53 29A3 3 0 0 1 56 32L56 40.76A3 3 0 0 1 55.12 42.88L43.88 54.12A3 3 0 0 1 41.76 55L15.24 55A3 3 0 0 1 13.12 54.12L8.88 49.88A3 3 0 0 1 8 47.76Z"
+        />
+      </svg>
+      <h1 id="title">Workstation</h1>
+      <p id="text"></p>
+      <p id="problem" role="alert" hidden></p>
+      <div id="busy" role="status" hidden>
+        <span id="busy-text"></span>
+        <progress id="part" max="1" aria-labelledby="busy-text"></progress>
+      </div>
+      <button id="button" type="button" hidden></button>
+    </main>
+    <script src="screen.js"></script>
+  </body>
+</html>

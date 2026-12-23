@@ -218,7 +218,7 @@ export async function healthy(
   const deadline = Date.now() + timeoutMs;
   let last = "Core did not start.";
   while (Date.now() < deadline) {
-    await sleep(2000);
+    await sleep(250);
     const now = runningCore(home);
     if (now === undefined) {
       last = "No Core is running.";

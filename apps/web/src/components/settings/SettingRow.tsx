@@ -13,6 +13,8 @@ import {
   Textarea,
 } from "@workstation/ui";
 import { useEffect, useState } from "react";
+import { desktopApp } from "@/lib/desktop-app.ts";
+import { worded } from "@/lib/here.ts";
 import {
   allowNotifications,
   notificationProblem,
@@ -31,7 +33,8 @@ export function SettingRow({ setting }: { setting: SettingDefinition }) {
     if (checked && key === "notifications.desktop") {
       if (!(await allowNotifications())) {
         setProblem(
-          notificationProblem() ?? "The browser did not allow notifications.",
+          notificationProblem() ??
+            worded("The browser did not allow notifications."),
         );
         return;
       }
@@ -42,10 +45,11 @@ export function SettingRow({ setting }: { setting: SettingDefinition }) {
   return (
     <SettingsRow
       data-setting={setting.key}
-      label={setting.title}
+      label={worded(setting.title)}
       htmlFor={id}
       info={[
-        setting.description,
+        worded(setting.description),
+        ...appNotes(setting.key),
         ...scopeLines(setting.scopes, setting.applies),
       ]
         .filter(Boolean)
@@ -68,7 +72,7 @@ export function SettingRow({ setting }: { setting: SettingDefinition }) {
       {setting.type === "string" ? (
         <StringSetting
           id={id}
-          label={setting.title}
+          label={worded(setting.title)}
           value={typeof value === "string" ? value : ""}
           maxLength={setting.maxLength}
           onSave={(next) => void preferences.set(key, next)}
@@ -85,6 +89,14 @@ export function SettingRow({ setting }: { setting: SettingDefinition }) {
     </SettingsRow>
   );
 }
+
+/** What only holds in the desktop app: a browser has its dictionary already. */
+const appNotes = (key: string) =>
+  key === "appearance.spellCheck" && desktopApp !== undefined
+    ? [
+        "The first time, the app gets a dictionary for the computer's language from Google, about half a megabyte.",
+      ]
+    : [];
 
 const OWN = "own-number";
 
@@ -107,7 +119,7 @@ function ChoiceSetting({
     return (
       <SettingSelect
         {...(id === undefined ? {} : { id })}
-        label={setting.title}
+        label={worded(setting.title)}
         value={value}
         items={
           range === undefined

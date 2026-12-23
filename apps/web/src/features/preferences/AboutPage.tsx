@@ -19,6 +19,7 @@ import { version as reactVersion, useState } from "react";
 import { Logo } from "@/components/Logo.tsx";
 import { Fact } from "@/components/settings/DeclaredRows.tsx";
 import { read, request } from "@/lib/api.ts";
+import { here } from "@/lib/here.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
 import { version as webVersion } from "../../../package.json";
 import { Previews } from "./Previews.tsx";
@@ -57,7 +58,7 @@ export function AboutPage() {
       <Section title="Version">
         <SettingsGroup>
           <Fact title="Web" action={<Mono>{webVersion}</Mono>}>
-            Running in this browser.
+            Running in {here}.
           </Fact>
           <Fact
             title="Core"

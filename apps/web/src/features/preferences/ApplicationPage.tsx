@@ -7,6 +7,7 @@ import { ChevronRightIcon } from "lucide-react";
 import { DeclaredRows, Fact } from "@/components/settings/DeclaredRows.tsx";
 import { useFetched } from "@/lib/use-fetched.ts";
 import { version as webVersion } from "../../../package.json";
+import { DesktopSection } from "./DesktopSection.tsx";
 
 export function ApplicationPage({
   onTab,
@@ -32,6 +33,7 @@ export function ApplicationPage({
           <DeclaredRows keys={["application.keepAwake"]} />
         </SettingsGroup>
       </Section>
+      <DesktopSection />
       <Section title="About">
         <SettingsGroup>
           <Fact

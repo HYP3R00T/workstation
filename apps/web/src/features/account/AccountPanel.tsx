@@ -6,6 +6,7 @@ import { LogOutIcon } from "lucide-react";
 import { useState } from "react";
 import { agoInWords } from "@/lib/ago.ts";
 import { call } from "@/lib/api.ts";
+import { HERE, here } from "@/lib/here.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
 import { shortClient } from "./format.ts";
 import { signOut } from "./sign-out.ts";
@@ -69,7 +70,7 @@ export function AccountPanel() {
                 >
                   {shortClient(session.client)}
                   {session.current ? (
-                    <Badge className="ml-2">This browser</Badge>
+                    <Badge className="ml-2">{HERE}</Badge>
                   ) : null}
                 </Hint>
                 <p className="text-xs text-muted-foreground">
@@ -79,9 +80,7 @@ export function AccountPanel() {
               </div>
               <IconButton
                 danger
-                label={
-                  session.current ? "Sign out of this browser" : "Sign it out"
-                }
+                label={session.current ? `Sign out of ${here}` : "Sign it out"}
                 side="left"
                 onClick={() =>
                   void (session.current ? signOut() : revoke(session))
