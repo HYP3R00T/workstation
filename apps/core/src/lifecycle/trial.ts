@@ -16,7 +16,14 @@ import {
 import { dataUserHome, type Home } from "../storage/home.ts";
 import { type Finished, finished } from "../worktrees/finished.ts";
 import { isApp } from "./app.ts";
-import { keepLeft, type Left, leftOf, type Trial, trialOf } from "./left.ts";
+import {
+  finishSwitch,
+  keepLeft,
+  type Left,
+  leftOf,
+  type Trial,
+  trialOf,
+} from "./left.ts";
 import { changed, marksOf, newestIn, writtenSince } from "./marks.ts";
 import {
   dataFolderOf,
@@ -131,6 +138,8 @@ export function asideText({ data, messages, aside }: WayBack): string {
 /** Makes the version on trial the one that is installed. The one from before stays, for `workstation back`. */
 export async function keepTrial(home: Home): Promise<Outcome> {
   const app = appAt(home.app);
+  // A way back that was cut off before its version ran is taken back.
+  await finishSwitch(app, trialOf(app) !== undefined);
   const trial = trialOf(app);
   const left = leftOf(app);
   if (trial === undefined || left === undefined)

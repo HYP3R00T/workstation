@@ -29,14 +29,14 @@ import { installedDesktop, matchDesktop, type Report } from "./desktop.ts";
 import { bringDesktop } from "./desktop-build.ts";
 import {
   allLeft,
-  beforeOf,
+  finishSwitch,
   forgetTrial,
   keepLeft,
   type Left,
   leftOf,
   trialOf,
 } from "./left.ts";
-import { makeVersion, prepareApp, tryOut } from "./make.ts";
+import { flushVersion, makeVersion, prepareApp, tryOut } from "./make.ts";
 import { finishRestore, prepareRestore, type Restored } from "./restore.ts";
 import {
   dataFolderOf,
@@ -52,14 +52,15 @@ import { beginTrial, heldByTrial, planTrial, wayBack } from "./trial.ts";
 const KEEP = 3;
 
 /** Removes old versions, never the one that runs or the one to go back to. */
-function prune(app: App, keep: string[]): void {
+function prune(app: App, keep: Set<string | undefined>): void {
   const old = readdirSync(app.versions)
     .map((name) => join(app.versions, name))
-    .filter((folder) => !keep.includes(folder))
+    .filter((folder) => !keep.has(folder))
     .sort((a, b) =>
       (packageIn(b)?.builtAt ?? "").localeCompare(packageIn(a)?.builtAt ?? ""),
     );
-  for (const folder of old.slice(Math.max(0, KEEP - keep.length)))
+  const kept = [...keep].filter((folder) => folder !== undefined).length;
+  for (const folder of old.slice(Math.max(0, KEEP - kept)))
     rmSync(folder, { recursive: true, force: true });
 }
 
@@ -84,7 +85,7 @@ async function move(work: Move): Promise<{ problem?: string; said: string }> {
   if (core === undefined) await finishRestore(home);
   const commit = from === undefined ? undefined : packageIn(from)?.commit;
   const env = core?.env ?? process.env;
-  const before = beforeOf(app)?.folder;
+  const before = versionAt(app, "previous")?.folder;
   const former = leftOf(app);
   const data = await dataFolderOf(home, core, dataUserHome(home));
   // Checked and unpacked before anything stops.
@@ -150,20 +151,22 @@ async function move(work: Move): Promise<{ problem?: string; said: string }> {
         ...left,
         former: former && { ...former, former: undefined },
       });
-    await point(app, to, from);
+    await point(app, to, from, back);
   } catch (error) {
-    if (from !== undefined) await point(app, from, before).catch(() => {});
+    if (from !== undefined)
+      await point(app, from, before, true).catch(() => {});
     if (left !== undefined) await keepLeft(app, former).catch(() => {});
     await restored?.revert();
     return stay(`The switch failed: ${tail(error)}`);
   }
   /** The new version runs, so nothing goes back to the one before that any more. */
   const settled = async () => {
-    // Without it there is one more to choose from, which does no harm.
-    if (left !== undefined) await keepLeft(app, left).catch(() => {});
     // The trial is over.
     if (back && former?.trial !== undefined)
-      await forgetTrial(app).catch(() => {});
+      return forgetTrial(app).catch(() => {});
+    // Without it there is one more to choose from, which does no harm.
+    const now = left ?? (former?.former && { ...former, former: undefined });
+    if (now !== undefined) await keepLeft(app, now).catch(() => {});
   };
   if (core === undefined && !back && !work.trial) {
     await settled();
@@ -193,7 +196,7 @@ async function move(work: Move): Promise<{ problem?: string; said: string }> {
     } catch (error) {
       written = ` The backup ${backup} could not be put back: ${tail(error)}`;
     }
-  await point(app, from, before);
+  await point(app, from, before, true);
   if (left !== undefined) await keepLeft(app, former);
   await restored?.revert();
   if (core === undefined)
@@ -226,7 +229,7 @@ async function settle(
   // Going back from a trial ends what is known of it.
   const known = allLeft(leftOf(app));
   if (core !== undefined && !isApp(core, home)) {
-    await point(app, to, from?.folder);
+    await point(app, to, from?.folder, back);
     return {
       ...{ ok: true, step: "done", ...steps },
       detail: `${what}. Workstation still runs from ${core.cwd}: stop it there, then: workstation start`,
@@ -253,10 +256,10 @@ async function settle(
   const older = leftOf(app)?.trial?.before;
   prune(
     app,
-    [
+    new Set([
       ...[to, from?.folder, versionAt(app, "previous")?.folder],
       older && join(app.versions, older.slice(0, 12)),
-    ].filter((folder) => folder !== undefined),
+    ]),
   );
   const start =
     core === undefined && !back && !trial ? " Start it: workstation start" : "";
@@ -277,10 +280,11 @@ async function settle(
  */
 export async function goBack(home: Home, asked = false): Promise<Outcome> {
   const app = appAt(home.app);
+  await finishSwitch(app, true);
   if (leftOf(app)?.trial !== undefined && trialOf(app) === undefined)
     return endedTrial(home, app);
   const withData = asked || (await wayBack(home))?.data === true;
-  const to = beforeOf(app);
+  const to = versionAt(app, "previous");
   if (to === undefined)
     return {
       ok: false,
@@ -315,6 +319,7 @@ async function endedTrial(home: Home, app: App): Promise<Outcome> {
 
 /** No other version comes while one is on trial; what one that is over left behind goes. */
 async function noTrial(app: App): Promise<Outcome | undefined> {
+  await finishSwitch(app);
   const held = heldByTrial(app);
   if (held !== undefined) return { ok: false, step: "start", detail: held };
   await forgetTrial(app);
@@ -353,6 +358,7 @@ export async function installPackage(
     rmSync(folder, { recursive: true, force: true });
     return { ok: false, step: "build", detail: problem };
   }
+  await flushVersion(app, folder);
   await writeCommand(home);
   report("move");
   return settle(home, app, folder, { report });

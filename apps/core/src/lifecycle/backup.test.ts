@@ -239,3 +239,18 @@ test("only daily backups are thinned out, and never inside what they copy", asyn
     /inside the folder/,
   );
 });
+
+test("one of the same second replaces none: it may be a way back", async () => {
+  const { home, data } = core;
+  const into = join(base, "same-second");
+  const make = () => makeBackup({ home, data, into, now: new Date(5000) });
+  const first = await make();
+  const was = await readFile(first);
+  const second = await make();
+  assert.notEqual(second, first);
+  assert.deepEqual(await readFile(first), was);
+  assert.deepEqual(
+    (await listBackups(into)).map(({ name }) => join(into, name)),
+    [second, first],
+  );
+});

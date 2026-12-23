@@ -27,6 +27,7 @@ import {
   packageIn,
   readJson,
 } from "../storage/app.ts";
+import { flush, flushAll } from "../storage/flush.ts";
 import { type Home, writePrivateFile } from "../storage/home.ts";
 import { finished } from "../worktrees/finished.ts";
 import { pageProblem } from "./app.ts";
@@ -35,6 +36,12 @@ import type { Report } from "./desktop.ts";
 import { git, tail } from "./swap.ts";
 
 const MAIN = "main";
+
+/** On the disk before a link leads to it. */
+export async function flushVersion(app: App, folder: string): Promise<void> {
+  await flushAll(folder);
+  await flush(app.versions);
+}
 
 /** The app of a machine folder, laid out when there is none, for building from `source`. */
 export async function prepareApp(
@@ -177,6 +184,7 @@ export async function makeVersion(
     const problem = await tryOut(app, folder);
     if (problem !== undefined) throw new Error(problem);
     rmSync(app.build, { recursive: true, force: true });
+    await flushVersion(app, folder);
     return folder;
   } catch (error) {
     rmSync(folder, { recursive: true, force: true });

@@ -1,13 +1,20 @@
 // The installed app as programs apart from Core handle it: which version runs, starting it, and telling whether it runs
 // well. Moving it to another version is update.ts, taking it away uninstall.ts.
 
-import { chmodSync, mkdirSync, rmSync, symlinkSync } from "node:fs";
+import {
+  chmodSync,
+  mkdirSync,
+  readlinkSync,
+  rmSync,
+  symlinkSync,
+} from "node:fs";
 import { rename } from "node:fs/promises";
 import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { originAt, PAGE_PORT } from "../shared/address.ts";
 import { quote } from "../shared/shell.ts";
-import { type App, appAt } from "../storage/app.ts";
+import { type App, appAt, readJson } from "../storage/app.ts";
+import { flush } from "../storage/flush.ts";
 import { type Home, isUsual, writePrivateFile } from "../storage/home.ts";
 import { webIsOn } from "../storage/web-switch.ts";
 import { workOf } from "./memory.ts";
@@ -35,25 +42,78 @@ export async function writeCommand(home: Home): Promise<void> {
   chmodSync(home.command, 0o755);
 }
 
-/** Makes `folder` the version that runs, and `before` the one to go back to. */
+type Links = { current?: string | undefined; previous?: string | undefined };
+
+/** The links are moving (`links.json`, beside them): from where, and to where. */
+type Moving = { from: Links; to: Links; back: boolean };
+
+const movingFile = (app: App) => join(app.root, "links.json");
+
+const linksOf = (app: App): Links => {
+  const at = (link: string) => {
+    try {
+      return basename(readlinkSync(link));
+    } catch {
+      return undefined;
+    }
+  };
+  return { current: at(app.current), previous: at(app.previous) };
+};
+
+/** The link that then leads where the other does goes first: in between the command takes either, and gets one version. */
+async function setLinks(app: App, to: Links): Promise<void> {
+  for (const link of to.previous === linksOf(app).current
+    ? (["previous", "current"] as const)
+    : (["current", "previous"] as const)) {
+    const name = to[link];
+    if (name === undefined) rmSync(app[link], { force: true });
+    else {
+      const next = `${app[link]}.next`;
+      rmSync(next, { force: true });
+      symlinkSync(join("versions", name), next);
+      await rename(next, app[link]);
+    }
+    await flush(app.root);
+  }
+  rmSync(movingFile(app), { force: true });
+  await flush(app.root);
+}
+
+/**
+ * Makes `folder` the version that runs, and `before` the one to go back to; `back` when this is the way back itself. It
+ * is written down first, so a move that is cut off between the two links is known for what it is.
+ */
 export async function point(
   app: App,
   folder: string,
   before: string | undefined,
+  back = false,
 ): Promise<void> {
-  for (const [link, to] of [
-    ["previous", before],
-    ["current", folder],
-  ] as const) {
-    if (to === undefined) {
-      rmSync(app[link], { force: true });
-      continue;
-    }
-    const next = `${app[link]}.next`;
-    rmSync(next, { force: true });
-    symlinkSync(join("versions", basename(to)), next);
-    await rename(next, app[link]);
-  }
+  const to = {
+    current: basename(folder),
+    previous: before && basename(before),
+  };
+  await writePrivateFile(
+    movingFile(app),
+    `${JSON.stringify({ from: linksOf(app), to, back } satisfies Moving)}\n`,
+  );
+  await flush(app.root);
+  await setLinks(app, to);
+}
+
+/**
+ * After a move of the links that was cut off. With both in place only the note was left. A new version that nothing leads to yet was not started either, so that
+ * move is taken back; the rest is done. The way back is taken back too when the owner asks for it `again`: then all of
+ * it follows.
+ */
+export async function finishPoint(app: App, again = false): Promise<void> {
+  const moving = readJson<Moving>(movingFile(app));
+  if (moving === undefined) return;
+  const { from, to, back } = moving;
+  const now = linksOf(app);
+  const landed = now.current === to.current && now.previous === to.previous;
+  const undo = !landed && (back ? again : now.current !== to.current);
+  await setLinks(app, undo ? from : to);
 }
 
 /** How the app's Core is started, with what of `env` is meant for it. */

@@ -4,8 +4,9 @@
 import { rmSync } from "node:fs";
 import { join } from "node:path";
 import { type App, packageIn, readJson, versionAt } from "../storage/app.ts";
+import { flush } from "../storage/flush.ts";
 import { writePrivateFile } from "../storage/home.ts";
-import { point } from "./app.ts";
+import { finishPoint, point } from "./app.ts";
 import type { Marks } from "./marks.ts";
 
 export type Left = {
@@ -43,6 +44,7 @@ export async function keepLeft(
 ): Promise<void> {
   if (left === undefined) rmSync(fileOf(app), { force: true });
   else await writePrivateFile(fileOf(app), `${JSON.stringify(left)}\n`);
+  await flush(app.root);
 }
 
 /** What was left, newest first. */
@@ -62,33 +64,35 @@ export function trialOf(app: App): Trial | undefined {
     : undefined;
 }
 
-/** What a trial that is over wrote down goes, and the ways back are what they were before it. */
+/**
+ * What a trial that is over wrote down goes, and the ways back are what they were before it. The links first: cut off in
+ * between, the rest is done by what comes next.
+ */
 export async function forgetTrial(app: App): Promise<void> {
   const trial = leftOf(app)?.trial;
   const now = versionAt(app, "current");
   if (trial === undefined || now === undefined) return;
-  await keepLeft(app, trial.former);
   const before = trial.before && folderOf(app, trial.before);
   await point(
     app,
     now.folder,
     before && packageIn(before) !== undefined ? before : undefined,
   );
+  await keepLeft(app, trial.former);
 }
 
 /**
- * The version from before. A switch that was cut off between its two links has both lead to one version: then what was
- * left says which it is.
+ * After a switch that was cut off, before anything else moves the app: the links lead where they were meant to
+ * (`finishPoint`), and when the version that was to be left is still the one that runs, nothing was left. A trial that
+ * is over is forgotten by itself (`forgetTrial`).
  */
-export function beforeOf(app: App): ReturnType<typeof versionAt> {
-  const now = versionAt(app, "current");
-  const before = versionAt(app, "previous");
-  if (before?.folder !== now?.folder) return before;
-  const commit = allLeft(leftOf(app)).find(
-    (one) => one.commit !== now?.commit,
-  )?.commit;
-  if (commit === undefined) return undefined;
-  const folder = folderOf(app, commit);
-  const about = packageIn(folder);
-  return about && { folder, ...about };
+export async function finishSwitch(app: App, again = false): Promise<void> {
+  await finishPoint(app, again);
+  const left = leftOf(app);
+  if (
+    left?.former !== undefined &&
+    left.trial === undefined &&
+    left.commit === versionAt(app, "current")?.commit
+  )
+    await keepLeft(app, left.former);
 }

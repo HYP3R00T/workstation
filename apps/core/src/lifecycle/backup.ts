@@ -25,13 +25,14 @@ import { promisify } from "node:util";
 import { durableVersion } from "../engine/durable-info.ts";
 import { needSystemProgram } from "../fence/system-programs.ts";
 import { copyDatabase, STUDIO_DATABASE } from "../storage/database-copy.ts";
+import { flush } from "../storage/flush.ts";
 import type { DataFolder, Home } from "../storage/home.ts";
 
 const FORMAT = 1;
 export const STORE = "durable.sqlite";
 const MANIFEST = "manifest.json";
 const NAME =
-  /^workstation-(\d{4}-\d\d-\d\d)T(\d\d)-(\d\d)-(\d\d)(-daily|-update)?\.tar\.gz$/;
+  /^workstation-(\d{4}-\d\d-\d\d)T(\d\d)-(\d\d)-(\d\d)(-daily|-update)?(?:-(\d+))?\.tar\.gz$/;
 
 /** Folders that are built or installed again from what is beside them. */
 /** A studio's database with the files SQLite keeps beside it. */
@@ -78,18 +79,21 @@ const tar = (args: readonly string[]) =>
 export async function listBackups(folder: string): Promise<BackupFile[]> {
   const found = [];
   for (const name of await readdir(folder).catch(() => [] as string[])) {
-    const [, day, h, m, s, kind] = NAME.exec(name) ?? [];
+    const [, day, h, m, s, kind, count] = NAME.exec(name) ?? [];
     if (day === undefined) continue;
     const { size } = await stat(join(folder, name));
     found.push({
       name,
+      count: Number(count ?? 1),
       at: Date.parse(`${day}T${h}:${m}:${s}Z`),
       size,
       daily: kind === "-daily",
       update: kind === "-update",
     });
   }
-  return found.sort((a, b) => b.at - a.at);
+  return found
+    .sort((a, b) => b.at - a.at || b.count - a.count)
+    .map(({ count: _, ...file }) => file);
 }
 
 async function sha256(path: string): Promise<string> {
@@ -199,7 +203,11 @@ export async function makeBackup(options: {
       join(stage, "list"),
       paths.map((path) => `${join(folder, path)}\0`).join(""),
     );
-    const name = `workstation-${now.toISOString().slice(0, 19).replaceAll(":", "-")}${kind === undefined ? "" : `-${kind}`}.tar.gz`;
+    // The name says the second. One of the same second may be a way back, so it is never replaced.
+    const start = `workstation-${now.toISOString().slice(0, 19).replaceAll(":", "-")}${kind === undefined ? "" : `-${kind}`}`;
+    let name = `${start}.tar.gz`;
+    for (let count = 2; existsSync(join(into, name)); count++)
+      name = `${start}-${count}.tar.gz`;
     const part = join(stage, "part");
     await tar([
       "-czf",
@@ -230,6 +238,7 @@ export async function makeBackup(options: {
     const written = await open(part, "r+");
     await written.sync().finally(() => written.close());
     await rename(part, join(into, name));
+    await flush(into);
     if (kind !== undefined && options.keep !== undefined)
       for (const old of (await listBackups(into))
         .filter((item) => item[kind])

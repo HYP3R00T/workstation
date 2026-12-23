@@ -20,6 +20,7 @@ export async function uninstall(home: Home): Promise<void> {
     ...[app.current, app.previous, app.about, app.versions],
     join(app.root, "from-source"),
     join(app.root, "left.json"),
+    join(app.root, "links.json"),
     home.staging,
   ])
     rmSync(path, { recursive: true, force: true });
