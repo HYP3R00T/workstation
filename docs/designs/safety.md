@@ -13,12 +13,13 @@ Inside, everything is as usual, except:
 - **The installed app can only be read,** with its Node, its older versions, the link to the one that runs and the desktop app. It is apart from the folder Workstation is developed in ([The installed app](data-and-settings.md#the-installed-app)). The file of the command, `~/.local/bin/workstation`, and the desktop app's entry among the applications can only be read too.
 - **Browsers' profiles are empty,** since they hold the sign-in to Workstation.
 - **Only the devices work needs are there** (`fence/devices.ts`): those every program expects, such as `/dev/null`, terminals of its own, and the graphics cards for computing and drawing. The camera, the microphones, the owner's terminals, disks and what makes a virtual keyboard or mouse are not, and neither is a device that is plugged in later. The file tools open no device at all.
+- **Sound can be played and not recorded.** The sound server runs outside and does everything for everyone who reaches it: it records, shows the camera, and loads modules, one of which opens it to the network. So its own sockets are not there. Programs find one of Core's, where each command passes a filter and only what playing needs goes on (`fence/sound-filter.ts`). The filter is a process that runs only while something plays.
 - **Nothing else can be asked to run a program outside:** the desktop and its launchers, systemd, Docker, Podman, tmux, Herdr, the ssh server systemd keeps for this computer itself, a browser that is open, and `sudo`. The desktop bus passes through a filter (`xdg-dbus-proxy`) that lets only the keyring and notifications through, because git and gh keep their sign-ins in the keyring.
 - **Core and other programs outside cannot be looked into** with a debugger or through `/proc`.
 
 Core notes where it runs in two places. `~/.workstation/core.json` is for any program to read. A program that then sends the owner token there, or stops that process, goes by `core/running.json`, which agents cannot reach: a read-only file stays read-only for a program only until Core writes it anew.
 
-The few programs Core starts outside it (bubblewrap itself and the bus filter, systemd, tar, the file manager and the file picker) are taken only from folders that the owner's account cannot change, by their full path (`system-programs.ts`). Core's PATH begins with folders an agent can write, such as `~/.local/bin`, and a program left there under one of those names would otherwise run with everything the owner has.
+The few programs Core starts outside it (bubblewrap itself and the filters for the bus and for sound, systemd, tar, the file manager and the file picker) are taken only from folders that the owner's account cannot change, by their full path (`system-programs.ts`). Core's PATH begins with folders an agent can write, such as `~/.local/bin`, and a program left there under one of those names would otherwise run with everything the owner has.
 
 When a command fails for one of these reasons, its output says so and tells the agent to ask the person.
 
@@ -114,7 +115,7 @@ A studio's process runs in a sandbox of its own, made from what its `studio.json
 - **The sites it named**, through the same proxy as a project's. One that names none has no network at all.
 - **What the programs it named keep under their own name**, such as `~/.config/ffmpeg`. The keyring stays shut. For `gh`, Core hands over `gh`'s own sign-in alone.
 - **The programs themselves**, and Workstation's code, to read.
-- **The sound server**, for one that asks for `sound`: the PipeWire and PulseAudio sockets alone, with the desktop bus still shut. It can play sound, and could record from a microphone through the same server.
+- **The speakers**, for one that asks for `sound`, through the same filter as every program in the fence. It cannot record.
 
 It does not get Core's environment, where keys may be. Its build cannot take in files from elsewhere either. What it was refused on the network is among its errors.
 

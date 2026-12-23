@@ -110,9 +110,7 @@ export function wordsOf(asks: Asks): string[] {
       ({ studio, offer, change = false, why: reason }) =>
         `${change ? "Use and change" : "Use"} ${offer} of the studio ${studio}${why(reason)}`,
     ),
-    ...(asks.sound === true
-      ? ["Use this computer's sound: play it, and it could also record"]
-      : []),
+    ...(asks.sound === true ? ["Play sound"] : []),
     ...(asks.agents ? ["Give work to your agents, who may do more"] : []),
   ];
 }

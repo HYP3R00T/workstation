@@ -23,13 +23,14 @@ import { dirname, join } from "node:path";
 import { devices } from "./devices.ts";
 import { guardedPaths, realSync, within } from "./guard.ts";
 import { boxed, joins, type Sandbox, sandboxOf } from "./sandbox.ts";
+import { openSound, SOUND } from "./sound.ts";
 import { systemProgram } from "./system-programs.ts";
 
 export type FenceState = { on: true } | { on: false; why: string };
 
 let state: FenceState | undefined;
 let bwrap = "bwrap";
-/** Holds the filtered way to the desktop bus, and copies of a few system files. */
+/** Holds the filtered ways to the desktop bus and to the sound server, and copies of a few system files. */
 let place: string | undefined;
 let bus: ChildProcess | undefined;
 
@@ -38,10 +39,8 @@ const RUNTIME = process.env.XDG_RUNTIME_DIR;
 const BOX_KEPT = /^(gnupg|keyring|p11-kit|pnpm-.*)$/;
 const LIMITED_KEPT = /^keyring$/;
 const ALONE_KEPT = /^$/;
-/** Alone, with the way to the sound server: PipeWire's own socket and that of its PulseAudio server. */
-const SOUND_KEPT = /^(pulse|pipewire-0)$/;
 /** What programs may use of the folder where the desktop's sockets are. */
-const RUNTIME_KEPT = /^(pulse|pipewire-0|gnupg|keyring|p11-kit|pnpm-.*|dconf)$/;
+const RUNTIME_KEPT = /^(gnupg|keyring|p11-kit|pnpm-.*|dconf)$/;
 /** On the desktop bus: passwords kept in the keyring, which git and gh use, and notifications. */
 const BUS_NAMES = ["org.freedesktop.secrets", "org.freedesktop.Notifications"];
 const SSH = "/etc/ssh/ssh_config.d";
@@ -91,6 +90,7 @@ export async function openFence(): Promise<FenceState> {
   });
   copySshConfig(place);
   await openBus(place);
+  if (RUNTIME !== undefined) await openSound(join(place, "sound"), RUNTIME);
   state = { on: true };
   return state;
 }
@@ -231,6 +231,7 @@ function tellers(): string[] {
 function mounts(
   box: ReturnType<typeof boxed> | undefined,
   keep = RUNTIME_KEPT,
+  sound = false,
 ): string[] {
   const args = box === undefined ? ["--bind", "/", "/", ...devices()] : [];
   // The sandbox comes first, so that what the fence takes out stays out, also in a folder it may change.
@@ -240,13 +241,10 @@ function mounts(
     args.push("--perms", "0700", "--tmpfs", RUNTIME);
     for (const name of kept)
       args.push("--bind-try", join(RUNTIME, name), join(RUNTIME, name));
-    if (
-      bus?.exitCode === null &&
-      place !== undefined &&
-      keep !== ALONE_KEPT &&
-      keep !== SOUND_KEPT
-    )
+    if (bus?.exitCode === null && place !== undefined && keep !== ALONE_KEPT)
       args.push("--bind", join(place, "bus"), join(RUNTIME, "bus"));
+    if (sound && place !== undefined)
+      args.push("--bind-try", join(place, "sound"), join(RUNTIME, SOUND));
   }
   if (place !== undefined && existsSync(join(place, "ssh")))
     args.push("--ro-bind", join(place, "ssh"), SSH);
@@ -323,12 +321,11 @@ export function fenced(
         sandbox && boxed({ ...sandbox, write: [...sandbox.write, ...write] }),
         sandbox &&
           (sandbox.alone === true
-            ? sandbox.sound === true
-              ? SOUND_KEPT
-              : ALONE_KEPT
+            ? ALONE_KEPT
             : sandbox.sites === undefined
               ? BOX_KEPT
               : LIMITED_KEPT),
+        sandbox === undefined || sandbox.sound === true,
       ),
       ...open.flatMap((path) => ["--bind", path, path]),
       ...(sandbox !== undefined && closed(sandbox) ? ["--unshare-net"] : []),

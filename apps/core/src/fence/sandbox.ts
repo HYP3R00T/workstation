@@ -29,7 +29,7 @@ export type Sandbox = {
   sites?: readonly string[] | undefined;
   /** Of the owner's home, only what `read` and `write` name is there, and nothing they are signed in to: a studio's. */
   alone?: boolean;
-  /** It keeps the way to the sound server, for a studio that plays sound. */
+  /** It plays sound (sound.ts). */
   sound?: boolean;
 };
 
