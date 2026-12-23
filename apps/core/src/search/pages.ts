@@ -7,10 +7,10 @@ import { readOpen } from "../fence/guard.ts";
 import { queries, SNIPPET } from "../shared/search-words.ts";
 import { type Row, together, type Vectors } from "./vectors.ts";
 
-export type FoundPage = { path: string; line: number; snippet: string };
+export type PagePlace = { path: string; line: number; snippet: string };
 
 const SOURCE = "pages";
-const TEXT = /\.(md|mdx|markdown|txt|rst|org|adoc)$/i;
+export const TEXT = /\.(md|mdx|markdown|txt|rst|org|adoc)$/i;
 /** What is made or fetched, never written for a reader here. */
 const NOT_HERE =
   /^(\..*|node_modules|vendor|dist|build|out|target|coverage|venv|__pycache__)$/;
@@ -78,7 +78,8 @@ export class Pages {
     query: string,
     files: readonly string[],
     limit: number,
-  ): Promise<FoundPage[]> {
+    typing = false,
+  ): Promise<PagePlace[]> {
     const read = this.#queue.then(() => this.#read(files));
     this.#queue = read.catch(() => {});
     await read;
@@ -87,7 +88,7 @@ export class Pages {
     const select = this.#db.prepare(
       "SELECT rowid FROM pages WHERE pages MATCH ? AND path IN (SELECT value FROM json_each(?)) ORDER BY bm25(pages) LIMIT ?",
     );
-    const asked = queries(query);
+    const asked = queries(query, typing);
     for (const expression of asked)
       for (const { rowid } of select.all(expression, among, limit) as {
         rowid: number;

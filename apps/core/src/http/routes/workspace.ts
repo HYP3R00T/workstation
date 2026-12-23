@@ -38,6 +38,16 @@ export function workspaceRoutes({ on, options }: Api): void {
       ),
     };
   });
+  // Notes and documents, asked for apart: reading many new ones must not hold up what was said.
+  on("GET", "/api/search/pages", async (c) => ({
+    found: await conversation.search.findPages(
+      (c.query("q") ?? "").slice(0, 200),
+      8,
+    ),
+  }));
+  on("GET", "/api/search/page", (c) =>
+    conversation.search.page(c.query("path") ?? ""),
+  );
   on("GET", "/api/search/meaning", () => meaning().state());
   on("PUT", "/api/search/meaning", async (c) =>
     meaning().set((await c.body(SetMeaningSearch)).on),

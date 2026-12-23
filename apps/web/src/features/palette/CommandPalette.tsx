@@ -1,4 +1,4 @@
-// The palette (Mod+K): typing finds studios, threads, what was said in them, and commands, grouped by kind; empty, it lists the commands that
+// The palette (Mod+K): typing finds studios, threads, what was said in them, notes and documents, and commands, grouped by kind; empty, it lists the commands that
 // apply here with their keys.
 // One line per row: category icon, title (matched letters bold), then the category and keys on the right.
 
@@ -17,6 +17,7 @@ import {
 import {
   CommandIcon,
   CornerDownLeftIcon,
+  FileTextIcon,
   FolderIcon,
   LayoutGridIcon,
   type LucideIcon,
@@ -38,7 +39,7 @@ import type { Command } from "@/commands/registry.ts";
 import { highlightRuns, searchCommands } from "@/commands/search.ts";
 import { Snippet } from "@/components/Snippet.tsx";
 import { type RunState, statusOf } from "@/state/run-state.ts";
-import { jumpTo, useFound } from "@/state/search.ts";
+import { jumpTo, openPage, useFound, useFoundPages } from "@/state/search.ts";
 
 const RECENT_KEY = "workstation.palette.recent";
 const RECENT_LIMIT = 5;
@@ -102,6 +103,7 @@ export function CommandPalette({
   const context = useContextValues();
   const [query, setQuery] = useState("");
   const said = useFound(query).slice(0, 8);
+  const pages = useFoundPages(query);
   // The palette lists what applies where the user was before it opened.
   const where = { ...context, paletteOpen: false, focus: "none" };
   const commands = registry
@@ -207,7 +209,7 @@ export function CommandPalette({
       <CommandRoot shouldFilter={false} className="p-0">
         <div className="border-b p-2">
           <CommandInput
-            placeholder="Search threads, messages, studios and commands…"
+            placeholder="Search threads, messages, files, studios and commands…"
             data-focus="palette"
             value={query}
             onValueChange={setQuery}
@@ -289,6 +291,29 @@ export function CommandPalette({
                   {results.map(({ command, match }) =>
                     row(command, match.indexes, true),
                   )}
+                </CommandGroup>
+              )}
+              {pages.length === 0 ? null : (
+                <CommandGroup heading="Files" className="p-0 pb-1">
+                  {pages.map((page) => (
+                    <CommandItem
+                      key={page.path}
+                      value={`page:${page.path}`}
+                      onSelect={() => leave(() => openPage.set(page))}
+                      className="h-9 gap-3 px-3 [&>svg:last-child]:hidden"
+                    >
+                      <FileTextIcon className="text-muted-foreground" />
+                      <span className="max-w-[40%] shrink-0 truncate">
+                        {page.name}
+                      </span>
+                      <span className="min-w-0 flex-1 truncate text-muted-foreground">
+                        <Snippet text={page.snippet} />
+                      </span>
+                      <span className="max-w-[25%] shrink-0 truncate text-xs text-muted-foreground">
+                        {page.project}
+                      </span>
+                    </CommandItem>
+                  ))}
                 </CommandGroup>
               )}
             </>

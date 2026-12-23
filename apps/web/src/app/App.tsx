@@ -26,6 +26,7 @@ import type { QuickPick } from "@/features/models/QuickPicks.tsx";
 import { HistoryHost } from "@/features/navigation/HistoryHost.tsx";
 import { FirstRun, useFirstRunDue } from "@/features/onboarding/FirstRun.tsx";
 import { CommandPalette } from "@/features/palette/CommandPalette.tsx";
+import { PageDialog } from "@/features/palette/PageDialog.tsx";
 import { ShortcutSheet } from "@/features/palette/ShortcutSheet.tsx";
 import { Toolbox } from "@/features/panel/Toolbox.tsx";
 import { ProjectPage } from "@/features/projects/ProjectPage.tsx";
@@ -468,6 +469,7 @@ function Workbench({ conversation }: { conversation: Conversation }) {
               <ChangesDialog />
               <BranchDialog />
               <SavePromptDialog />
+              <PageDialog />
               {firstRunDue && workspace !== undefined ? (
                 <FirstRun
                   profile={workspace.profile}

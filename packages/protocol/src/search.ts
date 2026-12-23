@@ -14,6 +14,16 @@ export type FoundLine = {
   project?: string;
 };
 
+/** A note or a document that matches, by its name or by what it says. */
+export type FoundPage = {
+  path: string;
+  name: string;
+  project?: string;
+  line: number;
+  /** As in `FoundLine`. */
+  snippet: string;
+};
+
 /** A conversation as a document, without secrets. */
 export type ExportedConversation = {
   title: string;
