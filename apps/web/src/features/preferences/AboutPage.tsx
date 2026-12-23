@@ -69,7 +69,7 @@ export function AboutPage() {
           >
             {about === undefined
               ? "Asking Core…"
-              : `${about.live === undefined ? `From a folder of code, on branch ${about.branch ?? "unknown"}` : `From ${about.live}`}, Node ${about.node}.`}
+              : `${about.app === undefined ? `From a folder of code, on branch ${about.branch ?? "unknown"}` : `From ${about.app}`}, Node ${about.node}.`}
           </Fact>
           <Fact
             title="Fence"
@@ -173,7 +173,7 @@ function Mono({ children }: { children: string }) {
 }
 
 /**
- * Whether there is newer finished work (Core looks every hour; Check looks now), and Update now: the live copy gets a
+ * Whether there is newer finished work (Core looks every hour; Check looks now), and Update now: the app gets a
  * new version, which is built and tried first, and goes back by itself if it does not run well. The page reconnects by
  * itself after the restart.
  */

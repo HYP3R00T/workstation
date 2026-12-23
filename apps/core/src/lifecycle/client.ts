@@ -2,9 +2,10 @@
 // it finds Core through its own note of where it runs (`home.running`), signs in with the owner token the way a browser does (a one-time link for
 // a session cookie), and signs out when done. Only the owner can read the token.
 import { readFile } from "node:fs/promises";
-import type { ServerEvent } from "@workstation/protocol";
+import { LoginLink, type ServerEvent } from "@workstation/protocol";
+import type { OwnClient } from "../auth/auth.ts";
 import type { Discovery } from "../core.ts";
-import { resolveHome } from "../storage/home.ts";
+import { type Home, resolveHome } from "../storage/home.ts";
 
 export type CoreClient = {
   url: string;
@@ -23,25 +24,50 @@ export type CoreClient = {
   close(): Promise<void>;
 };
 
-/** Signs in to the Core running on `root` (the data home; `WORKSTATION_HOME` or `~/.workstation` unless given). */
-export async function connect(root?: string): Promise<CoreClient> {
-  const home = resolveHome(root);
-  let discovery: Discovery;
+/** Asks Core as the owner, whose token only they can read. */
+async function asOwner(home: Home, path: string): Promise<Response> {
+  let url: string;
   try {
-    discovery = JSON.parse(await readFile(home.running, "utf8")) as Discovery;
+    ({ url } = JSON.parse(await readFile(home.running, "utf8")) as Discovery);
   } catch {
-    throw new Error("No running Core found: start it with `mise run start`.");
+    throw new Error("Workstation is not running.");
   }
   const token = (await readFile(home.token, "utf8")).trim();
-  const link = await fetch(`${discovery.url}/api/login-links`, {
+  const answer = await fetch(`${url}${path}`, {
     method: "POST",
     headers: { authorization: `Bearer ${token}` },
   });
-  if (!link.ok)
-    throw new Error(
-      `Core at ${discovery.url} did not sign in (${link.status}).`,
-    );
-  const issued = new URL(((await link.json()) as { url: string }).url);
+  if (!answer.ok)
+    throw new Error(`Core at ${url} refused ${path} (${answer.status}).`);
+  return answer;
+}
+
+/** A link that signs in once: a browser, or this program itself. */
+export const loginLink = async (
+  home: Home,
+  kind?: OwnClient,
+): Promise<string> =>
+  LoginLink.parse(
+    await (
+      await asOwner(
+        home,
+        `/api/login-links${kind === undefined ? "" : `?for=${kind}`}`,
+      )
+    ).json(),
+  ).url;
+
+/** Has a running Core look at the switch of the page again (storage/web-switch.ts). */
+export const tellWeb = async (home: Home): Promise<void> => {
+  await asOwner(home, "/api/web");
+};
+
+/** Signs in to the Core running on `root` (the data home; `WORKSTATION_HOME` or `~/.workstation` unless given). */
+export async function connect(root?: string): Promise<CoreClient> {
+  const home = resolveHome(root);
+  const issued = new URL(await loginLink(home, "command"));
+  const discovery = JSON.parse(
+    await readFile(home.running, "utf8"),
+  ) as Discovery;
   // The link may point at the web dev server; Core itself takes it as well.
   const login = await fetch(
     `${discovery.url}${issued.pathname}${issued.search}`,

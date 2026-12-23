@@ -3,12 +3,13 @@
 // date, and a changed one is kept, with word that a newer one came and a way back to it.
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { z } from "zod";
 import { readOpen } from "../fence/guard.ts";
 import { sha256 } from "../shared/fingerprint.ts";
 import { writePrivateFile } from "../storage/home.ts";
 
-const FROM = join(import.meta.dirname, "shipped");
+const FROM = fileURLToPath(new URL("shipped", import.meta.url));
 /** In the folder: which text of Workstation's each widget was last written from. No `.json`, as git would leave it out. */
 const RECORD = ".shipped";
 

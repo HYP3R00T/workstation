@@ -29,7 +29,7 @@ Make the studio (`studios`, `create`), then replace the template's `web/` with a
 - What the page kept in `localStorage` is gone when the screen closes: keep it with a route.
 - Calls to other services move from the page into a route. A key is a `secret` in `settings`, which the person fills in: never copy one out of `.env`.
 - Its sign-in goes: only the person is here. Say so, and leave out what only strangers needed, such as rate limits.
-- Timers and queues of the server run in the Core part while it is on, and end in `ctx.onStop`.
+- What the server does on a timer goes in `ctx.every`, and its queues become `ctx.jobs`.
 
 ## 4. What a screen cannot do
 

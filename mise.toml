@@ -50,54 +50,24 @@ run = "pnpm --filter @workstation/web build"
 description = "Lint, type-check, test and build"
 depends = ["lint", "typecheck", "test", "build"]
 
-# Development: this folder's code, on a home and ports of its own, never the owner's.
+# Development: this folder's code. Once Workstation is installed, on data and ports of its own (scripts/server.sh).
 [tasks."server:core"]
 description = "Run Core for development, restarting on file changes"
-env = { WORKSTATION_HOME = "{{env.HOME}}/.workstation-dev", WORKSTATION_CORE_PORT = "7432", WORKSTATION_WEB_PORT = "5174" }
-run = "pnpm --filter @workstation/core dev"
+run = "bash scripts/server.sh core"
 
 [tasks."server:web"]
 description = "Run the web UI dev server"
-env = { WORKSTATION_HOME = "{{env.HOME}}/.workstation-dev", WORKSTATION_CORE_PORT = "7432", WORKSTATION_WEB_PORT = "5174" }
-run = "pnpm --filter @workstation/web dev"
+run = "bash scripts/server.sh web"
 
 [tasks.server]
-description = "Run Core and the web UI from this folder, on data of their own"
+description = "Run Core and the web UI from this folder"
 depends = ["server:core", "server:web"]
 
 [tasks."pi:news"]
 description = "List what is new in pi since the version Workstation runs (docs/pi-upgrades.md)"
 run = "node scripts/pi.ts news"
 
-# The Workstation you use, which runs from its live copy, `~/.workstation-live`.
-[tasks.start]
-description = "Start Workstation; the first time, set up its live copy from this folder"
-run = "bash scripts/live.sh start"
-
-[tasks.stop]
-description = "Stop Workstation, once running answers have ended"
-run = "bash scripts/live.sh stop"
-
-[tasks.restart]
-description = "Restart Workstation gracefully and check it comes back healthy"
-run = "bash scripts/live.sh restart"
-
-[tasks.update]
-description = "Update Workstation to the newest finished commit, a commit you name, or `back`"
-run = "bash scripts/live.sh update"
-
-[tasks.login]
-description = "Print a one-time login link for the running Workstation"
-run = "bash scripts/live.sh login"
-
-[tasks.ws]
-description = "Talk with Athena in the terminal: streams answers, asks her questions as prompts"
-run = "bash scripts/live.sh ws"
-
-[tasks.backup]
-description = "Back Workstation up to one file, also while it runs"
-run = "bash scripts/live.sh backup"
-
-[tasks.restore]
-description = "Restore a backup file: checks it, restarts Core, keeps what it replaces"
-run = "bash scripts/live.sh restore"
+# The Workstation you use is an installed app, with the command `workstation`: `workstation help`.
+[tasks."app:install"]
+description = "Install Workstation from a finished commit of this repository: the newest on main, or one you name"
+run = "node apps/core/src/cli/workstation.ts install"

@@ -143,7 +143,7 @@ export function FolderBody() {
             <span className="font-mono text-xs">{about?.nextFolder}</span>:
           </span>
           <code className="w-fit rounded bg-background px-2 py-1 text-xs select-all">
-            ~/.workstation-live/workstation restart
+            workstation restart
           </code>
           <span className="text-xs text-muted-foreground">
             This page carries on by itself once it is back.

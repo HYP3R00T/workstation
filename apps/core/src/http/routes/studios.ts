@@ -78,6 +78,9 @@ export function studiosRoutes({ on, options }: Api): void {
       await rm(folder, { recursive: true, force: true });
     }
   });
+  on("POST", "/api/studios/:id/open", async (_, id) => {
+    await studios().open(id);
+  });
   on("POST", "/api/studios/:id/reload", (_, id) => studios().reload(id));
   on(
     "GET",

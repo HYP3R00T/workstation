@@ -1,8 +1,8 @@
 // Backs Workstation up, or restores a backup. Core runs this apart from itself: a backup must not hold it up, and a
 // restore stops it.
 //
-//   node apps/core/src/cli/backup.ts [--home <machine folder>] [--into <folder>] [--daily --keep 7]   (mise run backup)
-//   node apps/core/src/cli/backup.ts --restore <file> [--home <machine folder>]                       (mise run restore)
+//   node apps/core/src/cli/backup.ts [--home <machine folder>] [--into <folder>] [--daily --keep 7]   (workstation backup)
+//   node apps/core/src/cli/backup.ts --restore <file> [--home <machine folder>]                       (workstation restore)
 //
 // A restore checks the file, stops Core once its running turns ended, puts the backup in place, starts Core and checks
 // that it is healthy; if not, everything goes back. What it replaced is kept beside the owner's folder. Each run

@@ -221,13 +221,15 @@ describe("skills in a conversation", () => {
       (item) => item.kind === "assistant",
     );
   const ask = async (id: number, text: string, done: RegExp) => {
+    const before = (await answers(id)).length;
     await request("POST", `/api/conversations/${id}/messages`, {
       clientId: randomUUID(),
       text,
     });
     return until(
       async () => {
-        const last = (await answers(id)).at(-1);
+        // Not the answer to what was asked before.
+        const last = (await answers(id)).slice(before).at(-1);
         const said = last === undefined ? "" : assistantText(last);
         return done.test(said) ? said : undefined;
       },

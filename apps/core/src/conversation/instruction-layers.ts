@@ -10,7 +10,7 @@ import {
   personalSections,
 } from "@workstation/protocol";
 import { PROFILES, type Profile, renderProfile } from "../profiles/profiles.ts";
-import { DEVELOPMENT } from "../storage/live.ts";
+import { DEVELOPMENT } from "../storage/app.ts";
 import { checkoutNote } from "../worktrees/checkouts.ts";
 import {
   BASE,

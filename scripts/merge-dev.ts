@@ -1,10 +1,10 @@
 // Merges Workstation's dev branch (dev) into its main branch, safely. This is tooling for developing Workstation, not
-// part of what a user runs: Athena starts it with admin_merge once the owner says so, from the live copy, which no agent
+// part of what a user runs: Athena starts it with admin_merge once the owner says so, from the installed app, which no agent
 // can change. By hand:
 //
 //   node scripts/merge-dev.ts [--repo <development folder>] [--home <machine folder>] [--work <ledger row>]
 //
-// Only committed work on dev is merged, and what the owner runs does not change: an update of the live copy does that.
+// Only committed work on dev is merged, and what the owner runs does not change: `workstation update` does that.
 //
 // 1. Merges dev into the main branch in a temporary worktree; a conflict stops here. When the main branch tracks a
 //    GitHub remote, the merge starts from the remote's main.

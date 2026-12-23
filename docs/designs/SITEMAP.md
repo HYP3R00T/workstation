@@ -11,6 +11,7 @@ How Workstation works and why it is that way. Each page describes what is there 
 | [Learning](learning.md)                       | Reviews of past work, proposals, undoing, whether a change helped, its model                            |
 | [Safety](safety.md)                           | What no agent can reach or do, how that is held, and what it does not stop                              |
 | [Data and settings](data-and-settings.md)     | The owner's folder and the machine folder, a new computer, backups, updates, how settings are kept      |
+| [The app and its parts](parts.md)             | The package, the command, and what a desktop app or an installer goes by                                |
 | [Hooks](hooks.md)                             | Files that act at a moment of a conversation: the format, the owner's yes, what happens when one breaks |
 | [Widgets](widgets.md)                         | Where widgets come from and who draws them                                                              |
 | [Sound](media.md)                             | Engines for speech to text and back, dictation, video, their cost                                       |

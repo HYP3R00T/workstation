@@ -3,7 +3,7 @@
 export const HOST = "127.0.0.1";
 export const NAMES = [HOST, "localhost"];
 export const DEFAULT_PORT = 7431;
-/** The page's own port: the web dev server's in development, and a second one of the live copy's Core. */
+/** The page's own port: the web dev server's in development, and a second one of the installed Core. */
 export const PAGE_PORT = 5173;
 
 export const originAt = (port: number): string => `http://${HOST}:${port}`;

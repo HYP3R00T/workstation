@@ -1,24 +1,25 @@
-// Updates as Core sees them: whether the live copy's source has newer finished work, and starting an update. The work
+// Updates as Core sees them: whether the app's source has newer finished work, and starting an update. The work
 // itself is cli/update.ts, apart from Core.
 import { spawn } from "node:child_process";
 import { existsSync, openSync, readFileSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import type { UpdateCheck, UpdateOutcome } from "@workstation/protocol";
 import { lastLine } from "../lifecycle/backup.ts";
 import { alive } from "../lifecycle/swap.ts";
 import { RequestError } from "../shared/errors.ts";
-import type { Home } from "../storage/home.ts";
 import {
+  APP,
+  type AppAbout,
   CODE,
-  LIVE,
-  type LiveAbout,
+  packageIn,
   readJson,
-  versionIn,
-} from "../storage/live.ts";
+} from "../storage/app.ts";
+import type { Home } from "../storage/home.ts";
 import { type Finished, finished } from "../worktrees/finished.ts";
 
-const NOT_LIVE =
+const NO_APP =
   "This Workstation runs from a folder of code, which does not update itself.";
 
 /** How often Core looks on its own: the status bar shows when there is an update. */
@@ -42,25 +43,25 @@ export const lastUpdate = async (
   return last && { at: last.endedAt, ok: last.ok, detail: last.detail };
 };
 
-/** What the live copy could move to: `want`, or the newest. */
+/** What the app could move to: `want`, or the newest. */
 export async function nextVersion(want?: string): Promise<Finished> {
-  const about = LIVE && readJson<LiveAbout>(LIVE.about);
-  const now = versionIn(CODE)?.commit;
+  const about = APP && readJson<AppAbout>(APP.about);
+  const now = packageIn(CODE)?.commit;
   if (about === undefined || now === undefined)
-    throw new RequestError(409, NOT_LIVE);
+    throw new RequestError(409, NO_APP);
   return finished(about.source, want ?? about.branch, now);
 }
 
 /** Starts the update apart from Core, which it restarts; its output goes to the logs. */
 export async function startUpdate(home: Home, commit?: string): Promise<void> {
-  if (LIVE === undefined) throw new RequestError(409, NOT_LIVE);
+  if (APP === undefined) throw new RequestError(409, NO_APP);
   if (updateRuns(home)) throw new RequestError(409, "An update is running.");
   await mkdir(home.logs, { recursive: true });
   const log = openSync(join(home.logs, "update.log"), "a", 0o600);
   spawn(
     process.execPath,
     [
-      join(CODE, "apps", "core", "src", "cli", "update.ts"),
+      fileURLToPath(new URL("../cli/update.ts", import.meta.url)),
       ...(commit === undefined ? [] : [commit]),
       ...["--home", home.root],
     ],
@@ -91,15 +92,14 @@ export class Updates {
   async check(): Promise<UpdateCheck> {
     const at = Date.now();
     try {
-      const { commit, branch, subjects } = await nextVersion();
-      this.#last =
-        subjects.length === 0
-          ? { at, status: "current", upstream: branch }
-          : {
-              ...{ at, status: "behind", upstream: branch },
-              latest: commit.slice(0, 7),
-              ahead: subjects.length,
-            };
+      const { commit, branch, subjects, newer } = await nextVersion();
+      this.#last = !newer
+        ? { at, status: "current", upstream: branch }
+        : {
+            ...{ at, status: "behind", upstream: branch },
+            latest: commit.slice(0, 7),
+            ahead: subjects.length,
+          };
     } catch (error) {
       this.#last = {
         ...{ at, status: "unknown" },

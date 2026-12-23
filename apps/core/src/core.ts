@@ -3,6 +3,7 @@
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { resolve } from "node:path";
+import { PROTOCOL_VERSION } from "@workstation/protocol";
 import {
   type AdminMode,
   DEFAULT_ADMIN_MODE,
@@ -67,9 +68,11 @@ import {
 } from "./storage/home.ts";
 import { openDataFolder } from "./storage/layout.ts";
 import { acquireLock } from "./storage/lock.ts";
+import { webIsOn } from "./storage/web-switch.ts";
 import { firstRoots } from "./studios/brings.ts";
-import { clearBuilds } from "./studios/build.ts";
-import { StudioHost, type StudioTiming } from "./studios/host.ts";
+import { clearBuilds } from "./studios/builds.ts";
+import { StudioHost } from "./studios/host.ts";
+import type { StudioTiming } from "./studios/studio.ts";
 import { Rtk } from "./tools/rtk.ts";
 import { UsageDays } from "./usage/days.ts";
 import { openMeters } from "./usage/open.ts";
@@ -115,6 +118,7 @@ export type Discovery = {
   url: string;
   startedAt: string;
   protocol: number;
+  page: string;
 };
 
 export type RunningCore = {
@@ -414,7 +418,7 @@ export async function startCore(
     studioTools.host = studios;
     // A studio's screen opens in the web app, as someone signed in for that long only.
     if (webDist !== undefined || options.webOrigin !== undefined)
-      studioTools.visit = visitor(auth, publicUrl, sessionCookie);
+      studioTools.visit = visitor(auth, () => address.lasting, sessionCookie);
     const usageDays = await UsageDays.open(home.usageDays, async () => {
       const { total, models } = await opened.usage.usage();
       return { tokens: total.totalTokens, cost: total.cost, models };
@@ -486,8 +490,7 @@ export async function startCore(
       preferences,
       scheduler,
       webDist,
-      origins: () => address.origins(),
-      publicUrl,
+      address,
       sessionCookie,
       log,
       picker:
@@ -499,19 +502,15 @@ export async function startCore(
           ? findPathOpener()
           : (options.opener ?? undefined),
     });
-    await address.listen(
-      [
-        options.port ?? DEFAULT_PORT,
-        ...(options.pagePort === undefined ? [] : [options.pagePort]),
-      ],
-      handler,
-    );
+    await address.listen(options.port ?? DEFAULT_PORT, handler);
+    await address.showPage(webIsOn(home.root), options.pagePort);
     const { url } = address;
     const discovery: Discovery = {
       pid: process.pid,
       url,
       startedAt: new Date().toISOString(),
-      protocol: 1,
+      protocol: PROTOCOL_VERSION,
+      page: address.page,
     };
     for (const path of [home.running, home.discovery])
       await writePrivateFile(path, `${JSON.stringify(discovery, null, 2)}\n`);

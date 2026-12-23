@@ -34,6 +34,9 @@ export class Steps {
     return this.#now.exit(work);
   }
 
+  /** When something was last changed that can still be taken back; 0 when never. */
+  changedAt = 0;
+
   /** The oldest step that can still be taken back. */
   get oldest(): number {
     return this.#kept[0]?.id ?? this.#last;
@@ -50,7 +53,10 @@ export class Steps {
       return step.back.length === 0 ? { value } : { value, step };
     } finally {
       // Also what it changed before it failed.
-      if (step.back.length > 0) this.#kept = [...this.#kept, step].slice(-KEPT);
+      if (step.back.length > 0) {
+        this.#kept = [...this.#kept, step].slice(-KEPT);
+        this.changedAt = Date.now();
+      }
     }
   }
 

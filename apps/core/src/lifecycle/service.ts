@@ -1,7 +1,7 @@
 // Core as the systemd user service that Start at login writes (machine/login-start.ts): what restarts it has to ask
 // systemd, so that it stays the service.
 import { execFileSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, rmSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { needSystemProgram } from "../fence/system-programs.ts";
@@ -36,6 +36,14 @@ export function isService(pid: number, env: Record<string, string>): boolean {
     return false;
   }
 }
+
+/** Takes Start at login away; what runs is not stopped. */
+export const removeService = (): void => {
+  if (!hasService()) return;
+  systemctl(["disable", SERVICE]);
+  rmSync(join(units(), SERVICE), { force: true });
+  systemctl(["daemon-reload"]);
+};
 
 export const startService = (): void => {
   systemctl(["start", "--no-block", SERVICE]);

@@ -1,7 +1,7 @@
 // Who may use Core's web address.
 //
 // - The owner token is a random secret in `core/token`, readable only by the owner. Programs that can read it, such as
-//   `mise run login`, prove they are the owner by sending it as a bearer token. It is never a browser cookie.
+//   `workstation login`, prove they are the owner by sending it as a bearer token. It is never a browser cookie.
 // - A login link carries a one-time code: single use, valid for five minutes. Opening it gives that browser its own
 //   session, an HttpOnly cookie. Core keeps only a hash of each session, so the sessions file grants nothing if read.
 // - A browser sends its cookie to every port of this computer, so also to a page an agent serves on 127.0.0.1. The
@@ -77,6 +77,10 @@ export class RateLimit {
   }
 }
 
+/** What signs in and is no browser: `web off` does not hold for these. Only who reads the owner token can ask for one. */
+export const OWN_CLIENTS = ["command", "desktop", "phone"] as const;
+export type OwnClient = (typeof OWN_CLIENTS)[number];
+
 type StoredSession = {
   /** Public, harmless ID, for listing and revoking. The secret is never stored. */
   id: string;
@@ -87,6 +91,8 @@ type StoredSession = {
   client: string;
   /** The hash of the page's key, once a page asked for one. */
   page?: string;
+  /** What signed in, when it is not a browser. */
+  kind?: OwnClient;
 };
 
 export type SessionInfo = Readonly<StoredSession>;
@@ -97,7 +103,11 @@ export const PAGE_KEY = "x-workstation-page";
 /** Why a login code did not sign in. */
 export type LoginFailure = "invalid" | "expired" | "used";
 
-type StoredCode = { expiresAt: number; used: boolean };
+type StoredCode = {
+  expiresAt: number;
+  used: boolean;
+  kind: OwnClient | undefined;
+};
 
 /** How often a session's "last seen" time is written to disk at most. */
 const LAST_SEEN_SAVE_MS = 60_000;
@@ -152,15 +162,15 @@ export class Auth {
     return hash(this.mediaKey(studio)) === hash(key);
   }
 
-  /** A new one-time login code. */
-  issueCode(): { code: string; expiresAt: number } {
+  /** A new one-time login code, for a browser unless it says for what. */
+  issueCode(kind?: OwnClient): { code: string; expiresAt: number } {
     const now = this.#now();
     for (const [key, stored] of this.#codes) {
       if (stored.expiresAt + LOGIN_CODE_TTL_MS <= now) this.#codes.delete(key);
     }
     const code = secret();
     const expiresAt = now + LOGIN_CODE_TTL_MS;
-    this.#codes.set(hash(code), { expiresAt, used: false });
+    this.#codes.set(hash(code), { expiresAt, used: false, kind });
     return { code, expiresAt };
   }
 
@@ -186,6 +196,7 @@ export class Auth {
       expiresAt: now + SESSION_TTL_MS,
       lastSeenAt: now,
       client: client.slice(0, 300),
+      ...(stored.kind === undefined ? {} : { kind: stored.kind }),
     };
     this.#sessions.set(hash(session), info);
     await this.#saveSessions();
@@ -278,6 +289,7 @@ export class Auth {
         lastSeenAt: session.lastSeenAt ?? createdAt,
         client: session.client ?? "unknown browser",
         ...(session.page === undefined ? {} : { page: session.page }),
+        ...(session.kind === undefined ? {} : { kind: session.kind }),
       });
     }
   }

@@ -56,7 +56,7 @@ export function SignedOut() {
         <p className="mb-5 leading-relaxed text-muted-foreground">
           Core gives out one-time login links. It prints one when it starts, and{" "}
           <code className="rounded bg-muted px-1 py-0.5 font-mono text-xs text-foreground">
-            ~/.workstation-live/workstation login
+            workstation login
           </code>{" "}
           prints a new one. Open the link, or paste it here.
         </p>

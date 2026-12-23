@@ -1,14 +1,7 @@
 // The login service: its file, and that the switch writes and removes it. systemd itself is never asked here.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import {
-  mkdir,
-  mkdtemp,
-  readdir,
-  readFile,
-  rm,
-  writeFile,
-} from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -16,14 +9,12 @@ import { LoginStart, unitText } from "./login-start.ts";
 
 test("the unit file says what to run and how to stop it", async () => {
   const text = unitText({
-    repo: "/home/a b/100%",
-    node: '/opt/no"de/bin/node',
+    program: '/home/a "b/100%/bin/workstation',
     path: "/usr/bin:/home/a b/bin",
   });
-  assert.match(text, /^WorkingDirectory=\/home\/a b\/100%%$/m);
   assert.match(
     text,
-    /^ExecStart="\/opt\/no\\"de\/bin\/node" apps\/core\/src\/main\.ts --page$/m,
+    /^ExecStart="\/home\/a \\"b\/100%%\/bin\/workstation" run$/m,
   );
   assert.match(text, /^Environment="PATH=\/usr\/bin:\/home\/a b\/bin"$/m);
   for (const line of [
@@ -41,10 +32,9 @@ test("switched on and off, and kept up to date", async (t) => {
   const units = join(base, "units");
   const asked: string[] = [];
   let fails = false;
-  const make = (node: string, path = "/usr/bin") =>
+  const make = (program: string | undefined, path = "/usr/bin") =>
     new LoginStart({
-      repo: base,
-      node,
+      program,
       path,
       units,
       systemctl: async (args) => {
@@ -52,11 +42,9 @@ test("switched on and off, and kept up to date", async (t) => {
         if (fails) throw new Error("no systemd here");
       },
     });
-  const start = make("/usr/bin/node");
+  await assert.rejects(make(undefined).set(true), /Install Workstation first/);
+  const start = make("/usr/bin/workstation");
   assert.deepEqual(start.state(), { available: true, on: false });
-  await assert.rejects(start.set(true), /Set up the live copy first/);
-  await mkdir(join(base, "apps/web/dist"), { recursive: true });
-  await writeFile(join(base, "apps/web/dist/index.html"), "");
   fails = true;
   await assert.rejects(start.set(true), /no systemd here/);
   assert.equal(start.state().on, false);
@@ -65,7 +53,7 @@ test("switched on and off, and kept up to date", async (t) => {
   assert.equal((await start.set(true)).on, true);
   assert.deepEqual(asked, ["daemon-reload", "enable workstation.service"]);
 
-  // Another Node, and a Core with a shorter PATH: the first is taken over, the second is not.
+  // Another place, and a Core with a shorter PATH: the first is taken over, the second is not.
   const newer = make("/opt/$&/node", "/bin");
   await newer.refresh();
   const text = await readFile(join(units, "workstation.service"), "utf8");
@@ -84,8 +72,7 @@ test("switched on and off, and kept up to date", async (t) => {
 
 test("a Core that is not the owner's own has no service", async () => {
   const none = new LoginStart({
-    repo: "/",
-    node: "node",
+    program: "/w",
     path: "",
     units: undefined,
     systemctl: () => Promise.reject(new Error("asked")),
@@ -106,7 +93,7 @@ test("systemd reads the file without complaint", async (t) => {
   const file = join(base, "workstation.service");
   await writeFile(
     file,
-    unitText({ repo: base, node: process.execPath, path: "/usr/bin:/a b" }),
+    unitText({ program: process.execPath, path: "/usr/bin:/a b" }),
   );
   // Only reads the file: nothing is installed or started.
   execFileSync("systemd-analyze", ["--user", "verify", file], {

@@ -111,6 +111,14 @@ Each studio's Core part runs in a Node process of its own (`process.ts` on Core'
 - What it prints goes to Core's log.
 - Its newest 20 errors since Core started, in building, starting and running, are kept with their place in the code: `GET /api/studios/<id>/problems`.
 
+### Resting
+
+A process of 60 to 90 MB for each studio is much for one that nobody uses, so a studio that nothing needs has none (`rest.ts`). It counts as running all the same: its tools, jobs and widgets are listed, and whatever comes for it starts it again in about half a second: a call, a screen that shows, another studio it uses that changed, a change of its settings, or its own `ctx.every`.
+
+- It rests ten minutes after it was last used, or a minute after a start that nobody asked for. A screen that shows says so every five minutes. A change that can be undone holds it for an hour, because undoing it ends with the process.
+- It stays while it has something under way: a job, a call, an answer it waits for, a program it started, a connection, a watched file, or a timer of its own that is not `unref()`ed. So a studio that knows nothing of this behaves as before, and only costs its memory.
+- `ctx.every(name, ms, work)` is how it does something now and then: Core keeps the time and starts it when the time comes. The first time is a minute after the studio starts, also after a restart of Core, so the work itself looks whether anything is due.
+
 ## Reloading
 
 Core watches the folder. On a change it loads the new code first. If that fails, the running version stays and the error shows in the studio's status. If it works, the old version is stopped, with everything it registered, and the new one starts; if that fails, the old one starts again. State kept in a module's variables is lost, so a studio keeps its state in storage. Screens are built by Core with React, `@workstation/ui` and `@workstation/parts` taken from the app, and a failed build keeps the last good one.

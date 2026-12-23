@@ -26,6 +26,7 @@ import { CorePart } from "./core-part.ts";
 import { unpackData } from "./data-file.ts";
 import { apiMisfit, readStudio } from "./manifest.ts";
 import { Problems } from "./problems.ts";
+import type { RestTimes } from "./rest.ts";
 import { Saves } from "./saves.ts";
 import type { StudioSettings } from "./settings.ts";
 import { actionsOf } from "./tool-group.ts";
@@ -37,20 +38,28 @@ const IGNORED = /(^|[/\\])(node_modules|\.git|dist|\.build)([/\\]|$)/;
 
 const SETTLE_MS = 250;
 
-type StudioOptions = {
+export type StudioTiming = {
+  /** Notice new and removed studio folders, and reload on change. On by default; tests turn it off and call `reload`. */
+  watch?: boolean;
+  pauses?: readonly number[];
+  stuckMs?: number;
+  /** When one that nothing needs ends its process. */
+  rest?: RestTimes;
+  /** The folder of the studios that come with Workstation, whose code is not the person's to change; without it there are none. */
+  shipped?: string;
+  /** For tests: an add-on's link may be a repository on this computer. */
+  localLinks?: boolean;
+};
+
+type StudioOptions = StudioTiming & {
   /** Where each studio's data folder goes. */
   data: string;
   /** Where the sandboxes' own folders are. */
   sandboxes: string;
   /** Where the save points of their code go. */
   saves: string;
-  /** The folder of the studios that come with Workstation, whose code is not the person's to change. */
-  shipped?: string;
   /** The person's yes to what each asks for, on this computer. */
   yeses: Yeses;
-  watch?: boolean;
-  pauses?: readonly number[];
-  stuckMs?: number;
   config: StudioConfig;
   settings: StudioSettings;
   conversations: ConversationHost;
@@ -143,6 +152,7 @@ export class Studio {
       turn: (work) => this.turn(work),
       pauses: options.pauses,
       stuckMs: options.stuckMs,
+      rest: options.rest,
     });
   }
 

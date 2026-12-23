@@ -1,0 +1,123 @@
+// A studio that nothing needs has no process, and nobody can tell: whatever comes for it starts it again.
+import assert from "node:assert/strict";
+import { mkdir, readdir, readlink, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { after, before, test } from "node:test";
+import type { StudioInfo } from "@workstation/protocol";
+import { until } from "../testing/helpers.ts";
+import { type ScriptedCore, scriptedCore } from "../testing/scripted-core.ts";
+
+let s: ScriptedCore;
+const CODE = `
+export default async function activate(ctx) {
+  const note = (what) => ctx.db.run("insert into notes (what) values (?)", what);
+  ctx.db.run("create table if not exists notes (what text)");
+  note("start");
+  let known = ctx.settings.get("word");
+  ctx.settings.onChange(() => { note("word " + known + " to " + ctx.settings.get("word")); known = ctx.settings.get("word"); });
+  ctx.every("look", 1, () => note("every"));
+  const notes = () => ctx.db.all("select what from notes").map((row) => row.what);
+  ctx.routes.get("/notes", notes);
+  let own;
+  ctx.routes.post("/timer", () => { own = setInterval(() => {}, 1000); });
+  ctx.routes.post("/still", () => clearInterval(own));
+  ctx.tools.register({ name: "tell", description: "Tells.", parameters: { type: "object", properties: {} }, action: { title: "Tell" }, run: () => "told" });
+}
+`;
+
+const at = "/api/studios/calm";
+/** Whether its process runs: one that works in its data folder. */
+const runs = async (): Promise<boolean> => {
+  for (const pid of await readdir("/proc"))
+    if (
+      /^\d+$/.test(pid) &&
+      (await readlink(`/proc/${pid}/cwd`).catch(() => "")) ===
+        join(s.core.data.studioData, "calm")
+    )
+      return true;
+  return false;
+};
+const asleep = () =>
+  until(async () => ((await runs()) ? undefined : true), 10_000, "its rest");
+const notes = async () =>
+  (await s.request<string[]>("GET", `${at}/api/notes`)).body;
+const info = async () => (await s.request<StudioInfo>("GET", at)).body;
+
+before(async () => {
+  s = await scriptedCore({
+    studios: {
+      watch: false,
+      rest: { unused: 150, used: 300, undo: 0, every: 2_500 },
+    },
+  });
+  const folder = join(s.core.data.studioCode, "calm");
+  await mkdir(folder, { recursive: true });
+  await writeFile(
+    join(folder, "studio.json"),
+    JSON.stringify({
+      ...{ id: "calm", name: "Calm", description: "Rests", api: 1 },
+      core: "index.js",
+      settings: [{ key: "word", label: "Word", type: "text", default: "one" }],
+    }),
+  );
+  await writeFile(join(folder, "index.js"), CODE);
+  await s.request("PUT", "/api/studio-folders", { folders: [] });
+  const on = await s.request<StudioInfo>("PUT", at, { enabled: true });
+  assert.equal(on.body.error, undefined);
+});
+after(() => s.close());
+
+test("it rests when nothing needs it, and a call starts it again", async () => {
+  await asleep();
+  const now = await info();
+  assert.equal(now.running, true);
+  assert.equal(now.actions?.[0]?.name, "tell");
+  const told = await s.request<{ text: string }>("POST", `${at}/actions/tell`, {
+    args: {},
+  });
+  assert.equal(told.body.text, "told");
+  assert.equal(await runs(), true);
+});
+
+test("calls that come together start it once", async () => {
+  await asleep();
+  const before = (await notes()).filter((what) => what === "start").length;
+  await asleep();
+  const all = await Promise.all([notes(), notes(), notes()]);
+  for (const one of all)
+    assert.equal(one.filter((what) => what === "start").length, before + 1);
+});
+
+test("a change of its settings reaches it, with what they were", async () => {
+  await asleep();
+  await s.request("PUT", `${at}/settings`, { settings: { word: "two" } });
+  const heard = await until(
+    async () => (await notes()).find((what) => what.startsWith("word")),
+    5_000,
+    "the change",
+  );
+  assert.equal(heard, "word one to two");
+});
+
+test("what it does now and then starts it when it is due", async () => {
+  const count = async () =>
+    (await notes()).filter((what) => what === "every").length;
+  const before = await count();
+  await asleep();
+  await until(async () => (await runs()) || undefined, 10_000, "its time");
+  await asleep();
+  assert.ok((await count()) > before);
+});
+
+test("one with a timer of its own does not rest", async () => {
+  await s.request("POST", `${at}/api/timer`);
+  await new Promise((done) => setTimeout(done, 1_200));
+  assert.equal(await runs(), true);
+  await s.request("POST", `${at}/api/still`);
+  await asleep();
+});
+
+test("a screen that opens starts it", async () => {
+  await s.request("POST", `${at}/open`);
+  assert.equal(await runs(), true);
+});

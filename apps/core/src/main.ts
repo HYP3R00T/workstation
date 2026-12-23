@@ -5,9 +5,12 @@ import { parseArgs } from "node:util";
 import { StorageTooNew } from "./conversation/host/open.ts";
 import { startCore } from "./core.ts";
 import { DEFAULT_PORT, originAt, PAGE_PORT } from "./shared/address.ts";
-import { LIVE } from "./storage/live.ts";
+import { forgetLittleMemory } from "./shared/little-memory.ts";
+import { APP } from "./storage/app.ts";
 import { CoreAlreadyRunning } from "./storage/lock.ts";
 import { SHIPPED_STUDIOS } from "./studios/manifest.ts";
+
+forgetLittleMemory();
 
 const { values } = parseArgs({
   options: {
@@ -47,7 +50,7 @@ try {
     `core: open this one-time login link within 5 minutes: ${core.loginLink()}`,
   );
   console.log(
-    `core: for another link, run \`${LIVE === undefined ? "mise run login" : `${LIVE.launcher} login`}\``,
+    `core: for another link, run \`${APP === undefined ? "node apps/core/src/cli/workstation.ts login" : "workstation login"}\``,
   );
   const stop = (signal: string) => {
     console.log(`core: ${signal}, stopping`);

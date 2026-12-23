@@ -245,7 +245,9 @@ function mounts(
     if (open === undefined) args.push("--bind", path, path);
     else if (open.some((at) => path !== at && within(path, at)))
       args.push("--bind", path, path);
-  for (const path of readOnly) args.push("--ro-bind", path, path);
+  // A mount of the folder round a held file would cut it off for links and moves, which package managers make.
+  for (const path of [...readOnly, ...shown(all.held)])
+    args.push("--ro-bind", path, path);
   for (const path of hidden) args.push(...without(path));
   // A browser started inside finds an empty profile there, which it can use.
   for (const path of shown(signIns())) args.push(...without(path, true));
@@ -262,7 +264,7 @@ export const closed = ({ alone, sites }: Sandbox): boolean =>
  * The command line that runs a program inside the fence. Where there is none, the program as it is. It ends with Core
  * unless it `outlives` it. What runs for a project's `folder` is held to that project's sandbox, and is refused where
  * the sandbox cannot be made. `write` adds folders Core needs changed there, such as a new worktree's. `open` lets this
- * one program change folders that are otherwise to read only, as when a version of the live copy is built.
+ * one program change folders that are otherwise to read only, as when a version of the app is built.
  */
 export function fenced(
   program: string,

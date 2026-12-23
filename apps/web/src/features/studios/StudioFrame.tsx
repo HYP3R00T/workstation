@@ -31,6 +31,8 @@ import {
 
 /** How long a frame may stay empty before the app says so. It is drawn all the same when it comes later. */
 const LATE_MS = 10_000;
+/** How often Core hears that a screen is still open. */
+const LOOK_MS = 5 * 60_000;
 
 /** Whether the person is doing something now: a frame's own code cannot press the app's keys or open pages. */
 const pressing = () => navigator.userActivation?.isActive !== false;
@@ -81,6 +83,21 @@ function Frame({
       }),
     [id, kind],
   );
+
+  // A studio that nobody looks at rests: this says that someone does.
+  useEffect(() => {
+    const look = () => {
+      if (document.visibilityState === "visible")
+        void call("POST", `/api/studios/${id}/open`);
+    };
+    look();
+    const timer = setInterval(look, LOOK_MS);
+    document.addEventListener("visibilitychange", look);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", look);
+    };
+  }, [id]);
 
   useEffect(() => {
     const element = frame.current;

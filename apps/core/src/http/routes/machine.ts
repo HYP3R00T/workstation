@@ -11,8 +11,9 @@ import {
   SetLoginStart,
 } from "@workstation/protocol";
 import { fenceState } from "../../fence/fence.ts";
-import { aboutInfo, listLicences } from "../../machine/about.ts";
+import { aboutInfo } from "../../machine/about.ts";
 import { findCommands } from "../../machine/commands.ts";
+import { licences } from "../../machine/licences.ts";
 import { findOpenInApps, openIn } from "../../machine/open-in.ts";
 import { Programs } from "../../machine/programs.ts";
 import { RequestError } from "../../shared/errors.ts";
@@ -30,7 +31,7 @@ export function machineRoutes({ on, options }: Api): void {
     ...(await options.folders?.()),
     ...unfenced(),
   }));
-  on("GET", "/api/licences", async () => ({ licences: await listLicences() }));
+  on("GET", "/api/licences", async () => ({ licences: await licences() }));
   // Updates: the last check (the status bar's), a check now, and Update now, which runs apart from Core.
   on("GET", "/api/about/updates", () => updates.state());
   on("POST", "/api/about/updates", () => updates.check());

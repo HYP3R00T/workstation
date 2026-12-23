@@ -1,4 +1,4 @@
-// Moving the live copy, with a small stand-in for Workstation: what is built, what is tried, and the way back.
+// Installing the app and moving it, with a small stand-in for Workstation: what is built, what is tried, and the way back.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import {
@@ -14,18 +14,20 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
 import { fenced, openFence } from "../fence/fence.ts";
+import { appAt, packageIn, versionAt } from "../storage/app.ts";
 import { resolveHome } from "../storage/home.ts";
-import { liveAt, versionIn } from "../storage/live.ts";
+import { startApp } from "./app.ts";
 import { runningCore, stopCore } from "./swap.ts";
-import { currentVersion, startLive, update } from "./update.ts";
+import { goBack, update } from "./update.ts";
 
 const state = await openFence();
 const skip = state.on ? false : state.why;
 
-const base = mkdtempSync(join(tmpdir(), "ws-live-"));
+const base = mkdtempSync(join(tmpdir(), "ws-app-"));
 const repo = join(base, "repo");
 const home = resolveHome(join(base, "machine"));
-const live = liveAt(home.live);
+const app = appAt(home.app);
+const current = () => versionAt(app, "current")?.commit;
 const data = join(base, "data");
 const notes = join(data, "notes");
 
@@ -52,11 +54,11 @@ const data = process.env.WORKSTATION_DATA ?? join(process.env.WORKSTATION_HOME, 
 mkdirSync(data, { recursive: true });
 appendFileSync(join(data, "notes"), NAME + "\\n");
 if (NAME === "no-start" && !trial) process.exit(3);
-const dist = new URL("../../web/dist/", import.meta.url);
+const dist = new URL("../web/", import.meta.url);
 const server = () => createServer((req, res) => {
   const path = req.url.split("?")[0];
   if (path === "/") return res.end(readFileSync(new URL("index.html", dist)));
-  if (path === "/api/login-links") return res.end(JSON.stringify({ url: "http://127.0.0.1:" + port + "/login" }));
+  if (path === "/api/login-links") return res.end(JSON.stringify({ url: "http://127.0.0.1:" + port + "/login", expiresAt: 1 }));
   if (path === "/login") return res.writeHead(303, { "set-cookie": "s=1" }).end();
   if (path === "/api/workspace") return req.headers.cookie ? res.end('{"conversations":[]}') : res.writeHead(401).end("{}");
   try { res.end(readFileSync(new URL("." + path, dist))); } catch { res.writeHead(404).end("{}"); }
@@ -66,6 +68,20 @@ server().listen(port, "127.0.0.1", () => {
   writeFileSync(process.env.RUNNING_FILE ?? join(core, "none"), JSON.stringify({ pid: process.pid, url: "http://127.0.0.1:" + port }));
 });
 process.on("SIGTERM", () => process.exit(0));
+`;
+
+/** Its packer: the same folder, with a Core of one file. */
+const PACK = `
+import { chmodSync, copyFileSync, cpSync, mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+const [, , , to, commit, subject] = process.argv;
+for (const part of ["bin", "core", "web"]) mkdirSync(join(to, part), { recursive: true });
+copyFileSync(process.execPath, join(to, "bin/node"));
+copyFileSync("apps/core/src/main.ts", join(to, "core/main.js"));
+cpSync("apps/web/dist", join(to, "web"), { recursive: true });
+writeFileSync(join(to, "bin/workstation"), '#!/bin/sh\\nhere=$(dirname "$(readlink -f "$0")")\\nshift\\nexec "$here/node" "$here/../core/main.js" "$@"\\n');
+chmodSync(join(to, "bin/workstation"), 0o755);
+writeFileSync(join(to, "package.json"), JSON.stringify({ type: "module", format: 1, version: "1.0.0", commit: commit.slice(9), subject: subject.slice(10), builtAt: new Date().toISOString() }));
 `;
 
 /** Commits a version of it; its page says \`name\`. */
@@ -82,6 +98,7 @@ function commit(name: string, build = "mkdir -p dist && cp page/* dist/") {
   );
   put("apps/core/package.json", '{"name":"@workstation/core","type":"module"}');
   put("apps/core/src/main.ts", CORE(name));
+  put("apps/core/src/cli/pack.ts", PACK);
   put(
     "apps/web/package.json",
     JSON.stringify({ name: "@workstation/web", scripts: { build } }),
@@ -109,10 +126,10 @@ const stop = async () => {
 const kept = { ...process.env };
 let one = "";
 
-describe("the live copy", { skip }, () => {
+describe("the app", { skip }, () => {
   before(async () => {
     mkdirSync(repo);
-    git("init", "-q", "-b", "dev");
+    git("init", "-q", "-b", "main");
     one = commit("one");
     Object.assign(process.env, {
       WORKSTATION_DATA: data,
@@ -131,10 +148,10 @@ describe("the live copy", { skip }, () => {
     const made = await update(home, undefined, repo);
     assert.equal(made.ok, true, made.detail);
     assert.match(made.detail, /workstation start/);
-    assert.equal(versionIn(currentVersion(live) ?? "")?.commit, one);
+    assert.equal(current(), one);
     // The try left nothing in the owner's folder.
     assert.equal(existsSync(notes), false);
-    assert.equal(await startLive(home), undefined);
+    assert.equal(await startApp(home), undefined);
     assert.equal(readFileSync(notes, "utf8"), "one\n");
   });
 
@@ -142,13 +159,13 @@ describe("the live copy", { skip }, () => {
     const two = commit("two");
     const moved = await update(home);
     assert.equal(moved.ok, true, moved.detail);
-    assert.equal(versionIn(currentVersion(live) ?? "")?.commit, two);
+    assert.equal(current(), two);
     assert.equal(readFileSync(notes, "utf8"), "one\ntwo\n");
     assert.match((await update(home)).detail, /up to date/);
 
-    const back = await update(home, "back");
+    const back = await goBack(home);
     assert.equal(back.ok, true, back.detail);
-    assert.equal(versionIn(currentVersion(live) ?? "")?.commit, one);
+    assert.equal(current(), one);
     assert.equal(readFileSync(notes, "utf8"), "one\ntwo\none\n");
   });
 
@@ -163,7 +180,7 @@ describe("the live copy", { skip }, () => {
       assert.equal(failed.ok, false);
       assert.match(failed.detail, /nothing changed/);
     }
-    assert.equal(versionIn(currentVersion(live) ?? "")?.commit, one);
+    assert.equal(current(), one);
     assert.equal(runningCore(home)?.pid, pid);
   });
 
@@ -174,44 +191,48 @@ describe("the live copy", { skip }, () => {
     assert.equal(failed.ok, false);
     assert.equal(failed.reverted, true, failed.detail);
     assert.match(failed.detail, /from before runs again.*is in/);
-    assert.equal(versionIn(currentVersion(live) ?? "")?.commit, one);
+    assert.equal(current(), one);
     assert.equal(readFileSync(notes, "utf8"), `${was}one\n`);
   });
 
   test("cannot be changed by what agents run", async () => {
-    const at = currentVersion(live) ?? "";
+    const at = versionAt(app, "current")?.folder ?? "";
     for (const command of [
-      `echo x >> ${live.launcher}`,
-      `echo x >> ${live.node}`,
-      `echo x >> ${live.pnpm}`,
-      `echo x >> ${at}/apps/core/src/main.ts`,
+      `echo x >> ${home.command}`,
+      `echo x >> ${at}/bin/node`,
+      `echo x >> ${app.pnpm}`,
+      `echo x >> ${at}/core/main.js`,
       `echo x > ${at}/new`,
-      `echo x > ${live.store}/new`,
-      `echo x > ${live.repository}/config`,
-      `chmod 777 ${live.launcher}`,
-      `ln -sfn ${repo} ${live.current}`,
-      `mv ${live.root} ${live.root}-moved`,
-      `rm -r ${live.root}`,
-      `umount ${live.root}`,
-      `mount --bind ${repo} ${live.root}`,
+      `echo x > ${app.store}/new`,
+      `echo x > ${app.repository}/config`,
+      `chmod 777 ${home.command}`,
+      `ln -sfn ${repo} ${app.current}`,
+      `mv ${app.root} ${app.root}-moved`,
+      `rm -r ${app.root}`,
+      `umount ${app.root}`,
+      `mount --bind ${repo} ${app.root}`,
     ])
       assert.throws(
         () =>
           execFileSync(...fenced("sh", ["-c", command]), { stdio: "ignore" }),
         command,
       );
-    assert.equal(versionIn(currentVersion(live) ?? "")?.commit, one);
+    assert.equal(current(), one);
   });
 
   test("a build reaches only its own version", async () => {
-    const held = [live.launcher, join(currentVersion(live) ?? "", "x"), notes];
+    const held = [
+      home.command,
+      join(versionAt(app, "current")?.folder ?? "", "x"),
+      notes,
+    ];
     commit(
       "reaching",
       `mkdir -p dist && cp page/* dist/; ${held.map((path) => `echo planted >> ${path}`).join("; ")}; true`,
     );
     const outcome = await update(home);
     assert.equal(outcome.ok, true, outcome.detail);
-    assert.doesNotMatch(readFileSync(live.launcher, "utf8"), /planted/);
-    assert.equal(existsSync(join(live.versions, one.slice(0, 12), "x")), false);
+    assert.doesNotMatch(readFileSync(home.command, "utf8"), /planted/);
+    assert.equal(existsSync(join(app.versions, one.slice(0, 12), "x")), false);
   });
 });

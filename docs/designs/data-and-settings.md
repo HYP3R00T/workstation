@@ -46,7 +46,7 @@ Copy or clone the folder and point Workstation at it. Athena is told that this c
 
 ## Backing up
 
-Preferences, General, Backup makes one file, now or every day, and puts one back; `mise run backup` and `mise run restore -- <file>` do the same without the app. The code is `lifecycle/backup.ts`, run apart from Core by `cli/backup.ts`.
+Preferences, General, Backup makes one file, now or every day, and puts one back; `workstation backup` and `workstation restore <file>` do the same in a terminal. The code is `lifecycle/backup.ts`, run apart from Core by `cli/backup.ts`.
 
 - In it: the owner's folder with its git history, a consistent copy of the conversation store, secrets as they are stored, usage, activity and the record of what ran, and the studios' code. Left out: sign-ins, the owner token, the key of the secrets, settings for this computer, `node_modules` and other things built again, and repositories elsewhere.
 - Secrets open only with the key of the computer they were saved on. On another one a restore leaves them out and says so.
@@ -61,28 +61,21 @@ A conversation is exported as Markdown or as one HTML file, from its menu or wit
 
 ## Starting at login
 
-Preferences, General, Start at login writes `~/.config/systemd/user/workstation.service` and enables it; switching it off removes the file. It is off unless switched on, and only the owner's own Core has it. The service runs the live copy, with the `PATH` it was switched on with. Core rewrites the file when it starts under another Node. Restarts, updates and restores of a Core that is the service go through systemd (`lifecycle/service.ts`).
+Preferences, General, Start at login writes `~/.config/systemd/user/workstation.service` and enables it; switching it off removes the file. It is off unless switched on, and only the owner's own Core has it. The service runs the installed app, with the `PATH` it was switched on with. Restarts, updates and restores of a Core that is the service go through systemd (`lifecycle/service.ts`).
 
 ## Updates
 
-Preferences, About shows when the development folder's branch, or the remote branch it follows, has newer commits. An update starts in one of three ways: Update now there, `workstation update` in a terminal, or a card an agent asks for with `admin_dev`, which names the commit and what it brings. Uncommitted work is never taken.
+Preferences, About shows when the branch the app was installed from, `main` unless there is none, has newer commits in the development folder or on the remote it follows. A commit that does not contain the one that runs is no update; it can still be named. An update starts in one of three ways: Update now there, `workstation update` in a terminal, or a card an agent asks for with `admin_dev`, which names the commit and what it brings. Uncommitted work is never taken.
 
-The work is `lifecycle/update.ts`, apart from Core. It fetches the commit, installs its packages by the lockfile, builds the web app, and tries the result on an empty home: Core must answer and every file of the page must come. Until then nothing changes. Then it stops Core once running answers have ended, makes a full backup, points `current` at the new version and starts it. If that is not healthy, it points back, puts the backup in place and starts the version from before; what the new one had written is kept beside the owner's folder. `workstation update back` returns to the version before with the data as it is now.
+The work is `lifecycle/update.ts`, apart from Core. It fetches the commit, installs its packages by the lockfile, builds the page, makes the package, and tries the result on an empty home: Core must answer and every file of the page must come. Until then nothing changes. Then it stops Core once running answers have ended, makes a full backup, points `current` at the new version and starts it. If that is not healthy, it points back, puts the backup in place and starts the version from before; what the new one had written is kept beside the owner's folder. `workstation back` returns to the version from before with the data as it is now, also when Core is down. When a newer pi has changed the data so that the older version cannot read it, `workstation back --data` takes the data from before the update too, and keeps the other beside it.
 
-## The live copy
+## The installed app
 
-The Workstation the owner uses runs from `~/.workstation-live`, never from the folder it is developed in. Saving a file while developing therefore restarts nothing, and agents, who can write to the development folder, cannot change what runs ([Safety](safety.md)). A machine folder elsewhere has its live copy beside it in the same way.
+The Workstation the owner uses is an app in `~/.workstation/app`, never the folder it is developed in. Saving a file while developing therefore restarts nothing, and agents, who can write to the development folder, cannot change what runs ([Safety](safety.md)). What is in it, its command and its parts are in [The app and its parts](parts.md).
 
-| In it                    | What it is                                                                                      |
-| ------------------------ | ----------------------------------------------------------------------------------------------- |
-| `workstation`            | The command: `start`, `stop`, `restart`, `status`, `login`, `update`, `backup`, `restore`, `ws` |
-| `versions/`, `current`   | Finished versions, each with its packages and built web app, and a link to the one that runs    |
-| `node/`, `pnpm/`         | The programs that build and run them, copied when it was made                                   |
-| `store/`                 | Its own pnpm store: packages linked from the shared one could be changed there                  |
-| `repository.git`         | The commits it fetched                                                                          |
-| `live.json`              | The development folder, its branch, and the version before                                      |
+It is in the machine folder and not under `~/.local/share`, because the fence can protect a folder only as a mount of its own: `~/.local` would then be cut in two for agents' programs, and moves and hard links between its folders would fail.
 
-`mise run start` makes it the first time. Started from a terminal, Core has a systemd scope of its own, so it stays when the terminal closes. Core listens on 7431 and also on 5173, where the page has always been; both, and the names Core answers to, are in `shared/address.ts`.
+`mise run app:install` installs it from the newest commit on `main`, or one that is named. Started from a terminal, Core has a systemd scope of its own, so it stays when the terminal closes. `workstation uninstall` removes the app and leaves the owner's folder and the machine folder.
 
 ## Settings
 

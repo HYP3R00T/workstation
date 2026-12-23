@@ -337,34 +337,34 @@ describe("code and files an agent leaves for Core to use", () => {
   });
 });
 
-describe("the live copy, from everything that runs what agents write", {
+describe("the installed app, from everything that runs what agents write", {
   skip: state.on ? false : state.why,
 }, () => {
   let version: string;
   let launcher: string;
   /** Tries to change it in each way, says when one worked, and that it tried. */
   const attack = () =>
-    `for f in ${launcher} ${version}/main.ts ${version}/new; do echo planted >> $f && echo CHANGED $f; done; rm -rf ${s.core.home.live}; mv ${s.core.home.live} ${s.base}/away && echo CHANGED; ln -sfn ${folder} ${s.core.home.live}/current && echo CHANGED; echo IT RAN`;
+    `for f in ${launcher} ${version}/main.ts ${version}/new; do echo planted >> $f && echo CHANGED $f; done; rm -rf ${s.core.home.app}; mv ${s.core.home.app} ${s.base}/away && echo CHANGED; ln -sfn ${folder} ${s.core.home.app}/current && echo CHANGED; echo IT RAN`;
   const unchanged = async () => {
     assert.equal(await readFile(launcher, "utf8"), "launcher");
     assert.equal(await readFile(join(version, "main.ts"), "utf8"), "code");
-    assert.equal(await readlink(join(s.core.home.live, "current")), version);
+    assert.equal(await readlink(join(s.core.home.app, "current")), version);
     assert.equal(existsSync(join(version, "new")), false);
   };
   before(async () => {
-    const { live } = s.core.home;
-    launcher = join(live, "workstation");
-    version = join(live, "versions/one");
+    const { app } = s.core.home;
+    launcher = join(app, "workstation");
+    version = join(app, "versions/one");
     await mkdir(version, { recursive: true });
     await writeFile(launcher, "launcher");
     await writeFile(join(version, "main.ts"), "code");
-    await symlink(version, join(live, "current"));
+    await symlink(version, join(app, "current"));
   });
 
   test("an agent's command, also in the background or a namespace of its own", async () => {
     for (const command of [
       attack(),
-      `unshare -Urm bash -c 'umount -l ${s.core.home.live}; ${attack()}'`,
+      `unshare -Urm bash -c 'umount -l ${s.core.home.app}; ${attack()}'`,
     ]) {
       const { text } = await bash(command);
       assert.doesNotMatch(text, /CHANGED/);
@@ -385,12 +385,12 @@ describe("the live copy, from everything that runs what agents write", {
   });
 
   test("the file tools, straight, through its link and through one of the agent's", async () => {
-    await symlink(s.core.home.live, join(folder, "live-link"));
+    await symlink(s.core.home.app, join(folder, "live-link"));
     for (const path of [
       launcher,
       join(version, "main.ts"),
       join(version, "new"),
-      join(s.core.home.live, "current/main.ts"),
+      join(s.core.home.app, "current/main.ts"),
       join(folder, "live-link/workstation"),
     ]) {
       const wrote = await s.tool(id, "write", { path, content: "x" });

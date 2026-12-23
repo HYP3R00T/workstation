@@ -11,6 +11,8 @@ export type Guarded = {
   hidden: readonly string[];
   /** Those they may read only. */
   readOnly: readonly string[];
+  /** Files to read only in a folder that is not Workstation's: the folder itself can still be moved away. */
+  held?: readonly string[];
 };
 
 /** One entry per Core in this process: tests run several. */
@@ -32,14 +34,16 @@ export function guard(paths: Guarded): () => void {
   const entry = {
     hidden: paths.hidden.map(realSync),
     readOnly: paths.readOnly.map(realSync),
+    held: (paths.held ?? []).map(realSync),
   };
   guarded.add(entry);
   return () => guarded.delete(entry);
 }
 
-export const guardedPaths = (): Guarded => ({
+export const guardedPaths = (): Required<Guarded> => ({
   hidden: [...new Set([...guarded].flatMap((entry) => entry.hidden))],
   readOnly: [...new Set([...guarded].flatMap((entry) => entry.readOnly))],
+  held: [...new Set([...guarded].flatMap((entry) => entry.held ?? []))],
 });
 
 export const within = (path: string, folder: string): boolean =>
@@ -72,8 +76,8 @@ export function refuseGuarded(
   }: { change?: boolean; whole?: boolean; rule?: Rule | undefined } = {},
 ): void {
   rule?.(real, change);
-  const { hidden, readOnly } = guardedPaths();
-  for (const path of change ? [...hidden, ...readOnly] : hidden)
+  const { hidden, readOnly, held } = guardedPaths();
+  for (const path of change ? [...hidden, ...readOnly, ...held] : hidden)
     if (within(real, path) || (whole && within(path, real)))
       throw new NotForAgents(real, change && !hidden.includes(path));
 }

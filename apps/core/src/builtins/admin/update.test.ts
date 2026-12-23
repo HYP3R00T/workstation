@@ -51,7 +51,7 @@ async function ask(value: boolean, shown?: (question: QuestionInfo) => void) {
   return (await until(async () => (await results())[count])).output.text;
 }
 
-test("without a live copy there is nothing to update", async () => {
+test("without an app there is nothing to update", async () => {
   const said = await s.tool(athena, "admin_dev", { action: "update" });
   assert.equal(said.isError, true);
   assert.match(said.text, /runs from a folder of code/);

@@ -47,7 +47,8 @@ Name a file for the one thing it holds, and begin it with a comment that says wh
 | `search/`                              | Notes and documents in the search index, and search by meaning                                                    |
 | `storage/`, `preferences/`, `secrets/` | Files on disk, settings, secrets                                                                                  |
 | `files/`                               | Folders and files: pickers, git summaries, terminals, documents as text, copies for undo                          |
-| `lifecycle/`, `worktrees/`, `cli/`     | The live copy and moving it safely; dev worktrees;  the commands behind the Mise tasks                            |
+| `pack/`, `lifecycle/`, `cli/`          | Making the package; installing, moving and going back; the command `workstation` ([Parts](parts.md))              |
+| `worktrees/`                           | Dev worktrees and finished work                                                                                   |
 | `fence/`                               | What keeps agents' programs and Core's own file reads away from Core's keys ([Safety](safety.md))                 |
 | `shared/`                              | Small things several folders need                                                                                 |
 

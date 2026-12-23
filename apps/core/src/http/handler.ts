@@ -8,6 +8,7 @@ import { extname, join, normalize, sep } from "node:path";
 import type { LoginLink } from "@workstation/protocol";
 import {
   type Auth,
+  OWN_CLIENTS,
   PAGE_KEY,
   readCookie,
   SESSION_COOKIE,
@@ -32,6 +33,7 @@ import type { ExtraModelChoice } from "../providers/extra-models.ts";
 import type { ProviderHost } from "../providers/host.ts";
 import type { SecretStore } from "../secrets/store.ts";
 import { RequestError } from "../shared/errors.ts";
+import { webIsOn } from "../storage/web-switch.ts";
 import type { StudioHost } from "../studios/host.ts";
 import type { Rtk } from "../tools/rtk.ts";
 import type { UsageDays } from "../usage/days.ts";
@@ -39,6 +41,7 @@ import type { Spending } from "../usage/spending.ts";
 import type { Subscriptions } from "../usage/subscriptions.ts";
 import type { WidgetHost } from "../widgets/host.ts";
 import { FRAME_POLICY } from "./apart.ts";
+import type { Address } from "./listen.ts";
 import { Call, SENT } from "./router.ts";
 import { sendMedia } from "./routes/files.ts";
 import { apiRoutes } from "./routes.ts";
@@ -66,10 +69,8 @@ export type HttpOptions = {
   webDist: string | undefined;
   /** The session cookie's name: its own per Core port, so two Cores on one host keep separate sign-ins. */
   sessionCookie?: () => string;
-  /** Origins allowed to call Core: its own, and the web dev server's in development. */
-  origins: () => readonly string[];
-  /** Where login links point: Core itself, or the web dev server that proxies to it. */
-  publicUrl: () => string;
+  /** Which origins may call Core, and where login links lead. */
+  address: Pick<Address, "origins" | "page" | "lasting" | "showPage">;
   log: Logger;
   /** This computer's own file picker, when Core runs on a desktop. */
   picker: NativePicker | undefined;
@@ -113,6 +114,9 @@ const TYPES: Record<string, string> = {
 /** Changes that need no page key: taking it, and telling of an error in a page, which only writes to the log. */
 const ANY_PAGE = new Set(["/api/session/page", "/api/client-errors"]);
 
+const WEB_OFF =
+  "The browser version of Workstation is off. In a terminal: workstation web on";
+
 function pathOf(req: IncomingMessage): string {
   return (req.url ?? "/").split("?")[0] ?? "/";
 }
@@ -121,7 +125,7 @@ export function createHandler(options: HttpOptions) {
   const { auth, log } = options;
   const hostAllowed = (host: string | undefined): boolean =>
     host !== undefined &&
-    options.origins().some((origin) => new URL(origin).host === host);
+    options.address.origins().some((origin) => new URL(origin).host === host);
 
   const cookieName = () => options.sessionCookie?.() ?? SESSION_COOKIE;
   const answerApi = apiRoutes(
@@ -160,7 +164,14 @@ export function createHandler(options: HttpOptions) {
     log.info(`signed in browser session ${result.id}`);
   }
 
-  function loginLink(req: IncomingMessage, res: ServerResponse): void {
+  /** Whether a request may be answered: a browser's only while the browser version is on. */
+  const welcome = (req: IncomingMessage): boolean =>
+    webIsOn(options.machineHome) ||
+    auth.session(readCookie(req.headers.cookie, cookieName()))?.kind !==
+      undefined;
+
+  /** What only a program that can read the owner token may ask; false when it was refused. */
+  function fromOwner(req: IncomingMessage, res: ServerResponse): boolean {
     const header = req.headers.authorization ?? "";
     const token = header.startsWith("Bearer ")
       ? header.slice("Bearer ".length)
@@ -171,11 +182,22 @@ export function createHandler(options: HttpOptions) {
       } else {
         sendError(res, 429, "Too many sign-in attempts.");
       }
+      return false;
+    }
+    return true;
+  }
+
+  function loginLink(url: URL, res: ServerResponse): void {
+    const asked = url.searchParams.get("for");
+    const kind = OWN_CLIENTS.find((one) => one === asked);
+    if (asked !== null && kind === undefined) {
+      sendError(res, 400, `There is no sign-in for ${asked}.`);
       return;
     }
-    const { code, expiresAt } = auth.issueCode();
+    const { code, expiresAt } = auth.issueCode(kind);
+    const { page, lasting } = options.address;
     sendJson(res, 200, {
-      url: `${options.publicUrl()}/login?code=${code}`,
+      url: `${kind === undefined ? page : lasting}/login?code=${code}`,
       expiresAt,
     } satisfies LoginLink);
   }
@@ -186,7 +208,15 @@ export function createHandler(options: HttpOptions) {
     url: URL,
   ): Promise<void> {
     if (req.method === "POST" && url.pathname === "/api/login-links")
-      return loginLink(req, res);
+      return fromOwner(req, res) ? loginLink(url, res) : undefined;
+    if (req.method === "POST" && url.pathname === "/api/web") {
+      if (!fromOwner(req, res)) return;
+      const on = webIsOn(options.machineHome);
+      sendJson(res, 200, { on });
+      // Once this is answered: it may close the line it came on.
+      return void setImmediate(() => void options.address.showPage(on));
+    }
+    if (!welcome(req)) return sendError(res, 403, WEB_OFF);
     const media = /^\/api\/studio-media\/([\w-]+)\/([\w-]+)$/.exec(
       url.pathname,
     );
@@ -259,6 +289,10 @@ export function createHandler(options: HttpOptions) {
     const found = await stat(path).catch(() => undefined);
     // An unknown path is a page of the app: serve the app and let it decide.
     if (found === undefined || !found.isFile()) path = join(dist, "index.html");
+    if (path === join(dist, "index.html") && !welcome(req)) {
+      res.writeHead(403, { "content-type": "text/plain; charset=utf-8" });
+      return void res.end(`${WEB_OFF}\n`);
+    }
     const body = await readFile(path).catch(() => undefined);
     if (body === undefined) {
       res.writeHead(503, { "content-type": "text/plain; charset=utf-8" });
@@ -308,7 +342,7 @@ export function createHandler(options: HttpOptions) {
       if (
         ((req.method !== "GET" && req.method !== "HEAD") || wantsSocket(req)) &&
         origin !== undefined &&
-        !options.origins().includes(origin)
+        !options.address.origins().includes(origin)
       ) {
         return sendError(res, 403, "Requests from other sites are refused.");
       }

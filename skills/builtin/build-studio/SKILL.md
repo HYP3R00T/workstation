@@ -2,7 +2,7 @@
 name: build-studio
 description: 'Build or change a studio, a small app inside Workstation for work such as editing videos or tracking reading, or a widget on Home for something to see at a glance.'
 metadata:
-  version: "1.17.0"
+  version: "1.18.0"
 ---
 
 # Build a studio
@@ -48,6 +48,7 @@ What to know:
 - **Files of the person.** A route takes JSON, so a file comes as its path on this computer, typed or pasted into a field. It is there only when its folder is one the studio asked for. Check it exists and say so on the screen when it does not. Never change or delete the original: work on a copy or write a new file.
 - **The screens' frame.** Screens, widgets and cards run in a frame without the network, the page around them or storage that lasts. Call your own routes with `ctx.api`, let the Core part fetch from the network, keep everything in the database, and open other pages with a plain link.
 - **Showing media.** `ctx.mediaUrl(path)` shows a video, sound or picture from the studio's data folder or its project's folders, and `ctx.file(path)` gives a file's bytes. For a file elsewhere, copy it into the data folder first.
+- **Now and then.** `ctx.every("check mail", 3_600_000, work)` runs `work` a minute after a start and then every hour; look first whether anything is due. Use it in place of `setInterval`: a studio that nothing needs rests without a process, which a timer of its own prevents (one with `.unref()` does not), and variables are lost then, so keep what counts in the database.
 - **Long work.** Anything that takes more than a few seconds is a job: `ctx.jobs.register({ name, label, run(args, job) })`, then `ctx.jobs.start(name, args, label)` from the route or tool, which answers at once. In `run`, tell `job.progress(share, text)`, keep with `job.save` what is done so that a restart goes on from there, and pass `job.signal` on. The person sees it in Activity with Stop; show it on the screen too with `ctx.jobs.use()`. Start a program with `execFile` or `spawn`, `{ signal: job.signal }` and an array of arguments, never a shell string.
 - **Thinking.** `ctx.models.ask(prompt)` asks the person's small model for a text, and `ctx.models.decide(about, questions)` answers yes or no, a choice or a score, such as "is this mail urgent?". They cost a little each time and count in Usage: ask when the person does something, not on a timer, and keep the answer in the database. Say on the screen when no model is there. Work that needs tools or many steps is for an agent, with `ctx.conversations.send`.
 - **Sound.** `ctx.models.hear(sound)` writes down what is said, and `ctx.models.speak(text)` reads a text aloud, with the engines the person chose. Both fail while there is none: say so on the screen.

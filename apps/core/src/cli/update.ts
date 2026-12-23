@@ -1,7 +1,8 @@
-// Moves the live copy to a finished commit (lifecycle/update.ts): Update now in Preferences, About runs it apart from
-// Core, and so does an agent's request once the owner said yes. By hand it is `workstation update`.
+// Moves the installed app to a finished commit (lifecycle/update.ts): Update now in Preferences, About runs it apart from
+// Core, and so does an agent's request once the owner said yes. By hand it is `workstation update`, or
+// `workstation back`; from the folder of source it installs the app (mise run app:install).
 //
-//   node apps/core/src/cli/update.ts [commit | branch | back] [--home <machine folder>]
+//   node apps/core/src/cli/update.ts [commit | branch | back] [--data] [--json] [--home <machine folder>]
 //
 // Each run appends one JSON line to `<home>/core/updates.jsonl` and prints it. One update runs at a time.
 import {
@@ -15,12 +16,18 @@ import {
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { alive, type Outcome, tail } from "../lifecycle/swap.ts";
-import { update } from "../lifecycle/update.ts";
+import { goBack, update } from "../lifecycle/update.ts";
 import { resolveHome } from "../storage/home.ts";
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
-  options: { home: { type: "string" } },
+  options: {
+    home: { type: "string" },
+    /** Going back with the data from then. */
+    data: { type: "boolean", default: false },
+    /** One JSON line for each step, and for how it went. */
+    json: { type: "boolean", default: false },
+  },
 });
 const home = resolveHome(values.home);
 const lockFile = join(home.core, "update.lock");
@@ -33,7 +40,12 @@ if (existsSync(lockFile) && alive(Number(readFileSync(lockFile, "utf8"))))
 else {
   writeFileSync(lockFile, String(process.pid), { mode: 0o600 });
   try {
-    outcome = await update(home, positionals[0]);
+    outcome =
+      positionals[0] === "back"
+        ? await goBack(home, values.data)
+        : await update(home, positionals[0], undefined, (step, done, total) => {
+            if (values.json) console.log(JSON.stringify({ step, done, total }));
+          });
   } catch (error) {
     outcome = { ok: false, step: "error", detail: tail(error) };
   } finally {
@@ -46,5 +58,5 @@ const line = JSON.stringify({
   ...outcome,
 });
 appendFileSync(join(home.core, "updates.jsonl"), `${line}\n`, { mode: 0o600 });
-console.log(process.stdout.isTTY ? outcome.detail : line);
+console.log(process.stdout.isTTY && !values.json ? outcome.detail : line);
 process.exitCode = outcome.ok ? 0 : 1;

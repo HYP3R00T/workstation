@@ -19,6 +19,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Duplex } from "node:stream";
 import { fileURLToPath } from "node:url";
+import { LITTLE_MEMORY } from "../shared/little-memory.ts";
 import { fenced, fenceState } from "./fence.ts";
 import {
   joins,
@@ -207,6 +208,7 @@ class Net {
     const inward = join(this.#folder, "in");
     rmSync(inward, { force: true });
     const [program, args] = fenced(process.execPath, [
+      ...LITTLE_MEMORY,
       INSIDE,
       proxy,
       inward,

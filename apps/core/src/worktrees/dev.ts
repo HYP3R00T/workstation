@@ -7,11 +7,12 @@
 import { execFile, spawn } from "node:child_process";
 import { openSync } from "node:fs";
 import { mkdir, readFile } from "node:fs/promises";
-import { join } from "node:path";
+import { join, relative } from "node:path";
+import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { fenced } from "../fence/fence.ts";
 import { needSystemProgram, systemProgram } from "../fence/system-programs.ts";
-import { CODE, DEVELOPMENT, LIVE } from "../storage/live.ts";
+import { APP, CODE, DEVELOPMENT } from "../storage/app.ts";
 import {
   DEV_BRANCH,
   devState,
@@ -39,7 +40,9 @@ async function preview(
       ...fenced(
         process.execPath,
         [
-          join(CODE, "scripts", "preview.ts"),
+          fileURLToPath(
+            new URL("../../../../scripts/preview.ts", import.meta.url),
+          ),
           ...args,
           "--home",
           home,
@@ -93,7 +96,7 @@ export async function devAction(
     return [
       `Preview running at ${String(result.url)} from ${tree}, on a copy of the data in ${String(result.home)}, without the owner's sign-ins and secrets: its agents answer from the built-in model. To try it with those, the owner runs \`node scripts/preview.ts start\`.`,
       result.login === undefined
-        ? "No sign-in link: the owner can run `mise run login` against it."
+        ? `No sign-in link: the owner gets one with \`WORKSTATION_HOME=${String(result.home)} workstation login\`.`
         : `One-time sign-in link for the owner (5 minutes): ${String(result.login)}`,
       "Project folders are the owner's real ones: what is done in them from the preview is real. Stop it with stop_preview.",
     ].join("\n");
@@ -126,6 +129,9 @@ async function hasDevBranch(repo: string): Promise<boolean> {
   );
 }
 
+const MERGE = fileURLToPath(
+  new URL("../../../../scripts/merge-dev.ts", import.meta.url),
+);
 const MERGE_UNIT = "workstation-merge";
 
 /** The merge script's command line, for this Core's home and a ledger row. */
@@ -133,7 +139,7 @@ function mergeCommand(home: string, work: string | undefined): string[] {
   return [
     process.execPath,
     // Through the link, so that a merge set for later finds the version that runs then.
-    join(LIVE?.current ?? CODE, "scripts", "merge-dev.ts"),
+    APP === undefined ? MERGE : join(APP.current, relative(CODE, MERGE)),
     ...["--home", home, "--repo", DEVELOPMENT],
     ...(work === undefined ? [] : ["--work", work]),
   ];
@@ -272,8 +278,8 @@ export async function mergeAction(
 ): Promise<string> {
   if (request.action === "now" || request.action === "schedule") {
     // The script works outside the fence, so it must be one no agent can change.
-    if (LIVE === undefined)
-      return "Merging works only from the live copy, and this Workstation runs from a folder of code.";
+    if (APP === undefined)
+      return "Merging works only from the installed app, and this Workstation runs from a folder of code.";
     if (!(await hasDevBranch(DEVELOPMENT)))
       return `There is no ${DEV_BRANCH} branch to merge: development happens directly in ${DEVELOPMENT}.`;
   }

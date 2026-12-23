@@ -189,7 +189,7 @@ export const visitor =
   (auth: Auth, url: () => string, cookie: () => string) =>
   async (): Promise<Visit> => {
     const session = await auth.redeem(
-      auth.issueCode().code,
+      auth.issueCode("command").code,
       "An agent looking at a studio",
     );
     if (!session.ok) throw new Error("Could not sign in to Workstation.");

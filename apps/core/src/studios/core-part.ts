@@ -2,6 +2,7 @@
 // started again after a crash, and stopped. Its calls come one after another; the loader (host.ts) sees to that.
 
 import { mkdir, rm } from "node:fs/promises";
+import { isDeepStrictEqual } from "node:util";
 import type { Project, StudioJobInfo } from "@workstation/protocol";
 import type { StudioManifest, StudioUse } from "@workstation/studio-api";
 import type { ConversationHost } from "../conversation/host.ts";
@@ -12,15 +13,21 @@ import type { Logger } from "../logging/logger.ts";
 import type { Media } from "../media/media.ts";
 import { messageOf } from "../shared/errors.ts";
 import { asksOf, buildsOf, environmentFor, sandboxFor } from "./asks.ts";
-import { buildCore } from "./build.ts";
+import { built } from "./builds.ts";
 import { studioConversations, studioProject } from "./conversations.ts";
 import { studioEngines } from "./engines.ts";
 import { studioModels } from "./models.ts";
 import type { Problems } from "./problems.ts";
 import { StudioProcess } from "./process.ts";
+import { Rest, type RestTimes, Rhythms } from "./rest.ts";
 import type { SettingValue } from "./settings.ts";
 import { groupId, toolGroup } from "./tool-group.ts";
-import type { StudioSide, StudioToolInfo, ToolAnswer } from "./wire.ts";
+import type {
+  EngineInfo,
+  StudioSide,
+  StudioToolInfo,
+  ToolAnswer,
+} from "./wire.ts";
 
 /** How long after a crash a studio starts again, each time longer; after the last it waits for a change or a reload. */
 const PAUSES_MS = [1_000, 5_000, 30_000, 120_000];
@@ -55,11 +62,20 @@ type CorePartOptions = {
   turn(work: () => Promise<void>): Promise<void>;
   pauses?: readonly number[] | undefined;
   stuckMs?: number | undefined;
+  rest?: RestTimes | undefined;
 };
 
 export class CorePart {
   readonly #options: CorePartOptions;
   #process: StudioProcess | undefined;
+  /** It runs as far as anyone can tell, and its process ended because nothing needed it (rest.ts). */
+  #asleep = false;
+  #waking: Promise<void> | undefined;
+  readonly #rest: Rest;
+  readonly #rhythms: Rhythms;
+  /** What its code last knew its settings to be. */
+  #settings: Record<string, SettingValue> = {};
+  #registered = "";
   #starting: StudioProcess | undefined;
   /** The build that ran last, to go back to or start again. */
   #file: string | undefined;
@@ -76,10 +92,72 @@ export class CorePart {
 
   constructor(options: CorePartOptions) {
     this.#options = options;
+    this.#rest = new Rest(() => void this.#sleep(), options.rest);
+    this.#rhythms = new Rhythms((name) => this.#rhythm(name), options.rest);
   }
 
   get running(): boolean {
-    return this.#process !== undefined;
+    return this.#process !== undefined || this.#asleep;
+  }
+
+  /** Its process, started again when it ended for want of anything to do. */
+  async #awake(needed = true): Promise<StudioProcess> {
+    if (this.#process === undefined && this.#asleep) {
+      this.#waking ??= this.#options
+        .turn(() => this.#wake())
+        .finally(() => {
+          this.#waking = undefined;
+        });
+      await this.#waking;
+    }
+    if (needed) this.#rest.need();
+    if (this.#process === undefined)
+      throw new Error(this.error ?? "It is not running.");
+    return this.#process;
+  }
+
+  /** Someone has it open. */
+  async open(): Promise<void> {
+    if (this.running) await this.#awake();
+  }
+
+  async #wake(): Promise<void> {
+    if (!this.#asleep || this.#closed || this.#file === undefined) return;
+    try {
+      // With the settings it knew, so that it is told what changed since.
+      await this.#activate(await this.#prepare(this.#file, this.#settings));
+      this.settingsChanged();
+    } catch (error) {
+      this.#asleep = false;
+      if (!this.#closed) this.#crash(error as Error);
+    }
+  }
+
+  /** Ends its process when nothing needs it. */
+  async #sleep(): Promise<void> {
+    await this.#options.turn(async () => {
+      const process = this.#process;
+      if (process === undefined || this.#closed) return;
+      const { idle, changedAt } = await process
+        .rest()
+        .catch(() => ({ idle: false, changedAt: 0 }));
+      if (process !== this.#process) return;
+      if (!idle || !this.#rest.due(changedAt)) return this.#rest.later();
+      this.#asleep = true;
+      this.#process = undefined;
+      await process.stop();
+      await limitNetwork(this.#options.scratch, undefined);
+    });
+  }
+
+  async #rhythm(name: string): Promise<void> {
+    if (!this.running) return;
+    try {
+      const process = await this.#awake(false);
+      await this.#rest.during(() => process.rhythm(name));
+    } catch (error) {
+      this.#options.problems.add("run", `Its ${name}`, error);
+    }
   }
 
   /** It crashed, and starts again on its own or not until it changes. */
@@ -88,11 +166,11 @@ export class CorePart {
   }
 
   get tools(): readonly StudioToolInfo[] {
-    return this.#process === undefined ? [] : this.#tools;
+    return this.running ? this.#tools : [];
   }
 
   get jobs(): readonly StudioJobInfo[] {
-    return this.#process === undefined ? [] : this.#jobs;
+    return this.running ? this.#jobs : [];
   }
 
   get pid(): number | undefined {
@@ -108,10 +186,9 @@ export class CorePart {
     call: Parameters<StudioSide["tool"]>[0],
     signal?: AbortSignal,
   ): Promise<ToolAnswer> {
-    if (this.#process === undefined)
-      throw new Error(this.error ?? "It is not running.");
+    const process = await this.#awake();
     try {
-      return await this.#process.tool(call, signal);
+      return await process.tool(call, signal);
     } catch (error) {
       this.#options.problems.add("run", `Tool ${call.name}`, error);
       throw error;
@@ -119,32 +196,42 @@ export class CorePart {
   }
 
   /** Answers another studio. */
-  offer(call: Parameters<StudioSide["offer"]>[0]): Promise<unknown> {
-    if (this.#process === undefined)
-      throw new Error(this.error ?? "It is not running.");
-    return this.#process.offer(call);
+  async offer(call: Parameters<StudioSide["offer"]>[0]): Promise<unknown> {
+    return (await this.#awake()).offer(call);
   }
 
+  /** The data of a studio it uses changed. */
   otherChanged(studio: string): void {
-    this.#process?.otherChanged(studio);
+    const { uses } = this.#options.studio().manifest;
+    if (this.running && uses?.some((use) => use.studio === studio))
+      this.#tell((process) => process.otherChanged(studio));
   }
 
-  undo(which: Parameters<StudioSide["undo"]>[0]) {
-    if (this.#process === undefined)
-      throw new Error(this.error ?? "It is not running.");
-    return this.#process.undo(which);
+  /** Tells it something that it must not miss, also when it sleeps. */
+  #tell(what: (process: StudioProcess) => void): void {
+    if (this.#process !== undefined) what(this.#process);
+    else
+      this.#awake(false).then(what, (error: unknown) =>
+        this.#options.log.warn(`studio ${this.#options.id} did not wake`, {
+          error,
+        }),
+      );
+  }
+
+  async undo(which: Parameters<StudioSide["undo"]>[0]) {
+    return (await this.#awake()).undo(which);
   }
 
   /** Calls one of its routes; undefined when it has none by that method and path. */
   async route(
     request: Parameters<StudioSide["route"]>[0],
   ): Promise<{ status: number; body: unknown } | undefined> {
-    if (this.#process === undefined)
+    if (!this.running)
       return {
         status: 503,
         body: { error: this.error ?? "The studio is not running." },
       };
-    return this.#process.route(request);
+    return (await this.#awake()).route(request);
   }
 
   /**
@@ -159,7 +246,12 @@ export class CorePart {
     let file: string | undefined;
     let fresh: StudioProcess;
     try {
-      file = await buildCore(folder, manifest.core, buildsOf(scratch));
+      ({ file } = await built({
+        what: "core",
+        folder,
+        input: manifest.core,
+        into: buildsOf(scratch),
+      }));
       fresh = await this.#prepare(file);
     } catch (error) {
       this.error = `Its Core part did not load: ${messageOf(error)}`;
@@ -193,7 +285,12 @@ export class CorePart {
 
   /** Tells it that its settings changed. */
   settingsChanged(): void {
-    this.#process?.setSettings(this.#options.settings());
+    const now = this.#options.settings();
+    if (!this.running || isDeepStrictEqual(now, this.#settings)) return;
+    this.#tell((process) => {
+      this.#settings = this.#options.settings();
+      process.setSettings(this.#settings);
+    });
   }
 
   /** Ends one that is still loading or starting, so that a stop need not wait for it. */
@@ -203,6 +300,7 @@ export class CorePart {
 
   async stop(): Promise<void> {
     await this.#end();
+    this.#rhythms.set([]);
     this.#dropTools();
     if (this.#file !== undefined) await rm(this.#file, { force: true });
     onRefused.delete(this.#options.scratch);
@@ -216,6 +314,7 @@ export class CorePart {
   /** Stops it for good. */
   close(): void {
     this.#closed = true;
+    this.#rhythms.set([]);
     this.hurry();
   }
 
@@ -227,14 +326,16 @@ export class CorePart {
   }
 
   /** A process with the studio's code loaded and not started. */
-  async #prepare(file: string): Promise<StudioProcess> {
+  async #prepare(
+    file: string,
+    settings = this.#options.settings(),
+  ): Promise<StudioProcess> {
     const { id, conversations, log, dataFolder, scratch, event } =
       this.#options;
     const { folder, manifest } = this.#options.studio();
     const project = this.#project();
     await mkdir(dataFolder, { recursive: true });
-    const settings = this.#options.settings();
-    const asks = asksOf(manifest, settings);
+    const asks = asksOf(manifest, this.#options.settings());
     const sandbox = await sandboxFor(asks, {
       folder,
       dataFolder,
@@ -299,6 +400,7 @@ export class CorePart {
       stuckMs: this.#options.stuckMs,
     });
     this.#starting = fresh;
+    this.#settings = settings;
     try {
       await fresh.load();
       return fresh;
@@ -311,32 +413,13 @@ export class CorePart {
 
   /** Starts a loaded process and makes it the studio's, until it ends. */
   async #activate(fresh: StudioProcess): Promise<void> {
-    const { id, conversations } = this.#options;
     try {
-      const { tools, engines } = await fresh.activate();
-      this.#tools = tools;
-      this.#dropTools();
-      this.#options.media.bring(
-        id,
-        studioEngines(
-          this.#options.studio().manifest,
-          engines,
-          (call, signal) => {
-            if (this.#process === undefined)
-              throw new Error(this.error ?? "It is not running.");
-            return this.#process.engine(call, signal);
-          },
-        ),
-      );
-      if (tools.length > 0)
-        conversations.tools.addToolGroup(
-          toolGroup(
-            this.#options.studio().manifest,
-            this.#project().id,
-            tools,
-            (call, signal) => this.tool(call, signal),
-          ),
-        );
+      const { tools, engines, rhythms } = await fresh.activate();
+      this.#rhythms.set(rhythms);
+      const registered = JSON.stringify([tools, engines]);
+      // Waking up changes nothing for whoever uses it.
+      if (registered !== this.#registered) this.#register(tools, engines);
+      this.#registered = registered;
     } catch (error) {
       fresh.kill();
       throw error;
@@ -344,6 +427,38 @@ export class CorePart {
       this.#starting = undefined;
     }
     this.#process = fresh;
+    this.#asleep = false;
+    this.#rest.begin();
+    this.#follow(fresh);
+  }
+
+  /** Puts its tools and engines where agents and the app find them. */
+  #register(tools: readonly StudioToolInfo[], engines: readonly EngineInfo[]) {
+    const { id, conversations } = this.#options;
+    this.#dropTools();
+    this.#tools = tools;
+    this.#options.media.bring(
+      id,
+      studioEngines(
+        this.#options.studio().manifest,
+        engines,
+        async (call, signal) => (await this.#awake()).engine(call, signal),
+      ),
+    );
+    if (tools.length > 0)
+      conversations.tools.addToolGroup(
+        toolGroup(
+          this.#options.studio().manifest,
+          this.#project().id,
+          tools,
+          (call, signal) => this.tool(call, signal),
+        ),
+      );
+  }
+
+  /** Tells it of its project's folders for as long as it runs, and sees to it when it ends. */
+  #follow(fresh: StudioProcess): void {
+    const { id, conversations } = this.#options;
     let folders: string | undefined;
     const unfollow = conversations.store.subscribeWorkspace(() => {
       const now = studioProject(conversations, id)?.folders ?? [];
@@ -405,12 +520,15 @@ export class CorePart {
   /** Ends its process, if it runs, and the wait to start it again. */
   async #end(): Promise<void> {
     clearTimeout(this.#retry);
+    this.#rest.end();
+    this.#asleep = false;
     const process = this.#process;
     this.#process = undefined;
     await process?.stop();
   }
 
   #dropTools(): void {
+    this.#registered = "";
     const { conversations, id } = this.#options;
     conversations.tools.removeToolGroup(groupId(id));
     this.#options.media.bring(id, []);

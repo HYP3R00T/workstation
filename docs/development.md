@@ -26,10 +26,10 @@ The Bash shell-entry hook also registers missing Git hooks when mise is activate
 Mise tasks are the front door. Run `mise tasks` to list them.
 
 - `mise run install` installs the pnpm workspace dependencies.
-- `mise run server` starts Core and the web UI from this folder, with each line labelled `[core]` or `[web]`. Ctrl+C stops both. Core prints a one-time login link: open it to sign in. This is for development: it has a home and data of its own, `~/.workstation-dev`, never the owner's.
+- `mise run server` starts Core and the web UI from this folder, with each line labelled `[core]` or `[web]`. Ctrl+C stops both. Core prints a one-time login link: open it to sign in. This is for development: once Workstation is installed, it has a home and data of its own, `~/.workstation-dev`. Until then this folder is the only Workstation there is, and it runs on the usual ones.
 - `mise run server:core` starts Core alone, at <http://127.0.0.1:7432>, and restarts it when a file changes.
 - `mise run server:web` starts the web UI dev server alone, at <http://127.0.0.1:5174>. It passes `/api` and `/login` to Core.
-- `mise run start`, `stop`, `restart`, `update` and `login` are for the Workstation the owner uses, which runs from its [live copy](designs/data-and-settings.md#the-live-copy), not from this folder. The first `start` makes that copy.
+- `mise run app:install` installs Workstation from the newest commit on `main`, or one you name. From then on it has a command of its own, `workstation`, and nothing here runs it. See [The app and its parts](designs/parts.md).
 - `mise run pi:news` lists what is new in pi since the version Workstation runs. See [Upgrading pi](pi-upgrades.md).
 - `mise run check` runs every prek hook, type-checks, tests and builds.
 - `mise run behaviour` checks how agents behave with a real model: the right ability for a request, a card for a choice, a look at a changed screen. It shows an estimate of the most it costs and starts only on a yes typed in the terminal. `WORKSTATION_LIVE_MODEL=provider/model` names another model. The same requests are checked without a model in every test run (`apps/core/src/testing/requests.ts`).

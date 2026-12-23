@@ -3,18 +3,17 @@
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join } from "node:path";
 import { promisify } from "node:util";
 import type { LoginStartState } from "@workstation/protocol";
 import { needSystemProgram } from "../fence/system-programs.ts";
 import { SERVICE, units as unitsFolder } from "../lifecycle/service.ts";
 import { WorkspaceError } from "../shared/workspace-error.ts";
-import { CODE, LIVE } from "../storage/live.ts";
+import { APP } from "../storage/app.ts";
 
 export type LoginStartOptions = {
-  /** The folder of code Core runs from. */
-  repo: string;
-  node: string;
+  /** The app's own command that runs Core, through the link to the version that runs then; undefined without the app. */
+  program: string | undefined;
   /** The user's units, `~/.config/systemd/user`; absent where this Core may not have the service. */
   units: string | undefined;
   /** Runs `systemctl --user` with these arguments; rejects when it fails. */
@@ -27,10 +26,9 @@ const quoted = (value: string) =>
   `"${value.replace(/[\\"]/g, "\\$&").replaceAll("%", "%%")}"`;
 
 export function unitText({
-  repo,
-  node,
+  program = "",
   path,
-}: Pick<LoginStartOptions, "repo" | "node" | "path">): string {
+}: Pick<LoginStartOptions, "program" | "path">): string {
   return `# Written by Workstation (Preferences, General, Start at login). Switch it off there to remove it.
 [Unit]
 Description=Workstation
@@ -38,8 +36,8 @@ StartLimitIntervalSec=120
 StartLimitBurst=3
 
 [Service]
-WorkingDirectory=${repo.replaceAll("%", "%%")}
-ExecStart=${quoted(node)} apps/core/src/main.ts --page
+WorkingDirectory=%h
+ExecStart=${quoted(program)} run
 Environment=${quoted(`PATH=${path}`)}
 Environment=WORKSTATION_SERVICE=1
 Restart=on-failure
@@ -76,7 +74,7 @@ export class LoginStart {
     };
   }
 
-  /** At start: a service written by an older Workstation, or for a Node since replaced, is brought up to date. */
+  /** At start: a service written by an older Workstation, or for one that ran from elsewhere, is brought up to date. */
   async refresh(): Promise<void> {
     const file = this.#file;
     if (file === undefined) return;
@@ -97,13 +95,10 @@ export class LoginStart {
     const file = this.#file;
     if (file === undefined)
       throw new WorkspaceError(409, "Only your own Workstation has this.");
-    const { repo, systemctl } = this.#options;
+    const { program, systemctl } = this.#options;
     if (on) {
-      if (!existsSync(join(repo, "apps", "web", "dist", "index.html")))
-        throw new WorkspaceError(
-          409,
-          "Set up the live copy first: mise run start.",
-        );
+      if (program === undefined)
+        throw new WorkspaceError(409, "Install Workstation first.");
       await mkdir(dirname(file), { recursive: true });
       await writeFile(file, unitText(this.#options));
       try {
@@ -129,9 +124,7 @@ export class LoginStart {
 /** For this Core: `own` when it is the owner's own, on its usual machine folder. */
 export function ownLoginStart(own: boolean): LoginStart {
   return new LoginStart({
-    // Through the link, so that it starts the version that runs then.
-    repo: LIVE?.current ?? resolve(CODE),
-    node: process.execPath,
+    program: APP && join(APP.current, "bin", "workstation"),
     path: process.env.PATH ?? "",
     units: own && process.platform === "linux" ? unitsFolder() : undefined,
     systemctl: async (args) =>

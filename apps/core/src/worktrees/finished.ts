@@ -7,6 +7,8 @@ export type Finished = {
   branch: string;
   /** What it brings, newest first. */
   subjects: string[];
+  /** Whether it has all of the running version and more. */
+  newer: boolean;
 };
 
 /** The remote branch that `branch` follows, freshly fetched, when it is ahead of it. */
@@ -47,5 +49,17 @@ export async function finished(
     now === undefined
       ? ""
       : await range([`${now}..${commit}`]).catch(() => range(["-1", commit]));
-  return { commit, branch, subjects: log === "" ? [] : log.split("\n") };
+  const newer =
+    now === undefined ||
+    (now !== commit &&
+      (await git(repo, ["merge-base", "--is-ancestor", now, commit]).then(
+        () => true,
+        // One that is not there any more cannot be missed.
+        () =>
+          git(repo, ["cat-file", "-e", now]).then(
+            () => false,
+            () => true,
+          ),
+      )));
+  return { commit, branch, subjects: log === "" ? [] : log.split("\n"), newer };
 }

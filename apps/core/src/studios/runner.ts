@@ -28,9 +28,13 @@ import {
   type StudioSide,
 } from "./wire.ts";
 
-new Worker(new URL("./watchdog.ts", import.meta.url), {
-  workerData: process.ppid,
-}).unref();
+// Inside a fence it is the fence that ends it with Core, for less than a thread costs.
+if (process.env.WORKSTATION_ALONE !== undefined) {
+  delete process.env.WORKSTATION_ALONE;
+  new Worker(new URL("./watchdog.ts", import.meta.url), {
+    workerData: process.ppid,
+  }).unref();
+}
 
 let about: Parameters<StudioSide["load"]>[0];
 let activate: (ctx: StudioContext) => unknown;
@@ -53,6 +57,9 @@ const offers = new Map<string, (args: never) => unknown>();
 const otherListeners: ((studio: string) => void)[] = [];
 const settingListeners: (() => void)[] = [];
 const stops: (() => void | Promise<void>)[] = [];
+const rhythms = new Map<string, { every: number; work: () => unknown }>();
+/** What keeps a process going besides its line to Core: timers, programs, watched files, connections. */
+const BUSY = /Timeout|Immediate|Process|FS|Stat|TCP|UDP|HTTP|TLS|Zlib|DNS|Addr/;
 
 const mine: StudioSide = {
   load: async (given) => {
@@ -70,8 +77,19 @@ const mine: StudioSide = {
     return {
       tools: [...tools.values()].map(({ run: _run, ...tool }) => tool),
       engines: engines.infos(),
+      rhythms: [...rhythms].map(([name, { every }]) => ({ name, every })),
     };
   },
+  rhythm: async (name) => {
+    await steps.apart(() => rhythms.get(name)?.work());
+  },
+  rest: () => ({
+    idle:
+      !core.waits &&
+      jobs?.list().every(({ endedAt }) => endedAt !== undefined) !== false &&
+      !process.getActiveResourcesInfo().some((name) => BUSY.test(name)),
+    changedAt: steps.changedAt,
+  }),
   route: async (request) => {
     const found = routes.find(request.method, request.path);
     if (found === undefined) return undefined;
@@ -258,6 +276,9 @@ function context(): StudioContext {
         steps.apart(() => work.start(name, args, label)),
       stop: (id) => work.stop(id),
       list: () => work.list(),
+    },
+    every: (name, ms, work) => {
+      rhythms.set(name, { every: ms, work });
     },
     offers: {
       add: (name, answer) => {

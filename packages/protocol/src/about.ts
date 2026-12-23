@@ -7,8 +7,8 @@ export const AboutInfo = z.object({
   /** The commit it was made from, short. */
   commit: z.string().optional(),
   branch: z.string().optional(),
-  /** The live copy's folder; without it Core runs from a folder of code. */
-  live: z.string().optional(),
+  /** The installed app's folder; without it Core runs from a folder of code. */
+  app: z.string().optional(),
   node: z.string(),
   /** pi's version (pi-ai, pi-durable and pi-codemode move together). */
   pi: z.string(),
@@ -22,7 +22,7 @@ export const AboutInfo = z.object({
 
 export type AboutInfo = z.infer<typeof AboutInfo>;
 
-/** `POST /api/about/updates`: whether the live copy's source has newer commits. */
+/** `POST /api/about/updates`: whether the app's source has newer commits. */
 export const UpdateCheck = z.object({
   at: z.number(),
   status: z.enum(["current", "behind", "unknown"]),

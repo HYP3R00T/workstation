@@ -1,10 +1,10 @@
-// Bundling a studio: its Core part as one module, and its screens as one script and one style sheet.
+// Bundling a studio, in the builder (builder.ts): its Core part as one module, and its screens as one script and one style sheet.
 import { randomUUID } from "node:crypto";
-import { mkdir, readdir, rm, writeFile } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, isAbsolute, join } from "node:path";
 import { build, type Plugin } from "rolldown";
 import { realSync, refuseGuarded, within } from "../fence/guard.ts";
-import { buildsOf, CODE } from "./asks.ts";
+import { CODE } from "./asks.ts";
 import { PAGE_ENTRY, readPage } from "./page.ts";
 
 /** Imports the screens may use from the app, which hands them over instead of each studio bundling its own copy. */
@@ -36,18 +36,6 @@ function isPart(id: string): boolean {
 /** The global a studio's screens bundle assigns itself to, which the app reads after loading it. */
 function globalName(id: string): string {
   return `__workstationStudio_${id.replace(/-/g, "_")}`;
-}
-
-/** Old builds of the studios' Core parts, from earlier runs of Core. Removed at start, never while Core runs. */
-export async function clearBuilds(sandboxes: string): Promise<void> {
-  try {
-    for (const item of await readdir(sandboxes, { withFileTypes: true }))
-      if (item.isDirectory())
-        await rm(buildsOf(join(sandboxes, item.name)), {
-          recursive: true,
-          force: true,
-        });
-  } catch {}
 }
 
 /** Keeps what the studio may not read out of what Core builds for it: an import may name any file. */
@@ -94,9 +82,6 @@ export async function buildCore(
   await writeFile(file, code);
   return file;
 }
-
-/** Whether its screens are a web page rather than a module. */
-export const isPage = (web: string): boolean => /\.html?$/i.test(web);
 
 /** Packs a web page and all it uses into one script, with its own copy of every package. */
 export async function buildPage(

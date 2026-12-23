@@ -7,6 +7,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { fenced, fenceState } from "../fence/fence.ts";
 import type { Sandbox } from "../fence/sandbox.ts";
+import { LITTLE_MEMORY } from "../shared/little-memory.ts";
 import { type CoreSide, Line, type StudioSide } from "./wire.ts";
 
 const RUNNER = fileURLToPath(new URL("./runner.ts", import.meta.url));
@@ -59,16 +60,17 @@ export class StudioProcess {
   }: StudioProcessOptions) {
     this.#about = about;
     this.#uses = uses;
+    const inFence = fenceState().on;
     // Its own process group, so what it started ends with it.
     const [program, before] = fenced(
       process.execPath,
-      ["--enable-source-maps"],
+      ["--enable-source-maps", ...LITTLE_MEMORY],
       // A computer that cannot make one runs it as it is, which its yes says.
-      { sandbox: fenceState().on ? sandbox : undefined },
+      { sandbox: inFence ? sandbox : undefined },
     );
     this.#child = fork(RUNNER, [], {
       cwd: about.dataFolder,
-      env,
+      env: inFence ? env : { ...env, WORKSTATION_ALONE: "1" },
       execPath: program,
       execArgv: before,
       detached: true,
@@ -189,11 +191,19 @@ export class StudioProcess {
 
   /** Tells it that the data of a studio it uses changed. */
   otherChanged(studio: string): void {
-    if (this.#uses.includes(studio)) this.#line.tell("other", studio);
+    if (this.uses(studio)) this.#line.tell("other", studio);
   }
 
   readonly undo = (which: Parameters<StudioSide["undo"]>[0]) =>
     this.#line.ask("undo", which);
+
+  readonly rhythm = (name: string) => this.#line.ask("rhythm", name);
+
+  readonly rest = () => this.#line.ask("rest", undefined);
+
+  uses(studio: string): boolean {
+    return this.#uses.includes(studio);
+  }
 
   readonly stopJob = (id: number) => this.#line.ask("stopJob", id);
 

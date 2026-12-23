@@ -13,6 +13,7 @@ import { randomUUID } from "node:crypto";
 import { chmod, mkdir, open, readFile, rename, rm } from "node:fs/promises";
 import { homedir } from "node:os";
 import { isAbsolute, join, resolve } from "node:path";
+import type { Guarded } from "../fence/guard.ts";
 
 export type Home = {
   /** `~/.workstation` */
@@ -52,8 +53,11 @@ export type Home = {
   readonly sandboxes: string;
   /** Save points of the studios' code. Not in `core/`: git works on them inside the fence. */
   readonly studioSaves: string;
-  /** The live copy: the code the owner's Core runs from (storage/live.ts). No agent can change it. */
-  readonly live: string;
+  /** The installed app, which the owner's Core runs from (storage/app.ts), and its command. No agent can change them. */
+  readonly app: string;
+  readonly command: string;
+  /** What the desktop app keeps, its sign-in among it: out of agents' reach. */
+  readonly desktop: string;
   /** Core's log files. */
   readonly logs: string;
   /** Installed and personal studios' code, one folder each. */
@@ -85,6 +89,10 @@ export type Home = {
 
 const defaultMachineHome = (userHome: string) => join(userHome, ".workstation");
 
+/** Whether it is the owner's usual one. */
+export const isUsual = (home: Pick<Home, "root">): boolean =>
+  resolve(home.root) === defaultMachineHome(homedir());
+
 export function resolveHome(
   root = process.env.WORKSTATION_HOME ?? defaultMachineHome(homedir()),
 ): Home {
@@ -110,7 +118,11 @@ export function resolveHome(
     meaning: join(root, "models", "meaning"),
     sandboxes: join(root, "sandbox"),
     studioSaves: join(root, "studio-saves"),
-    live: `${root}-live`,
+    app: join(root, "app"),
+    command: isUsual({ root })
+      ? join(homedir(), ".local", "bin", "workstation")
+      : join(root, "app", "workstation"),
+    desktop: join(core, "desktop"),
     logs: join(root, "logs"),
     studios: join(root, "studios"),
     usageDays: join(core, "usage-days.json"),
@@ -191,19 +203,20 @@ export function dataUserHome(home: Home, userHome = homedir()): string {
   return root === defaultMachineHome(userHome) ? userHome : join(root, "user");
 }
 
+/** The owner's own, a preview of it (scripts/preview.ts), and the one for development (mise run server). */
+export const COPIES = ["", "-preview", "-dev"] as const;
+
 /**
  * What no agent may reach, or may only read: this computer's keys and records with the conversation store, and the
- * settings and the live copy. The same of the owner's usual Core and their own preview of it (scripts/preview.ts), when this one is a copy.
+ * settings and the installed app. The same of the owner's usual Core
+ * and its copies, when this one is a copy.
  */
-export function guardedOf(
-  home: Home,
-  data: DataFolder,
-): { hidden: string[]; readOnly: string[] } {
+export function guardedOf(home: Home, data: DataFolder): Guarded {
   const usual = defaultMachineHome(homedir());
   return {
     hidden: [
       ...[home.root, usual].flatMap((root) =>
-        [root, `${root}-preview`].flatMap((one) =>
+        COPIES.map((copy) => `${root}${copy}`).flatMap((one) =>
           ["core", "logs", "backups"].map((name) => join(one, name)),
         ),
       ),
@@ -212,8 +225,9 @@ export function guardedOf(
     ],
     readOnly: [
       ...[data.settings, data.marker, home.discovery],
-      ...new Set([home.live, `${usual}-live`]),
+      ...new Set([home.app, join(usual, "app")]),
     ],
+    held: [resolveHome(usual).command],
   };
 }
 

@@ -17,6 +17,9 @@ type SettingValue = string | number | boolean;
 /** A tool as Core needs it: all but the code, which stays in the studio's process. */
 export type StudioToolInfo = Omit<StudioTool, "run">;
 
+/** Something it does now and then, by `ctx.every`. */
+export type StudioRhythm = { name: string; every: number };
+
 /** An engine without its code. */
 export type EngineInfo = {
   id: string;
@@ -56,7 +59,15 @@ export type StudioSide = {
     settings: Record<string, SettingValue>;
   }): Promise<void>;
   /** Runs its `activate`; answers with the tools and engines it registered. */
-  activate(): Promise<{ tools: StudioToolInfo[]; engines: EngineInfo[] }>;
+  activate(): Promise<{
+    tools: StudioToolInfo[];
+    engines: EngineInfo[];
+    rhythms: StudioRhythm[];
+  }>;
+  /** Does what it does now and then. */
+  rhythm(name: string): Promise<void>;
+  /** Whether it has nothing under way, and when it last changed something that can be undone. */
+  rest(): { idle: boolean; changedAt: number };
   /** Has one of its engines do something. Files cross as base64. */
   engine(call: EngineCall, signal: AbortSignal): Promise<unknown>;
   /** Calls a route; undefined when it has none by that method and path. */
@@ -152,6 +163,11 @@ export function failureOf(error: unknown): Failure {
 }
 
 export class Line<Theirs> {
+  /** Whether calls of this side still wait for an answer. */
+  get waits(): boolean {
+    return this.#waiting.size > 0;
+  }
+
   readonly #post: (message: Message) => void;
   readonly #mine: Side;
   #last = 0;

@@ -2,7 +2,7 @@
 // then a new process must answer and load its conversations. What the Update button, scripts/merge-dev.ts and the
 // owner's own scripts use; prints one JSON line and exits 1 when Core is not healthy.
 //
-//   node apps/core/src/cli/restart.ts [--home <machine folder>]     (mise run restart)
+//   node apps/core/src/cli/restart.ts [--home <machine folder>]     (workstation restart)
 import { parseArgs } from "node:util";
 import { healthy, restart, runningCore } from "../lifecycle/swap.ts";
 import { resolveHome } from "../storage/home.ts";

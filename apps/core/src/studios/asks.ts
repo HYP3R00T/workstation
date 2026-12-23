@@ -125,9 +125,13 @@ export const markOf = ({ folders, project, uses, ...others }: Asks): string =>
   );
 
 /** Workstation's own code, which a studio runs on. */
-export const CODE = ["node_modules", "packages", "apps/core"].map((name) =>
-  fileURLToPath(new URL(`../../../../${name}`, import.meta.url)),
-);
+export const CODE = [
+  "node_modules",
+  "packages",
+  "apps/core",
+  "core",
+  "bin",
+].map((name) => fileURLToPath(new URL(`../../../../${name}`, import.meta.url)));
 
 /** Where programs lie in the owner's home. */
 const programPlaces = (): string[] =>

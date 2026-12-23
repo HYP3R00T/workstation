@@ -1,9 +1,10 @@
-// `ws`: Workstation in a terminal. It signs in to the running Core (lifecycle/client.ts), opens Athena's conversation (or
-// the one given), streams her answers, sends what is typed, and puts her questions as prompts.
+// Workstation in a terminal, a client of Core like the page. It signs in to the running Core (lifecycle/client.ts),
+// opens Athena's conversation (or the one given), streams her answers, sends what is typed, and puts her questions as
+// prompts.
 //
-//   mise run ws                       talk with Athena; /quit or Ctrl-D leaves
-//   mise run ws -- "where are we?"    send one message, print the answer, and leave
-//   mise run ws -- --conversation 12  another conversation
+//   workstation chat                    talk with Athena; /quit or Ctrl-D leaves
+//   workstation chat "where are we?"    send one message, print the answer, and leave
+//   workstation chat --conversation 12  another conversation
 import { randomUUID } from "node:crypto";
 import { stdin, stdout } from "node:process";
 import { createInterface, type Interface } from "node:readline/promises";

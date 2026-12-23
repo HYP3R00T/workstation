@@ -41,7 +41,7 @@ import {
 import { offer, offeredIn, offerPlace, unoffer } from "./offer.ts";
 import { type SettingValue, StudioSettings } from "./settings.ts";
 import { askOther, tellUsers } from "./sharing.ts";
-import { Studio } from "./studio.ts";
+import { Studio, type StudioTiming } from "./studio.ts";
 import { actionsOf } from "./tool-group.ts";
 
 /** How often Core looks for studio folders that came, changed or went. */
@@ -55,17 +55,6 @@ const OPEN_MS = 5_000;
 type Listener = (
   event: Extract<ServerEvent, { type: "studios" | "studio" }>,
 ) => void;
-
-export type StudioTiming = {
-  /** Notice new and removed studio folders, and reload on change. On by default; tests turn it off and call `reload`. */
-  watch?: boolean;
-  pauses?: readonly number[];
-  stuckMs?: number;
-  /** The folder of the studios that come with Workstation; without it there are none. */
-  shipped?: string;
-  /** For tests: an add-on's link may be a repository on this computer. */
-  localLinks?: boolean;
-};
 
 type StudioHostOptions = StudioTiming & {
   /** The owner's studio folder, always looked in: new studios are made here. */
@@ -407,6 +396,11 @@ export class StudioHost {
     await this.#config.setFolders(folders);
     await this.scan();
     return this.list();
+  }
+
+  /** Someone has one of its screens open: it stays awake for a while. */
+  open(id: string): Promise<void> {
+    return this.#entry(id).core.open();
   }
 
   /** A studio's newest errors, newest first. */

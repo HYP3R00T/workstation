@@ -1,54 +1,50 @@
-// Moving the live copy (storage/live.ts) to a finished commit, apart from Core, which it stops:
+// Moving the installed app (storage/app.ts) to another version, apart from Core, which it stops. An update:
 //
-//   1. Fetch the commit into the live copy's own repository, and lay it out as a version of its own.
-//   2. Install its packages and build the web app, then try it: a Core of that version on an empty home must answer and
-//      serve every file of the page. What runs before stays as it is until all of this worked.
-//   3. Stop Core gracefully, make a full backup, point `current` at the new version and start it.
-//   4. If it is not healthy: point back, put the backup in place and start the version from before.
+//   1. Fetches a finished commit of the source into the app's own repository and lays it out in a folder for the build.
+//   2. Installs its packages, builds the page and makes the package (pack/pack.ts), then tries that: a Core of it on an
+//      empty home must answer and serve every file of the page. What runs stays as it is until all of this worked.
+//   3. Stops Core gracefully, makes a full backup, points `current` at the new version and starts it.
+//   4. If it is not healthy: points back, puts the backup in place and starts the version from before.
 //
-// What agents wrote runs only inside the fence here, with only the new version open to it, a home folder of its own and
-// the system's programs. Packages come from the live copy's own store, and pnpm holds them to the lockfile's checksums.
+// What agents wrote runs only inside the fence here, with only the build open to it, a home folder of its own and the
+// system's programs. Packages come from the app's own store, and pnpm holds them to the lockfile's checksums.
+//
+// Going back needs none of that: the version from before is still there. It works also when Core does not.
 import { execFileSync, spawn } from "node:child_process";
 import {
   chmodSync,
   constants,
-  copyFileSync,
   cpSync,
   existsSync,
   lstatSync,
   mkdirSync,
   openSync,
   readdirSync,
-  readlinkSync,
-  renameSync,
   rmSync,
-  symlinkSync,
 } from "node:fs";
 import { createServer } from "node:net";
-import { homedir } from "node:os";
-import { basename, delimiter, dirname, join, resolve } from "node:path";
+import { delimiter, dirname, join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { fenced } from "../fence/fence.ts";
-import { originAt, PAGE_PORT } from "../shared/address.ts";
-import { dataUserHome, type Home, writePrivateFile } from "../storage/home.ts";
+import { originAt } from "../shared/address.ts";
 import {
+  type App,
+  type AppAbout,
+  appAt,
   CODE,
-  type Live,
-  type LiveAbout,
-  liveAt,
+  packageIn,
   readJson,
-  type Version,
-  versionIn,
-} from "../storage/live.ts";
+  versionAt,
+} from "../storage/app.ts";
+import { dataUserHome, type Home, writePrivateFile } from "../storage/home.ts";
 import { finished } from "../worktrees/finished.ts";
+import { isApp, pageProblem, point, startApp, writeCommand } from "./app.ts";
 import { makeBackup, prepareRestore } from "./backup.ts";
-import { hasService } from "./service.ts";
+import { matchDesktop, type Report } from "./desktop.ts";
 import {
   dataFolderOf,
   fenceFor,
   git,
-  healthy,
-  launch,
   type Outcome,
   type Running,
   runningCore,
@@ -58,18 +54,20 @@ import {
 
 const KEEP = 3;
 const LONG = 30 * 60 * 1000;
+const MAIN = "main";
 
 /** The environment of a build: none of the owner's settings or programs, which agents can change. */
-const buildEnv = (live: Live): Record<string, string> => ({
+const buildEnv = (app: App): Record<string, string> => ({
   PATH: [
-    dirname(live.node),
-    dirname(live.pnpm),
+    dirname(process.execPath),
+    dirname(app.pnpm),
     ...["/usr/local/bin", "/usr/bin", "/bin"],
   ].join(delimiter),
-  HOME: join(live.build, "home"),
-  TMPDIR: join(live.build, "tmp"),
+  HOME: join(app.build, "home"),
+  TMPDIR: join(app.build, "tmp"),
   LANG: "C.UTF-8",
   CI: "true",
+  pnpm_config_store_dir: app.store,
   ...Object.fromEntries(
     ["HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY", "XDG_RUNTIME_DIR"].flatMap(
       (name) => {
@@ -82,7 +80,7 @@ const buildEnv = (live: Live): Record<string, string> => ({
 
 /** Runs a program of a build, which may change only `open`. */
 const inBuild = (
-  live: Live,
+  app: App,
   [program, ...args]: [string, ...string[]],
   open: readonly string[],
   options: { cwd?: string; env?: Record<string, string> } = {},
@@ -92,77 +90,62 @@ const inBuild = (
     stdio: ["ignore", "pipe", "pipe"],
     maxBuffer: 64 * 1024 * 1024,
     timeout: LONG,
-    cwd: options.cwd ?? live.root,
-    env: { ...buildEnv(live), ...options.env },
+    cwd: options.cwd ?? app.root,
+    env: { ...buildEnv(app), ...options.env },
   }).trim();
 
-const inRepository = (live: Live, args: string[]) =>
-  inBuild(
-    live,
-    ["git", "--git-dir", live.repository, ...args],
-    [live.repository],
-  );
+const inRepository = (app: App, args: string[]) =>
+  inBuild(app, ["git", "--git-dir", app.repository, ...args], [app.repository]);
 
-/** The live copy of a machine folder, made from the folder of code that is running when there is none. */
-async function prepareLive(
+/** The app of a machine folder, laid out when there is none, for building from `source`. */
+async function prepareApp(
   home: Home,
   source: string,
-): Promise<[Live, LiveAbout]> {
-  const live = liveAt(home.live);
-  const about = readJson<LiveAbout>(live.about);
-  if (about !== undefined) return [live, about];
-  const branch = git(source, ["rev-parse", "--abbrev-ref", "HEAD"]);
-  if (branch === "HEAD")
-    throw new Error(`Check out a branch in ${source} first.`);
-  // Whatever is there was not put there by Workstation.
-  if (existsSync(live.root))
-    renameSync(live.root, `${live.root}-before-${Date.now()}`);
+): Promise<[App, AppAbout]> {
+  const app = appAt(home.app);
+  const known = readJson<AppAbout>(app.about);
+  if (known !== undefined) return [app, known];
+  if (packageIn(source) !== undefined)
+    throw new Error("There is nowhere to update from yet.");
+  const branch = branchOf(source);
   for (const path of [
-    ...[dirname(live.node), dirname(live.pnpm), live.versions, live.store],
-    ...[live.repository, live.build],
+    ...[dirname(app.pnpm), app.versions, app.store],
+    ...[app.repository, app.build],
   ])
     mkdirSync(path, { recursive: true, mode: 0o700 });
-  copyFileSync(process.execPath, live.node, constants.COPYFILE_FICLONE);
-  cpSync(dirname(pnpmFile()), dirname(live.pnpm), {
+  cpSync(dirname(pnpmFile()), dirname(app.pnpm), {
     recursive: true,
     verbatimSymlinks: true,
     mode: constants.COPYFILE_FICLONE,
   });
-  for (const path of [live.node, live.pnpm]) chmodSync(path, 0o700);
-  inRepository(live, ["init", "--quiet", "--bare"]);
-  await writePrivateFile(live.launcher, LAUNCHER);
-  chmodSync(live.launcher, 0o700);
-  const made = { source: resolve(source), branch };
-  await writeAbout(live, made);
-  return [live, made];
+  chmodSync(app.pnpm, 0o700);
+  inRepository(app, ["init", "--quiet", "--bare"]);
+  const about = { source: resolve(source), branch };
+  await writePrivateFile(app.about, `${JSON.stringify(about, null, 2)}\n`);
+  return [app, about];
 }
 
-const writeAbout = (live: Live, about: LiveAbout) =>
-  writePrivateFile(live.about, `${JSON.stringify(about, null, 2)}\n`);
+/** Where finished work is: the main branch, or without one the branch that is checked out. */
+function branchOf(source: string): string {
+  try {
+    git(source, ["rev-parse", "--verify", "--quiet", `refs/heads/${MAIN}`]);
+    return MAIN;
+  } catch {
+    return git(source, ["rev-parse", "--abbrev-ref", "HEAD"]);
+  }
+}
 
 /** pnpm as one program, wherever the PATH's leads. */
 function pnpmFile(): string {
   const found = execFileSync(
     "pnpm",
     ["exec", "node", "-p", "process.env.npm_execpath"],
-    {
-      cwd: CODE,
-      encoding: "utf8",
-    },
+    { cwd: CODE, encoding: "utf8" },
   ).trim();
   if (!lstatSync(found).isFile() || /\.[cm]?js$/.test(found))
     throw new Error("Install pnpm as one program first, as mise does.");
   return found;
 }
-
-const LAUNCHER = `#!/bin/sh
-# Starts, stops and updates your Workstation. Agents cannot change this folder.
-set -eu
-here=$(cd "$(dirname "$0")" && pwd)
-home=\${here%-live}
-[ "$home" = "$HOME/.workstation" ] || export WORKSTATION_HOME="$home"
-exec "$here/node/bin/node" "$here/current/apps/core/src/cli/live.ts" "$@"
-`;
 
 const freePort = (): Promise<number> =>
   new Promise((done, fail) => {
@@ -174,42 +157,26 @@ const freePort = (): Promise<number> =>
     });
   });
 
-/** What is wrong with the page at `url`, or undefined when every file it names is there. */
-async function pageProblem(url: string): Promise<string | undefined> {
-  const page = await fetch(url);
-  const html = await page.text();
-  const files = [...html.matchAll(/(?:src|href)="(\/[^"]+)"/g)].map(
-    (match) => match[1] ?? "",
-  );
-  if (!page.ok || !files.some((file) => file.endsWith(".js")))
-    return `The page did not come (${page.status}).`;
-  for (const file of files) {
-    const answer = await fetch(new URL(file, url));
-    if (!answer.ok || /html/.test(answer.headers.get("content-type") ?? ""))
-      return `The page's ${file} did not come (${answer.status}).`;
-  }
-  return undefined;
-}
-
 /** Starts a version on an empty home, inside the fence, and says what is wrong with it. */
-async function tryOut(live: Live, folder: string): Promise<string | undefined> {
-  const trial = join(live.build, "trial");
+async function tryOut(app: App, folder: string): Promise<string | undefined> {
+  const trial = join(app.build, "trial");
   rmSync(trial, { recursive: true, force: true });
   mkdirSync(trial, { mode: 0o700 });
   const port = await freePort();
-  const log = openSync(join(live.build, "trial.log"), "w", 0o600);
+  const log = openSync(join(app.build, "trial.log"), "w", 0o600);
   const child = spawn(
     ...fenced(
-      live.node,
-      [join(folder, "apps/core/src/main.ts"), "--port", String(port)],
-      { open: [live.build] },
+      join(folder, "bin/workstation"),
+      ["run", "--port", String(port)],
+      { open: [app.build] },
     ),
     {
       cwd: folder,
       stdio: ["ignore", log, log],
       env: {
-        ...buildEnv(live),
+        ...buildEnv(app),
         WORKSTATION_HOME: trial,
+        WORKSTATION_WEB_PORT: String(await freePort()),
         WORKSTATION_SCRIPTED: "1",
       },
     },
@@ -228,7 +195,7 @@ async function tryOut(live: Live, folder: string): Promise<string | undefined> {
           : "Core's routes did not answer.";
       last = problem;
     }
-    return `${last}\n${tail({ stdout: execFileSync("tail", ["-n", "15", join(live.build, "trial.log")]) })}`;
+    return `${last}\n${tail({ stdout: execFileSync("tail", ["-n", "15", join(app.build, "trial.log")]) })}`;
   } finally {
     child.kill("SIGKILL");
     await delay(200);
@@ -237,48 +204,47 @@ async function tryOut(live: Live, folder: string): Promise<string | undefined> {
 }
 
 /** The folder of a version for `commit`, built and tried; throws when it is not good. */
-async function build(live: Live, commit: string): Promise<string> {
-  const folder = join(live.versions, commit.slice(0, 12));
-  if (versionIn(folder)?.commit === commit) return folder;
+async function build(
+  app: App,
+  commit: string,
+  report: Report,
+): Promise<string> {
+  const folder = join(app.versions, commit.slice(0, 12));
+  if (packageIn(folder)?.commit === commit) return folder;
+  const source = join(app.build, "source");
   rmSync(folder, { recursive: true, force: true });
-  rmSync(live.build, { recursive: true, force: true });
+  rmSync(app.build, { recursive: true, force: true });
   for (const path of [
-    folder,
-    join(live.build, "home"),
-    join(live.build, "tmp"),
+    ...[folder, source],
+    ...[join(app.build, "home"), join(app.build, "tmp")],
   ])
     mkdirSync(path, { recursive: true, mode: 0o700 });
   try {
     inBuild(
-      live,
+      app,
       [
-        ...["git", "--git-dir", live.repository, "--work-tree", folder],
+        ...["git", "--git-dir", app.repository, "--work-tree", source],
         ...["checkout", "--force", commit, "--", "."],
       ] as [string, ...string[]],
-      [folder, live.build],
-      { env: { GIT_INDEX_FILE: join(live.build, "index") } },
+      [app.build],
+      { env: { GIT_INDEX_FILE: join(app.build, "index") } },
     );
-    for (const args of [
-      ["install", "--frozen-lockfile", "--prefer-offline"],
-      ["--filter", "@workstation/web", "build"],
-    ])
-      inBuild(
-        live,
-        [live.pnpm, `--config.store-dir=${live.store}`, ...args],
-        [folder, live.build, live.store],
-        { cwd: folder },
-      );
-    const problem = await tryOut(live, folder);
+    const subject = inRepository(app, ["log", "-1", "--format=%s", commit]);
+    for (const [program, ...args] of [
+      [app.pnpm, "install", "--frozen-lockfile", "--prefer-offline"],
+      [app.pnpm, "--filter", "@workstation/web", "build"],
+      [
+        ...[process.execPath, "apps/core/src/cli/pack.ts", "--to", folder],
+        ...[`--commit=${commit}`, `--subject=${subject}`],
+      ],
+    ] as [string, ...string[]][])
+      inBuild(app, [program, ...args], [folder, app.build, app.store], {
+        cwd: source,
+      });
+    report("try");
+    const problem = await tryOut(app, folder);
     if (problem !== undefined) throw new Error(problem);
-    await writePrivateFile(
-      join(folder, "version.json"),
-      `${JSON.stringify({
-        commit,
-        subject: inRepository(live, ["log", "-1", "--format=%s", commit]),
-        builtAt: new Date().toISOString(),
-      } satisfies Version)}\n`,
-    );
-    rmSync(live.build, { recursive: true, force: true });
+    rmSync(app.build, { recursive: true, force: true });
     return folder;
   } catch (error) {
     rmSync(folder, { recursive: true, force: true });
@@ -286,156 +252,221 @@ async function build(live: Live, commit: string): Promise<string> {
   }
 }
 
-/** The version `current` leads to. */
-export const currentVersion = (live: Live): string | undefined => {
-  try {
-    return join(live.versions, basename(readlinkSync(live.current)));
-  } catch {
-    return undefined;
-  }
-};
-
-function point(live: Live, folder: string): void {
-  const next = `${live.current}.next`;
-  rmSync(next, { force: true });
-  symlinkSync(join("versions", basename(folder)), next);
-  renameSync(next, live.current);
-}
-
-/** How the live copy's Core is started. */
-function coreOf(
-  home: Home,
-  env: Record<string, string | undefined>,
-): Omit<Running, "pid" | "url"> {
-  const live = liveAt(home.live);
-  const own = home.root === join(homedir(), ".workstation");
-  // What a watcher or a terminal's tools left there is not for it.
-  const kept = Object.entries(env).filter(
-    ([name, value]) =>
-      value !== undefined &&
-      !/^(WATCH_|npm_|pnpm_|PNPM_SCRIPT|MISE_TASK|NODE_CHANNEL|NODE_OPTIONS|WORKSTATION_SERVICE$|INIT_CWD$)/.test(
-        name,
-      ),
-  ) as [string, string][];
-  return {
-    command: [live.node, join(live.current, "apps/core/src/main.ts"), "--page"],
-    cwd: live.root,
-    env: {
-      ...Object.fromEntries(kept),
-      ...(own ? {} : { WORKSTATION_HOME: home.root }),
-    },
-    watched: false,
-    service: own && hasService(),
-  };
-}
-
-/** Starts the live copy's Core and waits until it and its page answer; gives what is wrong, if anything is. */
-export async function startLive(
-  home: Home,
-  env: Record<string, string | undefined> = process.env,
-  before?: Running,
-): Promise<string | undefined> {
-  const child = launch(coreOf(home, env), home);
-  const page = originAt(Number(env.WORKSTATION_WEB_PORT ?? PAGE_PORT));
-  return (
-    (await healthy(
-      home,
-      before,
-      120_000,
-      () => child !== undefined && child.exitCode !== null,
-    )) ?? (await pageProblem(page).catch((error) => String(error)))
-  );
-}
-
-/** Whether a Core was started from the live copy. */
-export const isLive = (core: Running, home: Home): boolean =>
-  core.command.some((part) => part.startsWith(`${home.live}/`)) ||
-  core.cwd.startsWith(`${home.live}/`);
-
-/** Removes old versions, never the one that runs or ran before it. */
-function prune(live: Live, keep: (string | undefined)[]): void {
-  const old = readdirSync(live.versions)
-    .map((name) => join(live.versions, name))
+/** Removes old versions, never the one that runs or the one to go back to. */
+function prune(app: App, keep: string[]): void {
+  const old = readdirSync(app.versions)
+    .map((name) => join(app.versions, name))
     .filter((folder) => !keep.includes(folder))
     .sort((a, b) =>
-      (versionIn(b)?.builtAt ?? "").localeCompare(versionIn(a)?.builtAt ?? ""),
+      (packageIn(b)?.builtAt ?? "").localeCompare(packageIn(a)?.builtAt ?? ""),
     );
   for (const folder of old.slice(Math.max(0, KEEP - keep.length)))
     rmSync(folder, { recursive: true, force: true });
 }
 
-/** Moves Core from `from` to `to`, with a backup to go back to. */
-async function switchTo(
-  home: Home,
-  live: Live,
-  core: Running,
-  from: string,
-  to: string,
-): Promise<{ problem?: string; said: string }> {
+type Move = {
+  home: Home;
+  app: App;
+  /** The Core that runs, when it is the app's. */
+  core: Running | undefined;
+  from: string | undefined;
+  to: string;
+  /** Going back starts Core also when none ran, and does not wait for a backup that cannot be made. */
+  back: boolean;
+  /** Going back with the data from before too: that backup. */
+  data?: string | undefined;
+};
+
+/** The backup that was made when the app left a version: `commit` is that version's. */
+type Left = { commit: string; backup: string };
+const leftFile = (app: App) => join(app.root, "left.json");
+
+/** Points the app at another version, with a backup to go back to, and has Core run from it. */
+async function move(work: Move): Promise<{ problem?: string; said: string }> {
+  const { home, app, core, from, to, back } = work;
+  const left = from === undefined ? undefined : packageIn(from)?.commit;
+  const env = core?.env ?? process.env;
+  const before = versionAt(app, "previous")?.folder;
   const data = await dataFolderOf(home, core, dataUserHome(home));
-  await stopCore(core);
-  let backup: string;
+  if (core !== undefined) await stopCore(core);
+  let backup: string | undefined;
   try {
-    backup = await makeBackup({
-      home,
-      data,
-      into: join(home.root, "backups"),
-      kind: "update",
-      keep: KEEP,
-    });
+    // The first time there may be nothing yet.
+    if (existsSync(data.root))
+      backup = await makeBackup({
+        ...{ home, data, into: join(home.root, "backups") },
+        ...{ kind: "update", keep: KEEP },
+      });
   } catch (error) {
-    const again = await startLive(home, core.env, core);
-    return {
-      problem: `the backup failed: ${tail(error)}`,
-      said: again === undefined ? "Nothing changed." : `Core: ${again}`,
-    };
+    if (!back) {
+      const again = core && (await startApp(home, env, core));
+      return {
+        problem: `The backup failed: ${tail(error)}`,
+        said: again === undefined ? "Nothing changed." : `Core: ${again}`,
+      };
+    }
   }
-  point(live, to);
-  const problem = await startLive(home, core.env, core);
-  if (problem === undefined) return { said: `Backup: ${backup}.` };
+  await point(app, to, from);
+  if (!back && backup !== undefined && left !== undefined)
+    await writePrivateFile(
+      leftFile(app),
+      `${JSON.stringify({ commit: left, backup } satisfies Left)}\n`,
+    );
+  if (core === undefined && !back) return { said: "" };
+  if (work.data !== undefined)
+    await (await prepareRestore(work.data, home, data)).swap();
+  const problem = await startApp(home, env, core);
+  if (problem === undefined)
+    return { said: backup === undefined ? "" : `Backup: ${backup}.` };
   const bad = runningCore(home);
   if (bad !== undefined) await stopCore(bad);
-  point(live, from);
+  if (from === undefined) return { problem, said: "" };
+  await point(app, from, before);
   let written = "";
-  try {
-    const ready = await prepareRestore(backup, home, data);
-    const { before } = await ready.swap();
-    written = ` What it had written is in ${before}.`;
-  } catch (error) {
-    written = ` The backup ${backup} could not be put back: ${tail(error)}`;
-  }
-  const again = await startLive(home, core.env, bad ?? core);
+  if (backup !== undefined)
+    try {
+      const ready = await prepareRestore(backup, home, data);
+      written = ` What it had written is in ${(await ready.swap()).before}.`;
+    } catch (error) {
+      written = ` The backup ${backup} could not be put back: ${tail(error)}`;
+    }
+  if (core === undefined)
+    return { problem, said: `Nothing changed.${written}` };
+  const again = await startApp(home, env, bad ?? core);
   return {
     problem,
     said: `${again === undefined ? "The version from before runs again." : `The version from before is not healthy either: ${again}`}${written}`,
   };
 }
 
-/**
- * Moves the live copy to `want`, a commit or branch of its source, or `back` to the version before; the newest unless
- * given. Without a running Core it is only made ready. `source` is where the first one comes from.
- */
-export async function update(
+const short = (commit: string) => commit.slice(0, 7);
+
+type Settling = Partial<Pick<Move, "back" | "data">> & { report?: Report };
+
+/** Moves the app to a version that is there, and says how it went. */
+async function settle(
   home: Home,
-  want?: string,
-  source = CODE,
+  app: App,
+  to: string,
+  { back = false, data, report = () => {} }: Settling = {},
 ): Promise<Outcome> {
-  await fenceFor(home);
-  const [live, about] = await prepareLive(home, source);
-  const from = currentVersion(live);
-  const now = from && versionIn(from)?.commit;
-  const target =
-    want === "back"
-      ? about.previous
-      : (await finished(about.source, want ?? about.branch, now)).commit;
-  if (target === undefined)
+  const from = versionAt(app, "current");
+  const next = packageIn(to)?.commit ?? "";
+  const steps = { ...(from && { from: from.commit }), to: next };
+  const core = runningCore(home);
+  const what = `${back ? "Back to" : "Updated to"} ${short(next)}`;
+  if (core !== undefined && !isApp(core, home)) {
+    await point(app, to, from?.folder);
+    return {
+      ...{ ok: true, step: "done", ...steps },
+      detail: `${what}. Workstation still runs from ${core.cwd}: stop it there, then: workstation start`,
+    };
+  }
+  const { problem, said } = await move({
+    ...{ home, app, core, from: from?.folder, to, back, data },
+  });
+  if (problem !== undefined)
+    return {
+      ...{ ok: false, step: "health", reverted: true, ...steps },
+      detail: `${short(next)} does not run here. ${problem} ${said}${
+        back && data === undefined
+          ? " If your data is too new for it, take the data from then too: workstation back --data"
+          : ""
+      }`,
+    };
+  const desktop = await matchDesktop(home, report);
+  prune(app, [to, ...(from ? [from.folder] : [])]);
+  const start =
+    core === undefined && !back ? " Start it: workstation start" : "";
+  return {
+    ...{ ok: true, step: "done", ...steps },
+    detail: [`${what}.${start}`, said, desktop].filter(Boolean).join(" "),
+  };
+}
+
+/**
+ * Goes back to the version from before, which is still there. Data that a newer version wrote stays, unless
+ * `withData`: then it is what it was when that version was left, and what is there now is kept beside it.
+ */
+export async function goBack(home: Home, withData = false): Promise<Outcome> {
+  const app = appAt(home.app);
+  const to = versionAt(app, "previous");
+  if (to === undefined)
     return {
       ok: false,
       step: "start",
       detail: "There is no version from before.",
     };
+  const left = readJson<Left>(leftFile(app));
+  const data =
+    left?.commit === to.commit && existsSync(left.backup)
+      ? left.backup
+      : undefined;
+  if (withData && data === undefined)
+    return {
+      ok: false,
+      step: "start",
+      detail: "There is no backup from then.",
+    };
+  return settle(home, app, to.folder, {
+    back: true,
+    data: withData ? data : undefined,
+  });
+}
+
+/** Installs the package in `from`, which came as one file, and tries it first. */
+export async function installPackage(
+  home: Home,
+  from: string,
+  report: Report = () => {},
+): Promise<Outcome> {
+  const about = packageIn(from);
+  if (about === undefined) throw new Error(`${from} is no package.`);
+  if (about.platform !== process.platform || about.arch !== process.arch)
+    throw new Error("That package is for another kind of computer.");
+  await fenceFor(home);
+  const app = appAt(home.app);
+  const folder = join(app.versions, about.commit.slice(0, 12) || about.version);
+  if (versionAt(app, "current")?.folder === folder)
+    return { ok: true, step: "start", detail: "It is installed." };
+  rmSync(folder, { recursive: true, force: true });
+  mkdirSync(app.build, { recursive: true, mode: 0o700 });
+  mkdirSync(app.versions, { recursive: true, mode: 0o700 });
+  report("copy");
+  cpSync(from, folder, {
+    recursive: true,
+    verbatimSymlinks: true,
+    mode: constants.COPYFILE_FICLONE,
+  });
+  report("try");
+  const problem = await tryOut(app, folder);
+  if (problem !== undefined) {
+    rmSync(folder, { recursive: true, force: true });
+    return { ok: false, step: "build", detail: problem };
+  }
+  await writeCommand(home);
+  report("move");
+  return settle(home, app, folder, { report });
+}
+
+/**
+ * Moves the app to `want`, a commit or branch of its source; the newest finished work unless given. Without an app this
+ * installs it, from `source`. Without a running Core it is only made ready.
+ */
+export async function update(
+  home: Home,
+  want?: string,
+  source = CODE,
+  report: Report = () => {},
+): Promise<Outcome> {
+  await fenceFor(home);
+  const [app, about] = await prepareApp(home, source);
+  const now = versionAt(app, "current")?.commit;
+  const target = await finished(about.source, want ?? about.branch, now);
+  if (want === undefined && !target.newer)
+    return { ok: true, step: "start", detail: "Already up to date." };
   try {
-    inRepository(live, [
+    inRepository(app, [
       ...["fetch", "--quiet", "--no-tags", "--prune", about.source],
       ...["+refs/heads/*:refs/heads/*", "+refs/remotes/*:refs/remotes/*"],
     ]);
@@ -444,56 +475,29 @@ export async function update(
   }
   let to: string;
   try {
-    to = inRepository(live, [
+    to = inRepository(app, [
       ...["rev-parse", "--verify", "--quiet", "--end-of-options"],
-      `${target}^{commit}`,
+      `${target.commit}^{commit}`,
     ]);
   } catch {
     return {
-      ok: false,
-      step: "start",
-      detail: `${about.source} has no finished commit ${target}.`,
+      ...{ ok: false, step: "start" },
+      detail: `${about.source} has no finished commit ${target.commit}.`,
     };
   }
-  const steps = { ...(now === undefined ? {} : { from: now }), to };
   if (to === now)
-    return { ok: true, step: "start", detail: "Already up to date.", ...steps };
+    return { ok: true, step: "start", detail: "Already up to date." };
   let folder: string;
   try {
-    folder = await build(live, to);
+    report("build");
+    folder = await build(app, to, report);
   } catch (error) {
     return {
-      ok: false,
-      step: "build",
-      detail: `${to.slice(0, 7)} could not be made ready, so nothing changed:\n${tail(error)}`,
-      ...steps,
+      ...{ ok: false, step: "build", ...(now && { from: now }), to },
+      detail: `${short(to)} could not be made ready, so nothing changed:\n${tail(error)}`,
     };
   }
-  const core = runningCore(home);
-  const what = `Updated to ${to.slice(0, 7)}`;
-  if (from === undefined || core === undefined || !isLive(core, home)) {
-    point(live, folder);
-    await writeAbout(live, {
-      ...about,
-      ...(now === undefined ? {} : { previous: now }),
-    });
-    return {
-      ok: true,
-      step: "done",
-      detail: `${what}. ${core === undefined ? "It runs when you start it" : `Workstation still runs from ${core.cwd}: stop it there, then start this one`}: ${live.launcher} start`,
-      ...steps,
-    };
-  }
-  const { problem, said } = await switchTo(home, live, core, from, folder);
-  if (problem !== undefined)
-    return {
-      ok: false,
-      step: "health",
-      detail: `${to.slice(0, 7)} did not run well (${problem}). ${said}`,
-      reverted: true,
-      ...steps,
-    };
-  await writeAbout(live, { ...about, ...(now && { previous: now }) });
-  prune(live, [folder, from]);
-  return { ok: true, step: "done", detail: `${what}. ${said}`, ...steps };
+  await writeCommand(home);
+  report("move");
+  return settle(home, app, folder, { report });
 }

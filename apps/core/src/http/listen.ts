@@ -11,8 +11,12 @@ import { serveSockets } from "./web-socket.ts";
 
 type Handler = (req: IncomingMessage, res: ServerResponse) => Promise<void>;
 
+type Listening = { http: Server; closeSockets: () => void };
+
 export class Address {
-  readonly #servers: { http: Server; closeSockets: () => void }[] = [];
+  readonly #servers: Listening[] = [];
+  #handler: Handler | undefined;
+  #pagePort: number | undefined;
   readonly #page: string | undefined;
   #ports: number[] = [];
 
@@ -31,6 +35,11 @@ export class Address {
     return this.#page ?? this.url;
   }
 
+  /** The page's address for what stays when the browser version is off: Core's own, when Core serves the page. */
+  get lasting(): string {
+    return this.#pagePort === undefined ? this.page : this.url;
+  }
+
   /** The addresses a request may name as its host and come from. */
   origins(): string[] {
     const own = this.#ports.flatMap((port) =>
@@ -41,33 +50,54 @@ export class Address {
       : [...own, this.#page];
   }
 
-  /** Listens on every port given; 0 picks a free one. */
-  async listen(ports: readonly number[], handler: Handler): Promise<void> {
-    for (const port of ports) {
-      const http = createServer((req, res) => void handler(req, res));
-      const { closeAll } = serveSockets(http, handler);
-      await new Promise<void>((resolve, reject) => {
-        http.once("error", (error: NodeJS.ErrnoException) =>
-          reject(
-            error.code === "EADDRINUSE"
-              ? new Error(`Another program has port ${port}. Stop it first.`)
-              : error,
-          ),
-        );
-        http.listen(port, HOST, () => resolve());
-      });
-      this.#servers.push({ http, closeSockets: closeAll });
-      this.#ports = [...this.#ports, (http.address() as AddressInfo).port];
+  /** Listens on Core's own port; 0 picks a free one. */
+  async listen(port: number, handler: Handler): Promise<void> {
+    this.#handler = handler;
+    await this.#open(port);
+  }
+
+  /** Opens or closes the page's own port, if it has one, and ends every open line: whoever may comes back. */
+  async showPage(on: boolean, port = this.#pagePort): Promise<void> {
+    this.#pagePort = port;
+    const open = this.#servers.splice(1);
+    this.#ports = this.#ports.slice(0, 1);
+    for (const { http, closeSockets } of this.#servers) {
+      closeSockets();
+      http.closeAllConnections();
     }
+    await end(open);
+    if (on && port !== undefined) await this.#open(port);
+  }
+
+  async #open(port: number): Promise<void> {
+    const handler = this.#handler;
+    if (handler === undefined) throw new Error("Core does not listen yet.");
+    const http = createServer((req, res) => void handler(req, res));
+    const { closeAll } = serveSockets(http, handler);
+    await new Promise<void>((resolve, reject) => {
+      http.once("error", (error: NodeJS.ErrnoException) =>
+        reject(
+          error.code === "EADDRINUSE"
+            ? new Error(`Another program has port ${port}. Stop it first.`)
+            : error,
+        ),
+      );
+      http.listen(port, HOST, () => resolve());
+    });
+    this.#servers.push({ http, closeSockets: closeAll });
+    this.#ports = [...this.#ports, (http.address() as AddressInfo).port];
   }
 
   async close(): Promise<void> {
-    await Promise.all(
-      this.#servers.map(async ({ http, closeSockets }) => {
-        closeSockets();
-        http.closeAllConnections();
-        await new Promise<void>((resolve) => http.close(() => resolve()));
-      }),
-    );
+    await end(this.#servers);
   }
 }
+
+const end = (servers: readonly Listening[]) =>
+  Promise.all(
+    servers.map(async ({ http, closeSockets }) => {
+      closeSockets();
+      http.closeAllConnections();
+      await new Promise<void>((resolve) => http.close(() => resolve()));
+    }),
+  );

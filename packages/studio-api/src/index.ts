@@ -416,6 +416,12 @@ export type StudioContext = {
     stop(id: number): Promise<boolean>;
     list(): StudioJobState[];
   };
+  /**
+   * Runs `work` every `ms`, a minute at least: the first time soon after the studio starts, so look first whether
+   * anything is due. Use this rather than a timer. The process of a studio that nothing needs ends, and is started
+   * again for a call, a screen, a job, or this; one with a timer of its own never rests, unless that is `unref()`ed.
+   */
+  every(name: string, ms: number, work: () => unknown): void;
   /** Answers what other studios ask: one for each of `offers` in studio.json. What it changes can be undone here. */
   offers: {
     add<Args = unknown>(name: string, answer: (args: Args) => unknown): void;
