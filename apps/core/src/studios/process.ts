@@ -22,6 +22,9 @@ const STOP_MS = 5_000;
 /** How long a studio may go without answering Core at all. */
 const STUCK_MS = 30_000;
 
+/** How long it has to end by itself once it has closed its channel to Core. */
+const CLOSING_MS = 500;
+
 type StudioProcessOptions = {
   about: Parameters<StudioSide["load"]>[0];
   core: Omit<CoreSide, "crashed">;
@@ -86,6 +89,7 @@ export class StudioProcess {
   async #watchEnd(): Promise<Error> {
     const child = this.#child;
     let ending = "";
+    let closing: ReturnType<typeof setTimeout> | undefined;
     await new Promise<void>((done) => {
       child.on("error", (error) => {
         // A failed send says so here too; the end itself is what counts then.
@@ -95,10 +99,12 @@ export class StudioProcess {
       });
       // Its last messages are read before the channel closes, which may be after it has ended.
       child.once("disconnect", () => {
-        this.kill();
         if (child.exitCode !== null || child.signalCode !== null) done();
+        // The fence round it ends a moment later and says how; one that only closed its channel is ended.
+        else closing = setTimeout(() => this.kill(), CLOSING_MS);
       });
       child.once("exit", (code, signal) => {
+        clearTimeout(closing);
         ending = signal === null ? `exit code ${code}` : `signal ${signal}`;
         this.kill();
         if (!child.connected) done();
