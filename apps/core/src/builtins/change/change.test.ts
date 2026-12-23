@@ -244,3 +244,37 @@ test("a command in the background has them too", async () => {
   await ended("after");
   assert.equal(existsSync(join(papers, "after")), true);
 });
+
+test("an agent that meets a place it can only read asks, and goes on by itself after a yes", async () => {
+  for (const yes of [true, false]) {
+    const at = await chat();
+    const file = join(papers, `alone-${yes}`);
+    await s.request("POST", `/api/conversations/${at}/messages`, {
+      clientId: randomUUID(),
+      text: `run the command: echo x > ${file}\nask for: ${papers}`,
+    });
+    const waiting = await until(async () =>
+      (
+        await s.request<Workspace>("GET", "/api/workspace")
+      ).body.questions?.find(
+        (item) => item.conversationId === at && item.state === "pending",
+      ),
+    );
+    await s.request("POST", `/api/conversations/${at}/answer`, {
+      callId: waiting.callId,
+      answer: { outcome: "answered", value: yes },
+    });
+    const used = await until(async () => {
+      const items = await allItems(s.core.url, s.cookie, 100, at);
+      return items.at(-1)?.kind === "assistant" &&
+        !(await s.workspace()).conversations.find((item) => item.id === at)
+          ?.busy
+        ? items.flatMap((item) =>
+            item.kind === "toolResult" ? [item.name] : [],
+          )
+        : undefined;
+    });
+    assert.deepEqual(used, ["bash", "ask_to_change", ...(yes ? ["bash"] : [])]);
+    assert.equal(existsSync(file), yes);
+  }
+});

@@ -11,6 +11,7 @@
 //   thoughts and tool calls, for checking how the chat groups them;
 // - "write the file <path>" makes it call the `write` tool;
 // - "run the command: <command>" makes it call the `bash` tool;
+//   and with a line "ask for: <path>" it asks to change that place when the command may not, and after a yes runs it again;
 // - "call the tool <name> <json>" makes it call any tool by name with those arguments (a studio's, say),
 //   and with "<n> times" before it, that many times in one answer;
 // - "delegate <task>" hands "<task>" to a subagent with the `subagent` tool;
@@ -193,6 +194,15 @@ const chosen: FauxResponseFactory = (context) => {
       });
     }
   }
+  if (last?.role === "toolResult") {
+    const next = askingFor(
+      askedText,
+      last.toolName,
+      last.isError,
+      textOf(last),
+    );
+    if (next !== undefined) return next;
+  }
   const times = Number(
     /\b(\d+) times, call the tool\b/i.exec(askedText)?.[1] ?? 1,
   );
@@ -250,14 +260,7 @@ const chosen: FauxResponseFactory = (context) => {
       { stopReason: "toolUse" },
     );
   const command = /\brun the command: (.+)$/im.exec(prompt);
-  if (command !== null)
-    return fauxAssistantMessage(
-      [
-        fauxText("Running it."),
-        fauxToolCall("bash", { command: command[1] ?? "" }),
-      ],
-      { stopReason: "toolUse" },
-    );
+  if (command !== null) return running(command[1] ?? "");
   if (call !== undefined) return call;
   const write = /\bwrite the file (\S+)/i.exec(prompt);
   if (write !== null)
@@ -486,6 +489,34 @@ const chosen: FauxResponseFactory = (context) => {
     return fauxAssistantMessage(`Short answer to: ${prompt.slice(0, 200)}`);
   return fauxAssistantMessage(longAnswer(prompt));
 };
+
+const running = (command: string) =>
+  fauxAssistantMessage(
+    [fauxText("Running it."), fauxToolCall("bash", { command })],
+    { stopReason: "toolUse" },
+  );
+
+/** "ask for: <path>": what an agent does that meets a place it can only read. */
+function askingFor(
+  prompt: string,
+  tool: string,
+  refused: boolean,
+  said: string,
+): ReturnType<typeof fauxAssistantMessage> | undefined {
+  const path = /^ask for: (.+)$/im.exec(prompt)?.[1];
+  const command = /\brun the command: (.+)$/im.exec(prompt)?.[1];
+  if (path === undefined || command === undefined) return undefined;
+  if (tool === "ask_to_change" && !refused) return running(command);
+  return tool === "bash" && said.includes("ask_to_change")
+    ? fauxAssistantMessage(
+        [
+          fauxText("I can only read that place."),
+          fauxToolCall("ask_to_change", { path, why: "What you asked for." }),
+        ],
+        { stopReason: "toolUse" },
+      )
+    : undefined;
+}
 
 /** The call a prompt asks for with "call the tool <name> <json>". */
 function toolCallIn(
