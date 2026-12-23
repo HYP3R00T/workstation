@@ -1,11 +1,8 @@
-// Updates this Workstation to the newest commit of its branch's remote (a release reaches `main` there), safely: the
-// Update now button in Preferences › About runs it apart from Core, and the owner can run it by hand.
+// Moves the live copy to a finished commit (lifecycle/update.ts): Update now in Preferences, About runs it apart from
+// Core, and so does an agent's request once the owner said yes. By hand it is `workstation update`.
 //
-//   node apps/core/src/cli/update.ts [--home <machine folder>]     (mise run update)
+//   node apps/core/src/cli/update.ts [commit | branch | back] [--home <machine folder>]
 //
-// It fetches the remote branch, refuses when this checkout has commits of its own the remote does not (an update only
-// ever fast-forwards), then moves Core onto it with lifecycle/swap.ts: a snapshot of the conversation store, the new
-// code installed and built, a graceful restart and a health check, and everything put back if Core is not healthy.
 // Each run appends one JSON line to `<home>/core/updates.jsonl` and prints it. One update runs at a time.
 import {
   appendFileSync,
@@ -16,81 +13,18 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import {
-  alive,
-  fenceFor,
-  git,
-  type Outcome,
-  swapTo,
-  tail,
-} from "../lifecycle/swap.ts";
+import { alive, type Outcome, tail } from "../lifecycle/swap.ts";
+import { update } from "../lifecycle/update.ts";
 import { resolveHome } from "../storage/home.ts";
 
-const { values } = parseArgs({ options: { home: { type: "string" } } });
+const { values, positionals } = parseArgs({
+  allowPositionals: true,
+  options: { home: { type: "string" } },
+});
 const home = resolveHome(values.home);
-const repo = fileURLToPath(new URL("../../../../", import.meta.url));
-const report = join(home.core, "updates.jsonl");
 const lockFile = join(home.core, "update.lock");
 const startedAt = new Date().toISOString();
-
-async function update(): Promise<Outcome> {
-  await fenceFor(home);
-  let upstream: string;
-  try {
-    upstream = git(repo, [
-      "rev-parse",
-      "--abbrev-ref",
-      "--symbolic-full-name",
-      "@{u}",
-    ]);
-  } catch {
-    return {
-      ok: false,
-      step: "start",
-      detail: "This checkout's branch follows no remote branch.",
-    };
-  }
-  const slash = upstream.indexOf("/");
-  const remote = upstream.slice(0, slash);
-  const branch = upstream.slice(slash + 1);
-  try {
-    git(repo, ["fetch", "--quiet", remote, branch]);
-  } catch (error) {
-    return {
-      ok: false,
-      step: "fetch",
-      detail: `Could not fetch ${upstream}:\n${tail(error)}`,
-    };
-  }
-  const from = git(repo, ["rev-parse", "HEAD"]);
-  const target = git(repo, ["rev-parse", "FETCH_HEAD"]);
-  if (target === from)
-    return { ok: true, step: "start", detail: "Already up to date.", from };
-  try {
-    git(repo, ["merge-base", "--is-ancestor", from, target]);
-  } catch {
-    return {
-      ok: false,
-      step: "start",
-      detail: `This checkout has commits ${upstream} does not, so it cannot simply move forward: update it with git yourself.`,
-      from,
-      to: target,
-    };
-  }
-  let version = target.slice(0, 7);
-  try {
-    version = (
-      JSON.parse(git(repo, ["show", `${target}:package.json`])) as {
-        version: string;
-      }
-    ).version;
-  } catch {
-    // The commit is name enough.
-  }
-  return swapTo({ repo, target, what: `Updated to ${version}`, home });
-}
 
 mkdirSync(home.core, { recursive: true });
 let outcome: Outcome;
@@ -99,7 +33,7 @@ if (existsSync(lockFile) && alive(Number(readFileSync(lockFile, "utf8"))))
 else {
   writeFileSync(lockFile, String(process.pid), { mode: 0o600 });
   try {
-    outcome = await update();
+    outcome = await update(home, positionals[0]);
   } catch (error) {
     outcome = { ok: false, step: "error", detail: tail(error) };
   } finally {
@@ -111,6 +45,6 @@ const line = JSON.stringify({
   endedAt: new Date().toISOString(),
   ...outcome,
 });
-appendFileSync(report, `${line}\n`, { mode: 0o600 });
-console.log(line);
+appendFileSync(join(home.core, "updates.jsonl"), `${line}\n`, { mode: 0o600 });
+console.log(process.stdout.isTTY ? outcome.detail : line);
 process.exitCode = outcome.ok ? 0 : 1;

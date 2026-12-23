@@ -1,16 +1,17 @@
-// Workstation's own dev worktree, as Athena works on it with admin_dev: where it stands, bringing the main branch's
-// new commits in, and a preview (scripts/preview.ts): a second Core, on its own port, with a copy of the owner's data
-// home, from the dev worktree or, without one, from the main checkout. And merging it back with admin_merge
-// (scripts/merge-dev.ts), now or at a set time. Nothing here makes a dev worktree: only a project with Dev worktree on
-// does, for its workers. Without one, development happens on the main checkout's branch.
+// Workstation's own development, as Athena works on it with admin_dev: where it stands, bringing the main branch's new
+// commits into a dev worktree, and a preview (scripts/preview.ts): a second Core, on its own port, with a copy of the
+// owner's data home, from the dev worktree or, without one, from the development folder. And merging dev into the main
+// branch with admin_merge (scripts/merge-dev.ts), now or at a set time. Nothing here makes a dev worktree: only a
+// project with Dev worktree on does, for its workers. The scripts are those of the copy that runs, never of the
+// development folder.
 import { execFile, spawn } from "node:child_process";
 import { openSync } from "node:fs";
 import { mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { fenced } from "../fence/fence.ts";
 import { needSystemProgram, systemProgram } from "../fence/system-programs.ts";
+import { CODE, DEVELOPMENT, LIVE } from "../storage/live.ts";
 import {
   DEV_BRANCH,
   devState,
@@ -25,11 +26,6 @@ const run = promisify(execFile);
 const system = async (program: string, args: string[]) =>
   run(needSystemProgram(program), args);
 
-/** The repository this Core runs from: Workstation's own. */
-export const WORKSTATION_REPO = fileURLToPath(
-  new URL("../../../../", import.meta.url),
-);
-
 type DevAction = "status" | "sync" | "preview" | "stop_preview";
 
 /** Runs scripts/preview.ts, which prints one JSON line. Agents can change it, so it runs inside the fence. */
@@ -43,7 +39,7 @@ async function preview(
       ...fenced(
         process.execPath,
         [
-          join(WORKSTATION_REPO, "scripts", "preview.ts"),
+          join(CODE, "scripts", "preview.ts"),
           ...args,
           "--home",
           home,
@@ -52,7 +48,7 @@ async function preview(
         { outlives: true },
       ),
       {
-        cwd: WORKSTATION_REPO,
+        cwd: DEVELOPMENT,
         timeout: 20 * 60 * 1000,
         ...(data === undefined
           ? {}
@@ -73,8 +69,8 @@ export async function devAction(
   home: string,
   data?: string,
 ): Promise<string> {
-  const dev = await existingDevWorktree(WORKSTATION_REPO);
-  const none = `No dev worktree: development happens in ${WORKSTATION_REPO}${(await mainTree(WORKSTATION_REPO)) === undefined ? "" : `, on its checked-out branch`}.`;
+  const dev = await existingDevWorktree(DEVELOPMENT);
+  const none = `No dev worktree: development happens in ${DEVELOPMENT}${(await mainTree(DEVELOPMENT)) === undefined ? "" : `, on its checked-out branch`}.`;
   if (action === "sync") return dev === undefined ? none : syncDev(dev);
   if (action === "stop_preview") {
     const result = await preview(["stop"], home);
@@ -82,7 +78,7 @@ export async function devAction(
       ? "Preview stopped."
       : "No preview was running.";
   }
-  const tree = dev?.path ?? WORKSTATION_REPO;
+  const tree = dev?.path ?? DEVELOPMENT;
   if (action === "preview") {
     // Inside the fence most of what is copied is not there, so Core copies it first.
     await preview(["stop"], home);
@@ -136,9 +132,9 @@ const MERGE_UNIT = "workstation-merge";
 function mergeCommand(home: string, work: string | undefined): string[] {
   return [
     process.execPath,
-    join(WORKSTATION_REPO, "scripts", "merge-dev.ts"),
-    "--home",
-    home,
+    // Through the link, so that a merge set for later finds the version that runs then.
+    join(LIVE?.current ?? CODE, "scripts", "merge-dev.ts"),
+    ...["--home", home, "--repo", DEVELOPMENT],
     ...(work === undefined ? [] : ["--work", work]),
   ];
 }
@@ -153,11 +149,11 @@ async function mergeNow(
   const log = openSync(join(logs, "merge.log"), "a", 0o600);
   const [command, ...args] = mergeCommand(home, work);
   spawn(command ?? process.execPath, args, {
-    cwd: WORKSTATION_REPO,
+    cwd: DEVELOPMENT,
     detached: true,
     stdio: ["ignore", log, log],
   }).unref();
-  return `The merge started. It merges in a temporary worktree, runs the checks (several minutes), fast-forwards only if they pass, then restarts Core, which finishes running turns first: this turn may be cut off and continue after. The outcome goes to the work ledger and ${join(home, "core", "merges.jsonl")}.`;
+  return `The merge started. It merges in a temporary worktree, runs the checks (several minutes) and changes the main branch only if they pass. Nothing restarts. The outcome goes to the work ledger and ${join(home, "core", "merges.jsonl")}.`;
 }
 
 /**
@@ -183,7 +179,7 @@ async function scheduleMerge(
       `--on-calendar=${when}`,
       "--timer-property=AccuracySec=1s",
       "--collect",
-      `--working-directory=${WORKSTATION_REPO}`,
+      `--working-directory=${DEVELOPMENT}`,
       `--setenv=PATH=${process.env.PATH ?? ""}`,
       "--",
       ...command,
@@ -193,7 +189,7 @@ async function scheduleMerge(
     if ((error as { code?: string }).code !== "ENOENT") throw error;
   }
   const stamp = when.replace(/\D/g, "");
-  const line = `cd ${quote(WORKSTATION_REPO)} && ${command.map(quote).join(" ")} >> ${quote(join(home, "logs", "merge.log"))} 2>&1\n`;
+  const line = `cd ${quote(DEVELOPMENT)} && ${command.map(quote).join(" ")} >> ${quote(join(home, "logs", "merge.log"))} 2>&1\n`;
   await new Promise<void>((done, fail) => {
     const child = spawn(systemProgram("at") ?? "/usr/bin/at", ["-t", stamp], {
       stdio: ["pipe", "ignore", "pipe"],
@@ -274,11 +270,13 @@ export async function mergeAction(
   request: MergeRequest,
   home: string,
 ): Promise<string> {
-  if (
-    (request.action === "now" || request.action === "schedule") &&
-    !(await hasDevBranch(WORKSTATION_REPO))
-  )
-    return `There is no ${DEV_BRANCH} branch to merge: development happens directly in ${WORKSTATION_REPO}.`;
+  if (request.action === "now" || request.action === "schedule") {
+    // The script works outside the fence, so it must be one no agent can change.
+    if (LIVE === undefined)
+      return "Merging works only from the live copy, and this Workstation runs from a folder of code.";
+    if (!(await hasDevBranch(DEVELOPMENT)))
+      return `There is no ${DEV_BRANCH} branch to merge: development happens directly in ${DEVELOPMENT}.`;
+  }
   if (request.action === "now") return mergeNow(home, request.work);
   if (request.action === "schedule")
     return scheduleMerge(home, request.at ?? "", request.work);

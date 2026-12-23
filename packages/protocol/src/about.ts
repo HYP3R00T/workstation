@@ -4,9 +4,11 @@ import { z } from "zod";
 /** `GET /api/about`: which Workstation Core runs. */
 export const AboutInfo = z.object({
   version: z.string(),
-  /** The checkout's commit, short. */
+  /** The commit it was made from, short. */
   commit: z.string().optional(),
   branch: z.string().optional(),
+  /** The live copy's folder; without it Core runs from a folder of code. */
+  live: z.string().optional(),
   node: z.string(),
   /** pi's version (pi-ai, pi-durable and pi-codemode move together). */
   pi: z.string(),
@@ -20,15 +22,18 @@ export const AboutInfo = z.object({
 
 export type AboutInfo = z.infer<typeof AboutInfo>;
 
-/** `POST /api/about/updates`: whether the checkout's branch has newer commits on its remote. Nothing is fetched. */
+/** `POST /api/about/updates`: whether the live copy's source has newer commits. */
 export const UpdateCheck = z.object({
   at: z.number(),
   status: z.enum(["current", "behind", "unknown"]),
+  /** The branch it follows. */
   upstream: z.string().optional(),
-  /** The remote's newest commit, short, when it is newer. */
+  /** Its newest commit, short, when it is newer. */
   latest: z.string().optional(),
+  /** How many commits that brings. */
+  ahead: z.number().optional(),
   message: z.string().optional(),
-  /** An update is running now (Update now, or `mise run update`). */
+  /** An update is running now (Update now, or `workstation update`). */
   running: z.boolean().optional(),
   /** How the last update ended. */
   last: z

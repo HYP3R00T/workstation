@@ -23,7 +23,7 @@ test("the unit file says what to run and how to stop it", async () => {
   assert.match(text, /^WorkingDirectory=\/home\/a b\/100%%$/m);
   assert.match(
     text,
-    /^ExecStart="\/opt\/no\\"de\/bin\/node" apps\/core\/src\/main\.ts$/m,
+    /^ExecStart="\/opt\/no\\"de\/bin\/node" apps\/core\/src\/main\.ts --page$/m,
   );
   assert.match(text, /^Environment="PATH=\/usr\/bin:\/home\/a b\/bin"$/m);
   for (const line of [
@@ -54,7 +54,7 @@ test("switched on and off, and kept up to date", async (t) => {
     });
   const start = make("/usr/bin/node");
   assert.deepEqual(start.state(), { available: true, on: false });
-  await assert.rejects(start.set(true), /Build the web app first/);
+  await assert.rejects(start.set(true), /Set up the live copy first/);
   await mkdir(join(base, "apps/web/dist"), { recursive: true });
   await writeFile(join(base, "apps/web/dist/index.html"), "");
   fails = true;

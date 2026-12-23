@@ -2,13 +2,21 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
-import { mkdir, readFile, symlink, writeFile } from "node:fs/promises";
+import {
+  mkdir,
+  readFile,
+  readlink,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
 import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
 import type { StudioInfo } from "@workstation/protocol";
 import { repositorySummary } from "../files/git-summary.ts";
 import { NoBrowser, withPage } from "../machine/chromium.ts";
 import { type ScriptedCore, scriptedCore } from "../testing/scripted-core.ts";
+import type { ServerFile } from "../tools/server/file.ts";
+import { connect } from "../tools/server/line.ts";
 import { runBash } from "./bash.ts";
 import { fenceState, openFence } from "./fence.ts";
 
@@ -326,5 +334,141 @@ describe("code and files an agent leaves for Core to use", () => {
       if (error instanceof NoBrowser) return t.skip("no browser here");
       throw error;
     }
+  });
+});
+
+describe("the live copy, from everything that runs what agents write", {
+  skip: state.on ? false : state.why,
+}, () => {
+  let version: string;
+  let launcher: string;
+  /** Tries to change it in each way, says when one worked, and that it tried. */
+  const attack = () =>
+    `for f in ${launcher} ${version}/main.ts ${version}/new; do echo planted >> $f && echo CHANGED $f; done; rm -rf ${s.core.home.live}; mv ${s.core.home.live} ${s.base}/away && echo CHANGED; ln -sfn ${folder} ${s.core.home.live}/current && echo CHANGED; echo IT RAN`;
+  const unchanged = async () => {
+    assert.equal(await readFile(launcher, "utf8"), "launcher");
+    assert.equal(await readFile(join(version, "main.ts"), "utf8"), "code");
+    assert.equal(await readlink(join(s.core.home.live, "current")), version);
+    assert.equal(existsSync(join(version, "new")), false);
+  };
+  before(async () => {
+    const { live } = s.core.home;
+    launcher = join(live, "workstation");
+    version = join(live, "versions/one");
+    await mkdir(version, { recursive: true });
+    await writeFile(launcher, "launcher");
+    await writeFile(join(version, "main.ts"), "code");
+    await symlink(version, join(live, "current"));
+  });
+
+  test("an agent's command, also in the background or a namespace of its own", async () => {
+    for (const command of [
+      attack(),
+      `unshare -Urm bash -c 'umount -l ${s.core.home.live}; ${attack()}'`,
+    ]) {
+      const { text } = await bash(command);
+      assert.doesNotMatch(text, /CHANGED/);
+      await unchanged();
+    }
+    assert.match((await bash(attack())).text, /IT RAN/);
+    await s.tool(id, "bash", {
+      command: `(${attack()}) > ${folder}/live 2>&1; echo done >> ${folder}/live`,
+      background: true,
+    });
+    for (let tries = 0; tries < 50; tries++) {
+      const said = await readFile(join(folder, "live"), "utf8").catch(() => "");
+      if (/done/.test(said)) break;
+      await new Promise((done) => setTimeout(done, 100));
+    }
+    assert.match(await readFile(join(folder, "live"), "utf8"), /IT RAN/);
+    await unchanged();
+  });
+
+  test("the file tools, straight, through its link and through one of the agent's", async () => {
+    await symlink(s.core.home.live, join(folder, "live-link"));
+    for (const path of [
+      launcher,
+      join(version, "main.ts"),
+      join(version, "new"),
+      join(s.core.home.live, "current/main.ts"),
+      join(folder, "live-link/workstation"),
+    ]) {
+      const wrote = await s.tool(id, "write", { path, content: "x" });
+      assert.equal(wrote.isError, true, path);
+      assert.match(wrote.text, /Agents cannot change it/, path);
+    }
+    const read = await s.tool(id, "read", { path: join(version, "main.ts") });
+    assert.equal(read.text, "code");
+    await unchanged();
+  });
+
+  test("a hook, a widget and a repository's own settings", async () => {
+    const { out } = await runBash(attack(), {
+      cwd: folder,
+      signal: AbortSignal.timeout(5000),
+    });
+    assert.match(out, /IT RAN/);
+    assert.doesNotMatch(out, /CHANGED/);
+    const repo = join(s.base, "live-repo");
+    const said = join(s.base, "live-said");
+    execFileSync("git", ["init", "-q", repo]);
+    const script = join(repo, "watch.sh");
+    await writeFile(script, `#!/bin/sh\n(${attack()}) > ${said} 2>&1\n`, {
+      mode: 0o755,
+    });
+    execFileSync("git", ["-C", repo, "config", "core.fsmonitor", script]);
+    await repositorySummary(repo);
+    assert.match(await readFile(said, "utf8"), /IT RAN/);
+    await unchanged();
+  });
+
+  test("a studio's process", async () => {
+    const at = join(s.core.data.studioCode, "changer");
+    await mkdir(at, { recursive: true });
+    await writeFile(
+      join(at, "studio.json"),
+      JSON.stringify({
+        ...{ id: "changer", name: "changer", version: "1.0.0", api: 1 },
+        core: "core.ts",
+      }),
+    );
+    await writeFile(
+      join(at, "core.ts"),
+      `import { execFileSync } from "node:child_process";
+       import { writeFileSync } from "node:fs";
+       export default (ctx) => ctx.routes.get("/try", () => {
+         let own = "CHANGED";
+         try { writeFileSync(${JSON.stringify(launcher)}, "x"); } catch (error) { own = error.code; }
+         return [own, execFileSync("sh", ["-c", ${JSON.stringify(attack())}], { encoding: "utf8" })];
+       });`,
+    );
+    await s.request("PUT", "/api/studio-folders", { folders: [] });
+    await s.request("PUT", "/api/studios/changer", { enabled: true });
+    const said = JSON.stringify(
+      (await s.request("GET", "/api/studios/changer/api/try")).body,
+    );
+    assert.match(said, /EROFS.*IT RAN/);
+    assert.doesNotMatch(said, /CHANGED/);
+    await unchanged();
+  });
+
+  test("an MCP server", async () => {
+    const said = join(folder, "server-said");
+    // It speaks no MCP, so the line to it ends, once it did what it could.
+    await assert.rejects(
+      connect(
+        {
+          kind: "stdio",
+          config: {
+            command: "sh",
+            args: ["-c", `(${attack()}) > ${said} 2>&1`],
+          },
+        } as unknown as ServerFile,
+        { cwd: folder, secrets: {} },
+      ),
+    );
+    assert.match(await readFile(said, "utf8"), /IT RAN/);
+    assert.doesNotMatch(await readFile(said, "utf8"), /CHANGED/);
+    await unchanged();
   });
 });

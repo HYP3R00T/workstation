@@ -10,6 +10,7 @@ Inside, everything is as usual, except:
 
 - **Core's keys and records are not there:** the owner token, browser sessions, sign-ins to models, the secrets and their key, the yeses, the logs and Core's backups, all in `~/.workstation`, and the conversation store in `state/`.
 - **The settings can only be read.** Agents change a setting with the admin tools, which refuse what is the owner's to change.
+- **The copy of Workstation that runs can only be read,** with its packages, its Node, its older versions and the link to the one that runs. It is apart from the folder Workstation is developed in ([The live copy](data-and-settings.md#the-live-copy)).
 - **Browsers' profiles are empty,** since they hold the sign-in to Workstation.
 - **Nothing else can be asked to run a program outside:** the desktop and its launchers, systemd, Docker, Podman, tmux and `sudo`. The desktop bus passes through a filter (`xdg-dbus-proxy`) that lets only the keyring and notifications through, because git and gh keep their sign-ins in the keyring.
 - **Core and other programs outside cannot be looked into** with a debugger or through `/proc`.
@@ -24,7 +25,9 @@ The file tools run in Core itself, so they are guarded there (`guard.ts`, `engin
 
 A preview an agent starts (`admin_dev`, or `scripts/preview.ts` in its shell) runs code the agent wrote, and so does the script itself. Core makes it a copy of the data without sign-ins, secrets and yeses, in `~/.workstation-try`, and everything else happens inside the fence. The owner's own `node scripts/preview.ts start` has everything.
 
-`apps/core/src/fence/fence.test.ts` tries each of these as an attack, and `planted.test.ts` what an agent leaves for Core to pick up.
+`admin_merge` runs outside the fence with git and gh, so it runs only from the live copy, with the live copy's script and Node; the checks of what it merges run inside. An update runs what it builds inside the fence too, where that can write only to its own new version (`lifecycle/update.ts`).
+
+`apps/core/src/fence/fence.test.ts` tries each of these as an attack, `lifecycle/update.test.ts` the live copy, and `planted.test.ts` what an agent leaves for Core to pick up.
 
 ## A project's sandbox
 
@@ -114,8 +117,8 @@ What this leaves open: without bubblewrap the fence is not there, and an agent's
 ## What it does not stop
 
 - **An agent changing code that runs outside the fence later.** Everything here is a file of the owner's that agents can write:
-  - Workstation's own checkout with its `node_modules`. This matters most. While Core runs in watch mode from the folder agents develop in, what they save there runs at once; otherwise at the next start, update, backup or merge (`apps/core/src/cli`, `scripts/merge-dev.ts`). Development in a separate folder, with the running checkout closed to agents, would avoid it.
-  - Node itself, when it is installed in the owner's home, as mise does.
+  - What an update brings. It is code agents wrote, and once it runs it has everything Core has. That is why only the owner's yes starts one, on a card that names the commit and its changes.
+  - Workstation's development folder, for whoever runs its scripts there by hand or starts Core from it, as `mise run server` does on data of its own. `mise run start` and `update` only call the live copy, but the task file and `scripts/live.sh` are in that folder too: `~/.workstation-live/workstation` is the command that no agent can change.
   - The systemd service of Start at login, programs that start with the desktop, and a shell's start files, which the terminal panel reads too.
   - An editor or terminal app that Open in starts from a folder of the owner's, and a project's scripts when the owner runs them.
 - **A command that is still running from before** the owner starts a preview of their own, or before the owner's folder is first made: it does not have those behind the fence yet.

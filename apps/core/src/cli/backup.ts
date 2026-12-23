@@ -50,7 +50,7 @@ async function backup(): Promise<Outcome> {
     home,
     data,
     into: resolve(values.into ?? join(home.root, "backups")),
-    daily: values.daily,
+    ...(values.daily ? { kind: "daily" as const } : {}),
     ...(values.keep === undefined ? {} : { keep: Number(values.keep) }),
   });
   return { ok: true, detail: `Backed up to ${file}.`, file };

@@ -12,7 +12,7 @@ import { scriptedCore } from "../testing/scripted-core.ts";
 test("a merge asks the owner to confirm it, whatever the Admin mode", () => {
   const question = builtinQuestion("admin_merge", { action: "now" });
   assert.equal(question?.kind, "confirm");
-  assert.match(question?.title ?? "", /Merge the dev worktree/);
+  assert.match(question?.title ?? "", /Merge dev into/);
 });
 
 test("a call above the Admin mode asks for the mode that very call needs", () => {

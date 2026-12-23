@@ -261,7 +261,8 @@ export const closed = ({ alone, sites }: Sandbox): boolean =>
 /**
  * The command line that runs a program inside the fence. Where there is none, the program as it is. It ends with Core
  * unless it `outlives` it. What runs for a project's `folder` is held to that project's sandbox, and is refused where
- * the sandbox cannot be made. `write` adds folders Core needs changed there, such as a new worktree's.
+ * the sandbox cannot be made. `write` adds folders Core needs changed there, such as a new worktree's. `open` lets this
+ * one program change folders that are otherwise to read only, as when a version of the live copy is built.
  */
 export function fenced(
   program: string,
@@ -270,11 +271,13 @@ export function fenced(
     outlives = false,
     folder,
     write = [],
+    open = [],
     sandbox = sandboxOf(folder),
   }: {
     outlives?: boolean;
     folder?: string | undefined;
     write?: readonly string[];
+    open?: readonly string[];
     /** Its own, in place of the folder's. */
     sandbox?: Sandbox | undefined;
   } = {},
@@ -298,6 +301,7 @@ export function fenced(
               ? BOX_KEPT
               : LIMITED_KEPT),
       ),
+      ...open.flatMap((path) => ["--bind", path, path]),
       ...(sandbox !== undefined && closed(sandbox) ? ["--unshare-net"] : []),
       ...(outlives ? [] : ["--die-with-parent"]),
       "--",

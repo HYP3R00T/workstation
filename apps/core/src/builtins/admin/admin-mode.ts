@@ -59,9 +59,9 @@ export function adminQuestion(
     (given.action === "now" || given.action === "schedule")
   )
     return {
-      title: "Merge the dev worktree into Workstation?",
+      title: "Merge dev into Workstation's main branch?",
       message:
-        "Athena's changes on dev get merged after the checks pass, and Core restarts on them; it moves back if Core does not come back healthy. Say yes to merge, now or at the time Athena named.",
+        "The changes on dev are merged once the checks pass, now or at the time Athena named. What you run stays as it is.",
       kind: "confirm",
     };
   const mode = neededMode(tool as AdminToolName, given);

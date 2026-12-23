@@ -48,6 +48,8 @@ export type Home = {
   readonly sandboxes: string;
   /** Save points of the studios' code. Not in `core/`: git works on them inside the fence. */
   readonly studioSaves: string;
+  /** The live copy: the code the owner's Core runs from (storage/live.ts). No agent can change it. */
+  readonly live: string;
   /** Core's log files. */
   readonly logs: string;
   /** Installed and personal studios' code, one folder each. */
@@ -99,6 +101,7 @@ export function resolveHome(
     search: join(core, "search.sqlite"),
     sandboxes: join(root, "sandbox"),
     studioSaves: join(root, "studio-saves"),
+    live: `${root}-live`,
     logs: join(root, "logs"),
     studios: join(root, "studios"),
     usageDays: join(core, "usage-days.json"),
@@ -181,7 +184,7 @@ export function dataUserHome(home: Home, userHome = homedir()): string {
 
 /**
  * What no agent may reach, or may only read: this computer's keys and records with the conversation store, and the
- * settings. The same of the owner's usual Core and their own preview of it (scripts/preview.ts), when this one is a copy.
+ * settings and the live copy. The same of the owner's usual Core and their own preview of it (scripts/preview.ts), when this one is a copy.
  */
 export function guardedOf(
   home: Home,
@@ -198,7 +201,10 @@ export function guardedOf(
       join(`${home.root}-preview`, "user", "Workstation", "state"),
       data.state,
     ],
-    readOnly: [data.settings, data.marker, home.discovery],
+    readOnly: [
+      ...[data.settings, data.marker, home.discovery],
+      ...new Set([home.live, `${usual}-live`]),
+    ],
   };
 }
 

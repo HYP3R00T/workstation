@@ -1,6 +1,6 @@
-// Preferences › About: which Workstation this is (the page's own version, and Core's with its commit), whether the
-// checkout's branch has newer commits upstream and Update now, credit to pi, what the app is built with, and the licence of every
-// package Core and the app run on.
+// Preferences › About: which Workstation this is (the page's own version, and Core's with its commit), whether there
+// is newer finished work and Update now, credit to pi, what the app is built with, and the licence of every package Core
+// and the app run on.
 
 import type { AboutInfo, Licence, UpdateCheck } from "@workstation/protocol";
 import {
@@ -69,7 +69,7 @@ export function AboutPage() {
           >
             {about === undefined
               ? "Asking Core…"
-              : `On branch ${about.branch ?? "unknown"}, Node ${about.node}. To restart it gracefully, run mise run restart.`}
+              : `${about.live === undefined ? `From a folder of code, on branch ${about.branch ?? "unknown"}` : `From ${about.live}`}, Node ${about.node}.`}
           </Fact>
           <Fact
             title="Fence"
@@ -173,9 +173,9 @@ function Mono({ children }: { children: string }) {
 }
 
 /**
- * Whether the checkout's branch is behind its remote (Core asks every few hours; Check asks now), and Update now: Core
- * snapshots the conversations, moves the checkout forward, installs, builds and restarts, and puts everything back if
- * it does not come back healthy. The page reconnects by itself after the restart.
+ * Whether there is newer finished work (Core looks every hour; Check looks now), and Update now: the live copy gets a
+ * new version, which is built and tried first, and goes back by itself if it does not run well. The page reconnects by
+ * itself after the restart.
  */
 function Updates() {
   const fetched = useFetched<UpdateCheck>("/api/about/updates", 5000);
@@ -199,13 +199,13 @@ function Updates() {
   const running = shown?.running === true;
   const last = shown?.last;
   const text = running
-    ? "Updating: Core restarts when the new version is ready, and goes back if it is not healthy."
+    ? "Making and trying the new version. Then Workstation restarts."
     : shown === undefined || shown.at === 0
       ? "Not checked yet."
       : shown.status === "current"
-        ? `Up to date with ${shown.upstream ?? "its remote"}.`
+        ? `Up to date with ${shown.upstream ?? "its source"}.`
         : shown.status === "behind"
-          ? `A newer version is on ${shown.upstream ?? "its remote"}${shown.latest === undefined ? "" : ` (${shown.latest})`}.`
+          ? `${shown.ahead ?? "New"} ${shown.ahead === 1 ? "change" : "changes"} on ${shown.upstream ?? "its source"}, up to ${shown.latest ?? "now"}.`
           : (shown.message ?? "Could not tell.");
   return (
     <Fact

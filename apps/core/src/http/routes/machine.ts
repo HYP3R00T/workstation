@@ -34,12 +34,7 @@ export function machineRoutes({ on, options }: Api): void {
   // Updates: the last check (the status bar's), a check now, and Update now, which runs apart from Core.
   on("GET", "/api/about/updates", () => updates.state());
   on("POST", "/api/about/updates", () => updates.check());
-  on(
-    "POST",
-    "/api/about/update",
-    () => updates.run(options.machineHome, options.logs),
-    202,
-  );
+  on("POST", "/api/about/update", () => updates.run(), 202);
   // Backups: made and restored apart from Core. A restore restarts it.
   on("GET", "/api/backups", () => options.backups.state());
   on("POST", "/api/backups", () => options.backups.make(), 202);

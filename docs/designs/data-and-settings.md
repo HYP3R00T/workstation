@@ -61,11 +61,28 @@ A conversation is exported as Markdown or as one HTML file, from its menu or wit
 
 ## Starting at login
 
-Preferences, General, Start at login writes `~/.config/systemd/user/workstation.service` and enables it; switching it off removes the file. It is off unless switched on, and only the owner's own Core has it. The service runs the built app from this checkout, with the `PATH` it was switched on with. Core rewrites the file when it starts under another Node. Restarts, updates and restores of a Core that is the service go through systemd (`lifecycle/service.ts`).
+Preferences, General, Start at login writes `~/.config/systemd/user/workstation.service` and enables it; switching it off removes the file. It is off unless switched on, and only the owner's own Core has it. The service runs the live copy, with the `PATH` it was switched on with. Core rewrites the file when it starts under another Node. Restarts, updates and restores of a Core that is the service go through systemd (`lifecycle/service.ts`).
 
 ## Updates
 
-Preferences, About shows when the remote has newer commits. Update now takes a snapshot of the store, moves the checkout forward, installs, builds, restarts and checks Core, and puts everything back if it is not healthy. It refuses when the checkout has commits of its own.
+Preferences, About shows when the development folder's branch, or the remote branch it follows, has newer commits. An update starts in one of three ways: Update now there, `workstation update` in a terminal, or a card an agent asks for with `admin_dev`, which names the commit and what it brings. Uncommitted work is never taken.
+
+The work is `lifecycle/update.ts`, apart from Core. It fetches the commit, installs its packages by the lockfile, builds the web app, and tries the result on an empty home: Core must answer and every file of the page must come. Until then nothing changes. Then it stops Core once running answers have ended, makes a full backup, points `current` at the new version and starts it. If that is not healthy, it points back, puts the backup in place and starts the version from before; what the new one had written is kept beside the owner's folder. `workstation update back` returns to the version before with the data as it is now.
+
+## The live copy
+
+The Workstation the owner uses runs from `~/.workstation-live`, never from the folder it is developed in. Saving a file while developing therefore restarts nothing, and agents, who can write to the development folder, cannot change what runs ([Safety](safety.md)). A machine folder elsewhere has its live copy beside it in the same way.
+
+| In it                    | What it is                                                                                      |
+| ------------------------ | ----------------------------------------------------------------------------------------------- |
+| `workstation`            | The command: `start`, `stop`, `restart`, `status`, `login`, `update`, `backup`, `restore`, `ws` |
+| `versions/`, `current`   | Finished versions, each with its packages and built web app, and a link to the one that runs    |
+| `node/`, `pnpm/`         | The programs that build and run them, copied when it was made                                   |
+| `store/`                 | Its own pnpm store: packages linked from the shared one could be changed there                  |
+| `repository.git`         | The commits it fetched                                                                          |
+| `live.json`              | The development folder, its branch, and the version before                                      |
+
+`mise run start` makes it the first time. Started from a terminal, Core has a systemd scope of its own, so it stays when the terminal closes. Core listens on 7431 and also on 5173, where the page has always been; both, and the names Core answers to, are in `shared/address.ts`.
 
 ## Settings
 

@@ -4,6 +4,7 @@
 import type { MessageSource, Proposal, UsageDay } from "@workstation/protocol";
 import type { AdminMode } from "@workstation/protocol/settings";
 import type { HostParts } from "../../conversation/host/parts.ts";
+import type { Finished } from "../../worktrees/finished.ts";
 
 /** Who is calling: the global coordinator, a project's coordinator, or something that may not use admin tools. */
 export type AdminScope =
@@ -31,7 +32,10 @@ export type AdminOps = {
   usageDays?: (count: number) => Promise<UsageDay[]>;
   /** One action on Workstation's own dev worktree (worktrees/dev.ts). */
   dev(action: "status" | "sync" | "preview" | "stop_preview"): Promise<string>;
-  /** Merges Workstation's dev branch back, now or later, or lists and cancels scheduled merges (worktrees/dev.ts). */
+  /** What the live copy could move to, and moving it there, which only the owner's yes may start. */
+  next(want?: string): Promise<Finished>;
+  update(commit: string): Promise<void>;
+  /** Merges Workstation's dev branch into the main one, now or later, or lists and cancels scheduled merges (worktrees/dev.ts). */
   merge(request: {
     action: "now" | "schedule" | "list" | "cancel";
     at?: string | undefined;

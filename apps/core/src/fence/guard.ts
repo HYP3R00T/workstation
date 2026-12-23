@@ -56,7 +56,7 @@ export class NotForAgents extends Error {
       why !== undefined
         ? `${path} is out of reach. ${why}`
         : change
-          ? `${path} holds Workstation's own settings or records. Agents cannot change it; the person can, in Preferences.`
+          ? `${path} is Workstation's own: its settings, its records or the copy that runs. Agents cannot change it.`
           : `${path} holds Workstation's own keys and records. Agents cannot reach it.`,
     );
   }

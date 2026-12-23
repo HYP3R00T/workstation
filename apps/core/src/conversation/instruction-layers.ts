@@ -10,8 +10,8 @@ import {
   personalSections,
 } from "@workstation/protocol";
 import { PROFILES, type Profile, renderProfile } from "../profiles/profiles.ts";
+import { DEVELOPMENT } from "../storage/live.ts";
 import { checkoutNote } from "../worktrees/checkouts.ts";
-import { WORKSTATION_REPO } from "../worktrees/dev.ts";
 import {
   BASE,
   DELETE_RULE,
@@ -51,9 +51,7 @@ function profileVariables(
     "workstation.dev": state.projects.some(
       (item) =>
         item.isolation === true &&
-        item.folders.some(
-          (folder) => resolve(folder) === resolve(WORKSTATION_REPO),
-        ),
+        item.folders.some((folder) => resolve(folder) === resolve(DEVELOPMENT)),
     )
       ? "on"
       : undefined,

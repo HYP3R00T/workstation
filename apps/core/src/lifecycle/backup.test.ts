@@ -215,7 +215,7 @@ test("only daily backups are thinned out, and never inside what they copy", asyn
       home,
       data,
       into: some,
-      daily,
+      kind: daily ? "daily" : undefined,
       keep: 2,
       now: new Date(day * 86_400_000),
     });

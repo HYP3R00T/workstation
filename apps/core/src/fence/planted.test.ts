@@ -22,7 +22,7 @@ import { after, before, describe, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { makeBackup } from "../lifecycle/backup.ts";
 import { isService } from "../lifecycle/service.ts";
-import { swapTo } from "../lifecycle/swap.ts";
+import { fenceFor, inFence, git as inside } from "../lifecycle/swap.ts";
 import { NoBrowser, withPage } from "../machine/chromium.ts";
 import { dataFolderAt, guardedOf, resolveHome } from "../storage/home.ts";
 import { type ScriptedCore, scriptedCore } from "../testing/scripted-core.ts";
@@ -109,7 +109,7 @@ describe("a program planted first on Core's PATH", { skip }, () => {
 });
 
 describe("a repository's own hooks and settings", { skip }, () => {
-  test("run inside the fence when Core moves to a new version", async () => {
+  test("run inside the fence when Workstation is updated or merged", async () => {
     const repo = join(base, "repo");
     const git = (...args: string[]) =>
       execFileSync(
@@ -125,7 +125,6 @@ describe("a repository's own hooks and settings", { skip }, () => {
     git("commit", "-q", "--allow-empty", "-m", "one");
     git("switch", "-q", "-c", "next");
     git("commit", "-q", "--allow-empty", "-m", "two");
-    const target = git("rev-parse", "HEAD");
     git("switch", "-q", "main");
     const seen = join(base, "hook");
     const hook = join(repo, ".git/hooks/post-merge");
@@ -136,8 +135,9 @@ describe("a repository's own hooks and settings", { skip }, () => {
     const kept = process.env.WORKSTATION_DATA;
     process.env.WORKSTATION_DATA = join(base, "other-data");
     try {
-      const outcome = await swapTo({ repo, target, what: "Moved", home });
-      assert.equal(outcome.ok, true, outcome.detail);
+      await fenceFor(home);
+      inside(repo, ["merge", "--ff-only", "next"]);
+      inFence("pnpm", ["install"], { cwd: repo });
     } finally {
       if (kept === undefined) delete process.env.WORKSTATION_DATA;
       else process.env.WORKSTATION_DATA = kept;

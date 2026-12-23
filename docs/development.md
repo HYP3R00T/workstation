@@ -2,7 +2,7 @@
 
 Run commands from the repository root with mise activated. Mise resolves the tool versions recorded in [`mise.lock`](../mise.lock).
 
-For how agents develop Workstation through the dev worktree, see [Working on Workstation from inside Workstation](../AGENTS.md#working-on-workstation-from-inside-workstation).
+For how agents develop Workstation, see [Working on Workstation from inside Workstation](../AGENTS.md#working-on-workstation-from-inside-workstation).
 
 ## Setup
 
@@ -26,12 +26,11 @@ The Bash shell-entry hook also registers missing Git hooks when mise is activate
 Mise tasks are the front door. Run `mise tasks` to list them.
 
 - `mise run install` installs the pnpm workspace dependencies.
-- `mise run server` starts Core and the web UI together, with each line labelled `[core]` or `[web]`. Ctrl+C stops both. Core prints a one-time login link: open it to sign in.
-- `mise run server:core` starts Core alone, at <http://127.0.0.1:7431>, and restarts it when a file changes.
-- `mise run server:web` starts the web UI dev server alone, at <http://127.0.0.1:5173>. It passes `/api` and `/login` to Core.
-- `mise run start` builds the web UI, then runs Core serving it at <http://127.0.0.1:7431>.
+- `mise run server` starts Core and the web UI from this folder, with each line labelled `[core]` or `[web]`. Ctrl+C stops both. Core prints a one-time login link: open it to sign in. This is for development: it has a home and data of its own, `~/.workstation-dev`, never the owner's.
+- `mise run server:core` starts Core alone, at <http://127.0.0.1:7432>, and restarts it when a file changes.
+- `mise run server:web` starts the web UI dev server alone, at <http://127.0.0.1:5174>. It passes `/api` and `/login` to Core.
+- `mise run start`, `stop`, `restart`, `update` and `login` are for the Workstation the owner uses, which runs from its [live copy](designs/data-and-settings.md#the-live-copy), not from this folder. The first `start` makes that copy.
 - `mise run pi:news` lists what is new in pi since the version Workstation runs. See [Upgrading pi](pi-upgrades.md).
-- `mise run login` prints a fresh login link for the running Core.
 - `mise run check` runs every prek hook, type-checks, tests and builds.
 - `mise run typecheck`, `mise run test`, `mise run lint` and `mise run build` run one step each.
 

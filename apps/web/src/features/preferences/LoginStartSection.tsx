@@ -21,7 +21,7 @@ export function LoginStartSection() {
         <SettingsRow
           label="Start at login"
           htmlFor="login-start"
-          info="Runs Workstation as a systemd user service from your next login. Serves the built app; do not also run mise run server."
+          info="Runs Workstation as a systemd user service from your next login."
           hint={
             problem === undefined ? undefined : <ErrorLine>{problem}</ErrorLine>
           }

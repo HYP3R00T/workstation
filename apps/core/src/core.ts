@@ -1,8 +1,6 @@
 // Starting and stopping Core: the lock, the conversation, the web address and the discovery file.
 
 import { existsSync } from "node:fs";
-import { createServer, type Server } from "node:http";
-import type { AddressInfo } from "node:net";
 import { homedir } from "node:os";
 import { resolve } from "node:path";
 import {
@@ -29,17 +27,17 @@ import { findNativePicker, type NativePicker } from "./files/native-picker.ts";
 import { findPathOpener, type PathOpener } from "./files/open-path.ts";
 import { Terminals } from "./files/terminals.ts";
 import { createHandler } from "./http/handler.ts";
-import { serveSockets } from "./http/web-socket.ts";
+import { Address } from "./http/listen.ts";
 import {
   createLogger,
   type Logger,
   type LogLevel,
   silentLogger,
 } from "./logging/logger.ts";
-import { Updates } from "./machine/about.ts";
 import { Backups } from "./machine/backups.ts";
 import { LoadHistory } from "./machine/load.ts";
 import { ownLoginStart } from "./machine/login-start.ts";
+import { Updates } from "./machine/updates.ts";
 import { PreferencesStore } from "./preferences/store.ts";
 import { BackgroundChoice } from "./providers/background.ts";
 import { createEchoProvider } from "./providers/echo.ts";
@@ -53,6 +51,7 @@ import {
 import { openScheduler } from "./scheduler.ts";
 import { createStubProvider } from "./scripted/provider.ts";
 import { SecretStore } from "./secrets/store.ts";
+import { DEFAULT_PORT, originAt } from "./shared/address.ts";
 import {
   type DataFolder,
   dataUserHome,
@@ -74,10 +73,6 @@ import { UsageDays } from "./usage/days.ts";
 import { openMeters } from "./usage/open.ts";
 import { WidgetHost } from "./widgets/host.ts";
 
-export const DEFAULT_PORT = 7431;
-/** Core listens on loopback only. */
-const HOST = "127.0.0.1";
-
 export type CoreOptions = {
   /** The machine folder: `~/.workstation` unless given (or `WORKSTATION_HOME`). */
   home?: string;
@@ -87,6 +82,8 @@ export type CoreOptions = {
   studios?: StudioTiming;
   /** 0 picks a free port. */
   port?: number;
+  /** A second port for the page, which login links then lead to. */
+  pagePort?: number;
   /** The built web app to serve; leave out when the web dev server serves it. */
   webDist?: string;
   /** The web dev server's origin, which proxies to Core, such as `http://127.0.0.1:5173`. */
@@ -149,7 +146,10 @@ export async function startCore(
   let scheduler: Scheduler | undefined;
   let studioHost: StudioHost | undefined;
   let providers: ProviderHost | undefined;
-  let server: Server | undefined;
+  const address = new Address(
+    options.webOrigin ??
+      (options.pagePort === undefined ? undefined : originAt(options.pagePort)),
+  );
   let log: Logger = silentLogger;
   let unsubscribeLevel = () => {};
   let unguard = () => {};
@@ -365,7 +365,6 @@ export async function startCore(
     opened.runs.onEnded = (id, error) => void scheduler?.ended(id, error);
     scheduling.scheduler = scheduler;
     scheduling.workspace = () => opened.workspace();
-    let url = "";
     const webDist =
       options.webDist !== undefined && existsSync(options.webDist)
         ? options.webDist
@@ -375,14 +374,7 @@ export async function startCore(
         `no web build at ${options.webDist}; run \`mise run build\` to serve the web app`,
       );
     }
-    const origins = () => {
-      const port = new URL(url).port;
-      const own = [`http://${HOST}:${port}`, `http://localhost:${port}`];
-      return options.webOrigin === undefined
-        ? own
-        : [...own, options.webOrigin];
-    };
-    const publicUrl = () => options.webOrigin ?? url;
+    const publicUrl = () => address.page;
     const sessionCookie = () =>
       sessionCookieName(resolve(home.root), resolve(homedir(), ".workstation"));
     await clearBuilds(home.sandboxes);
@@ -429,7 +421,7 @@ export async function startCore(
     });
     widgetTools.host = widgets;
     const terminals = new Terminals();
-    const updates = new Updates(home.core);
+    const updates = new Updates(home);
     const backups = new Backups(home, data.root, preferences);
     // The owner's own Core; tests and previews have a machine folder of their own.
     const own =
@@ -477,7 +469,7 @@ export async function startCore(
       preferences,
       scheduler,
       webDist,
-      origins,
+      origins: () => address.origins(),
       publicUrl,
       sessionCookie,
       log,
@@ -490,14 +482,14 @@ export async function startCore(
           ? findPathOpener()
           : (options.opener ?? undefined),
     });
-    const http = createServer((req, res) => void handler(req, res));
-    const sockets = serveSockets(http, handler);
-    server = http;
-    await new Promise<void>((resolve, reject) => {
-      http.once("error", reject);
-      http.listen(options.port ?? DEFAULT_PORT, HOST, () => resolve());
-    });
-    url = `http://${HOST}:${(http.address() as AddressInfo).port}`;
+    await address.listen(
+      [
+        options.port ?? DEFAULT_PORT,
+        ...(options.pagePort === undefined ? [] : [options.pagePort]),
+      ],
+      handler,
+    );
+    const { url } = address;
     const discovery: Discovery = {
       pid: process.pid,
       url,
@@ -545,9 +537,7 @@ export async function startCore(
           backups.close();
           await terminals.closeAll();
           usageDays.close();
-          sockets.closeAll();
-          http.closeAllConnections();
-          await new Promise<void>((resolve) => http.close(() => resolve()));
+          await address.close();
           await runningScheduler.close();
           scheduling.scheduler = undefined;
           studioTools.host = undefined;
@@ -574,7 +564,7 @@ export async function startCore(
       },
     };
   } catch (error) {
-    server?.close();
+    await address.close();
     await studioHost?.close().catch(() => {});
     await scheduler?.close().catch(() => {});
     scheduling.scheduler = undefined;

@@ -31,7 +31,7 @@ const FORMAT = 1;
 const STORE = "durable.sqlite";
 const MANIFEST = "manifest.json";
 const NAME =
-  /^workstation-(\d{4}-\d\d-\d\d)T(\d\d)-(\d\d)-(\d\d)(-daily)?\.tar\.gz$/;
+  /^workstation-(\d{4}-\d\d-\d\d)T(\d\d)-(\d\d)-(\d\d)(-daily|-update)?\.tar\.gz$/;
 
 /** Folders that are built or installed again from what is beside them. */
 /** A studio's database with the files SQLite keeps beside it. */
@@ -60,7 +60,12 @@ export type BackupFile = {
   at: number;
   size: number;
   daily: boolean;
+  /** Made before an update. */
+  update: boolean;
 };
+
+/** Why it was made, when not by hand. These are thinned out, each kind by itself. */
+export type BackupKind = "daily" | "update";
 
 const run = promisify(execFile);
 const tar = (args: readonly string[]) =>
@@ -73,14 +78,15 @@ const tar = (args: readonly string[]) =>
 export async function listBackups(folder: string): Promise<BackupFile[]> {
   const found = [];
   for (const name of await readdir(folder).catch(() => [] as string[])) {
-    const [, day, h, m, s, daily] = NAME.exec(name) ?? [];
+    const [, day, h, m, s, kind] = NAME.exec(name) ?? [];
     if (day === undefined) continue;
     const { size } = await stat(join(folder, name));
     found.push({
       name,
       at: Date.parse(`${day}T${h}:${m}:${s}Z`),
       size,
-      daily: daily !== undefined,
+      daily: kind === "-daily",
+      update: kind === "-update",
     });
   }
   return found.sort((a, b) => b.at - a.at);
@@ -132,16 +138,16 @@ async function filesOf(
   return { paths, databases, bytes };
 }
 
-/** Makes a backup in `into` while Core may be running, then removes daily ones beyond `keep`; returns its file. */
+/** Makes a backup in `into` while Core may be running, then removes those of its kind beyond `keep`; returns its file. */
 export async function makeBackup(options: {
   home: Home;
   data: DataFolder;
   into: string;
-  daily?: boolean;
+  kind?: BackupKind | undefined;
   keep?: number;
   now?: Date;
 }): Promise<string> {
-  const { home, data, into, daily = false } = options;
+  const { home, data, into, kind } = options;
   if (inside(data.root, into))
     throw new Error("Backups cannot be kept inside the folder they are of.");
   await mkdir(into, { recursive: true, mode: 0o700 });
@@ -191,7 +197,7 @@ export async function makeBackup(options: {
       join(stage, "list"),
       paths.map((path) => `${join(folder, path)}\0`).join(""),
     );
-    const name = `workstation-${now.toISOString().slice(0, 19).replaceAll(":", "-")}${daily ? "-daily" : ""}.tar.gz`;
+    const name = `workstation-${now.toISOString().slice(0, 19).replaceAll(":", "-")}${kind === undefined ? "" : `-${kind}`}.tar.gz`;
     const part = join(stage, "part");
     await tar([
       "-czf",
@@ -219,9 +225,9 @@ export async function makeBackup(options: {
     });
     await chmod(part, 0o600);
     await rename(part, join(into, name));
-    if (daily && options.keep !== undefined)
+    if (kind !== undefined && options.keep !== undefined)
       for (const old of (await listBackups(into))
-        .filter((item) => item.daily)
+        .filter((item) => item[kind])
         .slice(options.keep))
         await rm(join(into, old.name), { force: true });
     return join(into, name);

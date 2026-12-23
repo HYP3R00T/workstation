@@ -3,17 +3,16 @@
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
-import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import type { LoginStartState } from "@workstation/protocol";
 import { needSystemProgram } from "../fence/system-programs.ts";
-import { SERVICE } from "../lifecycle/service.ts";
+import { SERVICE, units as unitsFolder } from "../lifecycle/service.ts";
 import { WorkspaceError } from "../shared/workspace-error.ts";
+import { CODE, LIVE } from "../storage/live.ts";
 
 export type LoginStartOptions = {
-  /** The checkout Core runs from. */
+  /** The folder of code Core runs from. */
   repo: string;
   node: string;
   /** The user's units, `~/.config/systemd/user`; absent where this Core may not have the service. */
@@ -40,7 +39,7 @@ StartLimitBurst=3
 
 [Service]
 WorkingDirectory=${repo.replaceAll("%", "%%")}
-ExecStart=${quoted(node)} apps/core/src/main.ts
+ExecStart=${quoted(node)} apps/core/src/main.ts --page
 Environment=${quoted(`PATH=${path}`)}
 Environment=WORKSTATION_SERVICE=1
 Restart=on-failure
@@ -103,7 +102,7 @@ export class LoginStart {
       if (!existsSync(join(repo, "apps", "web", "dist", "index.html")))
         throw new WorkspaceError(
           409,
-          "Build the web app first: mise run build.",
+          "Set up the live copy first: mise run start.",
         );
       await mkdir(dirname(file), { recursive: true });
       await writeFile(file, unitText(this.#options));
@@ -129,15 +128,12 @@ export class LoginStart {
 
 /** For this Core: `own` when it is the owner's own, on its usual machine folder. */
 export function ownLoginStart(own: boolean): LoginStart {
-  const config = process.env.XDG_CONFIG_HOME ?? join(homedir(), ".config");
   return new LoginStart({
-    repo: resolve(fileURLToPath(new URL("../../../../", import.meta.url))),
+    // Through the link, so that it starts the version that runs then.
+    repo: LIVE?.current ?? resolve(CODE),
     node: process.execPath,
     path: process.env.PATH ?? "",
-    units:
-      own && process.platform === "linux"
-        ? join(config, "systemd", "user")
-        : undefined,
+    units: own && process.platform === "linux" ? unitsFolder() : undefined,
     systemctl: async (args) =>
       promisify(execFile)(needSystemProgram("systemctl"), ["--user", ...args], {
         timeout: 10_000,

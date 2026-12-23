@@ -18,10 +18,10 @@ import type { NativePicker } from "../files/native-picker.ts";
 import type { PathOpener } from "../files/open-path.ts";
 import type { Terminals } from "../files/terminals.ts";
 import type { Logger } from "../logging/logger.ts";
-import type { Updates } from "../machine/about.ts";
 import type { Backups } from "../machine/backups.ts";
 import type { LoadHistory } from "../machine/load.ts";
 import type { LoginStart } from "../machine/login-start.ts";
+import type { Updates } from "../machine/updates.ts";
 import {
   PreferencesError,
   type PreferencesStore,

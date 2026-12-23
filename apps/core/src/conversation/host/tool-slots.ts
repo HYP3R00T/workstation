@@ -3,6 +3,8 @@
 import { resolveAgents, switchedOn } from "../../agents/switches.ts";
 import { agentDefs, workers } from "../../agents/use.ts";
 import { admin } from "../../builtins/kernel.ts";
+import { lastUpdate, nextVersion, startUpdate } from "../../machine/updates.ts";
+import { resolveHome } from "../../storage/home.ts";
 import { workerDecisions } from "../../tools/ask.ts";
 import { devAction, mergeAction } from "../../worktrees/dev.ts";
 import type { ConversationHost } from "../host.ts";
@@ -47,7 +49,20 @@ export function connectTools(
     senderOf: (id) => host.store.senderOf(id),
     makeFolder: (path) => host.folders.makeWorkspaceFolder(path),
     proposals: () => host.store.state.proposals ?? [],
-    dev: (action) => devAction(action, machineHome, options.workstationHome),
+    dev: async (action) => {
+      const said = await devAction(
+        action,
+        machineHome,
+        options.workstationHome,
+      );
+      if (action !== "status") return said;
+      const last = await lastUpdate(resolveHome(machineHome));
+      return last === undefined
+        ? said
+        : `${said}\nLast update of what the owner runs, ${last.at}: ${last.ok ? "" : "failed. "}${last.detail}`;
+    },
+    next: nextVersion,
+    update: (commit) => startUpdate(resolveHome(machineHome), commit),
     merge: (request) => mergeAction(request, machineHome),
   };
   workers.register = (parentId, childId, task, checkout, cast) =>

@@ -1,9 +1,22 @@
 // Core as the systemd user service that Start at login writes (machine/login-start.ts): what restarts it has to ask
 // systemd, so that it stays the service.
 import { execFileSync } from "node:child_process";
+import { existsSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
 import { needSystemProgram } from "../fence/system-programs.ts";
 
 export const SERVICE = "workstation.service";
+
+/** Where the owner's own services are. */
+export const units = (): string =>
+  join(
+    process.env.XDG_CONFIG_HOME ?? join(homedir(), ".config"),
+    "systemd",
+    "user",
+  );
+
+export const hasService = (): boolean => existsSync(join(units(), SERVICE));
 
 const systemctl = (args: string[]) =>
   execFileSync(needSystemProgram("systemctl"), ["--user", ...args], {

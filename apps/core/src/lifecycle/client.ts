@@ -30,7 +30,7 @@ export async function connect(root?: string): Promise<CoreClient> {
   try {
     discovery = JSON.parse(await readFile(home.running, "utf8")) as Discovery;
   } catch {
-    throw new Error("No running Core found: start it with `mise run server`.");
+    throw new Error("No running Core found: start it with `mise run start`.");
   }
   const token = (await readFile(home.token, "utf8")).trim();
   const link = await fetch(`${discovery.url}/api/login-links`, {

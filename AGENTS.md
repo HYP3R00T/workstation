@@ -4,8 +4,8 @@ Workstation is Rajesh's own workspace, and it is developed by agents working wit
 
 ## How Rajesh develops Workstation
 
-- `main` stays clean in `~/Projects/workstation`. Never edit, commit or switch branches there.
-- Development happens in a separate worktree, `~/Projects/workstation-dev`, on the branch `dev`. Create it from `main` when it is missing (`git worktree add ../workstation-dev -b dev main`). It stays between merges and catches up with `main` before each worker's turn.
+- Development happens in `~/Projects/workstation`, on the branch `dev`. Others may be working there too: stage only your own files, by name, and never switch its branch.
+- The Workstation he uses runs from its own copy, `~/.workstation-live`, which only an update changes. Never write there. `mise run start`, `stop`, `restart` and `update` are for that copy; `mise run server` runs this folder's code on data of its own.
 - Build one increment at a time. After each one, tell him what changed and how to try it in the isolated dev instance, then wait for his feedback.
 - Commit only when he says so, in focused Conventional Commits. Never push without his word.
 - He decides when `dev` becomes a pull request into `main` and when it merges. Prefer small, frequent pull requests.
@@ -17,10 +17,11 @@ Workstation is Rajesh's own workspace, and it is developed by agents working wit
 
 ## Working on Workstation from inside Workstation
 
-Workstation develops itself: Athena makes fixes in the dev worktree herself and hands bigger changes to the Workstation project's coordinator, whose workers build them there one at a time, and `admin_merge` brings committed work on `dev` into `main` through a pull request (GitHub's `main` is protected), pulls the merged `main` into his checkout and restarts Core on it.
+Workstation develops itself: Athena makes fixes herself and hands bigger changes to the Workstation project's coordinator, whose workers build them one at a time.
 
-- Work only in the dev worktree, never in the checkout running Workstation. The Workstation project has Dev worktree on, so its workers are given that worktree.
-- Commit finished work on `dev` without waiting for a separate word from him: `dev` is where changes wait, and merging into `main` is the step that needs his request. `main` changes only through a merged pull request, followed by `git pull` in his checkout; `admin_merge` does both. Never push otherwise.
+- Commit finished work on `dev` without waiting for a separate word from him: `dev` is where changes wait. Two steps after that are his.
+- An update moves the copy he uses to a finished commit. Ask with `admin_dev` (update): he says yes on its card.
+- A merge brings `dev` into `main` through a pull request (GitHub's `main` is protected) with `admin_merge`, on his request. It changes nothing he runs. Never push otherwise.
 - His word reaches you as Core's quote of his message, a system notice with `id="owner-request-reference"`. It is his own word for what it says: when it asks for a commit or a merge, do that without asking him again.
 - Test in a second Core from `scripts/preview.ts` as above (`admin_dev` runs the same preview), and stop it with `preview.ts stop` when done.
-- Never restart his running Core yourself. `mise run restart` targets the Core that `WORKSTATION_HOME` names (his by default), not the current worktree. The merge restarts it gracefully, after running turns finish.
+- Never stop, restart or update his running Core yourself. An update restarts it gracefully, after running turns finish.

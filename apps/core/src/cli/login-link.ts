@@ -10,9 +10,7 @@ let discovery: Discovery;
 try {
   discovery = JSON.parse(await readFile(home.running, "utf8")) as Discovery;
 } catch {
-  console.error(
-    "No running Core found. Start it with `mise run server` or `mise run start`.",
-  );
+  console.error("No running Core found. Start it with `mise run start`.");
   process.exit(1);
 }
 const token = (await readFile(home.token, "utf8")).trim();

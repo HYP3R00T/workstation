@@ -1,20 +1,18 @@
-// Merges Workstation's dev branch (dev) into the branch its main folder has checked out, safely, and restarts Core on
-// the result. This is tooling for developing Workstation, not part of what a user runs: Athena schedules it with
-// admin_merge once the owner says so, the owner's own setup can run it on a timer, and the owner can run it by hand:
+// Merges Workstation's dev branch (dev) into its main branch, safely. This is tooling for developing Workstation, not
+// part of what a user runs: Athena starts it with admin_merge once the owner says so, from the live copy, which no agent
+// can change. By hand:
 //
-//   node scripts/merge-dev.ts [--repo <main folder>] [--home <machine folder>] [--work <ledger row>]
+//   node scripts/merge-dev.ts [--repo <development folder>] [--home <machine folder>] [--work <ledger row>]
 //
-// Only committed work on dev is merged: uncommitted changes in the dev worktree never are.
+// Only committed work on dev is merged, and what the owner runs does not change: an update of the live copy does that.
 //
-// 1. Merges dev into the main branch in a temporary worktree, so the main folder is untouched until it passes; a
-//    conflict stops here. When the main branch tracks a GitHub remote, the merge starts from the remote's main.
+// 1. Merges dev into the main branch in a temporary worktree; a conflict stops here. When the main branch tracks a
+//    GitHub remote, the merge starts from the remote's main.
 // 2. Runs the checks there: install, typecheck, tests, web build. A failure stops here, with the tail of its output.
 // 3. With a remote, main changes only through a pull request: dev is pushed, a pull request from dev into main is
 //    opened (or the open one reused), its checks are awaited, and it is merged with a merge commit (gh). Without one,
 //    the merge commit made in step 1 is used.
-// 4. Moves Core onto the result with apps/core/src/lifecycle/swap.ts: a snapshot of the conversation store, a
-//    fast-forward of the main folder (the `git pull` of the merged pull request), a graceful restart and a health check;
-//    if Core is not healthy, the snapshot and the previous commit come back and Core starts again.
+// 4. Moves the main branch here forward to it, with its folder when it is checked out there.
 //
 // Every run appends one JSON line to `<home>/core/merges.jsonl` and prints it. Core replays managed outcomes
 // to notify and settle the ledger row given with --work. Only one merge runs at a time.
@@ -36,7 +34,6 @@ import {
   git,
   inFence,
   type Outcome,
-  swapTo,
   tail,
 } from "../apps/core/src/lifecycle/swap.ts";
 import { resolveHome } from "../apps/core/src/storage/home.ts";
@@ -238,14 +235,19 @@ async function merge(): Promise<Outcome> {
   // The checks run what is on dev, which agents wrote, and git runs the checkout's hooks.
   await fenceFor(resolveHome(home));
   const top = mainFolder();
-  const main = git(top, ["rev-parse", "--abbrev-ref", "HEAD"]);
-  if (main === DEV_BRANCH || main === "HEAD")
+  const here = git(top, ["rev-parse", "--abbrev-ref", "HEAD"]);
+  // The development folder may have dev itself checked out.
+  const main = here === DEV_BRANCH || here === "HEAD" ? "main" : here;
+  let from: string;
+  try {
+    from = git(top, ["rev-parse", "--verify", "--quiet", `refs/heads/${main}`]);
+  } catch {
     return {
       ok: false,
       step: "start",
-      detail: `The main folder is on ${main}, not a main branch.`,
+      detail: `There is no ${main} branch to merge into.`,
     };
-  const from = git(top, ["rev-parse", "HEAD"]);
+  }
   try {
     git(top, ["rev-parse", "--verify", "--quiet", `refs/heads/${DEV_BRANCH}`]);
   } catch {
@@ -268,7 +270,7 @@ async function merge(): Promise<Outcome> {
         from,
       };
     }
-    // The main folder must be able to fast-forward to whatever the pull request makes of the remote's main.
+    // The main branch must be able to fast-forward to whatever the pull request makes of the remote's main.
     try {
       git(top, ["merge-base", "--is-ancestor", from, remote.ref]);
     } catch {
@@ -322,28 +324,29 @@ async function merge(): Promise<Outcome> {
       return { ok: false, step: "checks", detail: failed, from, to };
 
     const what = `Merged ${ahead} commit${ahead === 1 ? "" : "s"} into ${main}`;
-    if (remote === undefined)
-      // 4. Move Core onto it, with a way back.
-      return await swapTo({
-        repo: top,
-        target: to,
-        what,
-        home: resolveHome(home),
-      });
-
     // 3. Through a pull request.
-    const pulled = await throughPullRequest(top, main, remote, ahead);
-    if (!pulled.ok) return { ...pulled.outcome, from };
-    // 4. Pull the merged main into the main folder and move Core onto it, with a way back.
-    const outcome = await swapTo({
-      repo: top,
-      target: pulled.merged,
-      what: `${what} through pull request ${pulled.url}`,
-      home: resolveHome(home),
-    });
-    if (!outcome.ok && outcome.reverted === true)
-      outcome.detail += `\nThe pull request is merged on ${remote.ref}; only this computer went back. Fix forward with a new pull request.`;
-    return outcome;
+    const pulled =
+      remote && (await throughPullRequest(top, main, remote, ahead));
+    if (pulled?.ok === false) return { ...pulled.outcome, from };
+    const merged = pulled?.merged ?? to;
+    // 4. Bring the main branch here forward.
+    try {
+      if (here === main) git(top, ["merge", "--ff-only", merged]);
+      else git(top, ["fetch", "--quiet", ".", `${merged}:refs/heads/${main}`]);
+    } catch (error) {
+      return {
+        ok: false,
+        step: "fast-forward",
+        detail: `${main} in ${top} could not move to ${merged.slice(0, 10)}${pulled === undefined ? "" : `, though ${pulled.url} is merged`}:\n${tail(error)}`,
+        ...{ from, to: merged },
+      };
+    }
+    return {
+      ok: true,
+      step: "done",
+      detail: `${what}${pulled === undefined ? "" : ` through pull request ${pulled.url}`}. What runs did not change.`,
+      ...{ from, to: merged },
+    };
   } finally {
     try {
       git(top, ["worktree", "remove", "--force", tree]);
