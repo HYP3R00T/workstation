@@ -18,12 +18,19 @@ import { downloadOf } from "../storage/download.ts";
 import { dataFolderAt } from "../storage/home.ts";
 import { everyCut } from "../testing/cut-off.ts";
 import { APP, standIn } from "../testing/stand-in-app.ts";
+import { ALLOWS, SILENT } from "../worktrees/finished.ts";
 import { startApp } from "./app.ts";
 import { installDesktop, installedDesktop } from "./desktop.ts";
 import { leftOf, trialOf } from "./left.ts";
 import { changed, marksOf } from "./marks.ts";
 import { runningCore } from "./swap.ts";
-import { asideText, keepTrial, planTrial, wayBack } from "./trial.ts";
+import {
+  asideText,
+  keepTrial,
+  planTrial,
+  trialText,
+  wayBack,
+} from "./trial.ts";
 import { goBack, tryVersion, update } from "./update.ts";
 
 const state = await openFence();
@@ -117,6 +124,35 @@ describe("a trial", { skip }, () => {
     assert.equal(usual[2], zero);
   });
   after(s.end);
+
+  test("says first what it newly allows, as an update's card does, and all of it", async () => {
+    git("checkout", "-q", "-B", "allowing", one);
+    const change = (path: string, message: string) => {
+      mkdirSync(join(repo, path, ".."), { recursive: true });
+      writeFileSync(join(repo, path), message);
+      git("add", "-A");
+      git("commit", "-q", "-m", message);
+    };
+    change("a", "feat: sound\n\nAllows: A studio can play \u001b[2Jsound.");
+    change("apps/core/src/fence/fence.ts", "fix: open the fence");
+    for (let at = 0; at < 11; at++)
+      change("a", `feat: more ${at}\n\nAllows: More of ${at}.`);
+    git("checkout", "-q", "main");
+    const text = trialText(await planTrial(home, "allowing"));
+    const lines = text.split("\n");
+    assert.match(lines[0] ?? "", /^allowing, \w{7}: 13 changes/);
+    assert.deepEqual(lines.slice(1, 14), [
+      ALLOWS,
+      ...Array.from({ length: 11 }, (_, at) => `  More of ${10 - at}.`),
+      "  A studio can play  [2Jsound.",
+    ]);
+    assert.deepEqual(lines.slice(14, 17), [
+      SILENT,
+      "  fix: open the fence",
+      "All changes:",
+    ]);
+    assert.match(text, /\n {2}and 3 more\n/);
+  });
 
   test("says what it brings, and refuses what could not come back", async () => {
     branch("next");

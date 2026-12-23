@@ -14,7 +14,12 @@ import {
   versionAt,
 } from "../storage/app.ts";
 import { dataUserHome, type Home } from "../storage/home.ts";
-import { type Finished, finished } from "../worktrees/finished.ts";
+import {
+  ALLOWS,
+  type Finished,
+  finished,
+  SILENT,
+} from "../worktrees/finished.ts";
 import { isApp } from "./app.ts";
 import {
   finishSwitch,
@@ -73,6 +78,29 @@ export async function planTrial(home: Home, want?: string): Promise<Plan> {
     ...found,
     uncommitted: git(source, ["status", "--porcelain"]) !== "",
   };
+}
+
+/** What the owner reads before a trial: first what it newly allows, all of it, as an update's card says it. */
+export function trialText(plan: Plan): string {
+  const changes = (many: number) => `${many} change${many === 1 ? "" : "s"}`;
+  const { subjects } = plan;
+  // Agents write these, so nothing in them may move the cursor.
+  const list = (lines: readonly string[]) =>
+    lines.map((line) => `  ${line.replace(/\p{Cc}/gu, " ")}`);
+  const part = (title: string, lines: readonly string[]) =>
+    lines.length === 0 ? [] : [title, ...list(lines)];
+  return [
+    `${plan.branch}, ${short(plan.commit)}: ${changes(subjects.length)} to what runs now.`,
+    ...part(ALLOWS, plan.allows),
+    ...part(SILENT, plan.silent),
+    ...part("All changes:", subjects.slice(0, 10)),
+    ...(subjects.length > 10 ? [`  and ${subjects.length - 10} more`] : []),
+    ...(plan.lacks
+      ? [`${changes(plan.lacks)} that run now are not in it.`]
+      : []),
+    ...(plan.uncommitted ? ["What is not committed is left out."] : []),
+    "It is built first, for some minutes. Then your data is backed up and Workstation restarts: running answers get 90 seconds, and longer ones go on after it.",
+  ].join("\n");
 }
 
 /** What is written down when a trial begins, while no Core runs. */

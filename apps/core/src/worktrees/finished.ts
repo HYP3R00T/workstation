@@ -27,6 +27,11 @@ export const HOLDS = [
   "apps/core/src/builtins/agree.ts",
 ];
 
+/** What stands above `allows` and `silent` wherever the owner is asked: on an update's card and before a trial. */
+export const ALLOWS = "What it newly allows:";
+export const SILENT =
+  "These change what agents and studios may do, and do not say how. Ask before you say yes:";
+
 /** The remote branch that `branch` follows, freshly fetched, when it is ahead of it. */
 async function ahead(repo: string, branch: string) {
   try {

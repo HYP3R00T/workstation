@@ -4,7 +4,7 @@ import { DEFAULT_ADMIN_MODE } from "@workstation/protocol/settings";
 import { bool, obj, oneOf, opt, str } from "../../engine/schema.ts";
 import { readOwnerRequest } from "../../tools/agent/owner-request.ts";
 import { AskSignal } from "../../tools/ask.ts";
-import type { Finished } from "../../worktrees/finished.ts";
+import { ALLOWS, type Finished, SILENT } from "../../worktrees/finished.ts";
 import { askPerson, WAITING } from "../agree.ts";
 import type { AdminOps } from "./ops.ts";
 import { adminTool, modeRank, refusal, text } from "./tool.ts";
@@ -42,11 +42,8 @@ async function askUpdate(
       title: `Update Workstation to ${commit}?`,
       message: [
         `It restarts once running answers have ended, and goes back by itself if it does not run well.${next.lacks ? ` It leaves out ${next.lacks} ${next.lacks === 1 ? "change" : "changes"} that run now.` : ""}`,
-        ...part("**What it newly allows:**", next.allows),
-        ...part(
-          "**These change what agents and studios may do, and do not say how. Ask before you say yes:**",
-          next.silent,
-        ),
+        ...part(`**${ALLOWS}**`, next.allows),
+        ...part(`**${SILENT}**`, next.silent),
         ...part("**All changes:**", next.subjects),
       ].join("\n\n"),
       kind: "confirm",

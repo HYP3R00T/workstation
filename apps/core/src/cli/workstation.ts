@@ -259,24 +259,9 @@ const count = (many: number, what: string) =>
 
 /** Says what a trial would bring and asks; the commit, once the owner said yes. */
 async function askToTry(want?: string): Promise<string | undefined> {
-  const { planTrial } = await import("../lifecycle/trial.ts");
+  const { planTrial, trialText } = await import("../lifecycle/trial.ts");
   const plan = await planTrial(home, want);
-  const lines = [
-    `${plan.branch}, ${plan.commit.slice(0, 7)}: ${count(plan.subjects.length, "change")} to what runs now.`,
-    // Agents write these, so nothing in them may move the cursor.
-    ...plan.subjects
-      .slice(0, 10)
-      .map((subject) => `  ${subject.replace(/\p{Cc}/gu, " ")}`),
-    ...(plan.subjects.length > 10
-      ? [`  and ${plan.subjects.length - 10} more`]
-      : []),
-    ...(plan.lacks
-      ? [`${count(plan.lacks, "change")} that run now are not in it.`]
-      : []),
-    ...(plan.uncommitted ? ["What is not committed is left out."] : []),
-    "It is built first, for some minutes. Then your data is backed up and Workstation restarts: running answers get 90 seconds, and longer ones go on after it.",
-  ];
-  return (await ask(`${lines.join("\n")}\nTry it?`)) ? plan.commit : undefined;
+  return (await ask(`${trialText(plan)}\nTry it?`)) ? plan.commit : undefined;
 }
 
 /** Says what going back from a trial costs and asks. Without a trial there is nothing to ask. */
