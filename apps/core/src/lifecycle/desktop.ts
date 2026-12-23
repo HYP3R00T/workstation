@@ -14,7 +14,6 @@ import {
   renameSync,
   rmSync,
   symlinkSync,
-  writeFileSync,
 } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { Readable, Transform } from "node:stream";
@@ -32,7 +31,12 @@ import {
   readJson,
   versionAt,
 } from "../storage/app.ts";
-import { COPIES, type Home, resolveHome } from "../storage/home.ts";
+import {
+  COPIES,
+  type Home,
+  resolveHome,
+  writePrivateFile,
+} from "../storage/home.ts";
 import { alive } from "./swap.ts";
 
 const FORCE_AFTER_MS = 8000;
@@ -70,6 +74,14 @@ export function runningDesktop(home: Home): number | undefined {
   } catch {
     return undefined;
   }
+}
+
+/** The folder of the version that is open. */
+function openFolder(home: Home): string | undefined {
+  const version = readJson<{ version?: string }>(runningFile(home))?.version;
+  return version === undefined || runningDesktop(home) === undefined
+    ? undefined
+    : join(desktopOf(home).versions, basename(version));
 }
 
 /** The Workstations on this computer that a window may show: the owner's, their preview and the one for development. */
@@ -149,7 +161,7 @@ export async function closeDesktop(home: Home): Promise<boolean> {
 }
 
 /** The app among the computer's applications. It starts the command, which knows the version to open. */
-function launch(home: Home, part: Part): void {
+async function launch(home: Home, part: Part): Promise<void> {
   if (process.platform !== "linux") return;
   // As the desktop entry format asks: quoted, with its own marks escaped, and % doubled.
   const command = `"${home.command.replace(/["`$\\]/g, "\\$&")}"`
@@ -157,7 +169,9 @@ function launch(home: Home, part: Part): void {
     .replaceAll("%", "%%");
   const icon = part.icon && join(desktopOf(home).current, part.icon);
   mkdirSync(dirname(home.launcher), { recursive: true });
-  writeFileSync(
+  // In the place of what is there: agents can write to that folder until the entry is in it, and a link of theirs would
+  // lead this elsewhere.
+  await writePrivateFile(
     home.launcher,
     `${[
       "[Desktop Entry]",
@@ -259,10 +273,11 @@ export async function installDesktop(
     rmSync(folder, { recursive: true, force: true });
     renameSync(fresh, folder);
     point(current, folder);
-    launch(home, part);
-    // The one from before may still run, and is what going back needs.
+    await launch(home, part);
+    // The one from before is what going back needs, and one that is open may be older still.
+    const open = openFolder(home);
     for (const name of readdirSync(versions))
-      if (![folder, before].includes(join(versions, name)))
+      if (![folder, before, open].includes(join(versions, name)))
         rmSync(join(versions, name), { recursive: true, force: true });
     return part;
   } finally {
@@ -281,16 +296,20 @@ function point(link: string, folder: string): void {
 export async function matchDesktop(
   home: Home,
   report?: Report,
+  /** The one that was there with that version, when it names none. */
+  kept?: string,
 ): Promise<string | undefined> {
   const now = installedDesktop(home);
   const wanted = desktopDownload(home);
-  if (now === undefined || wanted === undefined) return undefined;
-  if (now.version === wanted.version) return undefined;
+  const version = wanted?.version ?? kept;
+  if (now === undefined || version === undefined) return undefined;
+  if (now.version === version) return undefined;
   const { versions, current } = desktopOf(home);
-  const there = join(versions, wanted.version);
+  const there = join(versions, version);
   try {
     if (existsSync(join(there, "part.json"))) point(current, there);
-    else await installDesktop(home, wanted, report);
+    else if (wanted !== undefined) await installDesktop(home, wanted, report);
+    else throw new Error(`${version} is no longer here.`);
     return undefined;
   } catch (error) {
     return `The desktop app stays at ${now.version}: ${error instanceof Error ? error.message : error}`;

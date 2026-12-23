@@ -36,6 +36,7 @@ import {
   type Package,
   type Part,
 } from "../storage/app.ts";
+import { checksum } from "../storage/download.ts";
 import { BUNDLES, bundle, WHOLE } from "./bundle.ts";
 
 const ENV = Object.entries(LITTLE_MEMORY_ENV)
@@ -169,23 +170,6 @@ export async function pack(
   );
   return made;
 }
-
-/** What a package says of the desktop app in `file`: which it is, and how to know it when it comes from `url`. */
-export function downloadOf(
-  file: string,
-  url: string = pathToFileURL(file).href,
-): Download {
-  const part = execFileSync(
-    "tar",
-    ["-xzOf", file, "--wildcards", "--no-wildcards-match-slash", "*/part.json"],
-    { encoding: "utf8" },
-  );
-  const { version, protocol } = JSON.parse(part) as Part;
-  return { version, protocol, url, sha256: checksum(file) };
-}
-
-const checksum = (file: string) =>
-  createHash("sha256").update(readFileSync(file)).digest("hex");
 
 /** The package as one file, for another computer, with its checksum in a file beside it. */
 export function packFile(folder: string, into: string): string {

@@ -228,7 +228,29 @@ async function install(): Promise<void> {
   if (await start()) started();
 }
 
+/** Asks before the desktop app is fetched; false also when there is none. */
+async function askForDesktop(first = ""): Promise<boolean> {
+  const { ELECTRON_MB, mustBuildDesktop } = await import(
+    "../lifecycle/desktop-build.ts"
+  );
+  const building = mustBuildDesktop(home);
+  if (!building && desktopDownload(home) === undefined) {
+    fail(`${first} There is none to download yet.`.trim());
+    return false;
+  }
+  return ask(
+    `${first} ${building ? `Build it here? It downloads about ${ELECTRON_MB} MB once.` : "Download it?"}`.trim(),
+  );
+}
+
 async function getDesktop(): Promise<boolean> {
+  const { buildDesktop, mustBuildDesktop } = await import(
+    "../lifecycle/desktop-build.ts"
+  );
+  if (mustBuildDesktop(home)) {
+    if (!json) say("Building it. The first time takes some minutes.");
+    await buildDesktop(home, report);
+  }
   const from = desktopDownload(home);
   if (from === undefined) {
     fail("There is no desktop app to download yet.");
@@ -246,9 +268,7 @@ async function desktop(what = "open"): Promise<void> {
     case "open": {
       const page = route ?? rest[1];
       if (installedDesktop(home) === undefined) {
-        if (desktopDownload(home) === undefined)
-          return fail("No desktop app found. There is none to download yet.");
-        if (!(await ask("No desktop app found. Download it?"))) return;
+        if (!(await askForDesktop("No desktop app found."))) return;
         if (!(await getDesktop())) return;
       }
       await openDesktop(home, {
@@ -267,7 +287,7 @@ async function desktop(what = "open"): Promise<void> {
         return say(`The desktop app ${here.version} is installed.`, {
           version: here.version,
         });
-      if (await ask("Download the desktop app?")) await getDesktop();
+      if (await askForDesktop()) await getDesktop();
       return;
     }
     case "remove":

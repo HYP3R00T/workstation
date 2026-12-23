@@ -4,8 +4,9 @@
 //     [--desktop <workstation-desktop-….tar.gz> [--desktop-url <address>]]
 import { dirname, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { downloadOf, pack, packFile } from "../pack/pack.ts";
+import { pack, packFile } from "../pack/pack.ts";
 import { CODE } from "../storage/app.ts";
+import { downloadOf } from "../storage/download.ts";
 
 const { values } = parseArgs({
   options: {

@@ -21,7 +21,8 @@ import { setTimeout as delay } from "node:timers/promises";
 import { PROTOCOL_VERSION } from "@workstation/protocol";
 import { openFence } from "../fence/fence.ts";
 import { CODE, type Download } from "../storage/app.ts";
-import { downloadOf, pack } from "./pack.ts";
+import { downloadOf } from "../storage/download.ts";
+import { pack } from "./pack.ts";
 
 /** What Core may hold when nothing happens, in MB. More of it means that something is loaded before it is needed. */
 const MOST_AT_REST = 120;
