@@ -2,7 +2,7 @@
 name: workstation
 description: 'How each part of Workstation works. Read before you explain Workstation, or set up a schedule, skill, hook, agent, studio or helper for the person.'
 metadata:
-  version: "1.13.0"
+  version: "1.13.1"
 ---
 
 # Workstation, for agents
@@ -31,7 +31,7 @@ All are files, made for every project, for one project or for one studio. Follow
 - A skill is a way of doing something, written down once. The prompt has one line for each. The person calls it with `$name`.
 - A persona is a role, with a model, tools and skills of its own if wanted. `#name` at the start of a message turns a conversation into it, and `#` alone turns it back. Athena, each project's Lead and the workers are Workstation's own.
 - A hook acts at a set moment: before a message goes out, before or after a tool, when a turn ends. A note can be forgotten, a hook cannot. It runs after the person's yes.
-- A custom tool is a script any agent can call. It runs after the person's yes to its file, and a change in the file asks again.
+- A custom tool is a script any agent can call, or a workflow: steps by agents, commands and tools, with checks and questions between. It runs after the person's yes to its file, and a change in the file asks again.
 - An MCP server brings the tools of a service or program of others. You find one, look into it and write its file; the person says yes to it.
 - `switch_ability` asks the person to switch any of these on or off, for this conversation, one project or everywhere.
 

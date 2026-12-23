@@ -5,7 +5,13 @@ import { readdir } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import type { MadeTool } from "@workstation/protocol";
-import { defineExtension, defineTool } from "../../engine/durable.ts";
+import type { Context } from "../../engine/chord-context.ts";
+import {
+  defineExtension,
+  defineTool,
+  type ToolExecutionApi,
+  type ToolRegistration,
+} from "../../engine/durable.ts";
 import { unsafe } from "../../engine/schema.ts";
 import { readOpen } from "../../fence/guard.ts";
 import { fingerprint } from "../../shared/fingerprint.ts";
@@ -15,6 +21,7 @@ import { WorkspaceError } from "../../shared/workspace-error.ts";
 import type { Yeses } from "../../storage/yeses.ts";
 import type { ToolCatalog, ToolGroupEntry } from "../catalog.ts";
 import { type MadeToolFile, parseTool } from "./file.ts";
+import { runSteps } from "./flow.ts";
 import { runTool, type ToolRun } from "./run.ts";
 import { type Scope, scopes, type ToolProject } from "./scopes.ts";
 
@@ -47,9 +54,9 @@ export const madeGroup = (
   run?: (
     found: FoundTool,
     input: Record<string, unknown>,
-    conversation: number,
-    signal?: AbortSignal,
-  ) => Promise<ToolRun>,
+    api: ToolExecutionApi,
+    context: Context,
+  ) => ReturnType<ToolRegistration["execute"]>,
 ): ToolGroupEntry => {
   const id = from === "own" ? GROUP : `${GROUP}:${from}`;
   const registrations = found.flatMap((item) => {
@@ -63,19 +70,11 @@ export const madeGroup = (
         deferred: true,
         description: tool.description,
         parameters: unsafe<Record<string, unknown>>(tool.parameters),
-        replay: "unsafe",
-        execute: async (args, api, context) => {
-          const { text, failed } = await run(
-            item,
-            args,
-            Number(api.conversationId),
-            context.abortSignal,
-          );
-          return {
-            output: [{ type: "text" as const, text }],
-            ...(failed ? { isError: true as const } : {}),
-          };
-        },
+        // Steps go on after a restart; how far a script came nobody knows.
+        replay: tool.steps === undefined ? "unsafe" : "safe",
+        // One that starts itself would never end.
+        ...(tool.steps === undefined ? {} : { callers: ["model"] as const }),
+        execute: async (args, api, context) => run(item, args, api, context),
       }),
     ];
   });
@@ -186,15 +185,42 @@ export class MadeTools {
   };
 
   /** Runs it for an agent, once more only as the owner agreed to it: a step before may have changed a file. */
-  #runAgreed: typeof this.run = async (found, ...rest) => {
-    const from = found.key.slice(0, -found.name.length - 1);
-    const now = await this.#one(from, found.name, found.path);
-    return now.state === "on"
-      ? this.run(now, ...rest)
-      : {
+  #runAgreed: Parameters<typeof madeGroup>[2] = async (
+    found,
+    input,
+    api,
+    context,
+  ) => {
+    const said = ({ text, failed }: ToolRun) => ({
+      output: [{ type: "text" as const, text }],
+      ...(failed ? { isError: true as const } : {}),
+    });
+    // A run of steps ends with the file it began with, whatever happens to that meanwhile.
+    const begun = await api.memo<string>("file", context);
+    if (begun === undefined) {
+      const from = found.key.slice(0, -found.name.length - 1);
+      const now = await this.#one(from, found.name, found.path);
+      if (now.state !== "on")
+        return said({
           text: "Its file changed since the person agreed to it. Ask them again with make, allow.",
           failed: true,
-        };
+        });
+      if (now.tool?.steps === undefined)
+        return said(
+          await this.run(
+            now,
+            input,
+            Number(api.conversationId),
+            context.abortSignal,
+          ),
+        );
+      await api.memo("file", now.text, context);
+      return runSteps(now.tool.steps, input, api, context);
+    }
+    const tool = parseTool(found.name, begun);
+    return "problem" in tool || tool.steps === undefined
+      ? said({ text: "Its file cannot be read any more.", failed: true })
+      : runSteps(tool.steps, input, api, context);
   };
 
   async #offer(scope: Scope): Promise<void> {

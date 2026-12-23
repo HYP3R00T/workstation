@@ -1,5 +1,5 @@
 // The `make` tool: an agent writes, changes, tries, moves and deletes the skills, personas and tools that are files. A
-// skill or persona is words, so it counts at once. A tool runs a script and a server is a program or an address of others,
+// skill or persona is words, so it counts at once. A tool runs a script or a workflow and a server is a program or an address of others,
 // so they wait for the person's yes to the file.
 import type { Context } from "../../engine/chord-context.ts";
 import {
@@ -75,7 +75,11 @@ async function allow(
       title: `Let agents use the ${made.kind === "server" ? "MCP server" : "tool"} ${made.name} ${made.level === "everywhere" ? "in every project" : `in ${projectHere(id)?.name}`}?`,
       message: [
         ...(about === undefined
-          ? ["It runs this script on your computer."]
+          ? [
+              made.steps === undefined
+                ? "It runs this script on your computer."
+                : `Each use goes through these steps: ${made.steps.join(", ")}.`,
+            ]
           : [
               made.tool.note ?? "",
               Object.entries(ABOUT)
@@ -153,6 +157,10 @@ async function tryOut(
     return refusal(
       "It can be tried once the person allowed it: you have no shell to run it with.",
     );
+  if (made.steps !== undefined)
+    return text(
+      `The file is right: ${made.steps.join(", ")}. Steps are tried by using it: ask with allow, then call it with something small.`,
+    );
   if (made.kind === "server")
     return text(
       await host.env.servers.tryOut(
@@ -179,7 +187,7 @@ const makeTool = defineTool({
   name: NAME,
   deferred: true,
   description:
-    'Make and change skills, personas (agent profiles), custom tools and connections to MCP servers, which are files. Read the skill `make-things` first: it says which kind fits a wish and how each file looks. "list": those here. "read": one whole. "create" and "update": write the whole file; a skill or persona counts at once, a tool or server waits for the person\'s yes. "test": check the file, run a tool on `input`, or start a server. "allow": ask the person to let agents use a tool or server; they see its file. "move": to another level. "delete": asks first. Levels: "everywhere", every project; "project", this one only; "studio", the studio this conversation is about. Choose from the wish and say which you chose.',
+    'Make and change skills, personas (agent profiles), custom tools (a script, or a workflow of steps) and connections to MCP servers, which are files. Read the skill `make-things` first: it says which kind fits a wish and how each file looks. "list": those here. "read": one whole. "create" and "update": write the whole file; a skill or persona counts at once, a tool or server waits for the person\'s yes. "test": check the file, run a tool on `input`, or start a server. "allow": ask the person to let agents use a tool or server; they see its file. "move": to another level. "delete": asks first. Levels: "everywhere", every project; "project", this one only; "studio", the studio this conversation is about. Choose from the wish and say which you chose.',
   parameters: obj({
     action: oneOf([
       "list",

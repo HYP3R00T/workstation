@@ -153,13 +153,25 @@ Of two with one name the nearest is used. The interface marks it as replacing th
 
 ## Tools from files
 
-A file in `tools/` is a tool: a few fields, its inputs and a script in bash, node or python (`tools/made/file.ts` has the format). It is offered as Workstation's own tools are, with the same switches, and needs no restart: the files are read before each answer (`tools/made/service.ts`).
+A file in `tools/` is a tool: a few fields, its inputs and a script in bash, node or python, or steps (`tools/made/file.ts` has the format). It is offered as Workstation's own tools are, with the same switches, and needs no restart: the files are read before each answer (`tools/made/service.ts`).
 
 - **It runs after the owner's yes** to the file exactly as it is, given on a card or in Preferences, Tools. A change in the file, or in a file its script names, waits for a new yes. The yeses are in the machine folder, so another computer asks again. What a script loads in ways its text does not show is not covered.
 - **It can do what an agent's shell can**: it runs inside the same fence, in the conversation's folder, with the project's secrets by name. Its results are masked and cut as any tool's.
 - **A project's own tools are only in that project.** One with the name of the owner's takes its place there, once agreed to. A name of Workstation's own cannot be taken.
 
 The `make` tool writes, tests, moves and deletes skills, personas and tools (`host/making.ts`). A skill or persona is words and counts at once. The built-in skill `make-things` tells an agent which kind fits a wish.
+
+### Tools of several steps
+
+With `run: steps` the file has steps in place of a script, each done by an agent, a command or another tool, one after the other (`tools/made/steps.ts`). This is how Workstation does workflows. It is a kind of tool, not a thing beside tools, so the yes, the levels, the switches, search and `make` need nothing new.
+
+- **A step is a call of the conversation's own tools**, made by the run and owned by it (`tools/made/flow.ts`): `agent`, `bash`, `ask_human` or the tool it names. So a run can do nothing its conversation could not, and hooks, the fence, limits, the record and Stop hold for each step.
+- **Data is handed on as data.** A place such as `{{draft}}` is filled in after a tool's input was read as JSON, and a command has values in its environment, so no text becomes code.
+- **A check sends work back** to an earlier step with what it found, at most as often as the file says. An agent that checks ends with a verdict; without one the work goes back.
+- **Nothing keeps a run but Durable.** It sleeps while a step works. When it wakes, also after a restart, it goes through the steps again from the first, and those that ended give their stored result. The file is kept as it was at the start. A command that a restart cut off may have done its work, so the owner is asked before it runs again, unless its step says `repeat: yes`. Taking back the yes ends a run at its next step.
+- **It holds its conversation's turn**, as an agent in the foreground does. Steps do not run side by side, and one such tool cannot call another.
+
+The chat shows a run as one card with its steps, and the agent behind each is one press away.
 
 ## MCP servers
 

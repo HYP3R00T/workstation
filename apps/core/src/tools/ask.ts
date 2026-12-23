@@ -23,6 +23,7 @@ import {
   str,
   union,
 } from "../engine/schema.ts";
+import { given } from "../shared/given.ts";
 import { decisionText, parseQuestion, resultText } from "./ask-check.ts";
 import type { ToolGroupEntry } from "./catalog.ts";
 
@@ -302,7 +303,14 @@ export const askTool = defineTool({
       const answer = state.value as AskAnswer;
       const text = resultText(question, answer);
       if (link === undefined || answer.outcome === "discuss")
-        return { output: [{ type: "text", text }] };
+        return {
+          output: [{ type: "text", text }],
+          // For a run of steps, which asks for itself (made/flow.ts).
+          details: {
+            outcome: answer.outcome,
+            ...given({ value: answer.value, note: answer.note }),
+          },
+        };
       // The decision goes to the worker that is waiting on it, once: the task key keeps a rerun from sending it again.
       await workerDecisions.forward(
         api,

@@ -36,8 +36,10 @@ import { cardFrom } from "@/features/cards/card.ts";
 import { shownWidget, WidgetInChat } from "@/features/widgets/WidgetInChat.tsx";
 import { askedTrace } from "@/state/trace.ts";
 import { ActivityMessage } from "./ActivityMessage.tsx";
+import { isHandoffCall } from "./delegate-args.ts";
 import { ErrorGroupRow } from "./ErrorGroupRow.tsx";
 import { answeredAfter, type ErrorEntry, groupErrors } from "./error-groups.ts";
+import { RunCard } from "./RunCard.tsx";
 import { type ToolStep, ToolSteps } from "./ToolSteps.tsx";
 import { More, Notice, Thinking, TRACE_BODY } from "./transcript-parts.tsx";
 import {
@@ -146,13 +148,20 @@ export function AgentTurn({
       result === undefined
         ? liveTools.find((tool) => tool.callId === callId)
         : undefined;
+    const parts = result?.steps ?? underway?.steps;
     return {
       callId,
       name,
+      ...(parts === undefined ? {} : { steps: parts }),
       ...(underway === undefined
         ? {}
         : {
-            running: underway.status === "running",
+            // One that sleeps until an agent or a step has ended is at work.
+            running:
+              underway.status === "running" ||
+              underway.status === "waiting" ||
+              (underway.status === "sleeping" &&
+                isHandoffCall(name, args?.text)),
             ...(underway.output === undefined
               ? {}
               : {
@@ -216,6 +225,18 @@ export function AgentTurn({
             render: () => (
               <CardView callId={block.callId} itemId={item.id} card={card} />
             ),
+          });
+          return;
+        }
+        const run = stepOf(block.callId, block.name, block.arguments);
+        const runSteps = run.steps;
+        if (runSteps !== undefined) {
+          flush();
+          parts.push({
+            key: block.callId,
+            // In sight while it works and after, as it is work of its own.
+            answer: true,
+            render: () => <RunCard step={run} steps={runSteps} />,
           });
           return;
         }

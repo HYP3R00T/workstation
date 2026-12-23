@@ -14,7 +14,11 @@ import {
 } from "../../shared/places.ts";
 import { WorkspaceError } from "../../shared/workspace-error.ts";
 import { parseFrontmatter } from "../../skills/frontmatter.ts";
-import { parseTool, TOOL_NAME } from "../../tools/made/file.ts";
+import {
+  type MadeToolFile,
+  parseTool,
+  TOOL_NAME,
+} from "../../tools/made/file.ts";
 import { parseServer } from "../../tools/server/file.ts";
 import { projectOf } from "../workspace.ts";
 import { HostPart } from "./part.ts";
@@ -32,6 +36,8 @@ export type Made = {
   problem?: string;
   /** For a tool: whether the owner agreed to the file as it is. */
   tool?: Pick<MadeTool, "key" | "hash" | "state" | "note">;
+  /** What it does one after the other, for a tool made of steps. */
+  steps?: string[];
   /** A nearer one of the same name is used in its place. */
   replaced?: true;
 };
@@ -138,7 +144,7 @@ export class Making extends HostPart {
     const found: Made[] = [];
     const project = projectOf(this.store.state, this.store.find(conversation));
     const { id } = project.project ?? {};
-    const tools: (MadeTool & { name: string })[] =
+    const tools: (MadeTool & { name: string; tool?: MadeToolFile })[] =
       kind === "server" ? this.env.servers.list(id) : this.env.made.list(id);
     for (const place of await this.#places(kind, conversation))
       for (const entry of (await readdir(place.path).catch(() => [])).sort()) {
@@ -157,6 +163,7 @@ export class Making extends HostPart {
           text,
           ...given({
             tool,
+            steps: tool?.tool?.steps?.map((step) => step.name),
             problem: tool?.problem ?? problemOf(kind, name, text),
           }),
           ...(found.some((item) => item.name === name)

@@ -21,6 +21,26 @@ export const AssistantBlock = z.discriminatedUnion("type", [
 
 export type AssistantBlock = z.infer<typeof AssistantBlock>;
 
+/** One step of a tool made of steps, and how it stands. */
+export const RunStep = z.object({
+  name: z.string(),
+  kind: z.enum(["agent", "command", "tool"]),
+  /** `back`: it sent the work back to an earlier step. `asking`: it waits on the owner. */
+  state: z.enum(["waiting", "working", "asking", "done", "back", "failed"]),
+  /** How often it ran. */
+  tries: z.number().int(),
+  /** How long it worked, all its runs together. */
+  ms: z.number().nonnegative().optional(),
+  /** When what it does now began. */
+  since: z.number().optional(),
+  /** The call it makes now, as the running call's `<callId>/<call>`. */
+  call: z.string().optional(),
+  /** The conversation of the agent that does it. */
+  conversationId: z.number().int().optional(),
+});
+
+export type RunStep = z.infer<typeof RunStep>;
+
 /** One transcript item, mapped from one Durable entry. Entries that clients do not show (system prompts) are left out. */
 export const Item = z.discriminatedUnion("kind", [
   z.object({
@@ -71,6 +91,7 @@ export const Item = z.discriminatedUnion("kind", [
     durationMs: z.number().nonnegative().optional(),
     /** The child conversation a subagent call ran in, when it recorded one. */
     conversationId: z.number().int().optional(),
+    steps: z.array(RunStep).optional(),
     /** How many images it returned, served as a message's are. */
     images: z.number().int().positive().optional(),
   }),
@@ -105,6 +126,7 @@ export const LiveTool = z.object({
   status: z.enum(["pending", "running", "sleeping", "waiting", "done"]),
   /** The tail of the running output. */
   output: Text.optional(),
+  steps: z.array(RunStep).optional(),
 });
 
 export type LiveTool = z.infer<typeof LiveTool>;

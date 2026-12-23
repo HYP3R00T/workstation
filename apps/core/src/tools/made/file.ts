@@ -11,13 +11,16 @@
 //   curl -s "https://wttr.in/$INPUT_CITY?format=3"
 //
 // `run` is bash, node (an ES module) or python. The script has what it was called with as `input` in node and python,
-// and in bash as INPUT_CITY and so on. What it prints is the result.
+// and in bash as INPUT_CITY and so on. What it prints is the result. With `run: steps` there are steps for agents,
+// commands and other tools in place of a script (steps.ts).
 import type { AbilityCard } from "@workstation/protocol";
 import { given } from "../../shared/given.ts";
 import { parseFrontmatter } from "../../skills/frontmatter.ts";
+import { parseSteps, type Step } from "./steps.ts";
 
 export const TOOL_NAME = /^[a-z][a-z0-9_]{1,47}$/;
 const LANGUAGES = ["bash", "node", "python"] as const;
+const RUNS = [...LANGUAGES, "steps"] as const;
 const TIMEOUT = { standard: 60, most: 600 };
 const MOST_TEXT = 100_000;
 
@@ -32,7 +35,9 @@ export type MadeToolFile = {
     required: string[];
     additionalProperties: false;
   };
+  /** What its script is written in; one with steps has none. */
   run: (typeof LANGUAGES)[number];
+  steps?: Step[];
   timeoutMs: number;
   body: string;
 };
@@ -79,9 +84,11 @@ export function parseTool(
     return { problem: '"description" says what it does, for the agents.' };
   const body = parsed.body.trim();
   if (body === "") return { problem: "There is no script under its fields." };
-  const run = (fields.run?.trim() ?? "bash") as MadeToolFile["run"];
-  if (!LANGUAGES.includes(run))
-    return { problem: `"run" is one of ${LANGUAGES.join(", ")}.` };
+  const run = (fields.run?.trim() ?? "bash") as (typeof RUNS)[number];
+  if (!RUNS.includes(run))
+    return { problem: `"run" is one of ${RUNS.join(", ")}.` };
+  if (run === "steps" && fields.timeout !== undefined)
+    return { problem: '"timeout" belongs to a step with a command.' };
   const seconds = Number(fields.timeout ?? TIMEOUT.standard);
   if (!(seconds > 0 && seconds <= TIMEOUT.most))
     return { problem: `"timeout" is 1 to ${TIMEOUT.most} seconds.` };
@@ -103,6 +110,9 @@ export function parseTool(
     properties[field] = schema;
     if (!key.endsWith("?")) required.push(field);
   }
+  const steps =
+    run === "steps" ? parseSteps(body, Object.keys(properties)) : undefined;
+  if (steps !== undefined && "problem" in steps) return steps;
   const card = given({
     use: fields.use,
     avoid: fields.avoid,
@@ -119,7 +129,8 @@ export function parseTool(
       required,
       additionalProperties: false,
     },
-    run,
+    run: run === "steps" ? "bash" : run,
+    ...given({ steps }),
     timeoutMs: seconds * 1000,
     body,
   };

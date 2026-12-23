@@ -8,6 +8,7 @@ import {
   type Live,
   type Provenance,
   provenance,
+  RunStep,
   type StudioSelection,
   type Text,
   type Usage,
@@ -97,6 +98,31 @@ const textOf = (content: Content): string =>
 
 type Limits = { output?: number; text?: number; arguments?: number };
 const NO_LIMITS: Limits = {};
+
+/** The steps in a call's details, when its tool is made of steps. */
+function stepsIn(details: unknown): RunStep[] | undefined {
+  const steps = (details as { steps?: unknown } | null | undefined)?.steps;
+  const parsed = RunStep.array().safeParse(steps);
+  return parsed.success ? parsed.data : undefined;
+}
+
+/** Those of a running call, with the conversation of the agent that works on one now. */
+function liveSteps(
+  { callId, details }: { callId: string; details?: unknown },
+  nested: LiveState["nestedTools"],
+): { steps?: RunStep[] } {
+  const steps = stepsIn(details)?.map((step) => {
+    const slot = nested?.find(
+      (item) => item.callId === `${callId}/${step.call}`,
+    );
+    const child = (slot?.details as { conversationId?: unknown } | undefined)
+      ?.conversationId;
+    return typeof child === "number"
+      ? { ...step, conversationId: child }
+      : step;
+  });
+  return steps === undefined ? {} : { steps };
+}
 
 /** Maps one entry, or returns undefined for entries clients do not show. `full` leaves long texts whole. */
 export function toItem(entry: EntryRecord, full = false): Item | undefined {
@@ -193,8 +219,10 @@ export function toItem(entry: EntryRecord, full = false): Item | undefined {
         entry.data as { diagnostics?: ToolDiagnostic[] } | undefined
       )?.diagnostics;
       const durationMs = (message as { durationMs?: number }).durationMs;
-      const child = (message as { details?: { conversationId?: unknown } })
-        .details?.conversationId;
+      const { details } = message as { details?: unknown };
+      const child = (details as { conversationId?: unknown } | undefined)
+        ?.conversationId;
+      const steps = stepsIn(details);
       let text = textOf(message.content as Content);
       // Durable ends the model's copy with the remarks rendered; they are shown apart.
       if (diagnostics !== undefined && diagnostics.length > 0)
@@ -211,6 +239,7 @@ export function toItem(entry: EntryRecord, full = false): Item | undefined {
           : { diagnostics }),
         ...(durationMs === undefined ? {} : { durationMs }),
         ...(typeof child === "number" ? { conversationId: child } : {}),
+        ...(steps === undefined ? {} : { steps }),
         ...imageCount(message.content),
       };
     }
@@ -383,6 +412,7 @@ export function toLive(
       ...(tool.output === undefined
         ? {}
         : { output: clip(tool.output, PREVIEW_CHARS.liveOutput, "tail") }),
+      ...liveSteps(tool, live?.nestedTools),
     })),
     queued,
     ...(live?.runFailure === undefined
