@@ -60,6 +60,9 @@ export type Home = {
   readonly widgets: string;
   /** Which tools from files the owner agreed to, on this computer. */
   readonly yeses: string;
+  /** What each MCP server offered when they agreed to it, and their sign-ins. */
+  readonly servers: string;
+  readonly serverSignIns: string;
   /** What background commands printed, for a week. */
   readonly commands: string;
 };
@@ -94,6 +97,8 @@ export function resolveHome(
     hooks: join(core, "hooks.json"),
     widgets: join(core, "widgets.json"),
     yeses: join(core, "yeses.json"),
+    servers: join(core, "servers.json"),
+    serverSignIns: join(core, "server-sign-ins.json"),
     commands: join(core, "commands"),
   };
 }

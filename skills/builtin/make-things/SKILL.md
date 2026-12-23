@@ -1,6 +1,6 @@
 ---
 name: make-things
-description: 'Choose between a note, skill, hook, tool, persona, widget, studio or workflow, and make one with the make tool. Read before you add any of these.'
+description: 'Choose between a note, skill, hook, tool, persona, widget, studio or MCP server, and make one with the make tool. Read before you add any of these.'
 metadata:
   version: "1.0.0"
 ---
@@ -17,6 +17,7 @@ Everything here is a file the person can read, edit and take along. Make the sma
 | Do this kind of work this way                            | a skill                              |
 | It must always happen, or never                          | a hook: skill `hooks`                |
 | Fetch or change something with one call, again and again | a tool                               |
+| Use a service that has no command line tool               | an MCP server: read `mcp.md` here    |
 | Somebody who plays a part: a reviewer, an editor         | a persona                            |
 | See something at a glance                                | a widget: skill `build-studio`       |
 | An app with screens, to work in                          | a studio: skill `build-studio`       |

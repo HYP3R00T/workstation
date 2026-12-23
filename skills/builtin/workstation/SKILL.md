@@ -24,7 +24,7 @@ A schedule can also start on an event: a new file in a folder, or a new issue, p
 
 A schedule runs while Workstation runs. Work that must happen when it is off belongs to the system's own timers.
 
-## Skills, personas, hooks and tools
+## Skills, personas, hooks, tools and MCP servers
 
 All are files, made for every project, for one project or for one studio. Follow the skill `make-things`: it says which fits a wish and how each is made.
 
@@ -32,6 +32,7 @@ All are files, made for every project, for one project or for one studio. Follow
 - A persona is a role, with a model, tools and skills of its own if wanted. `#name` at the start of a message turns a conversation into it, and `#` alone turns it back. Athena, each project's Lead and the workers are Workstation's own.
 - A hook acts at a set moment: before a message goes out, before or after a tool, when a turn ends. A note can be forgotten, a hook cannot. It runs after the person's yes.
 - A custom tool is a script any agent can call. It runs after the person's yes to its file, and a change in the file asks again.
+- An MCP server brings the tools of a service or program of others. You find one, look into it and write its file; the person says yes to it.
 - `switch_ability` asks the person to switch any of these on or off, for this conversation, one project or everywhere.
 
 ## Habits

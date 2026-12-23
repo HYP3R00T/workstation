@@ -15,6 +15,7 @@ import { resolveHome } from "../../storage/home.ts";
 import { Yeses } from "../../storage/yeses.ts";
 import type { ToolCatalog } from "../../tools/catalog.ts";
 import { MadeTools } from "../../tools/made/service.ts";
+import { McpServers } from "../../tools/server/service.ts";
 import {
   type ConversationOptions,
   DEFAULT_RUN,
@@ -51,6 +52,7 @@ export type HostEnv = {
   readonly agents: AgentService;
   readonly hooks: HookService;
   readonly made: MadeTools;
+  readonly servers: McpServers;
   readonly secrets: SecretStore | undefined;
   readonly workstationFolder: (() => string) | undefined;
   /** The owner's folder was used on another computer, never on this one. */
@@ -74,38 +76,52 @@ export const openHooks = (options: ConversationOptions): Promise<HookService> =>
     log: options.log,
   });
 
-const openYeses = ({ machineHome }: ConversationOptions): Promise<Yeses> =>
-  Yeses.open(
-    machineHome === undefined ? undefined : resolveHome(machineHome).yeses,
-  );
-
-/** The tools kept as files; `host` is asked at each use. */
-export const openMade = async (
+/** The tools and MCP servers kept as files; `host` is asked at each use. */
+export async function openMade(
   options: ConversationOptions,
   catalog: ToolCatalog,
   host: () => HostParts | undefined,
-): Promise<MadeTools> =>
-  new MadeTools({
+): Promise<Pick<HostEnv, "made" | "servers">> {
+  const home =
+    options.machineHome === undefined
+      ? undefined
+      : resolveHome(options.machineHome);
+  const secrets = (project?: string) => options.secrets?.values(project) ?? {};
+  const projectOf = (id: number) => host()?.store.projectIdOf(id);
+  const shared = {
     owner: ownerFolder(options),
     userHome: options.userHome,
-    yeses: await openYeses(options),
+    studios: options.studioRoots,
+    yeses: await Yeses.open(home?.yeses),
     catalog,
-    folderOf: (id) => {
+    folderOf: (id: number) => {
       const parts = host();
       const stored = parts?.store.find(id);
       return parts === undefined || stored === undefined
         ? undefined
         : parts.folders.folderOf(parts.store.state, stored);
     },
-    secrets: (id) =>
-      options.secrets?.values(host()?.store.projectIdOf(id)) ?? {},
-  });
+  };
+  return {
+    made: new MadeTools({ ...shared, secrets: (id) => secrets(projectOf(id)) }),
+    servers: await McpServers.open({
+      ...shared,
+      files:
+        home === undefined
+          ? undefined
+          : { servers: home.servers, signIns: home.serverSignIns },
+      secrets: (of) =>
+        secrets("project" in of ? of.project : projectOf(of.conversation)),
+      log: options.log,
+    }),
+  };
+}
 
 export function hostEnv(
   options: ConversationOptions,
   opened: Pick<
     HostEnv,
-    "harness" | "tools" | "search" | "images" | "hooks" | "made"
+    "harness" | "tools" | "search" | "images" | "hooks" | "made" | "servers"
   >,
   state: () => WorkspaceState,
 ): HostEnv {

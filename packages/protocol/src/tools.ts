@@ -24,7 +24,7 @@ export const ToolSource = z.enum([
 
 export type ToolSource = z.infer<typeof ToolSource>;
 
-/** A tool from a file: it runs once the owner agreed to the file exactly as it is. */
+/** A tool from a file, or the MCP server a tool is from: it runs once the owner agreed to the file exactly as it is. */
 export const MadeTool = z.object({
   /** Where it is from and its name: `own/weather`, `project:<id>/weather`. */
   key: z.string(),
@@ -33,6 +33,8 @@ export const MadeTool = z.object({
   hash: z.string(),
   state: z.enum(["on", "off", "changed"]),
   problem: z.string().optional(),
+  /** For an MCP server: what it reaches, or what changed since the yes. */
+  note: z.string().optional(),
 });
 
 export type MadeTool = z.infer<typeof MadeTool>;
@@ -98,6 +100,8 @@ export const ToolGroup = z.object({
   projectId: z.string().optional(),
   /** They exist in that project only. */
   only: z.boolean().optional(),
+  /** The MCP server they are from. */
+  server: z.string().optional(),
   tools: z.array(ToolInfo),
 });
 
@@ -119,6 +123,13 @@ export const ToolCatalog = z.object({
 });
 
 export type ToolCatalog = z.infer<typeof ToolCatalog>;
+
+/** The answer to `PUT /api/tools/allow`: a server may want the owner to sign in on this page first. */
+export const AllowedTool = ToolCatalog.extend({
+  signIn: z.string().optional(),
+});
+
+export type AllowedTool = z.infer<typeof AllowedTool>;
 
 /**
  * Switches tools on or off: `true` or `false` by tool name, `null` to follow the level below again. Sent to

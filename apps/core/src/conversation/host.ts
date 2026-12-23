@@ -144,7 +144,7 @@ export class ConversationHost implements HostParts {
           ...engine,
           search,
           hooks: await openHooks(options),
-          made: await openMade(options, engine.tools, () => host),
+          ...(await openMade(options, engine.tools, () => host)),
         },
         () => host?.store.state ?? state,
       );
@@ -220,6 +220,7 @@ export class ConversationHost implements HostParts {
     await this.changes.close();
     this.env.search.close();
     await this.env.hooks.close();
+    await this.env.servers.close();
     this.env.tools.waits.close();
     await this.env.tools.commands.close();
     await this.env.harness.close(context);

@@ -87,6 +87,7 @@ const ASKS: Record<string, string[]> = {
   admin_review: ["review my notes", "notes proposed for approval"],
   admin_dev: ["run the dev preview", "try a change to Workstation"],
   admin_merge: ["merge dev into main", "pull request for committed work"],
+  find_mcp_servers: ["connect github over mcp", "find an mcp server"],
   make: [
     "create a skill",
     "write a custom tool",

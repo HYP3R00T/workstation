@@ -27,7 +27,7 @@
 //   after the answer;
 // - "fail with an error" ends the answer with a long one-line provider error, for checking how errors show;
 // - "fail with a rate limit" ends the answer with a provider's 429, which a retry meets again;
-// - "list your tools" answers with each tool offered and its description, as the model is told it;
+// - "list your tools" answers with each tool offered and the start of its description, as the model is told it;
 // - a message with images gets "I see <n> images." and its text back;
 // - a message containing "short" gets a one-line answer;
 // - a message starting "show the envelope" gets back the message exactly as the model got it, in Core's provenance envelope;
@@ -407,7 +407,7 @@ export const answer: FauxResponseFactory = (context) => {
   if (/\blist your tools\b/i.test(prompt))
     return fauxAssistantMessage(
       [...toolsOffered(context.messages).values()]
-        .map((tool) => `${tool.name}: ${tool.description}`)
+        .map((tool) => `${tool.name}: ${tool.description.slice(0, 200)}`)
         .join("\n") || "No tools.",
     );
   const about = /\bshow the instructions about (.+)/i.exec(prompt);

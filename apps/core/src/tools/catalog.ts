@@ -154,18 +154,36 @@ export class ToolCatalog {
 
   /** The groups a project's conversations have: another project's own tools are not among them. */
   #here(projectId: string | undefined): readonly ToolGroupEntry[] {
-    return this.#groups.filter(
+    const here = this.#groups.filter(
       (group) =>
         group.tools.length > 0 &&
         (group.only !== true || group.projectId === projectId),
     );
+    // A project's MCP server takes the place of the owner's with its name, once it may run.
+    const nearer = new Set(
+      here
+        .filter(
+          (group) => group.only === true && group.registrations.length > 0,
+        )
+        .flatMap(({ server }) => server ?? []),
+    );
+    return here.filter(
+      (group) =>
+        group.only === true ||
+        group.server === undefined ||
+        !nearer.has(group.server),
+    );
   }
 
-  /** The extensions a project's conversations go without: another project's own tools. */
+  /** The extensions a project's conversations go without: another project's own tools, and what its own replace. */
   extensionsFor(projectId: string | undefined): { remove: Extension[] } | null {
     const here = new Set(this.#here(projectId));
     const remove = this.#groups
-      .filter((group) => group.only === true && !here.has(group))
+      .filter(
+        (group) =>
+          (group.only === true || group.server !== undefined) &&
+          !here.has(group),
+      )
       .map((group) => group.extension);
     return remove.length === 0 ? null : { remove };
   }
@@ -254,9 +272,17 @@ export class ToolCatalog {
   toFindNote(
     tools: readonly Pick<ToolRegistration, "name" | "deferred">[],
   ): string | undefined {
-    const names = tools
-      .filter((tool) => tool.deferred === true)
-      .map((tool) => tool.name);
+    const servers = new Map<string, number>();
+    const names: string[] = [];
+    for (const { name, deferred } of tools) {
+      if (deferred !== true) continue;
+      const server = this.#byName.get(name)?.server;
+      if (server === undefined) names.push(name);
+      else servers.set(server, (servers.get(server) ?? 0) + 1);
+    }
+    // A server may bring a hundred: only that they are there.
+    for (const [server, count] of servers)
+      names.push(`${count} of the MCP server ${server}`);
     if (names.length === 0 || !hasSearch(tools)) return undefined;
     return `You also have these tools. Load one with ${TOOL_SEARCH_TOOL_NAME}, by its name or by what you want to do, before its first use: ${names.join(", ")}.`;
   }

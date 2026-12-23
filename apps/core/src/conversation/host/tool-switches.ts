@@ -1,4 +1,5 @@
 import type {
+  AllowedTool,
   AllowTool,
   Project,
   SetTools,
@@ -188,10 +189,10 @@ export class ToolSwitches extends HostPart {
     };
   }
 
-  /** The owner's yes to a tool's file, or the yes taken back. */
-  async allowTool({ key, on, hash }: AllowTool): Promise<ToolCatalogInfo> {
-    await this.host.making.allow(key, on, hash);
-    return this.toolCatalog();
+  /** The owner's yes to a tool's file or a server, or the yes taken back. */
+  async allowTool({ key, on, hash }: AllowTool): Promise<AllowedTool> {
+    const said = await this.host.making.allow(key, on, hash);
+    return { ...this.toolCatalog(), ...said };
   }
 
   /** The file a tool's code is in, read-only, for Preferences. */

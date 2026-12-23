@@ -15,10 +15,11 @@ import {
 import { WorkspaceError } from "../../shared/workspace-error.ts";
 import { parseFrontmatter } from "../../skills/frontmatter.ts";
 import { parseTool, TOOL_NAME } from "../../tools/made/file.ts";
+import { parseServer } from "../../tools/server/file.ts";
 import { projectOf } from "../workspace.ts";
 import { HostPart } from "./part.ts";
 
-export type MakeKind = "skill" | "persona" | "tool";
+export type MakeKind = "skill" | "persona" | "tool" | "server";
 export type MakeLevel = "everywhere" | "project" | "studio";
 
 /** One of these files, as it is for one conversation. */
@@ -30,7 +31,7 @@ export type Made = {
   text: string;
   problem?: string;
   /** For a tool: whether the owner agreed to the file as it is. */
-  tool?: Pick<MadeTool, "key" | "hash" | "state">;
+  tool?: Pick<MadeTool, "key" | "hash" | "state" | "note">;
   /** A nearer one of the same name is used in its place. */
   replaced?: true;
 };
@@ -39,13 +40,16 @@ const FOLDERS: Record<MakeKind, Exclude<PlaceKind, "hooks">> = {
   skill: "skills",
   persona: "agents",
   tool: "tools",
+  server: "mcp",
 };
 const NAME = /^[a-z0-9][a-z0-9-]{0,63}$/;
+
+const endOf = (kind: MakeKind) => (kind === "server" ? ".json" : ".md");
 
 const fileOf = (kind: MakeKind, folder: string, name: string): string =>
   kind === "skill"
     ? join(folder, name, "SKILL.md")
-    : join(folder, `${name}.md`);
+    : join(folder, `${name}${endOf(kind)}`);
 
 const levelOf = ({ level, label }: Place): MakeLevel =>
   level !== "project"
@@ -64,6 +68,10 @@ export function problemOf(
     const tool = parseTool(name, text);
     return "problem" in tool ? tool.problem : undefined;
   }
+  if (kind === "server") {
+    const server = parseServer(name, text);
+    return "problem" in server ? server.problem : undefined;
+  }
   if (!NAME.test(name)) return "Its name is lowercase letters, digits and -.";
   const parsed = parseFrontmatter(text);
   if (parsed === undefined)
@@ -78,18 +86,35 @@ export function problemOf(
 
 export class Making extends HostPart {
   /** Reads the tools kept as files: the owner's, and one conversation's project's, or every project's without one. */
-  readTools(conversation?: number): Promise<void> {
+  async readTools(conversation?: number): Promise<void> {
     const { state } = this.store;
-    if (conversation === undefined) return this.env.made.read(state.projects);
-    const { project } = projectOf(state, this.store.find(conversation));
-    return this.env.made.read(project === undefined ? [] : [project]);
+    const project =
+      conversation === undefined
+        ? undefined
+        : projectOf(state, this.store.find(conversation)).project;
+    const projects =
+      conversation === undefined
+        ? state.projects
+        : project === undefined
+          ? []
+          : [project];
+    await this.env.made.read(projects);
+    await this.env.servers.read(projects);
   }
 
-  /** The owner's yes to a tool's file with this mark, or the yes taken back. */
-  async allow(key: string, on: boolean, hash: string): Promise<void> {
+  /** The owner's yes to a tool or server with this mark, or the yes taken back; `signIn` is where they sign in first. */
+  async allow(
+    key: string,
+    on: boolean,
+    hash: string,
+    conversation?: number,
+  ): Promise<{ signIn?: string }> {
     await this.readTools();
+    if (key.startsWith("mcp:"))
+      return this.env.servers.allow(key, on, hash, conversation);
     await this.env.made.allow(key, on, hash);
     await this.readTools();
+    return {};
   }
 
   #folder(conversation: number): string | undefined {
@@ -112,11 +137,14 @@ export class Making extends HostPart {
   async list(kind: MakeKind, conversation: number): Promise<Made[]> {
     const found: Made[] = [];
     const project = projectOf(this.store.state, this.store.find(conversation));
-    const tools = this.env.made.list(project.project?.id);
+    const { id } = project.project ?? {};
+    const tools: (MadeTool & { name: string })[] =
+      kind === "server" ? this.env.servers.list(id) : this.env.made.list(id);
     for (const place of await this.#places(kind, conversation))
       for (const entry of (await readdir(place.path).catch(() => [])).sort()) {
-        const name = kind === "skill" ? entry : entry.replace(/\.md$/, "");
-        if (kind !== "skill" && name === entry) continue;
+        const name =
+          kind === "skill" ? entry : entry.slice(0, -endOf(kind).length);
+        if (kind !== "skill" && !entry.endsWith(endOf(kind))) continue;
         const path = fileOf(kind, place.path, name);
         const text = await readOpen(path).catch(() => undefined);
         if (text === undefined) continue;

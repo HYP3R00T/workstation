@@ -9,11 +9,13 @@ import {
   FlaskConicalIcon,
   FolderOpenIcon,
   GlobeIcon,
+  HammerIcon,
   HourglassIcon,
   ImageIcon,
   ListTreeIcon,
   type LucideIcon,
   MessageCircleQuestionIcon,
+  PlugIcon,
   ScaleIcon,
   SearchIcon,
   SquareTerminalIcon,
@@ -41,9 +43,10 @@ const ICONS: Record<string, LucideIcon> = {
   models: BoxesIcon,
   decisions: ScaleIcon,
   skills: SkillIcon,
+  make: HammerIcon,
   stub: FlaskConicalIcon,
 };
 
 /** The icon of a tool group by its id; a wrench for groups without their own. */
 export const toolGroupIcon = (id: string): LucideIcon =>
-  ICONS[id] ?? WrenchIcon;
+  ICONS[id] ?? (id.startsWith("mcp:") ? PlugIcon : WrenchIcon);

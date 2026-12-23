@@ -73,6 +73,8 @@ export const STUDIO_PARTS = {
   skills: "Skills",
   agents: "Agents",
   hooks: "Hooks",
+  tools: "Tools",
+  mcp: "MCP servers",
   commands: "Commands",
   schedules: "Schedules",
   providers: "Models",

@@ -145,6 +145,8 @@ const Manifest = z.object({
   skills: Inside.optional(),
   agents: Inside.optional(),
   hooks: Inside.optional(),
+  tools: Inside.optional(),
+  mcp: Inside.optional(),
   settings: once(Setting, 40).optional(),
   commands: once(Command, 40).optional(),
   schedules: once(Schedule, 20).optional(),

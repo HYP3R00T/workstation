@@ -1,6 +1,11 @@
 // What a tool's row opens to: the description the model gets, the JSON schema of its arguments and, where the code can
 // be read, the code.
-import type { MadeTool, ToolInfo, ToolSourceFile } from "@workstation/protocol";
+import type {
+  AllowedTool,
+  MadeTool,
+  ToolInfo,
+  ToolSourceFile,
+} from "@workstation/protocol";
 import {
   Button,
   CodeBlock,
@@ -12,9 +17,9 @@ import {
   IconButton,
 } from "@workstation/ui";
 import { CodeIcon, XIcon } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { AbilityCardRows } from "@/components/AbilityCard.tsx";
-import { call, request } from "@/lib/api.ts";
+import { request } from "@/lib/api.ts";
 
 export function ToolDetails({
   tool,
@@ -44,7 +49,7 @@ export function ToolDetails({
   );
 }
 
-/** A tool from a file: the file, and the yes to it as it stands here. */
+/** A tool from a file, or a server's: the file, and the yes to it as it stands here. */
 function Allow({
   made,
   name,
@@ -55,34 +60,60 @@ function Allow({
   onChanged: (() => void) | undefined;
 }) {
   const [error, setError] = useState<string>();
+  const [busy, setBusy] = useState(false);
+  const [signIn, setSignIn] = useState<string>();
+  // They come back from the sign-in page.
+  useEffect(() => {
+    if (signIn === undefined || onChanged === undefined) return;
+    window.addEventListener("focus", onChanged);
+    return () => window.removeEventListener("focus", onChanged);
+  }, [signIn, onChanged]);
   const allow = async (on: boolean) => {
-    setError(
-      await call("PUT", "/api/tools/allow", {
-        key: made.key,
-        hash: made.hash,
-        on,
-      }),
-    );
+    setBusy(true);
+    const answer = await request<AllowedTool>("PUT", "/api/tools/allow", {
+      key: made.key,
+      hash: made.hash,
+      on,
+    });
+    setBusy(false);
+    setError(answer.ok ? undefined : answer.problem);
+    setSignIn(answer.ok ? answer.value.signIn : undefined);
     onChanged?.();
   };
   return (
     <Detail title="File">
       <p className="truncate text-xs text-muted-foreground">{made.path}</p>
       <Code name={`${name} file`} text={made.text} />
+      {made.note === undefined ? null : (
+        <p className="text-xs leading-relaxed">{made.note}</p>
+      )}
       <ErrorLine>{made.problem ?? error}</ErrorLine>
       {made.problem !== undefined ? null : made.state === "on" ? (
         <Button
           variant="ghost"
           size="sm"
           className="self-start"
+          disabled={busy}
           onClick={() => void allow(false)}
         >
           Don't allow
         </Button>
+      ) : signIn !== undefined ? (
+        <Button
+          size="sm"
+          className="self-start"
+          nativeButton={false}
+          render={
+            <a href={signIn} target="_blank" rel="noreferrer noopener">
+              Sign in
+            </a>
+          }
+        />
       ) : (
         <Button
           size="sm"
           className="self-start"
+          disabled={busy}
           onClick={() => void allow(true)}
         >
           Allow

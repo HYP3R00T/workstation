@@ -124,7 +124,7 @@ Files are looked for in the places below, then in `.claude/agents` and the agent
 
 ## Places
 
-Skills, personas (agent files), hooks and tools are looked for in the same places, nearest first (`shared/places.ts`):
+Skills, personas (agent files), hooks, tools and MCP servers (`mcp`) are looked for in the same places, nearest first (`shared/places.ts`):
 
 1. `.agents/<kind>` in the project's folder and its parents up to the repository's root. In a studio's folder its own `<kind>` folder counts as well, whether or not the studio is on: a studio that is on and names the folder in `studio.json` brings it to every project.
 2. `<kind>` in the owner's folder, for every project.
@@ -141,6 +141,18 @@ A file in `tools/` is a tool: a few fields, its inputs and a script in bash, nod
 - **A project's own tools are only in that project.** One with the name of the owner's takes its place there, once agreed to. A name of Workstation's own cannot be taken.
 
 The `make` tool writes, tests, moves and deletes skills, personas and tools (`host/making.ts`). A skill or persona is words and counts at once. The built-in skill `make-things` tells an agent which kind fits a wish.
+
+## MCP servers
+
+A file `mcp/<name>.json` is one entry of the `mcpServers` shape other programs share: a program on this computer, or an address. Rajesh had turned MCP down on 2026-12-13 and asked for it on 2026-12-22, for each project and studio, with agents that find, research and add a server on his yes.
+
+- **The yes is for the file and for the tools** the server offered then (`tools/server/service.ts`). When either changes, all its tools wait for a new yes, and the card says which are new, changed or gone. A package without a version can still change inside: the card points that out.
+- **Its tools are like any others**, `mcp__<server>__<tool>`, a group with the usual switches, and always behind tool search. The prompt only says how many there are.
+- **What it says is a stranger's text.** Each description and answer is introduced as the server's words. An answer is cut at 20 KB and masked.
+- **It gets little.** A program runs inside the fence, as a studio does, with a short environment and only the secrets its file names as `${NAME}`. It starts at the first call and ends after some minutes without one. Its sign-in is in the machine folder, which agents cannot read, and goes when the yes is taken back.
+- **What it can still do:** a program can read what an agent's shell can read and use the network, and a server on the network keeps what agents send it.
+
+`find_mcp_servers` searches the official registry; how to look into one is in the skill `make-things`.
 
 ## Be and ask
 

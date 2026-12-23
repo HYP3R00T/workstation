@@ -26,6 +26,8 @@ Beside `core` and `web`, `studio.json` can name these. Each shows up where Works
 | `widgets`   | A title, an icon and a size; the web part draws each       | Home and project pages ([Widgets](widgets.md))                                                     |
 | `skills`    | A folder with a folder per skill                           | The skills, with their switches                                                                    |
 | `agents`    | A folder of agent profiles                                 | The agents, with their switches                                                                    |
+| `tools`     | A folder of tools made of a script                         | The tools of every conversation. Each waits for the owner's yes to its file                       |
+| `mcp`       | A folder of MCP servers, one JSON file each                | The same: each waits for the owner's yes                                                          |
 | `hooks`     | A folder of hook files                                     | The hooks of every conversation. Each is off until the owner switches it on as it is written       |
 | `settings`  | Text, number, switch, choice or secret, each with a label  | Preferences, Studios. The code reads them with `ctx.settings`                                      |
 | `commands`  | A title, and a screen to open or a prompt to send          | The command palette                                                                                |

@@ -1,5 +1,6 @@
 // The `make` tool: an agent writes, changes, tries, moves and deletes the skills, personas and tools that are files. A
-// skill or persona is words, so it counts at once. A tool runs a script, so it waits for the person's yes to the file.
+// skill or persona is words, so it counts at once. A tool runs a script and a server is a program or an address of others,
+// so they wait for the person's yes to the file.
 import type { Context } from "../../engine/chord-context.ts";
 import {
   defineExtension,
@@ -11,6 +12,7 @@ import { obj, oneOf, opt, str } from "../../engine/schema.ts";
 import type { ToolGroupEntry } from "../../tools/catalog.ts";
 import { type AdminOps, admin } from "../admin/ops.ts";
 import { askPerson, projectHere, WAITING } from "../agree.ts";
+import { FIND_TOOL, findServers } from "./find-servers.ts";
 
 const NAME = "make";
 
@@ -43,10 +45,20 @@ const show = (made: Made): string =>
     ...(made.problem === undefined ? [] : [`  Problem: ${made.problem}`]),
   ].join("\n");
 
+const ABOUT = {
+  maker: "Made by",
+  cost: "Cost",
+  reach: "Reaches",
+  upkeep: "Upkeep",
+} as const;
+
+type About = Record<keyof typeof ABOUT, string>;
+
 /** Asks for the yes that lets agents use a tool, for the file as the card shows it. */
 async function allow(
   host: Host,
   made: Made,
+  about: About | undefined,
   api: ToolExecutionApi,
   context: Context,
 ) {
@@ -54,10 +66,24 @@ async function allow(
   if (made.tool === undefined)
     return refusal(`A ${made.kind} needs no yes: it counts already.`);
   if (made.problem !== undefined) return refusal(made.problem);
+  if (made.kind === "server" && about === undefined)
+    return refusal(
+      'Find out first who makes it, what it costs, what it can reach and how well it is kept, and give that as "about", each with its source, or "not known".',
+    );
   const said = await askPerson(
     {
-      title: `Let agents use the tool ${made.name} ${made.level === "everywhere" ? "in every project" : `in ${projectHere(id)?.name}`}?`,
-      message: `It runs this script on your computer.\n\n${made.text.trim()}`,
+      title: `Let agents use the ${made.kind === "server" ? "MCP server" : "tool"} ${made.name} ${made.level === "everywhere" ? "in every project" : `in ${projectHere(id)?.name}`}?`,
+      message: [
+        ...(about === undefined
+          ? ["It runs this script on your computer."]
+          : [
+              made.tool.note ?? "",
+              Object.entries(ABOUT)
+                .map(([key, label]) => `${label}: ${about[key as keyof About]}`)
+                .join("\n"),
+            ]),
+        made.text.trim(),
+      ].join("\n\n"),
       kind: "confirm",
       revision: made.tool.hash,
       link: { path: made.path },
@@ -68,12 +94,21 @@ async function allow(
   );
   if (said.kind === "wait") return WAITING;
   if (said.kind === "no") return refusal(said.why);
-  await host.making.allow(made.tool.key, true, said.question.revision ?? "");
+  const { signIn } = await host.making.allow(
+    made.tool.key,
+    true,
+    said.question.revision ?? "",
+    id,
+  );
+  if (signIn !== undefined)
+    return text(
+      `Agreed. They also have to sign in: give them this link and end your turn. Its tools are there once they finished, within ten minutes.\n${signIn}`,
+    );
   // From the next step on, not only from the person's next message.
   const channel = await host.channels.channel(id);
   await host.config.prepare(channel.conversation);
   return text(
-    `Allowed. You have ${made.name} from your next step; with tool search on, find it with tool_search first.`,
+    `Allowed. You have ${made.kind === "server" ? "its tools" : made.name} from your next step; with tool search on, find it with tool_search first.`,
   );
 }
 
@@ -108,7 +143,7 @@ async function tryOut(
   context: Context,
 ) {
   if (made.problem !== undefined) return refusal(made.problem);
-  if (made.kind !== "tool")
+  if (made.kind === "skill" || made.kind === "persona")
     return text(
       `The file is right, and counts from the next answer on. To see whether it works, give a helper a small task${made.kind === "persona" ? ` with the profile ${made.name}` : ` that needs it, and don't name the skill`}, and read what it did.`,
     );
@@ -117,6 +152,13 @@ async function tryOut(
   if (made.tool?.state !== "on" && !tools.some((tool) => tool.name === "bash"))
     return refusal(
       "It can be tried once the person allowed it: you have no shell to run it with.",
+    );
+  if (made.kind === "server")
+    return text(
+      await host.env.servers.tryOut(
+        made.tool?.key ?? "",
+        Number(api.conversationId),
+      ),
     );
   let given: unknown;
   try {
@@ -137,7 +179,7 @@ const makeTool = defineTool({
   name: NAME,
   deferred: true,
   description:
-    'Make and change skills, personas (agent profiles) and custom tools, which are files. Read the skill `make-things` first: it says which kind fits a wish and how each file looks. "list": those here. "read": one whole. "create" and "update": write the whole file; a skill or persona counts at once, a tool waits for the person\'s yes. "test": check the file, and run a tool on `input`. "allow": ask the person to let agents use a tool; they see its file. "move": to another level. "delete": asks first. Levels: "everywhere", every project; "project", this one only; "studio", the studio this conversation is about. Choose from the wish and say which you chose.',
+    'Make and change skills, personas (agent profiles), custom tools and connections to MCP servers, which are files. Read the skill `make-things` first: it says which kind fits a wish and how each file looks. "list": those here. "read": one whole. "create" and "update": write the whole file; a skill or persona counts at once, a tool or server waits for the person\'s yes. "test": check the file, run a tool on `input`, or start a server. "allow": ask the person to let agents use a tool or server; they see its file. "move": to another level. "delete": asks first. Levels: "everywhere", every project; "project", this one only; "studio", the studio this conversation is about. Choose from the wish and say which you chose.',
   parameters: obj({
     action: oneOf([
       "list",
@@ -149,7 +191,7 @@ const makeTool = defineTool({
       "move",
       "delete",
     ]),
-    kind: oneOf(["skill", "persona", "tool"]),
+    kind: oneOf(["skill", "persona", "tool", "server"]),
     name: opt(str({ description: "Its name; for all but list." })),
     text: opt(str({ description: "create, update: the whole file." })),
     level: opt(
@@ -160,6 +202,26 @@ const makeTool = defineTool({
     ),
     input: opt(
       str({ description: "test: a tool's input as JSON.", maxLength: 50_000 }),
+    ),
+    about: opt(
+      obj(
+        {
+          maker: str({ maxLength: 300 }),
+          cost: str({
+            description: "Free, an account needed, or paid and how much.",
+            maxLength: 300,
+          }),
+          reach: str({
+            description: "What it can see and change.",
+            maxLength: 300,
+          }),
+          upkeep: str({ maxLength: 300 }),
+        },
+        {
+          description:
+            'allow, for a server: what you found out, each with its source, or "not known".',
+        },
+      ),
     ),
   }),
   replay: "unsafe",
@@ -188,7 +250,7 @@ const makeTool = defineTool({
           level,
         );
         return text(
-          `Made.\n${show(made)}${kind === "tool" ? "\nTest it, then ask with allow." : ""}`,
+          `Made.\n${show(made)}${kind === "tool" || kind === "server" ? "\nTest it, then ask with allow." : ""}`,
         );
       }
       if (action === "move") {
@@ -200,7 +262,7 @@ const makeTool = defineTool({
           return refusal(`There is no ${kind} ${name} on another level.`);
         const made = await host.making.move(from, level, id);
         return text(
-          `Moved.\n${show(made)}${kind === "tool" ? "\nIts yes was for the other place: ask again with allow." : ""}`,
+          `Moved.\n${show(made)}${kind === "tool" || kind === "server" ? "\nIts yes was for the other place: ask again with allow." : ""}`,
         );
       }
       const made = await host.making.find(kind, name, id, level);
@@ -209,7 +271,8 @@ const makeTool = defineTool({
         const now = await host.making.update(made, args.text ?? "", id);
         return text(`Changed.\n${show(now)}`);
       }
-      if (action === "allow") return await allow(host, made, api, context);
+      if (action === "allow")
+        return await allow(host, made, args.about, api, context);
       if (action === "delete") return await remove(host, made, api, context);
       return await tryOut(host, made, args.input, api, context);
     } catch (error) {
@@ -218,11 +281,14 @@ const makeTool = defineTool({
   },
 });
 
+const find = findServers();
+
 export function makeGroup(): ToolGroupEntry {
   return {
     id: "make",
     name: "Make",
-    description: "Make skills, personas and tools, as files you can edit.",
+    description:
+      "Make skills, personas, tools and connections to MCP servers, as files you can edit.",
     kind: "builtin",
     needsFolder: false,
     tools: [
@@ -230,7 +296,7 @@ export function makeGroup(): ToolGroupEntry {
         name: NAME,
         label: "Make things",
         description:
-          "Write, test and move skills, personas and tools. A new tool runs only after your yes.",
+          "Write, test and move skills, personas, tools and MCP servers. A new tool or server runs only after your yes.",
         enabledByDefault: true,
         card: {
           use: "A way of working, a role or a script that will be needed again.",
@@ -238,11 +304,22 @@ export function makeGroup(): ToolGroupEntry {
           with: ["make-things"],
         },
       },
+      {
+        name: FIND_TOOL,
+        label: "Find MCP servers",
+        description: "Searches the official registry of MCP servers.",
+        enabledByDefault: true,
+        card: {
+          use: "Connecting a service that has no command line tool.",
+          avoid: "A service whose own program or API does it.",
+          with: ["make", "web_search"],
+        },
+      },
     ],
     extension: defineExtension({
       name: "workstation-make",
-      tools: [makeTool],
+      tools: [makeTool, find],
     }),
-    registrations: [makeTool],
+    registrations: [makeTool, find],
   };
 }

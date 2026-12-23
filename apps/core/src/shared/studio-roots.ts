@@ -1,5 +1,5 @@
-// The folders of skills, agents and hooks the studios that are on bring. The studio loader fills this in; the skill,
-// agent and hook services read it at each look, and know nothing else of studios.
+// The folders of skills, agents, hooks, tools and MCP servers the studios that are on bring. The studio loader fills this in; the skill,
+// agent, hook and tool services read it at each look, and know nothing else of studios.
 
 export type StudioRoot = {
   /** The studio. */
@@ -9,6 +9,8 @@ export type StudioRoot = {
   skills?: string;
   agents?: string;
   hooks?: string;
+  tools?: string;
+  mcp?: string;
 };
 
 /** Read at every use: `list` is replaced when a studio is switched or changes. */

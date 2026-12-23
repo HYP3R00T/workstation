@@ -10,21 +10,21 @@ import { unsafe } from "../../engine/schema.ts";
 import { readOpen } from "../../fence/guard.ts";
 import { fingerprint } from "../../shared/fingerprint.ts";
 import { given } from "../../shared/given.ts";
-import { ownerPlaces, type Place, projectPlaces } from "../../shared/places.ts";
+import type { StudioRoots } from "../../shared/studio-roots.ts";
 import { WorkspaceError } from "../../shared/workspace-error.ts";
 import type { Yeses } from "../../storage/yeses.ts";
 import type { ToolCatalog, ToolGroupEntry } from "../catalog.ts";
 import { type MadeToolFile, parseTool } from "./file.ts";
 import { runTool, type ToolRun } from "./run.ts";
+import { type Scope, scopes, type ToolProject } from "./scopes.ts";
 
 type FoundTool = MadeTool & { name: string; tool?: MadeToolFile };
-
-export type ToolProject = { id: string; name: string; folders: string[] };
 
 type Options = {
   /** The owner's folder. */
   owner: string;
   userHome?: string | undefined;
+  studios?: StudioRoots | undefined;
   yeses: Yeses;
   catalog: ToolCatalog;
   /** Where a conversation works, and the secrets its commands get. */
@@ -37,7 +37,13 @@ const GROUP = "made";
 /** The group with no tools yet: its place is before every project's, so that theirs win. */
 export const madeGroup = (
   found: readonly FoundTool[] = [],
-  project?: ToolProject,
+  {
+    from,
+    name: whose,
+    projectId,
+  }: Pick<Scope, "from" | "name" | "projectId"> = {
+    from: "own",
+  },
   run?: (
     found: FoundTool,
     input: Record<string, unknown>,
@@ -45,7 +51,7 @@ export const madeGroup = (
     signal?: AbortSignal,
   ) => Promise<ToolRun>,
 ): ToolGroupEntry => {
-  const id = project === undefined ? GROUP : `${GROUP}:${project.id}`;
+  const id = from === "own" ? GROUP : `${GROUP}:${from}`;
   const registrations = found.flatMap((item) => {
     const { tool } = item;
     if (tool === undefined || item.state !== "on" || run === undefined)
@@ -73,14 +79,14 @@ export const madeGroup = (
   });
   return {
     id,
-    name: project === undefined ? "Your tools" : `${project.name}'s tools`,
+    name: whose === undefined ? "Your tools" : `${whose}'s tools`,
     description:
-      project === undefined
+      projectId === undefined
         ? "Made here, for every project."
         : "Made for this project.",
     kind: "made",
     needsFolder: false,
-    ...(project === undefined ? {} : { projectId: project.id, only: true }),
+    ...(projectId === undefined ? {} : { projectId, only: true }),
     tools: found.map(({ name, tool, ...made }) => ({
       name,
       label: tool?.label ?? name,
@@ -108,28 +114,26 @@ export class MadeTools {
     this.#options = options;
   }
 
-  /** Reads the owner's tools and those of `projects`, and offers what changed from the next step on. */
+  /** Reads the owner's tools, the studios' and those of `projects`, and offers what changed from the next step on. */
   async read(projects: readonly ToolProject[] = []): Promise<void> {
-    const { owner, userHome = homedir() } = this.#options;
-    await this.#offer("own", undefined, ownerPlaces("tools", owner, userHome));
-    for (const project of projects) {
-      const places = await Promise.all(
-        project.folders.map((folder) =>
-          projectPlaces("tools", folder, userHome),
-        ),
-      );
-      await this.#offer(`project:${project.id}`, project, places.flat());
-    }
+    const { owner, userHome = homedir(), studios } = this.#options;
+    const here = await scopes("tools", { owner, userHome, studios }, projects);
+    for (const from of this.#groups.keys())
+      if (
+        from.startsWith("studio:") &&
+        !here.some((scope) => scope.from === from)
+      )
+        await this.#offer({ from, folders: [] });
+    for (const scope of here) await this.#offer(scope);
   }
 
-  /** Those of the owner, and of a project. */
+  /** The owner's, those studios bring, and a project's. */
   list(projectId?: string): FoundTool[] {
-    return [
-      ...(projectId === undefined
+    return [...this.#groups].flatMap(([from, { found }]) =>
+      from.startsWith("project:") && from !== `project:${projectId}`
         ? []
-        : (this.#groups.get(`project:${projectId}`)?.found ?? [])),
-      ...(this.#groups.get("own")?.found ?? []),
-    ];
+        : found,
+    );
   }
 
   get(key: string): FoundTool {
@@ -187,13 +191,10 @@ export class MadeTools {
         };
   };
 
-  async #offer(
-    from: string,
-    project: ToolProject | undefined,
-    places: readonly Place[],
-  ): Promise<void> {
+  async #offer(scope: Scope): Promise<void> {
+    const { from, folders } = scope;
     const found: FoundTool[] = [];
-    for (const { path } of places)
+    for (const path of folders)
       for (const file of (await readdir(path).catch(() => [])).sort()) {
         const name = file.slice(0, -3);
         // The nearest folder's tool of a name is the one.
@@ -201,14 +202,14 @@ export class MadeTools {
           found.push(await this.#one(from, name, join(path, file)));
       }
     const mark = JSON.stringify([
-      project?.name,
+      scope.name,
       found.map(({ key, path, hash, state }) => [key, path, hash, state]),
     ]);
     const before = this.#groups.get(from);
     if (before?.mark === mark || (before === undefined && found.length === 0))
       return;
     this.#groups.set(from, { mark, found });
-    this.#options.catalog.add(madeGroup(found, project, this.#runAgreed));
+    this.#options.catalog.add(madeGroup(found, scope, this.#runAgreed));
   }
 
   async #one(from: string, name: string, path: string): Promise<FoundTool> {

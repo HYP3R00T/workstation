@@ -1,4 +1,4 @@
-// What a studio brings beside its code: folders of skills, agents and hooks, schedules, and servers of models. Each goes
+// What a studio brings beside its code: folders of skills, agents, hooks, tools and MCP servers, schedules, and servers of models. Each goes
 // where Workstation's own of its kind live, with the studio's name on it, and goes when the studio is switched off.
 import { join } from "node:path";
 import {
@@ -39,6 +39,8 @@ export const partsOf = (manifest: StudioManifest): StudioPart[] =>
       ["skills", manifest.skills],
       ["agents", manifest.agents],
       ["hooks", manifest.hooks],
+      ["tools", manifest.tools],
+      ["mcp", manifest.mcp],
       ["commands", manifest.commands?.length],
       ["schedules", manifest.schedules?.length],
       ["providers", manifest.providers?.length],
@@ -61,14 +63,21 @@ export const widgetsOf = ({
   }));
 
 function rootsFrom(on: readonly On[]): StudioRoots["list"] {
-  return on.map(({ manifest: { id, name, skills, agents, hooks }, folder }) => {
+  return on.map(({ manifest, folder }) => {
+    const { id, name, skills, agents, hooks, tools, mcp } = manifest;
     const at = (path: string | undefined) =>
       path === undefined ? undefined : join(folder, path);
     return {
       id,
       name,
       folder,
-      ...given({ skills: at(skills), agents: at(agents), hooks: at(hooks) }),
+      ...given({
+        skills: at(skills),
+        agents: at(agents),
+        hooks: at(hooks),
+        tools: at(tools),
+        mcp: at(mcp),
+      }),
     };
   });
 }

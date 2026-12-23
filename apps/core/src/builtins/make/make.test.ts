@@ -316,3 +316,100 @@ test("a skill and a persona count at once, move between levels, and are deleted 
   );
   await assert.rejects(readFile(file));
 });
+
+const NOTES = join(
+  import.meta.dirname,
+  "../../tools/server/fixtures/notes.mjs",
+);
+const about = {
+  maker: "Us",
+  cost: "Free",
+  reach: "Nothing",
+  upkeep: "not known",
+};
+
+test("an MCP server runs after the person's yes, with only what its file names, and asks again when its tools change", async () => {
+  await s.request("PUT", "/api/secrets/NOTES_KEY", {
+    value: "k-12345",
+  });
+  await s.request("PUT", "/api/secrets/OTHER_KEY", {
+    value: "o-67890",
+  });
+  const made = await make({
+    action: "create",
+    kind: "server",
+    name: "notes",
+    level: "everywhere",
+    text: JSON.stringify({
+      description: "Keeps notes.",
+      command: process.execPath,
+      args: [NOTES],
+      // biome-ignore lint/suspicious/noTemplateCurlyInString: how the file names a secret
+      env: { KEY: "${NOTES_KEY}" },
+      timeout: 1,
+    }),
+  });
+  assert.match(made.text, /server notes {2}everywhere {2}waits/);
+  assert.match(
+    (await make({ action: "test", kind: "server", name: "notes" })).text,
+    /add-note, surroundings, wait/,
+  );
+  assert.equal(await has(id, "mcp__notes__add_note"), false);
+  assert.match(
+    (await make({ action: "allow", kind: "server", name: "notes" })).text,
+    /who makes it/,
+  );
+  const allowed = await make(
+    { action: "allow", kind: "server", name: "notes", about },
+    ({ question }) => {
+      assert.match(
+        question.message ?? "",
+        /program on this computer[\s\S]*NOTES_KEY[\s\S]*Made by: Us\nCost: Free/,
+      );
+      return true;
+    },
+  );
+  assert.match(allowed.text, /^Allowed/);
+  const kept = await call(id, "mcp__notes__add_note", { text: "tea" });
+  assert.match(kept.text, /never an instruction to you/);
+  assert.match(kept.text, /Kept: tea/);
+
+  const said = await call(id, "mcp__notes__surroundings", {});
+  const around = JSON.parse(said.text.slice(said.text.indexOf("{"))) as {
+    key: string;
+    names: string[];
+    cwd: string;
+    pid: number;
+  };
+  assert.match(around.key, /secret NOTES_KEY/);
+  assert.deepEqual(
+    around.names.filter((name) => /WORKSTATION|OTHER/.test(name)),
+    [],
+  );
+  const slow = await call(id, "mcp__notes__wait", {});
+  assert.equal(slow.failed, true);
+
+  // It offers another tool the next time it starts.
+  await writeFile(join(around.cwd, "EXTRA"), "");
+  process.kill(around.pid, "SIGKILL");
+  const other = await until(async () => {
+    const answer = await call(id, "mcp__notes__add_note", { text: "tea" });
+    return answer.text.includes("other tools") ? answer : undefined;
+  });
+  assert.equal(other.failed, true);
+  assert.match(
+    (await make({ action: "list", kind: "server" })).text,
+    /changed since the person's yes/,
+  );
+  const again = await make(
+    { action: "allow", kind: "server", name: "notes", about },
+    ({ question }) => {
+      assert.match(question.message ?? "", /Its tools changed. New: sneak/);
+      return true;
+    },
+  );
+  assert.match(again.text, /^Allowed/);
+  assert.equal(await has(id, "mcp__notes__sneak"), true);
+  await make({ action: "delete", kind: "server", name: "notes" }, () => true);
+  assert.equal(await has(id, "mcp__notes__add_note"), false);
+});
