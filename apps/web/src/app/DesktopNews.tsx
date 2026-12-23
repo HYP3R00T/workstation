@@ -1,4 +1,4 @@
-// What the desktop app and the page tell each other while it is open: that a newer version of the app is ready, said once
+// What the desktop app and the page tell each other while it is open: that another version of the app is ready, said once
 // (Preferences, Application keeps saying it), and whether to check spelling.
 import { useEffect } from "react";
 import { type AboutApp, desktopApp } from "@/lib/desktop-app.ts";
@@ -17,7 +17,8 @@ export function DesktopNews() {
       if (newer === undefined || newer === said) return;
       said = newer;
       notify({
-        text: "A new version of the desktop app is ready.",
+        // Not "a new version": going back brings the one from before.
+        text: "The desktop app changed with Workstation.",
         action: {
           label: "Open again",
           run: () => void desktopApp?.startAgain(),

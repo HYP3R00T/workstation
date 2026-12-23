@@ -264,7 +264,7 @@ async function settle(
   const start =
     core === undefined && !back && !trial ? " Start it: workstation start" : "";
   const choose =
-    trial && "When you know: workstation keep, or workstation back";
+    trial && "When you know: workstation keep, or workstation back.";
   return {
     ...{ ok: true, step: "done", ...steps },
     detail: [`${what}.${start}`, said, desktop, choose]
