@@ -290,6 +290,7 @@ export async function startCore(
         failures: preferences.value("habits.failures") !== false,
       }),
       undo: () => preferences.value("undo.keep") !== false,
+      versions: () => preferences.value("workstation.versions") === true,
       newConversation: () => ({
         model: String(preferences.value("models.defaultModel") ?? ""),
         thinking: String(preferences.value("models.defaultThinking") ?? "last"),

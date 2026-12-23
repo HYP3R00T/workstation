@@ -37,6 +37,8 @@ export type HostEnv = {
   readonly habits: () => HabitSwitches;
   /** Whether what agents change in files can be undone. */
   readonly undo: () => boolean;
+  /** Whether what agents change in the owner's folder is committed there. */
+  readonly versions: () => boolean;
   readonly newConversation: () => { model: string; thinking: string };
   readonly runDefaults: () => RunDefaults;
   readonly workerLimits: () => WorkerLimits;
@@ -87,6 +89,7 @@ export function hostEnv(
     learning: options.learning ?? (() => false),
     habits: options.habits ?? (() => NO_HABITS),
     undo: options.undo ?? (() => true),
+    versions: options.versions ?? (() => false),
     newConversation:
       options.newConversation ?? (() => ({ model: "", thinking: "last" })),
     runDefaults: options.runDefaults ?? (() => DEFAULT_RUN),

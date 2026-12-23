@@ -28,7 +28,9 @@ Losing the machine folder costs sign-ins and logs, never work. Everything is rea
   state/                durable.sqlite, the conversation store; not for git
 ```
 
-Core makes what is missing and never replaces a file that is there. It makes no commits: what to track is the owner's choice.
+Core makes what is missing and never replaces a file that is there. It makes no commits of its own unless the owner wants versions.
+
+With Keep versions on (Preferences, General), what agents change here is committed when their turn ends (`conversation/host/versions.ts`). The first commit holds what is there, and each later one only the files changed while agents worked, under the name Workstation, so the owner's own commits stay apart. What the owner has staged stays staged, their git hooks don't run, and nothing is pushed. Left out are ignored files, files over 10 MB, files that hold a saved secret, and repositories inside the folder. The owner's change to a file during a turn goes in with it, and turns side by side can share a commit. It is off until the owner says yes; an agent offers it once, after it first makes something here.
 
 `workstation.json` records the layout. When a newer Workstation has other names for the folders, Core moves an older folder to them once, when it starts and before anything in it is open (`storage/layout.ts`): it first copies the folders that move and the settings to `~/.workstation/backups/layout-<number>-<time>/`, never writes over what is at the new place, and changes the paths kept in the settings and the conversation store. Layout 2 made `studio-code/` into `studio/` and `studios/` into `data/`. A Workstation from before then doesn't know the new names, so going back to one means moving the two folders back too.
 

@@ -162,9 +162,10 @@ export class Runs extends HostPart {
         void this.host.inbox.seeFailures((id) => busy.has(id), undefined);
       const before = this.activity;
       this.activity = activity;
-      this.busy = busy;
       this.tasks = tasks;
       this.#tasksJson = tasksJson;
+      this.host.versions.ended(stopped, busy.size);
+      this.busy = busy;
       this.host.workerRuns.changed();
       this.store.publish();
       if (stopped.length > 0)

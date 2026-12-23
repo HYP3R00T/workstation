@@ -34,6 +34,7 @@ import type { Switches } from "./switches.ts";
 import type { ToolSwitches } from "./tool-switches.ts";
 import type { Traces } from "./traces.ts";
 import type { UsageTotals } from "./usage.ts";
+import type { FolderVersions } from "./versions.ts";
 import type { WorkLedger } from "./work-ledger.ts";
 import type { WorkerPlaces } from "./worker-places.ts";
 import type { WorkerRuns } from "./worker-runs.ts";
@@ -55,6 +56,7 @@ export type HostParts = {
   readonly stopAll: StopAll;
   readonly traces: Traces;
   readonly changes: Changes;
+  readonly versions: FolderVersions;
   readonly notes: Notes;
   readonly review: MemoryReview;
   readonly background: BackgroundModel;

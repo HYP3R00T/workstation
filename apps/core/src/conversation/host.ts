@@ -45,6 +45,7 @@ import { connectTools } from "./host/tool-slots.ts";
 import { ToolSwitches } from "./host/tool-switches.ts";
 import { Traces } from "./host/traces.ts";
 import { UsageTotals } from "./host/usage.ts";
+import { FolderVersions } from "./host/versions.ts";
 import { WorkLedger } from "./host/work-ledger.ts";
 import { WorkerPlaces } from "./host/worker-places.ts";
 import { WorkerRuns } from "./host/worker-runs.ts";
@@ -75,6 +76,7 @@ export class ConversationHost implements HostParts {
   readonly stopAll = new StopAll(this);
   readonly traces = new Traces(this);
   readonly changes = new Changes(this);
+  readonly versions = new FolderVersions(this);
   readonly notes = new Notes(this);
   readonly review = new MemoryReview(this);
   readonly background = new BackgroundModel(this);

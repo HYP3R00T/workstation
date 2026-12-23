@@ -94,6 +94,11 @@ export async function rootOf(cwd: string): Promise<string> {
     cwd,
   }).catch(() => undefined);
   const top = found?.code === 0 ? found.out.toString().trim() : "";
+  // Where the repository ignores the folder, such as a conversation's in the owner's folder, it has no say over it.
+  if (top !== "" && top !== (await realpath(cwd))) {
+    const ignored = await run("git", ["check-ignore", "-q", "."], { cwd });
+    if (ignored.code === 0) return realpath(cwd);
+  }
   return realpath(top === "" ? cwd : top);
 }
 

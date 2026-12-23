@@ -113,6 +113,8 @@ export type WorkspaceState = {
   work?: WorkItem[] | undefined;
   /** Changes agents proposed for the owner to approve (proposals.ts). */
   proposals?: Proposal[] | undefined;
+  /** The offer to keep versions of the owner's folder was made; it is made once. */
+  versionsOffered?: boolean | undefined;
   /** When the last memory review read up to. */
   reviewedAt?: number | undefined;
 };

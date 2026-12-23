@@ -106,6 +106,8 @@ export type ConversationOptions = {
   habits?: () => HabitSwitches;
   /** Whether copies of files are kept so that an agent's changes can be undone; on unless given. */
   undo?: () => boolean;
+  /** Whether what agents change in the owner's folder is committed there; off unless given. */
+  versions?: () => boolean;
   /** Continue turns the last process left unfinished; on unless false (a preview on a copy of the data). */
   resume?: boolean;
   /**

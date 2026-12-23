@@ -37,6 +37,7 @@ import {
 } from "../changes.ts";
 import { NOT_RUN } from "./hook-points.ts";
 import { context, HostPart } from "./part.ts";
+import type { HostParts } from "./parts.ts";
 
 /** A call that changed more files than this made something, rather than edited: listing it would help no one. */
 const MOST_CHANGED = 2000;
@@ -335,14 +336,17 @@ function countLines(diff: string): { added: number; removed: number } {
   };
 }
 
-export function changePoints(changesNow: () => Changes | undefined) {
+export function changePoints(
+  host: () => Pick<HostParts, "changes" | "versions"> | undefined,
+) {
   return defineExtension({
     name: "workstation-changes",
     hooks: [
       hook(ToolTask, {
         beforeTool: async (call, api, chord) => {
           const { cwd } = await api.agent(chord);
-          await changesNow()?.before(Number(api.conversationId), call, cwd);
+          await host()?.versions.ready(Number(api.conversationId));
+          await host()?.changes.before(Number(api.conversationId), call, cwd);
           return undefined;
         },
         afterTool: async (call, result, api) => {
@@ -353,7 +357,7 @@ export function changePoints(changesNow: () => Changes | undefined) {
             )
           )
             return undefined;
-          await changesNow()?.after(Number(api.conversationId), call);
+          await host()?.changes.after(Number(api.conversationId), call);
           return undefined;
         },
       }),

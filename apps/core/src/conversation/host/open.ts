@@ -103,7 +103,7 @@ export async function openEngine(
         }),
         hookPoints(() => host()?.hooks),
         habitPoints(() => host()?.habits),
-        changePoints(() => host()?.changes),
+        changePoints(host),
         providerOptionsExtension(
           (id) => host()?.models.providerOptionsOf(id) ?? undefined,
         ),

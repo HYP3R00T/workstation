@@ -27,6 +27,7 @@ export function GeneralPage() {
             placeholder="~/Workstation"
             info="Your own folder: the coordinator's files, projects, outputs, settings, setup notes and conversations. Name it and keep it anywhere; track it with git or back it up. Only this computer remembers where it is. Takes effect when Core restarts."
           />
+          <DeclaredRows keys={["workstation.versions"]} />
         </SettingsGroup>
       </Section>
       <LoginStartSection />

@@ -560,6 +560,20 @@ export const SETTINGS = [
     custom: true,
   },
   {
+    key: "workstation.versions",
+    tab: "advanced",
+    title: "Keep versions",
+    description:
+      "Commits what agents change in your folder with git, after each turn. Makes the folder a repository if it is not one. On this computer only; nothing is pushed.",
+    place: "machine",
+    local: true,
+    scopes: ["backend"],
+    applies: "live",
+    type: "boolean",
+    default: false,
+    custom: true,
+  },
+  {
     key: "onboarding.done",
     tab: "advanced",
     title: "Onboarding finished",

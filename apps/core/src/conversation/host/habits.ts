@@ -72,15 +72,17 @@ export class Habits extends HostPart {
     recent: () => Promise<Item[]>,
   ): Promise<string | undefined> {
     const on = this.env.habits();
-    if (!on.promises && !on.corrections) return undefined;
+    const unkept = await this.host.versions.unkept(id);
+    if (!on.promises && !on.corrections && !unkept) return undefined;
     const promise =
       on.promises && tools.has("schedule") ? promiseIn(answer) : undefined;
-    if (promise === undefined && !on.corrections) return undefined;
+    if (promise === undefined && !on.corrections && !unkept) return undefined;
     const items = await recent();
     const at = items.findIndex((item) => item.kind === "user");
     const asked = items[at];
     // Only an answer to the person: one that Core or an agent asked for is never sent back, nor is the same one twice.
     if (!byOwner(asked)) return undefined;
+    if (unkept) return this.host.versions.offer();
     const since = items.slice(0, at);
     const notes = await Promise.all([
       promise === undefined || since.some(keeps)
