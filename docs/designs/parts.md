@@ -99,7 +99,8 @@ A missing or broken desktop app is never an error for Core.
 
 - **Before there is a page** it shows its own first screen: Install when there is no Workstation, Start when it is stopped, and what is wrong with what to do. When Core goes away while the page is open the same screen comes after 15 seconds, and the page comes back by itself with Core.
 - **Keys** a browser would keep for itself reach the page, as commands like any other (`app/window-commands.ts` in the page): a new conversation, the next and the one before, closing what is in front. They exist only in the desktop app.
-- **The page knows the app** through `window.workstationDesktop` (`src/bridge.ts`), which tells the app's version and has two switches: use the graphics card, and start again. A preview's page has it not.
+- **The page knows the app** through `window.workstationDesktop` (`src/bridge.ts`), which tells the app's version and has two switches: use the graphics card, and start again. A preview's page has them too, and the app refuses it.
+- **Finding text** with Ctrl+F is Chromium's own search, with a bar of the app over the page in the page's colours. The bar is a page of its own, or the search would find what is typed in it, and exists only while it is open.
 - **The graphics card is off** unless the owner turns it on in Preferences: it costs about 100 MB.
 
 ## Memory

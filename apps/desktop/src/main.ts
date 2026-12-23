@@ -6,6 +6,7 @@
 //   command.ts    finds, starts and signs in to Core, through the command `workstation`
 //   install.ts    puts Workstation on a computer that has none
 //   window.ts     a window: Core's page (core-page.ts) or the first screen (screens.ts, screen/)
+//   find-bar.ts   finds text in the page (its bar is in find/)
 //   guard.ts      holds a page to what it may reach (reach.ts)
 import { watch } from "node:fs";
 import { app, ipcMain, Menu } from "electron";

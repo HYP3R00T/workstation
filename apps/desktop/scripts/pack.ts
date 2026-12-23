@@ -84,6 +84,7 @@ async function make(folder: string): Promise<void> {
     ["main", "src/main.ts", "node"],
     ["preload", "src/preload.ts", "browser"],
     ["screen", "src/screen/screen.ts", "browser"],
+    ["find", "src/find/find.ts", "browser"],
   ] as const)
     await build({
       input: join(HERE, from),
@@ -92,11 +93,14 @@ async function make(folder: string): Promise<void> {
       logLevel: "warn",
       output: {
         file: join(app, `${name}.js`),
-        format: name === "screen" ? "iife" : "cjs",
+        format: name === "screen" || name === "find" ? "iife" : "cjs",
         minify: { compress: true, mangle: false },
       },
     });
-  for (const name of ["src/screen/screen.html", "src/screen/screen.css"])
+  for (const name of [
+    ...["src/screen/screen.html", "src/screen/screen.css"],
+    ...["src/find/find.html", "src/find/find.css"],
+  ])
     cpSync(join(HERE, name), join(app, basename(name)));
   cpSync(join(HERE, "assets"), app, { recursive: true });
   writeFileSync(

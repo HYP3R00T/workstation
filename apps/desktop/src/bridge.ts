@@ -1,4 +1,4 @@
-// What passes between the app and its pages: names and shapes, for both sides. The page of Core gets four small things
+// What passes between the app and its pages: names and shapes, for both sides. The page of Core gets a few small things
 // about the app itself. It gets no files, no programs and no way to open anything.
 
 /** The first screen, as the app tells it to be. It only draws this. */
@@ -29,6 +29,10 @@ export const CHANNELS = {
   aboutChanged: "app:changed",
   accelerate: "app:accelerate",
   again: "app:again",
+  findOpen: "find:open",
+  findLook: "find:look",
+  findCount: "find:count",
+  findClose: "find:close",
 } as const;
 
 /** `window.workstationDesktop` in the page of Core. The page has its own copy of this shape (lib/desktop-app.ts). */
@@ -38,6 +42,15 @@ export type PageBridge = {
   /** Closes the app and opens it again, in its newest version. */
   startAgain(): Promise<void>;
   onChange(listener: (about: AboutApp) => void): void;
+};
+/** A new search, or the next or previous place of the same one. */
+export type FindStep = "new" | "next" | "previous";
+export type FindCount = { at: number; all: number };
+export type FindBridge = {
+  look(text: string, step: FindStep): void;
+  close(): void;
+  onCount(listener: (count: FindCount) => void): void;
+  onOpen(listener: (colours: Record<string, string>) => void): void;
 };
 export type ScreenBridge = {
   now(): Promise<Screen>;

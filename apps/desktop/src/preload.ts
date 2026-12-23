@@ -1,15 +1,31 @@
-// Runs beside each page, apart from its code. Gives the page of Core or the first screen its few functions; the app
-// checks again who asks (main.ts).
+// Runs beside each page, apart from its code. Gives the page of Core, the first screen or the find bar its few
+// functions; the app checks again who asks (main.ts).
 import { contextBridge, ipcRenderer } from "electron";
 import {
   type AboutApp,
   CHANNELS,
+  type FindBridge,
+  type FindCount,
   type PageBridge,
   type Screen,
   type ScreenBridge,
 } from "./bridge.ts";
 
-if (location.protocol === "file:") {
+if (location.protocol === "file:" && location.pathname.endsWith("/find.html")) {
+  const bridge: FindBridge = {
+    look: (text, step) => ipcRenderer.send(CHANNELS.findLook, text, step),
+    close: () => ipcRenderer.send(CHANNELS.findClose),
+    onCount: (listener) => {
+      ipcRenderer.on(CHANNELS.findCount, (_event, count: FindCount) =>
+        listener(count),
+      );
+    },
+    onOpen: (listener) => {
+      ipcRenderer.on(CHANNELS.findOpen, (_event, colours) => listener(colours));
+    },
+  };
+  contextBridge.exposeInMainWorld("workstationFind", bridge);
+} else if (location.protocol === "file:") {
   const bridge: ScreenBridge = {
     now: () => ipcRenderer.invoke(CHANNELS.screenNow),
     do: (deed) => ipcRenderer.invoke(CHANNELS.screenDo, deed),

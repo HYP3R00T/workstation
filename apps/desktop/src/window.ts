@@ -17,6 +17,7 @@ import type { Place } from "./arguments.ts";
 import { CHANNELS, type Screen, type ScreenDeed } from "./bridge.ts";
 import { isInstalled, type Step, start, status } from "./command.ts";
 import { CorePage } from "./core-page.ts";
+import { FindBar } from "./find-bar.ts";
 import { guardPage, guardSession } from "./guard.ts";
 import { type CorePackage, install } from "./install.ts";
 import { bringKeys } from "./keys.ts";
@@ -108,7 +109,16 @@ export class CoreWindow {
     const origin = () => this.#page.origin;
     guardSession(page.session, origin, OWN);
     guardPage(page, origin);
-    bringKeys(this.window, page);
+    const top = isOwners ? 0 : LABEL.height;
+    const find = new FindBar(this.window, page, top, OWN);
+    this.window.on("focus", () => {
+      if (!find.focus() && !isOwners) page.focus();
+    });
+    bringKeys(this.window, page, {
+      find: () => {
+        if (!this.#onScreen) find.open();
+      },
+    });
     page.on("render-process-gone", (_event, { reason }) => {
       if (reason === "clean-exit") return;
       this.#onScreen = false;
@@ -165,7 +175,6 @@ export class CoreWindow {
     place();
     this.window.on("resize", place);
     const page = view.webContents;
-    this.window.on("focus", () => page.focus());
     this.window.once("closed", () => page.close());
     page.on("page-title-updated", (_event, title) =>
       this.window.setTitle(`Preview ${host}: ${title}`),
