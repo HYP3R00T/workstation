@@ -10,9 +10,10 @@ import { silentLogger } from "../src/logging/logger.ts";
 import { createEchoProvider } from "../src/providers/echo.ts";
 import { ProviderHost } from "../src/providers/host.ts";
 import { REQUESTS } from "../src/testing/requests.ts";
+import { WORK_TURNS } from "./work.ts";
 
-/** Turns in behaviour.live.ts and requests.live.ts. */
-const TURNS = 5 + REQUESTS.filter(({ real }) => real).length + 1;
+/** Conversations in behaviour.live.ts and requests.live.ts, and those of work.live.ts by how many of them each takes. */
+const TURNS = 5 + REQUESTS.filter(({ real }) => real).length + 1 + WORK_TURNS;
 /** What one turn takes at most, as a rule: some eight calls, each with the whole prompt, and its answers. */
 const TOKENS = { input: 120_000, output: 6_000 };
 
@@ -38,7 +39,7 @@ const most =
     : (TURNS * (TOKENS.input * price.input + TOKENS.output * price.output)) /
       1e6;
 console.log(
-  `${TURNS} conversations with ${model}, in a throwaway Workstation.\n${
+  `As much as ${TURNS} conversations with ${model}, in a throwaway Workstation.\n${
     most === undefined
       ? "Its price is not known here."
       : most === 0
@@ -65,6 +66,7 @@ const { status } = spawnSync(
     "--test-concurrency=1",
     join(here, "behaviour.live.ts"),
     join(here, "requests.live.ts"),
+    join(here, "work.live.ts"),
   ],
   {
     stdio: "inherit",
@@ -73,7 +75,7 @@ const { status } = spawnSync(
       WORKSTATION_LIVE_YES: "1",
       ...(most === undefined
         ? {}
-        : { WORKSTATION_LIVE_MOST: String(most / 2) }),
+        : { WORKSTATION_LIVE_MOST: String(most / 3) }),
     },
   },
 );
