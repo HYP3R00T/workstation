@@ -162,6 +162,7 @@ async function dropSearch(home: Home): Promise<void> {
 async function putBack(home: Home, work: Work): Promise<void> {
   const { root, before, stage } = work;
   const undone = `${stage}-undone`;
+  const empty = `${undone}-machine`;
   if (existsSync(before)) {
     const kept = join(before, "machine");
     for (const name of work.machine)
@@ -177,7 +178,12 @@ async function putBack(home: Home, work: Work): Promise<void> {
     // Out of there for good before it goes.
     for (const folder of [home.core, dirname(home.studios)])
       await flush(folder);
-    await drop(kept);
+    // Away in one step: from another disk its files were copied, and half of them would be taken for all of them.
+    if (existsSync(kept)) {
+      await drop(empty);
+      await rename(kept, empty);
+      await flush(before);
+    }
     if (existsSync(root)) {
       await drop(undone);
       await rename(root, undone);
@@ -185,6 +191,7 @@ async function putBack(home: Home, work: Work): Promise<void> {
     await rename(before, root);
     await flush(dirname(root));
   }
+  await drop(empty);
   await drop(undone);
 }
 
