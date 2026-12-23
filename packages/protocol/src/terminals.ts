@@ -42,3 +42,8 @@ export const TerminalResize = z.object({
 });
 
 export type TerminalResize = z.infer<typeof TerminalResize>;
+
+/** What a shell's live line says: what it wrote, and at last how it ended. */
+export type TerminalEvent =
+  | { type: "output"; data: string }
+  | { type: "exit"; exitCode: number };

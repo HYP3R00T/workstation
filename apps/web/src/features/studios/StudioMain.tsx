@@ -15,7 +15,7 @@ import {
 import { LayoutGridIcon, MessageSquareIcon } from "lucide-react";
 import { useEffect } from "react";
 import { undo } from "./actions.tsx";
-import { retryStudio, useStudios } from "./runtime.ts";
+import { retryStudio, screensToCome, useStudios } from "./runtime.ts";
 import { StudioFrame } from "./StudioFrame.tsx";
 import { select } from "./selection.ts";
 
@@ -26,7 +26,7 @@ export function StudioMain({
   chatOpen: boolean;
   onToggleChat: () => void;
 }) {
-  const { view, loaded } = useStudios();
+  const { list, view, loaded } = useStudios();
   const studio = view === undefined ? undefined : loaded[view.studio];
   // An address that names only the studio opens its first screen.
   const screen =
@@ -56,6 +56,13 @@ export function StudioMain({
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [id]);
+  const info = list?.studios.find((item) => item.id === view?.studio);
+  if (screensToCome(info, studio))
+    return (
+      <p role="status" className="p-4 text-sm text-muted-foreground">
+        Loading its screens…
+      </p>
+    );
   if (view === undefined || studio === undefined || screen === undefined)
     return (
       <Empty

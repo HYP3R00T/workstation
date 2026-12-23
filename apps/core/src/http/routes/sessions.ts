@@ -1,4 +1,4 @@
-// Who is signed in, and the event stream that keeps a client up to date.
+// Who is signed in, and the live line that keeps a client up to date.
 
 import {
   ClientError,
@@ -72,7 +72,7 @@ export function sessionsRoutes({
     // A deleted conversation ends the stream; reconnecting to it gives no conversation.
     if (id !== undefined)
       stream.onClose(
-        await conversation.channels.subscribe(id, send, () => c.res.end()),
+        await conversation.channels.subscribe(id, send, stream.end),
       );
     stream.onClose(
       conversation.store.subscribeWorkspace((workspace) =>

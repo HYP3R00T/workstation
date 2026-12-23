@@ -13,12 +13,12 @@ On SIGTERM or SIGUSR2 Core stops gracefully: no new turn starts, scheduled messa
 - A browser sends a cookie to every port of a computer, so a page an agent serves on `127.0.0.1` receives the sign-in's cookie when it is opened. The cookie alone therefore only reads. The first page opened with a sign-in takes a key (`POST /api/session/page`, given once), keeps it in the storage of its own address, and sends it with every change. The same sign-in cannot be used at another address; a new login link is needed there.
 - The owner token is a random file only the owner can read. A program that can read it may ask for a login link; `mise run login` does. Agents' programs cannot ([Safety](safety.md)).
 - A login link carries a one-time code that lasts five minutes. Opening it gives that browser its own session: an `HttpOnly`, `SameSite=Strict` cookie for 30 days. Core keeps only a hash of it.
-- Sessions are listed in Preferences and can be ended one by one, which also closes that browser's event stream.
+- Sessions are listed in Preferences and can be ended one by one, which also closes that browser's live lines.
 - Attempts are limited to ten a minute. Core answers only its own host names, refuses a change asked for by another site's page, and sends a strict content security policy.
 
 ## Events
 
-A page holds one stream, `GET /api/events?conversation=<id>`. Every connection starts with a `snapshot`: the newest messages, what is happening now and the answer so far. Then:
+A page hears of changes on live lines, `GET /api/events?conversation=<id>`: one for the app, one for each conversation it shows, and one for each open shell. They are WebSockets, because a browser gives all its tabs together six ordinary connections to one address; as event streams, three tabs held them all and a fourth never opened. Core only talks on them; what a page has to say comes as ordinary requests. The terminal client, which has no such limit, reads the same events as a stream. Every connection starts with a `snapshot`: the newest messages, what is happening now and the answer so far. Then:
 
 - `items`: messages added since, each with a number that only grows, so one that arrives twice does no harm.
 - `live`: busy or idle, running tools, queued messages, questions waiting, why the last answer failed.

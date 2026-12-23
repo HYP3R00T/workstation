@@ -1,12 +1,16 @@
-// One shell on Core's machine, drawn with xterm.js: what it writes arrives on an event stream (all it has kept, then
+// One shell on Core's machine, drawn with xterm.js: what it writes arrives on a live line (all it has kept, then
 // each new piece, so a reload loses nothing), keys go back as small posts, and it follows the panel's size.
 
 import { FitAddon } from "@xterm/addon-fit";
 import { Terminal } from "@xterm/xterm";
 import { call } from "@/lib/api.ts";
-import { whileShown } from "@/lib/while-shown.ts";
+import { openLine } from "@/lib/live.ts";
 import "@xterm/xterm/css/xterm.css";
+import type { TerminalEvent } from "@workstation/protocol";
 import { useEffect, useRef } from "react";
+
+/** How often it looks for its shell again, a second apart, after the line is lost. */
+const TRIES = 10;
 
 /** The colours of the page around it, which xterm needs as plain values. */
 function themeOf(element: HTMLElement) {
@@ -83,28 +87,32 @@ export function TerminalView({
     const observer = new ResizeObserver(() => resize());
     observer.observe(element);
     resize();
-    const unfollow = whileShown(() => {
-      const stream = new EventSource(`/api/terminals/${id}/stream`);
-      // Each connection starts with everything the shell has kept, so the screen starts again from blank.
-      stream.addEventListener("open", () => terminal.reset());
-      stream.addEventListener("output", (event) => {
-        const { data } = JSON.parse((event as MessageEvent<string>).data) as {
-          data: string;
-        };
-        terminal.write(data);
+    let unfollow = () => {};
+    let again: ReturnType<typeof setTimeout> | undefined;
+    let tries = 0;
+    const follow = () => {
+      unfollow = openLine<TerminalEvent>(`/api/terminals/${id}/stream`, {
+        // Each connection starts with everything the shell has kept, so the screen starts again from blank.
+        open: () => {
+          tries = 0;
+          terminal.reset();
+        },
+        event: (event) => {
+          if (event.type === "output") terminal.write(event.data);
+          if (event.type !== "exit") return;
+          unfollow();
+          exited.current(event.exitCode);
+        },
+        // A shell that ended with its Core is never found again.
+        lost: () => {
+          tries += 1;
+          if (tries <= TRIES) again = setTimeout(follow, 1000);
+        },
       });
-      stream.addEventListener("exit", (event) => {
-        const { exitCode } = JSON.parse(
-          (event as MessageEvent<string>).data,
-        ) as {
-          exitCode: number;
-        };
-        stream.close();
-        exited.current(exitCode);
-      });
-      return () => stream.close();
-    });
+    };
+    follow();
     return () => {
+      clearTimeout(again);
       unfollow();
       observer.disconnect();
       typed.dispose();

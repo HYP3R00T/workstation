@@ -1,4 +1,4 @@
-// The client side of Core's protocol: one SSE stream for the chosen conversation's live events and the workspace,
+// The client side of Core's protocol: one live line for the chosen conversation's live events and the workspace,
 // HTTP for pages and sends. Choosing another conversation opens a new stream. With no conversation chosen (a new one
 // not yet started) the stream carries only the workspace, providers and preferences.
 //
@@ -20,8 +20,8 @@ import { useCallback, useEffect, useMemo, useReducer, useRef } from "react";
 import { showStudios, studioSaid } from "@/features/studios/runtime.ts";
 import { showWidgetData, showWidgets } from "@/features/widgets/surfaces.ts";
 import { call, compactConversation, create, read, request } from "@/lib/api.ts";
+import { openLine } from "@/lib/live.ts";
 import { holdKey } from "@/lib/page-key.ts";
-import { whileShown } from "@/lib/while-shown.ts";
 import type { Status } from "@/state/connection.ts";
 import { prefillComposer, unsent } from "@/state/prefill.ts";
 import {
@@ -131,7 +131,7 @@ export function useConversation(
       first?: () => void;
       requested: number | undefined;
     }) => {
-      let source: EventSource | undefined;
+      let close = () => {};
       let timer: ReturnType<typeof setTimeout> | undefined;
       let attempt = 0;
       let watchdog: ReturnType<typeof setTimeout> | undefined;
@@ -157,12 +157,10 @@ export function useConversation(
 
       const connect = () => {
         if (app) dispatch({ type: "status", status: "connecting" });
-        const events = new EventSource(url);
-        source = events;
-        // Core pings every 10 seconds. A stream silent for longer is dead even if the browser has not noticed.
+        // Core pings every 10 seconds. A line silent for longer is dead even if the browser has not noticed.
         const lost = () => {
           clearTimeout(watchdog);
-          events.close();
+          close();
           if (app) dispatch({ type: "status", status: "offline" });
           retry();
         };
@@ -170,109 +168,80 @@ export function useConversation(
           clearTimeout(watchdog);
           watchdog = setTimeout(lost, 25_000);
         };
+        const ofApp = (event: ServerEvent) => {
+          switch (event.type) {
+            case "preferences":
+              return dispatch({
+                type: "preferences",
+                preferences: event.preferences,
+              });
+            case "workspace":
+              dispatch({ type: "workspace", workspace: event.workspace });
+              // Without a conversation, the workspace is all there is to wait for.
+              if (requested === undefined || !conversation) {
+                attempt = 0;
+                dispatch({ type: "status", status: "live" });
+              }
+              return;
+            case "providers":
+              return dispatch({ type: "providers", state: event.state });
+            case "studios":
+              return void showStudios(event.list);
+            case "studio":
+              return studioSaid(event.id, event.event);
+            case "widgets":
+              return showWidgets(event.state);
+            case "widget":
+              return showWidgetData(event.id, event.data);
+          }
+        };
+        const ofConversation = (event: ServerEvent) => {
+          switch (event.type) {
+            case "snapshot":
+              attempt = 0;
+              dispatch({
+                type: "snapshot",
+                conversationId: event.conversationId,
+                page: event.page,
+                live: event.live,
+                text: event.text,
+              });
+              for (const message of stateRef.current.outbox)
+                if (message.state === "sending") void post(message);
+              return;
+            case "items":
+              return dispatch({ type: "items", items: event.items });
+            case "live":
+              return dispatch({ type: "live", live: event.live });
+            case "text": {
+              const { generation, offset, text } = event.text;
+              const current = stateRef.current.text;
+              if (offset === 0)
+                return dispatch({ type: "text", text: { generation, text } });
+              if (
+                current?.generation === generation &&
+                current.text.length === offset
+              )
+                return dispatch({
+                  type: "text",
+                  text: { generation, text: current.text + text },
+                });
+              // Out of step: reconnect for a fresh snapshot.
+              clearTimeout(watchdog);
+              close();
+              return retry();
+            }
+          }
+        };
         alive();
-        const on = (
-          type: ServerEvent["type"],
-          handle: (event: ServerEvent) => void,
-        ) =>
-          events.addEventListener(type, (message) => {
+        close = openLine<ServerEvent>(url, {
+          event: (event) => {
             alive();
-            handle(JSON.parse((message as MessageEvent<string>).data));
-          });
-        on("ping", () => {});
-        on(
-          "preferences",
-          (event) =>
-            app &&
-            event.type === "preferences" &&
-            dispatch({ type: "preferences", preferences: event.preferences }),
-        );
-        on("workspace", (event) => {
-          if (!app || event.type !== "workspace") return;
-          dispatch({ type: "workspace", workspace: event.workspace });
-          // Without a conversation, the workspace is all there is to wait for.
-          if (requested === undefined || !conversation) {
-            attempt = 0;
-            dispatch({ type: "status", status: "live" });
-          }
+            if (app) ofApp(event);
+            if (conversation) ofConversation(event);
+          },
+          lost,
         });
-        on(
-          "providers",
-          (event) =>
-            app &&
-            event.type === "providers" &&
-            dispatch({ type: "providers", state: event.state }),
-        );
-        on(
-          "studios",
-          (event) =>
-            app && event.type === "studios" && void showStudios(event.list),
-        );
-        on(
-          "studio",
-          (event) =>
-            app && event.type === "studio" && studioSaid(event.id, event.event),
-        );
-        on(
-          "widgets",
-          (event) =>
-            app && event.type === "widgets" && showWidgets(event.state),
-        );
-        on(
-          "widget",
-          (event) =>
-            app &&
-            event.type === "widget" &&
-            showWidgetData(event.id, event.data),
-        );
-        on("snapshot", (event) => {
-          if (!conversation || event.type !== "snapshot") return;
-          attempt = 0;
-          dispatch({
-            type: "snapshot",
-            conversationId: event.conversationId,
-            page: event.page,
-            live: event.live,
-            text: event.text,
-          });
-          for (const message of stateRef.current.outbox)
-            if (message.state === "sending") void post(message);
-        });
-        on(
-          "items",
-          (event) =>
-            conversation &&
-            event.type === "items" &&
-            dispatch({ type: "items", items: event.items }),
-        );
-        on(
-          "live",
-          (event) =>
-            conversation &&
-            event.type === "live" &&
-            dispatch({ type: "live", live: event.live }),
-        );
-        on("text", (event) => {
-          if (!conversation || event.type !== "text") return;
-          const { generation, offset, text } = event.text;
-          const current = stateRef.current.text;
-          if (offset === 0)
-            return dispatch({ type: "text", text: { generation, text } });
-          if (
-            current?.generation === generation &&
-            current.text.length === offset
-          ) {
-            return dispatch({
-              type: "text",
-              text: { generation, text: current.text + text },
-            });
-          }
-          // Out of step: reconnect for a fresh snapshot.
-          clearTimeout(watchdog);
-          events.close();
-          retry();
-        });
-        events.onerror = lost;
       };
 
       first?.();
@@ -281,7 +250,7 @@ export function useConversation(
       else connect();
       return () => {
         stopped = true;
-        source?.close();
+        close();
         clearTimeout(timer);
         clearTimeout(watchdog);
       };
@@ -293,39 +262,33 @@ export function useConversation(
   // and keeps both on one stream (`split` false).
   useEffect(() => {
     if (split) return;
-    return whileShown(() =>
-      openStream({
-        url: `/api/events?conversation=${requested ?? "none"}`,
-        app: true,
-        conversation: true,
-        first: () => dispatch({ type: "switch", requested, keepStatus: false }),
-        requested,
-      }),
-    );
+    return openStream({
+      url: `/api/events?conversation=${requested ?? "none"}`,
+      app: true,
+      conversation: true,
+      first: () => dispatch({ type: "switch", requested, keepStatus: false }),
+      requested,
+    });
   }, [split, requested, openStream]);
   useEffect(() => {
     if (!split) return;
-    return whileShown(() =>
-      openStream({
-        url: "/api/events?conversation=none",
-        app: true,
-        conversation: false,
-        requested: undefined,
-      }),
-    );
+    return openStream({
+      url: "/api/events?conversation=none",
+      app: true,
+      conversation: false,
+      requested: undefined,
+    });
   }, [split, openStream]);
   useEffect(() => {
     if (!split) return;
     dispatch({ type: "switch", requested, keepStatus: true });
     if (requested === undefined) return;
-    return whileShown(() =>
-      openStream({
-        url: `/api/events?conversation=${requested}`,
-        app: false,
-        conversation: true,
-        requested,
-      }),
-    );
+    return openStream({
+      url: `/api/events?conversation=${requested}`,
+      app: false,
+      conversation: true,
+      requested,
+    });
   }, [split, requested, openStream]);
 
   const send = useCallback(

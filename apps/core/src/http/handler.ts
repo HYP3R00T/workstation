@@ -1,6 +1,6 @@
-// Core's web address: plain HTTP for reads and sends, one SSE stream per client for live events, the login link, and
+// Core's web address: plain HTTP for reads and sends, open lines for live events (a WebSocket for a page), the login link, and
 // the built web app. Every request must name a loopback host (against DNS rebinding), every API call needs a session,
-// and a browser's POST must come from one of Core's own origins (against cross-site requests).
+// and a browser's POST or WebSocket must come from one of Core's own origins (against cross-site requests).
 import { randomBytes } from "node:crypto";
 import { readFile, stat } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
@@ -40,6 +40,7 @@ import { FRAME_POLICY } from "./apart.ts";
 import { Call, SENT } from "./router.ts";
 import { sendMedia } from "./routes/files.ts";
 import { apiRoutes } from "./routes.ts";
+import { wantsSocket } from "./web-socket.ts";
 import { Streams, sendError, sendJson } from "./wire.ts";
 
 export type HttpOptions = {
@@ -299,8 +300,7 @@ export function createHandler(options: HttpOptions) {
         );
       const origin = req.headers.origin;
       if (
-        req.method !== "GET" &&
-        req.method !== "HEAD" &&
+        ((req.method !== "GET" && req.method !== "HEAD") || wantsSocket(req)) &&
         origin !== undefined &&
         !options.origins().includes(origin)
       ) {
@@ -313,6 +313,9 @@ export function createHandler(options: HttpOptions) {
         return await api(req, res, url);
       return await staticFile(req, res, url);
     } catch (error) {
+      // Too late for an answer: a line that was open already ends instead.
+      if (error instanceof RequestError && res.headersSent)
+        return void req.destroy();
       if (error instanceof PreferencesError && error.current !== undefined) {
         return sendJson(res, error.status, {
           error: error.message,
@@ -333,7 +336,7 @@ export function createHandler(options: HttpOptions) {
           500,
           `Core failed to answer this request (error ${errorId}). The details are in Core's log.`,
         );
-      else res.destroy();
+      else req.destroy();
     }
   };
 }

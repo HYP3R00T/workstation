@@ -70,6 +70,16 @@ export const studiosWithScreens = (
 ): StudioInfo[] =>
   (list?.studios ?? []).filter((studio) => studio.parts.includes("screens"));
 
+/** Whether a studio that is on has screens still to come: Core builds them, or this page is loading them. */
+export const screensToCome = (
+  info: StudioInfo | undefined,
+  loaded: LoadedStudio | undefined,
+): boolean =>
+  info?.enabled === true &&
+  info.hasWeb &&
+  info.error === undefined &&
+  loaded?.version === undefined;
+
 /** How a studio's `open` reaches the shell: the app sets it once. */
 export function setStudioNavigator(
   go: (view: StudioView) => void,

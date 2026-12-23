@@ -28,6 +28,7 @@ import { findNativePicker, type NativePicker } from "./files/native-picker.ts";
 import { findPathOpener, type PathOpener } from "./files/open-path.ts";
 import { Terminals } from "./files/terminals.ts";
 import { createHandler } from "./http/handler.ts";
+import { serveSockets } from "./http/web-socket.ts";
 import {
   createLogger,
   type Logger,
@@ -496,6 +497,7 @@ export async function startCore(
           : (options.opener ?? undefined),
     });
     const http = createServer((req, res) => void handler(req, res));
+    const sockets = serveSockets(http, handler);
     server = http;
     await new Promise<void>((resolve, reject) => {
       http.once("error", reject);
@@ -551,6 +553,7 @@ export async function startCore(
           backups.close();
           await terminals.closeAll();
           usageDays.close();
+          sockets.closeAll();
           http.closeAllConnections();
           await new Promise<void>((resolve) => http.close(() => resolve()));
           await runningScheduler.close();

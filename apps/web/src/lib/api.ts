@@ -1,6 +1,6 @@
 // The one way the page calls Core's HTTP API: `request` for the whole answer, `read` for a value where a failure only
 // means there is none, and `call` for a change where only the problem matters. In a component, useFetched
-// (use-fetched.ts) reads a value and keeps it fresh. Event streams use EventSource where they are read.
+// (use-fetched.ts) reads a value and keeps it fresh. Live events come over lib/live.ts.
 
 import { pageHeaders } from "./page-key.ts";
 

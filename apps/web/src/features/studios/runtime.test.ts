@@ -41,7 +41,9 @@ Object.assign(globalThis, {
     body: { append() {} },
   },
 });
-const { retryStudio, showStudios, studioSaid } = await import("./runtime.ts");
+const { retryStudio, screensToCome, showStudios, studioSaid } = await import(
+  "./runtime.ts"
+);
 hooks.deregister();
 
 const studio = (webVersion: number, enabled = true) =>
@@ -83,4 +85,16 @@ test("screens that could not be loaded run again when asked", async () => {
   fake.fail = false;
   await retryStudio("plain");
   assert.deepEqual(fake.runs, ["plain 4", "plain 4"]);
+});
+
+test("a studio's screens are said to come until they are here, or never will be", () => {
+  const here = { version: 3 } as Parameters<typeof screensToCome>[1];
+  assert.equal(screensToCome(studio(3), undefined), true, "being loaded");
+  const building = { ...studio(3), webVersion: undefined } as never;
+  const none = { version: undefined } as Parameters<typeof screensToCome>[1];
+  assert.equal(screensToCome(building, none), true, "being built");
+  assert.equal(screensToCome(studio(3), here), false, "here");
+  assert.equal(screensToCome(studio(3, false), undefined), false, "off");
+  const broken = { ...studio(3), error: "no" };
+  assert.equal(screensToCome(broken, undefined), false, "broken");
 });

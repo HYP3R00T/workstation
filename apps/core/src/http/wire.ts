@@ -1,8 +1,9 @@
-// What every route shares: reading a JSON body, answering in JSON, and keeping an event stream open.
+// What every route shares: reading a JSON body, answering in JSON, and keeping a line open for live events.
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { ErrorBody } from "@workstation/protocol";
 import type { z } from "zod";
 import { RequestError } from "../shared/errors.ts";
+import { acceptSocket, frame, wantsSocket } from "./web-socket.ts";
 
 const MAX_BODY_BYTES = 1024 * 1024;
 const HEARTBEAT_MS = 10_000;
@@ -68,33 +69,70 @@ export function parse<T extends z.ZodType>(
   return result.data;
 }
 
-/** The open event streams of each browser session, so revoking a session also cuts them. */
+/** One open line to a client: a WebSocket for a page, an event stream for a program that asks for one. */
+type Line = {
+  write: (name: string, event: unknown) => void;
+  /** What is written and not yet taken. */
+  waiting: () => number;
+  gone: () => boolean;
+  end: () => void;
+  destroy: () => void;
+  onClose: (then: () => void) => void;
+};
+
+function eventStream(req: IncomingMessage, res: ServerResponse): Line {
+  res.writeHead(200, {
+    "content-type": "text/event-stream; charset=utf-8",
+    "cache-control": "no-store",
+    connection: "keep-alive",
+    "x-accel-buffering": "no",
+  });
+  res.write("retry: 1000\n\n");
+  // A stream that breaks is cleaned up on close; its error must not stop Core.
+  res.on("error", () => {});
+  return {
+    write: (name, event) =>
+      res.write(`event: ${name}\ndata: ${JSON.stringify(event)}\n\n`),
+    waiting: () => res.writableLength,
+    gone: () => res.destroyed || res.writableEnded,
+    end: () => res.end(),
+    destroy: () => res.destroy(),
+    onClose: (then) => req.on("close", then),
+  };
+}
+
+function webSocket(req: IncomingMessage, res: ServerResponse): Line {
+  const { socket, end } = acceptSocket(req, res);
+  return {
+    // Each event names its own type.
+    write: (_, event) => socket.write(frame(JSON.stringify(event))),
+    waiting: () => socket.writableLength,
+    gone: () => socket.destroyed || socket.writableEnded,
+    end,
+    destroy: () => socket.destroy(),
+    onClose: (then) => socket.on("close", then),
+  };
+}
+
+/** The open lines of each browser session, so revoking a session also cuts them. */
 export class Streams {
-  readonly #open = new Map<string, Set<ServerResponse>>();
+  readonly #open = new Map<string, Set<Line>>();
 
   close(sessionId: string): void {
-    for (const res of this.#open.get(sessionId) ?? []) res.destroy();
+    for (const line of this.#open.get(sessionId) ?? []) line.destroy();
     this.#open.delete(sessionId);
   }
 
-  /** Starts a stream with a heartbeat. `send` writes one event; `onClose` runs what it is given once the browser leaves. */
+  /** Opens a line with a heartbeat. `send` writes one event; `onClose` runs what it is given once the client leaves. */
   open(req: IncomingMessage, res: ServerResponse, sessionId: string) {
-    res.writeHead(200, {
-      "content-type": "text/event-stream; charset=utf-8",
-      "cache-control": "no-store",
-      connection: "keep-alive",
-      "x-accel-buffering": "no",
-    });
-    res.write("retry: 1000\n\n");
-    // A stream that breaks is cleaned up on close; its error must not stop Core.
-    res.on("error", () => {});
-    const own = this.#open.get(sessionId) ?? new Set<ServerResponse>();
+    const line = wantsSocket(req) ? webSocket(req, res) : eventStream(req, res);
+    const own = this.#open.get(sessionId) ?? new Set<Line>();
     this.#open.set(sessionId, own);
-    own.add(res);
+    own.add(line);
     const send = (name: string, event: unknown): void => {
-      if (res.destroyed || res.writableEnded) return;
-      if (res.writableLength > MAX_BUFFERED_BYTES) return void res.destroy();
-      res.write(`event: ${name}\ndata: ${JSON.stringify(event)}\n\n`);
+      if (line.gone()) return;
+      if (line.waiting() > MAX_BUFFERED_BYTES) line.destroy();
+      else line.write(name, event);
     };
     const heartbeat = setInterval(
       () => send("ping", { type: "ping" }),
@@ -102,16 +140,16 @@ export class Streams {
     );
     const after: (() => void)[] = [];
     let closed = false;
-    req.on("close", () => {
+    line.onClose(() => {
       closed = true;
       clearInterval(heartbeat);
-      own.delete(res);
+      own.delete(line);
       for (const stop of after) stop();
     });
     const onClose = (stop: () => void): void => {
-      if (closed || res.destroyed) stop();
+      if (closed || line.gone()) stop();
       else after.push(stop);
     };
-    return { send, onClose };
+    return { send, onClose, end: line.end };
   }
 }

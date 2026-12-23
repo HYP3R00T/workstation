@@ -32,14 +32,8 @@ export default defineConfig({
     proxy: {
       "/api": {
         target: core,
-        // When Core stops, end the browser's event stream too, so the page notices at once and reconnects.
-        configure: (proxy) => {
-          proxy.on("proxyRes", (proxyRes, _req, res) => {
-            proxyRes.on("close", () => {
-              if (!res.writableEnded) res.destroy();
-            });
-          });
-        },
+        // The page's live lines.
+        ws: true,
       },
       "/login": { target: core },
     },

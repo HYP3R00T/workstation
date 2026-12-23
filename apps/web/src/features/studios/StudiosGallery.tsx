@@ -7,6 +7,7 @@ import { useShell } from "@/state/shell.ts";
 import {
   openStudio,
   refreshStudios,
+  screensToCome,
   studiosWithScreens,
   useStudios,
 } from "./runtime.ts";
@@ -57,6 +58,7 @@ export function StudiosGallery() {
                 : awake
                   ? "awake"
                   : "asleep";
+              const coming = screensToCome(studio, loaded[studio.id]);
               const open = () =>
                 studio.enabled && screen !== undefined
                   ? openStudio({
@@ -70,6 +72,7 @@ export function StudiosGallery() {
                   <button
                     type="button"
                     onClick={open}
+                    disabled={coming}
                     className="group flex size-full flex-col overflow-hidden rounded-xl bg-card text-left outline-none transition-[box-shadow,transform] hover:-translate-y-px hover:shadow-lg focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     <div
@@ -106,7 +109,9 @@ export function StudiosGallery() {
                           ? "off, turn it on in Preferences"
                           : screen === undefined
                             ? problem === undefined
-                              ? "no screens built"
+                              ? coming
+                                ? "loading its screens…"
+                                : "no screens built"
                               : "its screens did not load"
                             : (studio.folder.split("/").at(-1) ?? studio.id)}
                       </p>

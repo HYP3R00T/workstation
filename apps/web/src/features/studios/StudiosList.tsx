@@ -9,6 +9,7 @@ import { useShell } from "@/state/shell.ts";
 import {
   closeStudio,
   openStudio,
+  screensToCome,
   studiosWithScreens,
   useStudios,
 } from "./runtime.ts";
@@ -168,6 +169,7 @@ export function StudiosList() {
                     <li key={studio.id}>
                       <button
                         type="button"
+                        disabled={screensToCome(studio, loaded[studio.id])}
                         onClick={() =>
                           screen === undefined
                             ? shell.openPreferences("studios")

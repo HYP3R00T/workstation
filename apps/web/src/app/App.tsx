@@ -28,7 +28,11 @@ import { ShortcutSheet } from "@/features/palette/ShortcutSheet.tsx";
 import { Toolbox } from "@/features/panel/Toolbox.tsx";
 import { ProjectPage } from "@/features/projects/ProjectPage.tsx";
 import { SchedulesPage } from "@/features/schedules/SchedulesPage.tsx";
-import { openStudio, useStudios } from "@/features/studios/runtime.ts";
+import {
+  openStudio,
+  screensToCome,
+  useStudios,
+} from "@/features/studios/runtime.ts";
 import { StudioMain } from "@/features/studios/StudioMain.tsx";
 import { StudiosGallery } from "@/features/studios/StudiosGallery.tsx";
 import { WithTerminal } from "@/features/terminal/WithTerminal.tsx";
@@ -284,7 +288,11 @@ function Workbench({ conversation }: { conversation: Conversation }) {
   );
   const studioView =
     studios.view !== undefined &&
-    studios.loaded[studios.view.studio] !== undefined;
+    (studios.loaded[studios.view.studio] !== undefined ||
+      screensToCome(
+        studios.list?.studios.find((item) => item.id === studios.view?.studio),
+        undefined,
+      ));
   const [studioChat, setStudioChatState] = useState(
     () => localStorage.getItem("workstation.studio.chat") === "true",
   );

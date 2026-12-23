@@ -44,9 +44,9 @@ export const Workspace = z.object({
 export type Workspace = z.infer<typeof Workspace>;
 
 /**
- * Events on the one SSE stream, `GET /api/events?conversation=<id>`: the conversation's snapshot and changes, and the
+ * Events on a page's live line, `GET /api/events?conversation=<id>`, a WebSocket (an SSE stream without `upgrade`): the conversation's snapshot and changes, and the
  * workspace, providers and preferences. Without `conversation` it streams the coordinator; with "none", or one that no
- * longer exists, no conversation. The SSE event name is the `type`.
+ * longer exists, no conversation. The `type` names the event.
  */
 export const ServerEvent = z.discriminatedUnion("type", [
   z.object({
@@ -67,7 +67,7 @@ export const ServerEvent = z.discriminatedUnion("type", [
   z.object({ type: z.literal("workspace"), workspace: Workspace }),
   /** The studios: at first, and when one comes, goes or is switched. */
   z.object({ type: z.literal("studios"), list: StudioList }),
-  /** One studio changed, or its Core part sent its screens an event. All come on this stream: a page has few to spare. */
+  /** One studio changed, or its Core part sent its screens an event. */
   z.object({
     type: z.literal("studio"),
     id: z.string(),
