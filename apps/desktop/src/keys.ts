@@ -27,7 +27,7 @@ export function deedOf({ key, control, alt, shift }: Key): Deed | undefined {
 export function bringKeys(
   window: BaseWindow,
   page: WebContents,
-  on: { find: () => void },
+  on: { find: () => void; reload: () => void },
 ): void {
   page.on("before-input-event", (event, input) => {
     if (input.type !== "keyDown") return;
@@ -40,7 +40,7 @@ export function bringKeys(
       page.setZoomLevel(Math.max(page.getZoomLevel() - 0.5, -4));
     else if (deed === "usual") page.setZoomLevel(0);
     else if (deed === "full") window.setFullScreen(!window.isFullScreen());
-    else if (deed === "reload") page.reload();
+    else if (deed === "reload") on.reload();
     else if (deed === "find") on.find();
     else app.quit();
   });

@@ -5,6 +5,7 @@ import { pathToFileURL } from "node:url";
 import {
   BaseWindow,
   BrowserWindow,
+  dialog,
   ImageView,
   screen as monitors,
   nativeImage,
@@ -118,20 +119,66 @@ export class CoreWindow {
       find: () => {
         if (!this.#onScreen) find.open();
       },
+      reload: () => {
+        this.#leaving = "reload";
+        page.reload();
+      },
+    });
+    page.on("did-navigate", () => {
+      this.#leaving = undefined;
+      this.#isAnswered = false;
     });
     page.on("render-process-gone", (_event, { reason }) => {
       if (reason === "clean-exit") return;
       this.#onScreen = false;
       this.#show(crashed);
     });
-    // The page may ask to stay open; the owner said to close.
-    page.on("will-prevent-unload", (event) => event.preventDefault());
+    // The page asks to stay when files wait that were not sent. The owner decides, where it is they who leave; a
+    // preview's page has no say.
+    page.on("will-prevent-unload", (event) => {
+      const how = this.#leaving;
+      this.#leaving = undefined;
+      if (how !== undefined && isOwners && !CoreWindow.mustEnd)
+        void this.#askToLeave(how);
+      else event.preventDefault();
+    });
+    this.window.on("close", () => {
+      if (!this.#isAnswered) this.#leaving = "close";
+    });
     if (isOwners && settings().window?.maximized) this.window.maximize();
     this.window.on("focus", () => {
       if (this.#onScreen && !this.#busy) void this.look();
     });
     if (isOwners) this.window.on("close", () => this.#keepPlace());
     void this.look();
+  }
+
+  /** Set while the app is told to end, by `workstation desktop close` or the computer: nobody may be there to ask. */
+  static mustEnd = false;
+  /** What the owner is doing to the page, when it is not the app that opens another in its place. */
+  #leaving: "close" | "reload" | undefined;
+  #asking = false;
+  /** They said to leave: the page asks once more as it goes, and is not listened to. */
+  #isAnswered = false;
+  onStay: () => void = () => {};
+
+  async #askToLeave(how: "close" | "reload"): Promise<void> {
+    if (this.#asking) return;
+    this.#asking = true;
+    const { response } = await dialog.showMessageBox(this.window, {
+      type: "question",
+      message: "Leave without sending your files?",
+      detail:
+        "You attached files to a message and did not send it. The files will be lost. The text is kept.",
+      buttons: ["Stay", "Leave"],
+      ...{ defaultId: 0, cancelId: 0, noLink: true },
+    });
+    this.#asking = false;
+    if (this.window.isDestroyed()) return;
+    if (response === 0) return this.onStay();
+    this.#isAnswered = true;
+    if (how === "reload") this.contents.reload();
+    else this.window.close();
   }
 
   #keepPlace(): void {

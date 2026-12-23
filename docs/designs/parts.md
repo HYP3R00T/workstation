@@ -85,7 +85,7 @@ node apps/desktop/scripts/pack.ts --to <another folder> --core <the package's fi
 
 - **Opening.** The command starts `program --open`, with `--route=/…` for a page in the app and `--address=http://…` for another Workstation on this computer, such as a preview, and `WORKSTATION_HOME` in its environment. A start while it runs hands these to the one that runs, brings its window to the front and ends. The command passes on only addresses that are in `status`' `addresses`; the app checks again and opens nothing else. A window for another address has storage of its own.
 - **Saying that it runs.** Once it is open it writes `app/desktop/running.json`, `{ "pid": …, "version": … }`, and removes it when it ends. The process with that number must be a program in the app's own folder, or it does not count.
-- **Closing.** SIGTERM asks it to end: it keeps what is typed and quits, as it does when its last window closes. Nothing of it stays, and Core runs on. After 8 seconds it is ended.
+- **Closing.** SIGTERM asks it to end: it keeps what is typed and quits without a question, as it does when its last window closes. Nothing of it stays, and Core runs on. After 8 seconds it is ended.
 - **Signing in.** It runs `workstation login --for desktop --json` and opens the link in its window, which gives it a session of its own. That goes on when the browser version is off, and when Core starts again. When Core answers 401 to the page, or 409 as it asks for its key (`/api/session/page`), it does the same once more. A 403 is not a reason: Core also says that to refuse one thing, and signing in loads the page anew. After the owner signs out it waits for them to ask. No browser can claim that kind of sign-in: only who reads the owner token gets such a link, and agents cannot.
 - **What it keeps** goes in `core/desktop/`, all of it, because its cookies are a sign-in. It opens no debugging port, and starts with none of Chromium's or Node's switches ([Safety](safety.md#the-desktop-app)).
 - **Versions.** The app and Core each state `protocol`. When they differ, the command says which is older and does not open it, and the app says the same when it finds out itself.
@@ -101,6 +101,7 @@ A missing or broken desktop app is never an error for Core.
 - **Keys** a browser would keep for itself reach the page, as commands like any other (`app/window-commands.ts` in the page): a new conversation, the next and the one before, closing what is in front. They exist only in the desktop app.
 - **The page knows the app** through `window.workstationDesktop` (`src/bridge.ts`), which tells the app's version and has two switches: use the graphics card, and start again. A preview's page has them too, and the app refuses it.
 - **Finding text** with Ctrl+F is Chromium's own search, with a bar of the app over the page in the page's colours. The bar is a page of its own, or the search would find what is typed in it, and exists only while it is open.
+- **Files that were not sent** are lost with the page, so closing or reloading asks first. `workstation desktop close` does not ask: nobody may be there.
 - **The graphics card is off** unless the owner turns it on in Preferences: it costs about 100 MB.
 
 ## Memory

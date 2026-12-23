@@ -26,7 +26,7 @@ import type { AgentRef } from "@/state/agents.ts";
 import { usePreferences } from "@/state/preferences.tsx";
 import { onPrefill, takePrefill } from "@/state/prefill.ts";
 import type { SkillRef } from "@/state/skills.ts";
-import { useKeepTyped } from "@/state/typed.ts";
+import { useHoldsFiles, useKeepTyped } from "@/state/typed.ts";
 import { AddMenu } from "./AddMenu.tsx";
 import { AttachedRow } from "./AttachedRow.tsx";
 import { ComposerButtons } from "./ComposerButtons.tsx";
@@ -153,6 +153,7 @@ export function Composer({
   };
   const box = useRef<TokenInputHandle>(null);
   const holds = attached.length + files.length > 0;
+  useHoldsFiles(holds);
   // Text another page left for the next message box, such as Ask agent on a project's GitHub list.
   // biome-ignore lint/correctness/useExhaustiveDependencies: `focusKey` is the trigger.
   useEffect(() => {

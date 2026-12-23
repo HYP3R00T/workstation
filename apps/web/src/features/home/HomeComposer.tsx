@@ -13,7 +13,7 @@ import { SelectionChip } from "@/features/studios/SelectionChip.tsx";
 import { dropSelection, useSelection } from "@/features/studios/selection.ts";
 import { call } from "@/lib/api.ts";
 import { takePrefill } from "@/state/prefill.ts";
-import { useKeepTyped } from "@/state/typed.ts";
+import { useHoldsFiles, useKeepTyped } from "@/state/typed.ts";
 
 /** The composer on the horizon: a message to Athena. Enter hands it to her and opens her conversation. */
 export function HomeComposer({
@@ -28,6 +28,7 @@ export function HomeComposer({
   const [text, setText] = useState(() => takePrefill() ?? "");
   useKeepTyped(text);
   const [images, setImages] = useState<Attached[]>([]);
+  useHoldsFiles(images.length > 0);
   const selection = useSelection();
   const picker = useRef<HTMLInputElement>(null);
   const [sending, setSending] = useState(false);

@@ -47,7 +47,14 @@ function open(place: Place): void {
   const made = new CoreWindow(place);
   windows.set(place.address, made);
   sayRunning(VERSION);
-  made.window.once("closed", () => windows.delete(place.address));
+  made.window.once("closed", () => {
+    windows.delete(place.address);
+    if (isQuitting) app.quit();
+  });
+  made.onStay = () => {
+    again = undefined;
+    isQuitting = false;
+  };
   made.onInstalled = () => void settleIn();
 }
 
@@ -76,15 +83,23 @@ const about = (): AboutApp => {
 };
 const tellAbout = () => owners()?.contents.send(CHANNELS.aboutChanged, about());
 
+/** Set by the owner's wish to open the app again, which the question about unsent files can still stop. */
+let again: (() => void) | undefined;
+/** Asked to quit, which the same question can hold up in one window. */
+let isQuitting = false;
+
 function startAgain(): void {
   const route = owners()?.route();
-  app.relaunch({
-    execPath: nextVersion()?.program ?? process.execPath,
-    args: [
-      "--open",
-      ...(route !== undefined && ROUTE.test(route) ? [`--route=${route}`] : []),
-    ],
-  });
+  again = () =>
+    app.relaunch({
+      execPath: nextVersion()?.program ?? process.execPath,
+      args: [
+        "--open",
+        ...(route !== undefined && ROUTE.test(route)
+          ? [`--route=${route}`]
+          : []),
+      ],
+    });
   app.quit();
 }
 
@@ -161,9 +176,20 @@ function begin(place: Place): void {
     (_event, _args, _folder, said) => void openAsked(placeOf(said)),
   );
   app.on("window-all-closed", () => app.quit());
-  app.on("will-quit", sayEnded);
+  app.on("before-quit", () => {
+    isQuitting = true;
+  });
+  app.on("will-quit", () => {
+    sayEnded();
+    again?.();
+  });
   Menu.setApplicationMenu(null);
   void app.whenReady().then(() => {
+    // Not sooner: Chromium has a handler of its own for this, set while it starts.
+    process.on("SIGTERM", () => {
+      CoreWindow.mustEnd = true;
+      app.quit();
+    });
     answerPages();
     watchVersions();
     void openAsked(place);
