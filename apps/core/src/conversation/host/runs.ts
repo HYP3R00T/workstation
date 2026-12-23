@@ -85,7 +85,7 @@ export class Runs extends HostPart {
       const top = (await mainTree(folder)) ?? folder;
       if (inside(top)) {
         const dev = await devWorktree(folder);
-        if (dev !== undefined)
+        if (dev !== undefined && dev.owners !== true)
           return `${project.name} is changed only in its dev worktree: use ${dev.path} instead of ${top}.`;
       }
       const place = inside(devPath(top)) ? devPath(top) : inside(top) && top;

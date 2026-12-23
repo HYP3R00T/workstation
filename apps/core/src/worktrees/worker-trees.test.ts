@@ -4,7 +4,7 @@ import { access, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { type Checkout, devWorktree, git } from "./checkouts.ts";
+import { type Checkout, type Dev, devWorktree, git } from "./checkouts.ts";
 import { bringIn, closeTree, openTree, ownTree } from "./worker-trees.ts";
 
 const exists = (path: string) =>
@@ -14,7 +14,7 @@ const exists = (path: string) =>
   );
 
 async function repository(
-  run: (dev: Checkout, commit: typeof change) => Promise<void>,
+  run: (dev: Dev, commit: typeof change) => Promise<void>,
 ) {
   const base = await mkdtemp(join(tmpdir(), "workstation-trees-test-"));
   try {
@@ -79,13 +79,38 @@ test("work that is not in dev is never removed", () =>
     await writeFile(join(one.path, "wip.txt"), "wip\n");
     assert.match(await bringIn(dev, one), /It left 1 uncommitted change in/);
     assert.ok(await exists(join(one.path, "wip.txt")));
-    // Uncommitted work in dev itself is not merged over.
+  }));
+
+test("dev in the owner's own folder: workers beside it, and what the owner has there stays", () =>
+  repository(async (side, commit) => {
+    const repo = side.path.replace(/-dev$/, "");
+    await git(repo, ["worktree", "remove", side.path]);
+    await git(repo, ["switch", "-q", "dev"]);
+    const dev = await devWorktree(repo);
+    assert.deepEqual(dev, { path: repo, branch: "dev", owners: true });
+    const one = await ownTree(dev, "1");
+    assert.equal(one.path, `${repo}-dev-1`);
+    // Work of the owner's elsewhere is no hindrance, and is left as it is.
+    await writeFile(join(repo, "mine.txt"), "mine\n");
+    await commit(one, "one.txt", "1\n");
+    assert.match(await bringIn(dev, one), /^Its 1 commit is merged into dev/);
+    assert.equal(await git(repo, ["status", "--porcelain"]), "?? mine.txt");
+    // In the same file git refuses, and nothing is lost on either side.
     const two = await ownTree(dev, "2");
-    await commit(two, "two.txt", "2\n");
-    await writeFile(join(dev.path, "mine.txt"), "mine\n");
-    assert.match(
-      await bringIn(dev, two),
-      /^Not merged into dev: .*uncommitted/,
-    );
+    await commit(two, "a.txt", "2\n");
+    await writeFile(join(repo, "a.txt"), "mine\n");
+    const said = await bringIn(dev, two);
+    assert.match(said, /^Not merged into dev: .*overwritten by merge: a\.txt/);
+    assert.equal(await readFile(join(repo, "a.txt"), "utf8"), "mine\n");
     assert.ok(await exists(two.path));
+    await git(repo, ["checkout", "a.txt"]);
+    // A merge the owner is in the middle of is theirs to end.
+    await git(repo, ["branch", "theirs", "HEAD~1"]);
+    await git(repo, ["switch", "-q", "theirs"]);
+    await rm(join(repo, "mine.txt"));
+    await commit({ path: repo, branch: "theirs" }, "b.txt", "b\n");
+    await git(repo, ["switch", "-q", "dev"]);
+    await git(repo, ["merge", "--no-commit", "--no-ff", "theirs"]);
+    assert.match(await bringIn(dev, two), /^Not merged into dev: /);
+    assert.ok(await exists(join(repo, ".git", "MERGE_HEAD")));
   }));

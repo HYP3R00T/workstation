@@ -1,7 +1,8 @@
 // The dev worktree: one persistent git worktree beside a project's repository, on its own branch (`dev`), where
 // agents make every change. The owner's tree stays as it is. Workers in the same project take turns in it
 // (folder-lock.ts), unless the project gives those that would wait a worktree each (worker-trees.ts), and it is synced from the main tree's branch before new work when it has
-// nothing uncommitted. A change reaches the main tree only by a merge (scripts/merge-dev.ts). The design note is
+// nothing uncommitted. Where `dev` is checked out in the owner's folder itself, that is where changes come together, and
+// every worker gets a worktree of its own. A change reaches the main tree only by a merge (scripts/merge-dev.ts). The design note is
 // docs/designs/athena-and-projects.md.
 
 import { execFile } from "node:child_process";
@@ -14,6 +15,9 @@ import { sandboxOf } from "../fence/sandbox.ts";
 const run = promisify(execFile);
 
 export type Checkout = { path: string; branch: string };
+
+/** Where the dev branch is checked out. `owners`: in the project's own folder, where the owner works too. */
+export type Dev = Checkout & { owners?: true };
 
 /** The dev worktree's branch, the same in every repository. */
 export const DEV_BRANCH = "dev";
@@ -75,17 +79,30 @@ export async function existingDevWorktree(
     : undefined;
 }
 
+/** The folder a branch is checked out in, if it is. */
+async function checkedOut(
+  top: string,
+  branch: string,
+): Promise<string | undefined> {
+  const list = await git(top, ["worktree", "list", "--porcelain"]);
+  const item = list
+    .split("\n\n")
+    .find((one) => one.split("\n").includes(`branch refs/heads/${branch}`));
+  return /^worktree (.+)$/m.exec(item ?? "")?.[1];
+}
+
 /**
  * The dev worktree of the repository `folder` is in: made from the main tree's current commit the first time, the same
- * one after. Undefined when `folder` is not in a git repository with a commit.
+ * one after; or the main tree, when the owner has the dev branch there. Undefined when `folder` is not in a git
+ * repository with a commit.
  */
-export async function devWorktree(
-  folder: string,
-): Promise<Checkout | undefined> {
+export async function devWorktree(folder: string): Promise<Dev | undefined> {
   const top = await mainTree(folder);
   if (top === undefined) return undefined;
   const path = devPath(top);
   const checkout = { path, branch: DEV_BRANCH };
+  if ((await checkedOut(top, DEV_BRANCH)) === top)
+    return { path: top, branch: DEV_BRANCH, owners: true };
   if (await exists(join(path, ".git"))) return checkout;
   try {
     const branchExists = await git(top, [

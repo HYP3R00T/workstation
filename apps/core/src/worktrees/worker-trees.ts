@@ -1,9 +1,16 @@
-// A worktree of its own for a worker that starts while another has the dev worktree: made from dev's last commit, beside
+// A worktree of its own for a worker that starts while another has the dev worktree, or while the owner has the dev
+// branch in the project's folder: made from dev's last commit, beside
 // it, on the branch `worker/<n>`. When the worker reports, its commits are merged into dev and the worktree goes; one
 // that conflicts, or that has work left in it, stays. Nothing here is ever forced, so nothing uncommitted is lost.
 import { access, rmdir } from "node:fs/promises";
 import { basename, join } from "node:path";
-import { type Checkout, DEV_BRANCH, git } from "./checkouts.ts";
+import {
+  type Checkout,
+  DEV_BRANCH,
+  type Dev,
+  devPath,
+  git,
+} from "./checkouts.ts";
 
 const PREFIX = "worker/";
 
@@ -17,9 +24,13 @@ const there = (checkout: Checkout) =>
     () => false,
   );
 
+/** What the worktrees beside the project's folder are named after, and what its workers take turns for. */
+export const besides = (dev: Dev): string =>
+  dev.owners === true ? devPath(dev.path) : dev.path;
+
 /** The worktree of worker `key`, beside the dev worktree. Made when it is not there, and the same one after. */
-export async function ownTree(dev: Checkout, key: string): Promise<Checkout> {
-  const own = { path: `${dev.path}-${key}`, branch: `${PREFIX}${key}` };
+export async function ownTree(dev: Dev, key: string): Promise<Checkout> {
+  const own = { path: `${besides(dev)}-${key}`, branch: `${PREFIX}${key}` };
   await openTree(dev, own);
   return own;
 }
@@ -72,20 +83,56 @@ export async function closeTree(dev: Checkout, own: Checkout): Promise<void> {
   await git(dev.path, ["branch", "-d", own.branch]);
 }
 
+/** The files in which two branches conflict, found without touching any folder. */
+async function conflicts(
+  path: string,
+  ours: string,
+  theirs: string,
+): Promise<string[]> {
+  try {
+    await git(path, ["merge-tree", "--write-tree", ours, theirs]);
+    return [];
+  } catch (error) {
+    const { code, stdout } = error as { code?: number; stdout?: string };
+    // 1 is its answer for a conflict; anything else went wrong.
+    if (code !== 1 || stdout === undefined) throw error;
+    // The tree, then a line for each side of each file, then what happened.
+    const [files = ""] = stdout.split("\n\n");
+    return [
+      ...new Set(
+        files
+          .split("\n")
+          .slice(1)
+          .map((line) => line.slice(line.indexOf("\t") + 1)),
+      ),
+    ];
+  }
+}
+
+/** What git said, without the command it was. */
+const why = (error: unknown): string =>
+  String((error as { stderr?: string }).stderr ?? error)
+    .replace(/^(hint|Aborting).*$/gm, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 400);
+
 /**
  * Merges what a worker committed into dev, and says how it went, for the report its parent reads. Call it while holding
- * the dev worktree's turn.
+ * the turn for dev's folder. What is uncommitted there stays: git refuses a merge that would touch it.
  */
 export async function bringIn(dev: Checkout, own: Checkout): Promise<string> {
   const stays = `Its work stays on the branch ${own.branch}, in ${own.path}`;
-  if ((await dirty(dev.path)) > 0)
-    return `Not merged into ${DEV_BRANCH}: ${dev.path} has uncommitted changes. ${stays}.`;
   const commits = await git(dev.path, [
     "rev-list",
     "--count",
     `${DEV_BRANCH}..${own.branch}`,
   ]);
-  if (commits !== "0")
+  if (commits !== "0") {
+    const files = await conflicts(dev.path, DEV_BRANCH, own.branch);
+    if (files.length > 0)
+      return `Not merged: it conflicts with ${DEV_BRANCH} in ${files.join(", ")}. ${stays}. Message this worker to merge ${DEV_BRANCH} into its branch and settle them; its next report is merged again.`;
+    const head = await git(dev.path, ["rev-parse", own.branch]);
     try {
       await git(dev.path, [
         "-c",
@@ -97,16 +144,15 @@ export async function bringIn(dev: Checkout, own: Checkout): Promise<string> {
         own.branch,
       ]);
     } catch (error) {
-      const files = await git(dev.path, [
-        "diff",
-        "--name-only",
-        "--diff-filter=U",
-      ]).catch(() => "");
-      await git(dev.path, ["merge", "--abort"]).catch(() => undefined);
-      return files === ""
-        ? `Not merged into ${DEV_BRANCH}: ${error instanceof Error ? error.message.split("\n")[0] : "git refused"}. ${stays}.`
-        : `Not merged: it conflicts with ${DEV_BRANCH} in ${files.split("\n").join(", ")}. ${stays}. Message this worker to merge ${DEV_BRANCH} into its branch and settle them; its next report is merged again.`;
+      // Only this merge: the owner may have one of their own there, half done.
+      const open = await git(dev.path, ["rev-parse", "MERGE_HEAD"]).catch(
+        () => "",
+      );
+      if (open === head)
+        await git(dev.path, ["merge", "--abort"]).catch(() => undefined);
+      return `Not merged into ${DEV_BRANCH}: ${why(error)}. ${stays}.`;
     }
+  }
   const left = await dirty(own.path);
   await closeTree(dev, own).catch(() => undefined);
   const what =

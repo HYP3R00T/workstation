@@ -1,5 +1,6 @@
 // Where a project's workers change code: the dev worktree, in turns, or a worktree each when the project lets several
-// work at once. The first one there still gets the dev worktree itself. The git side is worktrees/.
+// work at once. The first one there still gets the dev worktree itself, unless that is the owner's folder. The git side is
+// worktrees/.
 import {
   type Checkout,
   devWorktree,
@@ -11,6 +12,7 @@ import {
   takeTurn,
 } from "../../worktrees/folder-lock.ts";
 import {
+  besides,
   bringIn,
   closeTree,
   isOwn,
@@ -38,7 +40,13 @@ export class WorkerPlaces extends HostPart {
       await takeTurn(folder, key);
       return undefined;
     }
-    if (project.parallel === true && !takeFreeTurn(dev.path, key)) {
+    // The owner's folder is never a worker's: there each has its own, one after the other or all at once.
+    if (dev.owners === true && project.parallel !== true)
+      await takeTurn(besides(dev), key);
+    if (
+      dev.owners === true ||
+      (project.parallel === true && !takeFreeTurn(dev.path, key))
+    ) {
       const own = await ownTree(dev, key);
       this.env.log.info(`project ${project.id}: worktree ${own.path}`);
       return own;
