@@ -29,6 +29,11 @@ export default function activate(ctx: StudioContext) {
   ctx.routes.post("/api/ask", async ({ body }) => ({
     said: await ctx.models.ask(body as string),
   }));
+  ctx.routes.post("/sound", async ({ body }) => {
+    const sound = await ctx.models.speak(body as string);
+    const { text } = await ctx.models.hear(sound, { language: "en" });
+    return { type: sound.type, said: text };
+  });
   ctx.routes.post("/api/decide", ({ body }) =>
     ctx.models.decide(body as string, {
       quick: {

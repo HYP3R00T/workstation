@@ -22,6 +22,8 @@ export type BackgroundPurpose =
   | "notes"
   | "learning"
   | "decisions"
+  /** Dictation and reading aloud. */
+  | "sound"
   /** A studio's Core part asked, by its name. */
   | { studio: string };
 

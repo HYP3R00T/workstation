@@ -215,6 +215,16 @@ function context(): StudioContext {
       ask: (prompt, options) => core.ask("ask", { prompt, ...options }),
       decide: async (about, questions) =>
         (await core.ask("decide", { about, questions })) as never,
+      hear: ({ data, type }, options) =>
+        core.ask("hear", {
+          sound: Buffer.from(data).toString("base64"),
+          type,
+          ...options,
+        }),
+      speak: async (text, options) => {
+        const { sound, type } = await core.ask("speak", { text, ...options });
+        return { data: new Uint8Array(Buffer.from(sound, "base64")), type };
+      },
     },
     storage: {
       read: async (name, fallback) => {

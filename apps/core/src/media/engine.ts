@@ -32,6 +32,12 @@ export type Hearing = {
   signal: AbortSignal;
 };
 
+export type Speaking = {
+  /** By the engine's own name for it; absent, its usual one. */
+  voice?: string | undefined;
+  signal: AbortSignal;
+};
+
 export type Engine = {
   id: string;
   name: string;
@@ -41,6 +47,14 @@ export type Engine = {
     /** It costs nothing: it runs on this computer. */
     free: boolean;
     run(sound: Sound, options: Hearing): Promise<Heard>;
+  };
+  speaks?: {
+    /** Dollars for a million letters. */
+    price?: number | undefined;
+    free: boolean;
+    /** The most letters it takes at once: a longer text is read in parts. */
+    most?: number;
+    run(text: string, options: Speaking): Promise<Sound & { cost?: number }>;
   };
 };
 
@@ -68,26 +82,109 @@ export function typeOf(path: string): string | undefined {
   return Object.entries(ENDINGS).find(([, one]) => one === ending)?.[0];
 }
 
-/** How long a WAV file plays, in seconds; undefined for anything else. */
-export function wavSeconds({ data }: Sound): number | undefined {
+/** The samples of a WAV and how they are written; undefined for anything else. */
+function samplesOf({ data }: Sound) {
   const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
   const tag = (at: number) =>
     at + 4 <= data.byteLength
       ? String.fromCharCode(...data.subarray(at, at + 4))
       : "";
   if (tag(0) !== "RIFF" || tag(8) !== "WAVE") return undefined;
-  let perSecond = 0;
+  let format: Uint8Array | undefined;
   for (let at = 12; at + 8 <= data.byteLength; ) {
-    const size = view.getUint32(at + 4, true);
-    if (tag(at) === "fmt " && at + 20 <= data.byteLength)
-      perSecond = view.getUint32(at + 16, true);
-    if (tag(at) === "data")
-      return perSecond === 0
-        ? undefined
-        : Math.min(size, data.byteLength - at - 8) / perSecond;
+    // One that was written as it was made may not know its size.
+    const size = Math.min(
+      view.getUint32(at + 4, true),
+      data.byteLength - at - 8,
+    );
+    if (tag(at) === "fmt ") format = data.subarray(at, at + 8 + size);
+    if (tag(at) === "data" && format !== undefined && format.length >= 20)
+      return {
+        format,
+        perSecond: new DataView(
+          format.buffer,
+          format.byteOffset,
+          format.byteLength,
+        ).getUint32(16, true),
+        samples: data.subarray(at + 8, at + 8 + size),
+      };
     at += 8 + size + (size % 2);
   }
   return undefined;
+}
+
+/** Sounds one after another as one: WAVs of one format, or MP3s, which only follow each other. */
+export function joined(sounds: readonly Sound[]): Sound {
+  const [first] = sounds;
+  if (first === undefined) throw new Error("There is no sound.");
+  if (sounds.length === 1) return first;
+  const parts = sounds.map(samplesOf);
+  const format = parts[0]?.format;
+  if (format === undefined) {
+    if (first.type !== "audio/mpeg")
+      throw new Error(`Sounds of ${first.type} cannot be joined.`);
+    return { type: first.type, data: Buffer.concat(sounds.map((s) => s.data)) };
+  }
+  const samples = Buffer.concat(
+    parts.map((part) => {
+      if (part === undefined || !Buffer.from(part.format).equals(format))
+        throw new Error("The parts are not of one format.");
+      return part.samples;
+    }),
+  );
+  const head = Buffer.alloc(12);
+  head.write("RIFF", 0);
+  head.writeUInt32LE(4 + format.length + 8 + samples.length, 4);
+  head.write("WAVE", 8);
+  const data = Buffer.alloc(8);
+  data.write("data", 0);
+  data.writeUInt32LE(samples.length, 4);
+  return {
+    type: first.type,
+    data: Buffer.concat([head, format, data, samples]),
+  };
+}
+
+/** A text in parts of at most `most` letters, cut after a paragraph, a sentence or a word. */
+export function inParts(text: string, most: number): string[] {
+  const parts: string[] = [];
+  let rest = text.trim();
+  while (rest.length > most) {
+    const piece = rest.slice(0, most);
+    const cut = [
+      /\n\s*\n(?!.*\n\s*\n)/s,
+      /[.!?।]\s(?!.*[.!?।]\s)/s,
+      /\s(?!.*\s)/s,
+    ]
+      .map((mark) => mark.exec(piece))
+      .find((found) => found !== null && found.index > most / 4);
+    const at = cut ? cut.index + 1 : most;
+    parts.push(rest.slice(0, at).trim());
+    rest = rest.slice(at).trim();
+  }
+  return rest === "" ? parts : [...parts, rest];
+}
+
+/** What a file of sound is, by how it starts; undefined when it is none of these. */
+export function soundType(data: Uint8Array): string | undefined {
+  const start = Buffer.from(data.subarray(0, 12)).toString("latin1");
+  if (start.startsWith("RIFF") && start.endsWith("WAVE")) return "audio/wav";
+  if (start.startsWith("OggS")) return "audio/ogg";
+  if (start.startsWith("fLaC")) return "audio/flac";
+  if (
+    start.startsWith("ID3") ||
+    (data[0] === 0xff && ((data[1] ?? 0) & 0xe0) === 0xe0)
+  )
+    return "audio/mpeg";
+  return undefined;
+}
+
+/** How long a WAV file plays, in seconds; undefined for anything else. */
+export function wavSeconds(sound: Sound): number | undefined {
+  const found = samplesOf(sound);
+  return found === undefined || found.perSecond === 0
+    ? undefined
+    : found.samples.length / found.perSecond;
 }
 
 /** Fails with what a service said, without the key should it repeat it. */
@@ -100,4 +197,19 @@ export async function refused(
   throw new Error(
     `${new URL(response.url).host} answered ${response.status}${plain === "" ? "" : `: ${plain}`}`,
   );
+}
+
+/** The most sound one answer may hold. */
+const MOST_SOUND = 500 * 1024 * 1024;
+
+/** The sound a service answers with. */
+export async function soundIn(response: Response): Promise<Uint8Array> {
+  const parts: Uint8Array[] = [];
+  let size = 0;
+  for await (const part of response.body ?? []) {
+    size += part.length;
+    if (size > MOST_SOUND) throw new Error("It sent too much.");
+    parts.push(part);
+  }
+  return Buffer.concat(parts);
 }

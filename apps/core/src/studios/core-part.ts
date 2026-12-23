@@ -9,6 +9,7 @@ import { closed } from "../fence/fence.ts";
 import { limitNetwork } from "../fence/network.ts";
 import { onRefused } from "../fence/sandbox.ts";
 import type { Logger } from "../logging/logger.ts";
+import type { Media } from "../media/media.ts";
 import { messageOf } from "../shared/errors.ts";
 import { asksOf, buildsOf, environmentFor, sandboxFor } from "./asks.ts";
 import { buildCore } from "./build.ts";
@@ -34,6 +35,7 @@ type CorePartOptions = {
   /** Its own folder among Core's, for builds, caches and what is temporary. */
   scratch: string;
   conversations: ConversationHost;
+  media: Media;
   /** The values of its settings now. */
   settings(): Record<string, SettingValue>;
   log: Logger;
@@ -290,7 +292,7 @@ export class CorePart {
             );
           return this.#options.use(use, args);
         },
-        ...studioModels(conversations, manifest.name),
+        ...studioModels(conversations, this.#options.media, manifest.name),
       },
       print: (line) => log.info(`studio ${id}: ${line}`),
       stuckMs: this.#options.stuckMs,

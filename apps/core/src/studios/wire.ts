@@ -9,6 +9,7 @@ import type {
   StudioRequest,
   StudioTool,
 } from "@workstation/studio-api";
+import type { Turn } from "../media/engine.ts";
 
 type SettingValue = string | number | boolean;
 
@@ -91,6 +92,15 @@ export type CoreSide = {
     about: string;
     questions: Record<string, StudioQuestion>;
   }): Promise<Record<string, StudioAnswer>>;
+  /** Sound crosses as base64. */
+  hear(input: { sound: string; type: string; language?: string }): Promise<{
+    text: string;
+    turns?: Turn[];
+  }>;
+  speak(input: {
+    text: string;
+    voice?: string;
+  }): Promise<{ sound: string; type: string }>;
 };
 
 type Failure = { message: string; stack?: string };

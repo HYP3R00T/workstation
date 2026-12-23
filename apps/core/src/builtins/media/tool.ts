@@ -1,5 +1,7 @@
-// The tools for sound: `transcribe` writes down what is said in a file. The engine is the owner's choice, in
+// The tools for sound: `transcribe` writes down what is said in a file, and `speak` reads a text aloud into one. The engine is the owner's choice, in
 // Preferences, Sound (../../media/media.ts).
+
+import type { MediaJob } from "@workstation/protocol";
 import {
   defineExtension,
   defineTool,
@@ -7,8 +9,8 @@ import {
 } from "../../engine/durable.ts";
 import { obj, opt, str } from "../../engine/schema.ts";
 import type { Turn } from "../../media/engine.ts";
-import { typeOf } from "../../media/engine.ts";
-import type { Media } from "../../media/media.ts";
+import { endingOf, typeOf, wavSeconds } from "../../media/engine.ts";
+import { costOnly, type Media } from "../../media/media.ts";
 import { messageOf } from "../../shared/errors.ts";
 import type { ToolGroupEntry } from "../../tools/catalog.ts";
 
@@ -24,17 +26,7 @@ const refusal = (why: string): ToolExecutionResult<never> => ({
   isError: true as const,
 });
 
-/** A cost, as the engine counts none of a model's tokens. */
-const usageOf = (total: number) => ({
-  usage: {
-    input: 0,
-    output: 0,
-    cacheRead: 0,
-    cacheWrite: 0,
-    totalTokens: 0,
-    cost: { input: total, output: 0, cacheRead: 0, cacheWrite: 0, total },
-  },
-});
+const usageOf = (total: number) => ({ usage: costOnly(total) });
 
 const clock = (seconds: number): string => {
   const whole = Math.floor(seconds);
@@ -114,34 +106,114 @@ const transcribe = defineTool({
   },
 });
 
-export function mediaGroup(): ToolGroupEntry {
-  return {
-    id: "media",
-    name: "Sound",
-    description: "Write down what is said in a recording.",
-    kind: "builtin",
-    needsFolder: true,
-    blockedBy: () =>
-      mediaTools.media === undefined
-        ? "Core is still starting: try again in a moment"
-        : mediaTools.media.missing("hears"),
-    tools: [
-      {
-        name: transcribe.name,
-        label: "Write down speech",
-        description: "Turn a recording into text.",
-        enabledByDefault: true,
-        card: {
-          use: "A call, an interview or a voice note.",
-          avoid: "Music, or a video that has a transcript already.",
-        },
-      },
-    ],
-    changes: { [transcribe.name]: "folder" },
-    extension: defineExtension({
-      name: "workstation-media",
-      tools: [transcribe],
+const speak = defineTool({
+  name: "speak",
+  deferred: true,
+  description:
+    "Read a text aloud into a sound file, for narration or something to listen to. Write it as it is spoken: numbers and signs in words, no Markdown.",
+  parameters: obj({
+    text: str({ minLength: 1, maxLength: 100_000 }),
+    to: str({
+      description:
+        "Where to save it, such as narration/intro.wav. Its ending becomes that of the sound made.",
+      minLength: 1,
     }),
-    registrations: [transcribe],
-  };
-}
+    voice: opt(
+      str({
+        description: "Another voice, by the engine's own name for it.",
+        maxLength: 200,
+      }),
+    ),
+  }),
+  subject: ({ to }) => ({ path: to }),
+  execute: async ({ text, to, voice }, api, context) => {
+    const { env } = api;
+    const { media } = mediaTools;
+    if (env === undefined || media === undefined)
+      return refusal("There is no folder to work in.");
+    try {
+      const sound = await media.speak(text, {
+        voice,
+        signal: context.abortSignal,
+        by: { conversation: Number(api.conversationId) },
+      });
+      const path = `${to.replace(/\.(wav|mp3|ogg|flac|m4a)$/i, "")}.${endingOf(sound.type)}`;
+      const wrote = await env.writeFile(path, sound.data, context);
+      if (!wrote.ok)
+        return {
+          ...refusal(`Could not save ${path}: ${wrote.error.message}`),
+          ...usageOf(sound.cost),
+        };
+      const seconds = wavSeconds(sound);
+      return {
+        output: [
+          {
+            type: "text" as const,
+            text: `Saved ${path}, read by ${sound.by}${seconds === undefined ? "" : `: ${seconds.toFixed(1)} seconds`}.`,
+          },
+        ],
+        ...usageOf(sound.cost),
+      };
+    } catch (error) {
+      return refusal(messageOf(error));
+    }
+  },
+});
+
+/** A group of its own for each, as either can lack its engine. */
+const group = (
+  id: string,
+  job: MediaJob,
+  tool: typeof transcribe | typeof speak,
+  words: Pick<ToolGroupEntry, "name" | "description"> & {
+    label: string;
+    does: string;
+    card: { use: string; avoid: string };
+  },
+): ToolGroupEntry => ({
+  id,
+  name: words.name,
+  description: words.description,
+  kind: "builtin",
+  needsFolder: true,
+  blockedBy: () =>
+    mediaTools.media === undefined
+      ? "Core is still starting: try again in a moment"
+      : mediaTools.media.missing(job),
+  tools: [
+    {
+      name: tool.name,
+      label: words.label,
+      description: words.does,
+      enabledByDefault: true,
+      card: words.card,
+    },
+  ],
+  changes: { [tool.name]: "folder" },
+  extension: defineExtension({ name: `workstation-${id}`, tools: [tool] }),
+  registrations: [tool],
+});
+
+export const hearingGroup = (): ToolGroupEntry =>
+  group("hearing", "hears", transcribe, {
+    name: "Speech to text",
+    description: "Write down what is said in a recording.",
+    label: "Write down speech",
+    does: "Turn a recording into text.",
+    card: {
+      use: "A call, an interview or a voice note.",
+      avoid: "Music, or a video that has a transcript already.",
+    },
+  });
+
+export const speakingGroup = (): ToolGroupEntry =>
+  group("speaking", "speaks", speak, {
+    name: "Text to speech",
+    description: "Read a text aloud into a sound file.",
+    label: "Read aloud",
+    does: "Turn a text into a recording.",
+    card: {
+      use: "Narration for a video, or something to listen to.",
+      avoid: "An answer the person reads in the chat.",
+    },
+  });

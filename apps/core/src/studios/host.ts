@@ -20,6 +20,7 @@ import type {
 import type { StudioManifest, StudioRequest } from "@workstation/studio-api";
 import type { ConversationHost } from "../conversation/host.ts";
 import type { Logger } from "../logging/logger.ts";
+import type { Media } from "../media/media.ts";
 import type { SecretStore } from "../secrets/store.ts";
 import { messageOf, RequestError } from "../shared/errors.ts";
 import { given } from "../shared/given.ts";
@@ -77,6 +78,7 @@ type StudioHostOptions = StudioTiming & {
   /** Which are switched on, and the extra folders. */
   config: string;
   conversations: ConversationHost;
+  media: Media;
   secrets: SecretStore;
   log: Logger;
 } & Bringing;

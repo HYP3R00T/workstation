@@ -292,6 +292,24 @@ export type StudioModels = {
     about: string,
     questions: Record<Name, StudioQuestion>,
   ): Promise<Record<Name, StudioAnswer>>;
+  /** Writes down what is said in a sound, with the engine the person chose. It fails while they have none. */
+  hear(
+    sound: StudioSound,
+    options?: { /** Such as `en` or `hi`. */ language?: string },
+  ): Promise<{
+    text: string;
+    /** Who said what and when, in seconds, from an engine that tells. */
+    turns?: { start: number; end: number; speaker?: string; text: string }[];
+  }>;
+  /** Reads a text aloud, with the engine the person chose. */
+  speak(text: string, options?: { voice?: string }): Promise<StudioSound>;
+};
+
+/** Sound as it is in a file. */
+export type StudioSound = {
+  data: Uint8Array;
+  /** Such as `audio/wav`. */
+  type: string;
 };
 
 /** Long work that Activity shows with Stop, and that goes on after a restart. */

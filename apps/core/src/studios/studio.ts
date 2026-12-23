@@ -14,6 +14,7 @@ import type {
 import type { StudioManifest, StudioUse } from "@workstation/studio-api";
 import type { ConversationHost } from "../conversation/host.ts";
 import type { Logger } from "../logging/logger.ts";
+import type { Media } from "../media/media.ts";
 import { RequestError } from "../shared/errors.ts";
 import { given } from "../shared/given.ts";
 import type { Yeses } from "../storage/yeses.ts";
@@ -53,6 +54,7 @@ type StudioOptions = {
   config: StudioConfig;
   settings: StudioSettings;
   conversations: ConversationHost;
+  media: Media;
   log: Logger;
   /** Why the studio.json in a folder cannot be read, if it cannot. */
   unreadable(folder: string): string | undefined;
@@ -103,6 +105,7 @@ export class Studio {
       dataFolder: this.dataFolder,
       scratch: join(options.sandboxes, `studio-${manifest.id}`),
       conversations: options.conversations,
+      media: options.media,
       settings: () => options.settings.values(this.manifest),
       log: options.log,
       problems: this.problems,

@@ -1,13 +1,20 @@
 // Speech to text through each kind of engine, each a stand-in, with what it costs and what holds it back.
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, stat } from "node:fs/promises";
+import { mkdtemp, readFile, stat, writeFile } from "node:fs/promises";
 import { createServer, type IncomingMessage } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
-import { elevenLabsHears, turnsOf } from "./elevenlabs.ts";
-import { type Sound, typeOf, wavSeconds } from "./engine.ts";
+import { elevenLabsHears, elevenLabsSpeaks, turnsOf } from "./elevenlabs.ts";
+import {
+  inParts,
+  joined,
+  type Sound,
+  soundType,
+  typeOf,
+  wavSeconds,
+} from "./engine.ts";
 import { type By, Media } from "./media.ts";
 
 /** A second of silence as a WAV. */
@@ -30,7 +37,7 @@ const silence = (seconds = 1): Sound => {
 
 type Got = { url: string; headers: IncomingMessage["headers"]; body: string };
 /** A service that answers everything the same, and what it got. */
-async function service(answer: object, status = 200) {
+async function service(answer: object | Uint8Array, status = 200) {
   const got: Got[] = [];
   const server = createServer(async (request, response) => {
     const chunks: Buffer[] = [];
@@ -41,7 +48,9 @@ async function service(answer: object, status = 200) {
       body: Buffer.concat(chunks).toString("latin1"),
     });
     response.writeHead(status, { "content-type": "application/json" });
-    response.end(JSON.stringify(answer));
+    response.end(
+      answer instanceof Uint8Array ? answer : JSON.stringify(answer),
+    );
   });
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
   after(() => server.close());
@@ -225,4 +234,75 @@ test("sound is known by its ending, and a WAV says how long it is", () => {
     wavSeconds({ data: Buffer.from("RIFF"), type: "audio/wav" }),
     undefined,
   );
+});
+
+test("a program speaks: it reads the text and writes the sound", async () => {
+  const { media, path } = await open();
+  await media.save("mine", {
+    name: "Mine",
+    kind: "program",
+    speaks: { command: 'cp "$VOICE" "$OUT"; cat > /dev/null' },
+  });
+  assert.equal(media.info().using.hears, undefined);
+  const voice = `${path}.wav`;
+  await writeFile(voice, silence(2).data);
+  const sound = await media.speak("Hello", { voice, by: undefined });
+  assert.deepEqual([sound.type, wavSeconds(sound)], ["audio/wav", 2]);
+  await assert.rejects(
+    media.speak("Hello", { voice: "/dev/null", by: undefined }),
+    /wrote no sound/,
+  );
+});
+
+test("a long text goes to an address in parts, and comes back as one sound", async () => {
+  const { media, costs } = await open();
+  const { address, got } = await service(silence(1).data);
+  await media.save("there", {
+    name: "There",
+    kind: "server",
+    address,
+    speaks: { voice: "ana", price: 10 },
+  });
+  const text = "One sentence of forty letters or about. ".repeat(250).trim();
+  const sound = await media.speak(text, { by: undefined });
+  assert.equal(got.length, 3);
+  assert.equal(got[0]?.url, "/v1/audio/speech");
+  const bodies = got.map(({ body }) => JSON.parse(body));
+  assert.ok(bodies.every(({ input }) => /^One .*about\.$/.test(input)));
+  assert.equal(bodies[0].voice, "ana");
+  assert.equal(wavSeconds(sound), 3);
+  assert.equal(costs[0]?.toFixed(3), "0.100");
+});
+
+test("ElevenLabs speaks with the voice named", async () => {
+  const { address, got } = await service(Buffer.from("ID3 sound"));
+  const sound = await elevenLabsSpeaks(
+    "k3y",
+    "eleven_v4",
+    address,
+  )("Hello", { voice: "v/1", signal: AbortSignal.timeout(5000) });
+  assert.equal(sound.type, "audio/mpeg");
+  assert.equal(
+    got[0]?.url,
+    "/v1/text-to-speech/v%2F1?output_format=mp3_44100_128",
+  );
+  assert.deepEqual(JSON.parse(got[0]?.body ?? ""), {
+    text: "Hello",
+    model_id: "eleven_v4",
+  });
+});
+
+test("texts are cut at a sentence, and sounds of one format are joined", () => {
+  assert.deepEqual(inParts("One two. Three four. Five", 21), [
+    "One two. Three four.",
+    "Five",
+  ]);
+  assert.deepEqual(inParts("a".repeat(5), 2), ["aa", "aa", "a"]);
+  assert.equal(wavSeconds(joined([silence(1), silence(2)])), 3);
+  assert.throws(
+    () =>
+      joined([silence(1), { data: Buffer.from("ID3"), type: "audio/mpeg" }]),
+    /not of one format/,
+  );
+  assert.equal(soundType(Buffer.from("hello, not sound")), undefined);
 });

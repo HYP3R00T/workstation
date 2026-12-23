@@ -1,9 +1,19 @@
 // ElevenLabs, whose API is its own. It tells speakers apart and says when each word was said, which a call needs.
 // Read from its API reference on 2026-12-23.
-import { type Engine, endingOf, refused, type Turn } from "./engine.ts";
+import {
+  type Engine,
+  endingOf,
+  refused,
+  soundIn,
+  type Turn,
+} from "./engine.ts";
 
 export const ELEVENLABS = "https://api.elevenlabs.io";
 export const ELEVENLABS_HEARS = { model: "scribe_v3", price: 0.2 };
+export const ELEVENLABS_SPEAKS = { model: "eleven_v4", price: 80 };
+/** The most letters at once: its older models take far fewer. */
+export const elevenLabsMost = (model: string): number =>
+  model.startsWith("eleven_v4") ? 40_000 : 5000;
 
 type Word = {
   text: string;
@@ -73,5 +83,28 @@ export const elevenLabsHears = (
       turns,
       ...(seconds === undefined ? {} : { seconds }),
     };
+  };
+};
+
+export const elevenLabsSpeaks = (
+  key: string,
+  model: string,
+  address = ELEVENLABS,
+): NonNullable<Engine["speaks"]>["run"] => {
+  return async (text, { voice, signal }) => {
+    if (voice === undefined)
+      throw new Error("It needs the ID of one of its voices.");
+    const response = await fetch(
+      `${address}/v1/text-to-speech/${encodeURIComponent(voice)}?output_format=mp3_44100_128`,
+      {
+        method: "POST",
+        headers: { "content-type": "application/json", "xi-api-key": key },
+        body: JSON.stringify({ text, model_id: model }),
+        redirect: "error",
+        signal,
+      },
+    );
+    if (!response.ok) return refused(response, key);
+    return { data: await soundIn(response), type: "audio/mpeg" };
   };
 };

@@ -33,6 +33,7 @@ import { type ReactNode, useEffect, useState } from "react";
 import { Markdown } from "@/components/Markdown.tsx";
 import { CardView } from "@/features/cards/CardView.tsx";
 import { cardFrom } from "@/features/cards/card.ts";
+import { ReadAloud } from "@/features/media/ReadAloud.tsx";
 import { shownWidget, WidgetInChat } from "@/features/widgets/WidgetInChat.tsx";
 import { askedTrace } from "@/state/trace.ts";
 import { ActivityMessage } from "./ActivityMessage.tsx";
@@ -332,6 +333,7 @@ export function AgentTurn({
       {working || last === undefined ? null : (
         <MessageFooter className="-mt-1 -ml-1.5 gap-0.5 px-0">
           {words === "" ? null : <CopyAction text={words} />}
+          {words === "" ? null : <ReadAloud text={words} />}
           {conversationId === undefined ? null : (
             <IconButton
               className="text-muted-foreground"

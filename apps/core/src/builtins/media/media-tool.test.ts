@@ -1,6 +1,6 @@
 // The `transcribe` tool and dictation, through a running Core with a program as the engine.
 import assert from "node:assert/strict";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { cp, mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import type {
@@ -74,6 +74,54 @@ test("the message box sends sound and gets its text", async () => {
     text: "heard: hello",
   });
   assert.equal((await send("text/plain")).status, 415);
+});
+
+test("an agent, the page and a studio have a text read aloud", async () => {
+  const { body } = await s.request<MediaInfo>(
+    "PUT",
+    "/api/media/engines/voice",
+    {
+      name: "Voice",
+      kind: "program",
+      speaks: {
+        command: '(printf "RIFF0000WAVE"; cat) > "$OUT"',
+      },
+    },
+  );
+  assert.deepEqual(body.using, { hears: "mine", speaks: "voice" });
+  const said = await s.tool(id, "speak", {
+    text: "Hello there",
+    to: "intro.mp3",
+  });
+  assert.match(said.text, /Saved intro\.wav, read by Voice/);
+  assert.equal(
+    await readFile(join(folder, "intro.wav"), "utf8"),
+    "RIFF0000WAVEHello there",
+  );
+  const read = await fetch(`${s.core.url}/api/media/speak`, {
+    method: "POST",
+    headers: {
+      cookie: s.cookie,
+      origin: s.core.url,
+      "content-type": "application/json",
+    },
+    body: JSON.stringify({ text: "Yes" }),
+  });
+  assert.equal(read.headers.get("content-type"), "audio/wav");
+  assert.equal(await read.text(), "RIFF0000WAVEYes");
+
+  await cp(
+    join(import.meta.dirname, "../../studios/fixtures/site"),
+    join(s.core.data.studioCode, "site"),
+    { recursive: true },
+  );
+  await s.request("PUT", "/api/studio-folders", { folders: [] });
+  await s.request("PUT", "/api/studios/site", { enabled: true });
+  const studio = await s.request("POST", "/api/studios/site/api/sound", "Hey");
+  assert.deepEqual(studio.body, {
+    type: "audio/wav",
+    said: "heard: RIFF0000WAVEHey",
+  });
 });
 
 test("turns are written with their time and speaker", () => {

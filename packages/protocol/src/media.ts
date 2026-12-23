@@ -5,7 +5,12 @@ const EngineUse = z.object({
   model: z.string().trim().max(200).optional(),
   /** For a program: a line for bash. */
   command: z.string().trim().max(4000).optional(),
-  /** Dollars for an hour of sound. Absent, it is not known, or it is free. */
+  /** For speaking: a voice, by the engine's own name for it. */
+  voice: z.string().trim().max(200).optional(),
+  /**
+   * Dollars for an hour of sound that is heard, or a million letters that are spoken. Absent, it is not known, or it is
+   * free.
+   */
   price: z.number().min(0).max(1000).optional(),
 });
 
@@ -23,6 +28,8 @@ export const MediaEngine = z.object({
   key: z.boolean(),
   /** Speech to text. */
   hears: EngineUse.optional(),
+  /** Text to speech. */
+  speaks: EngineUse.optional(),
 });
 
 export type MediaEngine = z.infer<typeof MediaEngine>;
@@ -30,7 +37,10 @@ export type MediaEngine = z.infer<typeof MediaEngine>;
 /** `GET /api/media`: the engines there are, and the one each job goes to. */
 export const MediaInfo = z.object({
   engines: z.array(MediaEngine),
-  using: z.object({ hears: z.string().optional() }),
+  using: z.object({
+    hears: z.string().optional(),
+    speaks: z.string().optional(),
+  }),
 });
 
 export type MediaInfo = z.infer<typeof MediaInfo>;
@@ -42,11 +52,12 @@ export const SaveEngine = z.object({
   address: z.url({ protocol: /^https?$/ }).optional(),
   key: z.string().trim().max(500).optional(),
   hears: EngineUse.optional(),
+  speaks: EngineUse.optional(),
 });
 
 export type SaveEngine = z.infer<typeof SaveEngine>;
 
-export const MediaJob = z.enum(["hears"]);
+export const MediaJob = z.enum(["hears", "speaks"]);
 
 export type MediaJob = z.infer<typeof MediaJob>;
 
@@ -59,3 +70,8 @@ export type UseEngine = z.infer<typeof UseEngine>;
 export const HeardText = z.object({ text: z.string() });
 
 export type HeardText = z.infer<typeof HeardText>;
+
+/** `POST /api/media/speak`: reads text aloud; the answer is the sound. */
+export const SpeakText = z.object({ text: z.string().min(1).max(100_000) });
+
+export type SpeakText = z.infer<typeof SpeakText>;

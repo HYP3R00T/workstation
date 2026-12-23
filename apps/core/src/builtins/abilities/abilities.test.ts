@@ -103,6 +103,7 @@ const ASKS: Record<string, string[]> = {
   schedule: ["remind me tomorrow", "run this every morning"],
   studios: ["make a studio", "open a studio's screen", "build an app"],
   generate_image: ["draw a picture", "make an image"],
+  speak: ["read a text aloud", "narration for a video"],
   transcribe: ["write down a call", "turn a recording into text"],
   list_models: ["which models can I use", "list models and prices"],
   browser: ["open a page in the browser", "fill in a form on a website"],

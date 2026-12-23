@@ -1,11 +1,11 @@
 // Dictation in the message box: a click records, another writes down what was said. Nothing is sent by itself. It shows
 // once there is an engine that hears, and the sound goes to that engine only.
-import type { HeardText, MediaInfo } from "@workstation/protocol";
+import type { HeardText } from "@workstation/protocol";
 import { cn, Hint, InputGroupButton, Spinner } from "@workstation/ui";
 import { MicIcon, SquareIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { request } from "@/lib/api.ts";
-import { useFetched } from "@/lib/use-fetched.ts";
+import { useMedia } from "@/state/media.ts";
 import { speechOf } from "./wav.ts";
 
 /** What Core takes at once is a little more. */
@@ -18,7 +18,7 @@ export function DictateButton({
   onText: (text: string) => void;
   onProblem: (problem: string | undefined) => void;
 }) {
-  const { value } = useFetched<MediaInfo>("/api/media");
+  const hears = useMedia()?.using.hears;
   const [state, setState] = useState<"idle" | "recording" | "writing">("idle");
   const recorder = useRef<MediaRecorder>(undefined);
   // Leaving the page lets the microphone go, and what was said with it.
@@ -32,7 +32,7 @@ export function DictateButton({
     [],
   );
   // A browser gives the microphone only to a page from this computer or over https.
-  if (value?.using.hears === undefined || !navigator.mediaDevices) return null;
+  if (hears === undefined || !navigator.mediaDevices) return null;
   const start = async () => {
     onProblem(undefined);
     let stream: MediaStream;

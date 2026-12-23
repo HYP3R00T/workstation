@@ -1,5 +1,10 @@
-// Preferences › Sound: the engines that turn speech into text, each a program here, an address or a service.
-import type { MediaEngine, MediaInfo, SaveEngine } from "@workstation/protocol";
+// Preferences › Sound: the engines that turn speech into text and text into speech, each a program here, an address or a service.
+import type {
+  MediaEngine,
+  MediaInfo,
+  MediaJob,
+  SaveEngine,
+} from "@workstation/protocol";
 import {
   Badge,
   Button,
@@ -11,12 +16,15 @@ import {
   ListRow,
   Section,
   SettingSelect,
+  SettingsGroup,
+  SettingsRow,
+  Switch,
   Textarea,
 } from "@workstation/ui";
 import { AudioLinesIcon, PlusIcon } from "lucide-react";
 import { type FormEvent, useId, useState } from "react";
 import { request } from "@/lib/api.ts";
-import { useFetched } from "@/lib/use-fetched.ts";
+import { media, useMedia } from "@/state/media.ts";
 
 type Kind = SaveEngine["kind"];
 const KINDS: { value: Kind; label: string }[] = [
@@ -24,20 +32,43 @@ const KINDS: { value: Kind; label: string }[] = [
   { value: "server", label: "An address" },
   { value: "elevenlabs", label: "ElevenLabs" },
 ];
-const EMPTY: SaveEngine = { name: "", kind: "program" };
+const JOBS: {
+  id: MediaJob;
+  title: string;
+  price: string;
+  command: string;
+  info: string;
+}[] = [
+  {
+    id: "hears",
+    title: "Speech to text",
+    price: "Dollars an hour",
+    command:
+      'whisper-cli -m ~/models/speech.bin -l "$LANGUAGE" -nt -np -f "$SOUND"',
+    info: "The sound is the file $SOUND, and $LANGUAGE its language or auto. What it prints is the text.",
+  },
+  {
+    id: "speaks",
+    title: "Text to speech",
+    price: "Dollars for a million letters",
+    command: 'piper -m ~/models/voice.onnx -f "$OUT"',
+    info: "It reads the text from its input and writes the sound to the file $OUT. $VOICE is the voice.",
+  },
+];
+const EMPTY: SaveEngine = { name: "", kind: "program", hears: {} };
 
 /** What the owner may leave out is not sent. */
 const some = (value: string) =>
   value.trim() === "" ? undefined : value.trim();
 
 export function SoundPage() {
-  const { value, reload } = useFetched<MediaInfo>("/api/media");
+  const value = useMedia();
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState<string>();
   const send = async (method: string, path: string, body?: unknown) => {
-    const answer = await request(method, `/api/media/${path}`, body);
+    const answer = await request<MediaInfo>(method, `/api/media/${path}`, body);
     setError(answer.ok ? undefined : answer.problem);
-    reload();
+    if (answer.ok) media.set(answer.value);
     return answer.ok;
   };
   const engines = value?.engines ?? [];
@@ -53,12 +84,16 @@ export function SoundPage() {
       id = `${slug}-${n}`;
     return id;
   };
+  const jobs = JOBS.map((job) => ({
+    ...job,
+    able: engines.filter((engine) => engine[job.id] !== undefined),
+  })).filter(({ able }) => able.length > 0);
   return (
-    <div className="flex flex-col gap-3 py-2">
+    <div className="flex flex-col gap-8 py-2">
       <ErrorLine className="px-2">{error}</ErrorLine>
       <Section
-        title="Speech to text"
-        info="For recordings, and for dictating in the message box."
+        title="Engines"
+        info="For recordings, dictation, narration and reading aloud."
         actions={
           <IconButton label="Add an engine" onClick={() => setAdding(!adding)}>
             <PlusIcon />
@@ -83,25 +118,13 @@ export function SoundPage() {
               icon={<AudioLinesIcon />}
               title={engine.name}
               label={`${engine.name} details`}
-              muted={value?.using.hears !== engine.id}
-              status={
-                value?.using.hears === engine.id ? (
-                  <Badge variant="secondary">In use</Badge>
-                ) : (
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={() =>
-                      void send("PUT", "using", {
-                        job: "hears",
-                        engine: engine.id,
-                      })
-                    }
-                  >
-                    Use
-                  </Button>
-                )
-              }
+              status={JOBS.filter(({ id }) => engine[id] !== undefined).map(
+                ({ id, title }) => (
+                  <Badge key={id} variant="secondary">
+                    {title}
+                  </Badge>
+                ),
+              )}
             >
               <EngineForm
                 engine={engine}
@@ -114,6 +137,27 @@ export function SoundPage() {
           ))}
         </div>
       </Section>
+      {jobs.length === 0 ? null : (
+        <Section title="In use">
+          <SettingsGroup>
+            {jobs.map(({ id, title, able }) => (
+              <SettingsRow key={id} label={title}>
+                <SettingSelect
+                  label={title}
+                  value={value?.using[id] ?? ""}
+                  items={able.map((engine) => ({
+                    value: engine.id,
+                    label: engine.name,
+                  }))}
+                  onChange={(engine) =>
+                    void send("PUT", "using", { job: id, engine })
+                  }
+                />
+              </SettingsRow>
+            ))}
+          </SettingsGroup>
+        </Section>
+      )}
     </div>
   );
 }
@@ -136,13 +180,14 @@ function EngineForm({
           kind: engine.kind as Kind,
           address: engine.address,
           hears: engine.hears,
+          speaks: engine.speaks,
         },
   );
-  const { kind, hears = {} } = form;
+  const { kind } = form;
   const set = (change: Partial<SaveEngine>) => setForm({ ...form, ...change });
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    onSave({ ...form, name: some(form.name) ?? labelOf(kind), hears });
+    onSave({ ...form, name: some(form.name) ?? labelOf(kind) });
   };
   return (
     <form className="flex max-w-lg flex-col gap-3 px-2 py-2" onSubmit={submit}>
@@ -160,25 +205,6 @@ function EngineForm({
           onChange={(event) => set({ name: event.target.value })}
         />
       </Field>
-      {kind === "program" ? (
-        <Field
-          id={`${id}-command`}
-          label="Command"
-          info="The sound is the file $SOUND, and $LANGUAGE its language or auto. What it prints is the text."
-        >
-          <Textarea
-            id={`${id}-command`}
-            className="font-mono text-xs"
-            value={hears.command ?? ""}
-            placeholder={
-              'whisper-cli -m ~/models/speech.bin -l "$LANGUAGE" -nt -np -f "$SOUND"'
-            }
-            onChange={(event) =>
-              set({ hears: { ...hears, command: event.target.value } })
-            }
-          />
-        </Field>
-      ) : null}
       {kind === "server" ? (
         <Field
           id={`${id}-address`}
@@ -194,54 +220,26 @@ function EngineForm({
         </Field>
       ) : null}
       {kind === "program" ? null : (
-        <>
-          <Field id={`${id}-key`} label="Key">
-            <Input
-              id={`${id}-key`}
-              type="password"
-              autoComplete="off"
-              value={form.key ?? ""}
-              placeholder={engine?.key === true ? "Saved" : undefined}
-              onChange={(event) => set({ key: event.target.value })}
-            />
-          </Field>
-          <Field id={`${id}-model`} label="Model">
-            <Input
-              id={`${id}-model`}
-              value={hears.model ?? ""}
-              placeholder={kind === "elevenlabs" ? "scribe_v3" : undefined}
-              onChange={(event) =>
-                set({ hears: { ...hears, model: some(event.target.value) } })
-              }
-            />
-          </Field>
-          <Field
-            id={`${id}-price`}
-            label="Dollars an hour"
-            info="Counts in Usage and toward your spending limits."
-          >
-            <Input
-              id={`${id}-price`}
-              type="number"
-              min={0}
-              step="any"
-              value={hears.price ?? ""}
-              placeholder={kind === "elevenlabs" ? "0.20" : undefined}
-              onChange={(event) =>
-                set({
-                  hears: {
-                    ...hears,
-                    price:
-                      event.target.value === ""
-                        ? undefined
-                        : Number(event.target.value),
-                  },
-                })
-              }
-            />
-          </Field>
-        </>
+        <Field id={`${id}-key`} label="Key">
+          <Input
+            id={`${id}-key`}
+            type="password"
+            autoComplete="off"
+            value={form.key ?? ""}
+            placeholder={engine?.key === true ? "Saved" : undefined}
+            onChange={(event) => set({ key: event.target.value })}
+          />
+        </Field>
       )}
+      {JOBS.map((job) => (
+        <JobFields
+          key={job.id}
+          job={job}
+          kind={kind}
+          use={form[job.id]}
+          onChange={(use) => set({ [job.id]: use })}
+        />
+      ))}
       <div className="flex gap-2">
         <Button size="sm" type="submit">
           Save
@@ -253,6 +251,101 @@ function EngineForm({
         )}
       </div>
     </form>
+  );
+}
+
+/** What an engine does of one job; the switch says whether it does it at all. */
+function JobFields({
+  job,
+  kind,
+  use,
+  onChange,
+}: {
+  job: (typeof JOBS)[number];
+  kind: Kind;
+  use: SaveEngine[MediaJob];
+  onChange: (use: SaveEngine[MediaJob]) => void;
+}) {
+  const id = useId();
+  const labs = kind === "elevenlabs";
+  const hears = job.id === "hears";
+  const text = (
+    key: "model" | "voice",
+    label: string,
+    placeholder?: string,
+  ) => (
+    <Field id={`${id}-${key}`} label={label}>
+      <Input
+        id={`${id}-${key}`}
+        value={use?.[key] ?? ""}
+        placeholder={placeholder}
+        onChange={(event) =>
+          onChange({ ...use, [key]: some(event.target.value) })
+        }
+      />
+    </Field>
+  );
+  return (
+    <fieldset className="flex flex-col gap-3">
+      <div className="flex items-center gap-2">
+        <Switch
+          id={id}
+          size="sm"
+          checked={use !== undefined}
+          onCheckedChange={(on) => onChange(on ? {} : undefined)}
+        />
+        <Label htmlFor={id}>{job.title}</Label>
+      </div>
+      {use === undefined ? null : (
+        <>
+          {kind === "program" ? (
+            <Field id={`${id}-command`} label="Command" info={job.info}>
+              <Textarea
+                id={`${id}-command`}
+                className="font-mono text-xs"
+                value={use.command ?? ""}
+                placeholder={job.command}
+                onChange={(event) =>
+                  onChange({ ...use, command: event.target.value })
+                }
+              />
+            </Field>
+          ) : (
+            text(
+              "model",
+              "Model",
+              labs ? (hears ? "scribe_v3" : "eleven_v4") : undefined,
+            )
+          )}
+          {hears ? null : text("voice", labs ? "Voice ID" : "Voice")}
+          {kind === "program" ? null : (
+            <Field
+              id={`${id}-price`}
+              label={job.price}
+              info="Counts in Usage and toward your spending limits."
+            >
+              <Input
+                id={`${id}-price`}
+                type="number"
+                min={0}
+                step="any"
+                value={use.price ?? ""}
+                placeholder={labs ? (hears ? "0.20" : "80") : undefined}
+                onChange={(event) =>
+                  onChange({
+                    ...use,
+                    price:
+                      event.target.value === ""
+                        ? undefined
+                        : Number(event.target.value),
+                  })
+                }
+              />
+            </Field>
+          )}
+        </>
+      )}
+    </fieldset>
   );
 }
 

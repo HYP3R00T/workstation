@@ -39,7 +39,7 @@ import { Backups } from "./machine/backups.ts";
 import { LoadHistory } from "./machine/load.ts";
 import { ownLoginStart } from "./machine/login-start.ts";
 import { Updates } from "./machine/updates.ts";
-import { Media } from "./media/media.ts";
+import { countsTo, Media } from "./media/media.ts";
 import { PreferencesStore } from "./preferences/store.ts";
 import { smallModelChoices } from "./providers/background.ts";
 import { createEchoProvider } from "./providers/echo.ts";
@@ -355,7 +355,7 @@ export async function startCore(
     const media = await Media.open({
       path: home.media,
       refusal: (model, by) => opened.spending.refusal(model, by),
-      spent: (dollars) => spending.add(dollars),
+      spent: countsTo(spending, opened.background),
     });
     mediaTools.media = media;
     unlimit = preferences.subscribe(() => opened.spending.look());
@@ -406,6 +406,7 @@ export async function startCore(
       yeses: opened.env.yeses,
       config: data.studioConfig,
       conversations: opened,
+      media,
       log,
       ...options.studios,
     });

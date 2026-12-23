@@ -7,14 +7,33 @@ import type {
   MediaJob,
   SaveEngine,
 } from "@workstation/protocol";
+import type { Usage } from "../engine/ai.ts";
 import { messageOf } from "../shared/errors.ts";
 import { given } from "../shared/given.ts";
 import { WorkspaceError } from "../shared/workspace-error.ts";
 import { writePrivateFile } from "../storage/home.ts";
-import { ELEVENLABS_HEARS, elevenLabsHears } from "./elevenlabs.ts";
-import { type Engine, type Heard, type Sound, wavSeconds } from "./engine.ts";
-import { programHears } from "./program.ts";
-import { apiAddress, serverHears } from "./server.ts";
+import {
+  ELEVENLABS_HEARS,
+  ELEVENLABS_SPEAKS,
+  elevenLabsHears,
+  elevenLabsMost,
+  elevenLabsSpeaks,
+} from "./elevenlabs.ts";
+import {
+  type Engine,
+  type Heard,
+  inParts,
+  joined,
+  type Sound,
+  wavSeconds,
+} from "./engine.ts";
+import { programHears, programSpeaks } from "./program.ts";
+import {
+  apiAddress,
+  SERVER_MOST,
+  serverHears,
+  serverSpeaks,
+} from "./server.ts";
 
 type Kept = Omit<MediaEngine, "key" | "kind"> & {
   kind: SaveEngine["kind"];
@@ -37,43 +56,85 @@ type Options = {
     by: By,
   ) => Promise<string | undefined>;
   /** Counts what a use cost. */
-  spent: (dollars: number) => void;
+  spent: (dollars: number, by: By) => void;
 };
 
 /** An hour of sound takes a slow computer long. */
 const HEAR_MS = 60 * 60_000;
-const NONE_HEARS =
-  "Nothing here turns speech into text yet: the person adds an engine in Preferences, Sound";
+const SPEAK_MS = 30 * 60_000;
+const NONE: Record<MediaJob, string> = {
+  hears:
+    "Nothing here turns speech into text yet: the person adds an engine in Preferences, Sound",
+  speaks:
+    "Nothing here reads text aloud yet: the person adds an engine in Preferences, Sound",
+};
 
 const isHere = (address: string): boolean =>
   /^(localhost|127\.0\.0\.1|\[::1\])$/.test(new URL(address).hostname);
 
-function engineOf({ id, name, kind, address, key, hears }: Kept): Engine {
+function engineOf({
+  id,
+  name,
+  kind,
+  address = "",
+  key,
+  hears,
+  speaks,
+}: Kept): Engine {
   const engine: Engine = { id, name };
-  if (hears === undefined) return engine;
-  const { model, command, price } = hears;
-  const run =
-    kind === "program"
-      ? programHears(command ?? "")
-      : kind === "server"
-        ? serverHears({ address: address ?? "", key, model })
-        : elevenLabsHears(key ?? "", model ?? ELEVENLABS_HEARS.model);
-  engine.hears = {
-    run,
-    price:
-      price ?? (kind === "elevenlabs" ? ELEVENLABS_HEARS.price : undefined),
-    free: kind === "program" || (kind === "server" && isHere(address ?? "")),
-  };
+  const free = kind === "program" || (kind === "server" && isHere(address));
+  const labs = kind === "elevenlabs";
+  if (hears !== undefined) {
+    const { model, command = "", price } = hears;
+    engine.hears = {
+      free,
+      price: price ?? (labs ? ELEVENLABS_HEARS.price : undefined),
+      run: labs
+        ? elevenLabsHears(key ?? "", model ?? ELEVENLABS_HEARS.model)
+        : kind === "program"
+          ? programHears(command)
+          : serverHears({ address, key, model }),
+    };
+  }
+  if (speaks !== undefined) {
+    const { model, command = "", price } = speaks;
+    engine.speaks = {
+      free,
+      price: price ?? (labs ? ELEVENLABS_SPEAKS.price : undefined),
+      ...(labs
+        ? { most: elevenLabsMost(model ?? ELEVENLABS_SPEAKS.model) }
+        : kind === "server"
+          ? { most: SERVER_MOST }
+          : {}),
+      run: labs
+        ? elevenLabsSpeaks(key ?? "", model ?? ELEVENLABS_SPEAKS.model)
+        : kind === "program"
+          ? programSpeaks(command)
+          : serverSpeaks({ address, key, model }),
+    };
+  }
   return engine;
 }
 
 /** Why an engine cannot be as it is given, or undefined. */
-function problemOf({ kind, address, key, hears }: Kept): string | undefined {
+function problemOf({
+  kind,
+  address,
+  key,
+  hears,
+  speaks,
+}: Kept): string | undefined {
   if (kind === "server" && address === undefined)
     return "It needs its address.";
   if (kind === "elevenlabs" && key === undefined) return "It needs a key.";
-  if (hears === undefined) return "Say what it does.";
-  if (kind === "program" && !hears.command) return "It needs its command.";
+  if (hears === undefined && speaks === undefined) return "Say what it does.";
+  if (
+    kind === "program" &&
+    [hears, speaks].some((use) => use !== undefined && !use.command)
+  )
+    return "It needs its command.";
+  if (kind === "elevenlabs" && speaks !== undefined && !speaks.voice)
+    return "It needs the ID of a voice.";
   return undefined;
 }
 
@@ -107,7 +168,13 @@ export class Media {
         key: key !== undefined,
       }),
     );
-    return { engines, using: given({ hears: this.#chosen("hears")?.id }) };
+    return {
+      engines,
+      using: given({
+        hears: this.#chosen("hears")?.id,
+        speaks: this.#chosen("speaks")?.id,
+      }),
+    };
   }
 
   async save(id: string, { key, address, ...rest }: SaveEngine): Promise<void> {
@@ -153,7 +220,7 @@ export class Media {
 
   /** Why nothing can be heard now, or undefined. */
   missing(job: MediaJob): string | undefined {
-    return this.#chosen(job) === undefined ? NONE_HEARS : undefined;
+    return this.#chosen(job) === undefined ? NONE[job] : undefined;
   }
 
   /** What was said in `sound`; `by` names the engine that heard it. */
@@ -172,7 +239,7 @@ export class Media {
     const engine = this.#chosen("hears");
     const hears = engine?.hears;
     if (engine === undefined || hears === undefined)
-      throw new WorkspaceError(409, `${NONE_HEARS}.`);
+      throw new WorkspaceError(409, `${NONE.hears}.`);
     await this.#mayCost(engine.id, hears, by);
     const end = AbortSignal.timeout(HEAR_MS);
     const heard = await hears
@@ -186,8 +253,47 @@ export class Media {
       });
     const seconds = heard.seconds ?? wavSeconds(sound) ?? 0;
     const cost = heard.cost ?? ((hears.price ?? 0) * seconds) / 3600;
-    this.#options.spent(cost);
+    this.#options.spent(cost, by);
     return { ...heard, by: engine.name, cost };
+  }
+
+  /** Reads `text` aloud, in parts where the engine takes less at once. */
+  async speak(
+    text: string,
+    {
+      voice,
+      signal,
+      by,
+    }: { voice?: string | undefined; signal?: AbortSignal | undefined; by: By },
+  ): Promise<Sound & { by: string; cost: number }> {
+    const engine = this.#chosen("speaks");
+    const speaks = engine?.speaks;
+    if (engine === undefined || speaks === undefined)
+      throw new WorkspaceError(409, `${NONE.speaks}.`);
+    await this.#mayCost(engine.id, speaks, by);
+    const end = AbortSignal.timeout(SPEAK_MS);
+    const said: Sound[] = [];
+    let cost = 0;
+    try {
+      for (const part of inParts(text, speaks.most ?? text.length)) {
+        const sound = await speaks.run(part, {
+          voice:
+            voice ??
+            this.#file.engines.find(({ id }) => id === engine.id)?.speaks
+              ?.voice,
+          signal: signal === undefined ? end : AbortSignal.any([signal, end]),
+        });
+        cost += sound.cost ?? ((speaks.price ?? 0) * part.length) / 1_000_000;
+        said.push(sound);
+      }
+      return { ...joined(said), by: engine.name, cost };
+    } catch (error) {
+      signal?.throwIfAborted();
+      throw new WorkspaceError(502, `${engine.name}: ${why(error)}`);
+    } finally {
+      // The parts it read before it failed were paid.
+      this.#options.spent(cost, by);
+    }
   }
 
   async #mayCost(
@@ -225,3 +331,30 @@ function why(error: unknown): string {
     ? "nothing answers at its address."
     : messageOf(error);
 }
+
+/** A cost as usage is counted, for what takes no tokens. */
+export const costOnly = (total: number): Usage => ({
+  input: 0,
+  output: 0,
+  cacheRead: 0,
+  cacheWrite: 0,
+  totalTokens: 0,
+  cost: { input: total, output: 0, cacheRead: 0, cacheWrite: 0, total },
+});
+
+/** Counts what a use cost: toward the limits always, and in Usage unless a tool's result does that itself. */
+export const countsTo =
+  (
+    spending: { add(dollars: number): void },
+    usage: {
+      record(
+        purpose: "sound" | { studio: string },
+        usage: Usage,
+      ): Promise<void>;
+    },
+  ): Options["spent"] =>
+  (dollars, by) => {
+    spending.add(dollars);
+    if (by === undefined || "studio" in by)
+      void usage.record(by ?? "sound", costOnly(dollars));
+  };
