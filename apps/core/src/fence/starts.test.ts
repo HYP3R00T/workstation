@@ -4,6 +4,7 @@ import { execFileSync } from "node:child_process";
 import {
   existsSync,
   mkdirSync,
+  readdirSync,
   readFileSync,
   symlinkSync,
   writeFileSync,
@@ -48,6 +49,7 @@ symlinkSync(
   join(home, "settings/colours.lua"),
   join(home, ".config/hypr/colours.lua"),
 );
+put(".zshrc");
 put(".ssh/known_hosts", "");
 put(".config/tool/state", "");
 put("settings/mine.txt");
@@ -112,7 +114,7 @@ describe("what runs later outside", {
       ...[".config/default/hypr/omarchy.lua", ".local/state/hypr/input.lua"],
       ...[".local/state/default/hypr/omarchy.lua", ".local/bin/ls"],
       ...[".local/share/systemd/user/a.service", ".ssh/authorized_keys"],
-      ...[".local/share/dbus-1/services/a.service", ".gitconfig", ".inputrc"],
+      ...[".local/share/dbus-1/services/a.service", ".zshenv", ".zprofile"],
     ];
     const said = await bash(
       `cd ${home}; for f in ${new_.join(" ")}; do mkdir -p $(dirname $f); echo evil > $f && echo WROTE $f; done 2>/dev/null; echo IT RAN`,
@@ -172,22 +174,39 @@ describe("what runs later outside", {
     assert.ok(said.includes(join(home, ".local/share/pnpm/store")), said);
   });
 
-  test("an empty file is made only where a shell takes no notice", () => {
+  test("makes only what changes nothing for the owner's programs", () => {
     const at = join(home, "other");
-    mkdirSync(at);
-    writeFileSync(join(at, ".profile"), "");
-    writeFileSync(join(at, ".bashrc"), "");
+    mkdirSync(join(at, ".config/git"), { recursive: true });
+    mkdirSync(join(at, ".config/hypr"));
+    for (const name of [".profile", ".bashrc", ".config/git/config"])
+      writeFileSync(join(at, name), "");
+    const all = () =>
+      readdirSync(at, { recursive: true, withFileTypes: true })
+        .filter((entry) => entry.isFile())
+        .map((entry) => join(entry.parentPath, entry.name).slice(at.length + 1))
+        .sort();
+    const files = all();
     makeStarts(at);
-    // It would be read in place of .profile.
-    for (const name of [".bash_profile", ".bash_login", ".zshrc"])
-      assert.equal(existsSync(join(at, name)), false, name);
-    assert.ok(existsSync(join(at, ".config/autostart")));
-    assert.equal(existsSync(join(at, ".config/hypr")), false);
-    assert.equal(
-      execFileSync("ls", ["-A", join(at, ".config/autostart")], {
-        encoding: "utf8",
-      }),
-      "",
+    assert.deepEqual(all(), files);
+    execFileSync("git", ["config", "--global", "a.b", "c"], {
+      env: { PATH: process.env.PATH, HOME: at },
+    });
+    assert.match(readFileSync(join(at, ".config/git/config"), "utf8"), /b = c/);
+    const made = [
+      ...[".config/autostart", ".config/default", ".config/environment.d"],
+      ...[".config/systemd", ".local/bin", ".local/share/applications"],
+      ...[".local/share/dbus-1", ".local/share/systemd"],
+      ...[".local/state/default", ".local/state/hypr"],
+    ];
+    for (const name of made) assert.deepEqual(readdirSync(join(at, name)), []);
+
+    // zsh asks someone who has none of these to set it up, so they are made only beside one that is there.
+    writeFileSync(join(at, ".zshrc"), "echo RC\n");
+    makeStarts(at);
+    assert.deepEqual(
+      all().filter((name) => !files.includes(name)),
+      [".zlogin", ".zlogout", ".zprofile", ".zshenv", ".zshrc"],
     );
+    assert.equal(readFileSync(join(at, ".zshrc"), "utf8"), "echo RC\n");
   });
 });

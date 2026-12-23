@@ -193,21 +193,18 @@ startFiles.now = () => {
   return last.found;
 };
 
+/** zsh reads each of these that is there. None takes the place of another, or of the computer's own. */
+const ZSH = [".zshenv", ".zprofile", ".zshrc", ".zlogin", ".zlogout"];
+
 /**
- * Makes what is not there yet and could be put there by an agent. The fence can close only what exists. Everything made
- * is empty and changes nothing: a shell that is used reads an empty file, and one that is not used reads none.
+ * Makes what is not there yet and could be put there by an agent, since the fence can close only what exists: a mount
+ * needs a place, also one that only the fence shows. Only what changes nothing for the owner's programs is made: empty
+ * folders, and for someone who uses zsh its empty files. Not `~/.gitconfig`, to which git would write from then on in
+ * place of `~/.config/git/config`, nor `~/.inputrc` or a start file of bash, which hide others.
  */
 export function makeStarts(home = homedir()): void {
   const has = (name: string) => existsSync(join(home, name));
-  const files = [
-    ...([".zshrc", ".zshenv", ".zprofile", ".zlogin"].some(has)
-      ? [".zshenv", ".zprofile", ".zshrc", ".zlogin", ".zlogout"]
-      : []),
-    // bash reads the first of these that is there, so an empty one must not come before one that is not.
-    ...(has(".bash_profile") ? [".bash_login", ".profile"] : []),
-    ...(has(".bashrc") ? [".inputrc"] : []),
-    ".gitconfig",
-  ];
+  const files = ZSH.some(has) ? ZSH : [];
   const hyprland = has(".config/hypr") ? [...HYPRLAND, ".config/default"] : [];
   for (const name of [...MADE, ...hyprland])
     try {
