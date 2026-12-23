@@ -15,6 +15,7 @@ import { openProjectSettings } from "@/state/project-settings.ts";
 import { runState, useUnreadSet } from "@/state/run-state.ts";
 import { useShell } from "@/state/shell.ts";
 import { placeOf } from "@/state/workspace.ts";
+import { ReviewBranch } from "./GitView.tsx";
 import { Count } from "./toolbox-parts.tsx";
 
 /** Beside a project's coordinator: the project, what it is told, its threads by state, and its studios. */
@@ -22,11 +23,13 @@ export function CoordinatorPanel({
   workspace,
   project,
   repository,
+  conversationId,
   close,
 }: {
   workspace: Workspace | undefined;
   project: Project;
   repository: RepositorySummary | undefined;
+  conversationId: number;
   close: ReactNode;
 }) {
   const shell = useShell();
@@ -84,6 +87,9 @@ export function CoordinatorPanel({
             </span>
           )}
         </button>
+        {repository === undefined ? null : (
+          <ReviewBranch conversationId={conversationId} />
+        )}
         <section className="flex flex-col gap-1.5">
           <h3 className="text-xs text-muted-foreground">
             What the Lead is told

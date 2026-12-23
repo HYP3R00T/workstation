@@ -30,6 +30,33 @@ export const ProjectRepositories = z.object({
 });
 export type ProjectRepositories = z.infer<typeof ProjectRepositories>;
 
+export const BranchFile = z.object({
+  /** From the top of the repository. */
+  path: z.string(),
+  kind: z.enum(["added", "changed", "removed"]),
+  /** Lines; absent for a file that is not text. */
+  added: z.number().int().optional(),
+  removed: z.number().int().optional(),
+});
+export type BranchFile = z.infer<typeof BranchFile>;
+
+/**
+ * `GET /api/conversations/:id/branch`: what the branch in the conversation's folder changes since it left the one it came
+ * from, with what is not committed yet. `GET /api/conversations/:id/branch/diff?path=` has one file's lines.
+ */
+export const BranchChanges = z.object({
+  folder: z.string(),
+  /** Absent on a detached HEAD. */
+  branch: z.string().optional(),
+  /** The branch it is compared with; absent when there is only what is not committed. */
+  against: z.string().optional(),
+  commits: z.number().int().nonnegative(),
+  files: z.array(BranchFile),
+  /** Files left out of the list, when there are very many. */
+  more: z.number().int().nonnegative(),
+});
+export type BranchChanges = z.infer<typeof BranchChanges>;
+
 /** One day of git activity, oldest first; `date` is the local calendar day, YYYY-MM-DD. */
 export const GitDay = z.object({
   date: z.string(),

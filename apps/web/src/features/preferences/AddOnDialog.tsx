@@ -3,7 +3,7 @@ import { type AddOnLook, STUDIO_PARTS } from "@workstation/protocol";
 import { DialogShell, InfoTip, Input, Label, Spinner } from "@workstation/ui";
 import { KeyRoundIcon, TriangleAlertIcon } from "lucide-react";
 import { useEffect, useId, useState } from "react";
-import { Lines } from "@/features/chat/ChangesDialog.tsx";
+import { Lines } from "@/features/chat/DiffLines.tsx";
 import { refreshStudios } from "@/features/studios/runtime.ts";
 import { request } from "@/lib/api.ts";
 import { notify } from "@/state/notice.ts";

@@ -1,9 +1,10 @@
-// The commands of the open conversation: /compact, /reset, /stop, /continue, /export and /export-html.
+// The commands of the open conversation: /compact, /reset, /stop, /continue, /review, /export and /export-html.
 
 import { useMemo, useRef } from "react";
 import { useRegisterCommands } from "@/commands/CommandProvider.tsx";
 import type { Command } from "@/commands/registry.ts";
 import { exportConversation } from "@/components/export-conversation.tsx";
+import { askedBranch } from "@/state/changes.ts";
 import type { useConversation } from "./use-conversation.ts";
 
 type Conversation = ReturnType<typeof useConversation>;
@@ -37,6 +38,15 @@ const COMMANDS: {
     title: "Continue the stopped or failed answer",
     slash: "/continue",
     does: (conversation) => conversation.continueAnswer(),
+  },
+  {
+    id: "conversation.review",
+    title: "Review what this branch changes",
+    slash: "/review",
+    does: async ({ conversationId }) => {
+      askedBranch.set(conversationId);
+      return undefined;
+    },
   },
   ...(
     [

@@ -9,6 +9,9 @@ export const askedChanges = createStore<
   ({ conversationId: number } & TurnSpan) | undefined
 >(undefined);
 
+/** The conversation whose branch is open in the dialog. */
+export const askedBranch = createStore<number | undefined>(undefined);
+
 /** The files each call changed; read again when `again` changes. */
 export function useChangedFiles(
   conversationId: number | undefined,

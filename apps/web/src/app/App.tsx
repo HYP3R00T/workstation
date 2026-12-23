@@ -11,6 +11,7 @@ import { StopEverythingDialog } from "@/components/StopEverything.tsx";
 import { SignedOut } from "@/features/account/SignedOut.tsx";
 import { ActivityPage } from "@/features/activity/ActivityPage.tsx";
 import { ThemePicker } from "@/features/appearance/ThemePicker.tsx";
+import { BranchDialog } from "@/features/chat/BranchDialog.tsx";
 import { ChangesDialog } from "@/features/chat/ChangesDialog.tsx";
 import { Chat } from "@/features/chat/Chat.tsx";
 import { StartContext } from "@/features/chat/StartContext.tsx";
@@ -464,6 +465,7 @@ function Workbench({ conversation }: { conversation: Conversation }) {
               <HookQuestion />
               <TraceDialog />
               <ChangesDialog />
+              <BranchDialog />
               {firstRunDue && workspace !== undefined ? (
                 <FirstRun
                   profile={workspace.profile}

@@ -93,6 +93,7 @@ export function Toolbox({
         workspace={workspace}
         project={project}
         repository={repository}
+        conversationId={place.conversation.id}
         close={close}
       />
     );
@@ -115,7 +116,7 @@ export function Toolbox({
           ) : view === "files" ? (
             <FilesTab conversationId={conversationId} files={files} />
           ) : view === "git" ? (
-            <GitView repository={repository} />
+            <GitView repository={repository} conversationId={conversationId} />
           ) : view === "page" ? (
             <PagePanel key={conversationId} conversationId={conversationId} />
           ) : view === "agents" ? (

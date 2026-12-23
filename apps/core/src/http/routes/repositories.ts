@@ -1,12 +1,14 @@
 // What git and GitHub say about the projects' folders.
 
 import type { ProjectRepositories } from "@workstation/protocol";
+import { branchChanges, branchDiff } from "../../files/branch-changes.ts";
 import {
   gitActivity,
   githubItems,
   projectGitHub,
 } from "../../files/git-home.ts";
 import { repositorySummary } from "../../files/git-summary.ts";
+import { RequestError } from "../../shared/errors.ts";
 import type { Api } from "../router.ts";
 
 export function repositoriesRoutes({ on, projectOf, options }: Api): void {
@@ -29,6 +31,28 @@ export function repositoriesRoutes({ on, projectOf, options }: Api): void {
         branches.set(item.checkout.branch, item.id);
     return projectGitHub(folder, branches);
   });
+  /** Where a conversation's work is: a worker's own worktree, or its project's folder. */
+  const folderOf = (id: number): string => {
+    const { store, folders } = conversation;
+    const stored = store.find(id);
+    if (stored === undefined)
+      throw new RequestError(404, "No such conversation.");
+    const project = store.projectIdOf(id);
+    const folder =
+      stored.checkout?.path ??
+      (project === undefined
+        ? folders.folderOf(store.state, stored)
+        : projectOf(project).folders[0]);
+    if (folder === undefined)
+      throw new RequestError(404, "This conversation has no repository.");
+    return folder;
+  };
+  on("GET", "/api/conversations/:n/branch", (_, id) =>
+    branchChanges(folderOf(id)),
+  );
+  on("GET", "/api/conversations/:n/branch/diff", (c, id) =>
+    branchDiff(folderOf(id), c.query("path") ?? ""),
+  );
   on("GET", "/api/git/activity", (c) => {
     const project = c.query("project");
     return gitActivity(

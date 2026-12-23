@@ -4,18 +4,23 @@ import { execFile } from "node:child_process";
 import type { RepositorySummary } from "@workstation/protocol";
 import { fenced } from "../fence/fence.ts";
 
-function git(folder: string, args: readonly string[]): Promise<string> {
+/** Reads with git. A path is taken as it is written, not as a pattern. */
+export function readGit(
+  folder: string,
+  args: readonly string[],
+  limits = { timeout: 5_000, maxBuffer: 1024 * 1024 },
+): Promise<string> {
   return new Promise((resolve, reject) => {
     execFile(
       ...fenced("git", ["-C", folder, ...args], { folder }),
       {
-        timeout: 5_000,
-        maxBuffer: 1024 * 1024,
+        ...limits,
         // No pager, prompt or optional locks: a status read never blocks or writes the index.
         env: {
           ...process.env,
           GIT_TERMINAL_PROMPT: "0",
           GIT_OPTIONAL_LOCKS: "0",
+          GIT_LITERAL_PATHSPECS: "1",
         },
       },
       (error, stdout) => (error === null ? resolve(stdout) : reject(error)),
@@ -58,16 +63,18 @@ export async function repositorySummary(
 ): Promise<RepositorySummary | undefined> {
   try {
     const inside = (
-      await git(folder, ["rev-parse", "--is-inside-work-tree"])
+      await readGit(folder, ["rev-parse", "--is-inside-work-tree"])
     ).trim();
     if (inside !== "true") return undefined;
   } catch {
     return undefined;
   }
   const status = parseStatus(
-    await git(folder, ["status", "--porcelain=v1", "--branch"]).catch(() => ""),
+    await readGit(folder, ["status", "--porcelain=v1", "--branch"]).catch(
+      () => "",
+    ),
   );
-  const log = await git(folder, [
+  const log = await readGit(folder, [
     "log",
     `-${commits}`,
     `--format=%h${SEPARATOR}%s${SEPARATOR}%an${SEPARATOR}%ct`,
