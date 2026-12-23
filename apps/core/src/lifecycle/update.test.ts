@@ -446,4 +446,24 @@ describe("the app", { skip }, () => {
     assert.equal((await goBack(home)).ok, true);
     assert.equal(desktop(), "1");
   });
+
+  test("a note of the links that is older than they are moves nothing", async () => {
+    const was = [current(), earlier()];
+    const note = join(app.root, "links.json");
+    const name = (commit = "") => commit.slice(0, 12);
+    for (const again of [false, true]) {
+      // Left by a way back to `one`, which then was updated by itself.
+      writeFileSync(
+        note,
+        JSON.stringify({
+          from: { current: name(was[1]), previous: name(one) },
+          to: { current: name(one), previous: name(was[1]) },
+          back: true,
+        }),
+      );
+      await finishSwitch(app, again);
+      assert.deepEqual([current(), earlier()], was);
+      assert.equal(existsSync(note), false);
+    }
+  });
 });

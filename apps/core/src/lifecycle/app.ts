@@ -102,18 +102,25 @@ export async function point(
 }
 
 /**
- * After a move of the links that was cut off. With both in place only the note was left. A new version that nothing leads to yet was not started either, so that
- * move is taken back; the rest is done. The way back is taken back too when the owner asks for it `again`: then all of
- * it follows.
+ * After a move of the links that was cut off between the two. A new version that nothing leads to yet was not started
+ * either, so that move is taken back; the rest is done. The way back is taken back too when the owner asks for it
+ * `again`: then all of it follows. Any other note is old: an older version, which does not know it, may have moved the
+ * app since.
  */
 export async function finishPoint(app: App, again = false): Promise<void> {
   const moving = readJson<Moving>(movingFile(app));
   if (moving === undefined) return;
   const { from, to, back } = moving;
   const now = linksOf(app);
-  const landed = now.current === to.current && now.previous === to.previous;
-  const undo = !landed && (back ? again : now.current !== to.current);
-  await setLinks(app, undo ? from : to);
+  const at = ({ current, previous }: Links) =>
+    now.current === current && now.previous === previous;
+  const half =
+    !at(from) &&
+    !at(to) &&
+    [from.current, to.current].includes(now.current) &&
+    [from.previous, to.previous].includes(now.previous);
+  const undo = back ? again : now.current !== to.current;
+  await setLinks(app, !half ? now : undo ? from : to);
 }
 
 /** How the app's Core is started, with what of `env` is meant for it. */
