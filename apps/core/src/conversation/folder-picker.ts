@@ -6,6 +6,7 @@ import { dirname, isAbsolute, join, resolve } from "node:path";
 import type { FolderListing } from "@workstation/protocol";
 import { realSync } from "../fence/guard.ts";
 import { whyNever } from "../fence/reach.ts";
+import { startsIn } from "../fence/starts.ts";
 import { WorkspaceError } from "../shared/workspace-error.ts";
 
 /** Expands `~`, makes the path absolute and checks it is a folder Core can see. */
@@ -97,6 +98,7 @@ export async function listFolders(
     path: folder,
     ...(parent === folder ? {} : { parent }),
     home,
+    ...(startsIn(realSync(folder)) ? { starts: true } : {}),
     folders: real,
     ...(files === undefined ? {} : { files }),
   };

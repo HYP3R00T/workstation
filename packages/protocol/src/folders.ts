@@ -13,11 +13,17 @@ export const FolderListing = z.object({
   /** The owner's home folder, to jump back to. */
   home: z.string(),
   folders: z.array(z.object({ name: z.string(), path: z.string() })),
+  /** Whether what is changed in it can start programs outside Workstation's fence. */
+  starts: z.boolean().optional(),
   /** With `files=1`, the files in it too. */
   files: z.array(z.object({ name: z.string(), path: z.string() })).optional(),
 });
 
 export type FolderListing = z.infer<typeof FolderListing>;
+
+/** What a yes to such a place means, on a card and where the owner adds it to a project. */
+export const STARTS_PROGRAMS =
+  "What is changed here can start programs outside Workstation's fence.";
 
 /** `GET /api/picker`: whether Core can open this computer's own file picker (it needs a desktop). */
 export const PickerInfo = z.object({ available: z.boolean() });

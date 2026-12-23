@@ -3,6 +3,7 @@
 import { accessSync, constants, existsSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, isAbsolute, resolve } from "node:path";
+import { STARTS_PROGRAMS } from "@workstation/protocol";
 import { realSync } from "../../fence/guard.ts";
 import { whyClosed } from "../../fence/reach.ts";
 import { startsIn } from "../../fence/starts.ts";
@@ -36,8 +37,4 @@ export function cannotBe(path: string): string | undefined {
 
 /** What a yes to a place that starts programs means. */
 export const startsLine = (path: string): string[] =>
-  startsIn(path)
-    ? [
-        "**What is changed here can start programs outside Workstation's fence.**",
-      ]
-    : [];
+  startsIn(path) ? [STARTS_PROGRAMS] : [];

@@ -126,6 +126,7 @@ export function ProjectDialog({
       </div>
       <Section title="Folders">
         <AppFolders
+          agentsChange
           folders={draft.folders.map((path, i) =>
             i === 0 && draft.folders.length > 1
               ? { path, badges: ["Main"] }

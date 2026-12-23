@@ -5,7 +5,11 @@ import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, renameSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
-import type { AskQuestion, Workspace } from "@workstation/protocol";
+import type {
+  AskQuestion,
+  FolderListing,
+  Workspace,
+} from "@workstation/protocol";
 import { allItems, until } from "../../testing/helpers.ts";
 import {
   type ScriptedCore,
@@ -157,4 +161,19 @@ test("a folder to be made is made only after the yes", async () => {
   assert.equal(existsSync(make.folder), false);
   assert.equal((await call("admin_create", make, () => true)).isError, false);
   assert.equal(existsSync(make.folder), true);
+});
+
+test("the page is told of such a folder when the owner chooses it themselves", async () => {
+  mkdirSync(join(home, ".config/hypr"), { recursive: true });
+  mkdirSync(join(home, "plain"), { recursive: true });
+  const starts = async (path: string) =>
+    (
+      await s.request<FolderListing>(
+        "GET",
+        `/api/folders?${new URLSearchParams({ path: join(home, path) })}`,
+      )
+    ).body.starts;
+  assert.equal(await starts(".config/hypr"), true);
+  assert.equal(await starts(".local/bin"), true);
+  assert.equal(await starts("plain"), undefined);
 });

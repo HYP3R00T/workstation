@@ -151,6 +151,7 @@ export function ProjectSettings({
               </div>
               <Section foldId="project-folders" title="Folders">
                 <AppFolders
+                  agentsChange
                   folders={project.folders.map((path, i) => ({
                     path,
                     ...(i === 0 && project.folders.length > 1
