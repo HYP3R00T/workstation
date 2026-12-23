@@ -18,6 +18,7 @@ import { flush } from "../storage/flush.ts";
 import { type Home, isUsual, writePrivateFile } from "../storage/home.ts";
 import { webIsOn } from "../storage/web-switch.ts";
 import { workOf } from "./memory.ts";
+import { lostRestore } from "./restore.ts";
 import { hasService, stopService } from "./service.ts";
 import {
   healthy,
@@ -195,6 +196,8 @@ export async function startApp(
   /** It ends early when Core does; what is new in the data can take its time. */
   patience = 5 * 60_000,
 ): Promise<string | undefined> {
+  const lost = lostRestore(home);
+  if (lost !== undefined) return lost;
   const how = coreOf(home, env);
   const child = launch(how, home);
   const stuck = child?.pid === undefined ? () => false : hangs(child.pid);

@@ -205,13 +205,35 @@ async function alone<T>(home: Home, work: () => Promise<T>): Promise<T> {
   }
 }
 
+/**
+ * Why a restore that was cut off cannot be finished, and what to do. Without what was unpacked, as when it was deleted by
+ * hand, Core would begin on an empty folder or a half restored one.
+ */
+export function lostRestore(home: Home): string | undefined {
+  const work = readJson<Work>(workFile(home));
+  if (work === undefined) return undefined;
+  const { root, before, stage, undo } = work;
+  if (existsSync(before))
+    return undo || existsSync(stage)
+      ? undefined
+      : `A restore was cut off, and what it still needs is gone: ${stage}. Your data from before it is whole, in ${before}. To go on with that: mv '${undoFile(home)}' '${workFile(home)}'`;
+  return existsSync(root) || (!undo && existsSync(join(stage, work.folder)))
+    ? undefined
+    : `A restore was cut off, and your data is not where it was left: ${before} and ${root} are gone. Put one of them back. To begin with nothing instead: rm '${workFile(home)}'`;
+}
+
 /** Does the rest of a restore that was cut off, if there is one. No Core may run. */
 export async function finishRestore(home: Home): Promise<void> {
   if (!existsSync(workFile(home))) return;
   await alone(home, async () => {
     const work = readJson<Work>(workFile(home));
     if (work === undefined) return;
-    await (work.undo === true ? putBack(home, work) : place(home, work));
+    const lost = lostRestore(home);
+    if (lost !== undefined) throw new Error(lost);
+    if (work.undo) await putBack(home, work);
+    // Without either, nothing was moved, or the owner put it back.
+    else if (existsSync(work.stage) || existsSync(work.before))
+      await place(home, work);
     await end(home);
     await drop(work.stage);
   });

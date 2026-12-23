@@ -1,7 +1,7 @@
 // A restore that is cut off, as by a power cut, or for which there is no room: at every change it makes to the disk. The
 // data is then all from the backup or all as it was, and what it replaced is kept.
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import {
   existsSync,
   mkdirSync,
@@ -20,6 +20,7 @@ import { fileURLToPath } from "node:url";
 import { dataFolderAt, resolveHome } from "../storage/home.ts";
 import { acquireLock } from "../storage/lock.ts";
 import { type Cut, changesOf, cutAt, everyCut } from "../testing/cut-off.ts";
+import { startApp } from "./app.ts";
 import { makeBackup } from "./backup.ts";
 import { finishRestore, prepareRestore } from "./restore.ts";
 
@@ -226,6 +227,37 @@ test("the owner's folder may be on another disk", async (t) => {
     assert.equal(readFileSync(join(far.root, "note"), "utf8"), "far");
     assert.deepEqual(said(), all("now"));
     assert.deepEqual(readdirSync(other), ["Workstation"]);
+
+    // And at every change, on the way in and while it is taken back.
+    for (const [after, time] of [
+      ["", "then"],
+      ['process.env.CUT_FROM = "restoring"; await done.revert();', "far"],
+    ] as const)
+      await everyCut(
+        program(after).replaceAll(
+          JSON.stringify(data.root),
+          JSON.stringify(far.root),
+        ),
+        time === "then" ? "restoring.json" : "never",
+        async (at, run) => {
+          const where = `${time}, cut ${at}: ${run.said}`;
+          await finishRestore(home);
+          const now = readFileSync(join(far.root, "note"), "utf8");
+          if (at > 1) assert.equal(now, time, where);
+          assert.deepEqual(
+            said().slice(1),
+            all(now === "then" ? "then" : "now").slice(1),
+            where,
+          );
+        },
+        "kill",
+        async () => {
+          await fresh();
+          rmSync(other, { recursive: true });
+          mkdirSync(far.root, { recursive: true });
+          writeFileSync(join(far.root, "note"), "far");
+        },
+      );
   } finally {
     rmSync(other, { recursive: true, force: true });
   }
@@ -332,9 +364,8 @@ async function cutBetween(): Promise<void> {
   );
 }
 
-test("Core finishes it before it opens anything", async () => {
-  await cutBetween();
-  assert.equal(existsSync(data.root), false);
+/** Core on this data, until it runs or has ended. */
+async function startsCore(): Promise<boolean> {
   const core = spawn(
     process.execPath,
     [fileURLToPath(new URL("../main.ts", import.meta.url)), "--port", "0"],
@@ -348,15 +379,51 @@ test("Core finishes it before it opens anything", async () => {
       stdio: "ignore",
     },
   );
-  try {
-    for (let tries = 0; !existsSync(home.running) && tries < 300; tries++)
-      await delay(100);
-    assert.equal(existsSync(home.running), true, "Core started");
-    assert.equal(readFileSync(join(data.root, "note"), "utf8"), "then");
-  } finally {
-    core.kill("SIGTERM");
-    await new Promise((done) => core.once("exit", done));
+  const ended = new Promise((done) => core.once("exit", done));
+  for (
+    let tries = 0;
+    !existsSync(home.running) && core.exitCode === null && tries < 300;
+    tries++
+  )
+    await delay(100);
+  const runs = existsSync(home.running);
+  core.kill("SIGTERM");
+  await ended;
+  return runs;
+}
+
+test("Core finishes it before it opens anything", async () => {
+  await cutBetween();
+  assert.equal(existsSync(data.root), false);
+  assert.equal(await startsCore(), true, "Core started");
+  assert.equal(readFileSync(join(data.root, "note"), "utf8"), "then");
+});
+
+test("without what was unpacked Core never begins on an empty folder, and it says what to do", async () => {
+  await cutBetween();
+  const [stage = ""] = readdirSync(beside).filter((name) =>
+    name.includes(".restoring-"),
+  );
+  rmSync(join(beside, stage), { recursive: true });
+  for (let times = 0; times < 2; times++) {
+    assert.equal(await startsCore(), false, "Core stays off");
+    assert.equal(existsSync(data.root), false);
   }
+  const told = (await startApp(home)) ?? "";
+  assert.match(told, /what it still needs is gone.*whole, in .*-before-/);
+  // As it says.
+  execFileSync("sh", ["-c", told.slice(told.indexOf("mv "))]);
+  await finishRestore(home);
+  assert.equal(isWhole("taken back"), "now");
+
+  // With nothing of it left either.
+  await cutBetween();
+  rmSync(beside, { recursive: true });
+  assert.equal(await startsCore(), false, "Core stays off");
+  assert.match((await startApp(home)) ?? "", /Put one of them back/);
+  await fresh();
+  await finishRestore(home);
+  assert.equal(isWhole("put back by hand"), "now");
 });
 
 test("it waits while a Core runs", async () => {
