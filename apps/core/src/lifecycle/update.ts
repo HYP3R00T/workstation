@@ -278,6 +278,7 @@ async function build(live: Live, commit: string): Promise<string> {
         builtAt: new Date().toISOString(),
       } satisfies Version)}\n`,
     );
+    rmSync(live.build, { recursive: true, force: true });
     return folder;
   } catch (error) {
     rmSync(folder, { recursive: true, force: true });
