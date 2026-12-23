@@ -96,6 +96,12 @@ const EXTRAS: readonly Omit<SearchEntry, "where">[] = [
     words: "global system prompt",
   },
   {
+    id: "x.prompts",
+    title: "Saved prompts",
+    tab: "instructions",
+    words: "template snippet reuse message slash",
+  },
+  {
     id: "x.summary",
     title: "Summary instructions",
     tab: "conversations",

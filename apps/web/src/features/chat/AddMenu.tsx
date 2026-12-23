@@ -10,12 +10,14 @@ import {
   InputGroupButton,
 } from "@workstation/ui";
 import {
+  BookmarkIcon,
   FileIcon,
   FolderIcon,
   PaperclipIcon,
   PlusIcon,
   SlashIcon,
 } from "lucide-react";
+import { askedPrompt } from "@/state/saved-prompts.ts";
 import type { Mark } from "./ComposerHint.tsx";
 import { TOKEN_ICONS } from "./token-icons.tsx";
 
@@ -23,6 +25,7 @@ export function AddMenu({
   upload,
   paths,
   agents,
+  draft,
   onFiles,
   onUpload,
   onChoose,
@@ -32,6 +35,8 @@ export function AddMenu({
   /** There is a folder to mention paths of. */
   paths: boolean;
   agents: boolean;
+  /** What is typed, to keep as a prompt. */
+  draft: string;
   onFiles: () => void;
   onUpload: () => void;
   onChoose: (mark: Mark) => void;
@@ -70,7 +75,7 @@ export function AddMenu({
           </DropdownMenuItem>
           <DropdownMenuItem onClick={() => onChoose("/")}>
             <SlashIcon />
-            Commands
+            Commands and prompts
           </DropdownMenuItem>
           {!agents ? null : (
             <DropdownMenuItem onClick={() => onChoose("#")}>
@@ -86,6 +91,12 @@ export function AddMenu({
             <DropdownMenuItem onClick={() => onChoose("@")}>
               <FileIcon />
               Mention a path
+            </DropdownMenuItem>
+          )}
+          {draft.trim() === "" ? null : (
+            <DropdownMenuItem onClick={() => askedPrompt.set({ text: draft })}>
+              <BookmarkIcon />
+              Save as a prompt
             </DropdownMenuItem>
           )}
         </DropdownMenuGroup>

@@ -8,7 +8,11 @@
 // is typed, with Stop kept beside it and Alt+Enter doing the other; Continue after a stopped or failed answer. Files
 // come in from "+", a paste or a drop, and show above the text until sent.
 
-import type { Attachments, ProjectPaths } from "@workstation/protocol";
+import type {
+  Attachments,
+  ProjectPaths,
+  SavedPrompts,
+} from "@workstation/protocol";
 import { cn, InputGroup, InputGroupAddon } from "@workstation/ui";
 import {
   type KeyboardEvent,
@@ -22,6 +26,7 @@ import { FolderChooser } from "@/components/FolderChooser.tsx";
 import { DictateButton } from "@/features/media/DictateButton.tsx";
 import { dropSelection, useSelection } from "@/features/studios/selection.ts";
 import { read } from "@/lib/api.ts";
+import { useFetched } from "@/lib/use-fetched.ts";
 import type { AgentRef } from "@/state/agents.ts";
 import { usePreferences } from "@/state/preferences.tsx";
 import { onPrefill, takePrefill } from "@/state/prefill.ts";
@@ -199,9 +204,10 @@ export function Composer({
               .filter((name) => name.startsWith(typed.toLowerCase()))
               .map((name) => ({ name, command })),
           )
-          .filter(({ command }) => applies(command))
-          .sort((a, b) => a.name.localeCompare(b.name));
-  const chosen = suggestions[Math.min(highlight, suggestions.length - 1)];
+          .filter(({ command }) => applies(command));
+  const prompts = useFetched<SavedPrompts>(
+    typed === undefined ? undefined : "/api/saved-prompts",
+  ).value?.prompts;
 
   const skillNames = new Set(skills.map((skill) => skill.name));
   const agentNames = new Set(agents.map((agent) => agent.name));
@@ -258,16 +264,29 @@ export function Composer({
     setDraft("");
     return run(command.id);
   };
+  /** Puts `text` in the box, the caret after it; where it ends in a mark, its list opens. */
+  const put = (text: string) => {
+    setDraft(text);
+    setCaret(text.length);
+    setDismissed(undefined);
+    setHighlight(0);
+    setTimeout(() => {
+      box.current?.focus();
+      box.current?.setSelectionRange(text.length, text.length);
+    }, 0);
+  };
   const options = suggestionRows({
     valued,
     typed,
     suggestions,
+    prompts: prompts ?? [],
     trigger,
     agents,
     activeAgent,
     skills,
     paths,
     setDraft,
+    put,
     runSlash,
     switchAgent,
     replaceToken,
@@ -280,15 +299,7 @@ export function Composer({
   const selected = Math.min(highlight, Math.max(options.length - 1, 0));
   /** Types a `$` or `@` at the end of the draft, which opens its list. */
   const startToken = (mark: "$" | "@") =>
-    openList(/(^|\s)$/.test(draft) ? `${draft}${mark}` : `${draft} ${mark}`);
-  /** Puts `text`, which ends in a mark, in the box, so its list opens. */
-  const openList = (text: string) => {
-    setDraft(text);
-    setCaret(text.length);
-    setDismissed(undefined);
-    setHighlight(0);
-    setTimeout(() => box.current?.focus(), 0);
-  };
+    put(/(^|\s)$/.test(draft) ? `${draft}${mark}` : `${draft} ${mark}`);
   const action = composerAction({
     busy,
     hasDraft: draft.trim() !== "" || holds,
@@ -298,16 +309,9 @@ export function Composer({
   const submit = (how: "send" | "steer" | "queue" = "send") => {
     const text = draft.trim();
     if (text === "" && !holds) return;
-    // A slash name runs its command; anything else is a message.
-    if (typed !== undefined && chosen !== undefined) {
-      const command = registry.bySlash(chosen.name);
-      if (command?.choices !== undefined) {
-        setDraft(`${chosen.name} `);
-        return;
-      }
-      runSlash(typed === chosen.name ? typed : chosen.name);
-      return;
-    }
+    // A slash name runs its command or puts in its prompt; anything else is a message.
+    if (typed !== undefined && options[selected] !== undefined)
+      return options[selected].choose();
     // `#name` or `#` alone switches the agent; a name no agent has is sent, so Core says so.
     const lonely = lonelyAgent(text);
     if (
@@ -361,13 +365,11 @@ export function Composer({
           row.choose();
           return;
         }
-      } else if (event.key === "Tab" && chosen !== undefined) {
+      } else if (event.key === "Tab") {
         event.preventDefault();
-        setDraft(
-          registry.bySlash(chosen.name)?.choices === undefined
-            ? chosen.name
-            : `${chosen.name} `,
-        );
+        const row = options[selected];
+        if (row?.complete === undefined) row?.choose();
+        else setDraft(row.complete);
         return;
       }
       if (event.key === "Escape") {
@@ -408,7 +410,7 @@ export function Composer({
     showHint && focused && draft === "" && attached.length === 0 && !menuOpen;
   /** A mark chosen from the hint or the "+" menu: puts it in the box and opens its list. */
   const chooseMark = (mark: Mark) =>
-    mark === "$" || mark === "@" ? startToken(mark) : openList(mark);
+    mark === "$" || mark === "@" ? startToken(mark) : put(mark);
   return (
     <div className={cn("shrink-0 px-4", showHint ? "pb-2" : "pb-4")}>
       <form
@@ -438,7 +440,7 @@ export function Composer({
               valued !== undefined
                 ? valued.command.title
                 : typed !== undefined
-                  ? "Slash commands"
+                  ? "Commands and prompts"
                   : trigger?.kind === "agent"
                     ? "Agents"
                     : trigger?.kind === "skill"
@@ -507,6 +509,7 @@ export function Composer({
               upload={attachments}
               paths={pathScope !== undefined}
               agents={agents.length > 0}
+              draft={draft}
               onFiles={() => setPicking(true)}
               onUpload={() => fileInput.current?.click()}
               onChoose={chooseMark}

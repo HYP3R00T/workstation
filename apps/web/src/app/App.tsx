@@ -14,6 +14,7 @@ import { ThemePicker } from "@/features/appearance/ThemePicker.tsx";
 import { BranchDialog } from "@/features/chat/BranchDialog.tsx";
 import { ChangesDialog } from "@/features/chat/ChangesDialog.tsx";
 import { Chat } from "@/features/chat/Chat.tsx";
+import { SavePromptDialog } from "@/features/chat/SavePromptDialog.tsx";
 import { StartContext } from "@/features/chat/StartContext.tsx";
 import { TraceDialog } from "@/features/chat/TraceDialog.tsx";
 import { useConversation } from "@/features/chat/use-conversation.ts";
@@ -466,6 +467,7 @@ function Workbench({ conversation }: { conversation: Conversation }) {
               <TraceDialog />
               <ChangesDialog />
               <BranchDialog />
+              <SavePromptDialog />
               {firstRunDue && workspace !== undefined ? (
                 <FirstRun
                   profile={workspace.profile}

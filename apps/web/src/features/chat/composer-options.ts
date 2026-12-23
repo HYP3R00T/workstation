@@ -1,6 +1,10 @@
 // The rows of the list above the message box for what is being typed.
 
-import { type ProjectPaths, SKILL_GROUPS } from "@workstation/protocol";
+import {
+  type ProjectPaths,
+  type SavedPrompt,
+  SKILL_GROUPS,
+} from "@workstation/protocol";
 import type { Command } from "@/commands/registry.ts";
 import { groupTitle } from "@/features/switches/skill-groups.ts";
 import type { AgentRef } from "@/state/agents.ts";
@@ -26,6 +30,8 @@ type Setting = {
   /** The slash name being typed, and the commands that match it. */
   typed: string | undefined;
   suggestions: readonly { name: string; command: Command }[];
+  /** The owner's saved prompts. */
+  prompts: readonly SavedPrompt[];
   /** The `#`, `$` or `@` word being typed. */
   trigger: Trigger | undefined;
   agents: readonly AgentRef[];
@@ -33,6 +39,8 @@ type Setting = {
   skills: readonly SkillRef[];
   paths: ProjectPaths | undefined;
   setDraft: (text: string) => void;
+  /** Puts text in the box in place of what is there. */
+  put: (text: string) => void;
   runSlash: (name: string) => unknown;
   switchAgent: (name: string | null) => Promise<void>;
   replaceToken: (start: number, text: string) => void;
@@ -42,12 +50,14 @@ export function suggestionRows({
   valued,
   typed,
   suggestions,
+  prompts,
   trigger,
   agents,
   activeAgent,
   skills,
   paths,
   setDraft,
+  put,
   runSlash,
   switchAgent,
   replaceToken,
@@ -67,17 +77,33 @@ export function suggestionRows({
           },
         }))
     : typed !== undefined
-      ? suggestions.map(({ name, command }) => ({
-          key: name,
-          label: name,
-          hint: command.title,
-          icon: "command" as const,
-          // A command with values opens them here; one without runs.
-          choose: () =>
-            command.choices === undefined
-              ? runSlash(name)
-              : setDraft(`${name} `),
-        }))
+      ? [
+          ...suggestions.map(({ name, command }) => ({
+            key: name,
+            label: name,
+            hint: command.title,
+            icon: "command" as const,
+            complete: command.choices === undefined ? name : `${name} `,
+            // A command with values opens them here; one without runs.
+            choose: () =>
+              command.choices === undefined
+                ? runSlash(name)
+                : setDraft(`${name} `),
+          })),
+          ...prompts
+            .filter((prompt) =>
+              `/${prompt.name}`.startsWith(typed.toLowerCase()),
+            )
+            .map((prompt) => ({
+              key: `prompt ${prompt.name}`,
+              label: `/${prompt.name}`,
+              hint: prompt.text.split("\n", 1)[0] ?? "",
+              tag: "Prompt",
+              icon: "command" as const,
+              choose: () => put(prompt.text),
+            })),
+          // One order for both; of the same name, the command comes first.
+        ].sort((a, b) => a.label.localeCompare(b.label))
       : trigger?.kind === "agent"
         ? [
             ...(activeAgent !== undefined && trigger.query === ""

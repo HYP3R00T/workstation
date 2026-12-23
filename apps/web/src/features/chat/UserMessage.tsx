@@ -10,10 +10,11 @@ import {
   MessageFooter,
   Textarea,
 } from "@workstation/ui";
-import { PencilIcon } from "lucide-react";
+import { BookmarkIcon, PencilIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { FileChip } from "@/features/files/FileChip.tsx";
 import { SelectionChip } from "@/features/studios/SelectionChip.tsx";
+import { askedPrompt } from "@/state/saved-prompts.ts";
 import { CopyAction } from "./AgentTurn.tsx";
 import type { Outgoing } from "./conversation-state.ts";
 import { MessageImages } from "./MessageImages.tsx";
@@ -84,8 +85,11 @@ export function UserMessage({
   text,
   note,
   action,
+  cut = false,
 }: {
   text: string;
+  /** The text is only the beginning of what was sent. */
+  cut?: boolean;
   note?: string;
   /** An icon button just left of the bubble, such as Edit. */
   action?: ReactNode;
@@ -109,6 +113,15 @@ export function UserMessage({
     !canCopy && action === undefined ? null : (
       <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
         {canCopy ? <CopyAction text={text} /> : null}
+        {canCopy && !cut ? (
+          <IconButton
+            className="text-muted-foreground"
+            label="Save as a prompt"
+            onClick={() => askedPrompt.set({ text })}
+          >
+            <BookmarkIcon />
+          </IconButton>
+        ) : null}
         {action}
       </div>
     );

@@ -5,6 +5,7 @@ import {
   MarkInboxRead,
   PromptPreviewRequest,
   SaveNote,
+  SavePrompt,
   SaveTopic,
   SetInstructions,
   SetMeaningSearch,
@@ -16,7 +17,7 @@ import { RequestError } from "../../shared/errors.ts";
 import type { Api } from "../router.ts";
 
 export function workspaceRoutes({ on, options }: Api): void {
-  const { conversation } = options;
+  const { conversation, prompts } = options;
   const meaning = () => {
     const found = conversation.search.meaning;
     if (found === undefined) throw new RequestError(404, "Not here.");
@@ -57,6 +58,11 @@ export function workspaceRoutes({ on, options }: Api): void {
   on("POST", "/api/prompt-preview", async (c) =>
     conversation.prompt.promptPreview(await c.body(PromptPreviewRequest)),
   );
+  on("GET", "/api/saved-prompts", () => prompts.list());
+  on("PUT", "/api/saved-prompts", async (c) =>
+    prompts.save(await c.body(SavePrompt)),
+  );
+  on("DELETE", "/api/saved-prompts/:id", (_, id) => prompts.remove(id));
   on("GET", "/api/prompts", () => conversation.instructions.promptList());
   on("PUT", "/api/instructions", async (c) => {
     await conversation.instructions.setInstructions(

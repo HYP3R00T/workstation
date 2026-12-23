@@ -31,6 +31,7 @@ import {
   type PreferencesStore,
 } from "../preferences/store.ts";
 import type { Previews } from "../previews/previews.ts";
+import type { PromptShelf } from "../prompts/saved.ts";
 import type { BackgroundChoice } from "../providers/background.ts";
 import type { ExtraModelChoice } from "../providers/extra-models.ts";
 import type { ProviderHost } from "../providers/host.ts";
@@ -93,6 +94,8 @@ export type HttpOptions = {
   terminals?: Terminals | undefined;
   /** The studios Core found, their routes, screens and streams. */
   studios?: StudioHost | undefined;
+  /** The prompts the owner saved. */
+  prompts: PromptShelf;
   /** Where the widgets sit. */
   widgets: WidgetHost;
   /** Tokens and cost per day (usage/days.ts). */

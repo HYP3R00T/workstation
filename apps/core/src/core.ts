@@ -44,6 +44,7 @@ import { Updates } from "./machine/updates.ts";
 import { countsTo, Media } from "./media/media.ts";
 import { PreferencesStore } from "./preferences/store.ts";
 import { Previews } from "./previews/previews.ts";
+import { PromptShelf } from "./prompts/saved.ts";
 import { smallModelChoices } from "./providers/background.ts";
 import { createEchoProvider } from "./providers/echo.ts";
 import { ExtraModelChoice } from "./providers/extra-models.ts";
@@ -445,6 +446,7 @@ export async function startCore(
       logs: home.logs,
       studios,
       widgets,
+      prompts: new PromptShelf(data.prompts),
       previews,
       usageDays,
       subscriptions,

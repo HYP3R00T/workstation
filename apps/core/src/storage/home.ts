@@ -151,6 +151,8 @@ export type DataFolder = {
   /** Where the widgets sit on Home and the projects' pages. */
   readonly surfaces: string;
   readonly studioConfig: string;
+  /** `settings/prompts/`: the prompts the owner saved, one file each. */
+  readonly prompts: string;
   /** `setup/`: what a new computer needs, for the owner and Athena to check. */
   readonly setup: string;
   /** `widgets/`: the widgets made for the owner, one file each, their data beside. */
@@ -185,6 +187,7 @@ export function dataFolderAt(root: string): DataFolder {
     schedules: join(settings, "schedules.json"),
     studioConfig: join(settings, "studios.json"),
     surfaces: join(settings, "surfaces.json"),
+    prompts: join(settings, "prompts"),
     setup: join(root, "setup"),
     hooks: join(root, "hooks"),
     widgets: join(root, "widgets"),

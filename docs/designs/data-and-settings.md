@@ -17,7 +17,7 @@ Losing the machine folder costs sign-ins and logs, never work. Everything is rea
   coordinator/          persona.md, operating.md, notes.md, topics/
   projects/<name>/      notes.md, lead.md, outputs, scratch/
   conversations/<name>/ outputs/, scratch/, attachments/
-  settings/             preferences.json, schedules.json, studios.json
+  settings/             preferences.json, schedules.json, studios.json, prompts/<name>.md
   setup/                what a new computer needs
   studio/<id>/          each studio's code
   skills/<name>/        skills for every project
