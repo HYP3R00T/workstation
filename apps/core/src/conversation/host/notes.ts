@@ -1,7 +1,12 @@
 // The coordinators' notes: files in the owner's folder, with Core's copy kept in line.
 import { randomUUID } from "node:crypto";
-import type { MemoryNote } from "@workstation/protocol";
+import { readdir, rm, stat } from "node:fs/promises";
+import { dirname, join } from "node:path";
+import type { MemoryNote, MemoryTopic } from "@workstation/protocol";
+import { readOpen } from "../../fence/guard.ts";
+import { given } from "../../shared/given.ts";
 import { WorkspaceError } from "../../shared/workspace-error.ts";
+import { editablePath, writeText } from "../coordinator-files.ts";
 import {
   ATHENA_NOTES_LIMIT,
   athenaNotesFile,
@@ -17,7 +22,11 @@ export class Notes extends HostPart {
    * Keeps a note for Athena (`global`) or a project's coordinator; it is in their instructions from the next answer.
    * A project's notes are a file in its Workstation folder, which this writes.
    */
-  async remember(scope: string, text: string): Promise<MemoryNote> {
+  async remember(
+    scope: string,
+    text: string,
+    from: MemoryNote["from"],
+  ): Promise<MemoryNote> {
     await this.readNotes(scope);
     const note = await this.store.change(async (state) => {
       if (scope !== "global" && !state.projects.some((p) => p.id === scope))
@@ -35,6 +44,7 @@ export class Notes extends HostPart {
         scope,
         text: text.trim(),
         at: Date.now(),
+        ...given({ from }),
       };
       return {
         state: { ...state, notes: [...(state.notes ?? []), note] },
@@ -83,6 +93,37 @@ export class Notes extends HostPart {
     });
     await this.#writeNotes(gone.scope);
     return gone;
+  }
+
+  /** What Athena wrote down at length, the newest first. */
+  async topics(): Promise<MemoryTopic[]> {
+    const folder = join(dirname(athenaNotesFile(this.store.root())), "topics");
+    const names = (await readdir(folder).catch(() => [])).filter(
+      (name) => name.endsWith(".md") && name !== "README.md",
+    );
+    const topics = await Promise.all(
+      names.map(async (name) => {
+        const path = join(folder, name);
+        return {
+          name: name.slice(0, -3),
+          text: await readOpen(path),
+          changedAt: (await stat(path)).mtimeMs,
+        };
+      }),
+    );
+    return topics.sort((a, b) => b.changedAt - a.changedAt);
+  }
+
+  /** Rewrites a topic that is there, or with no text drops it. */
+  async setTopic(name: string, text: string | undefined): Promise<void> {
+    const path = editablePath(this.store.root(), `topics/${name}`);
+    if (
+      path === undefined ||
+      !(await this.topics()).some((topic) => topic.name === name)
+    )
+      throw new WorkspaceError(404, "No such topic.");
+    if (text === undefined) await rm(path);
+    else await writeText(path, text.endsWith("\n") ? text : `${text}\n`);
   }
 
   #noteScope(id: string): string | undefined {

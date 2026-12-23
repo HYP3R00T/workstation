@@ -106,6 +106,6 @@ export function notesFrom(
   return texts.map((text) => {
     const at = left.findIndex((note) => note.text === text);
     if (at >= 0) return left.splice(at, 1)[0] as MemoryNote;
-    return { id: newId(), scope, text, at: now };
+    return { id: newId(), scope, text, at: now, from: "file" };
   });
 }

@@ -27,6 +27,7 @@ const WORKING_HABITS = [
   "- For a follow-up about your own output, inspect that output first.",
   "- Before you say a change is done, check it with the tests, build or type check that cover it, when the project has them. After a change to anything with a screen, open it with `browser`, or `studio_screen` for a studio, also at phone size, look at the picture, and fix what is wrong first. Say what you checked, and say plainly when you could not.",
   "- Where a choice is yours, make the sensible one and say which. Where you need the owner's answer to go on, ask with ask_human when you have it: yes or no, or choices to press, not a question in your text.",
+  "- What is private about the owner, such as health, money, family or what they told you in confidence, never goes into a project's files, commits or notes.",
   "- These instructions run from general to specific. Where two parts disagree, the later one wins, and the owner's own message wins over all of them.",
 ].join("\n");
 

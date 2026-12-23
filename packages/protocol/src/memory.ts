@@ -12,6 +12,11 @@ export const MemoryNote = z.object({
   scope: z.string(),
   text: z.string(),
   at: z.number(),
+  /**
+   * Where it came from: the conversation it was kept in, the owner's own words here, their edit of the notes file, or a
+   * review of past conversations. Absent for one from before this was kept.
+   */
+  from: z.union([z.number(), z.enum(["you", "file", "review"])]).optional(),
 });
 
 export type MemoryNote = z.infer<typeof MemoryNote>;
@@ -122,3 +127,9 @@ export const Learning = z.object({
 });
 
 export type Learning = z.infer<typeof Learning>;
+
+/** `GET /api/memory/topics`: what Athena wrote down at length, a file each, which she reads when a task needs it. */
+export type MemoryTopic = { name: string; text: string; changedAt: number };
+
+/** `PUT /api/memory/topics/:name`. */
+export const SaveTopic = z.object({ text: z.string().min(1).max(100_000) });

@@ -5,6 +5,7 @@ import {
   MarkInboxRead,
   PromptPreviewRequest,
   SaveNote,
+  SaveTopic,
   SetInstructions,
   SetMeaningSearch,
   UpdateCoordinator,
@@ -64,13 +65,20 @@ export function workspaceRoutes({ on, options }: Api): void {
   });
   on("POST", "/api/notes", async (c) => {
     const { scope, text } = await c.body(SaveNote);
-    return conversation.notes.remember(scope, text);
+    return conversation.notes.remember(scope, text, "you");
   });
   on("PATCH", "/api/notes/:id", async (c, id) =>
     conversation.notes.editNote(
       id,
       (await c.body(SaveNote.pick({ text: true }))).text,
     ),
+  );
+  on("GET", "/api/memory/topics", () => conversation.notes.topics());
+  on("PUT", "/api/memory/topics/:name", async (c, name) =>
+    conversation.notes.setTopic(name, (await c.body(SaveTopic)).text),
+  );
+  on("DELETE", "/api/memory/topics/:name", (_, name) =>
+    conversation.notes.setTopic(name, undefined),
   );
   on("DELETE", "/api/notes/:id", (_, id) => conversation.notes.forget(id));
   on("POST", "/api/inbox/read", async (c) => {

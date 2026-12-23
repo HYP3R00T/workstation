@@ -187,7 +187,7 @@ function pageFor(
     case "personalization":
       return <PersonalizationPage workspace={workspace} />;
     case "memory":
-      return <MemoryPage state={providers} />;
+      return <MemoryPage state={providers} workspace={workspace} />;
     case "coordinator":
       return (
         <CoordinatorPreferences

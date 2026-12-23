@@ -2,12 +2,13 @@
 // owner to approve.
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { mkdir, readFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
 import type {
   ConversationInfo,
   FoundLine,
+  MemoryTopic,
   Project,
   Proposal,
 } from "@workstation/protocol";
@@ -198,6 +199,51 @@ test("Athena keeps her own notes, searches conversations, and the review propose
     assert.ok((await typed("")).includes(inGarden.id));
     assert.ok(!(await typed("&project=none")).includes(inGarden.id));
     assert.ok((await typed("&project=none")).includes(loose.id));
+  } finally {
+    await s.close();
+  }
+});
+
+test("the owner sees what is remembered and where it came from, and can correct and delete it", async () => {
+  const s = await scriptedCore({ adminMode: "full" });
+  try {
+    const { coordinator } = await s.workspace();
+    await s.tool(coordinator, "admin_remember", { text: "Likes tea." });
+    await s.request("POST", "/api/notes", { scope: "global", text: "Mine." });
+    const folder = join(s.core.data.root, "coordinator");
+    await writeFile(
+      join(folder, "notes.md"),
+      `${await readFile(join(folder, "notes.md"), "utf8")}- By hand.\n`,
+    );
+    await s.tool(coordinator, "admin_remember", { text: "Later." });
+    const known = async () =>
+      ((await s.workspace()).notes ?? []).map(({ text, from }) => [text, from]);
+    assert.deepEqual(await known(), [
+      ["Likes tea.", coordinator],
+      ["Mine.", "you"],
+      ["By hand.", "file"],
+      ["Later.", coordinator],
+    ]);
+    const first = (await s.workspace()).notes?.[0]?.id;
+    await s.request("PATCH", `/api/notes/${first}`, { text: "Likes coffee." });
+    assert.deepEqual((await known())[0], ["Likes coffee.", coordinator]);
+
+    await writeFile(join(folder, "topics/tea.md"), "Green\n");
+    const topics = async () =>
+      (await s.request<MemoryTopic[]>("GET", "/api/memory/topics")).body.map(
+        ({ name, text }) => [name, text],
+      );
+    assert.deepEqual(await topics(), [["tea", "Green\n"]]);
+    await s.request("PUT", "/api/memory/topics/tea", { text: "Black" });
+    assert.deepEqual(await topics(), [["tea", "Black\n"]]);
+    for (const name of ["none", "..%2Fnotes", "README"])
+      assert.equal(
+        (await s.request("DELETE", `/api/memory/topics/${name}`)).status,
+        404,
+        name,
+      );
+    await s.request("DELETE", "/api/memory/topics/tea");
+    assert.deepEqual(await topics(), []);
   } finally {
     await s.close();
   }

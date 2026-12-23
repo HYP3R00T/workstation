@@ -101,7 +101,11 @@ export class Proposals extends HostPart {
     if (proposal.note === undefined) return;
     const { scope, text, action } = proposal.note;
     if ((action === "add") !== undo) {
-      await this.host.notes.remember(scope, text);
+      await this.host.notes.remember(
+        scope,
+        text,
+        proposal.conversationId ?? "review",
+      );
       return;
     }
     await this.host.notes.readNotes(scope);

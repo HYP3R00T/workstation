@@ -10,7 +10,7 @@ export const adminRemember = adminTool({
   label: "Remember",
   summary: "Keep a note the coordinator reads next time.",
   description:
-    "Keep a short note for next time: a preference the owner stated, a decision, where something lives. It is in your instructions from your next answer, and the owner can see and edit it. Never store secrets.",
+    "Keep a short note for next time: a preference the owner stated, a decision, where something lives. It is in your instructions from your next answer, and the owner can see and edit it. Never store secrets, and keep what is private about the owner out of a project's notes.",
   parameters: obj({
     text: str({ description: "The note, one or two sentences." }),
   }),
@@ -20,7 +20,7 @@ export const adminRemember = adminTool({
     if (text === "") throw new Error("Write the note.");
     if (text.length > 2000)
       throw new Error("Keep a note under 2000 characters.");
-    const note = await ops.host.notes.remember(scopeId(w), text);
+    const note = await ops.host.notes.remember(scopeId(w), text, w.caller);
     return `Noted [${note.id}].`;
   },
 });

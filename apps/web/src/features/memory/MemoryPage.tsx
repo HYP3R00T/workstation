@@ -1,8 +1,9 @@
-// Preferences, Memory: what was learned, each with its way back and whether it helped, and how the learning goes on.
+// Preferences, Memory: what is remembered (Known.tsx), what was learned, each with its way back and whether it helped, and how the learning goes on.
 import type {
   LearnedChange,
   Learning,
   ProviderState,
+  Workspace,
 } from "@workstation/protocol";
 import { settingDefinition } from "@workstation/protocol/settings";
 import {
@@ -26,9 +27,16 @@ import { useFetched } from "@/lib/use-fetched.ts";
 import { useNow } from "@/lib/use-now.ts";
 import { decideProposal } from "@/state/inbox.ts";
 import { usePreferences } from "@/state/preferences.tsx";
+import { Known } from "./Known.tsx";
 import { MeaningRow } from "./MeaningRow.tsx";
 
-export function MemoryPage({ state }: { state: ProviderState | undefined }) {
+export function MemoryPage({
+  state,
+  workspace,
+}: {
+  state: ProviderState | undefined;
+  workspace: Workspace | undefined;
+}) {
   const preferences = usePreferences();
   const { value, reload } = useFetched<Learning>(
     "/api/learning",
@@ -39,6 +47,7 @@ export function MemoryPage({ state }: { state: ProviderState | undefined }) {
   const learned = value?.learned ?? [];
   return (
     <div className="flex flex-col gap-8 py-2">
+      <Known workspace={workspace} />
       <Section
         title="Learned"
         info="What was changed from your work. The count is how often it came up before the change, and since."

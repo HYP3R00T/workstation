@@ -25,6 +25,12 @@ Corrections and failures are counted in code, not by a model: corrections by the
 
 This is a count, not a proof: fewer corrections can also mean that less was done.
 
+## What is remembered
+
+Preferences, Memory shows all of it, to search, correct and delete: Athena's notes, which only Athena reads; the files in which Athena wrote something down at length; and each project's notes, which every agent in that project reads. A note says where it came from: the conversation it was kept in, the owner, an edit of its file, or a review. Notes from before 2026-12-23 say only when.
+
+What is private about the owner stays out of projects: every agent is told so, a project's notes are in the owner's own folder and never in its repository, and Athena's notes are in no other agent's instructions.
+
 ## The model
 
 Learning has a model of its own in Preferences, Memory. Left empty it is the lowest-priced small model of the owner's accounts, from a subscription before a paid key. It is off when the background model is off and none was picked for it. What it costs counts in Usage as `background: notes` and `background: learning`, and it stops at a spending limit.
