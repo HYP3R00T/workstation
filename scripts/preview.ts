@@ -16,36 +16,33 @@
 // are the owner's real ones: what a preview agent changes there is real. Prints one JSON line.
 //
 // Started by an agent (`--agent`, or from an agent's shell) the copy is `<home>-try` instead, without the sign-ins,
-// secrets and yeses, and its Core runs inside the fence (docs/designs/safety.md).
+// secrets and yeses, and its Core runs inside the fence (docs/designs/safety.md). So does this script when admin_dev runs
+// it, as agents can change it; Core then makes the copy first (`--copied`).
 //
 // `--empty` is for drills: a Core with an empty home of its own (`<home>-empty`, wiped on each start), nothing of the
 // owner's copied, and the scripted stub model. It runs beside a normal preview; pass `--empty` to stop it as well.
 import { execFileSync, spawn } from "node:child_process";
 import {
   chmodSync,
-  cpSync,
   existsSync,
   mkdirSync,
   openSync,
-  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
 import { createServer } from "node:net";
 import { basename, dirname, join, resolve } from "node:path";
-import { DatabaseSync } from "node:sqlite";
 import { parseArgs } from "node:util";
 import { fenced, openFence } from "../apps/core/src/fence/fence.ts";
-import { guard } from "../apps/core/src/fence/guard.ts";
-import { needSystemProgram } from "../apps/core/src/fence/system-programs.ts";
+import { guard, readOpen } from "../apps/core/src/fence/guard.ts";
 import {
-  dataFolderAt,
   dataUserHome,
   guardedOf,
   resolveDataFolder,
   resolveHome,
 } from "../apps/core/src/storage/home.ts";
+import { copyForPreview } from "../apps/core/src/worktrees/preview-copy.ts";
 import {
   LIVE_CORE_PORT,
   type PreviewState as State,
@@ -65,6 +62,7 @@ const { positionals, values } = parseArgs({
     out: { type: "string" },
     empty: { type: "boolean", default: false },
     agent: { type: "boolean", default: false },
+    copied: { type: "boolean", default: false },
   },
 });
 const action = positionals[0] ?? "status";
@@ -76,7 +74,8 @@ const forAgent =
   values.agent === true ||
   (existsSync(join(live, "core")) && !existsSync(join(live, "core", "token")));
 const preview = `${live}-${empty ? "empty" : forAgent ? "try" : "preview"}`;
-const stateFile = join(preview, "preview.json");
+// In the folder no agent can reach when the preview is the owner's own: it says where that preview's token is sent.
+const stateFile = join(preview, "core", "preview.json");
 
 const say = (value: Record<string, unknown>) =>
   console.log(JSON.stringify(value));
@@ -131,27 +130,6 @@ function defaultTree(): string {
   return existsSync(join(dev, ".git")) ? dev : top;
 }
 
-/** A consistent copy of a database another process is writing. */
-function copyDatabase(from: string, to: string): void {
-  const db = new DatabaseSync(from, { readOnly: true });
-  try {
-    db.exec(`VACUUM INTO '${to.replaceAll("'", "''")}'`);
-  } finally {
-    db.close();
-  }
-}
-
-/** Sign-ins, secrets, and what the owner said yes to. */
-const KEYS = new Set([
-  "credentials.json",
-  "secrets.json",
-  "secrets.key",
-  "sessions.json",
-  "providers.json",
-  "hooks.json",
-  "widgets.json",
-]);
-
 /** The command line for the code of `tree`: kept from the owner's own Core when an agent started this. */
 async function apart(
   command: string,
@@ -164,73 +142,6 @@ async function apart(
   );
   await openFence();
   return fenced(command, args, { outlives: true });
-}
-
-/** A fresh owner-only copy of the live machine folder and the owner's folder, for the preview. */
-async function snapshot(): Promise<void> {
-  rmSync(preview, { recursive: true, force: true });
-  mkdirSync(join(preview, "core"), { recursive: true, mode: 0o700 });
-  chmodSync(preview, 0o700);
-  // Copy machine settings and provider sign-ins, but let Core create a fresh owner token.
-  const core = join(live, "core");
-  for (const name of existsSync(core) ? readdirSync(core) : []) {
-    if (
-      name === "token" ||
-      (forAgent && KEYS.has(name)) ||
-      name.startsWith("core.lock") ||
-      name === "search.sqlite" ||
-      /\.(sqlite-wal|sqlite-shm|tmp)$/.test(name)
-    )
-      continue;
-    cpSync(join(core, name), join(preview, "core", name), { recursive: true });
-  }
-  if (existsSync(join(live, "studios")))
-    cpSync(join(live, "studios"), join(preview, "studios"), {
-      recursive: true,
-    });
-  // The owner's folder stays theirs: the preview keeps its own copy, at the default place inside the copied home.
-  const machine = resolveHome(live);
-  const { root: from, durable } = await resolveDataFolder(
-    machine,
-    dataUserHome(machine),
-  );
-  const local = join(preview, "core", "preferences.json");
-  if (existsSync(local)) {
-    const stored = JSON.parse(readFileSync(local, "utf8")) as {
-      values?: Record<string, unknown>;
-    };
-    if (stored.values !== undefined) delete stored.values["workstation.folder"];
-    writeFileSync(local, `${JSON.stringify(stored, null, 2)}\n`, {
-      mode: 0o600,
-    });
-  }
-  const to = dataFolderAt(join(preview, "user", "Workstation"));
-  // Athena's folder, settings without the schedules (the preview never repeats the owner's scheduled work), setup,
-  // studios' data, the projects' notes and lead files, and the conversation store.
-  const parts = [
-    "workstation.json",
-    "coordinator",
-    "settings",
-    "setup",
-    "studios",
-  ];
-  if (existsSync(join(from, "projects")))
-    for (const project of readdirSync(join(from, "projects")))
-      parts.push(
-        join("projects", project, "notes.md"),
-        join("projects", project, "lead.md"),
-      );
-  for (const part of parts)
-    if (existsSync(join(from, part))) {
-      mkdirSync(dirname(join(to.root, part)), { recursive: true });
-      cpSync(join(from, part), join(to.root, part), { recursive: true });
-    }
-  rmSync(to.schedules, { force: true });
-  if (existsSync(durable)) {
-    mkdirSync(to.state, { recursive: true });
-    copyDatabase(durable, to.durable);
-  }
-  execFileSync(needSystemProgram("chmod"), ["-R", "go-rwx", preview]);
 }
 
 /** Whether nothing listens on `port` at Core's address. */
@@ -292,7 +203,8 @@ async function start(): Promise<void> {
     rmSync(preview, { recursive: true, force: true });
     mkdirSync(join(preview, "core"), { recursive: true, mode: 0o700 });
     chmodSync(preview, 0o700);
-  } else await snapshot();
+  } else if (values.copied !== true)
+    await copyForPreview({ live, to: preview, keys: !forAgent });
   // The dev worktree has only what git tracks: install and build there.
   for (const args of [
     ["install", "--frozen-lockfile", "--prefer-offline"],
@@ -336,9 +248,7 @@ async function start(): Promise<void> {
       );
     await new Promise((done) => setTimeout(done, 100));
   }
-  const { url } = JSON.parse(readFileSync(discovery, "utf8")) as {
-    url: string;
-  };
+  const url = `http://127.0.0.1:${port}`;
   say({
     ok: true,
     url,
@@ -349,12 +259,23 @@ async function start(): Promise<void> {
   });
 }
 
+/** The preview's own owner token. A link in its place could lead to the token of the owner's Core. */
+async function token(): Promise<string> {
+  const path = join(preview, "core", "token");
+  // The owner's own preview is out of agents' reach.
+  if (!empty && !forAgent) return readFileSync(path, "utf8").trim();
+  const machine = resolveHome(live);
+  guard(
+    guardedOf(machine, await resolveDataFolder(machine, dataUserHome(machine))),
+  );
+  return (await readOpen(path)).trim();
+}
+
 /** A one-time sign-in link for the preview, from its own owner token. */
 async function loginLink(url: string): Promise<string | undefined> {
-  const token = readFileSync(join(preview, "core", "token"), "utf8").trim();
   const response = await fetch(`${url}/api/login-links`, {
     method: "POST",
-    headers: { authorization: `Bearer ${token}` },
+    headers: { authorization: `Bearer ${await token()}` },
   });
   if (!response.ok) return undefined;
   return ((await response.json()) as { url: string }).url;
@@ -372,7 +293,7 @@ try {
       throw new Error(
         "Screenshots use the managed preview for this home; do not pass a port, tree or URL.",
       );
-    say({ ok: true, path: await screenshot(preview, readState(), values) });
+    say({ ok: true, path: await screenshot(token, readState(), values) });
   } else if (action === "status") {
     const state = readState();
     const running = state !== undefined && alive(state.pid);

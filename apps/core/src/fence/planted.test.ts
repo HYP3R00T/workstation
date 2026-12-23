@@ -1,7 +1,7 @@
 // Programs and files an agent leaves where Core would pick them up, each tried on a throwaway Core. A planted program
 // notes in which view of the disk it ran, then does the real one's work.
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import {
   chmodSync,
   mkdirSync,
@@ -9,11 +9,15 @@ import {
   readFileSync,
   readlinkSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
+import { fileURLToPath } from "node:url";
 import { makeBackup } from "../lifecycle/backup.ts";
 import { isService } from "../lifecycle/service.ts";
 import { swapTo } from "../lifecycle/swap.ts";
@@ -64,7 +68,7 @@ let s: ScriptedCore;
 let id: number;
 
 before(async () => {
-  s = await scriptedCore({ studios: { watch: false } });
+  s = await scriptedCore({ adminMode: "full", studios: { watch: false } });
   id = (
     await s.request<{ id: number }>("POST", "/api/conversations", {
       title: "Attacker",
@@ -138,5 +142,77 @@ describe("a repository's own hooks and settings", { skip }, () => {
     assert.notEqual(readFileSync(seen, "utf8").trim(), OUTSIDE);
     assert.match(readFileSync(notes, "utf8"), /^pnpm /m);
     assert.deepEqual(outside(), []);
+  });
+});
+
+describe("a file Core trusts", () => {
+  test("a preview's folder that leads to the owner's token", async () => {
+    const live = join(base, "live");
+    const tried = `${live}-try`;
+    mkdirSync(join(live, "core"), { recursive: true });
+    mkdirSync(tried);
+    writeFileSync(join(live, "core", "token"), "the-owners-token\n");
+    symlinkSync(join(live, "core"), join(tried, "core"));
+    let heard = "";
+    const server = createServer((request, response) => {
+      heard += `${request.headers.authorization}\n`;
+      response.end("{}");
+    });
+    await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+    try {
+      // Where it is kept, and where it was.
+      for (const place of [join(live, "core"), tried])
+        writeFileSync(
+          join(place, "preview.json"),
+          JSON.stringify({
+            pid: process.pid,
+            port: (server.address() as AddressInfo).port,
+            tree: base,
+            startedAt: "",
+          }),
+        );
+      const child = spawn(
+        process.execPath,
+        [
+          fileURLToPath(
+            new URL("../../../../scripts/preview.ts", import.meta.url),
+          ),
+          ...["status", "--agent", "--home", live],
+        ],
+        { env: { ...process.env, PATH: real }, stdio: "ignore" },
+      );
+      await new Promise((done) => child.once("exit", done));
+      assert.doesNotMatch(heard, /the-owners-token/);
+    } finally {
+      server.close();
+    }
+  });
+
+  test("its scripts for trying and merging, which agents can change", {
+    skip,
+  }, async () => {
+    // Notes where the script runs, whatever it says.
+    const spy = join(base, "spy.mjs");
+    const seen = join(base, "script");
+    writeFileSync(
+      spy,
+      `import { appendFileSync, readlinkSync } from "node:fs";
+if (/scripts\\/preview/.test(process.argv[1])) appendFileSync(${JSON.stringify(seen)}, readlinkSync("/proc/self/ns/mnt") + "\\n");`,
+    );
+    const kept = process.env.NODE_OPTIONS;
+    process.env.NODE_OPTIONS = `--import ${spy}`;
+    try {
+      const { coordinator } = await s.workspace();
+      for (const action of ["status", "stop_preview"]) {
+        const answer = await s.tool(coordinator, "admin_dev", { action });
+        assert.equal(answer.isError, false, answer.text);
+      }
+    } finally {
+      if (kept === undefined) delete process.env.NODE_OPTIONS;
+      else process.env.NODE_OPTIONS = kept;
+    }
+    const where = readFileSync(seen, "utf8").trim().split("\n");
+    assert.equal(where.length, 2);
+    assert.ok(!where.includes(OUTSIDE));
   });
 });

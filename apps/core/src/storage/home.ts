@@ -167,6 +167,7 @@ export function guardedOf(
           ["core", "logs", "backups"].map((name) => join(one, name)),
         ),
       ),
+      join(`${home.root}-preview`, "user", "Workstation", "state"),
       data.state,
     ],
     readOnly: [data.settings, data.marker, home.discovery],

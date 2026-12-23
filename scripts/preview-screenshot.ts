@@ -1,8 +1,8 @@
 // Takes a PNG of the managed preview. What keeps it off the owner's running Core: the address is the loopback port in
 // the preview's own preview.json, the live port is refused, and sign-in uses the preview's own owner token
 // (`core/token` is not copied into the snapshot), which the live Core does not accept.
-import { readFileSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { writeFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { withPage } from "../apps/core/src/machine/chromium.ts";
 
@@ -21,8 +21,7 @@ export function pageAt(origin: string, route: string): URL {
 }
 
 /** A one-time login link from the preview, asked for with the preview's own token. */
-async function loginLink(origin: string, home: string): Promise<string> {
-  const token = readFileSync(join(home, "core", "token"), "utf8").trim();
+async function loginLink(origin: string, token: string): Promise<string> {
   const reply = await fetch(`${origin}/api/login-links`, {
     method: "POST",
     headers: { authorization: `Bearer ${token}` },
@@ -77,7 +76,7 @@ function capture(page: URL, login: string, size: number[], theme: string) {
 }
 
 export async function screenshot(
-  home: string,
+  token: () => Promise<string>,
   state: PreviewState | undefined,
   options: Partial<
     Record<"route" | "width" | "height" | "theme" | "out", string>
@@ -102,7 +101,7 @@ export async function screenshot(
   const out = resolve(options.out);
   const png = await capture(
     page,
-    await loginLink(page.origin, home),
+    await loginLink(page.origin, await token()),
     size,
     theme,
   );

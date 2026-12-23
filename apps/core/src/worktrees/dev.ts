@@ -9,6 +9,7 @@ import { mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
+import { fenced } from "../fence/fence.ts";
 import { needSystemProgram, systemProgram } from "../fence/system-programs.ts";
 import {
   DEV_BRANCH,
@@ -18,6 +19,7 @@ import {
   mainTree,
   syncDev,
 } from "./checkouts.ts";
+import { copyForPreview } from "./preview-copy.ts";
 
 const run = promisify(execFile);
 const system = async (program: string, args: string[]) =>
@@ -30,7 +32,7 @@ export const WORKSTATION_REPO = fileURLToPath(
 
 type DevAction = "status" | "sync" | "preview" | "stop_preview";
 
-/** Runs scripts/preview.ts; it prints one JSON line. */
+/** Runs scripts/preview.ts, which prints one JSON line. Agents can change it, so it runs inside the fence. */
 async function preview(
   args: string[],
   home: string,
@@ -38,14 +40,17 @@ async function preview(
 ): Promise<Record<string, unknown>> {
   try {
     const { stdout } = await run(
-      process.execPath,
-      [
-        join(WORKSTATION_REPO, "scripts", "preview.ts"),
-        ...args,
-        "--home",
-        home,
-        "--agent",
-      ],
+      ...fenced(
+        process.execPath,
+        [
+          join(WORKSTATION_REPO, "scripts", "preview.ts"),
+          ...args,
+          "--home",
+          home,
+          "--agent",
+        ],
+        { outlives: true },
+      ),
       {
         cwd: WORKSTATION_REPO,
         timeout: 20 * 60 * 1000,
@@ -79,7 +84,14 @@ export async function devAction(
   }
   const tree = dev?.path ?? WORKSTATION_REPO;
   if (action === "preview") {
-    const result = await preview(["start", "--tree", tree], home, data);
+    // Inside the fence most of what is copied is not there, so Core copies it first.
+    await preview(["stop"], home);
+    await copyForPreview({ live: home, to: `${home}-try`, keys: false, data });
+    const result = await preview(
+      ["start", "--copied", "--tree", tree],
+      home,
+      data,
+    );
     if (result.ok !== true)
       return `The preview did not start: ${String(result.error)}`;
     return [
