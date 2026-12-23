@@ -45,7 +45,13 @@ For another file or folder an agent asks on a card, with `ask_to_change` (`built
 - **Some places are never asked for:** the home folder as a whole, Core's own files, the installed app, keys, and what the owner's own account cannot change.
 - **A file that was allowed alone is written in place.** A command that puts a new file where the old one was, such as `sed -i`, needs its folder.
 
-What runs without a conversation has the same places, without any yes: hooks, widgets' commands, MCP servers, tools from files, and the git that Core runs. A studio has only what it asked for, and never what starts programs outside the fence, such as `~/.config/hypr` or `~/.bashrc`, when that lies in a folder it was given (`fence/starts.ts`).
+**The switch.** With Agents may change my whole home folder on (Preferences, Conversations), agents change anything in the home folder without asking. It is off until the owner turns it on, and applies to the next command. Nothing outside the home folder opens, and Core's own files, the installed app, browsers' profiles and keys stay closed. No agent, studio, hook, widget or add-on can turn it: Core takes it only from a sign-in that may answer cards, keeps it with its own files, and writes each change in the record with what gave it.
+
+What it costs: an agent can then change a start file, a program in `~/.local/bin` or a setting of the desktop, and what starts from there runs outside the fence with all that the owner can do. Such a program could answer a card. So with the switch on, or after a yes to a start file, cards hold back an agent that makes mistakes, and not one that means harm.
+
+It does not touch a project with a sandbox of its own, nor a studio's process: both keep to what they were given. An agent that a studio writes to is held as any other agent.
+
+What runs without a conversation has the same places, and the switch counts for it, but no yes does: hooks, widgets' commands, MCP servers, tools from files, and the git that Core runs. A studio has only what it asked for, and never what starts programs outside the fence, such as `~/.config/hypr` or `~/.bashrc`, when that lies in a folder it was given (`fence/starts.ts`).
 
 `fence/reach.test.ts` tries each way in, in a home folder made for the test.
 

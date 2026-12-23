@@ -12,6 +12,7 @@ import {
   StartLogin,
   ThinkingChoice,
 } from "@workstation/protocol";
+import { signedInAs } from "../../auth/auth.ts";
 import { changed } from "../../conversation/host/recording.ts";
 import { prunePicker } from "../../providers/picker.ts";
 import { RequestError } from "../../shared/errors.ts";
@@ -24,7 +25,12 @@ export function modelsRoutes({ on, options }: Api): void {
     const patch = await c.body(PreferencesPatch);
     const done = await preferences.patch(patch);
     for (const [key, value] of Object.entries(patch.set ?? {}))
-      changed(options.conversation.env.record, key, value ?? "the usual");
+      changed(
+        options.conversation.env.record,
+        key,
+        value ?? "the usual",
+        signedInAs(c.session),
+      );
     return done;
   });
   on("GET", "/api/providers", () => providers.state());

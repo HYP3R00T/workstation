@@ -166,10 +166,15 @@ export function answered(
 }
 
 /** What the owner changed about what agents and studios may do. */
-export function changed(record: RunRecord, what: string, to: unknown): void {
+export function changed(
+  record: RunRecord,
+  what: string,
+  to: unknown,
+  by: AnsweredBy,
+): void {
   record.add({
     kind: "yes",
     who: "You",
-    text: `Set ${what} to ${typeof to === "string" ? to : (JSON.stringify(to) ?? "nothing")}`,
+    text: `Set ${what} to ${typeof to === "string" ? to : (JSON.stringify(to) ?? "nothing")}\n${givenIn(by)}`,
   });
 }

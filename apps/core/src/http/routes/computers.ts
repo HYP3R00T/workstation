@@ -1,5 +1,6 @@
 // Other computers of the owner's, where heavy work can run.
 import { AddComputer, SwitchComputer } from "@workstation/protocol";
+import { signedInAs } from "../../auth/auth.ts";
 import { changed } from "../../conversation/host/recording.ts";
 import { type Api, created } from "../router.ts";
 
@@ -27,6 +28,7 @@ export function computersRoutes({
       record,
       `work on ${computer.name}, ${computer.to},`,
       computer.on ? "on" : "off",
+      signedInAs(c.session),
     );
     return computer;
   });

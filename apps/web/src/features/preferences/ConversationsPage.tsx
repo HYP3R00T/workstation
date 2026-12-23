@@ -130,7 +130,7 @@ export function ConversationsPage({
       </Section>
       <Section title="Files">
         <SettingsGroup>
-          <DeclaredRows keys={["undo.keep"]} />
+          <DeclaredRows keys={["agents.wholeHome", "undo.keep"]} />
         </SettingsGroup>
       </Section>
       <Section

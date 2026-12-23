@@ -249,6 +249,7 @@ export async function startCore(
         corrections: preferences.value("habits.corrections") !== false,
         failures: preferences.value("habits.failures") !== false,
       }),
+      wholeHome: () => preferences.value("agents.wholeHome") === true,
       undo: () => preferences.value("undo.keep") !== false,
       versions: () => preferences.value("workstation.versions") === true,
       newConversation: () => ({

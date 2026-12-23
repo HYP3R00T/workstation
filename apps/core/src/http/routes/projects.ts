@@ -10,6 +10,7 @@ import {
   UpdateProject,
   UpdateSection,
 } from "@workstation/protocol";
+import { signedInAs } from "../../auth/auth.ts";
 import { changed } from "../../conversation/host/recording.ts";
 import { type Api, created } from "../router.ts";
 
@@ -33,6 +34,7 @@ export function projectsRoutes({ on, options }: Api): void {
           key === "network"
             ? (patch.network ?? ["any site"]).join(", ") || "no site"
             : patch[key],
+          signedInAs(c.session),
         );
     return project;
   });

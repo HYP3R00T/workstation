@@ -1143,6 +1143,20 @@ export const SETTINGS = [
     custom: true,
   },
   {
+    key: "agents.wholeHome",
+    tab: "conversations",
+    title: "Agents may change my whole home folder",
+    description:
+      "Without asking. They could then also change files that start programs outside Workstation's fence.",
+    place: "machine",
+    local: true,
+    ownerOnly: true,
+    scopes: ["backend"],
+    applies: "live",
+    type: "boolean",
+    default: false,
+  },
+  {
     key: "undo.keep",
     tab: "conversations",
     title: "Undo what agents change",

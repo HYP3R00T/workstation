@@ -53,7 +53,7 @@ const PAGE_WORDS: Record<PreferenceTab, string> = {
   hooks:
     "hook guard rule before after tool message automatic check stop ask command decision runs",
   conversations:
-    "compaction summary summarize thresholds window tokens context limit turns queue steering follow-up archive archived delete answers",
+    "compaction summary summarize thresholds window tokens context limit turns queue steering follow-up archive archived delete answers files folders access permission permissions allow edit read only everything global",
   advanced:
     "general logging log level folder workstation open in terminal editor sessions browsers sign out devices security engine overrides folders apps logs backup back up restore daily copy start at login boot systemd service",
   secrets:
