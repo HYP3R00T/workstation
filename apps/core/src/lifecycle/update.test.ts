@@ -278,6 +278,41 @@ describe("the app", { skip }, () => {
     assert.equal(current(), one);
   });
 
+  test("a plain way back, cut off anywhere, takes nothing from the data", async () => {
+    commit("two for a plain way back");
+    let was = "";
+    const seen = new Set<boolean>();
+    const cuts = await everyCut(
+      moving("await goBack(home);"),
+      "links.json",
+      async (at, { said }) => {
+        const where = `cut ${at}: ${said}`;
+        seen.add(current() === one);
+        if (current() !== one) {
+          const back = await goBack(home);
+          assert.equal(back.ok, true, `${where} ${back.detail}`);
+        } else if (runningCore(home) === undefined)
+          assert.equal(await startApp(home), undefined, where);
+        assert.equal(current(), one, where);
+        // It only went on: a start each, and nothing taken away.
+        assert.match(
+          readFileSync(notes, "utf8").slice(was.length),
+          /^(one\n)+$/,
+          where,
+        );
+        assert.ok(readFileSync(notes, "utf8").startsWith(was), where);
+      },
+      "kill",
+      async () => {
+        const moved = await update(home);
+        assert.equal(moved.ok, true, moved.detail);
+        was = readFileSync(notes, "utf8");
+      },
+    );
+    assert.ok(cuts > 5, `${cuts} cuts`);
+    assert.equal(seen.size, 2);
+  });
+
   test("a full disk stops a switch before anything changed", async () => {
     let was = "";
     await everyCut(

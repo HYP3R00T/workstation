@@ -113,6 +113,7 @@ A studio's process runs in a sandbox of its own, made from what its `studio.json
 - **The sites it named**, through the same proxy as a project's. One that names none has no network at all.
 - **What the programs it named keep under their own name**, such as `~/.config/ffmpeg`. The keyring stays shut. For `gh`, Core hands over `gh`'s own sign-in alone.
 - **The programs themselves**, and Workstation's code, to read.
+- **The sound server**, for one that asks for `sound`: the PipeWire and PulseAudio sockets alone, with the desktop bus still shut. It can play sound, and could record from a microphone through the same server.
 
 It does not get Core's environment, where keys may be. Its build cannot take in files from elsewhere either. What it was refused on the network is among its errors.
 

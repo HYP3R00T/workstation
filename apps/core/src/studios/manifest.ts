@@ -174,6 +174,7 @@ const Manifest = z.object({
   offers: z.array(Offer).max(40).optional(),
   uses: z.array(Use).max(40).optional(),
   asksAgents: z.boolean().optional(),
+  sound: z.boolean().optional(),
   screens: z.boolean().optional(),
   widgets: once(Widget, 40).optional(),
   skills: Inside.optional(),

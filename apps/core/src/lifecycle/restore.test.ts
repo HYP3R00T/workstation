@@ -204,6 +204,28 @@ test("the owner's folder may be on another disk", async (t) => {
     await done.revert();
     assert.equal(readFileSync(join(far.root, "note"), "utf8"), "far");
     assert.deepEqual(said(), all("now"));
+
+    // Cut off in the middle of taking away what was copied back.
+    const { signal } = await cutAt(
+      `import fs from "node:fs";
+       import { syncBuiltinESMExports } from "node:module";
+       const { rm } = fs.promises;
+       fs.promises.rm = async (path, options) => {
+         if (!fs.existsSync(path + "/studios/one")) return rm(path, options);
+         if (!/-before-restore-|-undone/.test(path)) return rm(path, options);
+         await rm(path + "/studios/one", { recursive: true });
+         process.kill(process.pid, "SIGKILL");
+       };
+       syncBuiltinESMExports();
+       ${program("await done.revert();").replaceAll(JSON.stringify(data.root), JSON.stringify(far.root))}`,
+      "never",
+      0,
+    );
+    assert.equal(signal, "SIGKILL");
+    await finishRestore(home);
+    assert.equal(readFileSync(join(far.root, "note"), "utf8"), "far");
+    assert.deepEqual(said(), all("now"));
+    assert.deepEqual(readdirSync(other), ["Workstation"]);
   } finally {
     rmSync(other, { recursive: true, force: true });
   }
@@ -282,7 +304,7 @@ test("each step is on the disk before the one that relies on it", async () => {
     ["flush", /core$/],
     ["rename", /-before-restore-[^/]+\/machine\/usage-days/],
     ["flush", /core$/],
-    ["rm", /-before-restore-[^/]+\/machine$/],
+    ["rename", /-before-restore-[^/]+\/machine .*-undone-machine$/],
     ["rename", /-before-restore-[^/]+ .*Workstation$/],
     ["flush", /mine$/],
     ["rm", /-undone$/],
