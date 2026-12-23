@@ -52,13 +52,16 @@ export class Proposals extends HostPart {
     if (found.state !== "pending" && !made)
       throw new WorkspaceError(409, `That proposal is already ${found.state}.`);
     const decided = { ...found, decidedAt: Date.now() };
+    const no = decision !== "approve";
     if (!made)
-      return decision === "reject"
-        ? this.#put({ ...decided, state: "rejected" })
+      return no
+        ? this.#put({
+            ...decided,
+            state: "rejected",
+            ...(decision === "never" ? { never: true as const } : {}),
+          })
         : this.#carryOut(decided, "applied");
-    return decision === "reject"
-      ? this.#carryOut(decided, "reverted")
-      : this.#put(decided);
+    return no ? this.#carryOut(decided, "reverted") : this.#put(decided);
   }
 
   #put(next: Proposal): Promise<Proposal> {

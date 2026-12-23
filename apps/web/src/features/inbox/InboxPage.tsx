@@ -29,6 +29,7 @@ import {
   useChosen,
   useEntries,
 } from "./inbox-entries.ts";
+import { OfferCard } from "./OfferCard.tsx";
 
 /** The main area: the chosen item, answered in place. */
 export function InboxPage({
@@ -121,6 +122,18 @@ export function InboxPage({
               key={chosen.key}
               wait={chosen.spending}
               workspace={workspace}
+              onOpen={onOpen}
+            />
+          ) : chosen.proposal?.offer !== undefined ? (
+            <OfferCard
+              key={chosen.key}
+              proposal={chosen.proposal}
+              sectionId={
+                workspace?.conversations.find(
+                  (item) => item.id === chosen.conversationId,
+                )?.sectionId
+              }
+              onDone={() => done(chosen)}
               onOpen={onOpen}
             />
           ) : chosen.proposal !== undefined ? (

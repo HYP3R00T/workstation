@@ -1038,8 +1038,20 @@ export const SETTINGS = [
     default: true,
   },
   {
+    key: "learning.offers",
+    tab: "memory",
+    title: "Offer to make what repeats",
+    description:
+      "When you ask for the same thing in three conversations, the Inbox offers to make a skill, a tool or a workflow of it: one offer a week at most. No model is asked.",
+    place: "machine",
+    scopes: ["backend"],
+    applies: "live",
+    type: "boolean",
+    default: true,
+  },
+  {
     key: "habits.corrections",
-    tab: "conversations",
+    tab: "memory",
     title: "Offer to remember a repeated correction",
     description:
       "When you correct the same thing twice, you are offered a hook, a skill or a note for it.",

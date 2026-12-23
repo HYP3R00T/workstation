@@ -107,6 +107,8 @@ export type ConversationOptions = {
   learning?: () => boolean;
   /** The model that learns from past work, or why there is none. */
   learner?: BackgroundChoice["chosen"];
+  /** Whether work that repeats leads to an offer in the Inbox; never unless given. */
+  offers?: () => boolean;
   /** How often past work is reviewed; never unless given. */
   reviews?: () => "off" | "daily" | "weekly";
   /** Which habits are on (Preferences, Conversations); read at every use. */

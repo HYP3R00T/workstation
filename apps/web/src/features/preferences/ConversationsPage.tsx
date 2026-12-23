@@ -125,9 +125,7 @@ export function ConversationsPage({
         info="Core notices these itself. An ordinary answer costs no extra model call."
       >
         <SettingsGroup>
-          <DeclaredRows
-            keys={["habits.promises", "habits.corrections", "habits.failures"]}
-          />
+          <DeclaredRows keys={["habits.promises", "habits.failures"]} />
         </SettingsGroup>
       </Section>
       <Section title="Files">

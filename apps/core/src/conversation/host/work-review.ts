@@ -17,8 +17,7 @@ import { byOwner } from "./habits.ts";
 import { problemOf } from "./making.ts";
 import { HostPart } from "./part.ts";
 
-const HOUR = 60 * 60_000;
-const DAY = 24 * HOUR;
+const DAY = 24 * 60 * 60_000;
 const EVERY = { daily: DAY, weekly: 7 * DAY };
 /** How far back the counting goes, and what was said. */
 const COUNTED = 30 * DAY;
@@ -39,24 +38,10 @@ type Text = {
 };
 
 export class WorkReview extends HostPart {
-  #timer: NodeJS.Timeout | undefined;
   #running: Promise<Proposal[]> | undefined;
 
-  /** Looks now and then whether a review is due. */
-  start(): void {
-    const look = () =>
-      void this.#due().catch((error: unknown) =>
-        this.env.log.warn("could not review past work", { error }),
-      );
-    this.#timer = setInterval(look, HOUR).unref();
-    look();
-  }
-
-  stop(): void {
-    clearInterval(this.#timer);
-  }
-
-  async #due(): Promise<void> {
+  /** Reviews when it is time to. */
+  async due(): Promise<void> {
     const every = this.env.reviews();
     if (every === "off" || "missing" in this.env.learner()) return;
     const last = this.store.state.workReviewedAt ?? 0;
@@ -299,10 +284,18 @@ export class WorkReview extends HostPart {
   }
 
   /** The owner's messages since then that correct an agent. */
-  async #corrections(since: number): Promise<Moment[]> {
+  #corrections(since: number): Promise<Moment[]> {
+    return this.ownerSaid(since, ({ text }) => isCorrection(text));
+  }
+
+  /** The owner's own messages since then, of those that `pick` takes, newest first. */
+  async ownerSaid(
+    since: number,
+    pick: (moment: Moment) => boolean,
+  ): Promise<Moment[]> {
     const found: Moment[] = [];
     for (const line of this.env.search?.said(since) ?? []) {
-      if (!isCorrection(line.text)) continue;
+      if (!pick(line)) continue;
       if (this.store.find(line.conversation) === undefined) continue;
       const channel = await this.host.channels.channel(line.conversation);
       try {
@@ -322,7 +315,7 @@ export class WorkReview extends HostPart {
   async learning(): Promise<Learning> {
     const now = Date.now();
     const learned = (this.store.state.proposals ?? []).filter(
-      ({ state }) => state === "applied",
+      ({ state, offer }) => state === "applied" && offer === undefined,
     );
     const counted = learned.some(({ because }) => because !== undefined);
     if (counted) await this.host.search.searchConversations("", {});

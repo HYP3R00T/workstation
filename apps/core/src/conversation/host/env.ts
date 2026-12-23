@@ -44,6 +44,8 @@ export type HostEnv = {
   readonly learning: () => boolean;
   /** The model that learns from past work. */
   readonly learner: BackgroundChoice["chosen"];
+  /** Whether work that repeats leads to an offer. */
+  readonly offers: () => boolean;
   /** How often past work is reviewed. */
   readonly reviews: () => "off" | "daily" | "weekly";
   readonly habits: () => HabitSwitches;
@@ -175,6 +177,7 @@ export function hostEnv(
     learning: options.learning ?? (() => false),
     learner:
       options.learner ?? (() => ({ missing: "There is no learning model" })),
+    offers: options.offers ?? (() => false),
     reviews: options.reviews ?? (() => "off"),
     habits: options.habits ?? (() => NO_HABITS),
     undo: options.undo ?? (() => true),

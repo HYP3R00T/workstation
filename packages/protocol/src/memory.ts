@@ -26,7 +26,7 @@ export type SaveNote = z.infer<typeof SaveNote>;
 
 /** What Core counted in past work: the reason for a change, and what tells later whether it helped. */
 export const Evidence = z.object({
-  kind: z.enum(["correction", "failure"]),
+  kind: z.enum(["correction", "failure", "request"]),
   /** The owner's words, or the call that failed. */
   text: z.string(),
   times: z.number(),
@@ -61,6 +61,13 @@ export const Proposal = z.object({
       after: z.string(),
     })
     .optional(),
+  /**
+   * Repeated work that could become a skill, a tool, a hook or a workflow: the message that starts making it, as the
+   * owner's own, on their yes.
+   */
+  offer: z.string().optional(),
+  /** Turned down for good: it is not offered again. */
+  never: z.literal(true).optional(),
   because: Evidence.optional(),
   /** Why, in a sentence or two. */
   reason: z.string(),
@@ -88,7 +95,7 @@ export type Proposal = z.infer<typeof Proposal>;
 
 /** `POST /api/proposals/:id`: the owner's decision on a proposal. What was applied can be undone at any time. */
 export const DecideProposal = z.object({
-  decision: z.enum(["approve", "reject", "undo"]),
+  decision: z.enum(["approve", "reject", "never", "undo"]),
 });
 
 export type DecideProposal = z.infer<typeof DecideProposal>;

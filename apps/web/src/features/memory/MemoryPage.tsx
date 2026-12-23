@@ -63,7 +63,14 @@ export function MemoryPage({ state }: { state: ProviderState | undefined }) {
       </Section>
       <Section title="Learning">
         <SettingsGroup>
-          <DeclaredRows keys={["coordinator.learning", "learning.review"]} />
+          <DeclaredRows
+            keys={[
+              "coordinator.learning",
+              "habits.corrections",
+              "learning.offers",
+              "learning.review",
+            ]}
+          />
           <ReviewNow learning={value} onDone={reload} />
           <LearningModel state={state} learning={value} />
         </SettingsGroup>

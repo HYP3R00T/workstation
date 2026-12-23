@@ -20,6 +20,7 @@ import type { MemoryReview } from "./memory-review.ts";
 import type { Messages } from "./messages.ts";
 import type { ModelChoices } from "./models.ts";
 import type { Notes } from "./notes.ts";
+import type { Offers } from "./offers.ts";
 import type { OwnerHooks } from "./owner-hooks.ts";
 import type { Projects } from "./projects.ts";
 import type { Prompt } from "./prompt.ts";
@@ -68,6 +69,7 @@ export type HostParts = {
   readonly review: MemoryReview;
   readonly proposals: Proposals;
   readonly workReview: WorkReview;
+  readonly offers: Offers;
   readonly background: BackgroundModel;
   readonly hooks: OwnerHooks;
   readonly habits: Habits;

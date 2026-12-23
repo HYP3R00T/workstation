@@ -9,9 +9,10 @@ import type {
   Learning,
   Proposal,
 } from "@workstation/protocol";
+import { admin } from "../builtins/admin/ops.ts";
 import { allItems, until } from "../testing/helpers.ts";
 import { type ScriptedCore, scriptedCore } from "../testing/scripted-core.ts";
-import { countOf, type Moment, signalsIn } from "./learning.ts";
+import { countOf, type Moment, requestsIn, signalsIn } from "./learning.ts";
 
 const at = (text: string, conversation: number, tool?: string): Moment => ({
   text,
@@ -153,6 +154,46 @@ test("a review proposes changes and makes none; each is made on a yes, measured,
         .made,
       0,
     );
+  } finally {
+    await s.close();
+  }
+});
+
+test("the same request in three conversations is one; chat and what names a skill are not", () => {
+  const weekly = (id: number, more = "") =>
+    at(`Write the weekly sales report for the team${more}`, id);
+  assert.equal(requestsIn([weekly(1), weekly(1), weekly(2)]).length, 0);
+  const [found] = requestsIn([weekly(1), weekly(2, ", please"), weekly(3)]);
+  assert.equal(found?.signal.conversations, 3);
+  assert.equal(found?.last.conversation, 3);
+  for (const text of [
+    "go ahead",
+    "yes, do it please",
+    "$report weekly sales team",
+  ])
+    assert.deepEqual(requestsIn([1, 2, 3].map((id) => at(text, id))), []);
+});
+
+test("one offer at a time, and what is turned down for good does not come back", async () => {
+  const s = await scriptedCore();
+  try {
+    assert.ok(admin.ops);
+    const { offers } = admin.ops.host;
+    const ask = "Write the weekly sales report for the team";
+    for (let n = 0; n < 2; n++) await say(s, ask);
+    assert.equal(await offers.offer(), undefined);
+    await say(s, ask);
+    const offer = await offers.offer();
+    assert.match(offer?.offer ?? "", /weekly sales report/);
+    assert.equal(offer?.because?.times, 3);
+    assert.equal(await offers.offer(), undefined);
+    assert.ok(offer);
+    assert.equal((await decide(s, offer.id, "never")).body.never, true);
+    await admin.ops.host.store.update(async (state) => ({
+      ...state,
+      proposals: state.proposals?.map((item) => ({ ...item, createdAt: 1 })),
+    }));
+    assert.equal(await offers.offer(), undefined);
   } finally {
     await s.close();
   }

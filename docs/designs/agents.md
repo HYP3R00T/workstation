@@ -70,7 +70,7 @@ A provider's error is put in plain words with a next step by `failures.ts` in th
 
 ## Habits
 
-Core notices three things for the agents. Each has a switch in Preferences, Conversations.
+Core notices three things for the agents. Each has a switch in Preferences: the second in Memory, the others in Conversations.
 
 - An answer promises something for later, and nothing in the run set it up: the agent offers to schedule it.
 - The person corrects the same thing a second time, in the same project or outside every project: the agent offers a hook, a skill or a note for it.

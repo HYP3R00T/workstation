@@ -153,7 +153,7 @@ export function useEntries(workspace: Workspace | undefined) {
         key: `p${item.id}`,
         conversationId: item.conversationId ?? workspace.coordinator,
         title: proposalTitle(item),
-        from: "Proposal",
+        from: item.offer === undefined ? "Proposal" : "Offer",
         line: item.reason,
         at: item.createdAt,
         kind: "proposal",
@@ -256,6 +256,7 @@ export function useChosen(list: Entry[]) {
 /** What a proposal does, in a few words; one Core already made says so. */
 export function proposalTitle(proposal: Proposal): string {
   const { edit, note, auto: made } = proposal;
+  if (proposal.offer !== undefined) return "Make something of this?";
   if (edit !== undefined)
     return `${edit.before === undefined ? "Add to" : "Change"} ${edit.kind === "instructions" ? `what ${edit.name} is told` : `${edit.kind} ${edit.name}`}`;
   if (note?.action === "remove") return "Drop a note";

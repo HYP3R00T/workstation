@@ -35,6 +35,7 @@ import { mergeRecovery } from "./host/merges.ts";
 import { Messages } from "./host/messages.ts";
 import { ModelChoices } from "./host/models.ts";
 import { Notes } from "./host/notes.ts";
+import { Offers } from "./host/offers.ts";
 import { openEngine, openingError, openWorkspace } from "./host/open.ts";
 import { OwnerHooks } from "./host/owner-hooks.ts";
 import { context } from "./host/part.ts";
@@ -96,6 +97,7 @@ export class ConversationHost implements HostParts {
   readonly review = new MemoryReview(this);
   readonly proposals = new Proposals(this);
   readonly workReview = new WorkReview(this);
+  readonly offers = new Offers(this);
   readonly background = new BackgroundModel(this);
   readonly hooks = new OwnerHooks(this);
   readonly habits = new Habits(this);
@@ -197,7 +199,7 @@ export class ConversationHost implements HostParts {
     if (resume) {
       this.env.harness.resume();
       this.#merges.start();
-      this.workReview.start();
+      this.offers.start();
     }
     void ended.then((found) => this.work.closeEndedWorkers(found));
     void this.runs.fillActivity();
@@ -238,7 +240,7 @@ export class ConversationHost implements HostParts {
   }
 
   async close(): Promise<void> {
-    this.workReview.stop();
+    this.offers.stop();
     await this.#merges.stop();
     this.store.workspaceClients.clear();
     await this.runs.graph?.stop();

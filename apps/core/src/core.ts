@@ -281,6 +281,7 @@ export async function startCore(
       decisions: extras,
       learning: () => preferences.value("coordinator.learning") !== false,
       learner: () => learner.chosen(),
+      offers: () => preferences.value("learning.offers") !== false,
       reviews: () =>
         preferences.value("learning.review") as "off" | "daily" | "weekly",
       habits: () => ({

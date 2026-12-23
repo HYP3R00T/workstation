@@ -3,7 +3,7 @@
 import { isDeepStrictEqual } from "node:util";
 import type { Proposal } from "@workstation/protocol";
 
-/** Decided proposals kept, newest first; pending ones are always kept. */
+/** Decided proposals kept, newest first; pending ones and those turned down for good are always kept. */
 const DECIDED_KEEP = 100;
 
 /** The list with `item` added or replacing the one with its id: pending first, then the newest decided. */
@@ -12,9 +12,10 @@ export function putProposal(
   item: Proposal,
 ): Proposal[] {
   const next = [item, ...list.filter((old) => old.id !== item.id)];
-  const pending = next.filter((old) => old.state === "pending");
+  const stays = (old: Proposal) => old.state === "pending" || old.never;
+  const pending = next.filter(stays);
   const decided = next
-    .filter((old) => old.state !== "pending")
+    .filter((old) => !stays(old))
     .sort((a, b) => (b.decidedAt ?? b.createdAt) - (a.decidedAt ?? a.createdAt))
     .slice(0, DECIDED_KEEP);
   return [...pending, ...decided];
@@ -23,13 +24,16 @@ export function putProposal(
 /** Whether `list` already has a pending proposal saying the same. */
 export function samePending(
   list: readonly Proposal[],
-  item: Pick<Proposal, "target" | "note" | "edit">,
+  item: Pick<Proposal, "target" | "note" | "edit" | "offer">,
 ): boolean {
   return list.some(
     (old) =>
       old.state === "pending" &&
       old.target === item.target &&
-      isDeepStrictEqual([old.note, old.edit], [item.note, item.edit]),
+      isDeepStrictEqual(
+        [old.note, old.edit, old.offer],
+        [item.note, item.edit, item.offer],
+      ),
   );
 }
 
