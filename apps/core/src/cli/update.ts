@@ -10,7 +10,7 @@ import { join } from "node:path";
 import { parseArgs } from "node:util";
 import type { Report } from "../lifecycle/desktop.ts";
 import { oneAtATime } from "../lifecycle/lock.ts";
-import { type Outcome, tail } from "../lifecycle/swap.ts";
+import { fenceFor, type Outcome, tail } from "../lifecycle/swap.ts";
 import { keepTrial } from "../lifecycle/trial.ts";
 import { goBack, tryVersion, update } from "../lifecycle/update.ts";
 import { resolveHome } from "../storage/home.ts";
@@ -38,7 +38,8 @@ const outcome = await oneAtATime<Outcome>(
     };
     const [what, commit] = positionals;
     if (what === "back") return goBack(home, values.data);
-    if (what === "keep") return keepTrial(home);
+    // It looks in the owner's repository, whose settings agents can change.
+    if (what === "keep") return fenceFor(home).then(() => keepTrial(home));
     if (what === "try") return tryVersion(home, commit, report);
     return update(home, what, undefined, report);
   },

@@ -374,6 +374,26 @@ describe("a trial", { skip }, () => {
     assert.equal(current(), git("rev-parse", "next"));
   });
 
+  test("keeping one runs nothing of the repository outside the fence", async () => {
+    branch("again");
+    await tried("again");
+    const mark = join(app.root, "ran");
+    // What an agent could put there: a program to fetch with.
+    git("remote", "add", "up", repo);
+    git("config", "remote.up.uploadpack", `touch ${mark}; git-upload-pack`);
+    git("update-ref", "refs/remotes/up/main", "main");
+    git("config", "branch.main.remote", "up");
+    git("config", "branch.main.merge", "refs/heads/main");
+    const cli = new URL("../cli/update.ts", import.meta.url).pathname;
+    const said = execFileSync(
+      process.execPath,
+      [cli, "keep", "--home", home.root],
+      { encoding: "utf8" },
+    );
+    assert.match(said, /main does not have it yet/);
+    assert.equal(existsSync(mark), false);
+  });
+
   test("only a change to what was there is another way to store it", async () => {
     await s.stop();
     const folder = dataFolderAt(data);
