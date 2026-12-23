@@ -46,11 +46,11 @@ test("cards hidden in the browser are off Home's first layout in Core, and an un
   assert.equal(layoutWithout("{"), undefined);
   assert.equal(off(["app/results"]), undefined);
   assert.deepEqual(off(["results", "git", "app/studios", "pulls"]), [
-    "app/working",
-    "app/usage",
-    "app/projects",
-    "git/issues",
-    "app/schedules",
+    "own/working",
+    "own/usage",
+    "own/projects",
+    "own/issues",
+    "own/schedules",
   ]);
-  assert.equal(off([])?.at(-1), "app/results");
+  assert.equal(off([])?.at(-1), "own/results");
 });

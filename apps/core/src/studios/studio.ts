@@ -31,7 +31,6 @@ const SETTLE_MS = 250;
 type StudioOptions = {
   /** Where each studio's data folder goes. */
   data: string;
-  shipped?: string;
   watch?: boolean;
   pauses?: readonly number[];
   stuckMs?: number;
@@ -91,7 +90,7 @@ export class Studio {
   }
 
   get enabled(): boolean {
-    return this.#options.config.isOn(this.manifest);
+    return this.#options.config.isOn(this.id);
   }
 
   get project(): Project | undefined {
@@ -240,7 +239,7 @@ export class Studio {
     this.#changed.clear();
     if (changed.length === 0 || this.#closed) return;
     if (changed.includes("studio.json")) {
-      const now = await readStudio(this.folder, this.#options.shipped);
+      const now = await readStudio(this.folder);
       if (now?.manifest?.id === this.id) {
         this.manifest = now.manifest;
         this.missing = now.missing ?? [];

@@ -11,8 +11,8 @@ import {
 } from "@workstation/ui";
 import { CircleCheckIcon } from "lucide-react";
 import { useContext, useMemo } from "react";
+import { WidgetPlaceContext } from "@/features/widgets/place.ts";
 import { WidgetGrid } from "@/features/widgets/WidgetGrid.tsx";
-import { WidgetPlaceContext } from "@/features/widgets/widgets.ts";
 import { ago } from "@/lib/ago.ts";
 import type { Board } from "@/state/board.ts";
 import { prefillComposer } from "@/state/prefill.ts";

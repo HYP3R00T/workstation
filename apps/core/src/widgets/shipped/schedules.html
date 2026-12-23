@@ -1,0 +1,29 @@
+---
+title: Coming up
+icon: clock
+width: 6
+height: 3
+---
+<!-- The next runs of the schedules. -->
+<div id="list"></div>
+<script>
+  const SHOWN = 4;
+  const when = (at) => {
+    const day = (ms) => new Date(ms).toDateString();
+    const time = new Date(at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+    if (day(at) === day(Date.now())) return `Today, ${time}`;
+    if (day(at) === day(Date.now() + 86_400_000)) return `Tomorrow, ${time}`;
+    return `${new Date(at).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })}, ${time}`;
+  };
+  widget.read("/api/schedules", ({ schedules }) =>
+    widget.rows(
+      list,
+      schedules
+        .filter(({ nextAt }) => nextAt !== undefined)
+        .sort((a, b) => a.nextAt - b.nextAt)
+        .slice(0, SHOWN)
+        .map(({ title, prompt, nextAt }) => ({ text: title ?? prompt, note: when(nextAt), open: "#/schedules" })),
+      "Nothing scheduled.",
+    ),
+  );
+</script>

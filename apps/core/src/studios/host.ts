@@ -253,7 +253,7 @@ export class StudioHost {
       this.#options,
       [...this.#entries.values()].filter(
         ({ manifest }) =>
-          this.#config.isOn(manifest) && apiMisfit(manifest) === undefined,
+          this.#config.isOn(manifest.id) && apiMisfit(manifest) === undefined,
       ),
       (id) => {
         const project = studioProject(this.#options.conversations, id);

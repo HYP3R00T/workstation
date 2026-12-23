@@ -1,6 +1,6 @@
 // The addresses a studio's frame may reach, checked after the browser's own reading of them, so `..` leads nowhere.
 
-/** What every studio may read of Workstation itself. */
+/** What every studio and widget may read of Workstation itself. */
 const READABLE = [
   "/api/about",
   "/api/activity",
@@ -38,6 +38,11 @@ export function readable(path: string): string {
     origin !== "http://core.invalid" ||
     !READABLE.some((one) => one.test(pathname))
   )
-    throw new Error(`Studios cannot read "${path}".`);
+    throw new Error(`This cannot read "${path}".`);
   return pathname + search;
 }
+
+/** Whether an address stands whole in what a widget was given: it opens those, and none it put together itself. */
+export const leadsOut = (address: string, known: readonly string[]): boolean =>
+  /^https?:\/\//.test(address) &&
+  known.some((text) => text.includes(JSON.stringify(address)));

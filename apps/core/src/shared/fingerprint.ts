@@ -7,6 +7,9 @@ import { resolve } from "node:path";
 
 const MOST_FILE = 1024 * 1024;
 
+export const sha256 = (text: string): string =>
+  createHash("sha256").update(text).digest("hex");
+
 /** The files a command names, so a change in one asks for a new yes. */
 async function namedFiles(command: string, base: string): Promise<string[]> {
   const words = new Set(

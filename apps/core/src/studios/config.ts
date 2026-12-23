@@ -42,8 +42,8 @@ export class StudioConfig {
     return this.#stored.folders;
   }
 
-  isOn({ id, on }: Pick<StudioManifest, "id" | "on">): boolean {
-    return this.#stored.enabled[id] ?? on === true;
+  isOn(id: string): boolean {
+    return this.#stored.enabled[id] === true;
   }
 
   async setOn(id: string, on: boolean): Promise<void> {

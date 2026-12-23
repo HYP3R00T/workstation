@@ -30,5 +30,8 @@ export function widgetsRoutes({ on, options }: Api): void {
     const { on, hash } = await c.body(AllowRefresh);
     await widgets.own.allow(name, on, hash);
   });
+  on("POST", "/api/widgets/:name/original", (_, name) =>
+    widgets.own.original(name),
+  );
   on("DELETE", "/api/widgets/:name", (_, name) => widgets.own.remove(name));
 }

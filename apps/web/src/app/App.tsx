@@ -37,7 +37,7 @@ import { StudioMain } from "@/features/studios/StudioMain.tsx";
 import { StudiosGallery } from "@/features/studios/StudiosGallery.tsx";
 import { WithTerminal } from "@/features/terminal/WithTerminal.tsx";
 import { UsageSpace } from "@/features/usage/UsageSpace.tsx";
-import { WidgetPlaceContext } from "@/features/widgets/widgets.ts";
+import { WidgetPlaceContext } from "@/features/widgets/place.ts";
 import { DEFAULT_FONT, useAppliedFonts } from "@/lib/fonts.ts";
 import { appearanceFrom, setAppearance } from "@/lib/theme.ts";
 import { useReadInbox } from "@/state/inbox.ts";
@@ -311,10 +311,7 @@ function Workbench({ conversation }: { conversation: Conversation }) {
   );
   const openRef = useRef(openThread);
   openRef.current = openThread;
-  const widgetPlace = useMemo(
-    () => ({ workspace, onOpen: (id: number) => openRef.current(id) }),
-    [workspace],
-  );
+  const widgetPlace = useMemo(() => ({ workspace }), [workspace]);
   /** The shell, for callbacks made outside it (Home's composer, Inbox and Activity). */
   const shellRef = useRef<Shell | undefined>(undefined);
   return (

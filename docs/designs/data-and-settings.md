@@ -23,12 +23,12 @@ Losing the machine folder costs sign-ins and logs, never work. Everything is rea
   skills/<name>/        skills for every project
   agents/<name>.md      personas for every project
   hooks/<name>.md       hooks for every project
-  widgets/<name>.md     widgets; their data beside them
+  widgets/<name>.html   widgets, Workstation's own too; their data beside them
   data/<id>/            what each studio keeps; not for git
   state/                durable.sqlite, the conversation store; not for git
 ```
 
-Core makes what is missing and never replaces a file that is there. It makes no commits of its own unless the owner wants versions.
+Core makes what is missing and never replaces a file that is there, but for its own widgets that nobody changed ([Widgets](widgets.md#workstations-own)). It makes no commits of its own unless the owner wants versions.
 
 With Keep versions on (Preferences, General), what agents change here is committed when their turn ends (`conversation/host/versions.ts`). The first commit holds what is there, and each later one only the files changed while agents worked, under the name Workstation, so the owner's own commits stay apart. What the owner has staged stays staged, their git hooks don't run, and nothing is pushed. Left out are ignored files, files over 10 MB, files that hold a saved secret, and repositories inside the folder. The owner's change to a file during a turn goes in with it, and turns side by side can share a commit. It is off until the owner says yes; an agent offers it once, after it first makes something here.
 

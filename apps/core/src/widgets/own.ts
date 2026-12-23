@@ -14,7 +14,7 @@
 //   <strong id="used"></strong>
 //   <script>widget.onData((data) => { used.textContent = data; });</script>
 import { type FSWatcher, watch } from "node:fs";
-import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import {
   OWN_WIDGET,
@@ -31,6 +31,7 @@ import { fingerprint } from "../shared/fingerprint.ts";
 import { given } from "../shared/given.ts";
 import { parseFrontmatter } from "../skills/frontmatter.ts";
 import { writePrivateFile } from "../storage/home.ts";
+import { ShippedWidgets } from "./shipped.ts";
 
 export const WIDGET_NAME = /^[a-z0-9][a-z0-9-]{0,63}$/;
 const MOST_PAGE = 200_000;
@@ -116,6 +117,7 @@ function fileText(file: WidgetFile): string {
 
 export class OwnWidgets {
   readonly #options: Options;
+  readonly #shipped: ShippedWidgets;
   #entries = new Map<string, Entry>();
   readonly #data = new Map<string, unknown>();
   #yeses: Record<string, string> = {};
@@ -127,12 +129,17 @@ export class OwnWidgets {
   #soon: ReturnType<typeof setTimeout> | undefined;
   #reading: Promise<void> = Promise.resolve();
 
-  private constructor(options: Options) {
+  private constructor(options: Options, shipped: ShippedWidgets) {
     this.#options = options;
+    this.#shipped = shipped;
   }
 
   static async open(options: Options): Promise<OwnWidgets> {
-    const own = new OwnWidgets(options);
+    await mkdir(options.folder, { recursive: true });
+    const own = new OwnWidgets(
+      options,
+      await ShippedWidgets.settle(options.folder),
+    );
     own.#yeses = await readFile(options.yeses, "utf8")
       .then((text) => JSON.parse(text) as Record<string, string>)
       .catch(() => ({}));
@@ -181,7 +188,7 @@ export class OwnWidgets {
     const parsed = parseWidget(text);
     if ("problem" in parsed) throw new RequestError(400, parsed.problem);
     await mkdir(this.#options.folder, { recursive: true });
-    await writeFile(this.#path(name, "html"), text);
+    await writePrivateFile(this.#path(name, "html"), text);
     await this.read();
     return this.get(name).info;
   }
@@ -191,7 +198,7 @@ export class OwnWidgets {
     const text = JSON.stringify(data);
     if (text.length > WIDGET_DATA_MOST)
       throw new RequestError(400, "A widget's data is at most 100 KB.");
-    await writeFile(this.#path(name, "json"), `${text}\n`);
+    await writePrivateFile(this.#path(name, "json"), `${text}\n`);
     await this.read();
   }
 
@@ -200,6 +207,15 @@ export class OwnWidgets {
     await rm(this.#path(name, "html"), { force: true });
     await rm(this.#path(name, "json"), { force: true });
     await this.read();
+  }
+
+  /** Puts one that came with Workstation back as it came, also one that was deleted. */
+  async original(name: string): Promise<OwnWidget> {
+    if (!this.#shipped.has(name))
+      throw new RequestError(400, "It did not come with Workstation.");
+    await this.#shipped.original(name);
+    await this.read();
+    return this.get(name).info;
   }
 
   /** The owner's word on a widget's command: a yes to it as it is with this fingerprint, and nothing else. */
@@ -296,9 +312,17 @@ export class OwnWidgets {
     const file = parseWidget(text);
     const id = `${OWN_WIDGET}${name}`;
     const version = await fingerprint(text, undefined, "");
+    const shipped = given({ shipped: this.#shipped.of(name, text) });
     if ("problem" in file)
       return {
-        info: { id, title: name, size: WIDGET_SIZE, version, ...file },
+        info: {
+          id,
+          title: name,
+          size: WIDGET_SIZE,
+          version,
+          ...shipped,
+          ...file,
+        },
         file: undefined,
       };
     const { title, icon, size = WIDGET_SIZE, conversation } = file;
@@ -314,6 +338,7 @@ export class OwnWidgets {
         title,
         size,
         version,
+        ...shipped,
         ...given({ icon, conversation, problem: this.#failed.get(name) }),
         ...(command === undefined
           ? {}

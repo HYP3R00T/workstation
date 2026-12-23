@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { readable, studioPath } from "./frame-paths.ts";
+import { leadsOut, readable, studioPath } from "./frame-paths.ts";
 
 test("a studio's frame reaches its own routes and nothing beside them", () => {
   assert.equal(
@@ -33,4 +33,16 @@ test("a studio's frame reads what is listed", () => {
     "https://evil.example/api/usage",
   ])
     assert.throws(() => readable(path), /cannot read/, path);
+});
+
+test("a widget's link leads only to a whole address from its data", () => {
+  const known = [JSON.stringify({ url: "https://github.com/a/b/pull/3" })];
+  assert.equal(leadsOut("https://github.com/a/b/pull/3", known), true);
+  for (const address of [
+    "https://github.com/a/b/pull/3?said=secret",
+    "https://github.com/a/b/pull/",
+    "https://evil.example/",
+    "javascript:alert(1)",
+  ])
+    assert.equal(leadsOut(address, known), false, address);
 });

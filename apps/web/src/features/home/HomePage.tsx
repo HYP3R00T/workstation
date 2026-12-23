@@ -18,7 +18,6 @@ import {
 import { arrange, useWidgetState } from "@/features/widgets/surfaces.ts";
 import { WidgetGrid } from "@/features/widgets/WidgetGrid.tsx";
 import { useShell } from "@/state/shell.ts";
-import "./app-widgets.tsx";
 import { HomeComposer } from "./HomeComposer.tsx";
 import { greetingText, useHome } from "./home.ts";
 import { takeOldLayout } from "./old-hidden.ts";

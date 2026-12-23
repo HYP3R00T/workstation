@@ -1,13 +1,16 @@
 // One of the owner's own widgets: a page an agent wrote, in a frame that can reach neither Workstation nor the network
-// (widgets/page.ts and http/apart.ts in Core). The frame is given its data and the theme's colours, and hands back what
-// the person did in it. An answer counts only while the person is really pressing something, so a page cannot send any by
-// itself.
+// (widgets/page.ts and http/apart.ts in Core). The frame is given its data, the theme's colours and what it asks to
+// read of Workstation (widget-reads.ts), and hands back what the person did in it. An answer or a link counts only while
+// the person is really pressing something, so a page cannot send or open any by itself.
 import type { OwnWidget } from "@workstation/protocol";
 import type { StudioWidgetProps } from "@workstation/studio-api";
 import { Button } from "@workstation/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { readable } from "@/features/studios/frame-paths.ts";
 import { call } from "@/lib/api.ts";
+import { setIdle } from "./idle.ts";
 import { useWidgetData, useWidgetState, widgetPath } from "./surfaces.ts";
+import { go, useWidgetReads } from "./widget-reads.ts";
 
 const COLORS = [
   "foreground",
@@ -19,6 +22,7 @@ const COLORS = [
   "secondary",
   "secondary-foreground",
   "ring",
+  "accent",
   "info",
   "success",
   "warning",
@@ -124,11 +128,14 @@ function Frame({
 }) {
   const frame = useRef<HTMLIFrameElement>(null);
   const data = useWidgetData(info.id);
+  const [wanted, setWanted] = useState<readonly string[]>([]);
   const [ready, setReady] = useState(false);
   const [note, setNote] = useState<{ text: string; failed?: true }>();
   const loads = useRef(0);
   const [left, setLeft] = useState(false);
   const answered = useRef(0);
+  const latest = useRef(data);
+  latest.current = data;
   const tell = useCallback(
     // It has an origin of its own that no address names.
     (message: object) =>
@@ -136,6 +143,8 @@ function Frame({
     [],
   );
   const { id } = info;
+  const known = useWidgetReads(wanted, tell);
+  useEffect(() => () => setIdle(id, projectId, false), [id, projectId]);
   useEffect(() => {
     const onMessage = async (event: MessageEvent) => {
       if (event.source !== frame.current?.contentWindow) return;
@@ -143,15 +152,31 @@ function Frame({
         ready?: true;
         error?: unknown;
         answer?: unknown;
+        read?: unknown;
+        open?: unknown;
+        idle?: unknown;
       };
       if (said.ready) setReady(true);
       if (said.error !== undefined)
         setNote({ text: String(said.error).slice(0, 300), failed: true });
-      if (
-        !("answer" in said) ||
-        !navigator.userActivation.isActive ||
-        Date.now() - answered.current < APART_MS
-      )
+      if (typeof said.idle === "boolean") setIdle(id, projectId, said.idle);
+      if (typeof said.read === "string")
+        try {
+          const path = readable(said.read);
+          if (path !== said.read) throw new Error(`Write it as "${path}".`);
+          setWanted((now) => (now.includes(path) ? now : [...now, path]));
+        } catch (error) {
+          setNote({ text: (error as Error).message, failed: true });
+        }
+      if (!navigator.userActivation.isActive) return;
+      if (typeof said.open === "string") {
+        const problem = go(said.open, [
+          ...known(),
+          JSON.stringify(latest.current ?? null),
+        ]);
+        if (problem !== undefined) setNote({ text: problem, failed: true });
+      }
+      if (!("answer" in said) || Date.now() - answered.current < APART_MS)
         return;
       answered.current = Date.now();
       const problem = await call("POST", widgetPath(id, "/answer"), {
@@ -165,7 +190,7 @@ function Frame({
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
-  }, [id]);
+  }, [id, projectId, known]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: a change of theme is the reason
   useEffect(() => {
     if (ready) tell({ colors: themeColors(), project: projectId });

@@ -62,5 +62,8 @@ export async function arrange(
 export const widgetPath = (id: string, part = ""): string =>
   `/api/widgets/${id.slice(OWN_WIDGET.length)}${part}`;
 
+export const originalWidget = (id: string): Promise<string | undefined> =>
+  call("POST", widgetPath(id, "/original"));
+
 export const deleteWidget = (id: string): Promise<string | undefined> =>
   call("DELETE", widgetPath(id));

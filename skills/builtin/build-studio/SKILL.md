@@ -2,7 +2,7 @@
 name: build-studio
 description: 'Build or change a studio, a small app inside Workstation for work such as editing videos or tracking reading, or a widget on Home for something to see at a glance.'
 metadata:
-  version: "1.6.0"
+  version: "1.7.0"
 ---
 
 # Build a studio
@@ -77,9 +77,10 @@ Tell the person in a few plain sentences: it is under Studios by its name, what 
 
 ## A widget
 
-The `widgets` tool makes one from a piece of HTML, and its description says what the page can use. "Show me X on Home" is all the person has to say: choose the rest.
+The `widgets` tool makes one from a piece of HTML, and its description says what the page can use. Those that come with Workstation, such as Git activity and Usage, are files of the same kind: for a wish about one, such as "show one week and not two", take its `source`, `update` that one thing, and `look`. `original` puts it back. "Show me X on Home" is all the person has to say: choose the rest.
 
 1. Decide where the data comes from, and get it once now, so that the widget starts with real values and never with made-up ones.
+   - Workstation itself knows it, such as commits, usage, schedules or what is running: `widget.read` in the page.
    - You or another agent, now and then: `update` with `data`. For a regular time, make a schedule whose prompt names the widget's id and what to put in it.
    - A command that costs nothing to run, such as disk space or a public address read with `curl`: `refresh` and `every`. It waits for the person to press Allow in the widget, so tell them. A longer script goes in a file beside the widgets, which the command names.
    - The page itself has no network.

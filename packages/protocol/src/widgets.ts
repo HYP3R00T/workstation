@@ -1,5 +1,5 @@
-// Widgets: the cards of Home and of a project's page. The app's own, those a studio brings and those an agent wrote are
-// told of and drawn in the same way. The design is docs/designs/widgets.md.
+// Widgets: the cards of Home and of a project's page. Those in the owner's folder, which Workstation puts its own in too,
+// and those a studio brings are told of and drawn in the same way. The design is docs/designs/widgets.md.
 import { z } from "zod";
 import { ConversationId } from "./base.ts";
 
@@ -12,7 +12,7 @@ export const WidgetSize = z.tuple([
 export type WidgetSize = z.infer<typeof WidgetSize>;
 
 export const WidgetInfo = z.object({
-  /** Where it is from and its name there: `app/usage`, `git/pulls`. */
+  /** Where it is from and its name there: `own/usage`, `reading/queue`. */
   id: z.string(),
   title: z.string(),
   /** The name of a Lucide icon, such as `git-branch`. */
@@ -26,21 +26,6 @@ export const WidgetInfo = z.object({
 export type WidgetInfo = z.infer<typeof WidgetInfo>;
 
 export const WIDGET_SIZE: WidgetSize = [4, 3];
-
-/** The app's own widgets. The web app draws them (features/home/app-widgets.tsx). */
-export const APP_WIDGETS: readonly WidgetInfo[] = [
-  { id: "app/working", title: "Working now", icon: "loader", size: [6, 4] },
-  { id: "app/usage", title: "Usage", icon: "activity", size: [6, 2] },
-  { id: "app/projects", title: "Projects", icon: "folder", size: [6, 2] },
-  { id: "app/studios", title: "Studios", icon: "layout-grid", size: [6, 3] },
-  { id: "app/schedules", title: "Coming up", icon: "clock", size: [6, 3] },
-  {
-    id: "app/results",
-    title: "Latest results",
-    icon: "message-square",
-    size: [12, 5],
-  },
-];
 
 /** A page that widgets sit on: Home, or a project's page. */
 export const Surface = z
@@ -76,6 +61,8 @@ export const OwnWidget = WidgetInfo.extend({
       state: z.enum(["on", "off", "changed"]),
     })
     .optional(),
+  /** Set for one that came with Workstation: whether its file was changed since, and whether a newer one came then. */
+  shipped: z.object({ changed: z.boolean(), newer: z.boolean() }).optional(),
   /** Why it cannot be drawn, or what went wrong with its command. */
   problem: z.string().optional(),
 });
@@ -83,6 +70,21 @@ export const OwnWidget = WidgetInfo.extend({
 export type OwnWidget = z.infer<typeof OwnWidget>;
 
 export const OWN_WIDGET = "own/";
+
+/** What Workstation's own widgets were called before they were files; a layout from then still names them so. */
+const WAS: Readonly<Record<string, string>> = {
+  "app/working": "own/working",
+  "app/usage": "own/usage",
+  "app/projects": "own/projects",
+  "app/studios": "own/studios",
+  "app/schedules": "own/schedules",
+  "app/results": "own/results",
+  "git/activity": "own/git-activity",
+  "git/pulls": "own/pull-requests",
+  "git/issues": "own/issues",
+};
+
+export const widgetId = (id: string): string => WAS[id] ?? id;
 
 /** The agents' tool. A call of it with the action "show" draws the widget in the chat. */
 export const WIDGETS_TOOL = "widgets";
@@ -114,13 +116,13 @@ export const ArrangeSurface = z.object({
 /** How a surface is before anyone arranged it; one not named here is empty. */
 export const START_LAYOUTS: Readonly<Record<string, readonly Placed[]>> = {
   home: [
-    { widget: "app/working", size: [6, 4] },
-    { widget: "app/usage", size: [6, 2] },
-    { widget: "app/projects", size: [6, 2] },
-    { widget: "git/activity", size: [4, 3] },
-    { widget: "git/pulls", size: [4, 3] },
-    { widget: "git/issues", size: [4, 3] },
-    { widget: "app/studios", size: [6, 3] },
-    { widget: "app/schedules", size: [6, 3] },
+    { widget: "own/working", size: [6, 4] },
+    { widget: "own/usage", size: [6, 2] },
+    { widget: "own/projects", size: [6, 2] },
+    { widget: "own/git-activity", size: [4, 3] },
+    { widget: "own/pull-requests", size: [4, 3] },
+    { widget: "own/issues", size: [4, 3] },
+    { widget: "own/studios", size: [6, 3] },
+    { widget: "own/schedules", size: [6, 3] },
   ],
 };

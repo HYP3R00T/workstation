@@ -16,6 +16,7 @@
       ]
     }
   },
+  "files": [],
   "include": ["*/core", "*/web"],
   "exclude": ["video", "*/node_modules"]
 }

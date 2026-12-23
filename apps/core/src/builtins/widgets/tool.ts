@@ -6,6 +6,7 @@ import {
   WIDGETS_TOOL,
   type WidgetInfo,
   WidgetSize,
+  widgetId,
 } from "@workstation/protocol";
 import {
   defineExtension,
@@ -29,7 +30,7 @@ const text = (value: string): ToolExecutionResult<never> => ({
 });
 
 const PAGE_HELP =
-  "html is the page's body with its own styles and scripts, no network. In a script: widget.onData((data) => …) draws the data now and at each change; widget.answer(value), from a press, tick or field, sends the value to this conversation. The theme's colors are CSS variables such as --primary, --muted-foreground, --border, --success and --chart-1; plain text, tables, buttons and inputs are styled; also class big, muted, row, primary.";
+  "html is the page's body with its own styles and scripts, no network. In a script: widget.onData((data) => …) draws the data now and at each change; widget.answer(value), from a press, tick or field, sends the value to this conversation. widget.read(path, (value) => …) reads what Workstation knows, now and again as it changes: /api/workspace (projects, sections, conversations, inbox, questions), /api/activity?count=, /api/schedules, /api/studios, /api/usage/days?count=, /api/usage/subscriptions, /api/machine, /api/git/activity?days=, /api/github/pulls, /api/github/issues, /api/projects/<id>/github; path may be a function, and widget.project is the project whose page it is on. widget.rows(element, [{text, note, more, dot, open}], 'when empty') draws a list; widget.open('#/c/<conversation>' or a link from its data) goes there on a press; widget.ago(ms); widget.idle(true) takes it off the page while it has nothing to say. The theme's colors are CSS variables such as --primary, --muted-foreground, --border, --success and --chart-1; plain text, tables, buttons and inputs are styled; also class big, muted, row, primary.";
 
 /** A name for its file from its title, one that is free. */
 function nameFor(title: string, taken: (name: string) => boolean): string {
@@ -83,6 +84,11 @@ function show(host: WidgetHost, info: WidgetInfo): string {
       : [
           `  Runs every ${own.refresh.minutes} min: ${own.refresh.command}${own.refresh.state === "on" ? "" : "  (waits for the person to press Allow in the widget)"}`,
         ]),
+    ...(own?.shipped?.changed !== true
+      ? []
+      : [
+          `  Changed from Workstation's own${own.shipped.newer ? ', which has a newer one since: "original" brings it' : ""}.`,
+        ]),
     ...(own?.problem === undefined ? [] : [`  Problem: ${own.problem}`]),
   ].join("\n");
 }
@@ -90,12 +96,14 @@ function show(host: WidgetHost, info: WidgetInfo): string {
 const widgetsTool = defineTool({
   name: WIDGETS_TOOL,
   deferred: true,
-  description: `Widgets are cards on Home and on projects' pages. Use this when the person wants to see something there, such as the weather, a count or a list, or asks to change those pages. "list": all of them and where they are. "create": a new one on a page; give title and html, and its data. ${PAGE_HELP} "update": change one you or another agent made; give only what changes. Data alone changes what it shows without touching its page. "place": put any widget on a page, move or resize it there. "remove": take it off a page. "delete": delete one an agent made. "show": draw it in this chat. "look": a picture of it on its page; do this after create and after changing html.`,
+  description: `Widgets are cards on Home and on projects' pages. Use this when the person wants to see something there, such as the weather, a count or a list, or asks to change those pages. "list": all of them and where they are. "create": a new one on a page; give title and html, and its data. ${PAGE_HELP} Workstation's own, such as Git activity, are files here too and changed the same way: "source" gives a widget's html, "update" changes it; give only what changes. "original": put one of Workstation's back as it came. Data alone changes what it shows without touching its page. "place": put any widget on a page, move or resize it there. "remove": take it off a page. "delete": delete one. "show": draw it in this chat. "look": a picture of it on its page; do this after create and after changing html.`,
   parameters: obj({
     action: oneOf([
       "list",
       "create",
+      "source",
       "update",
+      "original",
       "place",
       "remove",
       "delete",
@@ -166,7 +174,11 @@ const widgetsTool = defineTool({
         return text(`Made.\n${show(host, made)}`);
       }
 
-      const id = args.widget?.trim() ?? "";
+      const id = widgetId(args.widget?.trim() ?? "");
+      if (action === "original") {
+        const made = await host.own.original(id.replace(OWN_WIDGET, ""));
+        return text(`Put back as it came.\n${show(host, made)}`);
+      }
       const info = host
         .all()
         .find((item) => item.id === id || item.id === `${OWN_WIDGET}${id}`);
@@ -174,11 +186,13 @@ const widgetsTool = defineTool({
         return refusal(`There is no widget "${id}". See the list.`);
       const name = info.id.slice(OWN_WIDGET.length);
       const own = info.id.startsWith(OWN_WIDGET);
-      if (!own && (action === "update" || action === "delete"))
+      if (!own && ["source", "update", "delete"].includes(action))
         return refusal(
-          `${info.title} is ${info.studio === undefined ? "Workstation's own" : `part of the studio ${info.studio}`}: it can be placed and removed, not changed here.`,
+          `${info.title} is part of the studio ${info.studio}: change it in the studio's web part. It can be placed and removed here.`,
         );
       switch (action) {
+        case "source":
+          return text(host.own.get(name).file.html);
         case "update": {
           const { file } = host.own.get(name);
           const { title, icon, html, refresh, every, width, height } = args;

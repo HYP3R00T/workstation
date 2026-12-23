@@ -20,8 +20,6 @@ export type StudioManifest = {
   core?: string;
   /** Its screens, relative to the folder: a module whose default export is `activate(ctx: StudioWebContext)`. */
   web?: string;
-  /** Only for the studios that come with Workstation: on until the person switches it off. */
-  on?: boolean;
   /** False when its web part has no screen, only widgets or cards: it is then no place to open. */
   screens?: boolean;
   /** Cards for Home and for a project's page. Its web part draws each with `ctx.widgets.add`. */

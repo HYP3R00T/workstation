@@ -1,5 +1,5 @@
 // The cards someone had hidden while Home kept its layout in the browser: taken off its first layout in Core, once.
-import { type Placed, START_LAYOUTS } from "@workstation/protocol";
+import { type Placed, START_LAYOUTS, widgetId } from "@workstation/protocol";
 
 const KEY = "workstation.home.v2";
 const GIT: Record<string, string> = {
@@ -16,12 +16,12 @@ export function layoutWithout(stored: string | null): Placed[] | undefined {
   } catch {}
   if (!Array.isArray(hidden)) return undefined;
   const ids = hidden.map((id) =>
-    String(id).includes("/") ? id : (GIT[id] ?? `app/${id}`),
+    widgetId(String(id).includes("/") ? String(id) : (GIT[id] ?? `app/${id}`)),
   );
   const start = START_LAYOUTS.home ?? [];
   const kept = start.filter(({ widget }) => !ids.includes(widget));
-  if (!ids.includes("app/results"))
-    kept.push({ widget: "app/results", size: [12, 5] });
+  if (!ids.includes("own/results"))
+    kept.push({ widget: "own/results", size: [12, 5] });
   return kept.length === start.length &&
     kept.every((item, at) => item === start[at])
     ? undefined

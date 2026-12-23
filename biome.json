@@ -6,7 +6,7 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": ["**", "!**/*.md"]
+    "includes": ["**", "!**/*.md", "!apps/core/src/widgets/shipped"]
   },
   "formatter": {
     "useEditorconfig": true

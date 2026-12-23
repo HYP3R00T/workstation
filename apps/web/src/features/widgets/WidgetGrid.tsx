@@ -15,6 +15,7 @@ import {
 import {
   GripVerticalIcon,
   PlusIcon,
+  RotateCcwIcon,
   SlidersHorizontalIcon,
   Trash2Icon,
   XIcon,
@@ -28,15 +29,17 @@ import {
   useState,
 } from "react";
 import { NamedIcon } from "@/components/NamedIcon.tsx";
+import { useIdle } from "./idle.ts";
 import { layoutOf, movedTo, resized, sized } from "./layout.ts";
-import { arrange, deleteWidget, useWidgetState } from "./surfaces.ts";
-import { WidgetFrame } from "./WidgetFrame.tsx";
+import { WidgetPlaceContext } from "./place.ts";
 import {
-  useWidgetHostSoon,
-  useWidgets,
-  type Widget,
-  WidgetPlaceContext,
-} from "./widgets.ts";
+  arrange,
+  deleteWidget,
+  originalWidget,
+  useWidgetState,
+} from "./surfaces.ts";
+import { WidgetFrame } from "./WidgetFrame.tsx";
+import { useWidgets, type Widget } from "./widgets.ts";
 
 type Drag = {
   widget: string;
@@ -61,9 +64,9 @@ export function WidgetGrid({
   tools?: ReactNode;
 }) {
   const state = useWidgetState();
-  const host = useWidgetHostSoon();
   const { projectId } = useContext(WidgetPlaceContext);
   const widgets = useWidgets();
+  const idle = useIdle(projectId);
   const [arranging, setArranging] = useState(false);
   /** The layout as a drag has it so far. */
   const [draft, setDraft] = useState<readonly Placed[]>();
@@ -78,15 +81,13 @@ export function WidgetGrid({
     cellOf(grid.current, focused.current)?.focus();
     focused.current = undefined;
   });
-  if (state === undefined || host === undefined)
+  if (state === undefined)
     return <p className="text-sm text-muted-foreground">Reading…</p>;
   const layout = draft ?? layoutOf(state, surface);
   const placed = layout.flatMap(({ widget: id, size }) => {
     const widget = widgets.get(id);
     // One whose studio is off keeps its place for when it is back.
-    return widget === undefined || (!arranging && widget.idle?.(host) === true)
-      ? []
-      : [{ widget, size }];
+    return widget === undefined ? [] : [{ widget, size }];
   });
   const others = [...widgets.values()].filter(
     ({ info }) => !layout.some((item) => item.widget === info.id),
@@ -248,6 +249,7 @@ export function WidgetGrid({
                   }
                 : {})}
               className={cn(
+                !arranging && idle(info.id) && "hidden",
                 "relative min-w-0 rounded-xl outline-none [grid-row:span_var(--rows)] @xl:[grid-column:span_var(--columns)]",
                 arranging &&
                   "cursor-grab select-none ring-1 ring-border focus-visible:ring-2 focus-visible:ring-ring",
@@ -276,6 +278,7 @@ export function WidgetGrid({
                     >
                       <GripVerticalIcon aria-hidden className="size-3.5" />
                     </span>
+                    <Original widget={item.widget} />
                     <IconButton
                       label={`Take off ${info.title}`}
                       onClick={() => remove(item.widget)}
@@ -322,6 +325,22 @@ export function WidgetGrid({
         })}
       </div>
     </div>
+  );
+}
+
+/** For one of Workstation's own that was changed: the way back to how it came. */
+function Original({ widget: { info } }: { widget: Widget }) {
+  const shipped = useWidgetState()?.own.find(
+    ({ id }) => id === info.id,
+  )?.shipped;
+  if (shipped?.changed !== true) return null;
+  return (
+    <IconButton
+      label={shipped.newer ? "Take the newer one" : "Back to the original"}
+      onClick={() => void originalWidget(info.id)}
+    >
+      <RotateCcwIcon className={shipped.newer ? "text-info" : undefined} />
+    </IconButton>
   );
 }
 

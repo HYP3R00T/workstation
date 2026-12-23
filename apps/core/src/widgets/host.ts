@@ -3,7 +3,6 @@
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import {
-  APP_WIDGETS,
   type Placed,
   provenance,
   type ServerEvent,
@@ -12,6 +11,7 @@ import {
   Surfaces,
   type WidgetInfo,
   type WidgetState,
+  widgetId,
 } from "@workstation/protocol";
 import type { ConversationHost } from "../conversation/host.ts";
 import type { Logger } from "../logging/logger.ts";
@@ -51,7 +51,7 @@ export class WidgetHost {
 
   static async open(options: Options): Promise<WidgetHost> {
     const stored = await readFile(options.data.surfaces, "utf8")
-      .then((text) => Surfaces.parse(JSON.parse(text)))
+      .then((text) => withNames(Surfaces.parse(JSON.parse(text))))
       .catch((): Surfaces => ({}));
     const host = new WidgetHost(options, stored);
     host.#own = await OwnWidgets.open({
@@ -73,7 +73,7 @@ export class WidgetHost {
 
   /** Every widget there is now, whoever made it. */
   all(): WidgetInfo[] {
-    return [...APP_WIDGETS, ...this.#options.fromStudios(), ...this.#own.list];
+    return [...this.#own.list, ...this.#options.fromStudios()];
   }
 
   /** The projects, whose pages hold widgets too. */
@@ -157,3 +157,11 @@ export class WidgetHost {
     for (const listener of this.#listeners) listener(event);
   }
 }
+
+const withNames = (surfaces: Surfaces): Surfaces =>
+  Object.fromEntries(
+    Object.entries(surfaces).map(([surface, layout]) => [
+      surface,
+      layout.map((item) => ({ ...item, widget: widgetId(item.widget) })),
+    ]),
+  );

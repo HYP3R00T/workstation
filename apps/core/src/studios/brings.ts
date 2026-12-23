@@ -85,7 +85,7 @@ export async function firstRoots(
     list: rootsFrom(
       found.flatMap(({ manifest, folder }) =>
         manifest !== undefined &&
-        config.isOn(manifest) &&
+        config.isOn(manifest.id) &&
         apiMisfit(manifest) === undefined
           ? [{ manifest, folder }]
           : [],
