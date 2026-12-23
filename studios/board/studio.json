@@ -1,0 +1,22 @@
+{
+  "id": "board",
+  "name": "Board",
+  "description": "Cards in columns, and those with a date in a calendar",
+  "card": {
+    "use": "Keeping what is to be done, how far it is and when it is due, where the person sees and moves it.",
+    "avoid": "The steps of the work at hand, and tickets that are kept elsewhere, such as GitHub issues."
+  },
+  "version": "0.1.0",
+  "api": 1,
+  "core": "core/index.ts",
+  "web": "web/index.tsx",
+  "widgets": [
+    { "id": "next", "title": "Next", "icon": "calendar-clock", "size": [4, 3] }
+  ],
+  "offers": [
+    {
+      "name": "cards",
+      "description": "The cards, each with id, title, column (its title), start, end and done. Takes `from` and `to`, days such as 2026-12-23, for only those with a date in between."
+    }
+  ]
+}

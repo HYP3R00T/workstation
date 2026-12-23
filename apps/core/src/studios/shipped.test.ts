@@ -4,7 +4,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
-import type { StudioList } from "@workstation/protocol";
+import type { StudioInfo, StudioList } from "@workstation/protocol";
 import { type RunningCore, startCore } from "../core.ts";
 import { silentLogger } from "../logging/logger.ts";
 import { client, signIn } from "../testing/helpers.ts";
@@ -36,12 +36,36 @@ after(async () => {
 
 test("they are there, and wait to be switched on", async () => {
   const { studios } = (await request<StudioList>("GET", "/api/studios")).body;
-  assert.equal(
-    studios.some(({ id }) => id === "video"),
-    true,
-  );
+  assert.deepEqual(studios.map(({ id }) => id).sort(), [
+    "board",
+    "scratch-pad",
+    "video",
+  ]);
   assert.deepEqual(
     studios.filter(({ enabled }) => enabled),
     [],
   );
+});
+
+test("the board and the scratch pad ask for nothing and run at once", async () => {
+  for (const [id, action, args, route, found] of [
+    [
+      "board",
+      "add_card",
+      { title: "Call", start: "2026-12-23" },
+      "/board",
+      '"start":"2026-12-23"',
+    ],
+    ["scratch-pad", "add_notes", { texts: ["Idea"] }, "/items", '"Idea"'],
+  ] as const) {
+    const path = `/api/studios/${id}`;
+    const on = (await request<StudioInfo>("PUT", path, { enabled: true })).body;
+    assert.deepEqual(
+      [on.running, on.error, on.webVersion],
+      [true, undefined, 1],
+    );
+    await request("POST", `${path}/actions/${action}`, { args });
+    const { body } = await request("GET", `${path}/api${route}`);
+    assert.ok(JSON.stringify(body).includes(found), JSON.stringify(body));
+  }
 });

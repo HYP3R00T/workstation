@@ -10,7 +10,7 @@ import {
   Input,
 } from "@workstation/ui";
 import { ListTodoIcon, PlusIcon } from "lucide-react";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react";
 import type { Item } from "../core/items.ts";
 
 export default function activate(ctx: StudioWebContext) {
@@ -21,6 +21,13 @@ export default function activate(ctx: StudioWebContext) {
     const items = useItems();
     const [text, setText] = useState("");
     const [problem, setProblem] = useState<string>();
+    const [chosen, setChosen] = useState<number>();
+    const item = items?.find(({ id }) => id === chosen);
+
+    // "This" in the person's next message is the item they clicked.
+    useEffect(() => {
+      ctx.select(item && { label: item.text, detail: `item ${item.id}` });
+    }, [item]);
 
     /** Does one thing with the studio's routes, and shows why when it fails. */
     const run = async (work: () => Promise<unknown>) => {
@@ -66,20 +73,26 @@ export default function activate(ctx: StudioWebContext) {
           <ul className="flex flex-col gap-1">
             {items?.map(({ id, text, done }) => (
               <li key={id}>
-                <label className="flex items-center gap-3 rounded-lg bg-card px-3 py-2 text-sm">
+                <div
+                  className={`flex items-center gap-3 rounded-lg bg-card px-3 text-sm ${id === chosen ? "ring-2 ring-ring" : ""}`}
+                >
                   <input
                     type="checkbox"
+                    aria-label={text}
                     checked={done}
                     onChange={() =>
                       void run(() => ctx.api.post("/done", { id, done: !done }))
                     }
                   />
-                  <span
-                    className={done ? "text-muted-foreground line-through" : ""}
+                  <button
+                    type="button"
+                    aria-pressed={id === chosen}
+                    className={`flex-1 py-2 text-left ${done ? "text-muted-foreground line-through" : ""}`}
+                    onClick={() => setChosen(id === chosen ? undefined : id)}
                   >
                     {text}
-                  </span>
-                </label>
+                  </button>
+                </div>
               </li>
             ))}
           </ul>
