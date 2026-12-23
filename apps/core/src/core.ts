@@ -20,13 +20,14 @@ import {
   widgetTools,
 } from "./builtins/kernel.ts";
 import { ActivityLog } from "./conversation/activity-log.ts";
+import { sweepArchives } from "./conversation/archive-sweep.ts";
 import { harnessSettingsFrom } from "./conversation/harness-settings.ts";
 import { ConversationHost } from "./conversation/host.ts";
-import type { Provider } from "./engine/ai.ts";
+import type { CoreOptions, Discovery, RunningCore } from "./core-types.ts";
 import { openFence } from "./fence/fence.ts";
 import { guard } from "./fence/guard.ts";
-import { findNativePicker, type NativePicker } from "./files/native-picker.ts";
-import { findPathOpener, type PathOpener } from "./files/open-path.ts";
+import { findNativePicker } from "./files/native-picker.ts";
+import { findPathOpener } from "./files/open-path.ts";
 import { Terminals } from "./files/terminals.ts";
 import { createHandler } from "./http/handler.ts";
 import { Address } from "./http/listen.ts";
@@ -42,6 +43,7 @@ import { ownLoginStart } from "./machine/login-start.ts";
 import { Updates } from "./machine/updates.ts";
 import { countsTo, Media } from "./media/media.ts";
 import { PreferencesStore } from "./preferences/store.ts";
+import { Previews } from "./previews/previews.ts";
 import { smallModelChoices } from "./providers/background.ts";
 import { createEchoProvider } from "./providers/echo.ts";
 import { ExtraModelChoice } from "./providers/extra-models.ts";
@@ -55,11 +57,11 @@ import { openScheduler } from "./scheduler.ts";
 import { createStubProvider } from "./scripted/provider.ts";
 import { SecretStore } from "./secrets/store.ts";
 import { DEFAULT_PORT, originAt } from "./shared/address.ts";
+import { COPY } from "./shared/copy.ts";
+import { UNUSED_MS } from "./shared/use.ts";
 import {
-  type DataFolder,
   dataUserHome,
   guardedOf,
-  type Home,
   prepareHome,
   removeFile,
   resolveDataFolder,
@@ -72,65 +74,12 @@ import { webIsOn } from "./storage/web-switch.ts";
 import { firstRoots } from "./studios/brings.ts";
 import { clearBuilds } from "./studios/builds.ts";
 import { StudioHost } from "./studios/host.ts";
-import type { StudioTiming } from "./studios/studio.ts";
 import { Rtk } from "./tools/rtk.ts";
 import { UsageDays } from "./usage/days.ts";
 import { openMeters } from "./usage/open.ts";
 import { WidgetHost } from "./widgets/host.ts";
 
-export type CoreOptions = {
-  /** The machine folder: `~/.workstation` unless given (or `WORKSTATION_HOME`). */
-  home?: string;
-  /** The owner's folder, over `WORKSTATION_DATA` and the machine's setting. */
-  data?: string;
-  /** How studios are watched and started again: for tests. */
-  studios?: StudioTiming;
-  /** 0 picks a free port. */
-  port?: number;
-  /** A second port for the page, which login links then lead to. */
-  pagePort?: number;
-  /** The built web app to serve; leave out when the web dev server serves it. */
-  webDist?: string;
-  /** The web dev server's origin, which proxies to Core, such as `http://127.0.0.1:5173`. */
-  webOrigin?: string;
-  /** Start with the scripted stub model instead of the echo model: for tests and trying the interface. */
-  scripted?: boolean;
-  stubTokensPerSecond?: number;
-  stubToolLineDelayMs?: number;
-  /** More model providers, for tests. */
-  extraProviders?: readonly Provider[];
-  /** Where Core logs; by default ~/.workstation/logs/core.log and the terminal. */
-  log?: Logger;
-  /** With the default log, also print to the terminal. Default true. */
-  logToConsole?: boolean;
-  /** This computer's file picker; found on the machine unless given. `null` turns it off (tests). */
-  picker?: NativePicker | null;
-  /** Opens paths in the file manager; found on the machine unless given. `null` turns it off (tests). */
-  opener?: PathOpener | null;
-  /** The home folder skills are looked for in; the owner's own unless given (tests). */
-  userHome?: string;
-  /** Continue turns the last process left unfinished. On unless false (a preview on a copy of the data). */
-  resume?: boolean;
-};
-
-export type Discovery = {
-  pid: number;
-  url: string;
-  startedAt: string;
-  protocol: number;
-  page: string;
-};
-
-export type RunningCore = {
-  readonly url: string;
-  readonly home: Home;
-  readonly data: DataFolder;
-  /** A fresh one-time login link. */
-  loginLink(): string;
-  /** Stops new turns and waits for running ones to end, at most `timeoutMs`; returns those still running. */
-  drain(timeoutMs: number): Promise<number[]>;
-  close(): Promise<void>;
-};
+export type { CoreOptions, Discovery, RunningCore } from "./core-types.ts";
 
 export async function startCore(
   options: CoreOptions = {},
@@ -418,7 +367,12 @@ export async function startCore(
     studioTools.host = studios;
     // A studio's screen opens in the web app, as someone signed in for that long only.
     if (webDist !== undefined || options.webOrigin !== undefined)
-      studioTools.visit = visitor(auth, () => address.lasting, sessionCookie);
+      studioTools.visit = visitor(
+        auth,
+        () => address.lasting,
+        sessionCookie,
+        publicUrl,
+      );
     const usageDays = await UsageDays.open(home.usageDays, async () => {
       const { total, models } = await opened.usage.usage();
       return { tokens: total.totalTokens, cost: total.cost, models };
@@ -455,7 +409,21 @@ export async function startCore(
     const load = new LoadHistory();
     load.start();
     if (own) updates.start();
-    backups.start();
+    // A copy is for trying a change: it does nothing by itself, and has no previews of its own.
+    if (COPY === undefined) backups.start();
+    const previews =
+      COPY === undefined
+        ? new Previews({
+            home,
+            data: data.root,
+            auth,
+            port: () => address.port,
+            log,
+          })
+        : undefined;
+    await previews?.open();
+    if (admin.ops !== undefined && previews !== undefined)
+      admin.ops.previews = { list: previews, page: publicUrl };
     const handler = createHandler({
       load,
       updates,
@@ -475,6 +443,7 @@ export async function startCore(
       logs: home.logs,
       studios,
       widgets,
+      previews,
       usageDays,
       subscriptions,
       spending,
@@ -515,21 +484,15 @@ export async function startCore(
     for (const path of [home.running, home.discovery])
       await writePrivateFile(path, `${JSON.stringify(discovery, null, 2)}\n`);
     activity.add({ at: Date.now(), kind: "started", title: "Workstation" });
-    await scheduler.start();
-    // Archived conversations older than Preferences' days are deleted: once now, then every hour.
-    const sweepArchives = () =>
-      void opened.conversations
-        .deleteExpiredArchives(
-          Number(preferences.value("conversations.archiveDays")) || 0,
-        )
-        .catch((error: unknown) =>
-          log.warn("could not sweep archived conversations", {
-            error: String(error),
-          }),
-        );
-    sweepArchives();
-    const archiveSweep = setInterval(sweepArchives, 60 * 60 * 1000);
-    archiveSweep.unref();
+    if (COPY === undefined) await scheduler.start();
+    const endSweep =
+      COPY === undefined
+        ? sweepArchives(
+            opened,
+            () => Number(preferences.value("conversations.archiveDays")) || 0,
+            log,
+          )
+        : undefined;
     const providerHost = providers;
     const runningScheduler = scheduler;
     let closing: Promise<void> | undefined;
@@ -537,6 +500,7 @@ export async function startCore(
       url,
       home,
       data,
+      unused: () => address.use.unused(UNUSED_MS),
       loginLink: () => `${publicUrl()}/login?code=${auth.issueCode().code}`,
       drain: async (timeoutMs) => {
         // Scheduled messages wait for the next Core: none starts while this one drains.
@@ -546,7 +510,8 @@ export async function startCore(
       },
       close: () => {
         closing ??= (async () => {
-          clearInterval(archiveSweep);
+          endSweep?.();
+          await previews?.close();
           load.close();
           widgets.close();
           updates.close();

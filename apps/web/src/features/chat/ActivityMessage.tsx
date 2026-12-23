@@ -14,6 +14,7 @@ import {
   BotIcon,
   CalendarClockIcon,
   CpuIcon,
+  EyeIcon,
   LayoutGridIcon,
 } from "lucide-react";
 import type { ReactNode } from "react";
@@ -39,7 +40,9 @@ export function ActivityMessage({
         ? CalendarClockIcon
         : source.kind === "studio"
           ? LayoutGridIcon
-          : CpuIcon;
+          : source.kind === "preview"
+            ? EyeIcon
+            : CpuIcon;
   const sender = source.name ?? "an agent";
   // Named for who actually sent it: a handoff is the sender's, never the owner's.
   const label =
@@ -53,7 +56,9 @@ export function ActivityMessage({
             ? `Scheduled input${source.name ? ` · ${source.name}` : ""}`
             : source.kind === "studio"
               ? `${source.id?.startsWith(OWN_WIDGET) ? "Widget" : "Studio"} input${source.name ? ` · ${source.name}` : ""}`
-              : `Workstation input${source.name ? ` · ${source.name}` : ""}`;
+              : source.kind === "preview"
+                ? "From a preview"
+                : `Workstation input${source.name ? ` · ${source.name}` : ""}`;
   const details = (
     <>
       <Markdown text={text} />

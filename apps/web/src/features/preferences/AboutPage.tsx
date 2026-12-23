@@ -21,6 +21,7 @@ import { Fact } from "@/components/settings/DeclaredRows.tsx";
 import { read, request } from "@/lib/api.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
 import { version as webVersion } from "../../../package.json";
+import { Previews } from "./Previews.tsx";
 
 const PI_REPO = "https://github.com/earendil-works/pi";
 
@@ -52,6 +53,7 @@ export function AboutPage() {
           </p>
         </div>
       </header>
+      <Previews />
       <Section title="Version">
         <SettingsGroup>
           <Fact title="Web" action={<Mono>{webVersion}</Mono>}>

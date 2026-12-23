@@ -3,6 +3,7 @@
 // a path, `:n` is a number and any other name is text.
 import { RequestError } from "../shared/errors.ts";
 import type { HttpOptions } from "./handler.ts";
+import { NOT_IN_PREVIEW } from "./preview-site.ts";
 import { type Api, answer, type Call, routeList, type SENT } from "./router.ts";
 import { computersRoutes } from "./routes/computers.ts";
 import { conversationsRoutes } from "./routes/conversations.ts";
@@ -12,6 +13,7 @@ import { machineRoutes } from "./routes/machine.ts";
 import { mediaRoutes } from "./routes/media.ts";
 import { modelsRoutes } from "./routes/models.ts";
 import { pagesRoutes } from "./routes/pages.ts";
+import { previewsRoutes } from "./routes/previews.ts";
 import { projectsRoutes } from "./routes/projects.ts";
 import { repositoriesRoutes } from "./routes/repositories.ts";
 import { schedulesRoutes } from "./routes/schedules.ts";
@@ -29,7 +31,7 @@ import type { Streams } from "./wire.ts";
 export function apiRoutes(
   options: HttpOptions,
   streams: Streams,
-  clearCookie: () => string,
+  clearCookie: Api["clearCookie"],
 ) {
   const { routes, on } = routeList();
   const projectOf = (id: string) => {
@@ -49,6 +51,7 @@ export function apiRoutes(
     schedulesRoutes,
     switchesRoutes,
     hooksRoutes,
+    previewsRoutes,
     projectsRoutes,
     repositoriesRoutes,
     conversationsRoutes,
@@ -71,13 +74,16 @@ export function apiRoutes(
     const studio = /^\/api\/studios\/([^/]+)\/api(\/.*)$/.exec(
       call.url.pathname,
     );
-    if (studio !== null)
+    if (studio !== null) {
+      if (call.session.preview !== undefined)
+        throw new RequestError(403, NOT_IN_PREVIEW);
       return studioCall(
         options,
         call,
         studio[1] as string,
         studio[2] as string,
       );
+    }
     const answered = await answer(routes, call);
     if (answered === undefined)
       throw new RequestError(404, "No such endpoint.");

@@ -72,6 +72,7 @@ export async function copyForPreview({
       continue;
     cpSync(join(core, name), join(making, "core", name), { recursive: true });
   }
+  if (keys) signInsOnly(join(making, "core", "credentials.json"));
   if (existsSync(join(live, "studios")))
     cpSync(join(live, "studios"), join(making, "studios"), {
       recursive: true,
@@ -124,6 +125,20 @@ export async function copyForPreview({
   ownerOnly(making);
   rmSync(to, { recursive: true, force: true });
   renameSync(making, to);
+}
+
+/**
+ * Takes out what renews a sign-in: a provider gives a new one at each renewal and ends the old one, so a copy that
+ * renews signs the owner's Workstation out. The copy's sign-ins last until they run out, some hours.
+ */
+function signInsOnly(path: string): void {
+  if (!existsSync(path)) return;
+  const stored = JSON.parse(readFileSync(path, "utf8")) as {
+    credentials?: Record<string, { refresh?: string }>;
+  };
+  for (const one of Object.values(stored.credentials ?? {}))
+    if (one.refresh !== undefined) one.refresh = "";
+  writeFileSync(path, `${JSON.stringify(stored)}\n`, { mode: 0o600 });
 }
 
 /** Takes everyone else's rights away. Links are left alone. */

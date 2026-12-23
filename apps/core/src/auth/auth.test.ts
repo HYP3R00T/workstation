@@ -77,8 +77,8 @@ test("a revoked session stops working, also after a restart", async () => {
     const two = await auth.redeem(auth.issueCode().code, "two");
     assert.ok(one.ok && two.ok);
     if (!one.ok || !two.ok) return;
-    assert.equal(await auth.revoke(one.id), true);
-    assert.equal(await auth.revoke(one.id), false);
+    assert.deepEqual(await auth.revoke(one.id), [one.id]);
+    assert.deepEqual(await auth.revoke(one.id), []);
     assert.equal(auth.isSession(one.session), false);
     assert.equal(auth.isSession(two.session), true);
     const reopened = await Auth.open(paths);

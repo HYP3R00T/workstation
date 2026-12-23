@@ -33,6 +33,8 @@ workstation open             open it in the browser, signed in
 workstation login            print a link to sign in with
 workstation web on | off     the browser version; Workstation works on without it
 workstation desktop open | close | install | remove
+workstation preview [folder] try a change to its page beside it; --core for a whole copy
+workstation preview stop
 workstation chat ["message"] talk with Athena here
 workstation update [commit]
 workstation back [--data]    the version from before, and the data from then
@@ -61,6 +63,7 @@ const option = (name: string): string | undefined => {
 const chats = args[0] === "chat";
 const json = !chats && flag("json");
 const yes = !chats && flag("yes");
+const whole = !chats && flag("core");
 /** For opening: the page in the app, which Workstation, and for `login` who signs in. */
 const [route, address, kind] = chats
   ? []
@@ -325,6 +328,17 @@ async function run(): Promise<void> {
     }
     case "desktop":
       return desktop(rest[0]);
+    case "preview": {
+      const { endPreviews, makePreview } = await import("./preview.ts");
+      if (rest[0] === "stop") {
+        const ended = await endPreviews();
+        return say(ended === 0 ? "No preview is open." : "Ended.", { ended });
+      }
+      if (!json) say("Making it. The first time takes some minutes.");
+      const link = await makePreview(rest[0], whole ? "core" : "page");
+      if (!json && show(link)) return say("Opened.");
+      return say(`Open this once, within 5 minutes:\n${link}`, { url: link });
+    }
     case "install":
       return install();
     case "back":

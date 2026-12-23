@@ -10,6 +10,7 @@ import {
   ModelRef,
   OWNER_MESSAGE,
   PageQuery,
+  PREVIEW_MESSAGE,
   ResetRequest,
   RunOverrides,
   SaveQuestion,
@@ -38,16 +39,29 @@ const TraceQuery = z.object({
 /** Messages may carry images. */
 const MAX_MESSAGE_BYTES = 64 * 1024 * 1024;
 
+/** What a preview may say: an answer on a card, a studio's selection and a yes are the owner's. */
+const wordsOf = ({ clientId, text, images, files }: SendMessage) => ({
+  clientId,
+  text,
+  images,
+  files,
+});
+
 export function conversationsRoutes({ on, options }: Api): void {
   const { conversation, providers, log } = options;
   on(
     "POST",
     "/api/conversations",
-    async (c) =>
-      conversation.conversations.createConversation(
-        await c.body(CreateConversation, MAX_MESSAGE_BYTES),
-        OWNER_MESSAGE,
-      ),
+    async (c) => {
+      const asked = await c.body(CreateConversation, MAX_MESSAGE_BYTES);
+      const { message } = asked;
+      return c.session.preview === undefined
+        ? conversation.conversations.createConversation(asked, OWNER_MESSAGE)
+        : conversation.conversations.createConversation(
+            { ...asked, message: message && wordsOf(message) },
+            PREVIEW_MESSAGE,
+          );
+    },
     created,
   );
   on("PATCH", "/api/conversations/:n", async (c, id) =>
@@ -66,13 +80,16 @@ export function conversationsRoutes({ on, options }: Api): void {
     );
     return conversation.channels.page(id, before, limit);
   });
-  on("POST", "/api/conversations/:n/messages", async (c, id) =>
-    conversation.messages.send(
+  on("POST", "/api/conversations/:n/messages", async (c, id) => {
+    const message = await c.body(SendMessage, MAX_MESSAGE_BYTES);
+    if (c.session.preview === undefined)
+      return conversation.messages.send(id, message, OWNER_MESSAGE);
+    return conversation.messages.send(
       id,
-      await c.body(SendMessage, MAX_MESSAGE_BYTES),
-      OWNER_MESSAGE,
-    ),
-  );
+      { ...wordsOf(message), mode: message.mode },
+      PREVIEW_MESSAGE,
+    );
+  });
   on("GET", "/api/conversations/:n/messages/:n", async (_, id, entry) => {
     const item = await conversation.channels.item(id, entry);
     if (item === undefined) throw new RequestError(404, "No such message.");

@@ -4,6 +4,7 @@
 import type { MessageSource, Proposal, UsageDay } from "@workstation/protocol";
 import type { AdminMode } from "@workstation/protocol/settings";
 import type { HostParts } from "../../conversation/host/parts.ts";
+import type { Previews } from "../../previews/previews.ts";
 import type { Finished } from "../../worktrees/finished.ts";
 
 /** Who is calling: the global coordinator, a project's coordinator, or something that may not use admin tools. */
@@ -31,7 +32,9 @@ export type AdminOps = {
   /** Set once Core counts days. */
   usageDays?: (count: number) => Promise<UsageDay[]>;
   /** One action on Workstation's own dev worktree (worktrees/dev.ts). */
-  dev(action: "status" | "sync" | "preview" | "stop_preview"): Promise<string>;
+  dev(action: "status" | "sync"): Promise<string>;
+  /** Set once Core serves them. `page` is where the owner's app is. */
+  previews?: { list: Previews; page: () => string };
   /** What the app could move to, and moving it there, which only the owner's yes may start. */
   next(want?: string): Promise<Finished>;
   update(commit: string): Promise<void>;

@@ -21,6 +21,7 @@ export * from "./models.ts";
 export * from "./page.ts";
 export * from "./personalization.ts";
 export * from "./preferences.ts";
+export * from "./previews.ts";
 export * from "./projects.ts";
 export * from "./prompts.ts";
 export * from "./provenance.ts";

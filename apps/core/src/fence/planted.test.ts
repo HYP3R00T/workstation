@@ -16,7 +16,7 @@ import { rename, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { createInterface } from "node:readline";
 import { after, before, describe, test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -206,16 +206,23 @@ if (/scripts\\/preview/.test(process.argv[1])) appendFileSync(${JSON.stringify(s
     process.env.NODE_OPTIONS = `--import ${spy}`;
     try {
       const { coordinator } = await s.workspace();
-      for (const action of ["status", "stop_preview"]) {
-        const answer = await s.tool(coordinator, "admin_dev", { action });
-        assert.equal(answer.isError, false, answer.text);
+      const folder = join(base, "tried");
+      for (const path of ["apps/core/src/main.ts", "apps/web/vite.config.ts"]) {
+        mkdirSync(dirname(join(folder, path)), { recursive: true });
+        writeFileSync(join(folder, path), "");
       }
+      const answer = await s.tool(coordinator, "admin_dev", {
+        action: "preview",
+        core: true,
+        folder,
+      });
+      assert.match(answer.text, /could not be made/);
     } finally {
       if (kept === undefined) delete process.env.NODE_OPTIONS;
       else process.env.NODE_OPTIONS = kept;
     }
     const where = readFileSync(seen, "utf8").trim().split("\n");
-    assert.equal(where.length, 2);
+    assert.ok(where.length > 0);
     assert.ok(!where.includes(OUTSIDE));
   });
 
