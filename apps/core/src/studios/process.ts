@@ -181,6 +181,12 @@ export class StudioProcess {
   readonly undo = (which: Parameters<StudioSide["undo"]>[0]) =>
     this.#line.ask("undo", which);
 
+  readonly stopJob = (id: number) => this.#line.ask("stopJob", id);
+
+  get pid(): number | undefined {
+    return this.#child.pid;
+  }
+
   setFolders(folders: string[]): void {
     this.#line.tell("folders", folders);
   }

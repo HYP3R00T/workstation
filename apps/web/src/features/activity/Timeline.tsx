@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { shortCount } from "@/features/chat/UsageChip.tsx";
+import { useStudioJobs } from "@/features/studios/runtime.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
 import { useNow } from "@/lib/use-now.ts";
 import { elapsed } from "@/state/run-state.ts";
@@ -58,11 +59,17 @@ export function dayName(at: number, now: number): string {
   });
 }
 
-/** The newest events, read again when a conversation starts or stops working, and every half minute. */
+/** The newest events, read again when a conversation or a studio's job starts or stops working, and every half minute. */
 function useEvents(workspace: Workspace | undefined) {
-  const busy = (workspace?.conversations ?? [])
-    .flatMap((item) => (item.busy ? [item.id] : []))
-    .join();
+  const jobs = useStudioJobs();
+  const busy = [
+    ...(workspace?.conversations ?? []).flatMap((item) =>
+      item.busy ? [item.id] : [],
+    ),
+    ...jobs.flatMap((studio) =>
+      studio.jobs.map((job) => `${studio.id} ${job.id}`),
+    ),
+  ].join();
   const { value, failed, reload } = useFetched<{ events: ActivityEvent[] }>(
     "/api/activity?count=500",
     30_000,
@@ -177,7 +184,9 @@ function Row({
       : info === undefined
         ? "deleted"
         : placeOf(workspace, id).project?.name,
-    event.ms === undefined || kind !== "answer" ? undefined : elapsed(event.ms),
+    event.ms === undefined || (kind !== "answer" && kind !== "job")
+      ? undefined
+      : elapsed(event.ms),
     event.tokens ? `${shortCount(event.tokens)} tokens` : undefined,
     kind === "answer" ? event.model?.split("/").slice(1).join("/") : undefined,
   ].filter(Boolean);

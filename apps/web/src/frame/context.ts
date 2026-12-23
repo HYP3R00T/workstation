@@ -4,9 +4,16 @@ import type {
   ActionButtonProps,
   StudioWebContext,
 } from "@workstation/studio-api";
-import { createElement, useEffect, useState } from "react";
+import {
+  createElement,
+  useEffect,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { ActionButton } from "@/features/studios/ActionButton.tsx";
 import type { Asks, FromFrame } from "@/features/studios/frame-words.ts";
+
+const NONE: [] = [];
 
 export type App = {
   say: (message: FromFrame) => void;
@@ -17,6 +24,8 @@ export type App = {
   events: Set<(type: string, data: unknown) => void>;
   /** The studio as it is now. */
   studio: () => StudioInfo | undefined;
+  /** Hears that the studio changed; returns what stops it. */
+  onStudio: (listener: () => void) => () => void;
 };
 
 function listen(
@@ -88,6 +97,11 @@ export function contextOf(
           press: (name, args) =>
             app.ask("press", { name, ...(args && { args }) }),
         }),
+    },
+    jobs: {
+      use: () =>
+        useSyncExternalStore(app.onStudio, () => app.studio()?.jobs ?? NONE),
+      stop: (job) => app.ask("stopJob", { job }),
     },
     open: (screen, params) =>
       app.say({ say: "open", screen, ...(params && { params }) }),

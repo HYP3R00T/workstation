@@ -10,7 +10,7 @@ export const askToStopEverything = (): void =>
   spec.set({
     title: "Stop everything?",
     description:
-      "Every answer, worker, background command and open question ends. Schedules stay.",
+      "Every answer, worker, studio job, background command and open question ends. Schedules stay.",
     confirm: "Stop everything",
     run: async () => {
       const done = await request<StoppedAll>("POST", "/api/stop-everything");

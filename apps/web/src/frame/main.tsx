@@ -255,6 +255,10 @@ window.addEventListener("message", (event) => {
       }),
     events,
     studio: () => drawn?.studio,
+    onStudio: (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
   };
   errorReports.send = ({ where, message, stack }) =>
     say({ say: "error", where, message, stack });

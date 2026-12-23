@@ -2,7 +2,7 @@
 // started again after a crash, and stopped. Its calls come one after another; the loader (host.ts) sees to that.
 
 import { mkdir, rm } from "node:fs/promises";
-import type { Project } from "@workstation/protocol";
+import type { Project, StudioJobInfo } from "@workstation/protocol";
 import type { StudioManifest } from "@workstation/studio-api";
 import type { ConversationHost } from "../conversation/host.ts";
 import { closed } from "../fence/fence.ts";
@@ -44,6 +44,8 @@ type CorePartOptions = {
   changed(): void;
   /** Told when its code runs. */
   started(): void;
+  /** One of its jobs is over. */
+  jobEnded(job: StudioJobInfo): void;
   /** Puts work after what is already being done to the studio. */
   turn(work: () => Promise<void>): Promise<void>;
   pauses?: readonly number[] | undefined;
@@ -62,6 +64,8 @@ export class CorePart {
   #closed = false;
   /** What it registered, for as long as it runs. */
   #tools: readonly StudioToolInfo[] = [];
+  /** Its jobs, as it last said. */
+  #jobs: readonly StudioJobInfo[] = [];
   /** Why it is not running, or why its last change was not taken. */
   error: string | undefined;
 
@@ -80,6 +84,18 @@ export class CorePart {
 
   get tools(): readonly StudioToolInfo[] {
     return this.#process === undefined ? [] : this.#tools;
+  }
+
+  get jobs(): readonly StudioJobInfo[] {
+    return this.#process === undefined ? [] : this.#jobs;
+  }
+
+  get pid(): number | undefined {
+    return this.#process?.pid;
+  }
+
+  async stopJob(id: number): Promise<boolean> {
+    return (await this.#process?.stopJob(id)) === true;
   }
 
   /** Runs one of its tools, for an agent or for the person. */
@@ -175,6 +191,7 @@ export class CorePart {
     if (this.#file !== undefined) await rm(this.#file, { force: true });
     onRefused.delete(this.#options.scratch);
     await limitNetwork(this.#options.scratch, undefined);
+    this.#jobs = [];
     this.#file = undefined;
     this.#crashes = 0;
     this.error = undefined;
@@ -236,6 +253,11 @@ export class CorePart {
       env,
       core: {
         event: ({ type, data }) => event(type, data),
+        jobs: ({ list, ended }) => {
+          this.#jobs = list;
+          if (ended !== undefined) this.#options.jobEnded(ended);
+          this.#options.changed();
+        },
         log: ({ message, detail }) =>
           log.info(`studio ${id}: ${message}`, detail),
         open: async ({ key, title }) => (named(), own.open(key, title)),

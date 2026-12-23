@@ -8,6 +8,7 @@ import { Worker } from "node:worker_threads";
 import type {
   RouteHandler,
   StudioContext,
+  StudioJob,
   StudioRequest,
   StudioTool,
 } from "@workstation/studio-api";
@@ -15,6 +16,7 @@ import { STUDIO_DATABASE } from "../storage/database-copy.ts";
 import { writePrivateFile } from "../storage/home.ts";
 import { studioDatabase } from "./database.ts";
 import { answerOf, dataPath } from "./helpers.ts";
+import { Jobs, STUDIO_JOBS } from "./jobs.ts";
 import { Routes } from "./routes.ts";
 import { Steps } from "./steps.ts";
 import {
@@ -35,6 +37,7 @@ const tools = new Map<string, StudioTool>();
 const routes = new Routes();
 const steps = new Steps();
 let database: ReturnType<typeof studioDatabase> | undefined;
+let jobs: Jobs | undefined;
 let telling: NodeJS.Immediate | undefined;
 /** Tells the screens once for all that changes in one go. */
 const changed = () => {
@@ -59,6 +62,7 @@ const mine: StudioSide = {
   },
   activate: async () => {
     await activate(context());
+    steps.apart(() => jobs?.begin());
     return [...tools.values()].map(({ run: _run, ...tool }) => tool);
   },
   route: async (request) => {
@@ -103,10 +107,13 @@ const mine: StudioSide = {
     about.settings = values;
     for (const listener of settingListeners) listener();
   },
+  stopJob: async (id) => (await jobs?.stop(id)) === true,
   ping: () => {},
   stop: async () => {
     // Its database closes last, when its own `onStop` has written what it wants to.
     stops.unshift(() => database?.close());
+    // Its jobs end first, while everything they use is there.
+    stops.push(async () => jobs?.close());
     for (const stop of stops.reverse()) {
       try {
         await stop();
@@ -147,6 +154,10 @@ function putBack(
 function context(): StudioContext {
   const { id, folder, dataFolder, project } = about;
   database = studioDatabase(join(dataFolder, STUDIO_DATABASE), steps, changed);
+  const work = new Jobs(join(dataFolder, STUDIO_JOBS), (list, ended) =>
+    core.tell("jobs", { list, ...(ended === undefined ? {} : { ended }) }),
+  );
+  jobs = work;
   const route =
     (method: StudioRequest["method"]) =>
     (path: string, handler: RouteHandler) =>
@@ -207,6 +218,13 @@ function context(): StudioContext {
       },
     },
     db: database,
+    jobs: {
+      register: (job) => work.register(job as StudioJob<unknown, unknown>),
+      start: (name, args, label) =>
+        steps.apart(() => work.start(name, args, label)),
+      stop: (id) => work.stop(id),
+      list: () => work.list(),
+    },
     settings: {
       get: (key) => about.settings[key] as never,
       onChange: (listener) => {

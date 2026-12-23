@@ -78,7 +78,8 @@ export function workspaceRoutes({ on, options }: Api): void {
   on("POST", "/api/tasks/:n/stop", async (_, id) => {
     await conversation.runs.stopTask(id);
   });
-  on("POST", "/api/stop-everything", () =>
-    conversation.stopAll.stopEverything(),
-  );
+  on("POST", "/api/stop-everything", async () => {
+    await options.studios?.stopJobs();
+    return conversation.stopAll.stopEverything();
+  });
 }

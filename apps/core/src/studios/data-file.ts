@@ -20,12 +20,13 @@ import {
   copyDatabase,
   STUDIO_DATABASE as DATABASE,
 } from "../storage/database-copy.ts";
+import { STUDIO_JOBS } from "./jobs.ts";
 
 const run = promisify(execFile);
 const tar = (args: readonly string[]) => run(needSystemProgram("tar"), args);
 const ABOUT = "studio-data.json";
-/** Not data: builds, and which conversations of this computer it opened. */
-const STAYS = new Set([".build", "conversations.json", "jobs.json"]);
+/** Not data: builds, what this computer has it doing, and which conversations it opened here. */
+const STAYS = new Set([".build", "conversations.json", STUDIO_JOBS]);
 const ofDatabase = (name: string) => name.startsWith(DATABASE);
 
 /** Writes the data in `folder` to a file; gives its path, in a temporary folder of its own for the caller to remove. */

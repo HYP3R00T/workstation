@@ -51,7 +51,13 @@ export function MachinePopup({ machine }: { machine: MachineLoad }) {
         </div>
       )}
       {detail?.programs === undefined ? null : (
-        <Programs list={[...detail.programs.top, detail.programs.rest]} />
+        <Programs
+          list={[
+            ...detail.programs.top,
+            ...detail.programs.studios,
+            detail.programs.rest,
+          ]}
+        />
       )}
     </div>
   );

@@ -29,6 +29,11 @@ export class Steps {
     return this.#now.getStore();
   }
 
+  /** Runs `work` as no part of the step it was started in. */
+  apart<T>(work: () => T): T {
+    return this.#now.exit(work);
+  }
+
   /** The oldest step that can still be taken back. */
   get oldest(): number {
     return this.#kept[0]?.id ?? this.#last;

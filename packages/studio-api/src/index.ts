@@ -272,6 +272,47 @@ export type StudioModels = {
   ): Promise<Record<Name, StudioAnswer>>;
 };
 
+/** Long work that Activity shows with Stop, and that goes on after a restart. */
+export type StudioJob<Args = Record<string, unknown>, Saved = unknown> = {
+  name: string;
+  /** What the person reads, such as "Render". `start` can give a better one for each. */
+  label?: string;
+  /** How many of it run side by side; the others wait. 1 if absent. */
+  atOnce?: number;
+  /**
+   * Does it, and gives a few words on what came of it. Pass `signal` on to whatever takes long, and end soon once it is
+   * aborted. After a restart it is run again from the start with the same arguments: use `saved` to skip what is done.
+   */
+  run(
+    args: Args,
+    job: {
+      id: number;
+      signal: AbortSignal;
+      /** What `save` was last given, before it was cut off. */
+      saved: Saved | undefined;
+      /** Keeps how far it is, as JSON. */
+      save(value: Saved): Promise<void>;
+      /** `share` from 0 to 1, or undefined when nobody can say; `text` is what it is at. */
+      progress(share: number | undefined, text?: string): void;
+    },
+  ): Promise<string | void> | string | void;
+};
+
+/** How a job stands. The newest twenty that ended are kept. */
+export type StudioJobState = {
+  id: number;
+  name: string;
+  label: string;
+  state: "waiting" | "running" | "done" | "failed" | "stopped";
+  /** When it was asked for, first ran, and ended, in milliseconds since the epoch. */
+  at: number;
+  startedAt?: number | undefined;
+  endedAt?: number | undefined;
+  progress?: number | undefined;
+  /** What it is at; once it ended, what came of it. */
+  text?: string | undefined;
+};
+
 /** What the studio's Core part is given. Everything it registers is taken back when it stops or reloads. */
 export type StudioContext = {
   id: string;
@@ -327,6 +368,14 @@ export type StudioContext = {
     ): { changes: number; id: number };
     /** All of `work` or none of it. It cannot wait for anything. */
     transaction<T>(work: () => T): T;
+  };
+  /** Work that takes longer than a call should: register each kind in `activate`, then start it from a tool or a route. */
+  jobs: {
+    register<Args, Saved>(job: StudioJob<Args, Saved>): void;
+    /** Answers with its id at once. `label` says what this one is, such as "Render of Holiday". */
+    start(name: string, args?: unknown, label?: string): Promise<number>;
+    stop(id: number): Promise<boolean>;
+    list(): StudioJobState[];
   };
   /** The values of its settings: what the person set, else each one's default. A secret not given is undefined. */
   settings: {
@@ -418,6 +467,12 @@ export type StudioWebContext = {
     run(name: string, args?: Record<string, unknown>): Promise<string>;
     /** A button for one. It says at the foot of the window what came of it. */
     Button: Component<ActionButtonProps>;
+  };
+  /** Its Core part's jobs. */
+  jobs: {
+    /** A React hook: how each stands now. */
+    use(): StudioJobState[];
+    stop(id: number): Promise<void>;
   };
   open(screen: string, params?: Record<string, string>): void;
   /**

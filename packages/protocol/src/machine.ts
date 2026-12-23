@@ -42,7 +42,12 @@ export const MachineDetail = z.object({
   history: z.array(LoadSample),
   /** The busiest programs, then `rest`; absent where this system does not say. */
   programs: z
-    .object({ top: z.array(ProgramLoad), rest: ProgramLoad })
+    .object({
+      top: z.array(ProgramLoad),
+      /** Each studio that runs, with the programs it started. */
+      studios: z.array(ProgramLoad),
+      rest: ProgramLoad,
+    })
     .optional(),
 });
 

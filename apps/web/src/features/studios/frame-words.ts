@@ -55,6 +55,7 @@ export type Asks = {
   workstation: { path: string };
   /** Does an action and gives its words. */
   run: { name: string; args?: Record<string, unknown> };
+  stopJob: { job: number };
   /** Does it as a button does: the app says what came of it. */
   press: { name: string; args?: Record<string, unknown> };
 };

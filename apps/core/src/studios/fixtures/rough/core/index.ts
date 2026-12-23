@@ -28,6 +28,27 @@ export default async function activate(ctx: StudioContext) {
   ctx.routes.post("/program", () => {
     spawn("sleep", ["600"], { stdio: "ignore" });
   });
+  ctx.jobs.register<{ hold?: number; crash?: boolean }, number>({
+    name: "count",
+    label: "Count",
+    run: async ({ hold, crash: crashes }, job) => {
+      if (crashes) crash();
+      const from = job.saved ?? 0;
+      for (let at = from; at < 4; at++) {
+        job.progress(at / 4, `At ${at}`);
+        // Held once: after a restart it goes on.
+        if (crashes || (at === hold && from !== hold))
+          await new Promise((_, reject) =>
+            job.signal.addEventListener("abort", () =>
+              reject(job.signal.reason),
+            ),
+          );
+        await job.save(at + 1 === hold ? hold : at + 1);
+      }
+      return `From ${from} to 4`;
+    },
+  });
+  ctx.routes.post("/count", ({ body }) => ctx.jobs.start("count", body));
   ctx.routes.get("/leave", () => process.exit(3));
   ctx.onStop(() => ctx.storage.write("stopped", true));
 }

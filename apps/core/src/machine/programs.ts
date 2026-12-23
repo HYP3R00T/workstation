@@ -59,6 +59,8 @@ export type Process = {
   pid: number;
   name: string;
   ticks: number;
+  /** The studio it belongs to, which `name` then is. */
+  studio?: boolean;
   /** Bytes only this process holds: shared pages would be counted once for every process. */
   memory: number;
 };
@@ -78,6 +80,7 @@ export function busiest(
   // The kernel counts processes in ticks of 10 ms, and the CPUs' own counters are in milliseconds.
   const total = Math.max(1, after.cpu.total - before.cpu.total);
   const programs = new Map<string, ProgramLoad>();
+  const studios = new Set<string>();
   for (const item of after.processes) {
     const spent = Math.max(
       0,
@@ -88,6 +91,7 @@ export function busiest(
       cpu: 0,
       memory: 0,
     };
+    if (item.studio === true) studios.add(item.name);
     sum.cpu += ((spent * 10) / total) * 100;
     sum.memory += item.memory;
     programs.set(item.name, sum);
@@ -95,14 +99,18 @@ export function busiest(
   // CPU and memory weigh the same: each is a share of what the machine has.
   const weight = (item: ProgramLoad) =>
     item.cpu + (item.memory / memoryTotal) * 100;
-  const top = [...programs.values()]
-    .sort((a, b) => weight(b) - weight(a))
-    .slice(0, TOP);
+  const all = [...programs.values()].sort((a, b) => weight(b) - weight(a));
+  const own = all.filter((item) => studios.has(item.name));
+  const top = all.filter((item) => !studios.has(item.name)).slice(0, TOP);
   const busy = ((total - (after.cpu.idle - before.cpu.idle)) / total) * 100;
-  const left = (all: number, of: (item: ProgramLoad) => number) =>
-    Math.max(0, all - top.reduce((sum, item) => sum + of(item), 0));
+  const left = (whole: number, of: (item: ProgramLoad) => number) =>
+    Math.max(
+      0,
+      whole - [...top, ...own].reduce((sum, item) => sum + of(item), 0),
+    );
   return {
     top,
+    studios: own,
     rest: {
       name: "Everything else",
       cpu: left(busy, (item) => item.cpu),
@@ -111,46 +119,68 @@ export function busiest(
   };
 }
 
-async function readProcesses(): Promise<Reading | undefined> {
+/** Puts what a studio started, however deep, under the studio's name. */
+export function underStudios<T extends { pid: number; parent: number }>(
+  processes: readonly T[],
+  studios: ReadonlyMap<number, string>,
+): (T & { name?: string; studio?: boolean })[] {
+  const parents = new Map(processes.map((item) => [item.pid, item.parent]));
+  return processes.map((item) => {
+    let at: number | undefined = item.pid;
+    for (let up = 0; at !== undefined && up < 50; up++) {
+      const name = studios.get(at);
+      if (name !== undefined) return { ...item, name, studio: true };
+      at = parents.get(at);
+    }
+    return item;
+  });
+}
+
+async function readProcesses(
+  studios: ReadonlyMap<number, string>,
+): Promise<Reading | undefined> {
   const entries = await readdir("/proc").catch(() => []);
   const cpu = cpuTimes();
   const processes = await Promise.all(
     entries
       .filter((entry) => /^\d+$/.test(entry))
-      .map(async (entry): Promise<Process | undefined> => {
-        try {
-          const [stat, statm] = await Promise.all([
-            readFile(`/proc/${entry}/stat`, "utf8"),
-            readFile(`/proc/${entry}/statm`, "utf8"),
-          ]);
-          const parsed = parseStat(stat);
-          if (parsed === undefined) return undefined;
-          const [, resident = 0, shared = 0] = statm.split(" ").map(Number);
-          const pid = Number(entry);
-          const file = await readlink(`/proc/${entry}/exe`).catch(
-            () => undefined,
-          );
-          return {
-            pid,
-            name:
-              pid === process.pid
-                ? "Workstation"
-                : pid === 2 || parsed.parent === 2
-                  ? "Linux kernel"
-                  : programName(file, parsed.comm),
-            ticks: parsed.ticks,
-            memory: Math.max(0, resident - shared) * PAGE,
-          };
-        } catch {
-          // It ended while we read.
-          return undefined;
-        }
-      }),
+      .map(
+        async (entry): Promise<(Process & { parent: number }) | undefined> => {
+          try {
+            const [stat, statm] = await Promise.all([
+              readFile(`/proc/${entry}/stat`, "utf8"),
+              readFile(`/proc/${entry}/statm`, "utf8"),
+            ]);
+            const parsed = parseStat(stat);
+            if (parsed === undefined) return undefined;
+            const [, resident = 0, shared = 0] = statm.split(" ").map(Number);
+            const pid = Number(entry);
+            const file = await readlink(`/proc/${entry}/exe`).catch(
+              () => undefined,
+            );
+            return {
+              pid,
+              parent: parsed.parent,
+              name:
+                pid === process.pid
+                  ? "Workstation"
+                  : pid === 2 || parsed.parent === 2
+                    ? "Linux kernel"
+                    : programName(file, parsed.comm),
+              ticks: parsed.ticks,
+              memory: Math.max(0, resident - shared) * PAGE,
+            };
+          } catch {
+            // It ended while we read.
+            return undefined;
+          }
+        },
+      ),
   );
   const found = processes.filter((item) => item !== undefined);
   return found.length === 0
     ? undefined
-    : { at: Date.now(), cpu, processes: found };
+    : { at: Date.now(), cpu, processes: underStudios(found, studios) };
 }
 
 /** Reads the programs, comparing with the last reading when it is recent: the pop-up asks every few seconds. */
@@ -158,22 +188,29 @@ export class Programs {
   #last: Reading | undefined;
   #reading: Promise<MachineDetail["programs"]> | undefined;
 
-  read(memoryUsed: number): Promise<MachineDetail["programs"]> {
-    this.#reading ??= this.#read(memoryUsed).finally(() => {
+  /** `studios` names the process of each. */
+  read(
+    memoryUsed: number,
+    studios: ReadonlyMap<number, string> = new Map(),
+  ): Promise<MachineDetail["programs"]> {
+    this.#reading ??= this.#read(memoryUsed, studios).finally(() => {
       this.#reading = undefined;
     });
     return this.#reading;
   }
 
-  async #read(memoryUsed: number): Promise<MachineDetail["programs"]> {
+  async #read(
+    memoryUsed: number,
+    studios: ReadonlyMap<number, string>,
+  ): Promise<MachineDetail["programs"]> {
     let before = this.#last;
     const age = Date.now() - (before?.at ?? 0);
     if (before === undefined || age > STALE || age < WATCH) {
-      before = await readProcesses();
+      before = await readProcesses(studios);
       if (before === undefined) return undefined;
       await new Promise((resolve) => setTimeout(resolve, WATCH));
     }
-    const after = await readProcesses();
+    const after = await readProcesses(studios);
     if (after === undefined) return undefined;
     this.#last = after;
     return busiest(before, after, memoryUsed, totalmem());

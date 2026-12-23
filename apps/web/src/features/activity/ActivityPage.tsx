@@ -8,6 +8,7 @@ import type { Workspace } from "@workstation/protocol";
 import { IconButton, PageHeader } from "@workstation/ui";
 import { CircleStopIcon } from "lucide-react";
 import { askToStopEverything } from "@/components/StopEverything.tsx";
+import { useStudioJobs } from "@/features/studios/runtime.ts";
 import { TITLES, tabStore } from "./activity-tabs.ts";
 import { Errors } from "./Errors.tsx";
 import { RecordView } from "./RecordView.tsx";
@@ -22,12 +23,13 @@ export function ActivityPage({
   onOpen: (id: number) => void;
 }) {
   const tab = tabStore.use();
+  const jobs = useStudioJobs();
   return (
     <div className="flex h-full min-h-0 flex-col">
       <PageHeader
         trail={["Activity", TITLES[tab]]}
         actions={
-          (workspace?.tasks?.length ?? 0) === 0 ? null : (
+          (workspace?.tasks?.length ?? 0) + jobs.length === 0 ? null : (
             <IconButton label="Stop everything" onClick={askToStopEverything}>
               <CircleStopIcon />
             </IconButton>

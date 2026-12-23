@@ -124,7 +124,10 @@ export function machineRoutes({ on, options }: Api): void {
   });
   // For the pop-up over the status bar's load, only while it is open.
   on("GET", "/api/machine/detail", async (): Promise<MachineDetail> => {
-    const found = await programs.read(memoryUsed());
+    const found = await programs.read(
+      memoryUsed(),
+      options.studios?.processes(),
+    );
     return {
       history: options.load.history(),
       ...(found === undefined ? {} : { programs: found }),

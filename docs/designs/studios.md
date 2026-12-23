@@ -81,6 +81,14 @@ Every tool call and every call of a route is a step, and what it changed can be 
 
 Preferences, Studios saves a studio's data as one file and puts one back, on this computer or another (`data-file.ts`). The old data moves to `studios/.replaced/`. Settings, secrets and the list of its conversations are not in the file. A backup copies the databases whole, also while they are written to.
 
+## Jobs
+
+Work that takes longer than a call should is a job (`jobs.ts`): the studio registers its kinds with `ctx.jobs.register` and starts one from a route or a tool, which answers at once. Jobs of one kind run one after another unless the kind says how many may run side by side. Each says how far it is; Activity and the studio's own screens (`ctx.jobs.use`) show that with Stop, and one that ended is a line in Activity.
+
+A job is written down before it runs. When the studio is reloaded, crashes or Core restarts, it runs again with the same arguments and what it last gave to `job.save`. One that was cut off three times without getting further, a clean stop not counted, has failed. "Stop everything" stops jobs too. They are not in the file of a studio's data, since they belong to this computer.
+
+The pop-up over the status bar's load names each studio that runs, with the programs it started.
+
 ## Events
 
 A page holds one stream from Core, `/api/events`, and everything a studio says comes on it: the list, a rebuild, and the events its Core part emits. A browser allows six connections to one address over all its tabs, so a stream for each studio would soon leave none for the rest of the app.

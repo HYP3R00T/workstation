@@ -1,6 +1,7 @@
 // What Core and a studio's process say to each other over the channel between them, as JSON: each side has handlers the
 // other calls by name, and a call may be answered, fail, or be given up.
 
+import type { StudioJobInfo } from "@workstation/protocol";
 import type {
   StudioAnswer,
   StudioConversations,
@@ -50,6 +51,8 @@ export type StudioSide = {
   folders(folders: string[]): void;
   /** The person changed its settings. */
   settings(values: Record<string, SettingValue>): void;
+  /** Stops one of its jobs; false when it is not under way. */
+  stopJob(id: number): Promise<boolean>;
   ping(): void;
   /** Runs what it left with `onStop`. */
   stop(): Promise<void>;
@@ -58,6 +61,8 @@ export type StudioSide = {
 /** What a studio's process asks of Core (process.ts). */
 export type CoreSide = {
   event(event: { type: string; data: unknown }): void;
+  /** How its jobs stand now, and the one that just ended. */
+  jobs(now: { list: StudioJobInfo[]; ended?: StudioJobInfo }): void;
   log(line: { message: string; detail?: Record<string, unknown> }): void;
   /** An error nothing caught: the process ends after it. */
   crashed(error: { message: string; stack?: string }): void;

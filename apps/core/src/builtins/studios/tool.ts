@@ -16,7 +16,7 @@ import {
   type ToolExecutionApi,
   type ToolExecutionResult,
 } from "../../engine/durable.ts";
-import { bool, obj, oneOf, opt, str } from "../../engine/schema.ts";
+import { bool, int, obj, oneOf, opt, str } from "../../engine/schema.ts";
 import type { StudioHost } from "../../studios/host.ts";
 import type { ToolGroupEntry } from "../../tools/catalog.ts";
 import { askPerson, WAITING } from "../agree.ts";
@@ -69,6 +69,10 @@ const show = (studio: StudioInfo): string => {
       : [
           `  Asks for: ${studio.asks.words.join("; ")}${studio.asks.agreed ? "" : ` (not agreed to yet: "on" asks the person)`}`,
         ]),
+    ...(studio.jobs ?? []).map(
+      ({ id, label, state, progress, text }) =>
+        `  Job ${id} (${label}): ${state}${progress === undefined ? "" : ` ${Math.round(progress * 100)}%`}${text === undefined ? "" : `, ${text}`}`,
+    ),
     ...(studio.error === undefined ? [] : [`  Error: ${studio.error}`]),
     ...(studio.missing === undefined
       ? []
@@ -219,7 +223,7 @@ const studiosTool = defineTool({
   name: NAME,
   deferred: true,
   description:
-    'Studios are small apps inside Workstation, each a folder of code with screens for the person and tools for agents. When someone wants a place to do a kind of work (edit videos, track reading, sort photos), make one. action "list": every studio, its state, folder, error, and the programs it needs that are not installed. "create": a new working studio from the template, switched on; give its name and a one-line description, then edit its files, which load as you save; a folder too when it belongs elsewhere, such as a repository of its own, which asks the person. "add": run a studio that is kept in another folder, from there, which asks the person; "forget" takes it off the list and leaves its folder. "on" and "off" switch one; "on" asks the person first for a studio you did not make in this conversation, or when its studio.json asks for something new (folders, network, programs, asksAgents), without which it uses only its own code and data. "reload": load it again now. "errors": its newest errors, with their place in its code. Errors its screens make in the browser are not among them: see studio_screen. "set": change one of its settings, but not a secret, which the person gives in Preferences, Studios. "show": open one of its screens for the person, or move it to another place with params, while they watch. "undo": take back the last change made to its data, by whoever made it. "offer": its tools are on in its own project only; switch them on elsewhere too, which asks the person, or off again.',
+    'Studios are small apps inside Workstation, each a folder of code with screens for the person and tools for agents. When someone wants a place to do a kind of work (edit videos, track reading, sort photos), make one. action "list": every studio, its state, folder, error, and the programs it needs that are not installed. "create": a new working studio from the template, switched on; give its name and a one-line description, then edit its files, which load as you save; a folder too when it belongs elsewhere, such as a repository of its own, which asks the person. "add": run a studio that is kept in another folder, from there, which asks the person; "forget" takes it off the list and leaves its folder. "on" and "off" switch one; "on" asks the person first for a studio you did not make in this conversation, or when its studio.json asks for something new (folders, network, programs, asksAgents), without which it uses only its own code and data. "reload": load it again now. "errors": its newest errors, with their place in its code. Errors its screens make in the browser are not among them: see studio_screen. "set": change one of its settings, but not a secret, which the person gives in Preferences, Studios. "show": open one of its screens for the person, or move it to another place with params, while they watch. "stop": stop one of its background jobs, by its number from list. "undo": take back the last change made to its data, by whoever made it. "offer": its tools are on in its own project only; switch them on elsewhere too, which asks the person, or off again.',
   parameters: obj({
     action: oneOf([
       "list",
@@ -233,6 +237,7 @@ const studiosTool = defineTool({
       "set",
       "offer",
       "show",
+      "stop",
       "undo",
     ]),
     id: opt(str({ description: "All but list, create and add: its id." })),
@@ -253,6 +258,7 @@ const studiosTool = defineTool({
           'show: what the screen is opened with, as a JSON object of texts, such as {"card":"12"}.',
       }),
     ),
+    job: opt(int({ description: "stop: the job's number." })),
     to: opt(str({ description: 'offer: "everywhere", or a project.' })),
     offered: opt(bool({ description: "offer: false takes them away again." })),
     name: opt(
@@ -354,6 +360,9 @@ const studiosTool = defineTool({
           return text(
             "Shown to the person, if they have this conversation or the studio open.",
           );
+        case "stop":
+          await host.stopJob(id, args.job ?? 0);
+          return text(show(host.get(id)));
         case "undo": {
           const { text: said, isError } = await host.undo(id, {});
           return isError === true ? refusal(said) : text(said);

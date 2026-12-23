@@ -7,6 +7,7 @@ import type {
   Project,
   StudioAsks,
   StudioInfo,
+  StudioJobInfo,
   StudioStreamEvent,
 } from "@workstation/protocol";
 import type { StudioManifest } from "@workstation/studio-api";
@@ -51,6 +52,12 @@ type StudioOptions = {
   publish(id: string, event: StudioStreamEvent): void;
 };
 
+/** What waits and runs first, then what ended, newest first. */
+const jobsShown = (jobs: readonly StudioJobInfo[]): StudioJobInfo[] => [
+  ...jobs.filter((job) => job.endedAt === undefined),
+  ...jobs.filter((job) => job.endedAt !== undefined).toReversed(),
+];
+
 export class Studio {
   readonly #options: StudioOptions;
   manifest: StudioManifest;
@@ -88,6 +95,20 @@ export class Studio {
       problems: this.problems,
       event: (type, data) => this.publish({ kind: "event", type, data }),
       changed: () => this.publishInfo(),
+      jobEnded: ({ label, state, text, startedAt, endedAt = Date.now() }) =>
+        options.conversations.runs.activityLog?.add({
+          at: endedAt,
+          kind: "job",
+          title: `${this.manifest.name}: ${label}`,
+          outcome:
+            state === "done"
+              ? "answered"
+              : state === "failed"
+                ? "failed"
+                : "stopped",
+          ...given({ text }),
+          ...(startedAt === undefined ? {} : { ms: endedAt - startedAt }),
+        }),
       started: () =>
         options.yeses.record.again({
           kind: "ran",
@@ -160,6 +181,7 @@ export class Studio {
       ...given({
         card: manifest.card,
         asks: this.asks,
+        jobs: core.jobs.length === 0 ? undefined : jobsShown(core.jobs),
         projectId: project?.id,
         settings:
           manifest.settings === undefined

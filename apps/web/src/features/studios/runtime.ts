@@ -5,6 +5,7 @@
 
 import type {
   StudioInfo,
+  StudioJobInfo,
   StudioList,
   StudioStreamEvent,
   StudioWeb,
@@ -69,6 +70,18 @@ export const studiosWithScreens = (
   list: StudioList | undefined,
 ): StudioInfo[] =>
   (list?.studios ?? []).filter((studio) => studio.parts.includes("screens"));
+
+/** The studios with a job that waits or runs, and those jobs. */
+export function useStudioJobs(): {
+  id: string;
+  name: string;
+  jobs: StudioJobInfo[];
+}[] {
+  return (useStudios().list?.studios ?? []).flatMap(({ id, name, jobs }) => {
+    const live = (jobs ?? []).filter((job) => job.endedAt === undefined);
+    return live.length === 0 ? [] : [{ id, name, jobs: live }];
+  });
+}
 
 /** Whether a studio that is on has screens still to come: Core builds them, or this page is loading them. */
 export const screensToCome = (

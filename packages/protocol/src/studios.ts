@@ -93,6 +93,25 @@ export const StudioAsks = z.object({
 
 export type StudioAsks = z.infer<typeof StudioAsks>;
 
+/** One piece of a studio's long work. */
+export const StudioJobInfo = z.object({
+  id: z.number().int(),
+  /** Its kind, as the studio registered it. */
+  name: z.string(),
+  label: z.string(),
+  state: z.enum(["waiting", "running", "done", "failed", "stopped"]),
+  /** When it was asked for, first ran, and ended. */
+  at: z.number(),
+  startedAt: z.number().optional(),
+  endedAt: z.number().optional(),
+  /** From 0 to 1, when it says. */
+  progress: z.number().optional(),
+  /** What it is at; once it ended, what came of it. */
+  text: z.string().optional(),
+});
+
+export type StudioJobInfo = z.infer<typeof StudioJobInfo>;
+
 /** A studio Core found in its studio folders: `GET /api/studios`. The design note is docs/designs/studios.md. */
 export const StudioInfo = z.object({
   /** Its folder-safe name, from its manifest. */
@@ -119,6 +138,8 @@ export const StudioInfo = z.object({
   actions: z.array(StudioActionInfo).optional(),
   /** Bumped by every good build of its screens; the app reloads them when it changes. */
   webVersion: z.number().int().nonnegative().optional(),
+  /** Its long work: what waits and runs, then the newest that ended. */
+  jobs: z.array(StudioJobInfo).optional(),
   asks: StudioAsks.optional(),
   /** Why it is not running, or why its last change was not taken: a load error or a build error. */
   error: z.string().optional(),

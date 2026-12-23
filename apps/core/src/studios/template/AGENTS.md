@@ -11,4 +11,4 @@ A saved change is loaded within a second. When it fails, the last version that w
 
 - Import types from `@workstation/studio-api`, always with `import type`. The screens may also import `react`, `lucide-react` and `@workstation/ui`, whose components and theme colors match the app (`bg-card`, `text-muted-foreground`). Style with Tailwind classes.
 - Keep no data in a variable: a reload loses it, and undo, which works by itself for the database and `ctx.storage`, does not reach it. Files the studio makes go in `ctx.dataFolder`, never beside its code.
-- A program the studio starts must not hold up a route for more than 30 seconds: answer at once, and emit an event when it is done.
+- A program the studio starts must not hold up a route for more than 30 seconds: make it a job (`ctx.jobs`), which shows in Activity with Stop, says how far it is, and goes on after a restart.

@@ -48,6 +48,11 @@ async function answer(studio: string, ask: Ask): Promise<unknown> {
       return asked("GET", readable(ask.path));
     case "run":
       return (await runAction(studio, ask.name, ask.args)).text;
+    case "stopJob":
+      return asked(
+        "POST",
+        `/api/studios/${studio}/jobs/${Number(ask.job)}/stop`,
+      );
     case "press":
       return doAction(studio, ask.name, ask.args);
   }

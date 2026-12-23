@@ -459,6 +459,32 @@ export class StudioHost {
     }
   }
 
+  /** Stops one of its jobs. */
+  async stopJob(id: string, job: number): Promise<void> {
+    if (!(await this.#entry(id).core.stopJob(job)))
+      throw new StudioError(404, "That job is not under way any more.");
+  }
+
+  /** Stops the jobs of every studio. */
+  async stopJobs(): Promise<void> {
+    await Promise.all(
+      [...this.#entries.values()].flatMap(({ core }) =>
+        core.jobs
+          .filter((job) => job.endedAt === undefined)
+          .map((job) => core.stopJob(job.id).catch(() => false)),
+      ),
+    );
+  }
+
+  /** The process of each studio that runs, with the studio's name. */
+  processes(): Map<number, string> {
+    return new Map(
+      [...this.#entries.values()].flatMap(({ core, manifest }) =>
+        core.pid === undefined ? [] : [[core.pid, manifest.name] as const],
+      ),
+    );
+  }
+
   /** Its data as one file, for the caller to send and remove with its folder. */
   async packData(id: string): Promise<string> {
     const { manifest, dataFolder } = this.#entry(id);

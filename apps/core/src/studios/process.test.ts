@@ -16,6 +16,7 @@ import { join, relative } from "node:path";
 import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import type {
+  ActivityEvent,
   StudioInfo,
   StudioProblems,
   Workspace,
@@ -107,6 +108,69 @@ test("an error thrown in a studio's timer ends only that studio, which starts ag
   assert.equal((await info()).error, undefined);
 });
 
+const jobs = async () => (await info()).jobs ?? [];
+const job = (id: number, state: string) =>
+  until(
+    async () =>
+      (await jobs()).find((item) => item.id === id && item.state === state),
+    15_000,
+    `job ${id} to be ${state}`,
+  );
+const count4 = async (body: object) =>
+  (await rough<number>("POST", "/count", body)).body;
+
+test("a job says how far it is, waits its turn, and is stopped by the person", async () => {
+  const first = await count4({ hold: 2 });
+  const second = await count4({});
+  const held = await until(
+    async () => (await jobs()).find(({ progress }) => progress === 0.5),
+    5_000,
+    "its progress",
+  );
+  assert.equal(held.text, "At 2");
+  assert.equal(held.label, "Count");
+  await job(second, "waiting");
+  const stop = () =>
+    request("POST", `/api/studios/rough/jobs/${first}/stop`, {});
+  assert.equal((await stop()).status, 200);
+  await job(first, "stopped");
+  assert.equal((await job(second, "done")).text, "From 0 to 4");
+  assert.equal((await stop()).status, 404);
+  const { events } = (
+    await request<{ events: ActivityEvent[] }>("GET", "/api/activity")
+  ).body;
+  assert.deepEqual(
+    events
+      .filter(({ kind }) => kind === "job")
+      .map(({ title, outcome }) => [title, outcome]),
+    [
+      ["Rough studio: Count", "answered"],
+      ["Rough studio: Count", "stopped"],
+    ],
+  );
+});
+
+test("a job that a restart or a crash cut off goes on from what it saved", async () => {
+  for (const cut of ["/reload", "/api/crash"]) {
+    const id = await count4({ hold: 2 });
+    await until(
+      async () => (await jobs()).find(({ progress }) => progress === 0.5),
+      5_000,
+      "its progress",
+    );
+    await request("POST", `/api/studios/rough${cut}`, { always: false });
+    assert.equal((await job(id, "done")).text, "From 2 to 4");
+    await running();
+  }
+});
+
+test("Stop everything stops the jobs too", async () => {
+  const id = await count4({ hold: 2 });
+  await job(id, "running");
+  await request("POST", "/api/stop-everything", {});
+  await job(id, "stopped");
+});
+
 test("one that keeps crashing waits longer each time, then stays off until it is reloaded", async () => {
   await request("POST", "/api/studios/rough/reload");
   await rough("POST", "/crash", { always: true });
@@ -142,8 +206,20 @@ test("its errors are kept, with where in its code they came from", async () => {
   const [crash] = problems;
   assert.equal(crash?.kind, "run");
   assert.equal(crash?.message, "It crashed: boom in a timer");
-  assert.equal(crash?.times, 4);
+  assert.equal(crash?.times, 5);
   assert.match(crash?.stack ?? "", /rough\/core\/index\.ts:\d+/);
+});
+
+test("a job that ends the studio each time is given up", async () => {
+  const id = await count4({ crash: true });
+  await until(
+    async () => /stays off/.test((await info()).error ?? "") || undefined,
+    10_000,
+    "its last try",
+  );
+  await request("POST", "/api/studios/rough/reload");
+  assert.match((await job(id, "failed")).text ?? "", /cut off 3 times/);
+  await running();
 });
 
 test("a studio that never pauses holds up nothing else, and is ended", async () => {
