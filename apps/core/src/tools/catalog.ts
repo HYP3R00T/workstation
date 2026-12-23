@@ -5,6 +5,7 @@
 import {
   onByDefault,
   type ToolGroup,
+  type ToolInfo,
   type ToolSource,
   type ToolState,
 } from "@workstation/protocol";
@@ -35,6 +36,7 @@ import { agentsGroup } from "./agent/tool.ts";
 import { askGroup } from "./ask.ts";
 import { Commands } from "./command/process.ts";
 import { commandsGroup } from "./command/tool.ts";
+import { madeGroup } from "./made/service.ts";
 import { readTool } from "./read.ts";
 import { waitGroup } from "./wait/tool.ts";
 import { Waits } from "./wait/waits.ts";
@@ -105,8 +107,11 @@ export class ToolCatalog {
 
   #index(): void {
     this.#byName.clear();
+    // A file that took the name of one of Workstation's own is only listed, with why it cannot run.
     for (const group of this.#groups)
-      for (const tool of group.tools) this.#byName.set(tool.name, group);
+      for (const tool of group.tools)
+        if (group.kind !== "made" || this.taken(tool.name) === undefined)
+          this.#byName.set(tool.name, group);
   }
 
   install(registry: Registry): void {
@@ -122,9 +127,13 @@ export class ToolCatalog {
    */
   add(group: ToolGroupEntry): void {
     const others = this.#groups.filter((item) => item.id !== group.id);
-    for (const tool of group.tools) {
+    for (const tool of group.registrations) {
       const owner = this.#byName.get(tool.name);
-      if (owner !== undefined && owner.id !== group.id)
+      if (
+        owner !== undefined &&
+        owner.id !== group.id &&
+        !(owner.kind === "made" && group.kind === "made")
+      )
         throw new Error(`The tool ${tool.name} is already ${owner.name}'s.`);
     }
     const old = this.#groups.find((item) => item.id === group.id);
@@ -133,6 +142,44 @@ export class ToolCatalog {
     this.#groups = [...others, group];
     this.#index();
     this.#registry?.install(group.extension);
+  }
+
+  /** Why a tool from a file cannot have this name, or undefined when it can. */
+  taken(name: string): string | undefined {
+    const owner = this.#byName.get(name);
+    return owner === undefined || owner.kind === "made"
+      ? undefined
+      : `${owner.name} has a tool called ${name}. Use another name.`;
+  }
+
+  /** The groups a project's conversations have: another project's own tools are not among them. */
+  #here(projectId: string | undefined): readonly ToolGroupEntry[] {
+    return this.#groups.filter(
+      (group) =>
+        group.tools.length > 0 &&
+        (group.only !== true || group.projectId === projectId),
+    );
+  }
+
+  /** The extensions a project's conversations go without: another project's own tools. */
+  extensionsFor(projectId: string | undefined): { remove: Extension[] } | null {
+    const here = new Set(this.#here(projectId));
+    const remove = this.#groups
+      .filter((group) => group.only === true && !here.has(group))
+      .map((group) => group.extension);
+    return remove.length === 0 ? null : { remove };
+  }
+
+  /** Whether an agent with these extensions goes without `without` and has all others. */
+  leavesOut(
+    has: readonly Extension[],
+    without: { remove: readonly Extension[] } | null,
+  ): boolean {
+    const out = new Set(without?.remove.map(({ name }) => name));
+    const names = new Set(has.map(({ name }) => name));
+    return this.#groups.every(
+      ({ extension: { name } }) => names.has(name) !== out.has(name),
+    );
   }
 
   /** Takes a group added with `add` away again. */
@@ -184,7 +231,10 @@ export class ToolCatalog {
       )
       .flatMap((group) => {
         const off = group.tools.filter(
-          (tool) => !offered.has(tool.name) && tool.workersOnly !== true,
+          (tool) =>
+            !offered.has(tool.name) &&
+            tool.workersOnly !== true &&
+            waits(tool) === undefined,
         );
         if (off.length === 0) return [];
         const why = group.blockedBy?.();
@@ -238,54 +288,80 @@ export class ToolCatalog {
     levels: ToolLevels,
     hasFolder: boolean,
   ): (Omit<ToolGroup, "tools"> & { tools: ToolState[] })[] {
-    return this.groups.map(
+    const here = this.#here(levels.projectId);
+    // A project's own tool takes the place of the owner's with its name, once it may run.
+    const nearer = new Map(
+      here
+        .filter((group) => group.only === true)
+        .flatMap((group) =>
+          group.tools
+            .filter((tool) => tool.made?.state === "on")
+            .map((tool) => [tool.name, group.id] as const),
+        ),
+    );
+    return here.map(
       ({ extension, registrations, unlisted, blockedBy, ...group }) => ({
         ...group,
-        tools: group.tools.map((tool) => {
-          const why = blockedBy?.();
-          const { enabled, source } = switchAt<ToolSource>(
-            tool.name,
-            levels,
-            onByDefault(tool, group, levels.projectId),
-            "tool",
-          );
-          return {
-            ...tool,
-            enabled,
-            source,
-            ...(tool.workersOnly === true && levels.worker !== true
-              ? { unavailable: "Only for workers" }
-              : group.needsFolder && !hasFolder
-                ? { unavailable: "Needs a project folder" }
-                : why !== undefined
-                  ? { unavailable: why }
-                  : {}),
-          };
-        }),
+        tools: group.tools
+          .filter((tool) => (nearer.get(tool.name) ?? group.id) === group.id)
+          .map((tool) => {
+            const why = waits(tool) ?? blockedBy?.();
+            const { enabled, source } = switchAt<ToolSource>(
+              tool.name,
+              levels,
+              onByDefault(tool, group, levels.projectId),
+              "tool",
+            );
+            return {
+              ...tool,
+              enabled,
+              source,
+              ...(tool.workersOnly === true && levels.worker !== true
+                ? { unavailable: "Only for workers" }
+                : group.needsFolder && !hasFolder
+                  ? { unavailable: "Needs a project folder" }
+                  : why !== undefined
+                    ? { unavailable: why }
+                    : {}),
+            };
+          }),
       }),
     );
   }
 
   /** The tools a conversation's agent gets: switched on and able to run there, in catalog order. */
   enabled(levels: ToolLevels, hasFolder: boolean): ToolRegistration[] {
-    const names = new Set(
-      this.resolve(levels, hasFolder).flatMap((group) =>
-        group.tools
-          .filter((tool) => tool.enabled && tool.unavailable === undefined)
-          .map((tool) => tool.name),
-      ),
+    const on = new Map(
+      this.resolve(levels, hasFolder).map((group) => [
+        group.id,
+        new Set(
+          group.tools
+            .filter((tool) => tool.enabled && tool.unavailable === undefined)
+            .map((tool) => tool.name),
+        ),
+      ]),
     );
     // A registration the group does not list is a helper only its other tools call (code mode's `models.*`): it is
     // on whenever one of the group's listed tools is.
-    return this.groups.flatMap((group) => {
+    return this.#here(levels.projectId).flatMap((group) => {
+      const names = on.get(group.id) ?? new Set();
       const listed = new Set(group.tools.map((tool) => tool.name));
-      const groupOn = group.tools.some((tool) => names.has(tool.name));
+      const groupOn = names.size > 0;
       return group.registrations.filter((tool) =>
         listed.has(tool.name) ? names.has(tool.name) : groupOn,
       );
     });
   }
 }
+
+/** Why a tool from a file does not run yet. */
+const waits = ({ made }: Pick<ToolInfo, "made">): string | undefined =>
+  made === undefined || made.state === "on"
+    ? undefined
+    : (made.problem ??
+      (made.state === "changed"
+        ? "Its file changed: waits for your yes"
+        : "Waits for your yes"));
 
 /** Applies a change: `null` removes a tool's switch at this level, so the level below decides again. */
 export function applySwitches(
@@ -460,6 +536,7 @@ export function createToolCatalog(
       agentsGroup(),
       ...BUILTINS.map((builtin) => builtin.group()),
       ...durableGroups(options.codemode),
+      madeGroup(),
       ...extra,
     ],
     [

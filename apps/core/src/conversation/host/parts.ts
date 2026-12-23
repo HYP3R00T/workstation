@@ -15,6 +15,7 @@ import type { Habits } from "./habits.ts";
 import type { Handoffs } from "./handoffs.ts";
 import type { Inbox } from "./inbox.ts";
 import type { Instructions } from "./instructions.ts";
+import type { Making } from "./making.ts";
 import type { MemoryReview } from "./memory-review.ts";
 import type { Messages } from "./messages.ts";
 import type { ModelChoices } from "./models.ts";
@@ -70,6 +71,7 @@ export type HostParts = {
   readonly switches: Switches;
   readonly tools: ToolSwitches;
   readonly skills: Skills;
+  readonly making: Making;
   readonly agents: AgentCatalog;
   readonly activeAgent: ActiveAgents;
   readonly prompt: Prompt;

@@ -1,7 +1,8 @@
 // What a tool's row opens to: the description the model gets, the JSON schema of its arguments and, where the code can
 // be read, the code.
-import type { ToolInfo, ToolSourceFile } from "@workstation/protocol";
+import type { MadeTool, ToolInfo, ToolSourceFile } from "@workstation/protocol";
 import {
+  Button,
   CodeBlock,
   CodeBlockActions,
   CodeBlockContent,
@@ -13,11 +14,21 @@ import {
 import { CodeIcon, XIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { AbilityCardRows } from "@/components/AbilityCard.tsx";
-import { request } from "@/lib/api.ts";
+import { call, request } from "@/lib/api.ts";
 
-export function ToolDetails({ tool }: { tool: ToolInfo }) {
+export function ToolDetails({
+  tool,
+  onChanged,
+}: {
+  tool: ToolInfo;
+  /** Called after a yes to a tool's file. */
+  onChanged?: () => void;
+}) {
   return (
     <>
+      {tool.made === undefined ? null : (
+        <Allow made={tool.made} name={tool.name} onChanged={onChanged} />
+      )}
       <Detail title="What it does">
         <p className="text-xs leading-relaxed">{tool.description}</p>
         <AbilityCardRows card={tool.card} />
@@ -30,6 +41,54 @@ export function ToolDetails({ tool }: { tool: ToolInfo }) {
       </Detail>
       {tool.origin === undefined ? null : <Source tool={tool} />}
     </>
+  );
+}
+
+/** A tool from a file: the file, and the yes to it as it stands here. */
+function Allow({
+  made,
+  name,
+  onChanged,
+}: {
+  made: MadeTool;
+  name: string;
+  onChanged: (() => void) | undefined;
+}) {
+  const [error, setError] = useState<string>();
+  const allow = async (on: boolean) => {
+    setError(
+      await call("PUT", "/api/tools/allow", {
+        key: made.key,
+        hash: made.hash,
+        on,
+      }),
+    );
+    onChanged?.();
+  };
+  return (
+    <Detail title="File">
+      <p className="truncate text-xs text-muted-foreground">{made.path}</p>
+      <Code name={`${name} file`} text={made.text} />
+      <ErrorLine>{made.problem ?? error}</ErrorLine>
+      {made.problem !== undefined ? null : made.state === "on" ? (
+        <Button
+          variant="ghost"
+          size="sm"
+          className="self-start"
+          onClick={() => void allow(false)}
+        >
+          Don't allow
+        </Button>
+      ) : (
+        <Button
+          size="sm"
+          className="self-start"
+          onClick={() => void allow(true)}
+        >
+          Allow
+        </Button>
+      )}
+    </Detail>
   );
 }
 

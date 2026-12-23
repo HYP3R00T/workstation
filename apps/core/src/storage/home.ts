@@ -58,6 +58,8 @@ export type Home = {
   readonly hooks: string;
   /** Which widgets' commands the owner allowed, on this computer. */
   readonly widgets: string;
+  /** Which tools from files the owner agreed to, on this computer. */
+  readonly yeses: string;
   /** What background commands printed, for a week. */
   readonly commands: string;
 };
@@ -91,6 +93,7 @@ export function resolveHome(
     activity: join(core, "activity.json"),
     hooks: join(core, "hooks.json"),
     widgets: join(core, "widgets.json"),
+    yeses: join(core, "yeses.json"),
     commands: join(core, "commands"),
   };
 }

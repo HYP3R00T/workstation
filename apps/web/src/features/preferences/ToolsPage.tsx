@@ -13,9 +13,10 @@ import type {
   ToolGroup,
   ToolInfo,
 } from "@workstation/protocol";
-import { onByDefault } from "@workstation/protocol";
+import { mayRun, onByDefault } from "@workstation/protocol";
 import { settingDefinition } from "@workstation/protocol/settings";
 import {
+  Badge,
   ErrorLine,
   FilterBox,
   Hint,
@@ -46,11 +47,12 @@ export function ToolsPage() {
   const [catalog, setCatalog] = useState<ToolCatalog>();
   const [error, setError] = useState<string>();
 
-  useEffect(() => {
-    void request<ToolCatalog>("GET", "/api/tools").then((answer) =>
-      answer.ok ? setCatalog(answer.value) : setError(answer.problem),
-    );
+  const reload = useCallback(async () => {
+    const answer = await request<ToolCatalog>("GET", "/api/tools");
+    if (answer.ok) setCatalog(answer.value);
+    else setError(answer.problem);
   }, []);
+  useEffect(() => void reload(), [reload]);
 
   const put = useCallback(async (path: string, body: unknown) => {
     setError(undefined);
@@ -71,7 +73,8 @@ export function ToolsPage() {
   const [filter, setFilter] = useState("");
   const needle = filter.trim().toLowerCase();
   const allGroups = (catalog?.groups ?? []).filter(
-    (group) => group.scope === undefined,
+    // A project's own tools are on the project's page.
+    (group) => group.scope === undefined && group.only !== true,
   );
   const isOn = (tool: ToolInfo, group: ToolGroup) =>
     catalog?.defaults[tool.name] ?? onByDefault(tool, group);
@@ -80,14 +83,18 @@ export function ToolsPage() {
     item.name.toLowerCase().includes(needle) ||
     item.label.toLowerCase().includes(needle);
   const items = toolItems(allGroups, (tool, group) => ({
-    on: isOn(tool, group),
+    on: mayRun(tool) && isOn(tool, group),
+    fixed: !mayRun(tool),
     switchLabel: `${tool.label} on the machine`,
     row: {
       titleClassName: "w-44 shrink-0",
       meta: tool.name,
       label: `${tool.label} details`,
-      muted: !isOn(tool, group),
-      children: <ToolDetails tool={tool} />,
+      muted: !mayRun(tool) || !isOn(tool, group),
+      ...(mayRun(tool)
+        ? {}
+        : { status: <Badge variant="secondary">Waits for you</Badge> }),
+      children: <ToolDetails tool={tool} onChanged={() => void reload()} />,
     },
   }));
   const all = items.flatMap((group) => group.items);

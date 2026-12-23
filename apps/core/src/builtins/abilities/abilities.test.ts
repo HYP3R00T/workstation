@@ -87,6 +87,12 @@ const ASKS: Record<string, string[]> = {
   admin_review: ["review my notes", "notes proposed for approval"],
   admin_dev: ["run the dev preview", "try a change to Workstation"],
   admin_merge: ["merge dev into main", "pull request for committed work"],
+  make: [
+    "create a skill",
+    "write a custom tool",
+    "make a persona",
+    "move a tool to every project",
+  ],
   hooks: ["write a hook", "do something before every tool runs"],
   trace: ["why was the last run slow", "steps of a run with tokens"],
   list_models: ["which models can I use", "list models and prices"],

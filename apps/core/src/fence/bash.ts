@@ -1,21 +1,30 @@
-// Runs a small command the owner agreed to, such as a hook's or a widget's, to its end or until it is stopped.
+// Runs a small command the owner agreed to, such as a hook's, a widget's or a tool's, to its end or until it is stopped.
 import { spawn } from "node:child_process";
 import { fenced } from "./fence.ts";
 
 const MOST_OUTPUT = 200_000;
 
-export function runBash(
-  command: string,
-  {
-    cwd,
-    signal,
-    input = "",
-  }: { cwd: string; signal: AbortSignal; input?: string },
+type RunOptions = {
+  cwd: string;
+  signal: AbortSignal;
+  input?: string;
+  /** Added to Core's own environment. */
+  env?: Readonly<Record<string, string>>;
+};
+
+export const runBash = (command: string, options: RunOptions) =>
+  runProgram("bash", ["-c", command], options);
+
+export function runProgram(
+  program: string,
+  args: readonly string[],
+  { cwd, signal, input = "", env = {} }: RunOptions,
 ): Promise<{ code: number | null; out: string; err: string }> {
   return new Promise((resolve, reject) => {
     // A group of its own, so what it started ends with it.
-    const child = spawn(...fenced("bash", ["-c", command]), {
+    const child = spawn(...fenced(program, args), {
       cwd,
+      env: { ...process.env, ...env },
       detached: true,
     });
     const end = () => {

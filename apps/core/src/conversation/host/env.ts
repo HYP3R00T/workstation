@@ -11,7 +11,10 @@ import type { BackgroundChoice } from "../../providers/background.ts";
 import type { ExtraModelChoice } from "../../providers/extra-models.ts";
 import type { SecretStore } from "../../secrets/store.ts";
 import { SkillService } from "../../skills/service.ts";
+import { resolveHome } from "../../storage/home.ts";
+import { Yeses } from "../../storage/yeses.ts";
 import type { ToolCatalog } from "../../tools/catalog.ts";
+import { MadeTools } from "../../tools/made/service.ts";
 import {
   type ConversationOptions,
   DEFAULT_RUN,
@@ -23,6 +26,7 @@ import {
 } from "../options.ts";
 import type { SearchIndex } from "../search.ts";
 import type { WorkspaceState } from "../workspace.ts";
+import type { HostParts } from "./parts.ts";
 
 export type HostEnv = {
   readonly harness: Harness;
@@ -46,6 +50,7 @@ export type HostEnv = {
   readonly skills: SkillService;
   readonly agents: AgentService;
   readonly hooks: HookService;
+  readonly made: MadeTools;
   readonly secrets: SecretStore | undefined;
   readonly workstationFolder: (() => string) | undefined;
   /** The owner's folder was used on another computer, never on this one. */
@@ -69,9 +74,39 @@ export const openHooks = (options: ConversationOptions): Promise<HookService> =>
     log: options.log,
   });
 
+const openYeses = ({ machineHome }: ConversationOptions): Promise<Yeses> =>
+  Yeses.open(
+    machineHome === undefined ? undefined : resolveHome(machineHome).yeses,
+  );
+
+/** The tools kept as files; `host` is asked at each use. */
+export const openMade = async (
+  options: ConversationOptions,
+  catalog: ToolCatalog,
+  host: () => HostParts | undefined,
+): Promise<MadeTools> =>
+  new MadeTools({
+    owner: ownerFolder(options),
+    userHome: options.userHome,
+    yeses: await openYeses(options),
+    catalog,
+    folderOf: (id) => {
+      const parts = host();
+      const stored = parts?.store.find(id);
+      return parts === undefined || stored === undefined
+        ? undefined
+        : parts.folders.folderOf(parts.store.state, stored);
+    },
+    secrets: (id) =>
+      options.secrets?.values(host()?.store.projectIdOf(id)) ?? {},
+  });
+
 export function hostEnv(
   options: ConversationOptions,
-  opened: Pick<HostEnv, "harness" | "tools" | "search" | "images" | "hooks">,
+  opened: Pick<
+    HostEnv,
+    "harness" | "tools" | "search" | "images" | "hooks" | "made"
+  >,
   state: () => WorkspaceState,
 ): HostEnv {
   const userHome =

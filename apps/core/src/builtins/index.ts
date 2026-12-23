@@ -10,6 +10,7 @@ import { afreshGroup } from "./afresh/tool.ts";
 import { browserGroup } from "./browser/tool.ts";
 import { cardsGroup } from "./cards/tool.ts";
 import { hooksGroup } from "./hooks/tool.ts";
+import { makeGroup } from "./make/tool.ts";
 import { decisionsGroup, imagesGroup, modelsGroup } from "./models/tool.ts";
 import { scheduleGroup } from "./schedule/tool.ts";
 import { searchGroup } from "./search/tool.ts";
@@ -78,6 +79,14 @@ export const BUILTINS: readonly BuiltinManifest[] = [
       "Lets an agent write and test hooks, and ask you to switch them on or off.",
     file: here("./hooks/tool.ts"),
     group: hooksGroup,
+  },
+  {
+    id: "make",
+    name: "Make",
+    description:
+      "Lets an agent make skills, personas and tools, as files you can edit.",
+    file: here("./make/tool.ts"),
+    group: makeGroup,
   },
   {
     id: "trace",

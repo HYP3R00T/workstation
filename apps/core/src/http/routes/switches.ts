@@ -1,6 +1,7 @@
 // The machine's own agents, skills and tools, and their switches for new conversations.
 
 import {
+  AllowTool,
   OpenSkillPath,
   SaveAgentDef,
   SetAgentRoots,
@@ -73,7 +74,13 @@ export function switchesRoutes({ on, options }: Api): void {
     }
     return { opened };
   });
-  on("GET", "/api/tools", () => conversation.tools.toolCatalog());
+  on("GET", "/api/tools", async () => {
+    await conversation.making.readTools();
+    return conversation.tools.toolCatalog();
+  });
+  on("PUT", "/api/tools/allow", async (c) =>
+    conversation.tools.allowTool(await c.body(AllowTool)),
+  );
   on("PUT", "/api/tools", async (c) =>
     conversation.tools.setDefaultTools(await c.body(SetTools)),
   );

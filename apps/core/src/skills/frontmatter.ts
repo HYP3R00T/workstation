@@ -1,10 +1,12 @@
 // The YAML frontmatter of a `SKILL.md`, read for its top-level scalar fields only: `name`, `description` and
 // `disable-model-invocation`. Handles plain, quoted, folded (`>`) and literal (`|`) values and plain values that run on
-// over indented lines; nested maps such as `metadata` are skipped. Enough for the Agent Skills format, with no
+// over indented lines, and one level of nested fields. Enough for the Agent Skills format, with no
 // dependency.
 
 type Frontmatter = {
   fields: Record<string, string>;
+  /** Fields that hold fields of their own, one level deep, such as a tool's `input`. */
+  maps: Record<string, Record<string, string>>;
   /** The text after the frontmatter. */
   body: string;
 };
@@ -18,6 +20,7 @@ export function parseFrontmatter(text: string): Frontmatter | undefined {
   );
   if (end < 0) return undefined;
   const fields: Record<string, string> = {};
+  const maps: Frontmatter["maps"] = {};
   let index = 1;
   while (index < end) {
     const line = lines[index] ?? "";
@@ -43,7 +46,15 @@ export function parseFrontmatter(text: string): Frontmatter | undefined {
         raw.startsWith(">") ? fold(content) : content.join("\n")
       ).trim();
     } else if (raw === "" && block.some((item) => /^\s+\S+:/.test(item))) {
-      // A nested map, such as `metadata`: not a scalar.
+      maps[key] = Object.fromEntries(
+        block.flatMap((item) => {
+          const [, name, value] =
+            /^\s+([A-Za-z0-9_-]+\??):\s*(.*)$/.exec(item) ?? [];
+          return name === undefined
+            ? []
+            : [[name, unquote((value ?? "").trim())]];
+        }),
+      );
     } else {
       const joined = [raw, ...block.map((item) => item.trim())]
         .filter((item) => item !== "")
@@ -51,7 +62,7 @@ export function parseFrontmatter(text: string): Frontmatter | undefined {
       fields[key] = unquote(joined);
     }
   }
-  return { fields, body: lines.slice(end + 1).join("\n") };
+  return { fields, maps, body: lines.slice(end + 1).join("\n") };
 }
 
 /** Folded style: lines join with spaces, a blank line is a line break. */

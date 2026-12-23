@@ -124,13 +124,23 @@ Files are looked for in the places below, then in `.claude/agents` and the agent
 
 ## Places
 
-Skills, personas (agent files) and hooks are looked for in the same places, nearest first (`shared/places.ts`):
+Skills, personas (agent files), hooks and tools are looked for in the same places, nearest first (`shared/places.ts`):
 
 1. `.agents/<kind>` in the project's folder and its parents up to the repository's root. In a studio's folder its own `<kind>` folder counts as well, whether or not the studio is on: a studio that is on and names the folder in `studio.json` brings it to every project.
 2. `<kind>` in the owner's folder, for every project.
-3. `~/.agents/<kind>`, for skills and personas, which other agent programs read too.
+3. `~/.agents/<kind>`, for all but hooks, which other agent programs read too.
 
 Of two with one name the nearest is used. The interface marks it as replacing the other, and the other as replaced. What came with a project's folder is only text until something runs it: a hook also needs the owner's yes to its exact file, and until then the owner's own hook of that name keeps running, so a cloned repository can't stop one by its name.
+
+## Tools from files
+
+A file in `tools/` is a tool: a few fields, its inputs and a script in bash, node or python (`tools/made/file.ts` has the format). It is offered as Workstation's own tools are, with the same switches, and needs no restart: the files are read before each answer (`tools/made/service.ts`).
+
+- **It runs after the owner's yes** to the file exactly as it is, given on a card or in Preferences, Tools. A change in the file, or in a file its script names, waits for a new yes. The yeses are in the machine folder, so another computer asks again. What a script loads in ways its text does not show is not covered.
+- **It can do what an agent's shell can**: it runs inside the same fence, in the conversation's folder, with the project's secrets by name. Its results are masked and cut as any tool's.
+- **A project's own tools are only in that project.** One with the name of the owner's takes its place there, once agreed to. A name of Workstation's own cannot be taken.
+
+The `make` tool writes, tests, moves and deletes skills, personas and tools (`host/making.ts`). A skill or persona is words and counts at once. The built-in skill `make-things` tells an agent which kind fits a wish.
 
 ## Be and ask
 

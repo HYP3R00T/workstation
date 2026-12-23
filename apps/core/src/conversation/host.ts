@@ -15,12 +15,13 @@ import { BackgroundCommands } from "./host/commands.ts";
 import { Conversations } from "./host/conversations.ts";
 import { CoordinatorProfiles } from "./host/coordinator-profile.ts";
 import { Coordinators } from "./host/coordinators.ts";
-import { type HostEnv, hostEnv, openHooks } from "./host/env.ts";
+import { type HostEnv, hostEnv, openHooks, openMade } from "./host/env.ts";
 import { Folders } from "./host/folders.ts";
 import { Habits } from "./host/habits.ts";
 import { Handoffs } from "./host/handoffs.ts";
 import { Inbox } from "./host/inbox.ts";
 import { Instructions } from "./host/instructions.ts";
+import { Making } from "./host/making.ts";
 import { MemoryReview } from "./host/memory-review.ts";
 import { mergeRecovery } from "./host/merges.ts";
 import { Messages } from "./host/messages.ts";
@@ -90,6 +91,7 @@ export class ConversationHost implements HostParts {
   readonly switches = new Switches(this);
   readonly tools = new ToolSwitches(this);
   readonly skills = new Skills(this);
+  readonly making = new Making(this);
   readonly agents = new AgentCatalog(this);
   readonly activeAgent = new ActiveAgents(this);
   readonly prompt = new Prompt(this);
@@ -138,7 +140,12 @@ export class ConversationHost implements HostParts {
       );
       const env = hostEnv(
         options,
-        { ...engine, search, hooks: await openHooks(options) },
+        {
+          ...engine,
+          search,
+          hooks: await openHooks(options),
+          made: await openMade(options, engine.tools, () => host),
+        },
         () => host?.store.state ?? state,
       );
       host = new ConversationHost(env, state, options, reports);
@@ -160,6 +167,8 @@ export class ConversationHost implements HostParts {
         .filter((id) => !this.runs.busy.has(id)),
     );
     await this.commands.start();
+    // Before a call that the last process left unfinished looks for its tool.
+    await this.making.readTools();
     // Continue whatever the last process left unfinished, such as an answer a crash cut off.
     if (resume) {
       this.env.harness.resume();

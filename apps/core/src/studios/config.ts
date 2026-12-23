@@ -3,7 +3,6 @@
 
 import { readFile, stat } from "node:fs/promises";
 import { resolve } from "node:path";
-import type { StudioManifest } from "@workstation/studio-api";
 import { z } from "zod";
 import { RequestError } from "../shared/errors.ts";
 import { writePrivateFile } from "../storage/home.ts";

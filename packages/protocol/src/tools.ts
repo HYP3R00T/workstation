@@ -4,9 +4,9 @@ import { AbilityCard } from "./ability.ts";
 
 /**
  * Where a tool comes from. "builtin" tools run inside Core. "agent" is kept for later: another agent installed on the
- * machine, such as Codex or Claude Code, offered as one tool that hands it a task.
+ * machine, such as Codex or Claude Code, offered as one tool that hands it a task. "made" ones are files in `tools/`.
  */
-export const ToolKind = z.enum(["builtin", "agent", "studio"]);
+export const ToolKind = z.enum(["builtin", "agent", "studio", "made"]);
 
 export type ToolKind = z.infer<typeof ToolKind>;
 
@@ -24,6 +24,32 @@ export const ToolSource = z.enum([
 
 export type ToolSource = z.infer<typeof ToolSource>;
 
+/** A tool from a file: it runs once the owner agreed to the file exactly as it is. */
+export const MadeTool = z.object({
+  /** Where it is from and its name: `own/weather`, `project:<id>/weather`. */
+  key: z.string(),
+  path: z.string(),
+  text: z.string(),
+  hash: z.string(),
+  state: z.enum(["on", "off", "changed"]),
+  problem: z.string().optional(),
+});
+
+export type MadeTool = z.infer<typeof MadeTool>;
+
+/** Whether a tool can be switched: one from a file waits for the owner's yes first. */
+export const mayRun = ({ made }: { made?: MadeTool | undefined }): boolean =>
+  made === undefined || made.state === "on";
+
+/** `PUT /api/tools/allow`: the owner's yes to a tool's file with this mark, or the yes taken back. */
+export const AllowTool = z.object({
+  key: z.string(),
+  hash: z.string(),
+  on: z.boolean(),
+});
+
+export type AllowTool = z.infer<typeof AllowTool>;
+
 export const ToolInfo = z.object({
   /** The name the model calls it by. */
   name: z.string(),
@@ -34,6 +60,7 @@ export const ToolInfo = z.object({
   /** Only an agent another agent started can use it. */
   workersOnly: z.boolean().optional(),
   card: AbilityCard.optional(),
+  made: MadeTool.optional(),
   /** The JSON schema of its arguments, as the model is offered it. Only in `GET /api/tools`. */
   parameters: z.unknown().optional(),
   /** Where its code is: a package and its version, or a file of Core's. Only in `GET /api/tools`. */
@@ -69,6 +96,8 @@ export const ToolGroup = z.object({
   scope: z.enum(["coordinators"]).optional(),
   /** A studio's tools: on by default in this project, the studio's own, and off elsewhere until switched on there. */
   projectId: z.string().optional(),
+  /** They exist in that project only. */
+  only: z.boolean().optional(),
   tools: z.array(ToolInfo),
 });
 

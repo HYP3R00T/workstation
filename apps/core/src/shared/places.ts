@@ -8,7 +8,7 @@
 import { stat } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
-type PlaceKind = "skills" | "agents" | "hooks";
+export type PlaceKind = "skills" | "agents" | "hooks" | "tools";
 
 export type Place = {
   path: string;

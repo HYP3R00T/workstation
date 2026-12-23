@@ -11,7 +11,7 @@ import type {
   SkillCatalog,
   ToolCatalog,
 } from "@workstation/protocol";
-import { onByDefault } from "@workstation/protocol";
+import { mayRun, onByDefault } from "@workstation/protocol";
 import { Badge, ErrorLine, Hint } from "@workstation/ui";
 import { type ReactNode, useState } from "react";
 import {
@@ -32,6 +32,7 @@ import {
   type SwitchKind,
   setSwitches,
 } from "@/features/switches/switches.ts";
+import { ToolDetails } from "@/features/switches/ToolDetails.tsx";
 import { call } from "@/lib/api.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
 
@@ -69,7 +70,7 @@ function Replaces({ path }: { path: string }) {
 
 export function ProjectToolsSkills({ project }: { project: Project }) {
   // The machine's own: what a project without its own switches gets.
-  const tools = useFetched<ToolCatalog>("/api/tools").value;
+  const { value: tools, reload } = useFetched<ToolCatalog>("/api/tools");
   const skills = useFetched<SkillCatalog>(
     `/api/skills?project=${project.id}`,
   ).value;
@@ -82,14 +83,42 @@ export function ProjectToolsSkills({ project }: { project: Project }) {
     void setSwitches({ at: "project", id: project.id }, kind, values).then(
       setError,
     );
+  // Groups only coordinators have are not switches of a project, and another project's own tools are not here.
+  const groupsHere = (tools?.groups ?? []).filter(
+    (group) =>
+      group.scope === undefined &&
+      (group.only !== true || group.projectId === project.id),
+  );
+  const ownTools = groupsHere
+    .filter((group) => group.only === true)
+    .flatMap((group) => group.tools.filter(mayRun));
   const toolGroups = toolItems(
-    // Groups only coordinators have are not switches of a project.
-    (tools?.groups ?? []).filter((group) => group.scope === undefined),
-    (tool, group) =>
-      look(
-        project.tools?.[tool.name],
-        tools?.defaults[tool.name] ?? onByDefault(tool, group, project.id),
+    groupsHere.map((group) => ({
+      ...group,
+      // One that this project's own takes the place of has no switch of its own.
+      tools: group.tools.filter(
+        (tool) =>
+          group.only === true ||
+          !ownTools.some((own) => own.name === tool.name),
       ),
+    })),
+    (tool, group) => {
+      const own = project.tools?.[tool.name];
+      const machine =
+        tools?.defaults[tool.name] ?? onByDefault(tool, group, project.id);
+      if (tool.made === undefined || (mayRun(tool) && group.only !== true))
+        return look(own, machine);
+      return {
+        on: mayRun(tool) && (own ?? machine),
+        fixed: !mayRun(tool),
+        row: {
+          ...(mayRun(tool)
+            ? {}
+            : { status: <Badge variant="secondary">Waits for you</Badge> }),
+          children: <ToolDetails tool={tool} onChanged={reload} />,
+        },
+      };
+    },
   );
   const skillGroups = skillItems(
     (skills?.skills ?? []).filter(switchable),

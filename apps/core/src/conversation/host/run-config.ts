@@ -49,6 +49,9 @@ export class RunConfig extends HostPart {
       cwd: this.host.folders.folderOf(state, conversation) ?? null,
       instructions: this.host.instructions.instructionsOf(state, conversation),
       tools: this.host.tools.toolsFor(state, conversation),
+      extensions: this.env.tools.extensionsFor(
+        projectOf(state, conversation).project?.id,
+      ),
       ...this.#runFor(state, conversation),
     };
   }
@@ -107,6 +110,7 @@ export class RunConfig extends HostPart {
           ).project?.id,
     );
     const stored = this.store.stored(this.store.state, conversation.id);
+    await this.host.making.readTools(conversation.id);
     const want = await this.host.activeAgent.withActiveAgent(
       stored,
       this.agentFor(this.store.state, stored),
@@ -126,7 +130,8 @@ export class RunConfig extends HostPart {
       (have.maxTurns ?? null) === want.maxTurns &&
       JSON.stringify(have.compaction ?? null) ===
         JSON.stringify(want.compaction ?? null) &&
-      sameNames(have.tools, want.tools);
+      sameNames(have.tools, want.tools) &&
+      this.env.tools.leavesOut(have.extensions, want.extensions);
     if (!same)
       await conversation.configure(
         { ...want, ...given({ modelTools }) },

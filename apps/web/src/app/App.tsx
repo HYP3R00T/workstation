@@ -309,8 +309,6 @@ function Workbench({ conversation }: { conversation: Conversation }) {
   const firstRunDue = useFirstRunDue(
     conversation.preferences !== undefined && workspace !== undefined,
   );
-  const openRef = useRef(openThread);
-  openRef.current = openThread;
   const widgetPlace = useMemo(() => ({ workspace }), [workspace]);
   /** The shell, for callbacks made outside it (Home's composer, Inbox and Activity). */
   const shellRef = useRef<Shell | undefined>(undefined);

@@ -1,0 +1,240 @@
+// The tools people and agents make: files in `tools/`, read before each answer and offered like Workstation's own once
+// the owner agreed to the file exactly as it is. The owner's are in every project, and a project's or a studio's only
+// there; of two with one name the nearest is the one. A file that changed waits for a new yes. See docs/designs/agents.md.
+import { readdir } from "node:fs/promises";
+import { homedir } from "node:os";
+import { dirname, join } from "node:path";
+import type { MadeTool } from "@workstation/protocol";
+import { defineExtension, defineTool } from "../../engine/durable.ts";
+import { unsafe } from "../../engine/schema.ts";
+import { readOpen } from "../../fence/guard.ts";
+import { fingerprint } from "../../shared/fingerprint.ts";
+import { given } from "../../shared/given.ts";
+import { ownerPlaces, type Place, projectPlaces } from "../../shared/places.ts";
+import { WorkspaceError } from "../../shared/workspace-error.ts";
+import type { Yeses } from "../../storage/yeses.ts";
+import type { ToolCatalog, ToolGroupEntry } from "../catalog.ts";
+import { type MadeToolFile, parseTool } from "./file.ts";
+import { runTool, type ToolRun } from "./run.ts";
+
+type FoundTool = MadeTool & { name: string; tool?: MadeToolFile };
+
+export type ToolProject = { id: string; name: string; folders: string[] };
+
+type Options = {
+  /** The owner's folder. */
+  owner: string;
+  userHome?: string | undefined;
+  yeses: Yeses;
+  catalog: ToolCatalog;
+  /** Where a conversation works, and the secrets its commands get. */
+  folderOf: (conversation: number) => string | undefined;
+  secrets: (conversation: number) => Readonly<Record<string, string>>;
+};
+
+const GROUP = "made";
+
+/** The group with no tools yet: its place is before every project's, so that theirs win. */
+export const madeGroup = (
+  found: readonly FoundTool[] = [],
+  project?: ToolProject,
+  run?: (
+    found: FoundTool,
+    input: Record<string, unknown>,
+    conversation: number,
+    signal?: AbortSignal,
+  ) => Promise<ToolRun>,
+): ToolGroupEntry => {
+  const id = project === undefined ? GROUP : `${GROUP}:${project.id}`;
+  const registrations = found.flatMap((item) => {
+    const { tool } = item;
+    if (tool === undefined || item.state !== "on" || run === undefined)
+      return [];
+    return [
+      defineTool({
+        name: tool.name,
+        description: tool.description,
+        parameters: unsafe<Record<string, unknown>>(tool.parameters),
+        replay: "unsafe",
+        execute: async (args, api, context) => {
+          const { text, failed } = await run(
+            item,
+            args,
+            Number(api.conversationId),
+            context.abortSignal,
+          );
+          return {
+            output: [{ type: "text" as const, text }],
+            ...(failed ? { isError: true as const } : {}),
+          };
+        },
+      }),
+    ];
+  });
+  return {
+    id,
+    name: project === undefined ? "Your tools" : `${project.name}'s tools`,
+    description:
+      project === undefined
+        ? "Made here, for every project."
+        : "Made for this project.",
+    kind: "made",
+    needsFolder: false,
+    ...(project === undefined ? {} : { projectId: project.id, only: true }),
+    tools: found.map(({ name, tool, ...made }) => ({
+      name,
+      label: tool?.label ?? name,
+      description: tool?.description ?? "",
+      enabledByDefault: true,
+      made,
+      ...given({ card: tool?.card, parameters: tool?.parameters }),
+    })),
+    changes: Object.fromEntries(
+      registrations.map(({ name }) => [name, "folder" as const]),
+    ),
+    extension: defineExtension({
+      name: `workstation-${id}`,
+      tools: registrations,
+    }),
+    registrations,
+  };
+};
+
+export class MadeTools {
+  readonly #options: Options;
+  readonly #groups = new Map<string, { mark: string; found: FoundTool[] }>();
+
+  constructor(options: Options) {
+    this.#options = options;
+  }
+
+  /** Reads the owner's tools and those of `projects`, and offers what changed from the next step on. */
+  async read(projects: readonly ToolProject[] = []): Promise<void> {
+    const { owner, userHome = homedir() } = this.#options;
+    await this.#offer("own", undefined, ownerPlaces("tools", owner, userHome));
+    for (const project of projects) {
+      const places = await Promise.all(
+        project.folders.map((folder) =>
+          projectPlaces("tools", folder, userHome),
+        ),
+      );
+      await this.#offer(`project:${project.id}`, project, places.flat());
+    }
+  }
+
+  /** Those of the owner, and of a project. */
+  list(projectId?: string): FoundTool[] {
+    return [
+      ...(projectId === undefined
+        ? []
+        : (this.#groups.get(`project:${projectId}`)?.found ?? [])),
+      ...(this.#groups.get("own")?.found ?? []),
+    ];
+  }
+
+  get(key: string): FoundTool {
+    const found = [...this.#groups.values()]
+      .flatMap((group) => group.found)
+      .find((item) => item.key === key);
+    if (found === undefined)
+      throw new WorkspaceError(404, `There is no tool ${key}.`);
+    return found;
+  }
+
+  /** The owner's yes to a file with this mark, or the yes taken back. The caller reads before and after. */
+  async allow(key: string, on: boolean, hash: string): Promise<void> {
+    const found = this.get(key);
+    if (on && found.problem !== undefined)
+      throw new WorkspaceError(400, found.problem);
+    if (on && found.hash !== hash)
+      throw new WorkspaceError(
+        409,
+        "The tool changed meanwhile. Read it again, then allow it.",
+      );
+    await this.#options.yeses.set(key, on ? hash : undefined);
+  }
+
+  /** Runs a tool as an agent in that conversation would. */
+  run = async (
+    { path, tool }: FoundTool,
+    input: Record<string, unknown>,
+    conversation: number,
+    signal?: AbortSignal,
+  ): Promise<ToolRun> => {
+    if (tool === undefined) return { text: "It cannot run.", failed: true };
+    const missing = tool.parameters.required.filter(
+      (name) => input[name] === undefined,
+    );
+    if (missing.length > 0)
+      return { text: `It needs ${missing.join(", ")}.`, failed: true };
+    return runTool(tool, input, {
+      path,
+      cwd: this.#options.folderOf(conversation) ?? this.#options.owner,
+      env: this.#options.secrets(conversation),
+      signal,
+    });
+  };
+
+  /** Runs it for an agent, once more only as the owner agreed to it: a step before may have changed a file. */
+  #runAgreed: typeof this.run = async (found, ...rest) => {
+    const from = found.key.slice(0, -found.name.length - 1);
+    const now = await this.#one(from, found.name, found.path);
+    return now.state === "on"
+      ? this.run(now, ...rest)
+      : {
+          text: "Its file changed since the person agreed to it. Ask them again with make, allow.",
+          failed: true,
+        };
+  };
+
+  async #offer(
+    from: string,
+    project: ToolProject | undefined,
+    places: readonly Place[],
+  ): Promise<void> {
+    const found: FoundTool[] = [];
+    for (const { path } of places)
+      for (const file of (await readdir(path).catch(() => [])).sort()) {
+        const name = file.slice(0, -3);
+        // The nearest folder's tool of a name is the one.
+        if (file.endsWith(".md") && !found.some((item) => item.name === name))
+          found.push(await this.#one(from, name, join(path, file)));
+      }
+    const mark = JSON.stringify([
+      project?.name,
+      found.map(({ key, path, hash, state }) => [key, path, hash, state]),
+    ]);
+    const before = this.#groups.get(from);
+    if (before?.mark === mark || (before === undefined && found.length === 0))
+      return;
+    this.#groups.set(from, { mark, found });
+    this.#options.catalog.add(madeGroup(found, project, this.#runAgreed));
+  }
+
+  async #one(from: string, name: string, path: string): Promise<FoundTool> {
+    const text = await readOpen(path).catch(() => "");
+    const tool = parseTool(name, text);
+    const problem =
+      "problem" in tool ? tool.problem : this.#options.catalog.taken(name);
+    const folder = dirname(path);
+    const key = `${from}/${name}`;
+    const hash = await fingerprint(
+      text,
+      "problem" in tool
+        ? undefined
+        : tool.body.replaceAll(/\$\{?TOOL_DIR\}?/g, folder),
+      folder,
+    );
+    return {
+      key,
+      name,
+      path,
+      text,
+      hash,
+      state:
+        problem === undefined ? this.#options.yeses.state(key, hash) : "off",
+      ...given({ problem }),
+      ...("problem" in tool ? {} : { tool }),
+    };
+  }
+}

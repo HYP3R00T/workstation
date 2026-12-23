@@ -1,4 +1,5 @@
 import type {
+  AllowTool,
   Project,
   SetTools,
   ToolCatalog as ToolCatalogInfo,
@@ -156,23 +157,41 @@ export class ToolSwitches extends HostPart {
   /** Every tool group, with the switches for conversations outside projects. */
   toolCatalog(): ToolCatalogInfo {
     return {
-      groups: this.env.tools.groups.map(
-        ({ extension: _extension, registrations, blockedBy: _, ...group }) => ({
-          ...group,
-          tools: group.tools.map((tool) => {
-            const registration = registrations.find(
-              (item) => item.name === tool.name,
-            );
-            return {
-              ...tool,
-              ...given({ parameters: registration?.parameters }),
-              origin: toolOrigin(group.id, tool.name),
-            };
+      groups: this.env.tools.groups
+        .filter((group) => group.tools.length > 0)
+        .map(
+          ({
+            extension: _extension,
+            registrations,
+            blockedBy: _,
+            ...group
+          }) => ({
+            ...group,
+            tools: group.tools.map((tool) => {
+              const registration = registrations.find(
+                (item) => item.name === tool.name,
+              );
+              return {
+                ...tool,
+                ...given({
+                  parameters: registration?.parameters,
+                  origin:
+                    tool.made === undefined
+                      ? toolOrigin(group.id, tool.name)
+                      : undefined,
+                }),
+              };
+            }),
           }),
-        }),
-      ),
+        ),
       defaults: this.store.state.tools ?? {},
     };
+  }
+
+  /** The owner's yes to a tool's file, or the yes taken back. */
+  async allowTool({ key, on, hash }: AllowTool): Promise<ToolCatalogInfo> {
+    await this.host.making.allow(key, on, hash);
+    return this.toolCatalog();
   }
 
   /** The file a tool's code is in, read-only, for Preferences. */

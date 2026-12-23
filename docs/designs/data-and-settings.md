@@ -23,6 +23,7 @@ Losing the machine folder costs sign-ins and logs, never work. Everything is rea
   skills/<name>/        skills for every project
   agents/<name>.md      personas for every project
   hooks/<name>.md       hooks for every project
+  tools/<name>.md       tools for every project
   widgets/<name>.html   widgets, Workstation's own too; their data beside them
   data/<id>/            what each studio keeps; not for git
   state/                durable.sqlite, the conversation store; not for git
