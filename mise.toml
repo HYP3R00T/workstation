@@ -37,6 +37,11 @@ run = "pnpm -r typecheck"
 description = "Check the code's structure and run every package's tests"
 run = "pnpm test"
 
+[tasks.behaviour]
+description = "Check how agents behave with a real model: shows the cost and asks first"
+raw = true
+run = "node apps/core/live/run.ts"
+
 [tasks.build]
 description = "Build the web UI"
 run = "pnpm --filter @workstation/web build"

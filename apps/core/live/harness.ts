@@ -1,5 +1,5 @@
 // The behaviour tests' harness: a Core of its own in a throwaway home, answering with a real model, driven as the web
-// app drives it. Run with `pnpm test:live` (never part of `pnpm test`: the model is real, so runs cost and vary).
+// app drives it. Run with `mise run behaviour` (run.ts), which shows the cost and asks first; never part of `pnpm test`.
 //
 // The model is WORKSTATION_LIVE_MODEL, `provider/model` (default `opencode/hy4-flash-free`), split at the first slash:
 // a model whose ID has its own slash keeps it, as in `nvidia/nvidia/nemotron-3-ultra-550b-a55b`. Its provider's credential
@@ -14,6 +14,7 @@ import type {
   ConversationInfo,
   Item,
   Project,
+  UsageSummary,
   Workspace,
 } from "@workstation/protocol";
 import { type RunningCore, startCore } from "../src/core.ts";
@@ -24,6 +25,9 @@ export const MODEL =
   process.env.WORKSTATION_LIVE_MODEL ?? "opencode/hy4-flash-free";
 /** How long one scenario's turn may take. */
 export const TURN_MS = Number(process.env.WORKSTATION_LIVE_TURN_MS ?? 240_000);
+
+/** What one file of tests may spend, in dollars: no turn starts past it. */
+const MOST = Number(process.env.WORKSTATION_LIVE_MOST ?? Infinity);
 
 export type Turn = {
   /** Everything the conversation holds after the turn, oldest first. */
@@ -49,6 +53,8 @@ export class LiveCore {
   }
 
   static async start(): Promise<LiveCore> {
+    if (process.env.WORKSTATION_LIVE_YES !== "1")
+      throw new Error("Start these with `mise run behaviour`: it asks first.");
     const slash = MODEL.indexOf("/");
     if (slash < 1)
       throw new Error(
@@ -167,6 +173,11 @@ export class LiveCore {
 
   /** Sends `text` and waits until the conversation is done answering or stops on a question. */
   async turn(id: number, text: string): Promise<Turn> {
+    const { total } = await this.request<UsageSummary>("GET", "/api/usage");
+    if (total.cost > MOST)
+      throw new Error(
+        `Stopped: $${total.cost.toFixed(2)} spent, over $${MOST.toFixed(2)}.`,
+      );
     await this.request("POST", `/api/conversations/${id}/messages`, {
       clientId: randomUUID(),
       text,
@@ -221,6 +232,10 @@ export class LiveCore {
   }
 
   async close(): Promise<void> {
+    const { total } = await this.request<UsageSummary>("GET", "/api/usage");
+    console.log(
+      `Used ${total.totalTokens} tokens, $${total.cost.toFixed(2)} at the price per token.`,
+    );
     await this.core.close();
     await rm(this.base, { recursive: true, force: true });
   }
