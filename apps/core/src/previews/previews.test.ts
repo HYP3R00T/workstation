@@ -160,6 +160,18 @@ describe("a preview of a changed page", () => {
       String(page.headers["content-security-policy"]),
       /default-src 'self'.*frame-ancestors http:\/\/p/,
     );
+    // A browser that does not know the list of what a page may connect to would let it out.
+    for (const [agent, status] of [
+      ["Mozilla/5.0 (X11) Gecko/20100101 Firefox/150.0", 403],
+      ["Mozilla/5.0 (X11) AppleWebKit/537.36 Chrome/151.0.0.0 Safari", 403],
+      ["Mozilla/5.0 (X11) AppleWebKit/537.36 Chrome/152.0.0.0 Safari", 200],
+      ["Mozilla/5.0 (X11) AppleWebKit/537.36 HeadlessChrome/159.0.0.0", 200],
+    ] as const) {
+      const shown = await ask(`${id}.localhost`, "/", {
+        headers: { "user-agent": agent },
+      });
+      assert.equal(shown.status, status, agent);
+    }
     // By itself it has no mark, and nothing that holds it.
     const alone = await ask(inside(), "/", {
       headers: { cookie, "sec-fetch-dest": "document" },
