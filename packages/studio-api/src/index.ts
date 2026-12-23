@@ -40,6 +40,10 @@ export type StudioManifest = {
   folders?: StudioFolder[];
   /** The sites its Core part and its programs reach, such as `api.github.com` or `*.github.com`, or `true` for any. None if absent. */
   network?: string[] | true;
+  /** What other studios may use of this one. Its Core part answers each with `ctx.offers.add`. */
+  offers?: StudioOffer[];
+  /** What it uses of other studios, with `ctx.studios.call`. */
+  uses?: StudioUse[];
   /** It uses `ctx.conversations`: agents it gives work to are not held to the limits above. */
   asksAgents?: boolean;
   /** A folder of skills, each a folder with a SKILL.md, found while the studio is on. */
@@ -68,6 +72,24 @@ export type StudioFolder = (
   | { setting: string }
   | { project: true }
 ) & { write?: boolean; why?: string };
+
+export type StudioOffer = {
+  /** Such as `cards`. */
+  name: string;
+  /** What it is, what it takes and what it answers, for whoever builds a studio that uses it. */
+  description: string;
+  /** It changes this studio's data. */
+  change?: boolean;
+};
+
+export type StudioUse = {
+  /** The other studio's id. */
+  studio: string;
+  offer: string;
+  /** Needed for an offer that changes something. */
+  change?: boolean;
+  why?: string;
+};
 
 export type StudioWidget = {
   id: string;
@@ -376,6 +398,21 @@ export type StudioContext = {
     start(name: string, args?: unknown, label?: string): Promise<number>;
     stop(id: number): Promise<boolean>;
     list(): StudioJobState[];
+  };
+  /** Answers what other studios ask: one for each of `offers` in studio.json. What it changes can be undone here. */
+  offers: {
+    add<Args = unknown>(name: string, answer: (args: Args) => unknown): void;
+  };
+  /** Other studios, as far as `uses` in studio.json says and the person agreed. */
+  studios: {
+    /** Fails with why when the other one is missing, off, or does not offer this. */
+    call<T = unknown>(
+      studio: string,
+      offer: string,
+      args?: unknown,
+    ): Promise<T>;
+    /** Called when the data of one it uses changed. The screens read their routes again by themselves. */
+    onChange(listener: (studio: string) => void): void;
   };
   /** The values of its settings: what the person set, else each one's default. A secret not given is undefined. */
   settings: {

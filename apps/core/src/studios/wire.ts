@@ -42,6 +42,10 @@ export type StudioSide = {
     call: { name: string; args: unknown; conversationId: number | undefined },
     signal: AbortSignal,
   ): Promise<ToolAnswer>;
+  /** Answers another studio, `by` name. */
+  offer(call: { name: string; args: unknown; by: string }): Promise<unknown>;
+  /** The data of a studio it uses changed. */
+  other(studio: string): void;
   /** Takes a step back, or does one again; undefined when there is none. */
   undo(which: {
     id?: number;
@@ -76,6 +80,8 @@ export type CoreSide = {
     title?: string;
   }): ReturnType<StudioConversations["send"]>;
   list(): ReturnType<StudioConversations["list"]>;
+  /** Asks another studio for what it offers. */
+  use(call: { studio: string; offer: string; args: unknown }): Promise<unknown>;
   ask(input: {
     prompt: string;
     system?: string;

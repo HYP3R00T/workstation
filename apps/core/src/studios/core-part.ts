@@ -3,7 +3,7 @@
 
 import { mkdir, rm } from "node:fs/promises";
 import type { Project, StudioJobInfo } from "@workstation/protocol";
-import type { StudioManifest } from "@workstation/studio-api";
+import type { StudioManifest, StudioUse } from "@workstation/studio-api";
 import type { ConversationHost } from "../conversation/host.ts";
 import { closed } from "../fence/fence.ts";
 import { limitNetwork } from "../fence/network.ts";
@@ -42,6 +42,8 @@ type CorePartOptions = {
   event(type: string, data: unknown): void;
   /** It crashed, or runs again. */
   changed(): void;
+  /** Asks another studio, as far as it may. */
+  use(use: StudioUse, args: unknown): Promise<unknown>;
   /** Told when its code runs. */
   started(): void;
   /** One of its jobs is over. */
@@ -111,6 +113,17 @@ export class CorePart {
       this.#options.problems.add("run", `Tool ${call.name}`, error);
       throw error;
     }
+  }
+
+  /** Answers another studio. */
+  offer(call: Parameters<StudioSide["offer"]>[0]): Promise<unknown> {
+    if (this.#process === undefined)
+      throw new Error(this.error ?? "It is not running.");
+    return this.#process.offer(call);
+  }
+
+  otherChanged(studio: string): void {
+    this.#process?.otherChanged(studio);
   }
 
   undo(which: Parameters<StudioSide["undo"]>[0]) {
@@ -241,6 +254,7 @@ export class CorePart {
         throw new Error('Add "asksAgents": true to studio.json first.');
     };
     const fresh = new StudioProcess({
+      uses: (asks.uses ?? []).map(({ studio }) => studio),
       about: {
         id,
         file,
@@ -265,6 +279,17 @@ export class CorePart {
           named(), own.send(key, text, options)
         ),
         list: () => own.list(),
+        use: async ({ studio, offer, args }) => {
+          // By what it asked for when it started, which is what the person agreed to.
+          const use = asks.uses?.find(
+            (item) => item.studio === studio && item.offer === offer,
+          );
+          if (use === undefined)
+            throw new Error(
+              `Name ${offer} of the studio ${studio} under "uses" in studio.json first.`,
+            );
+          return this.#options.use(use, args);
+        },
         ...studioModels(conversations, manifest.name),
       },
       print: (line) => log.info(`studio ${id}: ${line}`),

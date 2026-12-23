@@ -11,7 +11,7 @@ import type {
   StudioSave,
   StudioStreamEvent,
 } from "@workstation/protocol";
-import type { StudioManifest } from "@workstation/studio-api";
+import type { StudioManifest, StudioUse } from "@workstation/studio-api";
 import type { ConversationHost } from "../conversation/host.ts";
 import type { Logger } from "../logging/logger.ts";
 import { RequestError } from "../shared/errors.ts";
@@ -29,6 +29,7 @@ import { Saves } from "./saves.ts";
 import type { StudioSettings } from "./settings.ts";
 import { actionsOf } from "./tool-group.ts";
 import { WebPart } from "./web-part.ts";
+import { DATA_CHANGED } from "./wire.ts";
 
 /** Changes to these are never a studio's code. */
 const IGNORED = /(^|[/\\])(node_modules|\.git|dist|\.build)([/\\]|$)/;
@@ -56,6 +57,10 @@ type StudioOptions = {
   /** Why the studio.json in a folder cannot be read, if it cannot. */
   unreadable(folder: string): string | undefined;
   publish(id: string, event: StudioStreamEvent): void;
+  /** Asks another studio for what it offers, for the one named. */
+  use(by: string, use: StudioUse, args: unknown): Promise<unknown>;
+  /** Its data changed: those that use it are told. */
+  dataChanged(id: string): void;
 };
 
 /** What waits and runs first, then what ended, newest first. */
@@ -101,7 +106,12 @@ export class Studio {
       settings: () => options.settings.values(this.manifest),
       log: options.log,
       problems: this.problems,
-      event: (type, data) => this.publish({ kind: "event", type, data }),
+      event: (type, data) => {
+        this.publish({ kind: "event", type, data });
+        if (type === DATA_CHANGED && data === null)
+          options.dataChanged(this.id);
+      },
+      use: (use, args) => options.use(this.manifest.name, use, args),
       changed: () => this.publishInfo(),
       jobEnded: ({ label, state, text, startedAt, endedAt = Date.now() }) =>
         options.conversations.runs.activityLog?.add({
@@ -117,14 +127,16 @@ export class Studio {
           ...given({ text }),
           ...(startedAt === undefined ? {} : { ms: endedAt - startedAt }),
         }),
-      started: () =>
+      started: () => {
+        options.dataChanged(this.id);
         options.yeses.record.again({
           kind: "ran",
           who: `Studio ${manifest.name}`,
           text: "Its Core part started",
           outcome: "done",
           subject: `studio:${manifest.id}`,
-        }),
+        });
+      },
       turn: (work) => this.turn(work),
       pauses: options.pauses,
       stuckMs: options.stuckMs,
@@ -189,6 +201,7 @@ export class Studio {
       ...given({
         card: manifest.card,
         asks: this.asks,
+        offers: manifest.offers,
         jobs: core.jobs.length === 0 ? undefined : jobsShown(core.jobs),
         projectId: project?.id,
         settings:
@@ -258,6 +271,7 @@ export class Studio {
       this.#changed.clear();
       this.web.drop();
       this.publishInfo();
+      this.#options.dataChanged(this.id);
     });
   }
 

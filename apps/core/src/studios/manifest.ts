@@ -136,6 +136,21 @@ const Folder = z.union([
   z.strictObject({ project: z.literal(true), ...folderBase }),
 ]);
 
+const OfferName = z
+  .string()
+  .regex(/^[a-z][A-Za-z0-9-]{0,39}$/, "letters, digits and dashes");
+const Offer = z.object({
+  name: OfferName,
+  description: z.string().min(1).max(500),
+  change: z.boolean().optional(),
+});
+const Use = z.strictObject({
+  studio: Id,
+  offer: OfferName,
+  change: z.boolean().optional(),
+  why: z.string().max(80).optional(),
+});
+
 const Manifest = z.object({
   id: Id,
   name: z.string().min(1).max(80),
@@ -156,6 +171,8 @@ const Manifest = z.object({
     .optional(),
   folders: z.array(Folder).max(20).optional(),
   network: z.union([z.literal(true), z.array(Site).max(50)]).optional(),
+  offers: z.array(Offer).max(40).optional(),
+  uses: z.array(Use).max(40).optional(),
   asksAgents: z.boolean().optional(),
   screens: z.boolean().optional(),
   widgets: once(Widget, 40).optional(),

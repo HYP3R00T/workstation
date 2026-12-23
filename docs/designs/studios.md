@@ -15,7 +15,7 @@ AGENTS.md        how an agent edits this studio
 
 `programs` names the programs the studio runs, such as `ffmpeg`. Core looks for them on its `PATH`, and Preferences and the `studios` tool name those that are not installed. The studio runs all the same: a program may be for one part of it only.
 
-`folders`, `network`, `programs` and `asksAgents` say what the studio needs beyond its own code and data (`asks.ts`). Preferences and the agent's card show that in a few words, and it runs after the owner's yes to exactly that. When a new version asks for something else, the old one goes on until the owner agrees. A folder can be the value of a setting: one the owner chooses in Preferences counts as their yes, and one an agent sets waits for it.
+`folders`, `network`, `programs`, `uses` and `asksAgents` say what the studio needs beyond its own code and data (`asks.ts`). Preferences and the agent's card show that in a few words, and it runs after the owner's yes to exactly that. When a new version asks for something else, the old one goes on until the owner agrees. A folder can be the value of a setting: one the owner chooses in Preferences counts as their yes, and one an agent sets waits for it.
 
 A new studio starts as a copy of `apps/core/src/studios/template`: a small list with one tool, one screen and one test, which works as it is.
 
@@ -80,6 +80,12 @@ An agent opens a screen, or moves it with new `params`, with the `studios` tool'
 Every tool call and every call of a route is a step, and what it changed can be taken back: the line that says what an action did has Undo, Ctrl+Z and Ctrl+Shift+Z work on a studio's screen, and an agent has the `studios` tool's `undo`. For the database, triggers that live only in the studio's connection note the statement that puts each row back, and an update puts back only the columns it changed (`database.ts`, `steps.ts`). A stored file goes back only when nothing changed it since. A tool that changes anything else can return its own `undo`; when that returns a function in turn, the change can be done again. Work a studio does by itself is no step, the newest hundred are kept, and a restart of the studio forgets them. Tables `WITHOUT ROWID` are left out.
 
 Preferences, Studios saves a studio's data as one file and puts one back, on this computer or another (`data-file.ts`). The old data moves to `studios/.replaced/`. Settings, secrets and the list of its conversations are not in the file. A backup copies the databases whole, also while they are written to.
+
+## Sharing between studios
+
+A studio names under `offers` in its studio.json what others may use of it, and answers each in code with `ctx.offers.add`. Another names under `uses` which offers of which studio it wants, and calls them with `ctx.studios.call`. That is among what it asks for, so the owner agrees once, with the rest, and again when it wants more. An offer that changes data says so, and the one that uses it must ask for that by name (`"change": true`).
+
+Every call goes through Core (`sharing.ts`), which checks both files, so neither studio reaches the other's folder or database. When the data of a used studio changes, the user's code hears of it (`ctx.studios.onChange`) and its screens read their routes again. A call fails with the reason when the other studio is missing, off or slow. What it changed is a step of the studio it changed, and is undone there.
 
 ## Jobs
 

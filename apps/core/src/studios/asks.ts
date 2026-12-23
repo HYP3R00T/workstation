@@ -8,7 +8,7 @@ import { delimiter, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import type { StudioAsks } from "@workstation/protocol";
-import type { StudioManifest } from "@workstation/studio-api";
+import type { StudioManifest, StudioUse } from "@workstation/studio-api";
 import { fenceState } from "../fence/fence.ts";
 import { realSync, within } from "../fence/guard.ts";
 import type { Sandbox } from "../fence/sandbox.ts";
@@ -26,6 +26,8 @@ export type Asks = {
   programs: readonly string[];
   /** It starts conversations in its project, whose agents are held to none of this. */
   agents: boolean;
+  /** What it uses of other studios. */
+  uses?: readonly StudioUse[] | undefined;
 };
 
 /** What it asks for now: a folder may be the value of one of its settings. */
@@ -38,6 +40,7 @@ export function asksOf(
     network: manifest.network ?? [],
     programs: manifest.programs ?? [],
     agents: manifest.asksAgents === true,
+    uses: manifest.uses,
   };
   for (const item of manifest.folders ?? []) {
     const { write = false, why } = item;
@@ -96,17 +99,25 @@ export function wordsOf(asks: Asks): string[] {
     ...(asks.programs.length === 0
       ? []
       : [`Use ${asks.programs.join(", ")}, with what they keep`]),
+    ...(asks.uses ?? []).map(
+      ({ studio, offer, change = false, why: reason }) =>
+        `${change ? "Use and change" : "Use"} ${offer} of the studio ${studio}${why(reason)}`,
+    ),
     ...(asks.agents ? ["Give work to your agents, who may do more"] : []),
   ];
 }
 
 /** What a yes is to: changed words for the same thing need no new one. */
-export const markOf = ({ folders, project, ...others }: Asks): string =>
+export const markOf = ({ folders, project, uses, ...others }: Asks): string =>
   sha256(
     JSON.stringify({
       folders: folders.map(({ path, write }) => [realSync(path), write]).sort(),
       project: project?.write,
       ...others,
+      // Left out when there are none, so that a yes given before stays one.
+      uses: uses
+        ?.map(({ studio, offer, change = false }) => [studio, offer, change])
+        .sort(),
     }),
   );
 

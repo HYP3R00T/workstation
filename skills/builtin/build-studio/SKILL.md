@@ -2,7 +2,7 @@
 name: build-studio
 description: 'Build or change a studio, a small app inside Workstation for work such as editing videos or tracking reading, or a widget on Home for something to see at a glance.'
 metadata:
-  version: "1.12.0"
+  version: "1.13.0"
 ---
 
 # Build a studio
@@ -50,7 +50,8 @@ What to know:
 - **Showing media.** `ctx.mediaUrl(path)` shows a video, sound or picture from the studio's data folder or its project's folders. For a file elsewhere, copy it into the data folder first.
 - **Long work.** Anything that takes more than a few seconds is a job: `ctx.jobs.register({ name, label, run(args, job) })`, then `ctx.jobs.start(name, args, label)` from the route or tool, which answers at once. In `run`, tell `job.progress(share, text)`, keep with `job.save` what is done so that a restart goes on from there, and pass `job.signal` on. The person sees it in Activity with Stop; show it on the screen too with `ctx.jobs.use()`. Start a program with `execFile` or `spawn`, `{ signal: job.signal }` and an array of arguments, never a shell string.
 - **Thinking.** `ctx.models.ask(prompt)` asks the person's small model for a text, and `ctx.models.decide(about, questions)` answers yes or no, a choice or a score, such as "is this mail urgent?". They cost a little each time and count in Usage: ask when the person does something, not on a timer, and keep the answer in the database. Say on the screen when no model is there. Work that needs tools or many steps is for an agent, with `ctx.conversations.send`.
-- **What it may reach.** The Core part has the studio's code, its data folder and no network. Ask for the rest in `studio.json`, as little as does the job: `"folders": [{ "path": "~/Music", "write": true, "why": "your songs" }]` (or `{ "setting": "place" }`, `{ "project": true }`), `"network": ["api.example.com"]`, `"programs": ["ffmpeg"]`, `"asksAgents": true` for `ctx.conversations`. The person agrees first: `studios` with action `on` asks them, and until then the last version goes on. Settle this early, in one go, and not one at a time. A site it was refused is among its errors.
+- **What it may reach.** The Core part has the studio's code, its data folder and no network. Ask for the rest in `studio.json`, as little as does the job: `"folders": [{ "path": "~/Music", "write": true, "why": "your songs" }]` (or `{ "setting": "place" }`, `{ "project": true }`), `"network": ["api.example.com"]`, `"programs": ["ffmpeg"]`, `"uses": [{ "studio": "board", "offer": "cards", "why": "to show their dates" }]` for `ctx.studios.call("board", "cards", args)`, `"asksAgents": true` for `ctx.conversations`. The person agrees first: `studios` with action `on` asks them, and until then the last version goes on. Settle this early, in one go, and not one at a time. A site it was refused is among its errors.
+- **Other studios.** `studios` with action `list` says what each offers. When this one has something others could build on, such as cards with dates, offer it: `"offers": [{ "name": "cards", "description": "what it takes and answers" }]` and `ctx.offers.add("cards", (args) => ...)`, with `"change": true` when it changes data. Never read another studio's files.
 - **Outside services.** The screens can load nothing from other sites. Ask them from the Core part.
 - **Screens.** Use the components of `@workstation/ui` and the theme's colors, so that it fits the app in light and dark. Show what is happening, what failed and why, and what to do when there is nothing yet. Prefer a clear icon to a line of explanation, and give every button and field a name (`aria-label`).
 - **Packages.** Do without where you can. If one is needed, add it with a package.json in the studio's own folder.

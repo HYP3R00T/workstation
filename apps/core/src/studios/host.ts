@@ -38,6 +38,7 @@ import {
 } from "./manifest.ts";
 import { offer, offeredIn, offerPlace } from "./offer.ts";
 import { type SettingValue, StudioSettings } from "./settings.ts";
+import { askOther, tellUsers } from "./sharing.ts";
 import { Studio } from "./studio.ts";
 import { actionsOf } from "./tool-group.ts";
 
@@ -559,6 +560,8 @@ export class StudioHost {
       settings: this.#settings,
       unreadable: (at) => this.#unreadable(at),
       publish: (id, event) => this.#send({ type: "studio", id, event }),
+      use: (by, use, args) => askOther(this.#entries, by, use, args),
+      dataChanged: (id) => tellUsers(this.#entries, id),
     });
   }
 }

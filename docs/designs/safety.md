@@ -72,6 +72,8 @@ It does not get Core's environment, where keys may be. Its build cannot take in 
 
 The owner sees what it asks for beside its switch, and a yes is to exactly that. The yes is kept with Core's own records on this computer.
 
+What a studio takes from another it asks for in the same way, and a yes to one studio is no yes for what it then does with that: a studio with the network could send on what it reads from another.
+
 What this leaves open: `programs` does not stop it from running another program of the system, which reaches no more than it does. A program that is named gives the studio its sign-in, to use for anything. A studio with `asksAgents` can write to agents that are not held to its limits; Run in a sandbox in its project's settings limits those. Where the computer cannot make a sandbox, a studio runs without one, and the list says so.
 
 ## The page

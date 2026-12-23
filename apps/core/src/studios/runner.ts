@@ -47,6 +47,8 @@ const changed = () => {
     core.tell("event", { type: DATA_CHANGED, data: null });
   });
 };
+const offers = new Map<string, (args: never) => unknown>();
+const otherListeners: ((studio: string) => void)[] = [];
 const settingListeners: (() => void)[] = [];
 const stops: (() => void | Promise<void>)[] = [];
 
@@ -93,6 +95,21 @@ const mine: StudioSide = {
       },
     );
     return { ...value, ...(step === undefined ? {} : { step: step.id }) };
+  },
+  offer: async ({ name, args, by }) => {
+    const answer = offers.get(name);
+    if (answer === undefined)
+      throw new Error(`Its code has no answer for ${name}.`);
+    const { value } = await steps.during(
+      { label: `${name}, for ${by}`, by: "studio" },
+      async () => answer(args as never),
+    );
+    return value ?? null;
+  },
+  other: (studio) => {
+    for (const listener of otherListeners) listener(studio);
+    // Named, so that Core does not take it for a change of its own and tell others in turn.
+    core.tell("event", { type: DATA_CHANGED, data: { studio } });
   },
   undo: async (which) => {
     const done = await steps.undo(which);
@@ -224,6 +241,18 @@ function context(): StudioContext {
         steps.apart(() => work.start(name, args, label)),
       stop: (id) => work.stop(id),
       list: () => work.list(),
+    },
+    offers: {
+      add: (name, answer) => {
+        offers.set(name, answer);
+      },
+    },
+    studios: {
+      call: (studio, offer, args = null) =>
+        core.ask("use", { studio, offer, args }) as Promise<never>,
+      onChange: (listener) => {
+        otherListeners.push(listener);
+      },
     },
     settings: {
       get: (key) => about.settings[key] as never,

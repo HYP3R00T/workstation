@@ -157,6 +157,16 @@ export const StudioInfo = z.object({
   webVersion: z.number().int().nonnegative().optional(),
   /** Its long work: what waits and runs, then the newest that ended. */
   jobs: z.array(StudioJobInfo).optional(),
+  /** What other studios may use of it. */
+  offers: z
+    .array(
+      z.object({
+        name: z.string(),
+        description: z.string(),
+        change: z.boolean().optional(),
+      }),
+    )
+    .optional(),
   asks: StudioAsks.optional(),
   /** Why it is not running, or why its last change was not taken: a load error or a build error. */
   error: z.string().optional(),

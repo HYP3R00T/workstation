@@ -27,6 +27,8 @@ const STUCK_MS = 30_000;
 const CLOSING_MS = 500;
 
 type StudioProcessOptions = {
+  /** The studios it may use. */
+  uses: readonly string[];
   about: Parameters<StudioSide["load"]>[0];
   /** What it is held to. */
   sandbox: Sandbox;
@@ -49,7 +51,10 @@ export class StudioProcess {
   /** Resolves once it has ended, with why. */
   readonly ended: Promise<Error>;
 
+  readonly #uses: readonly string[];
+
   constructor({
+    uses,
     about,
     sandbox,
     env,
@@ -58,6 +63,7 @@ export class StudioProcess {
     stuckMs = STUCK_MS,
   }: StudioProcessOptions) {
     this.#about = about;
+    this.#uses = uses;
     // Its own process group, so what it started ends with it.
     const [program, before] = fenced(
       process.execPath,
@@ -177,6 +183,14 @@ export class StudioProcess {
     call: Parameters<StudioSide["tool"]>[0],
     signal: AbortSignal | undefined,
   ) => this.#line.ask("tool", call, signal);
+
+  readonly offer = (call: Parameters<StudioSide["offer"]>[0]) =>
+    this.#line.ask("offer", call);
+
+  /** Tells it that the data of a studio it uses changed. */
+  otherChanged(studio: string): void {
+    if (this.#uses.includes(studio)) this.#line.tell("other", studio);
+  }
 
   readonly undo = (which: Parameters<StudioSide["undo"]>[0]) =>
     this.#line.ask("undo", which);

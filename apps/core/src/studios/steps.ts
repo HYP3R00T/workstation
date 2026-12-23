@@ -11,7 +11,7 @@ export type Back = () => void | Back | Promise<void | Back>;
 export type Step = {
   id: number;
   label: string;
-  by: "person" | "agent";
+  by: "person" | "agent" | "studio";
   /** How to take back what it changed, in the order it was changed. */
   back: Back[];
   /** This step took another back. */
