@@ -42,11 +42,12 @@ import {
 import { dataUserHome, type Home, writePrivateFile } from "../storage/home.ts";
 import { finished } from "../worktrees/finished.ts";
 import { isApp, pageProblem, point, startApp, writeCommand } from "./app.ts";
-import { makeBackup, prepareRestore, type Restored } from "./backup.ts";
+import { makeBackup } from "./backup.ts";
 import { buildEnv, inBuild, inRepository, layOut } from "./build.ts";
 import { installedDesktop, matchDesktop, type Report } from "./desktop.ts";
 import { bringDesktop } from "./desktop-build.ts";
 import { allLeft, beforeOf, keepLeft, type Left, leftOf } from "./left.ts";
+import { finishRestore, prepareRestore, type Restored } from "./restore.ts";
 import {
   dataFolderOf,
   fenceFor,
@@ -234,6 +235,7 @@ type Move = {
 /** Points the app at another version, with a backup to go back to, and has Core run from it. */
 async function move(work: Move): Promise<{ problem?: string; said: string }> {
   const { home, app, core, from, to, back } = work;
+  if (core === undefined) await finishRestore(home);
   const commit = from === undefined ? undefined : packageIn(from)?.commit;
   const env = core?.env ?? process.env;
   const before = beforeOf(app)?.folder;
@@ -260,6 +262,13 @@ async function move(work: Move): Promise<{ problem?: string; said: string }> {
       said: again === undefined ? "Nothing changed." : `Core: ${again}`,
     };
   };
+  try {
+    await finishRestore(home);
+  } catch (error) {
+    return stay(
+      `A restore that was cut off could not be finished: ${tail(error)}`,
+    );
+  }
   let backup: string | undefined;
   try {
     // The first time there may be nothing yet.
@@ -276,7 +285,10 @@ async function move(work: Move): Promise<{ problem?: string; said: string }> {
     !back && backup !== undefined && commit !== undefined
       ? { commit, backup, desktop: installedDesktop(home)?.version }
       : undefined;
+  let restored: Restored | undefined;
   try {
+    // The data before the version: cut off in between, going back with the data is still what comes next.
+    restored = await then?.swap();
     if (left !== undefined)
       await keepLeft(app, {
         ...left,
@@ -286,6 +298,7 @@ async function move(work: Move): Promise<{ problem?: string; said: string }> {
   } catch (error) {
     if (from !== undefined) await point(app, from, before).catch(() => {});
     if (left !== undefined) await keepLeft(app, former).catch(() => {});
+    await restored?.revert();
     return stay(`The switch failed: ${tail(error)}`);
   }
   /** The new version runs, so nothing goes back to the one before that any more. */
@@ -297,15 +310,7 @@ async function move(work: Move): Promise<{ problem?: string; said: string }> {
     await settled();
     return { said: "" };
   }
-  let restored: Restored | undefined;
-  let problem: string | undefined;
-  try {
-    restored = await then?.swap();
-  } catch (error) {
-    problem = tail(error);
-  }
-  const started = problem === undefined;
-  problem ??= await startApp(home, env, core);
+  const problem = await startApp(home, env, core);
   if (problem === undefined) {
     await settled();
     return { said: backup === undefined ? "" : `Backup: ${backup}.` };
@@ -314,9 +319,8 @@ async function move(work: Move): Promise<{ problem?: string; said: string }> {
   if (bad !== undefined) await stopCore(bad);
   if (from === undefined) return { problem, said: "" };
   let written = "";
-  // The data first: cut off here, the way back is still the one to the version from before.
-  if (restored !== undefined) await restored.revert();
-  else if (started && backup !== undefined)
+  // The older data first, the newer last: cut off in between, the newer version has the older data, never the other way.
+  if (restored === undefined && backup !== undefined)
     try {
       const ready = await prepareRestore(backup, home, data);
       written = ` What it had written is in ${(await ready.swap()).before}.`;
@@ -325,6 +329,7 @@ async function move(work: Move): Promise<{ problem?: string; said: string }> {
     }
   await point(app, from, before);
   if (left !== undefined) await keepLeft(app, former);
+  await restored?.revert();
   if (core === undefined)
     return { problem, said: `Nothing changed.${written}` };
   const again = await startApp(home, env, bad ?? core);

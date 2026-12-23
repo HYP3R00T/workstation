@@ -277,6 +277,37 @@ describe("the app", { skip }, () => {
     assert.ok(cuts > 6, `${cuts} cuts`);
   });
 
+  test("going back with the data, cut off anywhere, can be done again", async () => {
+    const two = commit("two for going back");
+    let then = "";
+    const seen = new Set<string | undefined>();
+    const cuts = await everyCut(
+      `import { goBack } from ${JSON.stringify(new URL("./update.ts", import.meta.url).href)};
+       import { resolveHome } from ${JSON.stringify(new URL("../storage/home.ts", import.meta.url).href)};
+       await goBack(resolveHome(${JSON.stringify(home.root)}), true);`,
+      "restoring.json",
+      async (at, { said, signal }) => {
+        const where = `cut ${at}: ${said}`;
+        seen.add(current());
+        if (signal !== null && current() === two) {
+          const back = await goBack(home, true);
+          assert.equal(back.ok, true, `${where} ${back.detail}`);
+        } else if (runningCore(home) === undefined)
+          assert.equal(await startApp(home), undefined, where);
+        assert.equal(current(), one, where);
+        assert.equal(readFileSync(notes, "utf8"), `${then}one\n`, where);
+      },
+      "kill",
+      async () => {
+        then = readFileSync(notes, "utf8");
+        const moved = await update(home);
+        assert.equal(moved.ok, true, moved.detail);
+      },
+    );
+    assert.ok(cuts > 6, `${cuts} cuts`);
+    assert.deepEqual([...seen].sort(), [one, two].sort());
+  });
+
   test("a full disk stops a switch before anything changed", async () => {
     let was = "";
     await everyCut(

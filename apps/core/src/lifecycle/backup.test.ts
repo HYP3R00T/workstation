@@ -21,12 +21,8 @@ import type { SecretInfo, Workspace } from "@workstation/protocol";
 import { type RunningCore, startCore } from "../core.ts";
 import { silentLogger } from "../logging/logger.ts";
 import { client, signIn } from "../testing/helpers.ts";
-import {
-  checkBackup,
-  listBackups,
-  makeBackup,
-  prepareRestore,
-} from "./backup.ts";
+import { checkBackup, listBackups, makeBackup } from "./backup.ts";
+import { prepareRestore } from "./restore.ts";
 
 let base: string;
 let into: string;

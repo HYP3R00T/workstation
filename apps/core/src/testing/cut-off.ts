@@ -1,7 +1,7 @@
 // Cuts a program off in the middle of its work on the disk, as a power cut would, or lets the disk be full from then on.
 // `node --import <this file> program` with:
 //
-//   CUT_FROM   counting begins with the first change to a path that has this in it
+//   CUT_FROM   counting begins with the first change to a path that has this in it; the program may set it on its way
 //   CUT_AT     which change after that is not made any more
 //   CUT_HOW    `kill` ends the program there; `full` makes that write and all later ones fail
 //
@@ -11,17 +11,17 @@ import fs from "node:fs";
 import { syncBuiltinESMExports } from "node:module";
 import { fileURLToPath } from "node:url";
 
-const { CUT_FROM, CUT_AT, CUT_HOW } = process.env;
+const { CUT_AT, CUT_HOW } = process.env;
 /** What changes the disk, and of it what needs room there. */
 const CHANGES = ["rename", "rm", "symlink", "mkdir", "cp", "writeFile", "open"];
 const NEEDS_ROOM = new Set(["symlink", "mkdir", "cp", "writeFile", "open"]);
 
-if (CUT_FROM !== undefined && CUT_AT !== undefined) {
+if (CUT_AT !== undefined) {
   let count = -1;
   const step = (name: string, args: unknown[]): void => {
     if (name === "open" && !/[wa+]/.test(String(args[1] ?? "r"))) return;
-    if (count < 0 && !args.some((arg) => String(arg).includes(CUT_FROM)))
-      return;
+    const from = process.env.CUT_FROM ?? "";
+    if (count < 0 && !args.some((arg) => String(arg).includes(from))) return;
     count++;
     if (count < Number(CUT_AT)) return;
     if (CUT_HOW !== "full") process.kill(process.pid, "SIGKILL");

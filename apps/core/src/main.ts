@@ -4,10 +4,12 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { StorageTooNew } from "./conversation/host/open.ts";
 import { startCore } from "./core.ts";
+import { finishRestore } from "./lifecycle/restore.ts";
 import { DEFAULT_PORT, originAt, PAGE_PORT } from "./shared/address.ts";
 import { COPY } from "./shared/copy.ts";
 import { forgetLittleMemory } from "./shared/little-memory.ts";
 import { APP } from "./storage/app.ts";
+import { resolveHome } from "./storage/home.ts";
 import { CoreAlreadyRunning } from "./storage/lock.ts";
 import { SHIPPED_STUDIOS } from "./studios/manifest.ts";
 
@@ -32,6 +34,8 @@ const scripted = process.env.WORKSTATION_SCRIPTED === "1";
 const tokensPerSecond = Number(process.env.WORKSTATION_STUB_TPS ?? 60);
 
 try {
+  // Before anything makes an empty folder where the owner's was.
+  await finishRestore(resolveHome());
   const core = await startCore({
     port,
     scripted,

@@ -11,8 +11,9 @@ import { appendFile, mkdir } from "node:fs/promises";
 import { homedir } from "node:os";
 import { basename, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { makeBackup, prepareRestore } from "../lifecycle/backup.ts";
+import { makeBackup } from "../lifecycle/backup.ts";
 import { oneAtATime } from "../lifecycle/lock.ts";
+import { finishRestore, prepareRestore } from "../lifecycle/restore.ts";
 import {
   dataFolderOf,
   healthy,
@@ -61,6 +62,7 @@ async function restore(file: string): Promise<Outcome> {
   let restored: Awaited<ReturnType<typeof ready.swap>>;
   try {
     if (core !== undefined) await stopCore(core);
+    await finishRestore(home);
     restored = await ready.swap();
   } catch (error) {
     await ready.drop();
