@@ -3,6 +3,8 @@
 // docs/designs/studios.md.
 
 /** The version of this API, for Core. Raise it when a change here breaks studios written before. */
+import type { StudioEngine, StudioSound } from "./engines.ts";
+
 export const STUDIO_API = 1;
 
 /** `studio.json`, at the top of a studio's folder. */
@@ -156,6 +158,8 @@ export type StudioProvider = {
   }[];
 };
 
+export type * from "./engines.ts";
+
 /** JSON Schema of a tool's arguments, as the model is offered it. */
 export type JsonSchema = { readonly [keyword: string]: unknown };
 
@@ -305,13 +309,6 @@ export type StudioModels = {
   speak(text: string, options?: { voice?: string }): Promise<StudioSound>;
 };
 
-/** Sound as it is in a file. */
-export type StudioSound = {
-  data: Uint8Array;
-  /** Such as `audio/wav`. */
-  type: string;
-};
-
 /** Long work that Activity shows with Stop, and that goes on after a restart. */
 export type StudioJob<Args = Record<string, unknown>, Saved = unknown> = {
   name: string;
@@ -376,6 +373,8 @@ export type StudioContext = {
   conversations: StudioConversations;
   /** The person's models. What they cost counts in Usage under the studio's name. */
   models: StudioModels;
+  /** Models it brings. Add each in `activate`. */
+  engines: { add(engine: StudioEngine): void };
   /** JSON files in its data folder, written whole and atomically. */
   storage: {
     read<T>(name: string, fallback: T): Promise<T>;

@@ -1,5 +1,5 @@
 // The tools for sound: `transcribe` writes down what is said in a file, and `speak` reads a text aloud into one. The
-// engine is the owner's choice, in Preferences, Sound (../../media/media.ts). Video is in film.ts.
+// engine is the owner's choice, in Preferences, Sound & video (../../media/media.ts). Video is in film.ts.
 
 import type { MediaJob } from "@workstation/protocol";
 import { defineExtension, defineTool } from "../../engine/durable.ts";

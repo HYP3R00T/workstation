@@ -75,7 +75,7 @@ async function open(refusal?: string) {
 
 test("a program hears the sound as a plain WAV, and what it prints is the text", async () => {
   const { media, asked } = await open("no more");
-  assert.match(media.missing("hears") ?? "", /Preferences, Sound/);
+  assert.match(media.missing("hears") ?? "", /Preferences, Sound & video/);
   await assert.rejects(media.hear(silence(), { by: undefined }), /Sound/);
   await media.save("mine", {
     name: "Mine",

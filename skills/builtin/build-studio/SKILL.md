@@ -2,7 +2,7 @@
 name: build-studio
 description: 'Build or change a studio, a small app inside Workstation for work such as editing videos or tracking reading, or a widget on Home for something to see at a glance.'
 metadata:
-  version: "1.15.0"
+  version: "1.16.0"
 ---
 
 # Build a studio
@@ -69,6 +69,7 @@ A studio can also bring other parts, and can be only those, with no code. Name t
 - `commands`: entries in the command palette that open a screen or send a prompt.
 - `schedules`: prompts at a time. They, and hooks, stay off until the person switches them on: say where (Schedules; Preferences, Hooks).
 - `providers`: models at an address that speaks OpenAI's format.
+- Models for speech or video, in code: `ctx.engines.add({ id, name, hears, speaks, films })`, with the service under `network` and its key as a secret setting. They serve all of Workstation once the person picks them in Preferences, Sound & video: tell them. Give the real price, which they see before a video is made.
 
 ## 5. Try it
 

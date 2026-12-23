@@ -2,11 +2,12 @@
 
 Pi has no models for sound or video, so Workstation has engines of its own (`apps/core/src/media/`). Rajesh asked for it on 2026-12-23: transcripts of calls, dictation, narration and hands-free use.
 
-An **engine** (`media/engine.ts`) is one small shape whatever runs it, and everything goes through `media/media.ts`, which picks the engine, asks the spending limits, and counts the cost in Usage. There are three kinds:
+An **engine** (`media/engine.ts`) is one small shape whatever runs it, and everything goes through `media/media.ts`, which picks the engine, asks the spending limits, and counts the cost in Usage. There are four kinds:
 
 - **A program on this computer.** Rajesh gives the line that runs it. To hear, it gets the sound as a file and prints the text; to speak, it reads the text and writes a sound file. It runs inside the fence, and nothing leaves the computer.
 - **An address that speaks OpenAI's audio API**, such as `llama-server` here or a service elsewhere.
 - **ElevenLabs**, whose API is its own. It is the one that also says who spoke and when, and it needs the ID of a voice to speak.
+- **One an add-on brings** ([Studios](studios.md)), for a service or a kind of model Core knows nothing of. It is never used before Rajesh picks it. Pictures are not among them yet: those come from the accounts under Models & providers.
 
 No engine or model comes with Workstation, and none is downloaded. With no engine, the tools, the microphone and the button that reads an answer aloud are not there. One engine can do both jobs, and Rajesh picks which does each.
 

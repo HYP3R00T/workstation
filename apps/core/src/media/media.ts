@@ -66,9 +66,10 @@ type Options = {
 const HEAR_MS = 60 * 60_000;
 const SPEAK_MS = 30 * 60_000;
 const NONE: Record<MediaJob, string> = {
-  hears: "Needs an engine for it, added in Preferences, Sound",
-  speaks: "Needs an engine for it, added in Preferences, Sound",
-  films: "Needs an add-on that makes videos, picked in Preferences, Sound",
+  hears: "Needs an engine for it, added in Preferences, Sound & video",
+  speaks: "Needs an engine for it, added in Preferences, Sound & video",
+  films:
+    "Needs an add-on that makes videos, picked in Preferences, Sound & video",
 };
 
 const isHere = (address: string): boolean =>

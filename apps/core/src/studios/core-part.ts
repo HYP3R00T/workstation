@@ -14,6 +14,7 @@ import { messageOf } from "../shared/errors.ts";
 import { asksOf, buildsOf, environmentFor, sandboxFor } from "./asks.ts";
 import { buildCore } from "./build.ts";
 import { studioConversations, studioProject } from "./conversations.ts";
+import { studioEngines } from "./engines.ts";
 import { studioModels } from "./models.ts";
 import type { Problems } from "./problems.ts";
 import { StudioProcess } from "./process.ts";
@@ -312,9 +313,21 @@ export class CorePart {
   async #activate(fresh: StudioProcess): Promise<void> {
     const { id, conversations } = this.#options;
     try {
-      const tools = await fresh.activate();
+      const { tools, engines } = await fresh.activate();
       this.#tools = tools;
       this.#dropTools();
+      this.#options.media.bring(
+        id,
+        studioEngines(
+          this.#options.studio().manifest,
+          engines,
+          (call, signal) => {
+            if (this.#process === undefined)
+              throw new Error(this.error ?? "It is not running.");
+            return this.#process.engine(call, signal);
+          },
+        ),
+      );
       if (tools.length > 0)
         conversations.tools.addToolGroup(
           toolGroup(
@@ -400,5 +413,6 @@ export class CorePart {
   #dropTools(): void {
     const { conversations, id } = this.#options;
     conversations.tools.removeToolGroup(groupId(id));
+    this.#options.media.bring(id, []);
   }
 }

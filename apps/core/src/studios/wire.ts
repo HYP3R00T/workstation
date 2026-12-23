@@ -5,6 +5,7 @@ import type { StudioJobInfo } from "@workstation/protocol";
 import type {
   StudioAnswer,
   StudioConversations,
+  StudioFilm,
   StudioQuestion,
   StudioRequest,
   StudioTool,
@@ -15,6 +16,27 @@ type SettingValue = string | number | boolean;
 
 /** A tool as Core needs it: all but the code, which stays in the studio's process. */
 export type StudioToolInfo = Omit<StudioTool, "run">;
+
+/** An engine without its code. */
+export type EngineInfo = {
+  id: string;
+  name: string;
+  hears?: { price?: number };
+  speaks?: { price?: number; most?: number };
+  films?: { stops: boolean };
+};
+
+/** A file on the channel. */
+export type WireFile = { base64: string; type: string };
+export type WireFilm = Omit<StudioFilm, "from"> & { from?: WireFile };
+
+export type EngineCall = { engine: string } & (
+  | { do: "hear"; sound: WireFile; language?: string }
+  | { do: "speak"; text: string; voice?: string }
+  | { do: "price"; film: WireFilm }
+  | { do: "start"; film: WireFilm; key: string }
+  | { do: "look" | "stop"; job: string }
+);
 
 /** The event the screens get when the studio's database or storage changed. */
 export const DATA_CHANGED = "data";
@@ -33,8 +55,10 @@ export type StudioSide = {
     project: { id: string; folders: string[] };
     settings: Record<string, SettingValue>;
   }): Promise<void>;
-  /** Runs its `activate`; answers with the tools it registered. */
-  activate(): Promise<StudioToolInfo[]>;
+  /** Runs its `activate`; answers with the tools and engines it registered. */
+  activate(): Promise<{ tools: StudioToolInfo[]; engines: EngineInfo[] }>;
+  /** Has one of its engines do something. Files cross as base64. */
+  engine(call: EngineCall, signal: AbortSignal): Promise<unknown>;
   /** Calls a route; undefined when it has none by that method and path. */
   route(
     request: Omit<StudioRequest, "params">,

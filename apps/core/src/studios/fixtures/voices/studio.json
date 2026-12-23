@@ -1,0 +1,8 @@
+{
+  "id": "voices",
+  "name": "Voices",
+  "description": "A test add-on that brings models for speech and video",
+  "api": 1,
+  "core": "core/index.ts",
+  "settings": [{ "key": "apiKey", "label": "Key", "type": "secret" }]
+}

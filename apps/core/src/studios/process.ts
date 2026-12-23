@@ -7,12 +7,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { fenced, fenceState } from "../fence/fence.ts";
 import type { Sandbox } from "../fence/sandbox.ts";
-import {
-  type CoreSide,
-  Line,
-  type StudioSide,
-  type StudioToolInfo,
-} from "./wire.ts";
+import { type CoreSide, Line, type StudioSide } from "./wire.ts";
 
 const RUNNER = fileURLToPath(new URL("./runner.ts", import.meta.url));
 
@@ -159,8 +154,8 @@ export class StudioProcess {
     return this.#inTime(this.#line.ask("load", this.#about));
   }
 
-  /** Starts it; gives the tools it registered. */
-  activate(): Promise<StudioToolInfo[]> {
+  /** Starts it; gives the tools and engines it registered. */
+  activate(): ReturnType<StudioSide["activate"]> {
     return this.#inTime(this.#line.ask("activate", undefined));
   }
 
@@ -183,6 +178,11 @@ export class StudioProcess {
     call: Parameters<StudioSide["tool"]>[0],
     signal: AbortSignal | undefined,
   ) => this.#line.ask("tool", call, signal);
+
+  readonly engine = (
+    call: Parameters<StudioSide["engine"]>[0],
+    signal: AbortSignal | undefined,
+  ) => this.#line.ask("engine", call, signal);
 
   readonly offer = (call: Parameters<StudioSide["offer"]>[0]) =>
     this.#line.ask("offer", call);

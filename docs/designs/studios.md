@@ -36,6 +36,8 @@ Beside `core` and `web`, `studio.json` can name these. Each shows up where Works
 | `schedules` | A title, a prompt and a time or a file to watch            | The schedules, switched off. One that the studio changes is switched off again                     |
 | `providers` | An address that speaks OpenAI's format, and its models     | The model providers. One that asks for a key waits for the owner's                                 |
 
+Models of other kinds, for speech and video, it brings in code with `ctx.engines.add` (`engines.ts`, [Sound and video](media.md)): they run in its own process and see only its own key. Switching the studio on only lists them; nothing goes to one before the owner picks it. What one answers is checked, and a price or cost below nothing counts as not known.
+
 A studio can be only these, with no code. It then has no project, no process and no place under Studios. Values of settings are in `studios.json` in the owner's folder; a secret is in the secret store under the studio, so it is masked in every tool result and is in no conversation's shell.
 
 Either part of the code can be left out. Both export `activate(ctx)`. They never talk to each other directly: screens call the studio's routes on Core. A client without screens can still use the Core part, so the real work belongs there.

@@ -17,6 +17,7 @@ import { writePrivateFile } from "../storage/home.ts";
 import { studioDatabase } from "./database.ts";
 import { answerOf, dataPath } from "./helpers.ts";
 import { Jobs, STUDIO_JOBS } from "./jobs.ts";
+import { OwnEngines } from "./own-engines.ts";
 import { Routes } from "./routes.ts";
 import { Steps } from "./steps.ts";
 import {
@@ -34,6 +35,7 @@ new Worker(new URL("./watchdog.ts", import.meta.url), {
 let about: Parameters<StudioSide["load"]>[0];
 let activate: (ctx: StudioContext) => unknown;
 const tools = new Map<string, StudioTool>();
+const engines = new OwnEngines();
 const routes = new Routes();
 const steps = new Steps();
 let database: ReturnType<typeof studioDatabase> | undefined;
@@ -65,7 +67,10 @@ const mine: StudioSide = {
   activate: async () => {
     await activate(context());
     steps.apart(() => jobs?.begin());
-    return [...tools.values()].map(({ run: _run, ...tool }) => tool);
+    return {
+      tools: [...tools.values()].map(({ run: _run, ...tool }) => tool),
+      engines: engines.infos(),
+    };
   },
   route: async (request) => {
     const found = routes.find(request.method, request.path);
@@ -96,6 +101,7 @@ const mine: StudioSide = {
     );
     return { ...value, ...(step === undefined ? {} : { step: step.id }) };
   },
+  engine: (call, signal) => engines.run(call, signal),
   offer: async ({ name, args, by }) => {
     const answer = offers.get(name);
     if (answer === undefined)
@@ -226,6 +232,7 @@ function context(): StudioContext {
         return { data: new Uint8Array(Buffer.from(sound, "base64")), type };
       },
     },
+    engines: { add: (engine) => engines.add(engine) },
     storage: {
       read: async (name, fallback) => {
         try {

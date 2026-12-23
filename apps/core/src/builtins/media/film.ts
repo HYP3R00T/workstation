@@ -1,5 +1,5 @@
 // `make_video`: the person sees what it is and what it costs, and says yes; then the engine makes it while the call
-// sleeps, which it also does over a restart. Which engine is the owner's choice, in Preferences, Sound.
+// sleeps, which it also does over a restart. Which engine is the owner's choice, in Preferences, Sound & video.
 import { randomUUID } from "node:crypto";
 import type { Context } from "../../engine/chord-context.ts";
 import { defineTool, type ToolExecutionApi } from "../../engine/durable.ts";
@@ -21,7 +21,7 @@ type Quote = { engine: string; name: string; price?: number };
 type Job = { id: string; since: number };
 
 const dollars = (price: number): string =>
-  `$${price.toFixed(price > 0 && price < 0.1 ? 3 : 2)}`;
+  `$${price.toFixed(price > 0 && price < 0.05 ? 3 : 2)}`;
 
 const costOf = ({ price }: Quote): string =>
   price === undefined
