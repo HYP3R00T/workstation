@@ -473,19 +473,7 @@ describe("skills in a conversation", () => {
       (await request("POST", "/api/skills/open", { path })).status,
       200,
     );
-    assert.equal(
-      (
-        await request("POST", "/api/skills/open", {
-          path,
-          file: "scripts/run.sh",
-        })
-      ).status,
-      200,
-    );
-    assert.deepEqual(opened, [
-      join(extra, "drafting"),
-      join(extra, "drafting/scripts/run.sh"),
-    ]);
+    assert.deepEqual(opened, [join(extra, "drafting")]);
     const elsewhere = await request("POST", "/api/skills/open", {
       path: "/etc/hostname",
     });

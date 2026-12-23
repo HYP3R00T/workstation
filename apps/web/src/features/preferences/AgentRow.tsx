@@ -19,6 +19,7 @@ import {
   Trash2Icon,
 } from "lucide-react";
 import { AgentFace } from "@/components/AgentFace.tsx";
+import { PlaceLine } from "@/components/OpenIn.tsx";
 import { ModelSelect } from "@/features/models/ModelSelect.tsx";
 
 const SCOPES: Record<AgentState["scope"], string> = {
@@ -153,16 +154,9 @@ export function AgentRow({
             },
           })}
     >
+      <PlaceLine path={agent.path} />
       <p className="text-xs text-foreground/80">{agent.description}</p>
       <dl className="grid grid-cols-[6rem_1fr] gap-x-2 gap-y-1 text-xs text-muted-foreground">
-        <dt>File</dt>
-        <Hint
-          label={agent.path}
-          whenCut
-          render={<dd className="truncate font-mono" />}
-        >
-          {agent.path}
-        </Hint>
         <dt>Model</dt>
         <dd>{agent.model ?? "Same as the conversation"}</dd>
         <dt>Tools</dt>

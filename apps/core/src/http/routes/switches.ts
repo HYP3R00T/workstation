@@ -62,10 +62,7 @@ export function switchesRoutes({ on, options }: Api): void {
         501,
         "This computer has no file manager Core can open.",
       );
-    const opened = await conversation.skills.skillPathToOpen(
-      input.path,
-      input.file,
-    );
+    const opened = await conversation.skills.skillPathToOpen(input.path);
     try {
       await options.opener.open(opened);
     } catch (error) {

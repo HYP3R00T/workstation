@@ -1,5 +1,5 @@
-// The Preferences page, shown in the main area; its categories are in the secondary sidebar (PreferencesNav), in three
-// groups: This browser, Agents and Machine. Most tabs have a page of their own made of the shared settings parts; a
+// The Preferences page, shown in the main area; its categories are in the secondary sidebar (PreferencesNav), in four
+// groups: This browser, Agents, Abilities and Machine. Most tabs have a page of their own made of the shared settings parts; a
 // tab without one lists the settings declared for it. The Reset button resets the declared settings the page draws.
 import type {
   CoordinatorProfile,
@@ -41,12 +41,14 @@ import { GeneralPage } from "./GeneralPage.tsx";
 import { HooksPage } from "./HooksPage.tsx";
 import { InstructionsPage } from "./InstructionsPage.tsx";
 import { KeyboardTab } from "./KeyboardTab.tsx";
+import { McpPage } from "./McpPage.tsx";
 import { ModelsPage } from "./ModelsPage.tsx";
 import { NAV_TITLES } from "./PreferencesNav.tsx";
 import { SecretsPage } from "./SecretsPage.tsx";
 import { SkillsPage } from "./SkillsPage.tsx";
 import { StudiosPage } from "./StudiosPage.tsx";
 import { ToolsPage } from "./ToolsPage.tsx";
+import { WidgetsPage } from "./WidgetsPage.tsx";
 
 export function PreferencesPage({
   tab,
@@ -201,6 +203,10 @@ function pageFor(
       return <SkillsPage />;
     case "tools":
       return <ToolsPage />;
+    case "mcp":
+      return <McpPage />;
+    case "widgets":
+      return <WidgetsPage />;
     case "hooks":
       return <HooksPage />;
     case "conversations":

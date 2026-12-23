@@ -48,6 +48,8 @@ export type Surfaces = z.infer<typeof Surfaces>;
 
 /** A widget kept as one file in the owner's `widgets/` folder. An agent writes them, so its page runs apart from the app. */
 export const OwnWidget = WidgetInfo.extend({
+  /** Its file. */
+  path: z.string(),
   /** Changes with its page, so that a frame loads the new one. */
   version: z.string(),
   /** The conversation its answers go to. */

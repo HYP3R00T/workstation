@@ -1,5 +1,6 @@
-// Preferences' categories, shown in the secondary sidebar, in three groups by what the person is doing: This browser
-// (kept here only), Agents (shaping how the agents work) and Machine (running this machine's Core), then each project's
+// Preferences' categories, shown in the secondary sidebar, in four groups by what the person is doing: This browser
+// (kept here only), Agents (shaping how the agents work), Abilities (what they have to work with, a page for each kind)
+// and Machine (running this machine's Core), then each project's
 // own page. Each group folds away and remembers it.
 
 import type { CoordinatorProfile, Project } from "@workstation/protocol";
@@ -23,6 +24,7 @@ import {
   BotIcon,
   ChevronRightIcon,
   FolderIcon,
+  GaugeIcon,
   HammerIcon,
   InfoIcon,
   KeyboardIcon,
@@ -31,6 +33,7 @@ import {
   LayoutGridIcon,
   MessagesSquareIcon,
   PaletteIcon,
+  PlugIcon,
   ScrollTextIcon,
   SearchIcon,
   SparklesIcon,
@@ -64,6 +67,8 @@ const TAB_ICONS: Record<PreferenceTab, typeof PaletteIcon> = {
   skills: SkillIcon,
   tools: HammerIcon,
   hooks: WebhookIcon,
+  mcp: PlugIcon,
+  widgets: GaugeIcon,
   conversations: MessagesSquareIcon,
   advanced: WrenchIcon,
   secrets: KeyRoundIcon,
@@ -84,6 +89,8 @@ export const NAV_TITLES: Record<PreferenceTab, string> = {
   skills: "Skills",
   tools: "Tools",
   hooks: "Hooks",
+  mcp: "MCP servers",
+  widgets: "Widgets",
   conversations: "Conversations",
   advanced: "General",
   secrets: "Secrets",

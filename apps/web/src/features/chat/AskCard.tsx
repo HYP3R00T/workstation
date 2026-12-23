@@ -238,7 +238,11 @@ export function AskCard({
 
       {question.kind === "single" || multi ? (
         <fieldset className="flex flex-col gap-1">
-          <legend className="sr-only">{multi ? "Pick any" : "Pick one"}</legend>
+          <legend
+            className={multi ? "pb-1 text-xs text-muted-foreground" : "sr-only"}
+          >
+            {multi ? "Pick any number" : "Pick one"}
+          </legend>
           {options.map((option, index) => (
             <button
               key={option.id}

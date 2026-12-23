@@ -84,7 +84,7 @@ export function OwnWidgetView({
       {info.problem === undefined ? null : (
         <p className="text-xs break-words text-destructive">{info.problem}</p>
       )}
-      <Allow info={info} />
+      <AllowWidget info={info} />
       <Frame
         // Another page or another scheme is another document.
         key={`${info.version} ${theme.dark}`}
@@ -97,10 +97,17 @@ export function OwnWidgetView({
   );
 }
 
-/** Asks for the person's yes to the command that makes a widget's data. */
-function Allow({ info: { id, refresh } }: { info: OwnWidget }) {
+/** Asks for the person's yes to the command that makes a widget's data, and with `undo` takes one back too. */
+export function AllowWidget({
+  info: { id, refresh },
+  undo = false,
+}: {
+  info: OwnWidget;
+  undo?: boolean;
+}) {
   const [problem, setProblem] = useState<string>();
-  if (refresh === undefined || refresh.state === "on") return null;
+  const on = refresh?.state === "on";
+  if (refresh === undefined || (on && !undo)) return null;
   return (
     <div className="flex flex-col gap-1.5 rounded-md bg-muted/60 p-2 text-xs">
       <span className="text-muted-foreground">
@@ -110,15 +117,16 @@ function Allow({ info: { id, refresh } }: { info: OwnWidget }) {
       <code className="font-mono break-all">{refresh.command}</code>
       <Button
         size="xs"
+        variant={on ? "ghost" : "default"}
         className="self-start"
         onClick={() =>
           void call("PUT", widgetPath(id, "/refresh"), {
-            on: true,
+            on: !on,
             hash: refresh.hash,
           }).then(setProblem)
         }
       >
-        Allow
+        {on ? "Don't allow" : "Allow"}
       </Button>
       {problem === undefined ? null : (
         <span className="text-destructive">{problem}</span>

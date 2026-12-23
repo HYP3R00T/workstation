@@ -179,11 +179,8 @@ export const SkillFileContent = z.object({
 });
 export type SkillFileContent = z.infer<typeof SkillFileContent>;
 
-/** `POST /api/skills/open`: shows a found skill's folder, or one file in it, in the computer's file manager. */
-export const OpenSkillPath = z.object({
-  path: z.string(),
-  file: z.string().optional(),
-});
+/** `POST /api/skills/open`: shows a found skill's folder in the computer's file manager. */
+export const OpenSkillPath = z.object({ path: z.string() });
 export type OpenSkillPath = z.infer<typeof OpenSkillPath>;
 
 /** An instruction file found in a conversation's folder or above it, up to the repository's root: `AGENTS.md` or `CLAUDE.md`. */

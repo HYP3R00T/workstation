@@ -312,6 +312,7 @@ export class OwnWidgets {
     const file = parseWidget(text);
     const id = `${OWN_WIDGET}${name}`;
     const version = await fingerprint(text, undefined, "");
+    const path = this.#path(name, "html");
     const shipped = given({ shipped: this.#shipped.of(name, text) });
     if ("problem" in file)
       return {
@@ -320,6 +321,7 @@ export class OwnWidgets {
           title: name,
           size: WIDGET_SIZE,
           version,
+          path,
           ...shipped,
           ...file,
         },
@@ -338,6 +340,7 @@ export class OwnWidgets {
         title,
         size,
         version,
+        path,
         ...shipped,
         ...given({ icon, conversation, problem: this.#failed.get(name) }),
         ...(command === undefined

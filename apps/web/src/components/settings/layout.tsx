@@ -18,6 +18,8 @@ export const PAGE_WIDTH: Record<PreferenceTab, "narrow" | "wide"> = {
   skills: "wide",
   tools: "wide",
   hooks: "wide",
+  mcp: "wide",
+  widgets: "wide",
   conversations: "narrow",
   advanced: "narrow",
   secrets: "narrow",

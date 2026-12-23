@@ -82,8 +82,8 @@ export class Skills extends HostPart {
     return this.#admin.fileContent(path, file);
   }
 
-  skillPathToOpen(path: string, file?: string): Promise<string> {
-    return this.#admin.pathToOpen(path, file);
+  skillPathToOpen(path: string): Promise<string> {
+    return this.#admin.pathToOpen(path);
   }
 
   /** Forgets cached scans, so the next read looks at the disk again. */

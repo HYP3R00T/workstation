@@ -42,7 +42,9 @@ const PAGE_WORDS: Record<PreferenceTab, string> = {
     "prompt system named texts agents.md claude.md what every agent is told",
   skills: "skill folders paths roots SKILL.md reusable instructions",
   tools:
-    "tool switch rules deferred callers description rtk shorter output command line web search code mode script sandbox memory timeout image generation clis",
+    "tool switch description rtk shorter output command line web search code mode script sandbox memory timeout image generation clis",
+  mcp: "mcp server model context protocol service connection sign in tools",
+  widgets: "widget card home dashboard glance refresh command file",
   hooks:
     "hook guard rule before after tool message automatic check stop ask command decision runs",
   conversations:
@@ -68,18 +70,6 @@ const EXTRAS: readonly Omit<SearchEntry, "where">[] = [
     title: "Skill files",
     tab: "skills",
     words: "read references scripts open folder",
-  },
-  {
-    id: "x.tool-rules",
-    title: "Tool rules",
-    tab: "tools",
-    words: "deferred callers replay",
-  },
-  {
-    id: "x.tool-descriptions",
-    title: "Tool descriptions",
-    tab: "tools",
-    words: "rewrite model text",
   },
   {
     id: "x.custom-themes",

@@ -18,11 +18,11 @@ import {
   FileIcon,
   FileTextIcon,
   FolderOpenIcon,
-  SquareArrowOutUpRightIcon,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { AbilityCardRows } from "@/components/AbilityCard.tsx";
 import { Markdown, MarkdownCode } from "@/components/Markdown.tsx";
+import { OpenFile } from "@/components/OpenIn.tsx";
 import { call, read } from "@/lib/api.ts";
 import { sizeText } from "@/lib/size.ts";
 
@@ -113,10 +113,9 @@ export function SkillViewer({
   }, [query, chosen]);
 
   const tree = useMemo(() => treeOf(file?.files ?? []), [file]);
-  const reveal = async (target?: string) => {
+  const reveal = async () => {
     const problem = await call("POST", "/api/skills/open", {
       path: skill.path,
-      ...(target === undefined ? {} : { file: target }),
     });
     if (problem !== undefined) onError(problem);
   };
@@ -158,12 +157,7 @@ export function SkillViewer({
               {sizeText(content.bytes)}
             </span>
           )}
-          <IconButton
-            label="Open this file"
-            onClick={() => void reveal(chosen)}
-          >
-            <SquareArrowOutUpRightIcon />
-          </IconButton>
+          <OpenFile path={`${file.dir}/${chosen}`} />
         </div>
         <div className="min-h-0 flex-1 overflow-auto px-4 py-3 text-sm">
           {chosen === "SKILL.md" ? (

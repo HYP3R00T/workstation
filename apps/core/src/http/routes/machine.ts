@@ -59,7 +59,8 @@ export function machineRoutes({ on, options }: Api): void {
   on("GET", "/api/open-in", () => findOpenInApps());
   on("POST", "/api/open-in", async (c) => {
     const { kind, folder, file } = await c.body(OpenIn);
-    // Only a folder the workspace knows: a project's, the coordinator's, or a conversation's own or checkout.
+    // Only a folder the workspace knows: a project's, the coordinator's, a conversation's own or checkout, or one that
+    // skills, agents, tools, hooks, widgets and studios are in.
     const workspace = conversation.workspace();
     const known = [
       ...workspace.projects.flatMap((item) => item.folders),
@@ -72,6 +73,14 @@ export function machineRoutes({ on, options }: Api): void {
       ]),
       // The coordinator's own folder and each project's in the Workstation folder (notes.md, lead.md).
       ...conversation.coordinatorFiles.ownFolders(),
+      (await options.folders?.())?.folder,
+      ...(await conversation.skills.skillCatalog()).roots.map(
+        (root) => root.path,
+      ),
+      ...(await conversation.agents.agentCatalog()).roots.map(
+        (root) => root.path,
+      ),
+      ...(options.studios?.list().studios ?? []).map((studio) => studio.folder),
     ];
     // Or, for a file an agent changed, any folder with one of those in it.
     const inside = (path: string) =>

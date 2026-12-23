@@ -164,14 +164,10 @@ export class SkillsAdmin {
   }
 
   /** The folder of a found skill, or one file in it, to show in the file manager; anything else is refused. */
-  async pathToOpen(path: string, file?: string): Promise<string> {
+  async pathToOpen(path: string): Promise<string> {
     const skill = SkillService.found(path, await this.allScans());
     if (skill === undefined)
       throw new WorkspaceError(404, "No skill Core found has that file.");
-    if (file === undefined) return skill.dir;
-    const real = await fileInSkill(skill.dir, file);
-    if (real === undefined)
-      throw new WorkspaceError(404, "That skill has no such file.");
-    return real;
+    return skill.dir;
   }
 }

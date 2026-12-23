@@ -12,6 +12,7 @@ Text stays in menus, in the button that commits a dialog, in answers to an agent
 
 - One icon per area, the same in its navigation entry, its page header and its search results (`TAB_ICONS` in `PreferencesNav.tsx`, `tool-icons.ts` in `features/switches`).
 - Every setting is found by its title in the Preferences search and the command palette.
+- Agents, skills, tools, MCP servers, hooks, widgets and studios have one Preferences page each, under Abilities. A thing made from a file shows where the file is and opens it in the editor (`PlaceLine` in `components/OpenIn.tsx`).
 - A tooltip names an icon that has no word, gives a shortcut, or adds a fact that is not on screen; it never repeats the text it sits on. A text that may be cut short shows whole on hover only while it does not fit (`whenCut` on `Hint`).
 - A title does not repeat the navigation. Pages do not open with a paragraph of introduction; explanations go in tooltips.
 

@@ -36,26 +36,29 @@ export const PREFERENCE_TABS = [
     place: "machine",
     group: "agents",
   },
-  { id: "agentdefs", title: "Agents", place: "machine", group: "agents" },
   {
     id: "instructions",
     title: "Instructions",
     place: "machine",
     group: "agents",
   },
-  { id: "skills", title: "Skills", place: "machine", group: "agents" },
-  { id: "tools", title: "Tools", place: "machine", group: "agents" },
-  { id: "hooks", title: "Hooks", place: "machine", group: "agents" },
   {
     id: "conversations",
     title: "Conversations",
     place: "machine",
     group: "agents",
   },
+  /** One page for each kind of thing that is made or added, with its files and switches. */
+  { id: "agentdefs", title: "Agents", place: "machine", group: "abilities" },
+  { id: "skills", title: "Skills", place: "machine", group: "abilities" },
+  { id: "tools", title: "Tools", place: "machine", group: "abilities" },
+  { id: "mcp", title: "MCP servers", place: "machine", group: "abilities" },
+  { id: "hooks", title: "Hooks", place: "machine", group: "abilities" },
+  { id: "widgets", title: "Widgets", place: "machine", group: "abilities" },
+  { id: "studios", title: "Studios", place: "machine", group: "abilities" },
   /** "advanced" is the General page of the machine. */
   { id: "advanced", title: "General", place: "machine", group: "machine" },
   { id: "secrets", title: "Secrets", place: "machine", group: "machine" },
-  { id: "studios", title: "Studios", place: "machine", group: "machine" },
   /** A sub-page of Application, not listed in the nav; machine-wide, since it names Core's version. */
   { id: "about", title: "About", place: "machine", group: "machine" },
 ] as const;
@@ -65,10 +68,12 @@ export const SUB_PAGES: Partial<
 > = {
   about: "application",
 };
-/** The nav's groups, by what the person is doing: this browser, shaping the agents, or running this machine. */
+/** The nav's groups, by what the person is doing: this browser, shaping the agents, what they have to work
+ * with, or running this machine. */
 export const PREFERENCE_GROUPS = [
   { id: "client", title: "This browser" },
   { id: "agents", title: "Agents" },
+  { id: "abilities", title: "Abilities" },
   { id: "machine", title: "Machine" },
 ] as const;
 export type PreferenceTab = (typeof PREFERENCE_TABS)[number]["id"];

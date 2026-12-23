@@ -9,7 +9,6 @@ import {
   EmptyMedia,
   EmptyTitle,
   ErrorLine,
-  Hint,
   IconButton,
   Section,
   SettingsGroup,
@@ -23,6 +22,7 @@ import {
 import { useEffect, useState } from "react";
 import { AbilityCardRows } from "@/components/AbilityCard.tsx";
 import { AppFolders } from "@/components/AppFolders.tsx";
+import { PlaceLine } from "@/components/OpenIn.tsx";
 import {
   openStudio,
   refreshStudios,
@@ -47,11 +47,6 @@ export function StudiosPage() {
     return <p className="text-sm text-muted-foreground">Reading…</p>;
   return (
     <div className="flex flex-col gap-6">
-      <p className="text-sm text-muted-foreground">
-        A studio is a folder that adds to Workstation. Its code can use your
-        files, so switch on only studios you trust. Its hooks and schedules wait
-        for your yes, each on its own page.
-      </p>
       <ErrorLine className="text-sm">{problem}</ErrorLine>
       {list.unreadable.map(({ folder, error }) => (
         <ErrorLine key={folder} className="text-sm">
@@ -69,22 +64,29 @@ export function StudiosPage() {
           </EmptyHeader>
         </Empty>
       ) : (
-        <SettingsGroup>
-          {list.studios.map((studio) => (
-            <StudioRow
-              key={studio.id}
-              studio={studio}
-              screenError={loaded[studio.id]?.error}
-              firstScreen={loaded[studio.id]?.added.screens[0]?.id}
-              onSwitch={(enabled) =>
-                void run("PUT", `/api/studios/${studio.id}`, { enabled })
-              }
-              onReload={() =>
-                void run("POST", `/api/studios/${studio.id}/reload`)
-              }
-            />
-          ))}
-        </SettingsGroup>
+        <Section
+          title="Studios"
+          info="A studio is a folder that adds to Workstation. Its code can use your files, so switch on only studios you trust. Its hooks and schedules wait for your yes, each on its own page."
+          count={`${list.studios.filter((studio) => studio.enabled).length}/${list.studios.length}`}
+          countLabel="studios, and how many are on"
+        >
+          <SettingsGroup>
+            {list.studios.map((studio) => (
+              <StudioRow
+                key={studio.id}
+                studio={studio}
+                screenError={loaded[studio.id]?.error}
+                firstScreen={loaded[studio.id]?.added.screens[0]?.id}
+                onSwitch={(enabled) =>
+                  void run("PUT", `/api/studios/${studio.id}`, { enabled })
+                }
+                onReload={() =>
+                  void run("POST", `/api/studios/${studio.id}/reload`)
+                }
+              />
+            ))}
+          </SettingsGroup>
+        </Section>
       )}
       {list.studios
         .filter(
@@ -102,12 +104,10 @@ export function StudiosPage() {
             />
           </Section>
         ))}
-      <section aria-label="Studio folders" className="flex flex-col gap-2">
-        <h3 className="text-sm font-medium">Folders with studios</h3>
-        <p className="text-xs text-muted-foreground">
-          Core always looks in {list.home}. A folder here may be a studio
-          itself, or hold studio folders.
-        </p>
+      <Section
+        title="Folders"
+        info={`Core always looks in ${list.home}. A folder here may be a studio itself, or hold studio folders.`}
+      >
         <AppFolders
           folders={list.folders}
           onAdd={(paths) =>
@@ -121,7 +121,7 @@ export function StudiosPage() {
             })
           }
         />
-      </section>
+      </Section>
     </div>
   );
 }
@@ -159,15 +159,7 @@ function StudioRow({
             {studio.parts.map((part) => STUDIO_PARTS[part]).join(" · ")}
           </span>
         )}
-        <Hint
-          label={studio.folder}
-          whenCut
-          render={
-            <span className="truncate font-mono text-xs text-muted-foreground" />
-          }
-        >
-          {studio.folder}
-        </Hint>
+        <PlaceLine path={studio.folder} folder />
         {error === undefined ? null : (
           <span role="alert" className="text-xs text-destructive">
             {error}
