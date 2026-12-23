@@ -3,7 +3,7 @@
 // what studios bring, the owner's added folders, Workstation's own and vendor folders that are switched on. The same folder
 // reached twice (by links) counts once; a later skill with a name already taken is listed as shadowed. Only
 // `SKILL.md` files are read. The design note is docs/designs/agents.md
-import { readdir, readFile, realpath, stat } from "node:fs/promises";
+import { readdir, realpath, stat } from "node:fs/promises";
 import { basename, dirname, extname, isAbsolute, join, sep } from "node:path";
 import type {
   AbilityCard,
@@ -13,7 +13,7 @@ import type {
   SkillRoot,
   SkillScope,
 } from "@workstation/protocol";
-import { readOpen } from "../fence/guard.ts";
+import { readBytes, readOpen } from "../fence/guard.ts";
 import { given } from "../shared/given.ts";
 import { ownerPlaces, projectPlaces } from "../shared/places.ts";
 import { parseFrontmatter, truthy } from "./frontmatter.ts";
@@ -216,7 +216,7 @@ export async function viewFile(
   const type = IMAGES[extname(real).toLowerCase()];
   if (type !== undefined) {
     if (size > MAX_IMAGE_BYTES) return { file, bytes: size, kind: "large" };
-    const data = await readFile(real);
+    const data = await readBytes(real);
     return {
       file,
       bytes: size,
@@ -225,7 +225,7 @@ export async function viewFile(
     };
   }
   if (size > MAX_VIEW_BYTES) return { file, bytes: size, kind: "large" };
-  const data = await readFile(real);
+  const data = await readBytes(real);
   if (data.includes(0)) return { file, bytes: size, kind: "binary" };
   return { file, bytes: size, kind: "text", text: data.toString("utf8") };
 }

@@ -12,13 +12,12 @@ import type {
 } from "@workstation/protocol";
 import type { z } from "zod";
 import { fenced } from "../fence/fence.ts";
+import { quote } from "../shared/shell.ts";
 import { WorkspaceError } from "../shared/workspace-error.ts";
 import { writePrivateFile } from "../storage/home.ts";
 
 const THERE = fileURLToPath(new URL("there.sh", import.meta.url));
 const CHECK_MS = 30_000;
-
-const quoted = (text: string): string => `'${text.replaceAll("'", "'\\''")}'`;
 
 const parts = (address: string): { host: string; port: string } => {
   const [, host = "", port = ""] = /^(.*?)(?::(\d+))?$/.exec(address) ?? [];
@@ -157,7 +156,7 @@ export class Computers {
         ...["--", host, "bash", "-s"],
       ],
       `rsync --version 2>/dev/null | grep -q '^rsync .*version 3' || { echo "It needs rsync, version 3 or later."; exit 3; }
-mkdir -p ${quoted(folder)} && [ -w ${quoted(folder)} ] || { echo "It cannot make the folder ${folder}."; exit 3; }
+mkdir -p ${quote(folder)} && [ -w ${quote(folder)} ] || { echo "It cannot make the folder ${folder}."; exit 3; }
 echo "$(uname -s), $(getconf _NPROCESSORS_ONLN) processors"
 `,
     );
@@ -181,7 +180,7 @@ echo "$(uname -s), $(getconf _NPROCESSORS_ONLN) processors"
     const { host, port } = parts(address);
     return ["bash", THERE, name, host, port, folder, randomUUID(), command]
       .concat(bring)
-      .map(quoted)
+      .map(quote)
       .join(" ");
   }
 

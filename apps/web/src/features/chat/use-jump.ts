@@ -1,26 +1,9 @@
 // Goes to a message found by a search: loads older messages until it is there, brings the matched words into view and
 // marks them until the next jump.
 import { type RefObject, useEffect } from "react";
+import { goToWords } from "@/lib/mark-words.ts";
 import { jump } from "@/state/search.ts";
 import type { useConversation } from "./use-conversation.ts";
-
-const MARK = "found";
-
-/** Where the words are in an element's text, first to last. */
-function rangesOf(element: Element, words: readonly string[]): Range[] {
-  const wanted = new Set(words.map((word) => word.toLowerCase()));
-  const found: Range[] = [];
-  const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
-  for (let node = walker.nextNode(); node !== null; node = walker.nextNode())
-    for (const match of (node.textContent ?? "").matchAll(/[\p{L}\p{N}_]+/gu))
-      if (wanted.has(match[0].toLowerCase())) {
-        const range = new Range();
-        range.setStart(node, match.index);
-        range.setEnd(node, match.index + match[0].length);
-        found.push(range);
-      }
-  return found;
-}
 
 export function useJump(
   {
@@ -61,12 +44,7 @@ export function useJump(
       );
       const message = holder?.firstElementChild;
       if (holder === undefined || message == null) return;
-      const ranges = rangesOf(holder, asked.words);
-      const at = (ranges[0] ?? message).getBoundingClientRect();
-      view.scrollTop +=
-        at.top - view.getBoundingClientRect().top - view.clientHeight / 3;
-      if ("highlights" in CSS)
-        CSS.highlights.set(MARK, new Highlight(...ranges));
+      goToWords(view, asked.words.length === 0 ? message : holder, asked.words);
     });
     return () => cancelAnimationFrame(frame);
   }, [

@@ -52,7 +52,9 @@ A folder counts with everything in it, but hidden files, `node_modules` and `__p
 
 A schedule sends its prompt at a time, on a repeat, or on an event, into a conversation or a new one each time (`builtins/schedule`). The Schedules page and the `schedule` tool use the same store.
 
-An event is a new file in a folder, or a new issue, pull request, comment by someone else or failed check in a project's GitHub repository. Core looks for it: in a folder every 30 seconds, on GitHub every five minutes through the owner's `gh`. A schedule remembers what it has seen, and what was there when it was made is not news. The prompt gets a list of what is new, all of it in one run. A file that is still being written waits for the next look. Nothing listens for calls from outside.
+An event is a new file in a folder, or a new issue, pull request, comment by someone else or failed check in a project's GitHub repository, or new mail. Core looks for it: in a folder every 30 seconds, on GitHub and in the mail every five minutes, on GitHub through the owner's `gh`. A schedule remembers what it has seen, and what was there when it was made is not news. The prompt gets a list of what is new, all of it in one run. A file that is still being written waits for the next look. Nothing listens for calls from outside.
+
+Mail comes through the owner's own connection to Gmail (`mail.ts`), with only its right to read. Core reads who wrote, about what and when, and not the text; an agent that needs more reads it with its tools. Which mail counts is a search as in Gmail, and the owner's own never does. There is no such schedule until the owner makes one, and one that an agent makes stays off until the owner switches it on: anybody who writes to them would start work that costs money.
 
 An event schedule can start itself, such as when its work writes into the folder it watches. One that ran ten times within half an hour is switched off, and the owner is told. The owner's own comments never count, because an agent comments as the owner.
 

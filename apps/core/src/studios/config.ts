@@ -1,7 +1,7 @@
 // What the owner set about studios, kept in their folder: which are switched on, the extra folders to look in, and which
 // conversation each one an agent made came from.
 
-import { readFile, stat } from "node:fs/promises";
+import { copyFile, readFile, stat } from "node:fs/promises";
 import { resolve } from "node:path";
 import { z } from "zod";
 import { RequestError } from "../shared/errors.ts";
@@ -9,7 +9,8 @@ import { given } from "../shared/given.ts";
 import { writePrivateFile } from "../storage/home.ts";
 import type { Source } from "./link.ts";
 
-const Stored = z.object({
+/** What a newer version keeps there stays, for when it is back. */
+const Stored = z.looseObject({
   enabled: z.record(z.string(), z.boolean()).default({}),
   folders: z.array(z.string()).default([]),
   madeIn: z.record(z.string(), z.number()).default({}),
@@ -23,15 +24,18 @@ const Stored = z.object({
   installed: z
     .record(
       z.string(),
-      z.object({
+      z.looseObject({
         url: z.string(),
         ref: z.string().optional(),
         path: z.string().optional(),
+        signIn: z.literal(true).optional(),
         commit: z.string(),
         tree: z.string(),
       }),
     )
     .default({}),
+  /** The repositories with add-ons they keep a list of, each a link as they gave it. */
+  repositories: z.array(z.string()).default([]),
 });
 
 type Installed = Source & { commit: string; tree: string };
@@ -49,7 +53,9 @@ export class StudioConfig {
     try {
       const text = await readFile(path, "utf8");
       return new StudioConfig(path, Stored.parse(JSON.parse(text)));
-    } catch {
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT")
+        await copyFile(path, `${path}.unread`);
       return new StudioConfig(path, Stored.parse({}));
     }
   }
@@ -87,7 +93,7 @@ export class StudioConfig {
       ? undefined
       : ({
           ...from,
-          ...given({ ref: from.ref, path: from.path }),
+          ...given({ ref: from.ref, path: from.path, signIn: from.signIn }),
         } as Installed);
   }
 
@@ -103,12 +109,20 @@ export class StudioConfig {
     const without = <T>({ [id]: _gone, ...others }: Record<string, T>) =>
       others;
     await this.#save({
-      folders: this.#stored.folders,
+      ...this.#stored,
       enabled: without(this.#stored.enabled),
       madeIn: without(this.#stored.madeIn),
       settings: without(this.#stored.settings),
       installed: without(this.#stored.installed),
     });
+  }
+
+  get repositories(): readonly string[] {
+    return this.#stored.repositories;
+  }
+
+  async setRepositories(repositories: string[]): Promise<void> {
+    await this.#save({ ...this.#stored, repositories });
   }
 
   /** What was set of a studio's settings, by key; its secrets are not here. */

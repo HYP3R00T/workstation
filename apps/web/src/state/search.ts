@@ -1,6 +1,6 @@
 // Finding what was said, and going to it: the palette and the thread list ask Core's index while the owner types, and
 // a chosen line opens its conversation there (features/chat/use-jump.ts).
-import type { FoundLine } from "@workstation/protocol";
+import type { FoundLine, FoundPage } from "@workstation/protocol";
 import { useEffect, useState } from "react";
 import { read } from "@/lib/api.ts";
 import { createStore } from "@/lib/store.ts";
@@ -8,8 +8,18 @@ import { createStore } from "@/lib/store.ts";
 const PAUSE = 180;
 
 /** The best lines for what is typed, everywhere or in one project (`none` for outside every project). */
-export function useFound(typed: string, project?: string): FoundLine[] {
-  const [found, setFound] = useState<FoundLine[]>([]);
+export const useFound = (typed: string, project?: string): FoundLine[] =>
+  useSearch<FoundLine>("/api/search", typed, project);
+
+/** The best notes and documents for what is typed. */
+export const useFoundPages = (typed: string): FoundPage[] =>
+  useSearch<FoundPage>("/api/search/pages", typed);
+
+/** The note or document shown in its dialog. */
+export const openPage = createStore<FoundPage | undefined>(undefined);
+
+function useSearch<T>(path: string, typed: string, project?: string): T[] {
+  const [found, setFound] = useState<T[]>([]);
   const query = typed.trim();
   useEffect(() => {
     if (query.length < 2) return setFound([]);
@@ -19,16 +29,14 @@ export function useFound(typed: string, project?: string): FoundLine[] {
         q: query,
         ...(project === undefined ? {} : { project }),
       });
-      const answer = await read<{ found: FoundLine[] }>(
-        `/api/search?${params}`,
-      );
+      const answer = await read<{ found: T[] }>(`${path}?${params}`);
       if (live) setFound(answer?.found ?? []);
     }, PAUSE);
     return () => {
       live = false;
       clearTimeout(timer);
     };
-  }, [query, project]);
+  }, [path, query, project]);
   return found;
 }
 
@@ -45,6 +53,10 @@ export function snippetRuns(snippet: string): [text: string, hit: boolean][] {
     );
 }
 
+/** The matched words of a snippet. */
+export const wordsOf = (snippet: string): string[] =>
+  snippetRuns(snippet).flatMap(([text, hit]) => (hit ? [text] : []));
+
 type Jump = { conversationId: number; entry: number; words: string[] };
 
 /** The message to go to once its conversation is open. */
@@ -54,7 +66,5 @@ export const jumpTo = (line: FoundLine) =>
   jump.set({
     conversationId: line.conversationId,
     entry: line.entryId,
-    words: snippetRuns(line.snippet).flatMap(([text, hit]) =>
-      hit ? [text] : [],
-    ),
+    words: wordsOf(line.snippet),
   });

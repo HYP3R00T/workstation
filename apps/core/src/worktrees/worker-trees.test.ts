@@ -1,6 +1,13 @@
 // A worker's own worktree: made from dev, merged back, and kept whenever removing it would lose something.
 import assert from "node:assert/strict";
-import { access, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import {
+  access,
+  mkdir,
+  mkdtemp,
+  readFile,
+  rm,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -113,4 +120,19 @@ test("dev in the owner's own folder: workers beside it, and what the owner has t
     await git(repo, ["merge", "--no-commit", "--no-ff", "theirs"]);
     assert.match(await bringIn(dev, two), /^Not merged into dev: /);
     assert.ok(await exists(join(repo, ".git", "MERGE_HEAD")));
+  }));
+
+test("a worktree with a file that .gitignore names stays, but not for what builds make", () =>
+  repository(async (dev, commit) => {
+    await commit(dev, ".gitignore", "*.sqlite\nnode_modules\n");
+    const one = await ownTree(dev, "1");
+    await commit(one, "one.txt", "1\n");
+    await mkdir(join(one.path, "node_modules"));
+    await writeFile(join(one.path, "node_modules/x"), "x");
+    await writeFile(join(one.path, "found.sqlite"), "x");
+    assert.match(await bringIn(dev, one), /merged into dev.*found\.sqlite\.$/);
+    assert.ok(await exists(join(one.path, "found.sqlite")));
+    await rm(join(one.path, "found.sqlite"));
+    await bringIn(dev, one);
+    assert.equal(await exists(one.path), false);
   }));

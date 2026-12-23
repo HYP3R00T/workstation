@@ -16,20 +16,12 @@
 //
 // Every run appends one JSON line to `<home>/core/merges.jsonl` and prints it. Core replays managed outcomes
 // to notify and settle the ledger row given with --work. Only one merge runs at a time.
-import {
-  appendFileSync,
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { appendFileSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
+import { oneAtATime } from "../apps/core/src/lifecycle/lock.ts";
 import {
-  alive,
   fenceFor,
   git,
   inFence,
@@ -53,7 +45,6 @@ const home = resolve(
     join(homedir(), ".workstation"),
 );
 const report = join(home, "core", "merges.jsonl");
-const lockFile = join(home, "core", "merge.lock");
 const startedAt = new Date().toISOString();
 
 /** The main folder: the repository this script is in unless --repo names another. */
@@ -365,19 +356,13 @@ if (values.work !== undefined)
     `\n${JSON.stringify({ event: "started", work: values.work, pid: process.pid, startedAt })}\n`,
     { mode: 0o600 },
   );
-let outcome: Outcome;
-if (existsSync(lockFile) && alive(Number(readFileSync(lockFile, "utf8"))))
-  outcome = { ok: false, step: "start", detail: "Another merge is running." };
-else {
-  writeFileSync(lockFile, String(process.pid), { mode: 0o600 });
-  try {
-    outcome = await merge();
-  } catch (error) {
-    outcome = { ok: false, step: "error", detail: tail(error) };
-  } finally {
-    rmSync(lockFile, { force: true });
-  }
-}
+const outcome = await oneAtATime<Outcome>(
+  join(home, "core", "merge.lock"),
+  { ok: false, step: "start", detail: "Another merge is running." },
+  merge,
+).catch(
+  (error): Outcome => ({ ok: false, step: "error", detail: tail(error) }),
+);
 const line = JSON.stringify({
   startedAt,
   ...(values.work === undefined ? {} : { work: values.work }),

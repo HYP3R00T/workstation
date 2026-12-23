@@ -1,14 +1,14 @@
 // Backups as Core sees them: the ones there are, making one now or every day, and starting a restore. The work itself
 // is cli/backup.ts, apart from Core.
 import { spawn } from "node:child_process";
-import { existsSync, openSync, readFileSync } from "node:fs";
+import { openSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import { homedir } from "node:os";
 import { isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { BackupState } from "@workstation/protocol";
 import { checkBackup, lastLine, listBackups } from "../lifecycle/backup.ts";
-import { alive } from "../lifecycle/swap.ts";
+import { lockHeld } from "../lifecycle/lock.ts";
 import type { PreferencesStore } from "../preferences/store.ts";
 import { messageOf, RequestError } from "../shared/errors.ts";
 import { given } from "../shared/given.ts";
@@ -67,12 +67,7 @@ export class Backups {
   }
 
   #running(): boolean {
-    const lock = join(this.#home.core, "backup.lock");
-    try {
-      return existsSync(lock) && alive(Number(readFileSync(lock, "utf8")));
-    } catch {
-      return false;
-    }
+    return lockHeld(join(this.#home.core, "backup.lock"));
   }
 
   async #run(args: readonly string[]): Promise<void> {

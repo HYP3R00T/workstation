@@ -2,7 +2,7 @@
 name: build-studio
 description: 'Build or change a studio, a small app inside Workstation for work such as editing videos or tracking reading, or a widget on Home for something to see at a glance.'
 metadata:
-  version: "1.19.0"
+  version: "1.21.0"
 ---
 
 # Build a studio
@@ -59,7 +59,7 @@ What to know:
 - **Screens.** Use the components of `@workstation/ui` and the theme's colors, so that it fits the app in light and dark. Show what is happening, what failed and why, and what to do when there is nothing yet. Prefer a clear icon to a line of explanation, and give every button and field a name (`aria-label`).
 - **Large parts.** Take these from `@workstation/parts/<name>` and do not write your own: `board` (cards in columns), `calendar`, `timeline` (clips on tracks), `table` (sorted and edited), `editor` (Markdown or text), `player` (video or sound with marks), `canvas` (notes and drawings), `model` (3D), `chart`. Each only draws and tells what the person did: you keep the data. The answer to `create` says where they are; read a part's props before you use it. Workstation's own studios `board`, `scratch-pad` and `video` show them in use, with the change shown at once and kept by an action.
 - **Packages.** Do without where you can. If one is needed, add it with a package.json in the studio's own folder. Someone who installs the studio from a link gets no packages, so commit what the bundle needs, or do without.
-- **Sharing it.** To let others have it, the person puts its folder in a public git repository; its link then installs it (`studios` with action `install`). Nothing private belongs in the folder: its data and keys are kept elsewhere. Raise `version` in `studio.json` with each change they publish.
+- **Sharing it.** Its code in a git repository can be installed from the link (`studios` with action `install`). When the person asks to publish it, run `studios` with action `check` first, mend what it finds, and tell them what is left. Then ask with `ask_human`: the repository, who can see it, and what the check still says. Only after that yes, copy the files the check named into a new folder, commit them there and push, so that no older version goes along. Raise `version` in `studio.json` with each change they publish. They can also do it without you: Preferences, Studios, Share.
 - **Agents.** Give the studio a tool where an agent could help, such as making a cut the person described. Its tools are on in the conversations of its own project. When the person wants them elsewhere, such as in the main chat, use `studios` with action `offer`.
 
 ### More than screens and tools
@@ -80,7 +80,7 @@ Do with `studio_screen` steps what the person will do first, with a small sample
 
 ## 6. Test it
 
-Put the rules that matter in plain functions with a test beside them, in place of the template's, and run `node --test` in the studio's folder. Bring its `AGENTS.md` up to date with what the studio now is.
+Put the rules that matter in plain functions with a test beside them, in place of the template's. Test each tool and route too, what it refuses as well, as `core/index.test.ts` does with `core/testing.ts`. When you add to the tables, keep the test that what an earlier version kept is still there. Run `node --test` in the studio's folder. Bring its `AGENTS.md` up to date with what the studio now is.
 
 ## 7. Hand it over
 

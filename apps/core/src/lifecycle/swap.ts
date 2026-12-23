@@ -1,5 +1,5 @@
 // The Core that runs on a machine folder, for programs apart from it that stop, start or replace it: an update
-// (update.ts), a restore (cli/backup.ts), a plain restart (cli/restart.ts). What they start on a checkout, whose hooks,
+// (update.ts), a restore (cli/backup.ts), a restart (cli/workstation.ts). What they start on a checkout, whose hooks,
 // settings and scripts an agent can change, runs inside the fence all the same (`fenceFor`).
 import { type ChildProcess, execFileSync, spawn } from "node:child_process";
 import {
@@ -19,7 +19,6 @@ import {
   guardedOf,
   type Home,
   resolveDataFolder,
-  resolveHome,
 } from "../storage/home.ts";
 import { connect } from "./client.ts";
 import { isService, startService } from "./service.ts";
@@ -31,7 +30,6 @@ export type Outcome = {
   from?: string;
   to?: string;
   reverted?: boolean;
-  snapshot?: string;
 };
 
 export type Running = {
@@ -143,7 +141,7 @@ export function dataFolderOf(
 }
 
 /** Stops Core gracefully: SIGTERM lets running turns end (90 s by default), then it is killed. */
-export async function stopCore(core: Running): Promise<void> {
+export async function stopCore(core: Pick<Running, "pid">): Promise<void> {
   if (!alive(core.pid)) return;
   process.kill(core.pid, "SIGTERM");
   for (let waited = 0; alive(core.pid) && waited < 150_000; waited += 500)
@@ -199,12 +197,6 @@ export function launch(
   });
   child.unref();
   return child;
-}
-
-/** Restarts Core gracefully. Under `node --watch` the watcher stops it (SIGTERM) and starts it again. */
-export async function restart(core: Running, home: Home): Promise<void> {
-  if (!core.watched) await stopCore(core);
-  launch(core, home);
 }
 
 /** Undefined when a Core other than `before`, if there was one, runs on this machine folder, answers HTTP and loads its conversations. */

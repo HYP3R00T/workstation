@@ -20,7 +20,7 @@ import { downloadOf } from "../storage/download.ts";
 import { resolveHome } from "../storage/home.ts";
 import { startApp } from "./app.ts";
 import { installDesktop, installedDesktop } from "./desktop.ts";
-import { runningCore, stopCore } from "./swap.ts";
+import { alive, runningCore, stopCore } from "./swap.ts";
 import { goBack, update } from "./update.ts";
 
 const state = await openFence();
@@ -213,6 +213,56 @@ describe("the app", { skip }, () => {
     assert.match(failed.detail, /from before runs again.*is in/);
     assert.equal(current(), one);
     assert.equal(readFileSync(notes, "utf8"), `${was}one\n`);
+  });
+
+  test("goes back with the data from then, also after going back and forth", async () => {
+    const two = commit("two again");
+    assert.equal((await update(home)).ok, true);
+    const then = readFileSync(notes, "utf8").replace(/two again\n$/, "");
+    commit("no-start");
+    assert.equal((await update(home)).ok, false);
+    assert.equal(current(), two);
+    assert.equal((await goBack(home)).ok, true);
+    assert.equal((await goBack(home)).ok, true);
+    const back = await goBack(home, true);
+    assert.equal(back.ok, true, back.detail);
+    assert.equal(current(), one);
+    assert.equal(readFileSync(notes, "utf8"), `${then}one\n`);
+  });
+
+  test("changes nothing when the backup from then is damaged", async () => {
+    commit("three");
+    assert.equal((await update(home)).ok, true);
+    const pid = runningCore(home)?.pid;
+    const now = current();
+    const { backup } = JSON.parse(
+      readFileSync(join(app.root, "left.json"), "utf8"),
+    ) as { backup: string };
+    writeFileSync(backup, "not one");
+    const back = await goBack(home, true);
+    assert.equal(back.ok, false);
+    assert.match(back.detail, /cannot be used.*Nothing changed/s);
+    assert.equal(current(), now);
+    assert.equal(runningCore(home)?.pid, pid);
+    assert.equal((await goBack(home)).ok, true);
+  });
+
+  test("a Core that does not get ready is ended, so that it leaves the data alone", async () => {
+    await stop();
+    const main = join(versionAt(app, "current")?.folder ?? "", "core/main.js");
+    const was = readFileSync(main);
+    const pid = join(base, "slow-pid");
+    writeFileSync(
+      main,
+      `import { writeFileSync } from "node:fs"; writeFileSync(${JSON.stringify(pid)}, String(process.pid)); setInterval(() => {}, 1000);`,
+    );
+    assert.match(
+      (await startApp(home, process.env, undefined, 4000)) ?? "",
+      /No Core is running/,
+    );
+    assert.equal(alive(Number(readFileSync(pid, "utf8"))), false);
+    writeFileSync(main, was);
+    assert.equal(await startApp(home), undefined);
   });
 
   test("cannot be changed by what agents run", async () => {

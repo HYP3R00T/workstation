@@ -22,6 +22,7 @@ import {
 import { type ReactNode, useEffect, useState } from "react";
 import { call } from "@/lib/api.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
+import { SavedPromptList } from "./SavedPromptList.tsx";
 
 type SetBy = "You" | "Workstation" | "Found in files";
 
@@ -172,6 +173,7 @@ export function InstructionsPage({
           </Note>
         </Row>
       </Section>
+      <SavedPromptList />
     </div>
   );
 }

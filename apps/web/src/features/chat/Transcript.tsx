@@ -88,14 +88,14 @@ export function ItemView({
         return (
           <Carried urls={urls} files={files} selection={item.selection}>
             {item.text.text === "" ? null : (
-              <UserMessage text={item.text.text} />
+              <UserMessage text={item.text.text} cut={item.text.truncated} />
             )}
           </Carried>
         );
       return onBranch === undefined ||
         item.text.truncated ||
         item.card !== undefined ? (
-        <UserMessage text={item.text.text} />
+        <UserMessage text={item.text.text} cut={item.text.truncated} />
       ) : (
         <EditableUserMessage
           text={item.text.text}

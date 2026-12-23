@@ -1,15 +1,23 @@
 // The installed app as programs apart from Core handle it: which version runs, starting it, and telling whether it runs
 // well. Moving it to another version is update.ts, taking it away uninstall.ts.
+
 import { chmodSync, mkdirSync, rmSync, symlinkSync } from "node:fs";
 import { rename } from "node:fs/promises";
 import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { originAt, PAGE_PORT } from "../shared/address.ts";
+import { quote } from "../shared/shell.ts";
 import { type App, appAt } from "../storage/app.ts";
 import { type Home, isUsual, writePrivateFile } from "../storage/home.ts";
 import { webIsOn } from "../storage/web-switch.ts";
-import { hasService } from "./service.ts";
-import { healthy, launch, type Running } from "./swap.ts";
+import { hasService, stopService } from "./service.ts";
+import {
+  healthy,
+  launch,
+  type Running,
+  runningCore,
+  stopCore,
+} from "./swap.ts";
 
 /** What the owner types. Going back runs the version from before: the newest may be too broken for it. */
 const commandText = (home: Home) => `#!/bin/sh
@@ -19,7 +27,6 @@ ${isUsual(home) ? "" : `export WORKSTATION_HOME=${quote(home.root)}\n`}at=curren
 [ "\${1:-}" = back ] && [ -e "$app/previous/bin/workstation" ] && at=previous
 exec "$app/$at/bin/workstation" "$@"
 `;
-const quote = (value: string) => `'${value.replaceAll("'", "'\\''")}'`;
 
 export async function writeCommand(home: Home): Promise<void> {
   mkdirSync(dirname(home.command), { recursive: true });
@@ -100,14 +107,22 @@ export async function startApp(
   home: Home,
   env: Record<string, string | undefined> = process.env,
   before?: Running,
+  /** It ends early when Core does; what is new in the data can take its time. */
+  patience = 5 * 60_000,
 ): Promise<string | undefined> {
-  const child = launch(coreOf(home, env), home);
+  const how = coreOf(home, env);
+  const child = launch(how, home);
   const problem = await healthy(
     home,
     before,
-    120_000,
+    patience,
     () => child !== undefined && child.exitCode !== null,
   );
+  // One that is still starting would go on with the data after it was given to another version.
+  if (problem !== undefined && runningCore(home) === undefined) {
+    if (how.service) stopService();
+    else if (child?.pid !== undefined) await stopCore({ pid: child.pid });
+  }
   if (problem !== undefined || !webIsOn(home.root)) return problem;
   return pageProblem(pageOf(env)).catch((error) => String(error));
 }

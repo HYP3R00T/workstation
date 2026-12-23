@@ -27,6 +27,7 @@ export * from "./prompts.ts";
 export * from "./provenance.ts";
 export * from "./questions.ts";
 export * from "./repository.ts";
+export * from "./saved-prompts.ts";
 export * from "./schedules.ts";
 export * from "./search.ts";
 export * from "./secrets.ts";

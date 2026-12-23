@@ -17,7 +17,7 @@ Losing the machine folder costs sign-ins and logs, never work. Everything is rea
   coordinator/          persona.md, operating.md, notes.md, topics/
   projects/<name>/      notes.md, lead.md, outputs, scratch/
   conversations/<name>/ outputs/, scratch/, attachments/
-  settings/             preferences.json, schedules.json, studios.json
+  settings/             preferences.json, schedules.json, studios.json, prompts/<name>.md
   setup/                what a new computer needs
   studio/<id>/          each studio's code
   skills/<name>/        skills for every project
@@ -67,7 +67,7 @@ Preferences, General, Start at login writes `~/.config/systemd/user/workstation.
 
 Preferences, About shows when the branch the app was installed from, `main` unless there is none, has newer commits in the development folder or on the remote it follows. A commit that does not contain the one that runs is no update; it can still be named. An update starts in one of three ways: Update now there, `workstation update` in a terminal, or a card an agent asks for with `admin_dev`, which names the commit and what it brings. Uncommitted work is never taken.
 
-The work is `lifecycle/update.ts`, apart from Core. It fetches the commit, installs its packages by the lockfile, builds the page, makes the package, and tries the result on an empty home: Core must answer and every file of the page must come. Until then nothing changes. Then it stops Core once running answers have ended, makes a full backup, points `current` at the new version and starts it. If that is not healthy, it points back, puts the backup in place and starts the version from before; what the new one had written is kept beside the owner's folder. `workstation back` returns to the version from before with the data as it is now, also when Core is down. When a newer pi has changed the data so that the older version cannot read it, `workstation back --data` takes the data from before the update too, and keeps the other beside it.
+The work is `lifecycle/update.ts`, apart from Core. It fetches the commit, installs its packages by the lockfile, builds the page, makes the package, and tries the result on an empty home: Core must answer and every file of the page must come. Until then nothing changes. Then it stops Core once running answers have ended, makes a full backup, points `current` at the new version and starts it. If that is not healthy, it points back, puts the backup in place and starts the version from before; what the new one had written is kept beside the owner's folder. `workstation back` returns to the version from before with the data as it is now, also when Core is down. When a newer pi has changed the data so that the older version cannot read it, `workstation back --data` takes the data from before the update too, and keeps the other beside it. That backup is checked and unpacked before Core stops, and is never thinned out. One-off schedules whose time has passed come back switched off, since they most likely ran. Settings and schedules an older version does not know stay in their files, so they are there again with the newer one.
 
 ## The installed app
 

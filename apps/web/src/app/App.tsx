@@ -14,6 +14,7 @@ import { ThemePicker } from "@/features/appearance/ThemePicker.tsx";
 import { BranchDialog } from "@/features/chat/BranchDialog.tsx";
 import { ChangesDialog } from "@/features/chat/ChangesDialog.tsx";
 import { Chat } from "@/features/chat/Chat.tsx";
+import { SavePromptDialog } from "@/features/chat/SavePromptDialog.tsx";
 import { StartContext } from "@/features/chat/StartContext.tsx";
 import { TraceDialog } from "@/features/chat/TraceDialog.tsx";
 import { useConversation } from "@/features/chat/use-conversation.ts";
@@ -25,6 +26,7 @@ import type { QuickPick } from "@/features/models/QuickPicks.tsx";
 import { HistoryHost } from "@/features/navigation/HistoryHost.tsx";
 import { FirstRun, useFirstRunDue } from "@/features/onboarding/FirstRun.tsx";
 import { CommandPalette } from "@/features/palette/CommandPalette.tsx";
+import { PageDialog } from "@/features/palette/PageDialog.tsx";
 import { ShortcutSheet } from "@/features/palette/ShortcutSheet.tsx";
 import { Toolbox } from "@/features/panel/Toolbox.tsx";
 import { ProjectPage } from "@/features/projects/ProjectPage.tsx";
@@ -470,6 +472,8 @@ function Workbench({ conversation }: { conversation: Conversation }) {
               <TraceDialog />
               <ChangesDialog />
               <BranchDialog />
+              <SavePromptDialog />
+              <PageDialog />
               {firstRunDue && workspace !== undefined ? (
                 <FirstRun
                   profile={workspace.profile}

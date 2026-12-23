@@ -20,9 +20,11 @@
 //
 // A step's text may use the tool's input and what earlier steps gave: {{topic}}, {{draft}}, or {{draft.title}} from
 // JSON. A command has them as INPUT_TOPIC and STEP_DRAFT, never written into it, so they cannot become code.
+
 import type { ModelThinkingLevel } from "../../engine/ai.ts";
 import type { JsonValue } from "../../engine/chord-json.ts";
 import { given } from "../../shared/given.ts";
+import { quote } from "../../shared/shell.ts";
 import { truthy } from "../../skills/frontmatter.ts";
 
 const NAME = /^[a-z][a-z0-9_]{0,47}$/;
@@ -260,7 +262,7 @@ export function commandWith(body: string, known: Known): string {
     new RegExp(`\\b${key}\\b`).test(body),
   );
   if (used.length === 0) return body;
-  const command = `export ${used.map(([key, value]) => `${key}='${value.replaceAll("\0", "").replaceAll("'", "'\\''")}'`).join(" ")}\n${body}`;
+  const command = `export ${used.map(([key, value]) => `${key}=${quote(value.replaceAll("\0", ""))}`).join(" ")}\n${body}`;
   if (command.length > MOST_COMMAND)
     throw new Error(
       `${used.map(([key]) => key).join(", ")}: too long for a command. Have the step write a file, and say its path.`,

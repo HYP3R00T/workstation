@@ -107,7 +107,7 @@ const Schedule = z.object({
   title: z.string().min(1).max(120),
   prompt: z.string().min(1).max(100_000),
   when: ScheduleWhen.refine(
-    ({ kind }) => kind !== "once" && kind !== "github",
+    ({ kind }) => kind === "every" || kind === "cron" || kind === "file",
     "every, cron or file",
   ),
 });

@@ -6,7 +6,7 @@ import { after, before, describe, test } from "node:test";
 import type { Provenance } from "@workstation/protocol";
 import { silentLogger } from "../../logging/logger.ts";
 import { until } from "../../testing/helpers.ts";
-import { type Found, Offline } from "./events.ts";
+import { type Found, Offline } from "./found.ts";
 import { type ScheduleRunner, Scheduler } from "./scheduler.ts";
 
 type Sent = { to: number | string; text: string };
@@ -78,6 +78,18 @@ describe("scheduler", () => {
     });
     return join(dir, `${name}.json`);
   };
+
+  test("a schedule of a newer version stays in the file", async () => {
+    const path = join(dir, "newer.json");
+    const newer = { id: "n1", when: { kind: "moonrise" }, of: "later" };
+    await writeFile(path, JSON.stringify({ schedules: [newer] }));
+    const scheduler = await open(path);
+    await scheduler.start();
+    assert.deepEqual(scheduler.list(), []);
+    const file = JSON.parse(await readFile(path, "utf8"));
+    assert.deepEqual(file.schedules, [newer]);
+    await scheduler.close();
+  });
 
   test("an every rule fires, repeats and keeps its own place", async () => {
     const path = await reset("every");

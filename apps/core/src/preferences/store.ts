@@ -26,6 +26,10 @@ export class PreferencesError extends RequestError {
   }
 }
 
+type Unread = {
+  shared: Record<string, unknown>;
+  local: Record<string, unknown>;
+};
 type Stored = {
   values: Record<string, unknown>;
 };
@@ -37,8 +41,11 @@ function revisionOf(stored: Stored): string {
     .slice(0, 16);
 }
 
-/** The machine settings that are set in `values` and still valid. */
-function machineValues(values: unknown): Record<string, unknown> {
+/** The machine settings that are set in `values` and still valid. What else is there goes to `unread`. */
+function machineValues(
+  values: unknown,
+  unread: Record<string, unknown>,
+): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   if (typeof values !== "object" || values === null) return out;
   for (const [stored, value] of Object.entries(values)) {
@@ -53,7 +60,7 @@ function machineValues(values: unknown): Record<string, unknown> {
       validSettingValue(setting, value)
     ) {
       out[key] = value;
-    }
+    } else unread[stored] = value;
   }
   return out;
 }
@@ -73,6 +80,8 @@ export class PreferencesStore {
   readonly #path: string;
   readonly #localPath: string | undefined;
   #stored: Stored;
+  /** Settings of a newer version, in each file: kept as they are, for when it is back. */
+  readonly #unread: Unread;
   readonly #listeners = new Set<(preferences: Preferences) => void>();
   #queue: Promise<unknown> = Promise.resolve();
 
@@ -80,10 +89,12 @@ export class PreferencesStore {
     path: string,
     localPath: string | undefined,
     stored: Stored,
+    unread: Unread,
   ) {
     this.#path = path;
     this.#localPath = localPath;
     this.#stored = stored;
+    this.#unread = unread;
   }
 
   /** `localPath`, when given, keeps the `local` settings apart from the rest. */
@@ -93,10 +104,12 @@ export class PreferencesStore {
   ): Promise<PreferencesStore> {
     const text = await readIfThere(path);
     const stored: Stored = { values: {} };
+    const unread: Unread = { shared: {}, local: {} };
     if (text !== undefined) {
-      // Keep only settings that still exist and still validate, so an old file never breaks Core.
+      // Use only settings that still exist and still validate, so an old file never breaks Core.
       stored.values = machineValues(
         (JSON.parse(text) as { values?: unknown }).values,
+        unread.shared,
       );
     }
     if (localPath !== undefined) {
@@ -104,14 +117,17 @@ export class PreferencesStore {
       const values =
         local === undefined
           ? {}
-          : machineValues((JSON.parse(local) as { values?: unknown }).values);
+          : machineValues(
+              (JSON.parse(local) as { values?: unknown }).values,
+              unread.local,
+            );
       // Each kind is read from its own file only.
       for (const key of Object.keys(stored.values))
         if (isLocal(key)) delete stored.values[key];
       for (const [key, value] of Object.entries(values))
         if (isLocal(key)) stored.values[key] = value;
     }
-    return new PreferencesStore(path, localPath, stored);
+    return new PreferencesStore(path, localPath, stored, unread);
   }
 
   get(): Preferences {
@@ -162,6 +178,8 @@ export class PreferencesStore {
           `${setting.title} is kept by each browser, not by Core.`,
         );
       }
+      delete this.#unread.shared[key];
+      delete this.#unread.local[key];
       if (value === null) {
         delete next.values[key];
         continue;
@@ -176,10 +194,13 @@ export class PreferencesStore {
     }
     this.#stored = next;
     if (this.#localPath === undefined) {
-      await writePrivateFile(this.#path, `${JSON.stringify(next, null, 2)}\n`);
+      await writePrivateFile(
+        this.#path,
+        `${JSON.stringify({ ...next, values: { ...this.#unread.shared, ...next.values } }, null, 2)}\n`,
+      );
     } else {
-      const shared: Stored = { ...next, values: {} };
-      const local: Record<string, unknown> = {};
+      const shared: Stored = { ...next, values: { ...this.#unread.shared } };
+      const local: Record<string, unknown> = { ...this.#unread.local };
       for (const [key, value] of Object.entries(next.values))
         if (isLocal(key)) local[key] = value;
         else shared.values[key] = value;

@@ -355,7 +355,7 @@ async function merge3(
   try {
     const files = { mine, base, theirs };
     for (const [name, text] of Object.entries(files))
-      await writeFile(join(folder, name), text);
+      await writeFile(join(folder, name), text, { flag: "wx" });
     const { stdout } = await run(
       ...fenced("git", [
         "merge-file",

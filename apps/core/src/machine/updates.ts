@@ -1,13 +1,13 @@
 // Updates as Core sees them: whether the app's source has newer finished work, and starting an update. The work
 // itself is cli/update.ts, apart from Core.
 import { spawn } from "node:child_process";
-import { existsSync, openSync, readFileSync } from "node:fs";
+import { openSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { UpdateCheck, UpdateOutcome } from "@workstation/protocol";
 import { lastLine } from "../lifecycle/backup.ts";
-import { alive } from "../lifecycle/swap.ts";
+import { lockHeld } from "../lifecycle/lock.ts";
 import { RequestError } from "../shared/errors.ts";
 import {
   APP,
@@ -25,14 +25,8 @@ const NO_APP =
 /** How often Core looks on its own: the status bar shows when there is an update. */
 const CHECK_EVERY_MS = 60 * 60 * 1000;
 
-const updateRuns = (home: Home): boolean => {
-  const lock = join(home.core, "update.lock");
-  try {
-    return existsSync(lock) && alive(Number(readFileSync(lock, "utf8")));
-  } catch {
-    return false;
-  }
-};
+const updateRuns = (home: Home): boolean =>
+  lockHeld(join(home.core, "update.lock"));
 
 export const lastUpdate = async (
   home: Home,

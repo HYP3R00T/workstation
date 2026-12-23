@@ -2,6 +2,7 @@
 // branch in the project's folder: made from dev's last commit, beside
 // it, on the branch `worker/<n>`. When the worker reports, its commits are merged into dev and the worktree goes; one
 // that conflicts, or that has work left in it, stays. Nothing here is ever forced, so nothing uncommitted is lost.
+// Files that .gitignore names are not in git's way, so those are looked for: only what a command makes again may go.
 import { access, rmdir } from "node:fs/promises";
 import { basename, join } from "node:path";
 import {
@@ -57,6 +58,18 @@ export async function openTree(dev: Checkout, own: Checkout): Promise<void> {
   );
 }
 
+/** What installs and builds make again. */
+const REMADE =
+  /(^|\/)(node_modules|dist|build|out|target|coverage|\.build|\.cache|\.next|\.turbo|\.vite|\.venv|venv|__pycache__|[^/]+\.(tsbuildinfo|pyc|log))\/?"?$/;
+
+/** What it made that git was told to leave out, and that would go with the worktree. */
+const ignored = async (path: string): Promise<string[]> =>
+  (await git(path, ["status", "--porcelain", "--ignored"]))
+    .split("\n")
+    .filter((line) => line.startsWith("!! "))
+    .map((line) => line.slice(3))
+    .filter((name) => !REMADE.test(name));
+
 const dirty = async (path: string): Promise<number> => {
   const status = await git(path, ["status", "--porcelain"]);
   return status === "" ? 0 : status.split("\n").length;
@@ -70,7 +83,12 @@ export async function closeTree(dev: Checkout, own: Checkout): Promise<void> {
     "--count",
     `${DEV_BRANCH}..${own.branch}`,
   ]);
-  if (left !== "0" || (await dirty(own.path)) > 0) return;
+  if (
+    left !== "0" ||
+    (await dirty(own.path)) > 0 ||
+    (await ignored(own.path)).length > 0
+  )
+    return;
   await git(dev.path, ["worktree", "remove", own.path], [own.path]).catch(
     async (error: unknown) => {
       // In a sandbox git empties the folder but cannot take it away; one with anything left in it stays.
@@ -154,12 +172,15 @@ export async function bringIn(dev: Checkout, own: Checkout): Promise<string> {
     }
   }
   const left = await dirty(own.path);
+  const kept = await ignored(own.path);
   await closeTree(dev, own).catch(() => undefined);
   const what =
     commits === "0"
       ? "It committed nothing."
       : `Its ${commits} commit${commits === "1" ? " is" : "s are"} merged into ${DEV_BRANCH}, in ${dev.path}.`;
-  return left === 0
-    ? what
-    : `${what} It left ${left} uncommitted change${left === 1 ? "" : "s"} in ${own.path} (${basename(own.branch)}).`;
+  const also =
+    kept.length === 0
+      ? ""
+      : ` Files that .gitignore names stay in ${own.path}: ${kept.slice(0, 5).join(", ")}${kept.length > 5 ? ` and ${kept.length - 5} more` : ""}.`;
+  return `${what}${left === 0 ? "" : ` It left ${left} uncommitted change${left === 1 ? "" : "s"} in ${own.path} (${basename(own.branch)}).`}${also}`;
 }

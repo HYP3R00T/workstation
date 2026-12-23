@@ -81,7 +81,10 @@ test("a changed studio.json is taken, and one that cannot be read leaves the stu
   };
   await writeFile(file, JSON.stringify(manifest));
   await until(
-    async () => (await hello())?.name === "Renamed",
+    async () => {
+      const now = await hello();
+      return now?.name === "Renamed" && now.running;
+    },
     10_000,
     "the new name",
   );
@@ -89,13 +92,13 @@ test("a changed studio.json is taken, and one that cannot be read leaves the stu
   const broken = await until(
     async () => {
       const now = await hello();
-      return now?.error === undefined ? undefined : now;
+      // It may still be starting again after the change before.
+      return now?.error !== undefined && now.running ? now : undefined;
     },
     10_000,
-    "the error",
+    "the error, and the studio running",
   );
   assert.match(broken.error ?? "", /studio\.json cannot be read/);
-  assert.equal(broken.running, true);
   await writeFile(file, JSON.stringify(manifest));
   await until(
     async () => (await hello())?.error === undefined,

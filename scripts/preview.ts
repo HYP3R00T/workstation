@@ -38,6 +38,7 @@ import { basename, dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { fenced, openFence } from "../apps/core/src/fence/fence.ts";
 import { guard, readOpen } from "../apps/core/src/fence/guard.ts";
+import { alive } from "../apps/core/src/lifecycle/swap.ts";
 import { COPY_NAME } from "../apps/core/src/shared/copy.ts";
 import {
   dataUserHome,
@@ -92,15 +93,6 @@ function readState(): State | undefined {
     return undefined;
   }
 }
-
-const alive = (pid: number) => {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch {
-    return false;
-  }
-};
 
 async function stop(): Promise<boolean> {
   const state = readState();

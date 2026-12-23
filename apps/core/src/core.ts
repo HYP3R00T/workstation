@@ -44,6 +44,7 @@ import { Updates } from "./machine/updates.ts";
 import { countsTo, Media } from "./media/media.ts";
 import { PreferencesStore } from "./preferences/store.ts";
 import { Previews } from "./previews/previews.ts";
+import { PromptShelf } from "./prompts/saved.ts";
 import { smallModelChoices } from "./providers/background.ts";
 import { createEchoProvider } from "./providers/echo.ts";
 import { ExtraModelChoice } from "./providers/extra-models.ts";
@@ -61,6 +62,7 @@ import { COPY } from "./shared/copy.ts";
 import { UNUSED_MS } from "./shared/use.ts";
 import {
   dataUserHome,
+  emptyStaging,
   guardedOf,
   prepareHome,
   removeFile,
@@ -95,6 +97,8 @@ export async function startCore(
     options.data ?? process.env.WORKSTATION_DATA,
   );
   const lock = acquireLock(home.lock);
+  // What a Core that was ended left there. Only one runs, and no agent does yet.
+  await emptyStaging(home);
   // One Core per owner's folder too: two machine folders may name the same one.
   let dataLock: ReturnType<typeof acquireLock> | undefined;
   let conversation: ConversationHost | undefined;
@@ -445,6 +449,7 @@ export async function startCore(
       logs: home.logs,
       studios,
       widgets,
+      prompts: new PromptShelf(data.prompts),
       previews,
       usageDays,
       subscriptions,

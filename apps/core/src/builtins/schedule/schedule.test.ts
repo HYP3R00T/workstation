@@ -170,6 +170,28 @@ describe("schedules through Core", () => {
     assert.match(bad.body.error, /minute field/);
   });
 
+  test("one on new mail that an agent makes stays off until the person switches it on", async () => {
+    const made = await tool({
+      action: "create",
+      prompt: "Sort it",
+      mail: "from:bank",
+    });
+    assert.equal(made.isError, false, made.text);
+    assert.match(made.text, /Made, and off.*on new mail like from:bank/s);
+    const { schedules } = (await request<ScheduleList>("GET", "/api/schedules"))
+      .body;
+    const own = schedules.find(({ when }) => when.kind === "mail");
+    assert.equal(own?.enabled, false);
+    // Gmail is not connected here, and the switch says so.
+    const on = await request<{ error: string }>(
+      "PATCH",
+      `/api/schedules/${own?.id}`,
+      { enabled: true },
+    );
+    assert.equal(on.status, 400);
+    assert.match(on.body.error, /Connect gmail first/);
+  });
+
   test("the owner makes, switches, edits and deletes over REST", async () => {
     const created = await request<Schedule>("POST", "/api/schedules", {
       prompt: "morning",

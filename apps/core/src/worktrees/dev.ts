@@ -1,8 +1,9 @@
 // Workstation's own development, as Athena works on it with admin_dev: where it stands, bringing the main branch's new
 // commits into a dev worktree, and merging dev into the main
 // branch with admin_merge (scripts/merge-dev.ts), now or at a set time. Nothing here makes a dev worktree: only a
-// project with Dev worktree on does, for its workers. The scripts are those of the copy that runs, never of the
+// project with Dev worktree on does, for its workers. The scripts are those of the installed app, never of the
 // development folder.
+
 import { execFile, spawn } from "node:child_process";
 import { openSync } from "node:fs";
 import { mkdir, readFile } from "node:fs/promises";
@@ -10,6 +11,7 @@ import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { needSystemProgram, systemProgram } from "../fence/system-programs.ts";
+import { quote } from "../shared/shell.ts";
 import { APP, CODE, DEVELOPMENT } from "../storage/app.ts";
 import {
   DEV_BRANCH,
@@ -132,8 +134,6 @@ async function scheduleMerge(
   });
   return `Merge scheduled for ${when} with at (list with atq, cancel with atrm).`;
 }
-
-const quote = (value: string) => `'${value.replaceAll("'", "'\\''")}'`;
 
 /** The scheduled merges, and the last few outcomes. */
 export async function mergeList(home: string): Promise<string> {

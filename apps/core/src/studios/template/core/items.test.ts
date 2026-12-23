@@ -1,22 +1,13 @@
 import assert from "node:assert/strict";
-import { DatabaseSync } from "node:sqlite";
 import { beforeEach, test } from "node:test";
 import { addItem, listItems, setDone, TABLES } from "./items.ts";
+import { testDatabase } from "./testing.ts";
 
-type Database = Parameters<typeof listItems>[0];
-let db: Database;
+let db: ReturnType<typeof testDatabase>;
 
 beforeEach(() => {
-  const memory = new DatabaseSync(":memory:");
-  for (const table of TABLES) memory.exec(table);
-  db = {
-    all: (sql, ...values) =>
-      memory.prepare(sql).all(...(values as never[])) as never,
-    get: (sql, ...values) =>
-      memory.prepare(sql).get(...(values as never[])) as never,
-    run: (sql, ...values) =>
-      memory.prepare(sql).run(...(values as never[])) as never,
-  };
+  db = testDatabase();
+  for (const change of TABLES) db.memory.exec(change);
 });
 
 test("items are added with ids of their own, and marked done", () => {
@@ -32,4 +23,21 @@ test("items are added with ids of their own, and marked done", () => {
 test("an empty item and an unknown one are refused", () => {
   assert.throws(() => addItem(db, "  "), /Write something/);
   assert.throws(() => setDone(db, 7, true), /no item 7/);
+});
+
+test("words that look like SQL are only words", () => {
+  addItem(db, "'); DROP TABLE items; --");
+  assert.equal(listItems(db)[0]?.text, "'); DROP TABLE items; --");
+});
+
+test("what the first version kept is still there after every later change to the tables", () => {
+  const old = testDatabase();
+  const [first = "", ...later] = TABLES;
+  old.memory.exec(first);
+  old.memory.exec("INSERT INTO items(text) VALUES ('Old')");
+  for (const change of later) old.memory.exec(change);
+  assert.deepEqual(
+    listItems(old).map(({ text }) => text),
+    ["Old"],
+  );
 });

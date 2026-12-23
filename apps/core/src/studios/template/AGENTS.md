@@ -3,7 +3,7 @@
 A Workstation studio: a folder that adds screens and tools to Workstation. Keep this file true as you change it.
 
 - `studio.json`: its name, the studio API it is written for, its two parts, and `programs`, the names of the programs it runs (such as `ffmpeg`), so that a missing one is pointed out. It reads its code and changes its data folder, and nothing else of the person's is there until `folders`, `network` and `asksAgents` ask for it and the person agrees. It can also name what else the studio brings: `widgets`, `skills`, `agents`, `hooks`, `settings`, `commands`, `schedules`, `providers`.
-- `core/items.ts`: what it does, as plain functions, tested in `core/items.test.ts`. Run the tests with `node --test` in this folder.
+- `core/items.ts`: what it does, as plain functions, tested in `core/items.test.ts`. `core/index.test.ts` tries the tools and routes as an agent and the screens use them, with `core/testing.ts` in place of Workstation. Run all with `node --test` in this folder.
 - `core/index.ts`: runs in a process of its own. It keeps the data in a database, `ctx.db` (a few values fit `ctx.storage`), answers the screens with `ctx.routes`, and gives agents tools with `ctx.tools`. A tool with `action` is the person's too: `ctx.actions.run`, `<ctx.actions.Button>` and the palette.
 - `web/index.tsx`: the screens, and a widget for Home (`ctx.widgets.add`). They read the data with `ctx.api.use("/items")`, which reads it again when it changes, and `ctx.select` tells the agent what is selected.
 

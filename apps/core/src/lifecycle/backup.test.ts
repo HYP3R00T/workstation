@@ -74,6 +74,10 @@ test("everything comes back, and what was there is kept", async () => {
   await writeFile(join(root(), "projects/one/a file\nwith a line.txt"), "one");
   await writeFile(join(root(), "projects/one/-T"), "not an option");
   await symlink("empty", join(root(), "projects/one/link"));
+  const past = { when: { kind: "once" }, nextAt: 1, enabled: true };
+  const rest = { when: { kind: "daily" }, nextAt: 1, enabled: true };
+  const schedules = join(root(), "settings/schedules.json");
+  await writeFile(schedules, JSON.stringify({ schedules: [past, rest] }));
   // A studio's database, open and not yet written into its main file.
   await mkdir(join(root(), "studios/one"), { recursive: true });
   const db = new DatabaseSync(join(root(), "studios/one/data.sqlite"));
@@ -115,6 +119,11 @@ test("everything comes back, and what was there is kept", async () => {
   await core.close();
   const { before: kept, leftOut } = await ready.swap();
   assert.deepEqual(leftOut, []);
+  // What was to run once has most likely run since.
+  assert.deepEqual(JSON.parse(await readFile(schedules, "utf8")).schedules, [
+    { ...past, enabled: false },
+    rest,
+  ]);
   await start();
   const now = await titles();
   assert.equal(now.includes("Before"), true);

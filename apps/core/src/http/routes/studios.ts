@@ -1,9 +1,9 @@
 // Studios: the list and switches, and each one's screens and routes (studios/host.ts).
 
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import {
+  AddOnList,
   DoStudioAction,
   InstallAddOn,
   LookAtLink,
@@ -14,8 +14,10 @@ import {
   type StudioWeb,
   UndoStudio,
 } from "@workstation/protocol";
+import { staged } from "../../fence/guard.ts";
 import { RequestError } from "../../shared/errors.ts";
 import type { StudioHost } from "../../studios/host.ts";
+import { SeveralAddOns } from "../../studios/link.ts";
 import type { HttpOptions } from "../handler.ts";
 import { type Api, type Call, have } from "../router.ts";
 import { readJson } from "../wire.ts";
@@ -27,7 +29,16 @@ export function studiosRoutes({ on, options }: Api): void {
     studios().setFolders((await c.body(SetStudioFolders)).folders),
   );
   on("POST", "/api/add-ons/look", async (c) =>
-    studios().addOns.look((await c.body(LookAtLink)).link),
+    studios()
+      .addOns.look(await c.body(LookAtLink))
+      .catch((error) => {
+        if (error instanceof SeveralAddOns) return { choices: error.choices };
+        throw error;
+      }),
+  );
+  on("GET", "/api/add-ons", () => studios().addOns.list);
+  on("PUT", "/api/add-ons", async (c) =>
+    studios().addOns.setList(await c.body(AddOnList)),
   );
   on("POST", "/api/add-ons", async (c) =>
     studios().addOns.install((await c.body(InstallAddOn)).mark),
@@ -59,6 +70,18 @@ export function studiosRoutes({ on, options }: Api): void {
   on("POST", "/api/studios/:id/undo", async (c, id) =>
     studios().undo(id, await c.body(UndoStudio)),
   );
+  on("GET", "/api/studios/:id/share", async (_, id) => {
+    const { look } = await studios().share(id);
+    return look;
+  });
+  on("GET", "/api/studios/:id/share/:mark", async (c, id, mark) => {
+    const { file = "" } = await studios().share(String(id), String(mark));
+    try {
+      return await c.sendFile(file);
+    } finally {
+      await rm(dirname(file), { recursive: true, force: true });
+    }
+  });
   on("GET", "/api/studios/:id/data", async (c, id) => {
     const file = await studios().packData(id);
     try {
@@ -69,7 +92,7 @@ export function studiosRoutes({ on, options }: Api): void {
   });
   on("POST", "/api/studios/:id/data", async (c, id) => {
     studios().get(id);
-    const folder = await mkdtemp(join(tmpdir(), "workstation-data-"));
+    const folder = await staged("data");
     try {
       const file = join(folder, "data.tar.gz");
       await c.saveBody(file);

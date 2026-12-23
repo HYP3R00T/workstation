@@ -15,6 +15,7 @@
 import { execFileSync, spawn } from "node:child_process";
 import {
   chmodSync,
+  closeSync,
   constants,
   cpSync,
   existsSync,
@@ -125,7 +126,10 @@ async function tryOut(app: App, folder: string): Promise<string | undefined> {
   rmSync(trial, { recursive: true, force: true });
   mkdirSync(trial, { mode: 0o700 });
   const port = await freePort();
-  const log = openSync(join(app.build, "trial.log"), "w", 0o600);
+  // Not where the build could leave a link in its place.
+  const said = join(app.root, "trial.log");
+  rmSync(said, { force: true });
+  const log = openSync(said, "wx", 0o600);
   const child = spawn(
     ...fenced(
       join(folder, "bin/workstation"),
@@ -157,11 +161,13 @@ async function tryOut(app: App, folder: string): Promise<string | undefined> {
           : "Core's routes did not answer.";
       last = problem;
     }
-    return `${last}\n${tail({ stdout: execFileSync("tail", ["-n", "15", join(app.build, "trial.log")]) })}`;
+    return `${last}\n${tail({ stdout: execFileSync("tail", ["-n", "15", said]) })}`;
   } finally {
     child.kill("SIGKILL");
     await delay(200);
     rmSync(trial, { recursive: true, force: true });
+    closeSync(log);
+    rmSync(said, { force: true });
   }
 }
 
@@ -235,6 +241,17 @@ async function move(work: Move): Promise<{ problem?: string; said: string }> {
   const env = core?.env ?? process.env;
   const before = versionAt(app, "previous")?.folder;
   const data = await dataFolderOf(home, core, dataUserHome(home));
+  // Checked and unpacked before anything stops.
+  let then: Awaited<ReturnType<typeof prepareRestore>> | undefined;
+  if (work.data !== undefined)
+    try {
+      then = await prepareRestore(work.data, home, data);
+    } catch (error) {
+      return {
+        problem: `The backup from then cannot be used: ${tail(error)}`,
+        said: "Nothing changed.",
+      };
+    }
   if (core !== undefined) await stopCore(core);
   let backup: string | undefined;
   try {
@@ -243,6 +260,7 @@ async function move(work: Move): Promise<{ problem?: string; said: string }> {
       backup = await makeBackup({
         ...{ home, data, into: join(home.root, "backups") },
         ...{ kind: "update", keep: KEEP },
+        spare: readJson<Left>(leftFile(app))?.backup,
       });
   } catch (error) {
     if (!back) {
@@ -254,17 +272,26 @@ async function move(work: Move): Promise<{ problem?: string; said: string }> {
     }
   }
   await point(app, to, from);
-  if (!back && backup !== undefined && left !== undefined)
-    await writePrivateFile(
-      leftFile(app),
-      `${JSON.stringify({ commit: left, backup, desktop: installedDesktop(home)?.version } satisfies Left)}\n`,
-    );
-  if (core === undefined && !back) return { said: "" };
-  if (work.data !== undefined)
-    await (await prepareRestore(work.data, home, data)).swap();
-  const problem = await startApp(home, env, core);
-  if (problem === undefined)
+  const desktop = installedDesktop(home)?.version;
+  /** Only once the new version runs: until then going back with data means the one before it. */
+  const keepLeft = async () => {
+    if (!back && backup !== undefined && left !== undefined)
+      await writePrivateFile(
+        leftFile(app),
+        `${JSON.stringify({ commit: left, backup, desktop } satisfies Left)}\n`,
+      );
+  };
+  if (core === undefined && !back) {
+    await keepLeft();
+    return { said: "" };
+  }
+  const problem =
+    (await then?.swap().then(() => undefined, tail)) ??
+    (await startApp(home, env, core));
+  if (problem === undefined) {
+    await keepLeft();
     return { said: backup === undefined ? "" : `Backup: ${backup}.` };
+  }
   const bad = runningCore(home);
   if (bad !== undefined) await stopCore(bad);
   if (from === undefined) return { problem, said: "" };

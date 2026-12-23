@@ -45,6 +45,12 @@ export const removeService = (): void => {
   systemctl(["daemon-reload"]);
 };
 
+export const stopService = (): void => {
+  systemctl(["stop", SERVICE]);
+};
+
 export const startService = (): void => {
+  // After a few crashes systemd refuses it, also in a version that is sound.
+  systemctl(["reset-failed", SERVICE]);
   systemctl(["start", "--no-block", SERVICE]);
 };

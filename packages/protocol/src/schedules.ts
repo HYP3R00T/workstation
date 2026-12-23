@@ -9,7 +9,7 @@ export type GitHubEvent = z.infer<typeof GitHubEvent>;
 /**
  * When a schedule fires: once at a time, every so many minutes or hours, on a cron expression (five fields: minute,
  * hour, day of month, month, day of week) in a time zone, or on an event: a new file in a folder, or a new issue, pull
- * request, comment by someone else or failed check in a project's GitHub repository.
+ * request, comment by someone else or failed check in a project's GitHub repository, or new mail.
  */
 export const ScheduleWhen = z.discriminatedUnion("kind", [
   z.object({
@@ -38,6 +38,12 @@ export const ScheduleWhen = z.discriminatedUnion("kind", [
     kind: z.literal("github"),
     projectId: z.string().min(1),
     event: GitHubEvent,
+  }),
+  /** Through the owner's own connection to Gmail. */
+  z.object({
+    kind: z.literal("mail"),
+    /** Only mail that a search as in Gmail finds, such as `from:bank`. */
+    match: z.string().trim().min(1).max(300).optional(),
   }),
 ]);
 

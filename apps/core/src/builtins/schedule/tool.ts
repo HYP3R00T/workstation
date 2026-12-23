@@ -64,6 +64,7 @@ function whenFrom(args: {
   folder?: string | undefined;
   match?: string | undefined;
   github?: GitHubEvent | undefined;
+  mail?: string | undefined;
   projectId?: string | undefined;
 }): ScheduleWhen {
   const given = [
@@ -74,10 +75,11 @@ function whenFrom(args: {
     args.cron,
     args.folder,
     args.github,
+    args.mail,
   ].filter((value) => value !== undefined);
   if (given.length !== 1)
     throw new Refused(
-      "Give exactly one of: at, inMinutes, everyMinutes, everyHours, cron, folder or github.",
+      "Give exactly one of: at, inMinutes, everyMinutes, everyHours, cron, folder, github or mail.",
     );
   if (args.folder !== undefined)
     return {
@@ -90,6 +92,11 @@ function whenFrom(args: {
       throw new Refused("This conversation is in no project.");
     return { kind: "github", projectId: args.projectId, event: args.github };
   }
+  if (args.mail !== undefined)
+    return {
+      kind: "mail",
+      ...(args.mail.trim() === "" ? {} : { match: args.mail }),
+    };
   if (args.at !== undefined) return { kind: "once", at: parseAt(args.at) };
   // Counted from the moment of the call: the model does not know what time it is.
   if (args.inMinutes !== undefined)
@@ -158,7 +165,7 @@ const scheduleTool = defineTool({
   name: "schedule",
   deferred: true,
   description:
-    'Schedule a prompt to be sent later or on a repeat: a reminder, a check, a regular report, or work that starts when a file appears or something happens on GitHub. For "remind me" and "every morning". action "create" needs the prompt and exactly one rule: inMinutes (once, that many minutes from now: use this for "in a minute" or "in an hour", you do not know the current time), at (once, a date and time such as 2026-12-15T09:00 in this computer\'s time zone; only when the person gave the exact time), everyMinutes, everyHours, cron (five fields, with an optional timezone), folder (a new file in it, with match such as *.pdf), or github (a new issue, pull request, comment by someone else or failed check in this project\'s repository); what is new is added to the prompt. The prompt is sent exactly as written when it is due, so it may use $skill and #agent. A one-off goes back to this conversation by default; a repeating one starts a fresh conversation each time (in this conversation\'s section, or the one named). Set where "here" or "new" to choose. If the conversation is busy when it fires, the prompt waits and runs after. action "list" shows every schedule; "cancel" removes one by id.',
+    'Schedule a prompt to be sent later or on a repeat: a reminder, a check, a regular report, or work that starts when a file appears, mail comes or something happens on GitHub. For "remind me" and "every morning". action "create" needs the prompt and exactly one rule: inMinutes (once, that many minutes from now: use this for "in a minute" or "in an hour", you do not know the current time), at (once, a date and time such as 2026-12-15T09:00 in this computer\'s time zone; only when the person gave the exact time), everyMinutes, everyHours, cron (five fields, with an optional timezone), folder (a new file in it, with match such as *.pdf), github (a new issue, pull request, comment by someone else or failed check in this project\'s repository), or mail (new mail in the person\'s connected Gmail; it stays off until the person switches it on under Schedules); what is new is added to the prompt. The prompt is sent exactly as written when it is due, so it may use $skill and #agent. A one-off goes back to this conversation by default; a repeating one starts a fresh conversation each time (in this conversation\'s section, or the one named). Set where "here" or "new" to choose. If the conversation is busy when it fires, the prompt waits and runs after. action "list" shows every schedule; "cancel" removes one by id.',
   parameters: obj({
     action: oneOf(["create", "list", "cancel"]),
     prompt: opt(str({ description: "create: the message to send when due." })),
@@ -189,6 +196,12 @@ const scheduleTool = defineTool({
     github: opt(
       oneOf(["issue", "pull", "comment", "check"], {
         description: "create: what on GitHub starts it.",
+      }),
+    ),
+    mail: opt(
+      str({
+        description:
+          "create: only mail this Gmail search finds, such as from:bank; empty for all.",
       }),
     ),
     where: opt(
@@ -251,9 +264,13 @@ const scheduleTool = defineTool({
         ),
         ...(args.title === undefined ? {} : { title: args.title }),
         ...(args.missed === undefined ? {} : { missed: args.missed }),
+        // It reads their mail by itself, and anyone who writes to them starts it: that is theirs to switch on.
+        ...(when.kind === "mail" ? { enabled: false } : {}),
       };
       const made = await scheduler.create(input);
-      return text(`Scheduled. ${show(made)}\nNow: ${nowText()}`);
+      return text(
+        `${made.enabled ? "Scheduled." : "Made, and off. Tell the person: it reads their mail by itself, so they switch it on under Schedules."} ${show(made)}\nNow: ${nowText()}`,
+      );
     } catch (error) {
       if (error instanceof ScheduleError && /passed/.test(error.message))
         return refusal(
@@ -283,7 +300,7 @@ export function scheduleGroup(): ToolGroupEntry {
         description: "Create, list or cancel scheduled prompts.",
         enabledByDefault: true,
         card: {
-          use: "Something to do later, on a repeat, or when a file or GitHub event comes.",
+          use: "Something to do later, on a repeat, or when a file, mail or GitHub event comes.",
           avoid: "Waiting a few minutes inside this answer: wait.",
           with: ["wait"],
         },

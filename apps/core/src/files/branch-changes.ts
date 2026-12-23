@@ -1,8 +1,9 @@
 // What a whole branch changes: everything since it left the branch it came from, with what is not committed yet. Read
 // with git, which runs nothing of the repository's own here and writes nothing.
-import { lstat, readFile } from "node:fs/promises";
+import { lstat } from "node:fs/promises";
 import { join } from "node:path";
 import type { BranchChanges, BranchFile } from "@workstation/protocol";
+import { readOpen } from "../fence/guard.ts";
 import { RequestError } from "../shared/errors.ts";
 import { readGit } from "./git-summary.ts";
 
@@ -75,7 +76,7 @@ const untracked = async (top: string): Promise<string[]> =>
 async function newLines(path: string): Promise<string[] | undefined> {
   const found = await lstat(path).catch(() => undefined);
   if (found?.isFile() !== true || found.size > MOST_FILE) return undefined;
-  const text = await readFile(path, "utf8");
+  const text = await readOpen(path);
   if (text.includes("\0")) return undefined;
   return text === "" ? [] : text.replace(/\n$/, "").split("\n");
 }

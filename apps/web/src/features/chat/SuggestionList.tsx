@@ -18,6 +18,8 @@ export type Option = {
   face?: AgentRef;
   /** The current value in a command's list: ticked at the right. */
   checked?: boolean;
+  /** What Tab types for it; without one, Tab chooses it. */
+  complete?: string;
   choose: () => void;
 };
 

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { Schedule } from "@workstation/protocol";
+import type { CreateSchedule, Schedule } from "@workstation/protocol";
 import {
   emptyForm,
   formOf,
@@ -89,6 +89,15 @@ test("an event form, there and back, and how a list shows it", () => {
   assert.deepEqual(requestOf({ ...form, kind: "github" }), {
     error: "Choose a project.",
   });
+});
+
+test("a schedule on new mail goes into the form and back", () => {
+  const form = { ...emptyForm(NOW, "UTC"), prompt: "x", kind: "mail" as const };
+  const of = (search: string) =>
+    (requestOf({ ...form, search }) as CreateSchedule).when;
+  assert.deepEqual(of(" "), { kind: "mail" });
+  assert.deepEqual(of(" from:bank "), { kind: "mail", match: "from:bank" });
+  assert.equal(whenText(of("from:bank")), "New mail, from:bank");
 });
 
 test("a form says what is wrong", () => {

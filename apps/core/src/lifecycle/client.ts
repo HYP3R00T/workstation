@@ -1,4 +1,4 @@
-// A client of the running Core for programs on the owner's machine (such as the `ws` terminal client):
+// A client of the running Core for programs on the owner's machine (such as `workstation chat`):
 // it finds Core through its own note of where it runs (`home.running`), signs in with the owner token the way a browser does (a one-time link for
 // a session cookie), and signs out when done. Only the owner can read the token.
 import { readFile } from "node:fs/promises";

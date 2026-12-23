@@ -116,7 +116,7 @@ const elsewhere = (running: Running | undefined): boolean => {
   return true;
 };
 
-async function start(): Promise<boolean> {
+async function start(env = process.env): Promise<boolean> {
   const running = runningCore(home);
   if (elsewhere(running)) return false;
   if (running !== undefined) return true;
@@ -125,7 +125,7 @@ async function start(): Promise<boolean> {
     return false;
   }
   report("start");
-  const problem = await startApp(home);
+  const problem = await startApp(home, env);
   if (problem === undefined) return true;
   fail(
     `${problem}\nLog: ${short(home.logs)}/core-restart.log\nThe version from before: workstation back`,
@@ -387,9 +387,11 @@ async function run(): Promise<void> {
       if (json) process.argv.push("--json");
       return void (await import("./update.ts"));
     case "restart":
+      if (core === undefined) return fail("Workstation is not running.");
       if (elsewhere(core)) return;
-      pass();
-      return void (await import("./restart.ts"));
+      await stopCore(core);
+      if (await start(core.env)) started();
+      return;
     case "backup":
       pass(...rest);
       return void (await import("./backup.ts"));

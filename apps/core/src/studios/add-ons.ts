@@ -9,7 +9,6 @@ import {
   cp,
   lstat,
   mkdir,
-  mkdtemp,
   readdir,
   readFile,
   realpath,
@@ -17,12 +16,17 @@ import {
   rm,
   writeFile,
 } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
-import type { AddOnChange, AddOnLook, StudioInfo } from "@workstation/protocol";
+import type {
+  AddOnChange,
+  AddOnList,
+  AddOnLook,
+  LookAtLink,
+  StudioInfo,
+} from "@workstation/protocol";
 import type { StudioManifest } from "@workstation/studio-api";
 import { fenceState } from "../fence/fence.ts";
-import { withFile, within } from "../fence/guard.ts";
+import { staged, withFile, within } from "../fence/guard.ts";
 import { needSystemProgram } from "../fence/system-programs.ts";
 import { RequestError } from "../shared/errors.ts";
 import { sha256 } from "../shared/fingerprint.ts";
@@ -36,6 +40,7 @@ import {
   fetchSource,
   type LinkFile,
   type Source,
+  sameFolder,
   sourceOf,
   treeOf,
 } from "./link.ts";
@@ -57,8 +62,6 @@ type Port = {
   /** The owner's studio folder, and where the data of each studio goes. */
   home: string;
   data: string;
-  /** A folder no agent can reach, where files are written before they are put in place. */
-  saves: string;
   config: StudioConfig;
   settings: StudioSettings;
   yeses: Yeses;
@@ -101,9 +104,31 @@ export class AddOns {
     this.#installed(id);
   }
 
+  /** The repositories the owner keeps a list of. */
+  get list(): AddOnList {
+    return { repositories: [...this.#port.config.repositories] };
+  }
+
+  async setList({ repositories }: AddOnList): Promise<AddOnList> {
+    const kept = new Map<string, string>();
+    for (const link of repositories) {
+      const { url, ref = "", path = "" } = sourceOf(link, this.#port.files);
+      const key = [url.toLowerCase(), ref, path].join(" ");
+      if (!kept.has(key)) kept.set(key, link.trim());
+    }
+    await this.#port.config.setRepositories([...kept.values()]);
+    return this.list;
+  }
+
   /** What is behind a link. Nothing is put in place. */
-  async look(link: string, reach?: Reach): Promise<AddOnLook> {
-    const source = sourceOf(link, this.#port.files);
+  async look(
+    { link, folder, signIn }: LookAtLink,
+    reach?: Reach,
+  ): Promise<AddOnLook> {
+    const source: Source = {
+      ...sourceOf(link, this.#port.files),
+      ...given({ path: sameFolder(folder), signIn: signIn || undefined }),
+    };
     const got = await this.#fetch(source, reach);
     const { manifest, notes } = await readAt(got.files);
     const { id } = manifest;
@@ -164,7 +189,7 @@ export class AddOns {
       throw new RequestError(409, "That was a while ago. Look again.");
     const { look, files, tree, source, asks } = ready;
     const { id, name, commit } = look;
-    const { home, saves, config, yeses, folderOf } = this.#port;
+    const { home, config, yeses, folderOf } = this.#port;
     const target = join(home, id);
     const updates = look.update !== undefined;
     if (
@@ -173,11 +198,13 @@ export class AddOns {
     )
       throw new RequestError(409, "Its place has changed. Look again.");
     this.#ready.delete(mark);
-    const stage = join(saves, ".installing", randomUUID());
+    const stage = await staged("install");
+    const fresh = join(stage, id);
     try {
-      await write(stage, files);
+      await writeNew(fresh, files);
       await this.#port.apart(id, async () => {
-        if (updates) await this.#aside(target, home, id);
+        let old: string | undefined;
+        if (updates) old = await this.#aside(target, home, id);
         else {
           if (await exists(target))
             throw new RequestError(
@@ -186,7 +213,13 @@ export class AddOns {
             );
           await this.#clear(look.id);
         }
-        await place(stage, target);
+        await place(fresh, target).catch(async (error: unknown) => {
+          if (old !== undefined) {
+            await rm(target, { recursive: true, force: true });
+            await rename(old, target);
+          }
+          throw error;
+        });
         await config.setInstalled(id, { ...source, commit, tree });
       });
     } finally {
@@ -330,9 +363,9 @@ const exists = (path: string): Promise<boolean> =>
 async function readAt(
   files: readonly LinkFile[],
 ): Promise<{ manifest: StudioManifest; notes: string[] }> {
-  const folder = await mkdtemp(join(tmpdir(), "workstation-look-"));
+  const folder = await staged("look");
   try {
-    await write(
+    await writeNew(
       folder,
       files.filter(({ path }) => path === "studio.json"),
     );
@@ -391,7 +424,7 @@ function packageNotes(files: readonly LinkFile[]): string[] {
 }
 
 /** Writes files that link.ts found to be plain ones, into a new folder. */
-async function write(
+export async function writeNew(
   folder: string,
   files: readonly LinkFile[],
 ): Promise<void> {
@@ -457,10 +490,10 @@ async function diffOf(
   old: readonly LinkFile[],
   now: readonly LinkFile[],
 ): Promise<string> {
-  const folder = await mkdtemp(join(tmpdir(), "workstation-diff-"));
+  const folder = await staged("diff");
   try {
-    await write(join(folder, "a"), old);
-    await write(join(folder, "b"), now);
+    await writeNew(join(folder, "a"), old);
+    await writeNew(join(folder, "b"), now);
     const text = await new Promise<string>((resolve, reject) =>
       execFile(
         needSystemProgram("git"),

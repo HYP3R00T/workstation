@@ -4,7 +4,8 @@ import { chmod, mkdir, mkdtemp, rm, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
-import { createLook, Offline, promptWith } from "./events.ts";
+import { createLook, promptWith } from "./events.ts";
+import { Offline } from "./found.ts";
 
 let folder: string;
 const path = process.env.PATH;
@@ -19,7 +20,10 @@ after(async () => {
   await rm(folder, { recursive: true, force: true });
 });
 
-const look = createLook((id) => (id === "p" ? [folder] : []));
+const look = createLook(
+  (id) => (id === "p" ? [folder] : []),
+  async () => ({}),
+);
 
 /** Makes `gh` answer with this. */
 async function gh(script: string) {

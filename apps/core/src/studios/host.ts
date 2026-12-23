@@ -40,6 +40,7 @@ import {
 } from "./manifest.ts";
 import { offer, offeredIn, offerPlace, unoffer } from "./offer.ts";
 import { type SettingValue, StudioSettings } from "./settings.ts";
+import { share } from "./share.ts";
 import { askOther, tellUsers } from "./sharing.ts";
 import { Studio, type StudioTiming } from "./studio.ts";
 import { actionsOf } from "./tool-group.ts";
@@ -526,6 +527,11 @@ export class StudioHost {
   async packData(id: string): Promise<string> {
     const { manifest, dataFolder } = this.#entry(id);
     return packData(manifest, dataFolder);
+  }
+
+  /** Its code as others would get it; with the `mark` of what was shown, also as a file, as `packData` gives. */
+  share(id: string, mark?: string) {
+    return share(this.#entry(id), this.#options.secrets.allValues(), mark);
   }
 
   takeData(id: string, file: string): Promise<string> {
