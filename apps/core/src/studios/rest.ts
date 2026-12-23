@@ -1,5 +1,6 @@
 // When a studio's process may end because nothing needs it, and what is due while it does not run. It starts again for
 // whatever comes: a screen, a tool, another studio, a change of its settings, or its own `ctx.every`.
+import { COPY } from "../shared/copy.ts";
 import type { StudioRhythm } from "./wire.ts";
 
 /** How long a studio runs on after it was last needed. */
@@ -108,6 +109,7 @@ export class Rhythms {
 
   /** The ones it has now. One that stays keeps its next time. */
   set(rhythms: readonly StudioRhythm[]): void {
+    if (COPY !== undefined) return;
     for (const name of this.#kept.keys())
       if (!rhythms.some((one) => one.name === name)) this.#kept.delete(name);
     for (const { name, every: asked } of rhythms) {

@@ -15,14 +15,15 @@ export function finalAnswer(items: readonly Item[]): Answer | undefined {
     : undefined;
 }
 
-/** Athena handoffs have their own provenance and should not be hidden in activity. */
+/** Athena handoffs, and what was written in a preview, have their own provenance and should not be hidden in activity. */
 export function visibleHandoff(item: Item): boolean {
   return (
     item.kind === "user" &&
-    item.from?.source.kind === "agent" &&
-    item.from.trust === "peer" &&
-    item.from.wake === "delegation" &&
-    item.from.handoff !== undefined
+    (item.from?.source.kind === "preview" ||
+      (item.from?.source.kind === "agent" &&
+        item.from.trust === "peer" &&
+        item.from.wake === "delegation" &&
+        item.from.handoff !== undefined))
   );
 }
 

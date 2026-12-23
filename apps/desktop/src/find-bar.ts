@@ -56,7 +56,7 @@ export class FindBar {
     this.#view = view;
     view.setBackgroundColor("#00000000");
     const bar = view.webContents;
-    guardSession(bar.session, () => undefined, this.#own);
+    guardSession(bar.session, () => undefined, this.#own, true);
     bar.on("will-navigate", (event) => event.preventDefault());
     bar.setWindowOpenHandler(() => ({ action: "deny" }));
     bar.ipc.on(CHANNELS.findLook, (_event, text: unknown, step: FindStep) => {

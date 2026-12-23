@@ -1,6 +1,5 @@
 // Workstation's own development, as Athena works on it with admin_dev: where it stands, bringing the main branch's new
-// commits into a dev worktree, and a preview (scripts/preview.ts): a second Core, on its own port, with a copy of the
-// owner's data home, from the dev worktree or, without one, from the development folder. And merging dev into the main
+// commits into a dev worktree, and merging dev into the main
 // branch with admin_merge (scripts/merge-dev.ts), now or at a set time. Nothing here makes a dev worktree: only a
 // project with Dev worktree on does, for its workers. The scripts are those of the copy that runs, never of the
 // development folder.
@@ -10,7 +9,6 @@ import { mkdir, readFile } from "node:fs/promises";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import { fenced } from "../fence/fence.ts";
 import { needSystemProgram, systemProgram } from "../fence/system-programs.ts";
 import { APP, CODE, DEVELOPMENT } from "../storage/app.ts";
 import {
@@ -21,99 +19,23 @@ import {
   mainTree,
   syncDev,
 } from "./checkouts.ts";
-import { copyForPreview } from "./preview-copy.ts";
 
 const run = promisify(execFile);
 const system = async (program: string, args: string[]) =>
   run(needSystemProgram(program), args);
 
-type DevAction = "status" | "sync" | "preview" | "stop_preview";
-
-/** Runs scripts/preview.ts, which prints one JSON line. Agents can change it, so it runs inside the fence. */
-async function preview(
-  args: string[],
-  home: string,
-  data?: string,
-): Promise<Record<string, unknown>> {
-  try {
-    const { stdout } = await run(
-      ...fenced(
-        process.execPath,
-        [
-          fileURLToPath(
-            new URL("../../../../scripts/preview.ts", import.meta.url),
-          ),
-          ...args,
-          "--home",
-          home,
-          "--agent",
-        ],
-        { outlives: true },
-      ),
-      {
-        cwd: DEVELOPMENT,
-        timeout: 20 * 60 * 1000,
-        ...(data === undefined
-          ? {}
-          : { env: { ...process.env, WORKSTATION_DATA: data } }),
-      },
-    );
-    return JSON.parse(stdout.trim().split("\n").at(-1) ?? "{}");
-  } catch (error) {
-    const out = (error as { stdout?: string }).stdout?.trim();
-    if (out) return JSON.parse(out.split("\n").at(-1) ?? "{}");
-    throw error;
-  }
-}
-
-/** One admin_dev action. `home` is the machine folder; `data` is the owner folder the running Core actually opened. */
-export async function devAction(
-  action: DevAction,
-  home: string,
-  data?: string,
-): Promise<string> {
+/** Where Workstation's development stands, or the main branch's new commits brought into its dev worktree. */
+export async function devAction(action: "status" | "sync"): Promise<string> {
   const dev = await existingDevWorktree(DEVELOPMENT);
-  const none = `No dev worktree: development happens in ${DEVELOPMENT}${(await mainTree(DEVELOPMENT)) === undefined ? "" : `, on its checked-out branch`}.`;
-  if (action === "sync") return dev === undefined ? none : syncDev(dev);
-  if (action === "stop_preview") {
-    const result = await preview(["stop"], home);
-    return result.stopped === true
-      ? "Preview stopped."
-      : "No preview was running.";
-  }
-  const tree = dev?.path ?? DEVELOPMENT;
-  if (action === "preview") {
-    // Inside the fence most of what is copied is not there, so Core copies it first.
-    await preview(["stop"], home);
-    await copyForPreview({ live: home, to: `${home}-try`, keys: false, data });
-    const result = await preview(
-      ["start", "--copied", "--tree", tree],
-      home,
-      data,
-    );
-    if (result.ok !== true)
-      return `The preview did not start: ${String(result.error)}`;
-    return [
-      `Preview running at ${String(result.url)} from ${tree}, on a copy of the data in ${String(result.home)}, without the owner's sign-ins and secrets: its agents answer from the built-in model. To try it with those, the owner runs \`node scripts/preview.ts start\`.`,
-      result.login === undefined
-        ? `No sign-in link: the owner gets one with \`WORKSTATION_HOME=${String(result.home)} workstation login\`.`
-        : `One-time sign-in link for the owner (5 minutes): ${String(result.login)}`,
-      "Project folders are the owner's real ones: what is done in them from the preview is real. Stop it with stop_preview.",
-    ].join("\n");
-  }
-  const state = dev === undefined ? undefined : await devState(dev);
-  const running = await preview(["status"], home).catch(() => ({}));
+  if (dev === undefined)
+    return `No dev worktree: development happens in ${DEVELOPMENT}${(await mainTree(DEVELOPMENT)) === undefined ? "" : `, on its checked-out branch`}.`;
+  if (action === "sync") return syncDev(dev);
+  const state = await devState(dev);
+  if (state === undefined) return `Dev worktree ${dev.path} on ${dev.branch}.`;
   return [
-    dev === undefined ? none : `Dev worktree ${dev.path} on ${dev.branch}.`,
-    state === undefined
-      ? ""
-      : `${state.ahead} commit${state.ahead === 1 ? "" : "s"} ahead of ${state.main}, ${state.behind} behind, ${state.uncommitted} uncommitted change${state.uncommitted === 1 ? "" : "s"}.`,
-    (running as { running?: boolean }).running === true
-      ? `Preview running at ${String((running as { url?: string }).url)}.`
-      : "No preview running.",
-  ]
-    .filter(Boolean)
-    .join("\n");
+    `Dev worktree ${dev.path} on ${dev.branch}.`,
+    `${state.ahead} commit${state.ahead === 1 ? "" : "s"} ahead of ${state.main}, ${state.behind} behind, ${state.uncommitted} uncommitted change${state.uncommitted === 1 ? "" : "s"}.`,
+  ].join("\n");
 }
 
 /** Whether there is a dev branch to merge. */

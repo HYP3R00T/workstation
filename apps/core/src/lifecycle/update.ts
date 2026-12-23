@@ -9,7 +9,9 @@
 // What agents wrote runs only inside the fence here, with only the build open to it, a home folder of its own and the
 // system's programs. Packages come from the app's own store, and pnpm holds them to the lockfile's checksums.
 //
-// Going back needs none of that: the version from before is still there. It works also when Core does not.
+//   5. Builds the desktop app of the same commit, if one is installed (desktop-build.ts).
+//
+// Going back needs none of that: the versions from before are still there. It works also when Core does not.
 import { execFileSync, spawn } from "node:child_process";
 import {
   chmodSync,
@@ -40,7 +42,9 @@ import { dataUserHome, type Home, writePrivateFile } from "../storage/home.ts";
 import { finished } from "../worktrees/finished.ts";
 import { isApp, pageProblem, point, startApp, writeCommand } from "./app.ts";
 import { makeBackup, prepareRestore } from "./backup.ts";
-import { matchDesktop, type Report } from "./desktop.ts";
+import { buildEnv, inBuild, inRepository, layOut } from "./build.ts";
+import { installedDesktop, matchDesktop, type Report } from "./desktop.ts";
+import { bringDesktop } from "./desktop-build.ts";
 import {
   dataFolderOf,
   fenceFor,
@@ -53,49 +57,7 @@ import {
 } from "./swap.ts";
 
 const KEEP = 3;
-const LONG = 30 * 60 * 1000;
 const MAIN = "main";
-
-/** The environment of a build: none of the owner's settings or programs, which agents can change. */
-const buildEnv = (app: App): Record<string, string> => ({
-  PATH: [
-    dirname(process.execPath),
-    dirname(app.pnpm),
-    ...["/usr/local/bin", "/usr/bin", "/bin"],
-  ].join(delimiter),
-  HOME: join(app.build, "home"),
-  TMPDIR: join(app.build, "tmp"),
-  LANG: "C.UTF-8",
-  CI: "true",
-  pnpm_config_store_dir: app.store,
-  ...Object.fromEntries(
-    ["HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY", "XDG_RUNTIME_DIR"].flatMap(
-      (name) => {
-        const value = process.env[name];
-        return value === undefined ? [] : [[name, value]];
-      },
-    ),
-  ),
-});
-
-/** Runs a program of a build, which may change only `open`. */
-const inBuild = (
-  app: App,
-  [program, ...args]: [string, ...string[]],
-  open: readonly string[],
-  options: { cwd?: string; env?: Record<string, string> } = {},
-): string =>
-  execFileSync(...fenced(program, args, { open }), {
-    encoding: "utf8",
-    stdio: ["ignore", "pipe", "pipe"],
-    maxBuffer: 64 * 1024 * 1024,
-    timeout: LONG,
-    cwd: options.cwd ?? app.root,
-    env: { ...buildEnv(app), ...options.env },
-  }).trim();
-
-const inRepository = (app: App, args: string[]) =>
-  inBuild(app, ["git", "--git-dir", app.repository, ...args], [app.repository]);
 
 /** The app of a machine folder, laid out when there is none, for building from `source`. */
 async function prepareApp(
@@ -211,27 +173,12 @@ async function build(
 ): Promise<string> {
   const folder = join(app.versions, commit.slice(0, 12));
   if (packageIn(folder)?.commit === commit) return folder;
-  const source = join(app.build, "source");
   rmSync(folder, { recursive: true, force: true });
-  rmSync(app.build, { recursive: true, force: true });
-  for (const path of [
-    ...[folder, source],
-    ...[join(app.build, "home"), join(app.build, "tmp")],
-  ])
-    mkdirSync(path, { recursive: true, mode: 0o700 });
+  mkdirSync(folder, { recursive: true, mode: 0o700 });
   try {
-    inBuild(
-      app,
-      [
-        ...["git", "--git-dir", app.repository, "--work-tree", source],
-        ...["checkout", "--force", commit, "--", "."],
-      ] as [string, ...string[]],
-      [app.build],
-      { env: { GIT_INDEX_FILE: join(app.build, "index") } },
-    );
+    const source = layOut(app, commit);
     const subject = inRepository(app, ["log", "-1", "--format=%s", commit]);
     for (const [program, ...args] of [
-      [app.pnpm, "install", "--frozen-lockfile", "--prefer-offline"],
       [app.pnpm, "--filter", "@workstation/web", "build"],
       [
         ...[process.execPath, "apps/core/src/cli/pack.ts", "--to", folder],
@@ -277,8 +224,8 @@ type Move = {
   data?: string | undefined;
 };
 
-/** The backup that was made when the app left a version: `commit` is that version's. */
-type Left = { commit: string; backup: string };
+/** What there was when the app left a version, whose commit it names: the backup made then, and the desktop app. */
+type Left = { commit: string; backup: string; desktop?: string | undefined };
 const leftFile = (app: App) => join(app.root, "left.json");
 
 /** Points the app at another version, with a backup to go back to, and has Core run from it. */
@@ -310,7 +257,7 @@ async function move(work: Move): Promise<{ problem?: string; said: string }> {
   if (!back && backup !== undefined && left !== undefined)
     await writePrivateFile(
       leftFile(app),
-      `${JSON.stringify({ commit: left, backup } satisfies Left)}\n`,
+      `${JSON.stringify({ commit: left, backup, desktop: installedDesktop(home)?.version } satisfies Left)}\n`,
     );
   if (core === undefined && !back) return { said: "" };
   if (work.data !== undefined)
@@ -374,7 +321,12 @@ async function settle(
           : ""
       }`,
     };
-  const desktop = await matchDesktop(home, report);
+  const left = readJson<Left>(leftFile(app));
+  const desktop = await matchDesktop(
+    home,
+    report,
+    left?.commit === next ? left.desktop : undefined,
+  );
   prune(app, [to, ...(from ? [from.folder] : [])]);
   const start =
     core === undefined && !back ? " Start it: workstation start" : "";
@@ -458,6 +410,21 @@ export async function update(
   want?: string,
   source = CODE,
   report: Report = () => {},
+): Promise<Outcome> {
+  const outcome = await updateCore(home, want, source, report);
+  if (!outcome.ok) return outcome;
+  // Last, and also when Core was new already: without it Core is as good, and the next update tries again.
+  const desktop = await bringDesktop(home, report);
+  return desktop === undefined
+    ? outcome
+    : { ...outcome, detail: `${outcome.detail} ${desktop}` };
+}
+
+async function updateCore(
+  home: Home,
+  want: string | undefined,
+  source: string,
+  report: Report,
 ): Promise<Outcome> {
   await fenceFor(home);
   const [app, about] = await prepareApp(home, source);

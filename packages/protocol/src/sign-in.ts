@@ -15,6 +15,8 @@ export const Session = z.object({
   expiresAt: z.number(),
   /** True for the browser asking. */
   current: z.boolean(),
+  /** The page is a preview's: a page on the owner's conversations, or a copy that they or an agent started. */
+  preview: z.enum(["page", "mine", "agent"]).optional(),
 });
 
 export type Session = z.infer<typeof Session>;
@@ -34,6 +36,6 @@ export const LoginFailure = z.enum([
 
 export type LoginFailure = z.infer<typeof LoginFailure>;
 
-/** `POST /api/session/page`: what the page sends with every change, in `x-workstation-page`. Given once per sign-in. */
-export const PageKey = z.object({ key: z.string() });
+/** `POST /api/session/page`: the key the page made, which it sends with every change in `x-workstation-page`. The first one holds. */
+export const PageKey = z.object({ key: z.string().min(32).max(200) });
 export type PageKey = z.infer<typeof PageKey>;

@@ -5,6 +5,7 @@ import { parseArgs } from "node:util";
 import { StorageTooNew } from "./conversation/host/open.ts";
 import { startCore } from "./core.ts";
 import { DEFAULT_PORT, originAt, PAGE_PORT } from "./shared/address.ts";
+import { COPY } from "./shared/copy.ts";
 import { forgetLittleMemory } from "./shared/little-memory.ts";
 import { APP } from "./storage/app.ts";
 import { CoreAlreadyRunning } from "./storage/lock.ts";
@@ -73,6 +74,11 @@ try {
       stop(signal);
     });
   };
+  // The Workstation that made the copy takes it away then (previews/copy.ts).
+  if (COPY !== undefined)
+    setInterval(() => {
+      if (core.unused()) stop("nobody uses it");
+    }, 60_000).unref();
   process.once("SIGINT", () => stop("SIGINT"));
   process.on("SIGTERM", () => drain("SIGTERM"));
   process.on("SIGUSR2", () => drain("SIGUSR2"));

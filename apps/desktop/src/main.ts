@@ -10,7 +10,7 @@
 //   spelling.ts   checks spelling, when the owner wants it
 //   guard.ts      holds a page to what it may reach (reach.ts)
 import { watch } from "node:fs";
-import { app, ipcMain, Menu, session } from "electron";
+import { app, ipcMain, Menu } from "electron";
 import { type Place, placeFrom, placeOf, ROUTE } from "./arguments.ts";
 import { type AboutApp, CHANNELS, type ScreenDeed } from "./bridge.ts";
 import { run, status } from "./command.ts";
@@ -30,7 +30,7 @@ import {
   settings,
   tidy,
 } from "./places.ts";
-import { checkSpelling, holdDictionaries } from "./spelling.ts";
+import { checkSpelling } from "./spelling.ts";
 import { CoreWindow } from "./window.ts";
 
 const VERSION = partIn(FOLDER)?.version ?? "0";
@@ -43,10 +43,10 @@ const owners = () => windows.get(undefined);
 function open(place: Place): void {
   const there = windows.get(place.address);
   if (there !== undefined) {
-    there.come(place.route);
+    there.come(place.route, place.entry);
     return;
   }
-  const made = new CoreWindow(place);
+  const made = new CoreWindow(place, open);
   windows.set(place.address, made);
   sayRunning(VERSION);
   made.window.once("closed", () => {
@@ -199,7 +199,6 @@ function begin(place: Place): void {
       CoreWindow.mustEnd = true;
       app.quit();
     });
-    holdDictionaries(session.defaultSession);
     answerPages();
     watchVersions();
     void openAsked(place);

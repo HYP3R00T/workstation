@@ -4,7 +4,9 @@ import type { PageKey, Session } from "@workstation/protocol";
 
 const KEPT = "workstation.page";
 
-function kept(): { session: string; key: string } | undefined {
+type Kept = { session: string; key: string; held?: boolean };
+
+function kept(): Kept | undefined {
   try {
     return JSON.parse(localStorage.getItem(KEPT) ?? "null") ?? undefined;
   } catch {
@@ -17,16 +19,32 @@ export const pageHeaders = (): Record<string, string> => ({
   "x-workstation-page": kept()?.key ?? "",
 });
 
-/** Takes the key of a sign-in the first time its page opens. False when another address has it. */
-export async function holdKey(session: Session): Promise<boolean> {
-  if (kept()?.session === session.id) return true;
-  const response = await fetch("/api/session/page", { method: "POST" });
+/**
+ * Has Core hold this page's key, the first time a sign-in's page opens. False when another address was first. The key is
+ * kept before Core hears of it, so a page that closes or reloads in between does not lose it, and with it the sign-in.
+ */
+export async function holdKey({ id }: Session): Promise<boolean> {
+  const before = kept();
+  if (before?.session === id && before.held) return true;
+  const mine: Kept =
+    before?.session === id ? before : { session: id, key: newKey() };
+  localStorage.setItem(KEPT, JSON.stringify(mine));
+  const response = await fetch("/api/session/page", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ key: mine.key } satisfies PageKey),
+  });
   if (response.ok) {
-    const { key } = (await response.json()) as PageKey;
-    localStorage.setItem(KEPT, JSON.stringify({ session: session.id, key }));
+    localStorage.setItem(KEPT, JSON.stringify({ ...mine, held: true }));
     return true;
   }
-  // Another tab of this address may have taken it a moment ago.
+  // Another tab of this address may have been first, a moment ago.
   await new Promise((done) => setTimeout(done, 500));
-  return response.status !== 409 || kept()?.session === session.id;
+  const now = kept();
+  return response.status !== 409 || (now?.session === id && now.held === true);
 }
+
+const newKey = () =>
+  Array.from(crypto.getRandomValues(new Uint8Array(32)), (byte) =>
+    byte.toString(16).padStart(2, "0"),
+  ).join("");

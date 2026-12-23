@@ -1,15 +1,17 @@
 // Which addresses a page in the app may load, and which go to the owner's browser. guard.ts holds the pages to it.
 
-/** Whether a request may leave: to `origin`, or to what is in the page or in the app itself. */
+/** Whether a request may leave: to `origin` or the `frame` in it, or to what is in the page or in the app itself. */
 export function mayLoad(
   url: string,
   origin: string | undefined,
   own: string,
+  frame?: string,
 ): boolean {
   if (!URL.canParse(url)) return false;
   const { protocol, host, origin: from } = new URL(url);
   if (protocol === "data:") return true;
   if (origin === undefined) return isOwn(url, own);
+  if (frame !== undefined && mayLoad(url, frame, own)) return true;
   if (protocol === "blob:") return from === origin || from === "null";
   if (protocol === "ws:") return `http://${host}` === origin;
   return from === origin || isOwn(url, own);

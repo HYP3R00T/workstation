@@ -2,7 +2,7 @@
 // things in it, and gives a picture, the words on it and the errors it logged. The browser signs in to Core with a
 // session that ends with the look, and one look runs at a time.
 import { setTimeout as delay } from "node:timers/promises";
-import type { Auth } from "../../auth/auth.ts";
+import { type Auth, cookieAt } from "../../auth/auth.ts";
 import type { ToolExecutionResult } from "../../engine/durable.ts";
 import { type Page, withPage } from "../../machine/chromium.ts";
 import { type Step, takeAll } from "../../machine/page-steps.ts";
@@ -186,7 +186,7 @@ export async function takeALook(
 
 /** Signs in to the web app for one look, as someone who leaves right after. */
 export const visitor =
-  (auth: Auth, url: () => string, cookie: () => string) =>
+  (auth: Auth, url: () => string, cookie: () => string, page: () => string) =>
   async (): Promise<Visit> => {
     const session = await auth.redeem(
       auth.issueCode("command").code,
@@ -195,7 +195,10 @@ export const visitor =
     if (!session.ok) throw new Error("Could not sign in to Workstation.");
     return {
       url: url(),
-      cookie: { name: cookie(), value: session.session },
-      leave: () => auth.revoke(session.id),
+      cookie: {
+        name: cookieAt(cookie(), new URL(url()).host, page()),
+        value: session.session,
+      },
+      leave: async () => void (await auth.revoke(session.id)),
     };
   };

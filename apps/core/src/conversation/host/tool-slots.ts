@@ -50,11 +50,7 @@ export function connectTools(
     makeFolder: (path) => host.folders.makeWorkspaceFolder(path),
     proposals: () => host.store.state.proposals ?? [],
     dev: async (action) => {
-      const said = await devAction(
-        action,
-        machineHome,
-        options.workstationHome,
-      );
+      const said = await devAction(action);
       if (action !== "status") return said;
       const last = await lastUpdate(resolveHome(machineHome));
       return last === undefined

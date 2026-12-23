@@ -46,14 +46,14 @@ export class Messages extends HostPart {
     // `#name text` becomes that agent (Be) or hands the text to it as a child (Ask); the model never sees the `#name`.
     // An answer on a card is data for the agent, not text that may hold a command.
     const { card } = message;
-    const hash =
-      card === undefined
-        ? await this.host.activeAgent.hashCommand(id, message)
-        : { changed: false, text: message.text, ask: undefined };
-    const expanded =
-      card === undefined
-        ? await this.host.skills.expandSkill(id, hash.text)
-        : undefined;
+    // Nor does what is written in a preview choose who answers, or with which tools.
+    const commands = card === undefined && from.source.kind !== "preview";
+    const hash = commands
+      ? await this.host.activeAgent.hashCommand(id, message)
+      : { changed: false, text: message.text, ask: undefined };
+    const expanded = commands
+      ? await this.host.skills.expandSkill(id, hash.text)
+      : undefined;
     const plain =
       card === undefined
         ? (expanded?.text ?? (hash.changed ? hash.text : undefined))

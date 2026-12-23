@@ -8,10 +8,12 @@ import { extname, join, normalize, sep } from "node:path";
 import type { LoginLink } from "@workstation/protocol";
 import {
   type Auth,
+  cookieAt,
   OWN_CLIENTS,
   PAGE_KEY,
   readCookie,
   SESSION_COOKIE,
+  type SessionInfo,
 } from "../auth/auth.ts";
 import type { Scheduler } from "../builtins/kernel.ts";
 import type { ConversationHost } from "../conversation/host.ts";
@@ -28,6 +30,7 @@ import {
   PreferencesError,
   type PreferencesStore,
 } from "../preferences/store.ts";
+import type { Previews } from "../previews/previews.ts";
 import type { BackgroundChoice } from "../providers/background.ts";
 import type { ExtraModelChoice } from "../providers/extra-models.ts";
 import type { ProviderHost } from "../providers/host.ts";
@@ -42,6 +45,14 @@ import type { Subscriptions } from "../usage/subscriptions.ts";
 import type { WidgetHost } from "../widgets/host.ts";
 import { FRAME_POLICY } from "./apart.ts";
 import type { Address } from "./listen.ts";
+import {
+  holdPage,
+  PREVIEW_COOKIE,
+  pageOrigin,
+  previewHost,
+  sendAround,
+  sendPageIn,
+} from "./preview-site.ts";
 import { Call, SENT } from "./router.ts";
 import { sendMedia } from "./routes/files.ts";
 import { apiRoutes } from "./routes.ts";
@@ -67,8 +78,10 @@ export type HttpOptions = {
   logs: string;
   /** The folder of the built web app, or undefined when another server (Vite) serves it. */
   webDist: string | undefined;
-  /** The session cookie's name: its own per Core port, so two Cores on one host keep separate sign-ins. */
+  /** The session cookie's name at the page's address: its own per machine folder (auth/auth.ts). */
   sessionCookie?: () => string;
+  /** The previews of changes to Workstation. */
+  previews?: Previews | undefined;
   /** Which origins may call Core, and where login links lead. */
   address: Pick<Address, "origins" | "page" | "lasting" | "showPage">;
   log: Logger;
@@ -127,11 +140,24 @@ export function createHandler(options: HttpOptions) {
     host !== undefined &&
     options.address.origins().some((origin) => new URL(origin).host === host);
 
-  const cookieName = () => options.sessionCookie?.() ?? SESSION_COOKIE;
+  const cookieName = (req: IncomingMessage) =>
+    cookieAt(
+      options.sessionCookie?.() ?? SESSION_COOKIE,
+      req.headers.host ?? "",
+      options.address.page,
+    );
+  const sessionOf = (req: IncomingMessage) =>
+    auth.session(readCookie(req.headers.cookie, cookieName(req)));
+  const streams = new Streams();
+  if (options.previews !== undefined)
+    options.previews.cut = (sessions) => {
+      for (const id of sessions) streams.close(id);
+    };
   const answerApi = apiRoutes(
     options,
-    new Streams(),
-    () => `${cookieName()}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0`,
+    streams,
+    (req) =>
+      `${previewHost(req.headers.host) === undefined ? cookieName(req) : PREVIEW_COOKIE}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0`,
   );
 
   async function login(
@@ -158,7 +184,7 @@ export function createHandler(options: HttpOptions) {
     res.writeHead(303, {
       location: "/",
       "cache-control": "no-store",
-      "set-cookie": `${cookieName()}=${result.session}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${maxAge}`,
+      "set-cookie": `${cookieName(req)}=${result.session}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${maxAge}`,
     });
     res.end();
     log.info(`signed in browser session ${result.id}`);
@@ -166,9 +192,7 @@ export function createHandler(options: HttpOptions) {
 
   /** Whether a request may be answered: a browser's only while the browser version is on. */
   const welcome = (req: IncomingMessage): boolean =>
-    webIsOn(options.machineHome) ||
-    auth.session(readCookie(req.headers.cookie, cookieName()))?.kind !==
-      undefined;
+    webIsOn(options.machineHome) || sessionOf(req)?.kind !== undefined;
 
   /** What only a program that can read the owner token may ask; false when it was refused. */
   function fromOwner(req: IncomingMessage, res: ServerResponse): boolean {
@@ -222,9 +246,19 @@ export function createHandler(options: HttpOptions) {
     );
     if (req.method === "GET" && media !== null)
       return studioMedia(req, res, url, media[1] ?? "", media[2] ?? "");
-    const session = auth.session(readCookie(req.headers.cookie, cookieName()));
+    const session = sessionOf(req);
     if (session === undefined)
       return sendError(res, 401, "Sign in with a login link first.");
+    return answerSigned(req, res, url, session);
+  }
+
+  /** Answers someone who is signed in; a change only to the page that holds the sign-in's key. */
+  async function answerSigned(
+    req: IncomingMessage,
+    res: ServerResponse,
+    url: URL,
+    session: SessionInfo,
+  ): Promise<void> {
     const key = req.headers[PAGE_KEY];
     if (
       req.method !== "GET" &&
@@ -238,6 +272,51 @@ export function createHandler(options: HttpOptions) {
       );
     const answer = await answerApi(new Call(req, res, url, session));
     if (answer !== SENT) sendJson(res, answer.status, answer.body);
+  }
+
+  /** A preview: the page round it, or the page of a changed folder in its frame (preview-site.ts). */
+  async function preview(
+    req: IncomingMessage,
+    res: ServerResponse,
+    at: NonNullable<ReturnType<typeof previewHost>>,
+  ): Promise<void> {
+    const shown = options.previews?.shown(at.id, res);
+    if (shown === undefined || at.port !== options.previews?.port)
+      return sendError(res, 404, "This preview has ended.");
+    if (!at.page) return sendAround(req, res, { ...at, name: shown.name });
+    if (!holdPage(req, res, at)) return;
+    const url = new URL(req.url ?? "/", "http://core.invalid");
+    const session = auth.session(
+      readCookie(req.headers.cookie, PREVIEW_COOKIE),
+      at.id,
+    );
+    if (url.pathname === "/login" && req.method === "GET") {
+      if (session !== undefined) return sendPageIn(res, undefined);
+      if (!auth.signIn.take())
+        return sendError(res, 429, "Too many sign-in attempts.");
+      const result = await auth.redeem(
+        url.searchParams.get("code") ?? "",
+        "A preview",
+        at.id,
+      );
+      return result.ok
+        ? sendPageIn(res, result.session)
+        : sendError(res, 401, "Open the preview again from Workstation.");
+    }
+    if (session !== undefined && !webIsOn(options.machineHome) && !session.kind)
+      return sendError(res, 403, WEB_OFF);
+    if (!/^\/api(\/|$)/.test(url.pathname))
+      return staticFile(req, res, url, shown.files);
+    if (session === undefined)
+      return sendError(res, 401, "Open the preview again from Workstation.");
+    const origin = req.headers.origin;
+    if (
+      origin === undefined
+        ? req.method !== "GET" || wantsSocket(req)
+        : origin !== pageOrigin(at.id, at.port)
+    )
+      return sendError(res, 403, "Requests from other sites are refused.");
+    return answerSigned(req, res, url, session);
   }
 
   /** A file a studio's frame shows, from the folders of the studio's own project. The frame has a key and no session. */
@@ -268,8 +347,8 @@ export function createHandler(options: HttpOptions) {
     req: IncomingMessage,
     res: ServerResponse,
     url: URL,
+    dist = options.webDist,
   ): Promise<void> {
-    const dist = options.webDist;
     if (dist === undefined || (req.method !== "GET" && req.method !== "HEAD")) {
       res.writeHead(404, { "content-type": "text/plain; charset=utf-8" });
       res.end(
@@ -289,7 +368,11 @@ export function createHandler(options: HttpOptions) {
     const found = await stat(path).catch(() => undefined);
     // An unknown path is a page of the app: serve the app and let it decide.
     if (found === undefined || !found.isFile()) path = join(dist, "index.html");
-    if (path === join(dist, "index.html") && !welcome(req)) {
+    if (
+      dist === options.webDist &&
+      path === join(dist, "index.html") &&
+      !welcome(req)
+    ) {
       res.writeHead(403, { "content-type": "text/plain; charset=utf-8" });
       return void res.end(`${WEB_OFF}\n`);
     }
@@ -332,6 +415,8 @@ export function createHandler(options: HttpOptions) {
       "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; frame-ancestors 'none'",
     );
     try {
+      const at = previewHost(req.headers.host);
+      if (at !== undefined) return await preview(req, res, at);
       if (!hostAllowed(req.headers.host))
         return sendError(
           res,

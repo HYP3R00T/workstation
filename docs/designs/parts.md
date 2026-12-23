@@ -44,7 +44,7 @@ A program that finds no command there installs it like this:
 
 The desktop app does this on its first screen when it was made as an installer: `core.json` beside its program holds the package's `url`, `sha256` and `size`. That is a file apart from the desktop app itself, because the package names the app's checksum and the installer the package's, and two files cannot each hold the other's. Once Workstation runs, the installer puts the desktop app that belongs to it in its place, and goes over to that one.
 
-There is no address to get either from yet. From the source it is `mise run app:install`, which brings no desktop app.
+There is no address to get either from yet. From the source it is `mise run app:install`, which brings no desktop app; `workstation desktop install` then builds that of the same commit.
 
 ## The command, for a program
 
@@ -89,20 +89,21 @@ node apps/desktop/scripts/pack.ts --to <another folder> --core <the package's fi
 - **Signing in.** It runs `workstation login --for desktop --json` and opens the link in its window, which gives it a session of its own. That goes on when the browser version is off, and when Core starts again. When Core answers 401 to the page, or 409 as it asks for its key (`/api/session/page`), it does the same once more. A 403 is not a reason: Core also says that to refuse one thing, and signing in loads the page anew. After the owner signs out it waits for them to ask. No browser can claim that kind of sign-in: only who reads the owner token gets such a link, and agents cannot.
 - **What it keeps** goes in `core/desktop/`, all of it, because its cookies are a sign-in. It opens no debugging port, and starts with none of Chromium's or Node's switches ([Safety](safety.md#the-desktop-app)).
 - **Versions.** The app and Core each state `protocol`. When they differ, the command says which is older and does not open it, and the app says the same when it finds out itself.
-- **Updates.** `workstation update` puts the new version beside the one that runs and moves `current`. The app watches that link, says that a new version is ready, and starts again only when the owner chooses. The one from before stays until the next update.
+- **Updates.** `workstation update` puts the new version beside the one that runs and moves `current`. The app watches that link, says that a new version is ready, and starts again only when the owner chooses. The one from before stays until the next update, and one that is still open as long as it is, so `back` brings both back.
 
 A missing or broken desktop app is never an error for Core.
 
-`workstation update` builds Core's package from source, without a desktop app, so the one that is installed stays as it is until packages can be downloaded.
+Until there are releases, an update builds both from the source: Core first, and once that runs the desktop app of the same commit, if one is installed (`lifecycle/desktop-build.ts`). When that fails, Core is as new as it is, the command says so, and the next update tries again. The first build of each version of Electron downloads about 120 MB, which is kept in `app/from-source/store/electron`. The app's file stays with the version it belongs to, about as much again.
 
 ### Its window
 
 - **Before there is a page** it shows its own first screen: Install when there is no Workstation, Start when it is stopped, and what is wrong with what to do. When Core goes away while the page is open the same screen comes after 15 seconds, and the page comes back by itself with Core.
 - **Keys** a browser would keep for itself reach the page, as commands like any other (`app/window-commands.ts` in the page): a new conversation, the next and the one before, closing what is in front. They exist only in the desktop app.
-- **The page knows the app** through `window.workstationDesktop` (`src/bridge.ts`), which tells the app's version and has three switches: use the graphics card, check spelling, and start again. A preview's page has them too, and the app refuses it.
+- **The page knows the app** through `window.workstationDesktop` (`src/bridge.ts`), which tells the app's version and has three switches: use the graphics card, check spelling, and start again. A preview's page gets no answer from it.
 - **Finding text** with Ctrl+F is Chromium's own search, with a bar of the app over the page in the page's colours. The bar is a page of its own, or the search would find what is typed in it, and exists only while it is open.
 - **Spelling** is checked when the owner turns on Preferences › Appearance › Spell check. Suggestions are in the menu of the right mouse button. The dictionary, half a megabyte for a language, comes from Google's servers the first time (`redirector.gvt1.com`), and stays in `core/desktop`. Until then Chromium is given an address where nothing answers, because it gets a dictionary with its first page whatever its switch says. Checking showed no more memory than not checking.
 - **Files that were not sent** are lost with the page, so closing or reloading asks first. `workstation desktop close` does not ask: nobody may be there.
+- **A preview** opens in a window of its own with a bar that says so, from Open preview in Preferences, by its link that signs in once. Agents wrote that page, so it may ask for nothing: no microphone, notifications, full screen, downloads or second window. Links there open nothing, because an address in the owner's browser can carry away what the page read, and calls between browsers are off, as the session's rules do not see them. What it stores is in memory and goes with the window. A changed page that tries such a call ends, which shows as "The page stopped".
 - **The graphics card is off** unless the owner turns it on in Preferences: it costs about 100 MB.
 
 ## Memory
@@ -124,3 +125,14 @@ Studios that nothing needs have no process: [Studios](studios.md#resting). With 
 `workstation web off` closes 5173, ends every open line and refuses browsers' sign-ins at Core's own address too. The command, the terminal chat, a desktop app and Core's own looks at a studio's screen go on, because each signed in as what it is. The switch stays as it is after a restart.
 
 Core serves the page itself. A web server apart from it would cost a Node of its own, about 50 MB, to save nothing: files are read when they are asked for.
+
+## Previews
+
+A change is tried beside the Workstation that runs, which makes the preview, serves or starts it, and takes it away. Any folder with Workstation's source will do, such as a worktree.
+
+- **A page.** `workstation preview [folder]`, or Page in Preferences › About, builds the folder's web app inside the fence and serves it from the Core that runs, at a name of its own on the same port. It shows the owner's conversations live. They can read and chat there; everything else is refused by Core ([Safety](safety.md)).
+- **A whole copy.** With `--core`, or Whole copy, for a change to Core: a second Workstation on a copy of the data, at `preview.localhost` on a port of its own, with a mark on its page. One that an agent starts has no sign-ins and answers from the scripted model. The owner's has their sign-ins and spends from their plans. Project folders are the real ones in both.
+
+Both open through a link that works once and signs in by itself. Agents never get that link: `admin_dev` gives them the address of the button. A preview that nobody has used for half an hour ends, or after twelve hours with its page left open. `core/previews` and the folders of the copies go with it. Pages also end when Core stops; a copy goes on, and Core takes it up again when it starts.
+
+A browser sends a cookie to every port of a host. So each address has a cookie name of its own (`cookieAt` in `auth/auth.ts`), and a sign-in at a second one leaves the first alone.

@@ -28,6 +28,8 @@ export function deedOf({ key, control, alt, shift }: Key): Deed | undefined {
 export function bringKeys(
   window: BaseWindow,
   page: WebContents,
+  /** Whether links to elsewhere may be opened: not in a preview. */
+  hasLinks: boolean,
   /** How far down the window the page begins. */
   top: number,
   on: { find: () => void; reload: () => void },
@@ -50,7 +52,7 @@ export function bringKeys(
   // Not there when the page shows a menu of its own.
   page.on("context-menu", (_event, at) => {
     const items: MenuItemConstructorOptions[] = spellingItems(page, at);
-    if (isOutside(at.linkURL))
+    if (hasLinks && isOutside(at.linkURL))
       items.push(
         { label: "Open link", click: () => openOutside(at.linkURL) },
         { label: "Copy link", click: () => clipboard.writeText(at.linkURL) },

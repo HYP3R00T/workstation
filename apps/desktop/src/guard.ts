@@ -1,7 +1,9 @@
 // What a page in the app may reach and ask for: its own Workstation and nothing else. The page is the owner's, but it
 // shows what agents write, and here a mistake in it would have the owner's sign-in.
 import { type Session, shell, type WebContents } from "electron";
+import { frameOf, type Place, previewIn } from "./arguments.ts";
 import { isOutside, mayLoad } from "./reach.ts";
+import { holdDictionaries } from "./spelling.ts";
 
 /** What the page uses: the notifications of Preferences, copying, dictation and keeping the screen on. */
 const ALLOWED = new Set([
@@ -15,15 +17,36 @@ export function openOutside(url: string): void {
   if (isOutside(url)) void shell.openExternal(url);
 }
 
-/** Holds a session to one Workstation, whose address `origin` gives once it is known. */
+/**
+ * Holds a session to one Workstation, whose address `origin` gives once it is known. In a preview agents wrote the page,
+ * so there it may ask for nothing: not the microphone, and not the full screen, where it would hide the app's bar.
+ */
 export function guardSession(
   session: Session,
   origin: () => string | undefined,
   own: string,
+  isPreview: boolean,
 ): void {
+  holdDictionaries(session);
   session.webRequest.onBeforeRequest((details, answer) =>
-    answer({ cancel: !mayLoad(details.url, origin(), own) }),
+    answer({
+      cancel: !mayLoad(
+        details.url,
+        origin(),
+        own,
+        isPreview ? frameOf(origin() ?? "http://none") : undefined,
+      ),
+    }),
   );
+  if (isPreview) {
+    session.setPermissionRequestHandler((_page, _what, answer) =>
+      answer(false),
+    );
+    session.setPermissionCheckHandler(() => false);
+    session.setDevicePermissionHandler(() => false);
+    session.on("will-download", (event) => event.preventDefault());
+    return;
+  }
   const isPage = (url: string | undefined) =>
     url !== undefined && URL.canParse(url) && new URL(url).origin === origin();
   session.setPermissionRequestHandler((_page, what, answer, details) => {
@@ -47,10 +70,33 @@ export function guardSession(
   session.setDevicePermissionHandler(() => false);
 }
 
-/** Keeps a page at its Workstation; links to elsewhere open in the owner's browser. */
+/**
+ * Keeps a preview at its Workstation, with no way out: an address the owner's browser opens can carry away what the page
+ * read, and a second window would not have the app's bar.
+ */
+export function guardPreview(
+  page: WebContents,
+  origin: () => string | undefined,
+): void {
+  const stay = (event: { preventDefault(): void; url: string }) => {
+    if (!URL.canParse(event.url) || new URL(event.url).origin !== origin())
+      event.preventDefault();
+  };
+  page.on("will-navigate", stay);
+  page.on("will-redirect", (event) => {
+    if (event.isMainFrame) stay(event);
+  });
+  page.on("will-attach-webview", (event) => event.preventDefault());
+  page.setWindowOpenHandler(() => ({ action: "deny" }));
+  // Calls between browsers go round the session's rules.
+  page.setWebRTCIPHandlingPolicy("disable_non_proxied_udp");
+}
+
+/** Keeps a page at its Workstation; links to elsewhere open in the owner's browser, and to a preview in the app. */
 export function guardPage(
   page: WebContents,
   origin: () => string | undefined,
+  onPreview: (place: Place) => void,
 ): void {
   const here = (url: string) =>
     URL.canParse(url) && new URL(url).origin === origin();
@@ -71,10 +117,12 @@ export function guardPage(
         action: "allow",
         overrideBrowserWindowOptions: { autoHideMenuBar: true },
       };
-    openOutside(url);
+    const preview = previewIn(url);
+    if (preview === undefined) openOutside(url);
+    else onPreview(preview);
     return { action: "deny" };
   });
   page.on("did-create-window", (window) =>
-    guardPage(window.webContents, origin),
+    guardPage(window.webContents, origin, onPreview),
   );
 }

@@ -10,6 +10,7 @@ import type { z } from "zod";
 import type { SessionInfo } from "../auth/auth.ts";
 import { RequestError } from "../shared/errors.ts";
 import type { HttpOptions } from "./handler.ts";
+import { FOR_PREVIEWS, NOT_IN_PREVIEW } from "./preview-site.ts";
 import { parse, readBytes, readJson, type Streams } from "./wire.ts";
 
 /** The handler wrote the response itself. */
@@ -110,6 +111,8 @@ type Values<Path> = Path extends `${string}:${infer Name}/${infer Rest}`
 
 type Route = {
   method: string;
+  /** As it was written. */
+  name: string;
   path: RegExp;
   numbers: boolean[];
   status: number;
@@ -136,7 +139,7 @@ export type Api = {
   ) => void;
   options: HttpOptions;
   streams: Streams;
-  clearCookie: () => string;
+  clearCookie: (req: IncomingMessage) => string;
   /** The project with this ID, or a 404. */
   projectOf: (id: string) => Project;
 };
@@ -153,6 +156,7 @@ export function routeList(): { routes: Route[]; on: Api["on"] } {
     const names = path.match(/:\w+/g) ?? [];
     routes.push({
       method,
+      name: `${method} ${path}`,
       path: new RegExp(
         `^${path.replace(/:\w+/g, (name) => (name === ":n" ? "(\\d+)" : "([^/]+)"))}$`,
       ),
@@ -174,6 +178,8 @@ export async function answer(
     if (route.method !== call.req.method) continue;
     const match = route.path.exec(path);
     if (match === null) continue;
+    if (call.session.preview !== undefined && !FOR_PREVIEWS.has(route.name))
+      throw new RequestError(403, NOT_IN_PREVIEW);
     const values = route.numbers.map((number, index) =>
       number ? Number(match[index + 1]) : match[index + 1],
     );

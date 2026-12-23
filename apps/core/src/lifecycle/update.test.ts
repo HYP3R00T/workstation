@@ -7,6 +7,7 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { createServer } from "node:net";
@@ -15,8 +16,10 @@ import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
 import { fenced, openFence } from "../fence/fence.ts";
 import { appAt, packageIn, versionAt } from "../storage/app.ts";
+import { downloadOf } from "../storage/download.ts";
 import { resolveHome } from "../storage/home.ts";
 import { startApp } from "./app.ts";
+import { installDesktop, installedDesktop } from "./desktop.ts";
 import { runningCore, stopCore } from "./swap.ts";
 import { goBack, update } from "./update.ts";
 
@@ -84,8 +87,24 @@ chmodSync(join(to, "bin/workstation"), 0o755);
 writeFileSync(join(to, "package.json"), JSON.stringify({ type: "module", format: 1, version: "1.0.0", commit: commit.slice(9), subject: subject.slice(10), builtAt: new Date().toISOString() }));
 `;
 
+/** Its desktop app, packed the same way: a file that names its version. */
+const APP = (version: string) => `
+import { execFileSync } from "node:child_process";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+const to = process.argv[3];
+mkdirSync(join(to, "app"), { recursive: true });
+writeFileSync(join(to, "app/open"), "");
+writeFileSync(join(to, "app/part.json"), JSON.stringify({ name: "desktop", version: "${version}", protocol: 1, platform: process.platform, arch: process.arch, program: "open" }));
+execFileSync("tar", ["-C", to, "-czf", join(to, "app.tar.gz"), "app"]);
+`;
+
 /** Commits a version of it; its page says \`name\`. */
-function commit(name: string, build = "mkdir -p dist && cp page/* dist/") {
+function commit(
+  name: string,
+  build = "mkdir -p dist && cp page/* dist/",
+  desktop?: string,
+) {
   const put = (path: string, text: string) => {
     mkdirSync(join(repo, path, ".."), { recursive: true });
     writeFileSync(join(repo, path), text);
@@ -105,6 +124,7 @@ function commit(name: string, build = "mkdir -p dist && cp page/* dist/") {
   );
   put("apps/web/page/index.html", '<script src="/app.js"></script>');
   put("apps/web/page/app.js", `"${name}"`);
+  if (desktop !== undefined) put("apps/desktop/scripts/pack.ts", desktop);
   git("add", "-A");
   git("commit", "-q", "-m", name);
   return git("rev-parse", "HEAD");
@@ -234,5 +254,42 @@ describe("the app", { skip }, () => {
     assert.equal(outcome.ok, true, outcome.detail);
     assert.doesNotMatch(readFileSync(home.command, "utf8"), /planted/);
     assert.equal(existsSync(join(app.versions, one.slice(0, 12), "x")), false);
+  });
+
+  test("brings an installed desktop app along, and back", async () => {
+    const script = join(base, "app.ts");
+    writeFileSync(script, APP("0"));
+    execFileSync(process.execPath, [script, "--to", join(base, "first")]);
+    // A link where the entry goes leads it nowhere else.
+    const held = join(base, "held");
+    writeFileSync(held, "as it was");
+    symlinkSync(held, home.launcher);
+    await installDesktop(home, downloadOf(join(base, "first/app.tar.gz")));
+    assert.equal(readFileSync(held, "utf8"), "as it was");
+    const desktop = () => installedDesktop(home)?.version;
+    assert.equal(desktop(), "0");
+
+    const next = commit("with-app", undefined, APP("1"));
+    const moved = await update(home);
+    assert.equal(moved.ok, true, moved.detail);
+    assert.match(moved.detail, /desktop app is new too/);
+    assert.equal(desktop(), "1");
+
+    // That version named no desktop app; what was there with it comes back.
+    assert.equal((await goBack(home)).ok, true);
+    assert.equal(desktop(), "0");
+    assert.equal((await update(home)).ok, true);
+    assert.equal(current(), next);
+    assert.equal(desktop(), "1");
+
+    // Core never waits for it.
+    const bare = commit("no-app", undefined, "process.exit(1)");
+    const alone = await update(home);
+    assert.equal(alone.ok, true, alone.detail);
+    assert.match(alone.detail, /desktop app stays at 1/);
+    assert.equal(current(), bare);
+    assert.match((await update(home)).detail, /up to date.*stays at 1/s);
+    assert.equal((await goBack(home)).ok, true);
+    assert.equal(desktop(), "1");
   });
 });

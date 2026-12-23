@@ -16,8 +16,9 @@
 // are the owner's real ones: what a preview agent changes there is real. Prints one JSON line.
 //
 // Started by an agent (`--agent`, or from an agent's shell) the copy is `<home>-try` instead, without the sign-ins,
-// secrets and yeses, and its Core runs inside the fence (docs/designs/safety.md). So does this script when admin_dev runs
-// it, as agents can change it; Core then makes the copy first (`--copied`).
+// secrets and yeses, on the scripted model. What it builds and runs is inside the fence (docs/designs/safety.md). So is
+// this script when Core runs it for an agent; Core then makes the copy first (`--copied`). A copy does nothing by itself
+// and ends when nobody uses it (shared/copy.ts), and Core takes it away then (previews/copy.ts).
 //
 // `--empty` is for drills: a Core with an empty home of its own (`<home>-empty`, wiped on each start), nothing of the
 // owner's copied, and the scripted stub model. It runs beside a normal preview; pass `--empty` to stop it as well.
@@ -36,6 +37,7 @@ import { basename, dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { fenced, openFence } from "../apps/core/src/fence/fence.ts";
 import { guard, readOpen } from "../apps/core/src/fence/guard.ts";
+import { COPY_NAME } from "../apps/core/src/shared/copy.ts";
 import {
   dataUserHome,
   guardedOf,
@@ -130,18 +132,21 @@ function defaultTree(): string {
   return existsSync(join(dev, ".git")) ? dev : top;
 }
 
-/** The command line for the code of `tree`: kept from the owner's own Core when an agent started this. */
+/** The command line for the code of `tree`, which agents wrote: kept from the owner's own Core. */
 async function apart(
   command: string,
   args: string[],
 ): Promise<[string, string[]]> {
-  if (!forAgent) return [command, args];
   const machine = resolveHome(live);
   guard(
     guardedOf(machine, await resolveDataFolder(machine, dataUserHome(machine))),
   );
   await openFence();
-  return fenced(command, args, { outlives: true });
+  // The owner's own copy is out of agents' reach, but not out of its own.
+  return fenced(command, args, {
+    outlives: true,
+    open: forAgent ? [] : [preview],
+  });
 }
 
 /** Whether nothing listens on `port` at Core's address. */
@@ -228,7 +233,8 @@ async function start(): Promise<void> {
         WORKSTATION_DATA: "",
         WORKSTATION_CORE_PORT: String(port),
         WORKSTATION_NO_RESUME: "1",
-        WORKSTATION_SCRIPTED: empty ? "1" : "",
+        WORKSTATION_SCRIPTED: empty || forAgent ? "1" : "",
+        WORKSTATION_COPY: empty || forAgent ? "agent" : "mine",
       },
     },
   );
@@ -278,7 +284,10 @@ async function loginLink(url: string): Promise<string | undefined> {
     headers: { authorization: `Bearer ${await token()}` },
   });
   if (!response.ok) return undefined;
-  return ((await response.json()) as { url: string }).url;
+  // By a name of its own, as a browser sends what it keeps for a name to every port.
+  const link = new URL(((await response.json()) as { url: string }).url);
+  link.hostname = COPY_NAME;
+  return link.href;
 }
 
 try {

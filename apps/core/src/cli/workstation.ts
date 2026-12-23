@@ -33,6 +33,8 @@ workstation open             open it in the browser, signed in
 workstation login            print a link to sign in with
 workstation web on | off     the browser version; Workstation works on without it
 workstation desktop open | close | install | remove
+workstation preview [folder] try a change to its page beside it; --core for a whole copy
+workstation preview stop
 workstation chat ["message"] talk with Athena here
 workstation update [commit]
 workstation back [--data]    the version from before, and the data from then
@@ -61,6 +63,7 @@ const option = (name: string): string | undefined => {
 const chats = args[0] === "chat";
 const json = !chats && flag("json");
 const yes = !chats && flag("yes");
+const whole = !chats && flag("core");
 /** For opening: the page in the app, which Workstation, and for `login` who signs in. */
 const [route, address, kind] = chats
   ? []
@@ -225,7 +228,29 @@ async function install(): Promise<void> {
   if (await start()) started();
 }
 
+/** Asks before the desktop app is fetched; false also when there is none. */
+async function askForDesktop(first = ""): Promise<boolean> {
+  const { ELECTRON_MB, mustBuildDesktop } = await import(
+    "../lifecycle/desktop-build.ts"
+  );
+  const building = mustBuildDesktop(home);
+  if (!building && desktopDownload(home) === undefined) {
+    fail(`${first} There is none to download yet.`.trim());
+    return false;
+  }
+  return ask(
+    `${first} ${building ? `Build it here? It downloads about ${ELECTRON_MB} MB once.` : "Download it?"}`.trim(),
+  );
+}
+
 async function getDesktop(): Promise<boolean> {
+  const { buildDesktop, mustBuildDesktop } = await import(
+    "../lifecycle/desktop-build.ts"
+  );
+  if (mustBuildDesktop(home)) {
+    if (!json) say("Building it. The first time takes some minutes.");
+    await buildDesktop(home, report);
+  }
   const from = desktopDownload(home);
   if (from === undefined) {
     fail("There is no desktop app to download yet.");
@@ -243,9 +268,7 @@ async function desktop(what = "open"): Promise<void> {
     case "open": {
       const page = route ?? rest[1];
       if (installedDesktop(home) === undefined) {
-        if (desktopDownload(home) === undefined)
-          return fail("No desktop app found. There is none to download yet.");
-        if (!(await ask("No desktop app found. Download it?"))) return;
+        if (!(await askForDesktop("No desktop app found."))) return;
         if (!(await getDesktop())) return;
       }
       await openDesktop(home, {
@@ -264,7 +287,7 @@ async function desktop(what = "open"): Promise<void> {
         return say(`The desktop app ${here.version} is installed.`, {
           version: here.version,
         });
-      if (await ask("Download the desktop app?")) await getDesktop();
+      if (await askForDesktop()) await getDesktop();
       return;
     }
     case "remove":
@@ -325,6 +348,19 @@ async function run(): Promise<void> {
     }
     case "desktop":
       return desktop(rest[0]);
+    case "preview": {
+      const { endPreviews, makePreview } = await import("./preview.ts");
+      if (rest[0] === "stop") {
+        const ended = await endPreviews();
+        return say(ended === 0 ? "No preview is open." : "Ended.", { ended });
+      }
+      if (!whole && !webIsOn(home.root))
+        return fail("The browser version is off: workstation web on");
+      if (!json) say("Making it. The first time takes some minutes.");
+      const link = await makePreview(rest[0], whole ? "core" : "page");
+      if (!json && show(link)) return say("Opened.");
+      return say(`Open this once, within 5 minutes:\n${link}`, { url: link });
+    }
     case "install":
       return install();
     case "back":

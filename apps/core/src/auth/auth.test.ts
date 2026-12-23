@@ -77,8 +77,8 @@ test("a revoked session stops working, also after a restart", async () => {
     const two = await auth.redeem(auth.issueCode().code, "two");
     assert.ok(one.ok && two.ok);
     if (!one.ok || !two.ok) return;
-    assert.equal(await auth.revoke(one.id), true);
-    assert.equal(await auth.revoke(one.id), false);
+    assert.deepEqual(await auth.revoke(one.id), [one.id]);
+    assert.deepEqual(await auth.revoke(one.id), []);
     assert.equal(auth.isSession(one.session), false);
     assert.equal(auth.isSession(two.session), true);
     const reopened = await Auth.open(paths);
@@ -109,8 +109,11 @@ test("a stolen cookie reads, and changes nothing", async () => {
   const scripted = await scriptedCore();
   try {
     const { core, cookie, request } = scripted;
-    const page = await request<{ key: string }>("POST", "/api/session/page");
-    assert.equal(page.status, 200);
+    const key = "k".repeat(64);
+    const hold = (key: string) => request("POST", "/api/session/page", { key });
+    assert.ok((await hold(key)).status < 300);
+    // A page that went away before it heard the answer asks again.
+    assert.ok((await hold(key)).status < 300);
     // What a server on another port gets when the person opens its page.
     const change = (key?: string) =>
       fetch(`${core.url}/api/sections`, {
@@ -124,12 +127,13 @@ test("a stolen cookie reads, and changes nothing", async () => {
       });
     assert.equal((await change()).status, 403);
     assert.equal((await change("guessed")).status, 403);
-    assert.equal((await request("POST", "/api/session/page")).status, 409);
-    assert.notEqual((await change(page.body.key)).status, 403);
+    assert.equal((await hold("t".repeat(64))).status, 409);
+    assert.equal((await change("t".repeat(64))).status, 403);
+    assert.notEqual((await change(key)).status, 403);
     assert.equal((await request("GET", "/api/session")).status, 200);
     // The key is on disk only as a hash, and still holds after a restart.
     const stored = await readFile(core.home.sessions, "utf8");
-    assert.equal(stored.includes(page.body.key), false);
+    assert.equal(stored.includes(key), false);
     assert.match(stored, /"page":/);
   } finally {
     await scripted.close();

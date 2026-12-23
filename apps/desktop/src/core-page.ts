@@ -8,7 +8,10 @@ import { signInLink } from "./command.ts";
 const GONE_AFTER_MS = 15_000;
 
 const answers = (origin: string): Promise<boolean> =>
-  fetch(origin, { signal: AbortSignal.timeout(3000) }).then(
+  // By number: Node may not know the names that browsers find on this computer.
+  fetch(`http://127.0.0.1:${new URL(origin).port}`, {
+    signal: AbortSignal.timeout(3000),
+  }).then(
     () => true,
     () => false,
   );
@@ -22,6 +25,8 @@ export class CorePage {
   /** Signed in again since Core last took the sign-in. A second time would go round in circles. */
   #tried = false;
   #signingIn = false;
+  /** It came by a link. Once that sign-in is gone, only the owner's page has another. */
+  #entered = false;
   #gone: NodeJS.Timeout | undefined;
 
   constructor(
@@ -48,6 +53,18 @@ export class CorePage {
     else await this.#signIn(at);
   }
 
+  /** Opens a preview by its link, which signs in by itself. */
+  enter(origin: string, path: string): void {
+    this.origin = origin;
+    this.#entered = true;
+    this.#load(`${origin}${path}`);
+  }
+
+  /** Whether the Core that shows this page is there. */
+  async lives(): Promise<boolean> {
+    return this.origin !== undefined && (await answers(this.origin));
+  }
+
   /** Goes to a page of the app that is already open. */
   go(route: string): void {
     if (this.origin !== undefined) this.#load(pageAt(this.origin, route));
@@ -68,6 +85,7 @@ export class CorePage {
 
   async #signIn(at: string): Promise<void> {
     if (this.#signingIn || this.origin === undefined) return;
+    if (this.#entered) throw new Error("Open this preview from Workstation.");
     this.#signingIn = true;
     try {
       const link = await signInLink(this.origin, this.#address);

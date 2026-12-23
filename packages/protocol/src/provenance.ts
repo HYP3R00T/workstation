@@ -7,9 +7,10 @@ import { z } from "zod";
 /**
  * Who sent a message: the owner, another agent (a coordinator, a parent, a worker), Core itself, a schedule, or a
  * studio. A studio's code may have been written by an agent, so its messages are information, never the owner's word.
+ * So is the page of a preview, a change to Workstation that is tried: what comes from there is no word of theirs either.
  */
 export const MessageSource = z.object({
-  kind: z.enum(["owner", "agent", "system", "schedule", "studio"]),
+  kind: z.enum(["owner", "agent", "system", "schedule", "studio", "preview"]),
   /** A stable name for the sender where it has one: a schedule's ID, an agent's conversation as text. */
   id: z.string().optional(),
   /** What the owner calls it: the coordinator's name, a schedule's title. */
@@ -43,6 +44,8 @@ export const WakeReason = z.enum([
   "notice",
   /** A studio sent it something: the owner's gesture there, or the studio's own event. */
   "studio_event",
+  /** Written in a preview of a change to Workstation. */
+  "preview_message",
 ]);
 export type WakeReason = z.infer<typeof WakeReason>;
 
@@ -78,6 +81,7 @@ export function trustOf(source: MessageSource): MessageTrust {
     case "owner":
       return "owner";
     case "agent":
+    case "preview":
       return "peer";
     default:
       return "system";
@@ -96,4 +100,10 @@ export function provenance(
 export const OWNER_MESSAGE: Provenance = provenance(
   { kind: "owner" },
   "owner_message",
+);
+
+/** Written in a preview: most likely by the owner, but its page is code that an agent wrote. */
+export const PREVIEW_MESSAGE: Provenance = provenance(
+  { kind: "preview" },
+  "preview_message",
 );

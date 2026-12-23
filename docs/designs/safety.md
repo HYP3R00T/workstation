@@ -23,7 +23,16 @@ When a command fails for one of these reasons, its output says so and tells the 
 
 The file tools run in Core itself, so they are guarded there (`guard.ts`, `engine/fenced-env.ts`): the file is opened first and then checked where it really is, so a link that changes in between leads nowhere. The same guard holds for what Core reads from a place an agent can write, such as a skill, an `AGENTS.md` or a studio's code while it is built. A studio's stylesheet cannot name a Tailwind plugin, which would be a script running in Core.
 
-A preview an agent starts (`admin_dev`, or `scripts/preview.ts` in its shell) runs code the agent wrote, and so does the script itself. Core makes it a copy of the data without sign-ins, secrets and yeses, in `~/.workstation-try`, and everything else happens inside the fence. The owner's own `node scripts/preview.ts start` has everything.
+A preview an agent starts (`admin_dev`, or `scripts/preview.ts` in its shell) runs code the agent wrote, and so does the script itself. Core makes it a copy of the data without sign-ins, secrets and yeses, in `~/.workstation-try`, and everything else happens inside the fence. The owner's own (`workstation preview --core`, the button in Preferences › About, or the script) runs inside the fence too, and has their sign-ins without what renews them: a provider ends the old one at each renewal, so a copy that renews would sign the real Workstation out.
+
+The page of a preview (`workstation preview`) is an agent's code on the owner's real conversations, so Core treats it as a stranger's:
+
+- It has a host of its own on Core's port, `page.<id>.localhost`, and no other sign-in of Workstation's is sent there. Its own works nowhere else, ends with the sign-in that opened it, and is not kept over a restart.
+- Core refuses every route that is not listed in `FOR_PREVIEWS` (`http/preview-site.ts`). The page reads along and chats. Answers on cards, sign-ins, secrets, settings, files that change and studios' own routes are not on the list, and a route made later is not either.
+- What it writes comes from `preview` with the trust of a peer. It approves nothing, chooses no agent, switches no tools and spends from the limits for work without the owner.
+- It is shown in a frame of a page Core writes, which carries the mark. A content policy keeps the page's requests, and the frame's address, on that host. Chromium also takes `Connection-Allowlist`, which holds what that policy does not: WebRTC, and pages opened ahead of time.
+
+What is left: the page can look like something it is not, which is why the mark stands outside it and says to type no password there. And a browser without `Connection-Allowlist`, such as Firefox, lets a page send data out by WebRTC. An agent's page could already do this with what the agent reads, so previews add what the owner can read and the agent cannot: mostly other projects' conversations.
 
 `admin_merge` runs outside the fence with git and gh, so it runs only from the installed app, with its script and its Node; the checks of what it merges run inside. An update runs what it builds inside the fence too, where that can write only to its own new version (`lifecycle/update.ts`).
 
@@ -37,7 +46,7 @@ The desktop app holds a sign-in as a browser does, and it is a program that can 
 - **It is started with three arguments and no others.** Anything else ends it before it opens a window or a port. What would make Node of it, or open its inspector by a signal or a variable, is taken out of the program (Electron's fuses).
 - **The page is a page:** in Chromium's sandbox, without Node, and with the few calls of `src/bridge.ts`, which the app answers only to the top frame of the owner's own Workstation.
 - **It loads from Core's address alone.** Links to other sites open in the owner's browser, and every other request is refused, another port of this computer included. Chromium itself asks Google for one thing, a dictionary, and only when the owner turned on Spell check.
-- **A preview has a window of its own,** with its own storage, no answer to those calls, and a bar that says Preview. The bar is the app's: agents wrote the page, and it could paint over anything in it.
+- **A preview has a window of its own,** with storage in memory, no answer from the bridge, and a bar that says Preview. The bar is the app's: agents wrote the page, and it could paint over anything in it. The page is given nothing it asks for, and opens no address outside ([Its window](parts.md#its-window)). A page that agents changed is held to Core's address with that. A whole copy's own Core is not: agents wrote that too, and it has the network as any program of theirs.
 
 An agent can start the app, but inside the fence it finds no sign-in and does not reach the window that is open. `apps/desktop/src/fence.test.ts` tries these on the packed app, and `reach.test.ts` and `arguments.test.ts` the rules.
 
