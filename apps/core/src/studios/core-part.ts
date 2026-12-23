@@ -42,6 +42,8 @@ type CorePartOptions = {
   event(type: string, data: unknown): void;
   /** It crashed, or runs again. */
   changed(): void;
+  /** Told when its code runs. */
+  started(): void;
   /** Puts work after what is already being done to the studio. */
   turn(work: () => Promise<void>): Promise<void>;
   pauses?: readonly number[] | undefined;
@@ -142,6 +144,7 @@ export class CorePart {
       this.error = undefined;
       if (old !== undefined) await rm(old, { force: true });
       log.info(`studio ${id} running`);
+      this.#options.started();
     } catch (error) {
       this.error = `Its Core part failed to start: ${messageOf(error)}`;
       log.warn(`studio ${id} failed to start`, { error });

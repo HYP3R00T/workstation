@@ -92,6 +92,34 @@ export const ActivityEvent = z.object({
 
 export type ActivityEvent = z.infer<typeof ActivityEvent>;
 
+/** One line of the record: something that ran, or what the owner agreed to or took back. */
+export const RecordEntry = z.object({
+  id: z.number().int(),
+  at: z.number(),
+  kind: z.enum(["ran", "yes", "no"]),
+  /** The conversation's title then, a hook, a widget or a studio, or "You". */
+  who: z.string(),
+  /** Whose message it answered. */
+  asked: z.string().optional(),
+  conversationId: ConversationId.optional(),
+  tool: z.string().optional(),
+  /** The command or the arguments; for a yes, what was agreed to. */
+  text: z.string(),
+  outcome: z.enum(["done", "failed", "stopped", "refused"]).optional(),
+  /** How often it ran the same way that day. */
+  times: z.number().int().optional(),
+  /** The yes that let it run; empty when that is older than the record. */
+  yes: z
+    .object({ id: z.number().int(), at: z.number(), text: z.string() })
+    .partial()
+    .optional(),
+});
+
+export type RecordEntry = z.infer<typeof RecordEntry>;
+
+/** `GET /api/record?q=&before=&count=`, newest first. */
+export type RecordPage = { entries: RecordEntry[]; more: boolean };
+
 export const CoreReport = z.object({
   id: z.number().int(),
   at: z.number(),

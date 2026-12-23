@@ -7,6 +7,13 @@ export function usageRoutes({ on, options }: Api): void {
   on("GET", "/api/activity", (c) => ({
     events: conversation.runs.activityLog?.list(c.count("count", 1000)) ?? [],
   }));
+  on("GET", "/api/record", (c) =>
+    conversation.env.record.find({
+      query: c.query("q"),
+      before: Number(c.query("before")) || undefined,
+      count: c.count("count", 200),
+    }),
+  );
   on("GET", "/api/usage", () => conversation.usage.usage());
   on("GET", "/api/usage/breakdown", () => conversation.usage.usageBreakdown());
   on("GET", "/api/usage/subscriptions", async () => ({

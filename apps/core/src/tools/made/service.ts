@@ -157,7 +157,11 @@ export class MadeTools {
         409,
         "The tool changed meanwhile. Read it again, then allow it.",
       );
-    await this.#options.yeses.set(key, on ? hash : undefined);
+    await this.#options.yeses.set(
+      key,
+      on ? hash : undefined,
+      on ? found.text : "",
+    );
   }
 
   /** Runs a tool as an agent in that conversation would. */

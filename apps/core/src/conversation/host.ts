@@ -17,7 +17,13 @@ import { BackgroundCommands } from "./host/commands.ts";
 import { Conversations } from "./host/conversations.ts";
 import { CoordinatorProfiles } from "./host/coordinator-profile.ts";
 import { Coordinators } from "./host/coordinators.ts";
-import { type HostEnv, hostEnv, openHooks, openMade } from "./host/env.ts";
+import {
+  type HostEnv,
+  hostEnv,
+  openHooks,
+  openMade,
+  openRecord,
+} from "./host/env.ts";
 import { Folders } from "./host/folders.ts";
 import { Habits } from "./host/habits.ts";
 import { Handoffs } from "./host/handoffs.ts";
@@ -149,13 +155,15 @@ export class ConversationHost implements HostParts {
         options.searchPath ??
           join(dirname(options.storagePath), "search.sqlite"),
       );
+      const record = openRecord(options);
       const env = hostEnv(
         options,
         {
           ...engine,
           search,
-          hooks: await openHooks(options),
-          ...(await openMade(options, engine.tools, () => host)),
+          record,
+          hooks: await openHooks(options, record),
+          ...(await openMade(options, engine.tools, () => host, record)),
         },
         () => host?.store.state ?? state,
       );
@@ -239,5 +247,6 @@ export class ConversationHost implements HostParts {
     await this.env.tools.commands.close();
     await this.env.tools.pages.closeAll();
     await this.env.harness.close(context);
+    this.env.record.close();
   }
 }

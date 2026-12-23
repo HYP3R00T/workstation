@@ -12,6 +12,7 @@ import {
   StartLogin,
   ThinkingChoice,
 } from "@workstation/protocol";
+import { changed } from "../../conversation/host/recording.ts";
 import { prunePicker } from "../../providers/picker.ts";
 import { RequestError } from "../../shared/errors.ts";
 import type { Api } from "../router.ts";
@@ -19,9 +20,13 @@ import type { Api } from "../router.ts";
 export function modelsRoutes({ on, options }: Api): void {
   const { providers, preferences } = options;
   on("GET", "/api/preferences", () => preferences.get());
-  on("PATCH", "/api/preferences", async (c) =>
-    preferences.patch(await c.body(PreferencesPatch)),
-  );
+  on("PATCH", "/api/preferences", async (c) => {
+    const patch = await c.body(PreferencesPatch);
+    const done = await preferences.patch(patch);
+    for (const [key, value] of Object.entries(patch.set ?? {}))
+      changed(options.conversation.env.record, key, value ?? "the usual");
+    return done;
+  });
   on("GET", "/api/providers", () => providers.state());
   on("PUT", "/api/model", async (c) => {
     await providers.chooseModel(await c.body(ModelRef));

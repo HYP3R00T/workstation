@@ -62,7 +62,7 @@ A schedule fails when it cannot start, cannot look, or its run ends with an erro
 
 A run's trace is every model request and tool call of it, with its time, tokens and result size. It is read from the conversation's stored entries (`engine/trace.ts`), so nothing extra is recorded and old runs can be read too. The chart button under an answer and beside an Activity row opens it.
 
-The `trace` tool gives an agent the same, with recent activity and errors. An agent sees its project's conversations, one outside every project sees itself and the workers it started, and Athena sees all.
+The `trace` tool gives an agent the same, with recent activity, errors and the record of what ran ([Safety](safety.md)). An agent sees its project's conversations, one outside every project sees itself and the workers it started, and Athena sees all.
 
 ## Errors
 

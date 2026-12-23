@@ -17,6 +17,7 @@ import { projectPlaces } from "../shared/places.ts";
 import type { StudioRoots } from "../shared/studio-roots.ts";
 import { WorkspaceError } from "../shared/workspace-error.ts";
 import { writePrivateFile } from "../storage/home.ts";
+import type { RunRecord } from "../storage/run-record.ts";
 import { type Hook, parseHook } from "./file.ts";
 
 /** Where a project's hooks come from. */
@@ -53,6 +54,8 @@ type HookServiceOptions = {
   /** What the studios that are on bring. */
   studios?: StudioRoots | undefined;
   log: Logger;
+  /** Where what ran is written down. */
+  record?: RunRecord | undefined;
 };
 
 export const hookName = (key: string): string =>
@@ -78,6 +81,7 @@ export class HookService {
   readonly folder: string;
   readonly #file: string | undefined;
   readonly #log: Logger;
+  readonly #record: RunRecord | undefined;
   readonly #userHome: string;
   readonly #studios: StudioRoots | undefined;
   #kept: Kept = { on: {}, runs: [] };
@@ -92,6 +96,7 @@ export class HookService {
   private constructor(options: HookServiceOptions) {
     this.folder = options.folder;
     this.#file = options.file;
+    this.#record = options.record;
     this.#userHome = options.userHome ?? homedir();
     this.#studios = options.studios;
     this.#log = options.log;
@@ -231,6 +236,13 @@ export class HookService {
       throw new WorkspaceError(400, found.hook.problem);
     const { [found.key]: _before, ...rest } = this.#kept.on;
     this.#kept.on = on ? { ...rest, [found.key]: hash } : rest;
+    if (on ? _before !== hash : _before !== undefined)
+      this.#record?.add({
+        kind: on ? "yes" : "no",
+        who: "You",
+        text: `${on ? "Switched on" : "Switched off"} the hook ${hookName(found.key)}${on ? `\n${found.text}` : ""}`,
+        subject: `hook:${found.key}`,
+      });
     await this.#save();
   }
 
@@ -286,6 +298,14 @@ export class HookService {
     this.#kept.runs = [...this.#kept.runs, { ...run, id }].slice(-KEEP_RUNS);
     if (run.effect === "failed")
       this.#log.warn(`hook ${run.hook} failed`, { error: run.text });
+    this.#record?.again({
+      kind: "ran",
+      who: `Hook ${hookName(run.hook)}`,
+      tool: run.event,
+      text: run.text ?? "",
+      outcome: run.effect === "failed" ? "failed" : "done",
+      subject: `hook:${run.hook}`,
+    });
     void this.#save();
   }
 

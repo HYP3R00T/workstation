@@ -88,6 +88,14 @@ export class Studio {
       problems: this.problems,
       event: (type, data) => this.publish({ kind: "event", type, data }),
       changed: () => this.publishInfo(),
+      started: () =>
+        options.yeses.record.again({
+          kind: "ran",
+          who: `Studio ${manifest.name}`,
+          text: "Its Core part started",
+          outcome: "done",
+          subject: `studio:${manifest.id}`,
+        }),
       turn: (work) => this.turn(work),
       pauses: options.pauses,
       stuckMs: options.stuckMs,
@@ -113,9 +121,14 @@ export class Studio {
 
   /** Keeps the person's yes to what they were shown. */
   async agree(mark: string): Promise<void> {
-    if (this.asks?.mark !== mark)
+    const { asks } = this;
+    if (asks?.mark !== mark)
       throw new RequestError(409, "What it asks for has changed. Look again.");
-    await this.#options.yeses.set(`studio:${this.id}`, mark);
+    await this.#options.yeses.set(
+      `studio:${this.id}`,
+      mark,
+      asks.words.join("\n"),
+    );
   }
 
   get project(): Project | undefined {

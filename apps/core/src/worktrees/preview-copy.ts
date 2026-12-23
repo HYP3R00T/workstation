@@ -66,6 +66,7 @@ export async function copyForPreview({
       (!keys && KEYS.has(name)) ||
       name.startsWith("core.lock") ||
       name === "search.sqlite" ||
+      name === "record.sqlite" ||
       /\.(sqlite-wal|sqlite-shm|tmp)$/.test(name)
     )
       continue;

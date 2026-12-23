@@ -34,6 +34,7 @@ import { habitPoints } from "./habits.ts";
 import { hookPoints } from "./hook-points.ts";
 import { context } from "./part.ts";
 import type { HostParts } from "./parts.ts";
+import { recordPoints } from "./recording.ts";
 import { spendingPoints } from "./spending.ts";
 import { SIDE_LACKS } from "./tool-switches.ts";
 
@@ -106,6 +107,8 @@ export async function openEngine(
         habitPoints(() => host()?.habits),
         spendingPoints(host),
         changePoints(host),
+        // Last, so that it writes down what the others made of a call.
+        recordPoints(host),
         providerOptionsExtension(
           (id) => host()?.models.providerOptionsOf(id) ?? undefined,
         ),

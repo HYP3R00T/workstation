@@ -1,7 +1,7 @@
 // The activity page's tabs, in the side column.
 
 import type { Workspace } from "@workstation/protocol";
-import { ActivityIcon, CircleXIcon } from "lucide-react";
+import { ActivityIcon, CircleXIcon, ScrollTextIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { setTab, type Tab, TITLES, tabStore } from "./activity-tabs.ts";
 
@@ -44,6 +44,7 @@ export function ActivityList({
       <ul className="flex flex-col gap-px">
         {item("all", <ActivityIcon />)}
         {item("failed", <CircleXIcon />, reports)}
+        {item("record", <ScrollTextIcon />)}
       </ul>
     </div>
   );

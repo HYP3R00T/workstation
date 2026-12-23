@@ -14,6 +14,7 @@ import type {
   Item,
   Page,
   Project,
+  RecordPage,
 } from "@workstation/protocol";
 import { until } from "../testing/helpers.ts";
 import { type ScriptedCore, scriptedCore } from "../testing/scripted-core.ts";
@@ -231,6 +232,23 @@ test("around a tool: stopped, changed, asked about, and its result changed", asy
   const no = await answer(false);
   assert.equal(no.isError, true);
   assert.match(no.text, /The person said no/);
+  // The record has what really ran, how each ended, and the yes that let it.
+  const ran = (
+    await s.request<RecordPage>("GET", "/api/record?count=200")
+  ).body.entries
+    .filter((entry) => entry.tool === "bash" && entry.conversationId === id)
+    .map(({ text, outcome, yes }) => [
+      text.split("\n")[0],
+      outcome,
+      yes?.text?.includes("It says careful.") === true,
+    ]);
+  assert.deepEqual(ran, [
+    ["echo careful", "refused", false],
+    ["echo careful", "done", true],
+    ["echo token-123", "done", false],
+    ["echo second", "done", false],
+    ["echo forbidden", "refused", false],
+  ]);
   await turn("tools", false);
   await turn("results", false);
 });

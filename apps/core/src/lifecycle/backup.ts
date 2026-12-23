@@ -40,6 +40,9 @@ const REBUILT = new Set(["node_modules", ".build", ".venv", "__pycache__"]);
 /** What is kept of the machine folder, from its `core/`. */
 const MACHINE = ["secrets.json", "usage-days.json", "activity.json"];
 
+/** What ran and what the owner agreed to. A restore never takes the place of the one that is there. */
+const RECORD = "record.sqlite";
+
 type Manifest = {
   format: number;
   at: number;
@@ -154,6 +157,8 @@ export async function makeBackup(options: {
           if (error.code !== "ENOENT") throw error;
         },
       );
+    if (existsSync(home.record))
+      copyDatabase(home.record, join(stage, "machine", RECORD));
     if (existsSync(home.studios))
       await cp(home.studios, join(stage, "machine/studios"), {
         recursive: true,
@@ -370,6 +375,11 @@ export async function prepareRestore(
           verbatimSymlinks: true,
         });
       }
+      if (
+        existsSync(join(stage, "machine", RECORD)) &&
+        !existsSync(home.record)
+      )
+        await cp(join(stage, "machine", RECORD), home.record);
       // The search index is of the other conversations; it is made again.
       for (const end of ["", "-wal", "-shm"])
         await rm(`${home.search}${end}`, { force: true });

@@ -306,7 +306,11 @@ export class McpServers {
     }
     await this.#keep(key, { tools, agreed: marks(tools) });
     const [fileMark] = hash.split(":");
-    await this.#options.yeses.set(key, `${fileMark}:${listMark(tools)}`);
+    await this.#options.yeses.set(
+      key,
+      `${fileMark}:${listMark(tools)}`,
+      `${now.text}\nTools: ${tools.map((tool) => tool.name).join(", ")}`,
+    );
     await this.#again();
   }
 

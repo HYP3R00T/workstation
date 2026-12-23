@@ -12,6 +12,7 @@ import type { ExtraModelChoice } from "../../providers/extra-models.ts";
 import type { SecretStore } from "../../secrets/store.ts";
 import { SkillService } from "../../skills/service.ts";
 import { resolveHome } from "../../storage/home.ts";
+import { RunRecord } from "../../storage/run-record.ts";
 import { Yeses } from "../../storage/yeses.ts";
 import type { ToolCatalog } from "../../tools/catalog.ts";
 import { MadeTools } from "../../tools/made/service.ts";
@@ -57,6 +58,8 @@ export type HostEnv = {
   readonly servers: McpServers;
   /** What the owner agreed to on this computer. */
   readonly yeses: Yeses;
+  /** What ran, and what the owner agreed to. */
+  readonly record: RunRecord;
   readonly secrets: SecretStore | undefined;
   readonly workstationFolder: (() => string) | undefined;
   /** The owner's folder was used on another computer, never on this one. */
@@ -71,13 +74,25 @@ export type HostEnv = {
 export const ownerFolder = (options: ConversationOptions): string =>
   options.workstationHome ?? dirname(dirname(options.storagePath));
 
-export const openHooks = (options: ConversationOptions): Promise<HookService> =>
+export const openRecord = (options: ConversationOptions): RunRecord =>
+  RunRecord.open(
+    options.machineHome === undefined
+      ? undefined
+      : resolveHome(options.machineHome).record,
+    options.log,
+  );
+
+export const openHooks = (
+  options: ConversationOptions,
+  record: RunRecord,
+): Promise<HookService> =>
   HookService.open({
     folder: join(ownerFolder(options), "hooks"),
     file: options.hooksPath,
     userHome: options.userHome,
     studios: options.studioRoots,
     log: options.log,
+    record,
   });
 
 /** The tools and MCP servers kept as files; `host` is asked at each use. */
@@ -85,6 +100,7 @@ export async function openMade(
   options: ConversationOptions,
   catalog: ToolCatalog,
   host: () => HostParts | undefined,
+  record: RunRecord,
 ): Promise<Pick<HostEnv, "made" | "servers" | "yeses">> {
   const home =
     options.machineHome === undefined
@@ -92,7 +108,7 @@ export async function openMade(
       : resolveHome(options.machineHome);
   const secrets = (project?: string) => options.secrets?.values(project) ?? {};
   const projectOf = (id: number) => host()?.store.projectIdOf(id);
-  const yeses = await Yeses.open(home?.yeses);
+  const yeses = await Yeses.open(home?.yeses, record);
   const shared = {
     owner: ownerFolder(options),
     userHome: options.userHome,
@@ -135,6 +151,7 @@ export function hostEnv(
     | "made"
     | "servers"
     | "yeses"
+    | "record"
   >,
   state: () => WorkspaceState,
 ): HostEnv {

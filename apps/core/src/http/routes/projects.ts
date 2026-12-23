@@ -10,6 +10,7 @@ import {
   UpdateProject,
   UpdateSection,
 } from "@workstation/protocol";
+import { changed } from "../../conversation/host/recording.ts";
 import { type Api, created } from "../router.ts";
 
 export function projectsRoutes({ on, options }: Api): void {
@@ -21,9 +22,20 @@ export function projectsRoutes({ on, options }: Api): void {
       conversation.projects.createProject(await c.body(CreateProject)),
     created,
   );
-  on("PATCH", "/api/projects/:id", async (c, id) =>
-    conversation.projects.updateProject(id, await c.body(UpdateProject)),
-  );
+  on("PATCH", "/api/projects/:id", async (c, id) => {
+    const patch = await c.body(UpdateProject);
+    const project = await conversation.projects.updateProject(id, patch);
+    for (const key of ["folders", "sandbox", "network"] as const)
+      if (patch[key] !== undefined)
+        changed(
+          conversation.env.record,
+          `${key} of the project ${project.name}`,
+          key === "network"
+            ? (patch.network ?? ["any site"]).join(", ") || "no site"
+            : patch[key],
+        );
+    return project;
+  });
   on("DELETE", "/api/projects/:id", async (_, id) => {
     await conversation.projects.deleteProject(id);
     await options.secrets?.removeProject(id);

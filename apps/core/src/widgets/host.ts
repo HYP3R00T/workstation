@@ -58,6 +58,7 @@ export class WidgetHost {
       folder: options.data.widgets,
       yeses: options.yeses,
       log: options.log,
+      record: options.conversations.env.record,
       watch: options.watch !== false,
       onList: () => host.#sendState(),
       onData: (id, data) =>

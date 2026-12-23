@@ -1,11 +1,12 @@
 // The `trace` tool: an agent looks back at what it, or another agent near it, did: the steps of a run with their times,
 // tokens and sizes, what happened lately, and what went wrong. It only reads.
+import type { RecordEntry } from "@workstation/protocol";
 import {
   defineExtension,
   defineTool,
   type ToolExecutionResult,
 } from "../../engine/durable.ts";
-import { int, obj, oneOf, opt } from "../../engine/schema.ts";
+import { int, obj, oneOf, opt, str } from "../../engine/schema.ts";
 import { showRun, showStep, took, when } from "../../engine/trace.ts";
 import type { ToolGroupEntry } from "../../tools/catalog.ts";
 import { type AdminOps, admin } from "../admin/ops.ts";
@@ -38,15 +39,30 @@ function near(ops: AdminOps, caller: number): (id: number) => boolean {
     (own !== undefined && projectOf(id) === own);
 }
 
+const showRecorded = (entry: RecordEntry): string =>
+  [
+    `${when(entry.at)}  ${entry.who}${entry.conversationId === undefined ? "" : ` (conversation ${entry.conversationId})`}`,
+    entry.kind === "ran" ? entry.tool : `said ${entry.kind}`,
+    entry.outcome,
+    entry.asked === undefined ? undefined : `asked by ${entry.asked}`,
+    entry.yes?.text === undefined
+      ? undefined
+      : `after the person's yes: ${entry.yes.text.split("\n")[0]}`,
+  ]
+    .filter((part) => part !== undefined)
+    .join("  ") +
+  `\n    ${entry.text.slice(0, 600).replaceAll("\n", "\n    ")}`;
+
 const traceTool = defineTool({
   name: "trace",
   deferred: true,
   description:
-    'Look back at what agents did, to find out why something was slow, costly or wrong. "runs": the newest runs of a conversation, yours unless you name one. "run": every step of one run with its time, tokens and result size; the newest unless you give its id. "activity": what ended lately, in your project. "errors": what failed lately, in answers, in Workstation and in studios.',
+    'Look back at what agents did, to find out why something was slow, costly or wrong. "runs": the newest runs of a conversation, yours unless you name one. "run": every step of one run with its time, tokens and result size; the newest unless you give its id. "activity": what ended lately, in your project. "errors": what failed lately, in answers, in Workstation and in studios. "record": the commands and tools that ran in your project, who asked, and what the person agreed to; search it with `query`.',
   parameters: obj({
-    action: oneOf(["runs", "run", "activity", "errors"]),
+    action: oneOf(["runs", "run", "activity", "errors", "record"]),
     conversation: opt(int({ description: "runs, run: another conversation." })),
     id: opt(int({ description: "run: its id from runs." })),
+    query: opt(str({ description: "record: words to find." })),
     count: opt(int({ description: "How many, 1 to 50. Default 10." })),
   }),
   outputLimits: { retain: "head" },
@@ -82,6 +98,17 @@ const traceTool = defineTool({
             ].join("\n"),
           );
         }
+        case "record":
+          return text(
+            ops.host.env.record
+              .find({
+                query: args.query,
+                count,
+                ...(caller === ops.host.store.coordinatorId ? {} : { in: may }),
+              })
+              .entries.map(showRecorded)
+              .join("\n") || "Nothing found.",
+          );
         case "activity":
         case "errors": {
           const events = (runs.activityLog?.list(500) ?? [])

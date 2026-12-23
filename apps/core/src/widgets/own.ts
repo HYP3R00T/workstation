@@ -31,6 +31,7 @@ import { fingerprint } from "../shared/fingerprint.ts";
 import { given } from "../shared/given.ts";
 import { parseFrontmatter } from "../skills/frontmatter.ts";
 import { writePrivateFile } from "../storage/home.ts";
+import type { RunRecord } from "../storage/run-record.ts";
 import { ShippedWidgets } from "./shipped.ts";
 
 export const WIDGET_NAME = /^[a-z0-9][a-z0-9-]{0,63}$/;
@@ -59,6 +60,8 @@ type Options = {
   /** Where the owner's yeses are kept. */
   yeses: string;
   log: Logger;
+  /** Where what ran is written down. */
+  record?: RunRecord | undefined;
   /** Follows the folder. */
   watch?: boolean;
   /** Told when the list changed, and of new data. */
@@ -225,6 +228,12 @@ export class OwnWidgets {
       throw new RequestError(400, "It runs no command.");
     if (on && refresh.hash !== hash)
       throw new RequestError(409, "The widget changed meanwhile. Look again.");
+    this.#options.record?.add({
+      kind: on ? "yes" : "no",
+      who: "You",
+      text: `${on ? "Allowed" : "Took back your yes to"} the command of the widget ${name}\n${refresh.command}`,
+      subject: `widget:${name}`,
+    });
     const { [name]: _was, ...others } = this.#yeses;
     this.#yeses = on ? { ...others, [name]: hash } : others;
     await writePrivateFile(
@@ -423,6 +432,13 @@ export class OwnWidgets {
     } catch (error) {
       problem = `Its command failed: ${error instanceof Error ? error.message : String(error)}`;
     }
+    this.#options.record?.again({
+      kind: "ran",
+      who: `Widget ${name}`,
+      text: refresh.command,
+      outcome: problem === undefined ? "done" : "failed",
+      subject: `widget:${name}`,
+    });
     if (problem === this.#failed.get(name)) return;
     if (problem === undefined) this.#failed.delete(name);
     else this.#failed.set(name, problem);

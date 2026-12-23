@@ -11,9 +11,10 @@ import type {
   Project,
   Proposal,
 } from "@workstation/protocol";
+import { ftsQuery } from "../shared/fts-query.ts";
 import { allItems, signIn, until } from "../testing/helpers.ts";
 import { scriptedCore } from "../testing/scripted-core.ts";
-import { ftsQuery, SearchIndex } from "./search.ts";
+import { SearchIndex } from "./search.ts";
 
 test("a query's words are quoted, so punctuation never breaks the search", () => {
   assert.equal(

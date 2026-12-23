@@ -40,14 +40,14 @@ export const REPORT_KIND: Record<string, string> = {
   listener_error: "A listener failed",
 };
 
-const time = (at: number) =>
+export const time = (at: number) =>
   new Date(at).toLocaleTimeString(undefined, {
     hour: "2-digit",
     minute: "2-digit",
   });
 
 /** "Today", "Yesterday" or the date. */
-function dayName(at: number, now: number): string {
+export function dayName(at: number, now: number): string {
   const day = (value: number) => new Date(value).toDateString();
   if (day(at) === day(now)) return "Today";
   if (day(at) === day(now - 24 * 60 * 60 * 1000)) return "Yesterday";

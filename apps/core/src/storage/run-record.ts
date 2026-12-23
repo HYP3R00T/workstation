@@ -1,0 +1,265 @@
+// The record: what agents, hooks, widgets and studios ran, and each yes or change of the owner's that let them. It is only
+// ever added to, and lies in Core's own folder, which the fence keeps from agents and their commands.
+import { existsSync, renameSync } from "node:fs";
+import { DatabaseSync, type SQLInputValue } from "node:sqlite";
+import type { RecordEntry, RecordPage } from "@workstation/protocol";
+import type { Logger } from "../logging/logger.ts";
+import { ftsQuery } from "../shared/fts-query.ts";
+import { given } from "../shared/given.ts";
+
+/** How many lines it keeps, and how many go at once beyond that. */
+const MOST = 200_000;
+const SPARE = 10_000;
+/** The longest text of one line. What ran is in its conversation whole. */
+const TEXT = 16_000;
+const DAY = 24 * 60 * 60_000;
+
+export type Recorded = Omit<RecordEntry, "id" | "at" | "times" | "yes"> & {
+  at?: number;
+  /** The call it was, or that the owner was asked about: a yes and what ran after it have the same. */
+  call?: string;
+  /** What a standing yes is to, such as a tool's file: what runs by it names the same. */
+  subject?: string | undefined;
+};
+
+type Row = {
+  id: number;
+  at: number;
+  kind: RecordEntry["kind"];
+  who: string;
+  asked: string | null;
+  conversation: number | null;
+  tool: string | null;
+  text: string;
+  outcome: RecordEntry["outcome"] | null;
+  times: number;
+  call: string | null;
+  subject: string | null;
+};
+
+const cut = (text: string) =>
+  text.length <= TEXT
+    ? text
+    : `${text.slice(0, TEXT / 2)}\n… ${(text.length - TEXT).toLocaleString("en")} more characters …\n${text.slice(-TEXT / 2)}`;
+
+export class RunRecord {
+  readonly #db: DatabaseSync;
+  readonly #log: Logger | undefined;
+  readonly #most: number;
+  #count: number;
+
+  /** Kept in `file`, or in memory only without one. One that cannot be read is put aside, never deleted. */
+  static open(file: string | undefined, log?: Logger): RunRecord {
+    try {
+      return new RunRecord(file, log);
+    } catch (error) {
+      if (file === undefined) throw error;
+      const aside = `${file}.unreadable-${Date.now()}`;
+      log?.error(`could not read the record; it is kept as ${aside}`, {
+        error,
+      });
+      for (const end of ["", "-wal", "-shm"])
+        if (existsSync(`${file}${end}`))
+          renameSync(`${file}${end}`, `${aside}${end}`);
+      return new RunRecord(file, log);
+    }
+  }
+
+  constructor(file?: string, log?: Logger, most = MOST) {
+    this.#log = log;
+    this.#most = most;
+    this.#db = new DatabaseSync(file ?? ":memory:");
+    this.#db.exec(`
+      PRAGMA journal_mode = WAL;
+      PRAGMA synchronous = NORMAL;
+      CREATE TABLE IF NOT EXISTS record (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, kind TEXT NOT NULL, who TEXT NOT NULL, asked TEXT,
+        conversation INTEGER, tool TEXT, text TEXT NOT NULL, outcome TEXT, times INTEGER NOT NULL DEFAULT 1,
+        call TEXT, subject TEXT
+      );
+      CREATE INDEX IF NOT EXISTS record_call ON record (call) WHERE call IS NOT NULL;
+      CREATE INDEX IF NOT EXISTS record_subject ON record (subject, id) WHERE subject IS NOT NULL;
+      CREATE VIRTUAL TABLE IF NOT EXISTS words USING fts5(
+        who, asked, tool, text, outcome, content = 'record', content_rowid = 'id', tokenize = 'porter unicode61'
+      );
+      CREATE TRIGGER IF NOT EXISTS record_in AFTER INSERT ON record BEGIN
+        INSERT INTO words (rowid, who, asked, tool, text, outcome)
+        VALUES (new.id, new.who, new.asked, new.tool, new.text, new.outcome);
+      END;
+      CREATE TRIGGER IF NOT EXISTS record_out AFTER DELETE ON record BEGIN
+        INSERT INTO words (words, rowid, who, asked, tool, text, outcome)
+        VALUES ('delete', old.id, old.who, old.asked, old.tool, old.text, old.outcome);
+      END;
+    `);
+    this.#count = Number(
+      this.#db.prepare("SELECT count(*) AS n FROM record").get()?.n,
+    );
+  }
+
+  /** Never fails what it is about: a full disk is in the log. */
+  add(line: Recorded): void {
+    try {
+      this.#insert(line);
+    } catch (error) {
+      this.#log?.error("could not write the record", { error });
+    }
+  }
+
+  #insert(line: Recorded): void {
+    const { kind, who, tool, outcome, subject, conversationId } = line;
+    this.#db
+      .prepare(
+        `INSERT INTO record (at, kind, who, asked, conversation, tool, text, outcome, call, subject)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .run(
+        line.at ?? Date.now(),
+        kind,
+        who,
+        line.asked ?? null,
+        conversationId ?? null,
+        tool ?? null,
+        cut(line.text),
+        outcome ?? null,
+        line.call ?? null,
+        subject ?? null,
+      );
+    this.#count++;
+    if (this.#count > this.#most) this.#trim();
+  }
+
+  /** What runs by itself, over and over: the same again within a day adds to its line instead of making one. */
+  again(line: Recorded & { subject: string }): void {
+    const at = line.at ?? Date.now();
+    const last = this.#db
+      .prepare(
+        "SELECT * FROM record WHERE subject = ? AND kind = 'ran' ORDER BY id DESC LIMIT 1",
+      )
+      .get(line.subject) as Row | undefined;
+    if (
+      last !== undefined &&
+      last.text === cut(line.text) &&
+      last.outcome === (line.outcome ?? null) &&
+      at - last.at < DAY &&
+      this.#yesOf(last)?.id === this.#yes(line.subject)?.id
+    )
+      this.#db
+        .prepare("UPDATE record SET times = times + 1 WHERE id = ?")
+        .run(last.id);
+    else this.add(line);
+  }
+
+  /** The newest lines first, those with all these words, older than `before`. */
+  find({
+    query = "",
+    before,
+    count = 50,
+    in: only,
+  }: {
+    query?: string | undefined;
+    before?: number | undefined;
+    count?: number;
+    /** Only these conversations. */
+    in?: (id: number) => boolean;
+  }): RecordPage {
+    const words = ftsQuery(query, false, true);
+    const entries: RecordEntry[] = [];
+    let from = before ?? Number.MAX_SAFE_INTEGER;
+    for (;;) {
+      const params: SQLInputValue[] =
+        words === undefined ? [from, 500] : [words, from, 500];
+      const rows = this.#db
+        .prepare(
+          `SELECT * FROM record WHERE ${words === undefined ? "" : "id IN (SELECT rowid FROM words WHERE words MATCH ?) AND "}
+           id < ? ORDER BY id DESC LIMIT ?`,
+        )
+        .all(...params) as Row[];
+      for (const row of rows) {
+        from = row.id;
+        if (
+          only !== undefined &&
+          (row.conversation === null || !only(row.conversation))
+        )
+          continue;
+        if (entries.length === count) return { entries, more: true };
+        entries.push(this.#entry(row));
+      }
+      if (rows.length < 500) return { entries, more: false };
+    }
+  }
+
+  close(): void {
+    this.#db.close();
+  }
+
+  #entry(row: Row): RecordEntry {
+    const yes = row.kind === "ran" ? this.#yesOf(row) : undefined;
+    const { id, at, kind, who, text, times } = row;
+    return {
+      id,
+      at,
+      kind,
+      who,
+      text,
+      ...given({
+        asked: row.asked ?? undefined,
+        conversationId: row.conversation ?? undefined,
+        tool: row.tool ?? undefined,
+        outcome: row.outcome ?? undefined,
+        times: times > 1 ? times : undefined,
+        yes:
+          yes ??
+          // Agreed to before there was a record.
+          (kind === "ran" && row.subject !== null ? {} : undefined),
+      }),
+    };
+  }
+
+  /** The yes that let it run: to this very call, else the one that stood then. */
+  #yesOf({
+    id,
+    call,
+    conversation,
+    subject,
+  }: Row): Required<NonNullable<RecordEntry["yes"]>> | undefined {
+    const asked =
+      call === null
+        ? undefined
+        : this.#db
+            .prepare(
+              "SELECT id, at, text FROM record WHERE call = ? AND conversation IS ? AND kind = 'yes' AND id < ? ORDER BY id DESC LIMIT 1",
+            )
+            .get(call, conversation, id);
+    const found =
+      asked ?? (subject === null ? undefined : this.#yes(subject, id));
+    return found as Required<NonNullable<RecordEntry["yes"]>> | undefined;
+  }
+
+  #yes(subject: string, before = Number.MAX_SAFE_INTEGER) {
+    return this.#db
+      .prepare(
+        "SELECT id, at, text FROM record WHERE subject = ? AND kind = 'yes' AND id < ? ORDER BY id DESC LIMIT 1",
+      )
+      .get(subject, before) as
+      | { id: number; at: number; text: string }
+      | undefined;
+  }
+
+  /** The oldest go from whoever fills it most, so that no agent can push out what others did, or a yes. */
+  #trim(): void {
+    const { by } = this.#db
+      .prepare(
+        "SELECT coalesce(conversation, who) AS by FROM record WHERE kind = 'ran' GROUP BY by ORDER BY count(*) DESC LIMIT 1",
+      )
+      .get() as { by: string | number };
+    const spare = Math.max(1, Math.min(SPARE, Math.floor(this.#most / 20)));
+    this.#db
+      .prepare(
+        "DELETE FROM record WHERE id IN (SELECT id FROM record WHERE kind = 'ran' AND coalesce(conversation, who) = ? ORDER BY id LIMIT ?)",
+      )
+      .run(by, spare);
+    this.#count = Number(
+      this.#db.prepare("SELECT count(*) AS n FROM record").get()?.n,
+    );
+  }
+}

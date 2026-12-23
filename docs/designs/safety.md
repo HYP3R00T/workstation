@@ -98,6 +98,17 @@ Limits in Preferences, Models & providers hold what models cost: dollars per day
 
 What this leaves open: costs come from list prices, and a model without a price counts as nothing. A request already on its way ends, so spending can go a little over. A summary of a conversation counts but does not wait. A paid service that a tool, a studio or an MCP server uses with a key of its own is not seen. A provider says how much of a plan is used only with its answers, for every app on that plan. A wait that is cut off by more restarts than Retries allows ends as a failure, to be continued.
 
+## The record
+
+Activity, Record lists every tool call of an agent: the command or the arguments, in which conversation, whose message it answers, how it ended, and the owner's yes that let it. Calls that were refused are in it too. So are the runs of hooks and of widgets' commands, the starts of studios, and what the owner answered, allowed, took back or changed in Preferences and in what a project may do (`storage/run-record.ts`).
+
+- **It is only added to.** It lies among Core's own files, which the fence keeps from every program an agent starts, and nothing in Core changes a line that is written, but for counting what a widget or hook does over and over.
+- **It cannot be flooded.** It keeps 200,000 lines. Beyond that the oldest go from whoever filled it most, and never a yes.
+- **It holds no secrets.** They are taken out as they are of tool results.
+- **A yes to a file keeps the file's text,** so it shows what was agreed to after the file changed.
+
+What this leaves open: without bubblewrap the fence is not there, and an agent's command could change the file. What a command starts in turn, and what a studio does within its limits, is not listed by itself. The owner's own work in the terminal panel is not in it.
+
 ## What it does not stop
 
 - **An agent changing code that runs outside the fence later.** Everything here is a file of the owner's that agents can write:

@@ -48,9 +48,9 @@ Copy or clone the folder and point Workstation at it. Athena is told that this c
 
 Preferences, General, Backup makes one file, now or every day, and puts one back; `mise run backup` and `mise run restore -- <file>` do the same without the app. The code is `lifecycle/backup.ts`, run apart from Core by `cli/backup.ts`.
 
-- In it: the owner's folder with its git history, a consistent copy of the conversation store, secrets as they are stored, usage and activity, and the studios' code. Left out: sign-ins, the owner token, the key of the secrets, settings for this computer, `node_modules` and other things built again, and repositories elsewhere.
+- In it: the owner's folder with its git history, a consistent copy of the conversation store, secrets as they are stored, usage, activity and the record of what ran, and the studios' code. Left out: sign-ins, the owner token, the key of the secrets, settings for this computer, `node_modules` and other things built again, and repositories elsewhere.
 - Secrets open only with the key of the computer they were saved on. On another one a restore leaves them out and says so.
-- A restore first unpacks the file beside the owner's folder and checks all of it: that it is whole, that the store passes its own check, and that no newer Pi Durable wrote it. Then Core stops, the folder is swapped, and Core starts and is checked; if it is not healthy, everything goes back. What was replaced is kept as `<folder>-before-restore-<time>` until the owner deletes it.
+- A restore first unpacks the file beside the owner's folder and checks all of it: that it is whole, that the store passes its own check, and that no newer Pi Durable wrote it. Then Core stops, the folder is swapped, and Core starts and is checked; if it is not healthy, everything goes back. The record that is there stays: a restore never replaces it. What was replaced is kept as `<folder>-before-restore-<time>` until the owner deletes it.
 - Daily backups are thinned out to the number chosen. Ones made by hand are never removed.
 
 They go to `~/.workstation/backups` unless another folder is set. The folder can also be tracked with git, all but what its `.gitignore` names: `state/`, `data/`, `conversations/`, databases and keys.

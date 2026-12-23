@@ -109,6 +109,15 @@ export class ToolCatalog {
     return this.#byName.get(name)?.changes?.[name];
   }
 
+  /** What the owner's yes that lets a tool run is to (storage/yeses.ts); undefined for Workstation's own tools. */
+  agreedAs(name: string): string | undefined {
+    const group = this.#byName.get(name);
+    if (group === undefined || group.kind === "builtin") return undefined;
+    return (
+      group.tools.find((tool) => tool.name === name)?.made?.key ?? group.id
+    );
+  }
+
   #index(): void {
     this.#byName.clear();
     // A file that took the name of one of Workstation's own is only listed, with why it cannot run.

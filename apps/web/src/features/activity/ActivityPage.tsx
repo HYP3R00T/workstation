@@ -1,6 +1,7 @@
 // Activity: what the agents do and did. What is under way is on top, each piece with Stop, by whether it waits on you or runs; under it, by day, every answer
 // that ended (how it went, how long, what it spent), work moving to another subscription, and Workstation starting.
 // Failed keeps only what went wrong: the failures Core handled without failing an answer, then the answers that failed.
+// Record is every command and tool that ran, and what you agreed to, to search.
 // What agents spent is Usage, its own space beside this one.
 
 import type { Workspace } from "@workstation/protocol";
@@ -9,6 +10,7 @@ import { CircleStopIcon } from "lucide-react";
 import { askToStopEverything } from "@/components/StopEverything.tsx";
 import { TITLES, tabStore } from "./activity-tabs.ts";
 import { Errors } from "./Errors.tsx";
+import { RecordView } from "./RecordView.tsx";
 import { Running } from "./Running.tsx";
 import { Timeline } from "./Timeline.tsx";
 
@@ -34,17 +36,21 @@ export function ActivityPage({
       />
       <div className="min-h-0 flex-1 overflow-y-auto px-6 py-4">
         <div className="mx-auto flex w-full max-w-5xl flex-col gap-5">
-          {tab === "failed" ? (
+          {tab === "record" ? (
+            <RecordView workspace={workspace} onOpen={onOpen} />
+          ) : tab === "failed" ? (
             <Errors workspace={workspace} onOpen={onOpen} />
           ) : (
             <Running workspace={workspace} onOpen={onOpen} />
           )}
-          <Timeline
-            key={tab}
-            workspace={workspace}
-            failed={tab === "failed"}
-            onOpen={onOpen}
-          />
+          {tab === "record" ? null : (
+            <Timeline
+              key={tab}
+              workspace={workspace}
+              failed={tab === "failed"}
+              onOpen={onOpen}
+            />
+          )}
         </div>
       </div>
     </div>

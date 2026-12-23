@@ -39,6 +39,7 @@ import {
 } from "../workspace.ts";
 import { context, HostPart } from "./part.ts";
 import { keepQuestions, projectAround } from "./question-view.ts";
+import { answered } from "./recording.ts";
 
 export class Questions extends HostPart {
   /** How each question being answered now was answered, by key, until its record says so. */
@@ -443,6 +444,7 @@ export class Questions extends HostPart {
         "That question is no longer waiting: its worker stopped.",
       );
     }
+    answered(this.host, { ...record, ...request }, resolution);
     this.env.log.info(
       `answered held question ${record.callId} in conversation ${id}: ${request.answer.outcome}`,
     );
@@ -526,6 +528,11 @@ export class Questions extends HostPart {
           );
         throw new WorkspaceError(400, `The answer was not taken (${result}).`);
       }
+      answered(
+        this.host,
+        { conversationId: id, ...waiting, ...request },
+        resolution,
+      );
       this.env.log.info(
         `answered question ${request.callId} in conversation ${id}: ${outcome}`,
       );

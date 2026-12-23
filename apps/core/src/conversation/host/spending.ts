@@ -1,7 +1,7 @@
 // Work at a spending limit (../../usage/spending.ts). Each request of a conversation asks here first: one that is not an
 // answer to the owner's own message waits until the limit starts over, is raised, or the owner lets it go on, and the
 // Inbox says so. The owner's own message is asked about once, when it is sent, and then goes through.
-import type { SpendingWait } from "@workstation/protocol";
+import type { MessageSource, SpendingWait } from "@workstation/protocol";
 import type { Context } from "../../engine/chord-context.ts";
 import {
   type ConversationId,
@@ -16,6 +16,7 @@ import {
   USER_ENTRY,
   type UserEntryData,
 } from "../../engine/mapping.ts";
+import { given } from "../../shared/given.ts";
 import { WorkspaceError } from "../../shared/workspace-error.ts";
 import type { Reached, Who } from "../../usage/spending.ts";
 import { context, HostPart } from "./part.ts";
@@ -241,24 +242,43 @@ export class SpendingLimits extends HostPart {
 
 /**
  * Whether the newest run's input holds the owner's own message, reading back from its newest entry; undefined when these
- * entries do not reach the run's start. An answer that ended before an input marks where that run began.
+ * entries do not reach the run's start.
  */
 export function ownerAsked(
   entries: readonly EntryRecord[],
 ): boolean | undefined {
+  const asked = askedBy(entries);
+  return asked.source?.kind === "owner"
+    ? true
+    : asked.whole
+      ? false
+      : undefined;
+}
+
+/**
+ * Who asked for the newest run, reading back from its newest entry: the owner when any of its input is theirs, else who
+ * sent the last of it. An answer that ended before an input marks where that run began, and then the source is `whole`.
+ */
+export function askedBy(entries: readonly EntryRecord[]): {
+  source?: MessageSource;
+  whole: boolean;
+} {
   let input = false;
+  let source: MessageSource | undefined;
   for (const entry of entries) {
     if (entry.kind === USER_ENTRY || entry.kind === PROJECT_UPDATE_ENTRY) {
       const from = (entry.data as UserEntryData | undefined)?.from;
-      if (entry.kind === USER_ENTRY && from?.trust === "owner") return true;
+      if (entry.kind === USER_ENTRY && from?.trust === "owner")
+        return { source: from.source, whole: true };
+      source ??= from?.source;
       input = true;
       continue;
     }
     const answer = entry.model?.findLast((item) => item.role === "assistant");
     if (input && answer !== undefined && answer.stopReason !== "toolUse")
-      return false;
+      return { ...given({ source }), whole: true };
   }
-  return undefined;
+  return { ...given({ source }), whole: false };
 }
 
 export function spendingPoints(host: () => HostParts | undefined) {
