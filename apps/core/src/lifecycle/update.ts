@@ -229,6 +229,12 @@ async function settle(
   // Going back from a trial ends what is known of it.
   const known = allLeft(leftOf(app));
   if (core !== undefined && !isApp(core, home)) {
+    // It would go on with the data, so that has to stay as it is, and a trial goes on until it can end whole.
+    if (trial || data !== undefined || trialOf(app) !== undefined)
+      return {
+        ...{ ok: false, step: "start", ...steps },
+        detail: `Workstation runs from ${core.cwd}. Stop it there first.`,
+      };
     await point(app, to, from?.folder, back);
     return {
       ...{ ok: true, step: "done", ...steps },

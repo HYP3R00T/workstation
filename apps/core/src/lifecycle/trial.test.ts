@@ -1,7 +1,7 @@
 // Trying a version with the stand-in app: keeping it, going back with and without a change to how data is stored, and what
 // happens when it does not run or is cut off.
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import {
   existsSync,
   mkdirSync,
@@ -12,6 +12,7 @@ import {
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { after, before, describe, test } from "node:test";
+import { setTimeout as delay } from "node:timers/promises";
 import { fenced, openFence } from "../fence/fence.ts";
 import { versionAt } from "../storage/app.ts";
 import { downloadOf } from "../storage/download.ts";
@@ -239,6 +240,27 @@ describe("a trial", { skip }, () => {
     process.kill(runningCore(home)?.pid ?? 0, "SIGKILL");
     assert.equal((await goBack(home)).ok, true);
     assert.notEqual(runningCore(home), undefined);
+    isOver();
+  });
+
+  test("waits while Workstation runs from somewhere else, which has the data open", async () => {
+    await tried("migrates");
+    await s.stop();
+    const was = read();
+    git("checkout", "-q", "migrates");
+    const other = spawn(process.execPath, ["apps/core/src/main.ts"], {
+      ...{ cwd: repo, stdio: "ignore" },
+      env: { ...process.env, WORKSTATION_HOME: home.root },
+    });
+    while (runningCore(home)?.pid !== other.pid) await delay(50);
+    const back = await goBack(home);
+    assert.equal(back.ok, false);
+    assert.match(back.detail, /runs from .*Stop it there first/);
+    assert.notEqual(trialOf(app), undefined);
+    assert.equal(read(), `${was}migrates\n`);
+    await s.stop();
+    git("checkout", "-q", "main");
+    assert.equal((await goBack(home)).ok, true);
     isOver();
   });
 
