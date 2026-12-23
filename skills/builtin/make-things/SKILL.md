@@ -2,7 +2,7 @@
 name: make-things
 description: 'Choose between a note, skill, hook, tool, persona, widget, studio or MCP server, and make one with the make tool. Read before you add any of these.'
 metadata:
-  version: "1.0.0"
+  version: "1.0.1"
 ---
 
 # Making things

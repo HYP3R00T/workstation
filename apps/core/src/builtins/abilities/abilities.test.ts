@@ -1,4 +1,4 @@
-// Finding abilities by their cards, and the rarely used tools an agent loads with tool search.
+// Finding abilities by their cards, and the rarely used tools an agent loads with the search.
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";

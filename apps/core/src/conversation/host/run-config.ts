@@ -116,7 +116,7 @@ export class RunConfig extends HostPart {
       this.agentFor(this.store.state, stored),
     );
     const have = await conversation.agent(context);
-    // With tool search already on, the tools the agent has loaded stay as they are.
+    // With `abilities` already on, the tools the agent has loaded stay as they are.
     const modelTools =
       hasSearch(have.tools) && hasSearch(want.tools)
         ? undefined

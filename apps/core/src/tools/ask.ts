@@ -274,7 +274,7 @@ async function answeredBefore(
 export const askTool = defineTool({
   name: ASK_TOOL,
   description:
-    "Pause work you have already started and hold it until the person answers: free text, one or several of your options (give each a reason), or yes or no. It is for the middle of a task, when the work cannot go on without a decision that is theirs. It is not how you talk to the person: your reply is, and ending your turn hands them the conversation. Once they answer, act on it. They can decline, or reply in the chat instead. Never ask for a password or key here: ask_secret does that.",
+    "Ask the person on a card they answer with a press, and wait for the answer. Ask here, not in the text of your reply, whenever you need an answer to go on: confirm for yes or no, single to pick one, multi to pick several, text for words of their own, form for several questions at once, never one card after another. When you can name the likely answers, give them as options, your recommendation first, each with a short reason. Do not ask what you can find out or safely decide yourself, or whether to go on with what they asked for. Once they answer, act on it; they can also decline, or reply in the chat. Never ask for a password or key here: ask_secret does that.",
   parameters: Parameters,
   // The call runs again when the answer arrives, and only reads what was stored.
   replay: "safe",

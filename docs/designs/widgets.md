@@ -41,4 +41,4 @@ A project's Overview ends with its own surface, and a widget there is told which
 
 ## Agents
 
-One tool, `widgets`, does all of it: list, create, source, update, original, place, remove, delete, show and look. It is behind tool search. A new widget goes on Home unless the agent says otherwise, because that is what people ask for. `look` opens the page in a browser of its own, as `studio_screen` does, and gives a picture of the widget alone. An agent cannot allow a widget's command.
+One tool, `widgets`, does all of it: list, create, source, update, original, place, remove, delete, show and look. It is a rarely used tool, which `abilities` loads. A new widget goes on Home unless the agent says otherwise, because that is what people ask for. `look` opens the page in a browser of its own, as `studio_screen` does, and gives a picture of the widget alone. An agent cannot allow a widget's command.

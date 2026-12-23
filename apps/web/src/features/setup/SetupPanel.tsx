@@ -193,7 +193,7 @@ export function SetupPanel({
 /** What a skill costs in the prompt, or why it is not in it. */
 function skillCost(skill: SkillState): string {
   if (!skill.modelInvocable) return `Only with $${skill.name}`;
-  if (skill.dropped === true) return "Left out: the list is over its budget";
+  if (skill.dropped === true) return "Found by searching";
   return `~${compact.format(skill.listingTokens)} tokens listed`;
 }
 

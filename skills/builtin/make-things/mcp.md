@@ -49,6 +49,6 @@ or, for one on the network:
 
 ## 5. Ask, and add it
 
-`make` with `allow` and `about`, the four facts. The person sees them with the file, and says yes or no. On a no, leave it, and offer the way without a server. On a yes its tools are yours from the next step: `tool_search` finds them by the server's name. Try one that only reads, and say what works.
+`make` with `allow` and `about`, the four facts. The person sees them with the file, and says yes or no. On a no, leave it, and offer the way without a server. On a yes its tools are yours from the next step: `abilities` finds them by the server's name. Try one that only reads, and say what works.
 
 It asks for a new yes when its file or its tools change. Tell the person what changed before you ask.

@@ -2,12 +2,12 @@
 name: workstation
 description: 'How each part of Workstation works. Read before you explain Workstation, or set up a schedule, skill, hook, agent, studio or helper for the person.'
 metadata:
-  version: "1.12.0"
+  version: "1.13.0"
 ---
 
 # Workstation, for agents
 
-What the person can have here, when each part fits, and how you set it up. Pick the smallest that does the job: a plain answer, then a script, then a skill, then a studio. If a tool named here is not yours, it is off: say which, and that the person can switch it on under Tools in the sidebar.
+What the person can have here, when each part fits, and how you set it up. Pick the smallest that does the job: a plain answer, then a script, then a skill, then a studio. `abilities` finds any tool, skill, persona, widget or studio by the job, and loads a tool you were not sent. If one is off, ask to switch it on with `switch_ability`.
 
 ## Studios
 
@@ -67,7 +67,7 @@ Files the person attaches are copies in the conversation's `attachments/` folder
 
 ## Asking the person
 
-Your answer is how you talk to them. `ask_human` is for the middle of a task, when it cannot go on without a decision that is theirs. The question waits on a card and in the Inbox, also over a restart. When something you need is off, `switch_ability` asks them to switch it on. When a service needs a password or key, `ask_secret` takes it without showing it to you.
+When you need an answer to go on, ask with `ask_human`, not in the text of your reply: yes or no, one or several of your options, words of their own, or a form for several questions at once. Put your recommendation first, and give each option its reason. The question waits on a card and in the Inbox, also over a restart. Ask only what is theirs to decide: what you can find out or safely choose, you do. When something you need is off, `switch_ability` asks them to switch it on. When a service needs a password or key, `ask_secret` takes it without showing it to you.
 
 ## Where things are kept
 

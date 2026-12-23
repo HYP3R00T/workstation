@@ -277,7 +277,7 @@ export class ToolCatalog {
     ].join("\n");
   }
 
-  /** The names of the tools an agent finds with tool search, as its prompt gets them; undefined without tool search. */
+  /** The names of the tools an agent looks for itself, as its prompt gets them; undefined where it cannot. */
   toFindNote(
     tools: readonly Pick<ToolRegistration, "name" | "deferred">[],
   ): string | undefined {
@@ -297,7 +297,7 @@ export class ToolCatalog {
   }
 
   /**
-   * Which tools are declared to the model beyond the usual ones, for Durable: with tool search, those the agent loads
+   * Which tools are declared to the model beyond the usual ones, for Durable: with `abilities`, those the agent loads
    * itself; without it, the rarely used ones too.
    */
   declared(
