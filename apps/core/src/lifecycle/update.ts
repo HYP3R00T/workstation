@@ -39,6 +39,7 @@ import {
   readJson,
   versionAt,
 } from "../storage/app.ts";
+import { flush, flushAll } from "../storage/flush.ts";
 import { dataUserHome, type Home, writePrivateFile } from "../storage/home.ts";
 import { finished } from "../worktrees/finished.ts";
 import { isApp, pageProblem, point, startApp, writeCommand } from "./app.ts";
@@ -46,7 +47,7 @@ import { makeBackup } from "./backup.ts";
 import { buildEnv, inBuild, inRepository, layOut } from "./build.ts";
 import { installedDesktop, matchDesktop, type Report } from "./desktop.ts";
 import { bringDesktop } from "./desktop-build.ts";
-import { allLeft, beforeOf, keepLeft, type Left, leftOf } from "./left.ts";
+import { allLeft, finishSwitch, keepLeft, type Left, leftOf } from "./left.ts";
 import { finishRestore, prepareRestore, type Restored } from "./restore.ts";
 import {
   dataFolderOf,
@@ -200,11 +201,18 @@ async function build(
     const problem = await tryOut(app, folder);
     if (problem !== undefined) throw new Error(problem);
     rmSync(app.build, { recursive: true, force: true });
+    await flushVersion(app, folder);
     return folder;
   } catch (error) {
     rmSync(folder, { recursive: true, force: true });
     throw error;
   }
+}
+
+/** On the disk before a link leads to it. */
+async function flushVersion(app: App, folder: string): Promise<void> {
+  await flushAll(folder);
+  await flush(app.versions);
 }
 
 /** Removes old versions, never the one that runs or the one to go back to. */
@@ -238,7 +246,7 @@ async function move(work: Move): Promise<{ problem?: string; said: string }> {
   if (core === undefined) await finishRestore(home);
   const commit = from === undefined ? undefined : packageIn(from)?.commit;
   const env = core?.env ?? process.env;
-  const before = beforeOf(app)?.folder;
+  const before = versionAt(app, "previous")?.folder;
   const former = leftOf(app);
   const data = await dataFolderOf(home, core, dataUserHome(home));
   // Checked and unpacked before anything stops.
@@ -294,9 +302,10 @@ async function move(work: Move): Promise<{ problem?: string; said: string }> {
         ...left,
         former: former && { ...former, former: undefined },
       });
-    await point(app, to, from);
+    await point(app, to, from, back);
   } catch (error) {
-    if (from !== undefined) await point(app, from, before).catch(() => {});
+    if (from !== undefined)
+      await point(app, from, before, true).catch(() => {});
     if (left !== undefined) await keepLeft(app, former).catch(() => {});
     await restored?.revert();
     return stay(`The switch failed: ${tail(error)}`);
@@ -304,7 +313,8 @@ async function move(work: Move): Promise<{ problem?: string; said: string }> {
   /** The new version runs, so nothing goes back to the one before that any more. */
   const settled = async () => {
     // Without it there is one more to choose from, which does no harm.
-    if (left !== undefined) await keepLeft(app, left).catch(() => {});
+    const now = left ?? (former?.former && { ...former, former: undefined });
+    if (now !== undefined) await keepLeft(app, now).catch(() => {});
   };
   if (core === undefined && !back) {
     await settled();
@@ -327,7 +337,7 @@ async function move(work: Move): Promise<{ problem?: string; said: string }> {
     } catch (error) {
       written = ` The backup ${backup} could not be put back: ${tail(error)}`;
     }
-  await point(app, from, before);
+  await point(app, from, before, true);
   if (left !== undefined) await keepLeft(app, former);
   await restored?.revert();
   if (core === undefined)
@@ -356,7 +366,7 @@ async function settle(
   const core = runningCore(home);
   const what = `${back ? "Back to" : "Updated to"} ${short(next)}`;
   if (core !== undefined && !isApp(core, home)) {
-    await point(app, to, from?.folder);
+    await point(app, to, from?.folder, back);
     return {
       ...{ ok: true, step: "done", ...steps },
       detail: `${what}. Workstation still runs from ${core.cwd}: stop it there, then: workstation start`,
@@ -395,7 +405,8 @@ async function settle(
  */
 export async function goBack(home: Home, withData = false): Promise<Outcome> {
   const app = appAt(home.app);
-  const to = beforeOf(app);
+  await finishSwitch(app, true);
+  const to = versionAt(app, "previous");
   if (to === undefined)
     return {
       ok: false,
@@ -429,6 +440,7 @@ export async function installPackage(
     throw new Error("That package is for another kind of computer.");
   await fenceFor(home);
   const app = appAt(home.app);
+  await finishSwitch(app);
   const folder = join(app.versions, about.commit.slice(0, 12) || about.version);
   if (versionAt(app, "current")?.folder === folder)
     return { ok: true, step: "start", detail: "It is installed." };
@@ -447,6 +459,7 @@ export async function installPackage(
     rmSync(folder, { recursive: true, force: true });
     return { ok: false, step: "build", detail: problem };
   }
+  await flushVersion(app, folder);
   await writeCommand(home);
   report("move");
   return settle(home, app, folder, { report });
@@ -479,6 +492,7 @@ async function updateCore(
 ): Promise<Outcome> {
   await fenceFor(home);
   const [app, about] = await prepareApp(home, source);
+  await finishSwitch(app);
   const now = versionAt(app, "current")?.commit;
   const target = await finished(about.source, want ?? about.branch, now);
   if (want === undefined && !target.newer)
