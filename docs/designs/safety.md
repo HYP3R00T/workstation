@@ -4,7 +4,7 @@ An agent works as the owner: it can read and change their files, use their sign-
 
 ## The fence
 
-Every program Core starts for an agent, a hook, a widget or a studio runs inside a fence: shell commands in front and in the background, studios' processes with what they start, the agents' browser, and also git and gh when Core itself uses them, because a repository's settings can name a program to run. The fence is [bubblewrap](https://github.com/containers/bubblewrap), which gives the program its own view of the disk. It is always on and has no setting. It lives in `apps/core/src/fence`.
+Every program Core starts for an agent, a hook, a widget or a studio runs inside a fence: shell commands in front and in the background, studios' processes with what they start, the agents' browser, and also what Core itself starts on files an agent can change: git and gh, because a repository's settings can name a program to run, `rtk`, the checks of an update or a merge, and the script behind `admin_dev`. The fence is [bubblewrap](https://github.com/containers/bubblewrap), which gives the program its own view of the disk. It is always on and has no setting. It lives in `apps/core/src/fence`.
 
 Inside, everything is as usual, except:
 
@@ -14,13 +14,15 @@ Inside, everything is as usual, except:
 - **Nothing else can be asked to run a program outside:** the desktop and its launchers, systemd, Docker, Podman, tmux and `sudo`. The desktop bus passes through a filter (`xdg-dbus-proxy`) that lets only the keyring and notifications through, because git and gh keep their sign-ins in the keyring.
 - **Core and other programs outside cannot be looked into** with a debugger or through `/proc`.
 
+Core notes where it runs in two places. `~/.workstation/core.json` is for any program to read. A program that then sends the owner token there, or stops that process, goes by `core/running.json`, which agents cannot reach: a read-only file stays read-only for a program only until Core writes it anew.
+
 The few programs Core starts outside it (bubblewrap itself and the bus filter, systemd, tar, the file manager and the file picker) are taken only from folders that the owner's account cannot change, by their full path (`system-programs.ts`). Core's PATH begins with folders an agent can write, such as `~/.local/bin`, and a program left there under one of those names would otherwise run with everything the owner has.
 
 When a command fails for one of these reasons, its output says so and tells the agent to ask the person.
 
 The file tools run in Core itself, so they are guarded there (`guard.ts`, `engine/fenced-env.ts`): the file is opened first and then checked where it really is, so a link that changes in between leads nowhere. The same guard holds for what Core reads from a place an agent can write, such as a skill, an `AGENTS.md` or a studio's code while it is built. A studio's stylesheet cannot name a Tailwind plugin, which would be a script running in Core.
 
-A preview an agent starts (`admin_dev`, or `scripts/preview.ts` in its shell) runs code the agent wrote. It gets a copy of the data without sign-ins, secrets and yeses, in `~/.workstation-try`, and runs inside the fence. The owner's own `node scripts/preview.ts start` has everything.
+A preview an agent starts (`admin_dev`, or `scripts/preview.ts` in its shell) runs code the agent wrote, and so does the script itself. Core makes it a copy of the data without sign-ins, secrets and yeses, in `~/.workstation-try`, and everything else happens inside the fence. The owner's own `node scripts/preview.ts start` has everything.
 
 `apps/core/src/fence/fence.test.ts` tries each of these as an attack, and `planted.test.ts` what an agent leaves for Core to pick up.
 
@@ -39,7 +41,12 @@ An agent that needs something switched on, or a password or key, asks on a card,
 
 ## What it does not stop
 
-- **An agent changing code the owner runs later:** a shell's start file, a project's scripts, or Workstation's own checkout. The last one matters most. While Core runs in watch mode from the folder agents develop in, what they save there runs at once, outside the fence. Development in a separate worktree avoids that.
+- **An agent changing code that runs outside the fence later.** Everything here is a file of the owner's that agents can write:
+  - Workstation's own checkout with its `node_modules`. This matters most. While Core runs in watch mode from the folder agents develop in, what they save there runs at once; otherwise at the next start, update, backup or merge (`apps/core/src/cli`, `scripts/merge-dev.ts`). Development in a separate folder, with the running checkout closed to agents, would avoid it.
+  - Node itself, when it is installed in the owner's home, as mise does.
+  - The systemd service of Start at login, programs that start with the desktop, and a shell's start files, which the terminal panel reads too.
+  - An editor or terminal app that Open in starts from a folder of the owner's, and a project's scripts when the owner runs them.
+- **A command that is still running from before** the owner starts a preview of their own, or before the owner's folder is first made: it does not have those behind the fence yet.
 - **Other sign-ins of the owner's.** Agents can use git, gh and the keyring, which is what makes them useful.
 - **Harm that needs no yes,** such as deleting files or stopping Core.
 - **A computer without bubblewrap,** with it only in a folder of the owner's, or where the system forbids it. Programs run without the fence there; Preferences, About says so, and so does the log. Without `xdg-dbus-proxy` the fence stands, and the keyring cannot be reached inside it.

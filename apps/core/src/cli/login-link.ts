@@ -1,4 +1,4 @@
-// Prints a fresh one-time login link for the running Core. It reads the discovery file and the owner token, which only
+// Prints a fresh one-time login link for the running Core. It reads Core's own note of where it runs and the owner token, which only
 // the owner can read, and asks Core for a link.
 import { readFile } from "node:fs/promises";
 import { LoginLink } from "@workstation/protocol";
@@ -8,7 +8,7 @@ import { resolveHome } from "../storage/home.ts";
 const home = resolveHome();
 let discovery: Discovery;
 try {
-  discovery = JSON.parse(await readFile(home.discovery, "utf8")) as Discovery;
+  discovery = JSON.parse(await readFile(home.running, "utf8")) as Discovery;
 } catch {
   console.error(
     "No running Core found. Start it with `mise run server` or `mise run start`.",

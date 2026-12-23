@@ -21,6 +21,8 @@ export type Home = {
   readonly core: string;
   /** The discovery file other programs read to find a running Core. */
   readonly discovery: string;
+  /** The same, out of agents' reach, for programs that then send the owner token there or act on the process. */
+  readonly running: string;
   /** Held locked while a Core runs. */
   readonly lock: string;
   /** The owner token. */
@@ -70,6 +72,7 @@ export function resolveHome(
     root,
     core,
     discovery: join(root, "core.json"),
+    running: join(root, "core", "running.json"),
     lock: join(core, "core.lock"),
     token: join(core, "token"),
     sessions: join(core, "sessions.json"),

@@ -110,7 +110,7 @@ export function tail(error: unknown): string {
 /** The Core running on this machine folder, as /proc describes it, so it can be started again the same way. */
 export function runningCore(home: Home): Running | undefined {
   try {
-    const { pid, url } = JSON.parse(readFileSync(home.discovery, "utf8")) as {
+    const { pid, url } = JSON.parse(readFileSync(home.running, "utf8")) as {
       pid: number;
       url: string;
     };

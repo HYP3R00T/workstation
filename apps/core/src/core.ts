@@ -511,10 +511,8 @@ export async function startCore(
       startedAt: new Date().toISOString(),
       protocol: 1,
     };
-    await writePrivateFile(
-      home.discovery,
-      `${JSON.stringify(discovery, null, 2)}\n`,
-    );
+    for (const path of [home.running, home.discovery])
+      await writePrivateFile(path, `${JSON.stringify(discovery, null, 2)}\n`);
     activity.add({ at: Date.now(), kind: "started", title: "Workstation" });
     await scheduler.start();
     // Archived conversations older than Preferences' days are deleted: once now, then every hour.
@@ -569,6 +567,7 @@ export async function startCore(
           await activity.close();
           await auth.flush();
           await removeFile(home.discovery);
+          await removeFile(home.running);
           dataLock?.release();
           lock.release();
           unsubscribeLevel();

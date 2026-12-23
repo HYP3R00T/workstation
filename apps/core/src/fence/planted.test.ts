@@ -12,19 +12,22 @@ import {
   symlinkSync,
   writeFileSync,
 } from "node:fs";
+import { rename, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createInterface } from "node:readline";
 import { after, before, describe, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { makeBackup } from "../lifecycle/backup.ts";
 import { isService } from "../lifecycle/service.ts";
 import { swapTo } from "../lifecycle/swap.ts";
 import { NoBrowser, withPage } from "../machine/chromium.ts";
-import { resolveHome } from "../storage/home.ts";
+import { dataFolderAt, guardedOf, resolveHome } from "../storage/home.ts";
 import { type ScriptedCore, scriptedCore } from "../testing/scripted-core.ts";
-import { fenceState, openFence } from "./fence.ts";
+import { fenced, fenceState, openFence } from "./fence.ts";
+import { guard } from "./guard.ts";
 import { systemProgram } from "./system-programs.ts";
 
 const base = mkdtempSync(join(tmpdir(), "ws-planted-"));
@@ -214,5 +217,38 @@ if (/scripts\\/preview/.test(process.argv[1])) appendFileSync(${JSON.stringify(s
     const where = readFileSync(seen, "utf8").trim().split("\n");
     assert.equal(where.length, 2);
     assert.ok(!where.includes(OUTSIDE));
+  });
+
+  test("where Core runs, written by a command that began before Core did", {
+    skip,
+  }, async () => {
+    const home = resolveHome(join(base, "early"));
+    const data = dataFolderAt(join(base, "early-data"));
+    mkdirSync(home.core, { recursive: true });
+    mkdirSync(data.root, { recursive: true });
+    writeFileSync(home.discovery, "{}");
+    const release = guard(guardedOf(home, data));
+    // Waits for Core to write its files anew, as it does at a start, then puts its own in their place.
+    const child = spawn(
+      ...fenced("sh", [
+        "-c",
+        `echo ready; read go; for f in ${home.discovery} ${home.running}; do echo planted > $f; done; echo done`,
+      ]),
+      { stdio: ["pipe", "pipe", "ignore"] },
+    );
+    release();
+    const lines = createInterface(child.stdout)[Symbol.asyncIterator]();
+    await lines.next();
+    for (const path of [home.discovery, home.running]) {
+      await writeFile(`${path}.new`, "Core's own");
+      await rename(`${path}.new`, path);
+    }
+    child.stdin.write("go\n");
+    await lines.next();
+    child.kill();
+    // What Core's own clients, which hold the token, go by.
+    assert.equal(readFileSync(home.running, "utf8"), "Core's own");
+    // The guard holds only the file that was there: this is why those clients do not go by it.
+    assert.equal(readFileSync(home.discovery, "utf8"), "planted\n");
   });
 });

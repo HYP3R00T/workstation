@@ -1,5 +1,5 @@
 // A client of the running Core for programs on the owner's machine (such as the `ws` terminal client):
-// it finds Core through the discovery file, signs in with the owner token the way a browser does (a one-time link for
+// it finds Core through its own note of where it runs (`home.running`), signs in with the owner token the way a browser does (a one-time link for
 // a session cookie), and signs out when done. Only the owner can read the token.
 import { readFile } from "node:fs/promises";
 import type { ServerEvent } from "@workstation/protocol";
@@ -28,7 +28,7 @@ export async function connect(root?: string): Promise<CoreClient> {
   const home = resolveHome(root);
   let discovery: Discovery;
   try {
-    discovery = JSON.parse(await readFile(home.discovery, "utf8")) as Discovery;
+    discovery = JSON.parse(await readFile(home.running, "utf8")) as Discovery;
   } catch {
     throw new Error("No running Core found: start it with `mise run server`.");
   }
