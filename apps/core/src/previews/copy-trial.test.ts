@@ -10,9 +10,10 @@ import {
 } from "node:fs/promises";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
-import type { UpdateCheck } from "@workstation/protocol";
+import type { Session, UpdateCheck } from "@workstation/protocol";
 import { trialOf } from "../lifecycle/left.ts";
 import { appAt } from "../storage/app.ts";
+import { client, EventStream, signIn } from "../testing/helpers.ts";
 import { type ScriptedCore, scriptedCore } from "../testing/scripted-core.ts";
 import { copyForPreview } from "../worktrees/preview-copy.ts";
 
@@ -83,4 +84,35 @@ test("a whole copy shows no trial, and can end none", async () => {
   }
   assert.equal(await readFile(join(app.root, "left.json"), "utf8"), was);
   assert.equal(await readlink(app.current), `versions/${TRIAL.slice(0, 12)}`);
+});
+
+test("a sign-in that waits, or the owner token's own, ends no trial; one that may gets through", async () => {
+  const { url, home } = installed.core;
+  const window = await EventStream.open(url, installed.cookie);
+  try {
+    for (const kind of ["command", "desktop", undefined] as const) {
+      const cookie = await signIn(url, home.token, kind);
+      const request = client(() => ({ url, cookie }));
+      // Core runs from a folder of code here, so past the check there is no trial to end.
+      for (const [method, path] of ENDS)
+        assert.equal(
+          (await request(method, path)).status,
+          method === "GET" ? 409 : 403,
+          `${kind} ${path}`,
+        );
+      if (kind === "command") continue;
+      const { id } = (await request<Session>("GET", "/api/session")).body;
+      await installed.request("POST", `/api/sessions/${id}/allow`);
+      for (const [method, path] of ENDS)
+        assert.equal((await request(method, path)).status, 409, path);
+    }
+    const token = (await readFile(home.token, "utf8")).trim();
+    for (const [method, path] of ENDS) {
+      const headers = { authorization: `Bearer ${token}` };
+      const { status } = await fetch(`${url}${path}`, { method, headers });
+      assert.equal(status, 401, path);
+    }
+  } finally {
+    await window.close();
+  }
 });
