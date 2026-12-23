@@ -24,7 +24,12 @@ export function deedOf({ key, control, alt, shift }: Key): Deed | undefined {
     | undefined;
 }
 
-export function bringKeys(window: BaseWindow, page: WebContents): void {
+export function bringKeys(
+  window: BaseWindow,
+  page: WebContents,
+  /** Whether links to elsewhere may be opened: not in a preview. */
+  hasLinks: boolean,
+): void {
   page.on("before-input-event", (event, input) => {
     if (input.type !== "keyDown") return;
     const deed = deedOf(input);
@@ -42,7 +47,7 @@ export function bringKeys(window: BaseWindow, page: WebContents): void {
   // Not there when the page shows a menu of its own.
   page.on("context-menu", (_event, at) => {
     const items: MenuItemConstructorOptions[] = [];
-    if (isOutside(at.linkURL))
+    if (hasLinks && isOutside(at.linkURL))
       items.push(
         { label: "Open link", click: () => openOutside(at.linkURL) },
         { label: "Copy link", click: () => clipboard.writeText(at.linkURL) },

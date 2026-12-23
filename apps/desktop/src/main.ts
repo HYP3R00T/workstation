@@ -40,10 +40,10 @@ const owners = () => windows.get(undefined);
 function open(place: Place): void {
   const there = windows.get(place.address);
   if (there !== undefined) {
-    there.come(place.route);
+    there.come(place.route, place.entry);
     return;
   }
-  const made = new CoreWindow(place);
+  const made = new CoreWindow(place, open);
   windows.set(place.address, made);
   sayRunning(VERSION);
   made.window.once("closed", () => windows.delete(place.address));

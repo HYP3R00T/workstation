@@ -17,7 +17,7 @@ import type { Place } from "./arguments.ts";
 import { CHANNELS, type Screen, type ScreenDeed } from "./bridge.ts";
 import { isInstalled, type Step, start, status } from "./command.ts";
 import { CorePage } from "./core-page.ts";
-import { guardPage, guardSession } from "./guard.ts";
+import { guardPage, guardPreview, guardSession } from "./guard.ts";
 import { type CorePackage, install } from "./install.ts";
 import { bringKeys } from "./keys.ts";
 import {
@@ -69,8 +69,15 @@ export class CoreWindow {
   #screen: Screen = looking;
   #busy = false;
   #route: string | undefined;
+  /** The path that signs in, once: for a preview that the owner's page opened. */
+  #entry: string | undefined;
 
-  constructor({ route, address }: Place) {
+  constructor(
+    { route, address, entry }: Place,
+    onPreview: (place: Place) => void,
+  ) {
+    this.#entry = entry;
+    this.#linked = entry !== undefined;
     this.address = address;
     this.#route = route;
     const isOwners = address === undefined;
@@ -106,9 +113,10 @@ export class CoreWindow {
       (problem) => void this.#lost(problem),
     );
     const origin = () => this.#page.origin;
-    guardSession(page.session, origin, OWN);
-    guardPage(page, origin);
-    bringKeys(this.window, page);
+    guardSession(page.session, origin, OWN, !isOwners);
+    if (isOwners) guardPage(page, origin, onPreview);
+    else guardPreview(page, origin);
+    bringKeys(this.window, page, isOwners);
     page.on("render-process-gone", (_event, { reason }) => {
       if (reason === "clean-exit") return;
       this.#onScreen = false;
@@ -143,8 +151,8 @@ export class CoreWindow {
   ): WebContents {
     const { host } = new URL(address);
     const view = new WebContentsView({
-      // Cookies do not tell ports apart: in one store, signing in to a preview would sign the owner out of their own.
-      webPreferences: { ...webPreferences, partition: `persist:${host}` },
+      // Storage of its own, in memory alone: what it knows of the owner's conversations goes with its window.
+      webPreferences: { ...webPreferences, partition: `preview:${host}` },
     });
     const bar = new View();
     bar.setBackgroundColor("#b45309");
@@ -173,6 +181,8 @@ export class CoreWindow {
     return page;
   }
 
+  /** Whether it came by a link that signs in once, so that the command knows no way in. */
+  readonly #linked: boolean;
   /** Whether the first screen shows, or is on its way. */
   #onScreen = false;
   /** When the page was last opened. */
@@ -222,6 +232,17 @@ export class CoreWindow {
     this.#busy = true;
     const size = corePackage()?.size;
     try {
+      if (this.#linked && this.address !== undefined) {
+        const entry = this.#entry;
+        this.#entry = undefined;
+        const there = entry !== undefined || (await this.#page.lives());
+        if (!there) return this.#show(previewEnded(this.address));
+        if (entry === undefined && !this.#onScreen) return;
+        this.#onScreen = false;
+        this.#openedAt = Date.now();
+        this.#page.enter(this.address, entry ?? "/");
+        return;
+      }
       if (!isInstalled()) return this.#show(missing(size));
       const now = await status();
       const screen =
@@ -275,7 +296,11 @@ export class CoreWindow {
   onInstalled: () => void = () => {};
 
   /** Another start of the app, or a command, asked for this window. */
-  come(route?: string): void {
+  come(route?: string, entry?: string): void {
+    if (entry !== undefined) {
+      this.#entry = entry;
+      void this.look();
+    }
     if (this.window.isMinimized()) this.window.restore();
     this.window.show();
     this.window.focus();
