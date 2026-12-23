@@ -1,0 +1,160 @@
+// Makes the desktop app's file: Electron without what the app has no use for, the app's code, and `part.json`, in one
+// `.tar.gz` with its checksum beside it, as docs/designs/parts.md says.
+//
+//   node apps/desktop/scripts/pack.ts --to <folder> [--core <package.tar.gz> [--core-url <address>]]
+//
+// With `--core` it is the download for a computer without Workstation: the same app, with the address and the checksum
+// of Core's package in `core.json`. Make them in this order: the app, Core's package naming the app's checksum
+// (`cli/pack.ts --desktop`), then the download naming Core's.
+import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
+import { createRequire } from "node:module";
+import { basename, dirname, join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+import { parseArgs } from "node:util";
+import { FuseV1Options, FuseVersion, flipFuses } from "@electron/fuses";
+import { PROTOCOL_VERSION } from "@workstation/protocol";
+import { build } from "rolldown";
+
+const HERE = join(import.meta.dirname, "..");
+const PROGRAM = "workstation-desktop";
+/** Parts of Electron that nothing here uses: other languages of its few own words, crash reports, its start page. */
+const LEFT_OUT = [
+  "chrome_crashpad_handler",
+  "resources/default_app.asar",
+  "version",
+];
+
+const { values } = parseArgs({
+  options: {
+    to: { type: "string" },
+    core: { type: "string" },
+    "core-url": { type: "string" },
+  },
+});
+if (values.to === undefined) throw new Error("Say where: --to <folder>.");
+const to = resolve(values.to);
+const about = JSON.parse(readFileSync(join(HERE, "package.json"), "utf8"));
+
+const sha256 = (file: string) =>
+  createHash("sha256").update(readFileSync(file)).digest("hex");
+
+/** Electron as it was published. Its package holds the checksums of what it downloads the first time. */
+function electron(): string {
+  const folder = dirname(
+    createRequire(join(HERE, "package.json")).resolve("electron/package.json"),
+  );
+  if (!existsSync(join(folder, "dist", "electron")))
+    execFileSync(process.execPath, [join(folder, "install.js")], {
+      stdio: "inherit",
+    });
+  return join(folder, "dist");
+}
+
+async function make(folder: string): Promise<void> {
+  cpSync(electron(), folder, { recursive: true });
+  for (const name of LEFT_OUT)
+    rmSync(join(folder, name), { recursive: true, force: true });
+  for (const name of readdirSync(join(folder, "locales")))
+    if (name !== "en-US.pak") rmSync(join(folder, "locales", name));
+  const program = join(folder, PROGRAM);
+  renameSync(join(folder, "electron"), program);
+  // What would let its environment, a signal or its arguments make another program of it.
+  await flipFuses(program, {
+    version: FuseVersion.V1,
+    [FuseV1Options.RunAsNode]: false,
+    [FuseV1Options.EnableNodeOptionsEnvironmentVariable]: false,
+    [FuseV1Options.EnableNodeCliInspectArguments]: false,
+    [FuseV1Options.GrantFileProtocolExtraPrivileges]: false,
+  });
+  const app = join(folder, "resources", "app");
+  mkdirSync(app);
+  for (const [name, from, platform] of [
+    ["main", "src/main.ts", "node"],
+    ["preload", "src/preload.ts", "browser"],
+    ["screen", "src/screen/screen.ts", "browser"],
+  ] as const)
+    await build({
+      input: join(HERE, from),
+      platform,
+      external: ["electron"],
+      logLevel: "warn",
+      output: {
+        file: join(app, `${name}.js`),
+        format: name === "screen" ? "iife" : "cjs",
+        minify: { compress: true, mangle: false },
+      },
+    });
+  for (const name of ["src/screen/screen.html", "src/screen/screen.css"])
+    cpSync(join(HERE, name), join(app, basename(name)));
+  cpSync(join(HERE, "assets"), app, { recursive: true });
+  writeFileSync(
+    join(app, "package.json"),
+    JSON.stringify({
+      name: "workstation",
+      productName: "Workstation",
+      version: about.version,
+      main: "main.js",
+      desktopName: "workstation.desktop",
+    }),
+  );
+}
+
+/** Two builds never share a version, and the same build keeps it: it ends with a sum of all that is in it. */
+function versionOf(folder: string): string {
+  const sum = createHash("sha256").update(String(PROTOCOL_VERSION));
+  const files = readdirSync(folder, { recursive: true, encoding: "utf8" })
+    .filter((name) => statSync(join(folder, name)).isFile())
+    .sort();
+  for (const name of files)
+    sum.update(`${name}\0${sha256(join(folder, name))}`);
+  return `${about.version}+${sum.digest("hex").slice(0, 10)}`;
+}
+
+const folder = join(to, `workstation-desktop-${process.arch}`);
+rmSync(folder, { recursive: true, force: true });
+mkdirSync(to, { recursive: true });
+await make(folder);
+const version = versionOf(folder);
+writeFileSync(
+  join(folder, "part.json"),
+  `${JSON.stringify({
+    ...{ name: "desktop", version, protocol: PROTOCOL_VERSION },
+    ...{ platform: process.platform, arch: process.arch, program: PROGRAM },
+    icon: "resources/app/icon.png",
+  })}\n`,
+);
+if (values.core !== undefined) {
+  const core = resolve(values.core);
+  writeFileSync(
+    join(folder, "core.json"),
+    `${JSON.stringify({
+      url: values["core-url"] ?? pathToFileURL(core).href,
+      sha256: sha256(core),
+      size: statSync(core).size,
+    })}\n`,
+  );
+}
+const kind =
+  values.core === undefined ? "workstation-desktop" : "workstation-installer";
+const file = join(
+  to,
+  `${kind}-${version}-${process.platform}-${process.arch}.tar.gz`,
+);
+execFileSync("tar", [
+  ...["--sort=name", "--mtime=@0", "--owner=0", "--group=0", "--numeric-owner"],
+  ...["-C", to, "-czf", file, basename(folder)],
+]);
+writeFileSync(`${file}.sha256`, `${sha256(file)}  ${basename(file)}\n`);
+console.log(file);
