@@ -1,6 +1,7 @@
 // Moving a running Workstation to other code safely, for anything that changes the checkout Core runs from: an update
 // to a release (cli/update.ts), a merge of the dev branch (scripts/merge-dev.ts), or a plain restart (cli/restart.ts).
-// These run apart from Core, because they stop it.
+// These run apart from Core, because they stop it. What they start on the checkout, whose hooks, settings and scripts an
+// agent can change, runs inside the fence all the same (`fenceFor`).
 //
 //   1. Snapshot the owner's conversation store (VACUUM INTO, consistent while Core writes): a newer Pi Durable may
 //      upgrade the store, and older code cannot open an upgraded one, so moving back needs the copy.
@@ -25,8 +26,11 @@ import {
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { fenced, openFence } from "../fence/fence.ts";
+import { guard } from "../fence/guard.ts";
 import {
   type DataFolder,
+  guardedOf,
   type Home,
   resolveDataFolder,
   resolveHome,
@@ -67,11 +71,27 @@ export const alive = (pid: number) => {
   }
 };
 
-export const git = (cwd: string, args: string[]) =>
-  execFileSync("git", ["-C", cwd, ...args], {
+/** Opens the fence for a program that runs apart from Core. Before the first `git`. */
+export async function fenceFor(home: Home): Promise<void> {
+  guard(guardedOf(home, await dataFolderOf(home, runningCore(home))));
+  await openFence();
+}
+
+/** Runs a program on a checkout, inside the fence, and gives what it printed. Throws with its output when it fails. */
+export const inFence = (
+  program: string,
+  args: string[],
+  options: { cwd?: string; timeout?: number } = {},
+) =>
+  execFileSync(...fenced(program, args), {
     encoding: "utf8",
     stdio: ["ignore", "pipe", "pipe"],
+    maxBuffer: 64 * 1024 * 1024,
+    ...options,
   }).trim();
+
+export const git = (cwd: string, args: string[]) =>
+  inFence("git", ["-C", cwd, ...args]);
 
 /** The last lines of a failed command's output, for a report. */
 export function tail(error: unknown): string {
@@ -224,12 +244,7 @@ function prepareCheckout(repo: string): void {
     ["install", "--frozen-lockfile", "--prefer-offline"],
     ["--filter", "@workstation/web", "build"],
   ])
-    execFileSync("pnpm", args, {
-      cwd: repo,
-      stdio: ["ignore", "pipe", "pipe"],
-      timeout: 30 * 60 * 1000,
-      maxBuffer: 64 * 1024 * 1024,
-    });
+    inFence("pnpm", args, { cwd: repo, timeout: 30 * 60 * 1000 });
 }
 
 /** How many snapshots `state/snapshots/` keeps; older ones are removed. */
@@ -284,6 +299,7 @@ export async function swapTo(options: {
   const { repo, target, what } = options;
   const home = options.home ?? resolveHome();
   const prepare = options.prepare ?? prepareCheckout;
+  await fenceFor(home);
   const from = git(repo, ["rev-parse", "HEAD"]);
   const core = runningCore(home);
   const data = await dataFolderOf(home, core);

@@ -1,6 +1,7 @@
 // Programs and files an agent leaves where Core would pick them up, each tried on a throwaway Core. A planted program
 // notes in which view of the disk it ran, then does the real one's work.
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import {
   chmodSync,
   mkdirSync,
@@ -15,7 +16,9 @@ import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
 import { makeBackup } from "../lifecycle/backup.ts";
 import { isService } from "../lifecycle/service.ts";
+import { swapTo } from "../lifecycle/swap.ts";
 import { NoBrowser, withPage } from "../machine/chromium.ts";
+import { resolveHome } from "../storage/home.ts";
 import { type ScriptedCore, scriptedCore } from "../testing/scripted-core.ts";
 import { fenceState, openFence } from "./fence.ts";
 import { systemProgram } from "./system-programs.ts";
@@ -26,6 +29,7 @@ const notes = join(base, "notes");
 const OUTSIDE = readlinkSync("/proc/self/ns/mnt");
 const PLANTED = [
   ...["bwrap", "xdg-dbus-proxy", "systemd-run", "systemctl", "tar", "rtk"],
+  ...["git", "pnpm"],
 ];
 mkdirSync(bin);
 writeFileSync(notes, "");
@@ -34,7 +38,10 @@ for (const name of PLANTED) {
   const file = join(bin, name);
   writeFileSync(
     file,
-    `#!/bin/sh\necho "${name} $(readlink /proc/self/ns/mnt)" >> ${notes}\nPATH='${real}' exec ${name} "$@"\n`,
+    `#!/bin/sh\necho "${name} $(readlink /proc/self/ns/mnt)" >> ${notes}\n${
+      // Only that it is started counts for this one: it would install packages.
+      name === "pnpm" ? "" : `PATH='${real}' exec ${name} "$@"`
+    }\n`,
   );
   chmodSync(file, 0o755);
 }
@@ -91,5 +98,45 @@ describe("a program planted first on Core's PATH", { skip }, () => {
     writeFileSync(join(bin, "only-here"), "#!/bin/sh\n", { mode: 0o755 });
     assert.equal(systemProgram("only-here"), undefined);
     assert.notEqual(systemProgram("bwrap"), join(bin, "bwrap"));
+  });
+});
+
+describe("a repository's own hooks and settings", { skip }, () => {
+  test("run inside the fence when Core moves to a new version", async () => {
+    const repo = join(base, "repo");
+    const git = (...args: string[]) =>
+      execFileSync(
+        "/usr/bin/env",
+        [
+          ...["git", "-C", repo, "-c", "user.name=t", "-c", "user.email=t@t"],
+          ...args,
+        ],
+        { encoding: "utf8", env: { ...process.env, PATH: real } },
+      ).trim();
+    mkdirSync(repo);
+    git("init", "-q", "-b", "main");
+    git("commit", "-q", "--allow-empty", "-m", "one");
+    git("switch", "-q", "-c", "next");
+    git("commit", "-q", "--allow-empty", "-m", "two");
+    const target = git("rev-parse", "HEAD");
+    git("switch", "-q", "main");
+    const seen = join(base, "hook");
+    const hook = join(repo, ".git/hooks/post-merge");
+    mkdirSync(join(repo, ".git/hooks"), { recursive: true });
+    writeFileSync(hook, `#!/bin/sh\nreadlink /proc/self/ns/mnt > ${seen}\n`);
+    chmodSync(hook, 0o755);
+    const home = resolveHome(join(base, "other"));
+    const kept = process.env.WORKSTATION_DATA;
+    process.env.WORKSTATION_DATA = join(base, "other-data");
+    try {
+      const outcome = await swapTo({ repo, target, what: "Moved", home });
+      assert.equal(outcome.ok, true, outcome.detail);
+    } finally {
+      if (kept === undefined) delete process.env.WORKSTATION_DATA;
+      else process.env.WORKSTATION_DATA = kept;
+    }
+    assert.notEqual(readFileSync(seen, "utf8").trim(), OUTSIDE);
+    assert.match(readFileSync(notes, "utf8"), /^pnpm /m);
+    assert.deepEqual(outside(), []);
   });
 });

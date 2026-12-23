@@ -18,7 +18,6 @@
 //
 // Every run appends one JSON line to `<home>/core/merges.jsonl` and prints it. Core replays managed outcomes
 // to notify and settle the ledger row given with --work. Only one merge runs at a time.
-import { execFileSync } from "node:child_process";
 import {
   appendFileSync,
   existsSync,
@@ -33,7 +32,9 @@ import { dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import {
   alive,
+  fenceFor,
   git,
+  inFence,
   type Outcome,
   swapTo,
   tail,
@@ -76,12 +77,7 @@ function check(tree: string): string | undefined {
   ];
   for (const [name, args] of steps) {
     try {
-      execFileSync("pnpm", args, {
-        cwd: tree,
-        stdio: ["ignore", "pipe", "pipe"],
-        timeout: 30 * 60 * 1000,
-        maxBuffer: 64 * 1024 * 1024,
-      });
+      inFence("pnpm", args, { cwd: tree, timeout: 30 * 60 * 1000 });
     } catch (error) {
       return `${name} failed:\n${tail(error)}`;
     }
@@ -106,12 +102,7 @@ function upstreamOf(top: string, main: string): Remote | undefined {
 
 /** gh's output, trimmed; it runs in the main folder, so it finds the repository from its remote. */
 function gh(top: string, args: string[], timeout = 60_000): string {
-  return execFileSync("gh", args, {
-    cwd: top,
-    encoding: "utf8",
-    stdio: ["ignore", "pipe", "pipe"],
-    timeout,
-  }).trim();
+  return inFence("gh", args, { cwd: top, timeout });
 }
 
 /**
@@ -244,6 +235,8 @@ async function throughPullRequest(
 }
 
 async function merge(): Promise<Outcome> {
+  // The checks run what is on dev, which agents wrote, and git runs the checkout's hooks.
+  await fenceFor(resolveHome(home));
   const top = mainFolder();
   const main = git(top, ["rev-parse", "--abbrev-ref", "HEAD"]);
   if (main === DEV_BRANCH || main === "HEAD")

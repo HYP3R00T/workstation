@@ -18,7 +18,14 @@ import {
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { alive, git, type Outcome, swapTo, tail } from "../lifecycle/swap.ts";
+import {
+  alive,
+  fenceFor,
+  git,
+  type Outcome,
+  swapTo,
+  tail,
+} from "../lifecycle/swap.ts";
 import { resolveHome } from "../storage/home.ts";
 
 const { values } = parseArgs({ options: { home: { type: "string" } } });
@@ -28,7 +35,8 @@ const report = join(home.core, "updates.jsonl");
 const lockFile = join(home.core, "update.lock");
 const startedAt = new Date().toISOString();
 
-function update(): Promise<Outcome> | Outcome {
+async function update(): Promise<Outcome> {
+  await fenceFor(home);
   let upstream: string;
   try {
     upstream = git(repo, [
