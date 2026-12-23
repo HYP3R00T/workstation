@@ -112,6 +112,23 @@ export const StudioJobInfo = z.object({
 
 export type StudioJobInfo = z.infer<typeof StudioJobInfo>;
 
+/** `GET /api/studios/<id>/saves`: how a studio's code was once, to go back to. */
+export const StudioSave = z.object({
+  id: z.number().int(),
+  at: z.number(),
+  /** What its studio.json said then. */
+  version: z.string(),
+  /** It loaded; else it is how the code was before someone went back. */
+  worked: z.boolean(),
+  /** What differs from the one before, and how many more files do. */
+  files: z.array(z.string()),
+  more: z.number().int(),
+  /** The code is like this now. */
+  now: z.boolean().optional(),
+});
+
+export type StudioSave = z.infer<typeof StudioSave>;
+
 /** A studio Core found in its studio folders: `GET /api/studios`. The design note is docs/designs/studios.md. */
 export const StudioInfo = z.object({
   /** Its folder-safe name, from its manifest. */

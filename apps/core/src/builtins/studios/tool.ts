@@ -8,6 +8,7 @@ import {
   STUDIO_PARTS,
   type StudioInfo,
   type StudioProblem,
+  type StudioSave,
 } from "@workstation/protocol";
 import type { Context } from "../../engine/chord-context.ts";
 import {
@@ -85,6 +86,9 @@ const showProblem = (problem: StudioProblem): string =>
     `${new Date(problem.at).toISOString()}  ${problem.kind}${problem.times === 1 ? "" : `, ${problem.times} times`}: ${problem.message}`,
     ...(problem.stack === undefined ? [] : [problem.stack]),
   ].join("\n");
+
+const showSave = ({ id, at, version, worked, files, more, now }: StudioSave) =>
+  `${id}  ${new Date(at).toISOString()}  ${version}  ${worked ? "worked" : "before going back"}${now === true ? "  as it is now" : ""}${files.length === 0 ? "" : `  changed: ${files.join(", ")}${more === 0 ? "" : ` and ${more} more`}`}`;
 
 /** What the person says yes to when a studio is switched on. */
 const asksText = ({
@@ -223,7 +227,7 @@ const studiosTool = defineTool({
   name: NAME,
   deferred: true,
   description:
-    'Studios are small apps inside Workstation, each a folder of code with screens for the person and tools for agents. When someone wants a place to do a kind of work (edit videos, track reading, sort photos), make one. action "list": every studio, its state, folder, error, and the programs it needs that are not installed. "create": a new working studio from the template, switched on; give its name and a one-line description, then edit its files, which load as you save; a folder too when it belongs elsewhere, such as a repository of its own, which asks the person. "add": run a studio that is kept in another folder, from there, which asks the person; "forget" takes it off the list and leaves its folder. "on" and "off" switch one; "on" asks the person first for a studio you did not make in this conversation, or when its studio.json asks for something new (folders, network, programs, asksAgents), without which it uses only its own code and data. "reload": load it again now. "errors": its newest errors, with their place in its code. Errors its screens make in the browser are not among them: see studio_screen. "set": change one of its settings, but not a secret, which the person gives in Preferences, Studios. "show": open one of its screens for the person, or move it to another place with params, while they watch. "stop": stop one of its background jobs, by its number from list. "undo": take back the last change made to its data, by whoever made it. "offer": its tools are on in its own project only; switch them on elsewhere too, which asks the person, or off again.',
+    'Studios are small apps inside Workstation, each a folder of code with screens for the person and tools for agents. When someone wants a place to do a kind of work (edit videos, track reading, sort photos), make one. action "list": every studio, its state, folder, error, and the programs it needs that are not installed. "create": a new working studio from the template, switched on; give its name and a one-line description, then edit its files, which load as you save; a folder too when it belongs elsewhere, such as a repository of its own, which asks the person. "add": run a studio that is kept in another folder, from there, which asks the person; "forget" takes it off the list and leaves its folder. "on" and "off" switch one; "on" asks the person first for a studio you did not make in this conversation, or when its studio.json asks for something new (folders, network, programs, asksAgents), without which it uses only its own code and data. "reload": load it again now. "errors": its newest errors, with their place in its code. Errors its screens make in the browser are not among them: see studio_screen. "set": change one of its settings, but not a secret, which the person gives in Preferences, Studios. "show": open one of its screens for the person, or move it to another place with params, while they watch. "stop": stop one of its background jobs, by its number from list. "undo": take back the last change made to its data, by whoever made it. "saves": the save points of its code, one for each time it loaded without an error; "back": put the code back as it was at one, which can be taken back the same way. Its data stays. "offer": its tools are on in its own project only; switch them on elsewhere too, which asks the person, or off again.',
   parameters: obj({
     action: oneOf([
       "list",
@@ -239,6 +243,8 @@ const studiosTool = defineTool({
       "show",
       "stop",
       "undo",
+      "saves",
+      "back",
     ]),
     id: opt(str({ description: "All but list, create and add: its id." })),
     folder: opt(
@@ -259,6 +265,7 @@ const studiosTool = defineTool({
       }),
     ),
     job: opt(int({ description: "stop: the job's number." })),
+    save: opt(int({ description: "back: the save point's number." })),
     to: opt(str({ description: 'offer: "everywhere", or a project.' })),
     offered: opt(bool({ description: "offer: false takes them away again." })),
     name: opt(
@@ -366,6 +373,22 @@ const studiosTool = defineTool({
         case "undo": {
           const { text: said, isError } = await host.undo(id, {});
           return isError === true ? refusal(said) : text(said);
+        }
+        case "saves":
+          return text(
+            (await host.saves(id)).map(showSave).join("\n") ||
+              "No save points yet.",
+          );
+        case "back": {
+          const left = await host.back(id, args.save ?? 0);
+          return text(
+            [
+              show(host.get(id)),
+              ...(left.length === 0
+                ? []
+                : [`These did not go back: ${left.join(", ")}`]),
+            ].join("\n"),
+          );
         }
         case "reload":
           return text(show(await host.reload(id)));

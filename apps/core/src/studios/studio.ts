@@ -8,6 +8,7 @@ import type {
   StudioAsks,
   StudioInfo,
   StudioJobInfo,
+  StudioSave,
   StudioStreamEvent,
 } from "@workstation/protocol";
 import type { StudioManifest } from "@workstation/studio-api";
@@ -24,6 +25,7 @@ import { CorePart } from "./core-part.ts";
 import { unpackData } from "./data-file.ts";
 import { apiMisfit, readStudio } from "./manifest.ts";
 import { Problems } from "./problems.ts";
+import { Saves } from "./saves.ts";
 import type { StudioSettings } from "./settings.ts";
 import { actionsOf } from "./tool-group.ts";
 import { WebPart } from "./web-part.ts";
@@ -38,6 +40,10 @@ type StudioOptions = {
   data: string;
   /** Where the sandboxes' own folders are. */
   sandboxes: string;
+  /** Where the save points of their code go. */
+  saves: string;
+  /** The folder of the studios that come with Workstation, whose code is not the person's to change. */
+  shipped?: string;
   /** The person's yes to what each asks for, on this computer. */
   yeses: Yeses;
   watch?: boolean;
@@ -67,6 +73,7 @@ export class Studio {
   readonly core: CorePart;
   readonly web = new WebPart();
   readonly problems = new Problems();
+  readonly #saves: Saves;
   readonly dataFolder: string;
   #watcher: FSWatcher | undefined;
   #timer: NodeJS.Timeout | undefined;
@@ -84,6 +91,7 @@ export class Studio {
     this.folder = folder;
     this.#options = options;
     this.dataFolder = join(options.data, manifest.id);
+    this.#saves = new Saves(options.saves, manifest.id);
     this.core = new CorePart({
       id: manifest.id,
       studio: () => this,
@@ -267,6 +275,24 @@ export class Studio {
     });
   }
 
+  get #ships(): boolean {
+    const { shipped } = this.#options;
+    return shipped !== undefined && this.folder.startsWith(`${shipped}/`);
+  }
+
+  saved(): Promise<StudioSave[]> {
+    return this.turn(() => this.#saves.list(this.folder));
+  }
+
+  /** Puts its code back as it was at a save point, and loads it. */
+  async back(save: number): Promise<string[]> {
+    const left = await this.turn(() =>
+      this.#saves.back(this.folder, save, this.manifest.version ?? "0.0.0"),
+    );
+    if (this.enabled) await this.reload();
+    return left;
+  }
+
   /** Stops it for good. */
   close(): void {
     this.#closed = true;
@@ -335,5 +361,21 @@ export class Studio {
     )
       await web.build(manifest, this.folder, this.problems, this.#options.log);
     this.publishInfo();
+    if (
+      (this.core.error ??
+        web.error ??
+        this.#options.unreadable(this.folder)) === undefined &&
+      !this.#ships
+    )
+      await this.#saves
+        .save(this.folder, {
+          version: manifest.version ?? "0.0.0",
+          worked: true,
+        })
+        .catch((error: unknown) =>
+          this.#options.log.warn(`could not keep the code of ${this.id}`, {
+            error,
+          }),
+        );
   }
 }

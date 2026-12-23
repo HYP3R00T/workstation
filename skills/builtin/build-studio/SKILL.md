@@ -2,7 +2,7 @@
 name: build-studio
 description: 'Build or change a studio, a small app inside Workstation for work such as editing videos or tracking reading, or a widget on Home for something to see at a glance.'
 metadata:
-  version: "1.11.0"
+  version: "1.12.0"
 ---
 
 # Build a studio
@@ -37,7 +37,7 @@ Work that a program does well (video, sound, images, documents) belongs to that 
 
 Take one step at a time: the plain functions, then the routes, then the screen, then a tool for agents. A saved file loads within a second. After each step:
 
-1. `studios` with action `errors`. An error means the last version that worked is still the one running, so nothing you see is your change until it is fixed.
+1. `studios` with action `errors`. An error means the last version that worked is still the one running, so nothing you see is your change until it is fixed. `saves` lists how the code was each time it worked, and `back` returns to one when a change went wrong.
 2. After a change to a screen, `studio_screen`. Look at the picture as the person would, and read the errors below it.
 
 What to know:

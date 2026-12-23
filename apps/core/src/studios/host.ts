@@ -13,6 +13,7 @@ import type {
   StudioInfo,
   StudioList,
   StudioProblem,
+  StudioSave,
   StudioStreamEvent,
   UndoStudio,
 } from "@workstation/protocol";
@@ -69,6 +70,8 @@ type StudioHostOptions = StudioTiming & {
   /** Where each studio's data folder goes. */
   data: string;
   sandboxes: string;
+  /** Where the save points of their code go. */
+  saves: string;
   yeses: Yeses;
   /** Which are switched on, and the extra folders. */
   config: string;
@@ -457,6 +460,16 @@ export class StudioHost {
     } catch (error) {
       return { text: messageOf(error), isError: true };
     }
+  }
+
+  /** The save points of its code, newest first. */
+  saves(id: string): Promise<StudioSave[]> {
+    return this.#entry(id).saved();
+  }
+
+  /** Puts its code back as it was at a save point; gives what became of it, and the files that would not go back. */
+  async back(id: string, save: number): Promise<string[]> {
+    return this.#entry(id).back(save);
   }
 
   /** Stops one of its jobs. */

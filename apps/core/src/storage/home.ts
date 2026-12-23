@@ -46,6 +46,8 @@ export type Home = {
   readonly search: string;
   /** What each project's and each studio's sandbox keeps, one folder each. */
   readonly sandboxes: string;
+  /** Save points of the studios' code. Not in `core/`: git works on them inside the fence. */
+  readonly studioSaves: string;
   /** Core's log files. */
   readonly logs: string;
   /** Installed and personal studios' code, one folder each. */
@@ -96,6 +98,7 @@ export function resolveHome(
     localPreferences: join(core, "preferences.json"),
     search: join(core, "search.sqlite"),
     sandboxes: join(root, "sandbox"),
+    studioSaves: join(root, "studio-saves"),
     logs: join(root, "logs"),
     studios: join(root, "studios"),
     usageDays: join(core, "usage-days.json"),

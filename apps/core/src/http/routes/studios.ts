@@ -38,6 +38,12 @@ export function studiosRoutes({ on, options }: Api): void {
   on("POST", "/api/studios/:id/jobs/:n/stop", async (_, id, job) => {
     await studios().stopJob(String(id), Number(job));
   });
+  on("GET", "/api/studios/:id/saves", async (_, id) => ({
+    saves: await studios().saves(id),
+  }));
+  on("POST", "/api/studios/:id/saves/:n/back", async (_, id, save) => ({
+    left: await studios().back(String(id), Number(save)),
+  }));
   on("POST", "/api/studios/:id/undo", async (c, id) =>
     studios().undo(id, await c.body(UndoStudio)),
   );

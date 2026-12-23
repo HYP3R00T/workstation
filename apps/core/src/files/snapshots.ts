@@ -34,6 +34,11 @@ export const KEEP_DAYS = 14;
 /** Folders that tools fill and nobody edits, for projects that do not ignore them. */
 const NEVER = ["node_modules/", ".venv/", "__pycache__/", ".cache/", ".next/"];
 
+const CLEAN = [
+  ...["-c", "gc.autoDetach=false", "-c", "gc.pruneExpire=1.day.ago"],
+  ...["gc", "--auto", "--quiet"],
+];
+
 /** A version of a file: its content's id in the store, and its git mode (100644, 100755, or 120000 for a link). */
 export type Version = { blob: string; mode: string };
 
@@ -115,16 +120,21 @@ const idOf = (bytes: Uint8Array): string =>
 
 export class Snapshots {
   readonly #home: string;
+  readonly #name: string | undefined;
   readonly #queues = new Map<string, Promise<unknown>>();
   /** Folders that cannot be kept, and why; tried again after Core restarts. */
   readonly #leftOut = new Map<string, string>();
 
-  constructor(home: string) {
+  /** With `name`, it is for one folder, whose store has that name wherever the folder is. */
+  constructor(home: string, name?: string) {
     this.#home = home;
+    this.#name = name;
   }
 
   #store(root: string): string {
-    const name = createHash("sha256").update(root).digest("hex").slice(0, 20);
+    const name =
+      this.#name ??
+      createHash("sha256").update(root).digest("hex").slice(0, 20);
     return join(this.#home, `${name}.git`);
   }
 
@@ -329,6 +339,30 @@ export class Snapshots {
     });
   }
 
+  /** Keeps these trees, and lets git clean up what no other needs. */
+  async hold(root: string, trees: readonly string[]): Promise<void> {
+    await this.#queue(root, async () => {
+      const held = (
+        await this.#git(root, ["for-each-ref", "--format=%(refname)"])
+      )
+        .toString()
+        .split("\n")
+        .filter((ref) => ref !== "");
+      const wanted = new Set(trees.map((tree) => `refs/held/${tree}`));
+      const lines = [
+        ...held
+          .filter((ref) => !wanted.has(ref))
+          .map((ref) => `delete ${ref}\n`),
+        ...[...wanted]
+          .filter((ref) => !held.includes(ref))
+          .map((ref) => `create ${ref} ${ref.slice("refs/held/".length)}\n`),
+      ];
+      if (lines.length > 0)
+        await this.#git(root, ["update-ref", "--stdin"], lines.join(""));
+      await this.#git(root, CLEAN);
+    });
+  }
+
   /** The file as it is now; undefined when there is none, "other" for what is not a file or cannot be read. */
   async now(
     root: string,
@@ -483,15 +517,7 @@ export class Snapshots {
             ["update-ref", "--stdin"],
             refs.map((ref) => `delete ${ref}\n`).join(""),
           );
-        await this.#git(root, [
-          "-c",
-          "gc.autoDetach=false",
-          "-c",
-          "gc.pruneExpire=1.day.ago",
-          "gc",
-          "--auto",
-          "--quiet",
-        ]);
+        await this.#git(root, CLEAN);
       });
     }
   }

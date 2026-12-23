@@ -395,6 +395,7 @@ export async function startCore(
       older: home.studios,
       data: data.studioData,
       sandboxes: home.sandboxes,
+      saves: home.studioSaves,
       yeses: opened.env.yeses,
       config: data.studioConfig,
       conversations: opened,

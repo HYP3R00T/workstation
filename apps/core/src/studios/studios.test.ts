@@ -14,6 +14,7 @@ import type {
   StudioInfo,
   StudioList,
   StudioProblems,
+  StudioSave,
   StudioWeb,
   ToolCatalog,
   Workspace,
@@ -343,6 +344,36 @@ describe("studios in a running Core", () => {
     ).body;
     assert.equal(problems[0]?.kind, "build");
     assert.match(problems[0]?.message ?? "", /greeting\.ts/);
+    const saves = async () =>
+      (
+        await request<{ saves: StudioSave[] }>(
+          "GET",
+          "/api/studios/hello/saves",
+        )
+      ).body.saves;
+    // How it was at first and once it said Hi; the broken one never worked.
+    const [hi, first] = await saves();
+    assert.deepEqual(hi?.files, ["core/greeting.ts"]);
+    assert.equal(hi?.now, undefined);
+    for (const [save, greeting] of [
+      [hi, "Hi"],
+      [first, "Hello"],
+    ] as const) {
+      const back = await request<{ left: string[] }>(
+        "POST",
+        `/api/studios/hello/saves/${save?.id}/back`,
+        {},
+      );
+      assert.deepEqual(back.body, { left: [] });
+      const now = await request<{ greeting: string; error?: string }>(
+        "GET",
+        "/api/studios/hello/api/count",
+      );
+      assert.equal(now.body.greeting, greeting);
+    }
+    const kept = await saves();
+    assert.equal(kept[0]?.now, true);
+    assert.ok(kept.some(({ worked }) => !worked));
     const off = (
       await request<StudioInfo>("PUT", "/api/studios/hello", { enabled: false })
     ).body;

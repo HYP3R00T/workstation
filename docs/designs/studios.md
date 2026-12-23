@@ -107,6 +107,12 @@ Each studio's Core part runs in a Node process of its own (`process.ts` on Core'
 
 Core watches the folder. On a change it loads the new code first. If that fails, the running version stays and the error shows in the studio's status. If it works, the old version is stopped, with everything it registered, and the new one starts; if that fails, the old one starts again. State kept in a module's variables is lost, so a studio keeps its state in storage. Screens are built by Core with React and `@workstation/ui` taken from the app, and a failed build keeps the last good one.
 
+## Save points
+
+Each time a studio loads without an error, its code is kept as it is (`saves.ts`), so before an agent changes a studio that works there is a way back. Points less than 10 minutes apart become one, the newest 50 stay, and they are in the machine folder (`studio-saves/`), apart from any repository the folder has or is in: the owner's own history is never touched. Files git would ignore, files over 10 MB and the studios that come with Workstation have none.
+
+Preferences, Studios, "Earlier versions" goes back to one, and an agent does with the `studios` tool's `back`. The code as it was just before is a point too, so going back can be taken back. The data stays as it is: a database that a newer version has changed keeps those changes. When the earlier code asks for something else, it waits for a yes as always. A backup holds the code itself and not these.
+
 A studio may draw its own tools' calls in the chat with `ctx.cards.tool(name, Component)`. If the card fails, the usual row is shown.
 
 ## Not built
