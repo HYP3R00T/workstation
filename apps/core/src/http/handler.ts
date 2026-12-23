@@ -390,6 +390,8 @@ export function createHandler(options: HttpOptions) {
     if (path === join(dist, "studio-frame.html")) {
       res.setHeader("x-frame-options", "SAMEORIGIN");
       res.setHeader("content-security-policy", FRAME_POLICY);
+      res.setHeader("connection-allowlist", "(response-origin)");
+      res.setHeader("x-dns-prefetch-control", "off");
     }
     const immutable = path.includes(`${sep}assets${sep}`);
     res.writeHead(200, {

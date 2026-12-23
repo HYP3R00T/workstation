@@ -21,16 +21,20 @@ function studioView(studio: string, id: string): Widget["component"] {
     views.get(id) ??
     ((props: StudioWidgetProps) => {
       const loaded = useStudios().loaded[studio];
-      return loaded === undefined
-        ? null
-        : createElement(StudioFrame, {
-            studio: loaded,
-            part: {
-              kind: "widget",
-              id: id.slice(studio.length + 1),
-              props,
-            },
-          });
+      if (loaded?.web === undefined)
+        return createElement(
+          "p",
+          { className: "text-xs text-muted-foreground" },
+          loaded?.error,
+        );
+      return createElement(StudioFrame, {
+        studio: loaded,
+        part: {
+          kind: "widget",
+          id: id.slice(studio.length + 1),
+          props,
+        },
+      });
     });
   views.set(id, view);
   return view;
@@ -54,8 +58,8 @@ export function useWidgets(): ReadonlyMap<string, Widget> {
     () =>
       new Map(
         [
-          ...Object.values(loaded).flatMap(({ info, web }) =>
-            web === undefined
+          ...Object.values(loaded).flatMap(({ info, web, error }) =>
+            web === undefined && error === undefined
               ? []
               : (info.widgets ?? []).map((item) => ({
                   info: item,

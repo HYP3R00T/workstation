@@ -9,8 +9,9 @@ import type { Project } from "@workstation/protocol";
 import type { z } from "zod";
 import type { SessionInfo } from "../auth/auth.ts";
 import { RequestError } from "../shared/errors.ts";
+import { apartHeaders } from "./apart.ts";
 import type { HttpOptions } from "./handler.ts";
-import { FOR_PREVIEWS, NOT_IN_PREVIEW } from "./preview-site.ts";
+import { previewOrigin, refuseInPreview } from "./preview-site.ts";
 import { parse, readBytes, readJson, type Streams } from "./wire.ts";
 
 /** The handler wrote the response itself. */
@@ -87,6 +88,20 @@ export class Call {
   /** Writes the request's body to a file, whatever it is. */
   async saveBody(path: string): Promise<void> {
     await pipeline(this.req, createWriteStream(path, { mode: 0o600 }));
+  }
+
+  /** Sends a page that Workstation did not write, for a frame of the app. */
+  sendApart(page: string | Buffer, scripts = true): typeof SENT {
+    const { preview } = this.session;
+    const port = this.req.headers.host?.split(":").at(-1) ?? "";
+    return this.send(
+      "text/html; charset=utf-8",
+      page,
+      apartHeaders(
+        scripts,
+        preview === undefined ? undefined : previewOrigin(preview.id, port),
+      ),
+    );
   }
 
   send(type: string, body: string | Buffer, headers = {}): typeof SENT {
@@ -178,8 +193,8 @@ export async function answer(
     if (route.method !== call.req.method) continue;
     const match = route.path.exec(path);
     if (match === null) continue;
-    if (call.session.preview !== undefined && !FOR_PREVIEWS.has(route.name))
-      throw new RequestError(403, NOT_IN_PREVIEW);
+    if (call.session.preview !== undefined)
+      refuseInPreview(call.req, route.name);
     const values = route.numbers.map((number, index) =>
       number ? Number(match[index + 1]) : match[index + 1],
     );

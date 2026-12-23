@@ -26,7 +26,7 @@ import {
 } from "@workstation/protocol";
 import { z } from "zod";
 import { RequestError } from "../../shared/errors.ts";
-import { apartHeaders, cardPage } from "../apart.ts";
+import { cardPage } from "../apart.ts";
 import { type Api, created } from "../router.ts";
 import { parse } from "../wire.ts";
 
@@ -129,11 +129,7 @@ export function conversationsRoutes({ on, options }: Api): void {
       );
       if (!card.success || card.data.kind !== "html")
         throw new RequestError(404, "No such card.");
-      return c.send(
-        "text/html; charset=utf-8",
-        Buffer.from(cardPage(card.data.html, c.flag("dark"))),
-        apartHeaders(true),
-      );
+      return c.sendApart(cardPage(card.data.html, c.flag("dark")));
     },
   );
   on("GET", "/api/conversations/:n/trace", (c, id) =>

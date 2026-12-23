@@ -9,6 +9,7 @@
 //
 // What it still can do is look like something it is not, which is why the mark stands outside it.
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { RequestError } from "../shared/errors.ts";
 
 /** All a preview may ask Core for: reading along and chatting. */
 export const FOR_PREVIEWS: ReadonlySet<string> = new Set([
@@ -54,8 +55,28 @@ export const FOR_PREVIEWS: ReadonlySet<string> = new Set([
   "GET /api/usage/spending",
 ]);
 
-export const NOT_IN_PREVIEW =
-  "A preview only reads and chats. Do this in Workstation itself.";
+/** What it may show in a frame, where it cannot read it: pages agents wrote, held apart from every page round them. */
+export const FRAMES_IN_PREVIEWS: ReadonlySet<string> = new Set([
+  "GET /api/widgets/:name/page",
+  "GET /api/conversations/:n/messages/:n/cards/:call",
+]);
+
+/** Refuses what a preview asks for, unless `route` names something that it may have. */
+export function refuseInPreview(
+  { method, headers }: IncomingMessage,
+  route = "",
+): void {
+  if (FOR_PREVIEWS.has(route)) return;
+  // The browser says what it is for; a page cannot.
+  if (FRAMES_IN_PREVIEWS.has(route) && headers["sec-fetch-dest"] === "iframe")
+    return;
+  throw new RequestError(
+    403,
+    method === "GET"
+      ? "A preview cannot show this."
+      : "A preview only reads and chats. Do this in Workstation itself.",
+  );
+}
 
 export const PREVIEW_COOKIE = "workstation_preview";
 

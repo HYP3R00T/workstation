@@ -6,7 +6,6 @@ import {
   WidgetAnswer,
 } from "@workstation/protocol";
 import { widgetPage } from "../../widgets/page.ts";
-import { apartHeaders } from "../apart.ts";
 import type { Api } from "../router.ts";
 
 export function widgetsRoutes({ on, options }: Api): void {
@@ -17,10 +16,13 @@ export function widgetsRoutes({ on, options }: Api): void {
     await widgets.arrange(surface, layout);
   });
   on("GET", "/api/widgets/:name/page", (c, name) =>
-    c.send(
-      "text/html; charset=utf-8",
-      widgetPage(widgets.own.get(name).file.html, c.flag("dark")),
-      apartHeaders(true),
+    c.sendApart(
+      widgetPage(
+        widgets.own.get(name).file.html,
+        c.flag("dark"),
+        // A preview's page could read it by code of its own.
+        c.session.preview === undefined,
+      ),
     ),
   );
   on("POST", "/api/widgets/:name/answer", async (c, name) =>
