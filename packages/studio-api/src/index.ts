@@ -42,6 +42,8 @@ export type StudioManifest = {
   folders?: StudioFolder[];
   /** The sites its Core part and its programs reach, such as `api.github.com` or `*.github.com`, or `true` for any. None if absent. */
   network?: string[] | true;
+  /** It plays sound on the computer's speakers, from a program such as `mpv`: its sandbox keeps the way to PipeWire and PulseAudio. */
+  sound?: boolean;
   /** What other studios may use of this one. Its Core part answers each with `ctx.offers.add`. */
   offers?: StudioOffer[];
   /** What it uses of other studios, with `ctx.studios.call`. */

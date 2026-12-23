@@ -28,6 +28,8 @@ export type Sandbox = {
   sites?: readonly string[] | undefined;
   /** Of the owner's home, only what `read` and `write` name is there, and nothing they are signed in to: a studio's. */
   alone?: boolean;
+  /** It keeps the way to the sound server, for a studio that plays sound. */
+  sound?: boolean;
 };
 
 /** The process that holds a sandbox's closed-off network open, by the sandbox's own folder. */

@@ -37,6 +37,8 @@ const RUNTIME = process.env.XDG_RUNTIME_DIR;
 const BOX_KEPT = /^(gnupg|keyring|p11-kit|pnpm-.*)$/;
 const LIMITED_KEPT = /^keyring$/;
 const ALONE_KEPT = /^$/;
+/** Alone, with the way to the sound server: PipeWire's own socket and that of its PulseAudio server. */
+const SOUND_KEPT = /^(pulse|pipewire-0)$/;
 /** What programs may use of the folder where the desktop's sockets are. */
 const RUNTIME_KEPT = /^(pulse|pipewire-0|gnupg|keyring|p11-kit|pnpm-.*|dconf)$/;
 /** On the desktop bus: passwords kept in the keyring, which git and gh use, and notifications. */
@@ -216,7 +218,12 @@ function mounts(
     args.push("--perms", "0700", "--tmpfs", RUNTIME);
     for (const name of kept)
       args.push("--bind-try", join(RUNTIME, name), join(RUNTIME, name));
-    if (bus?.exitCode === null && place !== undefined && keep !== ALONE_KEPT)
+    if (
+      bus?.exitCode === null &&
+      place !== undefined &&
+      keep !== ALONE_KEPT &&
+      keep !== SOUND_KEPT
+    )
       args.push("--bind", join(place, "bus"), join(RUNTIME, "bus"));
   }
   if (place !== undefined && existsSync(join(place, "ssh")))
@@ -298,7 +305,9 @@ export function fenced(
         sandbox && boxed({ ...sandbox, write: [...sandbox.write, ...write] }),
         sandbox &&
           (sandbox.alone === true
-            ? ALONE_KEPT
+            ? sandbox.sound === true
+              ? SOUND_KEPT
+              : ALONE_KEPT
             : sandbox.sites === undefined
               ? BOX_KEPT
               : LIMITED_KEPT),

@@ -28,6 +28,8 @@ export type Asks = {
   agents: boolean;
   /** What it uses of other studios. */
   uses?: readonly StudioUse[] | undefined;
+  /** It plays sound. */
+  sound?: true;
 };
 
 /** What it asks for now: a folder may be the value of one of its settings. */
@@ -41,6 +43,8 @@ export function asksOf(
     programs: manifest.programs ?? [],
     agents: manifest.asksAgents === true,
     uses: manifest.uses,
+    // Left out when not asked for, so that a yes given before stays one.
+    ...(manifest.sound === true ? { sound: true as const } : {}),
   };
   for (const item of manifest.folders ?? []) {
     const { write = false, why } = item;
@@ -106,6 +110,9 @@ export function wordsOf(asks: Asks): string[] {
       ({ studio, offer, change = false, why: reason }) =>
         `${change ? "Use and change" : "Use"} ${offer} of the studio ${studio}${why(reason)}`,
     ),
+    ...(asks.sound === true
+      ? ["Use this computer's sound: play it, and it could also record"]
+      : []),
     ...(asks.agents ? ["Give work to your agents, who may do more"] : []),
   ];
 }
@@ -189,6 +196,7 @@ export async function sandboxFor(
       ...wanted.filter((item) => !item.write).map((item) => item.path),
     ].filter(existsSync),
     sites: asks.network === true ? undefined : asks.network,
+    ...(asks.sound === true ? { sound: true } : {}),
   };
 }
 
