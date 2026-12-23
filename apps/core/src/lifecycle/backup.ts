@@ -9,6 +9,7 @@ import {
   cp,
   lstat,
   mkdir,
+  open,
   readdir,
   readFile,
   rename,
@@ -150,8 +151,8 @@ export async function makeBackup(options: {
   into: string;
   kind?: BackupKind | undefined;
   keep?: number;
-  /** One that is still needed, however old. */
-  spare?: string | undefined;
+  /** Those that are still needed, however old. */
+  spare?: readonly string[];
   now?: Date;
 }): Promise<string> {
   const { home, data, into, kind } = options;
@@ -231,12 +232,17 @@ export async function makeBackup(options: {
       if (error.code !== 1) throw new Error(error.stderr || String(error));
     });
     await chmod(part, 0o600);
+    // On the disk before anything counts on it.
+    const written = await open(part, "r+");
+    await written.sync().finally(() => written.close());
     await rename(part, join(into, name));
     if (kind !== undefined && options.keep !== undefined)
       for (const old of (await listBackups(into))
         .filter((item) => item[kind])
         .slice(options.keep)
-        .filter(({ name }) => join(into, name) !== options.spare))
+        .filter(
+          ({ name }) => options.spare?.includes(join(into, name)) !== true,
+        ))
         await rm(join(into, old.name), { force: true });
     return join(into, name);
   } finally {

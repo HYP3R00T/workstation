@@ -18,6 +18,7 @@ import { fenced, openFence } from "../fence/fence.ts";
 import { appAt, packageIn, versionAt } from "../storage/app.ts";
 import { downloadOf } from "../storage/download.ts";
 import { resolveHome } from "../storage/home.ts";
+import { everyCut } from "../testing/cut-off.ts";
 import { startApp } from "./app.ts";
 import { installDesktop, installedDesktop } from "./desktop.ts";
 import { alive, runningCore, stopCore } from "./swap.ts";
@@ -245,6 +246,58 @@ describe("the app", { skip }, () => {
     assert.equal(current(), now);
     assert.equal(runningCore(home)?.pid, pid);
     assert.equal((await goBack(home)).ok, true);
+  });
+
+  test("a switch that is cut off anywhere keeps its way back, and the data", async () => {
+    const two = commit("two for cuts");
+    assert.equal((await update(home)).ok, true);
+    assert.equal((await goBack(home)).ok, true);
+    let was = "";
+    const cuts = await everyCut(
+      `import { update } from ${JSON.stringify(new URL("./update.ts", import.meta.url).href)};
+       import { resolveHome } from ${JSON.stringify(new URL("../storage/home.ts", import.meta.url).href)};
+       await update(resolveHome(${JSON.stringify(home.root)}));`,
+      "left.json",
+      async (at, { said }) => {
+        const where = `cut ${at}: ${said}`;
+        assert.ok(readFileSync(notes, "utf8").startsWith(was), where);
+        if (current() === two) {
+          const back = await goBack(home, true);
+          assert.equal(back.ok, true, `${where} ${back.detail}`);
+          // What it was when the switch began.
+          assert.equal(readFileSync(notes, "utf8"), `${was}one\n`, where);
+        } else assert.equal(await startApp(home), undefined, where);
+        assert.equal(current(), one, where);
+      },
+      "kill",
+      async () => {
+        was = readFileSync(notes, "utf8");
+      },
+    );
+    assert.ok(cuts > 6, `${cuts} cuts`);
+  });
+
+  test("a full disk stops a switch before anything changed", async () => {
+    let was = "";
+    await everyCut(
+      `import { update } from ${JSON.stringify(new URL("./update.ts", import.meta.url).href)};
+       import { resolveHome } from ${JSON.stringify(new URL("../storage/home.ts", import.meta.url).href)};
+       console.log(JSON.stringify(await update(resolveHome(${JSON.stringify(home.root)}))));`,
+      "backups",
+      async (at, { said }) => {
+        const where = `full from ${at}: ${said}`;
+        const now = readFileSync(notes, "utf8");
+        assert.ok(now.startsWith(was), where);
+        assert.notEqual(runningCore(home), undefined, where);
+        if (current() !== one)
+          assert.equal((await goBack(home)).ok, true, where);
+        assert.equal(current(), one, where);
+      },
+      "full",
+      async () => {
+        was = readFileSync(notes, "utf8");
+      },
+    );
   });
 
   test("a Core that does not get ready is ended, so that it leaves the data alone", async () => {

@@ -42,10 +42,11 @@ import {
 import { dataUserHome, type Home, writePrivateFile } from "../storage/home.ts";
 import { finished } from "../worktrees/finished.ts";
 import { isApp, pageProblem, point, startApp, writeCommand } from "./app.ts";
-import { makeBackup, prepareRestore } from "./backup.ts";
+import { makeBackup, prepareRestore, type Restored } from "./backup.ts";
 import { buildEnv, inBuild, inRepository, layOut } from "./build.ts";
 import { installedDesktop, matchDesktop, type Report } from "./desktop.ts";
 import { bringDesktop } from "./desktop-build.ts";
+import { allLeft, beforeOf, keepLeft, type Left, leftOf } from "./left.ts";
 import {
   dataFolderOf,
   fenceFor,
@@ -230,16 +231,13 @@ type Move = {
   data?: string | undefined;
 };
 
-/** What there was when the app left a version, whose commit it names: the backup made then, and the desktop app. */
-type Left = { commit: string; backup: string; desktop?: string | undefined };
-const leftFile = (app: App) => join(app.root, "left.json");
-
 /** Points the app at another version, with a backup to go back to, and has Core run from it. */
 async function move(work: Move): Promise<{ problem?: string; said: string }> {
   const { home, app, core, from, to, back } = work;
-  const left = from === undefined ? undefined : packageIn(from)?.commit;
+  const commit = from === undefined ? undefined : packageIn(from)?.commit;
   const env = core?.env ?? process.env;
-  const before = versionAt(app, "previous")?.folder;
+  const before = beforeOf(app)?.folder;
+  const former = leftOf(app);
   const data = await dataFolderOf(home, core, dataUserHome(home));
   // Checked and unpacked before anything stops.
   let then: Awaited<ReturnType<typeof prepareRestore>> | undefined;
@@ -253,6 +251,15 @@ async function move(work: Move): Promise<{ problem?: string; said: string }> {
       };
     }
   if (core !== undefined) await stopCore(core);
+  /** Before the new version was started: what ran goes on. */
+  const stay = async (problem: string) => {
+    await then?.drop();
+    const again = core && (await startApp(home, env, core));
+    return {
+      problem,
+      said: again === undefined ? "Nothing changed." : `Core: ${again}`,
+    };
+  };
   let backup: string | undefined;
   try {
     // The first time there may be nothing yet.
@@ -260,50 +267,64 @@ async function move(work: Move): Promise<{ problem?: string; said: string }> {
       backup = await makeBackup({
         ...{ home, data, into: join(home.root, "backups") },
         ...{ kind: "update", keep: KEEP },
-        spare: readJson<Left>(leftFile(app))?.backup,
+        spare: allLeft(former).map((one) => one.backup),
       });
   } catch (error) {
-    if (!back) {
-      const again = core && (await startApp(home, env, core));
-      return {
-        problem: `The backup failed: ${tail(error)}`,
-        said: again === undefined ? "Nothing changed." : `Core: ${again}`,
-      };
-    }
+    if (!back) return stay(`The backup failed: ${tail(error)}`);
   }
-  await point(app, to, from);
-  const desktop = installedDesktop(home)?.version;
-  /** Only once the new version runs: until then going back with data means the one before it. */
-  const keepLeft = async () => {
-    if (!back && backup !== undefined && left !== undefined)
-      await writePrivateFile(
-        leftFile(app),
-        `${JSON.stringify({ commit: left, backup, desktop } satisfies Left)}\n`,
-      );
+  const left: Left | undefined =
+    !back && backup !== undefined && commit !== undefined
+      ? { commit, backup, desktop: installedDesktop(home)?.version }
+      : undefined;
+  try {
+    if (left !== undefined)
+      await keepLeft(app, {
+        ...left,
+        former: former && { ...former, former: undefined },
+      });
+    await point(app, to, from);
+  } catch (error) {
+    if (from !== undefined) await point(app, from, before).catch(() => {});
+    if (left !== undefined) await keepLeft(app, former).catch(() => {});
+    return stay(`The switch failed: ${tail(error)}`);
+  }
+  /** The new version runs, so nothing goes back to the one before that any more. */
+  const settled = async () => {
+    // Without it there is one more to choose from, which does no harm.
+    if (left !== undefined) await keepLeft(app, left).catch(() => {});
   };
   if (core === undefined && !back) {
-    await keepLeft();
+    await settled();
     return { said: "" };
   }
-  const problem =
-    (await then?.swap().then(() => undefined, tail)) ??
-    (await startApp(home, env, core));
+  let restored: Restored | undefined;
+  let problem: string | undefined;
+  try {
+    restored = await then?.swap();
+  } catch (error) {
+    problem = tail(error);
+  }
+  const started = problem === undefined;
+  problem ??= await startApp(home, env, core);
   if (problem === undefined) {
-    await keepLeft();
+    await settled();
     return { said: backup === undefined ? "" : `Backup: ${backup}.` };
   }
   const bad = runningCore(home);
   if (bad !== undefined) await stopCore(bad);
   if (from === undefined) return { problem, said: "" };
-  await point(app, from, before);
   let written = "";
-  if (backup !== undefined)
+  // The data first: cut off here, the way back is still the one to the version from before.
+  if (restored !== undefined) await restored.revert();
+  else if (started && backup !== undefined)
     try {
       const ready = await prepareRestore(backup, home, data);
       written = ` What it had written is in ${(await ready.swap()).before}.`;
     } catch (error) {
       written = ` The backup ${backup} could not be put back: ${tail(error)}`;
     }
+  await point(app, from, before);
+  if (left !== undefined) await keepLeft(app, former);
   if (core === undefined)
     return { problem, said: `Nothing changed.${written}` };
   const again = await startApp(home, env, bad ?? core);
@@ -348,7 +369,7 @@ async function settle(
           : ""
       }`,
     };
-  const left = readJson<Left>(leftFile(app));
+  const left = leftOf(app);
   const desktop = await matchDesktop(
     home,
     report,
@@ -369,18 +390,16 @@ async function settle(
  */
 export async function goBack(home: Home, withData = false): Promise<Outcome> {
   const app = appAt(home.app);
-  const to = versionAt(app, "previous");
+  const to = beforeOf(app);
   if (to === undefined)
     return {
       ok: false,
       step: "start",
       detail: "There is no version from before.",
     };
-  const left = readJson<Left>(leftFile(app));
-  const data =
-    left?.commit === to.commit && existsSync(left.backup)
-      ? left.backup
-      : undefined;
+  const data = allLeft(leftOf(app)).find(
+    ({ commit, backup }) => commit === to.commit && existsSync(backup),
+  )?.backup;
   if (withData && data === undefined)
     return {
       ok: false,

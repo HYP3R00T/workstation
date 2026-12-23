@@ -185,8 +185,13 @@ export function launch(
     startService();
     return undefined;
   }
-  mkdirSync(home.logs, { recursive: true });
-  const log = openSync(join(home.logs, "core-restart.log"), "a", 0o600);
+  let log: number | "ignore" = "ignore";
+  try {
+    mkdirSync(home.logs, { recursive: true });
+    log = openSync(join(home.logs, "core-restart.log"), "a", 0o600);
+  } catch {
+    // A full disk: Core starts all the same.
+  }
   const [command, ...args] = [...ownScope(), ...core.command];
   if (command === undefined) throw new Error("Core's command line is empty.");
   const child = spawn(command, args, {
