@@ -11,6 +11,7 @@ import { adminGroup } from "./admin/admin.ts";
 import { afreshGroup } from "./afresh/tool.ts";
 import { browserGroup } from "./browser/tool.ts";
 import { cardsGroup } from "./cards/tool.ts";
+import { changeGroup } from "./change/tool.ts";
 import { computersGroup } from "./computers/tool.ts";
 import { hooksGroup } from "./hooks/tool.ts";
 import { makeGroup } from "./make/tool.ts";
@@ -114,6 +115,14 @@ export const BUILTINS: readonly BuiltinManifest[] = [
     description: "Lets an agent clear a long context and go on from a note.",
     file: here("./afresh/tool.ts"),
     group: afreshGroup,
+  },
+  {
+    id: "change",
+    name: "Other folders",
+    description:
+      "Lets an agent ask you before it changes a file that is in no project.",
+    file: here("./change/tool.ts"),
+    group: changeGroup,
   },
   {
     id: "web",

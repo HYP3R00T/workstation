@@ -37,7 +37,15 @@ So an agent cannot leave a program or a setting in the home folder that starts l
 
 A folder counts as the place it was when the owner added it. Refused as a project's folder are the home folder and what is above it, and a folder that holds the installed app, Core's own files, browsers' profiles or keys (`~/.ssh`, `~/.gnupg`, the keyring, `~/.config/gh`), also through a link. When a link stands in a folder's place later, the folder is closed until the owner adds it again, and a command cannot move a folder that is open away while it runs.
 
-What runs without a conversation has the same places: hooks, widgets' commands, MCP servers, tools from files, and the git that Core runs. A studio has only what it asked for, and never what starts programs outside the fence, such as `~/.config/hypr` or `~/.bashrc`, when that lies in a folder it was given (`fence/starts.ts`).
+For another file or folder an agent asks on a card, with `ask_to_change` (`builtins/change`). What it meets first is an error that names this tool. The card names the place and shows the agent's reason in its own words. It says so when what is changed there can start programs outside the fence, as with `~/.bashrc` or `~/.config/hypr`: a yes to one of those trusts the agent with more than the file.
+
+- **A yes holds for that place in that conversation,** and for its helpers, workers and background commands. It is kept with the conversation until that is deleted, or cleared as a coordinator's is. A project that is added is the lasting yes.
+- **Helpers and workers cannot ask.** They are refused, and say so in their report.
+- **When nobody is there, the card waits,** also in work that a schedule started. Hooks, widgets, MCP servers and studios have no conversation, so no yes reaches them.
+- **Some places are never asked for:** the home folder as a whole, Core's own files, the installed app, keys, and what the owner's own account cannot change.
+- **A file that was allowed alone is written in place.** A command that puts a new file where the old one was, such as `sed -i`, needs its folder.
+
+What runs without a conversation has the same places, without any yes: hooks, widgets' commands, MCP servers, tools from files, and the git that Core runs. A studio has only what it asked for, and never what starts programs outside the fence, such as `~/.config/hypr` or `~/.bashrc`, when that lies in a folder it was given (`fence/starts.ts`).
 
 `fence/reach.test.ts` tries each way in, in a home folder made for the test.
 

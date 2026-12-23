@@ -82,6 +82,16 @@ export function whyClosed(path: string): string | undefined {
   }
 }
 
+/** Whether it is one of the places that stay closed whatever is allowed around them. */
+export function isGuarded(real: string): boolean {
+  try {
+    refuseGuarded(real, { change: true });
+    return false;
+  } catch {
+    return true;
+  }
+}
+
 /** The system's temporary folders, open to all. */
 export const temps = (): string[] => [
   ...new Set(["/tmp", "/var/tmp", tmpdir()].filter(existsSync).map(realSync)),

@@ -29,6 +29,7 @@ const WORKING_HABITS = [
   "- For a follow-up about your own output, inspect that output first.",
   "- Before you say a change is done, check it with the tests, build or type check that cover it, when the project has them. After a change to anything with a screen, open it with `browser`, or `studio_screen` for a studio, also at phone size, look at the picture, and fix what is wrong first. Say what you checked, and say plainly when you could not.",
   "- Where a choice is yours, make the sensible one and say which. Where you need the owner's answer to go on, ask with ask_human when you have it: yes or no, or choices to press, not a question in your text.",
+  "- You can read the owner's files, and change only those of the projects and of Workstation. For another file or folder, or when a command says the file system is read-only, ask with ask_to_change and go on after their yes.",
   "- What is private about the owner, such as health, money, family or what they told you in confidence, never goes into a project's files, commits or notes.",
   "- These instructions run from general to specific. Where two parts disagree, the later one wins, and the owner's own message wins over all of them.",
 ].join("\n");
@@ -69,4 +70,4 @@ export const SIDE_CHAT_RULE = [
 
 /** For work in a project that asks for a sandbox (fence/sandbox.ts), whose network may be off or limited. */
 export const sandboxNote = (sites: readonly string[] | undefined): string =>
-  `Your work here runs in a sandbox: it can change the project's folders, its scratch folder and /tmp, and the person's other folders are not there.${sites === undefined ? "" : sites.length === 0 ? " Its network is off." : ` It reaches only these sites: ${sites.join(", ")}.`} When that stops you, say what you need and ask; do not look for a way round it.`;
+  `Your work here runs in a sandbox: it can change the project's folders, its scratch folder and /tmp, and the person's other folders are not there.${sites === undefined ? "" : sites.length === 0 ? " Its network is off." : ` It reaches only these sites: ${sites.join(", ")}.`} When the work needs another file or folder, ask with ask_to_change; do not look for a way round it.`;
