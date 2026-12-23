@@ -17,6 +17,7 @@ import { after, before, describe, test } from "node:test";
 import { promisify } from "node:util";
 import type {
   ConversationInfo,
+  ConversationSetup,
   Item,
   Project,
   Workspace,
@@ -186,6 +187,17 @@ describe("project coordinator", () => {
     assert.ok(names.includes("ask_human"));
     assert.ok(names.includes("read"));
     assert.ok(names.includes("write") && names.includes("bash"));
+    // What acts on all of Workstation is Athena's alone, and is not sent here.
+    assert.ok(names.includes("admin_list"));
+    for (const name of ["admin_delegate", "admin_questions"])
+      assert.ok(!names.includes(name), name);
+    const { groups } = (
+      await request<ConversationSetup>("GET", `/api/conversations/${id}/setup`)
+    ).body;
+    const delegate = groups
+      .flatMap((group) => group.tools)
+      .find((tool) => tool.name === "admin_delegate");
+    assert.equal(delegate?.unavailable, "Only for Athena");
     await request("POST", `/api/conversations/${id}/messages`, {
       clientId: randomUUID(),
       text: "show the system prompt",

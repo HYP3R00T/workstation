@@ -48,7 +48,7 @@ type AdminTool<Args extends object> = Omit<
   label: string;
   summary: string;
   card?: AbilityCard;
-  /** Refused to a project's coordinator. */
+  /** Only Athena is sent it; refused to a project's coordinator. */
   globalOnly?: boolean;
   /** Runs before the Admin mode check; a result it returns ends or parks the call. */
   first?(
@@ -84,7 +84,7 @@ export function adminTool<Args extends object>({
     label,
     description: summary,
     enabledByDefault: false,
-    ...given({ card }),
+    ...given({ card, athenaOnly: globalOnly }),
   });
   return defineTool<Args>({
     ...tool,

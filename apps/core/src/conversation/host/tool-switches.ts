@@ -108,6 +108,7 @@ export class ToolSwitches extends HostPart {
     return {
       projectId: projectOf(state, conversation).project?.id,
       worker: conversation.workerOf !== undefined,
+      athena: conversation.id === this.store.coordinatorId,
       defaults: strip(levels.defaults),
       project: strip(levels.project),
       profile: strip(this.#profileDefaults(profile)),

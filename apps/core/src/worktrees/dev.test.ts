@@ -55,7 +55,7 @@ test("only Athena merges, with a time she can read, and she lists merges without
 
     const fromLead = await s.tool(lead.id, "admin_merge", { action: "now" });
     assert.equal(fromLead.isError, true);
-    assert.match(fromLead.text, /Only the global coordinator/);
+    assert.match(fromLead.text, /not available/);
     const devFromLead = await s.tool(lead.id, "admin_dev", {
       action: "status",
     });

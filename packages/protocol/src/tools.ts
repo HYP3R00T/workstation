@@ -66,6 +66,8 @@ export const ToolInfo = z.object({
   enabledByDefault: z.boolean(),
   /** Only an agent another agent started can use it. */
   workersOnly: z.boolean().optional(),
+  /** Only Athena can use it: it acts on all of Workstation. */
+  athenaOnly: z.boolean().optional(),
   card: AbilityCard.optional(),
   made: MadeTool.optional(),
   /** The JSON schema of its arguments, as the model is offered it. Only in `GET /api/tools`. */

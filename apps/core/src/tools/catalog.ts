@@ -72,6 +72,8 @@ type ToolLevels = {
   projectId?: string | undefined;
   /** Another agent started this one, so the tools for workers are its too. */
   worker?: boolean;
+  /** It is Athena, so the tools that act on all of Workstation are its too. */
+  athena?: boolean;
 };
 
 export class ToolCatalog {
@@ -363,11 +365,13 @@ export class ToolCatalog {
               source,
               ...(tool.workersOnly === true && levels.worker !== true
                 ? { unavailable: "Only for workers" }
-                : group.needsFolder && !hasFolder
-                  ? { unavailable: "Needs a project folder" }
-                  : why !== undefined
-                    ? { unavailable: why }
-                    : {}),
+                : tool.athenaOnly === true && levels.athena !== true
+                  ? { unavailable: "Only for Athena" }
+                  : group.needsFolder && !hasFolder
+                    ? { unavailable: "Needs a project folder" }
+                    : why !== undefined
+                      ? { unavailable: why }
+                      : {}),
             };
           }),
       }),

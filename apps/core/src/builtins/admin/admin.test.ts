@@ -680,7 +680,6 @@ describe("admin tools", () => {
       },
     );
     assert.equal(fromProjectCoord.isError, true);
-    assert.match(fromProjectCoord.text, /Only the global coordinator/);
 
     const note = await admin(alphaCoordinator.id, "admin_update_project", {
       status: "Blocked on the build logs",
