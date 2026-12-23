@@ -87,6 +87,17 @@ An agent that needs something switched on, or a password or key, asks on a card,
 - **A yes is a click on that card.** `switch_ability`, `studios` and `hooks` name the one thing and where it applies, and act on what the card showed, also when it changed meanwhile. Athena may pass on what the owner wrote for an ordinary question, never for one of these. A helper cannot ask: it is refused, and says so in its report.
 - **A secret has a card of its own** (`ask_secret`), which no other question can look like. Core takes what was typed out of the answer before the answer goes anywhere, and puts it in the secret store or a studio's setting. The agent learns the name. Tool results have secrets taken out before a hook or a model reads them.
 
+## Spending
+
+Limits in Preferences, Models & providers hold what models cost: dollars per day and per month for paid keys, and the share of a subscription after which work without the owner stops. All are off until the owner sets them, and no agent can change them.
+
+- **One meter.** `usage/spending.ts` wraps the models once, so conversations, helpers, summaries, pictures, decisions and what studios ask all count.
+- **Work waits, nothing fails.** Each request of a conversation asks first (`conversation/host/spending.ts`). At a limit it waits until the limit starts over, is raised, or the owner lets it go on. The Inbox and the conversation say so. What Core and studios ask on their own is turned away, and so is a picture or a decision.
+- **The owner's own message goes through** after one question. That covers the answer to it and the helpers that answer waits for, not what goes on after it.
+- **A yes is worth the limit once more,** so there is always a next stop, also for an answer that runs all night.
+
+What this leaves open: costs come from list prices, and a model without a price counts as nothing. A request already on its way ends, so spending can go a little over. A summary of a conversation counts but does not wait. A paid service that a tool, a studio or an MCP server uses with a key of its own is not seen. A provider says how much of a plan is used only with its answers, for every app on that plan. A wait that is cut off by more restarts than Retries allows ends as a failure, to be continued.
+
 ## What it does not stop
 
 - **An agent changing code that runs outside the fence later.** Everything here is a file of the owner's that agents can write:

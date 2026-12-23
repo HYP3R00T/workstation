@@ -34,6 +34,7 @@ import { habitPoints } from "./habits.ts";
 import { hookPoints } from "./hook-points.ts";
 import { context } from "./part.ts";
 import type { HostParts } from "./parts.ts";
+import { spendingPoints } from "./spending.ts";
 import { SIDE_LACKS } from "./tool-switches.ts";
 
 /** The storage was written by a newer Pi Durable than this Core runs. Durable cannot read it, so Core stops. */
@@ -103,6 +104,7 @@ export async function openEngine(
         }),
         hookPoints(() => host()?.hooks),
         habitPoints(() => host()?.habits),
+        spendingPoints(host),
         changePoints(host),
         providerOptionsExtension(
           (id) => host()?.models.providerOptionsOf(id) ?? undefined,

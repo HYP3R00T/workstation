@@ -16,6 +16,7 @@ import { Yeses } from "../../storage/yeses.ts";
 import type { ToolCatalog } from "../../tools/catalog.ts";
 import { MadeTools } from "../../tools/made/service.ts";
 import { McpServers } from "../../tools/server/service.ts";
+import type { Spending } from "../../usage/spending.ts";
 import {
   type ConversationOptions,
   DEFAULT_RUN,
@@ -38,6 +39,7 @@ export type HostEnv = {
   /** The decision models of the owner's accounts. */
   readonly decisions: Pick<ExtraModelChoice, "chosen"> | undefined;
   readonly subscriptions: () => string | undefined;
+  readonly spending: Spending | undefined;
   readonly learning: () => boolean;
   readonly habits: () => HabitSwitches;
   /** Whether what agents change in files can be undone. */
@@ -148,6 +150,7 @@ export function hostEnv(
       (() => ({ missing: "There is no background model" })),
     decisions: options.decisions,
     subscriptions: options.subscriptions ?? (() => undefined),
+    spending: options.spending,
     learning: options.learning ?? (() => false),
     habits: options.habits ?? (() => NO_HABITS),
     undo: options.undo ?? (() => true),

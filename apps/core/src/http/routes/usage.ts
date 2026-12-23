@@ -1,4 +1,5 @@
 // What happened and what it cost: the activity log, tokens and subscriptions.
+import { GoOnSpending } from "@workstation/protocol";
 import type { Api } from "../router.ts";
 
 export function usageRoutes({ on, options }: Api): void {
@@ -15,6 +16,11 @@ export function usageRoutes({ on, options }: Api): void {
         .map((provider) => provider.id),
     ),
   }));
+  on("GET", "/api/usage/spending", () => options.spending.state());
+  on("POST", "/api/spending/go-on", async (c) => {
+    await conversation.spending.goOn((await c.body(GoOnSpending)).id);
+    return {};
+  });
   on("GET", "/api/usage/days", async (c) => ({
     days: (await options.usageDays?.list(c.count("count", 366))) ?? [],
   }));

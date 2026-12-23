@@ -455,10 +455,12 @@ export class Conversations extends HostPart {
     const run = this.host.runs.runState(stored.id);
     if (failureSeen === true) delete run.failure;
     const waiting = this.host.questions.waitingQuestions(state, stored.id);
+    // At a spending limit the Inbox has one line for all that wait, so none of them needs the owner by itself.
     const parked =
-      run.waiting === true &&
-      waiting.length > 0 &&
-      waiting.every((item) => item.savedAt !== undefined);
+      this.host.spending.waiting(stored.id) ||
+      (run.waiting === true &&
+        waiting.length > 0 &&
+        waiting.every((item) => item.savedAt !== undefined));
     return {
       ...rest,
       title: titleOf(stored),

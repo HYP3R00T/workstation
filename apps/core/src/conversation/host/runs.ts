@@ -352,7 +352,9 @@ export class Runs extends HostPart {
     return {
       ...(this.host.workerRuns.queued(id) ? { queued: true } : {}),
       ...(activity === undefined ? {} : { busySince: activity.since }),
-      ...(activity?.waiting === true ? { waiting: true } : {}),
+      ...(activity?.waiting === true || this.host.spending.waiting(id)
+        ? { waiting: true }
+        : {}),
       ...(ended === undefined
         ? {}
         : ended === "aborted"
@@ -371,7 +373,12 @@ export class Runs extends HostPart {
     const deadline = Date.now() + timeoutMs;
     const running = () =>
       [...this.activity]
-        .filter(([, activity]) => !activity.waiting && !activity.parked)
+        .filter(
+          ([id, activity]) =>
+            !activity.waiting &&
+            !activity.parked &&
+            !this.host.spending.waiting(id),
+        )
         .map(([id]) => id);
     while (running().length > 0 && Date.now() < deadline)
       await new Promise((done) => setTimeout(done, 250));

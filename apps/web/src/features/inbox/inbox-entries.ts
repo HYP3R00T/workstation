@@ -4,6 +4,7 @@ import type {
   InboxItem,
   Proposal,
   QuestionInfo,
+  SpendingWait,
   WorkItem,
   Workspace,
 } from "@workstation/protocol";
@@ -49,7 +50,8 @@ export type Entry = {
     | "schedule"
     | "studio"
     | "work"
-    | "proposal";
+    | "proposal"
+    | "spending";
   unread: boolean;
   item?: InboxItem;
   /** A question Core holds for a worker (no live call carries it): the card answers this one. */
@@ -58,6 +60,8 @@ export type Entry = {
   work?: WorkItem;
   /** A change an agent proposed, for the owner to approve or reject. */
   proposal?: Proposal;
+  /** A spending limit that work waits at. */
+  spending?: SpendingWait;
 };
 
 export const tabStore = createStore<Tab>("needs");
@@ -131,6 +135,19 @@ export function useEntries(workspace: Workspace | undefined) {
         }),
       ),
     ];
+    const spending = (workspace.spending ?? []).map(
+      (wait): Entry => ({
+        key: `s${wait.id}`,
+        conversationId: wait.conversations[0] ?? workspace.coordinator,
+        title: "Spending limit reached",
+        from: "Usage",
+        line: wait.text,
+        at: wait.at,
+        kind: "spending",
+        unread: true,
+        spending: wait,
+      }),
+    );
     const proposals = (workspace.proposals ?? [])
       .filter(
         (item) =>
@@ -185,6 +202,7 @@ export function useEntries(workspace: Workspace | undefined) {
     const today = startOfToday(now);
     return {
       needs: [
+        ...spending,
         ...needs,
         ...proposals,
         ...arrived.filter(

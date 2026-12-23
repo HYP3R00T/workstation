@@ -1,8 +1,13 @@
 // What an open entry asks of the owner: to decide a proposal or answer a question.
 
-import type { Proposal } from "@workstation/protocol";
+import type {
+  Proposal,
+  SpendingWait as Wait,
+  Workspace,
+} from "@workstation/protocol";
 import { Button, StatusIcon } from "@workstation/ui";
 import { CheckIcon, Undo2Icon } from "lucide-react";
+import { SpendingWait } from "@/components/SpendingWait.tsx";
 import { AskCard } from "@/features/chat/AskCard.tsx";
 import { useConversation } from "@/features/chat/use-conversation.ts";
 import { ago } from "@/lib/ago.ts";
@@ -49,6 +54,44 @@ export function ProposalCard({
           {made ? "Revert" : "Reject"}
         </Button>
       </div>
+    </div>
+  );
+}
+
+/** A spending limit, with what waits there. */
+export function SpendingCard({
+  wait,
+  workspace,
+  onOpen,
+}: {
+  wait: Wait;
+  workspace: Workspace | undefined;
+  onOpen: (conversationId: number) => void;
+}) {
+  return (
+    <div className="flex flex-col gap-3 rounded-xl bg-card p-4">
+      <SpendingWait wait={wait} />
+      <ul className="flex flex-col gap-1 text-sm">
+        {wait.conversations.map((id) => (
+          <li key={id} className="flex items-center gap-2">
+            <StatusIcon status="parked" dot />
+            <button
+              type="button"
+              onClick={() => onOpen(id)}
+              className="truncate rounded-sm outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              {workspace?.conversations.find((item) => item.id === id)?.title ??
+                "A helper"}
+            </button>
+          </li>
+        ))}
+        {wait.others.map((name) => (
+          <li key={name} className="flex items-center gap-2">
+            <StatusIcon status="parked" dot />
+            {name}
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

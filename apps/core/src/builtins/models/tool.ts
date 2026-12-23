@@ -27,12 +27,18 @@ const NOT_READY = "Core is still starting: try again in a moment";
 export const extraModels: {
   choice: ExtraModelChoice | undefined;
   picker: () => readonly string[];
+  /** Why a conversation may not use a model now: a spending limit was reached. */
+  refusal: (
+    conversation: number,
+    model: { provider: string; id: string },
+  ) => Promise<string | undefined>;
   /** The model for Core's own small jobs, which decides when no account has a decision model. */
   background: BackgroundChoice["chosen"];
 } = {
   choice: undefined,
   background: () => ({ missing: NOT_READY }),
   picker: () => [],
+  refusal: async () => undefined,
 };
 
 function chosen<K extends ExtraModelKind>(kind: K, asked?: string) {
@@ -140,6 +146,8 @@ const generateImage = defineTool({
     const found = chosen("image", args.model);
     if ("missing" in found) return refusal(`${found.missing}.`);
     const { model } = found;
+    const limit = await extraModels.refusal(Number(api.conversationId), model);
+    if (limit !== undefined) return refusal(limit);
     const { env } = api;
     if (env === undefined) return refusal("There is no folder to save it in.");
     let references: ImageContent[] = [];
@@ -344,6 +352,11 @@ export const decide = defineTool({
       if (typeof read === "string") return refusal(read);
       images = read;
     }
+    const limit = await extraModels.refusal(
+      Number(api.conversationId),
+      found.model,
+    );
+    if (limit !== undefined) return refusal(limit);
     const result = await ask(api.models, found, {
       about: args.about,
       questions,

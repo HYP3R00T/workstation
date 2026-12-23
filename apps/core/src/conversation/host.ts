@@ -41,6 +41,7 @@ import { Runs } from "./host/runs.ts";
 import { Sandboxes } from "./host/sandboxes.ts";
 import { ConversationSearch } from "./host/search.ts";
 import { Skills } from "./host/skills.ts";
+import { SpendingLimits } from "./host/spending.ts";
 import { StopAll } from "./host/stop-all.ts";
 import { WorkspaceStore } from "./host/store.ts";
 import { Subagents } from "./host/subagents.ts";
@@ -76,6 +77,7 @@ export class ConversationHost implements HostParts {
   readonly inbox = new Inbox(this);
   readonly runs = new Runs(this);
   readonly sandboxes = new Sandboxes(this);
+  readonly spending = new SpendingLimits(this);
   readonly workerRuns = new WorkerRuns(this);
   readonly workerPlaces = new WorkerPlaces(this);
   readonly stopAll = new StopAll(this);
@@ -212,6 +214,7 @@ export class ConversationHost implements HostParts {
       ...given({ personalization: state.personalization }),
       ...this.questions.questionsShown(state),
       ...this.work.workShown(state),
+      ...this.spending.shown(),
       ...this.review.proposalsShown(state),
     };
   }

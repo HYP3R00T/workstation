@@ -72,7 +72,10 @@ export class WorkerRuns extends HostPart {
       if (runs.busy.has(child) || Date.now() - at > STARTING_MS)
         this.#starting.delete(child);
     return new Set([
-      ...[...runs.busy].filter((id) => hooks.isHelper(id)),
+      // One that waits at a spending limit does nothing now.
+      ...[...runs.busy].filter(
+        (id) => hooks.isHelper(id) && !this.host.spending.waiting(id),
+      ),
       ...this.#starting.keys(),
     ]);
   }
@@ -104,8 +107,17 @@ export class WorkerRuns extends HostPart {
     const { minutes, tokens } = this.env.workerLimits();
     const { runs, hooks } = this.host;
     for (const id of runs.busy) {
-      if (!hooks.isHelper(id) || this.#stoppedAt.has(id)) continue;
-      const since = runs.activity.get(id)?.since ?? Date.now();
+      const { spending } = this.host;
+      if (
+        !hooks.isHelper(id) ||
+        this.#stoppedAt.has(id) ||
+        spending.waiting(id)
+      )
+        continue;
+      const since = Math.max(
+        runs.activity.get(id)?.since ?? Date.now(),
+        spending.wentOn.get(id) ?? 0,
+      );
       const over =
         minutes > 0 && Date.now() - since >= minutes * 60_000
           ? `It was stopped at the limit of ${minutes} minutes per task.`

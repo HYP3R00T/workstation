@@ -71,7 +71,7 @@ import { clearBuilds } from "./studios/build.ts";
 import { StudioHost, type StudioTiming } from "./studios/host.ts";
 import { Rtk } from "./tools/rtk.ts";
 import { UsageDays } from "./usage/days.ts";
-import { Subscriptions } from "./usage/subscriptions.ts";
+import { openMeters } from "./usage/open.ts";
 import { WidgetHost } from "./widgets/host.ts";
 
 export const DEFAULT_PORT = 7431;
@@ -153,6 +153,7 @@ export async function startCore(
   let log: Logger = silentLogger;
   let unsubscribeLevel = () => {};
   let unguard = () => {};
+  let unlimit = () => {};
   try {
     const auth = await Auth.open({
       tokenPath: home.token,
@@ -206,20 +207,11 @@ export async function startCore(
     // Before the conversations open: an unfinished turn may ask a model at once.
     const signIns = providers;
     const activity = await ActivityLog.open(home.activity, log);
-    const subscriptions = await Subscriptions.open({
-      path: home.subscriptions,
-      models: signIns.models,
-      picker: () => preferences.value("models.enabled"),
-      switchAt: () => Number(preferences.value("usage.switchAt")),
-      onSwitch: (from, to, why) =>
-        activity.add({
-          at: Date.now(),
-          kind: "switch",
-          title: from,
-          model: to,
-          text: why,
-        }),
-      isSubscription: (id) => signIns.isSubscription(id),
+    const { subscriptions, spending } = await openMeters({
+      home,
+      providers: signIns,
+      preferences,
+      activity,
       log,
     });
     const extras = new ExtraModelChoice(signIns.models, (kind) =>
@@ -281,6 +273,7 @@ export async function startCore(
       models: providers.models,
       defaultModel: providers.defaultModel,
       subscriptions: () => subscriptions.line(),
+      spending,
       stubToolLineDelayMs: options.stubToolLineDelayMs ?? 15,
       background: () => background.chosen(),
       decisions: extras,
@@ -348,6 +341,9 @@ export async function startCore(
       ...(options.resume === false ? { resume: false } : {}),
     });
     const opened = conversation;
+    extraModels.refusal = (conversation, model) =>
+      opened.spending.refusal(model, { conversation });
+    unlimit = preferences.subscribe(() => opened.spending.look());
     providers.attach({
       get: () => opened.models.model(),
       set: (model) => opened.models.setModel(model),
@@ -468,6 +464,7 @@ export async function startCore(
       widgets,
       usageDays,
       subscriptions,
+      spending,
       extras,
       background,
       terminals,
@@ -559,6 +556,7 @@ export async function startCore(
           providerHost.close();
           await opened.close();
           await subscriptions.close();
+          await spending.close();
           await activity.close();
           await auth.flush();
           await removeFile(home.discovery);
@@ -567,6 +565,7 @@ export async function startCore(
           lock.release();
           unsubscribeLevel();
           unguard();
+          unlimit();
           logger.info("stopped");
           if (options.log === undefined) logger.close();
         })();
@@ -584,6 +583,7 @@ export async function startCore(
     lock.release();
     unsubscribeLevel();
     unguard();
+    unlimit();
     log.error("failed to start", { error });
     if (options.log === undefined) log.close();
     throw error;

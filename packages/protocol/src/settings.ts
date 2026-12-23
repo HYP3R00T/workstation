@@ -127,6 +127,8 @@ type Base = {
   custom?: boolean;
   /** Kept and read by Core, but not offered in Preferences or its search, such as a feature switched off for now. */
   hidden?: boolean;
+  /** Only the owner changes it, in Preferences: no agent may, whatever its Admin mode. */
+  ownerOnly?: boolean;
   /**
    * A machine setting that belongs to this computer alone (a path, a program here): Core keeps it in the machine folder
    * (`~/.workstation`), never in the owner's own folder, so it does not travel when that folder is copied or cloned.
@@ -463,6 +465,71 @@ export const SETTINGS = [
       { value: "90", label: "90%" },
       { value: "95", label: "95%" },
       { value: "100", label: "Only at the limit" },
+    ],
+    custom: true,
+  },
+  {
+    key: "spending.day",
+    tab: "providers",
+    title: "Paid keys, per day",
+    description:
+      "At this much, work without you waits and your next message asks first. The Inbox lets it go on. Counted from list prices; a model without a price counts as nothing.",
+    place: "machine",
+    scopes: ["backend"],
+    applies: "live",
+    ownerOnly: true,
+    type: "enum",
+    default: "0",
+    range: { min: 1, max: 100000, unit: " dollars" },
+    options: [
+      { value: "0", label: "No limit" },
+      { value: "2", label: "$2" },
+      { value: "5", label: "$5" },
+      { value: "10", label: "$10" },
+      { value: "25", label: "$25" },
+    ],
+    custom: true,
+  },
+  {
+    key: "spending.month",
+    tab: "providers",
+    title: "Paid keys, per month",
+    description: "The same for a calendar month.",
+    place: "machine",
+    scopes: ["backend"],
+    applies: "live",
+    ownerOnly: true,
+    type: "enum",
+    default: "0",
+    range: { min: 1, max: 1000000, unit: " dollars" },
+    options: [
+      { value: "0", label: "No limit" },
+      { value: "20", label: "$20" },
+      { value: "50", label: "$50" },
+      { value: "100", label: "$100" },
+      { value: "250", label: "$250" },
+    ],
+    custom: true,
+  },
+  {
+    key: "spending.share",
+    tab: "providers",
+    title: "Subscriptions, without you",
+    description:
+      "Once this much of a subscription is used, by you or by agents, work without you waits until it resets. The rest stays for your own messages.",
+    place: "machine",
+    scopes: ["backend"],
+    applies: "live",
+    ownerOnly: true,
+    type: "enum",
+    default: "100",
+    range: { min: 1, max: 100, unit: "%" },
+    options: [
+      { value: "50", label: "Up to 50%" },
+      { value: "70", label: "Up to 70%" },
+      { value: "80", label: "Up to 80%" },
+      { value: "90", label: "Up to 90%" },
+      { value: "100", label: "No limit" },
     ],
     custom: true,
   },

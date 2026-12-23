@@ -7,6 +7,7 @@ import {
   CheckCheckIcon,
   CircleXIcon,
   ClockIcon,
+  CoinsIcon,
   LayoutGridIcon,
   MessageCircleQuestionIcon,
 } from "lucide-react";
@@ -164,6 +165,8 @@ export function EntryIcon({ entry }: { entry: Entry }) {
     return (
       <StatusIcon status={entry.proposal.auto === true ? "done" : "waiting"} />
     );
+  if (entry.spending !== undefined)
+    return <CoinsIcon className="size-4 shrink-0 text-warning" />;
   if (entry.item !== undefined) return <KindIcon item={entry.item} />;
   if (entry.work !== undefined)
     return <StatusIcon status={WORK_STATUS[entry.work.state]} />;

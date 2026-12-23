@@ -4,6 +4,7 @@
 
 import type {
   MachineLoad,
+  SpendingState,
   SubscriptionUsage,
   UsageDay,
 } from "@workstation/protocol";
@@ -55,6 +56,11 @@ const subscriptions = polled<{ subscriptions: SubscriptionUsage[] }>(
   "/api/usage/subscriptions",
   60_000,
 );
+
+const spending = polled<SpendingState>("/api/usage/spending", 30_000);
+
+/** What paid keys cost today and this month, and the limits on it. */
+export const useSpending = (): SpendingState | undefined => spending();
 
 export function useMachine(): MachineLoad | undefined {
   return machine();

@@ -34,6 +34,7 @@ import { RequestError } from "../shared/errors.ts";
 import type { StudioHost } from "../studios/host.ts";
 import type { Rtk } from "../tools/rtk.ts";
 import type { UsageDays } from "../usage/days.ts";
+import type { Spending } from "../usage/spending.ts";
 import type { Subscriptions } from "../usage/subscriptions.ts";
 import type { WidgetHost } from "../widgets/host.ts";
 import { FRAME_POLICY } from "./apart.ts";
@@ -83,6 +84,8 @@ export type HttpOptions = {
   usageDays?: UsageDays | undefined;
   /** What each subscription has used (usage/subscriptions.ts). */
   subscriptions: Subscriptions;
+  /** What paid keys cost and the limits on it (usage/spending.ts). */
+  spending: Spending;
   /** The image and decision models (providers/extra-models.ts). */
   extras: ExtraModelChoice;
   /** The model for Core's own small jobs (providers/background.ts). */

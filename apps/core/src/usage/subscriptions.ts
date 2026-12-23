@@ -19,6 +19,7 @@ import {
 } from "../engine/ai.ts";
 import type { Logger } from "../logging/logger.ts";
 import { writePrivateFile } from "../storage/home.ts";
+import type { PlanUse } from "./spending.ts";
 
 type Stream = MutableModels["streamSimple"];
 type Model = Parameters<Stream>[0];
@@ -196,6 +197,34 @@ export class Subscriptions {
       if (await this.#options.isSubscription(provider))
         shown.push(this.#shown(provider));
     return shown;
+  }
+
+  /** How far the plan is used that a request to this model would go to now; undefined when its provider has not said. */
+  async planOf(asked: {
+    provider: string;
+    id: string;
+  }): Promise<PlanUse | undefined> {
+    const model = this.#options.models.getModel(asked.provider, asked.id);
+    const { out } = this.#record(asked.provider);
+    const other =
+      out === undefined || model === undefined
+        ? undefined
+        : await this.#other(model, new Set(), Number.POSITIVE_INFINITY);
+    const { name, windows } = this.#shown(other?.provider ?? asked.provider);
+    const [most] = windows
+      .filter((window) => window.usedPercent !== undefined)
+      .sort((a, b) => (b.usedPercent ?? 0) - (a.usedPercent ?? 0));
+    const provider = other?.provider ?? asked.provider;
+    if (out !== undefined && other === undefined)
+      return { provider, name, usedPercent: 100, resetsAt: out.until };
+    return most === undefined
+      ? undefined
+      : {
+          provider,
+          name,
+          usedPercent: most.usedPercent ?? 0,
+          ...(most.resetsAt === undefined ? {} : { resetsAt: most.resetsAt }),
+        };
   }
 
   /** A line for Athena on the subscriptions that are out or nearly so; undefined when there are none. */

@@ -29,6 +29,7 @@ import type { Runs } from "./runs.ts";
 import type { Sandboxes } from "./sandboxes.ts";
 import type { ConversationSearch } from "./search.ts";
 import type { Skills } from "./skills.ts";
+import type { SpendingLimits } from "./spending.ts";
 import type { StopAll } from "./stop-all.ts";
 import type { WorkspaceStore } from "./store.ts";
 import type { Subagents } from "./subagents.ts";
@@ -54,6 +55,7 @@ export type HostParts = {
   readonly inbox: Inbox;
   readonly runs: Runs;
   readonly sandboxes: Sandboxes;
+  readonly spending: SpendingLimits;
   readonly workerRuns: WorkerRuns;
   readonly workerPlaces: WorkerPlaces;
   readonly stopAll: StopAll;

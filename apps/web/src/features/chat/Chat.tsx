@@ -16,6 +16,7 @@ import {
 } from "@workstation/ui";
 import { AlertTriangleIcon, ArrowDownIcon } from "lucide-react";
 import { type ReactNode, useCallback, useMemo, useState } from "react";
+import { SpendingWait } from "@/components/SpendingWait.tsx";
 import { STATUS } from "@/components/status.ts";
 import { loadedSkills } from "@/features/agents/loaded-skills.ts";
 import {
@@ -217,9 +218,17 @@ export function Chat({
   const changed = useChangedFiles(conversationId, live.busy);
   const lastTurn = allTurns.at(-1);
   // The same state the lists and the status bar give it: a question of its own means it waits, not that it works.
+  const held =
+    draft === undefined
+      ? conversation.workspace?.spending?.find((wait) =>
+          wait.conversations.includes(conversation.conversationId ?? 0),
+        )
+      : undefined;
   const doing =
     (live.asks?.length ?? 0) === 0
-      ? "working"
+      ? held === undefined
+        ? "working"
+        : "parked"
       : place.conversation?.parked === true
         ? "parked"
         : "waiting";
@@ -431,6 +440,13 @@ export function Chat({
                 {...(onOpen === undefined ? {} : { onOpen })}
               />
             ) : null}
+            {held === undefined ? null : (
+              <div className="mx-auto w-full max-w-3xl px-5 pb-2">
+                <div className="rounded-xl bg-warning/12 px-4 py-3">
+                  <SpendingWait wait={held} />
+                </div>
+              </div>
+            )}
             {draft?.context === undefined ? null : (
               <div className="mx-auto w-full max-w-3xl px-5">
                 {draft.context}

@@ -53,6 +53,17 @@ export class BackgroundModel extends HostPart {
       );
   }
 
+  /** Core's own small jobs are left out at a spending limit; a studio is told, and the Inbox names it. */
+  #limit(
+    model: { provider: string; id: string },
+    purpose: BackgroundPurpose,
+  ): Promise<string | undefined> {
+    return this.host.spending.refusal(
+      model,
+      typeof purpose === "string" ? undefined : purpose,
+    );
+  }
+
   /** Asks the background model one question and returns its text. */
   async askBackground(
     purpose: BackgroundPurpose,
@@ -64,6 +75,8 @@ export class BackgroundModel extends HostPart {
     const chosen = this.env.background();
     if ("missing" in chosen)
       throw new WorkspaceError(409, `${chosen.missing}.`);
+    const limit = await this.#limit(chosen.model, purpose);
+    if (limit !== undefined) throw new WorkspaceError(409, limit);
     const answer = await this.env.models.completeSimple(
       chosen.model,
       {
@@ -98,6 +111,8 @@ export class BackgroundModel extends HostPart {
   ): Promise<Decided | { error: string }> {
     const decider = chooseDecider(this.env.decisions, this.env.background);
     if ("missing" in decider) return { error: decider.missing };
+    const limit = await this.#limit(decider.model, purpose);
+    if (limit !== undefined) return { error: limit };
     const decided = await decide(this.env.models, decider, asked).catch(
       (error: unknown) => ({ error: messageOf(error) }),
     );

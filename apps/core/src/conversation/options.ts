@@ -8,6 +8,7 @@ import type { BackgroundChoice } from "../providers/background.ts";
 import type { ExtraModelChoice } from "../providers/extra-models.ts";
 import type { SecretStore } from "../secrets/store.ts";
 import type { StudioRoots } from "../shared/studio-roots.ts";
+import type { Spending } from "../usage/spending.ts";
 import type { ActivityLog } from "./activity-log.ts";
 import type { ExtraSettings } from "./harness-settings.ts";
 
@@ -100,6 +101,8 @@ export type ConversationOptions = {
   decisions?: Pick<ExtraModelChoice, "chosen">;
   /** A line on the subscriptions at or near their limit, for Athena and the coordinators; undefined when none is. */
   subscriptions?: () => string | undefined;
+  /** What paid keys cost and the limits on it; nothing is limited without it. */
+  spending?: Spending;
   /** Whether the background model reads each coordinator or Lead turn and keeps notes from it (Preferences, coordinator). */
   learning?: () => boolean;
   /** Which habits are on (Preferences, Conversations); read at every use. */

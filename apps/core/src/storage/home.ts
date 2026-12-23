@@ -54,6 +54,8 @@ export type Home = {
   readonly usageDays: string;
   /** What each subscription has used, and which are at their limit. */
   readonly subscriptions: string;
+  /** What paid keys have cost, and the yeses to go on past a limit. */
+  readonly spending: string;
   /** What happened, for the Activity page. */
   readonly activity: string;
   /** Which hooks the owner said yes to on this computer, and what hooks did last. */
@@ -96,6 +98,7 @@ export function resolveHome(
     studios: join(root, "studios"),
     usageDays: join(core, "usage-days.json"),
     subscriptions: join(core, "subscriptions.json"),
+    spending: join(core, "spending.json"),
     activity: join(core, "activity.json"),
     hooks: join(core, "hooks.json"),
     widgets: join(core, "widgets.json"),

@@ -37,7 +37,7 @@ Name a file for the one thing it holds, and begin it with a comment that says wh
 | `tools/`, `builtins/`                  | The tools agents call: `bash` with its background commands, `wait`, `agent` and `ask_human` in `tools`; admin, abilities, schedule, studios, hooks, trace, models, web, search, browser, cards and afresh in `builtins` |
 | `agents/`, `skills/`, `profiles/`      | Finding agent files and skills; Workstation's own three profiles                                                  |
 | `hooks/`                               | Finding, agreeing to and running the owner's hooks                                                                |
-| `providers/`, `usage/`                 | Model providers and their sign-ins; tokens, cost and subscription limits                                          |
+| `providers/`, `usage/`                 | Model providers and their sign-ins; tokens, cost, subscriptions and spending limits                                          |
 | `scripted/`                            | The scripted model that tests and drills run on                                                                   |
 | `studios/`                             | The studio loader                                                                                                 |
 | `widgets/`                             | Where widgets sit, and the owner's own ones with their data and commands                                          |

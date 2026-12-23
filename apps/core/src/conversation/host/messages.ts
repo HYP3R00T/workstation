@@ -23,7 +23,7 @@ import { type StoredConversation, titleFrom } from "../workspace.ts";
 import { hookNotice } from "./hook-points.ts";
 import { context, HostPart } from "./part.ts";
 
-/** A hook held the message back: 422 with its reason, or 428 when the owner's yes would let it through. */
+/** A hook or a spending limit held the message back: 422 with its reason, or 428 when the owner's yes would let it through. */
 export class HookRefusal extends WorkspaceError {}
 
 export class Messages extends HostPart {
@@ -167,10 +167,15 @@ export class Messages extends HostPart {
     const { hooks } = this.host;
     const said = await hooks.run("before-prompt", channel.id, step);
     const owner = from.trust === "owner";
+    const limit = owner
+      ? await this.host.spending.question(channel.id)
+      : undefined;
     if (said?.stop !== undefined) throw new HookRefusal(422, said.stop);
     // Only the owner can say yes, and only to what they sent themself.
-    if (said?.ask !== undefined && !(owner && message.confirmed === true))
-      throw new HookRefusal(owner ? 428 : 422, said.ask);
+    const ask = [limit?.ask, said?.ask].filter((text) => text !== undefined);
+    if (ask.length > 0 && !(owner && message.confirmed === true))
+      throw new HookRefusal(owner ? 428 : 422, ask.join("\n\n"));
+    if (limit !== undefined) await this.host.spending.allow(limit.key);
     const first = (await channel.page(undefined, 1)).items.length === 0;
     const start = first
       ? await hooks.run("conversation-start", channel.id, step)

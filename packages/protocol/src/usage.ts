@@ -100,3 +100,33 @@ export const SubscriptionUsage = z.object({
 });
 
 export type SubscriptionUsage = z.infer<typeof SubscriptionUsage>;
+
+/** What paid keys cost today and this month, in dollars, and the limits set on it. `GET /api/usage/spending`. */
+export const SpendingState = z.object({
+  today: z.number(),
+  month: z.number(),
+  dayLimit: z.number().optional(),
+  monthLimit: z.number().optional(),
+});
+
+export type SpendingState = z.infer<typeof SpendingState>;
+
+/** Work that waits at a spending limit. `POST /api/spending/go-on` with its `id` lets it go on. */
+export const SpendingWait = z.object({
+  id: z.string(),
+  /** The limit, in words. */
+  text: z.string(),
+  at: z.number(),
+  /** When it goes on by itself, where that is known. */
+  until: z.number().optional(),
+  /** The conversations whose next step waits. */
+  conversations: z.array(z.number().int().positive()),
+  /** Others that were turned away meanwhile, such as a studio, by name. */
+  others: z.array(z.string()),
+});
+
+export type SpendingWait = z.infer<typeof SpendingWait>;
+
+export const GoOnSpending = z.object({ id: z.string().min(1).max(300) });
+
+export type GoOnSpending = z.infer<typeof GoOnSpending>;

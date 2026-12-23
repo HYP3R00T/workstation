@@ -107,6 +107,10 @@ export const adminSetSetting = adminTool({
       throw new Error(
         `"${key}" is kept per browser and cannot be changed by Core.`,
       );
+    if (setting.ownerOnly === true)
+      throw new Error(
+        `Only the person changes "${key}", in Preferences. Tell them what you would set and why.`,
+      );
     const parsed = parseSettingInput(setting, args.value);
     if (key === "coordinator.adminMode") {
       const current = ops.adminMode?.() ?? DEFAULT_ADMIN_MODE;

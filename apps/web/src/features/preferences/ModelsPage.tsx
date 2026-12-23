@@ -39,6 +39,16 @@ export function ModelsPage({ state }: { state: ProviderState | undefined }) {
           <BackgroundModelRow state={state} />
         </SettingsGroup>
       </Section>
+      <Section
+        title="Spending"
+        info="At a limit, work without you waits and the Inbox says so. Your own message always goes through, after a warning."
+      >
+        <SettingsGroup>
+          <DeclaredRows
+            keys={["spending.day", "spending.month", "spending.share"]}
+          />
+        </SettingsGroup>
+      </Section>
       <Section title="Requests" info="How Core talks to providers.">
         <SettingsGroup>
           <DeclaredRows keys={["agent.retries", "usage.switchAt"]} />

@@ -20,7 +20,7 @@ import { chosenSchedule } from "@/features/schedules/chosen.ts";
 import { ago } from "@/lib/ago.ts";
 import { markInboxRead, updateWork } from "@/state/inbox.ts";
 import { useShell } from "@/state/shell.ts";
-import { ProposalCard, Question } from "./entry-cards.tsx";
+import { ProposalCard, Question, SpendingCard } from "./entry-cards.tsx";
 import { EntryIcon } from "./InboxList.tsx";
 import {
   chosenStore,
@@ -116,7 +116,14 @@ export function InboxPage({
       />
       <div className="min-h-0 flex-1 overflow-y-auto px-6 py-6">
         <div className="mx-auto flex w-full max-w-2xl flex-col gap-4">
-          {chosen.proposal !== undefined ? (
+          {chosen.spending !== undefined ? (
+            <SpendingCard
+              key={chosen.key}
+              wait={chosen.spending}
+              workspace={workspace}
+              onOpen={onOpen}
+            />
+          ) : chosen.proposal !== undefined ? (
             <ProposalCard
               key={chosen.key}
               proposal={chosen.proposal}
