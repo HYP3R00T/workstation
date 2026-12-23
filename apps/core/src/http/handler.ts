@@ -22,6 +22,7 @@ import type { Backups } from "../machine/backups.ts";
 import type { LoadHistory } from "../machine/load.ts";
 import type { LoginStart } from "../machine/login-start.ts";
 import type { Updates } from "../machine/updates.ts";
+import type { Media } from "../media/media.ts";
 import {
   PreferencesError,
   type PreferencesStore,
@@ -88,6 +89,8 @@ export type HttpOptions = {
   spending: Spending;
   /** The image and decision models (providers/extra-models.ts). */
   extras: ExtraModelChoice;
+  /** The engines for sound (media/media.ts). */
+  media: Media;
   /** The model for Core's own small jobs (providers/background.ts). */
   background: BackgroundChoice;
   /** rtk, for Tools › Shorter command output. */

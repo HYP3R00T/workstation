@@ -12,6 +12,7 @@ import { browserGroup } from "./browser/tool.ts";
 import { cardsGroup } from "./cards/tool.ts";
 import { hooksGroup } from "./hooks/tool.ts";
 import { makeGroup } from "./make/tool.ts";
+import { mediaGroup } from "./media/tool.ts";
 import { decisionsGroup, imagesGroup, modelsGroup } from "./models/tool.ts";
 import { scheduleGroup } from "./schedule/tool.ts";
 import { searchGroup } from "./search/tool.ts";
@@ -150,6 +151,14 @@ export const BUILTINS: readonly BuiltinManifest[] = [
       "Lets an agent draw pictures with an image model, once an account that has one is connected.",
     file: here("./models/tool.ts"),
     group: imagesGroup,
+  },
+  {
+    id: "media",
+    name: "Sound",
+    description:
+      "Lets an agent write down what is said in a recording, once you added an engine for it.",
+    file: here("./media/tool.ts"),
+    group: mediaGroup,
   },
   {
     id: "decisions",

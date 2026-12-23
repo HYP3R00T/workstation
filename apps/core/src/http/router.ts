@@ -10,7 +10,7 @@ import type { z } from "zod";
 import type { SessionInfo } from "../auth/auth.ts";
 import { RequestError } from "../shared/errors.ts";
 import type { HttpOptions } from "./handler.ts";
-import { parse, readJson, type Streams } from "./wire.ts";
+import { parse, readBytes, readJson, type Streams } from "./wire.ts";
 
 /** The handler wrote the response itself. */
 export const SENT = Symbol("sent");
@@ -51,6 +51,11 @@ export class Call {
     maxBytes?: number,
   ): Promise<z.infer<T>> {
     return parse(schema, await readJson(this.req, maxBytes));
+  }
+
+  /** The body as it is, whatever it is. */
+  bytes(maxBytes: number): Promise<Buffer> {
+    return readBytes(this.req, maxBytes);
   }
 
   /** The conversation or project whose folders a file route reads. */

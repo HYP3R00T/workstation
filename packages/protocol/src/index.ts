@@ -14,6 +14,7 @@ export * from "./failures.ts";
 export * from "./folders.ts";
 export * from "./hooks.ts";
 export * from "./machine.ts";
+export * from "./media.ts";
 export * from "./memory.ts";
 export * from "./models.ts";
 export * from "./page.ts";

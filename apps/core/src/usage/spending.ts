@@ -191,8 +191,13 @@ export class Spending {
   }
 
   async #count(provider: string, usage: Cost | undefined): Promise<void> {
-    const cost = usage?.cost.total ?? 0;
-    if (!(cost > 0) || (await this.#options.isSubscription(provider))) return;
+    if (await this.#options.isSubscription(provider)) return;
+    this.add(usage?.cost.total ?? 0);
+  }
+
+  /** Counts what something that is no model cost, such as an hour of sound. */
+  add(cost: number): void {
+    if (!(cost > 0)) return;
     const { days } = this.#stored;
     const day = dayOf(this.#now());
     days[day] = (days[day] ?? 0) + cost;

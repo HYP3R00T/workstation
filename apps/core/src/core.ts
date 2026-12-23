@@ -11,6 +11,7 @@ import { Auth, sessionCookieName } from "./auth/auth.ts";
 import { admin } from "./builtins/admin/ops.ts";
 import {
   extraModels,
+  mediaTools,
   type Scheduler,
   scheduling,
   studioTools,
@@ -38,6 +39,7 @@ import { Backups } from "./machine/backups.ts";
 import { LoadHistory } from "./machine/load.ts";
 import { ownLoginStart } from "./machine/login-start.ts";
 import { Updates } from "./machine/updates.ts";
+import { Media } from "./media/media.ts";
 import { PreferencesStore } from "./preferences/store.ts";
 import { smallModelChoices } from "./providers/background.ts";
 import { createEchoProvider } from "./providers/echo.ts";
@@ -350,6 +352,12 @@ export async function startCore(
     const opened = conversation;
     extraModels.refusal = (conversation, model) =>
       opened.spending.refusal(model, { conversation });
+    const media = await Media.open({
+      path: home.media,
+      refusal: (model, by) => opened.spending.refusal(model, by),
+      spent: (dollars) => spending.add(dollars),
+    });
+    mediaTools.media = media;
     unlimit = preferences.subscribe(() => opened.spending.look());
     providers.attach({
       get: () => opened.models.model(),
@@ -466,6 +474,7 @@ export async function startCore(
       subscriptions,
       spending,
       extras,
+      media,
       background,
       terminals,
       secrets,

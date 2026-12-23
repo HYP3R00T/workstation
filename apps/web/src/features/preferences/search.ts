@@ -46,6 +46,8 @@ const PAGE_WORDS: Record<PreferenceTab, string> = {
   tools:
     "tool switch description rtk shorter output command line web search code mode script sandbox memory timeout image generation clis",
   mcp: "mcp server model context protocol service connection sign in tools",
+  sound:
+    "sound speech to text transcribe recording call dictate dictation microphone voice whisper elevenlabs engine",
   widgets: "widget card home dashboard glance refresh command file",
   hooks:
     "hook guard rule before after tool message automatic check stop ask command decision runs",

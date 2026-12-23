@@ -21,6 +21,7 @@ import {
   InputGroupInput,
 } from "@workstation/ui";
 import {
+  AudioLinesIcon,
   BotIcon,
   BrainIcon,
   ChevronRightIcon,
@@ -70,6 +71,7 @@ const TAB_ICONS: Record<PreferenceTab, typeof PaletteIcon> = {
   tools: HammerIcon,
   hooks: WebhookIcon,
   mcp: PlugIcon,
+  sound: AudioLinesIcon,
   widgets: GaugeIcon,
   conversations: MessagesSquareIcon,
   advanced: WrenchIcon,
@@ -93,6 +95,7 @@ export const NAV_TITLES: Record<PreferenceTab, string> = {
   tools: "Tools",
   hooks: "Hooks",
   mcp: "MCP servers",
+  sound: "Sound",
   widgets: "Widgets",
   conversations: "Conversations",
   advanced: "General",

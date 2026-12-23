@@ -8,6 +8,7 @@ import { conversationsRoutes } from "./routes/conversations.ts";
 import { filesRoutes } from "./routes/files.ts";
 import { hooksRoutes } from "./routes/hooks.ts";
 import { machineRoutes } from "./routes/machine.ts";
+import { mediaRoutes } from "./routes/media.ts";
 import { modelsRoutes } from "./routes/models.ts";
 import { pagesRoutes } from "./routes/pages.ts";
 import { projectsRoutes } from "./routes/projects.ts";
@@ -57,6 +58,7 @@ export function apiRoutes(
     machineRoutes,
     usageRoutes,
     modelsRoutes,
+    mediaRoutes,
   ])
     add(api);
 

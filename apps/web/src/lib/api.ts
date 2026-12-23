@@ -29,6 +29,7 @@ function confirmed(body: unknown): unknown {
     : { ...(body as object), message: { ...message, confirmed: true } };
 }
 
+/** `body` goes as JSON, and a Blob as it is. */
 export async function request<T>(
   method: string,
   path: string,
@@ -38,9 +39,16 @@ export async function request<T>(
     method,
     headers: {
       ...(method === "GET" ? {} : pageHeaders()),
-      ...(body === undefined ? {} : { "content-type": "application/json" }),
+      ...(body === undefined
+        ? {}
+        : {
+            "content-type":
+              body instanceof Blob ? body.type : "application/json",
+          }),
     },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    ...(body === undefined
+      ? {}
+      : { body: body instanceof Blob ? body : JSON.stringify(body) }),
   }).catch(() => undefined);
   if (response === undefined)
     return {

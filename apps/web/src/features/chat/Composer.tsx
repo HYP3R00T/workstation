@@ -19,6 +19,7 @@ import {
 } from "react";
 import { useCommands } from "@/commands/CommandProvider.tsx";
 import { FolderChooser } from "@/components/FolderChooser.tsx";
+import { DictateButton } from "@/features/media/DictateButton.tsx";
 import { dropSelection, useSelection } from "@/features/studios/selection.ts";
 import { read } from "@/lib/api.ts";
 import type { AgentRef } from "@/state/agents.ts";
@@ -522,6 +523,7 @@ export function Composer({
               </span>
             ) : null}
             {controls}
+            <DictateButton onText={insert} onProblem={setProblem} />
             <ComposerButtons
               action={action}
               busy={busy}

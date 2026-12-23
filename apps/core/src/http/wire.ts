@@ -32,6 +32,22 @@ export function sendError(
   sendJson(res, status, { error: message } satisfies ErrorBody);
 }
 
+/** A body as it is, up to a size. */
+export async function readBytes(
+  req: IncomingMessage,
+  maxBytes: number,
+): Promise<Buffer> {
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const chunk of req) {
+    size += (chunk as Buffer).length;
+    if (size > maxBytes)
+      throw new RequestError(413, "The request body is too large.");
+    chunks.push(chunk as Buffer);
+  }
+  return Buffer.concat(chunks);
+}
+
 export async function readJson(
   req: IncomingMessage,
   maxBytes = MAX_BODY_BYTES,
@@ -41,16 +57,9 @@ export async function readJson(
       415,
       "Send JSON with content-type application/json.",
     );
-  const chunks: Buffer[] = [];
-  let size = 0;
-  for await (const chunk of req) {
-    size += (chunk as Buffer).length;
-    if (size > maxBytes)
-      throw new RequestError(413, "The request body is too large.");
-    chunks.push(chunk as Buffer);
-  }
+  const body = await readBytes(req, maxBytes);
   try {
-    return JSON.parse(Buffer.concat(chunks).toString("utf8"));
+    return JSON.parse(body.toString("utf8"));
   } catch {
     throw new RequestError(400, "The request body is not valid JSON.");
   }

@@ -38,6 +38,8 @@ export type Home = {
   readonly deviceId: string;
   /** Providers the owner added: own addresses, more accounts and newly listed models. No keys. */
   readonly ownProviders: string;
+  /** The engines for sound, with their keys. */
+  readonly media: string;
   /** A random ID for this install that the owner's folder may record; never sent anywhere. */
   readonly computerId: string;
   /** Settings that belong to this computer alone (`local` ones), where the owner's folder is among them. */
@@ -98,6 +100,7 @@ export function resolveHome(
     secretsKey: join(core, "secrets.key"),
     deviceId: join(core, "device-id"),
     ownProviders: join(core, "providers.json"),
+    media: join(core, "media.json"),
     computerId: join(core, "computer-id"),
     localPreferences: join(core, "preferences.json"),
     search: join(core, "search.sqlite"),

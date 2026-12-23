@@ -6,6 +6,7 @@ import { ArrowUpIcon, PlusIcon } from "lucide-react";
 import { useRef, useState } from "react";
 import { Removable } from "@/features/chat/AttachedRow.tsx";
 import { type Attached, readImage } from "@/features/chat/composer-images.ts";
+import { DictateButton } from "@/features/media/DictateButton.tsx";
 import { ModelControl } from "@/features/models/ModelControl.tsx";
 import { settingOf } from "@/features/models/ThinkingPicker.tsx";
 import { SelectionChip } from "@/features/studios/SelectionChip.tsx";
@@ -134,6 +135,14 @@ export function HomeComposer({
               workspace?.conversations.find((item) => item.id === coordinator),
             )}
             conversation={coordinator}
+          />
+          <DictateButton
+            onText={(said) =>
+              setText((now) =>
+                now === "" || /\s$/.test(now) ? now + said : `${now} ${said}`,
+              )
+            }
+            onProblem={setProblem}
           />
           <Button
             size="icon-sm"

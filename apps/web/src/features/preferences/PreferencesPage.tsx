@@ -47,6 +47,7 @@ import { ModelsPage } from "./ModelsPage.tsx";
 import { NAV_TITLES } from "./PreferencesNav.tsx";
 import { SecretsPage } from "./SecretsPage.tsx";
 import { SkillsPage } from "./SkillsPage.tsx";
+import { SoundPage } from "./SoundPage.tsx";
 import { StudiosPage } from "./StudiosPage.tsx";
 import { ToolsPage } from "./ToolsPage.tsx";
 import { WidgetsPage } from "./WidgetsPage.tsx";
@@ -208,6 +209,8 @@ function pageFor(
       return <ToolsPage />;
     case "mcp":
       return <McpPage />;
+    case "sound":
+      return <SoundPage />;
     case "widgets":
       return <WidgetsPage />;
     case "hooks":
