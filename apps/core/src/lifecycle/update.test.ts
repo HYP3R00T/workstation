@@ -270,9 +270,13 @@ describe("the app", { skip }, () => {
     assert.equal(desktop(), "0");
 
     const next = commit("with-app", undefined, APP("1"));
-    const moved = await update(home);
+    const steps: string[] = [];
+    const moved = await update(home, undefined, undefined, (step) =>
+      steps.push(step),
+    );
     assert.equal(moved.ok, true, moved.detail);
     assert.match(moved.detail, /desktop app is new too/);
+    assert.deepEqual(steps.slice(-3), ["packages", "pack", "unpack"]);
     assert.equal(desktop(), "1");
 
     // That version named no desktop app; what was there with it comes back.

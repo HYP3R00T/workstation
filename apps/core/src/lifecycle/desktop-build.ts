@@ -46,12 +46,13 @@ export async function buildDesktop(home: Home, report: Report): Promise<void> {
   const app = appAt(home.app);
   const now = versionAt(app, "current");
   if (now === undefined) throw new Error("Workstation is not installed.");
-  report("desktop");
+  report("packages");
   try {
     const source = layOut(app, now.commit);
     const script = "apps/desktop/scripts/pack.ts";
     if (!existsSync(join(source, script)))
       throw new Error("This version has no desktop app.");
+    report("pack");
     const { version } =
       readJson<{ version: string }>(
         join(source, "apps/desktop/node_modules/electron/package.json"),

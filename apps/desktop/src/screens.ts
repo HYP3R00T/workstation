@@ -74,6 +74,8 @@ export function screenOf(
 }
 
 const STEPS: Record<string, string> = {
+  packages: "Getting what it is built from",
+  pack: "Putting it together",
   download: "Downloading",
   unpack: "Unpacking",
   copy: "Putting it in place",

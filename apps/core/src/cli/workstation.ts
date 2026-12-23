@@ -81,8 +81,25 @@ const fail = (why: string) => {
   else console.error(why);
   process.exitCode = 1;
 };
+/** What takes long enough that silence would look like a stop. */
+const TAKES: Record<string, string> = {
+  packages: "Getting what it is built from…",
+  pack: "Putting it together…",
+  download: "Downloading…",
+  unpack: "Unpacking…",
+};
+let told: string | undefined;
 const report = (step: string, done?: number, total?: number) => {
-  if (json) console.log(JSON.stringify({ step, done, total }));
+  if (json) return console.log(JSON.stringify({ step, done, total }));
+  const part = done !== undefined && total ? done / total : undefined;
+  // A quarter at a time, as a line, so that it reads the same in a file.
+  const line =
+    TAKES[step] && part
+      ? `${TAKES[step]} ${Math.floor(part * 4) * 25}%`
+      : TAKES[step];
+  if (line === undefined || line === told) return;
+  told = line;
+  console.log(line);
 };
 /** The arguments of another command, which reads them itself. */
 const pass = (...theirs: string[]) => {
