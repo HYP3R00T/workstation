@@ -36,6 +36,7 @@ import { context } from "./part.ts";
 import type { HostParts } from "./parts.ts";
 import { recordPoints } from "./recording.ts";
 import { spendingPoints } from "./spending.ts";
+import { withSummaryModel } from "./summaries.ts";
 import { SIDE_LACKS } from "./tool-switches.ts";
 
 /** The storage was written by a newer Pi Durable than this Core runs. Durable cannot read it, so Core stops. */
@@ -116,7 +117,12 @@ export async function openEngine(
     },
   );
   tools.install(registry);
-  const { models } = options;
+  const models = withSummaryModel(options.models, {
+    chosen: () => options.summaryModel?.() ?? "",
+    refused: async (model) => host()?.spending.refusal(model, undefined),
+    lost: async (usage) => host()?.background.record("summaries", usage),
+    warn: (why) => host()?.env.log.warn(why),
+  });
   const storage = await openNodeSqliteStorage(options.storagePath);
   const harness = await Harness.open(
     storage,

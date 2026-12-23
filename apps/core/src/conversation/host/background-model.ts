@@ -25,6 +25,8 @@ export type BackgroundPurpose =
   | "notes"
   | "learning"
   | "decisions"
+  /** The model chosen for summaries wrote none, and the conversation's own did it. */
+  | "summaries"
   /** Dictation, reading aloud, and videos that were stopped. */
   | "media"
   /** A studio's Core part asked, by its name. */

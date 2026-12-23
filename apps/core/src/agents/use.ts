@@ -61,9 +61,12 @@ export const agentDefs: {
     model: ModelRef | undefined,
     effort: ModelThinkingLevel,
   ) => ModelThinkingLevel;
+  /** What the owner chose for helpers, as provider/model; empty for their parent's. */
+  usual: () => string;
 } = {
   lookup: async () => [],
   effort: (_id, _model, effort) => effort,
+  usual: () => "",
   listed: () => "none",
   worker: () => undefined,
   checkout: async () => undefined,
@@ -111,7 +114,7 @@ export type Cast = {
 
 /**
  * The child that `agent` (a name from the agents folders), `model` and `effort` ask for, or why there is none. A model
- * asked for must be one there is; the one a role's own file names is used where the owner's accounts have it.
+ * asked for must be one there is; the one a role's own file names, or else the owner chose for helpers, is used where their accounts have it.
  */
 export async function castAgent(
   parentId: number,
@@ -132,14 +135,14 @@ export async function castAgent(
     if ("error" in found) return found;
     def = found.agent;
   }
-  const wanted = model?.trim() || def?.model;
+  const wanted = model?.trim() || def?.model || agentDefs.usual() || undefined;
   const found =
     wanted === undefined
       ? undefined
       : matchModel(wanted, await models.getAvailable());
   if (model !== undefined && model.trim() !== "" && found === undefined)
     return {
-      error: `No chat model here is called ${model}: list_models names them. Leave model out to use yours.`,
+      error: `No chat model here is called ${model}: list_models names them. Leave model out for the usual one.`,
     };
   const ref =
     found === undefined

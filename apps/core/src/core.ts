@@ -251,6 +251,8 @@ export async function startCore(
         model: String(preferences.value("models.defaultModel") ?? ""),
         thinking: String(preferences.value("models.defaultThinking") ?? "last"),
       }),
+      helperModel: () => String(preferences.value("models.helpers") ?? ""),
+      summaryModel: () => String(preferences.value("models.summaries") ?? ""),
       admin: {
         mode: () =>
           (preferences.value("coordinator.adminMode") as

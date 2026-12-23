@@ -31,11 +31,31 @@ export function ModelsPage({ state }: { state: ProviderState | undefined }) {
       </Section>
       <Section
         title="Defaults"
-        info="What a new conversation starts with. Each list holds only the models in your picker."
+        info="What new conversations start with, and what does other work. Each list holds only the models in your picker."
       >
         <SettingsGroup>
-          <DefaultModel state={state} />
+          <ModelRow
+            setting="models.defaultModel"
+            label="Model"
+            none="Same as last"
+            info="Same as last: the model you used most recently."
+            state={state}
+          />
           <DefaultThinking />
+          <ModelRow
+            setting="models.helpers"
+            label="Helpers"
+            none="Same as the agent"
+            info="For agents that another agent starts. One that asks for a model by name still gets it."
+            state={state}
+          />
+          <ModelRow
+            setting="models.summaries"
+            label="Summaries"
+            none="Same as the conversation"
+            info="Shortens long conversations. If it fails, the conversation's own model does it."
+            state={state}
+          />
           <BackgroundModelRow state={state} />
         </SettingsGroup>
       </Section>
@@ -58,22 +78,34 @@ export function ModelsPage({ state }: { state: ProviderState | undefined }) {
   );
 }
 
-function DefaultModel({ state }: { state: ProviderState | undefined }) {
+function ModelRow({
+  setting,
+  label,
+  none,
+  info,
+  state,
+}: {
+  setting: "models.defaultModel" | "models.helpers" | "models.summaries";
+  label: string;
+  none: string;
+  info: string;
+  state: ProviderState | undefined;
+}) {
   const preferences = usePreferences();
   return (
     <SettingsRow
-      data-setting="models.defaultModel"
-      label="Model"
-      htmlFor="default-model"
-      info="Same as last: the model you used most recently."
+      data-setting={setting}
+      label={label}
+      htmlFor={setting}
+      info={info}
     >
       <ModelSelect
-        id="default-model"
-        label="Default model"
+        id={setting}
+        label={label}
         state={state}
-        value={String(preferences.value("models.defaultModel") ?? "")}
-        none="Same as last"
-        onChange={(next) => void preferences.set("models.defaultModel", next)}
+        value={String(preferences.value(setting) ?? "")}
+        none={none}
+        onChange={(next) => void preferences.set(setting, next)}
       />
     </SettingsRow>
   );

@@ -44,6 +44,8 @@ export type HostEnv = {
   readonly spending: Spending | undefined;
   readonly learning: () => boolean;
   /** The model that learns from past work. */
+  /** What the owner chose for helpers; empty for the model of the agent that starts one. */
+  readonly helperModel: () => string;
   readonly learner: BackgroundChoice["chosen"];
   /** Whether work that repeats leads to an offer. */
   readonly offers: () => boolean;
@@ -180,6 +182,7 @@ export function hostEnv(
     subscriptions: options.subscriptions ?? (() => undefined),
     spending: options.spending,
     learning: options.learning ?? (() => false),
+    helperModel: options.helperModel ?? (() => ""),
     learner:
       options.learner ?? (() => ({ missing: "There is no learning model" })),
     offers: options.offers ?? (() => false),

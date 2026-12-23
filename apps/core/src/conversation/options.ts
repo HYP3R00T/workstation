@@ -126,6 +126,9 @@ export type ConversationOptions = {
    * level used last). Read at every use; an empty or unknown model keeps the one used last.
    */
   newConversation?: () => { model: string; thinking: string };
+  /** What a helper runs on where nothing names a model, and what writes summaries: as provider/model, or empty. */
+  helperModel?: () => string;
+  summaryModel?: () => string;
   /** What the studios that are on bring: skills, agents and hooks. */
   studioRoots?: StudioRoots;
   log: Logger;

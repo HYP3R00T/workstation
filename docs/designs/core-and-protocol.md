@@ -49,6 +49,8 @@ A conversation has its own model and thinking level. With no provider connected,
 
 Core asks a **background model** for its own small jobs: naming conversations, and deciding when no account has a decision model. Unless one is picked in Preferences, it is the newest small model of the owner's accounts, from a subscription before a paid key and from the picker before the rest (`apps/core/src/providers/background.ts`), and Preferences names it. Off means Core asks no model on its own. What these calls spend is counted on the conversation they were for, and Usage lists it as `background: titles` and `background: decisions`. What learns has a choice of its own ([Learning](learning.md)).
 
+The owner can also choose a model for **helpers**, the agents another agent starts, and one for the **summary** of a long conversation. A model named in the call or in the agent's own file comes before the one for helpers. Durable has no setting for the summary, so Core turns that one call to the chosen model (`conversation/host/summaries.ts`); when it fails, does not fit or is at a spending limit, the conversation's own model writes it.
+
 **Decisions** are typed questions about some data: yes or no, one of several, a place on a scale (`apps/core/src/providers/decisions.ts`). The `decide` tool and Core itself ask through the same function. A decision model answers with odds. Without one the background model answers in the same shape, without odds, and an answer that does not fit the question is an error, never a guess. Every answer names the model that gave it.
 
 Summaries of long conversations stay on the conversation's own model: Pi has no setting for another one, and a weak summary would lose what the agent needs.

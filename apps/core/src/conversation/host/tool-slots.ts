@@ -72,6 +72,7 @@ export function connectTools(
       effort,
     ).level;
   };
+  agentDefs.usual = () => host.env.helperModel();
   workers.checkoutOf = (id) => host.store.find(id)?.checkout;
   agentDefs.checkout = (parentId, key) => host.workerPlaces.take(parentId, key);
   workers.beside = (id) => host.subagents.beside(id);
