@@ -10,6 +10,6 @@
   },
   "scripts": {
     "typecheck": "pnpm -r typecheck",
-    "test": "node --test scripts/*.test.ts && pnpm -r test"
+    "test": "node scripts/test.ts"
   }
 }
