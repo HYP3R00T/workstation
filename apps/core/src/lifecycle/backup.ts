@@ -35,7 +35,7 @@ const NAME =
 
 /** Folders that are built or installed again from what is beside them. */
 /** A studio's database with the files SQLite keeps beside it. */
-const DATABASE_FILE = /^studios\/[^/]+\/data\.sqlite(-wal|-shm)?$/;
+const DATABASE_FILE = /^(studios|data)\/[^/]+\/data\.sqlite(-wal|-shm)?$/;
 const REBUILT = new Set(["node_modules", ".build", ".venv", "__pycache__"]);
 /** What is kept of the machine folder, from its `core/`. */
 const MACHINE = ["secrets.json", "usage-days.json", "activity.json"];
@@ -110,7 +110,8 @@ async function filesOf(
         // The live store changes as it is copied; a copy of its own goes in instead.
         if (REBUILT.has(entry.name) || path === "state") continue;
         // Studios' old data and half-made copies of it.
-        if (folder === "studios" && entry.name.startsWith(".")) continue;
+        if (/^(studios|data)$/.test(folder) && entry.name.startsWith("."))
+          continue;
         await walk(path);
       } else if (entry.isFile() || entry.isSymbolicLink()) {
         // A studio's database may change as it is copied too.

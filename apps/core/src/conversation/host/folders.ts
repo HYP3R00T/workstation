@@ -12,6 +12,7 @@ import type {
 import { projectFilePath, readProjectFile } from "../../files/project-files.ts";
 import { listProjectPaths } from "../../files/project-paths.ts";
 import { WorkspaceError } from "../../shared/workspace-error.ts";
+import { dataFolderAt } from "../../storage/home.ts";
 import { keepFile, projectScratch } from "../folders.ts";
 import {
   folderFor,
@@ -123,7 +124,7 @@ export class Folders extends HostPart {
       ...(project?.folders ?? []),
       ...(project?.studio === undefined
         ? []
-        : [join(this.store.root(), "studios", project.studio)]),
+        : [join(dataFolderAt(this.store.root()).studioData, project.studio)]),
       ...(conversation === undefined || this.env.workstationFolder === undefined
         ? []
         : [this.#ownFolder(conversation)]),

@@ -19,13 +19,18 @@ Losing the machine folder costs sign-ins and logs, never work. Everything is rea
   conversations/<name>/ outputs/, scratch/, attachments/
   settings/             preferences.json, schedules.json, studios.json
   setup/                what a new computer needs
-  hooks/<name>.md       the owner's hooks
-  studio-code/<id>/     each studio's code
-  studios/<id>/         each studio's data
+  studio/<id>/          each studio's code
+  skills/<name>/        skills for every project
+  agents/<name>.md      personas for every project
+  hooks/<name>.md       hooks for every project
+  widgets/<name>.md     widgets; their data beside them
+  data/<id>/            what each studio keeps; not for git
   state/                durable.sqlite, the conversation store; not for git
 ```
 
 Core makes what is missing and never replaces a file that is there. It makes no commits: what to track is the owner's choice.
+
+`workstation.json` records the layout. When a newer Workstation has other names for the folders, Core moves an older folder to them once, when it starts and before anything in it is open (`storage/layout.ts`): it first copies the folders that move and the settings to `~/.workstation/backups/layout-<number>-<time>/`, never writes over what is at the new place, and changes the paths kept in the settings and the conversation store. Layout 2 made `studio-code/` into `studio/` and `studios/` into `data/`. A Workstation from before then doesn't know the new names, so going back to one means moving the two folders back too.
 
 The owner's folder is `WORKSTATION_DATA` when set, else the one chosen in Preferences, else `~/Workstation`. A change applies when Core restarts. A Core with another machine folder (`WORKSTATION_HOME`), such as a preview, keeps its owner's folder inside it.
 
@@ -44,7 +49,7 @@ Preferences, General, Backup makes one file, now or every day, and puts one back
 - A restore first unpacks the file beside the owner's folder and checks all of it: that it is whole, that the store passes its own check, and that no newer Pi Durable wrote it. Then Core stops, the folder is swapped, and Core starts and is checked; if it is not healthy, everything goes back. What was replaced is kept as `<folder>-before-restore-<time>` until the owner deletes it.
 - Daily backups are thinned out to the number chosen. Ones made by hand are never removed.
 
-They go to `~/.workstation/backups` unless another folder is set. The folder can also be tracked with git, all but `state/`.
+They go to `~/.workstation/backups` unless another folder is set. The folder can also be tracked with git, all but what its `.gitignore` names: `state/`, `data/`, `conversations/`, databases and keys.
 
 ## Taking a conversation out
 

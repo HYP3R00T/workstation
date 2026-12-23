@@ -100,6 +100,8 @@ export async function copyForPreview({
     "coordinator",
     "settings",
     "setup",
+    ...["data", "skills", "agents", "widgets"],
+    // The names before layout 2.
     "studios",
   ];
   if (existsSync(join(from, "projects")))

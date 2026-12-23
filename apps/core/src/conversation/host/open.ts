@@ -19,6 +19,7 @@ import { createStubToolGroup } from "../../scripted/tools.ts";
 import type { SecretStore } from "../../secrets/store.ts";
 import { given } from "../../shared/given.ts";
 import { skillsExtension } from "../../skills/skills.ts";
+import { movedPaths } from "../../storage/layout.ts";
 import { createToolCatalog, type ToolCatalog } from "../../tools/catalog.ts";
 import { Commands } from "../../tools/command/process.ts";
 import { type ConversationOptions, DEFAULT_RUN } from "../options.ts";
@@ -154,7 +155,17 @@ export async function openWorkspace(
     agent: { model: options.defaultModel },
   });
   const stored = await harness.snapshot(WorkspaceDoc, context);
-  let state = fromStored(stored ?? WorkspaceDoc.definition.initial());
+  const kept = fromStored(stored ?? WorkspaceDoc.definition.initial());
+  let state =
+    options.workstationFolder === undefined
+      ? kept
+      : movedPaths(kept, options.workstationFolder());
+  if (state !== kept) {
+    const now = state;
+    await harness.commit(async (tx) => {
+      store(await tx.doc(WorkspaceDoc), now);
+    }, context);
+  }
   if (state.coordinator === undefined) {
     const agent = await root.agent(context);
     const now = Date.now();

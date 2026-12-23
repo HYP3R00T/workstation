@@ -57,14 +57,13 @@ import {
   dataUserHome,
   guardedOf,
   type Home,
-  noteComputer,
-  prepareDataFolder,
   prepareHome,
   removeFile,
   resolveDataFolder,
   resolveHome,
   writePrivateFile,
 } from "./storage/home.ts";
+import { openDataFolder } from "./storage/layout.ts";
 import { acquireLock } from "./storage/lock.ts";
 import { firstRoots } from "./studios/brings.ts";
 import { clearBuilds } from "./studios/build.ts";
@@ -158,10 +157,9 @@ export async function startCore(
       tokenPath: home.token,
       sessionsPath: home.sessions,
     });
-    await prepareDataFolder(data);
+    const opening = await openDataFolder(home, data);
+    dataLock = opening.lock;
     unguard = guard(guardedOf(home, data));
-    dataLock = acquireLock(join(data.state, "core.lock"));
-    const newComputer = await noteComputer(home, data);
     const preferences = await PreferencesStore.open(
       data.preferences,
       home.localPreferences,
@@ -178,6 +176,10 @@ export async function startCore(
       logger.setLevel(preferences.value("logging.level") as LogLevel),
     );
     logger.info("starting", { home: home.root, data: data.root });
+    if (opening.moved !== undefined)
+      logger.info("moved parts of your folder to their new names", {
+        ...opening.moved,
+      });
     const fence = await openFence();
     if (fence.on) logger.info("agents run inside the fence");
     else
@@ -274,7 +276,7 @@ export async function startCore(
       searchPath: home.search,
       hooksPath: home.hooks,
       commandsPath: home.commands,
-      newComputer,
+      newComputer: opening.newComputer,
       models: providers.models,
       defaultModel: providers.defaultModel,
       subscriptions: () => subscriptions.line(),

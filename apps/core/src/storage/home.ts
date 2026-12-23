@@ -113,17 +113,20 @@ export type DataFolder = {
   readonly widgets: string;
   /** `hooks/`: the owner's own hooks, one file each. */
   readonly hooks: string;
-  /** `studio-code/`: the code of the studios the owner and their agents make. */
+  /** `skills/` and `agents/`: skills and personas for every project. */
+  readonly skills: string;
+  readonly agents: string;
+  /** `studio/`: the code of the studios the owner and their agents make, one folder each. */
   readonly studioCode: string;
-  /** `studios/`: each studio's data, kept apart from its code. */
+  /** `data/`: what each studio keeps, apart from its code and not for git. */
   readonly studioData: string;
   /** `state/`: the live conversation store, not for git; back it up as a snapshot. */
   readonly state: string;
   readonly durable: string;
 };
 
-/** The layout `workstation.json` records; a later layout raises it. */
-const DATA_LAYOUT = 1;
+/** The layout `workstation.json` records; a later layout raises it, and layout.ts moves an older folder to it. */
+export const DATA_LAYOUT = 2;
 const DEFAULT_DATA_FOLDER = "~/Workstation";
 const LOCAL_FOLDER_SETTING = "workstation.folder";
 
@@ -141,8 +144,10 @@ export function dataFolderAt(root: string): DataFolder {
     setup: join(root, "setup"),
     hooks: join(root, "hooks"),
     widgets: join(root, "widgets"),
-    studioCode: join(root, "studio-code"),
-    studioData: join(root, "studios"),
+    skills: join(root, "skills"),
+    agents: join(root, "agents"),
+    studioCode: join(root, "studio"),
+    studioData: join(root, "data"),
     state,
     durable: join(state, "durable.sqlite"),
   };
@@ -215,12 +220,22 @@ export async function resolveDataFolder(
   return dataFolderAt(expandFolder(chosen, userHome));
 }
 
-const GITIGNORE = `# Written by Workstation. The live conversation store changes on every turn: back it up as a snapshot
+export const GITIGNORE = `# Written by Workstation. The live conversation store changes on every turn: back it up as a snapshot
 # (setup/README.md), never commit it.
 state/
-# Build caches and scratch files.
+# What studios keep, conversations' files, and what widgets show.
+data/
+conversations/
+widgets/*.json
+*.sqlite
+*.sqlite-*
+# Build caches, scratch files and keys.
+node_modules/
 .build/
+.venv/
+__pycache__/
 scratch/
+.env
 `;
 
 const SETUP_README = `# Setup
@@ -236,7 +251,10 @@ The conversation store is state/durable.sqlite. Preferences, General, Backup cop
 
 /** Makes the owner's folder and its parts when missing; files already there are left alone. */
 export async function prepareDataFolder(data: DataFolder): Promise<void> {
-  for (const dir of [data.root, data.settings, data.setup, data.state])
+  for (const dir of [
+    ...[data.root, data.settings, data.setup, data.state],
+    ...[data.studioCode, data.skills, data.agents, data.widgets, data.hooks],
+  ])
     await mkdir(dir, { recursive: true, mode: 0o700 });
   await chmod(data.state, 0o700);
   await writeIfMissing(
