@@ -183,7 +183,9 @@ A file `mcp/<name>.json` is one entry of the `mcpServers` shape other programs s
 - **It gets little.** A program runs inside the fence, as a studio does, with a short environment and only the secrets its file names as `${NAME}`. It starts at the first call and ends after some minutes without one. Its sign-in is in the machine folder, which agents cannot read, and goes when the yes is taken back.
 - **What it can still do:** a program can read what an agent's shell can read and use the network, and a server on the network keeps what agents send it.
 
-`find_mcp_servers` searches the official registry; how to look into one is in the skill `make-things`.
+**Ready services** (`tools/server/services.ts`, asked for on 2026-12-22): Gmail, Google Calendar and Drive, GitHub, Slack, Notion, Linear, and Jira with Confluence, each with its maker's own server. Connecting one writes its file with the rights for only reading, unless Rajesh allows changes, and his click is the yes. The rights are fixed in the code because a server offers every one it has when asked. Google and Slack take only apps they know, so he registers one of his own there; its secret is kept with his secrets. A server that is set up with an app is signed in to before it is used, since Google's lets anyone connect and refuses only the calls.
+
+`find_mcp_servers` names a ready service first, then searches the official registry; how to look into one is in the skill `make-things`.
 
 ## Be and ask
 

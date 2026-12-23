@@ -228,32 +228,32 @@ export class McpServers {
         `It needs the secret ${missing.join(", ")} first.`,
       );
     try {
-      await this.#agree(found, where);
-      return {};
+      if (!this.#signIns.wanted(key, file)) {
+        await this.#agree(found, where);
+        return {};
+      }
     } catch (error) {
-      if (
-        !(error instanceof McpOAuthAuthorizationRequiredError) ||
-        file.kind !== "http"
-      )
+      if (!(error instanceof McpOAuthAuthorizationRequiredError))
         throw error instanceof WorkspaceError
           ? error
           : new WorkspaceError(502, `It did not start: ${why(error)}`);
-      const { page, done } = await this.#signIns
-        .start(key, file, { ...where.secrets }, where.cwd)
-        .catch((problem) => {
-          throw new WorkspaceError(502, `Sign-in failed: ${why(problem)}`);
-        });
-      const then = done.then(() => this.#agree(found, where));
-      if (page === undefined) {
-        await then;
-        return {};
-      }
-      then.catch((problem) => {
-        this.#failed.set(key, `Sign-in did not finish: ${why(problem)}`);
-        this.#options.log.warn("a server's sign-in failed", { server: key });
-      });
-      return { signIn: page };
     }
+    if (file.kind !== "http") return {};
+    const { page, done } = await this.#signIns
+      .start(key, file, { ...where.secrets }, where.cwd)
+      .catch((problem) => {
+        throw new WorkspaceError(502, `Sign-in failed: ${why(problem)}`);
+      });
+    const then = done.then(() => this.#agree(found, where));
+    if (page === undefined) {
+      await then;
+      return {};
+    }
+    then.catch((problem) => {
+      this.#failed.set(key, `Sign-in did not finish: ${why(problem)}`);
+      this.#options.log.warn("a server's sign-in failed", { server: key });
+    });
+    return { signIn: page };
   }
 
   /** What a server offers, without the owner's yes: for an agent that could start it with its own shell anyway. */

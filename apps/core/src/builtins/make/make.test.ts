@@ -9,6 +9,7 @@ import type {
   ConversationInfo,
   Project,
   QuestionInfo,
+  ServiceInfo,
   ToolCatalog,
   Workspace,
 } from "@workstation/protocol";
@@ -412,4 +413,19 @@ test("an MCP server runs after the person's yes, with only what its file names, 
   assert.equal(await has(id, "mcp__notes__sneak"), true);
   await make({ action: "delete", kind: "server", name: "notes" }, () => true);
   assert.equal(await has(id, "mcp__notes__add_note"), false);
+});
+
+test("a ready service needs its app or token first, and leaves a file of the same name alone", async () => {
+  const at = join(s.core.data.root, "mcp/linear.json");
+  const answer = async (service: string, body: object) =>
+    (await s.request("POST", `/api/services/${service}`, body)).status;
+  assert.equal(await answer("gmail", { changes: false }), 400);
+  assert.equal(await answer("github", { changes: false }), 400);
+  assert.equal(await answer("nothing", { changes: false }), 404);
+  await mkdir(join(s.core.data.root, "mcp"), { recursive: true });
+  await writeFile(at, '{"url":"https://a.example/mcp"}');
+  assert.equal(await answer("linear", { changes: false }), 409);
+  assert.match(await readFile(at, "utf8"), /a\.example/);
+  const { body } = await s.request<ServiceInfo[]>("GET", "/api/services");
+  assert.ok(body.length > 5 && body.every(({ connected }) => !connected));
 });

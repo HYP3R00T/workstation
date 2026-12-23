@@ -3,7 +3,11 @@
 import { mkdir, readdir, rename, rm, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
-import type { MadeTool } from "@workstation/protocol";
+import type {
+  ConnectService,
+  MadeTool,
+  ServiceInfo,
+} from "@workstation/protocol";
 import { readOpen } from "../../fence/guard.ts";
 import { given } from "../../shared/given.ts";
 import {
@@ -20,6 +24,7 @@ import {
   TOOL_NAME,
 } from "../../tools/made/file.ts";
 import { parseServer } from "../../tools/server/file.ts";
+import { SERVICES, serviceFile } from "../../tools/server/services.ts";
 import { projectOf } from "../workspace.ts";
 import { HostPart } from "./part.ts";
 
@@ -121,6 +126,96 @@ export class Making extends HostPart {
     await this.env.made.allow(key, on, hash);
     await this.readTools();
     return {};
+  }
+
+  /** The services with an official MCP server, and which of them the owner connected. */
+  async services(): Promise<ServiceInfo[]> {
+    const files = await Promise.all(SERVICES.map((one) => this.#service(one)));
+    const apps = new Map(
+      files.flatMap(({ clientId }, at) => {
+        const app = SERVICES[at]?.app?.id;
+        return app === undefined || clientId === undefined
+          ? []
+          : [[app, clientId] as const];
+      }),
+    );
+    return SERVICES.map(({ id, name, app, token, always }, at) => ({
+      id,
+      name,
+      connected: files[at]?.connected === true,
+      ...given({ app, token, always, clientId: apps.get(app?.id ?? "") }),
+    }));
+  }
+
+  /** The owner's yes to a service: writes its file as Core has it, and starts the sign-in. */
+  async connectService(
+    id: string,
+    { changes, clientId, secret }: ConnectService,
+  ): Promise<{ signIn?: string }> {
+    const service = SERVICES.find((one) => one.id === id);
+    if (service === undefined)
+      throw new WorkspaceError(404, `There is no service ${id}.`);
+    const { path, text: before, connected } = await this.#service(service);
+    if (before !== undefined && !connected)
+      throw new WorkspaceError(
+        409,
+        `${path} is for something else: move it first.`,
+      );
+    const app =
+      clientId ??
+      (await this.services()).find((one) => one.id === id)?.clientId;
+    if (service.app !== undefined && app === undefined)
+      throw new WorkspaceError(400, "It needs the client ID of your app.");
+    const needs = (service.app ?? service.token)?.secret;
+    const { secrets } = this.env;
+    if (needs !== undefined && secret !== undefined)
+      await secrets?.set(needs, secret);
+    if (needs !== undefined && secrets?.values()[needs] === undefined)
+      throw new WorkspaceError(400, "It needs the secret.");
+    const key = `mcp:own/${id}`;
+    await this.readTools();
+    if (connected) await this.env.servers.allow(key, false, "");
+    const text = serviceFile(service, { changes, clientId: app });
+    await mkdir(dirname(path), { recursive: true });
+    await writeFile(path, text);
+    await this.readTools();
+    const found = this.env.servers.get(key);
+    // The yes is for this text, not for what someone else wrote there meanwhile.
+    if (found.text !== text)
+      throw new WorkspaceError(409, "Its file changed meanwhile. Try again.");
+    return this.env.servers.allow(key, true, found.hash);
+  }
+
+  /** Takes the yes and the sign-in back, and the file away. */
+  async disconnectService(id: string): Promise<void> {
+    const service = SERVICES.find((one) => one.id === id);
+    const file = service && (await this.#service(service));
+    if (file?.connected !== true)
+      throw new WorkspaceError(404, "It is not connected.");
+    await this.readTools();
+    await this.env.servers.allow(`mcp:own/${id}`, false, "");
+    await rm(file.path);
+    await this.readTools();
+  }
+
+  async #service({ id, url }: (typeof SERVICES)[number]): Promise<{
+    path: string;
+    text?: string;
+    connected: boolean;
+    clientId?: string;
+  }> {
+    const path = join(this.store.root(), "mcp", `${id}.json`);
+    const text = await readOpen(path).catch(() => undefined);
+    if (text === undefined) return { path, connected: false };
+    const file = parseServer(id, text);
+    if ("problem" in file || file.kind !== "http")
+      return { path, text, connected: false };
+    return {
+      path,
+      text,
+      connected: new URL(file.config.url).host === new URL(url).host,
+      ...given({ clientId: file.config.oauth?.clientId }),
+    };
   }
 
   #folder(conversation: number): string | undefined {

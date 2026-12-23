@@ -155,3 +155,40 @@ export const ToolState = ToolInfo.extend({
 });
 
 export type ToolState = z.infer<typeof ToolState>;
+
+/** What the owner has to get from a service first, and where. */
+const FromService = z.object({
+  /** The secret it is kept as. */
+  secret: z.string(),
+  page: z.string(),
+  steps: z.string(),
+});
+
+/** A service with an official MCP server. `GET /api/services`. */
+export const ServiceInfo = z.object({
+  id: z.string(),
+  name: z.string(),
+  /** It takes only apps it knows: the owner registers one of their own, which services with the same `id` share. */
+  app: FromService.extend({ id: z.string() }).optional(),
+  /** It takes a token instead of a sign-in. */
+  token: FromService.optional(),
+  /** It has no right for only reading. */
+  always: z.boolean().optional(),
+  /** Its file is there: it is in the list of servers. */
+  connected: z.boolean(),
+  /** The app the owner gave before, for it or one that shares it. */
+  clientId: z.string().optional(),
+});
+
+export type ServiceInfo = z.infer<typeof ServiceInfo>;
+
+/** `POST /api/services/:id`: the owner's yes to connect it, answered with the page where they sign in. */
+export const ConnectService = z.object({
+  /** Whether agents may change things there, not only read. */
+  changes: z.boolean(),
+  clientId: z.string().trim().min(1).max(300).optional(),
+  /** The app's secret or the token, kept with the owner's secrets. */
+  secret: z.string().trim().min(1).max(2000).optional(),
+});
+
+export type ConnectService = z.infer<typeof ConnectService>;

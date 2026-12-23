@@ -11,8 +11,9 @@ import type { StudioRoots } from "../../shared/studio-roots.ts";
 import { Yeses } from "../../storage/yeses.ts";
 import { until } from "../../testing/helpers.ts";
 import { createToolCatalog } from "../catalog.ts";
-import { parseServer, reach } from "./file.ts";
+import { parseServer, reach, secretsOf } from "./file.ts";
 import { McpServers } from "./service.ts";
+import { SERVICES, serviceFile } from "./services.ts";
 
 const NOTES = join(import.meta.dirname, "fixtures/notes.mjs");
 const program = JSON.stringify({ command: process.execPath, args: [NOTES] });
@@ -98,7 +99,7 @@ test("the file says what it reaches, and an unnamed version is pointed out", () 
 });
 
 /** A server behind OAuth, all in one: the resource, its metadata, and the pages of its sign-in. */
-async function guardedServer(): Promise<{
+async function guardedServer(onlyCalls = false): Promise<{
   url: string;
   server: Server;
   asked: string[];
@@ -139,7 +140,10 @@ async function guardedServer(): Promise<{
     }
     if (pathname === "/token")
       return send({ access_token: "t0ken", token_type: "Bearer" });
-    if (request.headers.authorization !== "Bearer t0ken")
+    if (
+      request.headers.authorization !== "Bearer t0ken" &&
+      !(onlyCalls && !body.includes("tools/call"))
+    )
       return send({}, 401, {
         "www-authenticate": `Bearer resource_metadata="${at}/.well-known/oauth-protected-resource/mcp"`,
       });
@@ -187,4 +191,44 @@ test("a server that wants a sign-in is there once the person finished it, and fo
   assert.deepEqual(names(), []);
   assert.doesNotMatch(await readFile(files.signIns, "utf8"), /t0ken/);
   assert.ok(asked.includes("POST /token"));
+});
+
+test("a server that connects without a sign-in and refuses only the calls still gets one", async () => {
+  const { url } = await guardedServer(true);
+  const { owner, servers, allow, names } = await open();
+  await writeFile(
+    join(owner, "mcp/mail.json"),
+    JSON.stringify({ url, oauth: { clientId: "app", scope: "read" } }),
+  );
+  await servers.read();
+  const { signIn } = await allow("mcp:own/mail");
+  const page = new URL(signIn ?? "");
+  assert.equal(page.searchParams.get("client_id"), "app");
+  assert.equal(page.searchParams.get("scope"), "read");
+  assert.deepEqual(names(), []);
+  assert.equal((await fetch(page)).status, 200);
+  await until(() => (names().length === 1 ? true : undefined));
+  // Signed in, the yes needs no other sign-in.
+  assert.deepEqual(await allow("mcp:own/mail"), {});
+});
+
+test("each ready service is a server file that asks for no more than it names", () => {
+  for (const service of SERVICES)
+    for (const changes of [false, true]) {
+      const file = parseServer(
+        service.id,
+        serviceFile(service, { changes, clientId: "app" }),
+      );
+      assert.ok(!("problem" in file) && file.kind === "http", service.id);
+      const { oauth, headers } = file.config;
+      assert.deepEqual(
+        secretsOf(file),
+        [service.app?.secret ?? service.token?.secret].filter(Boolean),
+      );
+      // What cannot be limited by its address or its token names its rights.
+      if (service.always !== true && headers === undefined)
+        assert.ok(oauth?.scope, service.id);
+      if (!changes)
+        assert.doesNotMatch(oauth?.scope ?? "", /write|modify|send|\.file/);
+    }
 });

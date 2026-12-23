@@ -65,6 +65,19 @@ export class SignIns {
   }
 
   /**
+   * Whether the person signs in before it is used: it is set up with an app and has no sign-in yet, or it refused the
+   * one it had. Some servers, such as Google's, connect and list their tools without one, and refuse only the calls.
+   */
+  wanted(key: string, file: ServerFile): boolean {
+    return (
+      file.kind === "http" &&
+      (this.#challenges.has(key) ||
+        (file.config.oauth !== undefined &&
+          this.#states[key]?.tokens === undefined))
+    );
+  }
+
+  /**
    * Starts a sign-in: the page the person opens, and `done` when they finished there; no page when the kept sign-in
    * could be renewed.
    */
@@ -97,6 +110,7 @@ export class SignIns {
     try {
       const authorization = await startMcpSignIn(options);
       if (authorization.kind === "authorized") {
+        this.#challenges.delete(key);
         await callback.close();
         return { done: Promise.resolve() };
       }
@@ -110,6 +124,7 @@ export class SignIns {
             signal: options.signal,
           });
           await completeMcpSignIn({ ...options, authorization, response });
+          this.#challenges.delete(key);
         } finally {
           await callback.close();
           if (this.#waiting.get(key) === stop) this.#waiting.delete(key);

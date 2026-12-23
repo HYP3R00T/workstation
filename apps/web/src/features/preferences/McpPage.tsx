@@ -13,6 +13,7 @@ import { PlugIcon, RefreshCwIcon } from "lucide-react";
 import { MadeFile } from "@/features/switches/MadeFile.tsx";
 import { SwitchRows } from "@/features/switches/SwitchList.tsx";
 import { ToolDetails } from "@/features/switches/ToolDetails.tsx";
+import { ServicesSection } from "./ServicesSection.tsx";
 import { useToolCatalog } from "./tool-catalog.ts";
 
 export function McpPage() {
@@ -81,7 +82,7 @@ export function McpPage() {
     );
   };
   return (
-    <div className="flex flex-col gap-3 py-2">
+    <div className="flex flex-col gap-8 py-2">
       <ErrorLine className="px-2">{error}</ErrorLine>
       <Section
         title="MCP servers"
@@ -99,6 +100,7 @@ export function McpPage() {
         ) : null}
         <div className="flex flex-col">{servers.map(row)}</div>
       </Section>
+      <ServicesSection onChanged={() => void reload()} />
     </div>
   );
 }
