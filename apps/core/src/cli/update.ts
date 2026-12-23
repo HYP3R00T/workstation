@@ -5,17 +5,11 @@
 //   node apps/core/src/cli/update.ts [commit | branch | back] [--data] [--json] [--home <machine folder>]
 //
 // Each run appends one JSON line to `<home>/core/updates.jsonl` and prints it. One update runs at a time.
-import {
-  appendFileSync,
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { appendFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
-import { alive, type Outcome, tail } from "../lifecycle/swap.ts";
+import { oneAtATime } from "../lifecycle/lock.ts";
+import { type Outcome, tail } from "../lifecycle/swap.ts";
 import { goBack, update } from "../lifecycle/update.ts";
 import { resolveHome } from "../storage/home.ts";
 
@@ -30,28 +24,21 @@ const { values, positionals } = parseArgs({
   },
 });
 const home = resolveHome(values.home);
-const lockFile = join(home.core, "update.lock");
 const startedAt = new Date().toISOString();
 
 mkdirSync(home.core, { recursive: true });
-let outcome: Outcome;
-if (existsSync(lockFile) && alive(Number(readFileSync(lockFile, "utf8"))))
-  outcome = { ok: false, step: "start", detail: "An update is running." };
-else {
-  writeFileSync(lockFile, String(process.pid), { mode: 0o600 });
-  try {
-    outcome =
-      positionals[0] === "back"
-        ? await goBack(home, values.data)
-        : await update(home, positionals[0], undefined, (step, done, total) => {
-            if (values.json) console.log(JSON.stringify({ step, done, total }));
-          });
-  } catch (error) {
-    outcome = { ok: false, step: "error", detail: tail(error) };
-  } finally {
-    rmSync(lockFile, { force: true });
-  }
-}
+const outcome = await oneAtATime<Outcome>(
+  join(home.core, "update.lock"),
+  { ok: false, step: "start", detail: "An update is running." },
+  () =>
+    positionals[0] === "back"
+      ? goBack(home, values.data)
+      : update(home, positionals[0], undefined, (step, done, total) => {
+          if (values.json) console.log(JSON.stringify({ step, done, total }));
+        }),
+).catch(
+  (error): Outcome => ({ ok: false, step: "error", detail: tail(error) }),
+);
 const line = JSON.stringify({
   startedAt,
   endedAt: new Date().toISOString(),

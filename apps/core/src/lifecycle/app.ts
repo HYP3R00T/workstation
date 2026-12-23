@@ -1,10 +1,12 @@
 // The installed app as programs apart from Core handle it: which version runs, starting it, and telling whether it runs
 // well. Moving it to another version is update.ts, taking it away uninstall.ts.
+
 import { chmodSync, mkdirSync, rmSync, symlinkSync } from "node:fs";
 import { rename } from "node:fs/promises";
 import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { originAt, PAGE_PORT } from "../shared/address.ts";
+import { quote } from "../shared/shell.ts";
 import { type App, appAt } from "../storage/app.ts";
 import { type Home, isUsual, writePrivateFile } from "../storage/home.ts";
 import { webIsOn } from "../storage/web-switch.ts";
@@ -19,7 +21,6 @@ ${isUsual(home) ? "" : `export WORKSTATION_HOME=${quote(home.root)}\n`}at=curren
 [ "\${1:-}" = back ] && [ -e "$app/previous/bin/workstation" ] && at=previous
 exec "$app/$at/bin/workstation" "$@"
 `;
-const quote = (value: string) => `'${value.replaceAll("'", "'\\''")}'`;
 
 export async function writeCommand(home: Home): Promise<void> {
   mkdirSync(dirname(home.command), { recursive: true });

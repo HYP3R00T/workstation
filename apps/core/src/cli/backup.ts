@@ -7,14 +7,13 @@
 // A restore checks the file, stops Core once its running turns ended, puts the backup in place, starts Core and checks
 // that it is healthy; if not, everything goes back. What it replaced is kept beside the owner's folder. Each run
 // appends one JSON line to `<home>/core/backups.jsonl` and prints it. One runs at a time.
-import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { appendFile, mkdir } from "node:fs/promises";
 import { homedir } from "node:os";
 import { basename, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { makeBackup, prepareRestore } from "../lifecycle/backup.ts";
+import { oneAtATime } from "../lifecycle/lock.ts";
 import {
-  alive,
   dataFolderOf,
   healthy,
   launch,
@@ -36,7 +35,6 @@ const { values } = parseArgs({
   },
 });
 const home = resolveHome(values.home);
-const lockFile = join(home.core, "backup.lock");
 type Outcome = { ok: boolean; detail: string; file?: string };
 
 const folderOf = (core: ReturnType<typeof runningCore>) =>
@@ -86,22 +84,11 @@ async function restore(file: string): Promise<Outcome> {
 }
 
 await mkdir(home.core, { recursive: true });
-let outcome: Outcome;
-if (existsSync(lockFile) && alive(Number(readFileSync(lockFile, "utf8"))))
-  outcome = { ok: false, detail: "A backup or a restore is running." };
-else {
-  writeFileSync(lockFile, String(process.pid), { mode: 0o600 });
-  try {
-    outcome =
-      values.restore === undefined
-        ? await backup()
-        : await restore(values.restore);
-  } catch (error) {
-    outcome = { ok: false, detail: messageOf(error) };
-  } finally {
-    rmSync(lockFile, { force: true });
-  }
-}
+const outcome = await oneAtATime<Outcome>(
+  join(home.core, "backup.lock"),
+  { ok: false, detail: "A backup or a restore is running." },
+  () => (values.restore === undefined ? backup() : restore(values.restore)),
+).catch((error): Outcome => ({ ok: false, detail: messageOf(error) }));
 const line = JSON.stringify({
   at: Date.now(),
   kind: values.restore === undefined ? "backup" : "restore",

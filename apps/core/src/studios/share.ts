@@ -2,17 +2,9 @@
 // addresses, and whether it still works from these files alone. Nothing leaves this computer here.
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
-import {
-  chmod,
-  lstat,
-  mkdir,
-  mkdtemp,
-  readFile,
-  rm,
-  writeFile,
-} from "node:fs/promises";
+import { lstat, mkdtemp, readFile, rm } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
-import { basename, dirname, join } from "node:path";
+import { basename, join } from "node:path";
 import { promisify } from "node:util";
 import type { ShareLook, ShareNote } from "@workstation/protocol";
 import type { StudioManifest } from "@workstation/studio-api";
@@ -21,6 +13,7 @@ import { needSystemProgram } from "../fence/system-programs.ts";
 import { redactKeys } from "../logging/redact.ts";
 import { maskSecrets } from "../secrets/store.ts";
 import { messageOf, RequestError } from "../shared/errors.ts";
+import { writeNew } from "./add-ons.ts";
 import { buildCore, buildWeb } from "./build.ts";
 import { type LinkFile, MOST_BYTES, MOST_FILES, treeOf } from "./link.ts";
 
@@ -103,7 +96,7 @@ async function whyNotBuilt(
   const stage = await mkdtemp(join(tmpdir(), "workstation-share-"));
   try {
     const folder = join(stage, id);
-    await writeFiles(folder, files);
+    await writeNew(folder, files);
     if (core !== undefined)
       await buildCore(folder, core, join(stage, "out"), true);
     if (web !== undefined) await buildWeb(id, folder, web, true);
@@ -112,15 +105,6 @@ async function whyNotBuilt(
     return messageOf(error).replaceAll(`${stage}/`, "").slice(0, 600);
   } finally {
     await rm(stage, { recursive: true, force: true });
-  }
-}
-
-async function writeFiles(folder: string, files: readonly LinkFile[]) {
-  await mkdir(folder, { recursive: true });
-  for (const { path, data, run: runs } of files) {
-    await mkdir(dirname(join(folder, path)), { recursive: true });
-    await writeFile(join(folder, path), data);
-    if (runs) await chmod(join(folder, path), 0o755);
   }
 }
 
@@ -195,7 +179,7 @@ async function packShare(
 ): Promise<string> {
   const stage = await mkdtemp(join(tmpdir(), "workstation-share-"));
   try {
-    await writeFiles(join(stage, id), files);
+    await writeNew(join(stage, id), files);
     const file = join(
       stage,
       `${id}${version === undefined ? "" : `-${version}`}.tar.gz`,

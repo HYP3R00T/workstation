@@ -2,12 +2,8 @@
 import type { ShareLook, StudioInfo } from "@workstation/protocol";
 import { DialogShell, InfoTip, Spinner } from "@workstation/ui";
 import { CircleCheckIcon, TriangleAlertIcon } from "lucide-react";
+import { sizeText } from "@/lib/size.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
-
-const size = (bytes: number) =>
-  bytes < 1_000_000
-    ? `${Math.ceil(bytes / 1000)} KB`
-    : `${(bytes / 1_000_000).toFixed(1)} MB`;
 
 export function ShareDialog({
   studio,
@@ -74,7 +70,7 @@ export function ShareDialog({
           <div className="flex items-start gap-1">
             <details className="min-w-0 flex-1">
               <summary className="cursor-pointer text-muted-foreground">
-                {look.files.length} files · {size(bytes)}
+                {look.files.length} files · {sizeText(bytes)}
               </summary>
               <ul className="mt-1 max-h-48 overflow-y-auto font-mono text-xs text-muted-foreground">
                 {look.files.map((file) => (

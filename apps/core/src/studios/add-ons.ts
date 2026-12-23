@@ -204,7 +204,7 @@ export class AddOns {
     this.#ready.delete(mark);
     const stage = join(saves, ".installing", randomUUID());
     try {
-      await write(stage, files);
+      await writeNew(stage, files);
       await this.#port.apart(id, async () => {
         if (updates) await this.#aside(target, home, id);
         else {
@@ -361,7 +361,7 @@ async function readAt(
 ): Promise<{ manifest: StudioManifest; notes: string[] }> {
   const folder = await mkdtemp(join(tmpdir(), "workstation-look-"));
   try {
-    await write(
+    await writeNew(
       folder,
       files.filter(({ path }) => path === "studio.json"),
     );
@@ -420,7 +420,7 @@ function packageNotes(files: readonly LinkFile[]): string[] {
 }
 
 /** Writes files that link.ts found to be plain ones, into a new folder. */
-async function write(
+export async function writeNew(
   folder: string,
   files: readonly LinkFile[],
 ): Promise<void> {
@@ -488,8 +488,8 @@ async function diffOf(
 ): Promise<string> {
   const folder = await mkdtemp(join(tmpdir(), "workstation-diff-"));
   try {
-    await write(join(folder, "a"), old);
-    await write(join(folder, "b"), now);
+    await writeNew(join(folder, "a"), old);
+    await writeNew(join(folder, "b"), now);
     const text = await new Promise<string>((resolve, reject) =>
       execFile(
         needSystemProgram("git"),

@@ -27,6 +27,7 @@ import { useEffect, useId, useState } from "react";
 import { Lines } from "@/features/chat/DiffLines.tsx";
 import { refreshStudios } from "@/features/studios/runtime.ts";
 import { request } from "@/lib/api.ts";
+import { sizeText } from "@/lib/size.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
 import { notify } from "@/state/notice.ts";
 
@@ -257,7 +258,7 @@ function Look({ look }: { look: AddOnLook }) {
           look.ref,
           look.commit.slice(0, 10),
           `${look.files} files`,
-          `${Math.max(1, Math.round(look.size / 1024))} KB`,
+          sizeText(look.size),
         ]
           .filter((item) => item !== undefined)
           .join(" · ")}
