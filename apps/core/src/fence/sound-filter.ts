@@ -1,7 +1,8 @@
 // Stands between a program in the fence and the sound server, in a process of its own while there is sound (sound.ts).
 // The server speaks PulseAudio's protocol, runs outside the fence, and does everything for everyone who reaches it:
 // it records, shows the camera, and loads modules, one of which opens it to the network. What a program asks for passes
-// here one packet at a time, and only what playing needs goes on. The rest is answered as the server would refuse it.
+// here one packet at a time, and only what playing needs goes on, or recording too for a studio that may. The rest is
+// answered as the server would refuse it.
 //
 // A packet is a head of five numbers (length, channel, offset in two, flags) and its content: on the channel for
 // commands a list of tagged values, starting with the command and the number its answer will have; on others, sound.
@@ -19,7 +20,7 @@ const REFUSED = 1;
 
 const AUTH = 8;
 /** By their numbers in PulseAudio's native-common.h. */
-const ALLOWED: ReadonlySet<number> = new Set([
+const PLAY: ReadonlySet<number> = new Set([
   AUTH,
   ...[9, 82, 85], // the program's name and what it says of itself
   ...[13, 20, 35], // how the server is, and to hear of changes
@@ -28,6 +29,18 @@ const ALLOWED: ReadonlySet<number> = new Set([
   ...[12, 14, 41, 42, 43, 60], // play it to its end, pause and go on
   ...[29, 37, 69], // how loud a stream plays
 ]);
+
+/** For a studio whose person agreed to it. The microphone stays as loud, or as silent, as the person has it. */
+const RECORD: ReadonlySet<number> = new Set([
+  ...PLAY,
+  ...[11, 23, 24], // microphones, and what plays: which there are
+  ...[5, 6, 47, 73, 75, 80, 83], // a recording: make, end and change it
+  ...[31, 57, 58, 59], // how it is, pause and go on
+]);
+const ALLOWED = { play: PLAY, record: RECORD } as const;
+
+/** What a program may do with sound. One that records can play too. */
+export type Sound = keyof typeof ALLOWED;
 
 /** Cuts what comes into packets: a command is given whole, and sound as it comes. Throws at what it cannot read. */
 export class Packets {
@@ -68,7 +81,10 @@ export class Packets {
 }
 
 /** The command as it may go on, or the answer that refuses it. */
-export function judge(packet: Buffer): { pass: Buffer } | { refuse: Buffer } {
+export function judge(
+  packet: Buffer,
+  sound: Sound,
+): { pass: Buffer } | { refuse: Buffer } {
   if (
     packet.length < HEAD + 10 ||
     packet[HEAD] !== NUMBER ||
@@ -76,7 +92,7 @@ export function judge(packet: Buffer): { pass: Buffer } | { refuse: Buffer } {
   )
     throw new Error("Not a command.");
   const command = packet.readUInt32BE(HEAD + 1);
-  if (!ALLOWED.has(command)) {
+  if (!ALLOWED[sound].has(command)) {
     const refuse = Buffer.alloc(HEAD + 15);
     refuse.writeUInt32BE(15, 0);
     refuse.writeUInt32BE(COMMANDS, 4);
@@ -99,7 +115,7 @@ export function judge(packet: Buffer): { pass: Buffer } | { refuse: Buffer } {
   return { pass: packet };
 }
 
-export function filter(program: Socket, server: Socket): void {
+export function filter(program: Socket, server: Socket, sound: Sound): void {
   const asked = new Packets();
   const answered = new Packets();
   const refusals: Buffer[] = [];
@@ -128,7 +144,7 @@ export function filter(program: Socket, server: Socket): void {
   };
   reading(program, server, (chunk) => {
     for (const { bytes, command } of asked.cut(chunk)) {
-      const said = command ? judge(bytes) : { pass: bytes };
+      const said = command ? judge(bytes, sound) : { pass: bytes };
       if ("pass" in said) send(server, program, said.pass);
       else refusals.push(said.refuse);
     }
@@ -150,14 +166,14 @@ if (process.send !== undefined && import.meta.main) {
   let open = 0;
   const idle = () => setTimeout(() => process.exit(), IDLE_MS);
   let ending = idle();
-  process.on("message", (_message, program: Socket | undefined) => {
+  process.on("message", (sound: Sound, program: Socket | undefined) => {
     if (program === undefined) return;
     open++;
     clearTimeout(ending);
     program.once("close", () => {
       if (--open === 0) ending = idle();
     });
-    filter(program, connect(server));
+    filter(program, connect(server), sound);
     program.resume();
   });
   process.on("disconnect", () => process.exit());

@@ -24,6 +24,7 @@ import { devices } from "./devices.ts";
 import { guardedPaths, realSync, within } from "./guard.ts";
 import { boxed, joins, type Sandbox, sandboxOf } from "./sandbox.ts";
 import { openSound, SOUND } from "./sound.ts";
+import type { Sound } from "./sound-filter.ts";
 import { systemProgram } from "./system-programs.ts";
 
 export type FenceState = { on: true } | { on: false; why: string };
@@ -90,7 +91,7 @@ export async function openFence(): Promise<FenceState> {
   });
   copySshConfig(place);
   await openBus(place);
-  if (RUNTIME !== undefined) await openSound(join(place, "sound"), RUNTIME);
+  if (RUNTIME !== undefined) await openSound(place, RUNTIME);
   state = { on: true };
   return state;
 }
@@ -231,7 +232,7 @@ function tellers(): string[] {
 function mounts(
   box: ReturnType<typeof boxed> | undefined,
   keep = RUNTIME_KEPT,
-  sound = false,
+  sound?: Sound,
 ): string[] {
   const args = box === undefined ? ["--bind", "/", "/", ...devices()] : [];
   // The sandbox comes first, so that what the fence takes out stays out, also in a folder it may change.
@@ -243,8 +244,8 @@ function mounts(
       args.push("--bind-try", join(RUNTIME, name), join(RUNTIME, name));
     if (bus?.exitCode === null && place !== undefined && keep !== ALONE_KEPT)
       args.push("--bind", join(place, "bus"), join(RUNTIME, "bus"));
-    if (sound && place !== undefined)
-      args.push("--bind-try", join(place, "sound"), join(RUNTIME, SOUND));
+    if (sound !== undefined && place !== undefined)
+      args.push("--bind-try", join(place, sound), join(RUNTIME, SOUND));
   }
   if (place !== undefined && existsSync(join(place, "ssh")))
     args.push("--ro-bind", join(place, "ssh"), SSH);
@@ -325,7 +326,7 @@ export function fenced(
             : sandbox.sites === undefined
               ? BOX_KEPT
               : LIMITED_KEPT),
-        sandbox === undefined || sandbox.sound === true,
+        sandbox === undefined ? "play" : sandbox.sound,
       ),
       ...open.flatMap((path) => ["--bind", path, path]),
       ...(sandbox !== undefined && closed(sandbox) ? ["--unshare-net"] : []),

@@ -115,7 +115,7 @@ A studio's process runs in a sandbox of its own, made from what its `studio.json
 - **The sites it named**, through the same proxy as a project's. One that names none has no network at all.
 - **What the programs it named keep under their own name**, such as `~/.config/ffmpeg`. The keyring stays shut. For `gh`, Core hands over `gh`'s own sign-in alone.
 - **The programs themselves**, and Workstation's code, to read.
-- **The speakers**, for one that asks for `sound`, through the same filter as every program in the fence. It cannot record.
+- **The speakers**, for one that asks for `sound`, through the same filter as every program in the fence. Recording, from a microphone or from what plays, is a request of its own (`microphone`): a yes to playing is none to that. No request opens the camera or the screen.
 
 It does not get Core's environment, where keys may be. Its build cannot take in files from elsewhere either. What it was refused on the network is among its errors.
 
@@ -172,9 +172,12 @@ What this leaves open: without bubblewrap the fence is not there, and an agent's
   - Workstation's development folder, for whoever runs its scripts there by hand or starts Core from it, as `mise run server` does on data of its own. `workstation` starts nothing from there.
   - The way to the command. Its file cannot change, but `~/.local/bin` is a folder of the owner's: an agent could move all of it away and put another in its place, or put another `workstation` first through a shell's start files. Start at login runs the app itself. `~/.workstation/app/current/bin/workstation` is the command by a path no agent can change.
   - The systemd service of Start at login, programs that start with the desktop, and a shell's start files, which the terminal panel reads too.
+  - The settings of the desktop itself, such as `~/.config/hypr`. Hyprland reads them anew at once and runs the commands they name, so an agent that changes them can start a program outside the fence, which could press keys or look at the screen. They stay open because agents are asked to change them.
+  - An ssh server on this computer, if the owner runs one that others can reach: an agent could add a key of its own to `~/.ssh/authorized_keys`.
   - An editor or terminal app that Open in starts from a folder of the owner's, and a project's scripts when the owner runs them.
 - **A command that is still running from before** the owner starts a preview of their own, or before the owner's folder is first made: it does not have those behind the fence yet.
 - **Other sign-ins of the owner's.** Agents can use git, gh and the keyring, which is what makes them useful.
+- **What the graphics card and the bus still give.** A program on the graphics card shares it with the desktop, and rests on the driver to keep the two apart. The keyring gives any program in the fence every password in it, and notifications can be shown that look like another program's.
 - **Harm that needs no yes,** such as deleting files or stopping Core.
 - **A computer without bubblewrap,** with it only in a folder of the owner's, or where the system forbids it. Programs run without the fence there; Preferences, About says so, and so does the log. Without `xdg-dbus-proxy` the fence stands, and the keyring cannot be reached inside it.
 - **X11 programs** on a desktop where the X server listens on an abstract socket.

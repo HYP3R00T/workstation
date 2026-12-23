@@ -5,6 +5,7 @@ import { connect, createServer, type Socket } from "node:net";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { openSound, SOUND } from "./sound.ts";
+import type { Sound } from "./sound-filter.ts";
 
 const COMMANDS = 0xffffffff;
 const packet = (channel: number, content: Buffer, flags = 0) => {
@@ -30,15 +31,13 @@ const ANSWER = 7;
 const REFUSED = command(0, ANSWER, 1);
 
 let folder: string;
-let socket: string;
 const server = createServer();
 
 before(async () => {
   folder = await mkdtemp("/tmp/ws-sound-");
   await mkdir(join(folder, "pulse"));
   server.listen(join(folder, SOUND));
-  socket = join(folder, "s");
-  await openSound(socket, folder);
+  await openSound(folder, folder);
 });
 after(async () => {
   server.close();
@@ -46,8 +45,8 @@ after(async () => {
 });
 
 /** A program with a line to the server: what each of them has got so far. */
-async function line() {
-  const program = connect(socket);
+async function line(sound: Sound = "play") {
+  const program = connect(join(folder, sound));
   const there = await new Promise<Socket>((done) =>
     server.once("connection", done),
   );
@@ -113,6 +112,17 @@ for (const [name, number] of Object.entries({
     assert.ok(got.server.equals(command(PLAY, 8)));
     program.destroy();
   });
+
+test("one that may record does, and still loads no module", async () => {
+  const { program, got, until } = await line("record");
+  program.write(command(RECORD, ANSWER));
+  await until(() => got.server.length > 0);
+  assert.ok(got.server.equals(command(RECORD, ANSWER)));
+  program.write(command(LOAD_MODULE, ANSWER));
+  await until(() => got.program.length > 0);
+  assert.ok(got.program.equals(REFUSED));
+  program.destroy();
+});
 
 test("a refusal waits for the end of what the server is saying", async () => {
   const { program, there, got, until } = await line();

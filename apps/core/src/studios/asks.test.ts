@@ -20,6 +20,7 @@ import type { ScriptedCore } from "../testing/scripted-core.ts";
 const { home, removeHome } = await import("../testing/throwaway-home.ts");
 process.env.CORE_KNOWS = "a key of Core's";
 const { scriptedCore } = await import("../testing/scripted-core.ts");
+const { asksOf, markOf } = await import("./asks.ts");
 const { fenceState, openFence } = await import("../fence/fence.ts");
 
 await openFence();
@@ -244,6 +245,33 @@ describe("a studio's limits", { skip: state.on ? false : state.why }, () => {
     // The way there is Core's own, which lets no recording through (fence/sound.test.ts).
     if (process.env.XDG_RUNTIME_DIR !== undefined)
       assert.match(said, /^native$/m);
+  });
+
+  test("recording is asked for by itself: a yes to playing is none to that", async () => {
+    await agreeTo({ sound: true });
+    await manifest({ sound: true, microphone: true });
+    const { asks } = await reload();
+    assert.deepEqual(asks, {
+      words: [
+        "Play sound",
+        "Record sound: the microphone, and what plays here",
+      ],
+      mark: asks?.mark,
+      agreed: false,
+    });
+    await agreeTo({ sound: true, microphone: true });
+    assert.match((await run("echo IT RAN")) ?? "", /IT RAN/);
+  });
+
+  test("a yes to sound from before recording was asked for by itself still counts", () => {
+    const asks = asksOf(
+      { id: "a", name: "A", version: "1.0.0", api: 1, sound: true },
+      {},
+    );
+    assert.equal(
+      markOf(asks),
+      "f434f1fef3ed4f9ce7ec031592addea06bfbae0829f2a511db3d491db648b5fa",
+    );
   });
 
   test("a folder chosen in a setting: by the person at once, by an agent after a yes", async () => {
