@@ -5,6 +5,7 @@
 
 /* The classes the shared components use must be generated too. */
 @import "@workstation/ui/styles.css";
+@import "@workstation/parts/styles.css";
 
 @import "@workstation/ui/theme.css";
 

@@ -29,7 +29,35 @@ async function asked<T>(
   return answer.value;
 }
 
-async function answer(studio: string, ask: Ask): Promise<unknown> {
+/** The most of a file a studio's screen is given at once. */
+const MOST_BYTES = 256 * 1024 * 1024;
+
+/** The bytes of a file its screens may show; `media` is the start of such an address. */
+async function fileOf(media: string, path: string): Promise<Blob> {
+  const stop = new AbortController();
+  const answer = await fetch(`${media}${encodeURIComponent(path)}`, {
+    signal: stop.signal,
+  });
+  if (!answer.ok) {
+    stop.abort();
+    throw new Error(
+      answer.status === 404
+        ? `There is no file ${path}.`
+        : `${path} cannot be read (${answer.status}).`,
+    );
+  }
+  if (Number(answer.headers.get("content-length") ?? 0) > MOST_BYTES) {
+    stop.abort();
+    throw new Error(`${path} is larger than 256 MB.`);
+  }
+  return answer.blob();
+}
+
+async function answer(
+  studio: string,
+  media: string,
+  ask: Ask,
+): Promise<unknown> {
   switch (ask.what) {
     case "api":
       return asked(ask.method, studioPath(studio, ask.path), ask.body);
@@ -53,6 +81,8 @@ async function answer(studio: string, ask: Ask): Promise<unknown> {
         "POST",
         `/api/studios/${studio}/jobs/${Number(ask.job)}/stop`,
       );
+    case "file":
+      return fileOf(media, String(ask.path));
     case "press":
       return doAction(studio, ask.name, ask.args);
   }
@@ -95,7 +125,7 @@ export function connect(
       if (said.say === "added") waits = "It started, but drew nothing.";
       if (said.say !== "ask") return hear(said);
       const { id } = said;
-      void answer(studio.id, said).then(
+      void answer(studio.id, web.media, said).then(
         (value) => port?.postMessage({ say: "answer", id, value }),
         (error: unknown) =>
           port?.postMessage({

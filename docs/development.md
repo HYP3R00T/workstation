@@ -69,6 +69,8 @@ Components built on the shadcn/ui primitives that more than one place uses (Icon
 
 "Show the component gallery" in the command palette (or `#/gallery`) opens the gallery (`apps/web/src/features/gallery`): every shared component with an example, a resizable preview and its source. To add one, write its example in `examples.tsx` and add one entry to `registry.tsx`.
 
+Larger parts made for studios are in `packages/parts`, one file for each at the top of its `src`, imported by path (`@workstation/parts/board`) so that each loads only where it is used. A new one also goes into `PARTS` in `apps/core/src/studios/build.ts` and in `apps/web/src/frame/main.tsx` (a test compares them), and gets an example in the gallery's `parts.tsx`.
+
 ### Publishing `@workstation/ui` later
 
 Today the package is private and its `exports` point at TypeScript source, which the workspace's Vite and TypeScript read directly. To publish it: add a build (for example `tsdown` or `tsc` to `dist/` with `.d.ts` files and compiled CSS), point `exports` at `dist` (keep `./styles.css`, with its `@source` pointing at the shipped files or the CSS precompiled), drop `private`, give it a real version, and list `react` and `react-dom` as peers (already done). A consumer installs the package plus Tailwind, imports `@workstation/ui/styles.css` after `@import "tailwindcss"`, and defines the shadcn theme tokens. `./sources` is Vite-only and is not part of the published surface. `@workstation/protocol` follows the same steps, with `zod` as its only dependency.

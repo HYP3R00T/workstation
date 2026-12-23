@@ -2,7 +2,7 @@
 // one way. When a rule fails, split the file by topic or move the shared part down a layer; do not raise the limit.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, normalize } from "node:path";
 import { test } from "node:test";
 
@@ -172,4 +172,25 @@ test("the pages that code and docs point to exist", () => {
     (page) => page !== "" && !existsSync(join(ROOT, page)),
   );
   assert.deepEqual(missing, []);
+});
+
+test("the parts for studios are the same ones for Core's build and for the page that loads them", () => {
+  const files = readdirSync(join(ROOT, "packages/parts/src"))
+    .filter((name) => name.endsWith(".tsx"))
+    .map((name) => name.slice(0, -4))
+    .sort();
+  const built = /export const PARTS = \[([^\]]*)\]/.exec(
+    text.get("apps/core/src/studios/build.ts") ?? "",
+  )?.[1];
+  assert.deepEqual(
+    [...(built ?? "").matchAll(/"(\w+)"/g)].map(([, name]) => name),
+    files,
+  );
+  const loaded = text.get("apps/web/src/frame/main.tsx") ?? "";
+  assert.deepEqual(
+    [
+      ...loaded.matchAll(/(\w+): \(\) => import\("@workstation\/parts\/\1"\)/g),
+    ].map(([, name]) => name),
+    files,
+  );
 });

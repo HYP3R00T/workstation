@@ -522,4 +522,6 @@ export type StudioWebContext = {
   openConversation(id: number): void;
   /** A URL for a video, sound or picture in the studio's data folder or project folders, for `<video src>` or `<img src>`. */
   mediaUrl(path: string): string;
+  /** The same file as bytes, for a screen that reads it itself, such as a 3D model. 256 MB at most. */
+  file(path: string): Promise<Blob>;
 };

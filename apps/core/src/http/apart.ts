@@ -5,9 +5,10 @@ export const apartHeaders = (scripts: boolean): Record<string, string> => ({
   "content-security-policy": `${scripts ? "sandbox allow-scripts" : "sandbox"}; default-src 'none'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; frame-ancestors 'self'${scripts ? "; script-src 'unsafe-inline'" : ""}`,
 });
 
-/** The same for the page a studio's screens run in: its own files come from the app, and nothing else reaches out. */
+/** The same for the page a studio's screens run in: its own files come from the app, and nothing else reaches
+ * out: `blob:` and `data:` are what the page itself holds. */
 export const FRAME_POLICY =
-  "sandbox allow-scripts allow-forms allow-downloads; default-src 'none'; script-src 'self' blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; media-src 'self' data: blob:; worker-src blob:; form-action 'none'; frame-ancestors 'self'";
+  "sandbox allow-scripts allow-forms allow-downloads; default-src 'none'; connect-src blob: data:; script-src 'self' blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; media-src 'self' data: blob:; worker-src blob:; form-action 'none'; frame-ancestors 'self'";
 
 /** An agent's piece of HTML as a page that looks at home in the chat. */
 export const cardPage = (html: string, dark: boolean): string =>

@@ -6,6 +6,7 @@
     "typeRoots": ["../apps/web/node_modules/@types"],
     "paths": {
       "@workstation/studio-api": ["../packages/studio-api/src/index.ts"],
+      "@workstation/parts/*": ["../packages/parts/src/*.tsx"],
       "@workstation/ui": ["../packages/ui/src/index.ts"],
       "lucide-react": [
         "../apps/web/node_modules/lucide-react/dist/lucide-react.d.ts"
