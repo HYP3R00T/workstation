@@ -36,7 +36,8 @@ export const homeNow = (): string => realSync(homedir());
 
 /**
  * What everyday tools write in the home folder, measured with git, gh, mise, pnpm, npm, uv, prek and pi: only caches,
- * and what mise notes. This is the one list of such places. A sandbox has its own copies of the caches.
+ * and what mise notes. Those of Bun, Cargo and Go were not measured. This is the one list of such places. A sandbox has
+ * its own copies of the caches.
  */
 const CACHES = [
   ".cache",

@@ -31,9 +31,9 @@ The whole disk is there to read only, except these places (`fence/reach.ts`):
 
 - **Workstation's own working folders:** `~/Workstation`, without its settings and `state/`, and in `~/.workstation` the studios with their saves and the scratch folders.
 - **The projects' folders,** with their worktrees and a git folder that lies elsewhere.
-- **Temporary folders,** and a short list of what everyday tools write: `~/.cache`, the caches of npm, pnpm, Bun, Cargo and Go, what mise notes in `~/.local/state/mise`, and `~/.ssh/known_hosts`. It was made by running git, gh, mise, pnpm, npm, uv, prek and pi with the home folder closed, and has no other entries.
+- **Temporary folders,** and a short list of what everyday tools write: `~/.cache`, the caches of npm, pnpm, Bun, Cargo and Go, what mise notes in `~/.local/state/mise`, and `~/.ssh/known_hosts`. It was checked by running git, gh, mise, pnpm, npm, uv, prek and pi with the rest of the home folder closed. The caches of Bun, Cargo and Go are on it because a project's sandbox has them too, and were not measured.
 
-So an agent cannot leave a program or a setting in the home folder that starts later outside the fence, and Core keeps no list of such places to hold it to. It makes nothing in the home folder for this either.
+So an agent cannot leave a program or a setting elsewhere in the home folder that starts later outside the fence, and Core makes nothing there to prevent it. What these places leave open is under What it does not stop.
 
 Adding a folder to a project lets agents change it for good, so an agent can only propose it: the owner says yes on a card that names the folder, also when the switch below is on. No card comes for a folder that agents may change for good already, such as one inside a project's folder. The folders the owner gave Athena to make projects in open nothing by themselves.
 
