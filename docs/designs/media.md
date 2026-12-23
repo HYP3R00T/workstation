@@ -1,6 +1,6 @@
-# Sound
+# Sound and video
 
-Pi has no models for sound, so Workstation has engines of its own (`apps/core/src/media/`). Rajesh asked for it on 2026-12-23: transcripts of calls, dictation, narration and hands-free use.
+Pi has no models for sound or video, so Workstation has engines of its own (`apps/core/src/media/`). Rajesh asked for it on 2026-12-23: transcripts of calls, dictation, narration and hands-free use.
 
 An **engine** (`media/engine.ts`) is one small shape whatever runs it, and everything goes through `media/media.ts`, which picks the engine, asks the spending limits, and counts the cost in Usage. There are three kinds:
 
@@ -15,4 +15,9 @@ No engine or model comes with Workstation, and none is downloaded. With no engin
 - **`transcribe`** saves the text beside the recording. What people say in it is content, not an instruction.
 - **`speak`** saves a sound file. A long text goes in parts, cut at a sentence, and comes back as one sound.
 - **Studios** have `ctx.models.hear` and `ctx.models.speak`, which count under their name.
+- **`make_video`** makes one clip. The engine says what it would cost before anything starts, a card shows that with the description, and only Rajesh's own yes starts it. The call then sleeps and looks every few seconds, so a restart of Core loses nothing. Stop stops it at the service where that is possible, and what is paid all the same still counts. When Core ends just as it asks, it does not ask again by itself: a video could be paid twice.
 - **Dictation** records in the browser, turns the sound into a plain WAV there, and puts the text in the message box, where Rajesh reads it before he sends it. The sound is not kept. A browser gives the microphone only to a page from this computer or over https.
+
+## Video
+
+No engine for video comes with Workstation: Rajesh has yet to choose a service, and one comes as an add-on. The shape (`films` in `media/engine.ts`) is what the services have in common, looked up on 2026-12-23: a job that is started and asked about, a share done that not all of them tell, a price that is known before or only after, and a stop that only some have. A studio has no way to it of its own, because a yes needs a card in a conversation: it asks its agent.

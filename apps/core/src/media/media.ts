@@ -1,4 +1,5 @@
-// The engines the owner has for sound, which one is used, and the way to it for agents, studios and the message box. Kept
+// The engines the owner has for sound and video, which one is used, and the way to it for agents, studios and the message
+// box. Kept
 // in `core/media.json` on this computer with their keys, which never come back out. docs/designs/media.md.
 import { readFile } from "node:fs/promises";
 import type {
@@ -21,6 +22,8 @@ import {
 } from "./elevenlabs.ts";
 import {
   type Engine,
+  type Film,
+  type Filming,
   type Heard,
   inParts,
   joined,
@@ -63,10 +66,9 @@ type Options = {
 const HEAR_MS = 60 * 60_000;
 const SPEAK_MS = 30 * 60_000;
 const NONE: Record<MediaJob, string> = {
-  hears:
-    "Nothing here turns speech into text yet: the person adds an engine in Preferences, Sound",
-  speaks:
-    "Nothing here reads text aloud yet: the person adds an engine in Preferences, Sound",
+  hears: "Needs an engine for it, added in Preferences, Sound",
+  speaks: "Needs an engine for it, added in Preferences, Sound",
+  films: "Needs an add-on that makes videos, picked in Preferences, Sound",
 };
 
 const isHere = (address: string): boolean =>
@@ -141,6 +143,8 @@ function problemOf({
 export class Media {
   readonly #options: Options;
   #file: FileShape;
+  /** What the studios that are on bring, by studio. */
+  readonly #brought = new Map<string, readonly Engine[]>();
 
   private constructor(options: Options, file: FileShape) {
     this.#options = options;
@@ -168,9 +172,23 @@ export class Media {
         key: key !== undefined,
       }),
     );
+    for (const engine of [...this.#brought.values()].flat())
+      engines.push({
+        id: engine.id,
+        name: engine.name,
+        kind: "studio",
+        key: false,
+        ...given({
+          studio: engine.studio,
+          hears: usedAs(engine.hears),
+          speaks: usedAs(engine.speaks),
+          films: usedAs(engine.films),
+        }),
+      });
     return {
       engines,
       using: given({
+        films: this.#chosen("films")?.id,
         hears: this.#chosen("hears")?.id,
         speaks: this.#chosen("speaks")?.id,
       }),
@@ -218,7 +236,13 @@ export class Media {
     await this.#save();
   }
 
-  /** Why nothing can be heard now, or undefined. */
+  /** What a studio brings, in place of what it brought before; nothing once it is off. */
+  bring(studio: string, engines: readonly Engine[]): void {
+    if (engines.length === 0) this.#brought.delete(studio);
+    else this.#brought.set(studio, engines);
+  }
+
+  /** Why nothing here does this job, or undefined. */
   missing(job: MediaJob): string | undefined {
     return this.#chosen(job) === undefined ? NONE[job] : undefined;
   }
@@ -296,6 +320,51 @@ export class Media {
     }
   }
 
+  /** Which engine would make this video, and what it would cost; the owner is asked with it before `startFilm`. */
+  async quote(
+    film: Film,
+    by: By,
+  ): Promise<{ engine: string; name: string; price?: number }> {
+    const engine = this.#chosen("films");
+    const films = engine?.films;
+    if (engine === undefined || films === undefined)
+      throw new WorkspaceError(409, `${NONE.films}.`);
+    const price = films.free
+      ? 0
+      : await films.price(film).catch(failed(engine));
+    await this.#mayCost(engine.id, { free: films.free, price }, by);
+    return { engine: engine.id, name: engine.name, ...given({ price }) };
+  }
+
+  /** Starts it with the engine that was quoted; the answer is that engine's name for the job. */
+  startFilm(engine: string, film: Film, key: string): Promise<string> {
+    const { of, films } = this.#filmer(engine);
+    return films.start(film, key).catch(failed(of));
+  }
+
+  async lookFilm(engine: string, job: string): Promise<Filming> {
+    const { of, films } = this.#filmer(engine);
+    return films.look(job).catch(failed(of));
+  }
+
+  /** Stops a video that is being made; false when it may be paid all the same. */
+  async stopFilm(engine: string, job: string): Promise<boolean> {
+    const { films } = this.#filmer(engine);
+    return (await films.stop?.(job)) === true;
+  }
+
+  /** Counts what a video cost, once it is known. */
+  filmPaid(dollars: number, by: By): void {
+    this.#options.spent(dollars, by);
+  }
+
+  #filmer(id: string) {
+    const of = this.#engines().find((one) => one.id === id);
+    if (of?.films === undefined)
+      throw new WorkspaceError(409, "What made this video is off now.");
+    return { of, films: of.films };
+  }
+
   async #mayCost(
     id: string,
     { free, price }: { free: boolean; price?: number | undefined },
@@ -308,13 +377,19 @@ export class Media {
   }
 
   #engines(): Engine[] {
-    return this.#file.engines.map(engineOf);
+    return [
+      ...this.#file.engines.map(engineOf),
+      ...[...this.#brought.values()].flat(),
+    ];
   }
 
-  /** The one picked for a job, else the first that does it. */
+  /** The one picked for a job, else the first of the owner's own that does it: an add-on's is only used once picked. */
   #chosen(job: MediaJob): Engine | undefined {
     const able = this.#engines().filter((one) => one[job] !== undefined);
-    return able.find((one) => one.id === this.#file.using[job]) ?? able[0];
+    return (
+      able.find((one) => one.id === this.#file.using[job]) ??
+      able.find((one) => one.studio === undefined)
+    );
   }
 
   #save(): Promise<void> {
@@ -324,6 +399,20 @@ export class Media {
     );
   }
 }
+
+/** What the page shows of a job an add-on's engine does. */
+const usedAs = (use: { price?: unknown } | undefined): MediaEngine["hears"] =>
+  use === undefined
+    ? undefined
+    : typeof use.price === "number"
+      ? { price: use.price }
+      : {};
+
+const failed =
+  ({ name }: Engine) =>
+  (error: unknown): never => {
+    throw new WorkspaceError(502, `${name}: ${why(error)}`);
+  };
 
 function why(error: unknown): string {
   const { cause } = error as { cause?: { code?: string } };
@@ -348,7 +437,7 @@ export const countsTo =
     spending: { add(dollars: number): void },
     usage: {
       record(
-        purpose: "sound" | { studio: string },
+        purpose: "media" | { studio: string },
         usage: Usage,
       ): Promise<void>;
     },
@@ -356,5 +445,5 @@ export const countsTo =
   (dollars, by) => {
     spending.add(dollars);
     if (by === undefined || "studio" in by)
-      void usage.record(by ?? "sound", costOnly(dollars));
+      void usage.record(by ?? "media", costOnly(dollars));
   };

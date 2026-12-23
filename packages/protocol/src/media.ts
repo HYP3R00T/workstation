@@ -30,6 +30,10 @@ export const MediaEngine = z.object({
   hears: EngineUse.optional(),
   /** Text to speech. */
   speaks: EngineUse.optional(),
+  /** Video from a description. */
+  films: EngineUse.optional(),
+  /** The studio or add-on that brings it, by name. */
+  studio: z.string().optional(),
 });
 
 export type MediaEngine = z.infer<typeof MediaEngine>;
@@ -40,6 +44,7 @@ export const MediaInfo = z.object({
   using: z.object({
     hears: z.string().optional(),
     speaks: z.string().optional(),
+    films: z.string().optional(),
   }),
 });
 
@@ -57,7 +62,7 @@ export const SaveEngine = z.object({
 
 export type SaveEngine = z.infer<typeof SaveEngine>;
 
-export const MediaJob = z.enum(["hears", "speaks"]);
+export const MediaJob = z.enum(["hears", "speaks", "films"]);
 
 export type MediaJob = z.infer<typeof MediaJob>;
 

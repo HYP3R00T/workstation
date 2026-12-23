@@ -44,6 +44,7 @@ describe("projects, sections and conversations", () => {
     core = await startCore({
       scripted: true,
       home: join(home, "data"),
+      userHome: home,
       port: 0,
       stubTokensPerSecond: 2000,
       stubToolLineDelayMs: 0,

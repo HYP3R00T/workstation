@@ -13,6 +13,6 @@ How Workstation works and why it is that way. Each page describes what is there 
 | [Data and settings](data-and-settings.md)     | The owner's folder and the machine folder, a new computer, backups, updates, how settings are kept      |
 | [Hooks](hooks.md)                             | Files that act at a moment of a conversation: the format, the owner's yes, what happens when one breaks |
 | [Widgets](widgets.md)                         | Where widgets come from and who draws them                                                              |
-| [Sound](media.md)                             | Engines for speech to text and back, dictation, what they cost                                          |
+| [Sound](media.md)                             | Engines for speech to text and back, dictation, video, their cost                                       |
 | [Studios](studios.md)                         | What a studio is, its two parts, what it may reach, reloading, what is not built                        |
 | [UI conventions](ui-conventions.md)           | Icons, wayfinding, sizes, text levels, contrast, the showcase                                           |

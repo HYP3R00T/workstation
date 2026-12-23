@@ -1,32 +1,19 @@
-// The tools for sound: `transcribe` writes down what is said in a file, and `speak` reads a text aloud into one. The engine is the owner's choice, in
-// Preferences, Sound (../../media/media.ts).
+// The tools for sound: `transcribe` writes down what is said in a file, and `speak` reads a text aloud into one. The
+// engine is the owner's choice, in Preferences, Sound (../../media/media.ts). Video is in film.ts.
 
 import type { MediaJob } from "@workstation/protocol";
-import {
-  defineExtension,
-  defineTool,
-  type ToolExecutionResult,
-} from "../../engine/durable.ts";
+import { defineExtension, defineTool } from "../../engine/durable.ts";
 import { obj, opt, str } from "../../engine/schema.ts";
 import type { Turn } from "../../media/engine.ts";
 import { endingOf, typeOf, wavSeconds } from "../../media/engine.ts";
-import { costOnly, type Media } from "../../media/media.ts";
 import { messageOf } from "../../shared/errors.ts";
 import type { ToolGroupEntry } from "../../tools/catalog.ts";
-
-/** What Core lends the tools. Set when Core starts. */
-export const mediaTools: { media: Media | undefined } = { media: undefined };
+import { makeVideo } from "./film.ts";
+import { mediaTools, refusal, usageOf } from "./lend.ts";
 
 const MOST_BYTES = 500 * 1024 * 1024;
 /** What an agent reads at once; the rest is in the file. */
 const SHOWN = 8000;
-
-const refusal = (why: string): ToolExecutionResult<never> => ({
-  output: [{ type: "text" as const, text: why }],
-  isError: true as const,
-});
-
-const usageOf = (total: number) => ({ usage: costOnly(total) });
 
 const clock = (seconds: number): string => {
   const whole = Math.floor(seconds);
@@ -164,7 +151,7 @@ const speak = defineTool({
 const group = (
   id: string,
   job: MediaJob,
-  tool: typeof transcribe | typeof speak,
+  tool: typeof transcribe | typeof speak | typeof makeVideo,
   words: Pick<ToolGroupEntry, "name" | "description"> & {
     label: string;
     does: string;
@@ -215,5 +202,17 @@ export const speakingGroup = (): ToolGroupEntry =>
     card: {
       use: "Narration for a video, or something to listen to.",
       avoid: "An answer the person reads in the chat.",
+    },
+  });
+
+export const filmingGroup = (): ToolGroupEntry =>
+  group("filming", "films", makeVideo, {
+    name: "Video",
+    description: "Make a short clip from a description or a picture.",
+    label: "Make a video",
+    does: "Turn a description into a clip. Asks you with its cost first.",
+    card: {
+      use: "A shot nobody filmed.",
+      avoid: "Cutting footage, or text and charts that move.",
     },
   });

@@ -12,7 +12,7 @@ import { browserGroup } from "./browser/tool.ts";
 import { cardsGroup } from "./cards/tool.ts";
 import { hooksGroup } from "./hooks/tool.ts";
 import { makeGroup } from "./make/tool.ts";
-import { hearingGroup, speakingGroup } from "./media/tool.ts";
+import { filmingGroup, hearingGroup, speakingGroup } from "./media/tool.ts";
 import { decisionsGroup, imagesGroup, modelsGroup } from "./models/tool.ts";
 import { scheduleGroup } from "./schedule/tool.ts";
 import { searchGroup } from "./search/tool.ts";
@@ -167,6 +167,14 @@ export const BUILTINS: readonly BuiltinManifest[] = [
       "Lets an agent read a text aloud into a file, once you added an engine for it.",
     file: here("./media/tool.ts"),
     group: speakingGroup,
+  },
+  {
+    id: "filming",
+    name: "Video",
+    description:
+      "Lets an agent make short clips, once an add-on that does is picked. Each one asks you first, with its cost.",
+    file: here("./media/film.ts"),
+    group: filmingGroup,
   },
   {
     id: "decisions",

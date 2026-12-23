@@ -39,7 +39,7 @@ Name a file for the one thing it holds, and begin it with a comment that says wh
 | `agents/`, `skills/`, `profiles/`      | Finding agent files and skills; Workstation's own three profiles                                                  |
 | `hooks/`                               | Finding, agreeing to and running the owner's hooks                                                                |
 | `providers/`, `usage/`                 | Model providers and their sign-ins; tokens, cost, subscriptions and spending limits                                          |
-| `media/`                               | Engines for speech to text and back ([Sound](media.md))                                                           |
+| `media/`                               | Engines for speech and video ([Sound and video](media.md))                                                         |
 | `scripted/`                            | The scripted model that tests and drills run on                                                                   |
 | `studios/`                             | The studio loader                                                                                                 |
 | `widgets/`                             | Where widgets sit, and the owner's own ones with their data and commands                                          |

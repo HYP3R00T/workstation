@@ -252,6 +252,17 @@ export class Channel {
       view.docs["pi.inbox"] as InboxState | undefined,
       view.docs["pi.usage"] as UsageState | undefined,
     );
+    // A call that sleeps between two looks at long work keeps what it last said.
+    live.tools = live.tools.map((tool) => {
+      const said = this.#live.tools.find(
+        (before) => before.callId === tool.callId,
+      )?.output;
+      return tool.output !== undefined ||
+        said === undefined ||
+        tool.status === "done"
+        ? tool
+        : { ...tool, output: said };
+    });
     // A hook may hold back any call, also one whose tool would ask something itself.
     const held = [
       ...(liveDoc?.tools ?? []),

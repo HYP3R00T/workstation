@@ -33,7 +33,7 @@ const KINDS: { value: Kind; label: string }[] = [
   { value: "elevenlabs", label: "ElevenLabs" },
 ];
 const JOBS: {
-  id: MediaJob;
+  id: "hears" | "speaks";
   title: string;
   price: string;
   command: string;
@@ -54,6 +54,11 @@ const JOBS: {
     command: 'piper -m ~/models/voice.onnx -f "$OUT"',
     info: "It reads the text from its input and writes the sound to the file $OUT. $VOICE is the voice.",
   },
+];
+/** What can be picked; only an add-on makes videos. */
+const PICKS: { id: MediaJob; title: string }[] = [
+  ...JOBS,
+  { id: "films", title: "Video" },
 ];
 const EMPTY: SaveEngine = { name: "", kind: "program", hears: {} };
 
@@ -84,7 +89,7 @@ export function SoundPage() {
       id = `${slug}-${n}`;
     return id;
   };
-  const jobs = JOBS.map((job) => ({
+  const jobs = PICKS.map((job) => ({
     ...job,
     able: engines.filter((engine) => engine[job.id] !== undefined),
   })).filter(({ able }) => able.length > 0);
@@ -93,7 +98,7 @@ export function SoundPage() {
       <ErrorLine className="px-2">{error}</ErrorLine>
       <Section
         title="Engines"
-        info="For recordings, dictation, narration and reading aloud."
+        info="For recordings, dictation, narration, reading aloud and video. Those that make videos come with add-ons."
         actions={
           <IconButton label="Add an engine" onClick={() => setAdding(!adding)}>
             <PlusIcon />
@@ -118,7 +123,7 @@ export function SoundPage() {
               icon={<AudioLinesIcon />}
               title={engine.name}
               label={`${engine.name} details`}
-              status={JOBS.filter(({ id }) => engine[id] !== undefined).map(
+              status={PICKS.filter(({ id }) => engine[id] !== undefined).map(
                 ({ id, title }) => (
                   <Badge key={id} variant="secondary">
                     {title}
@@ -126,13 +131,19 @@ export function SoundPage() {
                 ),
               )}
             >
-              <EngineForm
-                engine={engine}
-                onSave={(next) =>
-                  void send("PUT", `engines/${engine.id}`, next)
-                }
-                onRemove={() => void send("DELETE", `engines/${engine.id}`)}
-              />
+              {engine.studio === undefined ? (
+                <EngineForm
+                  engine={engine}
+                  onSave={(next) =>
+                    void send("PUT", `engines/${engine.id}`, next)
+                  }
+                  onRemove={() => void send("DELETE", `engines/${engine.id}`)}
+                />
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  From {engine.studio}
+                </p>
+              )}
             </ListRow>
           ))}
         </div>
@@ -144,6 +155,7 @@ export function SoundPage() {
               <SettingsRow key={id} label={title}>
                 <SettingSelect
                   label={title}
+                  placeholder="None"
                   value={value?.using[id] ?? ""}
                   items={able.map((engine) => ({
                     value: engine.id,
@@ -263,8 +275,8 @@ function JobFields({
 }: {
   job: (typeof JOBS)[number];
   kind: Kind;
-  use: SaveEngine[MediaJob];
-  onChange: (use: SaveEngine[MediaJob]) => void;
+  use: SaveEngine["hears"];
+  onChange: (use: SaveEngine["hears"]) => void;
 }) {
   const id = useId();
   const labs = kind === "elevenlabs";

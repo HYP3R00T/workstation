@@ -1,5 +1,5 @@
-// What an engine for sound is to the rest of Core, wherever it runs: a program on this computer, a server at an address,
-// a service, or an add-on's. Everything that wants something heard goes through media.ts, which picks the engine, keeps
+// What an engine for sound or video is to the rest of Core, wherever it runs: a program on this computer, a server at an address,
+// a service, or an add-on's. Everything that wants something heard or made goes through media.ts, which picks the engine, keeps
 // the spending limits and counts the cost.
 
 /** Sound as it is in a file. */
@@ -38,9 +38,33 @@ export type Speaking = {
   signal: AbortSignal;
 };
 
+/** The video asked for. What an engine cannot do, it refuses before anything is paid. */
+export type Film = {
+  prompt: string;
+  seconds?: number | undefined;
+  /** Such as 16:9. */
+  shape?: string | undefined;
+  /** Such as 720p. */
+  size?: string | undefined;
+  /** The picture it begins with. */
+  from?: Sound | undefined;
+};
+
+/** How a video that is being made stands. */
+export type Filming =
+  | {
+      state: "working";
+      /** From 0 to 1, when the engine says. */
+      share?: number | undefined;
+    }
+  | { state: "done"; film: Sound; cost?: number | undefined }
+  | { state: "failed"; why: string; cost?: number | undefined };
+
 export type Engine = {
   id: string;
   name: string;
+  /** The studio or add-on it is from, by name. */
+  studio?: string;
   hears?: {
     /** Dollars for an hour. */
     price?: number | undefined;
@@ -55,6 +79,17 @@ export type Engine = {
     /** The most letters it takes at once: a longer text is read in parts. */
     most?: number;
     run(text: string, options: Speaking): Promise<Sound & { cost?: number }>;
+  };
+  /** A video takes minutes: it is started, looked at until it is there, and goes on there while Core is away. */
+  films?: {
+    free: boolean;
+    /** Dollars for this one, as near as can be told; undefined when nobody can say. It refuses what it cannot make. */
+    price(film: Film): Promise<number | undefined>;
+    /** Answers with its own name for the job. The same `key` never makes a second one, where the service allows that. */
+    start(film: Film, key: string): Promise<string>;
+    look(job: string): Promise<Filming>;
+    /** Stops it there; true when nothing is paid for it. Without this a stop only stops the wait. */
+    stop?(job: string): Promise<boolean>;
   };
 };
 
