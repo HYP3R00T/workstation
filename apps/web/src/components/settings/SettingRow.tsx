@@ -13,6 +13,7 @@ import {
   Textarea,
 } from "@workstation/ui";
 import { useEffect, useState } from "react";
+import { desktopApp } from "@/lib/desktop-app.ts";
 import { worded } from "@/lib/here.ts";
 import {
   allowNotifications,
@@ -48,6 +49,7 @@ export function SettingRow({ setting }: { setting: SettingDefinition }) {
       htmlFor={id}
       info={[
         worded(setting.description),
+        ...appNotes(setting.key),
         ...scopeLines(setting.scopes, setting.applies),
       ]
         .filter(Boolean)
@@ -87,6 +89,14 @@ export function SettingRow({ setting }: { setting: SettingDefinition }) {
     </SettingsRow>
   );
 }
+
+/** What only holds in the desktop app: a browser has its dictionary already. */
+const appNotes = (key: string) =>
+  key === "appearance.spellCheck" && desktopApp !== undefined
+    ? [
+        "The first time, the app gets a dictionary for the computer's language from Google, about half a megabyte.",
+      ]
+    : [];
 
 const OWN = "own-number";
 

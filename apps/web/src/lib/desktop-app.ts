@@ -12,6 +12,8 @@ export type AboutApp = {
 type DesktopApp = {
   about(): Promise<AboutApp>;
   accelerate(on: boolean): Promise<AboutApp>;
+  /** Marks misspelt words. A browser does this by itself. */
+  spelling(on: boolean): Promise<void>;
   /** Closes the app and opens it again, in its newest version. */
   startAgain(): Promise<void>;
   onChange(listener: (about: AboutApp) => void): void;

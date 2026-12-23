@@ -28,6 +28,7 @@ export const CHANNELS = {
   about: "app:about",
   aboutChanged: "app:changed",
   accelerate: "app:accelerate",
+  spelling: "app:spelling",
   again: "app:again",
   findOpen: "find:open",
   findLook: "find:look",
@@ -39,6 +40,8 @@ export const CHANNELS = {
 export type PageBridge = {
   about(): Promise<AboutApp>;
   accelerate(on: boolean): Promise<AboutApp>;
+  /** Marks misspelt words in the page. */
+  spelling(on: boolean): Promise<void>;
   /** Closes the app and opens it again, in its newest version. */
   startAgain(): Promise<void>;
   onChange(listener: (about: AboutApp) => void): void;

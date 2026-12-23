@@ -40,6 +40,7 @@ if (location.protocol === "file:" && location.pathname.endsWith("/find.html")) {
   const bridge: PageBridge = {
     about: () => ipcRenderer.invoke(CHANNELS.about),
     accelerate: (on) => ipcRenderer.invoke(CHANNELS.accelerate, on),
+    spelling: (on) => ipcRenderer.invoke(CHANNELS.spelling, on),
     startAgain: () => ipcRenderer.invoke(CHANNELS.again),
     onChange: (listener) => {
       ipcRenderer.on(CHANNELS.aboutChanged, (_event, about: AboutApp) =>

@@ -7,9 +7,10 @@
 //   install.ts    puts Workstation on a computer that has none
 //   window.ts     a window: Core's page (core-page.ts) or the first screen (screens.ts, screen/)
 //   find-bar.ts   finds text in the page (its bar is in find/)
+//   spelling.ts   checks spelling, when the owner wants it
 //   guard.ts      holds a page to what it may reach (reach.ts)
 import { watch } from "node:fs";
-import { app, ipcMain, Menu } from "electron";
+import { app, ipcMain, Menu, session } from "electron";
 import { type Place, placeFrom, placeOf, ROUTE } from "./arguments.ts";
 import { type AboutApp, CHANNELS, type ScreenDeed } from "./bridge.ts";
 import { run, status } from "./command.ts";
@@ -29,6 +30,7 @@ import {
   settings,
   tidy,
 } from "./places.ts";
+import { checkSpelling, holdDictionaries } from "./spelling.ts";
 import { CoreWindow } from "./window.ts";
 
 const VERSION = partIn(FOLDER)?.version ?? "0";
@@ -131,6 +133,13 @@ function answerPages(): void {
       return about();
     }),
   );
+  ipcMain.handle(
+    CHANNELS.spelling,
+    own((on) => {
+      const page = owners()?.contents;
+      if (page !== undefined) checkSpelling(page.session, on === true);
+    }),
+  );
   ipcMain.handle(CHANNELS.again, own(startAgain));
   const asking = (event: Electron.IpcMainInvokeEvent) => {
     const window = [...windows.values()].find((one) => one.isFrom(event, true));
@@ -190,6 +199,7 @@ function begin(place: Place): void {
       CoreWindow.mustEnd = true;
       app.quit();
     });
+    holdDictionaries(session.defaultSession);
     answerPages();
     watchVersions();
     void openAsked(place);

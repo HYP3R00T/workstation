@@ -1,9 +1,16 @@
-// Says once that a newer version of the desktop app is ready. Preferences, Application keeps saying it.
+// What the desktop app and the page tell each other while it is open: that a newer version of the app is ready, said once
+// (Preferences, Application keeps saying it), and whether to check spelling.
 import { useEffect } from "react";
 import { type AboutApp, desktopApp } from "@/lib/desktop-app.ts";
 import { notify } from "@/state/notice.ts";
+import { usePreferences } from "@/state/preferences.tsx";
 
 export function DesktopNews() {
+  const spelling = usePreferences().value("appearance.spellCheck") === true;
+  useEffect(() => {
+    // It refuses a preview's page, which has no say in the app.
+    desktopApp?.spelling(spelling).catch(() => {});
+  }, [spelling]);
   useEffect(() => {
     let said: string | undefined;
     const tell = ({ newer }: AboutApp) => {

@@ -36,7 +36,7 @@ The desktop app holds a sign-in as a browser does, and it is a program that can 
 - **What it keeps is out of agents' reach,** in `core/desktop`: its cookies, and the socket on which a second start speaks to the one that runs. The app moves that socket out of `/tmp` itself.
 - **It is started with three arguments and no others.** Anything else ends it before it opens a window or a port. What would make Node of it, or open its inspector by a signal or a variable, is taken out of the program (Electron's fuses).
 - **The page is a page:** in Chromium's sandbox, without Node, and with the few calls of `src/bridge.ts`, which the app answers only to the top frame of the owner's own Workstation.
-- **It loads from Core's address alone.** Links to other sites open in the owner's browser, and every other request is refused, another port of this computer included.
+- **It loads from Core's address alone.** Links to other sites open in the owner's browser, and every other request is refused, another port of this computer included. Chromium itself asks Google for one thing, a dictionary, and only when the owner turned on Spell check.
 - **A preview has a window of its own,** with its own storage, no answer to those calls, and a bar that says Preview. The bar is the app's: agents wrote the page, and it could paint over anything in it.
 
 An agent can start the app, but inside the fence it finds no sign-in and does not reach the window that is open. `apps/desktop/src/fence.test.ts` tries these on the packed app, and `reach.test.ts` and `arguments.test.ts` the rules.

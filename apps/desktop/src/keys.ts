@@ -10,6 +10,7 @@ import {
 } from "electron";
 import { openOutside } from "./guard.ts";
 import { isOutside } from "./reach.ts";
+import { spellingItems } from "./spelling.ts";
 
 type Key = { key: string; control: boolean; alt: boolean; shift: boolean };
 export type Deed = "in" | "out" | "usual" | "full" | "reload" | "quit" | "find";
@@ -27,6 +28,8 @@ export function deedOf({ key, control, alt, shift }: Key): Deed | undefined {
 export function bringKeys(
   window: BaseWindow,
   page: WebContents,
+  /** How far down the window the page begins. */
+  top: number,
   on: { find: () => void; reload: () => void },
 ): void {
   page.on("before-input-event", (event, input) => {
@@ -46,7 +49,7 @@ export function bringKeys(
   });
   // Not there when the page shows a menu of its own.
   page.on("context-menu", (_event, at) => {
-    const items: MenuItemConstructorOptions[] = [];
+    const items: MenuItemConstructorOptions[] = spellingItems(page, at);
     if (isOutside(at.linkURL))
       items.push(
         { label: "Open link", click: () => openOutside(at.linkURL) },
@@ -65,6 +68,12 @@ export function bringKeys(
         { role: "selectAll" },
       );
     else if (at.selectionText.trim() !== "") items.push({ role: "copy" });
-    if (items.length > 0) Menu.buildFromTemplate(items).popup({ window });
+    if (items.length === 0) return;
+    // At the mouse, or at the text when the keyboard asked for it.
+    const place =
+      at.menuSourceType === "keyboard"
+        ? { x: Math.round(at.x), y: Math.round(at.y + top) }
+        : {};
+    Menu.buildFromTemplate(items).popup({ window, ...place });
   });
 }

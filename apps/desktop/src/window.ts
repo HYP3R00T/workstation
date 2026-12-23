@@ -84,7 +84,7 @@ export class CoreWindow {
     const webPreferences: Electron.WebPreferences = {
       preload: join(__dirname, "preload.js"),
       ...{ sandbox: true, contextIsolation: true, nodeIntegration: false },
-      ...{ webviewTag: false, devTools: false, spellcheck: false },
+      ...{ webviewTag: false, devTools: false, spellcheck: isOwners },
       autoplayPolicy: "document-user-activation-required",
     };
     if (isOwners) {
@@ -115,7 +115,7 @@ export class CoreWindow {
     this.window.on("focus", () => {
       if (!find.focus() && !isOwners) page.focus();
     });
-    bringKeys(this.window, page, {
+    bringKeys(this.window, page, top, {
       find: () => {
         if (!this.#onScreen) find.open();
       },
