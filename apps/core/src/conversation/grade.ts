@@ -1,7 +1,7 @@
 // Grading a worker's report against what it did: Core reads the worker's tool calls and their output, and checks
 // that what the report claims (committed, pushed, tests or checks pass) has evidence there, and that checks ran when
-// files changed. A decision model reads both where one is connected; what it is not sure of, and everything without one,
-// is matched by words. A failed grade sends the worker back once with the failure named (the reporter task in
+// files changed. A decision model reads both where one is connected, else the background model. What the first is not sure
+// of, and everything when neither answers, is matched by words. A failed grade sends the worker back once with the failure named (the reporter task in
 // tools/agent/tasks.ts); the result is the work row's outcome. See docs/designs/athena-and-projects.md.
 import type { Answer, Question } from "../providers/decisions.ts";
 
@@ -101,13 +101,13 @@ const CLAIMS: {
 /** The tools that change files. */
 const WRITES = new Set(["write", "edit"]);
 
-/** How sure the model must be before its reading replaces the words. */
+/** How sure a model that gives odds must be before its reading replaces the words. One without odds is taken at its word. */
 const SURE = 0.7;
 const TRIED = "tried";
 /** How much the model reads: of the report, of each call and what it returned, and how many calls, the last ones. */
 const READ = { report: 6_000, command: 300, output: 500, runs: 40 };
 
-/** What a decision model is asked about a report, with `aboutReport` as what it reads. */
+/** What a model is asked about a report, with `aboutReport` as what it reads. */
 export const REPORT_QUESTIONS: Readonly<Record<string, Question>> = {
   ...Object.fromEntries(
     CLAIMS.map(({ id, says }): [string, Question] => [
@@ -157,11 +157,11 @@ function read(
 ): string | undefined {
   const answer = said?.[id];
   if (answer?.type !== "choice") return undefined;
-  const sure = answer.probabilities?.[answer.choice] ?? answer.confidence ?? 0;
+  const sure = answer.probabilities?.[answer.choice] ?? answer.confidence ?? 1;
   return sure >= SURE ? answer.choice : undefined;
 }
 
-/** Grades a worker's report against its tool runs, by what a decision model `said` where it is sure, else by words. */
+/** Grades a worker's report against its tool runs, by what a model `said` where it is sure, else by words. */
 export function gradeReport(
   report: string,
   runs: readonly ToolRun[],
@@ -178,7 +178,10 @@ export function gradeReport(
       (run.name === "bash" && /\bgit\b[^\n]*\bcommit\b/.test(run.command)),
   );
   const tried = said?.[TRIED];
-  const odds = tried?.type === "bool" ? (tried.probability ?? 0.5) : 0.5;
+  const odds =
+    tried?.type === "bool"
+      ? (tried.probability ?? (tried.answer ? 1 : 0))
+      : 0.5;
   const checked =
     odds >= SURE ||
     (odds > 1 - SURE &&

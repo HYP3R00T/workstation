@@ -338,10 +338,14 @@ export class WorkLedger extends HostPart {
     const said =
       runs.length === 0 && gradeReport(text, runs).failures.length === 0
         ? undefined
-        : await this.host.background.judge(childId, {
-            about: aboutReport(text, runs),
-            questions: REPORT_QUESTIONS,
-          });
+        : await this.host.background.judge(
+            childId,
+            {
+              about: aboutReport(text, runs),
+              questions: REPORT_QUESTIONS,
+            },
+            { orBackground: true },
+          );
     const grade = gradeReport(text, runs, said);
     const failed = grade.failures.length > 0;
     if (failed && !retried) return { retry: retryMessage(grade) };

@@ -125,13 +125,18 @@ export class BackgroundModel extends HostPart {
     return this.#decideWith(decider, conversation, asked, purpose);
   }
 
-  /** The answers of a decision model, for what words decide without one; undefined when there is none or it fails. */
+  /**
+   * The answers of a decision model, for what words decide without one; undefined when there is none or it fails. With
+   * `orBackground`, the background model answers where there is no decision model.
+   */
   async judge(
     conversation: number | undefined,
     { about, ...asked }: Omit<Asked, "signal">,
+    { orBackground = false } = {},
   ): Promise<Record<string, Answer> | undefined> {
     const decider = chooseDecider(this.env.decisions, this.env.background);
-    if ("missing" in decider || decider.kind !== "decision") return undefined;
+    if ("missing" in decider) return undefined;
+    if (decider.kind === "background" && !orBackground) return undefined;
     const said = await this.#decideWith(
       decider,
       conversation,
@@ -143,7 +148,7 @@ export class BackgroundModel extends HostPart {
       "decisions",
     );
     if ("answers" in said) return said.answers;
-    this.env.log.warn("the decision model did not answer", {
+    this.env.log.warn("no model judged it", {
       error: said.error,
     });
     return undefined;

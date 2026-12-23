@@ -117,6 +117,25 @@ test("a model's reading replaces the words only where it is sure", () => {
   );
 });
 
+test("a model without odds is taken at its word", () => {
+  const said = (pushed: string, tried: boolean) => ({
+    pushed: { type: "choice" as const, choice: pushed },
+    tried: { type: "bool" as const, answer: tried },
+  });
+  const edit = { name: "edit", command: "{}", output: "ok", isError: false };
+  const wrong = gradeReport(
+    "It is on origin now.",
+    [edit],
+    said("unshown", false),
+  );
+  assert.equal(wrong.failures.length, 1);
+  assert.equal(wrong.unchecked, true);
+  assert.deepEqual(gradeReport("Pushed.", [edit], said("shown", true)), {
+    failures: [],
+    unchecked: false,
+  });
+});
+
 test("a report that fails the grade goes back to the worker once, and its second answer reaches the parent", async () => {
   const s = await scriptedCore();
   try {
@@ -157,6 +176,47 @@ test("a report that fails the grade goes back to the worker once, and its second
       "the worker's row to end",
     );
     assert.equal(row.outcome, "ok");
+  } finally {
+    await s.close();
+  }
+});
+
+test("without a decision model the background model reads the report", async () => {
+  const s = await scriptedCore();
+  try {
+    const { revision } = (
+      await s.request<{ revision: string }>("GET", "/api/preferences")
+    ).body;
+    await s.request("PATCH", "/api/preferences", {
+      revision,
+      set: { "models.background": "stub/stub-1" },
+    });
+    const athena = (await s.workspace()).coordinator;
+    await s.request("PUT", `/api/conversations/${athena}/tools`, {
+      tools: { agent: true },
+    });
+    // The report is the text after the first "reply with", and tells the model that reads it what to answer.
+    const answers = {
+      committed: "unsaid",
+      pushed: "unsaid",
+      tests: "unsaid",
+      checks: "unsaid",
+      tried: "no",
+    };
+    const task = `reply with: committed it. reply with: ${JSON.stringify(answers)}`;
+    await s.request("POST", `/api/conversations/${athena}/messages`, {
+      clientId: randomUUID(),
+      text: `call the tool agent ${JSON.stringify({ task, background: true })}`,
+    });
+    const row = await until(
+      async () =>
+        (await s.workspace()).work?.find((item) => item.state === "done"),
+      30_000,
+      "the worker's row to end",
+    );
+    // By words it would have gone back once, and been "ok" after that.
+    assert.equal(row.outcome, "good");
+    assert.match(row.result ?? "", /^committed it/);
   } finally {
     await s.close();
   }
