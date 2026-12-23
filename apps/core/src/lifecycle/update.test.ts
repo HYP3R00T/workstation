@@ -261,6 +261,17 @@ describe("the app", { skip }, () => {
       /No Core is running/,
     );
     assert.equal(alive(Number(readFileSync(pid, "utf8"))), false);
+    // One that crashes is seen at once, though a signal ended it.
+    writeFileSync(main, 'process.kill(process.pid, "SIGKILL");');
+    assert.match((await startApp(home)) ?? "", /stopped while it started/);
+    // One that hangs, as Node can while it ends, is not waited for either.
+    writeFileSync(
+      main,
+      'process.on("SIGTERM", () => {}); Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0);',
+    );
+    const at = Date.now();
+    assert.match((await startApp(home)) ?? "", /stopped while it started/);
+    assert.ok(Date.now() - at < 60_000);
     writeFileSync(main, was);
     assert.equal(await startApp(home), undefined);
   });

@@ -10,6 +10,7 @@ import { quote } from "../shared/shell.ts";
 import { type App, appAt } from "../storage/app.ts";
 import { type Home, isUsual, writePrivateFile } from "../storage/home.ts";
 import { webIsOn } from "../storage/web-switch.ts";
+import { workOf } from "./memory.ts";
 import { hasService, stopService } from "./service.ts";
 import {
   healthy,
@@ -102,6 +103,23 @@ export async function pageProblem(url: string): Promise<string | undefined> {
 export const pageOf = (env: Record<string, string | undefined> = process.env) =>
   originAt(Number(env.WORKSTATION_WEB_PORT ?? PAGE_PORT));
 
+/**
+ * Whether a start hangs: it has not worked at all for `after`. Node can wait for itself forever while it ends
+ * (process.exit, or an error nothing catches), when a thread beside it asks for memory just then.
+ */
+function hangs(pid: number, after = 30_000): () => boolean {
+  let work = workOf(pid);
+  let since = Date.now();
+  return () => {
+    const now = workOf(pid);
+    if (now === undefined || now !== work) {
+      work = now;
+      since = Date.now();
+    }
+    return Date.now() - since > after;
+  };
+}
+
 /** Starts the app's Core and waits until it and its page answer; gives what is wrong, if anything is. */
 export async function startApp(
   home: Home,
@@ -112,12 +130,14 @@ export async function startApp(
 ): Promise<string | undefined> {
   const how = coreOf(home, env);
   const child = launch(how, home);
-  const problem = await healthy(
-    home,
-    before,
-    patience,
-    () => child !== undefined && child.exitCode !== null,
-  );
+  const stuck = child?.pid === undefined ? () => false : hangs(child.pid);
+  const problem = await healthy(home, before, patience, () => {
+    if (child === undefined) return false;
+    // By itself, or by a signal, such as from a crash.
+    if (child.exitCode !== null || child.signalCode !== null) return true;
+    // It does not hear a polite signal either.
+    return stuck() && child.kill("SIGKILL");
+  });
   // One that is still starting would go on with the data after it was given to another version.
   if (problem !== undefined && runningCore(home) === undefined) {
     if (how.service) stopService();
