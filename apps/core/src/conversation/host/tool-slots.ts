@@ -48,6 +48,7 @@ export function connectTools(
     isHandoff: (id, handoff) => host.handoffs.isHandoff(id, handoff),
     senderOf: (id) => host.store.senderOf(id),
     makeFolder: (path) => host.folders.makeWorkspaceFolder(path),
+    checkNewFolder: (path) => void host.folders.newFolder(path),
     proposals: () => host.store.state.proposals ?? [],
     dev: async (action) => {
       const said = await devAction(action);

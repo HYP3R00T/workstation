@@ -3,6 +3,7 @@
 import type { UpdateProject } from "@workstation/protocol";
 import { bool, obj, oneOf, opt, str } from "../../engine/schema.ts";
 import { COLOR_HINT, ICON_HINT, parseColor, parseIcon } from "./items.ts";
+import { folderToAdd } from "./project-folder.ts";
 import { projectFor } from "./scope.ts";
 import { adminTool } from "./tool.ts";
 
@@ -57,14 +58,20 @@ export const adminUpdateProject = adminTool({
         ),
       }),
     ),
-    addFolder: opt(str({ description: "A folder to add, a full path." })),
+    addFolder: opt(
+      str({
+        description:
+          "A folder to add, a full path. The person says yes to it on a card.",
+      }),
+    ),
     removeFolder: opt(str({ description: "A folder to remove." })),
   }),
   replay: "safe",
-  act: async (args, w, ops) => {
+  act: async (args, w, ops, api, context) => {
     const found = projectFor(w, args.project);
     const patch: UpdateProject = {};
     const done: string[] = [];
+    let agreed: string | undefined;
     if (args.name !== undefined) {
       const name = args.name.trim();
       if (name === "") throw new Error("Give it a name.");
@@ -107,8 +114,17 @@ export const adminUpdateProject = adminTool({
       const folders = found.folders.filter(
         (item) => item !== args.removeFolder,
       );
-      if (args.addFolder !== undefined && !folders.includes(args.addFolder))
-        folders.push(args.addFolder);
+      if (args.addFolder !== undefined && !folders.includes(args.addFolder)) {
+        const added = await folderToAdd(
+          { folder: args.addFolder, project: found.name, make: false },
+          ops,
+          api,
+          context,
+        );
+        if (typeof added !== "string") return added;
+        agreed = added;
+        if (!folders.includes(added)) folders.push(added);
+      }
       if (folders.length === 0)
         throw new Error("A project keeps at least one folder.");
       patch.folders = folders;
@@ -124,7 +140,7 @@ export const adminUpdateProject = adminTool({
     }
     if (done.length === 0) throw new Error("Nothing to change.");
     if (Object.keys(patch).length > 0)
-      await ops.host.projects.updateProject(found.id, patch);
+      await ops.host.projects.updateProject(found.id, patch, agreed);
     return `Project "${found.name}": ${done.join("; ")}.`;
   },
 });

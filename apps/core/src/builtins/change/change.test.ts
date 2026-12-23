@@ -2,6 +2,7 @@
 // yes or stops after a no.
 import "../../testing/throwaway-home.ts";
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import {
   existsSync,
@@ -19,6 +20,7 @@ import type {
   RecordEntry,
   Workspace,
 } from "@workstation/protocol";
+import { fenced } from "../../fence/fence.ts";
 import { allItems, until } from "../../testing/helpers.ts";
 import {
   type ScriptedCore,
@@ -209,6 +211,20 @@ test("a helper has the yeses of the agent it works for, and cannot ask", async (
   await ask({ path: papers, why: "To sort." }, () => true, boss);
   await help("bash", { command: `echo x > ${papers}/late` });
   assert.equal(existsSync(join(papers, "late")), true);
+});
+
+test("what runs without a conversation, as a hook does, has no yes", async () => {
+  const [program, args] = fenced("bash", [
+    "-c",
+    `echo x > ${papers}/hook; echo x > ${home}/.cache/hook; echo IT RAN`,
+  ]);
+  const said = execFileSync(program, args, {
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "ignore"],
+  });
+  assert.match(said, /IT RAN/);
+  assert.equal(existsSync(join(home, ".cache/hook")), true);
+  assert.equal(existsSync(join(papers, "hook")), false);
 });
 
 test("a command in the background has them too", async () => {

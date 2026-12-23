@@ -57,14 +57,14 @@ type AdminTool<Args extends object> = Omit<
     api: ToolApi,
     context: ToolContext,
   ): Promise<ToolResult | undefined>;
-  /** Does it and says what happened. What it throws is the answer the model reads. */
+  /** Does it and says what happened, or asks first and waits. What it throws is the answer the model reads. */
   act(
     args: ToolArgs<Args>,
     w: Where,
     ops: AdminOps,
     api: ToolApi,
     context: ToolContext,
-  ): Promise<string> | string;
+  ): Promise<string | ToolResult> | string;
 };
 
 /** How the Tools page lists each admin tool, by name. */
@@ -112,7 +112,8 @@ export function adminTool<Args extends object>({
           scope,
           caller: api.conversationId,
         };
-        return text(await act(args, w, ops, api, context));
+        const done = await act(args, w, ops, api, context);
+        return typeof done === "string" ? text(done) : done;
       } catch (error) {
         return refusal(
           error instanceof Error ? error.message : "That did not work.",

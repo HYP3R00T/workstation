@@ -47,6 +47,8 @@ export type AdminOps = {
   }): Promise<string>;
   /** Makes a folder, only inside a folder the owner gave the global coordinator; returns its full path. */
   makeFolder(path: string): Promise<string>;
+  /** Throws where it may not make one. */
+  checkNewFolder(path: string): void;
 };
 
 export type ProjectReport = {

@@ -35,6 +35,8 @@ The whole disk is there to read only, except these places (`fence/reach.ts`):
 
 So an agent cannot leave a program or a setting in the home folder that starts later outside the fence, and Core keeps no list of such places to hold it to. It makes nothing in the home folder for this either.
 
+Adding a folder to a project lets agents change it for good, so an agent can only propose it: the owner says yes on a card that names the folder, also when the switch below is on. No card comes for a folder that agents may change for good already, such as one inside a project's folder. The folders the owner gave Athena to make projects in open nothing by themselves.
+
 A folder counts as the place it was when the owner added it. Refused as a project's folder are the home folder and what is above it, and a folder that holds the installed app, Core's own files, browsers' profiles or keys (`~/.ssh`, `~/.gnupg`, the keyring, `~/.config/gh`), also through a link. When a link stands in a folder's place later, the folder is closed until the owner adds it again, and a command cannot move a folder that is open away while it runs.
 
 For another file or folder an agent asks on a card, with `ask_to_change` (`builtins/change`). What it meets first is an error that names this tool. The card names the place and shows the agent's reason in its own words. It says so when what is changed there can start programs outside the fence, as with `~/.bashrc` or `~/.config/hypr`: a yes to one of those trusts the agent with more than the file.

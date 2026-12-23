@@ -31,15 +31,20 @@ async function checkFolder(folder: string): Promise<string> {
 
 /**
  * Checks the folders of a project, and drops repeats. Agents may change what is in them, so each is kept as the place
- * it is now, and one that holds the owner's whole home folder, keys or Workstation itself is refused.
+ * it is now, and one that holds the owner's whole home folder, keys or Workstation itself is refused. So is the one that
+ * was `agreed` to on a card, when a link has come in its way since.
  */
 export async function checkFolders(
   folders: readonly string[],
+  agreed?: string,
 ): Promise<string[]> {
   const checked: string[] = [];
   for (const folder of folders) {
     const path = realSync(await checkFolder(folder));
-    const why = whyNever(path);
+    const why =
+      folder === agreed && path !== agreed
+        ? "it leads elsewhere now"
+        : whyNever(path);
     if (why !== undefined)
       throw new WorkspaceError(
         400,

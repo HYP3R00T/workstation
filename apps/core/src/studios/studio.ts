@@ -264,7 +264,7 @@ export class Studio {
       )
         await this.#options.conversations.projects.createProject(
           { name: manifest.name, folders: [this.folder], icon: "layers" },
-          manifest.id,
+          { studio: manifest.id },
         );
       if (!this.core.running && manifest.core !== undefined)
         this.#changed.add(manifest.core);

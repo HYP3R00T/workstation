@@ -214,8 +214,8 @@ export class Folders extends HostPart {
     return this.workspaceFolders();
   }
 
-  /** Makes a folder for a new project, only inside one of the workspace folders; returns its full path. */
-  async makeWorkspaceFolder(path: string): Promise<string> {
+  /** The full path of a folder a coordinator may make, which is one inside a workspace folder. */
+  newFolder(path: string): string {
     const target = resolve(path);
     const inside = (this.store.state.workspaceFolders ?? []).some((root) => {
       const rel = relative(root, target);
@@ -226,6 +226,12 @@ export class Folders extends HostPart {
         403,
         "That is outside the workspace folders the owner gave the coordinator.",
       );
+    return target;
+  }
+
+  /** Makes a folder for a new project; returns its full path. */
+  async makeWorkspaceFolder(path: string): Promise<string> {
+    const target = this.newFolder(path);
     await mkdir(target, { recursive: true });
     return target;
   }

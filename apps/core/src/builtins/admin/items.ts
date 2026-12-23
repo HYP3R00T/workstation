@@ -8,6 +8,7 @@ import {
   ProjectIcon,
 } from "@workstation/protocol";
 import { bool, obj, oneOf, opt, str } from "../../engine/schema.ts";
+import { folderToAdd } from "./project-folder.ts";
 import { conversationFor, plural, projectFor, sectionFor } from "./scope.ts";
 import { adminTool } from "./tool.ts";
 
@@ -135,7 +136,7 @@ export const adminCreate = adminTool({
   label: "Create",
   summary: "Create a project or section.",
   description:
-    "Create a project (only the global coordinator: give a name and the folder's full path; optionally set icon and color) or a section (give a name; the global coordinator also names the project).",
+    "Create a project (only the global coordinator: give a name and the folder's full path, which the person says yes to on a card; optionally set icon and color) or a section (give a name; the global coordinator also names the project).",
   parameters: obj({
     kind: oneOf(["project", "section"]),
     name: str({ description: "The new name." }),
@@ -153,21 +154,27 @@ export const adminCreate = adminTool({
     ),
   }),
   replay: "unsafe",
-  act: async (args, w, ops) => {
+  act: async (args, w, ops, api, context) => {
     const name = args.name.trim();
     if (args.kind === "project") {
       if (w.scope.kind === "project")
         throw new Error("A project coordinator cannot create projects.");
       if (args.folder === undefined)
         throw new Error("A project needs a folder.");
-      const folder =
-        args.makeFolder === true
-          ? await ops.makeFolder(args.folder)
-          : args.folder;
-      const input: CreateProject = { name, folders: [folder] };
+      const input: CreateProject = { name, folders: [] };
       if (args.icon !== undefined) input.icon = parseIcon(args.icon);
       if (args.color !== undefined) input.color = parseColor(args.color);
-      const made = await ops.host.projects.createProject(input);
+      const folder = await folderToAdd(
+        { folder: args.folder, project: name, make: args.makeFolder === true },
+        ops,
+        api,
+        context,
+      );
+      if (typeof folder !== "string") return folder;
+      input.folders = [folder];
+      const made = await ops.host.projects.createProject(input, {
+        agreed: folder,
+      });
       return `Created project "${made.name}" (${made.id}) with icon ${made.icon} (${made.color}) at ${made.folders.join(", ")}.`;
     }
     const project = projectFor(w, args.project);

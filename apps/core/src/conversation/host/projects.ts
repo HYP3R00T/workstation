@@ -15,9 +15,14 @@ import { GENERAL, newId } from "../workspace.ts";
 import { HostPart } from "./part.ts";
 
 export class Projects extends HostPart {
-  /** A new project, with a "General" section to start in. */
-  /** A new project; `studio` marks it as that studio's own (studios/host.ts). */
-  createProject(input: CreateProject, studio?: string): Promise<Project> {
+  /**
+   * A new project, with a "General" section to start in. `studio` marks it as that studio's own (studios/host.ts), and
+   * `agreed` is the folder the owner said yes to on a card.
+   */
+  createProject(
+    input: CreateProject,
+    { studio, agreed }: { studio?: string; agreed?: string } = {},
+  ): Promise<Project> {
     return this.store.change(async (state) => {
       if (
         input.folders.length === 0 &&
@@ -27,7 +32,7 @@ export class Projects extends HostPart {
       const folders =
         input.folders.length === 0
           ? [await makeProjectFolder(this.store.root(), input.name)]
-          : await checkFolders(input.folders);
+          : await checkFolders(input.folders, agreed);
       const now = Date.now();
       const project: Project = {
         id: newId(),
@@ -58,12 +63,16 @@ export class Projects extends HostPart {
     });
   }
 
-  updateProject(id: string, patch: UpdateProject): Promise<Project> {
+  updateProject(
+    id: string,
+    patch: UpdateProject,
+    agreed?: string,
+  ): Promise<Project> {
     return this.store.change(async (state) => {
       const project = { ...this.store.project(state, id) };
       if (patch.name !== undefined) project.name = patch.name;
       if (patch.folders !== undefined)
-        project.folders = await checkFolders(patch.folders);
+        project.folders = await checkFolders(patch.folders, agreed);
       if (patch.sandbox === true) this.host.sandboxes.check();
       if (typeof patch.computer === "string")
         this.env.computers.get(patch.computer);

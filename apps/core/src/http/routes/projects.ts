@@ -19,8 +19,18 @@ export function projectsRoutes({ on, options }: Api): void {
   on(
     "POST",
     "/api/projects",
-    async (c) =>
-      conversation.projects.createProject(await c.body(CreateProject)),
+    async (c) => {
+      const project = await conversation.projects.createProject(
+        await c.body(CreateProject),
+      );
+      changed(
+        conversation.env.record,
+        `folders of the project ${project.name}`,
+        project.folders,
+        signedInAs(c.session),
+      );
+      return project;
+    },
     created,
   );
   on("PATCH", "/api/projects/:id", async (c, id) => {

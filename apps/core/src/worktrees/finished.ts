@@ -26,6 +26,8 @@ export const HOLDS = [
   "apps/core/src/http/preview-site.ts",
   "apps/core/src/studios/asks.ts",
   "apps/core/src/builtins/agree.ts",
+  "apps/core/src/builtins/change",
+  "apps/core/src/builtins/admin/project-folder.ts",
 ];
 
 /** What stands above `allows` and `silent` wherever the owner is asked: on an update's card and before a trial. */
