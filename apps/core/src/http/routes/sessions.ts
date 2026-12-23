@@ -102,11 +102,7 @@ export function sessionsRoutes({
       ),
     );
     if (preview) {
-      // The ones Workstation brings: the owner's own hold what other places say.
-      send({
-        type: "widgets",
-        state: { ...options.widgets.state(), own: [] },
-      });
+      stream.onClose(options.widgets.subscribePreview(send));
       return SENT;
     }
     stream.onClose(options.widgets.subscribe(send));

@@ -12,7 +12,6 @@ import {
 } from "@workstation/protocol";
 import { listFolders } from "../../conversation/folder-picker.ts";
 import { RequestError } from "../../shared/errors.ts";
-import { apartHeaders } from "../apart.ts";
 import { type Api, SENT } from "../router.ts";
 
 /** What `GET /api/files/media` sends, by extension. */
@@ -94,11 +93,7 @@ export function filesRoutes({ on, options }: Api): void {
       throw new RequestError(415, "Only an HTML file is sent as a page.");
     if ((await stat(real)).size > 5 * 1024 * 1024)
       throw new RequestError(413, "That page is too large to show.");
-    return c.send(
-      "text/html; charset=utf-8",
-      await readFile(real),
-      apartHeaders(c.flag("scripts")),
-    );
+    return c.sendApart(await readFile(real), c.flag("scripts"));
   });
   // A video, sound, picture or PDF in a project's folders, for the viewer or a studio's screen: sent in the ranges
   // the browser asks for, so a long video plays and seeks without being read whole.

@@ -67,6 +67,8 @@ export const OwnWidget = WidgetInfo.extend({
   shipped: z.object({ changed: z.boolean(), newer: z.boolean() }).optional(),
   /** Why it cannot be drawn, or what went wrong with its command. */
   problem: z.string().optional(),
+  /** Set only in a preview, for one that has data: a preview does not get it, and this is said in its place. */
+  withheld: z.string().optional(),
 });
 
 export type OwnWidget = z.infer<typeof OwnWidget>;

@@ -29,6 +29,7 @@ The page of a preview (`workstation preview`) is an agent's code on the owner's 
 
 - It has a host of its own on Core's port, `page.<id>.localhost`, and no other sign-in of Workstation's is sent there. Its own works nowhere else, ends with the sign-in that opened it, and is not kept over a restart.
 - Core refuses every route that is not listed in `FOR_PREVIEWS` (`http/preview-site.ts`). The page reads along and chats. Answers on cards, sign-ins, secrets, settings, files that change and studios' own routes are not on the list, and a route made later is not either.
+- Home shows its widgets there as frames whose page the preview cannot read or add code to. It gets their names, sizes and places, and neither their data nor their commands. One that needs its data, a studio's code or a route that is not on the list says so in its place.
 - What it writes comes from `preview` with the trust of a peer. It approves nothing, chooses no agent, switches no tools and spends from the limits for work without the owner.
 - It is shown in a frame of a page Core writes, which carries the mark. A content policy keeps the page's requests, and the frame's address, on that host. Chromium also takes `Connection-Allowlist`, which holds what that policy does not: WebRTC, and pages opened ahead of time.
 

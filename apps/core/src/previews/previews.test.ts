@@ -9,9 +9,9 @@ import type { ServerResponse } from "node:http";
 import { request as httpRequest, type IncomingHttpHeaders } from "node:http";
 import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
-import type { Item, Preview } from "@workstation/protocol";
+import type { Item, Preview, WidgetState } from "@workstation/protocol";
 import { Auth } from "../auth/auth.ts";
-import { FOR_PREVIEWS, NOT_IN_PREVIEW } from "../http/preview-site.ts";
+import { FOR_PREVIEWS, FRAMES_IN_PREVIEWS } from "../http/preview-site.ts";
 import { silentLogger } from "../logging/logger.ts";
 import { resolveHome } from "../storage/home.ts";
 import { until } from "../testing/helpers.ts";
@@ -248,7 +248,7 @@ describe("a preview of a changed page", () => {
         `${method} ${path}: ${answer.status} ${answer.text}`,
       );
       if (answer.status === 403)
-        assert.match(answer.text, new RegExp(NOT_IN_PREVIEW.slice(0, 20)));
+        assert.match(answer.text, /"A preview (only reads|cannot show)/);
     }
     // Asked with the owner token, a link is not given there either.
     const token = (await readFile(s.core.home.token, "utf8")).trim();
@@ -257,6 +257,49 @@ describe("a preview of a changed page", () => {
       headers: { authorization: `Bearer ${token}`, cookie },
     });
     assert.notEqual(asked.status, 200);
+  });
+
+  test("it shows a widget in a frame, and cannot read its page", async () => {
+    const page = (title: string, more = "") =>
+      `---\ntitle: ${title}\n${more}---\n<b>${title}</b>`;
+    const { widgets } = s.core.data;
+    await writeFile(join(widgets, "plain.html"), page("Plain"));
+    await writeFile(join(widgets, "mail.html"), page("Mail"));
+    await writeFile(join(widgets, "mail.json"), '{"from":"private words"}');
+    await writeFile(
+      join(widgets, "asks.html"),
+      page("Asks", "refresh: private-command\nconversation: 1\n"),
+    );
+    const told = await until(async () => {
+      const { text } = await ask(inside(), "/api/events", {
+        headers: { cookie },
+      });
+      return text.includes("Asks") && text.includes("Mail") ? text : undefined;
+    });
+    assert.doesNotMatch(told, /private|"type":"widget"/);
+    const { state } = JSON.parse(
+      /data: (\{"type":"widgets".*\})/.exec(told)?.[1] ?? "{}",
+    ) as { state: WidgetState };
+    const withheld = Object.fromEntries(
+      state.own.map((one) => [one.id, one.withheld !== undefined]),
+    );
+    assert.equal(withheld["own/plain"], false);
+    assert.equal(withheld["own/mail"], true);
+    assert.equal(withheld["own/asks"], true);
+    const path = "/api/widgets/plain/page";
+    assert.equal((await fromPage("GET", path)).status, 403);
+    const shown = await ask(inside(), path, {
+      headers: { cookie, "sec-fetch-dest": "iframe" },
+    });
+    assert.equal(shown.status, 200);
+    assert.match(
+      String(shown.headers["content-security-policy"]),
+      new RegExp(
+        `^sandbox allow-scripts; default-src 'none';.*frame-ancestors 'self' http://${id}\\.localhost:${port};`,
+      ),
+    );
+    assert.equal(shown.headers["connection-allowlist"], "()");
+    assert.match(shown.text, /if\(false&&said\.code\)/);
   });
 
   test("every route on the list exists", async () => {
@@ -270,7 +313,7 @@ describe("a preview of a changed page", () => {
     let all = routes;
     for (const file of await readdir(folder))
       all += await readFile(new URL(file, folder), "utf8");
-    for (const entry of FOR_PREVIEWS) {
+    for (const entry of [...FOR_PREVIEWS, ...FRAMES_IN_PREVIEWS]) {
       const [method, path] = entry.split(" ");
       assert.match(
         all.replace(/\s+/g, ""),

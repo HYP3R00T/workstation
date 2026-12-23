@@ -1,9 +1,9 @@
 // What an own widget reads of Workstation, and where its links lead. It has no network, so what it reads stays in it; a
 // link leads only to a place in the app, or to an address that came with its data, never to one it put together.
-import { useCallback, useContext, useEffect, useRef } from "react";
+import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import { placeOf } from "@/features/navigation/places.ts";
 import { leadsOut } from "@/features/studios/frame-paths.ts";
-import { read as fetchJson } from "@/lib/api.ts";
+import { request } from "@/lib/api.ts";
 import { WidgetPlaceContext } from "./place.ts";
 
 const EVERY_MS = 60_000;
@@ -12,17 +12,27 @@ const QUIET_MS = 1_000;
 /** These follow the workspace, whose changes the page is told of at once. */
 const LIVE = /^\/api\/(workspace|activity)(\?|$)/;
 
-/** Reads each of `paths` now and as it changes, and tells the frame; returns what was read, as text. */
+/**
+ * Reads each of `paths` now and as it changes, and tells the frame. Returns what was read, as text, and why nothing may
+ * be read here when that is so, as in a preview.
+ */
 export function useWidgetReads(
   paths: readonly string[],
   tell: (message: object) => void,
-): () => readonly string[] {
+): { known: () => readonly string[]; refused: string | undefined } {
   const { workspace } = useContext(WidgetPlaceContext);
   const texts = useRef(new Map<string, string>());
+  const [no, setNo] = useState<Readonly<Record<string, string>>>({});
   const read = useCallback(
     async (path: string) => {
       if (document.visibilityState !== "visible") return;
-      const value = await fetchJson<unknown>(path);
+      const answer = await request<unknown>("GET", path);
+      if (!answer.ok) {
+        if (answer.status === 403)
+          setNo((now) => ({ ...now, [path]: answer.problem }));
+        return;
+      }
+      const { value } = answer;
       const text = JSON.stringify(value);
       if (value === undefined || texts.current.get(path) === text) return;
       texts.current.set(path, text);
@@ -53,7 +63,10 @@ export function useWidgetReads(
       for (const path of paths) if (LIVE.test(path)) void read(path);
     }, QUIET_MS);
   }, [live, workspace, paths, read]);
-  return useCallback(() => [...texts.current.values()], []);
+  return {
+    known: useCallback(() => [...texts.current.values()], []),
+    refused: paths.every((path) => path in no) ? no[paths[0] ?? ""] : undefined,
+  };
 }
 
 /** Opens a place in the app, or an address found in `known`; returns why not. */

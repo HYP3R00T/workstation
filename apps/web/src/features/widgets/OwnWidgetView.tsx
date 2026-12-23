@@ -79,6 +79,8 @@ export function OwnWidgetView({
   const info = useWidgetState()?.own.find((item) => item.id === id);
   const theme = useTheme();
   if (info === undefined) return null;
+  if (info.withheld !== undefined)
+    return <p className="text-xs text-muted-foreground">{info.withheld}</p>;
   return (
     <div className="flex h-full min-h-0 flex-col gap-2">
       {info.problem === undefined ? null : (
@@ -163,7 +165,7 @@ function Frame({
     [],
   );
   const { id } = info;
-  const known = useWidgetReads(wanted, tell);
+  const { known, refused } = useWidgetReads(wanted, tell);
   useEffect(() => () => setIdle(id, projectId, false), [id, projectId]);
   useEffect(() => {
     const onMessage = async (event: MessageEvent) => {
@@ -234,6 +236,8 @@ function Frame({
     const timer = setTimeout(() => setNote(undefined), 2_000);
     return () => clearTimeout(timer);
   }, [note]);
+  if (refused !== undefined)
+    return <p className="text-xs text-muted-foreground">{refused}</p>;
   if (left)
     return (
       <p className="text-xs text-muted-foreground">
