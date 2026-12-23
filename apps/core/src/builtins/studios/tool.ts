@@ -243,7 +243,7 @@ const studiosTool = defineTool({
   name: NAME,
   deferred: true,
   description:
-    'Studios are small apps inside Workstation, each a folder of code with screens for the person and tools for agents. When someone wants a place to do a kind of work (edit videos, track reading, sort photos), make one. action "list": every studio, its state, folder, error, and the programs it needs that are not installed. "create": a new working studio from the template, switched on; give its name and a one-line description, then edit its files, which load as you save; a folder too when it belongs elsewhere, such as a repository of its own, which asks the person. "add": run a studio that is kept in another folder, from there, which asks the person; "forget" takes it off the list and leaves its folder. "install": an add-on someone shared, from its link (a git repository, or a folder in one); the person sees what it holds and asks for before anything of it is here. "update": look for a newer version of one that came from a link, and show the person what changes; "remove" takes such a one off. "on" and "off" switch one; "on" asks the person first for a studio you did not make in this conversation, or when its studio.json asks for something new (folders, network, programs, other studios, asksAgents), without which it uses only its own code and data. "reload": load it again now. "errors": its newest errors, with their place in its code. Errors its screens make in the browser are not among them: see studio_screen. "set": change one of its settings, but not a secret, which the person gives in Preferences, Studios. "show": open one of its screens for the person, or move it to another place with params, while they watch. "stop": stop one of its background jobs, by its number from list. "undo": take back the last change made to its data, by whoever made it. "saves": the save points of its code, one for each time it loaded without an error; "back": put the code back as it was at one, which can be taken back the same way. Its data stays. "offer": its tools are on in its own project only; switch them on elsewhere too, which asks the person, or off again.',
+    'Studios are small apps inside Workstation, each a folder of code with screens for the person and tools for agents. When someone wants a place to do a kind of work (edit videos, track reading, sort photos), make one. action "list": every studio, its state, folder, error, and the programs it needs that are not installed. "create": a new working studio from the template, switched on; give its name and a one-line description, then edit its files, which load as you save; a folder too when it belongs elsewhere, such as a repository of its own, which asks the person. "add": run a studio that is kept in another folder, from there, which asks the person; "forget" takes it off the list and leaves its folder. "install": an add-on someone shared, from its link (a git repository, or a folder in one); the person sees what it holds and asks for before anything of it is here. "update": look for a newer version of one that came from a link, and show the person what changes; "remove" takes such a one off. "on" and "off" switch one; "on" asks the person first for a studio you did not make in this conversation, or when its studio.json asks for something new (folders, network, programs, other studios, asksAgents), without which it uses only its own code and data. "reload": load it again now. "errors": its newest errors, with their place in its code. Errors its screens make in the browser are not among them: see studio_screen. "set": change one of its settings, but not a secret, which the person gives in Preferences, Studios. "show": open one of its screens for the person, or move it to another place with params, while they watch. "stop": stop one of its background jobs, by its number from list. "undo": take back the last change made to its data, by whoever made it. "saves": the save points of its code, one for each time it loaded without an error; "back": put the code back as it was at one, which can be taken back the same way. Its data stays. "check": before its code goes to others, the files that would go, and the keys, private places and missing packages in them. "offer": its tools are on in its own project only; switch them on elsewhere too, which asks the person, or off again.',
   parameters: obj({
     action: oneOf([
       "list",
@@ -264,6 +264,7 @@ const studiosTool = defineTool({
       "undo",
       "saves",
       "back",
+      "check",
     ]),
     id: opt(
       str({ description: "All but list, create, add and install: its id." }),
@@ -426,6 +427,19 @@ const studiosTool = defineTool({
               ...(left.length === 0
                 ? []
                 : [`These did not go back: ${left.join(", ")}`]),
+            ].join("\n"),
+          );
+        }
+        case "check": {
+          const { look } = await host.share(id);
+          return text(
+            [
+              `${look.files.length} files: ${look.files.map(({ path }) => path).join(", ")}`,
+              ...look.notes.map(
+                ({ words, places, more }) =>
+                  `- ${words}${places.length === 0 ? "" : `: ${places.join(", ")}`}${more === 0 ? "" : ` and ${more} more`}`,
+              ),
+              "Nothing was sent. Publishing it needs the person's yes to where it goes and who can see it.",
             ].join("\n"),
           );
         }

@@ -2,7 +2,7 @@
 import { randomUUID } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, isAbsolute, join } from "node:path";
-import { build, type Plugin } from "rolldown";
+import { build, type InputOptions, type Plugin } from "rolldown";
 import { realSync, refuseGuarded, within } from "../fence/guard.ts";
 import { CODE } from "./asks.ts";
 import { PAGE_ENTRY, readPage } from "./page.ts";
@@ -59,11 +59,20 @@ const outOfReach = (folder: string): Plugin => ({
   },
 });
 
+/** Fails for a package that is not there, which else is only missed when the code runs. */
+const WHOLE: InputOptions = {
+  logLevel: "warn",
+  onLog: (_, log) => {
+    if (log.code === "UNRESOLVED_IMPORT") throw new Error(log.message);
+  },
+};
+
 /** Bundles the Core part into a module of its own in `dir`, so importing it again gets the new code. */
 export async function buildCore(
   folder: string,
   input: string,
   dir: string,
+  whole = false,
 ): Promise<string> {
   const out = await build({
     input: join(folder, input),
@@ -74,6 +83,7 @@ export async function buildCore(
     plugins: [outOfReach(folder)],
     external: (id) =>
       id.startsWith("node:") || id === "@workstation/studio-api",
+    ...(whole ? WHOLE : {}),
     output: { format: "esm", sourcemap: "inline" },
   });
   const code = out.output[0]?.type === "chunk" ? out.output[0].code : "";
@@ -122,6 +132,7 @@ export async function buildWeb(
   studio: string,
   folder: string,
   input: string,
+  whole = false,
 ): Promise<string> {
   const out = await build({
     input: join(folder, input),
@@ -131,6 +142,7 @@ export async function buildWeb(
     plugins: [outOfReach(folder)],
     external: (id) =>
       SHARED.test(id) || isPart(id) || id === "@workstation/studio-api",
+    ...(whole ? WHOLE : {}),
     transform: { jsx: "react-jsx" },
     output: {
       format: "iife",

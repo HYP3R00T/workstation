@@ -13,6 +13,7 @@ import {
   EllipsisIcon,
   HistoryIcon,
   RefreshCwIcon,
+  Share2Icon,
   Trash2Icon,
   UploadIcon,
 } from "lucide-react";
@@ -23,6 +24,7 @@ import { request } from "@/lib/api.ts";
 import { pageHeaders } from "@/lib/page-key.ts";
 import { notify } from "@/state/notice.ts";
 import { AddOnDialog } from "./AddOnDialog.tsx";
+import { ShareDialog } from "./ShareDialog.tsx";
 import { StudioVersions } from "./StudioVersions.tsx";
 
 export function StudioData({ studio }: { studio: StudioInfo }) {
@@ -31,6 +33,7 @@ export function StudioData({ studio }: { studio: StudioInfo }) {
   const [earlier, setEarlier] = useState(false);
   const [updating, setUpdating] = useState(false);
   const [removing, setRemoving] = useState(false);
+  const [sharing, setSharing] = useState(false);
   const [chosen, setChosen] = useState<File>();
   const put = async (file: File): Promise<string | undefined> => {
     const response = await fetch(path, {
@@ -85,6 +88,10 @@ export function StudioData({ studio }: { studio: StudioInfo }) {
             <UploadIcon />
             Import data…
           </DropdownMenuItem>
+          <DropdownMenuItem onClick={() => setSharing(true)}>
+            <Share2Icon />
+            Share…
+          </DropdownMenuItem>
           {studio.from === undefined ? null : (
             <>
               <DropdownMenuItem onClick={() => setUpdating(true)}>
@@ -112,6 +119,9 @@ export function StudioData({ studio }: { studio: StudioInfo }) {
       />
       {earlier ? (
         <StudioVersions studio={studio} onClose={() => setEarlier(false)} />
+      ) : null}
+      {sharing ? (
+        <ShareDialog studio={studio} onClose={() => setSharing(false)} />
       ) : null}
       {updating ? (
         <AddOnDialog update={studio} onClose={() => setUpdating(false)} />

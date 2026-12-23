@@ -141,6 +141,12 @@ Preferences, Studios, "Earlier versions" goes back to one, and an agent does wit
 
 A studio may draw its own tools' calls in the chat with `ctx.cards.tool(name, Component)`. If the card fails, the usual row is shown.
 
+## Sharing
+
+Share, in Preferences, Studios, shows a studio's code as others would get it before any of it leaves (`share.ts`): the files, without what its `.gitignore` names and without packages, and what to look at first. That is a saved secret or what looks like a key, a person's folder, an email address, a database, and whether the code still builds from these files alone, which finds a package that would be missing. It names places and never values. The check looks for shapes, so a clean one is no promise.
+
+Save file packs exactly the files that were shown. Workstation publishes nothing itself: the person puts the files in a repository, or an agent does with the shell after their yes, starting with the `check` of the `studios` tool. The repository is a new one or gets a new commit of these files, since the older versions of a studio's own repository are not checked.
+
 ## From a link
 
 An add-on someone shares is installed from its link: a git repository, or a folder in one (`link.ts`, `add-ons.ts`), in Preferences, Studios or with the `studios` tool. It is fetched into a temporary folder and its files are read out of git's own store, so nothing is checked out and none of it runs. The person sees what it brings and asks for, and their yes puts those very files in the studio folder, whatever is behind the link by then. An update is only looked for when asked. It shows what it newly asks for and every changed line, and takes the place of the old folder, which moves to `.replaced/`. Removing one deletes its settings and keys, puts its code and data aside in the same way, and takes back where its tools were switched on. Its project and conversations stay.

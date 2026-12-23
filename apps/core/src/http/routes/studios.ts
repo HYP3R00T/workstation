@@ -70,6 +70,18 @@ export function studiosRoutes({ on, options }: Api): void {
   on("POST", "/api/studios/:id/undo", async (c, id) =>
     studios().undo(id, await c.body(UndoStudio)),
   );
+  on("GET", "/api/studios/:id/share", async (_, id) => {
+    const { look } = await studios().share(id);
+    return look;
+  });
+  on("GET", "/api/studios/:id/share/:mark", async (c, id, mark) => {
+    const { file = "" } = await studios().share(String(id), String(mark));
+    try {
+      return await c.sendFile(file);
+    } finally {
+      await rm(dirname(file), { recursive: true, force: true });
+    }
+  });
   on("GET", "/api/studios/:id/data", async (c, id) => {
     const file = await studios().packData(id);
     try {

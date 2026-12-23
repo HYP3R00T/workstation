@@ -25,8 +25,8 @@ export type Source = {
 export type LinkFile = { path: string; run: boolean; data: Buffer };
 export type Fetched = { commit: string; files: LinkFile[]; tree: string };
 
-const MOST_FILES = 3000;
-const MOST_BYTES = 50 * 1024 * 1024;
+export const MOST_FILES = 3000;
+export const MOST_BYTES = 50 * 1024 * 1024;
 /** What git may write for one repository, in blocks of 1024 bytes. */
 const MOST_FETCHED = 300 * 1024;
 const FETCH_MS = 2 * 60_000;

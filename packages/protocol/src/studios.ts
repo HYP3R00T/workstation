@@ -269,6 +269,17 @@ export const InstallAddOn = z.object({ mark: z.string() });
 
 export type InstallAddOn = z.infer<typeof InstallAddOn>;
 
+/** Something to look at before a studio's code goes to others, with the files and lines it is in. */
+export type ShareNote = { words: string; places: string[]; more: number };
+
+/** `GET /api/studios/:id/share`: its code as others would get it. */
+export type ShareLook = {
+  /** What the files are, so that what is exported is what was shown. */
+  mark: string;
+  files: { path: string; size: number }[];
+  notes: ShareNote[];
+};
+
 /** One error of a studio. */
 export const StudioProblem = z.object({
   /** Building or loading its code, starting it, or while it ran. */
