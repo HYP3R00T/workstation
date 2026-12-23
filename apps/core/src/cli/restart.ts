@@ -10,20 +10,13 @@ import { resolveHome } from "../storage/home.ts";
 const { values } = parseArgs({ options: { home: { type: "string" } } });
 const home = resolveHome(values.home);
 const core = runningCore(home);
-if (core === undefined) {
-  console.log(
-    JSON.stringify({ ok: false, detail: "No Core is running to restart." }),
-  );
-  process.exitCode = 1;
-} else {
+const say = (ok: boolean, detail: string) => {
+  console.log(process.stdout.isTTY ? detail : JSON.stringify({ ok, detail }));
+  process.exitCode = ok ? 0 : 1;
+};
+if (core === undefined) say(false, "Workstation is not running.");
+else {
   await restart(core, home);
   const problem = await healthy(home, core);
-  console.log(
-    JSON.stringify(
-      problem === undefined
-        ? { ok: true, detail: "Core restarted and is healthy." }
-        : { ok: false, detail: problem },
-    ),
-  );
-  process.exitCode = problem === undefined ? 0 : 1;
+  say(problem === undefined, problem ?? "Restarted.");
 }

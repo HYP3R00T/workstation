@@ -110,5 +110,5 @@ const line = JSON.stringify({
 await appendFile(join(home.core, "backups.jsonl"), `${line}\n`, {
   mode: 0o600,
 });
-console.log(line);
+console.log(process.stdout.isTTY ? outcome.detail : line);
 process.exitCode = outcome.ok ? 0 : 1;

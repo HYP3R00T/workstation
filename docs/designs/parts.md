@@ -92,7 +92,7 @@ Core is on all day and rests most of it, so what it holds then counts. Measured 
 
 The last row costs a little time when much is asked at once: reading every conversation took 250 ms of the processor in place of 180, a search 14 ms in place of 6. A long answer costs the same. The settings are in `shared/little-memory.ts`, for Core and for the processes of studios, and what they start does not get them. A test of the package (`pack/pack.test.ts`) fails when Core at rest is over 120.
 
-Studios that nothing needs have no process: [Studios](studios.md#resting).
+Studios that nothing needs have no process: [Studios](studios.md#resting). With all of them at rest and no window open, Workstation holds about 80 MB that nothing else shares, or 108 as `ps` counts it. Run from the source it was about 820, most of it the web dev server.
 
 ## The browser version
 
