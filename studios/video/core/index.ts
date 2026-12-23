@@ -24,6 +24,7 @@ import {
   requestText,
   setCut,
   setNote,
+  type Version,
   VideoError,
 } from "./state.ts";
 
@@ -487,10 +488,13 @@ export default function activate(ctx: StudioContext) {
     },
   });
 
-  ctx.jobs.register<{ video: string; version: number }, never>({
+  ctx.jobs.register<
+    { video: string; version: number; by?: Version["by"] },
+    never
+  >({
     name: "render",
     label: "Render",
-    run: async ({ video: id, version: from }, job) => {
+    run: async ({ video: id, version: from, by = "owner" }, job) => {
       const video = find(await read(), id);
       const source = latest(video);
       // Cut off after it was added: there is nothing left to do.
@@ -526,7 +530,7 @@ export default function activate(ctx: StudioContext) {
             video: id,
             path,
             summary: `Cut from version ${source.n} to ${length} s`,
-            by: "owner",
+            by,
             duration,
           },
           Date.now(),
@@ -550,7 +554,7 @@ export default function activate(ctx: StudioContext) {
       required: ["video"],
     },
     action: { icon: "clapperboard", palette: false },
-    run: async (args) => {
+    run: async (args, { conversationId }) => {
       try {
         const video = find(await read(), args.video);
         if (cutOf(video) === undefined)
@@ -566,7 +570,11 @@ export default function activate(ctx: StudioContext) {
         if (busy) throw new VideoError(409, "It is being rendered already.");
         await ctx.jobs.start(
           "render",
-          { video: video.id, version: latest(video).n },
+          {
+            video: video.id,
+            version: latest(video).n,
+            by: conversationId === undefined ? "owner" : "agent",
+          },
           label,
         );
         return `Rendering version ${latest(video).n + 1}.`;

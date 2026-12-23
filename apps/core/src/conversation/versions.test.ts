@@ -52,13 +52,14 @@ describe("versions of the owner's folder", () => {
   after(() => s.close());
 
   test("nothing is a repository until the owner wants it", async () => {
-    await bash(`echo one > ${root}/skills/one.md`);
+    await bash(`mkdir -p ${root}/mcp; echo {} > ${root}/mcp/one.json`);
     assert.equal(existsSync(join(root, ".git")), false);
     const offers = async () =>
       (await allItems(s.core.url, s.cookie, 100, id)).filter(
         (item) => item.kind === "user" && /Keep versions/.test(item.text.text),
       ).length;
     assert.equal(await offers(), 1);
+    await bash(`echo one > ${root}/skills/one.md; rm ${root}/mcp/one.json`);
     await bash(`echo more > ${root}/skills/more.md; rm ${root}/skills/more.md`);
     await bash(`echo once > ${root}/skills/once.md`);
     assert.equal(await offers(), 1, "offered once");

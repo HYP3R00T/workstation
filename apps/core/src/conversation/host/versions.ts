@@ -8,7 +8,10 @@ import { titleOf } from "../workspace.ts";
 import { HostPart } from "./part.ts";
 
 /** What agents make for the owner, and would be missed. */
-const MADE = ["studio", "skills", "agents", "widgets", "hooks"];
+const MADE = [
+  ...["studio", "skills", "agents", "widgets"],
+  ...["hooks", "tools", "mcp"],
+];
 
 export class FolderVersions extends HostPart {
   /** What was unsaved before the running turns changed anything. */
@@ -104,8 +107,9 @@ async function madeSince(root: string, at: number): Promise<boolean> {
   for (const kind of MADE)
     for (const name of await readdir(join(root, kind)).catch(() => [])) {
       const found = await stat(join(root, kind, name)).catch(() => undefined);
-      if (!name.endsWith(".json") && (found?.birthtimeMs ?? 0) >= at - 10)
-        return true;
+      // A widget's data is written again and again.
+      const data = kind === "widgets" && name.endsWith(".json");
+      if (!data && (found?.birthtimeMs ?? 0) >= at - 10) return true;
     }
   return false;
 }

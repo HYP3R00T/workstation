@@ -79,7 +79,7 @@ An agent opens a screen, or moves it with new `params`, with the `studios` tool'
 
 Every tool call and every call of a route is a step, and what it changed can be taken back: the line that says what an action did has Undo, Ctrl+Z and Ctrl+Shift+Z work on a studio's screen, and an agent has the `studios` tool's `undo`. For the database, triggers that live only in the studio's connection note the statement that puts each row back, and an update puts back only the columns it changed (`database.ts`, `steps.ts`). A stored file goes back only when nothing changed it since. A tool that changes anything else can return its own `undo`; when that returns a function in turn, the change can be done again. Work a studio does by itself is no step, the newest hundred are kept, and a restart of the studio forgets them. Tables `WITHOUT ROWID` are left out.
 
-Preferences, Studios saves a studio's data as one file and puts one back, on this computer or another (`data-file.ts`). The old data moves to `studios/.replaced/`. Settings, secrets and the list of its conversations are not in the file. A backup copies the databases whole, also while they are written to.
+Preferences, Studios saves a studio's data as one file and puts one back, on this computer or another (`data-file.ts`). The old data moves to `.replaced/`, beside the folder of its data. Settings, secrets and the list of its conversations are not in the file. A backup copies the databases whole, also while they are written to.
 
 ## Sharing between studios
 
