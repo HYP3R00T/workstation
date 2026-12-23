@@ -95,7 +95,7 @@ export const NAV_TITLES: Record<PreferenceTab, string> = {
   tools: "Tools",
   hooks: "Hooks",
   mcp: "MCP servers",
-  sound: "Sound",
+  sound: "Sound & video",
   widgets: "Widgets",
   conversations: "Conversations",
   advanced: "General",

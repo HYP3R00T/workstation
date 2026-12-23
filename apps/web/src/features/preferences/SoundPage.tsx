@@ -1,4 +1,4 @@
-// Preferences › Sound: the engines that turn speech into text and text into speech, each a program here, an address or a service.
+// Preferences › Sound & video: the engines that turn speech into text, text into speech and words into videos, each a program here, an address or a service.
 import type {
   MediaEngine,
   MediaInfo,
