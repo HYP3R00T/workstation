@@ -241,6 +241,9 @@ describe("the app", { skip }, () => {
       /No Core is running/,
     );
     assert.equal(alive(Number(readFileSync(pid, "utf8"))), false);
+    // One that crashes is seen at once, though a signal ended it.
+    writeFileSync(main, 'process.kill(process.pid, "SIGKILL");');
+    assert.match((await startApp(home)) ?? "", /stopped while it started/);
     writeFileSync(main, was);
     assert.equal(await startApp(home), undefined);
   });

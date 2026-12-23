@@ -116,7 +116,10 @@ export async function startApp(
     home,
     before,
     patience,
-    () => child !== undefined && child.exitCode !== null,
+    // By itself, or by a signal, such as from a crash.
+    () =>
+      child !== undefined &&
+      (child.exitCode !== null || child.signalCode !== null),
   );
   // One that is still starting would go on with the data after it was given to another version.
   if (problem !== undefined && runningCore(home) === undefined) {
