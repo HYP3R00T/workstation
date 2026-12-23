@@ -8,6 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Readable, Writable } from "node:stream";
 import { setTimeout as delay } from "node:timers/promises";
+import { fileURLToPath } from "node:url";
 import { fenced } from "../fence/fence.ts";
 import { systemProgram } from "../fence/system-programs.ts";
 import { messageOf } from "../shared/errors.ts";
@@ -56,7 +57,10 @@ type Within = { of: Page; id: string; name: string };
 
 /** The script world of in-page.js, which every document gets before its own scripts run. */
 const APART = "workstation";
-const IN_PAGE = readFileSync(new URL("./in-page.js", import.meta.url), "utf8");
+const IN_PAGE = readFileSync(
+  fileURLToPath(import.meta.resolve("@workstation/protocol/in-page")),
+  "utf8",
+);
 const MOST_KEPT = 200;
 
 export class Page {
@@ -75,6 +79,10 @@ export class Page {
   readonly #worlds = new Map<string, number>();
   readonly #apart = new Map<string, number>();
   readonly #id: string;
+  /** Hears every event of the page: for the person who watches it. */
+  listen:
+    | ((method: string, params: Record<string, unknown>) => void)
+    | undefined;
   /** The frame this is of, when it is not the whole page. */
   readonly #frame: Within | undefined;
 
@@ -116,6 +124,7 @@ export class Page {
         this.#worlds.set(frame, context.id);
       else if (context.name === APART) this.#apart.set(frame, context.id);
     }
+    this.listen?.(method, params);
     // Nobody is there to answer a dialog, and an open one stops the page.
     if (method === "Page.javascriptDialogOpening")
       void this.send("Page.handleJavaScriptDialog", {
@@ -187,6 +196,47 @@ export class Page {
           throw error;
         await delay(100);
       }
+  }
+
+  /**
+   * Calls a function of the page's own scripts' world with an element that `expression` finds in the world apart. What
+   * it answers is the page's word. Undefined when the page has no such thing.
+   */
+  async withElement<T>(
+    expression: string,
+    work: string,
+  ): Promise<T | undefined> {
+    const contextId = this.#apart.get(this.#id);
+    const executionContextId = this.#worlds.get(this.#id);
+    if (contextId === undefined || executionContextId === undefined)
+      return undefined;
+    const { result } = await this.send("Runtime.evaluate", {
+      expression,
+      contextId,
+    });
+    if (result.objectId === undefined) return undefined;
+    const { node } = await this.send("DOM.describeNode", {
+      objectId: result.objectId,
+    });
+    const { object } = await this.send("DOM.resolveNode", {
+      backendNodeId: node.backendNodeId,
+      executionContextId,
+    });
+    const said = await this.send("Runtime.callFunctionOn", {
+      objectId: object.objectId,
+      functionDeclaration: work,
+      returnByValue: true,
+    });
+    return said.exceptionDetails === undefined
+      ? (said.result.value as T)
+      : undefined;
+  }
+
+  /** The text of a script of the page's own site; undefined when it cannot be read. */
+  loaded(url: string): Promise<string | undefined> {
+    return this.apart<string | undefined>(
+      `fetch(${JSON.stringify(url)}, { cache: "force-cache" }).then((answer) => answer.text()).then((text) => text.length > 5e6 ? undefined : text, () => undefined)`,
+    );
   }
 
   /** Goes to an address as a new document, even where only its hash differs. */

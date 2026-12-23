@@ -2,9 +2,11 @@
 //
 // This file only puts the host together: each topic is one file in host/, and is reached by its name, as in
 // `host.projects.createProject()` or `host.questions.answer()`.
+
 import { dirname, join } from "node:path";
 import type { Workspace } from "@workstation/protocol";
 import type { Report } from "../engine/durable.ts";
+import type { Pages } from "../machine/pages.ts";
 import { given } from "../shared/given.ts";
 import { ActiveAgents } from "./host/active-agent.ts";
 import { AgentCatalog } from "./host/agents.ts";
@@ -102,6 +104,11 @@ export class ConversationHost implements HostParts {
   readonly search = new ConversationSearch(this);
   readonly #merges: MergeRecovery;
   readonly #reports: Reports;
+
+  /** The web pages agents have open. */
+  get pages(): Pages {
+    return this.env.tools.pages;
+  }
 
   private constructor(
     env: HostEnv,

@@ -86,6 +86,9 @@ const LIST_NAMES: Partial<Record<Activity, string>> = {
   preferences: "Preferences",
 };
 
+/** How much of the window the right sidebar takes when something in it needs room, in percent. */
+const WIDE = 48;
+
 type Props = {
   /** The primary sidebar: a shadcn <Sidebar collapsible="icon">. */
   primary: ReactNode;
@@ -161,6 +164,8 @@ function ShellInner({
     stored(SECONDARY_KEY, true),
   );
   const [rightOpen, setRightOpen] = useState(false);
+  /** The right sidebar's size before something in it needed more room. */
+  const narrowed = useRef<number>(undefined);
   // A sidebar shown or hidden by a click or key slides over the shared duration; dragging its edge never does, so it
   // follows the pointer.
   const [sliding, setSliding] = useState(false);
@@ -316,6 +321,19 @@ function ShellInner({
       // In focus mode a pane toggle opens that pane, which leaves focus mode.
       toggle: (id) => show(id, focus || !isOpen(id)),
       close: (id) => show(id, false),
+      widen: (wide) => {
+        const handle = rightPanel.current;
+        if (handle === null || handle.isCollapsed()) return;
+        const { asPercentage } = handle.getSize();
+        if (wide && asPercentage < WIDE) {
+          narrowed.current = asPercentage;
+          slide(() => handle.resize(`${WIDE}%`));
+        } else if (!wide && narrowed.current !== undefined) {
+          const before = narrowed.current;
+          narrowed.current = undefined;
+          slide(() => handle.resize(`${before}%`));
+        }
+      },
       primaryWidth,
       resizePrimary,
       preferencesTab,
@@ -478,7 +496,7 @@ function ShellInner({
                   collapsible
                   collapsedSize={0}
                   minSize="280px"
-                  maxSize="45%"
+                  maxSize="60%"
                   onResize={(size) => setRightOpen(size.asPercentage > 0)}
                 >
                   <SidebarSurface id="right">

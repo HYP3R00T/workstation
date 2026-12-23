@@ -24,6 +24,8 @@ export type Shell = {
   hasSecondary: boolean;
   toggle(sidebar: SidebarId): void;
   close(sidebar: SidebarId): void;
+  /** Gives the right sidebar about half the window while something in it needs the room, and takes it back. */
+  widen(wide: boolean): void;
   /** The primary sidebar's selected item. */
   activity: Activity;
   /** Goes to an area and shows its list beside it; on a narrow window, its page alone. */

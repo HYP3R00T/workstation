@@ -1,7 +1,11 @@
 // The `browser` tool: a page an agent opens and works on, in a headless browser of its own with an empty profile, so
 // nothing the owner is signed in to is there (machine/pages.ts).
+
+import type { PageBox } from "@workstation/protocol";
 import { defineExtension, defineTool } from "../../engine/durable.ts";
 import { arr, obj, oneOf, opt, str } from "../../engine/schema.ts";
+import type { Page } from "../../machine/chromium.ts";
+import { pictureOf } from "../../machine/page-pick.ts";
 import { steps, takeAll } from "../../machine/page-steps.ts";
 import {
   changesText,
@@ -18,8 +22,26 @@ const refusal = (why: string) => ({
   isError: true as const,
 });
 
-const browserTool = (pages: Pages) =>
-  defineTool({
+const image = (data: string) => ({
+  type: "image" as const,
+  mimeType: "image/png",
+  data,
+});
+
+const browserTool = (pages: Pages) => {
+  /** The page, or the part with what is around it; first as it was when the person pointed at that part. */
+  const pictures = async (id: number, page: Page, part: string | undefined) => {
+    if (part === undefined) return [image(await page.picture())];
+    const before = pages.before(id, part);
+    const box = await page.apart<PageBox>(
+      `(() => { const part = workstationPage.part(${JSON.stringify(part)}); part.scrollIntoView({ block: "center" }); return workstationPage.boxOf(part); })()`,
+    );
+    return [
+      ...(before === undefined ? [] : [image(before)]),
+      image(await pictureOf(page, box)),
+    ];
+  };
+  return defineTool({
     name: "browser",
     deferred: true,
     description:
@@ -45,7 +67,7 @@ const browserTool = (pages: Pages) =>
       also: opt(
         arr(oneOf(["picture", "boxes", "log", "whole"]), {
           description:
-            "picture: how it looks. boxes: where each thing is and how large. log: all its console says. whole: the whole page again, not what changed.",
+            "picture: how it looks; of a part the person pointed at, before and now, which they see too. boxes: where each thing is and how large. log: all its console says. whole: the whole page again, not what changed.",
         }),
       ),
     }),
@@ -62,10 +84,8 @@ const browserTool = (pages: Pages) =>
       }
       try {
         return await pages.use(id, context.abortSignal, async (page, open) => {
-          if (args.size !== undefined && args.size !== open.size) {
-            open.size = args.size as SizeName;
-            await page.size(SIZES[open.size]);
-          }
+          if (args.size !== undefined)
+            await pages.resize(id, args.size as SizeName);
           if (args.url !== undefined) {
             await page.open(args.url.trim());
             await page.settle();
@@ -115,13 +135,7 @@ const browserTool = (pages: Pages) =>
                 ].join("\n"),
               },
               ...(also.has("picture")
-                ? [
-                    {
-                      type: "image" as const,
-                      mimeType: "image/png",
-                      data: await page.picture(),
-                    },
-                  ]
+                ? await pictures(id, page, args.part)
                 : []),
             ],
             ...(failed === undefined ? {} : { isError: true as const }),
@@ -134,6 +148,7 @@ const browserTool = (pages: Pages) =>
       }
     },
   });
+};
 
 export function browserGroup({ pages }: { pages: Pages }): ToolGroupEntry {
   const tool = browserTool(pages);

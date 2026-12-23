@@ -1,13 +1,21 @@
 // What is selected in a studio, as a small label: above the message box before it goes with a message, and over the
 // message once it has.
-import type { StudioSelection } from "@workstation/protocol";
+import {
+  PAGE_STUDIO,
+  type StudioSelection,
+  WIDGET_STUDIO,
+} from "@workstation/protocol";
 import { Hint } from "@workstation/ui";
 import { MousePointerClickIcon } from "lucide-react";
 import { useStudios } from "./runtime.ts";
 
 export function SelectionChip({ selection }: { selection: StudioSelection }) {
   const { studio, label, detail } = selection;
-  const name = useStudios().loaded[studio]?.info.name ?? studio;
+  const { loaded } = useStudios();
+  const name =
+    studio === PAGE_STUDIO || studio === WIDGET_STUDIO
+      ? selection.screen
+      : (loaded[studio]?.info.name ?? studio);
   return (
     <Hint
       label={detail === undefined ? name : `${name}\n${detail.slice(0, 600)}`}

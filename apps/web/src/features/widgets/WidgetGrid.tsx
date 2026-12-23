@@ -29,6 +29,7 @@ import {
   useState,
 } from "react";
 import { NamedIcon } from "@/components/NamedIcon.tsx";
+import { PointButton } from "@/features/studios/PointButton.tsx";
 import { useIdle } from "./idle.ts";
 import { layoutOf, movedTo, resized, sized } from "./layout.ts";
 import { WidgetPlaceContext } from "./place.ts";
@@ -206,10 +207,17 @@ export function WidgetGrid({
             </Button>
           </>
         ) : (
-          <Button variant="ghost" size="sm" onClick={() => setArranging(true)}>
-            {layout.length === 0 ? <PlusIcon /> : <SlidersHorizontalIcon />}
-            {layout.length === 0 ? "Add widgets" : "Customize"}
-          </Button>
+          <>
+            {layout.length === 0 ? null : <PointButton />}
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setArranging(true)}
+            >
+              {layout.length === 0 ? <PlusIcon /> : <SlidersHorizontalIcon />}
+              {layout.length === 0 ? "Add widgets" : "Customize"}
+            </Button>
+          </>
         )}
       </div>
       <p aria-live="polite" className="sr-only">

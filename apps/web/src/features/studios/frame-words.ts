@@ -1,5 +1,5 @@
 // What the app and a studio's frame say to each other, over a port only the two of them have.
-import type { StudioInfo } from "@workstation/protocol";
+import type { PagePart, StudioInfo } from "@workstation/protocol";
 
 /** One thing a frame draws. */
 export type StudioPart =
@@ -40,6 +40,8 @@ export type ToFrame =
       part?: StudioPart;
     }
   | { say: "part"; part: StudioPart }
+  /** The person points at things in it, or stops. */
+  | { say: "point"; on: boolean }
   | { say: "look"; look: Look }
   | { say: "studio"; studio: StudioInfo }
   | { say: "event"; type: string; data: unknown }
@@ -77,6 +79,8 @@ export type FromFrame =
   | { say: "open"; screen: string; params?: Record<string, string> }
   | { say: "conversation"; id: number }
   | { say: "select"; selection?: { label: string; detail?: string } }
+  /** What the person pointed at; nothing when they want to stop. */
+  | { say: "picked"; part: PagePart | undefined }
   | { say: "link"; url: string }
   | {
       say: "key";

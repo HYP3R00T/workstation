@@ -26,7 +26,10 @@ export function DrawnPictures({
 }) {
   if (conversationId === undefined) return null;
   const urls = items.flatMap((item) =>
-    item.kind === "toolResult" && item.name === "generate_image"
+    item.kind === "toolResult" &&
+    (item.name === "generate_image" ||
+      // Something the person pointed at, before and after.
+      (item.name === "browser" && (item.images ?? 0) > 1))
       ? Array.from({ length: item.images ?? 0 }, (_, n) =>
           imageUrl(conversationId, item.id, n),
         )

@@ -16,6 +16,7 @@ export * from "./hooks.ts";
 export * from "./machine.ts";
 export * from "./memory.ts";
 export * from "./models.ts";
+export * from "./page.ts";
 export * from "./personalization.ts";
 export * from "./preferences.ts";
 export * from "./projects.ts";

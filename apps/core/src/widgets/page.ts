@@ -29,6 +29,8 @@ const ask=(read)=>{read.path=typeof read.from==="function"?read.from():read.from
 addEventListener("message",(event)=>{if(event.source!==parent)return;const said=event.data;
 for(const [name,value] of Object.entries(said.colors??{}))document.documentElement.style.setProperty(name,value);
 if(said.colors&&!greeted){greeted=true;project=said.project;reads.forEach(ask)}
+if("pick" in said){if(said.code){const script=document.createElement("script");script.textContent=said.code;document.head.append(script)}
+globalThis.workstationPick?.(said.pick?(part)=>tell({part:part??null}):undefined)}
 if("data" in said){data=said.data;for(const listener of heard)listener(data)}
 if(said.read)for(const {path,listener} of reads)if(path===said.read.path)listener(said.read.value)});
 addEventListener("error",(event)=>tell({error:event.message}));

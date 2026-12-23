@@ -66,7 +66,7 @@ So a studio cannot do what only the owner may ([Safety](safety.md)). It can stil
 
 A tool with `action` is something the person can do too, with the same code: a button on a screen (`ctx.actions.Button`), a call from a screen (`ctx.actions.run`), and a command in the palette when it needs no argument. There is no second list of what the person can do, so an agent is never behind. The line at the foot of the window says what came of it.
 
-A screen tells what is open or selected with `ctx.select({ label, detail })`. The label shows over the message box, where the person can take it off, and goes with the next message once; the agent reads the detail in a notice of its own beside the message, as information. Leaving the screen clears it.
+The person can also point at anything on a screen themselves ([Agents](agents.md)). A screen tells what is open or selected with `ctx.select({ label, detail })`. The label shows over the message box, where the person can take it off, and goes with the next message once; the agent reads the detail in a notice of its own beside the message, as information. Leaving the screen clears it.
 
 An agent opens a screen, or moves it with new `params`, with the `studios` tool's `show`. It happens only in a window that has that conversation or that studio in view, and the chat stays beside it.
 

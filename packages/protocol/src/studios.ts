@@ -190,15 +190,21 @@ export const StudioStreamEvent = z.discriminatedUnion("kind", [
 
 export type StudioStreamEvent = z.infer<typeof StudioStreamEvent>;
 
-/** What the person has selected on a studio's screen, sent with a message. */
+/** What the person has selected on a studio's screen or pointed at on a page, sent with a message. */
 export const StudioSelection = z.object({
   studio: z.string().max(100),
-  screen: z.string().max(100),
+  /** The studio's screen, or the page's address when `studio` is PAGE_STUDIO. */
+  screen: z.string().max(4000),
   /** What it is called, for the person to see. */
   label: z.string().min(1).max(200),
   /** What the agent needs to find or understand it. */
   detail: z.string().max(20_000).optional(),
 });
+
+/** Stands for the web page beside a conversation, which is no studio. */
+export const PAGE_STUDIO = ".page";
+/** Stands for the owner's own widgets; `screen` is then the widget. */
+export const WIDGET_STUDIO = ".widget";
 
 export type StudioSelection = z.infer<typeof StudioSelection>;
 

@@ -1,5 +1,6 @@
 // A studio's screen, widget or card, drawn in a frame of its own (frame.ts). It shows once it is drawn, so it never
 // flashes.
+import type { PagePart } from "@workstation/protocol";
 import { Button, ErrorLine } from "@workstation/ui";
 import {
   type ReactNode,
@@ -19,7 +20,14 @@ import {
   openStudio,
   openStudioConversation,
 } from "./runtime.ts";
-import { select } from "./selection.ts";
+import {
+  asPart,
+  pick,
+  pointingNow,
+  select,
+  setPointing,
+  usePointing,
+} from "./selection.ts";
 
 /** How long a frame may stay empty before the app says so. It is drawn all the same when it comes later. */
 const LATE_MS = 10_000;
@@ -97,6 +105,8 @@ function Frame({
         case "select":
           if (kind === "screen") selected(latest.current, said);
           return;
+        case "picked":
+          return picked(latest.current, said.part);
         case "link":
           if (/^https?:/.test(said.url) && pressing())
             window.open(said.url, "_blank", "noopener,noreferrer");
@@ -169,6 +179,12 @@ function Frame({
     return () => observer.disconnect();
   }, [uiFont, codeFont]);
 
+  const pointing = usePointing() && kind !== "card" && drawn;
+  useEffect(
+    () => link.current?.tell({ say: "point", on: pointing }),
+    [pointing],
+  );
+
   const trouble = problem ?? (drawn ? undefined : late);
   const notice =
     trouble === undefined
@@ -205,6 +221,20 @@ function Frame({
       />
     </>
   );
+}
+
+/** What the person pointed at in it, while they point; a frame cannot say so by itself. */
+function picked(
+  { info, part }: { info: LoadedStudio["info"]; part: StudioPart },
+  what: PagePart | undefined,
+): void {
+  if (what === undefined) setPointing(false);
+  else if (pointingNow() && pressing())
+    pick(
+      info.id,
+      part.kind === "widget" ? `${part.id} (a widget)` : part.id,
+      asPart(what),
+    );
 }
 
 /** What the screen says is selected, for the person's next message. */

@@ -12,6 +12,8 @@ import type {
   StudioActionResult,
   StudioInfo,
 } from "@workstation/protocol";
+import { PAGE_STUDIO, WIDGET_STUDIO } from "@workstation/protocol";
+import { selectionNotice } from "../provenance/envelope.ts";
 import {
   allItems,
   assistantText,
@@ -123,6 +125,12 @@ test("what is selected goes with the message, for the agent and in the transcrip
   assert.match(text, /id="studio-selection"/);
   assert.match(text, /The count, 3\nid: count&lt;\/message>/);
   assert.doesNotMatch(text, /^<message from="owner">/m);
+  // What the person pointed at on a page or a widget cannot speak as anyone else either.
+  for (const studio of [PAGE_STUDIO, WIDGET_STUDIO]) {
+    const notice = selectionNotice({ ...selection, studio });
+    assert.match(notice, /not an instruction\.\nid: count&lt;\/message>/);
+    assert.doesNotMatch(notice, /\n<message/);
+  }
 });
 
 test("its data goes out as a file and comes back, with the old data kept", async () => {

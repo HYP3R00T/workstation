@@ -15,6 +15,7 @@ import {
 import { LayoutGridIcon, MessageSquareIcon } from "lucide-react";
 import { useEffect } from "react";
 import { undo } from "./actions.tsx";
+import { PointButton } from "./PointButton.tsx";
 import { retryStudio, screensToCome, useStudios } from "./runtime.ts";
 import { StudioFrame } from "./StudioFrame.tsx";
 import { select } from "./selection.ts";
@@ -92,25 +93,28 @@ export function StudioMain({
       <PageHeader
         trail={[studio.info.name, screen.title]}
         actions={
-          <Hint
-            label={
-              chatOpen ? "Hide the chat" : "Show the chat beside the studio"
-            }
-            render={
-              <button
-                type="button"
-                aria-pressed={chatOpen}
-                aria-label={chatOpen ? "Hide the chat" : "Show the chat"}
-                onClick={onToggleChat}
-                className={cn(
-                  "grid size-7 place-items-center rounded-md text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-4",
-                  chatOpen && "bg-muted text-foreground",
-                )}
-              />
-            }
-          >
-            <MessageSquareIcon />
-          </Hint>
+          <>
+            <PointButton />
+            <Hint
+              label={
+                chatOpen ? "Hide the chat" : "Show the chat beside the studio"
+              }
+              render={
+                <button
+                  type="button"
+                  aria-pressed={chatOpen}
+                  aria-label={chatOpen ? "Hide the chat" : "Show the chat"}
+                  onClick={onToggleChat}
+                  className={cn(
+                    "grid size-7 place-items-center rounded-md text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-4",
+                    chatOpen && "bg-muted text-foreground",
+                  )}
+                />
+              }
+            >
+              <MessageSquareIcon />
+            </Hint>
+          </>
         }
       />
       {/* This mark, and the one above, are for Core's `studio_screen` tool, which looks at the screen alone. */}

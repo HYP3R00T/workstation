@@ -425,7 +425,144 @@
     return at;
   };
 
+  /** The deepest thing at a point of the window. */
+  const at = (x, y) => {
+    let item = document.elementFromPoint(x, y);
+    for (let inside = item; inside?.shadowRoot; item = inside) {
+      inside = inside.shadowRoot.elementFromPoint(x, y);
+      if (inside === null || inside === item) break;
+    }
+    return item ?? undefined;
+  };
+
+  /** The outermost things that lie wholly in an area. */
+  const inArea = ({ x, y, width, height }) => {
+    const fits = [...document.body.querySelectorAll("*")]
+      .slice(0, 5000)
+      .filter((item) => {
+        const box = item.getBoundingClientRect();
+        return (
+          box.width > 1 &&
+          box.height > 1 &&
+          box.left >= x - 2 &&
+          box.top >= y - 2 &&
+          box.right <= x + width + 2 &&
+          box.bottom <= y + height + 2 &&
+          shows(item)
+        );
+      });
+    const all = new Set(fits);
+    return fits.filter((item) => !all.has(item.parentElement)).slice(0, 12);
+  };
+
+  const boxOf = (item) => {
+    const { x, y, width, height } = item.getBoundingClientRect();
+    return { x, y, width, height };
+  };
+
+  /** A CSS path to it that finds it alone, the shortest there is. */
+  const pathOf = (item) => {
+    const root = item.getRootNode();
+    const alone = (path) => {
+      try {
+        return root.querySelectorAll(path).length === 1;
+      } catch {
+        return false;
+      }
+    };
+    const parts = [];
+    for (let here = item; here?.parentElement; here = here.parentElement) {
+      const test = here.getAttribute("data-testid");
+      const own = here.id
+        ? `#${CSS.escape(here.id)}`
+        : test
+          ? `[data-testid=${JSON.stringify(test)}]`
+          : undefined;
+      if (own !== undefined && alone([own, ...parts].join(" > ")))
+        return [own, ...parts].join(" > ");
+      const tag = here.tagName.toLowerCase();
+      const same = [...here.parentElement.children].filter(
+        (one) => one.tagName === here.tagName,
+      );
+      parts.unshift(
+        same.length === 1
+          ? tag
+          : `${tag}:nth-of-type(${same.indexOf(here) + 1})`,
+      );
+      if (alone(parts.join(" > "))) return parts.join(" > ");
+    }
+    return parts.join(" > ") || item.tagName.toLowerCase();
+  };
+
+  const STYLES = [
+    "display",
+    "position",
+    "color",
+    "background-color",
+    "font",
+    "text-align",
+    "padding",
+    "margin",
+    "border",
+    "border-radius",
+    "gap",
+    "overflow",
+    "opacity",
+  ];
+  const DULL = new Set([
+    "0px",
+    "normal",
+    "none",
+    "static",
+    "visible",
+    "1",
+    "start",
+    "rgba(0, 0, 0, 0)",
+    "block",
+    "inline",
+  ]);
+
+  /** What a person points at, for an agent to find it in the code. */
+  const describe = (item) => {
+    const style = getComputedStyle(item);
+    const { width, height } = item.getBoundingClientRect();
+    const tag = item.cloneNode(false).outerHTML.replace(/<\/[^>]*>$/, "");
+    const parents = [];
+    for (
+      let up = item.parentElement;
+      up && parents.length < 4;
+      up = up.parentElement
+    )
+      if (roleOf(up) !== undefined || up.id) parents.push(called(up));
+    return {
+      label: `${called(item)}`,
+      box: boxOf(item),
+      path: pathOf(item),
+      lines: [
+        `Element: ${short(clean(tag), 300)}`,
+        `Path: ${pathOf(item)}`,
+        ...(clean(item.innerText) === ""
+          ? []
+          : [`Words: ${quoted(item.innerText)}`]),
+        `Size: ${Math.round(width)}×${Math.round(height)}, in a window ${innerWidth} wide`,
+        `Style: ${STYLES.map((name) => [name, style.getPropertyValue(name)])
+          .filter(
+            ([, value]) =>
+              value !== "" && !DULL.has(value) && !/^0px none/.test(value),
+          )
+          .map(([name, value]) => `${name}: ${value}`)
+          .join("; ")}`,
+        ...(parents.length === 0 ? [] : [`Inside: ${parents.join(", in ")}`]),
+      ],
+    };
+  };
+
   globalThis.workstationPage = {
+    at,
+    inArea,
+    boxOf,
+    called,
+    describe,
     find,
     /** The lines of the page or a part of it, and what looks broken. */
     view: (from, options) => ({

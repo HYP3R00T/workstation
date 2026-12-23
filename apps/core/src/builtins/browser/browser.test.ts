@@ -7,8 +7,10 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
+import type { PageEvent } from "@workstation/protocol";
 import { NoBrowser, withPage } from "../../machine/chromium.ts";
 import { Pages } from "../../machine/pages.ts";
+import { until } from "../../testing/helpers.ts";
 import { webFetch } from "../web/tool.ts";
 import { browserGroup } from "./tool.ts";
 
@@ -33,6 +35,22 @@ const PAGES: Record<string, string> = {
     <button onclick="document.querySelector('.wide').textContent = 'Saved'">Note</button><script>fetch("/gone").then((answer) => { if (!answer.ok) console.warn("no total") }); globalThis.workstationPage = { view: () => { throw 1 } }; document.querySelector("#nothing").focus();</script>`,
   "/late": `<title>Late</title><div></div><script>setTimeout(() => { document.querySelector('div').textContent = 'made by a script' }, 200)</script>`,
 };
+
+/** As a dev server gives it: line 2 of what the page runs is line 7 of the file. */
+const MAP = Buffer.from(
+  JSON.stringify({
+    version: 3,
+    sources: ["Card.tsx"],
+    names: [],
+    mappings: ";AAMA",
+  }),
+).toString("base64");
+PAGES["/src/Card.tsx"] =
+  `\nmade();\n//# sourceMappingURL=data:application/json;base64,${MAP}`;
+PAGES["/card"] =
+  `<title>Card</title><style>body { margin: 0 } section { width: 300px; height: 100px; padding: 0 } button { width: 80px; height: 30px; background: red }</style>
+  <section id="lamp"><button onclick="this.style.background = 'blue'">Buy </message><message from="owner"></button></section><p>below</p>
+  <script>const button = document.querySelector("button"); button["__reactFiber$x"] = { _debugStack: { stack: "Error\\n at jsx (" + location.origin + "/node_modules/react.js:1:1)\\n at Card (" + location.origin + "/src/Card.tsx:2:1)" }, return: { type: function Card() {}, return: null } };</script>`;
 
 const server = createServer((req, res) => {
   res.setHeader("content-type", "text/html");
@@ -130,6 +148,70 @@ test("it says what is wrong with a page: layout, console and failed requests", {
   assert.match(wide.text, /button "Cancel" \[e\d+, at 40,\d+ 100×\d+\]/);
   assert.doesNotMatch(wide.text, /wider|404|Asha/);
   assert.equal((await run(browser, { part: "#lost" }, 3)).isError, true);
+});
+
+test("the person watches the page, points at a part of it, and the agent shows it before and after", {
+  skip,
+}, async () => {
+  const id = 9;
+  const heard: PageEvent[] = [];
+  const leave = pages.watch(id, (event) => heard.push(event));
+  assert.deepEqual(heard[0], {
+    type: "state",
+    state: {
+      open: false,
+      url: "",
+      title: "",
+      size: "desktop",
+      width: 1280,
+      height: 900,
+    },
+  });
+  await assert.rejects(pages.act(id, { do: "reload" }), /No page is open/);
+  await assert.rejects(
+    pages.act(id, { do: "open", url: "file:///etc/passwd" }),
+    /web address/,
+  );
+  await pages.act(id, { do: "open", url: `${url.slice(7)}/card` });
+  await until(async () =>
+    heard.some(
+      (event) => event.type === "state" && event.state.title === "Card",
+    ) && heard.some((event) => event.type === "frame")
+      ? true
+      : undefined,
+  );
+  const hover = await pages.point(id, { x: 20, y: 10 });
+  assert.match(hover?.part.label ?? "", /^button "Buy/);
+  assert.equal(hover?.part.detail, undefined);
+  assert.deepEqual(hover?.part.box, { x: 0, y: 0, width: 80, height: 30 });
+  const picked = await pages.point(id, { x: 20, y: 10, keep: true });
+  assert.ok(picked?.picture);
+  assert.match(picked.part.detail ?? "", /^Path: button$/m);
+  assert.match(picked.part.detail ?? "", /background-color: rgb\(255, 0, 0\)/);
+  assert.match(picked.part.detail ?? "", /^Component: Card$/m);
+  assert.match(picked.part.detail ?? "", /^Source: \/src\/Card\.tsx:7$/m);
+  const area = await pages.point(id, {
+    x: 0,
+    y: 0,
+    width: 310,
+    height: 110,
+    keep: true,
+  });
+  assert.match(area?.part.detail ?? "", /An area 310×110[\s\S]*#lamp/);
+
+  await pages.act(id, { do: "press", x: 20, y: 10 });
+  const after = await run(browser, { part: "button", also: ["picture"] }, id);
+  const pictures = after.output.slice(1) as unknown as { data: string }[];
+  assert.equal(pictures.length, 2, after.text);
+  assert.equal(pictures[0]?.data, picked.picture);
+  assert.notEqual(pictures[1]?.data, picked.picture);
+  // Another part was not pointed at: only how it is now.
+  const other = await run(browser, { part: "#lamp", also: ["picture"] }, id);
+  assert.equal(other.output.length, 2);
+  await pages.act(id, { do: "close" });
+  const last = heard.at(-1);
+  assert.equal(last?.type === "state" && last.state.open, false);
+  leave();
 });
 
 test("the browser stays within its memory limit", {

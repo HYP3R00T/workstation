@@ -10,12 +10,14 @@ import {
   FolderIcon,
   GitBranchIcon,
   GitForkIcon,
+  GlobeIcon,
   MessagesSquareIcon,
   SlidersHorizontalIcon,
   SquareTerminalIcon,
   XIcon,
 } from "lucide-react";
 import { useEffect, useRef } from "react";
+import { PagePanel } from "@/features/browser/PagePanel.tsx";
 import { FileViewer } from "@/features/files/viewer.tsx";
 import { SetupPanel, type SetupTarget } from "@/features/setup/SetupPanel.tsx";
 import { toggleTerminal, useTerminalOpen } from "@/features/terminal/panel.ts";
@@ -114,6 +116,8 @@ export function Toolbox({
             <FilesTab conversationId={conversationId} files={files} />
           ) : view === "git" ? (
             <GitView repository={repository} />
+          ) : view === "page" ? (
+            <PagePanel key={conversationId} conversationId={conversationId} />
           ) : view === "agents" ? (
             <AgentsTab
               key={conversationId}
@@ -164,6 +168,12 @@ export function Toolbox({
               onClick={() => setView("git")}
             />
           )}
+          <Tool
+            icon={<GlobeIcon />}
+            title="Browser"
+            fact={["the page the agent uses"]}
+            onClick={() => setView("page")}
+          />
           <Tool
             icon={<SquareTerminalIcon />}
             title="Terminal"
@@ -231,6 +241,7 @@ export function Toolbox({
 const TITLES: Record<View, string> = {
   files: "Files",
   git: "Git",
+  page: "Browser",
   agents: "Sub-agents",
   setup: "Setup",
 };

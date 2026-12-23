@@ -60,7 +60,7 @@ export function AttachedRow({
   );
 }
 
-function Removable({
+export function Removable({
   label,
   onRemove,
   children,

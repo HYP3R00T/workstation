@@ -2,7 +2,7 @@
 // can do all the person can: the frame has an origin of its own (`sandbox` without `allow-same-origin`), no sign-in and
 // no network, and only asks the app for what features/studios/frame-words.ts names. The app hands it the studio's
 // bundle, which takes React, the shared UI and the icons from here.
-import type { StudioInfo } from "@workstation/protocol";
+import type { PagePart, StudioInfo } from "@workstation/protocol";
 import type { Component, StudioWebContext } from "@workstation/studio-api";
 import { ErrorBoundary, errorReports, TooltipProvider } from "@workstation/ui";
 import {
@@ -13,6 +13,8 @@ import {
 } from "react";
 import { createRoot } from "react-dom/client";
 import "./storage.ts";
+import "@workstation/protocol/in-page";
+import "@workstation/protocol/in-page-pick";
 import "@/styles/index.css";
 import type {
   FromFrame,
@@ -23,6 +25,10 @@ import type {
 import { useAppliedFonts } from "@/lib/fonts.ts";
 import { type App, contextOf } from "./context.ts";
 import { pageTools } from "./page.ts";
+
+declare const workstationPick: (
+  picked: ((part: PagePart | undefined) => void) | undefined,
+) => void;
 
 type Drawn = {
   studio: StudioInfo;
@@ -265,6 +271,10 @@ window.addEventListener("message", (event) => {
         return;
       case "part":
         return draw({ part: data.part });
+      case "point":
+        return workstationPick(
+          data.on ? (part) => say({ say: "picked", part }) : undefined,
+        );
       case "look":
         wear(data.look);
         return draw({ look: data.look });

@@ -2,15 +2,27 @@
 // (widgets/page.ts and http/apart.ts in Core). The frame is given its data, the theme's colours and what it asks to
 // read of Workstation (widget-reads.ts), and hands back what the person did in it. An answer or a link counts only while
 // the person is really pressing something, so a page cannot send or open any by itself.
-import type { OwnWidget } from "@workstation/protocol";
+import { type OwnWidget, WIDGET_STUDIO } from "@workstation/protocol";
+import inPage from "@workstation/protocol/in-page?raw";
+import inPagePick from "@workstation/protocol/in-page-pick?raw";
 import type { StudioWidgetProps } from "@workstation/studio-api";
 import { Button } from "@workstation/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { readable } from "@/features/studios/frame-paths.ts";
+import {
+  asPart,
+  pick,
+  pointingNow,
+  setPointing,
+  usePointing,
+} from "@/features/studios/selection.ts";
 import { call } from "@/lib/api.ts";
 import { setIdle } from "./idle.ts";
 import { useWidgetData, useWidgetState, widgetPath } from "./surfaces.ts";
 import { go, useWidgetReads } from "./widget-reads.ts";
+
+/** Added to a widget's page once the person points at things in it. */
+const PICKER = `${inPage}\n${inPagePick}`;
 
 const COLORS = [
   "foreground",
@@ -155,6 +167,7 @@ function Frame({
         read?: unknown;
         open?: unknown;
         idle?: unknown;
+        part?: unknown;
       };
       if (said.ready) setReady(true);
       if (said.error !== undefined)
@@ -168,7 +181,10 @@ function Frame({
         } catch (error) {
           setNote({ text: (error as Error).message, failed: true });
         }
+      if (said.part === null) setPointing(false);
       if (!navigator.userActivation.isActive) return;
+      if (said.part && pointingNow())
+        pick(WIDGET_STUDIO, id, asPart(said.part));
       if (typeof said.open === "string") {
         const problem = go(said.open, [
           ...known(),
@@ -195,6 +211,13 @@ function Frame({
   useEffect(() => {
     if (ready) tell({ colors: themeColors(), project: projectId });
   }, [ready, theme, projectId, tell]);
+  const pointing = usePointing();
+  const taught = useRef(false);
+  useEffect(() => {
+    if (!ready || (!pointing && !taught.current)) return;
+    tell({ pick: pointing, ...(taught.current ? {} : { code: PICKER }) });
+    taught.current = true;
+  }, [ready, pointing, tell]);
   useEffect(() => {
     if (ready && data !== undefined) tell({ data });
   }, [ready, data, tell]);

@@ -4,9 +4,12 @@ import type { ProviderState, Workspace } from "@workstation/protocol";
 import { Button, ErrorLine, IconButton } from "@workstation/ui";
 import { ArrowUpIcon, PlusIcon } from "lucide-react";
 import { useRef, useState } from "react";
+import { Removable } from "@/features/chat/AttachedRow.tsx";
 import { type Attached, readImage } from "@/features/chat/composer-images.ts";
 import { ModelControl } from "@/features/models/ModelControl.tsx";
 import { settingOf } from "@/features/models/ThinkingPicker.tsx";
+import { SelectionChip } from "@/features/studios/SelectionChip.tsx";
+import { dropSelection, useSelection } from "@/features/studios/selection.ts";
 import { call } from "@/lib/api.ts";
 
 /** The composer on the horizon: a message to Athena. Enter hands it to her and opens her conversation. */
@@ -21,6 +24,7 @@ export function HomeComposer({
 }) {
   const [text, setText] = useState("");
   const [images, setImages] = useState<Attached[]>([]);
+  const selection = useSelection();
   const picker = useRef<HTMLInputElement>(null);
   const [sending, setSending] = useState(false);
   const [problem, setProblem] = useState<string>();
@@ -39,12 +43,14 @@ export function HomeComposer({
         clientId: crypto.randomUUID(),
         text: message,
         ...(attached.length === 0 ? {} : { images: attached }),
+        ...(selection === undefined ? {} : { selection }),
       },
     );
     setSending(false);
     if (failed !== undefined) return setProblem(failed);
     setText("");
     setImages([]);
+    dropSelection();
     onOpen(coordinator);
   };
   return (
@@ -64,6 +70,13 @@ export function HomeComposer({
           }}
           className="block max-h-[40svh] min-h-14 w-full resize-none bg-transparent px-2 py-1.5 text-sm outline-none field-sizing-content placeholder:text-muted-foreground"
         />
+        {selection === undefined ? null : (
+          <div className="px-2 pb-1.5">
+            <Removable label="Leave out the selection" onRemove={dropSelection}>
+              <SelectionChip selection={selection} />
+            </Removable>
+          </div>
+        )}
         {images.length === 0 ? null : (
           <div className="flex flex-wrap gap-1.5 px-2 pb-1.5">
             {images.map((image, index) => (

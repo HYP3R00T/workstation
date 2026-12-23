@@ -9,6 +9,7 @@ import { filesRoutes } from "./routes/files.ts";
 import { hooksRoutes } from "./routes/hooks.ts";
 import { machineRoutes } from "./routes/machine.ts";
 import { modelsRoutes } from "./routes/models.ts";
+import { pagesRoutes } from "./routes/pages.ts";
 import { projectsRoutes } from "./routes/projects.ts";
 import { repositoriesRoutes } from "./routes/repositories.ts";
 import { schedulesRoutes } from "./routes/schedules.ts";
@@ -42,6 +43,7 @@ export function apiRoutes(
     sessionsRoutes,
     workspaceRoutes,
     filesRoutes,
+    pagesRoutes,
     schedulesRoutes,
     switchesRoutes,
     hooksRoutes,
