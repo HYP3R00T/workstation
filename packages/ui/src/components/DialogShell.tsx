@@ -47,6 +47,8 @@ export function DialogShell({
 }) {
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
+    // A dialog opened from another is inside its form for React, which would submit that one too.
+    event.stopPropagation();
     void onSubmit?.();
   };
 
