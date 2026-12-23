@@ -16,6 +16,10 @@ export const Preview = z.object({
 });
 export type Preview = z.infer<typeof Preview>;
 
+/** What the owner is told before a second Workstation of theirs starts. */
+export const COPY_GETS =
+  "It gets your model sign-ins and spends from your plans. Agents wrote its code, so it could read those sign-ins. Your other sign-ins, secrets and service keys stay out.";
+
 /** `GET /api/previews`, and the folders a new one can be made from. */
 export const PreviewList = z.object({
   previews: z.array(Preview),

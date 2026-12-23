@@ -4,7 +4,7 @@
 import { spawn } from "node:child_process";
 import { homedir } from "node:os";
 import { createInterface } from "node:readline/promises";
-import { PROTOCOL_VERSION } from "@workstation/protocol";
+import { COPY_GETS, PROTOCOL_VERSION } from "@workstation/protocol";
 import { systemProgram } from "../fence/system-programs.ts";
 import { isApp, pageOf, startApp } from "../lifecycle/app.ts";
 import { loginLink, tellWeb } from "../lifecycle/client.ts";
@@ -336,6 +336,7 @@ async function run(): Promise<void> {
       }
       if (!whole && !webIsOn(home.root))
         return fail("The browser version is off: workstation web on");
+      if (whole && !(await ask(`${COPY_GETS} Start it?`))) return;
       if (!json) say("Making it. The first time takes some minutes.");
       const link = await makePreview(rest[0], whole ? "core" : "page");
       if (!json && show(link)) return say("Opened.");

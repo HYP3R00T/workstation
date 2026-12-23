@@ -80,7 +80,8 @@ export async function startCopy(
     });
   const said = await script(place, [
     ...["start", "--tree", folder],
-    ...(place.mine ? [] : ["--copied"]),
+    // Their page or command told them (COPY_GETS in the protocol).
+    place.mine ? "--agreed" : "--copied",
   ]);
   if (said.ok === true) return;
   await dropCopy(place);

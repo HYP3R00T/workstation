@@ -1,10 +1,11 @@
 // Preferences › About, trying a change to Workstation before it is in the one that runs: what is made now, opening it,
 // and making one from a folder of source. Core makes them (apps/core/src/previews).
-import type {
-  Preview,
-  PreviewLink,
-  PreviewList,
-  StartPreview,
+import {
+  COPY_GETS,
+  type Preview,
+  type PreviewLink,
+  type PreviewList,
+  type StartPreview,
 } from "@workstation/protocol";
 import {
   Button,
@@ -15,6 +16,7 @@ import {
 } from "@workstation/ui";
 import { EyeIcon, ServerIcon, XIcon } from "lucide-react";
 import { useState } from "react";
+import { ConfirmDialog, type ConfirmSpec } from "@/components/dialogs.tsx";
 import { Fact } from "@/components/settings/DeclaredRows.tsx";
 import { call, request } from "@/lib/api.ts";
 import { useFetched } from "@/lib/use-fetched.ts";
@@ -36,6 +38,7 @@ export function Previews() {
   const { value, reload } = useFetched<PreviewList>("/api/previews", 2000);
   const [problem, setProblem] = useState<string>();
   const [link, setLink] = useState<string>();
+  const [asking, setAsking] = useState<ConfirmSpec>();
   if (value === undefined) return null;
   const { previews, folders } = value;
   if (previews.length === 0 && folders.length === 0) return null;
@@ -43,7 +46,7 @@ export function Previews() {
     setProblem(await work);
     reload();
   };
-  const start = (body: StartPreview) =>
+  const start = (body: StartPreview): undefined =>
     void act(call("POST", "/api/previews", body));
   const open = async (id: string) => {
     // Opened at once, as a browser holds back a window that comes later.
@@ -110,7 +113,14 @@ export function Previews() {
                 <Button
                   variant="outline"
                   size="sm"
-                  onClick={() => start({ folder, kind: "core" })}
+                  onClick={() =>
+                    setAsking({
+                      title: `Start a copy from ${nameOf(folder)}?`,
+                      description: COPY_GETS,
+                      confirm: "Start",
+                      run: async () => start({ folder, kind: "core" }),
+                    })
+                  }
                 >
                   <ServerIcon />
                   Whole copy
@@ -122,6 +132,7 @@ export function Previews() {
           </Fact>
         ))}
       </SettingsGroup>
+      <ConfirmDialog spec={asking} onClose={() => setAsking(undefined)} />
       {problem === undefined ? null : (
         <p className="text-sm text-destructive">{problem}</p>
       )}
