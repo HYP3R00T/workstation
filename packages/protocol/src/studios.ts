@@ -234,10 +234,35 @@ export const AddOnLook = z.object({
 
 export type AddOnLook = z.infer<typeof AddOnLook>;
 
-/** `POST /api/add-ons/look` */
-export const LookAtLink = z.object({ link: z.string().min(1).max(2000) });
+/**
+ * `POST /api/add-ons/look`: a look at what is behind a link, or the choices where the repository holds several. It answers
+ * 404 for a repository that is not there or private.
+ */
+export const LookAtLink = z.object({
+  link: z.string().min(1).max(2000),
+  /** One of the choices. */
+  folder: z.string().max(400).optional(),
+  /** The person's yes to using their own git sign-in for this repository, also when it is updated. */
+  signIn: z.boolean().optional(),
+});
 
 export type LookAtLink = z.infer<typeof LookAtLink>;
+
+/** One of several add-ons in a repository, in its own words. */
+export const AddOnChoice = z.object({
+  folder: z.string(),
+  name: z.string(),
+  description: z.string(),
+});
+
+export type AddOnChoice = z.infer<typeof AddOnChoice>;
+
+/** `GET` and `PUT /api/add-ons`: the repositories the person keeps a list of, each a link. */
+export const AddOnList = z.object({
+  repositories: z.array(z.string().min(1).max(2000)).max(200),
+});
+
+export type AddOnList = z.infer<typeof AddOnList>;
 
 /** `POST /api/add-ons`: the person's yes to what they were shown. */
 export const InstallAddOn = z.object({ mark: z.string() });

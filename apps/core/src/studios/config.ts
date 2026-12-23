@@ -27,11 +27,14 @@ const Stored = z.object({
         url: z.string(),
         ref: z.string().optional(),
         path: z.string().optional(),
+        signIn: z.literal(true).optional(),
         commit: z.string(),
         tree: z.string(),
       }),
     )
     .default({}),
+  /** The repositories with add-ons they keep a list of, each a link as they gave it. */
+  repositories: z.array(z.string()).default([]),
 });
 
 type Installed = Source & { commit: string; tree: string };
@@ -87,7 +90,7 @@ export class StudioConfig {
       ? undefined
       : ({
           ...from,
-          ...given({ ref: from.ref, path: from.path }),
+          ...given({ ref: from.ref, path: from.path, signIn: from.signIn }),
         } as Installed);
   }
 
@@ -104,11 +107,20 @@ export class StudioConfig {
       others;
     await this.#save({
       folders: this.#stored.folders,
+      repositories: this.#stored.repositories,
       enabled: without(this.#stored.enabled),
       madeIn: without(this.#stored.madeIn),
       settings: without(this.#stored.settings),
       installed: without(this.#stored.installed),
     });
+  }
+
+  get repositories(): readonly string[] {
+    return this.#stored.repositories;
+  }
+
+  async setRepositories(repositories: string[]): Promise<void> {
+    await this.#save({ ...this.#stored, repositories });
   }
 
   /** What was set of a studio's settings, by key; its secrets are not here. */

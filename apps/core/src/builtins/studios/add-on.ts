@@ -5,6 +5,7 @@ import { STUDIO_PARTS } from "@workstation/protocol";
 import type { Context } from "../../engine/chord-context.ts";
 import type { ToolExecutionApi } from "../../engine/durable.ts";
 import { barred } from "../../fence/network.ts";
+import { RequestError } from "../../shared/errors.ts";
 import type { AddOns } from "../../studios/add-ons.ts";
 import { askPerson, WAITING } from "../agree.ts";
 
@@ -71,10 +72,17 @@ export async function installAddOn(
     return { refused: "What was looked at is gone. Start again." };
   if (look === undefined) {
     const reach = (host: string) => barred(api.env?.cwd, host);
-    look =
+    const found =
       "link" in from
-        ? await addOns.look(from.link, reach)
+        ? await addOns.look(from, reach).catch((error) => {
+            // Not there without a sign-in.
+            if (error instanceof RequestError && error.status === 404)
+              return `${error.message} If it is private, the person can add it in Preferences, Studios, with their own git sign-in.`;
+            throw error;
+          })
         : await addOns.lookForUpdate(from.id, reach);
+    if (typeof found === "string") return { refused: found };
+    look = found;
     if (look === undefined) return { said: "It is up to date." };
     await api.memo(MARK, look.mark, context);
   }

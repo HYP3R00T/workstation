@@ -145,7 +145,9 @@ A studio may draw its own tools' calls in the chat with `ctx.cards.tool(name, Co
 
 An add-on someone shares is installed from its link: a git repository, or a folder in one (`link.ts`, `add-ons.ts`), in Preferences, Studios or with the `studios` tool. It is fetched into a temporary folder and its files are read out of git's own store, so nothing is checked out and none of it runs. The person sees what it brings and asks for, and their yes puts those very files in the studio folder, whatever is behind the link by then. An update is only looked for when asked. It shows what it newly asks for and every changed line, and takes the place of the old folder, which moves to `.replaced/`. Removing one deletes its settings and keys, puts its code and data aside in the same way, and takes back where its tools were switched on. Its project and conversations stay.
 
-- Only `https` works, without a name or password, and git follows no redirect, asks for no sign-in and reads nobody's git settings. So a private repository is out of reach. An agent's look is held to the sites of its project.
+- Only `https` works, without a name or password in the link, and git follows no redirect and reads nobody's git settings. An agent's look is held to the sites of its project.
+- A private repository is read with the person's own git sign-in, and only after they say so in Preferences, for that repository and its updates (`git-sign-in.ts`). It is asked of git when needed and never kept, goes to the repository's own site only, and an agent's look at a new link never uses it.
+- A repository with several add-ons, each in a folder, lets the person choose. So one repository can be a catalog. The person can keep a list of repositories, which is `repositories` in `settings/studios.json`. Workstation brings no list of its own.
 - A symbolic link, another repository inside it, or a name that leads out of its folder refuses the whole. So do more than 3,000 files or 50 MB.
 - What a package would run when it is installed is never run, and its packages are not fetched: an add-on brings what it needs. The look says when it does not.
 - One that has the ID of a studio that is there is refused. Data, settings and keys left by an earlier one of its ID do not go to it.
@@ -154,4 +156,4 @@ What this leaves open: a yes is to code the person may not have read. It is held
 
 ## Not built
 
-A catalog to choose from, private repositories, and add-ons that bring picture models.
+Add-ons that bring picture models.

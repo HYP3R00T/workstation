@@ -4,6 +4,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import {
+  AddOnList,
   DoStudioAction,
   InstallAddOn,
   LookAtLink,
@@ -16,6 +17,7 @@ import {
 } from "@workstation/protocol";
 import { RequestError } from "../../shared/errors.ts";
 import type { StudioHost } from "../../studios/host.ts";
+import { SeveralAddOns } from "../../studios/link.ts";
 import type { HttpOptions } from "../handler.ts";
 import { type Api, type Call, have } from "../router.ts";
 import { readJson } from "../wire.ts";
@@ -27,7 +29,16 @@ export function studiosRoutes({ on, options }: Api): void {
     studios().setFolders((await c.body(SetStudioFolders)).folders),
   );
   on("POST", "/api/add-ons/look", async (c) =>
-    studios().addOns.look((await c.body(LookAtLink)).link),
+    studios()
+      .addOns.look(await c.body(LookAtLink))
+      .catch((error) => {
+        if (error instanceof SeveralAddOns) return { choices: error.choices };
+        throw error;
+      }),
+  );
+  on("GET", "/api/add-ons", () => studios().addOns.list);
+  on("PUT", "/api/add-ons", async (c) =>
+    studios().addOns.setList(await c.body(AddOnList)),
   );
   on("POST", "/api/add-ons", async (c) =>
     studios().addOns.install((await c.body(InstallAddOn)).mark),

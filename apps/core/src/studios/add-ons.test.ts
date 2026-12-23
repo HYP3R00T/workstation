@@ -81,7 +81,7 @@ const listed = async () =>
 const place = (id: string) => join(s.core.data.studioCode, id);
 const refused = async (link: string, why: RegExp) => {
   const { status, body } = await look(link);
-  assert.equal(status, 400);
+  assert.ok(status === 400 || status === 404);
   assert.match(body.error ?? "", why);
 };
 
@@ -418,10 +418,12 @@ test("an agent's install, update and removal each wait for the person's yes to w
 test("what is no add-on, or not there, says so", async () => {
   const { link } = await repository("many", {
     "one/studio.json": manifest("one"),
-    "two/studio.json": manifest("two"),
   });
-  await refused(link, /These folders have one: one, two/);
   assert.equal((await look(`${link}#one`)).body.id, "one");
+  await refused(
+    (await repository("bare", { "a.txt": "a" })).link,
+    /it has no studio.json/,
+  );
   await refused(`file://${join(base, "nowhere")}`, /no such repository/);
   await refused(
     (

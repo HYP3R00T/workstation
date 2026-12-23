@@ -19,7 +19,13 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
-import type { AddOnChange, AddOnLook, StudioInfo } from "@workstation/protocol";
+import type {
+  AddOnChange,
+  AddOnList,
+  AddOnLook,
+  LookAtLink,
+  StudioInfo,
+} from "@workstation/protocol";
 import type { StudioManifest } from "@workstation/studio-api";
 import { fenceState } from "../fence/fence.ts";
 import { withFile, within } from "../fence/guard.ts";
@@ -36,6 +42,7 @@ import {
   fetchSource,
   type LinkFile,
   type Source,
+  sameFolder,
   sourceOf,
   treeOf,
 } from "./link.ts";
@@ -101,9 +108,31 @@ export class AddOns {
     this.#installed(id);
   }
 
+  /** The repositories the owner keeps a list of. */
+  get list(): AddOnList {
+    return { repositories: [...this.#port.config.repositories] };
+  }
+
+  async setList({ repositories }: AddOnList): Promise<AddOnList> {
+    const kept = new Map<string, string>();
+    for (const link of repositories) {
+      const { url, ref = "", path = "" } = sourceOf(link, this.#port.files);
+      const key = [url.toLowerCase(), ref, path].join(" ");
+      if (!kept.has(key)) kept.set(key, link.trim());
+    }
+    await this.#port.config.setRepositories([...kept.values()]);
+    return this.list;
+  }
+
   /** What is behind a link. Nothing is put in place. */
-  async look(link: string, reach?: Reach): Promise<AddOnLook> {
-    const source = sourceOf(link, this.#port.files);
+  async look(
+    { link, folder, signIn }: LookAtLink,
+    reach?: Reach,
+  ): Promise<AddOnLook> {
+    const source: Source = {
+      ...sourceOf(link, this.#port.files),
+      ...given({ path: sameFolder(folder), signIn: signIn || undefined }),
+    };
     const got = await this.#fetch(source, reach);
     const { manifest, notes } = await readAt(got.files);
     const { id } = manifest;
