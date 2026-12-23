@@ -1,20 +1,28 @@
 // Shows a Workstation's page in a window's web contents: signs in, does so once more when Core says the sign-in is gone,
 // and notices when Core is no longer there.
+import { get } from "node:http";
 import type { Session, WebContents } from "electron";
-import { pageAt } from "./arguments.ts";
+import { frameOf, pageAt } from "./arguments.ts";
 import { signInLink } from "./command.ts";
 
 /** How long Core may be away before that is more than a restart. */
 const GONE_AFTER_MS = 15_000;
 
+/** Whether a Workstation shows a page at an address. At a changed page's that has ended, Core still answers: 404. */
 const answers = (origin: string): Promise<boolean> =>
-  // By number: Node may not know the names that browsers find on this computer.
-  fetch(`http://127.0.0.1:${new URL(origin).port}`, {
-    signal: AbortSignal.timeout(3000),
-  }).then(
-    () => true,
-    () => false,
-  );
+  new Promise((done) => {
+    const { host, port } = new URL(origin);
+    // By number: Node may not know the names that browsers find on this computer.
+    const asked = get(
+      { host: "127.0.0.1", port, headers: { host }, timeout: 3000 },
+      (answer) => {
+        answer.resume();
+        done(answer.statusCode !== 404 || frameOf(origin) === undefined);
+      },
+    );
+    asked.once("timeout", () => asked.destroy());
+    asked.once("error", () => done(false));
+  });
 
 export class CorePage {
   origin: string | undefined;
@@ -97,6 +105,7 @@ export class CorePage {
 
   #listen(session: Session): void {
     session.webRequest.onCompleted(({ url, statusCode, method }) => {
+      if (this.#entered && statusCode === 404) void this.#mayHaveEnded(url);
       if (this.origin === undefined || !url.startsWith(`${this.origin}/api/`))
         return;
       this.#back();
@@ -123,6 +132,18 @@ export class CorePage {
           this.#onProblem(new Error("Workstation no longer answers."));
       }, GONE_AFTER_MS);
     });
+  }
+
+  #asking = false;
+  /** A preview's page gets 404 for many things, also as it likes: whether the preview is there is asked apart. */
+  async #mayHaveEnded(url: string): Promise<void> {
+    const { origin } = this;
+    if (origin === undefined || this.#asking) return;
+    if (![origin, frameOf(origin)].includes(new URL(url).origin)) return;
+    this.#asking = true;
+    const lives = await answers(origin);
+    this.#asking = false;
+    if (!lives) this.#onProblem(new Error("This preview has ended."));
   }
 
   #back(): void {

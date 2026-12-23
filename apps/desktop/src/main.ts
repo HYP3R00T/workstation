@@ -48,7 +48,6 @@ function open(place: Place): void {
   }
   const made = new CoreWindow(place, open);
   windows.set(place.address, made);
-  sayRunning(VERSION);
   made.window.once("closed", () => {
     windows.delete(place.address);
     if (isQuitting) app.quit();
@@ -180,6 +179,8 @@ function begin(place: Place): void {
     return;
   }
   tidy();
+  // At once: `workstation desktop close` must find it, also while its first window is still being made.
+  sayRunning(VERSION);
   app.on(
     "second-instance",
     (_event, _args, _folder, said) => void openAsked(placeOf(said)),
