@@ -37,6 +37,7 @@ import {
   resolveHome,
   writePrivateFile,
 } from "../storage/home.ts";
+import { allLeft, leftOf } from "./left.ts";
 import { alive } from "./swap.ts";
 
 const FORCE_AFTER_MS = 8000;
@@ -274,10 +275,11 @@ export async function installDesktop(
     renameSync(fresh, folder);
     point(current, folder);
     await launch(home, part);
-    // The one from before is what going back needs, and one that is open may be older still.
-    const open = openFolder(home);
+    // The one from before is what going back needs, also from a trial, and one that is open may be older still.
+    const left = allLeft(leftOf(appAt(home.app))).map(({ desktop }) => desktop);
+    const keep = [folder, before, openFolder(home)];
     for (const name of readdirSync(versions))
-      if (![folder, before, open].includes(join(versions, name)))
+      if (!keep.includes(join(versions, name)) && !left.includes(name))
         rmSync(join(versions, name), { recursive: true, force: true });
     return part;
   } finally {

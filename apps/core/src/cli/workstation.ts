@@ -2,6 +2,7 @@
 // package Core is in, and needs no running Core for what starts, stops, tells or goes back. Its words are what the
 // owner reads: few, and what to do next. With `--json` each line is an object, for a program: docs/designs/parts.md.
 import { spawn } from "node:child_process";
+import { accessSync, constants } from "node:fs";
 import { homedir } from "node:os";
 import { createInterface } from "node:readline/promises";
 import { COPY_GETS, PROTOCOL_VERSION } from "@workstation/protocol";
@@ -19,6 +20,7 @@ import {
   removeDesktop,
   runningDesktop,
 } from "../lifecycle/desktop.ts";
+import { trialOf } from "../lifecycle/left.ts";
 import { memoryOf } from "../lifecycle/memory.ts";
 import { type Running, runningCore, stopCore } from "../lifecycle/swap.ts";
 import { appAt, CODE, packageIn, versionAt } from "../storage/app.ts";
@@ -38,6 +40,8 @@ workstation preview stop
 workstation chat ["message"] talk with Athena here
 workstation update [commit]
 workstation back [--data]    the version from before, and the data from then
+workstation try [branch]     try a version, with a way back; without one, what is checked out
+workstation keep             keep the version you try
 workstation backup
 workstation restore <file>
 workstation uninstall        your data stays`;
@@ -169,6 +173,7 @@ async function ask(question: string): Promise<boolean> {
 function status(): void {
   const now = versionAt(app, "current");
   const before = versionAt(app, "previous");
+  const trial = trialOf(app) !== undefined;
   const desktop = installedDesktop(home);
   const window = runningDesktop(home);
   const web = webIsOn(home.root);
@@ -179,6 +184,7 @@ function status(): void {
     core: {
       installed: now?.version,
       commit: now?.commit,
+      trial,
       running: core !== undefined,
       ...(core && { pid: core.pid, url: core.url, from: core.cwd, memory }),
     },
@@ -227,8 +233,59 @@ function status(): void {
         desktop?.version,
       ),
       ...(before === undefined ? [] : [`\nBefore: ${label(before)}`]),
+      ...(trial ? ["On trial: workstation keep, or workstation back"] : []),
     ].join("\n"),
     seen,
+  );
+}
+
+/** What agents run can read the app and change none of it: said in words before anything is tried. */
+function mayMove(): boolean {
+  try {
+    accessSync(app.root, constants.W_OK);
+    return true;
+  } catch {
+    fail(
+      versionAt(app, "current") === undefined
+        ? "Workstation is not installed."
+        : "Only the owner can do this, in a terminal of their own or in Workstation.",
+    );
+    return false;
+  }
+}
+
+const count = (many: number, what: string) =>
+  `${many} ${what}${many === 1 ? "" : "s"}`;
+
+/** Says what a trial would bring and asks; the commit, once the owner said yes. */
+async function askToTry(want?: string): Promise<string | undefined> {
+  const { planTrial } = await import("../lifecycle/trial.ts");
+  const plan = await planTrial(home, want);
+  const lines = [
+    `${plan.branch}, ${plan.commit.slice(0, 7)}: ${count(plan.subjects.length, "change")} to what runs now.`,
+    // Agents write these, so nothing in them may move the cursor.
+    ...plan.subjects
+      .slice(0, 10)
+      .map((subject) => `  ${subject.replace(/\p{Cc}/gu, " ")}`),
+    ...(plan.subjects.length > 10
+      ? [`  and ${plan.subjects.length - 10} more`]
+      : []),
+    ...(plan.lacks
+      ? [`${count(plan.lacks, "change")} that run now are not in it.`]
+      : []),
+    ...(plan.uncommitted ? ["What is not committed is left out."] : []),
+    "It is built first, for some minutes. Then your data is backed up and Workstation restarts: running answers get 90 seconds, and longer ones go on after it.",
+  ];
+  return (await ask(`${lines.join("\n")}\nTry it?`)) ? plan.commit : undefined;
+}
+
+/** Says what going back from a trial costs and asks. Without a trial there is nothing to ask. */
+async function askToGoBack(withData: boolean): Promise<boolean> {
+  const { asideText, wayBack } = await import("../lifecycle/trial.ts");
+  const way = await wayBack(home);
+  if (way === undefined) return true;
+  return ask(
+    `${asideText({ ...way, data: way.data || withData })}\nGo back to ${way.to.slice(0, 7)}?`,
   );
 }
 
@@ -381,9 +438,21 @@ async function run(): Promise<void> {
     }
     case "install":
       return install();
+    case "try": {
+      if (!mayMove() || elsewhere(core)) return;
+      const commit = await askToTry(rest[0]);
+      if (commit === undefined) return;
+      pass(command, commit);
+      if (json) process.argv.push("--json");
+      return void (await import("./update.ts"));
+    }
     case "back":
+    case "keep":
     case "update":
-      pass(...(command === "back" ? [command] : []), ...rest);
+      if (!mayMove()) return;
+      if (command === "back" && !(await askToGoBack(rest.includes("--data"))))
+        return;
+      pass(...(command === "update" ? [] : [command]), ...rest);
       if (json) process.argv.push("--json");
       return void (await import("./update.ts"));
     case "restart":

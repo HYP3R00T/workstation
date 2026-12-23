@@ -9,6 +9,8 @@ export type Finished = {
   subjects: string[];
   /** Whether it has all of the running version and more. */
   newer: boolean;
+  /** How many changes of the running version it does not have. */
+  lacks: number;
 };
 
 /** The remote branch that `branch` follows, freshly fetched, when it is ahead of it. */
@@ -61,5 +63,25 @@ export async function finished(
             () => true,
           ),
       )));
-  return { commit, branch, subjects: log === "" ? [] : log.split("\n"), newer };
+  const lacks =
+    now === undefined || newer
+      ? 0
+      : await git(repo, ["rev-list", "--count", `${commit}..${now}`]).then(
+          Number,
+          () => 0,
+        );
+  return {
+    ...{ commit, branch, newer, lacks },
+    subjects: log === "" ? [] : log.split("\n"),
+  };
+}
+
+/** What to say when a branch brings no update: that is also so after the owner kept a version that is not in it yet. */
+export function noUpdate({ branch, lacks, subjects }: Finished): string {
+  if (lacks === 0) return "Already up to date.";
+  const changes = (count: number) =>
+    `${count} ${count === 1 ? "change" : "changes"}`;
+  return subjects.length === 0
+    ? `Already up to date. ${branch} does not have ${changes(lacks)} that run here yet.`
+    : `${branch} has ${changes(subjects.length)} for you, but not ${changes(lacks)} that run here. To move anyway: workstation update ${branch}`;
 }

@@ -2,15 +2,17 @@
 // Core, and so does an agent's request once the owner said yes. By hand it is `workstation update`, or
 // `workstation back`; from the folder of source it installs the app (mise run app:install).
 //
-//   node apps/core/src/cli/update.ts [commit | branch | back] [--data] [--json] [--home <machine folder>]
+//   node apps/core/src/cli/update.ts [commit | branch | back | keep | try <commit>] [--data] [--json] [--home <machine folder>]
 //
 // Each run appends one JSON line to `<home>/core/updates.jsonl` and prints it. One update runs at a time.
 import { appendFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
+import type { Report } from "../lifecycle/desktop.ts";
 import { oneAtATime } from "../lifecycle/lock.ts";
 import { type Outcome, tail } from "../lifecycle/swap.ts";
-import { goBack, update } from "../lifecycle/update.ts";
+import { keepTrial } from "../lifecycle/trial.ts";
+import { goBack, tryVersion, update } from "../lifecycle/update.ts";
 import { resolveHome } from "../storage/home.ts";
 
 const { values, positionals } = parseArgs({
@@ -30,12 +32,16 @@ mkdirSync(home.core, { recursive: true });
 const outcome = await oneAtATime<Outcome>(
   join(home.core, "update.lock"),
   { ok: false, step: "start", detail: "An update is running." },
-  () =>
-    positionals[0] === "back"
-      ? goBack(home, values.data)
-      : update(home, positionals[0], undefined, (step, done, total) => {
-          if (values.json) console.log(JSON.stringify({ step, done, total }));
-        }),
+  () => {
+    const report: Report = (step, done, total) => {
+      if (values.json) console.log(JSON.stringify({ step, done, total }));
+    };
+    const [what, commit] = positionals;
+    if (what === "back") return goBack(home, values.data);
+    if (what === "keep") return keepTrial(home);
+    if (what === "try") return tryVersion(home, commit, report);
+    return update(home, what, undefined, report);
+  },
 ).catch(
   (error): Outcome => ({ ok: false, step: "error", detail: tail(error) }),
 );

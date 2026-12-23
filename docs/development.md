@@ -30,6 +30,7 @@ Mise tasks are the front door. Run `mise tasks` to list them.
 - `mise run server:core` starts Core alone, at <http://127.0.0.1:7432>, and restarts it when a file changes.
 - `mise run server:web` starts the web UI dev server alone, at <http://127.0.0.1:5174>. It passes `/api` and `/login` to Core.
 - `mise run app:install` installs Workstation from the newest commit on `main`, or one you name. From then on it has a command of its own, `workstation`, and nothing here runs it. See [The app and its parts](designs/parts.md).
+- `workstation try <branch>` runs a branch as the installed app until you keep it or go back. See [Trying a version](designs/data-and-settings.md#trying-a-version).
 - `apps/desktop` holds the desktop app. How its file is made is in [The app and its parts](designs/parts.md#a-desktop-app). Try it only with a Workstation in a scratch `WORKSTATION_HOME`. One of its tests needs the packed app and an invisible desktop, and says how at its top (`src/fence.test.ts`).
 - `mise run pi:news` lists what is new in pi since the version Workstation runs. See [Upgrading pi](pi-upgrades.md).
 - `mise run check` runs every prek hook, type-checks, tests and builds.

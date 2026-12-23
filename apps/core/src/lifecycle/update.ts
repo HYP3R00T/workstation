@@ -5,207 +5,51 @@
 //      empty home must answer and serve every file of the page. What runs stays as it is until all of this worked.
 //   3. Stops Core gracefully, makes a full backup, points `current` at the new version and starts it.
 //   4. If it is not healthy: points back, puts the backup in place and starts the version from before.
-//
-// What agents wrote runs only inside the fence here, with only the build open to it, a home folder of its own and the
-// system's programs. Packages come from the app's own store, and pnpm holds them to the lockfile's checksums.
-//
 //   5. Builds the desktop app of the same commit, if one is installed (desktop-build.ts).
 //
+// Most of steps 1 and 2 is in make.ts. A version the owner only tries comes the same way (trial.ts).
+//
 // Going back needs none of that: the versions from before are still there. It works also when Core does not.
-import { execFileSync, spawn } from "node:child_process";
 import {
-  chmodSync,
-  closeSync,
   constants,
   cpSync,
   existsSync,
-  lstatSync,
   mkdirSync,
-  openSync,
   readdirSync,
   rmSync,
 } from "node:fs";
-import { createServer } from "node:net";
-import { delimiter, dirname, join, resolve } from "node:path";
-import { setTimeout as delay } from "node:timers/promises";
-import { fenced } from "../fence/fence.ts";
-import { originAt } from "../shared/address.ts";
-import {
-  type App,
-  type AppAbout,
-  appAt,
-  CODE,
-  packageIn,
-  readJson,
-  versionAt,
-} from "../storage/app.ts";
-import { dataUserHome, type Home, writePrivateFile } from "../storage/home.ts";
-import { finished } from "../worktrees/finished.ts";
-import { isApp, pageProblem, point, startApp, writeCommand } from "./app.ts";
+import { join } from "node:path";
+import { type App, appAt, CODE, packageIn, versionAt } from "../storage/app.ts";
+import { dataUserHome, type Home } from "../storage/home.ts";
+import { finished, noUpdate } from "../worktrees/finished.ts";
+import { isApp, point, startApp, writeCommand } from "./app.ts";
 import { makeBackup } from "./backup.ts";
-import { buildEnv, inBuild, inRepository, layOut } from "./build.ts";
+import { inRepository } from "./build.ts";
 import { installedDesktop, matchDesktop, type Report } from "./desktop.ts";
 import { bringDesktop } from "./desktop-build.ts";
-import { allLeft, beforeOf, keepLeft, type Left, leftOf } from "./left.ts";
+import {
+  allLeft,
+  beforeOf,
+  forgetTrial,
+  keepLeft,
+  type Left,
+  leftOf,
+  trialOf,
+} from "./left.ts";
+import { makeVersion, prepareApp, tryOut } from "./make.ts";
 import { finishRestore, prepareRestore, type Restored } from "./restore.ts";
 import {
   dataFolderOf,
   fenceFor,
-  git,
   type Outcome,
   type Running,
   runningCore,
   stopCore,
   tail,
 } from "./swap.ts";
+import { beginTrial, heldByTrial, planTrial, wayBack } from "./trial.ts";
 
 const KEEP = 3;
-const MAIN = "main";
-
-/** The app of a machine folder, laid out when there is none, for building from `source`. */
-async function prepareApp(
-  home: Home,
-  source: string,
-): Promise<[App, AppAbout]> {
-  const app = appAt(home.app);
-  const known = readJson<AppAbout>(app.about);
-  if (known !== undefined) return [app, known];
-  if (packageIn(source) !== undefined)
-    throw new Error("There is nowhere to update from yet.");
-  const branch = branchOf(source);
-  for (const path of [
-    ...[dirname(app.pnpm), app.versions, app.store],
-    ...[app.repository, app.build],
-  ])
-    mkdirSync(path, { recursive: true, mode: 0o700 });
-  cpSync(dirname(pnpmFile()), dirname(app.pnpm), {
-    recursive: true,
-    verbatimSymlinks: true,
-    mode: constants.COPYFILE_FICLONE,
-  });
-  chmodSync(app.pnpm, 0o700);
-  inRepository(app, ["init", "--quiet", "--bare"]);
-  const about = { source: resolve(source), branch };
-  await writePrivateFile(app.about, `${JSON.stringify(about, null, 2)}\n`);
-  return [app, about];
-}
-
-/** Where finished work is: the main branch, or without one the branch that is checked out. */
-function branchOf(source: string): string {
-  try {
-    git(source, ["rev-parse", "--verify", "--quiet", `refs/heads/${MAIN}`]);
-    return MAIN;
-  } catch {
-    return git(source, ["rev-parse", "--abbrev-ref", "HEAD"]);
-  }
-}
-
-/** pnpm as one program, wherever the PATH's leads. */
-function pnpmFile(): string {
-  const found = execFileSync(
-    "pnpm",
-    ["exec", "node", "-p", "process.env.npm_execpath"],
-    { cwd: CODE, encoding: "utf8" },
-  ).trim();
-  if (!lstatSync(found).isFile() || /\.[cm]?js$/.test(found))
-    throw new Error("Install pnpm as one program first, as mise does.");
-  return found;
-}
-
-const freePort = (): Promise<number> =>
-  new Promise((done, fail) => {
-    const probe = createServer();
-    probe.once("error", fail);
-    probe.listen(0, "127.0.0.1", () => {
-      const at = probe.address();
-      probe.close(() => done(typeof at === "object" ? (at?.port ?? 0) : 0));
-    });
-  });
-
-/** Starts a version on an empty home, inside the fence, and says what is wrong with it. */
-async function tryOut(app: App, folder: string): Promise<string | undefined> {
-  const trial = join(app.build, "trial");
-  rmSync(trial, { recursive: true, force: true });
-  mkdirSync(trial, { mode: 0o700 });
-  const port = await freePort();
-  // Not where the build could leave a link in its place.
-  const said = join(app.root, "trial.log");
-  rmSync(said, { force: true });
-  const log = openSync(said, "wx", 0o600);
-  const child = spawn(
-    ...fenced(
-      join(folder, "bin/workstation"),
-      ["run", "--port", String(port)],
-      { open: [app.build] },
-    ),
-    {
-      cwd: folder,
-      stdio: ["ignore", log, log],
-      env: {
-        ...buildEnv(app),
-        WORKSTATION_HOME: trial,
-        WORKSTATION_WEB_PORT: String(await freePort()),
-        WORKSTATION_SCRIPTED: "1",
-      },
-    },
-  );
-  try {
-    const url = originAt(port);
-    let last = "it did not start";
-    for (let waited = 0; waited < 60_000; waited += 300) {
-      if (child.exitCode !== null) break;
-      await delay(300);
-      const problem = await pageProblem(url).catch((error) => String(error));
-      // Without a sign-in, Core's own routes refuse; that they answer is what counts.
-      if (problem === undefined)
-        return (await fetch(`${url}/api/workspace`)).status === 401
-          ? undefined
-          : "Core's routes did not answer.";
-      last = problem;
-    }
-    return `${last}\n${tail({ stdout: execFileSync("tail", ["-n", "15", said]) })}`;
-  } finally {
-    child.kill("SIGKILL");
-    await delay(200);
-    rmSync(trial, { recursive: true, force: true });
-    closeSync(log);
-    rmSync(said, { force: true });
-  }
-}
-
-/** The folder of a version for `commit`, built and tried; throws when it is not good. */
-async function build(
-  app: App,
-  commit: string,
-  report: Report,
-): Promise<string> {
-  const folder = join(app.versions, commit.slice(0, 12));
-  if (packageIn(folder)?.commit === commit) return folder;
-  rmSync(folder, { recursive: true, force: true });
-  mkdirSync(folder, { recursive: true, mode: 0o700 });
-  try {
-    const source = layOut(app, commit);
-    const subject = inRepository(app, ["log", "-1", "--format=%s", commit]);
-    for (const [program, ...args] of [
-      [app.pnpm, "--filter", "@workstation/web", "build"],
-      [
-        ...[process.execPath, "apps/core/src/cli/pack.ts", "--to", folder],
-        ...[`--commit=${commit}`, `--subject=${subject}`],
-      ],
-    ] as [string, ...string[]][])
-      inBuild(app, [program, ...args], [folder, app.build, app.store], {
-        cwd: source,
-      });
-    report("try");
-    const problem = await tryOut(app, folder);
-    if (problem !== undefined) throw new Error(problem);
-    rmSync(app.build, { recursive: true, force: true });
-    return folder;
-  } catch (error) {
-    rmSync(folder, { recursive: true, force: true });
-    throw error;
-  }
-}
 
 /** Removes old versions, never the one that runs or the one to go back to. */
 function prune(app: App, keep: string[]): void {
@@ -230,6 +74,8 @@ type Move = {
   back: boolean;
   /** Going back with the data from before too: that backup. */
   data?: string | undefined;
+  /** The owner tries `to`. */
+  trial: boolean;
 };
 
 /** Points the app at another version, with a backup to go back to, and has Core run from it. */
@@ -270,6 +116,7 @@ async function move(work: Move): Promise<{ problem?: string; said: string }> {
     );
   }
   let backup: string | undefined;
+  let trial: Left["trial"];
   try {
     // The first time there may be nothing yet.
     if (existsSync(data.root))
@@ -278,13 +125,22 @@ async function move(work: Move): Promise<{ problem?: string; said: string }> {
         ...{ kind: "update", keep: KEEP },
         spare: allLeft(former).map((one) => one.backup),
       });
+    if (work.trial)
+      trial = beginTrial(
+        packageIn(to)?.commit ?? "",
+        data,
+        former,
+        before && packageIn(before)?.commit,
+      );
   } catch (error) {
     if (!back) return stay(`The backup failed: ${tail(error)}`);
   }
   const left: Left | undefined =
     !back && backup !== undefined && commit !== undefined
-      ? { commit, backup, desktop: installedDesktop(home)?.version }
+      ? { commit, backup, desktop: installedDesktop(home)?.version, trial }
       : undefined;
+  if (work.trial && left === undefined)
+    return stay("There is no data yet: start Workstation once first.");
   let restored: Restored | undefined;
   try {
     // The data before the version: cut off in between, going back with the data is still what comes next.
@@ -305,15 +161,25 @@ async function move(work: Move): Promise<{ problem?: string; said: string }> {
   const settled = async () => {
     // Without it there is one more to choose from, which does no harm.
     if (left !== undefined) await keepLeft(app, left).catch(() => {});
+    // The trial is over.
+    if (back && former?.trial !== undefined)
+      await forgetTrial(app).catch(() => {});
   };
-  if (core === undefined && !back) {
+  if (core === undefined && !back && !work.trial) {
     await settled();
     return { said: "" };
   }
   const problem = await startApp(home, env, core);
   if (problem === undefined) {
     await settled();
-    return { said: backup === undefined ? "" : `Backup: ${backup}.` };
+    return {
+      said: [
+        restored && `What was written since is in ${restored.before}.`,
+        backup && `Backup: ${backup}.`,
+      ]
+        .filter(Boolean)
+        .join(" "),
+    };
   }
   const bad = runningCore(home);
   if (bad !== undefined) await stopCore(bad);
@@ -341,20 +207,24 @@ async function move(work: Move): Promise<{ problem?: string; said: string }> {
 
 const short = (commit: string) => commit.slice(0, 7);
 
-type Settling = Partial<Pick<Move, "back" | "data">> & { report?: Report };
+type Settling = Partial<Pick<Move, "back" | "data" | "trial">> & {
+  report?: Report;
+};
 
 /** Moves the app to a version that is there, and says how it went. */
 async function settle(
   home: Home,
   app: App,
   to: string,
-  { back = false, data, report = () => {} }: Settling = {},
+  { back = false, trial = false, data, report = () => {} }: Settling = {},
 ): Promise<Outcome> {
   const from = versionAt(app, "current");
   const next = packageIn(to)?.commit ?? "";
   const steps = { ...(from && { from: from.commit }), to: next };
   const core = runningCore(home);
-  const what = `${back ? "Back to" : "Updated to"} ${short(next)}`;
+  const what = `${back ? "Back to" : trial ? "Trying" : "Updated to"} ${short(next)}`;
+  // Going back from a trial ends what is known of it.
+  const known = allLeft(leftOf(app));
   if (core !== undefined && !isApp(core, home)) {
     await point(app, to, from?.folder);
     return {
@@ -363,7 +233,7 @@ async function settle(
     };
   }
   const { problem, said } = await move({
-    ...{ home, app, core, from: from?.folder, to, back, data },
+    ...{ home, app, core, from: from?.folder, to, back, data, trial },
   });
   if (problem !== undefined)
     return {
@@ -374,15 +244,25 @@ async function settle(
           : ""
       }`,
     };
-  const left = leftOf(app);
   const desktop = await matchDesktop(
     home,
     report,
-    left?.commit === next ? left.desktop : undefined,
+    known.find(({ commit }) => commit === next)?.desktop,
   );
-  prune(app, [to, ...(from ? [from.folder] : [])]);
-  const start =
-    core === undefined && !back ? " Start it: workstation start" : "";
+  // Also what `back` leads to now, and what it will lead to after a trial.
+  const older = leftOf(app)?.trial?.before;
+  prune(
+    app,
+    [
+      ...[to, from?.folder, versionAt(app, "previous")?.folder],
+      older && join(app.versions, older.slice(0, 12)),
+    ].filter((folder) => folder !== undefined),
+  );
+  const start = trial
+    ? " When you know: workstation keep, or workstation back"
+    : core === undefined && !back
+      ? " Start it: workstation start"
+      : "";
   return {
     ...{ ok: true, step: "done", ...steps },
     detail: [`${what}.${start}`, said, desktop].filter(Boolean).join(" "),
@@ -391,10 +271,14 @@ async function settle(
 
 /**
  * Goes back to the version from before, which is still there. Data that a newer version wrote stays, unless
- * `withData`: then it is what it was when that version was left, and what is there now is kept beside it.
+ * `withData`: then it is what it was when that version was left, and what is there now is kept beside it. From a trial
+ * that stores data in another way it always goes back with the data.
  */
-export async function goBack(home: Home, withData = false): Promise<Outcome> {
+export async function goBack(home: Home, asked = false): Promise<Outcome> {
   const app = appAt(home.app);
+  if (leftOf(app)?.trial !== undefined && trialOf(app) === undefined)
+    return endedTrial(home, app);
+  const withData = asked || (await wayBack(home))?.data === true;
   const to = beforeOf(app);
   if (to === undefined)
     return {
@@ -417,6 +301,25 @@ export async function goBack(home: Home, withData = false): Promise<Outcome> {
   });
 }
 
+/** The way back from a trial, or the way into one, was cut off after the version from before was there again. */
+async function endedTrial(home: Home, app: App): Promise<Outcome> {
+  await forgetTrial(app);
+  const now = versionAt(app, "current");
+  const problem =
+    runningCore(home) === undefined ? await startApp(home) : undefined;
+  return problem === undefined
+    ? { ok: true, step: "done", detail: `Back to ${short(now?.commit ?? "")}.` }
+    : { ok: false, step: "health", detail: problem };
+}
+
+/** No other version comes while one is on trial; what one that is over left behind goes. */
+async function noTrial(home: Home, app: App): Promise<Outcome | undefined> {
+  const held = heldByTrial(home);
+  if (held !== undefined) return { ok: false, step: "start", detail: held };
+  await forgetTrial(app);
+  return undefined;
+}
+
 /** Installs the package in `from`, which came as one file, and tries it first. */
 export async function installPackage(
   home: Home,
@@ -432,6 +335,8 @@ export async function installPackage(
   const folder = join(app.versions, about.commit.slice(0, 12) || about.version);
   if (versionAt(app, "current")?.folder === folder)
     return { ok: true, step: "start", detail: "It is installed." };
+  const held = await noTrial(home, app);
+  if (held !== undefined) return held;
   rmSync(folder, { recursive: true, force: true });
   mkdirSync(app.build, { recursive: true, mode: 0o700 });
   mkdirSync(app.versions, { recursive: true, mode: 0o700 });
@@ -462,7 +367,29 @@ export async function update(
   source = CODE,
   report: Report = () => {},
 ): Promise<Outcome> {
-  const outcome = await updateCore(home, want, source, report);
+  return withDesktop(home, report, updateCore(home, want, source, report));
+}
+
+/** Moves the app to `want` for the owner to try, with all it takes to go back (trial.ts). */
+export async function tryVersion(
+  home: Home,
+  want?: string,
+  report: Report = () => {},
+): Promise<Outcome> {
+  const { commit } = await planTrial(home, want);
+  return withDesktop(
+    home,
+    report,
+    updateCore(home, commit, CODE, report, true),
+  );
+}
+
+async function withDesktop(
+  home: Home,
+  report: Report,
+  core: Promise<Outcome>,
+): Promise<Outcome> {
+  const outcome = await core;
   if (!outcome.ok) return outcome;
   // Last, and also when Core was new already: without it Core is as good, and the next update tries again.
   const desktop = await bringDesktop(home, report);
@@ -476,13 +403,16 @@ async function updateCore(
   want: string | undefined,
   source: string,
   report: Report,
+  trial = false,
 ): Promise<Outcome> {
   await fenceFor(home);
   const [app, about] = await prepareApp(home, source);
+  const held = await noTrial(home, app);
+  if (held !== undefined) return held;
   const now = versionAt(app, "current")?.commit;
   const target = await finished(about.source, want ?? about.branch, now);
   if (want === undefined && !target.newer)
-    return { ok: true, step: "start", detail: "Already up to date." };
+    return { ok: true, step: "start", detail: noUpdate(target) };
   try {
     inRepository(app, [
       ...["fetch", "--quiet", "--no-tags", "--prune", about.source],
@@ -508,7 +438,7 @@ async function updateCore(
   let folder: string;
   try {
     report("build");
-    folder = await build(app, to, report);
+    folder = await makeVersion(app, to, report);
   } catch (error) {
     return {
       ...{ ok: false, step: "build", ...(now && { from: now }), to },
@@ -517,5 +447,5 @@ async function updateCore(
   }
   await writeCommand(home);
   report("move");
-  return settle(home, app, folder, { report });
+  return settle(home, app, folder, { report, trial });
 }
