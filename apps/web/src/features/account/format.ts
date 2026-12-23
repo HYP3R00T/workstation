@@ -1,9 +1,10 @@
 // Short labels for the list of signed-in browsers.
 
-/** "Chrome on Linux" from a user agent; the full text stays in the tooltip. */
+/** "Chrome on Linux" or "Desktop app on Linux" from a user agent; the full text stays in the tooltip. */
 export function shortClient(userAgent: string): string {
   const browser =
     [
+      ["Electron/", "Desktop app"],
       ["Edg/", "Edge"],
       ["Firefox/", "Firefox"],
       ["Chrome/", "Chrome"],

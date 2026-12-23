@@ -11,6 +11,7 @@ import { signOut } from "@/features/account/sign-out.ts";
 import type { QuickPick } from "@/features/models/QuickPicks.tsx";
 import { openShortcutSheet } from "@/features/palette/ShortcutSheet.tsx";
 import { toggleTerminal } from "@/features/terminal/panel.ts";
+import { here } from "@/lib/here.ts";
 import { activeTheme } from "@/lib/theme.ts";
 import { usePreferences } from "@/state/preferences.tsx";
 import { type Shell, useShell } from "@/state/shell.ts";
@@ -229,7 +230,7 @@ export function AppCommands({
       {
         id: "account.signOut",
         keywords: "logout log out signout leave",
-        title: "Sign out of this browser",
+        title: `Sign out of ${here}`,
         category: "Account",
         run: () => signOut(),
       },
