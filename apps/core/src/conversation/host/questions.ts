@@ -1,6 +1,7 @@
 // Questions for the owner: one record per waiting call, shared by every view (docs/designs/agents.md).
 import {
   type AnswerAsk,
+  type AnsweredBy,
   type AskAnswer,
   type AskQuestion,
   type QuestionInfo,
@@ -38,7 +39,7 @@ import {
   type WorkspaceState,
 } from "../workspace.ts";
 import { context, HostPart } from "./part.ts";
-import { keepQuestions, projectAround } from "./question-view.ts";
+import { keepQuestions, projectAround, settled } from "./question-view.ts";
 import { answered } from "./recording.ts";
 
 export class Questions extends HostPart {
@@ -359,7 +360,11 @@ export class Questions extends HostPart {
    * Answers a held question: hands the decision to the worker that waits on it, once, and tells the coordinator in a
    * passive notice. A rerun after a crash finds the delivery it already made and does not send it again.
    */
-  async #answerHeld(record: StoredQuestion, request: AnswerAsk): Promise<void> {
+  async #answerHeld(
+    record: StoredQuestion,
+    request: AnswerAsk,
+    by: AnsweredBy,
+  ): Promise<void> {
     const problem = checkAnswer(record.question, request.answer);
     if (problem !== undefined) throw new WorkspaceError(400, problem);
     if (request.answer.outcome === "discuss")
@@ -375,6 +380,7 @@ export class Questions extends HostPart {
       outcome: request.answer.outcome,
       label: answerSummary(record.question, request.answer).slice(0, 200),
       at: Date.now(),
+      by,
     };
     const text = decisionText(record.question, request.answer);
     const channel = await this.host.channels.channel(id);
@@ -447,6 +453,7 @@ export class Questions extends HostPart {
     answered(this.host, { ...record, ...request }, resolution);
     this.env.log.info(
       `answered held question ${record.callId} in conversation ${id}: ${request.answer.outcome}`,
+      by,
     );
     await this.#resolveQuestion(record.key, resolution);
   }
@@ -465,8 +472,8 @@ export class Questions extends HostPart {
     return { outcome, value: true };
   }
 
-  /** Delivers the owner's reply to a question the agent is waiting on; the call wakes and the answer goes on. */
-  async answer(id: number, request: AnswerAsk): Promise<void> {
+  /** Delivers the owner's reply to a question an agent waits on, and keeps what gave it; the call wakes and goes on. */
+  async answer(id: number, request: AnswerAsk, by: AnsweredBy): Promise<void> {
     const key = questionKey({ conversationId: id, callId: request.callId });
     const record = (this.store.state.questions ?? []).find(
       (item) => item.key === key,
@@ -485,7 +492,7 @@ export class Questions extends HostPart {
     this.answering.add(key);
     try {
       if (record?.detached === true) {
-        await this.#answerHeld(record, request);
+        await this.#answerHeld(record, request, by);
         return;
       }
       const channel = await this.host.channels.channel(id);
@@ -506,6 +513,7 @@ export class Questions extends HostPart {
         outcome,
         label: answerSummary(waiting.question, given).slice(0, 200),
         at: Date.now(),
+        by,
       };
       this.questionAnswers.set(key, resolution);
       const result = await this.env.harness.signal(
@@ -535,6 +543,7 @@ export class Questions extends HostPart {
       );
       this.env.log.info(
         `answered question ${request.callId} in conversation ${id}: ${outcome}`,
+        by,
       );
       await this.#resolveQuestion(key, resolution);
     } finally {
@@ -581,18 +590,9 @@ export class Questions extends HostPart {
     key: string,
     resolution: NonNullable<QuestionInfo["resolution"]>,
   ): Promise<void> {
-    return this.store.update(async (state) => {
-      const found = (state.questions ?? []).find((item) => item.key === key);
-      if (found === undefined || found.resolution !== undefined) return state;
-      const { savedAt: _savedAt, ...rest } = found;
-      return {
-        ...state,
-        questions: keepQuestions(
-          (state.questions ?? []).map((item) =>
-            item.key === key ? { ...rest, resolution } : item,
-          ),
-        ),
-      };
-    });
+    return this.store.update(async (state) => ({
+      ...state,
+      questions: settled(state.questions ?? [], key, resolution),
+    }));
   }
 }

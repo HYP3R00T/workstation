@@ -1,6 +1,6 @@
 # Safety
 
-An agent works as the owner: it can read and change their files, use their sign-ins to GitHub, and reach the network. What it must not be able to do is answer for them. A yes on a card, a switch in Preferences and a message in a conversation count as the owner's own word, so anything that lets a program act as the owner's browser undoes every other protection.
+An agent works as the owner: it can read and change their files, use their sign-ins to GitHub, and reach the network. What it must not be able to do is answer for them. A yes on a card, a switch in Preferences and a message written in the app count as the owner's own word, so anything that lets a program act as the owner's browser undoes every other protection.
 
 ## The fence
 
@@ -134,6 +134,9 @@ A browser sends the sign-in's cookie to every port of the computer, so also to a
 An agent that needs something switched on, or a password or key, asks on a card, and its call waits (`apps/core/src/builtins/agree.ts`).
 
 - **A yes is a click on that card.** `switch_ability`, `studios` and `hooks` name the one thing and where it applies, and act on what the card showed, also when it changed meanwhile. Athena may pass on what the owner wrote for an ordinary question, never for one of these. A helper cannot ask: it is refused, and says so in its report.
+- **The owner token alone gives no yes.** A program that can read it signs in to talk and to look. Of what changes something it may ask for what `FOR_PROGRAMS` lists (`http/owner-only.ts`), and a route made later is refused until it is listed: answers on cards, permissions of studios, tools, hooks, widgets and computers, settings, secrets, sign-ins, updates and restores are the owner's. The look an agent takes at a studio's screen has such a sign-in too, so nothing it presses there is a yes.
+- **A new sign-in waits.** While a window that may answer is open, a new browser or desktop app may only do what a program may, until the owner presses Allow in that window: New sign-in at its foot, or Preferences, General. With no such window open there is nobody to ask, so it may answer, until one opens. A program always waits, and `workstation chat` asks when a card comes up in it. The check is one, `ownersYes` (`http/router.ts`), and `Auth.mayAnswer` says for whom it holds.
+- **What a program writes for the owner approves nothing.** Agents see it as theirs with `via="program"`. It asks for work, and no merge, no answer and no quoted request goes by it.
 - **A secret has a card of its own** (`ask_secret`), which no other question can look like. Core takes what was typed out of the answer before the answer goes anywhere, and puts it in the secret store or a studio's setting. The agent learns the name. Tool results have secrets taken out before a hook or a model reads them.
 
 ## Spending
@@ -154,14 +157,16 @@ Activity, Record lists every tool call of an agent: the command or the arguments
 - **It is only added to.** It lies among Core's own files, which the fence keeps from every program an agent starts, and nothing in Core changes a line that is written, but for counting what a widget or hook does over and over.
 - **It cannot be flooded.** It keeps 200,000 lines. Beyond that the oldest go from whoever filled it most, and never a yes.
 - **It holds no secrets.** They are taken out as they are of tool results.
+- **An answer on a card says what gave it:** the desktop app, a browser, the phone or a terminal, with the public ID of its sign-in and when that was made, never its secret. The answered card shows it too. For an answer Athena passed on from a message, it says that.
 - **A yes to a file keeps the file's text,** so it shows what was agreed to after the file changed.
 
 What this leaves open: without bubblewrap the fence is not there, and an agent's command could change the file. What a command starts in turn, and what a studio does within its limits, is not listed by itself. The owner's own work in the terminal panel is not in it.
 
 ## What it does not stop
 
+- **A program that runs on the owner's account outside the fence,** such as a coding agent in a terminal, or a script the owner starts. The page and the desktop app are the owner's own programs, and whatever has the same rights can do what they do. It could copy the desktop app's sign-in from `core/desktop` and take its page's key, press keys and the mouse, change the file of sign-ins and start Core again, or close every window and then sign in as a browser. It can also start an update or restore a backup with the command `workstation`, as the owner does in their terminal. Making a yes from the owner token alone takes that much more on purpose now, and what is left behind is a sign-in in the list and on the answer. What does stop such a program is the fence, or an account of its own.
 - **An agent changing code that runs outside the fence later.** Everything here is a file of the owner's that agents can write:
-  - What an update brings. It is code agents wrote, and once it runs it has everything Core has. That is why only the owner's yes starts one, on a card that names the commit and its changes. A version on trial is the same, and has no card: the owner starts it in a terminal. An agent's command cannot write to the app's folder, and Keep and Go back in the interface go through the check that a card's answer does (`ownersYes`, `http/router.ts`).
+  - What an update brings. It is code agents wrote, and once it runs it has everything Core has. That is why only the owner's yes starts one, on a card that names the commit and its changes. The card says first what they newly allow, in the words of the commits, and which of them change what holds agents without saying it. An agent wrote those words, so they help the owner to ask and prove nothing. A version on trial is the same, and has no card: the owner starts it in a terminal. An agent's command cannot write to the app's folder, and Keep and Go back in the interface go through the check that a card's answer does (`ownersYes`, `http/router.ts`).
   - Workstation's development folder, for whoever runs its scripts there by hand or starts Core from it, as `mise run server` does on data of its own. `workstation` starts nothing from there.
   - The way to the command. Its file cannot change, but `~/.local/bin` is a folder of the owner's: an agent could move all of it away and put another in its place, or put another `workstation` first through a shell's start files. Start at login runs the app itself. `~/.workstation/app/current/bin/workstation` is the command by a path no agent can change.
   - The systemd service of Start at login, programs that start with the desktop, and a shell's start files, which the terminal panel reads too.

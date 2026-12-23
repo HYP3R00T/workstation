@@ -2,6 +2,7 @@
 
 import { z } from "zod";
 import { ConversationId } from "./base.ts";
+import { AnsweredBy } from "./sign-in.ts";
 
 /** One choice in a question, with the agent's argument for it. */
 export const AskOption = z.object({
@@ -188,8 +189,7 @@ export const QuestionInfo = z.object({
       /** The chosen option's label or a short answer. */
       label: z.string().optional(),
       at: z.number(),
-      /** The view it was answered from, informational. */
-      via: z.string().optional(),
+      by: AnsweredBy.optional(),
     })
     .optional(),
   askedAt: z.number(),

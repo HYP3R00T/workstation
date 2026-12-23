@@ -17,9 +17,31 @@ export const Session = z.object({
   current: z.boolean(),
   /** The page is a preview's: a page on the owner's conversations, or a copy that they or an agent started. */
   preview: z.enum(["page", "mine", "agent"]).optional(),
+  /** `workstation chat`, or another program of the owner's. */
+  program: z.boolean().optional(),
+  /** It reads and chats, and gives no yes until a window that may gives it one (`POST /api/sessions/:id/allow`). */
+  waits: z.boolean().optional(),
 });
 
 export type Session = z.infer<typeof Session>;
+
+/** What the owner answered or wrote with: which client, and the sign-in it used, by its public ID and when it was made. */
+export const AnsweredBy = z.object({
+  /** `message`: Athena passed on what the owner wrote to her. */
+  client: z.enum(["desktop", "browser", "phone", "terminal", "message"]),
+  session: z.string().optional(),
+  signedInAt: z.number().optional(),
+});
+
+export type AnsweredBy = z.infer<typeof AnsweredBy>;
+
+export const ANSWERED_BY: Record<AnsweredBy["client"], string> = {
+  desktop: "desktop app",
+  browser: "browser",
+  phone: "phone",
+  terminal: "terminal",
+  message: "message to Athena",
+};
 
 /** `GET /api/sessions`, newest first. */
 export const SessionList = z.object({ sessions: z.array(Session) });

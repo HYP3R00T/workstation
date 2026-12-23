@@ -11,6 +11,7 @@ import { Personalization } from "./personalization.ts";
 import { Preferences } from "./preferences.ts";
 import { Project, Section } from "./projects.ts";
 import { QuestionInfo } from "./questions.ts";
+import { Session } from "./sign-in.ts";
 import { StudioList, StudioStreamEvent } from "./studios.ts";
 import { Item, Live, LiveText, Page } from "./transcript.ts";
 import { SpendingWait } from "./usage.ts";
@@ -80,6 +81,8 @@ export const ServerEvent = z.discriminatedUnion("type", [
   z.object({ type: z.literal("widgets"), state: WidgetState }),
   /** The data of one of the owner's widgets: at first, and on each change. */
   z.object({ type: z.literal("widget"), id: z.string(), data: z.json() }),
+  /** New sign-ins that wait to be allowed, for a window that may: at first, and on each change. */
+  z.object({ type: z.literal("sign-ins"), waiting: z.array(Session) }),
 ]);
 
 export type ServerEvent = z.infer<typeof ServerEvent>;

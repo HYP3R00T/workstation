@@ -9,6 +9,11 @@ import { askPerson, WAITING } from "../agree.ts";
 import type { AdminOps } from "./ops.ts";
 import { adminTool, modeRank, refusal, text } from "./tool.ts";
 
+const part = (title: string, lines: readonly string[]): string[] =>
+  lines.length === 0
+    ? []
+    : [title, lines.map((line) => `- ${line}`).join("\n")];
+
 /** Asks the person to move the Workstation that runs to a finished commit, and starts that once they said yes. */
 async function askUpdate(
   want: string | undefined,
@@ -35,7 +40,15 @@ async function askUpdate(
   const said = await askPerson(
     {
       title: `Update Workstation to ${commit}?`,
-      message: `It restarts once running answers have ended, and goes back by itself if it does not run well.${next.lacks ? ` It leaves out ${next.lacks} ${next.lacks === 1 ? "change" : "changes"} that run now.` : ""}\n\n${next.subjects.map((subject) => `- ${subject}`).join("\n")}`,
+      message: [
+        `It restarts once running answers have ended, and goes back by itself if it does not run well.${next.lacks ? ` It leaves out ${next.lacks} ${next.lacks === 1 ? "change" : "changes"} that run now.` : ""}`,
+        ...part("**What it newly allows:**", next.allows),
+        ...part(
+          "**These change what agents and studios may do, and do not say how. Ask before you say yes:**",
+          next.silent,
+        ),
+        ...part("**All changes:**", next.subjects),
+      ].join("\n\n"),
       kind: "confirm",
     },
     "Preferences, About",

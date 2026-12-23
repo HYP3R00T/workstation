@@ -5,15 +5,20 @@
 //   workstation chat                    talk with Athena; /quit or Ctrl-D leaves
 //   workstation chat "where are we?"    send one message, print the answer, and leave
 //   workstation chat --conversation 12  another conversation
+//
+// A card can be answered here once the owner allows this terminal in the app: it signs in with the owner token, which any
+// program of theirs could.
 import { randomUUID } from "node:crypto";
 import { stdin, stdout } from "node:process";
-import { createInterface, type Interface } from "node:readline/promises";
+import { createInterface } from "node:readline/promises";
+import { setTimeout as delay } from "node:timers/promises";
 import { parseArgs } from "node:util";
 import type {
   AskQuestion,
   Item,
   Live,
   ServerEvent,
+  Session,
   Workspace,
 } from "@workstation/protocol";
 import { type CoreClient, connect } from "../lifecycle/client.ts";
@@ -26,40 +31,38 @@ const once = positionals.join(" ").trim();
 const dim = (text: string) => (stdout.isTTY ? `\x1b[2m${text}\x1b[0m` : text);
 const bold = (text: string) => (stdout.isTTY ? `\x1b[1m${text}\x1b[0m` : text);
 
-/** The answer to one question, read from the terminal; undefined leaves it for later (the app shows it too). */
-async function ask(
-  rl: Interface,
-  question: AskQuestion,
-): Promise<string | string[] | boolean | undefined> {
+type Card = { callId: string; question: AskQuestion };
+
+/** A card as the terminal shows it, with how to answer it. */
+function show({ question }: Card): void {
   stdout.write(`\n${bold(`? ${question.title}`)}\n`);
   if (question.message) stdout.write(`${dim(question.message)}\n`);
-  if (question.kind === "form") {
-    stdout.write(`${dim("A form: fill it in in the app.")}\n`);
-    return undefined;
-  }
-  const options = question.options ?? [];
-  for (const [index, option] of options.entries())
+  for (const [index, option] of (question.options ?? []).entries())
     stdout.write(
       `  ${index + 1}. ${option.label}${option.reason ? dim(` (${option.reason})`) : ""}\n`,
     );
+}
 
-  const hint =
-    question.kind === "confirm"
-      ? "y/n"
-      : question.kind === "single"
-        ? "number"
-        : question.kind === "multi"
-          ? "numbers, comma-separated"
-          : "your answer";
-  // Input that ended (a pipe, Ctrl-D) leaves the question for later.
-  const line = (
-    await rl
-      .question(`${dim(`(${hint}; empty answers later) `)}> `)
-      .catch(() => "")
-  ).trim();
-  if (line === "") return undefined;
-  if (question.kind === "confirm") return /^y(es)?$/i.test(line);
+const HINTS: Partial<Record<AskQuestion["kind"], string>> = {
+  confirm: "y or n",
+  single: "number",
+  multi: "numbers, comma-separated",
+  text: "your answer",
+};
+
+/** What was typed as an answer to the question, or undefined when it is none. */
+function answerOf(
+  question: AskQuestion,
+  line: string,
+): string | string[] | boolean | undefined {
+  if (question.kind === "confirm")
+    return /^y(es)?$/i.test(line)
+      ? true
+      : /^no?$/i.test(line)
+        ? false
+        : undefined;
   if (question.kind === "text") return line;
+  const options = question.options ?? [];
   const picked = line
     .split(",")
     .map((part) => options[Number(part.trim()) - 1]?.id)
@@ -92,13 +95,73 @@ async function main(client: CoreClient): Promise<void> {
   let busy = false;
   let started = once === "";
   const shownTools = new Set<string>();
-  const answered = new Set<string>();
   const earlier = new Set<string>();
-  let asking = Promise.resolve();
+  const seen = new Set<string>();
+  /** The cards on screen that wait for an answer: the next line typed is for the first. */
+  const cards: Card[] = [];
+  // This sign-in gives no yes until the owner allows it in the app (auth/auth.ts); it asks when the first card comes.
+  let allowed = false;
+  let asked = false;
   let finished: () => void = () => {};
   const done = new Promise<void>((resolve) => {
     finished = resolve;
   });
+
+  const mayAnswer = async () => {
+    allowed ||=
+      (await client.request<Session>("GET", "/api/session")).body.waits !==
+      true;
+    return allowed;
+  };
+  /** Says how to answer the first card, and once the owner allowed it, that it can be answered here. */
+  const offer = async (): Promise<void> => {
+    const hint = () => {
+      const [card] = cards;
+      if (card !== undefined)
+        stdout.write(
+          `${dim(`(${HINTS[card.question.kind]}; empty answers later)`)}\n› `,
+        );
+    };
+    if (await mayAnswer()) return hint();
+    if (asked) return;
+    asked = true;
+    await client.request("POST", "/api/session/ask");
+    stdout.write(
+      `${dim("Answer it in Workstation. Or allow this terminal there, under New sign-in at its foot, and answer here.")}\n`,
+    );
+    while (!stop.signal.aborted && !(await mayAnswer())) await delay(1_000);
+    if (!stop.signal.aborted) hint();
+  };
+  /** Takes a line for the first card; false when it is for the chat. */
+  const forCard = async (line: string): Promise<boolean> => {
+    const [card] = cards;
+    if (card === undefined) return false;
+    if (line === "") {
+      cards.shift();
+      stdout.write(`${dim("Left for later: it waits in the Inbox.")}\n`);
+      // Sending one message waits for its answer, not for a question left for later.
+      if (once !== "") finished();
+      else void offer();
+      return true;
+    }
+    const value = answerOf(card.question, line);
+    if (value === undefined || !(await mayAnswer())) {
+      stdout.write(
+        `${dim(value === undefined ? `Type ${HINTS[card.question.kind]}, or nothing to answer later.` : "Allow this terminal in Workstation first, or answer there. Nothing leaves it for later.")}\n`,
+      );
+      return true;
+    }
+    const sent = await client.request<{ error?: string }>(
+      "POST",
+      `/api/conversations/${id}/answer`,
+      { callId: card.callId, answer: { outcome: "answered", value } },
+    );
+    if (sent.status >= 400)
+      stdout.write(`${dim(`! ${sent.body.error ?? sent.status}`)}\n`);
+    else cards.splice(cards.indexOf(card), 1);
+    if (cards.length > 0) void offer();
+    return true;
+  };
 
   const onLive = (live: Live) => {
     for (const tool of live.tools)
@@ -106,33 +169,30 @@ async function main(client: CoreClient): Promise<void> {
         shownTools.add(tool.callId);
         stdout.write(`\n${dim(`▸ ${tool.name}`)}\n`);
       }
-    for (const item of live.asks ?? []) {
-      if (
-        answered.has(item.callId) ||
-        earlier.has(item.callId) ||
-        item.saved === true
-      )
-        continue;
-      answered.add(item.callId);
-      asking = asking.then(async () => {
-        const value = await ask(rl, item.question);
-        if (value === undefined) {
-          stdout.write(`${dim("Left for later: it waits in the Inbox.")}\n`);
-          // Sending one message waits for its answer, not for a question left for later.
+    const waiting = (live.asks ?? []).filter(
+      (item) => !earlier.has(item.callId) && item.saved !== true,
+    );
+    for (const card of [...cards])
+      if (!waiting.some((item) => item.callId === card.callId)) {
+        cards.splice(cards.indexOf(card), 1);
+        stdout.write(`${dim("Settled.")}\n`);
+      }
+    for (const card of waiting)
+      if (!seen.has(card.callId)) {
+        seen.add(card.callId);
+        show(card);
+        // Nobody can type here, or what it asks for has no place in a terminal.
+        if (!stdin.isTTY || HINTS[card.question.kind] === undefined) {
+          stdout.write(`${dim("Answer it in Workstation.")}\n`);
           if (once !== "") finished();
-          return;
+          continue;
         }
-        await client.request("POST", `/api/conversations/${id}/answer`, {
-          callId: item.callId,
-          answer: { outcome: "answered", value },
-        });
-      });
-    }
+        cards.push(card);
+        void offer();
+      }
     if (live.busy) started = true;
     busy = live.busy;
-    pending = (live.asks ?? []).filter(
-      (item) => !earlier.has(item.callId),
-    ).length;
+    pending = waiting.length;
     settle();
   };
   // Sending one message ends with its answer: the run is over and its last entry is not a tool call.
@@ -140,7 +200,7 @@ async function main(client: CoreClient): Promise<void> {
   let pending = 0;
   const settle = () => {
     if (once !== "" && started && finalSeen && !busy && pending === 0)
-      void asking.then(() => finished());
+      finished();
   };
   const onItem = (item: Item) => {
     if (item.kind !== "assistant") return;
@@ -191,14 +251,18 @@ async function main(client: CoreClient): Promise<void> {
   if (once !== "") {
     const sent = await send(once);
     if (sent.status >= 400) throw new Error(JSON.stringify(sent.body));
+    rl.on("line", (line) => void forCard(line.trim()));
+    rl.on("close", () => {
+      // Ctrl-D, or a pipe that ended: a card waits in the app.
+      if (cards.length > 0) finished();
+    });
     await done;
   } else {
     stdout.write(`${dim(`${title} · ${client.url} · /quit to leave`)}\n`);
     for (;;) {
-      await asking;
       const line = await rl.question("› ").catch(() => "/quit");
       if (line.trim() === "/quit") break;
-      if (line.trim() === "") continue;
+      if ((await forCard(line.trim())) || line.trim() === "") continue;
       const sent = await send(line);
       if (sent.status >= 400)
         stdout.write(

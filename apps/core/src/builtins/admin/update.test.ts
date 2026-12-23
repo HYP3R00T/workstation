@@ -63,10 +63,16 @@ test("the card shows the commit and all it brings, and the yes is for that one",
       commit: newest,
       branch: "dev",
       subjects: Array.from({ length: 80 }, (_, at) => `change ${at}`),
+      allows: ["A studio can play sound and record."],
+      silent: ["fix: open the fence"],
     }),
     update: async (commit: string) => void started.push(commit),
   });
   const said = await ask(true, ({ question }) => {
+    assert.match(
+      question.message ?? "",
+      /newly allows:\*\*\n\n- A studio can play sound and record\.\n\n\*\*These change [^\n]*\n\n- fix: open the fence\n/,
+    );
     assert.match(question.title, /to aaaaaaa\?/);
     assert.match(question.message ?? "", /change 0\n[\s\S]*change 79$/);
     assert.equal(question.cardOnly, true);

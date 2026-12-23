@@ -7,6 +7,7 @@ import type {
   ServerEvent,
   Workspace,
 } from "@workstation/protocol";
+import type { OwnClient } from "../auth/auth.ts";
 import { instructionsFor } from "../conversation/instruction-layers.ts";
 import {
   DEFAULT_PROFILE,
@@ -14,12 +15,17 @@ import {
 } from "../conversation/workspace.ts";
 import { FINDS } from "../scripted/answers.ts";
 
-export async function signIn(url: string, tokenPath: string): Promise<string> {
+/** Signs in as a browser does, or as one of Workstation's own programs. */
+export async function signIn(
+  url: string,
+  tokenPath: string,
+  kind?: OwnClient,
+): Promise<string> {
   const token = (await readFile(tokenPath, "utf8")).trim();
-  const link = await fetch(`${url}/api/login-links`, {
-    method: "POST",
-    headers: { authorization: `Bearer ${token}` },
-  });
+  const link = await fetch(
+    `${url}/api/login-links${kind === undefined ? "" : `?for=${kind}`}`,
+    { method: "POST", headers: { authorization: `Bearer ${token}` } },
+  );
   const { url: loginUrl } = (await link.json()) as { url: string };
   const response = await fetch(loginUrl, { redirect: "manual" });
   const cookie = response.headers.get("set-cookie");

@@ -7,11 +7,25 @@ export type Finished = {
   branch: string;
   /** What it brings, newest first. */
   subjects: string[];
+  /** What it newly lets agents, studios or programs do, in the plain words of its commits (`Allows:`). */
+  allows: string[];
+  /** Commits that change what holds them and do not say what that allows. */
+  silent: string[];
   /** Whether it has all of the running version and more. */
   newer: boolean;
   /** How many changes of the running version it does not have. */
   lacks: number;
 };
+
+/** What decides what agents, studios and programs may do. A commit that changes it says what that allows. */
+export const HOLDS = [
+  "apps/core/src/fence",
+  "apps/core/src/auth",
+  "apps/core/src/http/owner-only.ts",
+  "apps/core/src/http/preview-site.ts",
+  "apps/core/src/studios/asks.ts",
+  "apps/core/src/builtins/agree.ts",
+];
 
 /** The remote branch that `branch` follows, freshly fetched, when it is ahead of it. */
 async function ahead(repo: string, branch: string) {
@@ -45,12 +59,30 @@ export async function finished(
     throw new Error(`${repo} has no commit ${want}.`);
   }
   // What ran before may not be in the repository any more: then only the commit itself is named.
-  const range = (which: string[]) =>
-    git(repo, ["log", "--format=%s", ...which]);
+  const range = async (which: string[], paths: string[] = []) =>
+    (
+      await git(repo, [
+        ...[
+          "log",
+          "--format=%s%x1f%(trailers:key=Allows,valueonly,unfold)%x1e",
+        ],
+        ...[...which, "--", ...paths],
+      ])
+    )
+      .split("\x1e")
+      .flatMap((one) => {
+        const [subject = "", allows = ""] = one.trim().split("\x1f");
+        return subject === "" ? [] : [{ subject, allows: allows.trim() }];
+      });
+  let which = [`${now}..${commit}`];
   const log =
     now === undefined
-      ? ""
-      : await range([`${now}..${commit}`]).catch(() => range(["-1", commit]));
+      ? []
+      : await range(which).catch(() => {
+          which = ["-1", commit];
+          return range(which);
+        });
+  const holding = now === undefined ? [] : await range(which, HOLDS);
   const newer =
     now === undefined ||
     (now !== commit &&
@@ -72,7 +104,13 @@ export async function finished(
         );
   return {
     ...{ commit, branch, newer, lacks },
-    subjects: log === "" ? [] : log.split("\n"),
+    subjects: log.map(({ subject }) => subject),
+    allows: log
+      .flatMap(({ allows }) => allows.split("\n"))
+      .filter((line) => line !== "" && !/^nothing\b/i.test(line)),
+    silent: holding
+      .filter(({ allows }) => allows === "")
+      .map(({ subject }) => subject),
   };
 }
 

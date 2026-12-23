@@ -10,6 +10,8 @@ import {
   OpenIn,
   SetLoginStart,
 } from "@workstation/protocol";
+import { signedInAs } from "../../auth/auth.ts";
+import { givenIn } from "../../conversation/host/recording.ts";
 import { fenceState } from "../../fence/fence.ts";
 import { aboutInfo } from "../../machine/about.ts";
 import { findCommands } from "../../machine/commands.ts";
@@ -35,7 +37,22 @@ export function machineRoutes({ on, options }: Api): void {
   // Updates: the last check (the status bar's), a check now, and Update now, which runs apart from Core.
   on("GET", "/api/about/updates", () => updates.state());
   on("POST", "/api/about/updates", () => updates.check());
-  on("POST", "/api/about/update", () => updates.run(), 202);
+  on(
+    "POST",
+    "/api/about/update",
+    async (c) => {
+      const by = signedInAs(ownersYes(c));
+      const { latest } = await updates.state();
+      const started = await updates.run();
+      conversation.env.record.add({
+        kind: "yes",
+        who: "You",
+        text: `Update Workstation${latest === undefined ? "" : ` to ${latest}`}\n${givenIn(by)}`,
+      });
+      return started;
+    },
+    202,
+  );
   // A trial: what going back would cost, and the owner's Keep and Go back.
   on("GET", "/api/trial/back", () => updates.wayBack());
   on("POST", "/api/trial/keep", async (c) => {

@@ -127,6 +127,10 @@ function webSocket(req: IncomingMessage, res: ServerResponse): Line {
 export class Streams {
   readonly #open = new Map<string, Set<Line>>();
 
+  has(sessionId: string): boolean {
+    return (this.#open.get(sessionId)?.size ?? 0) > 0;
+  }
+
   close(sessionId: string): void {
     for (const line of this.#open.get(sessionId) ?? []) line.destroy();
     this.#open.delete(sessionId);

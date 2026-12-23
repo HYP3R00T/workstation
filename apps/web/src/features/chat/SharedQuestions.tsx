@@ -2,12 +2,17 @@
 // that shows it. Athena shows the projects' questions near her composer and a compact Saved questions list; a worker's
 // conversation shows the question that answers its wait. Every view answers and saves through the same call, so a
 // question saved in one is saved in all, and a card left open elsewhere shows the question as settled.
-import type { QuestionInfo, Workspace } from "@workstation/protocol";
+import {
+  ANSWERED_BY,
+  type QuestionInfo,
+  type Workspace,
+} from "@workstation/protocol";
 import {
   Button,
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
+  Hint,
   StatusIcon,
 } from "@workstation/ui";
 import { ChevronRightIcon, ClockIcon } from "lucide-react";
@@ -20,11 +25,13 @@ const SETTLED_SHOWN_MS = 120_000;
 
 const settledText = (info: QuestionInfo): string => {
   const resolution = info.resolution;
+  const by = resolution?.by;
+  const from = by === undefined ? "" : ` · ${ANSWERED_BY[by.client]}`;
   switch (resolution?.outcome) {
     case "answered":
-      return `Answered: ${resolution.label ?? ""}`;
+      return `Answered: ${resolution.label ?? ""}${from}`;
     case "declined":
-      return "Declined";
+      return `Declined${from}`;
     case "discuss":
       return "Set aside for a reply in the chat";
     default:
@@ -76,6 +83,7 @@ function SharedQuestion({
   info: QuestionInfo;
   onOpen?: ((id: number) => void) | undefined;
 }) {
+  const signedInAt = info.resolution?.by?.signedInAt;
   if (info.state === "resolved")
     return (
       <p
@@ -86,9 +94,16 @@ function SharedQuestion({
           status={info.resolution?.outcome === "answered" ? "done" : "stopped"}
           dot
         />
-        <span className="min-w-0 flex-1 truncate">
+        <Hint
+          label={
+            signedInAt === undefined
+              ? undefined
+              : `Signed in ${new Date(signedInAt).toLocaleString()}`
+          }
+          render={<span className="min-w-0 flex-1 truncate" />}
+        >
           {info.title} · {settledText(info)}
-        </span>
+        </Hint>
       </p>
     );
   return (
@@ -214,7 +229,8 @@ function SavedQuestions({
 
 /**
  * In a worker's conversation: the question its coordinator asked the owner for it, answered here or anywhere else. In
- * the coordinator's: the questions it asked for its workers without waiting on them, which no live call carries.
+ * the coordinator's: the questions it asked for its workers without waiting on them, which no live call carries. In every
+ * conversation: its own that were just answered, and what answered them.
  */
 export function WorkerQuestions({
   workspace,
@@ -229,7 +245,8 @@ export function WorkerQuestions({
   const linked = (workspace?.questions ?? []).filter(
     (item) =>
       (item.worker?.conversationId === conversationId ||
-        (item.detached === true && item.conversationId === conversationId)) &&
+        (item.conversationId === conversationId &&
+          (item.detached === true || item.resolution?.by !== undefined))) &&
       (item.state !== "resolved" || recentlySettled(item, now)),
   );
   if (linked.length === 0) return null;

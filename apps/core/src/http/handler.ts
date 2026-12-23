@@ -152,6 +152,7 @@ export function createHandler(options: HttpOptions) {
   const sessionOf = (req: IncomingMessage) =>
     auth.session(readCookie(req.headers.cookie, cookieName(req)));
   const streams = new Streams();
+  auth.isOpen = (id) => streams.has(id);
   if (options.previews !== undefined)
     options.previews.cut = (sessions) => {
       for (const id of sessions) streams.close(id);
@@ -273,7 +274,9 @@ export function createHandler(options: HttpOptions) {
         403,
         "Only the page you signed in on may change things. Sign in again here with a new login link.",
       );
-    const answer = await answerApi(new Call(req, res, url, session));
+    const answer = await answerApi(
+      new Call(req, res, url, session, !auth.mayAnswer(session)),
+    );
     if (answer !== SENT) sendJson(res, answer.status, answer.body);
   }
 

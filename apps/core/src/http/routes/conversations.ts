@@ -11,6 +11,8 @@ import {
   OWNER_MESSAGE,
   PageQuery,
   PREVIEW_MESSAGE,
+  PROGRAM_MESSAGE,
+  type Provenance,
   ResetRequest,
   RunOverrides,
   SaveQuestion,
@@ -25,9 +27,10 @@ import {
   UpdateConversation,
 } from "@workstation/protocol";
 import { z } from "zod";
+import { signedInAs } from "../../auth/auth.ts";
 import { RequestError } from "../../shared/errors.ts";
 import { cardPage } from "../apart.ts";
-import { type Api, created, ownersYes } from "../router.ts";
+import { type Api, type Call, created, ownersYes } from "../router.ts";
 import { parse } from "../wire.ts";
 
 /** Which run: the one this entry is part of, or the one going on then. */
@@ -39,12 +42,18 @@ const TraceQuery = z.object({
 /** Messages may carry images. */
 const MAX_MESSAGE_BYTES = 64 * 1024 * 1024;
 
-/** What a preview may say: an answer on a card, a studio's selection and a yes are the owner's. */
+/** What a preview or a program may say: an answer on a card, a studio's selection and a yes are the owner's. */
 const wordsOf = ({ clientId, text, images, files }: SendMessage) => ({
   clientId,
   text,
   images,
   files,
+});
+
+/** The owner, and what they write with. */
+const ownerWith = ({ session }: Call): Provenance => ({
+  ...OWNER_MESSAGE,
+  by: signedInAs(session),
 });
 
 export function conversationsRoutes({ on, options }: Api): void {
@@ -56,7 +65,7 @@ export function conversationsRoutes({ on, options }: Api): void {
       const asked = await c.body(CreateConversation, MAX_MESSAGE_BYTES);
       const { message } = asked;
       return c.session.preview === undefined
-        ? conversation.conversations.createConversation(asked, OWNER_MESSAGE)
+        ? conversation.conversations.createConversation(asked, ownerWith(c))
         : conversation.conversations.createConversation(
             { ...asked, message: message && wordsOf(message) },
             PREVIEW_MESSAGE,
@@ -82,12 +91,17 @@ export function conversationsRoutes({ on, options }: Api): void {
   });
   on("POST", "/api/conversations/:n/messages", async (c, id) => {
     const message = await c.body(SendMessage, MAX_MESSAGE_BYTES);
-    if (c.session.preview === undefined)
-      return conversation.messages.send(id, message, OWNER_MESSAGE);
+    const preview = c.session.preview !== undefined;
+    // An answer on a card is one, however it comes.
+    if (!preview && message.card !== undefined) ownersYes(c);
+    if (!preview && !c.waits)
+      return conversation.messages.send(id, message, ownerWith(c));
     return conversation.messages.send(
       id,
       { ...wordsOf(message), mode: message.mode },
-      PREVIEW_MESSAGE,
+      preview
+        ? PREVIEW_MESSAGE
+        : { ...PROGRAM_MESSAGE, by: signedInAs(c.session) },
     );
   });
   on("GET", "/api/conversations/:n/messages/:n", async (_, id, entry) => {
@@ -218,10 +232,13 @@ export function conversationsRoutes({ on, options }: Api): void {
   on("POST", "/api/conversations/:n/reset", async (c, id) =>
     conversation.messages.reset(id, await c.body(ResetRequest)),
   );
-  on("POST", "/api/conversations/:n/answer", async (c, id) => {
-    ownersYes(c);
-    return conversation.questions.answer(id, await c.body(AnswerAsk));
-  });
+  on("POST", "/api/conversations/:n/answer", async (c, id) =>
+    conversation.questions.answer(
+      id,
+      await c.body(AnswerAsk),
+      signedInAs(ownersYes(c)),
+    ),
+  );
   on("PUT", "/api/conversations/:n/run", async (c, id) =>
     conversation.conversations.setRun(id, await c.body(RunOverrides)),
   );
@@ -229,7 +246,11 @@ export function conversationsRoutes({ on, options }: Api): void {
     "POST",
     "/api/conversations/:n/fork",
     async (c, id) =>
-      conversation.conversations.fork(id, await c.body(ForkConversation)),
+      conversation.conversations.fork(
+        id,
+        await c.body(ForkConversation),
+        ownerWith(c),
+      ),
     created,
   );
   on("DELETE", "/api/conversations/:n/queued/:n", async (_, id, queued) => {

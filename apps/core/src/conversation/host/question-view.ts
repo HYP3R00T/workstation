@@ -41,3 +41,17 @@ export function keepQuestions(questions: StoredQuestion[]): StoredQuestion[] {
     (item) => item.resolution === undefined || kept.has(item.key),
   );
 }
+
+/** The questions with this one resolved, unless it was already. */
+export const settled = (
+  questions: StoredQuestion[],
+  key: string,
+  resolution: NonNullable<StoredQuestion["resolution"]>,
+): StoredQuestion[] =>
+  keepQuestions(
+    questions.map((item) => {
+      if (item.key !== key || item.resolution !== undefined) return item;
+      const { savedAt: _savedAt, ...rest } = item;
+      return { ...rest, resolution };
+    }),
+  );
