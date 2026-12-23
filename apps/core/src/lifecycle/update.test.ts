@@ -447,6 +447,21 @@ describe("the app", { skip }, () => {
     assert.equal(desktop(), "1");
   });
 
+  test("a way back cut in the middle, then a start and an update: the way back is to what ran", async () => {
+    const two = commit("two for a start in between");
+    assert.equal((await update(home)).ok, true);
+    for (let at = 0; current() !== earlier(); at++) {
+      assert.equal(current(), two);
+      await cutAt(moving("await goBack(home);"), "links.json", at);
+    }
+    assert.equal(await startApp(home), undefined);
+    const three = commit("three for a start in between");
+    assert.equal((await update(home)).ok, true);
+    assert.deepEqual([current(), earlier(), lefts()[0]], [three, two, two]);
+    assert.equal((await goBack(home)).ok, true);
+    assert.equal(current(), two);
+  });
+
   test("a note of the links that is older than they are moves nothing", async () => {
     const was = [current(), earlier()];
     const note = join(app.root, "links.json");

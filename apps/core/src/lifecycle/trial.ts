@@ -138,8 +138,7 @@ export function asideText({ data, messages, aside }: WayBack): string {
 /** Makes the version on trial the one that is installed. The one from before stays, for `workstation back`. */
 export async function keepTrial(home: Home): Promise<Outcome> {
   const app = appAt(home.app);
-  // A way back that was cut off before its version ran is taken back.
-  await finishSwitch(app, trialOf(app) !== undefined);
+  await finishSwitch(app);
   const trial = trialOf(app);
   const left = leftOf(app);
   if (trial === undefined || left === undefined)

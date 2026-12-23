@@ -102,10 +102,10 @@ export async function point(
 }
 
 /**
- * After a move of the links that was cut off between the two. A new version that nothing leads to yet was not started
- * either, so that move is taken back; the rest is done. The way back is taken back too when the owner asks for it
- * `again`: then all of it follows. Any other note is old: an older version, which does not know it, may have moved the
- * app since.
+ * After a move of the links that was cut off between the two. While the version that was to be left is still there, it
+ * may have run since, so the move is taken back; otherwise the rest is done. The way back is always taken back when the
+ * owner asks for it `again`: then all of it follows. Any other note is old: an older version, which does not know it, may
+ * have moved the app since.
  */
 export async function finishPoint(app: App, again = false): Promise<void> {
   const moving = readJson<Moving>(movingFile(app));
@@ -119,7 +119,7 @@ export async function finishPoint(app: App, again = false): Promise<void> {
     !at(to) &&
     [from.current, to.current].includes(now.current) &&
     [from.previous, to.previous].includes(now.previous);
-  const undo = back ? again : now.current !== to.current;
+  const undo = now.current !== to.current || (back && again);
   await setLinks(app, !half ? now : undo ? from : to);
 }
 
